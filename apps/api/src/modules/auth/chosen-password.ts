@@ -1,0 +1,87 @@
+/**
+ * What every way of choosing a password without the old one shares: a reset the person asks for (D-363) and a first
+ * password (D-481). Where a token is kept, what counts a client's
+ * tries, how the policy refuses and how a credential is written. What each may do for whom is its own file's to say.
+ */
+import type { Executor, Transaction } from '@purlay/db';
+import { passwordProblem } from '@purlay/types';
+import type { Clock } from '../../platform/clock';
+import { limitKeyFor } from '../../platform/client-key';
+import { AppError } from '../../platform/errors';
+import type { Logger } from '../../platform/logging';
+import { tokenDigest } from '../../platform/tokens';
+import { counted, type Count } from './counters';
+
+/** How many times a client may show or spend a link in a window, whichever kind it is. */
+export const PASSWORD_LINK_TRIES_PER_CLIENT = 60;
+const TRIES_WINDOW_MS = 15 * 60 * 1000;
+
+/** Where a token is kept: the prefix of its kind and its SHA-256, base64url without padding. */
+export const storedUnder = async (prefix: string, token: string): Promise<string> =>
+  `${prefix}${Buffer.from(await tokenDigest(token), 'hex').toString('base64url')}`;
+
+/** Past a limit: `429`, with how long the window it is counted in still lasts. */
+export const tooMany = (count: Count, now: Date, message: string): AppError =>
+  new AppError(
+    { code: 'RATE_LIMITED', message },
+    { retryAfterSeconds: Math.max(1, Math.ceil((count.closes - now.getTime()) / 1000)) },
+  );
+
+/** A show or a spend, counted for its client: past the window's sixty it is `429` with the wait. */
+export const countedTry = async (
+  { database, clock, log }: { database: Executor; clock: Clock; log: Logger },
+  client: string,
+): Promise<void> => {
+  const now = clock.now();
+  const attempt = await counted(
+    database,
+    `purlay:password-reset:tries:${await tokenDigest(limitKeyFor(client))}`,
+    now,
+    TRIES_WINDOW_MS,
+  );
+  if (attempt.count <= PASSWORD_LINK_TRIES_PER_CLIENT) return;
+  log.warn('password link refused: the client has tried its links for the window');
+  throw tooMany(attempt, now, 'Too many tries. Wait a little and try again.');
+};
+
+/** Refuses a password the policy does, and says which rule (D-179 §4). */
+export const requireAllowedPassword = (
+  password: string,
+  person: { readonly email: string; readonly name: string },
+): void => {
+  const problem = passwordProblem(password, { email: person.email, name: person.name });
+  if (problem === undefined) return;
+  throw new AppError({
+    code: 'PASSWORD_REJECTED',
+    message: 'Choose another password.',
+    details: { reason: problem },
+  });
+};
+
+/**
+ * The account's password, whether it had one or not, as the library reads it. A credential row without a hash is not a
+ * password: it is replaced, never left beside the new one. The person's row is held by the caller.
+ */
+export const writePassword = async (
+  transaction: Transaction,
+  clock: Clock,
+  userId: string,
+  hash: string,
+): Promise<void> => {
+  await transaction
+    .deleteFrom('accounts')
+    .where('user_id', '=', userId)
+    .where('provider_id', '=', 'credential')
+    .execute();
+  await transaction
+    .insertInto('accounts')
+    .values({
+      user_id: userId,
+      account_id: userId,
+      provider_id: 'credential',
+      password: hash,
+      created_at: clock.now(),
+      updated_at: clock.now(),
+    })
+    .execute();
+};

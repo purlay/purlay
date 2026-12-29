@@ -27,17 +27,21 @@ import type { Executor } from '@purlay/db';
 import {
   normalisedMailbox,
   PASSWORD_RESET_TTL_MINUTES,
-  passwordProblem,
   type PasswordResetPreview,
   type PasswordResetRequest,
 } from '@purlay/types';
 import { HOUR_MS, type Clock } from '../../platform/clock';
-import { limitKeyFor } from '../../platform/client-key';
 import { AppError } from '../../platform/errors';
 import type { Logger } from '../../platform/logging';
 import { randomToken, tokenDigest } from '../../platform/tokens';
 import { atomicallyOn } from '../../platform/transactions';
 import { recordServerAudit } from '../audit/server-audit';
+import {
+  countedTry,
+  PASSWORD_LINK_TRIES_PER_CLIENT,
+  requireAllowedPassword,
+  storedUnder,
+} from './chosen-password';
 import { counted } from './counters';
 import { holdSessionsOf } from './person-locks';
 import type { PasswordResets } from './better-auth';
@@ -50,14 +54,12 @@ export const PASSWORD_RESETS_PER_ADDRESS = 10;
 /** How many links one client may ask for in an hour, whatever the addresses. */
 export const PASSWORD_RESET_REQUESTS_PER_HOUR = 20;
 /** How many times a client may show or spend a link in a window. */
-export const PASSWORD_RESET_TRIES_PER_CLIENT = 60;
-/** The window of those tries. */
-const PASSWORD_RESET_TRIES_WINDOW_MS = 15 * 60 * 1000;
+export const PASSWORD_RESET_TRIES_PER_CLIENT = PASSWORD_LINK_TRIES_PER_CLIENT;
 
 export const TOKEN_PREFIX = 'purlay-password-reset:';
 
 /** What a counter of ours is kept under in `rate_limits`: a purpose and a digest, never an address. */
-const counterKey = async (what: 'address' | 'client' | 'tries', value: string): Promise<string> =>
+const counterKey = async (what: 'address' | 'client', value: string): Promise<string> =>
   `purlay:password-reset:${what}:${await tokenDigest(value)}`;
 
 /**
@@ -66,10 +68,6 @@ const counterKey = async (what: 'address' | 'client' | 'tries', value: string): 
  */
 export const resetAddressCounterKey = async (email: string): Promise<string> =>
   await counterKey('address', email);
-
-/** Where a link is kept: the prefix and the token's SHA-256, base64url without padding. */
-const storedIdentifier = async (token: string): Promise<string> =>
-  `${TOKEN_PREFIX}${Buffer.from(await tokenDigest(token), 'hex').toString('base64url')}`;
 
 const notFound = (): AppError =>
   new AppError({
@@ -133,7 +131,7 @@ const issue = async (
 ): Promise<void> => {
   if (!resets?.passwordsOn) return;
   const token = randomToken();
-  const identifier = await storedIdentifier(token);
+  const identifier = await storedUnder(TOKEN_PREFIX, token);
   const now = clock.now();
   const owner = await atomicallyOn(database)(async (transaction) => {
     // Locked, then read: a second request for the account waits for this one's rows, and replaces them.
@@ -214,28 +212,6 @@ export const requestPasswordReset = async (
   });
 };
 
-/** A show or a spend, counted for its client: past the window's sixty it is `429` with the wait. */
-const countedTry = async (
-  { database, clock, log }: PasswordResetDependencies,
-  client: string,
-): Promise<void> => {
-  const now = clock.now();
-  const attempt = await counted(
-    database,
-    await counterKey('tries', limitKeyFor(client)),
-    now,
-    PASSWORD_RESET_TRIES_WINDOW_MS,
-  );
-  if (attempt.count <= PASSWORD_RESET_TRIES_PER_CLIENT) return;
-  log.warn('password reset refused: the client has tried its links for the window');
-  throw new AppError(
-    { code: 'RATE_LIMITED', message: 'Too many tries. Wait a little and try again.' },
-    {
-      retryAfterSeconds: Math.max(1, Math.ceil((attempt.closes - now.getTime()) / 1000)),
-    },
-  );
-};
-
 /** The account a link stands for, or the one refusal; nothing is spent. */
 const linked = async (
   { database, clock, resets }: PasswordResetDependencies,
@@ -245,7 +221,7 @@ const linked = async (
   const row = await database
     .selectFrom('verifications')
     .select('value')
-    .where('identifier', '=', await storedIdentifier(token))
+    .where('identifier', '=', await storedUnder(TOKEN_PREFIX, token))
     .where('expires_at', '>', clock.now())
     .executeTakeFirst();
   const owner = row === undefined ? undefined : await ownerOf(database, { id: row.value });
@@ -279,16 +255,9 @@ export const consumePasswordReset = async (
   const { database, clock, resets } = dependencies;
   await countedTry(dependencies, client);
   const owner = await linked(dependencies, input.token);
-  const problem = passwordProblem(input.password, { email: owner.email, name: owner.name });
-  if (problem !== undefined) {
-    throw new AppError({
-      code: 'PASSWORD_REJECTED',
-      message: 'Choose another password.',
-      details: { reason: problem },
-    });
-  }
+  requireAllowedPassword(input.password, owner);
   const hash = await hashPassword(input.password);
-  const identifier = await storedIdentifier(input.token);
+  const identifier = await storedUnder(TOKEN_PREFIX, input.token);
   const ended = await atomicallyOn(database)(async (transaction) => {
     // The sessions it ends, then the account, as a request for a link takes it, then the token (`person-locks.ts`).
     await holdSessionsOf(transaction, owner.id);

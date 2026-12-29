@@ -18,7 +18,10 @@ import type { Message, MessagePage } from '@purlay/types';
 import { useActions } from '../../../data/actions-provider';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
+import { begunForm, useBegunForm, type BegunFields } from '../../../data/use-begun-form';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { useSession } from '../../session/session';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { Kbd } from '../../../ui/kbd';
 import { useToast } from '../../../ui/toast';
@@ -40,14 +43,14 @@ import { ROW, focusRow } from './active-row';
 
 interface Editing {
   readonly editingId: string | null;
-  /** What the editor starts with: the message's words, or a draft an edit that failed left. */
-  readonly initial: string | null;
+  /** Whether it opened by itself, as the save of these words was refused, and not because the person asked. */
+  readonly refused: boolean;
   /**
    * What had focus as the edit began: the composer after `↑`, the row after `E`, a menu item after More. Read here, not as
    * an editor mounts: a thread's root has two, and the second would find the first's text box.
    */
   readonly openedFrom: Element | null;
-  readonly start: (messageId: string, initial?: string) => void;
+  readonly start: (messageId: string, refused?: boolean) => void;
   readonly stop: () => void;
 }
 
@@ -64,7 +67,7 @@ interface EditingStore {
 const ignored = (): void => undefined;
 const NOTHING: Editing = {
   editingId: null,
-  initial: null,
+  refused: false,
   openedFrom: null,
   start: ignored,
   stop: ignored,
@@ -74,17 +77,17 @@ const NOTHING_EDITING: EditingStore = { subscribe: () => ignored, read: () => NO
 const createEditingStore = (): EditingStore => {
   const listeners = new Set<() => void>();
   let current = NOTHING;
-  const change = (next: Pick<Editing, 'editingId' | 'initial' | 'openedFrom'>): void => {
+  const change = (next: Pick<Editing, 'editingId' | 'refused' | 'openedFrom'>): void => {
     current = { ...current, ...next };
     for (const listener of listeners) listener();
   };
   current = {
     ...NOTHING,
-    start: (id, initial): void => {
-      change({ editingId: id, initial: initial ?? null, openedFrom: document.activeElement });
+    start: (id, refused = false): void => {
+      change({ editingId: id, refused, openedFrom: document.activeElement });
     },
     stop: (): void => {
-      change({ editingId: null, initial: null, openedFrom: null });
+      change({ editingId: null, refused: false, openedFrom: null });
     },
   };
   return {
@@ -139,18 +142,102 @@ export const lastOwnMessage = (
       undefined,
     );
 
-/**
- * The row's words, as a text box that takes the composer's keys (D-188): Enter saves — except inside an
- * open code fence, where it is a new line and Ctrl/Meta+Enter saves — Shift+Enter is a new line that
- * carries a list on, the formatting keys format, Esc lets go.
- */
-export const MessageEditor = ({ message }: { readonly message: Message }): React.JSX.Element => {
+/** An edit begun and not saved, by message: Escape, a toast, Back or another channel leave it, Cancel lets it go (#2483). */
+const EDIT_MESSAGE = begunForm<{ readonly content: string }>(['content']);
+
+/** The words of one's own message as they are being edited, kept until they are saved or let go. */
+const useKeptEdit = (
+  message: Message,
+): BegunFields<{ readonly content: string }> & { readonly send: (content: string) => void } => {
   const { t } = useI18n();
   const { edit } = useActions();
   const { show } = useToast();
   const describe = useDescribeFailure();
-  const { initial, openedFrom, start, stop } = useEditing();
-  const [draft, setDraft] = useState(initial ?? message.content);
+  const { start } = useEditing();
+  const userId = useSession().user.id;
+  const begun = useBegunForm(EDIT_MESSAGE, {
+    userId,
+    about: message.id,
+    now: { content: message.content },
+  });
+  return {
+    ...begun,
+    send: (content): void => {
+      if (content === message.content || content.trim() === '') {
+        begun.done();
+        return;
+      }
+      edit(message, content).then(
+        () => {
+          // Kept until it is saved; what the person has begun to write over it since stays theirs.
+          const kept = EDIT_MESSAGE.words.read(userId, message.id);
+          if (kept?.content?.mine === content) EDIT_MESSAGE.words.drop(userId, message.id);
+        },
+        (failure: unknown) => {
+          show({ message: `${t('message.editFailed')} ${describe(failure)}` });
+          start(message.id, true);
+        },
+      );
+    },
+  };
+};
+
+/** Under the box: the keys it takes, where there are keys, that the old words stay in the history, and its two buttons. */
+const EditorFoot = ({
+  saveKey,
+  onCancel,
+  onSave,
+}: {
+  /** The key that saves where the caret is; none where no key is offered. */
+  readonly saveKey: string | null;
+  readonly onCancel: () => void;
+  readonly onSave: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <div className="flex items-center justify-between gap-2 text-caption text-ink-muted">
+      <span className="flex flex-col">
+        {saveKey !== null && (
+          // The keys as this keyboard prints them (⌘ ⇧ ↵ on a Mac), as the formatting tools' own tips print them.
+          <span className="flex flex-wrap gap-x-3 gap-y-1">
+            <span className="whitespace-nowrap">
+              <Kbd>{saveKey}</Kbd> {t('message.editHint.save')}
+            </span>
+            <span className="whitespace-nowrap">
+              <Kbd>Shift+Enter</Kbd> {t('composer.hint.newline')}
+            </span>
+            <span className="whitespace-nowrap">
+              <Kbd>Esc</Kbd> {t('message.editHint.cancel')}
+            </span>
+          </span>
+        )}
+        <span>{t('message.editHistoryHint')}</span>
+      </span>
+      <span className="flex gap-2">
+        <Button variant="ghost" onClick={onCancel}>
+          {t('common.cancel')}
+        </Button>
+        <Button variant="primary" onClick={onSave}>
+          {t('message.editSave')}
+        </Button>
+      </span>
+    </div>
+  );
+};
+
+/**
+ * The row's words, as a text box that takes the composer's keys (D-188): Enter saves — except inside an
+ * open code fence, where it is a new line and Ctrl/Meta+Enter saves — Shift+Enter is a new line that
+ * carries a list on, the formatting keys format, Esc closes it and keeps what was typed.
+ */
+export const MessageEditor = ({ message }: { readonly message: Message }): React.JSX.Element => {
+  const { t } = useI18n();
+  const { refused, openedFrom, stop } = useEditing();
+  const begun = useKeptEdit(message);
+  const draft = begun.values.content;
+  const setDraft = (content: string): void => {
+    begun.change({ content });
+  };
   const placed = useRef(false);
   const field = useRef<HTMLTextAreaElement | null>(null);
   const composing = useComposition(field);
@@ -213,17 +300,27 @@ export const MessageEditor = ({ message }: { readonly message: Message }): React
   };
 
   const save = (): void => {
-    const content = draft;
     leave();
-    if (content === message.content || content.trim() === '') return;
-    edit(message, content).catch((failure: unknown) => {
-      show({ message: `${t('message.editFailed')} ${describe(failure)}` });
-      start(message.id, content);
-    });
+    begun.send(draft);
+  };
+
+  /** Cancel: the words are let go. */
+  const cancel = (): void => {
+    begun.done();
+    leave();
   };
 
   return (
     <div className="flex flex-col gap-1">
+      <BegunNotice
+        // Opened again by a refused save, it was never closed: the toast says why it is here.
+        back={begun.back && !refused}
+        meanwhile={begun.meanwhile.map(() => t('message.editMeanwhile'))}
+        onClear={() => {
+          begun.clear();
+          field.current?.focus();
+        }}
+      />
       <textarea
         aria-label={t('message.editLabel')}
         value={draft}
@@ -232,9 +329,9 @@ export const MessageEditor = ({ message }: { readonly message: Message }): React
           field.current = box;
           if (box === null || placed.current) return;
           placed.current = true;
-          // A save refused later opens the editor again (`initial`): somebody writing elsewhere by then keeps their focus.
+          // A save refused later opens the editor again: somebody writing elsewhere by then keeps their focus.
           const writing =
-            initial !== null &&
+            refused &&
             document.activeElement !== document.body &&
             box.closest(ROW)?.contains(document.activeElement) !== true;
           if (!writing) box.focus();
@@ -282,33 +379,7 @@ export const MessageEditor = ({ message }: { readonly message: Message }): React
         rows={Math.min(8, draft.split('\n').length + 1)}
         className="w-full resize-none rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-surface-100 px-2 py-1 text-body text-ink"
       />
-      <div className="flex items-center justify-between gap-2 text-caption text-ink-muted">
-        <span className="flex flex-col">
-          {keysOffered && (
-            // The keys as this keyboard prints them (⌘ ⇧ ↵ on a Mac), as the formatting tools' own tips print them.
-            <span className="flex flex-wrap gap-x-3 gap-y-1">
-              <span className="whitespace-nowrap">
-                <Kbd>{saveKey}</Kbd> {t('message.editHint.save')}
-              </span>
-              <span className="whitespace-nowrap">
-                <Kbd>Shift+Enter</Kbd> {t('composer.hint.newline')}
-              </span>
-              <span className="whitespace-nowrap">
-                <Kbd>Esc</Kbd> {t('message.editHint.cancel')}
-              </span>
-            </span>
-          )}
-          <span>{t('message.editHistoryHint')}</span>
-        </span>
-        <span className="flex gap-2">
-          <Button variant="ghost" onClick={leave}>
-            {t('common.cancel')}
-          </Button>
-          <Button variant="primary" onClick={save}>
-            {t('message.editSave')}
-          </Button>
-        </span>
-      </div>
+      <EditorFoot saveKey={keysOffered ? saveKey : null} onCancel={cancel} onSave={save} />
     </div>
   );
 };

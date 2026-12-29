@@ -10,7 +10,7 @@ import { ApiError } from '../../../data/errors';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { anApi } from '../../../testing/fake-api';
-import { ALICE, BOB, ME, aMessage } from '../../../testing/fixtures';
+import { ALICE, BOB, ME, aMessage, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { expectFocusOn } from '../../../testing/focus';
 import { pressOnBar } from '../../../testing/row-bar';
@@ -18,6 +18,7 @@ import { person } from '../../../testing/user';
 import { IconButton } from '../../../ui/icon-button';
 import { Toaster } from '../../../ui/toast';
 import * as Content from '../../content/render-content';
+import { SessionGate } from '../../session/session';
 import { useActiveRow } from './active-row';
 import { EditingProvider } from './editing';
 import { MessageRow, type MessageRowProps } from './message-row';
@@ -899,11 +900,15 @@ describe('the bar of actions (D-150)', () => {
 
   test('goes to the row under the pointer after an edit begun from its menu is left', async () => {
     const view = await renderApp(
-      <EditingProvider>
-        <MessageRow {...props({ message: aMessage(1, { sender: ME }) })} />
-        <MessageRow {...props({ message: aMessage(2, { sender: BOB }) })} />
-      </EditingProvider>,
+      <SessionGate>
+        <EditingProvider>
+          <MessageRow {...props({ message: aMessage(1, { sender: ME }) })} />
+          <MessageRow {...props({ message: aMessage(2, { sender: BOB }) })} />
+        </EditingProvider>
+      </SessionGate>,
+      { api: aSignedInApi() },
     );
+    await view.findAllByRole('article');
     const [mine, theirs] = view.getAllByRole('article');
     if (mine === undefined || theirs === undefined) throw new Error('two rows were not drawn');
     const user = person();

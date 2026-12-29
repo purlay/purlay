@@ -160,10 +160,8 @@ export const focusHome = (active: Element | null): GoHome => {
     // What has taken the focus meanwhile keeps it, the place that was opened among it.
     if (!isNowhere()) return true;
     const told = first?.();
-    if (told?.isConnected === true) {
-      told.focus();
-      return true;
-    }
+    // Told where to go is not yet there: a hidden or inert place ignores the call.
+    if (told != null && takes(told)) return true;
     // The page itself is nobody's place: what has come into it goes first.
     if (opener?.id !== MAIN_ID && giveBack()) {
       forgetWaiting();

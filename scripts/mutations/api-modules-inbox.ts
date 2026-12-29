@@ -234,6 +234,14 @@ export const API_MODULES_INBOX: readonly Mutation[] = [
     tests: ['apps/api/src/modules/inbox/sink.integration.test.ts'],
   },
   {
+    id: 'sink-many-loses-the-order',
+    why: 'the notices of one write stand in the inbox in no order (D-516)',
+    file: 'apps/api/src/modules/inbox/sink.ts',
+    find: 'messageIdAt(now, at)',
+    replace: 'messageIdAt(now, 0)',
+    tests: ['apps/api/src/features/projects/http/make-items.integration.test.ts'],
+  },
+  {
     id: 'sink-many-writes-one-at-a-time',
     why: "a fan-out writes each notice in statements of its own, so a notice to a whole workspace costs a round trip per person inside the caller's transaction (D-327)",
     file: 'apps/api/src/modules/inbox/sink.ts',

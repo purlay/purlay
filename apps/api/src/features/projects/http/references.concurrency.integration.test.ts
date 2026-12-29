@@ -2,7 +2,8 @@
  * A reference's lock beside a delete (D-391): a comment on an item that names its own child, while the branch that holds both is
  * being deleted. The delete takes the branch deepest first, the child before its parent; the comment holds the parent. Were the
  * reference to wait on the child it would wait in a circle with the delete; it does not wait on an item held for a delete or a
- * move or any change of it (each holds the item for update), and answers that the item is busy, so each side finishes.
+ * move or any change of it (each holds the item for update), and answers that the item is busy, so each side finishes. And a change
+ * that goes under an item holds that one before those its words refer to, which the delete of both may be about to ask for.
  *
  * @needs-modules projects
  */
@@ -23,7 +24,19 @@ import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
+import { inTurn, racingWriter, type RacingWriter } from '../../../testing/in-turn';
+import {
+  aMakeWorld,
+  makeClock,
+  makeIn,
+  makePermissions,
+  realInbox,
+  toMake,
+} from '../../../testing/make-world';
+import { typeId } from '../../../testing/trash-world';
 import { createComment } from '../comments';
+import { deleteWorkItem } from '../trash';
+import { updateWorkItem } from '../work-items';
 
 const noInbox: NotificationSink = {
   notify: () => Promise.reject(new Error('nobody is assigned here')),
@@ -106,5 +119,46 @@ describe('integration: a reference beside a delete of its branch', () => {
     expect(
       await db.selectFrom('work_items').select('id').where('id', '=', child).executeTakeFirst(),
     ).toBeUndefined();
+  }, 30_000);
+
+  test('a change that names a stage and goes under a task of it, while the stage is deleted: neither ends the other', async () => {
+    const world = await aMakeWorld(cloned.db);
+    const stage = toMake(world, 'Aşama', { typeId: typeId(world.project, true) });
+    const task = toMake(world, 'Görev', { parentId: stage.id });
+    const free = toMake(world, 'Serbest');
+    const made = racingWriter(cloned, world, async (transaction, context) => {
+      await makeIn(transaction, context, [stage, task, free]);
+      return 'made';
+    });
+    expect(await made()).toBe('made');
+    // The delete holds the task, the deeper of the two, and has yet to ask for the stage when the change begins.
+    const halfway: RacingWriter = async (hold) =>
+      await racingWriter(cloned, world, async (transaction, context) => {
+        await sql`select id from projects where id = ${world.project.id} for no key update`.execute(
+          transaction,
+        );
+        await sql`select id from work_items where id = ${task.id} for update`.execute(transaction);
+        await hold?.();
+        await deleteWorkItem(transaction, makeClock, context, makePermissions, stage.id, realInbox);
+        return 'deleted';
+      })();
+    const changing = racingWriter(cloned, world, async (transaction, context) => {
+      await updateWorkItem(
+        transaction,
+        makeClock,
+        context,
+        makePermissions,
+        free.id,
+        { parentId: task.id, body: itemReferenceMarkdown(stage.id, 'K-1'), bodyFormat: 'markdown' },
+        realInbox,
+        () => Promise.resolve(),
+      );
+      return 'changed';
+    });
+    expect(await inTurn(cloned, halfway, changing)).toEqual({
+      queued: true,
+      first: 'deleted',
+      second: 'VALIDATION_FAILED',
+    });
   }, 30_000);
 });

@@ -52,6 +52,14 @@ export const API_MODULES_AUDIT: readonly Mutation[] = [
     tests: ['apps/api/src/modules/audit/audit-export.integration.test.ts'],
   },
   {
+    id: 'audit-rows-lose-their-order',
+    why: 'the entries of one write stand in the trail in no order (D-516)',
+    file: 'apps/api/src/modules/audit/audit.ts',
+    find: 'messageIdAt(now, at)',
+    replace: 'messageIdAt(now, 0)',
+    tests: ['apps/api/src/features/projects/http/make-items.integration.test.ts'],
+  },
+  {
     id: 'audit-trail-cursor-ignored',
     why: 'the next page of the trail is the first one again, and anything older can never be read',
     file: 'apps/api/src/modules/audit/audit.ts',

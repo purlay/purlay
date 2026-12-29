@@ -96,6 +96,17 @@ export const messageId = (
 };
 
 /**
+ * The id of the row at `at` of those written together at one instant: its first twelve random bits count instead, so a list ordered by
+ * id reads them in the order they were given. Past the 4096th the count begins again: ids still differ, and only their order is lost.
+ */
+export const messageIdAt = (now: Date, at: number): string =>
+  messageId(now, (bytes) => {
+    crypto.getRandomValues(bytes);
+    bytes[0] = at >> 4;
+    bytes[1] = ((at & 0xf) << 4) | ((bytes[1] ?? 0) & 0xf);
+  });
+
+/**
  * How far before a client's cursor a replay starts, so that nothing is lost.
  *
  * A cursor is not a watermark. The server accepts an id up to `behindMs` older

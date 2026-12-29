@@ -19,9 +19,10 @@ import {
   firstStatusOf,
   holdsOthers,
   itemsInProject,
+  notAProject,
   projectFull,
   requireNotArchived,
-  requireShape,
+  shapeOf,
   statusOf,
   type Shape,
 } from './place';
@@ -61,20 +62,30 @@ const holdParents = async (
   return new Map(parents.map((parent) => [parent.id, parent]));
 };
 
-/** The caller holds the workspace's row, under which the project's room is counted (`requireProjectRoom`). */
+/**
+ * What a make is placed by, held; nothing for a project that is not the workspace's, which `requirePlaces` refuses once the make has
+ * asked what is said before it. The caller holds the workspace's row, under which the project's room is counted (`requireProjectRoom`).
+ */
 export const holdPlaces = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   projectId: string,
   parentIds: readonly string[],
-): Promise<HeldPlaces> => {
-  const shape = await requireShape(transaction, context, projectId, true);
-  requireNotArchived(shape);
+): Promise<HeldPlaces | undefined> => {
+  const shape = await shapeOf(transaction, context, projectId, true);
+  if (shape === undefined) return undefined;
   return {
     shape,
     held: await itemsInProject(transaction, projectId),
     parents: await holdParents(transaction, projectId, parentIds),
   };
+};
+
+/** Refuses a make into a project that is not there, or is archived. */
+export const requirePlaces = (places: HeldPlaces | undefined): HeldPlaces => {
+  if (places === undefined) throw notAProject();
+  requireNotArchived(places.shape);
+  return places;
 };
 
 type Given = Pick<CreateWorkItemRequest, 'typeId' | 'statusId'>;

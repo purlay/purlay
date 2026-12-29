@@ -8,7 +8,6 @@
  * written once, last of all (level 5), with the first item as its cause.
  */
 import {
-  messageId as newId,
   type CreateWorkItemRequest,
   type UpdateWorkItemRequest,
   type WorkItem,
@@ -41,7 +40,13 @@ import {
 import { assignedNotice, audit } from './item-trail';
 import { lockWorkspace } from './lock-order';
 import { holdsOthers, nextItemNumbers, requireRoom } from './place';
-import { holdPlaces, placeOfNew, statusesFilledBy, type HeldPlaces } from './place-of-new';
+import {
+  holdPlaces,
+  placeOfNew,
+  requirePlaces,
+  statusesFilledBy,
+  type HeldPlaces,
+} from './place-of-new';
 import { lastRanks, nextRank } from './rank';
 import {
   addReferences,
@@ -134,6 +139,13 @@ const holdGround = async (
   people: ReadonlySet<string>,
 ): Promise<Ground> => {
   const making = new Set(items.map(({ id }) => id));
+  const projectId = projectOf(items);
+  const inputs = items.map(({ input }) => input);
+  const projectIds = projectId === undefined ? [] : [projectId];
+  const outside = known(inputs.map(({ parentId }) => parentId)).filter((id) => !making.has(id));
+  const found =
+    projectId === undefined ? null : await holdPlaces(transaction, context, projectId, outside);
+  // Only now: a delete of an item named here holds its project, and what lies under it, before it asks for it (`lock-order.ts`).
   const referable = await holdReferable(
     transaction,
     context.workspaceId,
@@ -141,12 +153,7 @@ const holdGround = async (
   );
   // What the first item's words refuse is said before what its project does.
   requireReferableAmong(referable, worded[0]?.references ?? []);
-  const projectId = projectOf(items);
-  const inputs = items.map(({ input }) => input);
-  const projectIds = projectId === undefined ? [] : [projectId];
-  const outside = known(inputs.map(({ parentId }) => parentId)).filter((id) => !making.has(id));
-  const places =
-    projectId === undefined ? null : await holdPlaces(transaction, context, projectId, outside);
+  const places = found === null ? null : requirePlaces(found);
   return {
     referable,
     places,
@@ -327,14 +334,3 @@ export const createWorkItems = async (
   const allowed = judged(context, permissions, worded, ground);
   return await writeMade(transaction, clock, context, allowed, projectOf(items), inbox);
 };
-
-/**
- * The id of the item at `at` of a make: a version 7 id whose first twelve random bits count instead, so the items of one moment, which
- * the lists order by id, stand in the order they were given.
- */
-export const idInMake = (now: Date, at: number): string =>
-  newId(now, (bytes) => {
-    crypto.getRandomValues(bytes);
-    bytes[0] = at >> 4;
-    bytes[1] = ((at & 0xf) << 4) | ((bytes[1] ?? 0) & 0xf);
-  });

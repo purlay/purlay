@@ -304,6 +304,15 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/cap.concurrency.integration.test.ts'],
   },
   {
+    id: 'projects-change-holds-its-words-before-its-place',
+    why: 'a change holds the items its words refer to and then waits for the parent it goes under, while a delete of both holds the parent and asks for them: one of the two dies a deadlock’s victim (D-391)',
+    file: 'apps/api/src/features/projects/work-items.ts',
+    find: '  const place = await placeAfter(transaction, context, before, input, branch);\n',
+    replace:
+      "  await requireReferable(\n    transaction,\n    context.workspaceId,\n    descriptionReferences(input.body ?? '', input.bodyFormat ?? 'plain'),\n  );\n  const place = await placeAfter(transaction, context, before, input, branch);\n",
+    tests: ['apps/api/src/features/projects/http/references.concurrency.integration.test.ts'],
+  },
+  {
     id: 'projects-change-keeps-the-last-changer',
     why: 'a change answers and stores the item under whoever changed it before, so "changed by" names the wrong person (D-366, design §6.25)',
     file: 'apps/api/src/features/projects/work-items.ts',
@@ -1018,6 +1027,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     ],
   },
   {
+    id: 'projects-make-asks-no-writer',
+    why: 'a guest let into projects makes items through whatever calls the service (D-364)',
+    file: 'apps/api/src/features/projects/make-items.ts',
+    find: '  requireWriter(context);\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/make-items.integration.test.ts'],
+  },
+  {
     id: 'projects-make-counts-one-card',
     why: 'a make of several counts each as the only one that comes, and passes a hard limit together (D-396)',
     file: 'apps/api/src/features/projects/wip-limit.ts',
@@ -1042,6 +1059,23 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/make-items.integration.test.ts'],
   },
   {
+    id: 'projects-make-holds-its-words-before-its-project',
+    why: 'a make holds the items its words refer to and then waits for its project, while a delete of one of them holds the project and asks for it: one of the two dies a deadlock’s victim (D-391)',
+    file: 'apps/api/src/features/projects/make-items.ts',
+    find: '  const found =\n',
+    replace:
+      '  await holdReferable(\n    transaction,\n    context.workspaceId,\n    worded.map(({ references }) => references),\n  );\n  const found =\n',
+    tests: ['apps/api/src/features/projects/http/make-items.concurrency.integration.test.ts'],
+  },
+  {
+    id: 'projects-make-holds-limits-in-no-order',
+    why: 'a make of several holds the statuses with a hard limit as the table has them, in a circle with whoever takes them by id (D-396)',
+    file: 'apps/api/src/features/projects/wip-limit.ts',
+    find: "    .orderBy('id')\n",
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/make-items.concurrency.integration.test.ts'],
+  },
+  {
     id: 'projects-make-numbers-under-a-shared-lock',
     why: "a make reads its project under a key-share lock and asks for it again to number its item, after its types: a change of the types that came between holds the project and waits on them, and one of the two dies a deadlock's victim (design §6.26)",
     file: 'apps/api/src/features/projects/place.ts',
@@ -1055,6 +1089,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     file: 'apps/api/src/features/projects/place-of-new.ts',
     find: 'held + made.size + 1 >',
     replace: 'held + 1 >',
+    tests: ['apps/api/src/features/projects/http/make-items.integration.test.ts'],
+  },
+  {
+    id: 'projects-make-says-its-project-first',
+    why: 'a make refused for its words and its project is told of the project first, unlike before (D-391)',
+    file: 'apps/api/src/features/projects/make-items.ts',
+    find: '  requireReferableAmong(referable, worded[0]?.references ?? []);\n',
+    replace: '',
     tests: ['apps/api/src/features/projects/http/make-items.integration.test.ts'],
   },
   {

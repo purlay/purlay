@@ -165,8 +165,6 @@ const holdWorkspacesAndPerson = async (
   for (let attempt = 0; attempt < HOLDING_ATTEMPTS_MAX; attempt += 1) {
     const heldIds = (await workspacesThatKnow(executor, userId).execute()).map(({ id }) => id);
     await holdWorkspacesAlone(executor, heldIds);
-    // Then their rows: whoever joins or changes a role holds the row, and need not have gone through the gate.
-    await workspacesThatKnow(executor, userId).forUpdate(['workspaces']).execute();
     const person = await executor
       .selectFrom('users')
       .select('id')

@@ -111,6 +111,15 @@ describe('the trail and the session it names', () => {
   test.each([
     ['written', [ITEM]],
     ['made', [LINK]],
+    [
+      'made by a part of a statement',
+      [
+        [
+          'with made as (insert into "ideas" ("id") values ($1) returning "id") select * from made',
+          ['i'],
+        ],
+      ],
+    ],
     ['locked', [['select "id" from "work_items" where "id" = $1 for update', ['i']]]],
     ['written under the workspace’s row alone', [WORKSPACE, ITEM]],
     ['written with somebody’s account held as others may', [PERSON_SHARED, ITEM]],

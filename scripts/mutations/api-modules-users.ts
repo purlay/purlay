@@ -33,7 +33,7 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     id: 'erasure-does-not-wait-for-the-workspaces',
     why: 'an account made an owner at that moment is erased by the role it had before, and the workspace is left without one (D-139 §6)',
     file: 'apps/api/src/modules/users/erasure.ts',
-    find: ".forUpdate(['workspaces'])",
+    find: '    await holdWorkspacesAlone(executor, heldIds);\n',
     replace: '',
     tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
   },

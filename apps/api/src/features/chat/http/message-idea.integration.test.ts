@@ -11,13 +11,20 @@
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
-import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import {
+  cloneIntegrationDatabase,
+  closeIntegrationDatabase,
+  withRollback,
+  type Executor,
+} from '@purlay/db';
 import { IDEA_TITLE_MAX, Idea, IdeaPage, messageId } from '@purlay/types';
 import { compose, composition } from '../../../composition';
 import { createApp } from '../../../ingress/http/app';
 import { fixedClock } from '../../../platform/clock';
 import { SESSION_COOKIE } from '../../../platform/cookies';
 import { noPorts } from '../../../platform/ports/module-ports';
+import { holdWorkspacesAlone } from '../../../modules/auth/person-locks';
+import { somebodyWaits } from '../../../testing/at-work';
 import { NOW, testDependencies } from '../../../testing/doubles';
 import { aRoom, type Room } from '../../../testing/rooms';
 import { aSession } from '../../../testing/signed-in';
@@ -458,5 +465,34 @@ describe('integration: a chat message becomes an idea', () => {
       expect(outcome(answer)).toEqual({ status: 404, code: 'ROUTE_NOT_FOUND' });
       expect(await rowsOf(db, message)).toEqual([]);
     });
+  });
+
+  test('somebody removed from the workspace while it waited at the gate is refused as nobody there, and nothing is written', async () => {
+    const cloned = await cloneIntegrationDatabase();
+    try {
+      const { db } = cloned;
+      const room = await aRoom(db, ['ada', 'bob']);
+      const message = await aMessage(db, room, 'ada', 'Sırada bekleyen');
+      const { userId } = memberOf(room, 'bob');
+      const bob = await cookieOf(db, userId);
+      let asked: Promise<Answer> | undefined;
+      await db.transaction().execute(async (ending) => {
+        await holdWorkspacesAlone(ending, [room.workspaceId]);
+        asked = caller(db)('POST', ideaPath(message), bob, { id: anId(), title: 'Bekleyen' });
+        await somebodyWaits(db);
+        await ending
+          .deleteFrom('workspace_members')
+          .where('workspace_id', '=', room.workspaceId)
+          .where('user_id', '=', userId)
+          .execute();
+      });
+      expect(asked === undefined ? undefined : outcome(await asked)).toEqual({
+        status: 404,
+        code: 'MESSAGE_NOT_FOUND',
+      });
+      expect(await rowsOf(db, message)).toEqual([]);
+    } finally {
+      await cloned.drop();
+    }
   });
 });

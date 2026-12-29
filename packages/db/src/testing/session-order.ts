@@ -13,6 +13,9 @@
  *
  * It reads the statements as the driver is given them: any test that reaches a new handler holds it to this, and nothing
  * of it is in what ships. `watch-session-order.ts` puts it there.
+ *
+ * What it does not see, and a review still has to: a write by one statement outside a transaction; a write no test reaches;
+ * and whether the gate taken is that of the workspace the row is in, since a statement seldom says which that is.
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
@@ -98,9 +101,9 @@ const OF_A_WORKSPACE = Object.entries(TABLE_OWNERS)
   .filter(([, owner]) => owner === 'projects')
   .map(([table]) => table)
   .join('|');
-/** What a writing statement writes, and what a locking one locks: its first table, which is the one it is about. */
+/** What a statement writes, in a part named by `with` as well, and what a locking one locks. */
 const WRITES_IN_A_WORKSPACE = new RegExp(
-  `^\\s*(?:insert into|update|delete from|merge into)\\s+"?(?:${OF_A_WORKSPACE})"?(?![\\w"])`,
+  `\\b(?:insert into|update|delete from|merge into)\\s+"?(?:${OF_A_WORKSPACE})"?(?![\\w"])`,
   'i',
 );
 const READS_IN_A_WORKSPACE = new RegExp(`\\bfrom\\s+"?(?:${OF_A_WORKSPACE})"?(?![\\w"])`, 'i');
@@ -163,7 +166,8 @@ export const followStatement = (
   if (followSavepoint(watched, statement)) return undefined;
   const { other, held, gates, workspaceRow, endsAPerson } = watched.locks;
   const locks = LOCKS.test(statement);
-  const writes = WRITES.test(statement);
+  const writesInAWorkspace = WRITES_IN_A_WORKSPACE.test(statement);
+  const writes = writesInAWorkspace || WRITES.test(statement);
   if (/^\s*insert into "sessions"/i.test(statement)) watched.testsOwn = true;
   else if (locks && SESSIONS.test(statement)) {
     const taken = parameters.filter((key) => !held.has(key)).map((key) => [key, other] as const);
@@ -177,8 +181,7 @@ export const followStatement = (
       workspaceRow: workspaceRow ?? aRowOfItsOwn,
       endsAPerson: ends,
     };
-    const inAWorkspace =
-      WRITES_IN_A_WORKSPACE.test(statement) || (locks && READS_IN_A_WORKSPACE.test(statement));
+    const inAWorkspace = writesInAWorkspace || (locks && READS_IN_A_WORKSPACE.test(statement));
     if (inAWorkspace && gates.size === 0 && !ends && watched.programs)
       return `a workspace’s rows were taken without its gate: ${shown(statement)}`;
   }

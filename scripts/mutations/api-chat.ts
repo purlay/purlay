@@ -571,6 +571,15 @@ export const API_CHAT: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/http/messages.integration.test.ts'],
   },
   {
+    id: 'idea-of-a-message-past-the-gate',
+    why: 'a message becomes an idea beside the removal of who asks, as the write does not go through the workspace’s gate (D-139)',
+    file: 'apps/api/src/features/chat/http/message-idea.ts',
+    find: '    await holdWorkspace(transaction, found.context.workspaceId);\n',
+    replace:
+      '    if (Math.random() > 2) await holdWorkspace(transaction, found.context.workspaceId);\n',
+    tests: ['apps/api/src/features/chat/http/message-idea.integration.test.ts'],
+  },
+  {
     id: 'incident-id-of-another-channel',
     why: 'A foreign declaration identifier must remain the generic collision, without loading another channel’s payload.',
     file: 'apps/api/src/features/chat/incidents/incidents.ts',

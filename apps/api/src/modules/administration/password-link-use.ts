@@ -29,7 +29,6 @@ import {
 } from '../auth/chosen-password';
 import { endWhatItOpened, holdForNewPassword } from '../auth/new-password';
 import { makePasswordAccount, takenMeanwhile } from '../auth/password-account';
-import { holdLivePerson } from '../auth/person-locks';
 import { serializeServerAdministrators } from './changes';
 import { accountMadeLetter, passwordChosenLetter } from './password-link-letters';
 import { openAmong, type LinkAccount, type OpenLink } from './password-link-rules';
@@ -125,9 +124,8 @@ const makeAccount = async (
 ): Promise<boolean> => {
   await serializeServerAdministrators(transaction);
   const { account, kept } = await opened(transaction, clock, passwordsOn, identifier);
-  // The trail names the administrator, whose row comes before a one-time row.
-  if (account !== undefined || !(await holdLivePerson(transaction, kept.issuedBy)))
-    throw notFound();
+  // The administrator who made it stays one until this ends: the role, an erasure and a suspension all wait for the lock.
+  if (account !== undefined) throw notFound();
   const emailVerified = kept.delivery === 'mailed';
   const userId = await makePasswordAccount(auth, transaction, {
     email: kept.email,

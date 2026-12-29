@@ -185,6 +185,68 @@ describe('integration: a worker’s visit tells the build something', () => {
     expect(refused).toBeInstanceOf(Error);
   });
 
+  test('many notices at once are written as one batch, held to the rules of one, and announced once after the commit', async () => {
+    const room = await aRoom(cloned.db, ['alice', 'bob', 'carol']);
+    const [alice, bob, carol] = ['alice', 'bob', 'carol'].map(
+      (name) => room.members[name]?.userId ?? '',
+    ) as [string, string, string];
+    const mallory = (await aUserRow(cloned.db, 'mallory')).userId;
+    const announced: WrittenNotice[][] = [];
+    const turn = mintTurn({ workspaceId: room.workspaceId, modules: null });
+    const told = await inWorkspace(
+      seamsOf('wiki', announced),
+      cloned.db,
+      turn,
+      async (_tx, seam) => {
+        const written = await seam.notifyMany([
+          notice(bob),
+          { ...notice(carol), actorId: alice },
+          { ...notice(alice), actorId: alice },
+          notice(mallory),
+        ]);
+        expect(announced).toEqual([]);
+        return written;
+      },
+    );
+    expect(told.map((written) => written.recipientId).sort()).toEqual([bob, carol].sort());
+    expect(await inboxOf(room.workspaceId)).toHaveLength(2);
+    expect(await inboxOf(room.workspaceId)).toContainEqual({
+      user_id: carol,
+      actor_id: alice,
+      module: 'wiki',
+    });
+    expect(announced.map((batch) => batch.length)).toEqual([2]);
+  });
+
+  test('a batch with a kind of another module’s writes none of it, and a workspace that lost the module hears none', async () => {
+    const room = await aRoom(cloned.db, ['alice', 'bob']);
+    const alice = room.members['alice']?.userId ?? '';
+    const bob = room.members['bob']?.userId ?? '';
+    const announced: WrittenNotice[][] = [];
+    const member = mintTurn({ workspaceId: room.workspaceId, modules: null });
+    const refused = await inWorkspace(
+      seamsOf('wiki', announced),
+      cloned.db,
+      member,
+      async (_tx, seam) => await seam.notifyMany([notice(alice), notice(bob, 'other_kind')]),
+    ).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(refused).toBeInstanceOf(Error);
+    const lost = mintTurn({ workspaceId: room.workspaceId, modules: new Set(['shelf']) });
+    expect(
+      await inWorkspace(
+        seamsOf('wiki'),
+        cloned.db,
+        lost,
+        async (_tx, seam) => await seam.notifyMany([notice(alice), notice(bob)]),
+      ),
+    ).toEqual([]);
+    expect(await inboxOf(room.workspaceId)).toEqual([]);
+    expect(announced).toEqual([]);
+  });
+
   test('a kind the module does not declare is refused, whether nobody declares it or another module does, and writes nothing', async () => {
     const room = await aRoom(cloned.db, ['alice', 'bob']);
     const bob = room.members['bob']?.userId ?? '';
@@ -280,6 +342,7 @@ describe('integration: a worker’s visit tells the build something', () => {
       turn,
       async (_tx, seam) => {
         await seam.notify(notice(bob));
+        await seam.notifyMany([notice(bob)]);
         await seam.publishFact(WIKI_INDEXED, { noteId: 'n' });
         throw new Error('the sweep failed after it told them');
       },
@@ -335,6 +398,16 @@ describe('integration: a worker’s visit tells the build something', () => {
       (error: unknown) => error,
     );
     expect(refused).toBeInstanceOf(Error);
+    const many = await inWorkspace(
+      noSeams,
+      cloned.db,
+      turn,
+      async (_tx, seam) => await seam.notifyMany([notice(NOTHING)]),
+    ).then(
+      () => undefined,
+      (error: unknown) => error,
+    );
+    expect(many).toBeInstanceOf(Error);
   });
 });
 

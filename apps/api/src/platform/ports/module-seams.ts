@@ -1,7 +1,7 @@
 /**
  * What a worker's visit and a fact's consumer are handed to tell the rest of the build something (`MODULES.md` §4, D-283 §2, D-286):
- * the module's `notify` and `publishFact`, bound to its transaction, to the workspace the framework is acting for and to the
- * module they speak as. A request has these on `ModuleRouteDependencies`, with a person to act as; here nobody is acting, so the
+ * the module's `notify`, `notifyMany` and `publishFact`, bound to its transaction, to the workspace the framework is acting for
+ * and to the module they speak as. A request has these on `ModuleRouteDependencies`, with a person to act as; here nobody is acting, so the
  * workspace is the `WorkspaceScope` the framework handed out (`workspace-turn.ts`), a notice has no actor unless it names the
  * person whose earlier act it tells of, and a fact published
  * from a delivery says which fact it is a consequence of, which bounds the chain (`FACT_CHAIN_DEPTH_MAX`).
@@ -25,6 +25,11 @@ export interface WorkspaceSeam {
    * earlier act it tells of (`TurnNotice`); `undefined` when nobody is owed it.
    */
   readonly notify: (notice: TurnNotice) => Promise<WrittenNotice | undefined>;
+  /**
+   * `notify` for many notices at once, with every rule of `notify` for each, in the same few statements however many there are
+   * (`notifyManyIn`): one for each person and subject, and the answer is what was written.
+   */
+  readonly notifyMany: (notices: readonly TurnNotice[]) => Promise<readonly WrittenNotice[]>;
   /** A fact of the module's own (`publishes`), written in this transaction; refused as any publish is, and past the chain's depth. */
   readonly publishFact: <Fact extends FactDeclaration>(
     fact: Fact,
@@ -61,6 +66,11 @@ export const moduleSeams = (
           if (told !== undefined) written.push(told);
           return told;
         },
+        notifyMany: async (notices): Promise<readonly WrittenNotice[]> => {
+          const told = await sink.notifyManyIn(transaction, turn, notices);
+          written.push(...told);
+          return told;
+        },
         publishFact: async (fact, payload): Promise<void> => {
           await publishFact(
             transaction,
@@ -80,11 +90,11 @@ export const moduleSeams = (
 });
 
 const refuse = (): never => {
-  throw new Error('this process has no seams: notify and publishFact are not wired');
+  throw new Error('this process has no seams: notify, notifyMany and publishFact are not wired');
 };
 
 /** The seam of a delivery or a visit in a process with none wired (a test of one module's pieces): every call is refused, loudly. */
-export const noSeam: WorkspaceSeam = { notify: refuse, publishFact: refuse };
+export const noSeam: WorkspaceSeam = { notify: refuse, notifyMany: refuse, publishFact: refuse };
 
 export const noSeams: ModuleSeams = {
   announce: () => Promise.resolve(),

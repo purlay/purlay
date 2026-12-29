@@ -17,7 +17,7 @@
  *   },
  *
  * and the loop tells the build something through `inWorkspace(workspace, async (transaction, seam) => { ... })`: `seam.notify`
- * (a kind this module declares under `notifications`; no actor) and `seam.publishFact` (a type it lists under `publishes`) are written in
+ * (`seam.notifyMany` for many at once; a kind this module declares under `notifications`; no actor) and `seam.publishFact` (a type it lists under `publishes`) are written in
  * that transaction as this module, and the notice is announced after the commit. A fact consumer is handed the same `seam` as its
  * fourth argument.
  */

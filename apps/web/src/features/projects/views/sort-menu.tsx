@@ -130,8 +130,9 @@ const SortChoices = ({
       {fields.length === 0 ? null : (
         <>
           <WorkMenuSeparator />
-          <WorkMenuLabel>{t('projects.fieldViews.heading')}</WorkMenuLabel>
-          {fields.map((field) => choice(fieldColumnOf(field), glyphOf(field)))}
+          <WorkMenuGroup label={t('projects.fieldViews.heading')}>
+            {fields.map((field) => choice(fieldColumnOf(field), glyphOf(field)))}
+          </WorkMenuGroup>
           {/* Said once: on a desk it stands under the direction. */}
           {desk ? null : <WorkMenuNote>{t('projects.fieldViews.sortEmptyLast')}</WorkMenuNote>}
         </>

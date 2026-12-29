@@ -5,13 +5,17 @@
  */
 import { useMemo, useRef, useState } from 'react';
 import type { SnapshotItem } from '@purlay/types';
+import { isUnconfirmedMutation } from '../../../data/errors';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { holdsAll } from '../conflict';
 import { useWorkToast } from '../parts/work-toast';
+import { useHeldItems } from '../project-store';
 import { isContainer, stageType } from '../project-work';
 import { useBulkChange, type BulkEnd } from './bulk-changes';
 import { moveStep, statusStep } from './bulk-steps';
 import type { CloseStageDialog } from './close-stage-dialog';
 import { inManualOrder } from './manual-order';
+import { leftOutReason, useDescribeRunFailure, useKeyOf, useNotDone } from './many-said';
 import type { ProjectWork, WorkActions } from './project-views';
 import type { StageActions } from './stage-cell';
 import type { ListFolds } from './use-list-folds';
@@ -52,19 +56,98 @@ export interface StageClose {
   readonly dialog: React.ComponentProps<typeof CloseStageDialog> | null;
 }
 
+type Status = ProjectWork['project']['statuses'][number];
+
+/** A stage closed or reopened, as its Undo finds it: `from` the status the person's change gave it, `back` the one before. */
+interface StageSet {
+  readonly stage: SnapshotItem;
+  readonly from: Status;
+  readonly back: Status;
+  /** What became of its open items first, put back once it is open again to take them. */
+  readonly rest: BulkEnd | undefined;
+}
+
+/**
+ * Undo of a stage closed or reopened. One somebody has changed since stays as they put it, and is named; what became of its
+ * items is put back all the same, as far as it can. Where the stage itself is not given back, its items wait: they are named
+ * with why, and Retry asks for the whole again.
+ */
+const useStageUndo = (
+  work: ProjectWork,
+  actions: WorkActions,
+): ((set: StageSet) => Promise<void>) => {
+  const { t } = useI18n();
+  const { show } = useWorkToast();
+  const held = useHeldItems(work.project.id);
+  const keyOf = useKeyOf(work.project);
+  const describe = useDescribeRunFailure();
+  const notDoneWords = useNotDone();
+  const undo = async (set: StageSet): Promise<void> => {
+    const { stage, from, back, rest } = set;
+    const key = keyOf(stage);
+    // Somebody may have changed it since; with no screen on the project, nothing has read that.
+    await held.readAgain('unwatched');
+    const items = held.now();
+    const now =
+      items.length === 0
+        ? { ...stage, statusId: from.id, state: from.category }
+        : items.find((each) => each.id === stage.id);
+    if (now === undefined || ![from, back].some(({ id }) => holdsAll(now, { statusId: id }))) {
+      const reason = t(now === undefined ? 'projects.bulk.gone' : 'projects.bulk.changedSince');
+      if (rest !== undefined && rest.keys.length > 0) await rest.undo([{ key, reason }]);
+      else
+        show({
+          tone: 'error',
+          message: t('projects.bulk.noneUndone'),
+          ...notDoneWords('undo', {
+            refused: [{ key, reason }],
+            left: [],
+            unsure: [],
+            stopped: '',
+          }),
+        });
+      return;
+    }
+    const request = { status: back.id };
+    actions.change(now, { statusId: back.id, state: back.category }, request, (undone, failure) => {
+      // A stage alone is refused beside its heading, whose own button is there to press again.
+      if (rest === undefined || rest.keys.length === 0) return;
+      if (undone === 'accepted') {
+        void rest.undo();
+        return;
+      }
+      const isUnsure = isUnconfirmedMutation(failure);
+      show({
+        tag: rest.tag,
+        tone: 'error',
+        message: t(isUnsure ? 'projects.trash.noneKnown' : 'projects.bulk.noneUndone'),
+        ...notDoneWords('undo', {
+          refused: isUnsure
+            ? []
+            : [{ key, reason: leftOutReason(t, describe, failure, true, request) }],
+          left: rest.keys,
+          unsure: isUnsure ? [key] : [],
+          stopped: t('projects.list.restWaits'),
+        }),
+        actionLabel: t('common.retry'),
+        onAction: () => void undo(set),
+      });
+    });
+  };
+  return undo;
+};
+
 /** What becomes of a stage's open items as it closes, and the stage itself marked done or open. */
 const useStageChanges = ({
   work,
   actions,
-  itemsNow,
 }: {
   readonly work: ProjectWork;
   readonly actions: WorkActions;
-  readonly itemsNow: () => readonly SnapshotItem[];
 }): {
-  readonly doneStatus: ProjectWork['project']['statuses'][number] | undefined;
-  readonly reopenStatus: ProjectWork['project']['statuses'][number] | undefined;
-  readonly restStatus: ProjectWork['project']['statuses'][number] | undefined;
+  readonly doneStatus: Status | undefined;
+  readonly reopenStatus: Status | undefined;
+  readonly restStatus: Status | undefined;
   readonly openUnderStage: (stage: SnapshotItem) => SnapshotItem[];
   readonly setStage: (stage: SnapshotItem, to: 'done' | 'open') => void;
   readonly markRestAndClose: (stage: SnapshotItem) => Promise<void>;
@@ -73,6 +156,7 @@ const useStageChanges = ({
   const { t } = useI18n();
   const { show } = useWorkToast();
   const bulk = useBulkChange(work, actions);
+  const undo = useStageUndo(work, actions);
   const doneStatus = work.project.statuses.find((status) => status.category === 'done');
   // A stage reopened starts again at the first open status, as a new item does.
   const reopenStatus = work.project.statuses.find((status) => status.category === 'open');
@@ -107,17 +191,7 @@ const useStageChanges = ({
           : {
               actionLabel: t('projects.board.undo'),
               onAction: (): void => {
-                const now = itemsNow().find((each) => each.id === stage.id);
-                actions.change(
-                  now ?? { ...stage, statusId: status.id, state: to },
-                  { statusId: back.id, state: back.category },
-                  { status: back.id },
-                  (undone) => {
-                    // Open again, it takes back what it can: one somebody changed since stays as they put it, and is named.
-                    if (undone === 'accepted' && rest !== undefined && rest.words !== null)
-                      void rest.undo();
-                  },
-                );
+                void undo({ stage, from: status, back, rest });
               },
             }),
       });
@@ -167,7 +241,6 @@ const useStageChanges = ({
 export const useStageClose = ({
   work,
   actions,
-  itemsNow,
   list: { tree, toggle },
   open,
   measure,
@@ -175,7 +248,6 @@ export const useStageClose = ({
 }: {
   readonly work: ProjectWork;
   readonly actions: WorkActions;
-  readonly itemsNow: () => readonly SnapshotItem[];
   readonly list: ListLines;
   readonly open: ListFolds['open'];
   readonly measure: () => void;
@@ -190,7 +262,7 @@ export const useStageClose = ({
     setStage,
     markRestAndClose,
     moveRestAndClose,
-  } = useStageChanges({ work, actions, itemsNow });
+  } = useStageChanges({ work, actions });
   const [closing, setClosing] = useState<{
     readonly stage: SnapshotItem;
     readonly open: number;

@@ -9,6 +9,7 @@ import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
 import {
+  DOING,
   DONE,
   OTHER_PROJECT_ID,
   PROJECT_ID,
@@ -17,6 +18,7 @@ import {
   id,
   item,
   leave,
+  must,
   open,
   settle,
   stageOf,
@@ -390,14 +392,112 @@ describe('a stage closed with its rest moved to the next', () => {
     await leave(world);
   });
 
-  test('Undo that the server refuses to open the stage for moves nothing back', async () => {
+  test('Undo that the server refuses to open the stage for moves nothing back, names what is left, and is there to try again', async () => {
     let shut = false;
-    const world = await open({ items: FIVE, refuse: (itemId) => shut && itemId === PLAN });
+    const world = await open({
+      items: FIVE,
+      refuse: (itemId) => shut && itemId === PLAN && new ApiError(403, 'FORBIDDEN', 'No.'),
+    });
+    const before = drawn(world);
     await moveRestAndClose(world);
     shut = true;
     const sentBefore = world.updated.length;
     await undo(world);
     expect(world.updated.slice(sentBefore).map((each) => each.itemId)).toEqual([PLAN]);
+    const said = world.view.getByText(/^Not put back: IZM-1 /).textContent;
+    expect(said).toBe(
+      'Not put back: IZM-1 (only the project’s lead or an admin may). Remaining: IZM-20, IZM-21, IZM-23, and 1 more. They can go back once what they were under is open again.',
+    );
+    shut = false;
+    await person().click(world.view.getByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(world.view.getByText('Put back 4 items')).toBeDefined();
+    expect(drawn(world)).toEqual(before);
+    await leave(world);
+  });
+
+  test('Undo whose opening of the stage gets no answer says that nobody knows of it, and is there to try again', async () => {
+    let lost = false;
+    const world = await open({
+      items: FIVE,
+      refuse: () => lost && new ApiError(0, 'NETWORK', 'No answer.'),
+    });
+    await moveRestAndClose(world);
+    lost = true;
+    await undo(world);
+    expect(
+      world.view.getByText(/^No answer came for IZM-1, which may have been put back\. Remaining: /),
+    ).toBeDefined();
+    lost = false;
+    await person().click(world.view.getByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(drawn(world).slice(0, 7)).toEqual(PLAN_AS_IT_STOOD);
+    await leave(world);
+  });
+});
+
+describe('Undo of a stage somebody has changed since', () => {
+  /** The stage opened again by somebody else, as in progress. */
+  const openedElsewhere = (world: World): Promise<void> =>
+    world.elsewhere((items) =>
+      items.map((each) =>
+        each.id === PLAN
+          ? {
+              ...each,
+              statusId: DOING,
+              state: 'open' as const,
+              updatedAt: '2026-12-01T08:00:00.000Z',
+            }
+          : each,
+      ),
+    );
+
+  test('leaves the stage as they put it, says so, and puts back the items it can', async () => {
+    const world = await open({ items: FIVE });
+    await moveRestAndClose(world);
+    await openedElsewhere(world);
+    const sentBefore = world.updated.length;
+    await undo(world);
+    expect(world.updated.slice(sentBefore).map((each) => each.itemId)).toEqual([
+      id(20),
+      id(21),
+      id(23),
+      id(24),
+    ]);
+    const said = must(world.view.getByText('Put back 4 items').closest('div'));
+    expect(said.textContent).toContain('Not put back: IZM-1 (somebody changed it meanwhile)');
+    expect(drawn(world).slice(0, 7)).toEqual(PLAN_AS_IT_STOOD);
+    await leave(world);
+  });
+
+  test('leaves it and says so where the stage alone was closed', async () => {
+    const world = await open({
+      items: FIVE.filter((each) => each.parentId !== PLAN || each.state === 'done'),
+    });
+    await person().click(
+      within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
+    );
+    await person().click(
+      within(await world.view.findByRole('dialog')).getByRole('button', { name: 'Close stage' }),
+    );
+    await settle();
+    await openedElsewhere(world);
+    await undo(world);
+    expect(statusesOf(world, PLAN)).toEqual([DONE]);
+    expect(world.view.getByText('Nothing was put back')).toBeDefined();
+    expect(
+      world.view.getByText('Not put back: IZM-1 (somebody changed it meanwhile)'),
+    ).toBeDefined();
+    await leave(world);
+  });
+
+  test('says of a stage deleted since that it is no longer there', async () => {
+    const world = await open({ items: FIVE });
+    await moveRestAndClose(world);
+    await world.elsewhere((items) => items.filter((each) => each.id !== PLAN));
+    await undo(world);
+    expect(statusesOf(world, PLAN)).toEqual([DONE]);
+    expect(world.view.getByText(/^Not put back: IZM-1 \(it is no longer there\)/)).toBeDefined();
     await leave(world);
   });
 });

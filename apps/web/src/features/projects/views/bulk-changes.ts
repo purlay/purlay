@@ -44,10 +44,15 @@ export interface BulkEnd {
   readonly tag: string;
   /** What was kept, in words; null where nothing was. */
   readonly words: string | null;
+  /** The keys of the items kept. */
+  readonly keys: readonly string[];
   /** Says it on its own after all, with its Undo: what was to come next did not. */
   readonly say: () => void;
-  /** Puts back what was kept, and says how many came back: the caller's own change is undone in the same press. */
-  readonly undo: () => Promise<void>;
+  /**
+   * Puts back what was kept, and says how many came back: the caller's own change is undone in the same press. What of that
+   * stays as it is (`stays`) is named with what could not be put back.
+   */
+  readonly undo: (stays?: readonly LeftOut[]) => Promise<void>;
 }
 
 /** An item a run sends, with what it is to become. */
@@ -166,7 +171,7 @@ const useUndo = (
 ): ((
   kept: readonly Kept[],
   tag: string,
-  options?: { readonly sayAll?: boolean },
+  options?: { readonly sayAll?: boolean; readonly stays?: readonly LeftOut[] },
 ) => Promise<void>) => {
   const { t } = useI18n();
   const { show, dismiss } = useWorkToast();
@@ -211,13 +216,13 @@ const useUndo = (
     return { asked, notAsked };
   };
 
-  return async (kept, tag, { sayAll = false } = {}) => {
+  return async (kept, tag, { sayAll = false, stays = [] } = {}) => {
     const here = whilePersonHere();
     // Somebody may have changed one since; with no screen on the project, nothing has read that.
     await held.readAgain('unwatched');
     const { end, quiet } = await run(
       async (onProgress) => {
-        const notBack: LeftOut[] = [];
+        const notBack: LeftOut[] = [...stays];
         const refused: Refused[] = [];
         let back = 0;
         let waiting = kept;
@@ -399,10 +404,11 @@ export const useBulkChange = (
       notChanged,
       tag,
       words,
+      keys: kept.map(({ item }) => keyOf(item)),
       say: (): void => {
         say();
       },
-      undo: () => undo(kept, tag, { sayAll: true }),
+      undo: (stays) => undo(kept, tag, { sayAll: true, ...(stays && { stays }) }),
     };
   };
 };

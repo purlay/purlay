@@ -154,7 +154,6 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const stages = useStageClose({
     work,
     actions,
-    itemsNow,
     list,
     open,
     measure,

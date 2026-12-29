@@ -316,6 +316,38 @@ test.describe('what is being made in a project', () => {
     expect(data.filter((each) => each.name === name)).toHaveLength(1);
   });
 
+  test('a field left by a press outside is there again, and the next key adds to its name', async ({
+    newcomer,
+  }) => {
+    const viewer = await newcomer('begun-field');
+    const made = await makeProject(viewer.api, await workspaceFor(viewer), uniqueName('Şube'));
+    const page = await viewer.page();
+    test.skip(isNarrow(page), 'a field is made from the List’s head, a desk’s');
+    await page.goto(made.path);
+    await shellReady(page);
+    const dialog = page.getByRole('dialog', { name: 'New field' });
+    const open = async (): Promise<Locator> => {
+      await page.getByRole('button', { name: 'Add field' }).first().click();
+      await page.getByRole('menuitem', { name: /^Text/ }).click();
+      await expect(dialog).toBeVisible();
+      // The menu's exit ends with the focus on its button, and the dialog takes it back.
+      await expect(page.locator('[role="menu"]')).toHaveCount(0);
+      return dialog.getByRole('textbox', { name: 'Name', exact: true });
+    };
+    await expect(await open()).toBeFocused();
+    await page.keyboard.type('Bölge');
+    await page.mouse.click(4, 4);
+    await expect(dialog).toHaveCount(0);
+    const again = await open();
+    await expect(again).toHaveValue('Bölge');
+    await expect(back(dialog)).toBeVisible();
+    await expect(again).toBeFocused();
+    await page.keyboard.type('!');
+    await expect(again).toHaveValue('Bölge!');
+    await dialog.getByRole('button', { name: 'Cancel' }).click();
+    await expect(await open()).toHaveValue('');
+  });
+
   test('a view left by Escape is there again with its name, seen by the person alone', async ({
     newcomer,
   }) => {

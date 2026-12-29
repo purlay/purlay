@@ -5,7 +5,8 @@
  *
  * - **What is sent is what is counted**: the body with its `<@id>` tokens, trimmed, in characters (code points), as the
  *   contract counts it; a comment of only spaces or only invisible characters is said as it is typed.
- * - **Enter sends, Shift and Enter break the line**; the composer is disabled while it sends, so a double press is one comment.
+ * - **Enter sends, Shift and Enter break the line**; while it sends the composer takes no writing and its Comment no
+ *   press, both keeping the focus, so a double press is one comment.
  * - **A sent comment rises into its place** (`ui/arrival.ts`); the first page, and every page after it, does not.
  */
 import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -314,7 +315,7 @@ const Composer = ({
         id={id}
         rows={2}
         value={text}
-        disabled={busy}
+        readOnly={busy}
         placeholder={t('projects.comments.placeholder')}
         role="combobox"
         aria-expanded={listing}
@@ -439,8 +440,9 @@ const Composer = ({
       <div className="mt-1 flex items-center gap-2 text-fine-loose text-ink-tertiary">
         <button
           type="button"
-          disabled={busy}
+          aria-disabled={busy || undefined}
           onClick={() => {
+            if (busy) return;
             const at = field.current?.selectionStart ?? text.length;
             const before = text.slice(0, at);
             const insert = before === '' || /\s$/u.test(before) ? '@' : ' @';
@@ -456,6 +458,7 @@ const Composer = ({
           className={cn(
             BAND_PRESS,
             'inline-flex items-center gap-1 rounded-sm after:-inset-x-0-5 hover:text-ink max-phone:h-10',
+            'aria-disabled:cursor-not-allowed aria-disabled:text-disabled-ink',
           )}
         >
           <WorkGlyph name="mentions" size="sm" />
@@ -473,7 +476,8 @@ const Composer = ({
             height="small"
             press="grown"
             aria-busy={busy || undefined}
-            disabled={busy || problem !== null}
+            disabled={problem !== null}
+            waiting={busy}
           >
             {submitLabel}
           </WorkButton>
@@ -804,7 +808,7 @@ const ItemComments = ({
           height="small"
           press="grown"
           className="mt-2 -ml-2"
-          disabled={pages.isFetchingNextPage}
+          waiting={pages.isFetchingNextPage}
           onClick={() => {
             void pages.fetchNextPage();
           }}

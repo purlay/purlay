@@ -156,7 +156,7 @@ export const IdeasList = ({
       </div>
       {more === null ? null : (
         <div className="flex justify-center border-t-hairline border-table-divider px-4 py-3">
-          <WorkButton tier="ghost" disabled={more.loading} onClick={more.onMore}>
+          <WorkButton tier="ghost" waiting={more.loading} onClick={more.onMore}>
             {t(more.loading ? 'projects.ideas.loadingMore' : 'projects.ideas.more')}
           </WorkButton>
         </div>

@@ -22,7 +22,7 @@ export type PhoneHeight = 'touch';
 // on a fill (`work-on-fill`, buttons v1): the blue ring on the blue fill was 1:1.
 // On a phone every button is a finger's 40 (polish v5.2).
 const FRAME =
-  'chosen-forced press inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap border-hairline text-control disabled:cursor-not-allowed disabled:border-transparent disabled:shadow-none';
+  'chosen-forced press inline-flex shrink-0 items-center justify-center gap-1 whitespace-nowrap border-hairline text-control disabled:cursor-not-allowed disabled:border-transparent disabled:shadow-none data-waiting:cursor-not-allowed data-waiting:border-transparent data-waiting:shadow-none';
 const BASE = cn(FRAME, 'max-phone:h-10');
 /** On a phone a finger's 44 instead (the bar for chosen rows, as a sheet): one height class, never two for the order to settle. */
 const BASE_TOUCH = cn(FRAME, 'max-phone:h-touch');
@@ -57,7 +57,8 @@ export const BAND_PRESS =
   'relative after:absolute after:top-1/2 after:h-control after:-translate-y-1/2 max-phone:after:h-touch';
 
 /** A disabled primary is grey like every other disabled tier (owner, 2026-12-05, which reverses the G0a audit's B7a half tone). */
-const DISABLED_FILL = 'disabled:bg-disabled-bg disabled:text-disabled-ink';
+const DISABLED_FILL =
+  'disabled:bg-disabled-bg disabled:text-disabled-ink data-waiting:bg-disabled-bg data-waiting:text-disabled-ink';
 
 /**
  * Option A, the calm fill (buttons v1, chosen 2026-12-04): a deeper blue than the accent, the words at 500 like every tier, a
@@ -83,24 +84,27 @@ const OPEN_LOOK = 'aria-expanded:bg-button-press aria-expanded:text-ink';
 const TIER: Readonly<Record<Tier, string>> = {
   primary: cn(
     PRIMARY_FILL,
-    'not-disabled:not-focus-visible:hover:bg-primary-hover not-disabled:not-focus-visible:active:bg-primary-press',
+    'not-disabled:not-data-waiting:not-focus-visible:hover:bg-primary-hover not-disabled:not-data-waiting:not-focus-visible:active:bg-primary-press',
   ),
   // Its hover is its own, lighter fill in light; the ghost's stays `button-hover` (D-435).
   secondary: cn(
-    'border-button-edge bg-table-surface text-ink shadow-control hover:border-button-edge-hover hover:bg-button-secondary-hover active:border-button-edge-hover active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
+    'border-button-edge bg-table-surface text-ink shadow-control hover:border-button-edge-hover hover:bg-button-secondary-hover active:border-button-edge-hover active:bg-button-press',
+    DISABLED_FILL,
     OPEN_LOOK,
     'aria-expanded:border-button-edge-hover',
   ),
   // A ghost has no edge at rest; open, it takes a secondary's, so it reads apart from a disabled one by more than its ink.
   ghost: cn(
-    'border-transparent text-ink-secondary hover:bg-button-hover hover:text-ink active:bg-button-press disabled:bg-disabled-bg disabled:text-disabled-ink',
+    'border-transparent text-ink-secondary hover:bg-button-hover hover:text-ink active:bg-button-press',
+    DISABLED_FILL,
     OPEN_LOOK,
     'aria-expanded:border-button-edge',
   ),
-  danger:
-    'work-on-fill border-transparent bg-danger-fill font-semibold text-on-accent not-disabled:not-focus-visible:hover:bg-danger-fill-hover disabled:bg-disabled-bg disabled:text-disabled-ink',
-  quiet:
-    'border-transparent text-pill-red-ink hover:bg-pill-red-bg disabled:bg-disabled-bg disabled:text-disabled-ink',
+  danger: cn(
+    'work-on-fill border-transparent bg-danger-fill font-semibold text-on-accent not-disabled:not-data-waiting:not-focus-visible:hover:bg-danger-fill-hover',
+    DISABLED_FILL,
+  ),
+  quiet: cn('border-transparent text-pill-red-ink hover:bg-pill-red-bg', DISABLED_FILL),
 };
 
 const HEIGHT: Readonly<Record<ButtonHeight, string>> = {
@@ -117,8 +121,9 @@ const PRIMARY_AT_CONTROL = 'h-control rounded-md px-3-5';
 
 /** A glyph's colour per tier: muted beside a secondary's words, the words' own colour elsewhere. */
 const GLYPH_TONE: Readonly<Record<Tier, string>> = {
-  primary: 'group-disabled:text-disabled-ink',
-  secondary: 'text-ink-secondary group-disabled:text-disabled-ink',
+  primary: 'group-disabled:text-disabled-ink group-data-waiting:text-disabled-ink',
+  secondary:
+    'text-ink-secondary group-disabled:text-disabled-ink group-data-waiting:text-disabled-ink',
   ghost: '',
   danger: '',
   quiet: '',
@@ -190,6 +195,11 @@ export interface WorkButtonProps extends Omit<
   readonly phone?: PhoneHeight;
   /** Its press area grown past its drawn edge to the target (32 at a desk, 44 on a phone), where its neighbours leave room. */
   readonly press?: PressArea;
+  /**
+   * Unavailable while a read or a request is out, as `ui/button`'s: it looks as a disabled one does, but is `aria-disabled` and
+   * refuses the press, never `disabled`, which would drop the keyboard's focus (D-380, D-434). It outranks `disabled`.
+   */
+  readonly waiting?: boolean;
   readonly glyph?: WorkGlyphName;
   readonly children: React.ReactNode;
 }
@@ -201,9 +211,12 @@ export const WorkButton = forwardRef<HTMLButtonElement, WorkButtonProps>(
       height,
       phone,
       press,
+      waiting = false,
       glyph,
       type = 'button',
+      disabled,
       className,
+      onClick,
       children,
       ...rest
     },
@@ -213,6 +226,14 @@ export const WorkButton = forwardRef<HTMLButtonElement, WorkButtonProps>(
       {...rest}
       ref={ref}
       type={type}
+      disabled={!waiting && disabled}
+      aria-disabled={waiting || rest['aria-disabled']}
+      data-waiting={waiting ? '' : undefined}
+      onClick={(event) => {
+        // Refused as a disabled button would: no handler, and no form sent by it or by Enter in a field.
+        if (waiting) event.preventDefault();
+        else onClick?.(event);
+      }}
       className={cn(
         'group',
         workButtonClasses(tier, height, undefined, phone),

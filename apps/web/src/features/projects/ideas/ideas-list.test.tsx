@@ -244,9 +244,10 @@ describe('Show more', () => {
     expect(view.getByRole('heading', { name: /^New/ }).textContent).toBe('New');
     await person().click(view.getByRole('button', { name: 'Show more ideas' }));
     await settle();
-    expect(view.getByRole('button', { name: 'Loading more ideas' }).hasAttribute('disabled')).toBe(
-      true,
-    );
+    // Unavailable, and still where the focus was (D-380).
+    expect(
+      view.getByRole('button', { name: 'Loading more ideas' }).getAttribute('aria-disabled'),
+    ).toBe('true');
     await act(async () => {
       release({ data: [second], nextCursor: null });
       await Promise.resolve();

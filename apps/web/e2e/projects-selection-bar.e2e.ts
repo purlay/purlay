@@ -7,6 +7,7 @@
  */
 import type { Browser, BrowserContextOptions, Locator, Page } from '@playwright/test';
 import type { ChangeWorkItemsRequest } from '@purlay/types';
+import { expectFocused } from './arrows';
 import { expect, test } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady, snapshotOf } from './projects-world';
 import { isNarrow, uniqueName, type ApiClient, type Tenant } from './support';
@@ -423,6 +424,29 @@ test.describe('what the bar keeps in “⋯” at 900', () => {
     await page.getByRole('button', { name: 'Undo', exact: true }).click();
     await expect.poll(async () => (await made.held()).length).toBe(3);
   });
+
+  for (const view of ['list', 'board'] as const)
+    test(`with every item deleted from the bar, the page takes the focus (${view})`, async ({
+      page,
+      signIn,
+      api,
+      tenant,
+    }) => {
+      const made = await threeItems(api('dogancan'), tenant);
+      await signIn();
+      await page.goto(view === 'list' ? made.path : `${made.path}?view=board`);
+      await projectReady(page, made.name);
+      for (const title of TITLES)
+        if (view === 'list') await chooseRow(page, title);
+        else
+          await page
+            .locator('[data-board-card]')
+            .filter({ hasText: title })
+            .click({ modifiers: ['ControlOrMeta'] });
+      await barOf(page, ENGLISH).getByRole('button', { name: 'Delete', exact: true }).click();
+      await expect.poll(async () => (await made.held()).length).toBe(0);
+      await expectFocused(page, page.getByRole('main'));
+    });
 
   test('a finger has 44 on every button of the bar and every entry of “⋯”', async ({
     browser,

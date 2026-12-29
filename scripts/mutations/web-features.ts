@@ -1735,9 +1735,9 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'password-link-token-in-the-address-while-loading',
     why: 'The token stays in the address until the code of the page has come.',
     file: 'apps/web/src/features/sign-in/link-door.tsx',
-    find: 'return clean ? children(arrived) : null;',
-    replace: 'return clean || !clean ? children(arrived) : null;',
-    tests: ['apps/web/src/features/sign-in/link-door.test.tsx'],
+    find: 'return clean ? <Fragment',
+    replace: 'return clean || !clean ? <Fragment',
+    tests: ['apps/web/src/app/link-routes.test.tsx'],
   },
   {
     id: 'pdf-compat-overwrites-an-existing-native-method',
@@ -3045,8 +3045,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'sign-in-link-left-in-address',
     why: 'a sign-in token stays in the address bar, the history and any screen being shared',
-    file: 'apps/web/src/features/sign-in/email-sign-in-screen.tsx',
-    find: "    if (window.location.hash !== '') ports.replace(href('signInEmail'));\n",
+    file: 'apps/web/src/features/sign-in/link-door.tsx',
+    find: "      if (window.location.hash !== '') ports.replace(page);\n",
     replace: '',
     tests: ['apps/web/src/features/sign-in/email-sign-in.test.tsx'],
   },

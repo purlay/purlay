@@ -7,7 +7,7 @@
 import { useI18n } from '../../i18n/i18n-provider';
 import { PasswordResetAsk } from './password-reset-ask';
 import { PasswordResetChoose } from './password-reset-choose';
-import type { ArrivedLink } from './link-door';
+import { readFragmentToken, type ArrivedLink } from './link-door';
 
 export const PasswordResetScreen = ({
   link,
@@ -15,7 +15,7 @@ export const PasswordResetScreen = ({
   readonly link: ArrivedLink;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const { present, token } = link;
-  if (token !== null) return <PasswordResetChoose key={token} token={token} />;
-  return <PasswordResetAsk {...(present ? { note: t('signIn.reset.missing') } : {})} />;
+  const token = readFragmentToken(link.hash);
+  if (token !== null) return <PasswordResetChoose token={token} />;
+  return <PasswordResetAsk {...(link.hash !== '' ? { note: t('signIn.reset.missing') } : {})} />;
 };

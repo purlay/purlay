@@ -27,7 +27,7 @@ test('the token leaves the address before the code is asked for, and waits for t
       arrive = resolve;
     });
     return {
-      default: ({ link }: { readonly link: ArrivedLink }): React.JSX.Element => <p>{link.token}</p>,
+      default: ({ link }: { readonly link: ArrivedLink }): React.JSX.Element => <p>{link.hash}</p>,
     };
   });
   const view = render(
@@ -45,5 +45,5 @@ test('the token leaves the address before the code is asked for, and waits for t
     arrive();
     await Promise.resolve();
   });
-  expect(await view.findByText(TOKEN)).toBeDefined();
+  expect(await view.findByText(`#${TOKEN}`)).toBeDefined();
 });

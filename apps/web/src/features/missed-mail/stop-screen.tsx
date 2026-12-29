@@ -1,24 +1,19 @@
 /**
  * `/mail/stop#<token>` — the link at the end of a missed-mail letter (D-240). Public, in any browser, signed in
- * or not: the token is the proof, and it stops the letters of the person it was sent to. The token leaves the
- * address bar as the page reads it, as a sign-in link's does, and nothing is spent on load: a mail scanner
+ * or not: the token is the proof, and it stops the letters of the person it was sent to. The token has
+ * left the address by then (`link-door.tsx`), and nothing is spent on load: a mail scanner
  * that opens the page stops nothing, the person presses the button.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApi } from '../../data/api-provider';
 import { isApiError } from '../../data/errors';
 import { useDescribeFailure } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
 import { href } from '../../router/routes';
 import { Button, buttonStyle } from '../../ui/button';
-import { browserInvitationPorts } from '../invitations/pending';
 import { Notice } from '../../ui/notice';
 import { StandaloneCard, StandaloneScreen } from '../shell/standalone';
-
-const FRAGMENT = /^#([0-9a-f]{64})$/;
-
-/** The link's token, or nothing for a fragment that is not one. */
-export const readStopLink = (hash: string): string | null => FRAGMENT.exec(hash)?.[1] ?? null;
+import { readFragmentToken, type ArrivedLink } from '../sign-in/link-door';
 
 /** Every state of the page is a notice — the question, then its answer — in the notice's card (`sign-in/door-card`). */
 const Card = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => (
@@ -31,19 +26,14 @@ type State =
   | { readonly kind: 'asking' | 'stopping' | 'stopped' | 'refused' }
   | { readonly kind: 'failed'; readonly words: string };
 
-export const MailStopScreen = (): React.JSX.Element => {
+export const MailStopScreen = ({ link }: { readonly link: ArrivedLink }): React.JSX.Element => {
   const { t } = useI18n();
   const api = useApi();
   const describe = useDescribeFailure();
-  const [token] = useState(() => readStopLink(window.location.hash));
+  const token = readFragmentToken(link.hash);
   const [state, setState] = useState<State>({ kind: 'asking' });
-  const ports = useMemo(browserInvitationPorts, []);
   const heading = useRef<HTMLDivElement>(null);
 
-  // The secret leaves the address bar, the history and any screen being shared.
-  useEffect(() => {
-    if (window.location.hash !== '') ports.replace(href('mailStop'));
-  }, [ports]);
   // An answer replaces the question: focus goes with it, so a screen reader hears it.
   useEffect(() => {
     if (state.kind !== 'asking' && state.kind !== 'stopping') heading.current?.focus();

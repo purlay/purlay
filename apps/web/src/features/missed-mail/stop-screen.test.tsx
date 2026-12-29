@@ -13,7 +13,6 @@ import { installDom } from '../../testing/dom';
 import { anApi } from '../../testing/fake-api';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
-import { readStopLink } from './stop-screen';
 
 installDom();
 
@@ -43,13 +42,6 @@ afterEach(() => {
 });
 
 describe('a stop link, opened', () => {
-  test('reads a token and nothing else', () => {
-    expect(readStopLink(`#${TOKEN}`)).toBe(TOKEN);
-    for (const hash of ['', '#', `#${TOKEN.slice(1)}`, `#${TOKEN.toUpperCase()}`, `#${TOKEN}x`]) {
-      expect(readStopLink(hash)).toBeNull();
-    }
-  });
-
   test('takes the token out of the address, spends nothing on load, and stops the letters on the button', async () => {
     const stopped: string[] = [];
     const view = await open(`#${TOKEN}`, {

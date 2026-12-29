@@ -3,11 +3,13 @@
  * the address bar, is posted once, and the page says verified or refused — with no claim and no session.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
+import { act } from '@testing-library/react';
 import { installDom } from '../../testing/dom';
 import { renderApp } from '../../testing/render';
 import { SetupFailure } from './client';
 import { aClient, settle } from './testing';
-import { readVerifyLink, VerifyScreen } from './verify-screen';
+import { LinkDoor } from '../sign-in/link-door';
+import { VerifyScreen } from './verify-screen';
 
 installDom();
 
@@ -18,9 +20,14 @@ const open = async (
   verify: (token: string) => Promise<{ readonly verified: true }>,
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   window.history.replaceState(null, '', `/setup/verify${hash}`);
-  const view = await renderApp(<VerifyScreen client={aClient({ verify })} />, {
-    path: '/setup/verify',
-  });
+  const view = await renderApp(
+    <LinkDoor page="/setup/verify">
+      {(link) => <VerifyScreen link={link} client={aClient({ verify })} />}
+    </LinkDoor>,
+    {
+      path: '/setup/verify',
+    },
+  );
   await settle();
   return view;
 };
@@ -30,11 +37,23 @@ afterEach(() => {
 });
 
 describe('the address link', () => {
-  test('reads a token of 64 hex characters, and nothing else', () => {
-    expect(readVerifyLink(`#${TOKEN}`)).toBe(TOKEN);
-    for (const hash of ['', '#', `#${TOKEN}x`, `#${TOKEN.toUpperCase()}`, `#${TOKEN.slice(1)}`]) {
-      expect(readVerifyLink(hash)).toBeNull();
-    }
+  test('a second link pasted into the page is posted too, and its own answer is said', async () => {
+    const posted: string[] = [];
+    const other = 'b2'.repeat(32);
+    const view = await open(`#${TOKEN}`, (token) => {
+      posted.push(token);
+      return token === TOKEN
+        ? Promise.resolve({ verified: true })
+        : Promise.reject(new SetupFailure(404, 'ADMIN_LINK_NOT_FOUND', 'no'));
+    });
+    act(() => {
+      window.location.hash = `#${other}`;
+      window.dispatchEvent(new window.HashChangeEvent('hashchange'));
+    });
+    await settle();
+    expect(posted).toEqual([TOKEN, other]);
+    expect(window.location.hash).toBe('');
+    expect(view.getByRole('heading', { name: 'This link does not open' })).toBeDefined();
   });
 
   test('posts the token once, takes it out of the address, and says it is verified', async () => {

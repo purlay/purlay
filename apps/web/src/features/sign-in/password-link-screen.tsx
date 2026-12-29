@@ -25,7 +25,7 @@ import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { useInstanceInfo } from '../session/admission';
 import { ChoosePasswordForm } from './choose-password-form';
 import { DoorCard, DoorMark, DoorNotice } from './door-card';
-import type { ArrivedLink } from './link-door';
+import { readFragmentToken, type ArrivedLink } from './link-door';
 import { holdAddress } from './reset-handoff';
 import {
   EndsSomebodyElse,
@@ -39,14 +39,11 @@ import { useCardFocus, type LinkCard } from './use-card-focus';
 const gone = (failure: unknown): boolean =>
   isApiError(failure) && failure.code === 'PASSWORD_LINK_NOT_FOUND';
 
-export const PasswordLinkScreen = ({
-  link: { token },
-}: {
-  readonly link: ArrivedLink;
-}): React.JSX.Element => {
+export const PasswordLinkScreen = ({ link }: { readonly link: ArrivedLink }): React.JSX.Element => {
   const { t } = useI18n();
   const { navigate } = useRoute();
-  if (token !== null) return <PasswordLinkCard key={token} token={token} />;
+  const token = readFragmentToken(link.hash);
+  if (token !== null) return <PasswordLinkCard token={token} />;
   return (
     <DoorNotice
       glyph="warning"

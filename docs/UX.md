@@ -2086,8 +2086,8 @@ with its link and what was typed. The last card says so too, and its **Sign in**
 so and stays. A press ends only the session it named: who is signed in is read again at the press, and somebody another tab
 signed in is named and asked about anew.
 
-**A link's token** leaves the address as the route is matched, before the page's own code is asked for (`link-door.tsx`, the
-reset's and an administrator's link), and is held in memory while the route stands: a page loaded again has lost it, and says
+**A link's token** leaves the address as the route is matched, before the page's own code is asked for (`link-door.tsx`: a
+sign-in link, the reset's, an administrator's, the setup's address link and a letter's stop link), and is held in memory while the route stands: a page loaded again has lost it, and says
 that the link is incomplete, or asks for another.
 
 **Motion on these cards.** A card that replaces another on the same screen — the reset's *ask*, *sent*, *choose* and

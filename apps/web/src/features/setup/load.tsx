@@ -5,6 +5,7 @@
 import { lazy, Suspense } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Main } from '../../ui/main';
+import type { ArrivedLink } from '../sign-in/link-door';
 import type * as Chunk from './screens-chunk';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 
@@ -35,8 +36,8 @@ export const LazySetupScreen = (): React.JSX.Element => (
   </Suspense>
 );
 
-export const LazyVerifyScreen = (): React.JSX.Element => (
+export const LazyVerifyScreen = ({ link }: { readonly link: ArrivedLink }): React.JSX.Element => (
   <Suspense fallback={<Waiting />}>
-    <Verify />
+    <Verify link={link} />
   </Suspense>
 );

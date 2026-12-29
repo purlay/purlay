@@ -25,6 +25,7 @@ import { parseDuration } from '../../../ui/motion';
 import { prefersReducedMotion } from '../../../ui/reduced-motion';
 import { useSlidingStrip } from '../../../ui/sliding-strip';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { MenuTrigger } from '../../../ui/menu-trigger';
 import { Tooltip } from '../../../ui/tooltip';
 import { freeze } from '../../shell/nav-motion';
 import { ActionButton, saveLabels } from '../parts/action-button';
@@ -756,13 +757,9 @@ const TabMenu = ({
   readonly children: React.ReactNode;
 }): React.JSX.Element => (
   <RadixMenu.Root open={open} onOpenChange={onOpenChange}>
-    {tip === undefined ? (
-      <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
-    ) : (
-      <Tooltip look="slip" side="bottom" content={tip}>
-        <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
-      </Tooltip>
-    )}
+    <MenuTrigger open={open} onOpenChange={onOpenChange} tip={tip}>
+      {trigger}
+    </MenuTrigger>
     <RadixMenu.Portal>
       <WorkMenuContent
         label={label}

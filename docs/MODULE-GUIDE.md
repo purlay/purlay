@@ -162,7 +162,7 @@ export const acmeWorkers: readonly ModuleWorker[] = [
 ```
 
 The framework pages through the workspaces where the module is effective (its grant, the grants of what it requires, the process's
-`MODULES` and the administrator's stop) and calls `visit` for each: a workspace that lost the grant is not in the next run, and a
+`MODULES` and the administrator's stop) and calls `visit` for each (one of many steps asks `context.stopping()` before each step): a workspace that lost the grant is not in the next run, and a
 module that is stopped does nothing. A scheduled job is the same with `perWorkspaceJob(visit)` in `jobWork` (`visit` answers its counts).
 If your sweep is one statement over your own table, `context.entitled.has('acme_items.workspace_id')` is the same question as SQL to
 put in its `where`; the page and the statement share it. What is exempt is the data's lifecycle: `retention`, purge, erasure and the

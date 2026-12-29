@@ -122,26 +122,39 @@ export const noEntitledWorkspaces: EntitledWorkspaces = {
   turns: () => Promise.resolve([]),
 };
 
-/**
- * Visits each workspace the module may act for, a page at a time; the pages are read as the walk goes, so a grant lost meanwhile
- * is not served. Once `halted` says so, no further workspace is visited. A `visit` that throws ends the walk: whoever must go on
- * catches it in the visit (`perWorkspaceWorker`).
- */
-export const eachEntitled = async (
+/** Visits the workspaces after `start` in id order, up to and with `end`, or to the last where there is none. */
+const eachBetween = async (
   entitled: EntitledWorkspaces,
   visit: (turn: WorkspaceScope) => Promise<void>,
-  halted: () => boolean = () => false,
+  halted: () => boolean,
+  start: string | undefined,
+  end: string | undefined,
 ): Promise<void> => {
-  for (let after: string | undefined; !halted();) {
+  for (let after = start; !halted();) {
     const page = await entitled.turns(after, ENTITLED_PAGE_SIZE);
     for (const turn of page) {
-      if (halted()) return;
+      if (halted() || (end !== undefined && turn.workspaceId > end)) return;
       await visit(mintTurn(turn));
     }
     const last = page.at(-1);
     if (last === undefined || page.length < ENTITLED_PAGE_SIZE) return;
     after = last.workspaceId;
   }
+};
+
+/**
+ * Visits each workspace the module may act for, a page at a time; the pages are read as the walk goes, so a grant lost meanwhile
+ * is not served. It begins after the workspace `from`, where one is given, and goes round to it. Once `halted` says so, no further
+ * workspace is visited. A `visit` that throws ends the walk: whoever must go on catches it in the visit (`perWorkspaceWorker`).
+ */
+export const eachEntitled = async (
+  entitled: EntitledWorkspaces,
+  visit: (turn: WorkspaceScope) => Promise<void>,
+  halted: () => boolean = () => false,
+  from?: string,
+): Promise<void> => {
+  await eachBetween(entitled, visit, halted, from, undefined);
+  if (from !== undefined) await eachBetween(entitled, visit, halted, undefined, from);
 };
 
 const perWorkspaceWork = new WeakSet<object>();

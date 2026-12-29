@@ -605,7 +605,9 @@ In detail:
   closed after the iterations in flight, which their deadlines bound. **In a loop written per workspace a throw is that
   workspace's alone** (`perWorkspaceWorker`, #2788): it is logged with the workspace (`FAILED_VISIT_LINES_MAX` lines a pass, then
   one with the number), counted in the same series, and the walk goes on; only the iteration's deadline and the workers' stop
-  end it early. Idle, a worker costs a timer and the two statements it
+  end it early. **An iteration starts on nothing further once three quarters of its deadline have gone**
+  (`ITERATION_SHARE_OF_DEADLINE`, `stopping`), which is no failure, and the next one goes on after the workspace it ended at and round to
+  it, so more work than one iteration holds is late and no workspace is left out (D-521). Idle, a worker costs a timer and the two statements it
   always did; the scheduler adds an abort controller, one timer cleared at the iteration's end and a slot taken and given back
   per iteration (D-281 has the numbers);
 - *Built* (D-285, §10 step 14k): each search source of `find` runs as its own module, so in its share, under the abort signal of a

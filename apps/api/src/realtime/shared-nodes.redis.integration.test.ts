@@ -38,6 +38,7 @@ import { aUniqueSlug } from '../testing/users';
 import type { Timers } from './hub';
 import { onlinePresence, type OnlinePresence } from './online';
 import { redisPresenceDirectory } from './redis-presence';
+import { PRESENCE_WINDOW_MS } from './presence-telling';
 import { sharedRealtime } from './shared';
 import { testNeeding } from '../testing/needs';
 import { untilOpen } from '../testing/socket-open';
@@ -54,7 +55,7 @@ const WRITES = { perSecond: 0.001, burst: 12 };
 
 /** Presence's grace and renewals, shortened: a person who left is told within a blink. */
 const quick: Timers = {
-  set: (callback, ms) => setTimeout(callback, Math.min(ms, ms >= PRESENCE_GRACE_MS ? 40 : ms)),
+  set: (callback, ms) => setTimeout(callback, Math.min(ms, ms >= PRESENCE_GRACE_MS - PRESENCE_WINDOW_MS ? 40 : ms)),
   clear: (handle) => {
     clearTimeout(handle as ReturnType<typeof setTimeout>);
   },

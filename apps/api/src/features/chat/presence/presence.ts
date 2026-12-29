@@ -25,6 +25,8 @@ import { PRESENCE_CHANGES_MAX, type PresenceChange, type PresenceSnapshot } from
 import type { Clock } from '../../../platform/clock';
 import {
   publication,
+  PUBLISH_CHUNK,
+  type Publish,
   publishAfterCommit,
   userTopic,
   type EventBus,
@@ -108,16 +110,25 @@ export const announcePresence = async (
     ];
   };
   const ts = clock.now().getTime();
-  const listeners = new Set([...audiences.keys(), ...states.keys()]);
-  await publishAfterCommit(log, [
-    [...listeners].flatMap((listenerId) =>
-      inFrames(heardBy(listenerId)).map((told) =>
-        publication('PRESENCE', () =>
-          bus.publish(userTopic(listenerId), { event: 'PRESENCE', data: { changes: told }, ts }),
-        ),
+  const listeners = [...new Set([...audiences.keys(), ...states.keys()])];
+  const framesFor = (listenerId: string): Publish[] =>
+    inFrames(heardBy(listenerId)).map((told) =>
+      publication('PRESENCE', () =>
+        bus.publish(userTopic(listenerId), { event: 'PRESENCE', data: { changes: told }, ts }),
       ),
-    ),
-  ]);
+    );
+  // A few listeners at a time, with a turn of the event loop between: in a large workspace the lists are the square
+  // of its people, and put together in one go they hold everything else the node does.
+  for (let at = 0; at < listeners.length; at += PUBLISH_CHUNK) {
+    if (at > 0) await nextTurn();
+    await publishAfterCommit(log, [listeners.slice(at, at + PUBLISH_CHUNK).flatMap(framesFor)]);
+  }
+};
+
+const nextTurn = async (): Promise<void> => {
+  await new Promise<void>((resolve) => {
+    setImmediate(resolve);
+  });
 };
 
 /** `GET /api/workspaces/:workspaceId/presence` — for a member, the context says so already. */

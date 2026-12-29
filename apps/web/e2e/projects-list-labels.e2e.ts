@@ -35,6 +35,19 @@ const ontoCell = async (page: Page, row: Locator, column: string): Promise<void>
   await expect(cell).toBeFocused();
 };
 
+/** Two frames and a task: what a scroll makes the browser report of the pointer has been reported by then. */
+const framesPass = async (page: Page): Promise<void> => {
+  await page.evaluate(async () => {
+    await new Promise<void>((resolve) => {
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          setTimeout(resolve, 0);
+        });
+      });
+    });
+  });
+};
+
 /** A group's heading row, by the title its pill says. */
 const groupRow = (page: Page, title: string): Locator =>
   page.getByRole('main').locator('[data-group-row]', {
@@ -99,6 +112,7 @@ test.describe('an item’s labels in the List (D-439)', () => {
 
   test('the keys keep the row they walked to under a pointer that rests on the list (#2480)', async ({
     page,
+    browserName,
     signIn,
     api,
     tenant,
@@ -133,7 +147,11 @@ test.describe('an item’s labels in the List (D-439)', () => {
       const [at, heard] = [await scrolled(), await heardSoFar()];
       await field.press('ArrowDown');
       // WebKit says a move for the row that scrolls under the pointer a moment later: that move is what is waited for.
-      if ((await scrolled()) !== at) await expect.poll(heardSoFar).toBeGreaterThan(heard);
+      // Chromium says one for some scrolls and none for others, so there the frames it would come in are waited out.
+      if ((await scrolled()) !== at) {
+        if (browserName === 'webkit') await expect.poll(heardSoFar).toBeGreaterThan(heard);
+        else await framesPass(page);
+      }
       await expect(field).toHaveAttribute(
         'aria-activedescendant',
         (await options.nth(step).getAttribute('id')) ?? '',

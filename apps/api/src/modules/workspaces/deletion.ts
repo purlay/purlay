@@ -24,6 +24,7 @@ import { DAY_MS, type Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import { workspaceNotFound, type DeletionContext } from '../../platform/tenancy';
 import { recordAudit } from '../audit/audit';
+import { holdWorkspacesAlone } from '../auth/person-locks';
 import type { WorkspaceChannels } from './channels-port';
 
 const ownersOnly = (): AppError =>
@@ -109,6 +110,7 @@ export const askToDelete = async (
   confirm: string,
   channels: WorkspaceChannels,
 ): Promise<Asked> => {
+  await holdWorkspacesAlone(executor, [context.workspaceId]);
   const { workspace, deletedAt } = await lockedRow(executor, context);
   if (confirm.normalize('NFC') !== workspace.name.normalize('NFC')) {
     throw new AppError({

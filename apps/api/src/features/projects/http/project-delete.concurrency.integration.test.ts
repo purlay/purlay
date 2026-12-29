@@ -20,7 +20,8 @@ import { AppError } from '../../../platform/errors';
 import { permissionTable } from '../../../platform/module-kit/permissions';
 import type { FactPublisher } from '../../../platform/ports/fact-publisher';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
-import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
+import type { WorkspaceContext } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
@@ -85,7 +86,7 @@ const asOwner = async (
   write: (transaction: Transaction, context: WorkspaceContext) => Promise<unknown>,
 ): Promise<string> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, owner.userId, owner.workspaceId);
+    const context = await memberAtWork(transaction, owner.userId, owner.workspaceId);
     await write(transaction, context);
     return done;
   }).catch((error: unknown) => (error instanceof AppError ? error.body.code : String(error)));
@@ -100,7 +101,7 @@ interface Round {
 /** A project with a stage and an item beside it, and an item in no project: made and committed before the race. */
 const aRound = async (owner: Owner): Promise<Round> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, owner.userId, owner.workspaceId);
+    const context = await memberAtWork(transaction, owner.userId, owner.workspaceId);
     const made = await createProject(transaction, clock, context, {
       templateId: 'simple-list',
       name: 'Silinecek',

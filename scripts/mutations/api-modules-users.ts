@@ -49,8 +49,8 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     id: 'erasure-holds-no-workspace-joined-meanwhile',
     why: 'an account put into another workspace while its erasure waits is erased without that workspace held, and an owner leaving there is answered as a fault',
     file: 'apps/api/src/modules/users/erasure.ts',
-    find: 'if (known.every((workspace) => heldIds.has(workspace.id)))',
-    replace: 'if (heldIds.size >= 0)',
+    find: 'if (known.every((workspace) => heldIds.includes(workspace.id)))',
+    replace: 'if (heldIds.length >= 0)',
     tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
   },
   {

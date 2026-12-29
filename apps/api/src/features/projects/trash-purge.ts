@@ -157,6 +157,14 @@ export const purgeTrashOfAll = async (
       do {
         ended = await atomicallyOn(database)(async (transaction) => {
           await holdWorkspace(transaction, workspaceId);
+          // Its deletion may be what was waited for: from then on `purge:workspaces` has it, or the next run if it is taken back.
+          const standing = await transaction
+            .selectFrom('workspaces')
+            .select('id')
+            .where('id', '=', workspaceId)
+            .where('deleted_at', 'is', null)
+            .executeTakeFirst();
+          if (standing === undefined) return 0;
           return await purgeTrash(transaction, clock, workspaceId);
         });
         deletions += ended;

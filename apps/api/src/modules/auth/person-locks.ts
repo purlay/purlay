@@ -16,12 +16,21 @@
  * takes its session first, by opening its transaction with `atomicallyAs`. A test that finds a row of the trail written
  * otherwise fails, whichever test it is (`packages/db/src/testing/session-order.ts`).
  *
- * What is done in a workspace takes the workspace at 4 before anybody named in it at 5, and before any row of theirs or any
- * row that says them: an item given to them, a channel they are added to, a notice they are told by. It is held for key
- * share, which every such write of the workspace may hold at once, and which an erasure, a removal and the workspace's
- * deletion wait for and are waited for by. `atomicallyIn` takes it with the session, in one statement; what has no session,
- * or learns which workspace it is about on the way, takes it with `holdWorkspace`. Who needs the row for more (a count
- * under it, a change of it) asks for that before anybody named, too.
+ * At 4 a workspace is two things, taken in this order: its **gate** (`packages/db/src/workspace-gate.ts`), then its **row**.
+ *
+ * - What is done in a workspace goes through the gate before anybody named in it at 5, and before any row of theirs or any
+ *   row that says them: an item given to them, a channel they are added to, a notice they are told by. Everybody at work
+ *   holds it at once. `atomicallyIn` takes it after the session and then asks again whether the member and the workspace
+ *   still stand; what has no session, or learns which workspace it is about on the way, takes it with `holdWorkspace`.
+ * - What ends the workspace, or somebody's place in it, has the gate to itself (`holdWorkspacesAlone`) and then the row for
+ *   update, which the count of its owners is made under: an erasure, a removal and a departure, a change of access by the
+ *   directory or an administrator, the workspace's deletion and its purge.
+ * - The gate and not the row alone, because a newcomer is let past whoever waits for a row and not past whoever waits at the
+ *   gate: under steady work the ending never had its turn (D-139). So who comes while one waits there, waits too, and that
+ *   wait is bounded (`ALONE_WITHIN_MS`).
+ *
+ * A write of chat that names nobody (a message, a reaction) does not go through the gate: its foreign keys hold the row.
+ * Projects' every write does, and a test that finds one that did not fails (`packages/db/src/testing/session-order.ts`).
  *
  * The hourly sweep (`sweepEmailSignIns`) takes rows of every kind in no order at all, so it steps over a held one and never
  * waits. The library's own sweep of `verifications` in the middle of a request is off for the same reason.
@@ -29,19 +38,62 @@
  * `ingress/http/erasure-order.integration.test.ts` drives every writer beside an erasure and a password reset, and what
  * names or reaches somebody else beside the end of their account, of their membership and of the workspace.
  */
-import type { Executor, Transaction } from '@purlay/db';
+import { isLockTimeout, sql, workspaceGate, type Executor, type Transaction } from '@purlay/db';
+import { AppError } from '../../platform/errors';
 
-/** Holds the workspace against its deletion and against the end of anybody in it, until the transaction ends. */
+/**
+ * How long whoever ends a place in a workspace, or the workspace, waits for those at work in it, all the workspaces they need
+ * together. Every write that comes after waits behind them, each with a connection of the pool in its hand, so the wait is
+ * kept short enough that one workspace's does not become everybody's; the longest write there is, a change of 500 items,
+ * ends well within it.
+ */
+export const ALONE_WITHIN_MS = 3_000;
+
+const workspaceBusy = (): AppError =>
+  new AppError({
+    code: 'DATABASE_UNAVAILABLE',
+    message: 'A lot is being changed in the workspace right now. Try again shortly.',
+  });
+
+/**
+ * Goes through the workspace's gate with everybody else at work there, until the transaction ends. What was read of the
+ * workspace, or of anybody in it, before this is as old as the wait: it is read again after.
+ */
 export const holdWorkspace = async (
   transaction: Transaction,
   workspaceId: string,
 ): Promise<void> => {
-  await transaction
-    .selectFrom('workspaces')
-    .select('id')
-    .where('id', '=', workspaceId)
-    .forKeyShare()
-    .execute();
+  await workspaceGate(workspaceId, 'with others').execute(transaction);
+};
+
+/**
+ * Has the workspaces' gates to itself until the transaction ends, one after another in the order of their ids: nobody is at
+ * work there, and who comes waits. Refused as busy when those at work do not end within `ALONE_WITHIN_MS`, with nothing
+ * done: a person asks again, and a job's next run does. Never after `holdWorkspace` in one transaction: two that did would
+ * each wait for the other to leave. A limit the connection has already, where it is shorter, stays the limit.
+ */
+export const holdWorkspacesAlone = async (
+  transaction: Transaction,
+  workspaceIds: readonly string[],
+): Promise<void> => {
+  const { rows } = await sql<{ before: string; ms: number }>`
+    select setting as before, extract(epoch from setting::interval)::float8 * 1000 as ms
+    from current_setting('lock_timeout') as setting`.execute(transaction);
+  const before = rows[0] ?? { before: '0', ms: 0 };
+  const within = before.ms === 0 ? ALONE_WITHIN_MS : Math.min(before.ms, ALONE_WITHIN_MS);
+  const waitingUntil = performance.now() + within;
+  try {
+    for (const workspaceId of [...workspaceIds].sort()) {
+      // Never 0, which is no limit at all.
+      const left = Math.max(1, Math.ceil(waitingUntil - performance.now()));
+      await sql`select set_config('lock_timeout', ${String(left)}, true)`.execute(transaction);
+      await workspaceGate(workspaceId, 'alone').execute(transaction);
+    }
+  } catch (error) {
+    throw isLockTimeout(error) ? workspaceBusy() : error;
+  }
+  // The limit is the gates' alone: a wait for a row after them is the pool's to bound, as every other is.
+  await sql`select set_config('lock_timeout', ${before.before}, true)`.execute(transaction);
 };
 
 /** Holds every session of the person until the transaction ends. */

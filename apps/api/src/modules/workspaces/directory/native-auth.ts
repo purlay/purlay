@@ -14,6 +14,7 @@ import type { Clock } from '../../../platform/clock';
 import { type EventBus } from '../../../platform/events';
 import { AppError } from '../../../platform/errors';
 import type { Logger } from '../../../platform/logging';
+import { holdWorkspacesAlone } from '../../auth/person-locks';
 import { noWorkspaceChannels, type WorkspaceChannels } from '../channels-port';
 import type { MemberDepartures } from '../member-departures';
 import { lockWorkspaceProjectionScope, workspaceAccessOutcome } from '../provisioning/scope';
@@ -63,6 +64,22 @@ const forbidden = (): APIError =>
     status: '403',
     detail: 'An exact authorized directory identity is required.',
   });
+/** What a directory is told of a change that failed, in the words of its protocol. */
+const directoryRefusal = (error: unknown): Response => {
+  const status = error instanceof AppError ? error.status : 500;
+  return Response.json(
+    {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],
+      status: String(status),
+      ...(status === 400 ? { scimType: 'invalidValue' } : {}),
+      detail:
+        error instanceof AppError
+          ? error.body.message
+          : 'The directory operation could not be completed.',
+    },
+    { status, headers: { 'content-type': 'application/scim+json' } },
+  );
+};
 const record = (value: unknown): Readonly<Record<string, unknown>> | undefined =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Readonly<Record<string, unknown>>)
@@ -87,10 +104,14 @@ export const workspaceDirectoryNative = (
   const prelock = async (
     tx: Transaction,
     presented: VerifiedDirectoryCredential,
+    request: Request,
   ): Promise<{
     readonly scope: Awaited<ReturnType<typeof lockWorkspaceProjectionScope>>;
     readonly credential: VerifiedDirectoryCredential;
   }> => {
+    // Any change a directory asks for may end a place; a read ends none. Refused as busy, the directory is told so with
+    // nothing changed, and asks again, as it does after any 503.
+    if (request.method !== 'GET') await holdWorkspacesAlone(tx, [presented.directory.workspace_id]);
     const scope = await lockWorkspaceProjectionScope(tx, presented.directory.workspace_id);
     const credential = await tx
       .selectFrom('workspace_directory_credentials')
@@ -342,19 +363,7 @@ export const workspaceDirectoryNative = (
     },
     (error): Response => {
       deps.log?.error('The native directory operation failed.', { err: error });
-      const status = error instanceof AppError ? error.status : 500;
-      return Response.json(
-        {
-          schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],
-          status: String(status),
-          ...(status === 400 ? { scimType: 'invalidValue' } : {}),
-          detail:
-            error instanceof AppError
-              ? error.body.message
-              : 'The directory operation could not be completed.',
-        },
-        { status, headers: { 'content-type': 'application/scim+json' } },
-      );
+      return directoryRefusal(error);
     },
   );
   const project = async (

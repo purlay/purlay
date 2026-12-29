@@ -101,7 +101,7 @@ const actorLock = async (
   deps: WorkspaceDirectoryDependencies,
   actor: WorkspaceDirectoryActor,
 ): Promise<void> => {
-  await lockWorkspaceProvisioningActor(tx, deps, actor, 'administrator');
+  await lockWorkspaceProvisioningActor(tx, deps, actor, 'administrator', { endsAPlace: false });
 };
 export const listWorkspaceDirectories = async (
   deps: WorkspaceDirectoryDependencies,

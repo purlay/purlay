@@ -22,10 +22,11 @@ import {
   WORK_ITEMS_PER_PROJECT_MAX,
   type WorkItem,
 } from '@purlay/types';
+import { holdWorkspace } from '../../../modules/auth/person-locks';
 import { fixedClock } from '../../../platform/clock';
 import { permissionTable } from '../../../platform/module-kit/permissions';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
-import { atomicallyOn } from '../../../platform/transactions';
+import { atomicallyOn, type Atomically } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import {
   inTurn as metOn,
@@ -103,15 +104,13 @@ const theClock = (world: World): Writer =>
 const emptying =
   (world: World): Writer =>
   async () => {
-    const inTransaction = atomicallyOn(cloned.db);
-    const context = await inTransaction(
-      async (transaction) =>
-        await requireWorkspaceMembership(
-          transaction,
-          person(world, 'oz').userId,
-          world.workspaceId,
-        ),
-    );
+    const { userId } = person(world, 'oz');
+    const context = await requireWorkspaceMembership(cloned.db, userId, world.workspaceId);
+    const inTransaction: Atomically = async (batch) =>
+      await atomicallyOn(cloned.db)(async (transaction) => {
+        await holdWorkspace(transaction, world.workspaceId);
+        return await batch(transaction);
+      });
     const { items } = await emptyTrash(inTransaction, nextClock(), context, permissions, {
       projectId: world.project.id,
       through: 'ffffffff-ffff-ffff-ffff-ffffffffffff',

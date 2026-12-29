@@ -16,7 +16,8 @@ import { AppError } from '../../../platform/errors';
 import { permissionTable } from '../../../platform/module-kit/permissions';
 import type { FactPublisher } from '../../../platform/ports/fact-publisher';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
-import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
+import type { WorkspaceContext } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
@@ -66,7 +67,7 @@ const as = async <Answer>(
   work: (transaction: ProjectsTx, context: WorkspaceContext) => Promise<Answer>,
 ): Promise<Answer> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, board.userId, board.workspaceId);
+    const context = await memberAtWork(transaction, board.userId, board.workspaceId);
     return await work(transaction, context);
   });
 

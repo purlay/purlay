@@ -18,7 +18,8 @@ import { composition } from '../../../composition';
 import { createApp } from '../../../ingress/http/app';
 import { fixedClock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
-import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
+import type { WorkspaceContext } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW, testDependencies } from '../../../testing/doubles';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
@@ -88,7 +89,7 @@ const held = async (
   done: string,
 ): Promise<string> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, userId, place.workspaceId);
+    const context = await memberAtWork(transaction, userId, place.workspaceId);
     await write(transaction, context);
     await new Promise((resolve) => setTimeout(resolve, HOLD_MS));
     return done;

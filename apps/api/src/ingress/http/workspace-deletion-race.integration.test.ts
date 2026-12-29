@@ -13,6 +13,7 @@ import {
   cloneIntegrationDatabase,
   sql,
   type ClonedDatabase,
+  type Executor,
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
@@ -24,6 +25,7 @@ import { aRecordingLogger, NOW, testDependencies } from '../../testing/doubles';
 import { aRoom, type Room } from '../../testing/rooms';
 import { aSession } from '../../testing/signed-in';
 import { aMemoryStore } from '../../testing/storage';
+import { holdWorkspace } from '../../modules/auth/person-locks';
 import { askToDelete, takeBackDeletion } from '../../modules/workspaces/deletion';
 import { chatWorkspacePurge } from '../../features/chat/messages/workspace-purge';
 import { purgeWorkspaces } from '../../modules/workspaces/deletion-purge';
@@ -94,11 +96,11 @@ const messagesOf = async (room: Room): Promise<number> =>
       .execute()
   ).length;
 
-const purge = (): ReturnType<typeof purgeWorkspaces> =>
+const purge = (database: Executor = cloned.db): ReturnType<typeof purgeWorkspaces> =>
   withoutRequest(() =>
     purgeWorkspaces(
       {
-        database: cloned.db,
+        database,
         clock: fixedClock(DUE),
         log: aRecordingLogger().log,
         storage: aMemoryStore(),
@@ -178,5 +180,33 @@ describe('integration: a deletion taken back as its grace period ends', () => {
     expect(await answer.json()).toMatchObject({ error: { code: 'WORKSPACE_DELETION_STARTED' } });
     expect(await purge()).toMatchObject({ workspaces: 1, messages: 1 });
     expect(await messagesOf(room)).toBe(0);
+  });
+});
+
+describe('integration: an erasure that finds somebody still at work in the workspace', () => {
+  test('fails and says which, with everything there and the workspace claimed; the next run does it, and the one after nothing', async () => {
+    const room = await aDoomedRoom();
+    const purgedAt = async (): Promise<unknown> =>
+      await cloned.db
+        .selectFrom('workspaces')
+        .select(['purge_started_at', 'purged_at'])
+        .where('id', '=', room.workspaceId)
+        .executeTakeFirstOrThrow();
+    const said = await cloned.db.transaction().execute(async (working) => {
+      await holdWorkspace(working, room.workspaceId);
+      return await cloned.withFreshPool(async (impatient) => {
+        await sql`set lock_timeout = '20ms'`.execute(impatient);
+        return await purge(impatient).then(
+          () => 'purged',
+          (error: unknown) => String(error),
+        );
+      });
+    });
+    expect(said).toContain(`in 1 workspace(s): ${room.workspaceId}`);
+    expect(await purgedAt()).toEqual({ purge_started_at: DUE, purged_at: null });
+    expect(await messagesOf(room)).toBe(1);
+    expect(await purge()).toMatchObject({ workspaces: 1, messages: 1 });
+    expect(await purgedAt()).toEqual({ purge_started_at: DUE, purged_at: DUE });
+    expect(await purge()).toMatchObject({ workspaces: 0 });
   });
 });

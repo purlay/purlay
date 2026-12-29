@@ -13,6 +13,7 @@ export {
   DatabaseUnavailableError,
   isTransaction,
   joinTransaction,
+  openTransaction,
   leasableStandIn,
   leasingExecutor,
   POOL_DEFAULTS,
@@ -29,6 +30,8 @@ export { rowWriter } from './row-writer';
 export { updateRows } from './update-rows';
 export { purgeDeadSessions } from './sessions';
 export { absentTables, columnExists, tableExists } from './table-exists';
+export { isLockTimeout } from './retry';
+export { WORKSPACE_GATE, workspaceGate, type GateHold } from './workspace-gate';
 export { TABLE_LIFECYCLE, type TableLifecycle } from './table-lifecycle';
 export { type ModuleDb, type ModuleSchema, type ModuleTransaction } from './module-db';
 export {

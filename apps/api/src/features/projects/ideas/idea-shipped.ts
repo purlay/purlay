@@ -21,6 +21,7 @@ import {
   messageId as newId,
   type PROJECTS_ITEM_STATUS_CHANGED,
 } from '@purlay/types';
+import { holdWorkspace } from '../../../modules/auth/person-locks';
 import type { FactHandler } from '../../../platform/fact-consumers';
 import { liveItems } from '../live-items';
 import type { ProjectsTx } from '../schema';
@@ -113,6 +114,7 @@ export const shipIdeas: FactHandler<typeof PROJECTS_ITEM_STATUS_CHANGED> = async
   const { workspaceId, payload, deliveredAt } = fact;
   // Only a finish ships anything; a reopen takes the stage back by itself.
   if (payload.toState !== 'done') return 'skipped';
+  await holdWorkspace(transaction, workspaceId);
   const reached = await ideasReachedBy(transaction, workspaceId, payload.itemId);
   if (reached.length === 0) return 'skipped';
   // Held in the order of their ids, as every writer of two ideas takes them (`lock-order.ts`), and read after the hold.

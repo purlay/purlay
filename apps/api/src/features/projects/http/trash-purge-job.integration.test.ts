@@ -16,6 +16,8 @@ import {
 } from '@purlay/db';
 import { TRASH_KEPT_DAYS } from '@purlay/types';
 import { composition, compositionFor } from '../../../composition';
+import { holdWorkspacesAlone } from '../../../modules/auth/person-locks';
+import { somebodyWaits } from '../../../testing/at-work';
 import { aMovableClock, aRecordingLogger, NOW } from '../../../testing/doubles';
 import { aGrant } from '../../../testing/facts';
 import { aMemoryStore } from '../../../testing/storage';
@@ -192,6 +194,47 @@ describe('integration: what has been in the trash for thirty days is deleted for
         expect(said).toContain(`in 1 workspace(s): ${broken.workspaceId}`);
         expect(await titlesIn(broken)).toEqual(['Eski']);
         expect(await titlesIn(sound)).toEqual([]);
+      } finally {
+        await cloned.drop();
+      }
+    },
+    CLONE_HOOK_MS,
+  );
+
+  test(
+    'while somebody’s place in the workspace is being ended it waits its turn, and what it did not get to is the next run’s; one whose workspace was deleted meanwhile is left to its own purge',
+    async () => {
+      const cloned = await cloneIntegrationDatabase();
+      try {
+        const [busy, ended] = [await aWorld(cloned.db), await aWorld(cloned.db)];
+        for (const world of [busy, ended]) await deleted(world, await anItem(world, 'Eski'));
+        const due = TRASH_KEPT_DAYS * DAY_MS + A_MINUTE;
+        const said = await cloned.db.transaction().execute(async (ending) => {
+          await holdWorkspacesAlone(ending, [busy.workspaceId]);
+          return await cloned.withFreshPool(async (impatient) => {
+            await sql`set lock_timeout = '20ms'`.execute(impatient);
+            return await runOnce(impatient, due).then(() => 'purged', String);
+          });
+        });
+        expect(said).toContain(`in 1 workspace(s): ${busy.workspaceId}`);
+        expect(await titlesIn(busy)).toEqual(['Eski']);
+        expect(await titlesIn(ended)).toEqual([]);
+
+        await deleted(ended, await anItem(ended, 'Sonradan'));
+        let running: Promise<unknown> = Promise.resolve();
+        await cloned.db.transaction().execute(async (ending) => {
+          await holdWorkspacesAlone(ending, [busy.workspaceId, ended.workspaceId]);
+          running = runOnce(cloned.db, due);
+          await somebodyWaits(cloned.db);
+          await ending
+            .updateTable('workspaces')
+            .set({ deleted_at: NOW })
+            .where('id', '=', ended.workspaceId)
+            .execute();
+        });
+        expect(await running).toEqual({ deletions: 1 });
+        expect(await titlesIn(busy)).toEqual([]);
+        expect(await titlesIn(ended)).toEqual(['Sonradan']);
       } finally {
         await cloned.drop();
       }

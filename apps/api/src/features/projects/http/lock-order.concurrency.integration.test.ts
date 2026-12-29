@@ -34,7 +34,9 @@ import { permissionTable } from '../../../platform/module-kit/permissions';
 import type { ModulePorts } from '../../../platform/ports/module-ports';
 import type { WorkspaceSeam } from '../../../platform/ports/module-seams';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
-import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { holdWorkspace, holdWorkspacesAlone } from '../../../modules/auth/person-locks';
+import type { WorkspaceContext } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NO_LOG } from '../../../platform/events';
 import { NOW } from '../../../testing/doubles';
@@ -115,11 +117,7 @@ interface Round {
  */
 const aRound = async (people: People, childFirst: boolean): Promise<Round> => {
   const round = await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(
-      transaction,
-      people.ownerId,
-      people.workspaceId,
-    );
+    const context = await memberAtWork(transaction, people.ownerId, people.workspaceId);
     const made = await createProject(transaction, clock, context, {
       templateId: 'simple-list',
       name: 'Silinecek',
@@ -171,17 +169,10 @@ const settled = async (
 const asOwner = async (
   people: People,
   done: string,
-  write: (
-    transaction: Transaction,
-    context: Awaited<ReturnType<typeof requireWorkspaceMembership>>,
-  ) => Promise<unknown>,
+  write: (transaction: Transaction, context: WorkspaceContext) => Promise<unknown>,
 ): Promise<string> =>
   await settled(done, async (transaction) => {
-    const context = await requireWorkspaceMembership(
-      transaction,
-      people.ownerId,
-      people.workspaceId,
-    );
+    const context = await memberAtWork(transaction, people.ownerId, people.workspaceId);
     await write(transaction, context);
   });
 
@@ -235,7 +226,7 @@ const queueBehind = async (
   second: () => Promise<string>,
   third?: () => Promise<string>,
 ): Promise<Met> => {
-  const met = await atomicallyOn(cloned.db)(async (transaction) => {
+  const met = await cloned.db.transaction().execute(async (transaction) => {
     await transaction
       .selectFrom(rows.table)
       .select('id')
@@ -302,6 +293,8 @@ const memberLeftSweep: Writer = async (people) =>
 
 const erasureHook: Writer = async (people) =>
   await settled('erased', async (transaction) => {
+    // As one of those at work: an erasure has the gate alone, and would meet none of the others to try the items' order on.
+    await holdWorkspace(transaction, people.workspaceId);
     await erase(transaction, people.leaverId);
   });
 
@@ -514,11 +507,7 @@ interface Branch {
 /** A project led by the owner: a stage holding a task holding a done sub-task, and a second stage. */
 const aBranch = async (people: People): Promise<Branch> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(
-      transaction,
-      people.ownerId,
-      people.workspaceId,
-    );
+    const context = await memberAtWork(transaction, people.ownerId, people.workspaceId);
     const made = await createProject(transaction, clock, context, {
       templateId: 'simple-list',
       name: 'Üç düzey',
@@ -864,13 +853,8 @@ describe('integration: what is done with nobody signed in takes the workspace be
       if (writer === trashPurge) await trashed(people, round);
       const theirs = sql`
         select id from work_items where assignee_id = ${people.leaverId} for update nowait`;
-      const running = await atomicallyOn(cloned.db)(async (transaction) => {
-        await transaction
-          .selectFrom('workspaces')
-          .select('id')
-          .where('id', '=', people.workspaceId)
-          .forUpdate()
-          .execute();
+      const running = await cloned.db.transaction().execute(async (transaction) => {
+        await holdWorkspacesAlone(transaction, [people.workspaceId]);
         const waiting = writer(people, round);
         expect(await comesToWait(1, waiting)).toBe(true);
         // Refused at once were one of them held: an erasure would wait here for what waits for it.
@@ -917,17 +901,10 @@ const someSiblings = async (people: People): Promise<Siblings> => {
 /** A write as the owner whose answer is kept: the setting up of a round, which must not fail. */
 const asOwnerAnswer = async <Answer>(
   people: People,
-  write: (
-    transaction: Transaction,
-    context: Awaited<ReturnType<typeof requireWorkspaceMembership>>,
-  ) => Promise<Answer>,
+  write: (transaction: Transaction, context: WorkspaceContext) => Promise<Answer>,
 ): Promise<Answer> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(
-      transaction,
-      people.ownerId,
-      people.workspaceId,
-    );
+    const context = await memberAtWork(transaction, people.ownerId, people.workspaceId);
     return await write(transaction, context);
   });
 

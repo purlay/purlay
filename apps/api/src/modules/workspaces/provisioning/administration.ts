@@ -84,6 +84,7 @@ export const administerWorkspaceAccess = async <T>(
       dependencies,
       actor,
       'administrator',
+      { endsAPlace: mode !== 'read' },
     );
     const scope = await lockWorkspaceProjectionScope(transaction, locked.context.workspaceId);
     const result = await body(transaction, scope, locked.context);

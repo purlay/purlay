@@ -65,7 +65,7 @@ import { DAY_MS, type Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { holdWorkspace } from '../../modules/auth/person-locks';
-import { atomicallyInAsCaller } from '../../modules/auth/sessions';
+import { atomicallyAsCaller, atomicallyInAsCaller } from '../../modules/auth/sessions';
 import { atomicallyOn } from '../../platform/transactions';
 import { cutAt, ideaSections, wordsOf } from './ideas/idea-convert';
 import { ideaWorkOf, reachesGitHub, type IdeaWork } from './ideas/idea-work';
@@ -381,8 +381,9 @@ const finish = async (
   issue: IssueOnGitHub,
 ): Promise<Created> => {
   const { database, clock } = dependencies;
-  const workspace = { workspaceId: operation.workspace_id };
-  const done = await atomicallyInAsCaller(database, clock, workspace, async (transaction) => {
+  // Through the gate, asking nothing of the caller again: the issue is on GitHub, whatever became of who asked for it.
+  const done = await atomicallyAsCaller(database, clock, async (transaction) => {
+    await holdWorkspace(transaction, operation.workspace_id);
     const item = await transaction
       .selectFrom(liveItems())
       .select('id')
@@ -502,43 +503,47 @@ const claim = async (
       readonly issue: { readonly title: string; readonly body: string };
     }
 > =>
-  await atomicallyOn(dependencies.database)(async (transaction) => {
-    await holdWorkspace(transaction, context.workspaceId);
-    const held = await holdForGitHub(transaction, context, itemId);
-    const mine = await operationOf(transaction, context, input.clientRequestId);
-    if (mine !== undefined) return { mine };
-    if (held.link !== undefined) throw alreadyLinked();
-    if (held.undecided !== undefined) return { theirs: held.undecided };
-    const now = dependencies.clock.now();
-    const claimed = await transaction
-      .insertInto('work_item_github_operations')
-      .values({
-        id: crypto.randomUUID(),
-        workspace_id: context.workspaceId,
-        work_item_id: itemId,
-        actor_id: context.userId,
-        client_request_id: input.clientRequestId,
-        content_digest: digest,
-        repository_id: repository.id,
-        repository_full_name: repository.fullName,
-        marker: githubIssueMarker(input.clientRequestId),
-        status: 'pending',
-        created_at: now,
-        updated_at: now,
-      })
-      // The same request id claimed for another item at once: that claim, read once it is committed, is the caller's.
-      .onConflict((conflict) =>
-        conflict.columns(['workspace_id', 'actor_id', 'client_request_id']).doNothing(),
-      )
-      .returningAll()
-      .executeTakeFirst();
-    if (claimed === undefined) {
-      const raced = await operationOf(transaction, context, input.clientRequestId);
-      if (raced === undefined) throw new Error('a claim lost to one that is not there');
-      return { mine: raced };
-    }
-    return { claimed, issue: await issueOf(transaction, context.userId, held.work) };
-  });
+  await atomicallyInAsCaller(
+    dependencies.database,
+    dependencies.clock,
+    context,
+    async (transaction) => {
+      const held = await holdForGitHub(transaction, context, itemId);
+      const mine = await operationOf(transaction, context, input.clientRequestId);
+      if (mine !== undefined) return { mine };
+      if (held.link !== undefined) throw alreadyLinked();
+      if (held.undecided !== undefined) return { theirs: held.undecided };
+      const now = dependencies.clock.now();
+      const claimed = await transaction
+        .insertInto('work_item_github_operations')
+        .values({
+          id: crypto.randomUUID(),
+          workspace_id: context.workspaceId,
+          work_item_id: itemId,
+          actor_id: context.userId,
+          client_request_id: input.clientRequestId,
+          content_digest: digest,
+          repository_id: repository.id,
+          repository_full_name: repository.fullName,
+          marker: githubIssueMarker(input.clientRequestId),
+          status: 'pending',
+          created_at: now,
+          updated_at: now,
+        })
+        // The same request id claimed for another item at once: that claim, read once it is committed, is the caller's.
+        .onConflict((conflict) =>
+          conflict.columns(['workspace_id', 'actor_id', 'client_request_id']).doNothing(),
+        )
+        .returningAll()
+        .executeTakeFirst();
+      if (claimed === undefined) {
+        const raced = await operationOf(transaction, context, input.clientRequestId);
+        if (raced === undefined) throw new Error('a claim lost to one that is not there');
+        return { mine: raced };
+      }
+      return { claimed, issue: await issueOf(transaction, context.userId, held.work) };
+    },
+  );
 
 /**
  * `POST …/work-items/:itemId/github` — an issue opened for the item, as the caller, in the repository they chose. Everything is

@@ -15,6 +15,10 @@ import pg from 'pg';
 export const isDeadlock = (error: unknown): boolean =>
   error instanceof pg.DatabaseError && error.code === '40P01';
 
+/** `lock_not_available`: a statement waited for a lock past the session's `lock_timeout`, or asked with `nowait`. */
+export const isLockTimeout = (error: unknown): boolean =>
+  error instanceof pg.DatabaseError && error.code === '55P03';
+
 export interface RetryPolicy {
   /** Attempts in all, the first included. */
   readonly attempts: number;

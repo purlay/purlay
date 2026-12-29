@@ -16,7 +16,8 @@ import { messageId, type DecideIdeaRequest } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
-import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
+import type { WorkspaceContext } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
@@ -82,7 +83,7 @@ const held = async (
   change: (transaction: ProjectsTx, context: WorkspaceContext) => Promise<string>,
 ): Promise<string> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, userId, place.workspaceId);
+    const context = await memberAtWork(transaction, userId, place.workspaceId);
     const answer = await change(transaction, context);
     await new Promise((resolve) => setTimeout(resolve, HOLD_MS));
     return answer;

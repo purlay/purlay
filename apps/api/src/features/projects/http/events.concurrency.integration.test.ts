@@ -25,7 +25,8 @@ import { AppError } from '../../../platform/errors';
 import { permissionTable } from '../../../platform/module-kit/permissions';
 import type { FactPublisher } from '../../../platform/ports/fact-publisher';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
-import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
+import type { WorkspaceContext } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
@@ -103,7 +104,7 @@ const asOwner = async (
   write: (transaction: Transaction, context: WorkspaceContext) => Promise<unknown>,
 ): Promise<string> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, owner.userId, owner.workspaceId);
+    const context = await memberAtWork(transaction, owner.userId, owner.workspaceId);
     await write(transaction, context);
     return done;
   }).catch((error: unknown) => (error instanceof AppError ? error.body.code : String(error)));
@@ -116,7 +117,7 @@ interface Made {
 /** A project due `dueOn` with `count` open items, made and committed before the race. */
 const aProject = async (owner: Owner, dueOn: string, count = 2): Promise<Made> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, owner.userId, owner.workspaceId);
+    const context = await memberAtWork(transaction, owner.userId, owner.workspaceId);
     const project = await createProject(transaction, now(), context, {
       templateId: 'simple-list',
       name: 'Kayıt',

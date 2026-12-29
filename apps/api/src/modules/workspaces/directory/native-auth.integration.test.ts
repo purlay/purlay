@@ -22,6 +22,7 @@ import {
   roundtripCompanyNative,
 } from '../../../testing/company-native-auth';
 import { noWorkspaceChannels, type WorkspaceChannels } from '../channels-port';
+import { holdWorkspace } from '../../auth/person-locks';
 import { sessionFromHeaders } from '../../auth/sessions';
 import { eraseAccount } from '../../users/erasure';
 import { authorizeNative, exchangeNativeCode } from '../../auth/native-handoff';
@@ -78,6 +79,7 @@ const setup = async (
   claim: 'sub' | 'oid' = 'sub',
   departures: MemberDepartures = noDepartures,
   authDepartures: MemberDepartures | null = departures,
+  database: Executor = clone.db,
 ): Promise<{
   readonly configured: Awaited<ReturnType<typeof setupCompanyNative>>;
   readonly dependencies: WorkspaceDirectoryDependencies;
@@ -94,7 +96,7 @@ const setup = async (
     bus,
     readersReady: () => Promise.resolve(true),
   };
-  const auth = aTestAuth(clone.db, {
+  const auth = aTestAuth(database, {
     clock: systemClock,
     companyIdentity: { cipher: original.fixture.dependencies.cipher, fetch: original.idp.fetch },
     // `null` leaves departures out, which the type forbids: the directory's own refusal of that is under test (D-355).
@@ -299,6 +301,49 @@ describe('integration: native directory provisioning', () => {
       { workspaceId, userId: firstId, reason: 'provisioning' },
       { workspaceId, userId: secondId, reason: 'provisioning' },
     ]);
+  });
+
+  test('a change sent while others are at work and do not end in time is answered as busy, with nothing changed; sent again, it is done', async () => {
+    await clone.withFreshPool(async (impatient) => {
+      await sql`set lock_timeout = '20ms'`.execute(impatient);
+      const recorded = recordedDepartures();
+      const f = await setup(
+        noWorkspaceChannels,
+        'sub',
+        recorded.departures,
+        recorded.departures,
+        impatient,
+      );
+      const { workspaceId } = f.configured.fixture.actor.context;
+      const external = crypto.randomUUID();
+      const resource = await resourceId(await call(f, 'POST', 'Users', user(external)));
+      const { user_id: userId } = await clone.db
+        .selectFrom('workspace_directory_identity_links')
+        .select('user_id')
+        .where('directory_id', '=', f.directory.id)
+        .where('external_id', '=', external)
+        .executeTakeFirstOrThrow();
+      const isMember = async (): Promise<boolean> =>
+        (await clone.db
+          .selectFrom('workspace_members')
+          .select('id')
+          .where('workspace_id', '=', workspaceId)
+          .where('user_id', '=', userId)
+          .executeTakeFirst()) !== undefined;
+      const removal = async (): Promise<number> =>
+        (await call(f, 'DELETE', `Users/${resource}`)).status;
+      await clone.db.transaction().execute(async (working) => {
+        await holdWorkspace(working, workspaceId);
+        expect(await removal()).toBe(503);
+        // What only reads waits for nobody.
+        expect((await call(f, 'GET', `Users/${resource}`)).status).toBe(200);
+      });
+      expect(await isMember()).toBe(true);
+      expect(recorded.told).toEqual([]);
+      expect(await removal()).toBe(204);
+      expect(await isMember()).toBe(false);
+      expect(recorded.told).toEqual([{ workspaceId, userId, reason: 'provisioning' }]);
+    });
   });
 
   test('a deactivation with no departures wired fails loudly and keeps the membership (D-355)', async () => {

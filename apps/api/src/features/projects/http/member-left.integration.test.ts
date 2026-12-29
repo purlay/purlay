@@ -18,6 +18,7 @@ import {
 import { CORE_MEMBER_LEFT, messageId, type DeletedWorkItem, type UserRole } from '@purlay/types';
 import { composition, compositionFor } from '../../../composition';
 import { createApp } from '../../../ingress/http/app';
+import { holdWorkspacesAlone } from '../../../modules/auth/person-locks';
 import { NOW, aMovableClock, testDependencies } from '../../../testing/doubles';
 import { deliverPending, publishAndDeliver } from '../../../testing/fact-delivery';
 import { aGrant } from '../../../testing/facts';
@@ -245,6 +246,28 @@ describe('integration: a member who leaves is taken off their open work items (D
     const restored = await asAda('POST', `/trash/${deletionId}/restore`);
     expect(restored.status).toBe(200);
     expect(await restored.json()).toMatchObject({ item: { id: trashed, assigneeId: null } });
+  });
+
+  test('a delivery that does not get its turn beside another ending there is not done and not lost: the next one does it', async () => {
+    const w = await aWorkspace(cloned.db, { ada: 'owner', bob: 'member' });
+    const bob = who(w, 'bob').userId;
+    const open = await anItem(w, 'open', bob);
+    await leave(w, 'bob');
+    clock.advance(1_000);
+    await cloned.db.transaction().execute(async (ending) => {
+      await holdWorkspacesAlone(ending, [w.id]);
+      await cloned.withFreshPool(async (impatient) => {
+        await sql`set lock_timeout = '20ms'`.execute(impatient);
+        await deliverPending(impatient, composition, { clock });
+      });
+    });
+    expect(await outboxStates(w.id)).toEqual(['pending']);
+    expect(await assigneeOf(open)).toBe(bob);
+    // Past the wait a failed delivery is given.
+    clock.advance(3_700_000);
+    await deliverPending(cloned.db, composition, { clock });
+    expect(await outboxStates(w.id)).toEqual(['delivered']);
+    expect(await assigneeOf(open)).toBeNull();
   });
 
   test('the same fact delivered again changes nothing and writes nothing more', async () => {

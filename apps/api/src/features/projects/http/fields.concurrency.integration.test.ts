@@ -17,7 +17,8 @@ import { AppError } from '../../../platform/errors';
 import { permissionTable } from '../../../platform/module-kit/permissions';
 import type { FactPublisher } from '../../../platform/ports/fact-publisher';
 import type { NotificationSink } from '../../../platform/ports/notification-sink';
-import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
+import type { WorkspaceContext } from '../../../platform/tenancy';
+import { memberAtWork } from '../../../testing/at-work';
 import { atomicallyOn } from '../../../platform/transactions';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
@@ -73,7 +74,7 @@ const aPlace = async (name: string): Promise<Place> => {
     .values({ workspace_id: workspace.id, user_id: user.userId, role: 'owner' })
     .execute();
   return await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, user.userId, workspace.id);
+    const context = await memberAtWork(transaction, user.userId, workspace.id);
     const here = await createProject(transaction, clock, context, {
       templateId: 'simple-list',
       name: 'Burası',
@@ -98,7 +99,7 @@ const together = async (
   done: string,
 ): Promise<string> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, place.userId, place.workspaceId);
+    const context = await memberAtWork(transaction, place.userId, place.workspaceId);
     await write(transaction, context);
     await new Promise((resolve) => setTimeout(resolve, HOLD_MS));
     return done;
@@ -115,7 +116,7 @@ const aField = async (
   input: CreateProjectFieldRequest,
 ): Promise<{ readonly id: string; readonly options: readonly string[] }> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, place.userId, place.workspaceId);
+    const context = await memberAtWork(transaction, place.userId, place.workspaceId);
     const { value } = await createField(
       transaction,
       clock,
@@ -133,7 +134,7 @@ const aField = async (
 /** An item made and committed before a race. */
 const anItem = async (place: Place): Promise<string> =>
   await atomicallyOn(cloned.db)(async (transaction) => {
-    const context = await requireWorkspaceMembership(transaction, place.userId, place.workspaceId);
+    const context = await memberAtWork(transaction, place.userId, place.workspaceId);
     return (
       await createWorkItem(
         transaction,

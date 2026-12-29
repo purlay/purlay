@@ -80,6 +80,7 @@ export const nativeDirectoryTransactions = (
   prelock: (
     transaction: Transaction,
     credential: VerifiedDirectoryCredential,
+    request: Request,
   ) => Promise<{
     readonly scope: WorkspaceProjectionScope;
     readonly credential: VerifiedDirectoryCredential;
@@ -203,7 +204,7 @@ export const nativeDirectoryTransactions = (
       if (frame === undefined) throw lost();
       operation.hooks = frame.pendingHooks;
       try {
-        const locked = await prelock(transaction, credential);
+        const locked = await prelock(transaction, credential, operation.request);
         operation.current = {
           transaction,
           adapter,

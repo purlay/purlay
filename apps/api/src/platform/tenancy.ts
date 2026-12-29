@@ -239,6 +239,38 @@ const workspaceMembership = async (
 /** The guard above as the core's own work, whichever module's request asks it (`inTheCore`, D-266). */
 export const requireWorkspaceMembership = inTheCore(workspaceMembership);
 
+/** What a write was let in by: the member, and their role where the write was judged by it. */
+export type MemberAtWork = Pick<WorkspaceContext, 'workspaceId' | 'userId' | 'guest'> &
+  Partial<Pick<WorkspaceContext, 'role'>>;
+
+/**
+ * Asks again, once a write has waited for its turn, what it was let in by: whether the workspace stands and the person is still
+ * in it, with no less of a say than they had. The guard read that before the wait, and a removal, an erasure or the workspace's
+ * deletion is what was waited for.
+ */
+export const requireStillAtWork = async (
+  executor: Executor,
+  { workspaceId, userId, role, guest }: MemberAtWork,
+): Promise<void> => {
+  const now = await executor
+    .selectFrom('workspace_members')
+    .innerJoin('workspaces', 'workspaces.id', 'workspace_members.workspace_id')
+    .select(['workspace_members.role', 'workspace_members.access_kind'])
+    .where('workspace_members.workspace_id', '=', workspaceId)
+    .where('workspace_members.user_id', '=', userId)
+    .where('workspaces.deleted_at', 'is', null)
+    .where(activeWorkspaceMembership({ visibilityOnly: true }))
+    .executeTakeFirst();
+  if (now === undefined) throw workspaceNotFound();
+  const lowered =
+    (role === 'owner' && now.role !== 'owner') || (role === 'admin' && now.role === 'member');
+  if (lowered || (now.access_kind === 'guest') !== (guest !== undefined))
+    throw new AppError({
+      code: 'FORBIDDEN',
+      message: 'Your access to this workspace has just changed. Try again.',
+    });
+};
+
 /** A separate brand keeps policy enrollment/recovery from granting chat or file access. */
 const workspaceSecurityMembership = async (
   executor: Executor,

@@ -26,3 +26,58 @@ export const rowsKnownOf = async (executor: Executor, table: keyof Database): Pr
     select reltuples::int as rows from pg_class where oid = ${table}::regclass`.execute(executor);
   return rows[0]?.rows ?? Number.NaN;
 };
+
+/** What the statistics may say of a table that a test built rows in and has not committed. */
+export const STATISTICS_STATES = [
+  /** As a table that was never analysed. */
+  'never analysed',
+  /** An `ANALYZE` beside the rows, which sees none of them, on a table that had none before. */
+  'no row counted',
+  /** The same on a table that was in use: what it knew of the columns stays. */
+  'no row counted, the columns known',
+  /** The rows counted and nothing known of the columns, as a `VACUUM` of a table never analysed leaves it. */
+  'counted, the columns unknown',
+  'counted',
+] as const;
+export type StatisticsState = (typeof STATISTICS_STATES)[number];
+
+/** Keeps autovacuum off `tables` of a clone, so what the statistics say of them is what the test last said and nothing else. */
+export const withoutAutovacuum = async (
+  clone: Executor,
+  tables: readonly (keyof Database)[],
+): Promise<void> => {
+  for (const table of tables)
+    await sql`alter table ${sql.table(table)} set (autovacuum_enabled = false)`.execute(clone);
+};
+
+/**
+ * Clears `tables` of the rows that tests before this one built and rolled back: they stay in the tables and their indexes, and a
+ * plan reads past them, so what a test reads would grow with the tests that ran before it.
+ */
+export const vacuumed = async (
+  clone: Executor,
+  tables: readonly (keyof Database)[],
+): Promise<void> => {
+  for (const table of tables) await sql`vacuum ${sql.table(table)}`.execute(clone);
+};
+
+/**
+ * Has the statistics of `table` say `state`, for the statements of `transaction`, which built its rows and has not committed them.
+ * `outside` is another connection, which sees none of them: its `ANALYZE` is the one that counts no row, the table's indexes with it.
+ * The columns are known from an analysis committed before, whose rows are gone.
+ */
+export const statisticsSay = async (
+  transaction: Executor,
+  outside: Executor,
+  table: keyof Database,
+  state: StatisticsState,
+): Promise<void> => {
+  // Outside first: what the transaction asks after it locks the table against another analysis.
+  await analyzed(state.startsWith('no row counted') ? outside : transaction, [table]);
+  if (state === 'never analysed')
+    await sql`select pg_clear_relation_stats('public', ${table})`.execute(transaction);
+  if (state === 'counted' || state === 'no row counted, the columns known') return;
+  await sql`
+    select pg_clear_attribute_stats('public', ${table}, attname, false) from pg_attribute
+    where attrelid = ${table}::regclass and attnum > 0 and not attisdropped`.execute(transaction);
+};

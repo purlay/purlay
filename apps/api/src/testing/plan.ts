@@ -10,6 +10,7 @@ interface PlanNode {
   readonly 'Node Type': string;
   /** `CTE` and its name, on the topmost node of one that is materialized. */
   readonly 'Subplan Name'?: string;
+  readonly 'Relation Name'?: string;
   readonly 'Index Name'?: string;
   readonly 'Index Cond'?: string;
   /** Of one loop, averaged over all of them. */
@@ -91,6 +92,13 @@ export const mostRowsReadByANode = async (
         node['Actual Loops'],
     ),
   );
+
+/** The tables what `read` asks reads, by name: those of the nodes that ran. */
+export const tablesReadBy = async (
+  db: Executor,
+  read: (watched: Executor) => Promise<unknown>,
+): Promise<ReadonlySet<string>> =>
+  new Set((await nodesRunBy(db, read)).flatMap((node) => node['Relation Name'] ?? []));
 
 /** An index read for a condition: one of several columns can also be read for the others alone, which is another plan. */
 export interface IndexRead {

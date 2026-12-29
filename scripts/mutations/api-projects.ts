@@ -1586,6 +1586,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/lock-order.concurrency.integration.test.ts'],
   },
   {
+    id: 'projects-open-waits-loops-where-no-item-is-counted',
+    why: 'the overview reads every item once for every link beside a large project not committed yet, past the request’s deadline (#2827)',
+    file: 'apps/api/src/features/projects/open-waits.ts',
+    find: "          .where('known.counted', '=', true)\n          .unionAll(\n",
+    replace: '          .where((where) => where.lit(true))\n          .unionAll(\n',
+    tests: ['apps/api/src/features/projects/overview-why.integration.test.ts'],
+  },
+  {
     id: 'projects-override-by-any-member',
     why: 'any member finishes an item over its open blocker, which only its project’s lead or an admin may (design §6.12)',
     file: 'apps/api/src/features/projects/blocking.ts',
@@ -1605,8 +1613,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-overview-blocker-in-no-project-not-counted',
     why: 'an item held by an overdue item of no project is never waiting on a late item, so a project held by a migrated issue reads on track (design §6.15: a blocker with no project is another project)',
     file: 'apps/api/src/features/projects/overview-why.ts',
-    find: "            where('blocker.project_id', 'is', null),\n            where('blocker.project_id', '!=', where.ref('held.project_id')),",
-    replace: "            where('blocker.project_id', '!=', where.ref('held.project_id')),",
+    find: "            where('wait.blockerProjectId', 'is', null),\n            where('wait.blockerProjectId', '!=', where.ref('wait.heldProjectId')),",
+    replace: "            where('wait.blockerProjectId', '!=', where.ref('wait.heldProjectId')),",
     tests: ['apps/api/src/features/projects/http/overview.integration.test.ts'],
   },
   {
@@ -2198,11 +2206,10 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-trash-holds-a-neighbour-late',
     why: 'a project is late for an item in another’s trash (D-508)',
-    file: 'apps/api/src/features/projects/overview-why.ts',
-    find: "        .innerJoin(liveItems('blocker'), 'blocker.id', 'link.source_id')\n        .innerJoin('projects as heldProject'",
-    replace:
-      "        .innerJoin('work_items as blocker', 'blocker.id', 'link.source_id')\n        .innerJoin('projects as heldProject'",
-    tests: ['apps/api/src/features/projects/http/trash-readers.integration.test.ts'],
+    file: 'apps/api/src/features/projects/open-waits.ts',
+    find: "    .innerJoin(liveItems('blocker'), 'blocker.id', 'link.source_id')",
+    replace: "    .innerJoin('work_items as blocker', 'blocker.id', 'link.source_id')",
+    tests: ['apps/api/src/features/projects/open-waits.integration.test.ts'],
   },
   {
     id: 'projects-trash-named-as-overdue',

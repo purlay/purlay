@@ -220,7 +220,7 @@ const NAMES = {
 type Language = keyof typeof NAMES;
 
 const open = async (api: Api, itemId: string, locale: Language = 'en'): Promise<Opened> => {
-  await Promise.all([import('./project-screen'), import('./opened-item'), import('./item-route')]);
+  await Promise.all([import('./project-screen'), import('./item-route')]);
   const view = await renderApp(
     <>
       <Outlet />

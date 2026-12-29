@@ -29,9 +29,9 @@ import { takeCarriedListDensity } from '../parts/density';
 import { useWorkCopier, useWorkToast } from '../parts/work-toast';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenuChoice, WorkMenuItem, WorkMenuSeparator } from '../parts/work-menu';
-import { VIEW_PARAM } from './item-views';
+
 import { NewView, type NewViewAsk } from './new-view';
-import { PROJECT_VIEWS, standardView } from './project-views';
+import { PROJECT_VIEWS, VIEW_PARAM, standardView } from './project-views';
 import { knownFields } from './known-fields';
 import { knownFilter, filterIn, type KnownValues } from './more-filters';
 import {

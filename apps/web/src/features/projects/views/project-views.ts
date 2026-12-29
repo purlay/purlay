@@ -1,8 +1,8 @@
 /**
  * The ways one project is seen (D-366, design §6.17): every view draws from the project's snapshot, which the screen holds, so a
  * view is given the items and the work around them — the project's shape, the people, the change that is shown at once, what
- * is open in the panel — and derives its own shape (a tree, columns) in the browser. As the item views (`item-views.ts`), a
- * view is one file of its own, loaded the first time it is chosen, named here, its choice in the address (`?view=`).
+ * is open in the panel — and derives its own shape (a tree, columns) in the browser. A view is one file of its own, loaded the
+ * first time it is chosen, named here, its choice in the address (`?view=`).
  */
 import {
   isFieldRef,
@@ -32,7 +32,7 @@ import type {
   UpdateWorkItemRequest,
   WorkspaceMember,
 } from '@purlay/types';
-import type { ItemView } from './item-views';
+import type { Loads } from './view-chunks';
 import type { ColumnWidths, ListColumnsState } from './list-columns';
 import type { BlockedEntry } from '../blocking';
 import type { ConflictField } from '../conflict';
@@ -350,12 +350,14 @@ export interface ProjectViewProps {
  * New view form list exactly what is declared here. Only "+ View"'s menu names a type not built yet, disabled, with the release
  * it comes in (D-389, amending D-377).
  */
-export interface StandardView {
+export interface StandardView extends Loads<ProjectViewProps> {
   readonly id: ShippedViewKind;
   readonly label: PlainKey;
   readonly glyph: WorkGlyphName;
-  readonly load: ItemView<ProjectViewProps>['load'];
 }
+
+/** The address's name for the view. */
+export const VIEW_PARAM = 'view';
 
 export const PROJECT_VIEWS: readonly [StandardView, ...StandardView[]] = [
   { id: 'list', label: 'projects.view.list', glyph: 'list', load: () => import('./tree-view') },

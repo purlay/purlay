@@ -245,6 +245,19 @@ describe('a title edited in place', () => {
     await leave(world);
   });
 
+  test('left with only spaces, it says so as it is typed, and nothing is sent', async () => {
+    const world = await open();
+    await ontoTitle(rowOf(world, 'Raf montajı'));
+    await press('{F2}');
+    await typeOver('   ');
+    expect(
+      world.view.getByText('This title is only spaces. Write something people can see.'),
+    ).toBeDefined();
+    await press('{Escape}');
+    expect(world.updated).toEqual([]);
+    await leave(world);
+  });
+
   test('taken away with an edit, it is saved', async () => {
     const world = await open();
     await ontoTitle(rowOf(world, 'Raf montajı'));

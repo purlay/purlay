@@ -94,7 +94,7 @@ in the editor's Markdown: the audit of 2026-12-08 measured both, against the rul
   notice path. A comment mentions; the description does not, until that path exists.
 
 **Not changed, and said.** Search (`search.ts`) keeps the raw text, so a Markdown description's excerpt can show `**`
-marks; the no-project list's one-line preview (`views/list-view.tsx`) shows the raw text and should read the format too.
+marks.
 Paste is plain words: formatting copied from a web page is not kept (drop keeps it, through the editor's schema);
 converting pasted HTML needs Chat's paste code, which is Chat's. The owner accepted this limit on 2026-12-09.
 

@@ -6,19 +6,18 @@
  * (spec v1.7 §6): the table is drawn in the dashboard's place. With no project in use, the overview's empty state.
  */
 import { asksNewItem, useNewItemKey, withoutNewItem } from './new-item';
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
 import { useMembers } from '../../data/queries';
-import { PROJECT_PARAM, itemInSearch, projectInSearch } from '../../router/project-addresses';
+import { PROJECT_PARAM, projectInSearch } from '../../router/project-addresses';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
 import { useNav } from '../shell/nav';
 import { useWorkspace } from '../shell/workspace';
 import { useSessionIfAny } from '../session/session';
-import { useCanDelete } from './item-change';
 import { knownPeople, useCanEditProjects } from './projects-api';
 import {
   ARCHIVED_TOGGLE_ID,
@@ -26,7 +25,6 @@ import {
   useOverviewFailure,
   useProjectOverview,
 } from './overview-query';
-import { ITEM_VIEWS } from './views/item-views';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
 import {
   BAND_PRESS,
@@ -118,8 +116,6 @@ const morph = (update: () => void): void => {
   if (transition?.finished === undefined) done();
   else void transition.finished.then(done, done);
 };
-// Its own chunk, as on No project: only an address that opens an item in a project asks for it.
-const OpenedItem = lazy(() => import('./opened-item'));
 
 const ZONE_NOTICE_KEY = 'purlay.projects.zone-notice';
 
@@ -197,14 +193,8 @@ export const OverviewScreen = (): React.JSX.Element => {
   const { pathname, search, navigate } = useRoute();
   const { workspace } = useWorkspace();
   const opened = projectInSearch(search);
-  const openedItem = itemInSearch(search);
   const members = useMembers(workspace.id).data ?? [];
-  const canDelete = useCanDelete();
   const canEdit = useCanEditProjects();
-  const heading = useRef<HTMLHeadingElement>(null);
-  // The project of the item opened here, once the item is read: its row is marked, beside the item.
-  const [itemProject, setItemProject] = useState<{ item: string; project: string } | null>(null);
-  const markedProject = opened ?? (itemProject?.item === openedItem ? itemProject.project : null);
   const overview = useProjectOverview('cause');
   // The overview's rows are what the dashboard's tiles and the table count: read again on every return to the window, as
   // the dashboard's counts are, so the two never disagree and neither shows the morning's numbers all day.
@@ -216,28 +206,6 @@ export const OverviewScreen = (): React.JSX.Element => {
   // The head's line and Export are the dashboard's to draw (they name its filters): the places it draws them into.
   const [headLine, setHeadLine] = useState<HTMLElement | null>(null);
   const [headActions, setHeadActions] = useState<HTMLElement | null>(null);
-
-  const itemSection =
-    openedItem === null ? null : (
-      <Suspense fallback={<SkeletonRows label={t('projects.opened.loading')} rows={2} />}>
-        <OpenedItem
-          key={openedItem}
-          itemId={openedItem}
-          view={ITEM_VIEWS[0]}
-          members={members}
-          canDelete={canDelete}
-          heading={heading}
-          retryTier={canEdit ? 'secondary' : 'primary'}
-          onClose={() => {
-            navigate(href('projectsOverview', { slug: workspace.slug }));
-            heading.current?.focus();
-          }}
-          onInProject={(project) => {
-            setItemProject({ item: openedItem, project });
-          }}
-        />
-      </Suspense>
-    );
 
   // With no project in use, "no projects yet" is said only where none is archived either: an archive is not nothing.
   const none = overview.data !== undefined && rows.length === 0;
@@ -381,7 +349,6 @@ export const OverviewScreen = (): React.JSX.Element => {
             <OpenedProject key={opened} />
           </Suspense>
         )}
-        {itemSection}
         {allArchived ? (
           <WorkState
             className="mt-6"
@@ -415,7 +382,6 @@ export const OverviewScreen = (): React.JSX.Element => {
             <OpenedProject key={opened} />
           </Suspense>
         )}
-        {itemSection}
         <Suspense
           fallback={
             view === 'table' && !review ? (
@@ -445,9 +411,7 @@ export const OverviewScreen = (): React.JSX.Element => {
                           lead={chosenLead}
                           type={appliedType}
                           leadName={leadName}
-                          openedId={markedProject}
-                          // The item takes focus when one is opened; the project's row is only marked beside it.
-                          focusOpened={openedItem === null}
+                          openedId={opened}
                         />
                       ),
                       scope: {
@@ -551,9 +515,7 @@ export const OverviewScreen = (): React.JSX.Element => {
           holds still while the views morph. */}
       <div className="work-dash-head" data-d="dash-head">
         <div data-d="head-text">
-          <PageTitle barred titleRef={heading}>
-            {title}
-          </PageTitle>
+          <PageTitle barred>{title}</PageTitle>
           {overview.isPending ? (
             // While the overview is read the head is drawn as it will stand, so nothing under it moves when it lands.
             <div key="pending-line" data-d="sub" aria-hidden="true">

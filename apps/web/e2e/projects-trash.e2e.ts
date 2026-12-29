@@ -220,7 +220,7 @@ test.describe('the trash of a project', () => {
     }
   });
 
-  test('an item opened over the overview while it is there has its acts in one line, all of one height', async ({
+  test('an item opened by its own address while it is there has its acts in one line, all of one height', async ({
     page,
     signIn,
     api,
@@ -235,18 +235,38 @@ test.describe('the trash of a project', () => {
       [390, TOUCH_PX],
     ] as const) {
       await page.setViewportSize({ width, height: 900 });
-      await page.goto(`/w/${tenant.slug}/projects?item=${itemId}`);
-      const opened = page.getByRole('region', { name: 'Opened item' });
-      await expect(opened).toContainText('is in the trash');
-      const boxes = await opened.getByRole('button').evaluateAll((all) =>
-        all.map((button) => {
-          const { top, height } = button.getBoundingClientRect();
-          return { top, height };
-        }),
-      );
-      expect(boxes.map((box) => box.height)).toEqual([height, height, height]);
+      await page.goto(`/w/${tenant.slug}/projects/i/${itemId}`);
+      const main = page.getByRole('main');
+      await expect(main.getByRole('status')).toContainText('is in the trash');
+      const boxes = await main
+        .getByRole('button', { name: /^(Restore|Open the trash)$/ })
+        .evaluateAll((all) =>
+          all.map((button) => {
+            const { top, height } = button.getBoundingClientRect();
+            return { top, height };
+          }),
+        );
+      expect(boxes.map((box) => box.height)).toEqual([height, height]);
       expect(new Set(boxes.map((box) => box.top)).size).toBe(1);
     }
+  });
+
+  test('the address an item had over the Overview leads to the item, and says it is there once it is', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const { made, title, ids } = await projectWithItems(api, tenant);
+    const [itemId = ''] = ids;
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects?item=${itemId}`);
+    await expect(page.locator('[data-item-panel]')).toContainText(title);
+    await expect(page).toHaveURL(new RegExp(`${made.path}\\?item=${itemId}$`));
+    await api('dogancan').del(`/api/workspaces/${tenant.workspaceId}/work-items/${itemId}`);
+    await page.goto(`/w/${tenant.slug}/projects?item=${itemId}`);
+    await expect(page.locator('[data-work-toasts]')).toContainText('It is in the trash');
+    await expect(page).toHaveURL(/\/projects\/none$/);
   });
 
   test('an item opened from My work and deleted in its panel is not among the work on the way back', async ({

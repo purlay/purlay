@@ -2272,14 +2272,8 @@ export const tr = {
   'projects.items.new.failed': 'İş eklenemedi.',
   'projects.items.state.open': 'Açık',
   'projects.items.state.done': 'Bitti',
-  'projects.items.markDone': 'Bitti olarak işaretle',
-  'projects.items.reopen': 'Yeniden aç',
-  'projects.items.edit': 'Düzenle',
   'projects.items.delete': 'Sil',
   'projects.items.editTitle': 'Başlık',
-  'projects.items.editBody': 'Ayrıntılar',
-  'projects.items.editBodyHint': 'En fazla {max} karakter',
-  'projects.items.editAssignee': 'Atanan kişi',
   'projects.items.titleInvalid':
     'Başlıkta kaydedilemeyen bir karakter var. Kaldırıp yeniden deneyin.',
   'projects.items.title.lineBreak': 'Başlık tek satırdır. Satır sonunu kaldırın.',
@@ -2294,14 +2288,10 @@ export const tr = {
     'Bu başlık yalnızca görünmeyen karakterlerden oluşuyor. Görülebilen bir şey yazın.',
   'projects.items.title.tooLong':
     'Başlık en fazla {max} karakter olabilir; bunda {count} karakter var.',
-  'projects.items.bodyInvalid':
-    'Ayrıntılarda kaydedilemeyen bir karakter var. Kaldırıp yeniden deneyin.',
+
   'projects.items.body.tooLong':
     'Ayrıntılar en fazla {max} karakter olabilir; bunlarda {count} karakter var.',
-  'projects.items.markDoneOf': '{title} işini bitti olarak işaretle',
-  'projects.items.reopenOf': '{title} işini yeniden aç',
-  'projects.items.editOf': '{title} işini düzenle',
-  'projects.items.deleteOf': '{title} işini sil',
+
   'projects.items.nobody': 'Kimse',
   'projects.picker.find': 'Kişi ara',
   'projects.picker.none': 'Bu adla kimse yok',
@@ -2355,20 +2345,15 @@ export const tr = {
   'projects.items.more': 'Daha fazla yükle',
   'projects.opened.title': 'Açılan iş',
   'projects.opened.loading': 'İş yükleniyor',
-  'projects.opened.noProject': 'Projesiz',
-  'projects.opened.inProject': 'Proje: {name}',
-  'projects.opened.inProject.archived': 'Artık kullanılmayan bir projede',
-  'projects.opened.inProject.unknown': 'Bir projede',
+
   'projects.opened.gone': 'Bu iş artık yok. Silinmiş ya da erişiminiz kalkmış olabilir.',
   'projects.opened.error': 'İş yüklenemedi',
   'projects.staleFailed': 'Proje güncellenemedi.',
-  'projects.opened.close': 'Kapat',
+
   'projects.opened.project': 'Açılan proje',
   'projects.opened.project.notInUse':
     'Bu proje kullanımda değil: arşivlenmiş ya da silinmiş. Arşivlenen projeler kenar çubuğunda Arşivlenenler altında listelenir.',
-  'projects.items.rowLabel': '{title}, {state}, {assignee}',
-  'projects.items.column.item': 'İş',
-  'projects.items.column.status': 'Durum',
+
   'projects.views.label': 'Görünümler',
   'projects.views.hint': 'Görünümler arasında ok tuşlarıyla gezinin',
   'projects.views.add': 'Görünüm ekle',

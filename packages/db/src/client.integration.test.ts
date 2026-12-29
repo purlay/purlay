@@ -216,4 +216,51 @@ describe('integration: the database client and the migrations', () => {
       await database.destroy();
     }
   });
+
+  /**
+   * The pool hears its idle connections only. One lost while a transaction holds it, within a statement or between two,
+   * emits an `error` that ends the process where nobody listens: here, it would end this run.
+   */
+  test.each([
+    ['within a statement', true],
+    ['between two statements', false],
+  ])(
+    'a connection lost in use, %s, refuses its user and is reported, not fatal',
+    async (_, within) => {
+      const reported: Error[] = [];
+      const database = createDatabase({
+        connectionString: url(),
+        poolSize: 1,
+        onPoolError: (error) => reported.push(error),
+      });
+      const drop = async (pid: number): Promise<void> => {
+        await sql`select pg_terminate_backend(${pid})`.execute(integrationDatabase());
+      };
+      const untilReported = async (): Promise<void> => {
+        for (let waited = 0; reported.length === 0 && waited < 3000; waited += 10)
+          await new Promise((resolve) => setTimeout(resolve, 10));
+      };
+      try {
+        const used = database.transaction().execute(async (transaction) => {
+          const { rows } = await sql<{
+            pid: number;
+          }>`select pg_backend_pid() as pid`.execute(transaction);
+          const pid = rows[0]?.pid ?? 0;
+          if (within) {
+            await Promise.all([sql`select pg_sleep(10)`.execute(transaction), drop(pid)]);
+          } else {
+            await drop(pid);
+            await untilReported();
+            await sql`select 1`.execute(transaction);
+          }
+        });
+        expect(await used.catch((error: unknown) => error)).toBeInstanceOf(Error);
+        await untilReported();
+        expect(reported).toHaveLength(1);
+        expect((await sql`select 1 as one`.execute(database)).rows).toEqual([{ one: 1 }]);
+      } finally {
+        await database.destroy();
+      }
+    },
+  );
 });

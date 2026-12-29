@@ -36,7 +36,7 @@ export interface DatabaseOptions {
   readonly connectionTimeoutMs?: number;
   /** Server-side limit on one statement; `0` disables it, for the migrator. */
   readonly statementTimeoutMs?: number;
-  /** Called when the pool reports a failed idle connection. Without a listener Node would exit. */
+  /** Called once for each connection lost, idle or in use. What used it is refused by its own query. */
   readonly onPoolError?: (error: Error) => void;
 }
 
@@ -314,7 +314,13 @@ export const createDatabase = (options: DatabaseOptions): DatabasePool => {
         }
       : {}),
   });
-  pool.on('error', (error) => options.onPoolError?.(error));
+  // Heard on the connection itself: the pool hears an idle one only, and one lost in use would end the process (#2822). It
+  // says so more than once; the first is told, and the pool's own word on an idle one is the same news again.
+  pool.on('connect', (connection) => {
+    connection.once('error', (error: Error) => options.onPoolError?.(error));
+    connection.on('error', () => undefined);
+  });
+  pool.on('error', () => undefined);
   return executorOnPool(
     pool,
     options.statementTimeoutMs ?? POOL_DEFAULTS.statementTimeoutMs,

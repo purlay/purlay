@@ -305,6 +305,14 @@ export const PACKAGES_DB: readonly Mutation[] = [
     tests: ['packages/db/src/harness.integration.test.ts'],
   },
   {
+    id: 'lost-connection-in-use-ends-the-process',
+    why: 'a connection lost while a request holds it emits an error nobody listens for, and the whole server ends for one request (#2822)',
+    file: 'packages/db/src/client.ts',
+    find: "    connection.on('error', () => undefined);\n",
+    replace: '',
+    tests: ['packages/db/src/client.integration.test.ts'],
+  },
+  {
     id: 'message-attachments-attachment-key-dropped',
     why: "a link can name an attachment of one workspace under another's name (I-1, D-250)",
     file: 'packages/db/migrations/chat/0001_message_attachments.sql',

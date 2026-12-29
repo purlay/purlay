@@ -99,6 +99,8 @@ const aScreen = (): Screen => {
     workspaceId: WORKSPACE,
     projectId: PROJECT,
     api: {
+      // Never answered: a change of many stays under way.
+      changeWorkItems: () => new Promise(() => undefined),
       updateWorkItem: (_workspace, itemId) =>
         new Promise((resolve) => {
           saves.push((title) => {
@@ -108,6 +110,7 @@ const aScreen = (): Screen => {
         }),
     },
     read: () => Promise.reject(new Error('not read')),
+    readAll: () => Promise.resolve([]),
     onMoveBack: () => undefined,
   });
   return {
@@ -190,6 +193,19 @@ describe('a project told of as changed while the person saves (D-514)', () => {
     await screen.answerReads();
     await screen.answerReads();
     expect(screen.reads()).toBe(2);
+    screen.stop();
+  });
+
+  test('a frame heard during a change of many reads nothing over it', async () => {
+    const screen = aScreen();
+    void screen.changes.changeMany(
+      [{ from: row(ITEM, 'İş 1'), shown: { title: 'Yeni' }, request: { priority: 'high' } }],
+      { here: () => true },
+    );
+    screen.told();
+    await screen.answerReads();
+    expect(screen.reads()).toBe(0);
+    expect(screen.title(ITEM)).toBe('Yeni');
     screen.stop();
   });
 

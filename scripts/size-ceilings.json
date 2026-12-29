@@ -490,7 +490,7 @@
       "waits": [1]
     },
     "apps/api/src/realtime/online.ts": {
-      "functions": [320]
+      "functions": [300]
     },
     "apps/api/src/realtime/queue.integration.test.ts": {
       "waits": [1]

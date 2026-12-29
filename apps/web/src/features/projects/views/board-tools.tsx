@@ -5,6 +5,7 @@
  */
 import type { ProjectField, TreeGrouping } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
+import type { Translate } from '../../../i18n/types';
 import type { PlainKey } from '../../../i18n/types';
 import { CardOptionsMenu } from '../parts/card-options-menu';
 import { BOARD_FIELDS } from '../parts/view-fields';
@@ -106,16 +107,20 @@ export const BoardColumnItems = ({
   );
 };
 
+/** What the Board’s columns are made of: a field’s name, or the grouping’s. */
+export const boardColumnsWord = (t: Translate, { shown, fields }: Arrangement): string =>
+  boardLaneField(shown.grouping, fields)?.name ??
+  t(`projects.work.group.${boardOwnGrouping(shown.grouping, fields) ?? 'status'}`);
+
 /** What the Group button says after its label on the Board: what its columns are, and how many are hidden. */
 export const BoardGroupWord = ({
-  arrangement: { shown, fields, hiddenLanes },
+  arrangement,
 }: {
   readonly arrangement: Arrangement;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const columns =
-    boardLaneField(shown.grouping, fields)?.name ??
-    t(`projects.work.group.${boardOwnGrouping(shown.grouping, fields) ?? 'status'}`);
+  const { hiddenLanes } = arrangement;
+  const columns = boardColumnsWord(t, arrangement);
   return (
     <>
       <span className="font-normal text-ink-tertiary">{columns}</span>

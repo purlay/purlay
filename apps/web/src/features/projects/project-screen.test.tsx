@@ -1576,6 +1576,17 @@ describe('the toolbar', () => {
     await leave(world);
   });
 
+  test('the phone’s options button says the sort and the grouping in force, in the desk buttons’ words (#1872)', async () => {
+    const said = (): string => {
+      const button = within(world.main()).getByRole('button', { name: 'Display options' });
+      const id = button.getAttribute('aria-describedby') ?? '';
+      return document.getElementById(id)?.textContent ?? '';
+    };
+    const world = await open({ path: '?sort=priority.desc,due.asc&group=assignee' });
+    expect(said()).toBe('Sorted by Priority, descending, then Due, ascending; Group Assignee');
+    await leave(world);
+  });
+
   test('on a phone one View options button holds the filter, the grouping and the sort, each still kept in the address (G0a O9)', async () => {
     const world = await open();
     const options = within(world.main()).getByRole('button', { name: 'Display options' });

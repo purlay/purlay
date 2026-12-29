@@ -57,7 +57,7 @@ const ungroupedWord = (t: Translate, container: string | null): string =>
   container ?? t('projects.work.group.none');
 
 /** The grouping's name, a field's own (D-457, F6), or the stages'. */
-const groupWord = (t: Translate, { shown, container, fields }: Arrangement): string => {
+export const groupWord = (t: Translate, { shown, container, fields }: Arrangement): string => {
   const { grouping } = shown;
   if (grouping === null || grouping === 'stage') return ungroupedWord(t, container);
   return isFieldRef(grouping)

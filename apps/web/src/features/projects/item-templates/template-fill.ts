@@ -51,6 +51,21 @@ export const filledFrom = (
   };
 };
 
+/**
+ * The day the template starts its item, counted from `today`, where `dueOn` is before it: a pair the server refuses, so the
+ * window says it under Due and sends nothing. Null otherwise.
+ */
+export const startPast = (
+  template: ItemTemplate,
+  dueOn: string | null,
+  today: string,
+): string | null => {
+  const offset = itemItself(template.definition).startOffsetDays;
+  if (offset === undefined || dueOn === null) return null;
+  const start = addDays(today, offset);
+  return dueOn < start ? start : null;
+};
+
 /** Each field the person has not changed since it was last `filled` takes the new filling; the rest are theirs. */
 export const refilled = (
   now: ItemWindowFields,

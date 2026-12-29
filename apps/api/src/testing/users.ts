@@ -25,14 +25,16 @@ export interface TestUser {
 const USERNAME_MAX = 39;
 
 /**
- * Hex characters of the random suffix. Six (24 bits) let two users of one name in one database meet on
- * the same email now and then (`users_email_key`, seen in CI); eight (32 bits) makes that 256 times
- * less likely.
+ * Characters of the random suffix. Six hex ones (24 bits), and then eight, let two users of one name in one database meet on
+ * the same email now and then (`users_email_key`, seen in CI): some files make hundreds of one name. These are 48 bits.
  */
-const SUFFIX_LENGTH = 8;
+const SUFFIX_LENGTH = 12;
+
+/** A UUID's own hyphen would take one of them. */
+const randomSuffix = (): string => crypto.randomUUID().replaceAll('-', '').slice(0, SUFFIX_LENGTH);
 
 export const aUserRow = async (executor: Executor, name: string): Promise<TestUser> => {
-  const username = `${name}-${crypto.randomUUID().slice(0, SUFFIX_LENGTH)}`;
+  const username = `${name}-${randomSuffix()}`;
   if (username.length > USERNAME_MAX) {
     throw new Error(`a test username must leave room for its suffix: "${name}" is too long`);
   }
@@ -46,5 +48,4 @@ export const aUserRow = async (executor: Executor, name: string): Promise<TestUs
 };
 
 /** A workspace slug no other test, and no developer's own workspace, will hold. */
-export const aUniqueSlug = (name: string): string =>
-  `${name}-${crypto.randomUUID().slice(0, SUFFIX_LENGTH)}`;
+export const aUniqueSlug = (name: string): string => `${name}-${randomSuffix()}`;

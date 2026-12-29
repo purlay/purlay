@@ -273,7 +273,8 @@ export const CORE_PERSONAL_EXCLUDED: Readonly<Record<CorePersonalExcluded, strin
     'private sign-in identity, listed through own company identity settings',
   workspace_identity_sessions: 'session authentication provenance, listed through session settings',
   accounts: 'a provider’s account and a password’s hash: a credential (GitHub’s id is on `users`)',
-  verifications: 'short-lived sign-in tokens: credentials',
+  verifications:
+    'short-lived sign-in tokens, and links to choose a password, which one made for another is not theirs to have (D-503): credentials',
   two_factors: 'an authenticator’s sealed key and the backup codes: a credential (D-236)',
   sessions: 'a credential; where they are signed in is listed in Sessions & account (D-193)',
   push_subscriptions: 'a device’s keys: a credential of the browser’s',

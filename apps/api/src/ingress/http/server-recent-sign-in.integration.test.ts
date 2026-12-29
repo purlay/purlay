@@ -366,6 +366,13 @@ const ACTS: readonly Act[] = [
     on: 'passwords and mail',
     answers: 201,
   },
+  ...(['passwords and no mail', 'passwords and mail'] as const).map((on) => ({
+    route: 'POST /api/server/people',
+    asks: { because: 'whoever holds the link gets an account of their own, with nothing in it' },
+    body: () => ({ email: `new-${crypto.randomUUID()}@example.test`, locale: 'en' }),
+    on,
+    answers: 201,
+  })),
   {
     route: 'DELETE /api/server/password-links/:linkId',
     asks: emergency,

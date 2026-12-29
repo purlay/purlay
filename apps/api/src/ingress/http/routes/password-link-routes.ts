@@ -6,6 +6,7 @@ import { Elysia, type AnyElysia } from 'elysia';
 import { limitKeyFor } from '../../../platform/client-key';
 import { clientAddress, peerOf, type PeerSource } from '../client-address';
 import {
+  addPerson,
   consumeLink,
   deletePasswordLink,
   makeAccountPasswordLink,
@@ -26,6 +27,11 @@ export const passwordLinkRoutes = ({ dependencies, sockets }: RouteContext): Any
   return new Elysia()
     .post('/api/server/users/:userId/password-link', async ({ request, params, body, set }) => {
       const made = await makeAccountPasswordLink(links, request, params.userId, body);
+      set.status = 201;
+      return made;
+    })
+    .post('/api/server/people', async ({ request, body, set }) => {
+      const made = await addPerson(links, request, body);
       set.status = 201;
       return made;
     })

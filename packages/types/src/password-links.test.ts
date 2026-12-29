@@ -109,6 +109,7 @@ describe('the refusals', () => {
   test('a link that does not open is absent; one refused is a conflict', () => {
     expect(statusFor('PASSWORD_LINK_NOT_FOUND')).toBe(404);
     expect(statusFor('PASSWORD_LINK_REFUSED')).toBe(409);
+    expect(statusFor('EMAIL_TAKEN')).toBe(409);
   });
 
   test('a refused link always says why, from the closed set', () => {
@@ -120,6 +121,7 @@ describe('the refusals', () => {
       'not-approved',
       'other-sign-in',
       'needs-mail',
+      'domain-not-allowed',
     ]) {
       expect(Value.Check(AppErrorBody, { ...refusal, details: { reason } })).toBe(true);
     }

@@ -288,7 +288,8 @@ export const CORE_EXCLUDED: Readonly<Record<CoreExcluded, string>> = {
     'private recipient addresses, available only to workspace managers',
   workspace_invitation_mail_attempts: 'private invitation delivery history',
   accounts: 'a provider’s account and a credential’s password hash: the person’s own (D-179)',
-  verifications: 'short-lived sign-in tokens, credentials of the person’s own (D-179)',
+  verifications:
+    'short-lived sign-in tokens and an administrator’s links to choose a password: credentials of whoever holds them (D-179, D-503)',
   two_factors:
     'an authenticator app’s sealed key and the backup codes: a second credential, the person’s own (D-236)',
   rate_limits:

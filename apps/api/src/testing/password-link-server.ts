@@ -1,11 +1,13 @@
 /**
  * A server on a database of its own whose administrators make links to choose a password (D-503), for the tests of what a
- * link does (`password-links.integration.test.ts`) and of what happens beside it (`password-links-race.integration.test.ts`).
+ * link does (`password-links.integration.test.ts`, `person-links.integration.test.ts`) and of what happens beside it
+ * (`password-links-race.integration.test.ts`, `person-links-race.integration.test.ts`).
  */
 import { hashPassword } from 'better-auth/crypto';
 import { sql, type Executor } from '@purlay/db';
 import type { ServerFrame, Topic } from '@purlay/types';
 import { createApp, type HttpApplication } from '../ingress/http/app';
+import { serializeServerAdministrators } from '../modules/administration/changes';
 import { systemClock } from '../platform/clock';
 import { SESSION_COOKIE } from '../platform/cookies';
 import type { MailMessage } from '../platform/mail';
@@ -37,7 +39,15 @@ export interface LinkTestServer {
 
 export const aLinkServer = (
   db: Executor,
-  { mail = true, passwords = true }: { readonly mail?: boolean; readonly passwords?: boolean } = {},
+  {
+    mail = true,
+    passwords = true,
+    signUp = 'invite-only',
+  }: {
+    readonly mail?: boolean;
+    readonly passwords?: boolean;
+    readonly signUp?: 'invite-only' | 'open';
+  } = {},
 ): LinkTestServer => {
   const clock = aMovableClock(systemClock.now());
   const outbox = aRecordingOutbox();
@@ -62,6 +72,7 @@ export const aLinkServer = (
     log,
     ...(mail ? { mailer: outbox } : {}),
     bus: backplane.node(() => undefined, log),
+    settings: { github: undefined, oidc: undefined, google: undefined, signUp },
     signInPolicy: { requireTwoFactor: false, passwordSignIn: passwords },
   });
   const config = testConfig({ APP_URL: ORIGIN, TRUST_PROXY: true });
@@ -160,6 +171,18 @@ export const makeLink = async (
     cookie: admin.cookie,
   });
 
+/** Adds a person by an address no account has. */
+export const addPerson = async (
+  server: LinkTestServer,
+  admin: LinkPerson,
+  email: string,
+  more: { readonly name?: string; readonly locale?: 'en' | 'tr' } = {},
+): Promise<Response> =>
+  await call(server, 'POST', '/api/server/people', {
+    body: { email, locale: 'en', ...more },
+    cookie: admin.cookie,
+  });
+
 const tokenIn = (text: string | undefined): string => {
   const token = /\/sign-in\/password#([0-9a-f]{64})/.exec(text ?? '')?.[1];
   if (token === undefined) throw new Error('no link to choose a password');
@@ -172,8 +195,21 @@ export const aToken = async (
   admin: LinkPerson,
   userId: string,
 ): Promise<string> => {
+  return await tokenOf(server, async () => await makeLink(server, admin, userId));
+};
+
+/** The same of a link that adds a person. */
+export const aPersonToken = async (
+  server: LinkTestServer,
+  admin: LinkPerson,
+  email: string,
+  more: { readonly name?: string; readonly locale?: 'en' | 'tr' } = {},
+): Promise<string> =>
+  await tokenOf(server, async () => await addPerson(server, admin, email, more));
+
+const tokenOf = async (server: LinkTestServer, make: () => Promise<Response>): Promise<string> => {
   const before = server.letters.length;
-  const made = await makeLink(server, admin, userId);
+  const made = await make();
   if (made.status !== 201) throw new Error(`no link was made: ${await made.text()}`);
   const { url } = (await made.json()) as { url?: string };
   return tokenIn(url ?? server.letters[before]?.text);
@@ -194,9 +230,10 @@ export const consume = async (
   token: string,
   password = NEW,
   client?: string,
+  name?: string,
 ): Promise<Response> =>
   await call(server, 'POST', '/auth/password-link/consume', {
-    body: { token, password },
+    body: { token, password, ...(name === undefined ? {} : { name }) },
     ...(client === undefined ? {} : { client }),
   });
 
@@ -231,3 +268,37 @@ export const trailOf = async (
     .where('target_user_id', '=', userId)
     .orderBy('action')
     .execute();
+
+/** Until so many of the database's connections wait for a lock. Asked outside a transaction, inside which the answer stays the first. */
+export const waitingFor = async (db: Executor, count: number): Promise<void> => {
+  const deadline = performance.now() + 10_000;
+  for (;;) {
+    const { rows } = await sql<{ waiting: number }>`
+      select count(*)::int as waiting from pg_stat_activity
+       where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`.execute(db);
+    if ((rows[0]?.waiting ?? 0) >= count) return;
+    if (performance.now() > deadline) throw new Error('the act never came to the lock');
+  }
+};
+
+/**
+ * Both acts waiting at the administrators' lock, the first ahead of the second, and then let go. `holder` is another pool than
+ * the server's, so that the lock takes no connection from the acts.
+ */
+export const inTurn = async (
+  holder: Executor,
+  first: () => Promise<Response>,
+  second: () => Promise<Response>,
+): Promise<readonly [Response, Response]> => {
+  const sent: Promise<Response>[] = [];
+  await holder.transaction().execute(async (holding) => {
+    await serializeServerAdministrators(holding);
+    sent.push(first());
+    await waitingFor(holder, 1);
+    sent.push(second());
+    await waitingFor(holder, 2);
+  });
+  const [one, two] = await Promise.all(sent);
+  if (one === undefined || two === undefined) throw new Error('an act was not sent');
+  return [one, two];
+};

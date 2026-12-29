@@ -293,7 +293,7 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
   },
   // An administrator's link to choose a password, used (D-503): every session of the account is deleted in its
   // transaction, and the route tells the sockets of exactly those once it has committed, with or without mail.
-  'apps/api/src/modules/administration/password-link-use.ts#consumePasswordLink': {
+  'apps/api/src/modules/administration/password-link-use.ts#setPassword': {
     publishes: 'publishSessionsEnded',
     calledFrom: 'apps/api/src/ingress/http/password-links.ts',
   },

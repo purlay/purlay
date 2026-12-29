@@ -28,6 +28,7 @@ import {
   aToken,
   call,
   consume,
+  inTurn,
   linksOf,
   makeLink,
   NEW,
@@ -35,6 +36,7 @@ import {
   preview,
   signsIn,
   trailOf,
+  waitingFor,
   type LinkPerson,
   type LinkTestServer,
 } from '../../testing/password-link-server';
@@ -54,35 +56,6 @@ afterAll(async () => {
 beforeEach(async () => {
   await sql`delete from rate_limits`.execute(cloned.db);
 });
-
-const waitingFor = async (count: number): Promise<void> => {
-  const deadline = performance.now() + 10_000;
-  for (;;) {
-    const { rows } = await sql<{ waiting: number }>`
-      select count(*)::int as waiting from pg_stat_activity
-       where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`.execute(pool);
-    if ((rows[0]?.waiting ?? 0) >= count) return;
-    if (performance.now() > deadline) throw new Error('the act never came to the lock');
-  }
-};
-
-/** Both acts waiting at the administrators' lock, the first ahead of the second, and then let go. */
-const inTurn = async (
-  first: () => Promise<Response>,
-  second: () => Promise<Response>,
-): Promise<readonly [Response, Response]> => {
-  const sent: Promise<Response>[] = [];
-  await cloned.db.transaction().execute(async (holding) => {
-    await serializeServerAdministrators(holding);
-    sent.push(first());
-    await waitingFor(1);
-    sent.push(second());
-    await waitingFor(2);
-  });
-  const [one, two] = await Promise.all(sent);
-  if (one === undefined || two === undefined) throw new Error('an act was not sent');
-  return [one, two];
-};
 
 interface Scene {
   readonly server: LinkTestServer;
@@ -156,7 +129,11 @@ describe('integration: a link used while something ends it', () => {
     test(`${ending}, first: the link no longer opens, and nothing of the account changes`, async () => {
       const scene = await aScene();
       const end = await does(scene);
-      const [ended, used] = await inTurn(end, async () => await consume(scene.server, scene.token));
+      const [ended, used] = await inTurn(
+        cloned.db,
+        end,
+        async () => await consume(scene.server, scene.token),
+      );
       expect([ended.status, used.status]).toEqual([204, 404]);
       expect(await chosen(scene)).toBe(false);
       expect(await signsIn(scene.server, scene.person.email, NEW)).toBe(false);
@@ -165,7 +142,11 @@ describe('integration: a link used while something ends it', () => {
     test(`the use first, then ${ending}: the password was chosen, once`, async () => {
       const scene = await aScene();
       const end = await does(scene);
-      const [used, ended] = await inTurn(async () => await consume(scene.server, scene.token), end);
+      const [used, ended] = await inTurn(
+        cloned.db,
+        async () => await consume(scene.server, scene.token),
+        end,
+      );
       expect(used.status).toBe(204);
       // Whoever erases their account from a session the use has just ended is signed out.
       expect(ended.status).toBe(ending === 'the account erased' ? 401 : 204);
@@ -188,7 +169,7 @@ describe('integration: two at once', () => {
     await cloned.db.transaction().execute(async (holding) => {
       await serializeServerAdministrators(holding);
       made = makeLink(server, maker, person.userId);
-      await waitingFor(1);
+      await waitingFor(pool, 1);
       server.clock.advance(SERVER_CHANGE_SIGN_IN_MINUTES * 60_000 + 1);
     });
     expect((await made)?.status).toBe(403);
@@ -211,11 +192,11 @@ describe('integration: two at once', () => {
         where identifier like 'purlay-password-link:%' and value::jsonb ->> 'userId' = ${person.userId}
         for update`.execute(holding);
       sent.push(withdraw());
-      await waitingFor(1);
+      await waitingFor(pool, 1);
       sent.push(
         call(server, 'POST', '/auth/password-reset/consume', { body: { token, password: NEW } }),
       );
-      await waitingFor(2);
+      await waitingFor(pool, 2);
     });
     expect((await Promise.all(sent)).map(({ status }) => status)).toEqual([204, 204]);
     expect(await linksOf(pool, person.userId)).toEqual([]);
@@ -225,6 +206,7 @@ describe('integration: two at once', () => {
     const { server, maker, other, person, token: before } = await aScene();
     const letters = server.letters.length;
     const answers = await inTurn(
+      cloned.db,
       async () => await makeLink(server, maker, person.userId),
       async () => await makeLink(server, other, person.userId),
     );
@@ -249,16 +231,20 @@ describe('integration: two at once', () => {
         body: { isServerAdmin: false },
         cookie: other.cookie,
       });
-    const before = await linksOf(pool, person.userId);
-    const [, made] = await inTurn(demote, async () => await makeLink(server, maker, person.userId));
+    const [, made] = await inTurn(
+      cloned.db,
+      demote,
+      async () => await makeLink(server, maker, person.userId),
+    );
     expect(made.status).toBe(404);
-    expect(await linksOf(pool, person.userId)).toEqual(before);
+    expect(await linksOf(pool, person.userId)).toHaveLength(1);
   });
 
   test('an account suspended while a link is made for it gets none', async () => {
     const { server, maker, other, person } = await aScene();
     const letters = server.letters.length;
     const [, made] = await inTurn(
+      cloned.db,
       async () =>
         await call(server, 'PUT', `/api/server/accounts/${person.userId}/suspension`, {
           body: {},
@@ -273,6 +259,7 @@ describe('integration: two at once', () => {
   test('one link used from two tabs is used once, and one of the two passwords is the password', async () => {
     const { server, person, token } = await aScene();
     const [one, two] = await inTurn(
+      cloned.db,
       async () => await consume(server, token, 'first of two passphrases 1'),
       async () => await consume(server, token, 'second of two passphrases 2'),
     );

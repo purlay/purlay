@@ -191,6 +191,36 @@ interface ComposerProps {
   readonly onLeave?: () => void;
 }
 
+/** Writes an `@` at the caret; refused, and still focused, while the comment is on its way. */
+const MentionButton = ({
+  busy,
+  onPress,
+}: {
+  readonly busy: boolean;
+  readonly onPress: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <button
+      type="button"
+      aria-disabled={busy || undefined}
+      onClick={() => {
+        if (!busy) onPress();
+      }}
+      // Pressed over a control's 32 high, a finger's 44 on a phone, where it is drawn as tall as the row's 40px Comment beside
+      // it: its press, like Comment's, reaches 2px above and below the row, never sideways onto it (G0a audit B4).
+      className={cn(
+        BAND_PRESS,
+        'inline-flex items-center gap-1 rounded-sm after:-inset-x-0-5 hover:text-ink max-phone:h-10',
+        'aria-disabled:cursor-not-allowed aria-disabled:text-disabled-ink',
+      )}
+    >
+      <WorkGlyph name="mentions" size="sm" />
+      {t('projects.comments.mention')}
+    </button>
+  );
+};
+
 /** The field a comment is written in, new or edited: suggestions after `@`, the picked people as chips, Enter to send. */
 const Composer = ({
   members,
@@ -438,11 +468,9 @@ const Composer = ({
         </p>
       )}
       <div className="mt-1 flex items-center gap-2 text-fine-loose text-ink-tertiary">
-        <button
-          type="button"
-          aria-disabled={busy || undefined}
-          onClick={() => {
-            if (busy) return;
+        <MentionButton
+          busy={busy}
+          onPress={() => {
             const at = field.current?.selectionStart ?? text.length;
             const before = text.slice(0, at);
             const insert = before === '' || /\s$/u.test(before) ? '@' : ' @';
@@ -453,17 +481,7 @@ const Composer = ({
             setCaret(caretAt);
             placeCaret.current = caretAt;
           }}
-          // Pressed over a control's 32 high, a finger's 44 on a phone, where it is drawn as tall as the row's 40px Comment beside
-          // it: its press, like Comment's, reaches 2px above and below the row, never sideways onto it (G0a audit B4).
-          className={cn(
-            BAND_PRESS,
-            'inline-flex items-center gap-1 rounded-sm after:-inset-x-0-5 hover:text-ink max-phone:h-10',
-            'aria-disabled:cursor-not-allowed aria-disabled:text-disabled-ink',
-          )}
-        >
-          <WorkGlyph name="mentions" size="sm" />
-          {t('projects.comments.mention')}
-        </button>
+        />
         <span className="ml-auto flex items-center gap-2">
           {onCancel !== undefined && (
             <WorkButton tier="ghost" height="small" press="grown" onClick={onCancel}>

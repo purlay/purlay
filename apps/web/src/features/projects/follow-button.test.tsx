@@ -85,7 +85,7 @@ describe('Follow on its way', () => {
     let answer: () => void = () => undefined;
     const { view, asked } = await draw(
       (following) =>
-        new Promise((resolve) => {
+        new Promise((resolve): void => {
           answer = () => {
             resolve({ following });
           };

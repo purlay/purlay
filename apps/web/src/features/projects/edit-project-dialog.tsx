@@ -28,7 +28,7 @@ import {
 } from './parts/work-field';
 import { WorkDialog } from './parts/work-dialog';
 import { ActionButton, saveLabels } from './parts/action-button';
-import { useActionCycle } from './parts/action-cycle';
+import { useActionCycle, type ActionCycle } from './parts/action-cycle';
 import { WorkButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
 
@@ -46,6 +46,40 @@ const keepCaret = ({
   queueMicrotask(() => {
     if (document.activeElement === field) field.setSelectionRange(selectionStart, selectionEnd);
   });
+};
+
+/** Cancel, which lets the begun words go (D-520), and Save. */
+const EditFoot = ({
+  cycle,
+  disabled,
+  save,
+  onCancel,
+  onSaved,
+}: {
+  readonly cycle: ActionCycle;
+  readonly disabled: boolean;
+  readonly save: () => Promise<unknown>;
+  readonly onCancel: () => void;
+  readonly onSaved: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <>
+      <WorkButton height="primary" phone="touch" onClick={onCancel}>
+        {t('common.cancel')}
+      </WorkButton>
+      <ActionButton
+        phone="touch"
+        cycle={cycle}
+        disabled={disabled}
+        labels={saveLabels(t)}
+        work={save}
+        afterDone={onSaved}
+      >
+        {t('projects.edit.save')}
+      </ActionButton>
+    </>
+  );
 };
 
 const EditProjectDialog = ({
@@ -81,28 +115,16 @@ const EditProjectDialog = ({
       description={project.name}
       closeLabel={t('common.close')}
       footer={
-        <>
-          <WorkButton
-            height="primary"
-            phone="touch"
-            onClick={() => {
-              begun.done();
-              onClose();
-            }}
-          >
-            {t('common.cancel')}
-          </WorkButton>
-          <ActionButton
-            phone="touch"
-            cycle={cycle}
-            disabled={nameSaid !== null}
-            labels={saveLabels(t)}
-            work={save}
-            afterDone={onClose}
-          >
-            {t('projects.edit.save')}
-          </ActionButton>
-        </>
+        <EditFoot
+          cycle={cycle}
+          disabled={nameSaid !== null}
+          save={save}
+          onCancel={() => {
+            begun.done();
+            onClose();
+          }}
+          onSaved={onClose}
+        />
       }
     >
       <div className="flex flex-col">

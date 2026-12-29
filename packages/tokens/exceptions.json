@@ -290,16 +290,6 @@
       "decision": "D-401"
     },
     {
-      "id": "follow-tone-surgery",
-      "gate": "not-understood",
-      "sites": [
-        "class workButtonClasses('ghost').replace( 'text-ink-secondary hover:bg-button-hover hover:text-ink', 'text-accent-text hover:bg-button-hover', ) in FollowButton"
-      ],
-      "value": "a ghost button’s tone swapped by string replace",
-      "reason": "Follow swaps the ghost tier’s ink for the accent by replacing text in its class list; its own tier replaces this in the button follow-up.",
-      "decision": "D-401"
-    },
-    {
       "id": "runtime-class-choices",
       "gate": "not-understood",
       "sites": [

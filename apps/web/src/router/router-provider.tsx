@@ -55,7 +55,7 @@ export const useLocationNow = (): Router['getSnapshot'] => useRouter().getSnapsh
 
 type LinkProps<N extends RouteName> = Omit<React.ComponentPropsWithoutRef<'a'>, 'href'> & {
   readonly to: N;
-  /** A query for the address, without its `?` (`narrowedTo` in `routes.ts`). */
+  /** A query for the address, without its `?` (`narrowedTo` in `routes.ts`); an empty one is none. */
   readonly search?: string;
 } & (keyof RouteParams<N> extends never
     ? { readonly params?: undefined }
@@ -75,12 +75,12 @@ export const handledByBrowser = (event: React.MouseEvent<HTMLAnchorElement>): bo
 export const Link = <N extends RouteName>({
   to,
   params,
-  search,
+  search = '',
   onClick,
   ...rest
 }: LinkProps<N>): React.JSX.Element => {
   const { navigate, pathname } = useRoute();
-  const address = search === undefined ? spell(to, params) : `${spell(to, params)}?${search}`;
+  const address = search === '' ? spell(to, params) : `${spell(to, params)}?${search}`;
   return (
     <a
       {...rest}

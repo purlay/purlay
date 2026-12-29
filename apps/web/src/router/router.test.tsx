@@ -291,6 +291,27 @@ describe('Link', () => {
     expect(getByRole('link', { name: 'api' }).getAttribute('href')).toBe('/w/acme/c/c1');
   });
 
+  test.each([
+    [undefined, '/w/acme/questions', 'page'],
+    ['', '/w/acme/questions', 'page'],
+    ['tab=mine', '/w/acme/questions?tab=mine', null],
+  ])('a query of %p gives the address %s', (search, address, current) => {
+    const { getByRole } = render(
+      <RouterProvider history={fakeHistory('/w/acme/questions')}>
+        <Link
+          to="questions"
+          params={{ slug: 'acme' }}
+          {...(search === undefined ? {} : { search })}
+        >
+          questions
+        </Link>
+      </RouterProvider>,
+    );
+    const link = getByRole('link', { name: 'questions' });
+    expect(link.getAttribute('href')).toBe(address);
+    expect(link.getAttribute('aria-current')).toBe(current);
+  });
+
   test('a plain click navigates without a reload', () => {
     const { getByRole, history } = setup();
     const link = getByRole('link', { name: 'api' });

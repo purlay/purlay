@@ -35,6 +35,7 @@ export const AccountActions = ({
   onDetails,
   onAsk,
   onRestore,
+  onPasswordLink,
 }: {
   readonly user: ServerUser;
   readonly busy: boolean;
@@ -42,6 +43,7 @@ export const AccountActions = ({
   readonly onDetails: () => void;
   readonly onAsk: (action: AccountAction) => void;
   readonly onRestore: () => void;
+  readonly onPasswordLink: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const blocked = grantBlocked(user);
@@ -62,6 +64,12 @@ export const AccountActions = ({
         <Button disabled={busy} onClick={onDetails}>
           {t('admin.details')}
         </Button>
+        {/* Not for an administrator, nor an account that cannot sign in: the server makes none for them (D-503). */}
+        {user.admissionState === 'approved' && !user.isServerAdmin && user.suspendedAt === null && (
+          <Button disabled={busy} onClick={onPasswordLink}>
+            {t('admin.passwordLink')}
+          </Button>
+        )}
         {user.isServerAdmin ? (
           <Button
             disabled={busy}

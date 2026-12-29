@@ -30,6 +30,7 @@ import { ServerSettingsState } from '../settings/pages/server';
 import { SavedMailTest } from './email';
 import { Audit } from './audit';
 import { Overview, Operations, DeploymentInventory } from './status';
+import { SectionPage } from './section-page';
 import { Users } from './users';
 import { Workspaces } from './workspaces';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
@@ -70,6 +71,7 @@ interface Entry {
   readonly label: ModuleAdministration['label'];
   readonly body: ModuleAdministration['body'];
   readonly glyph: GlyphName;
+  /** The whole page under the navigation, its title too. */
   readonly draw: () => React.JSX.Element;
 }
 
@@ -128,7 +130,11 @@ const Deferred = ({ children }: { readonly children: React.ReactNode }): React.J
     </Suspense>
   );
 };
-const Content = ({ section }: { readonly section: Section }): React.JSX.Element => {
+const Content = ({
+  section,
+}: {
+  readonly section: Exclude<Section, 'users'>;
+}): React.JSX.Element => {
   switch (section) {
     case 'overview':
       return (
@@ -137,8 +143,6 @@ const Content = ({ section }: { readonly section: Section }): React.JSX.Element 
           <ServerPreferencesCard identity />
         </>
       );
-    case 'users':
-      return <Users />;
     case 'workspaces':
       return <Workspaces />;
     case 'modules':
@@ -189,14 +193,26 @@ const entriesOf = (modules: readonly string[]): readonly Entry[] =>
       label: `admin.${id}`,
       body: `admin.${id}.body`,
       glyph: glyphs[id],
-      draw: () => <Content section={id} />,
+      // The people's page draws its own title, whose action opens what the page holds.
+      draw: () =>
+        id === 'users' ? (
+          <Users />
+        ) : (
+          <SectionPage label={`admin.${id}`} body={`admin.${id}.body`}>
+            <Content section={id} />
+          </SectionPage>
+        ),
     };
     return id === 'workspaces'
       ? [
           entry,
           ...administrationOf(modules).map((own) => ({
             ...own,
-            draw: (): React.JSX.Element => <ModuleSection load={own.load} />,
+            draw: (): React.JSX.Element => (
+              <SectionPage label={own.label} body={own.body}>
+                <ModuleSection load={own.load} />
+              </SectionPage>
+            ),
           })),
         ]
       : [entry];
@@ -279,16 +295,7 @@ export const AdministrationScreen = ({
         key={section}
         className="min-w-0 flex-1 px-10 pt-10 pb-16 max-narrow:px-4 max-narrow:pt-6 max-narrow:pb-10"
       >
-        {/* The settings pages' shape (`SettingsPage`): the title and its sentence as one group, further from the cards than the cards are from each other. */}
-        <div className="flex w-full flex-col gap-8 max-narrow:gap-6">
-          <header className="flex flex-col gap-1">
-            <h1 className="text-page-title max-phone:text-page-title-narrow text-ink">
-              {t(shown.label)}
-            </h1>
-            <p className="text-body text-ink-muted">{t(shown.body)}</p>
-          </header>
-          <div className="flex flex-col gap-6">{shown.draw()}</div>
-        </div>
+        {shown.draw()}
       </Main>
     </div>
   );

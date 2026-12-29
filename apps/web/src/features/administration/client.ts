@@ -1,6 +1,7 @@
 import { Value } from '@sinclair/typebox/value';
 import type { Static, TSchema } from '@sinclair/typebox';
 import {
+  PasswordLinkMade,
   ServerBackupStatus,
   ServerBatchApprovalResponse,
   ServerPreferences,
@@ -14,6 +15,8 @@ import {
   ServerAuditPage,
   ServerOperations,
   ServerOverview,
+  ServerPasswordLinkPage,
+  type ServerPersonRequest,
   ServerUserDetail,
   ServerUserPage,
   ServerWorkspacePage,
@@ -23,6 +26,9 @@ import {
   type ServerWorkspacesQuery,
 } from '@purlay/types';
 import { jsonCaller, malformed, type SetupFetch } from '../setup/client';
+
+/** Above the accounts, which are what the page is for: a few at a time. */
+const PASSWORD_LINKS_SHOWN = 5;
 
 const queryString = (values: Readonly<Record<string, string | number | undefined>>): string => {
   const search = new URLSearchParams();
@@ -53,6 +59,14 @@ export const createAdministrationClient = (
   audit: (query: ServerAuditQuery, signal?: AbortSignal) => Promise<ServerAuditPage>;
   role: (id: string, isServerAdmin: boolean) => Promise<void>;
   revokeSessions: (id: string) => Promise<void>;
+  /** The link itself comes with this answer alone, where the server sends no mail (D-503): it is kept nowhere. */
+  addPerson: (input: ServerPersonRequest) => Promise<PasswordLinkMade>;
+  makePasswordLink: (
+    userId: string,
+    locale: ServerPersonRequest['locale'],
+  ) => Promise<PasswordLinkMade>;
+  passwordLinks: (after?: string, signal?: AbortSignal) => Promise<ServerPasswordLinkPage>;
+  withdrawPasswordLink: (linkId: string) => Promise<void>;
   /** For a person who lost their app and their backup codes (D-504). */
   turnOffTwoFactor: (id: string) => Promise<void>;
   quota: (id: string, quotaBytes: number) => Promise<void>;
@@ -76,7 +90,24 @@ export const createAdministrationClient = (
   const write = async (path: string, body: unknown): Promise<void> => {
     await call('POST', path, body);
   };
+  const madeLink = async (path: string, body: unknown): Promise<PasswordLinkMade> => {
+    const { status, json } = await call('POST', path, body);
+    if (!Value.Check(PasswordLinkMade, json)) throw malformed(status);
+    return json;
+  };
   return {
+    addPerson: async (input) => await madeLink('/api/server/people', input),
+    makePasswordLink: async (userId, locale) =>
+      await madeLink(`/api/server/users/${encodeURIComponent(userId)}/password-link`, { locale }),
+    passwordLinks: async (after, signal) =>
+      await read(
+        `/api/server/password-links?${queryString({ after, limit: PASSWORD_LINKS_SHOWN })}`,
+        ServerPasswordLinkPage,
+        signal,
+      ),
+    withdrawPasswordLink: async (linkId): Promise<void> => {
+      await call('DELETE', `/api/server/password-links/${encodeURIComponent(linkId)}`);
+    },
     backups: async (signal) => await read('/api/server/backups', ServerBackupStatus, signal),
     preferences: async (signal) => await read('/api/server/preferences', ServerPreferences, signal),
     savePreferences: async (input): Promise<void> => {

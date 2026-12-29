@@ -32,6 +32,8 @@ export const keys = {
   serverWorkspaces: (filter: unknown, after: unknown) =>
     ['server', 'workspaces', filter, after] as const,
   serverUsers: (filter: unknown, after: unknown) => ['server', 'users', filter, after] as const,
+  serverPasswordLinks: ['server', 'password-links'] as const,
+  serverPasswordLinksPage: (after: unknown) => ['server', 'password-links', after] as const,
   serverUser: (id: string, after: unknown) => ['server', 'user', id, after] as const,
   serverAuditPage: (filter: unknown, after: unknown) => ['server', 'audit', filter, after] as const,
   serverAuditPeople: (filter: unknown, after: unknown) =>

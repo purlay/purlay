@@ -5978,6 +5978,59 @@ export const en = {
   'admin.previous': 'Previous page',
   'admin.empty': 'No matching records',
   'admin.details': 'Account details',
+  'admin.addPerson': 'Add a person',
+  'admin.addPerson.body':
+    'They choose their own password through a link; you never see it. Their account is made when they use the link.',
+  'admin.addPerson.name': 'Name',
+  'admin.addPerson.nameHint': 'Optional. They can change it.',
+  'admin.addPerson.nameRefused': 'This name cannot be used.',
+  'admin.addPerson.notAnAddress': 'Enter an address that email can be sent to.',
+  'admin.addPerson.taken': 'An account has this address already.',
+  'admin.addPerson.showAccount': 'Show the account',
+  'admin.passwordLink': 'Password link',
+  'admin.passwordLink.title': 'A link to choose a password',
+  'admin.passwordLink.body':
+    '{name} chooses a new password through the link; you never see it. Until then nothing changes. Using the link signs them out on every device.',
+  'admin.passwordLink.delivery.mailed': 'This server emails them the link.',
+  'admin.passwordLink.delivery.copy':
+    'This server sends no email, so the link is shown here once for you to pass on.',
+  'admin.passwordLink.terms':
+    'It works once, within {hours} hours. A link made for this address before stops working.',
+  'admin.passwordLink.make': 'Make link',
+  'admin.passwordLink.made.mailedTitle': 'The link is on its way',
+  'admin.passwordLink.made.mailed': 'It is being emailed to {email}. It works once, until {until}.',
+  'admin.passwordLink.made.copyTitle': 'Copy the link now',
+  'admin.passwordLink.made.copy':
+    'It is shown only this once. Whoever has it can choose the password, so give it to nobody but the person at {email}. It works once, until {until}.',
+  'admin.passwordLink.link': 'Link',
+  'admin.passwordLink.copy': 'Copy link',
+  'admin.passwordLink.copied': 'Link copied',
+  'admin.passwordLink.copyRefused':
+    'Your browser did not copy it. Select the link and copy it yourself.',
+  'admin.passwordLink.notCopied': 'You have not copied the link, and it is not shown again.',
+  'admin.passwordLink.closeAnyway': 'Close anyway',
+  'admin.passwordLink.refused.passwordsOff':
+    'Password sign-in is off on this server, so there is no password to choose.',
+  'admin.passwordLink.refused.administrator':
+    'No link is made for an administrator of this server.',
+  'admin.passwordLink.refused.suspended': 'This account is suspended. Lift the suspension first.',
+  'admin.passwordLink.refused.notApproved': 'This account has not been approved. Approve it first.',
+  'admin.passwordLink.refused.otherSignIn':
+    'This account has no password: it signs in with GitHub, Google or a company account.',
+  'admin.passwordLink.refused.needsMail':
+    'This server lets people in only once an email proves their address, and it sends none. Connect a mail server first.',
+  'admin.passwordLink.refused.domain': 'This server does not admit addresses of that domain.',
+  'admin.passwordLink.refused.gone': 'This account is no longer there.',
+  'admin.openLinks': 'Open links',
+  'admin.openLinks.body': 'Each lets one person choose a password, once.',
+  'admin.openLinks.newPerson': 'New person',
+  'admin.openLinks.renew': 'New link',
+  'admin.openLinks.withdraw': 'Withdraw',
+  'admin.openLinks.withdrawn': 'Link withdrawn',
+  'admin.passwordLink.tooMany': {
+    one: 'Too many links were made. Wait {count} minute and try again.',
+    other: 'Too many links were made. Wait {count} minutes and try again.',
+  },
   'admin.grant': 'Grant administrator access',
   'admin.grant.blocked.suspended': 'Suspended accounts cannot be made administrators.',
   'admin.grant.blocked.unverified': 'The account’s email address is not verified yet.',

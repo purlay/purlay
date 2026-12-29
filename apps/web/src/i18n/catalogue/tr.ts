@@ -5877,6 +5877,59 @@ export const tr = {
   'admin.previous': 'Önceki sayfa',
   'admin.empty': 'Eşleşen kayıt yok',
   'admin.details': 'Hesap ayrıntısı',
+  'admin.addPerson': 'Kişi ekle',
+  'admin.addPerson.body':
+    'Kişi, parolasını bir bağlantıyla kendisi belirler; siz görmezsiniz. Hesabı, bağlantıyı kullandığında açılır.',
+  'admin.addPerson.name': 'Ad',
+  'admin.addPerson.nameHint': 'İsteğe bağlı. Kişi değiştirebilir.',
+  'admin.addPerson.nameRefused': 'Bu ad kullanılamaz.',
+  'admin.addPerson.notAnAddress': 'E-posta gönderilebilecek bir adres yazın.',
+  'admin.addPerson.taken': 'Bu adresle zaten bir hesap var.',
+  'admin.addPerson.showAccount': 'Hesabı göster',
+  'admin.passwordLink': 'Parola bağlantısı',
+  'admin.passwordLink.title': 'Parola belirleme bağlantısı',
+  'admin.passwordLink.body':
+    '{name}, bağlantıyla yeni parolasını kendisi belirler; siz görmezsiniz. O zamana kadar hiçbir şey değişmez. Bağlantı kullanılınca kişinin bütün cihazlardaki oturumları kapanır.',
+  'admin.passwordLink.delivery.mailed': 'Bu sunucu bağlantıyı kişiye e-postayla gönderir.',
+  'admin.passwordLink.delivery.copy':
+    'Bu sunucu e-posta göndermiyor; bağlantı, iletmeniz için burada bir kez gösterilir.',
+  'admin.passwordLink.terms':
+    '{hours} saat içinde bir kez kullanılabilir. Bu adres için daha önce oluşturulan bağlantı geçersiz olur.',
+  'admin.passwordLink.make': 'Bağlantı oluştur',
+  'admin.passwordLink.made.mailedTitle': 'Bağlantı yolda',
+  'admin.passwordLink.made.mailed':
+    '{email} adresine e-postayla gönderiliyor. {until} tarihine kadar bir kez kullanılabilir.',
+  'admin.passwordLink.made.copyTitle': 'Bağlantıyı şimdi kopyalayın',
+  'admin.passwordLink.made.copy':
+    'Yalnızca bu kez gösteriliyor. Bağlantıya sahip olan herkes parolayı belirleyebilir; {email} adresinin sahibinden başkasına vermeyin. {until} tarihine kadar bir kez kullanılabilir.',
+  'admin.passwordLink.link': 'Bağlantı',
+  'admin.passwordLink.copy': 'Bağlantıyı kopyala',
+  'admin.passwordLink.copied': 'Bağlantı kopyalandı',
+  'admin.passwordLink.copyRefused':
+    'Tarayıcınız kopyalamadı. Bağlantıyı seçip kendiniz kopyalayın.',
+  'admin.passwordLink.notCopied': 'Bağlantıyı kopyalamadınız ve bir daha gösterilmez.',
+  'admin.passwordLink.closeAnyway': 'Yine de kapat',
+  'admin.passwordLink.refused.passwordsOff':
+    'Bu sunucuda parolayla giriş kapalı; belirlenecek bir parola yok.',
+  'admin.passwordLink.refused.administrator':
+    'Bu sunucunun yöneticileri için bağlantı oluşturulmaz.',
+  'admin.passwordLink.refused.suspended': 'Bu hesap askıda. Önce askıyı kaldırın.',
+  'admin.passwordLink.refused.notApproved': 'Bu hesap onaylanmamış. Önce hesabı onaylayın.',
+  'admin.passwordLink.refused.otherSignIn':
+    'Bu hesabın parolası yok; GitHub, Google ya da şirket hesabıyla oturum açıyor.',
+  'admin.passwordLink.refused.needsMail':
+    'Bu sunucu, adresi e-postayla doğrulanmayan kişileri kabul etmiyor ve e-posta gönderemiyor. Önce bir e-posta sunucusu bağlayın.',
+  'admin.passwordLink.refused.domain': 'Bu sunucu bu alan adındaki adresleri kabul etmiyor.',
+  'admin.passwordLink.refused.gone': 'Bu hesap artık yok.',
+  'admin.openLinks': 'Açık bağlantılar',
+  'admin.openLinks.body': 'Her biriyle bir kişi, bir kez parola belirleyebilir.',
+  'admin.openLinks.newPerson': 'Yeni kişi',
+  'admin.openLinks.renew': 'Yeni bağlantı',
+  'admin.openLinks.withdraw': 'Geri çek',
+  'admin.openLinks.withdrawn': 'Bağlantı geri çekildi',
+  'admin.passwordLink.tooMany': {
+    other: 'Çok fazla bağlantı oluşturuldu. {count} dakika bekleyip yeniden deneyin.',
+  },
   'admin.grant': 'Yönetici yetkisi ver',
   'admin.grant.blocked.suspended': 'Askıya alınmış hesaplar yönetici yapılamaz.',
   'admin.grant.blocked.unverified': 'Hesabın e-posta adresi henüz doğrulanmadı.',

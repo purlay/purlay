@@ -1981,7 +1981,8 @@ wrong about it — somebody else changed the settings meanwhile — the server's
 into that question, and nothing was taken.
 
 **These changes ask for a recent sign-in** (D-517): GitHub, Google, single sign-on and the mail server, connected, changed or
-disconnected, and on the Users page *Grant administrator access* and *Turn off two-step verification*. With a sign-in older than
+disconnected, and on the Users page *Grant administrator access*, *Turn off two-step verification*, and a link to choose a password
+where the server sends no mail. With a sign-in older than
 fifteen minutes the form opens to *Sign in again to make this change* in place of its fields, with **Sign in again** and **Cancel**,
 and a question has **Sign in again** in place of its button. *Password sign-in* asks when **On** is chosen
 where it is off: the same words and buttons stand under the choice, which stays as it was. It says that this session ends and to come back to the page, and names
@@ -2105,6 +2106,20 @@ Where somebody else is signed in on the browser the card says who, with a quiet 
 with its link and what was typed. The last card says so too, and its **Sign in** ends that session first; if it cannot, it says
 so and stays. A press ends only the session it named: who is signed in is read again at the press, and somebody another tab
 signed in is named and asked about anew.
+
+**Making one** is the console's Users page's (`password-link-dialog.tsx`). **Add a person**, the page's one primary button, asks an address and,
+if the administrator has it, a name; **Password link** stands on the row of every account that may sign in and does not administer the server.
+Both say that the person chooses the password and nobody else sees it, that the link works once within 24 hours, and that it ends one made
+before for the address. Whether it will be mailed is said as far as the page knows; the button, **Make link**, promises neither, since the
+server decides. Mailed, the dialog says to where and until when. On a server without mail the dialog becomes *Copy the link now*: the link
+in a field, **Copy link** with the focus on it, which then says *Link copied*. It is shown this once and kept in no cache or storage, so
+**Esc**, **Close** and a press beside the dialog do not lose it: they say that it was not copied, and **Close anyway** leaves it. Each
+refusal has its own sentence: what is wrong with the address beside its field (*An account has this address already* with **Show the account**,
+which finds it in the list), the rest over the buttons, the typing kept.
+
+**Open links** stand above the accounts while there are any, five at a time: whose, *New person* where no account is made yet, who made it
+and until when, never the link. **New link** makes another in its place, **Withdraw** ends it at once, and the focus goes on to the rest of
+the list, or to the page when none is left. A list that did not load says so with **Retry**.
 
 **A link's token** leaves the address as the route is matched, before the page's own code is asked for (`link-door.tsx`: a
 sign-in link, the reset's, an administrator's, the setup's address link and a letter's stop link), and is held in memory while the route stands: a page loaded again has lost it, and says

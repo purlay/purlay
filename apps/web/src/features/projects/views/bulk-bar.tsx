@@ -284,7 +284,7 @@ export const BulkBar = ({
         assignee,
         priority,
         due,
-        ...(work.noProject === undefined ? [move] : []),
+        ...(work.noProject ? [] : [move]),
         ...(mayDelete ? [remove] : []),
       ]}
     />

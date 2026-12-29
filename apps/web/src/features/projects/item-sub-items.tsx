@@ -74,7 +74,7 @@ export const SubItems = ({
   const canAdd =
     canEdit &&
     // Nothing sits under an item in no project (the server's rule): no sub-item is offered there.
-    work.noProject === undefined &&
+    !work.noProject &&
     item.depth < WORK_ITEM_DEPTH_MAX &&
     item.state === 'open' &&
     work.project.archivedAt === null;

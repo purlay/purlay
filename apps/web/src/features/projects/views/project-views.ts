@@ -205,10 +205,10 @@ export interface ProjectWork {
    */
   readonly changes: OptimisticChanges;
   /**
-   * The items in no project, drawn as a project (`no-project.ts`): nothing sits under another, and the panel sends its changes
-   * through `changes`, which speak to the server as it takes them for those items. Absent for a project.
+   * Whether these are the items in no project, drawn as a project (`no-project.ts`): nothing sits under another, and `changes`
+   * speak to the server as it takes them for those items.
    */
-  readonly noProject?: { readonly changes: OptimisticChanges };
+  readonly noProject: boolean;
   /**
    * What blocks what (`blocking.ts`, plan G2.6): each open item with an open blocker, and how many open items each holds back.
    * Rows read primitives out of them, so a row is drawn again only when its own count or first blocker changes.

@@ -30,6 +30,7 @@ const WORK: ProjectWork = {
   today: '2026-12-03',
   notes: new Map(),
   movingBack: new Set(),
+  noProject: false,
   // The menus are drawn alone here: what a choice sends is the test's `move` or `onSave`, never the screen's changes.
   changes: {
     change: () => new Promise(() => undefined),

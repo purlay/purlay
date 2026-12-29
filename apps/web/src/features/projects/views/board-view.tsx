@@ -833,7 +833,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     sort: view.sort,
     grouping: null,
     narrowed: work.allItems !== undefined && work.items !== work.allItems,
-    edit: work.rights.edit && work.noProject === undefined,
+    edit: work.rights.edit && !work.noProject,
   });
   // The items as the last drawing has them, for a handle called later than the drawing that set it.
   const latestWork = useRef(work);

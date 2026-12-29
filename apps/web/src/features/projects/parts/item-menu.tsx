@@ -315,7 +315,7 @@ export const useProjectItemActions = (): ((
     const rights = projectItemRights({
       edit: work.rights.edit,
       containers: work.rights.containers,
-      inProject: work.noProject === undefined,
+      inProject: !work.noProject,
       container: isContainer(work.project, item),
       depth: item.depth,
       open: item.state === 'open',

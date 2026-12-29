@@ -52,7 +52,7 @@ export const useProjectWork = ({
             notes,
             movingBack,
             changes,
-            ...(noProject ? { noProject: { changes } } : {}),
+            noProject,
             blockedBy,
             blocks,
             links,

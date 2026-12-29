@@ -200,6 +200,7 @@ const draw = async (
     rights: { edit: true, containers: true },
     notes: new Map(),
     movingBack: new Set(),
+    noProject: false,
     // The Board changes items through the screen's `actions.change`, never through these directly.
     changes: {
       change: () => new Promise(() => undefined),

@@ -66,7 +66,7 @@ export const addPlaceOf = (
   // One who may not add sees no quick add, and asking for one adds nothing (the server decides all the same).
   if (!work.rights.edit) return undefined;
   // No project's List has no project to make an item in from here; its own add line does that.
-  if (work.noProject !== undefined) return undefined;
+  if (work.noProject) return undefined;
   const now = tree.byId.get(item.id) ?? item;
   const parent =
     now.depth < WORK_ITEM_DEPTH_MAX

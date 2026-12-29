@@ -20,7 +20,7 @@ const NoItems = ({
 }): React.JSX.Element => (
   <EmptyProject
     name={project.name}
-    noProject={noProject !== undefined}
+    noProject={noProject}
     editable={rights.edit}
     container={container}
     onNewItem={

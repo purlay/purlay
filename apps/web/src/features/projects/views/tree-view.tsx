@@ -103,7 +103,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     sort: view.sort,
     grouping: view.grouping,
     narrowed: work.allItems !== undefined && work.items !== work.allItems,
-    edit: work.rights.edit && work.noProject === undefined,
+    edit: work.rights.edit && !work.noProject,
   });
   const listColumns = useListColumns(view, work.fields, phone);
   const { fieldColumns, columns } = listColumns;

@@ -38,7 +38,7 @@ export const TimelineContextMenu = ({
     sort: view.sort,
     grouping: null,
     narrowed: work.allItems !== undefined && work.items !== work.allItems,
-    edit: work.rights.edit && work.noProject === undefined,
+    edit: work.rights.edit && !work.noProject,
   });
   // The palette offers what this menu does, for the row or bar in focus or a row named by its key (D-420); the chart chooses none.
   useProjectViewActions({

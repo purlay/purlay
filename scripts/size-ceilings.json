@@ -890,7 +890,7 @@
       "complexity": [43]
     },
     "apps/web/src/features/projects/edit-project-dialog.tsx": {
-      "functions": [180]
+      "functions": [170]
     },
     "apps/web/src/features/projects/fields/field-calcs.ts": {
       "complexity": [21]
@@ -992,7 +992,7 @@
     "apps/web/src/features/projects/new-item-dialog.tsx": {
       "lines": [600],
       "functions": [525],
-      "complexity": [59]
+      "complexity": [58]
     },
     "apps/web/src/features/projects/new-project-dialog.tsx": {
       "functions": [240],

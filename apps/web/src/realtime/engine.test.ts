@@ -2,7 +2,7 @@
  * What a person's own send does between the keystroke and the acknowledgement, and what
  * every frame means to the cache — against a socket and timers driven by hand.
  */
-import { PROJECT_SPREAD_MS } from './project-reads';
+import { PROJECT_PACE_MS, PROJECT_SPREAD_MS } from './project-reads';
 import { describe, expect, spyOn, test } from 'bun:test';
 import { getEventListeners } from 'node:events';
 import {
@@ -5060,6 +5060,7 @@ describe('a project changed on another screen (D-514)', () => {
     w.timers.advance(PROJECT_SPREAD_MS / 2);
     for (const key of [...HERE, keys.projectSnapshot(IDS.browse, PROJECT)])
       expect(stale(w, key)).toBe(true);
+    w.timers.advance(PROJECT_PACE_MS);
     seed(w);
     w.sockets.at(-1)?.handlers.closed(CLOSE_CODES.RESTARTING);
     for (let waited = 0; w.sockets.length < 2 && waited < 10_000; waited += 100)
@@ -5068,6 +5069,46 @@ describe('a project changed on another screen (D-514)', () => {
     w.open();
     w.timers.advance(PROJECT_SPREAD_MS / 2);
     for (const key of HERE) expect(stale(w, key)).toBe(true);
+  });
+
+  test('while changes go on is read again no sooner than the pace, and the last change is read', () => {
+    const w = world();
+    w.engine.start();
+    w.open();
+    seed(w);
+    told(w);
+    seed(w);
+    w.deliver(changed);
+    w.deliver(changed);
+    w.timers.advance(PROJECT_PACE_MS - 1);
+    expect(stale(w, HERE[0])).toBe(false);
+    w.timers.advance(1);
+    expect(stale(w, HERE[0])).toBe(true);
+    // Nothing more was told: the pace passes and nothing is read for it.
+    seed(w);
+    w.timers.advance(PROJECT_PACE_MS * 2);
+    expect(stale(w, HERE[0])).toBe(false);
+    // Quiet since: the next change is read after the first wait again.
+    told(w);
+    expect(stale(w, HERE[0])).toBe(true);
+    w.engine.stop();
+  });
+
+  test('of the definitions reads neither the project nor the items', () => {
+    const w = world();
+    w.engine.start();
+    w.open();
+    seed(w);
+    w.deliver(
+      frame({
+        event: 'PROJECT_CHANGED',
+        data: { workspaceId: WS, projectId: PROJECT, what: 'fields' },
+        ts: T0,
+      }),
+    );
+    w.timers.advance(PROJECT_SPREAD_MS);
+    expect(stale(w, keys.project(WS, PROJECT))).toBe(false);
+    w.engine.stop();
   });
 
   test('is read after a wait, once for all that was told meanwhile', () => {

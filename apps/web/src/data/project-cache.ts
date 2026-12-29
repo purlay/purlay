@@ -91,11 +91,11 @@ const ASK_AGAIN_LONGEST_MS = 60_000;
 const mayAnswerLater = (error: unknown): boolean =>
   isTransient(error) || (isApiError(error) && error.status >= 500);
 
-/** Never sooner than the server asked, and up to half as long again, so those refused together do not all ask together. */
+/** Never sooner than the server asked, and up to twice as long, so those refused together do not all ask together. */
 const waitAfter = (failures: number, error: unknown, random: () => number): number => {
   const grown = Math.min(ASK_AGAIN_MS * 2 ** failures, ASK_AGAIN_LONGEST_MS);
   const asked = isApiError(error) ? (error.retryAfter ?? 0) * 1_000 : 0;
-  return Math.max(asked, grown) + Math.floor((random() * grown) / 2);
+  return Math.max(asked, grown) + Math.floor(random() * grown);
 };
 
 const waitingToAsk = (client: QueryClient, queryKey: QueryKey): boolean => {
@@ -194,7 +194,9 @@ const readOnReturn = (client: QueryClient, queryKey: QueryKey): boolean => {
 };
 
 /**
- * A project told of as changed: what moved of it is read again where it is held. One not read is left unread. `onReturn`
+ * A project told of as changed: what moved of it is read again where it is held. One not read is left unread. The project
+ * itself is read with its items only: a change of the definitions alone says nothing else of it (`keepDefinitions`' `put`
+ * keeps its count of fields). `onReturn`
  * says it is read as the window comes back.
  */
 export const projectChanged = (
@@ -210,7 +212,7 @@ export const projectChanged = (
     if (what === 'values') readItemsAgain(client, workspaceId, projectId);
     else readFieldsAgain(client, workspaceId, projectId);
   }
-  readAgain(client, keys.project(workspaceId, projectId));
+  if (what === 'values') readAgain(client, keys.project(workspaceId, projectId));
 };
 
 /** Every project held, whole or its items: what may have changed while no frame of it could arrive. */

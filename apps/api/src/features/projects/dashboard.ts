@@ -19,10 +19,10 @@ import {
   type User,
 } from '@purlay/types';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import { openBlockerTest } from './blocked';
+import { blockedOf, openBlockerTest } from './blocked';
 import { topOfBranch } from './branch-top';
 import { dayOf } from './dates';
-import { liveItems } from './live-items';
+import { itemLookedUp, liveItems } from './live-items';
 import { shippedTemplateNamed } from './shipped-templates';
 import type { ProjectsDb } from './schema';
 import { hashOf, sharedHashes, validatorOf } from './version-hash';
@@ -357,6 +357,7 @@ const addStages = async (
         .selectFrom(liveItems('item'))
         .innerJoin('project_types', 'project_types.id', 'item.type_id')
         .select((builder) => [
+          'item.workspace_id',
           'item.parent_id',
           builder.fn.countAll<string>().as('tasks'),
           builder.fn.countAll<string>().filterWhere('item.state', '=', 'done').as('done'),
@@ -364,15 +365,19 @@ const addStages = async (
         .where('item.workspace_id', '=', context.workspaceId)
         .where('item.parent_id', 'is not', null)
         .where('project_types.contains', '=', false)
-        .groupBy('item.parent_id')
+        .groupBy(['item.workspace_id', 'item.parent_id'])
         .as('under'),
     )
     .select((builder) => [
-      topOfBranch(builder.ref('under.parent_id').$notNull()).as('topId'),
+      topOfBranch(builder.ref('under.workspace_id'), builder.ref('under.parent_id').$notNull()).as(
+        'topId',
+      ),
       builder.fn.sum<string>('under.tasks').as('tasks'),
       builder.fn.sum<string>('under.done').as('done'),
     ])
-    .groupBy((builder) => topOfBranch(builder.ref('under.parent_id').$notNull()))
+    .groupBy((builder) =>
+      topOfBranch(builder.ref('under.workspace_id'), builder.ref('under.parent_id').$notNull()),
+    )
     .execute();
   const tally = new Map(under.map((row) => [row.topId, row]));
   for (const stage of stages) {
@@ -405,11 +410,13 @@ const addLateForStage = async (
     .selectFrom(liveItems('item'))
     .innerJoin('projects', 'projects.id', 'item.project_id')
     .innerJoin('project_types', 'project_types.id', 'item.type_id')
-    .innerJoin(liveItems('parent'), 'parent.id', 'item.parent_id')
-    .innerJoin(liveItems('stage'), (join) =>
-      join.on((on) =>
-        on('stage.id', '=', on.fn.coalesce('parent.parent_id', 'item.parent_id').$castTo<string>()),
-      ),
+    .innerJoinLateral(
+      (from) =>
+        itemLookedUp(
+          from.ref('item.workspace_id'),
+          topOfBranch(from.ref('item.workspace_id'), from.ref('item.parent_id')),
+        ).as('stage'),
+      (join) => join.onTrue(),
     )
     .innerJoin('project_types as stage_type', 'stage_type.id', 'stage.type_id')
     .select([
@@ -513,33 +520,13 @@ const addBlocked = async (
     firsts.set(row.projectId, row);
   }
   if (firsts.size === 0) return;
-  const blockers = await executor
-    .selectFrom('work_item_links')
-    .innerJoin(liveItems('blocker'), 'blocker.id', 'work_item_links.source_id')
-    .leftJoin('projects', 'projects.id', 'blocker.project_id')
-    .distinctOn('work_item_links.target_id')
-    .select([
-      'work_item_links.target_id as blockedId',
-      'blocker.id',
-      'blocker.title',
-      'blocker.number',
-      'projects.key',
-    ])
-    .where(
-      'work_item_links.target_id',
-      'in',
-      [...firsts.values()].map((row) => row.id),
-    )
-    .where('work_item_links.kind', '=', 'blocks')
-    .where('blocker.state', '=', 'open')
-    .orderBy('work_item_links.target_id')
-    .orderBy('blocker.due_on', (order) => order.asc().nullsLast())
-    .orderBy('blocker.id')
-    .execute();
-  const blockerOf = new Map(blockers.map((row) => [row.blockedId, row]));
+  const blockers = await blockedOf(
+    executor,
+    [...firsts.values()].map((row) => row.id),
+  );
   for (const [projectId, row] of firsts) {
     const draft = drafts.get(projectId);
-    const blocker = blockerOf.get(row.id);
+    const blocker = blockers[row.id]?.first;
     if (draft === undefined || blocker === undefined) continue;
     draft.blocked = {
       count: draft.blocked.count,
@@ -548,14 +535,7 @@ const addBlocked = async (
         key: `${draft.key}-${String(row.number ?? 0)}`,
         title: row.title,
         dueOn: dayOf(row.dueOn),
-        blocker: {
-          id: blocker.id,
-          key:
-            blocker.key === null || blocker.number === null
-              ? null
-              : `${blocker.key}-${String(blocker.number)}`,
-          title: blocker.title,
-        },
+        blocker,
       },
     };
   }

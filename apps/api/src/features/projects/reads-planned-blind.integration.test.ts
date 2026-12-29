@@ -37,8 +37,11 @@ import {
   VOLUME_DAY_ZERO,
   type ProjectWorld,
 } from '../../testing/projects-volume';
+import { dashboardOf } from './dashboard';
 import { dashboardItemsOf } from './dashboard-items';
+import { weekOf } from './event-log';
 import { workItemPage } from './list';
+import { linksAt } from './many/delete';
 import { holdIdeasOf } from './trash-restore';
 
 /** 605 items a project, all but the five stages under another, at both levels. */
@@ -55,11 +58,14 @@ const GIVE_UP_MS = 3_000;
 const OTHERS = [
   'ideas',
   'idea_work_items',
+  'project_events',
+  'project_events_since',
   'projects',
   'project_types',
   'project_statuses',
   'users',
   'workspace_members',
+  'workspaces',
 ] as const;
 const TABLES = ['work_items', 'work_item_links', ...OTHERS] as const;
 
@@ -69,9 +75,14 @@ interface World {
   readonly projects: readonly [ProjectWorld, ProjectWorld];
   /** Deletions in the trash, of twenty items each. */
   readonly deletionIds: readonly string[];
+  /** Items at an end of links. */
+  readonly linkedIds: readonly string[];
 }
 
-/** Two projects, the first blocking the second; ideas, each made into an item of the first; and some of those items in the trash. */
+/**
+ * Two projects, the first blocking the second, with a line in the log for each item of the second; ideas, each made into an item of
+ * the first; and some of those items in the trash.
+ */
 const aWorld = async (db: Executor): Promise<World> => {
   const first = await aProjectWorld(db, SHAPE);
   const second = await aProjectWorld(db, SHAPE, first);
@@ -104,6 +115,27 @@ const aWorld = async (db: Executor): Promise<World> => {
       })),
     )
     .execute();
+  const logged = await db
+    .selectFrom('work_items')
+    .select('id')
+    .where('project_id', '=', second.projectId)
+    .orderBy('number')
+    .limit(IDEAS)
+    .execute();
+  await db
+    .insertInto('project_events')
+    .values(
+      logged.map((item) => ({
+        id: randomUUID(),
+        workspace_id: workspaceId,
+        project_id: second.projectId,
+        occurred_at: new Date(`${VOLUME_DAY_ZERO}T12:00:00Z`),
+        kind: 'item_due_moved' as const,
+        to_date: VOLUME_DAY_ZERO,
+        cause_ref: item.id,
+      })),
+    )
+    .execute();
   const deletionIds = [randomUUID(), randomUUID()];
   for (const [index, deletionId] of deletionIds.entries())
     await db
@@ -115,7 +147,7 @@ const aWorld = async (db: Executor): Promise<World> => {
         items.slice(index * 20, (index + 1) * 20).map(({ id }) => id),
       )
       .execute();
-  return { projects: [first, second], deletionIds };
+  return { projects: [first, second], deletionIds, linkedIds: logged.map(({ id }) => id) };
 };
 
 beforeAll(async () => {
@@ -126,6 +158,7 @@ beforeAll(async () => {
   const { workspaceId } = (await aWorld(cloned.db)).projects[0];
   await analyzed(cloned.db, TABLES);
   for (const table of [
+    'project_events',
     'idea_work_items',
     'ideas',
     'work_item_links',
@@ -151,6 +184,14 @@ const READS: Readonly<Record<string, Read>> = {
     await workItemPage(db, context, { blocked: true }),
   'the blocked list of a project, by due day': async (db, { projects: [, second] }, context) =>
     await workItemPage(db, context, { blocked: true, project: second.projectId, order: 'due' }),
+  'the dashboard': async (db, _world, context) =>
+    await dashboardOf(db, context, VOLUME_DAY_ZERO, 'UTC'),
+  'the week of the log': async (db, _world, context) =>
+    await weekOf(db, context, VOLUME_DAY_ZERO, 'UTC'),
+  'the links a delete of many ends': async (db, { linkedIds }) => {
+    if (!isTransaction(db)) throw new Error('a delete is a transaction');
+    await linksAt(db, linkedIds);
+  },
   'the blocked work the dashboard lists': async (db, _world, context) =>
     await dashboardItemsOf(db, context, VOLUME_DAY_ZERO, {
       kind: 'blocked',

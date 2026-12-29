@@ -8,6 +8,9 @@ import { sql, type Executor } from '@purlay/db';
 
 interface PlanNode {
   readonly 'Node Type': string;
+  /** Pages found in memory and read into it, by the node and all under it, over all its loops. */
+  readonly 'Shared Hit Blocks': number;
+  readonly 'Shared Read Blocks': number;
   /** `CTE` and its name, on the topmost node of one that is materialized. */
   readonly 'Subplan Name'?: string;
   readonly 'Relation Name'?: string;
@@ -90,6 +93,20 @@ export const mostRowsReadByANode = async (
           (node['Rows Removed by Filter'] ?? 0) +
           (node['Rows Removed by Join Filter'] ?? 0)) *
         node['Actual Loops'],
+    ),
+  );
+
+/**
+ * The most pages any one statement `read` asks went through. An index walked whole for one of its later columns gives a single row,
+ * so no count of rows tells it from a lookup by the key: only the pages do.
+ */
+export const mostPagesReadByAStatement = async (
+  db: Executor,
+  read: (watched: Executor) => Promise<unknown>,
+): Promise<number> =>
+  Math.max(
+    ...(await nodesRunBy(db, read)).map(
+      (node) => node['Shared Hit Blocks'] + node['Shared Read Blocks'],
     ),
   );
 

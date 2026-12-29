@@ -5,7 +5,7 @@
  */
 import { expressionBuilder, rowsCounted, type Expression, type SqlBool } from '@purlay/db';
 import { itemKeyOf, type BlockedBy } from '@purlay/types';
-import { liveItems } from './live-items';
+import { itemLookedUp, liveItems } from './live-items';
 import type { ProjectsDb, ProjectsSchema } from './schema';
 
 // Its own builder, over the tables alone: the queries it is used in name the item's table each their own way (`item`, a join).
@@ -89,23 +89,9 @@ export const blockedOf = async (
         .offset(0)
         .as('link'),
     )
-    // Each blocker looked up by its link, never joined to it (`offset 0`), as `lookedUp` asks for it.
     .innerJoinLateral(
       (from) =>
-        from
-          .selectFrom(liveItems())
-          .select([
-            'work_items.id',
-            'work_items.title',
-            'work_items.number',
-            'work_items.project_id',
-            'work_items.due_on',
-            'work_items.state',
-          ])
-          .whereRef('work_items.workspace_id', '=', 'link.workspace_id')
-          .whereRef('work_items.id', '=', 'link.source_id')
-          .offset(0)
-          .as('blocker'),
+        itemLookedUp(from.ref('link.workspace_id'), from.ref('link.source_id')).as('blocker'),
       (join) => join.onTrue(),
     )
     .leftJoin('projects', 'projects.id', 'blocker.project_id')

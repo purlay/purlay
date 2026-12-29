@@ -296,6 +296,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/reads-planned-blind.integration.test.ts'],
   },
   {
+    id: 'projects-branch-top-by-its-id-alone',
+    why: 'beside a large import a read that counts items by their stage walks a whole index for every parent (#2837)',
+    file: 'apps/api/src/features/projects/branch-top.ts',
+    find: "        .where('parent.workspace_id', '=', workspaceId)\n",
+    replace: '',
+    tests: ['apps/api/src/features/projects/branch-top.integration.test.ts'],
+  },
+  {
     id: 'projects-cap-counts-every-workspace',
     why: 'one full workspace stops every other workspace on the server from making an item (D-254)',
     file: 'apps/api/src/features/projects/place.ts',
@@ -830,6 +838,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: "    .where('ideas.status', 'in', ['new', 'evaluating']);\n",
     replace: ';\n',
     tests: ['apps/api/src/features/projects/http/ideas-edit.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-looked-up-by-a-join',
+    why: 'beside a large import the log, the dashboard and a delete of many read every item once for every row (#2837)',
+    file: 'apps/api/src/features/projects/live-items.ts',
+    find: "    .where('work_items.id', '=', id)\n    .offset(0);",
+    replace: "    .where('work_items.id', '=', id);",
+    tests: ['apps/api/src/features/projects/reads-planned-blind.integration.test.ts'],
   },
   {
     id: 'projects-item-repeat-export-forgets-its-setter',

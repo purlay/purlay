@@ -5769,9 +5769,19 @@ export const en = {
   'admin.audit.action.server.workspace_creators_changed': 'Workspace creation policy changed',
   'admin.audit.action.server.admin_password_reset': 'Administrator password reset',
   'admin.audit.action.server.password_reset_by_mail': 'Password reset by email link',
+  'admin.audit.action.server.person_link_mailed': 'Link to join sent to a new person by email',
+  'admin.audit.action.server.person_link_copied':
+    'Link to join made for a new person, to be passed on',
+  'admin.audit.action.server.password_link_mailed': 'Password link sent to an account by email',
+  'admin.audit.action.server.password_link_copied':
+    'Password link made for an account, to be passed on',
+  'admin.audit.action.server.password_link_withdrawn': 'Password link withdrawn',
+  'admin.audit.action.server.person_added': 'Person added to the server',
   'admin.audit.action.server.account_suspended': 'Account suspended',
   'admin.audit.action.server.account_restored': 'Account suspension lifted',
   'admin.audit.action.account.password_set': 'First password set by the person',
+  'admin.audit.action.account.password_set_by_link':
+    'Password chosen by the person through an administrator’s link',
   'admin.audit.action.account.identity_linked': 'Another way to sign in linked by the person',
   'admin.audit.action.account.identity_removed': 'A way to sign in removed by the person',
   'admin.audit.action.account.export_requested': 'Personal data export requested',

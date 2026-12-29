@@ -94,6 +94,17 @@ const ENDINGS: Readonly<Record<string, (scene: Scene) => Promise<() => Promise<R
           cookie: other.cookie,
         }),
     ),
+  'its maker losing the role and suspended after it': ({ server, maker, other }) =>
+    Promise.resolve(async () => {
+      await call(server, 'POST', `/api/server/users/${maker.userId}/admin`, {
+        body: { isServerAdmin: false },
+        cookie: other.cookie,
+      });
+      return await call(server, 'PUT', `/api/server/accounts/${maker.userId}/suspension`, {
+        body: {},
+        cookie: other.cookie,
+      });
+    }),
   'its maker erased': ({ server, maker }) =>
     Promise.resolve(
       async () =>

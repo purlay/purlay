@@ -1936,9 +1936,8 @@
   z-index: var(--z-toast);
 }
 /*
- * A toast over the page stands in the page's middle, as the bar for chosen items does, not in the window's: the sidebar is
- * no part of it (#2749). Over what covers the page (`covering`, ui/layers), and in a browser that cannot anchor, it keeps the
- * window's middle.
+ * A toast stands in the page's middle, as the bar for chosen items does, not in the window's: the sidebar is no part of it
+ * (#2749). Over a dialog too, so none jumps sideways as one opens. A browser that cannot anchor keeps the window's middle.
  */
 #main {
   anchor-name: --page;
@@ -1946,17 +1945,10 @@
 @utility toasts-over-page {
   left: var(--space-4);
   right: var(--space-4);
-}
-@supports (left: anchor(--page left)) {
-  body:not(
-      :has(
-        [role='dialog'][data-state='open']:not([data-radix-popper-content-wrapper] *),
-        [aria-modal='true']:not([data-state='closed'])
-      )
-    )
-    .toasts-over-page {
-    left: calc(anchor(--page left, 0px) + var(--space-4));
-    right: calc(anchor(--page right, 0px) + var(--space-4));
+
+  @supports (left: anchor(--page left)) {
+    left: calc(anchor(--page left, 0%) + var(--space-4));
+    right: calc(anchor(--page right, 0%) + var(--space-4));
   }
 }
 body:has(.over-toasts) .toasts-layer {

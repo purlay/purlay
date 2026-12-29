@@ -94,7 +94,7 @@ const drawn = (words: string): boolean => {
 };
 
 test.describe('a notice about many items with a long title', () => {
-  test('keeps how many more there are in sight, on a phone and at a desk (#2749) @look', async ({
+  test('keeps how many more there are in sight, on a phone and at a desk (#2749)', async ({
     page,
     signIn,
     tenant,

@@ -25,7 +25,7 @@ import type {
   WorkItem,
 } from '@purlay/types';
 import { keys } from '../../data/keys';
-import { keepDefinitions, readItemsAgain } from '../../data/project-cache';
+import { keepDefinitions, readItemsAgain, dropDefinitionsRead } from '../../data/project-cache';
 import { rowValuesOf, underFields, withRowValues } from './fields/field-values';
 import { useWorkspace } from '../shell/workspace';
 import type { ProjectsApi } from '../../data/endpoints/projects';
@@ -329,6 +329,7 @@ export const putFieldInSnapshot = (
       place < 0 ? [...fields, field] : fields.map((each, at) => (at === place ? field : each));
     return { ...held, fields: next };
   });
+  dropDefinitionsRead(client, workspaceId, projectId, { andAsk: true });
 };
 
 /** The project's snapshot read again: after a field or an option is taken away or the options are reordered, or a change failed halfway. */
@@ -336,8 +337,10 @@ export const reloadSnapshot = (
   client: QueryClient,
   workspaceId: string,
   projectId: string,
-): Promise<void> =>
-  client.invalidateQueries({ queryKey: projectSnapshotKey(workspaceId, projectId) });
+): Promise<void> => {
+  dropDefinitionsRead(client, workspaceId, projectId, { andAsk: false });
+  return client.invalidateQueries({ queryKey: projectSnapshotKey(workspaceId, projectId) });
+};
 
 /**
  * Everything that shows the project's items but its snapshot: My work, the open item, the overview. A write of items makes all

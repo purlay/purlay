@@ -20,6 +20,7 @@ option that was gone (#2503).
   id; on `values`, the items. A read of the items on its way is followed by another instead, a later answer is never put
   under an earlier one, and definitions that cannot be had alone are read with the items. The project itself is read again
   either way, and every project held, items and all, each time the socket opens, as a frame told while it was down is lost.
+- **The person's own write of a field** drops a read of the definitions on its way, asked before it, and asks anew.
 - **Spread.** The read begins after a random wait of up to two seconds, one wait a project, so those told at once do not ask
   at once; a tab out of sight reads when it is seen.
 - **Not under the person's own save.** A read begun before a save is answered would put the old words back over it, and a save

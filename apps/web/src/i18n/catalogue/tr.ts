@@ -826,6 +826,39 @@ export const tr = {
     'Diğer tüm oturumlar kapatıldı. Yeni parolanızla oturum açın — iki adımlı doğrulama kullanıyorsanız kodunuzla birlikte.',
   'signIn.reset.doneAction': 'Oturum aç',
   'signIn.reset.signedIn': 'Parolanız değiştirildi. Yeni parolayla oturum açın.',
+  'signIn.choose.newTitle': 'Hesabınızı oluşturun',
+  'signIn.choose.newLede': '{server} sunucusundaki hesabınız {email} adresiyle açılacak.',
+  'signIn.choose.name': 'Adınız',
+  'signIn.choose.nameHint': 'Başkaları sizi bu adla görür. Sonra değiştirebilirsiniz.',
+  'signIn.choose.nameMissing': 'Adınızı yazın.',
+  'signIn.choose.nameInvalid': 'Bu ad kullanılamıyor. Alışılmadık karakterler olmadan deneyin.',
+  'signIn.choose.create': 'Hesabı oluştur',
+  'signIn.choose.notMade': 'Hesabınız oluşturulmadı.',
+  'signIn.choose.title': 'Parola seçin',
+  'signIn.choose.lede': '{server} sunucusundaki {email} hesabı için.',
+  'signIn.choose.signsOut': 'Kaydettiğinizde bu hesabın oturumu bütün cihazlarda kapanır.',
+  'signIn.choose.save': 'Parolayı kaydet',
+  'signIn.choose.somebodyElse':
+    'Bu tarayıcıda {email} olarak oturum açık. Bu hesabı kullanmadan önce o oturumu kapatın.',
+  'signIn.choose.leave': 'O oturumu kapat',
+  'signIn.choose.endsOther':
+    'Bu tarayıcıda {email} olarak oturum açık. Devam ettiğinizde önce o oturum kapatılır.',
+  'signIn.choose.left': 'Bu tarayıcıda {email} oturumu kapatıldı.',
+  'signIn.choose.madeTitle': 'Hesabınız hazır',
+  'signIn.choose.madeBody': '{email} adresi ve seçtiğiniz parolayla oturum açın.',
+  'signIn.choose.setTitle': 'Parola kaydedildi',
+  'signIn.choose.setBody':
+    'Hesabın oturumu bütün cihazlarda kapatıldı. Yeni parolanızla oturum açın. İki adımlı doğrulama kullanıyorsanız kodunuz da istenir.',
+  'signIn.choose.gone': 'Bu bağlantı artık çalışmıyor',
+  'signIn.choose.goneBody':
+    'Kullanılmış, yenisiyle değiştirilmiş ya da süresi dolmuş. Parolanızı seçtiyseniz onunla oturum açın. Seçmediyseniz bağlantıyı size veren kişiden yenisini isteyin.',
+  'signIn.choose.incomplete': 'Bu bağlantı eksik',
+  'signIn.choose.incompleteBody':
+    'Tamamının kopyalandığından emin olup yeniden açın. Yine açılmazsa bağlantıyı size veren kişiden yenisini isteyin.',
+  'signIn.choose.off': 'Bu sunucuda parola kapalı',
+  'signIn.choose.offBody':
+    'Burada artık parolayla oturum açılmadığı için bağlantı kullanılamaz. Başka bir yolla oturum açın ya da sunucunun yöneticisine sorun.',
+  'signIn.choose.toSignIn': 'Oturum açmaya git',
   'signIn.code.form': 'İki adımlı doğrulama',
   'signIn.code.appHint': 'Doğrulama uygulamanızdaki {digits} haneli kodu girin.',
   'signIn.code.backupHint':

@@ -7,7 +7,7 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 
 /** The product's own name is what a server nobody named answers with; it says nothing here. */
-const UNNAMED = 'Purlay';
+export const UNNAMED_SERVER = 'Purlay';
 
 export const ServerIdentity = ({
   displayName,
@@ -20,7 +20,7 @@ export const ServerIdentity = ({
       <span aria-hidden="true" data-door="glyph" className="inline-flex">
         <Icon name="server" size="lg" />
       </span>
-      {displayName !== undefined && displayName !== UNNAMED && (
+      {displayName !== undefined && displayName !== UNNAMED_SERVER && (
         <b className="break-words text-label">{displayName}</b>
       )}
       <span data-door="host">

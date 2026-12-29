@@ -1446,6 +1446,24 @@ describe('the endpoints', () => {
       url: '/auth/password-reset/consume',
       body: { token, password: 'a long enough password' },
     });
+
+    // An administrator's link (D-503): read, then spent, and the name goes only with a new person's.
+    const preview = { email: 'a@example.test', name: 'A', account: 'new' };
+    const linkShown = harness(preview);
+    expect(await linkShown.api.previewPasswordLink(token)).toEqual(preview as never);
+    expect(linkShown.calls[0]).toEqual({
+      method: 'POST',
+      url: '/auth/password-link/preview',
+      body: { token },
+    });
+    const linkSpent = harness(null);
+    const chosen = { token, password: 'a long enough password', name: 'A' };
+    await linkSpent.api.consumePasswordLink(chosen);
+    expect(linkSpent.calls[0]).toEqual({
+      method: 'POST',
+      url: '/auth/password-link/consume',
+      body: chosen,
+    });
   });
 
   test('passwords and the invitation passport (R30, R51)', async () => {

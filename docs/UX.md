@@ -1667,6 +1667,7 @@ missing specified behaviour and does not merge.
 | Sign-in link | n/a — a link always names its address or says it does not open | Skeleton card | "Not complete" for a fragment that is not a link, "used or expired" for one that does not open — each with the way back to sign-in; any other failure to show it, Retry; a failure to sign in, said above **Sign in**, which stays |
 | Password reset, asking (`/sign-in/reset`) | A server that cannot mail, or no longer takes passwords, says which and offers only the way back to sign-in | Skeleton card while the methods are read | An address that is not one, under the field; a wait told in minutes; an unreachable server, retried with the typing kept; *This server cannot send email* naming the administrator; anything else, *The link could not be asked for* — each above the button, the address kept (D-363 §9) |
 | Password reset, the link's page (`/sign-in/reset#<token>`) | A fragment that is not a token is *This link is incomplete* on the asking card | Skeleton card while the address is read | "Used or expired" for a link that does not open — when shown or when spent — with **Ask for a new link**; a link that could not be read, Retry; a password that breaks a rule, beside its field and before the link is touched; a wait in minutes, an unreachable server, any other failure, above **Change password**, the typing kept |
+| An administrator's link (`/sign-in/password#<token>`) | A fragment that is not a token is *This link is incomplete*, with whom to ask | Skeleton card while the address is read | *This link no longer works* when it is shown or spent after its end — the form goes, no Retry, the person who gave it is the one to ask; *Passwords are off on this server*; a link that could not be read, Retry; a missing name or a password that breaks a rule, beside its field and before the link is touched; a wait in minutes, an unreachable server, any other failure, above the button, the typing kept |
 | Native sign-in (`/sign-in/native`) | n/a — a pair the tab holds always asks; without one it says the sign-in has expired | Skeleton card while the session is read, and the button busy while the code is asked for | *Purlay for Mac was not opened* above the button, which becomes **Retry**, the pair kept; a session that ended meanwhile goes to sign-in saying so, the pair kept for after (D-191); a browser too long signed in for `prompt=login` is asked to sign in again, the pair kept (D-356) |
 | How long history is kept (owner) | n/a — always a window, forever by default | Skeleton in the dialog | Retry in the dialog; a save refused is said above the buttons and the choice stays. A shorter window is said in full and its button is red and names what it deletes (D-139 §4) |
 | Exporting the workspace (owner) | "You have not exported this workspace yet." | Skeleton in the dialog; one being made says so, and the list is read again until it is not | Retry in the dialog; one already being made is said, and the list read again; any other refusal above the buttons. A failed export says why by its code; a ready one is a link that works once; once followed it reads "Downloaded", says to export again if no file arrived, and the list is read again so what the server holds replaces the guess (D-140) |
@@ -2074,8 +2075,23 @@ A change that worked is its own card — *Password changed*, every other session
 opens no session, keeps two-step verification on, and hands the address back to the sign-in card under a
 confirmation. A person signed in as that address is told before, that the change signs them out here too.
 
+**An administrator's link** (D-503). `/sign-in/password#<token>` is the reset's card with its own words, and its form is the
+reset's (`choose-password-form.tsx`). For a person with no account: *Create your account*, the server and the address it will
+use, their name — what the administrator wrote, theirs to change — and a password; **Create account** makes the account. For
+an account there is: *Choose a password*, words that fit a first password and a new one, and that saving signs it out on
+every device. Whoever holds the link reads the page before proving anything, so it names neither who made the link nor
+whether the account has a password. It opens no session: the last card leads to the sign-in card with the address filled in.
+Where somebody else is signed in on the browser the card says who, with a quiet **Sign out of that account**: the page stays,
+with its link and what was typed. The last card says so too, and its **Sign in** ends that session first; if it cannot, it says
+so and stays. A press ends only the session it named: who is signed in is read again at the press, and somebody another tab
+signed in is named and asked about anew.
+
+**A link's token** leaves the address as the route is matched, before the page's own code is asked for (`link-door.tsx`, the
+reset's and an administrator's link), and is held in memory while the route stands: a page loaded again has lost it, and says
+that the link is incomplete, or asks for another.
+
 **Motion on these cards.** A card that replaces another on the same screen — the reset's *ask*, *sent*, *choose* and
-*done* — steps in from the right, and from the left when it goes back (`duration-step`, as the setup's steps do); a
+*done*, an administrator's link's — steps in from the right, and from the left when it goes back (`duration-step`, as the setup's steps do); a
 refusal rises into place (`animate-rise-in`); the mark of a moment that passed settles (`duration-mark`). The card a
 person arrives on does not move. Under `prefers-reduced-motion: reduce` none of it is drawn (`ui/motion.ts`); a test
 asserts it. The sign-in card has its own (D-434): it rises once on arrival (250ms, its fields ready from the first frame), its

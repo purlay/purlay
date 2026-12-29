@@ -9,40 +9,24 @@
  * keeps what was typed. A change that did goes to its own card and on to sign-in: it opens no session, and the page
  * says so, since a person who expected to be let in is told why they are not.
  */
-import { passwordProblem } from '@purlay/types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
-import { Icon } from '../../components/icon';
+import { useState } from 'react';
 import { useApi } from '../../data/api-provider';
 import { isApiError } from '../../data/errors';
 import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useMe } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
-import { waitMinutes } from '../../lib/wait-minutes';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { Button } from '../../ui/button';
-import { cn } from '../../ui/cn';
-import { movementClass } from '../../ui/motion';
 import { LogoMark } from '../../ui/notice';
-import { useReducedMotion } from '../../ui/reduced-motion';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
-import { TextField } from '../../ui/text-field';
-import {
-  isPasswordProblem,
-  PASSWORD_FIELD_MAX,
-  PASSWORD_PROBLEMS,
-  PasswordRules,
-} from '../password/password-rules';
+import { ChoosePasswordForm } from './choose-password-form';
 import { DoorCard, DoorMark, DoorNotice } from './door-card';
 import { holdAddress } from './reset-handoff';
+import { useCardFocus } from './use-card-focus';
 import { failureInPlace } from '../../data/held-read';
-
-/** What is said of one field, or of the pair. */
-type Said =
-  | { readonly field: 'next' | 'again'; readonly message: string }
-  | { readonly field: 'form'; readonly message: string };
 
 const gone = (failure: unknown): boolean =>
   isApiError(failure) && failure.code === 'PASSWORD_RESET_NOT_FOUND';
@@ -54,17 +38,8 @@ export const PasswordResetChoose = ({ token }: { readonly token: string }): Reac
   const me = useMe();
   const { navigate } = useRoute();
   const describe = useDescribeFailure();
-  const reduced = useReducedMotion();
-  const [password, setPassword] = useState('');
-  const [again, setAgain] = useState('');
-  const [shown, setShown] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<Said | null>(null);
   const [spent, setSpent] = useState(false);
   const [spentGone, setSpentGone] = useState(false);
-  // The button of whichever card is showing; focused when one card replaces another.
-  const action = useRef<HTMLButtonElement>(null);
-  const first = useRef<HTMLInputElement>(null);
 
   const preview = useQuery({
     queryKey: keys.passwordReset(token),
@@ -82,13 +57,7 @@ export const PasswordResetChoose = ({ token }: { readonly token: string }): Reac
         : preview.data === undefined
           ? 'reading'
           : 'ready';
-  const shownKind = useRef(kind);
-  useEffect(() => {
-    // Not as the page opens on a card: only when one replaces another.
-    if (shownKind.current === kind) return;
-    shownKind.current = kind;
-    action.current?.focus();
-  }, [kind]);
+  const { action, heading } = useCardFocus(kind);
 
   const toSignIn = (): void => {
     navigate(`${href('signIn')}?reason=reset`, { replace: true });
@@ -173,64 +142,13 @@ export const PasswordResetChoose = ({ token }: { readonly token: string }): Reac
     );
   }
 
-  const refusal = (caught: unknown): Said => {
-    if (isApiError(caught)) {
-      if (caught.code === 'PASSWORD_REJECTED' && isPasswordProblem(caught.reason)) {
-        return { field: 'next', message: t(PASSWORD_PROBLEMS[caught.reason]) };
-      }
-      if (caught.code === 'RATE_LIMITED') {
-        return {
-          field: 'form',
-          message: t('signIn.reset.tooMany', { count: waitMinutes(caught.retryAfter) }),
-        };
-      }
-      if (caught.code === 'NETWORK') {
-        return { field: 'form', message: t('signIn.password.unreachable') };
-      }
-    }
-    return { field: 'form', message: `${t('signIn.reset.notChanged')} ${describe(caught)}` };
-  };
-
-  const problem = passwordProblem(password, { email, name: '' });
-
-  const change = async (): Promise<void> => {
-    // The rules are said here, before the link is touched; the server says them again for what only it knows.
-    if (problem !== undefined) {
-      setSaid({ field: 'next', message: t(PASSWORD_PROBLEMS[problem]) });
-      first.current?.focus();
-      return;
-    }
-    if (password !== again) {
-      setSaid({ field: 'again', message: t('signIn.reset.mismatch') });
-      return;
-    }
-    setBusy(true);
-    setSaid(null);
-    try {
-      await api.consumePasswordReset(token, password);
-      // Every session of the account ended with the password, this page's included if it was theirs.
-      void client.invalidateQueries({ queryKey: keys.me });
-      setPassword('');
-      setAgain('');
-      setSpent(true);
-    } catch (caught) {
-      if (gone(caught)) {
-        setSpentGone(true);
-        return;
-      }
-      setSaid(refusal(caught));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const fieldType = shown ? 'text' : 'password';
-
   return (
     <DoorCard view="ready">
       <LogoMark />
       <div className="flex flex-col items-center gap-2">
-        <h1 className="text-balance text-display">{t('signIn.reset.chooseTitle')}</h1>
+        <h1 ref={heading} tabIndex={-1} className="text-balance text-display">
+          {t('signIn.reset.chooseTitle')}
+        </h1>
         <p className="text-balance text-body text-ink-muted">{t('signIn.reset.as', { email })}</p>
         {me.data?.user.email === email && (
           <p role="note" className="text-balance text-label text-warning-text">
@@ -238,77 +156,25 @@ export const PasswordResetChoose = ({ token }: { readonly token: string }): Reac
           </p>
         )}
       </div>
-      <form
-        aria-label={t('signIn.reset.chooseForm')}
-        className="flex w-full flex-col gap-3 text-left"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void change();
+      <ChoosePasswordForm
+        label={t('signIn.reset.chooseForm')}
+        passwordLabel={t('signIn.reset.new')}
+        submit={t('signIn.reset.choose')}
+        notDone={t('signIn.reset.notChanged')}
+        email={email}
+        name=""
+        onChoose={async (password) => {
+          await api.consumePasswordReset(token, password);
+          // Every session of the account ended with the password, this page's included if it was theirs.
+          void client.invalidateQueries({ queryKey: keys.me });
+          setSpent(true);
         }}
-      >
-        {/* The address the password is for, so a password manager files it under the right account. */}
-        <input
-          type="text"
-          name="username"
-          autoComplete="username"
-          value={email}
-          readOnly
-          hidden
-          aria-label={t('signIn.email.label')}
-        />
-        <TextField
-          ref={first}
-          label={t('signIn.reset.new')}
-          type={fieldType}
-          value={password}
-          required
-          maxLength={PASSWORD_FIELD_MAX}
-          autoComplete="new-password"
-          spellCheck={false}
-          {...(said?.field === 'next' ? { error: said.message } : {})}
-          onChange={(event) => {
-            setPassword(event.target.value);
-            if (said?.field === 'next') setSaid(null);
-          }}
-        />
-        <PasswordRules password={password} problem={problem} />
-        <TextField
-          label={t('signIn.reset.confirm')}
-          type={fieldType}
-          value={again}
-          required
-          maxLength={PASSWORD_FIELD_MAX}
-          autoComplete="new-password"
-          spellCheck={false}
-          {...(said?.field === 'again' ? { error: said.message } : {})}
-          onChange={(event) => {
-            setAgain(event.target.value);
-            if (said?.field === 'again') setSaid(null);
-          }}
-        />
-        <Button
-          variant="ghost"
-          aria-pressed={shown}
-          className="-ml-2 w-fit px-2"
-          onClick={() => {
-            setShown(!shown);
-          }}
-        >
-          <Icon name="preview" size="sm" />
-          {t(shown ? 'signIn.reset.hide' : 'signIn.reset.show')}
-        </Button>
-        {said?.field === 'form' && (
-          <p
-            role="alert"
-            className={cn('text-label text-danger-text', movementClass('rise-in', reduced))}
-          >
-            {said.message}
-          </p>
-        )}
-        <Button type="submit" variant="primary" busy={busy} className="w-full">
-          {t('signIn.reset.choose')}
-        </Button>
-      </form>
+        onRefused={(caught) => {
+          if (!gone(caught)) return false;
+          setSpentGone(true);
+          return true;
+        }}
+      />
     </DoorCard>
   );
 };

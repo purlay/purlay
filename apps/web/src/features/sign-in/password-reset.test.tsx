@@ -18,7 +18,7 @@ import { aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { systemClock } from '../../system-clock';
-import { readResetToken } from './password-reset-screen';
+import { readFragmentToken } from './link-door';
 
 installDom();
 
@@ -322,9 +322,9 @@ describe('the page a link opens', () => {
   const GOOD = 'a long pass phrase 7';
 
   test('reads only a token', () => {
-    expect(readResetToken(`#${TOKEN}`)).toBe(TOKEN);
+    expect(readFragmentToken(`#${TOKEN}`)).toBe(TOKEN);
     for (const hash of ['', '#', `#${TOKEN}x`, `#${'B'.repeat(64)}`, `#${'b'.repeat(63)}`]) {
-      expect(readResetToken(hash)).toBeNull();
+      expect(readFragmentToken(hash)).toBeNull();
     }
   });
 
@@ -394,6 +394,7 @@ describe('the page a link opens', () => {
     expect(calls).toBe(0);
     expect(view.getByLabelText('Type it again').getAttribute('aria-invalid')).toBe('true');
     expect(view.getByRole('alert').textContent).toContain('The two passwords are not the same.');
+    expectFocusOn(view.getByLabelText('Type it again'));
   });
 
   test('what only the server knows — the person’s name — is said beside the field too', async () => {

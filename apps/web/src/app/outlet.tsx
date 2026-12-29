@@ -23,10 +23,11 @@ import { Home } from '../features/shell/home';
 import { NotFound } from '../features/shell/not-found';
 import { Shell } from '../features/shell/shell';
 import { WorkspaceHome } from '../features/shell/workspace-home';
+import { LinkDoor, type ArrivedLink } from '../features/sign-in/link-door';
 import { SignInScreen } from '../features/sign-in/sign-in-screen';
 import { useI18n } from '../i18n/i18n-provider';
 import { useRoute } from '../router/router-provider';
-import { isModuleMatch, moduleOf, type Match } from '../router/routes';
+import { href, isModuleMatch, moduleOf, type Match } from '../router/routes';
 import { Skeleton, LoadingStatus } from '../ui/skeleton';
 import { Main } from '../ui/main';
 import { ModuleRoute, Waiting, warmModule } from './module-route';
@@ -61,6 +62,9 @@ const defaultGallery: ComponentType | null =
 // Account creation and an opened email link are separate routes; ordinary sign-in stays eager.
 const PasswordResetScreen = lazy(async () => ({
   default: (await import('../features/sign-in/password-reset-screen')).PasswordResetScreen,
+}));
+const PasswordLinkScreen = lazy(async () => ({
+  default: (await import('../features/sign-in/password-link-screen')).PasswordLinkScreen,
 }));
 const EmailSignInScreen = lazy(async () => ({
   default: (await import('../features/sign-in/email-sign-in-screen')).EmailSignInScreen,
@@ -111,6 +115,26 @@ interface Drawn {
 }
 
 const bare = (screen: React.JSX.Element): Drawn => ({ slug: null, screen });
+/** A screen of its own chunk, with the page's skeleton until it is here. */
+const awaited = (screen: React.ReactNode): React.JSX.Element => (
+  <Suspense
+    fallback={
+      <Main>
+        <Loading />
+      </Main>
+    }
+  >
+    {screen}
+  </Suspense>
+);
+const door = (screen: React.JSX.Element): Drawn => bare(awaited(screen));
+/** The same for a page whose link carries a token: it leaves the address before the chunk is asked for. */
+const linkDoor = (page: string, screen: (link: ArrivedLink) => React.JSX.Element): Drawn =>
+  bare(
+    <LinkDoor key={page} page={page}>
+      {(link) => awaited(screen(link))}
+    </LinkDoor>,
+  );
 const shelled = (slug: string, screen: React.JSX.Element): Drawn => ({ slug, screen });
 
 const draw = (match: Match, gallery: ComponentType | null): Drawn => {
@@ -122,29 +146,11 @@ const draw = (match: Match, gallery: ComponentType | null): Drawn => {
     case 'signIn':
       return bare(<SignInScreen />);
     case 'signInEmail':
-      return bare(
-        <Suspense
-          fallback={
-            <Main>
-              <Loading />
-            </Main>
-          }
-        >
-          <EmailSignInScreen />
-        </Suspense>,
-      );
+      return door(<EmailSignInScreen />);
     case 'signInReset':
-      return bare(
-        <Suspense
-          fallback={
-            <Main>
-              <Loading />
-            </Main>
-          }
-        >
-          <PasswordResetScreen />
-        </Suspense>,
-      );
+      return linkDoor(href('signInReset'), (link) => <PasswordResetScreen link={link} />);
+    case 'signInPassword':
+      return linkDoor(href('signInPassword'), (link) => <PasswordLinkScreen link={link} />);
     case 'signInNative':
       return bare(
         <SessionGate>

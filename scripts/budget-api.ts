@@ -1,12 +1,14 @@
 /**
  * The API's idle memory, measured (`PRD.md` §5, D-49, #73).
  *
- *   bun run budget:api     start the API, wait until it is ready and settled, read its RSS;
- *                          exit 1 at or above the budget
+ *   bun run budget:api     start the API, wait until it is ready and settled, read its RSS, five times over;
+ *                          exit 1 when the middle reading is at or above the budget
  *
  * One of the two budgets D-49 lets block a merge, because it is stable enough to threshold: a real
  * process, started the way the image starts it — migrations on, against a real database — then left
- * alone for a moment before its resident memory is read. It needs `DATABASE_URL`; without one it says
+ * alone for a moment before its resident memory is read. One reading has a tail of a few MiB on the same commit, so
+ * the middle of five, each of a process of its own, is judged, and every one is printed (D-381). This command alone
+ * judges the budget: the integration test only shows that what it reads is real. It needs `DATABASE_URL`; without one it says
  * so, and in CI, where the database is provided, it refuses rather than report a budget it never took.
  * The figure is `ps`'s, the operating system's. On macOS that is higher than `purlay_process_resident_memory_bytes`,
  * which is the physical footprint there (#1028); the budget is taken, and CI runs, on Linux.
@@ -25,16 +27,29 @@ const READY_WITHIN_MS = 60_000;
 
 const mib = (bytes: number): string => (bytes / MIB).toFixed(1);
 
-export const judge = (rss: number): { readonly ok: boolean; readonly line: string } =>
-  rss < BUDGET_BYTES
-    ? {
-        ok: true,
-        line: `API idle RSS: ${mib(rss)} MiB of 128 MiB (${mib(BUDGET_BYTES - rss)} MiB to spare)`,
-      }
-    : {
-        ok: false,
-        line: `API idle RSS: ${mib(rss)} MiB of 128 MiB — ${mib(rss - BUDGET_BYTES)} MiB over (PRD.md §5)`,
-      };
+/** How many processes are started and read. Odd, so that the middle one is a reading and not an average. */
+export const READINGS = 5;
+
+const middleOf = (readings: readonly number[]): number => {
+  const middle = [...readings].sort((a, b) => a - b)[Math.floor(readings.length / 2)];
+  if (middle === undefined) throw new Error('no reading of the idle memory to judge');
+  return middle;
+};
+
+/** The verdict on the middle reading, in bytes, and a line with every one in the order it was taken. */
+export const judge = (
+  readings: readonly number[],
+): { readonly ok: boolean; readonly line: string } => {
+  const rss = middleOf(readings);
+  const ok = rss < BUDGET_BYTES;
+  const room = ok
+    ? `(${mib(BUDGET_BYTES - rss)} MiB to spare)`
+    : `— ${mib(rss - BUDGET_BYTES)} MiB over (PRD.md §5)`;
+  return {
+    ok,
+    line: `API idle RSS: ${mib(rss)} MiB of 128 MiB ${room}; readings: ${readings.map(mib).join(', ')}`,
+  };
+};
 
 /** A port nothing is listening on, found by asking the system for one. */
 export const freePort = async (): Promise<number> => {
@@ -211,7 +226,9 @@ export const main = async (
         }
       : { line: `budget:api — ${reason}: the API's idle memory was NOT measured.`, code: 0 };
   }
-  const verdict = judge(await measure(url));
+  const readings: number[] = [];
+  while (readings.length < READINGS) readings.push(await measure(url));
+  const verdict = judge(readings);
   return { line: verdict.line, code: verdict.ok ? 0 : 1 };
 };
 

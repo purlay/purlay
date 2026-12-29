@@ -6,8 +6,16 @@ export const SCRIPTS: readonly Mutation[] = [
     id: 'api-memory-budget-lets-the-line-through',
     why: 'an API at exactly its memory budget passes, and the budget is a line nobody is held to',
     file: 'scripts/budget-api.ts',
-    find: '  rss < BUDGET_BYTES\n',
-    replace: '  rss <= BUDGET_BYTES\n',
+    find: 'const ok = rss < BUDGET_BYTES;',
+    replace: 'const ok = rss <= BUDGET_BYTES;',
+    tests: ['scripts/budget-api.test.ts'],
+  },
+  {
+    id: 'api-memory-budget-takes-the-lowest-reading',
+    why: 'one low reading of five hides an API that has grown over its memory budget (D-381)',
+    file: 'scripts/budget-api.ts',
+    find: '[Math.floor(readings.length / 2)]',
+    replace: '[0]',
     tests: ['scripts/budget-api.test.ts'],
   },
   {

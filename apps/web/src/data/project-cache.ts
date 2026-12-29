@@ -124,6 +124,22 @@ const readFieldsAgain = (client: QueryClient, workspaceId: string, projectId: st
     );
 };
 
+/**
+ * The person has written the project's fields: a read of the definitions on its way was asked before, so its answer is let go
+ * and they are asked for anew. Where the items are read instead (`andAsk` false), that read brings them.
+ */
+export const dropDefinitionsRead = (
+  client: QueryClient,
+  workspaceId: string,
+  projectId: string,
+  { andAsk }: { readonly andAsk: boolean },
+): void => {
+  const queryKey = keys.projectFields(workspaceId, projectId);
+  if (client.isFetching({ queryKey, exact: true }) === 0) return;
+  void client.cancelQueries({ queryKey, exact: true });
+  if (andAsk) readFieldsAgain(client, workspaceId, projectId);
+};
+
 /** What of a project a change of it moved (`ProjectChangedFrame`). */
 export type ProjectChange = 'fields' | 'values';
 

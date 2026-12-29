@@ -453,6 +453,7 @@ const IncidentPanelView = ({
     >
       {incident.isRefetchError && (
         <StaleBanner
+          className="px-4"
           message={t('incident.staleFailed')}
           onRetry={() => {
             focus.answering();

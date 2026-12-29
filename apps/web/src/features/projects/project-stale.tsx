@@ -21,6 +21,8 @@ export const ProjectStale = ({
   if (!project && !items) return null;
   return (
     <StaleBanner
+      // On a phone the sentence may take two lines, where a dot between it and Retry would hang alone.
+      className="max-phone:[&>[data-separator]]:hidden"
       message={t('projects.staleFailed')}
       onRetry={() => {
         void source.project.refetch();

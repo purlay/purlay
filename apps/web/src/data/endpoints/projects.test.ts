@@ -295,6 +295,14 @@ describe('the projects endpoints', () => {
     );
   });
 
+  test('the fields alone are read with GET from the project’s path and decoded', async () => {
+    const read = harness({ projectId: ITEM, fields: [] });
+    expect(await read.api.projectFields(ID, ITEM)).toEqual({ projectId: ITEM, fields: [] });
+    expect(read.calls).toEqual([
+      { method: 'GET', url: `/api/workspaces/${ID}/projects/${ITEM}/fields`, body: undefined },
+    ]);
+  });
+
   test('a project’s snapshot is read whole from its own path, the compact rows decoded', async () => {
     const snapshot: ProjectSnapshot = {
       projectId: ITEM,

@@ -211,6 +211,10 @@ test.describe('the List’s sorts (D-432)', () => {
     await projectReady(page, name);
     await expect(page.getByRole('main').getByRole('columnheader')).toHaveCount(0);
     const options = page.getByRole('main').getByRole('button', { name: 'Display options' });
+    // The one button shows neither the sort nor the grouping, so its description says both (#1872).
+    await expect(options).toHaveAccessibleDescription(
+      /^Sorted by Priority, descending, then Due, ascending; Group \S/,
+    );
     await options.click();
     const menu = page.getByRole('menu', { name: 'Display options' });
     // The key chosen says its direction and the keys kept after it, each with its own (D-432).

@@ -19,7 +19,7 @@ import {
 } from '@purlay/db';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { memberAtWork } from '../../testing/at-work';
-import { mostRowsReadByANode } from '../../testing/plan';
+import { mostPagesReadByAStatement, mostRowsReadByANode } from '../../testing/plan';
 import { analyzed, rowsKnownOf } from '../../testing/planner-statistics';
 import { aProjectWorld, VOLUME_DAY_ZERO, type ProjectWorld } from '../../testing/projects-volume';
 import { dashboardOf } from './dashboard';
@@ -30,6 +30,11 @@ const SHAPES = {
   flat: { stages: 600, tasks: 0, subTasks: 0 },
   branched: { stages: 5, tasks: 10, subTasks: 11 },
 } as const;
+
+/** Six hundred parents, each looked up for the one item under it. */
+const PARENTS = { stages: 1, tasks: 600, subTasks: 1 } as const;
+/** An index's levels and the row's page, for the item, its parent and its few types; a walk of a whole index takes some twenty. */
+const PAGES_AN_ITEM = 10;
 
 /** What a node may read for each item: its project, its few types, its parent. A join of the items to themselves reads 600. */
 const ROWS_AN_ITEM = 20;
@@ -79,4 +84,20 @@ describe('integration: items counted by the top of their branch, where the stati
       expect(most).toBeLessThanOrEqual(world.items * ROWS_AN_ITEM);
     }, cloned.db);
   });
+
+  test.each(Object.entries(READS).map(([name, read]) => ({ name, read })))(
+    '$name: no index is walked whole for a parent',
+    async ({ read }) => {
+      await withRollback(async (transaction) => {
+        const world = await aProjectWorld(transaction, PARENTS);
+        await analyzed(cloned.db, ['work_items']);
+        const context = await memberAtWork(transaction, world.ownerId, world.workspaceId);
+        const most = await mostPagesReadByAStatement(
+          transaction,
+          async (watched) => await read(watched, world, context),
+        );
+        expect(most).toBeLessThanOrEqual(world.items * PAGES_AN_ITEM);
+      }, cloned.db);
+    },
+  );
 });

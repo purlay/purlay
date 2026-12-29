@@ -23,7 +23,7 @@ import {
 import { containerTypesAmong } from '../gate';
 import { recordItemChanges, watchesOf } from '../item-changes';
 import { itemNotFound } from '../item-row';
-import { everyItem, liveItems } from '../live-items';
+import { everyItem, itemLookedUp, liveItems } from '../live-items';
 import { holdManyProjects, lockWorkspace } from '../lock-order';
 import type { ProjectsTx } from '../schema';
 import { branchesUnder, known, look } from './branches';
@@ -94,7 +94,7 @@ const trashedIn = async (
 };
 
 /** Every link with an end among these items and both of them in use, read from each end by its index. */
-const linksAt = async (
+export const linksAt = async (
   transaction: ProjectsTx,
   ids: readonly string[],
 ): Promise<readonly LinkEnds[]> => {
@@ -103,9 +103,24 @@ const linksAt = async (
   for (const end of ['source_id', 'target_id'] as const)
     rows.push(
       ...(await transaction
-        .selectFrom('work_item_links as link')
-        .innerJoin(liveItems('source'), 'source.id', 'link.source_id')
-        .innerJoin(liveItems('target'), 'target.id', 'link.target_id')
+        .selectFrom((from) =>
+          from
+            .selectFrom('work_item_links')
+            .selectAll()
+            .where(`work_item_links.${end}`, 'in', ids)
+            .offset(0)
+            .as('link'),
+        )
+        .innerJoinLateral(
+          (from) =>
+            itemLookedUp(from.ref('link.workspace_id'), from.ref('link.source_id')).as('source'),
+          (join) => join.onTrue(),
+        )
+        .innerJoinLateral(
+          (from) =>
+            itemLookedUp(from.ref('link.workspace_id'), from.ref('link.target_id')).as('target'),
+          (join) => join.onTrue(),
+        )
         .select([
           'link.id',
           'link.kind',
@@ -116,7 +131,6 @@ const linksAt = async (
           'target.state as target_state',
           'target.project_id as target_project',
         ])
-        .where(`link.${end}`, 'in', ids)
         .execute()),
     );
   return [

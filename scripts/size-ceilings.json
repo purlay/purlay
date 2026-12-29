@@ -136,7 +136,7 @@
       "complexity": [30]
     },
     "apps/api/src/features/projects/dashboard.ts": {
-      "lines": [600],
+      "lines": [575],
       "functions": [230]
     },
     "apps/api/src/features/projects/fields.ts": {

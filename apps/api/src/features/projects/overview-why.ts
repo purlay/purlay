@@ -23,15 +23,10 @@ import {
   type CrossProjectBlocker,
   type WorkLeft,
 } from '@purlay/types';
-import {
-  expressionBuilder,
-  type AliasableExpression,
-  type Expression,
-  type Selectable,
-} from '@purlay/db';
+import { expressionBuilder, type Expression } from '@purlay/db';
 import { topOfBranch } from './branch-top';
 import { dayOf } from './dates';
-import { liveItems } from './live-items';
+import { itemLookedUp, liveItems } from './live-items';
 import { isWork, openWaits } from './open-waits';
 import type { ProjectsDb, ProjectsSchema } from './schema';
 
@@ -97,6 +92,7 @@ const workLeftOf = async (
     .innerJoin('projects', 'projects.id', 'item.project_id')
     .innerJoin('project_types', 'project_types.id', 'item.type_id')
     .select((builder) => [
+      'item.workspace_id',
       'item.id',
       'item.project_id',
       'item.parent_id',
@@ -118,6 +114,7 @@ const workLeftOf = async (
   const byParent = tables
     .selectFrom(estimated.as('item'))
     .select((builder) => [
+      'item.workspace_id',
       'item.project_id',
       'item.parent_id',
       'item.assignee_id',
@@ -143,19 +140,20 @@ const workLeftOf = async (
         ),
       ]),
     )
-    .groupBy(['item.project_id', 'item.parent_id', 'item.assignee_id']);
+    .groupBy(['item.workspace_id', 'item.project_id', 'item.parent_id', 'item.assignee_id']);
   const groups = await executor
     .selectFrom(byParent.as('under'))
     .select((builder) => [
       'under.project_id as projectId',
-      topOfBranch(builder.ref('under.parent_id')).as('topId'),
+      topOfBranch(builder.ref('under.workspace_id'), builder.ref('under.parent_id')).as('topId'),
       'under.assignee_id as assigneeId',
       builder.fn.sum<string>('under.remaining').as('remaining'),
       builder.fn.sum<string>('under.estimated').as('estimated'),
     ])
     .groupBy([
       'under.project_id',
-      (builder): Expression<string | null> => topOfBranch(builder.ref('under.parent_id')),
+      (builder): Expression<string | null> =>
+        topOfBranch(builder.ref('under.workspace_id'), builder.ref('under.parent_id')),
       'under.assignee_id',
     ])
     .$narrowType<{ projectId: string }>()
@@ -206,7 +204,7 @@ export const unestimatedOf = async (
   const unestimated = tables
     .selectFrom(liveItems('item'))
     .innerJoin('project_types', 'project_types.id', 'item.type_id')
-    .select(['item.id', 'item.project_id', 'item.parent_id', 'item.depth'])
+    .select(['item.workspace_id', 'item.id', 'item.project_id', 'item.parent_id', 'item.depth'])
     .where('item.project_id', '=', (builder) => builder.fn.any(builder.val([...projectIds])))
     .where('item.workspace_id', '=', workspaceId)
     .where('item.state', '=', 'open')
@@ -217,6 +215,7 @@ export const unestimatedOf = async (
   const byParent = tables
     .selectFrom(unestimated.as('item'))
     .select((builder) => [
+      'item.workspace_id',
       'item.project_id',
       'item.parent_id',
       builder.fn.countAll<string>().as('items'),
@@ -234,12 +233,12 @@ export const unestimatedOf = async (
         ),
       ]),
     )
-    .groupBy(['item.project_id', 'item.parent_id']);
+    .groupBy(['item.workspace_id', 'item.project_id', 'item.parent_id']);
   const groups = await executor
     .selectFrom(byParent.as('under'))
     .select((builder) => [
       'under.project_id as projectId',
-      topOfBranch(builder.ref('under.parent_id')).as('topId'),
+      topOfBranch(builder.ref('under.workspace_id'), builder.ref('under.parent_id')).as('topId'),
       builder.fn.sum<string>('under.items').as('count'),
     ])
     // No parent standing for it: none, a stage, or one with no estimate of its own, or one with an estimated sub-task.
@@ -278,7 +277,8 @@ export const unestimatedOf = async (
     )
     .groupBy([
       'under.project_id',
-      (builder): Expression<string | null> => topOfBranch(builder.ref('under.parent_id')),
+      (builder): Expression<string | null> =>
+        topOfBranch(builder.ref('under.workspace_id'), builder.ref('under.parent_id')),
     ])
     .$narrowType<{ projectId: string }>()
     .execute();
@@ -310,26 +310,6 @@ const stepOf = (row: StepRow): BlockerStep => ({
   projectArchived: row.projectArchivedAt !== null,
   dueOn: dayOf(row.dueOn),
 });
-
-/** The item an id names, looked up by the workspace and the id, never joined (`branch-top.ts`). */
-const itemNamed = (
-  workspaceId: string,
-  id: Expression<string>,
-): AliasableExpression<
-  Pick<Selectable<ProjectsSchema['work_items']>, 'id' | 'title' | 'project_id' | 'due_on' | 'state'>
-> =>
-  tables
-    .selectFrom(liveItems())
-    .select([
-      'work_items.id',
-      'work_items.title',
-      'work_items.project_id',
-      'work_items.due_on',
-      'work_items.state',
-    ])
-    .where('work_items.workspace_id', '=', workspaceId)
-    .where('work_items.id', '=', id)
-    .offset(0);
 
 /**
  * Of each project in use, the overdue blocker due first (then by id) of its open items held by an open item of another project —
@@ -386,11 +366,11 @@ const crossProjectBlockersOf = async (
         .as('first'),
     )
     .innerJoinLateral(
-      (from) => itemNamed(workspaceId, from.ref('first.heldId')).as('held'),
+      (from) => itemLookedUp(workspaceId, from.ref('first.heldId')).as('held'),
       (join) => join.onTrue(),
     )
     .innerJoinLateral(
-      (from) => itemNamed(workspaceId, from.ref('first.blockerId')).as('blocker'),
+      (from) => itemLookedUp(workspaceId, from.ref('first.blockerId')).as('blocker'),
       (join) => join.onTrue(),
     )
     .leftJoin('projects as blockerProject', 'blockerProject.id', 'blocker.project_id')
@@ -459,7 +439,7 @@ const firstBlockersOf = async (
         .as('link'),
     )
     .innerJoinLateral(
-      (from) => itemNamed(workspaceId, from.ref('link.source_id')).as('blocker'),
+      (from) => itemLookedUp(workspaceId, from.ref('link.source_id')).as('blocker'),
       (join) => join.onTrue(),
     )
     .leftJoin('projects as blockerProject', 'blockerProject.id', 'blocker.project_id')

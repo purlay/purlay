@@ -152,21 +152,29 @@ const tallies = async (
     .selectFrom((from) =>
       from
         .selectFrom(liveItems('item'))
-        .select((builder) => ['item.parent_id', builder.fn.countAll<string>().as('items')])
+        .select((builder) => [
+          'item.workspace_id',
+          'item.parent_id',
+          builder.fn.countAll<string>().as('items'),
+        ])
         .where('item.workspace_id', '=', workspaceId)
         .$if(projectIds !== undefined, (query) =>
           query.where('item.project_id', 'in', projectIds ?? []),
         )
         .where('item.state', '=', 'open')
         .where('item.parent_id', 'is not', null)
-        .groupBy('item.parent_id')
+        .groupBy(['item.workspace_id', 'item.parent_id'])
         .as('under'),
     )
     .select((builder) => [
-      topOfBranch(builder.ref('under.parent_id').$notNull()).as('topId'),
+      topOfBranch(builder.ref('under.workspace_id'), builder.ref('under.parent_id').$notNull()).as(
+        'topId',
+      ),
       builder.fn.sum<string>('under.items').as('count'),
     ])
-    .groupBy((builder) => topOfBranch(builder.ref('under.parent_id').$notNull()))
+    .groupBy((builder) =>
+      topOfBranch(builder.ref('under.workspace_id'), builder.ref('under.parent_id').$notNull()),
+    )
     .execute();
   const openUnderTop = new Map(openUnder.map((row) => [row.topId, Number(row.count)]));
   const firstDue = await executor

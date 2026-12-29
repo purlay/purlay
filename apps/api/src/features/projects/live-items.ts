@@ -24,6 +24,7 @@
 import {
   expressionBuilder,
   rowWriter,
+  type AliasableExpression,
   type AliasedSelectQueryBuilder,
   type Expression,
   type Selectable,
@@ -55,6 +56,22 @@ export const notInTrash = (id: Expression<string>): Expression<SqlBool> =>
         .where('trashed.deleted_at', 'is not', null),
     ),
   );
+
+/**
+ * The item in use that `id` names in the workspace, all its columns, for a `join lateral`: looked up row by row
+ * by the workspace and the id, and never joined, for `offset 0` keeps the planner from it. Where the statistics count no item, a join
+ * looks as cheap with every item read for every row as with the key (`branch-top.ts`, #2837).
+ */
+export const itemLookedUp = (
+  workspaceId: string | Expression<string>,
+  id: Expression<string | null>,
+): AliasableExpression<ItemRow> =>
+  tables
+    .selectFrom(liveItems())
+    .selectAll('work_items')
+    .where('work_items.workspace_id', '=', workspaceId)
+    .where('work_items.id', '=', id)
+    .offset(0);
 
 /** Every item, those in the trash too, named as `liveItems` names them: for a statement that must reach both. */
 export function everyItem(): AliasedSelectQueryBuilder<ItemRow, 'work_items'>;

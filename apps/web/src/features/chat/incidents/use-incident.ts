@@ -7,6 +7,7 @@
  * - **A declaration keeps its id until it lands**: a retry after a failure — the answer lost, perhaps —
  *   sends the same id, which the server answers with the incident it made (D-137 §5).
  */
+import { putBack } from '../../../data/held-read';
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import {
   messageId,
@@ -140,7 +141,7 @@ export const useIncidentActions = (channelId: string): IncidentActions => {
         return true;
       } catch (failure) {
         if (mine === latest.current && confirmed.current !== null) {
-          client.setQueryData<IncidentResponse>(key, { incident: confirmed.current });
+          putBack(client, key, { incident: confirmed.current });
         }
         show({ message: describe(failure) });
         readAgain(client, key);

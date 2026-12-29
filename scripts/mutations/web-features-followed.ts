@@ -70,7 +70,7 @@ export const WEB_FEATURES_FOLLOWED: readonly Mutation[] = [
     id: 'thread-follow-refusal-kept',
     why: 'a refused follow stays painted, so the panel says the person is not told of replies when they are',
     file: 'apps/web/src/features/chat/threads/follow-toggle.tsx',
-    find: '          if (before !== undefined) client.setQueryData<ThreadFollow>(key, before);\n',
+    find: '          putBack(client, key, before);\n',
     replace: '',
     tests: [FOLLOW_PANEL_TESTS],
   },

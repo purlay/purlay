@@ -12,6 +12,7 @@
  * in a sentence that says what to do instead. Leaving and archiving cost something, so each asks
  * first, in place, as removing a member does.
  */
+import { failureInPlace, putBack } from '../../../data/held-read';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   type Channel,
@@ -54,7 +55,6 @@ import { useMayAddPeople } from './may-add-people';
 import { LEVELS, useChooseLevel } from './notification-level-menu';
 import { Checkbox, Radio } from '../../../ui/checkbox';
 import { SlideTrack } from '../../../ui/slide-track';
-import { failureInPlace } from '../../../data/held-read';
 
 const sectionTitle = 'text-label font-semibold text-ink';
 
@@ -340,7 +340,7 @@ const Members = ({ channel }: { readonly channel: Channel }): React.JSX.Element 
       // The count the sidebar and Browse show is the server's (D-167).
       void client.invalidateQueries({ queryKey: keys.channels(workspace.id) });
     } catch (failure) {
-      client.setQueryData(key, before);
+      putBack(client, key, before);
       setProblem(
         isApiError(failure) && failure.code === 'FORBIDDEN'
           ? t('details.removeForbidden', { name: person.displayName })

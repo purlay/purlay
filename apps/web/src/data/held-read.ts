@@ -4,7 +4,7 @@
  * that says nothing about the right (the network, a timeout, the server's own trouble or its asking to wait, a step the
  * person has yet to take) leaves it there, and it is read again by itself.
  */
-import { useQueryClient, type Query, type QueryKey } from '@tanstack/react-query';
+import { useQueryClient, type Query, type QueryClient, type QueryKey } from '@tanstack/react-query';
 import type { Clock } from '../lib/clock';
 import { isApiError, type ApiErrorCode } from './errors';
 
@@ -38,6 +38,14 @@ export const dropRefused = (query: Query<unknown, unknown, unknown>, error: unkn
   if (!isApiError(error) || !takesContent(error) || query.state.data === undefined) return;
   if (query.state.fetchMeta?.fetchMore !== undefined && error.status === 404) return;
   query.setState({ data: undefined, dataUpdatedAt: 0 });
+};
+
+/**
+ * Puts back what a change painted over once it is refused, only where something is still held: a read refused meanwhile has
+ * taken it out of the cache, and it must not be drawn again.
+ */
+export const putBack = (client: QueryClient, queryKey: QueryKey, before: unknown): void => {
+  client.setQueryData(queryKey, (held: unknown) => (held === undefined ? undefined : before));
 };
 
 interface ReadState {

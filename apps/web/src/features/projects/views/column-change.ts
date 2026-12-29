@@ -2,6 +2,7 @@
  * A Board column's name, colour and work-in-progress limit are its status's (D-392, D-396): changed through the one write a
  * project's statuses have, the whole list replaced (`PUT …/statuses`), as Edit project changes them.
  */
+import { putBack } from '../../../data/held-read';
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type {
@@ -101,7 +102,7 @@ export const useColumnChange = (
           client.setQueryData(queryKey, answer);
         })
         .catch((failure: unknown) => {
-          if (before !== undefined) client.setQueryData(queryKey, before);
+          putBack(client, queryKey, before);
           show({
             tone: 'error',
             message: `${t('projects.board.columnFailed')} ${

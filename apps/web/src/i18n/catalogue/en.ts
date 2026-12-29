@@ -638,6 +638,7 @@ export const en = {
   'begun.clear': 'Clear',
   'begun.meanwhile': 'Changed meanwhile: {fields}. Saving puts yours in its place.',
   'begun.joined': 'Changed meanwhile: {fields}. Saving adds your changes to it.',
+  'begun.notSaved': 'Not saved yet: it changed meanwhile. Look it over, then save again.',
   'common.copy': 'Copy',
   'common.copied': 'Copied',
   'common.retry': 'Retry',
@@ -3700,8 +3701,6 @@ export const en = {
   'projects.edit.description': 'Description',
   'projects.edit.save': 'Save',
   'projects.edit.failed': 'The project was not saved.',
-  'projects.edit.changedMeanwhile':
-    'Not saved yet: it changed meanwhile. Look it over, then save again.',
   'projects.edit.leadOnly': 'Only the lead or an admin changes the lead.',
   'projects.edit.types': 'Types',
   'projects.edit.statuses': 'Statuses',

@@ -36,6 +36,7 @@ import { aSession, aTestAuth } from '../../testing/signed-in';
 import { aUserRow, type TestUser } from '../../testing/users';
 import { counted } from '../../modules/auth/counters';
 import { FIRST_PASSWORD_TRIES, firstPasswordKey } from '../../modules/auth/first-password';
+import { authorizeNative } from '../../modules/auth/native-handoff';
 import { createApp, type HttpApplication } from './app';
 
 const ORIGIN = 'https://purlay.test';
@@ -280,6 +281,29 @@ describe('integration: a first password, all the way', () => {
     expect(
       server.published.filter(([, frame]) => frame.event === 'SESSION_ENDED').map(([to]) => to),
     ).toEqual([sessionTopic(there.sessionId)]);
+  });
+
+  test('of the codes for the native application, only the one of the session that set it stays', async () => {
+    const server = aServer();
+    const ada = await aLinkAccount();
+    const here = await aDevice(server, ada);
+    const there = await aDevice(server, ada);
+    for (const [sourceSessionId, letter] of [
+      [here.sessionId, 'h'],
+      [there.sessionId, 't'],
+    ] as const)
+      await authorizeNative(db, server.clock, {
+        userId: ada.userId,
+        challenge: letter.repeat(43),
+        sourceSessionId,
+      });
+    expect((await set(server, here.cookie)).status).toBe(204);
+    const codes = await db
+      .selectFrom('native_authorizations')
+      .select('authentication_source_session_id as source')
+      .where('user_id', '=', ada.userId)
+      .execute();
+    expect(codes).toEqual([{ source: here.sessionId }]);
   });
 
   test('the address is told, in the person’s language and with the way to undo it; the trail says who, never what', async () => {

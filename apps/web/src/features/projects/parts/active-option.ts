@@ -3,6 +3,10 @@
  * arrows walk the choices and go round at the ends, Home and End go to the first and the last, and the active one is kept in
  * sight. What a choice does, and what Enter, Tab and Escape do beside it, is the picker's own.
  *
+ * **`aria-selected` says what the item holds**, in every picker, never which choice is active: `aria-activedescendant` names
+ * that one. A find, which holds nothing, marks none (#2480). The pointer makes a choice active only when it has moved itself
+ * (`pointerMoved`).
+ *
  * Not the lists that open at a caret (a comment's people, Chat's suggestions): there Home and End belong to the words.
  */
 import { useCallback, useEffect, useState } from 'react';

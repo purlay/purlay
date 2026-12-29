@@ -150,6 +150,10 @@ describe('Dependencies in the panel', () => {
     await waitFor(() => {
       expect(within(popover).getByRole('option', { name: /Tadilat firması seçimi/ })).toBeDefined();
     });
+    // The find holds nothing, so marks nothing selected; the field names the active row (#2480).
+    const active = find.getAttribute('aria-activedescendant') ?? '';
+    expect(document.getElementById(active)?.hasAttribute('data-highlighted')).toBe(true);
+    expect(within(popover).queryByRole('option', { selected: true })).toBeNull();
     await person().keyboard('{Enter}');
     await waitFor(() => {
       expect(made).toEqual([{ kind: 'blocked_by', otherId: id(4) }]);

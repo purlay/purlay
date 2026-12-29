@@ -97,6 +97,41 @@ test.describe('an item’s labels in the List (D-439)', () => {
     test.skip(isNarrow(page), 'edited at a desk');
   });
 
+  test('the keys keep the row they walked to under a pointer that rests on the list (#2480)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const world = await aProject({ signIn, api, tenant });
+    const { made, name, bare, owner } = world;
+    for (let at = 10; at < 40; at++)
+      await makeLabel(owner, tenant.workspaceId, made.detail.id, `Raf ${String(at)}`);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto(`${made.path}?cols=labels`);
+    await projectReady(page, name);
+    await ontoCell(page, page.locator(`[data-item-id="${bare.id}"]`), 'labels');
+    await page.keyboard.press('Enter');
+    const picker = page.getByRole('dialog', { name: `Labels of ${keyOf(made.detail, bare)}` });
+    const field = picker.getByRole('combobox');
+    const options = picker.getByRole('option');
+    await expect(options.first()).toBeVisible();
+    const box = await picker.getByRole('listbox').boundingBox();
+    // Put there and left: from here on only the list moves under it.
+    await page.mouse.move((box?.x ?? 0) + 40, (box?.y ?? 0) + 20);
+    await page.mouse.move((box?.x ?? 0) + 41, (box?.y ?? 0) + 60);
+    await field.press('Home');
+    for (let step = 1; step <= 25; step++) {
+      await field.press('ArrowDown');
+      // WebKit says a move for the row that scrolls under the pointer a moment later.
+      await page.waitForTimeout(100);
+      await expect(field).toHaveAttribute(
+        'aria-activedescendant',
+        (await options.nth(step).getAttribute('id')) ?? '',
+      );
+    }
+  });
+
   test('a label made in the picker with a Turkish name, ticked with another and saved once; grouped by its first; filtered @look', async ({
     page,
     signIn,

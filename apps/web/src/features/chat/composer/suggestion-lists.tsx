@@ -7,6 +7,7 @@
 import type { User } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Avatar } from '../../../ui/avatar';
+import { pointerMoved } from '../../../ui/pointer-moved';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
 import { SuggestionPopover } from '../../content/editing/suggestion-popover';
@@ -67,8 +68,8 @@ export const MentionList = ({
           onClick={() => {
             onChoose(person.username);
           }}
-          onPointerMove={() => {
-            if (index !== current) onHover(index);
+          onPointerMove={(event) => {
+            if (index !== current && pointerMoved(event)) onHover(index);
           }}
           className={cn(
             'flex cursor-pointer items-center gap-3 rounded-md px-3 py-2',
@@ -130,8 +131,8 @@ export const CommandList = ({
             onClick={() => {
               onChoose(name);
             }}
-            onPointerMove={() => {
-              if (index !== current) onHover(index);
+            onPointerMove={(event) => {
+              if (index !== current && pointerMoved(event)) onHover(index);
             }}
             className={cn(
               'table-row cursor-pointer rounded-md',

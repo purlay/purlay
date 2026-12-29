@@ -1187,7 +1187,7 @@ decision of its own after release:
 | Custom fields | Above: every field is a column every view, filter, export and template must carry. *Amended by D-457 (2026-12-20): in the customisation road map's first wave* |
 | Outgoing webhooks for projects | A public contract to keep; scoped API tokens come first (plan, before G9) |
 | Live updates over sockets | The snapshot is read again when the window takes the focus back (`304` while nothing changed, G0c) |
-| Recurring items | A scheduler of its own, and the first job beside the daily line (plan, before G9) |
+| Recurring items | A scheduler of its own, and the first job beside the daily line (plan, before G9). *Amended by D-521 (2026-12-29): projects has workers of its own by now, and items repeat on the calendar* |
 | Swimlanes on the Board | The Board's columns are statuses; grouping is the List's (§6.17) |
 | Private projects | Every member sees every project (§6.7, open question 2) |
 | Guests per project | A guest's access names the module, not a project (§6.7) |

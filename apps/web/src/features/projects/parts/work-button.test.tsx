@@ -186,14 +186,14 @@ describe('a Projects button', () => {
         ?.className.split(' ') ?? [];
     // The dialog's scrim is `z-palette`: a menu under it is drawn but cannot be pressed.
     expect(inDialog).toContain('z-toast');
-    expect(inDialog).not.toContain('z-popover');
+    expect(inDialog).not.toContain('covers-toasts');
     await person().keyboard('{Escape}');
     await person().click(getByRole('button', { name: 'On the page' }));
     const onPage =
       (await findByRole('menuitem', { name: 'One' }))
         .closest('[role=menu]')
         ?.className.split(' ') ?? [];
-    expect(onPage).toContain('z-popover');
+    expect(onPage).toContain('covers-toasts');
     expect(onPage).not.toContain('z-toast');
   });
 

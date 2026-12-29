@@ -1933,6 +1933,9 @@
 @utility over-toasts {
   z-index: var(--z-popover);
 }
+@utility covers-toasts {
+  z-index: var(--z-popover);
+}
 @utility toasts-layer {
   z-index: var(--z-toast);
 }

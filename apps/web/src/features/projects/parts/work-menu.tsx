@@ -33,7 +33,7 @@ const MENU_CARD =
  * The page's layer for a menu or a picker, which the toasts go under while it is open: they stand where a row's menu opens
  * (#2749), and their clocks, unlike under `OVER_TOASTS`, run on.
  */
-const PAGE_LAYER = 'z-popover covers-toasts';
+const PAGE_LAYER = 'covers-toasts';
 
 /** The menu's card, for a picker drawn as the menu is (`person-picker.tsx`), over the page. */
 export const workMenuContentClasses = cn(PAGE_LAYER, MENU_CARD);

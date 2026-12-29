@@ -629,8 +629,9 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'failed-edit-loses-the-draft',
     why: 'an edit the server refused throws away what the person wrote',
     file: 'apps/web/src/features/chat/messages/editing.tsx',
-    find: '      start(message.id, content);',
-    replace: '      start(message.id);',
+    find: '          start(message.id, true);',
+    replace:
+      '          EDIT_MESSAGE.words.drop(userId, message.id);\n          start(message.id, true);',
     tests: ['apps/web/src/features/chat/messages/editing.test.tsx'],
   },
   {

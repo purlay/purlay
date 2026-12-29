@@ -2,11 +2,12 @@
  * Editing and deleting one's own message in the channel screen (D-103, `UX.md` §5 and §7): the menu,
  * the editor in the row, `E` and `↑`, the question before a delete, and what a failure leaves.
  */
-import { beforeAll, describe, expect, spyOn, test } from 'bun:test';
+import { beforeAll, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import type { Message } from '@purlay/types';
 import { loadDeferred } from '../../../app/deferred-door';
 import { ApiError } from '../../../data/errors';
+import { pageIsFor, personLeft } from '../../../lib/page-person';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { mountChannel, page, settle, type ChannelView } from '../../../testing/channel-harness';
 import { installDom } from '../../../testing/dom';
@@ -27,6 +28,11 @@ import { person } from '../../../testing/user';
 import { expectFocusOn } from '../../../testing/focus';
 
 installDom();
+
+// An edit begun and not saved waits for the page's life: each test starts with nobody's.
+beforeEach(() => {
+  personLeft();
+});
 
 const mine = aMessage(1, { sender: ME, content: 'teh deploy is at noon' });
 const theirs = aMessage(2, { sender: BOB, content: 'from bob' });
@@ -590,6 +596,108 @@ describe('editing', () => {
     const again = view.getByRole('textbox', { name: 'Edit your message' });
     expect((again as HTMLTextAreaElement).value).toBe('kept words');
     view.unmountAll();
+  });
+
+  describe('an edit begun and not saved (#2483)', () => {
+    const begin = async (
+      over: Partial<Parameters<typeof mountChannel>[0]> = {},
+    ): Promise<ChannelView> => {
+      const view = await mountChannel({ messages: page([mine]), ...over });
+      open(view);
+      await openMenu(view, mine);
+      await person().click(view.getByRole('menuitem', { name: /Edit/ }));
+      return view;
+    };
+    const boxOf = (view: ChannelView): HTMLTextAreaElement =>
+      view.getByRole('textbox', { name: 'Edit your message' }) as HTMLTextAreaElement;
+
+    test.each(['Escape', 'another screen'])(
+      'left by %s, is there again, says so, and Clear shows the message in the box',
+      async (way) => {
+        const first = await begin();
+        expect(first.queryByText('The draft you closed is back')).toBeNull();
+        await person().keyboard(' sharp');
+        if (way === 'Escape') await person().keyboard('{Escape}');
+        first.unmountAll();
+
+        const view = await begin();
+        expect(boxOf(view).value).toBe('teh deploy is at noon sharp');
+        expect(view.getByText('The draft you closed is back')).toBeDefined();
+        await expectNoAxeViolations(rowOf(view, mine));
+        await person().click(view.getByRole('button', { name: 'Clear' }));
+        expect(boxOf(view).value).toBe(mine.content);
+        expectFocusOn(boxOf(view));
+        view.unmountAll();
+      },
+    );
+
+    test.each(['Cancel', 'emptying it'])('is let go by %s', async (way) => {
+      const first = await begin();
+      await person().keyboard(' sharp');
+      if (way === 'Cancel') await person().click(first.getByRole('button', { name: 'Cancel' }));
+      else {
+        await person().clear(boxOf(first));
+        await person().keyboard('{Escape}');
+      }
+      first.unmountAll();
+      const view = await begin();
+      expect(boxOf(view).value).toBe(mine.content);
+      expect(view.queryByText('The draft you closed is back')).toBeNull();
+      view.unmountAll();
+    });
+
+    test('is not there for another person', async () => {
+      const first = await begin();
+      await person().keyboard(' sharp{Escape}');
+      first.unmountAll();
+      pageIsFor(BOB.id);
+      const view = await begin();
+      expect(boxOf(view).value).toBe(mine.content);
+      view.unmountAll();
+    });
+
+    test('says that the message changed meanwhile, before a save puts it in its place', async () => {
+      const first = await begin();
+      await person().keyboard(' sharp{Escape}');
+      first.unmountAll();
+      const changed = { ...mine, content: 'the deploy is at one' };
+      const asked: string[] = [];
+      const view = await begin({
+        messages: page([changed]),
+        api: {
+          editMessage: (_id, content) => {
+            asked.push(content);
+            return Promise.resolve({ ...changed, content });
+          },
+        },
+      });
+      expect(
+        view.getByText(
+          'The draft you closed is back. Changed meanwhile: the message. Saving puts yours in its place.',
+        ),
+      ).toBeDefined();
+      expect(asked).toEqual([]);
+      await person().keyboard('{Enter}');
+      await settle();
+      expect(asked).toEqual(['teh deploy is at noon sharp']);
+      view.unmountAll();
+      // Saved, it is no draft.
+      const after = await begin();
+      expect(boxOf(after).value).toBe(mine.content);
+      after.unmountAll();
+    });
+
+    test('refused, its words stay in an editor opened again before the answer', async () => {
+      const answer = Promise.withResolvers<Message>();
+      const view = await begin({ api: { editMessage: () => answer.promise } });
+      await person().keyboard(' sharp{Enter}');
+      await openMenu(view, mine);
+      await person().click(view.getByRole('menuitem', { name: /Edit/ }));
+      answer.reject(new ApiError(500, 'INTERNAL', 'no'));
+      await settle();
+      expect(boxOf(view).value).toBe('teh deploy is at noon sharp');
+      view.unmountAll();
+    });
   });
 
   test('E on a focused message of one’s own opens the editor; on somebody else’s it does nothing', async () => {

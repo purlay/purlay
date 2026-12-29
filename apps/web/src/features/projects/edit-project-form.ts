@@ -224,12 +224,7 @@ export const useEditedProject = (opened: ProjectDetail): EditedProject => {
           throw failed(place, failure);
         });
       const sending = against(fieldsOf(fresh));
-      // What the form already said as Save was pressed is known: this press is the answer to it.
-      const unsaid = sending.meanwhile.filter(
-        (field) =>
-          asked(field) && JSON.stringify(fieldsOf(fresh)[field]) !== JSON.stringify(now[field]),
-      );
-      if (unsaid.length > 0) throw refuse(place, t('projects.edit.changedMeanwhile'));
+      if (sending.unsaid.some(asked)) throw refuse(place, t('projects.edit.changedMeanwhile'));
       try {
         await send(sending, fresh, only);
       } finally {

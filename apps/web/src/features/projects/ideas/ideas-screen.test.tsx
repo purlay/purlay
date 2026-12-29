@@ -120,6 +120,50 @@ describe('Fikirler, when the server answers otherwise', () => {
     view.unmount();
   });
 
+  test('what is written while a note is being added stays, for a note of its own (#2483)', async () => {
+    const idea = anIdea({ title: 'Karanlık tema' });
+    const asked: { readonly id: string; readonly body: string }[] = [];
+    let answer: () => void = () => undefined;
+    const { view } = await open(
+      [idea],
+      {
+        addIdeaNote: (_workspace, _idea, request) => {
+          asked.push(request);
+          return new Promise((resolve) => {
+            answer = (): void => {
+              resolve({
+                ...request,
+                ideaId: idea.id,
+                authorId: null,
+                createdAt: '2026-12-20T09:00:00.000Z',
+                editedAt: null,
+              });
+            };
+          });
+        },
+      },
+      `?idea=${idea.id}`,
+    );
+    const note = (): HTMLTextAreaElement =>
+      must(panelOf().querySelector<HTMLTextAreaElement>('textarea[placeholder="Add a note"]'));
+    const add = async (): Promise<void> => {
+      fireEvent.keyDown(note(), { key: 'Enter', metaKey: true });
+      await settle();
+    };
+    fireEvent.change(note(), { target: { value: 'Birinci not' } });
+    await add();
+    fireEvent.change(note(), { target: { value: 'Birinci not, bir de ikincisi' } });
+    answer();
+    await settle();
+    expect(note().value).toBe('Birinci not, bir de ikincisi');
+    await add();
+    expect(must(asked[1]).id).not.toBe(must(asked[0]).id);
+    answer();
+    await settle();
+    expect(note().value).toBe('');
+    view.unmount();
+  });
+
   test('a score the server refuses puts its steps back, none left chosen unsaved', async () => {
     const idea = anIdea({ title: 'Karanlık temada grafikler' });
     const { view } = await open(

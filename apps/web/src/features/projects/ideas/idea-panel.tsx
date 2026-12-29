@@ -42,13 +42,12 @@ import { convertRefusal } from './convert-model';
 import { DecisionBar, DecisionRecord, type DecisionValue } from './idea-decision';
 import { KindGlyph, SeverityMark, SourceMark, TraceBar } from './idea-marks';
 import { IdeaScore } from './idea-score';
-import { newIdeaId } from './idea-id';
 import { useIdeaActions } from './ideas-actions';
 import { useDecidesIdeas } from './ideas-api';
 import { decisionOf, traceOf, type ScoreAxis } from './ideas-model';
 import { listedIdea, useIdeaDetail } from './ideas-queries';
 import { useDescribeFailure } from '../../../data/failure';
-import { begunOnPage } from '../../../data/begun-words';
+import { begunDraft, useBegunDraft } from '../../../data/use-begun-draft';
 
 interface Person {
   readonly name: string;
@@ -552,10 +551,11 @@ const IdeaNotesAndHistory = ({
 };
 
 /**
- * Notes written and not yet added, by person and idea, for the page's life; never stored. Each keeps the id it was given, so
- * a try again after a lost answer is the same note, however often the notes are drawn again in between.
+ * A note written and not yet added, by idea: it outlives the panel (Escape, J, K, History) and is there again when the idea is
+ * opened. What is written while one is being added is a note of its own (#2483).
  */
-const noteDrafts = begunOnPage<{ readonly text: string; readonly id: string }>();
+const NOTE = begunDraft<{ readonly text: string }>({ keeps: ['text'] });
+const NO_NOTE = { text: '' };
 
 const IdeaNotes = ({
   idea,
@@ -569,28 +569,18 @@ const IdeaNotes = ({
   const { t, format } = useI18n();
   const actions = useIdeaActions();
   const userId = useSession().user.id;
-  const [draft, setDraft] = useState(
-    () => noteDrafts.read(userId, idea.id) ?? { text: '', id: newIdeaId() },
-  );
-  const text = draft.text;
-  // A note being written outlives the panel (Escape, J, K, History): it is there again, with its id, when the idea is opened.
-  const setText = (next: string): void => {
-    const kept = { text: next, id: draft.id };
-    setDraft(kept);
-    if (next === '') noteDrafts.drop(userId, idea.id);
-    else noteDrafts.keep(userId, idea.id, kept);
-  };
+  const begun = useBegunDraft(NOTE, { userId, about: idea.id, empty: NO_NOTE });
+  const { text } = begun.draft;
   const [busy, setBusy] = useState(false);
   const id = useId();
   const add = async (): Promise<void> => {
     const body = text.trim();
     if (body === '' || busy) return;
     setBusy(true);
-    const note = await actions.addNote(idea, { id: draft.id, body });
+    const adding = begun.press();
+    const note = await actions.addNote(idea, { id: adding.id, body });
     setBusy(false);
-    if (note === null) return;
-    noteDrafts.drop(userId, idea.id);
-    setDraft({ text: '', id: newIdeaId() });
+    if (note !== null) adding.made({ next: true });
   };
   return (
     <>
@@ -636,7 +626,7 @@ const IdeaNotes = ({
           maxLength={IDEA_NOTE_MAX}
           placeholder={t('projects.ideas.panel.addNote')}
           onChange={(event) => {
-            setText(event.target.value);
+            begun.change({ text: event.target.value });
           }}
           onKeyDown={(event) => {
             if (event.key !== 'Enter' || event.nativeEvent.isComposing) return;

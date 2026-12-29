@@ -15,42 +15,20 @@ import {
   type Idea,
   type IdeaSeverity,
 } from '@purlay/types';
-import { useContext, useId, useRef, useState } from 'react';
-import { begunOnPage } from '../../../data/begun-words';
-import { isApiError } from '../../../data/errors';
+import { useId, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
-import { useSession } from '../../session/session';
-import { NarrowPortContext, usePhone } from '../../shell/narrow';
-import { useWorkspace } from '../../shell/workspace';
+import { useStillHere } from '../../../ui/still-here';
 import { segmentLook } from '../parts/density-switch';
 import { SegmentTrack } from '../parts/segment-track';
 import { WorkButton } from '../parts/work-button';
 import { WorkDialog } from '../parts/work-dialog';
 import { FieldError, fieldClasses, fieldLabelClasses, WorkInput } from '../parts/work-field';
-import { useWorkToast } from '../parts/work-toast';
 import { SEVERITY_CHOICES } from './idea-marks';
-import { newIdeaId } from './idea-id';
-import { useIdeaActions } from './ideas-actions';
-import {
-  captureDraftOf,
-  captureRequest,
-  draftProblem,
-  EMPTY_DRAFT,
-  isEmptyDraft,
-  stepsProblem,
-  titleProblem,
-  updateRequest,
-  type CaptureDraft,
-} from './ideas-model';
-
-/**
- * What was written and not saved, by person and workspace, with the id it will be sent under: a person who closed by mistake,
- * or left by Back, gets their words back.
- */
-const drafts = begunOnPage<{ readonly draft: CaptureDraft; readonly id: string }>();
+import { useEditedIdea, useNewIdea, type IdeaForm, type SavedNotice } from './idea-form';
+import { draftProblem, stepsProblem, titleProblem, type CaptureDraft } from './ideas-model';
 
 const OPTIONAL = 'text-meta font-normal text-ink-tertiary';
 
@@ -71,8 +49,8 @@ const LabelRow = ({
 
 /**
  * A new idea, said in the Projects toast with its Open; or Düzenle of one already saved (D-450 §11.5: the idea a chat message
- * became), its fields as they are, saved over it and said by whoever opened it. An edit keeps no draft and has no "save and
- * stay": closed, it is gone, and it never comes back as a new idea under the id of one that exists.
+ * became), its fields as they are, saved over it and said by whoever opened it. An edit has no "save and stay", and its words
+ * are kept with the idea it edits, never as a new one.
  */
 type IdeaCaptureProps = {
   readonly onClose: () => void;
@@ -89,131 +67,113 @@ type IdeaCaptureProps = {
       readonly announce?: (notice: SavedNotice) => void;
       readonly editing?: never;
       readonly onSaved?: never;
+      readonly onLeft?: never;
     }
   | {
       readonly editing: Idea;
       readonly onSaved: (idea: Idea) => void;
+      /** Closed with a change that is kept and not saved: whoever opened it offers it again. */
+      readonly onLeft: () => void;
       readonly onOpen?: never;
       readonly announce?: never;
     }
 );
 
-/** What is said once a new idea is saved: its words and its Open. */
-export interface SavedNotice {
-  readonly message: string;
-  readonly actionLabel: string;
-  readonly onAction: () => void;
-}
+export const IdeaCapture = (props: IdeaCaptureProps): React.JSX.Element =>
+  props.editing === undefined ? <NewIdea {...props} /> : <EditedIdea {...props} />;
 
-export const IdeaCapture = ({
+const NewIdea = ({
   onClose,
   returnFocus,
   onOpen,
   announce,
+}: Extract<IdeaCaptureProps, { readonly editing?: never }>): React.JSX.Element => {
+  const form = useNewIdea(onOpen, announce);
+  return <IdeaDialog form={form} onClose={onClose} onCancel={onClose} returnFocus={returnFocus} />;
+};
+
+const EditedIdea = ({
   editing,
+  onClose,
+  returnFocus,
   onSaved,
-}: IdeaCaptureProps): React.JSX.Element => {
+  onLeft,
+}: Extract<IdeaCaptureProps, { readonly editing: Idea }>): React.JSX.Element => {
+  const form = useEditedIdea(editing, onSaved);
+  return (
+    <IdeaDialog
+      form={form}
+      editing={editing}
+      onSaved={onClose}
+      onClose={() => {
+        onClose();
+        if (form.changed) onLeft();
+      }}
+      onCancel={() => {
+        form.done();
+        onClose();
+      }}
+      returnFocus={returnFocus}
+    />
+  );
+};
+
+const IdeaDialog = ({
+  form,
+  editing,
+  onClose,
+  onSaved = onClose,
+  onCancel,
+  returnFocus,
+}: {
+  readonly form: IdeaForm;
+  readonly editing?: Idea;
+  readonly onClose: () => void;
+  readonly onSaved?: () => void;
+  readonly onCancel: () => void;
+  readonly returnFocus: (() => void) | undefined;
+}): React.JSX.Element => {
   const { t } = useI18n();
-  const phone = usePhone(useContext(NarrowPortContext));
-  const actions = useIdeaActions();
-  const toast = useWorkToast();
-  const userId = useSession().user.id;
-  const workspaceId = useWorkspace().workspace.id;
-  const [left] = useState(() =>
-    editing === undefined ? drafts.read(userId, workspaceId) : undefined,
-  );
-  const back = left !== undefined;
-  const [draft, setDraft] = useState<CaptureDraft>(
-    () => left?.draft ?? (editing === undefined ? EMPTY_DRAFT : captureDraftOf(editing)),
-  );
-  const [id, setId] = useState(() => left?.id ?? editing?.id ?? newIdeaId());
+  const { draft } = form;
   const [tried, setTried] = useState(false);
   const [saving, setSaving] = useState(false);
-  // Why the last save did not go: a refusal and a gone idea are not worth trying again, a failure is.
-  const [failed, setFailed] = useState<'failed' | 'refused' | 'gone' | null>(null);
-  const [restored, setRestored] = useState(back);
+  // Why the last save did not go, in words.
+  const [failed, setFailed] = useState<string | null>(null);
   const titleField = useRef<HTMLInputElement>(null);
+  const here = useStillHere();
   const fieldId = useId();
   const bug = draft.kind === 'bug';
   const problem = titleProblem(draft.title);
   const showProblem = tried ? problem : problem === 'long' ? problem : null;
 
   const edit = (patch: Partial<CaptureDraft>): void => {
-    const next = { ...draft, ...patch };
-    setDraft(next);
+    form.change(patch);
     setFailed(null);
-    if (editing !== undefined) return;
-    // As it is written, so that whatever takes the dialog away (Escape, a press outside, Back) leaves it kept.
-    if (isEmptyDraft(next)) drafts.drop(userId, workspaceId);
-    else drafts.keep(userId, workspaceId, { draft: next, id });
   };
 
-  /** The field that stops a save takes the focus, its message already under it. */
-  const focusProblem = (): void => {
-    if (draftProblem(draft) === 'steps') document.getElementById(`${fieldId}-steps`)?.focus();
-    else titleField.current?.focus();
-  };
-
-  const saveEdit = async (idea: Idea, done: (saved: Idea) => void): Promise<void> => {
-    const request = updateRequest(draft, idea);
-    if (request === null) {
-      focusProblem();
-      return;
-    }
-    setSaving(true);
-    try {
-      done(await actions.update(idea, request));
-      onClose();
-    } catch (failure) {
-      setFailed(
-        isApiError(failure) && failure.code === 'IDEA_DECIDERS_ONLY'
-          ? 'refused'
-          : isApiError(failure) && failure.code === 'IDEA_NOT_FOUND'
-            ? 'gone'
-            : 'failed',
-      );
-    } finally {
-      setSaving(false);
-    }
-  };
-
+  /** Saves and closes, or stays for the next one. The field that stops a save takes the focus, its message already under it. */
   const save = async (stay: boolean): Promise<void> => {
     if (saving) return;
     setTried(true);
-    if (editing !== undefined) {
-      await saveEdit(editing, onSaved);
-      return;
-    }
-    const request = captureRequest(draft, id, phone ? 'phone' : 'web');
-    if (request === null) {
-      focusProblem();
+    const wrong = draftProblem(draft);
+    if (wrong !== null) {
+      if (wrong === 'steps') document.getElementById(`${fieldId}-steps`)?.focus();
+      else titleField.current?.focus();
       return;
     }
     setSaving(true);
     try {
-      const idea = await actions.capture(request);
-      drafts.drop(userId, workspaceId);
-      const notice: SavedNotice = {
-        message: t('projects.ideas.capture.saved', { key: ideaKey(idea.number) }),
-        actionLabel: t('projects.ideas.capture.open'),
-        onAction: () => {
-          onOpen(idea);
-        },
-      };
-      if (announce === undefined) toast.show({ ...notice, glyph: 'check' });
-      else announce(notice);
+      await form.save(stay);
+      // Closed meanwhile, there is nothing here to close: another may be open by now.
+      if (!here()) return;
       if (!stay) {
-        onClose();
+        onSaved();
         return;
       }
-      // The next one: the same kind, every field empty, a new id, the focus in the title.
-      setDraft({ ...EMPTY_DRAFT, kind: draft.kind });
-      setId(newIdeaId());
       setTried(false);
-      setRestored(false);
       titleField.current?.focus();
-    } catch {
-      setFailed('failed');
+    } catch (failure) {
+      setFailed(form.why(failure));
     } finally {
       setSaving(false);
     }
@@ -260,7 +220,7 @@ export const IdeaCapture = ({
       }
       footer={
         <>
-          <WorkButton height="primary" onClick={onClose}>
+          <WorkButton height="primary" onClick={onCancel}>
             {t('projects.ideas.cancel')}
           </WorkButton>
           <WorkButton
@@ -308,14 +268,12 @@ export const IdeaCapture = ({
           </FieldError>
         )}
         <BegunNotice
-          back={restored}
+          back={form.back}
+          meanwhile={form.meanwhile}
           className="mt-3"
           onClear={() => {
-            drafts.drop(userId, workspaceId);
-            setDraft({ ...EMPTY_DRAFT, kind: draft.kind });
-            setId(newIdeaId());
+            form.clear();
             setTried(false);
-            setRestored(false);
             titleField.current?.focus();
           }}
         />
@@ -379,19 +337,7 @@ export const IdeaCapture = ({
             }}
           />
         ) : null}
-        {failed === null ? null : (
-          <FieldError>
-            {failed === 'refused' && editing !== undefined
-              ? t('projects.ideas.capture.editRefused', { key: ideaKey(editing.number) })
-              : failed === 'gone' && editing !== undefined
-                ? t('projects.ideas.capture.editGone', { key: ideaKey(editing.number) })
-                : t(
-                    editing === undefined
-                      ? 'projects.ideas.capture.failed'
-                      : 'projects.ideas.capture.editFailed',
-                  )}
-          </FieldError>
-        )}
+        {failed === null ? null : <FieldError>{failed}</FieldError>}
       </div>
     </WorkDialog>
   );

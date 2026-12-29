@@ -5,7 +5,13 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { fireEvent, waitFor, within } from '@testing-library/react';
-import type { Idea, IdeaFromMessageRequest, MeResponse, UpdateIdeaRequest } from '@purlay/types';
+import type {
+  Idea,
+  IdeaDetailAnswer,
+  IdeaFromMessageRequest,
+  MeResponse,
+  UpdateIdeaRequest,
+} from '@purlay/types';
 import { ApiError } from '../../../data/errors';
 import { closeModuleLayer } from '../../../modules/module-layer';
 import { mountChannel, page, settle } from '../../../testing/channel-harness';
@@ -17,6 +23,7 @@ import { aChannel, aMessage, aSession, ME } from '../../../testing/fixtures';
 import { pressOnBar } from '../../../testing/row-bar';
 import { person } from '../../../testing/user';
 import { anIdea } from '../testing/idea-world';
+import { must } from '../testing/project-world';
 
 installDom();
 
@@ -92,6 +99,10 @@ const aServer = (
         server.held = idea;
         return Promise.resolve(idea);
       },
+      idea: (): Promise<IdeaDetailAnswer> =>
+        server.held === null
+          ? Promise.reject(new ApiError(404, 'IDEA_NOT_FOUND', 'Gone'))
+          : Promise.resolve({ idea: server.held, notes: [], events: [] }),
       updateIdea: (
         _workspaceId: string,
         ideaId: string,
@@ -363,15 +374,74 @@ describe('a message becomes an idea', () => {
       fireEvent.change(title, { target: { value: 'Alt işler de taşınsın' } });
       fireEvent.keyDown(title, { key: 'Enter' });
       await settle();
-      expect(server.updates).toEqual([
-        { title: 'Alt işler de taşınsın', note: null, detail: { kind: 'idea' } },
-      ]);
+      expect(server.updates).toEqual([{ title: 'Alt işler de taşınsın' }]);
       expect(server.conversions).toHaveLength(1);
       expect(view.queryByRole('dialog')).toBeNull();
       expect(toastText(view)).toContain('F-12 updated');
       await waitFor(() => {
         expectFocusOn(rowOf(view, said.id));
       });
+    } finally {
+      view.unmountAll();
+    }
+  });
+
+  const openEdit = async (view: View): Promise<HTMLElement> => {
+    await person().click(view.getByRole('button', { name: 'Edit' }));
+    await settle();
+    return await view.findByRole('dialog', { name: 'Edit F-12' });
+  };
+  const titleOf = (dialog: HTMLElement): HTMLInputElement =>
+    within(dialog).getByLabelText<HTMLInputElement>('Title');
+
+  test('an Edit left by accident is offered again, with the words; Cancel lets them go (#2483)', async () => {
+    const server = aServer();
+    const view = await mount(server);
+    try {
+      await openMenu(view, said.id);
+      await person().click(view.getByRole('menuitem', { name: /Turn into idea/ }));
+      await settle();
+      const dialog = await openEdit(view);
+      fireEvent.change(titleOf(dialog), { target: { value: 'Yarım kalan' } });
+      fireEvent.keyDown(titleOf(dialog), { key: 'Escape' });
+      await settle();
+      expect(view.queryByRole('dialog')).toBeNull();
+      const again = await openEdit(view);
+      expect(titleOf(again).value).toBe('Yarım kalan');
+      expect(within(again).getByText('The draft you closed is back')).toBeDefined();
+      await person().click(within(again).getByRole('button', { name: 'Cancel' }));
+      await settle();
+      expect(view.queryByRole('button', { name: 'Edit' })).toBeNull();
+      expect(server.updates).toEqual([]);
+    } finally {
+      view.unmountAll();
+    }
+  });
+
+  test('an Edit says what somebody else changed before it sends, and never sends a field left alone (#2483)', async () => {
+    const server = aServer();
+    const view = await mount(server);
+    try {
+      await openMenu(view, said.id);
+      await person().click(view.getByRole('menuitem', { name: /Turn into idea/ }));
+      await settle();
+      const dialog = await openEdit(view);
+      fireEvent.change(titleOf(dialog), { target: { value: 'Benim başlığım' } });
+      server.held = anIdea({
+        ...must(server.held),
+        title: 'Onların başlığı',
+        note: 'Onların notu',
+      });
+      fireEvent.keyDown(titleOf(dialog), { key: 'Enter' });
+      await settle();
+      expect(server.updates).toEqual([]);
+      expect(within(dialog).getByText(/Changed meanwhile: Title\./)).toBeDefined();
+      expect(within(dialog).getByText(/Not saved yet/)).toBeDefined();
+      expect(titleOf(dialog).value).toBe('Benim başlığım');
+      fireEvent.keyDown(titleOf(dialog), { key: 'Enter' });
+      await settle();
+      expect(server.updates).toEqual([{ title: 'Benim başlığım' }]);
+      expect(view.queryByRole('dialog')).toBeNull();
     } finally {
       view.unmountAll();
     }
@@ -397,7 +467,8 @@ describe('a message becomes an idea', () => {
         await settle();
         await person().click(view.getByRole('button', { name: 'Edit' }));
         const dialog = await view.findByRole('dialog', { name: 'Edit F-12' });
-        fireEvent.keyDown(within(dialog).getByLabelText('Title'), { key: 'Enter' });
+        fireEvent.change(titleOf(dialog), { target: { value: 'Başka' } });
+        fireEvent.keyDown(titleOf(dialog), { key: 'Enter' });
         await settle();
         expect(dialog.textContent).toContain(words);
         expect(view.getByRole('dialog', { name: 'Edit F-12' })).toBeDefined();

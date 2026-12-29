@@ -63,6 +63,22 @@ const readAgain = (context: Context, messageId: string, idea: Idea | null): void
   void context.client.invalidateQueries({ queryKey: keys.ideas(context.workspaceId) });
 };
 
+/** Says that a message became an idea, with Düzenle and Geri al. */
+const sayConverted = (context: Context, messageId: string, idea: Idea): void => {
+  context.toast.show({
+    message: context.t('projects.ideas.fromMessage.saved', { key: ideaKey(idea.number) }),
+    firstActionLabel: context.t('projects.ideas.fromMessage.edit'),
+    onFirstAction: () => {
+      void edit(context, messageId, idea);
+    },
+    actionLabel: context.t('projects.ideas.toast.undo'),
+    onAction: () => {
+      void undo(context, messageId, idea);
+    },
+    durationMs: SAVED_TOAST_MS,
+  });
+};
+
 const edit = async (context: Context, messageId: string, idea: Idea): Promise<void> => {
   const { IdeaCapture } = await import('./idea-capture');
   openModuleLayer(
@@ -72,6 +88,10 @@ const edit = async (context: Context, messageId: string, idea: Idea): Promise<vo
       editing={idea}
       onClose={closeModuleLayer}
       returnFocus={context.refocus}
+      // Its toast went as Düzenle was pressed, and nothing else opens the dialog: left by accident, it is offered again.
+      onLeft={() => {
+        sayConverted(context, messageId, idea);
+      }}
       onSaved={(saved) => {
         context.client.setQueryData(keys.ideaOfMessage(context.workspaceId, messageId), saved);
         context.toast.show({
@@ -177,18 +197,7 @@ const convert = async (context: Context, message: Message, title: string): Promi
     words: (t) => t('projects.ideas.fromMessage.saved', { key }),
     path: ideaPath(idea.id),
   });
-  context.toast.show({
-    message: context.t('projects.ideas.fromMessage.saved', { key }),
-    firstActionLabel: context.t('projects.ideas.fromMessage.edit'),
-    onFirstAction: () => {
-      void edit(context, message.id, idea);
-    },
-    actionLabel: context.t('projects.ideas.toast.undo'),
-    onAction: () => {
-      void undo(context, message.id, idea);
-    },
-    durationMs: SAVED_TOAST_MS,
-  });
+  sayConverted(context, message.id, idea);
 };
 
 const CaptureFromMessage = ({

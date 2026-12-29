@@ -315,14 +315,6 @@ export const EMPTY_DRAFT: CaptureDraft = {
   steps: '',
 };
 
-/** Nothing typed and nothing chosen beyond the kind: there is no draft to bring back. */
-export const isEmptyDraft = (draft: CaptureDraft): boolean =>
-  draft.title.trim() === '' &&
-  draft.note.trim() === '' &&
-  draft.severity === null &&
-  draft.environment.trim() === '' &&
-  draft.steps.trim() === '';
-
 /** A title is counted in characters, as the table's `char_length` counts it, not in UTF-16 units. */
 const titleLength = (title: string): number => characters(title.trim());
 
@@ -374,24 +366,30 @@ export const captureDraftOf = (idea: Idea): CaptureDraft => ({
 });
 
 /**
- * The change an edited draft is, over the idea it edits; `null` while a field of it cannot be saved. The detail is sent whole
- * (`detail` given is all of it), so a bug's expected and actual outcome, which the dialog does not draw, are sent as they were.
+ * The change an edited draft is, over the idea it edits: only the fields the person `changed`; `null` while a field of it
+ * cannot be saved. The detail is sent whole (`detail` given is all of it), so a bug's expected and actual outcome, which the
+ * dialog does not draw, are sent as they were.
  */
-export const updateRequest = (draft: CaptureDraft, idea: Idea): UpdateIdeaRequest | null => {
+export const updateRequest = (
+  draft: CaptureDraft,
+  idea: Idea,
+  changed: readonly (keyof CaptureDraft)[],
+): UpdateIdeaRequest | null => {
   const request = captureRequest(draft, idea.id, 'web');
   if (request === null) return null;
   const kept = idea.detail.kind === 'bug' ? idea.detail : null;
+  const detail =
+    request.detail.kind === 'bug'
+      ? {
+          ...request.detail,
+          ...(kept?.expected == null ? {} : { expected: kept.expected }),
+          ...(kept?.actual == null ? {} : { actual: kept.actual }),
+        }
+      : { kind: 'idea' as const };
   return {
-    title: request.title,
-    note: request.note ?? null,
-    detail:
-      request.detail.kind === 'bug'
-        ? {
-            ...request.detail,
-            ...(kept?.expected == null ? {} : { expected: kept.expected }),
-            ...(kept?.actual == null ? {} : { actual: kept.actual }),
-          }
-        : { kind: 'idea' },
+    ...(changed.includes('title') ? { title: request.title } : {}),
+    ...(changed.includes('note') ? { note: request.note ?? null } : {}),
+    ...(changed.some((field) => field !== 'title' && field !== 'note') ? { detail } : {}),
   };
 };
 

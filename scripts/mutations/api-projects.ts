@@ -824,6 +824,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/modules/export/export.integration.test.ts'],
   },
   {
+    id: 'projects-item-repeat-export-names-a-parent-in-the-trash',
+    why: 'the workspace’s export names an item in the trash as the one a repeat makes its item under (D-508, D-521)',
+    file: 'apps/api/src/features/projects/export-repeats.ts',
+    find: '      parent_id: IN_THE_TRASH,\n',
+    replace: "      parent_id: 'export',\n",
+    tests: ['apps/api/src/modules/export/export.integration.test.ts'],
+  },
+  {
     id: 'projects-item-repeat-export-names-the-trash',
     why: 'the workspace’s export names an item in the trash by the day it was made on, while every other row of it is left out (D-508, D-521)',
     file: 'apps/api/src/features/projects/export-repeats.ts',

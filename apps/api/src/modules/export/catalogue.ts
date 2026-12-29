@@ -16,9 +16,10 @@ import type { WorkspaceContext } from '../../platform/tenancy';
 
 /**
  * A column: in the export, left out, only for current members, or — the address — only for current
- * members and only in the operator's export (D-140 §3).
+ * members and only in the operator's export (D-140 §3). One that names a row which may be held back says whose: it is empty where
+ * that row is, and the row it stands in is exported all the same.
  */
-type Column = 'export' | 'omit' | 'members' | 'operator';
+type Column = 'export' | 'omit' | 'members' | 'operator' | HeldBack;
 
 export type ColumnsOf<T extends keyof Database> = { readonly [C in keyof Database[T]]: Column };
 
@@ -107,7 +108,7 @@ export interface HeldBack {
 }
 
 /** That none of the `columns` of `table`'s row names a row held back; a table's own `id` is one such column. */
-const namesNoneOf = (
+export const namesNoneOf = (
   table: keyof Database,
   columns: readonly string[],
   heldBack: HeldBack,

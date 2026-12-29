@@ -13,14 +13,8 @@ import {
   writeCostOfItems,
 } from '@purlay/types';
 import { atomicallyIn } from '../../../modules/auth/sessions';
-import {
-  requireFullMembership,
-  requireWorkspaceMembership,
-  type WorkspaceContext,
-} from '../../../platform/tenancy';
 import { snapshotOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
-import { requireSession } from '../../../ingress/http/session';
 import { IN_CHARACTERS, validated } from '../../../ingress/http/validate';
 import {
   createItemTemplate,
@@ -31,58 +25,14 @@ import {
   updateItemTemplate,
 } from '../item-templates';
 import { makeFromItemTemplate, type UsedTemplate } from '../item-template-use';
-import type { ProjectsDb, ProjectsTx } from '../schema';
+import type { ProjectsDb } from '../schema';
 import { requireProjectInUse } from '../write-rule';
 import { withRoomToPlace } from './handlers';
+import { readAsMember, requireMember, writeAsMember } from './members-only';
 
 type Dependencies = ModuleRouteDependencies<ProjectsDb>;
 
 const GUEST_REFUSAL = 'A guest makes no items, so has no templates to make them from.';
-
-/** The caller: a live session of a full member of the workspace. */
-const requireMember = async (
-  { auth, database }: Dependencies,
-  request: Request,
-  workspaceId: string,
-): Promise<{
-  readonly userId: string;
-  readonly sessionId: string;
-  readonly context: WorkspaceContext;
-}> => {
-  const { userId, sessionId } = await requireSession(auth, request);
-  const context = await requireWorkspaceMembership(database, userId, workspaceId);
-  requireFullMembership(context, GUEST_REFUSAL);
-  return { userId, sessionId, context };
-};
-
-/** A read of the templates, in one snapshot of the database: a template and the project it is fitted to are of one moment. */
-const readTemplates = async <Answer>(
-  dependencies: Dependencies,
-  request: Request,
-  workspaceId: string,
-  read: (transaction: ProjectsTx, context: WorkspaceContext) => Promise<Answer>,
-): Promise<Answer> => {
-  const { context } = await requireMember(dependencies, request, workspaceId);
-  return await snapshotOn(dependencies.database)(
-    async (transaction) => await read(transaction, context),
-  );
-};
-
-/** A write of the templates: a member, a project in use, then the write, all in one transaction through the workspace's gate. */
-const writeTemplates = async <Answer>(
-  dependencies: Dependencies,
-  request: Request,
-  workspaceId: string,
-  projectId: string,
-  write: (transaction: ProjectsTx, context: WorkspaceContext) => Promise<Answer>,
-): Promise<Answer> => {
-  const { sessionId, context } = await requireMember(dependencies, request, workspaceId);
-  const { database, clock } = dependencies;
-  return await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
-    await requireProjectInUse(transaction, context, projectId);
-    return await write(transaction, context);
-  });
-};
 
 /**
  * Items made from a template: charged by how many it makes, read before the write as a list reads them, then one transaction, run
@@ -98,7 +48,12 @@ const useTemplate = async (
   }: { readonly workspaceId: string; readonly projectId: string; readonly templateId: string },
   body: unknown,
 ): Promise<UsedTemplate> => {
-  const { userId, sessionId, context } = await requireMember(dependencies, request, workspaceId);
+  const { userId, sessionId, context } = await requireMember(
+    dependencies,
+    request,
+    workspaceId,
+    GUEST_REFUSAL,
+  );
   const { database, clock, inbox, permissions, chargeWrite } = dependencies;
   const choices = validated(UseItemTemplateRequest, body, IN_CHARACTERS);
   const { templates } = await snapshotOn(database)(
@@ -134,20 +89,22 @@ export const itemTemplateRoutes = (dependencies: Dependencies): AnyElysia => {
     .get(
       '/api/workspaces/:workspaceId/projects/:projectId/item-templates',
       async ({ request, params: { workspaceId, projectId } }) =>
-        await readTemplates(
+        await readAsMember(
           dependencies,
           request,
           workspaceId,
+          GUEST_REFUSAL,
           async (transaction, context) => await itemTemplates(transaction, context, projectId),
         ),
     )
     .get(
       '/api/workspaces/:workspaceId/projects/:projectId/item-templates/:templateId',
       async ({ request, params: { workspaceId, projectId, templateId } }) =>
-        await readTemplates(
+        await readAsMember(
           dependencies,
           request,
           workspaceId,
+          GUEST_REFUSAL,
           async (transaction, context) =>
             await itemTemplate(transaction, context, projectId, templateId),
         ),
@@ -155,10 +112,11 @@ export const itemTemplateRoutes = (dependencies: Dependencies): AnyElysia => {
     .post(
       '/api/workspaces/:workspaceId/projects/:projectId/item-templates',
       async ({ request, params: { workspaceId, projectId }, body, set }) => {
-        const { template, made } = await writeTemplates(
+        const { template, made } = await writeAsMember(
           dependencies,
           request,
           workspaceId,
+          GUEST_REFUSAL,
           projectId,
           async (transaction, context) => {
             const input = validated(CreateItemTemplateRequest, body, IN_CHARACTERS);
@@ -187,10 +145,11 @@ export const itemTemplateRoutes = (dependencies: Dependencies): AnyElysia => {
     .put(
       '/api/workspaces/:workspaceId/projects/:projectId/item-templates/order',
       async ({ request, params: { workspaceId, projectId }, body }) =>
-        await writeTemplates(
+        await writeAsMember(
           dependencies,
           request,
           workspaceId,
+          GUEST_REFUSAL,
           projectId,
           async (transaction, context) => {
             const input = validated(ReorderItemTemplatesRequest, body);
@@ -201,10 +160,11 @@ export const itemTemplateRoutes = (dependencies: Dependencies): AnyElysia => {
     .patch(
       '/api/workspaces/:workspaceId/projects/:projectId/item-templates/:templateId',
       async ({ request, params: { workspaceId, projectId, templateId }, body }) =>
-        await writeTemplates(
+        await writeAsMember(
           dependencies,
           request,
           workspaceId,
+          GUEST_REFUSAL,
           projectId,
           async (transaction, context) => {
             const input = validated(UpdateItemTemplateRequest, body, IN_CHARACTERS);
@@ -223,10 +183,11 @@ export const itemTemplateRoutes = (dependencies: Dependencies): AnyElysia => {
     .delete(
       '/api/workspaces/:workspaceId/projects/:projectId/item-templates/:templateId',
       async ({ request, params: { workspaceId, projectId, templateId }, set }) => {
-        await writeTemplates(
+        await writeAsMember(
           dependencies,
           request,
           workspaceId,
+          GUEST_REFUSAL,
           projectId,
           async (transaction, context) => {
             await deleteItemTemplate(

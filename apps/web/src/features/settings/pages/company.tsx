@@ -347,7 +347,7 @@ const CompanyManagement = ({
           </a>
           <Button
             className="self-start"
-            disabled={busy !== null}
+            waiting={busy !== null}
             onClick={() => {
               void refresh();
             }}

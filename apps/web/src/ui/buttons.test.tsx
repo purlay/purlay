@@ -6,6 +6,7 @@ import { installDom } from '../testing/dom';
 import { describe, expect, mock, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import { expectNoAxeViolations } from '../testing/axe';
+import { expectFocusOn } from '../testing/focus';
 import { renderApp } from '../testing/render';
 import { Badge } from './badge';
 import { Button } from './button';
@@ -46,12 +47,35 @@ describe('Button', () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  test('busy is disabled and says so, and keeps its label', async () => {
-    const { getByRole } = await renderApp(<Button busy>Send</Button>);
-    const button = getByRole('button', { name: 'Send' });
-    expect(button.hasAttribute('disabled')).toBe(true);
-    expect(button.getAttribute('aria-busy')).toBe('true');
-  });
+  test.each([
+    ['busy', { busy: true }, 'true'],
+    ['waiting', { waiting: true }, null],
+    ['busy and disabled', { busy: true, disabled: true }, 'true'],
+  ] as const)(
+    '%s: says it is unavailable, keeps focus, its label, and takes no press',
+    async (_, props, said) => {
+      const onClick = mock(() => undefined);
+      const onSubmit = mock((event: React.SyntheticEvent) => {
+        event.preventDefault();
+      });
+      const { getByRole } = await renderApp(
+        <form onSubmit={onSubmit}>
+          <Button type="submit" onClick={onClick} {...props}>
+            Send
+          </Button>
+        </form>,
+      );
+      const button = getByRole('button', { name: 'Send' });
+      button.focus();
+      fireEvent.click(button);
+      expectFocusOn(button);
+      expect(button.hasAttribute('disabled')).toBe(false);
+      expect(button.getAttribute('aria-disabled')).toBe('true');
+      expect(button.getAttribute('aria-busy')).toBe(said);
+      expect(onClick).not.toHaveBeenCalled();
+      expect(onSubmit).not.toHaveBeenCalled();
+    },
+  );
 
   test('answers a press, a step past its hover, in every variant', async () => {
     const variants = ['primary', 'secondary', 'ghost', 'danger', 'dangerQuiet'] as const;

@@ -1,5 +1,6 @@
 /**
- * The focus of a button that takes away what holds it, or is busy while it finds out: Retry (#2560) and Mark read (#2715).
+ * The focus of a button that takes away what holds it: Retry (#2560) and Mark read (#2715). While it is busy it keeps the
+ * focus by itself (`ui/button`).
  */
 import { useCallback, useLayoutEffect, useRef } from 'react';
 import { isNowhere } from '../../../ui/focus-home';
@@ -26,8 +27,7 @@ const handOn = ({ holder, list, main }: Held, place: number): void => {
 };
 
 /**
- * Keeps the focus its button was pressed with. A busy button cannot hold it, and one may be drawn anew once the answer is
- * in: it is given back then. Where the answer took away what holds it (a row, a card: the nearest one by `holds`), it goes
+ * Keeps the focus its button was pressed with. One may be drawn anew once the answer is in: it is given back then. Where the answer took away what holds it (a row, a card: the nearest one by `holds`), it goes
  * on to what stands in that place. Focus the person moved meanwhile is not taken back.
  *
  * Called by whoever is drawn for as long as that holder is. The returned props are the button's.
@@ -44,7 +44,7 @@ export const useHeldFocus = (
   const held = useRef<Held | null>(null);
   const giveBack = useCallback((): void => {
     const button = drawn.current;
-    if (held.current !== null && button !== null && !button.disabled && isNowhere())
+    if (held.current !== null && button !== null && isNowhere())
       button.focus({ preventScroll: true });
   }, []);
   useLayoutEffect(() => {
@@ -76,9 +76,9 @@ export const useHeldFocus = (
       held.current =
         holder == null || list == null ? null : { holder, list, main: holder.closest('main') };
     },
-    onBlur: ({ currentTarget }): void => {
-      // Turned busy it loses the focus by itself; that is not the person leaving it.
-      if (!currentTarget.disabled) held.current = null;
+    // The person leaving it: React says nothing of a button taken off the page.
+    onBlur: (): void => {
+      held.current = null;
     },
   };
 };

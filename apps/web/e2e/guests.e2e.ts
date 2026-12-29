@@ -124,7 +124,9 @@ test('an administrator edits a real guest without learning private scope; live r
   }
   await row.getByRole('checkbox', { name: '#supplier-conversation', exact: true }).uncheck();
   let failRefresh = true;
+  let held = Promise.resolve<undefined>(undefined);
   await page.route(`**/api/workspaces/${workspace.id}/guests*`, async (route) => {
+    if (route.request().method() === 'GET') await held;
     if (route.request().method() === 'GET' && failRefresh)
       await route.fulfill({
         status: 503,
@@ -145,7 +147,17 @@ test('an administrator edits a real guest without learning private scope; live r
     'Access saved. The list could not be refreshed.',
   );
   await expect(row).toContainText('No visible channels');
-  await expect(main.getByRole('button', { name: 'Retry', exact: true })).toBeFocused();
+  const retry = main.getByRole('button', { name: 'Retry', exact: true });
+  await expect(retry).toBeFocused();
+  // A workspace update has the list read again while Retry holds the keyboard (#2808), sent late on purpose.
+  const answer = Promise.withResolvers<undefined>();
+  held = answer.promise;
+  await owner.api.patch(`/api/workspaces/${workspace.id}`, { name: 'Renamed while Retry waits' });
+  await expect(retry).toBeDisabled();
+  await expect(retry).toBeFocused();
+  answer.resolve(undefined);
+  await expect(retry).toBeEnabled();
+  await expect(retry).toBeFocused();
   await expect(guestPage.getByText(after, { exact: true })).toHaveCount(0);
   expect((await guestPage.request.get(`/api/channels/${publicChannel.id}/messages`)).status()).toBe(
     404,

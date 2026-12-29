@@ -1605,6 +1605,17 @@
 }
 
 /*
+ * A button that waits keeps the focus, so it is not `disabled` (`ui/button`): forced colours paint every button alike, and it
+ * reads as unavailable there, as `disabled` would. Outside the layers, so it outweighs the button's own waiting ink.
+ */
+@media (forced-colors: active) {
+  button[data-waiting] {
+    border-color: GrayText;
+    color: GrayText;
+  }
+}
+
+/*
  * Printing the Overview's dashboard or Weekly review (G0b fix: the printout stopped after one page). The page that prints marks
  * the document (`data-print="dashboard"`, while the dashboard is on screen), so no other screen, chat's included, is
  * touched. Every box between the document and the dashboard lets its content run on (no scroll box, no fixed height), and

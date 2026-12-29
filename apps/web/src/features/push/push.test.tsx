@@ -376,7 +376,7 @@ describe('notifications on this device', () => {
     const view = await open(aServer().api, aDevice({ slow }).device);
     await person().click(card(view).getByRole('button', { name: 'Turn on' }));
     const working = card(view).getByRole('button', { name: 'One moment…' });
-    expect(working).toHaveProperty('disabled', true);
+    expect(working.getAttribute('aria-disabled')).toBe('true');
     expect(card(view).queryByRole('button', { name: 'Turn on' })).toBeNull();
     finish();
     await settle();

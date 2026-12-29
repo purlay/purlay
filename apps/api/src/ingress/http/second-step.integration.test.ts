@@ -437,8 +437,11 @@ for (const [what, path] of [
 describe('integration: whether a code is asked is read where the change is made (D-504)', () => {
   test('a change that meets the confirming code is asked for a code of its own', async () => {
     const server = aServer();
-    for (const path of [DISABLE, NEW_CODES]) {
-      const user = await aPasswordAccount(`ss-meets-${path.split('/').at(-1) ?? ''}`);
+    for (const [name, path] of [
+      ['ss-meets-disable', DISABLE],
+      ['ss-meets-new-codes', NEW_CODES],
+    ] as const) {
+      const user = await aPasswordAccount(name);
       const cookie = await signedInByPassword(server, user);
       const { key } = await begun(server, cookie);
       for (const code of [undefined, codeAt(key, now())]) {

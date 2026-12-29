@@ -9,8 +9,9 @@
  * items of one workspace by construction (D-378), so nothing of another workspace is ever read. Who may read the names is the
  * overview's reader: every member and every guest let into projects reads every project and item (design §6.7, D-382).
  *
- * The items are never joined to themselves (`branch-top.ts`): what one asks of its parent or its sub-tasks is looked up, and
- * "none" is a lookup that found nothing (`foundNone`), never `not exists` (#2811).
+ * The items are never joined to themselves here (`branch-top.ts`): what one asks of its parent or its sub-tasks is looked up, "none"
+ * is a lookup that found nothing (`foundNone`), never `not exists` (#2811), and what holds what is read from `openWaits`, the one
+ * place that joins them. `overview-why.integration.test.ts` holds every read here to it, whatever the statistics know.
  */
 import {
   BLOCKED_ITEMS_READ_MAX,
@@ -22,10 +23,16 @@ import {
   type CrossProjectBlocker,
   type WorkLeft,
 } from '@purlay/types';
-import { expressionBuilder, type Expression } from '@purlay/db';
+import {
+  expressionBuilder,
+  type AliasableExpression,
+  type Expression,
+  type Selectable,
+} from '@purlay/db';
 import { topOfBranch } from './branch-top';
 import { dayOf } from './dates';
 import { liveItems } from './live-items';
+import { isWork, openWaits } from './open-waits';
 import type { ProjectsDb, ProjectsSchema } from './schema';
 
 /** One project's facts beyond the dates, chains apart. */
@@ -240,10 +247,10 @@ export const unestimatedOf = async (
       foundNone(
         where
           .selectFrom(liveItems('up'))
-          .innerJoin('project_types as upType', 'upType.id', 'up.type_id')
           .select((up) => up.lit(true).as('found'))
+          .where('up.workspace_id', '=', workspaceId)
           .whereRef('up.id', '=', 'under.parent_id')
-          .where('upType.contains', '=', false)
+          .where((inner) => isWork(workspaceId, inner.ref('up.type_id')))
           .where((inner) =>
             inner.or([
               inner('up.estimate_minutes', 'is not', null),
@@ -304,12 +311,32 @@ const stepOf = (row: StepRow): BlockerStep => ({
   dueOn: dayOf(row.dueOn),
 });
 
+/** The item an id names, looked up by the workspace and the id, never joined (`branch-top.ts`). */
+const itemNamed = (
+  workspaceId: string,
+  id: Expression<string>,
+): AliasableExpression<
+  Pick<Selectable<ProjectsSchema['work_items']>, 'id' | 'title' | 'project_id' | 'due_on' | 'state'>
+> =>
+  tables
+    .selectFrom(liveItems())
+    .select([
+      'work_items.id',
+      'work_items.title',
+      'work_items.project_id',
+      'work_items.due_on',
+      'work_items.state',
+    ])
+    .where('work_items.workspace_id', '=', workspaceId)
+    .where('work_items.id', '=', id)
+    .offset(0);
+
 /**
  * Of each project in use, the overdue blocker due first (then by id) of its open items held by an open item of another project —
  * of none, or of an archived one — with the item it holds; none for a project no overdue item of another holds. One statement,
- * read from the workspace's overdue open items and their links by `(source_id, kind)`: complete, never a cut, and as cheap at the
- * workspace's hundred thousand links as at ten, since only an overdue blocker is read. The earliest date of each project is found
- * by grouping, and only the links on it are ordered.
+ * complete, never a cut, and as cheap at the workspace's hundred thousand links as at ten, since only an overdue blocker is read.
+ * The earliest date of each project is found by grouping, and only the links on it are ordered; the names are looked up at last,
+ * once a project.
  */
 const crossProjectBlockersOf = async (
   executor: ProjectsDb,
@@ -317,57 +344,58 @@ const crossProjectBlockersOf = async (
   today: string,
 ): Promise<ReadonlyMap<string, CrossProjectBlocker>> => {
   const rows = await executor
-    .with('crossing', (db) =>
-      db
-        .selectFrom('work_item_links as link')
-        .innerJoin(liveItems('held'), 'held.id', 'link.target_id')
-        .innerJoin(liveItems('blocker'), 'blocker.id', 'link.source_id')
-        .innerJoin('projects as heldProject', 'heldProject.id', 'held.project_id')
-        // Work is held, tasks and sub-tasks: a stage waiting is a gate, never counted (`projectHealth`).
-        .innerJoin('project_types as heldType', 'heldType.id', 'held.type_id')
-        .where('heldType.contains', '=', false)
-        .select([
-          'held.project_id as heldProjectId',
-          'held.id as heldId',
-          'blocker.id as blockerId',
-          'blocker.due_on as dueOn',
-        ])
-        .where('link.workspace_id', '=', workspaceId)
-        .where('link.kind', '=', 'blocks')
-        .where('held.state', '=', 'open')
-        .where('blocker.state', '=', 'open')
-        // Only an overdue blocker can make it late, and the overdue are few: read from them.
-        .where((where) => where('blocker.due_on', '<', where.cast<Date>(where.val(today), 'date')))
-        .where('heldProject.archived_at', 'is', null)
+    .with('crossing', () =>
+      tables
+        // Only an overdue blocker can make it late.
+        .selectFrom(openWaits(workspaceId, today).as('wait'))
+        .select(['wait.heldProjectId', 'wait.heldId', 'wait.blockerId', 'wait.blockerDueOn'])
         // Another project: a blocker of no project is one too.
         .where((where) =>
           where.or([
-            where('blocker.project_id', 'is', null),
-            where('blocker.project_id', '!=', where.ref('held.project_id')),
+            where('wait.blockerProjectId', 'is', null),
+            where('wait.blockerProjectId', '!=', where.ref('wait.heldProjectId')),
           ]),
         ),
     )
-    .with('earliest', (db) =>
-      db
+    .selectFrom((from) =>
+      from
         .selectFrom('crossing')
-        .select((builder) => [
-          'crossing.heldProjectId',
-          builder.fn.min('crossing.dueOn').as('dueOn'),
-        ])
-        .groupBy('crossing.heldProjectId'),
+        .distinctOn('crossing.heldProjectId')
+        .select(['crossing.heldProjectId', 'crossing.heldId', 'crossing.blockerId'])
+        .where((where) =>
+          where.fn.coalesce(
+            where(
+              where.refTuple('crossing.heldProjectId', 'crossing.blockerDueOn'),
+              'in',
+              where
+                .selectFrom('crossing as each')
+                .select((each) => [
+                  'each.heldProjectId',
+                  each.fn.min('each.blockerDueOn').as('dueOn'),
+                ])
+                .groupBy('each.heldProjectId')
+                .$asTuple('heldProjectId', 'dueOn'),
+            ),
+            where.lit(false),
+          ),
+        )
+        .orderBy('crossing.heldProjectId')
+        .orderBy('crossing.blockerId')
+        .orderBy('crossing.heldId')
+        .offset(0)
+        .as('first'),
     )
-    .selectFrom('crossing')
-    .innerJoin('earliest', (join) =>
-      join
-        .onRef('earliest.heldProjectId', '=', 'crossing.heldProjectId')
-        .on((on) => on('crossing.dueOn', 'is not distinct from', on.ref('earliest.dueOn'))),
+    .innerJoinLateral(
+      (from) => itemNamed(workspaceId, from.ref('first.heldId')).as('held'),
+      (join) => join.onTrue(),
     )
-    .innerJoin(liveItems('held'), 'held.id', 'crossing.heldId')
-    .innerJoin(liveItems('blocker'), 'blocker.id', 'crossing.blockerId')
+    .innerJoinLateral(
+      (from) => itemNamed(workspaceId, from.ref('first.blockerId')).as('blocker'),
+      (join) => join.onTrue(),
+    )
     .leftJoin('projects as blockerProject', 'blockerProject.id', 'blocker.project_id')
-    .distinctOn('crossing.heldProjectId')
     .select([
-      'crossing.heldProjectId',
+      'first.heldProjectId',
       'held.id as heldId',
       'held.title as heldTitle',
       'blocker.id',
@@ -377,9 +405,6 @@ const crossProjectBlockersOf = async (
       'blockerProject.archived_at as projectArchivedAt',
       'blocker.due_on as dueOn',
     ])
-    .orderBy('crossing.heldProjectId')
-    .orderBy('blocker.id')
-    .orderBy('held.id')
     .$narrowType<{ heldProjectId: string }>()
     .execute();
   return new Map(
@@ -423,8 +448,20 @@ const firstBlockersOf = async (
   ids: readonly string[],
 ): Promise<ReadonlyMap<string, BlockerStep>> => {
   const rows = await executor
-    .selectFrom('work_item_links as link')
-    .innerJoin(liveItems('blocker'), 'blocker.id', 'link.source_id')
+    .selectFrom((from) =>
+      from
+        .selectFrom('work_item_links')
+        .select(['work_item_links.source_id', 'work_item_links.target_id'])
+        .where('work_item_links.target_id', '=', (builder) => builder.fn.any(builder.val([...ids])))
+        .where('work_item_links.workspace_id', '=', workspaceId)
+        .where('work_item_links.kind', '=', 'blocks')
+        .offset(0)
+        .as('link'),
+    )
+    .innerJoinLateral(
+      (from) => itemNamed(workspaceId, from.ref('link.source_id')).as('blocker'),
+      (join) => join.onTrue(),
+    )
     .leftJoin('projects as blockerProject', 'blockerProject.id', 'blocker.project_id')
     .distinctOn('link.target_id')
     .select([
@@ -436,9 +473,6 @@ const firstBlockersOf = async (
       'blockerProject.archived_at as projectArchivedAt',
       'blocker.due_on as dueOn',
     ])
-    .where('link.target_id', '=', (builder) => builder.fn.any(builder.val([...ids])))
-    .where('link.workspace_id', '=', workspaceId)
-    .where('link.kind', '=', 'blocks')
     .where('blocker.state', '=', 'open')
     .orderBy('link.target_id')
     .orderBy('blocker.due_on', (order) => order.asc().nullsLast())
@@ -464,26 +498,15 @@ export const blockerChainsOf = async (
       outer
         .selectFrom((inner) =>
           inner
-            .selectFrom('work_item_links as link')
-            .innerJoin(liveItems('held'), 'held.id', 'link.target_id')
-            .innerJoin(liveItems('blocker'), 'blocker.id', 'link.source_id')
-            .innerJoin('projects', 'projects.id', 'held.project_id')
-            // A blocked task or sub-task: a stage waiting on the one before it, as a template makes them, is a gate, not work.
-            .innerJoin('project_types as heldType', 'heldType.id', 'held.type_id')
-            .where('heldType.contains', '=', false)
+            .selectFrom(openWaits(workspaceId).as('wait'))
             .select((builder) => [
-              'held.id',
-              'held.project_id as projectId',
-              'held.title',
-              'held.due_on as dueOn',
-              builder.fn.min('blocker.due_on').as('firstDue'),
+              'wait.heldId as id',
+              'wait.heldProjectId as projectId',
+              'wait.heldTitle as title',
+              'wait.heldDueOn as dueOn',
+              builder.fn.min('wait.blockerDueOn').as('firstDue'),
             ])
-            .where('link.workspace_id', '=', workspaceId)
-            .where('link.kind', '=', 'blocks')
-            .where('held.state', '=', 'open')
-            .where('blocker.state', '=', 'open')
-            .where('projects.archived_at', 'is', null)
-            .groupBy(['held.id', 'held.project_id', 'held.title', 'held.due_on'])
+            .groupBy(['wait.heldId', 'wait.heldProjectId', 'wait.heldTitle', 'wait.heldDueOn'])
             .as('firsts'),
         )
         .selectAll('firsts')

@@ -49,6 +49,7 @@ export * from './projects-fields';
 export * from './projects-field-calcs';
 export * from './projects-github';
 export * from './projects-health';
+export * from './projects-item-templates';
 export * from './projects-keys';
 export * from './projects-many';
 export * from './projects-my-work';

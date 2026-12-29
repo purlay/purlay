@@ -176,6 +176,19 @@ export const seedLifecycle = async (
       position: 0,
     })
     .execute();
+  // An item template of the project (D-516), made by nobody known.
+  await transaction
+    .insertInto('project_item_templates')
+    .values({
+      id: newId(SEEDED_AT),
+      ...inWorkspace,
+      project_id: projectId,
+      name: 'seeded for the lifecycle',
+      name_key: 'seeded for the lifecycle',
+      definition: JSON.stringify({ v: 1 }),
+      position: 0,
+    })
+    .execute();
   // A label of the project and the first item wearing it (D-439), made by nobody known.
   const labelId = newId(SEEDED_AT);
   await transaction

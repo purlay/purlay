@@ -55,6 +55,16 @@ const member = (room: Room, name: string): NonNullable<Room['members'][string]> 
 /** The files the fixture's attachments name, kept as the store would. */
 let store = aMemoryStore();
 
+/** An item template's definition, an item with one under it (D-516): an export copies it as it is stored. */
+const ITEM_TEMPLATE_DEFINITION = {
+  v: 1,
+  contains: false,
+  items: [
+    { key: 'a', title: 'Sürüm çıkar', dueOffsetDays: 10 },
+    { key: 'b', parentKey: 'a', title: 'Notları yaz' },
+  ],
+};
+
 /** The shared view's definition, with the List table's sorts and columns (D-431): an export copies it as it is stored. */
 const SHARED_VIEW_DEFINITION = {
   v: 1,
@@ -430,6 +440,20 @@ const fill = async (
       default_kind: 'board',
     })
     .execute();
+  const itemTemplate = messageId(next());
+  await db
+    .insertInto('project_item_templates')
+    .values({
+      id: itemTemplate,
+      ...inWorkspace,
+      project_id: project,
+      name: 'Sürüm',
+      name_key: 'sürüm',
+      definition: JSON.stringify(ITEM_TEMPLATE_DEFINITION),
+      position: 0,
+      created_by: author.userId,
+    })
+    .execute();
   const template = messageId(next());
   await db
     .insertInto('project_templates')
@@ -561,7 +585,7 @@ const fill = async (
     .execute();
   return {
     secrets: [feedSecret, tokenHash, storageKey, outgoingSecret, outgoingUrl],
-    ids: [id, fileId, incident, item, outgoingId, project, type, status, template],
+    ids: [id, fileId, incident, item, itemTemplate, outgoingId, project, type, status, template],
   };
 };
 
@@ -655,6 +679,9 @@ describe('integration: exporting a workspace', () => {
       expect((await lines(target, 'project_saved_views')).map((row) => row['definition'])).toEqual([
         SHARED_VIEW_DEFINITION,
       ]);
+      expect(
+        (await lines(target, 'project_item_templates')).map((row) => row['definition']),
+      ).toEqual([ITEM_TEMPLATE_DEFINITION]);
 
       // Not one byte of the other workspace's, and no secret of either.
       let everything = '';
@@ -1329,6 +1356,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'project_events.ndjson',
       'project_field_options.ndjson',
       'project_fields.ndjson',
+      'project_item_templates.ndjson',
       'project_labels.ndjson',
       'project_saved_views.ndjson',
       'project_statuses.ndjson',
@@ -1698,6 +1726,21 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       project_types: {
         rows: 1,
         columns: ['contains', 'glyph', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_item_templates: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'definition',
+          'id',
+          'name',
+          'name_key',
+          'position',
+          'project_id',
+          'updated_at',
+          'workspace_id',
+        ],
       },
       project_labels: {
         rows: 1,
@@ -1874,6 +1917,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'project_events.ndjson',
       'project_field_options.ndjson',
       'project_fields.ndjson',
+      'project_item_templates.ndjson',
       'project_labels.ndjson',
       'project_saved_views.ndjson',
       'project_statuses.ndjson',
@@ -2243,6 +2287,21 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       project_types: {
         rows: 1,
         columns: ['contains', 'glyph', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_item_templates: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'definition',
+          'id',
+          'name',
+          'name_key',
+          'position',
+          'project_id',
+          'updated_at',
+          'workspace_id',
+        ],
       },
       project_labels: {
         rows: 1,

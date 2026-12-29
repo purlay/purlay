@@ -220,6 +220,7 @@ describe('the tables a module names', () => {
       'work_item_field_choices',
       'work_item_github_links',
       'work_item_github_operations',
+      'project_item_templates',
       'my_work_placements',
       'idea_counters',
       'ideas',

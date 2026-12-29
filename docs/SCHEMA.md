@@ -4033,6 +4033,28 @@ CREATE UNIQUE INDEX idx_work_item_github_operations_undecided ON work_item_githu
 CREATE INDEX idx_work_item_github_operations_item ON work_item_github_operations(work_item_id);
 CREATE INDEX idx_work_item_github_operations_actor ON work_item_github_operations(actor_id) WHERE actor_id IS NOT NULL;
 CREATE INDEX idx_work_item_github_operations_updated ON work_item_github_operations(updated_at);  -- the sweep
+
+-- projects/0035 (D-516): a project's item templates. `definition` is the versioned JSON the API holds to its contract
+-- (`ItemTemplateDefinition`, at most 56 KiB of compact JSON): the item and what is under it, with the types, statuses, labels,
+-- fields and people it names by id and no key to any. At most 50 a project (the API's, counted under the project's row).
+CREATE TABLE project_item_templates (
+    id           UUID PRIMARY KEY,                      -- UUIDv7 made by the client: a repeated make answers the template
+    workspace_id UUID NOT NULL,
+    project_id   UUID NOT NULL,
+    name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+    name_key     TEXT NOT NULL CHECK (char_length(name_key) BETWEEN 1 AND 240),   -- savedViewNameKey: one folding for all
+    definition   JSONB NOT NULL CHECK (jsonb_typeof(definition) = 'object' AND octet_length(definition::text) <= 131072),
+    position     INTEGER NOT NULL CHECK (position >= 0),
+    created_by   UUID REFERENCES users(id) ON DELETE SET NULL,  -- an erased account stays, anonymised
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    CONSTRAINT project_item_templates_project_fkey
+        FOREIGN KEY (project_id, workspace_id) REFERENCES projects(id, workspace_id) ON DELETE CASCADE,  -- led by name_key's
+    CONSTRAINT project_item_templates_name_key UNIQUE (project_id, name_key),
+    CONSTRAINT project_item_templates_position UNIQUE (project_id, position) DEFERRABLE INITIALLY DEFERRED  -- a reorder swaps
+);
+CREATE INDEX idx_project_item_templates_workspace ON project_item_templates (workspace_id);  -- the export, the purge
+CREATE INDEX idx_project_item_templates_created_by ON project_item_templates (created_by) WHERE created_by IS NOT NULL;
 ```
 
 ## 8. GitHub Integration
@@ -5640,6 +5662,7 @@ projects/0031_projects_fields.sql          project_fields, project_field_options
 projects/0032_projects_work_item_github.sql work_item_github_links and work_item_github_operations, their composite item keys, the one-undecided-attempt index and the sweep's; new tables, no existing table changed, no backfill; the way back (which forgets every item's GitHub link and attempt; the issues stay on GitHub) in its header and docs/runbooks/migrations-0.19.0.md  (D-454)
 projects/0033_projects_trash.sql           the four nullable columns of the trash on work_items, with the key and the check of their shape; no row changed; outside a transaction, the validations statements of their own; the way back (which makes every item in the trash one in use) in its header and docs/runbooks/migrations-0.21.0.md  (D-508)
 projects/0034_projects_trash_indexes.sql   idx_work_items_trash and idx_work_items_deleted_by, partial, over the rows in the trash; CONCURRENTLY; nothing is lost by undoing it  (D-508)
+projects/0035_projects_item_templates.sql  project_item_templates, its keys and indexes; a new table, no existing table changed, no backfill; the way back (which deletes every template) in its header and docs/runbooks/migrations-0.21.0.md  (D-516)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

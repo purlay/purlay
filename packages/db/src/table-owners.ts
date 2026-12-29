@@ -185,6 +185,8 @@ export const TABLE_OWNERS = {
   // A work item's GitHub issue or pull request, and the attempts to open one (D-454, `projects/0032`).
   work_item_github_links: 'projects',
   work_item_github_operations: 'projects',
+  // A project's item templates (D-516, `projects/0035`).
+  project_item_templates: 'projects',
   // Each person's own My work sections (D-386, `projects/0026`).
   my_work_placements: 'projects',
   // Fikirler: ideas and bugs, their decisions, votes, notes, history and the work they became (`projects/0030`).

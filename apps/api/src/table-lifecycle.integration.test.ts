@@ -1738,6 +1738,22 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
+  // An item template ada made stays the project's, under the anonymised account (D-516, `projects/0035`).
+  project_item_templates: by('project_item_templates', 'created_by', adas, async (db, world) => {
+    await db
+      .insertInto('project_item_templates')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        project_id: await aProject(db, world),
+        name: 'Ada’s template',
+        name_key: 'ada’s template',
+        definition: JSON.stringify({ v: 1 }),
+        position: 0,
+        created_by: world.adaId,
+      })
+      .execute();
+  }),
   // A label ada made stays the project's, under the anonymised account (D-439, `projects/0029`).
   project_labels: by('project_labels', 'created_by', adas, async (db, world) => {
     const project = await aProject(db, world);

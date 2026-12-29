@@ -249,7 +249,9 @@ const FilesPanelView = ({
       closeLabel={t('files.close')}
       focus={focus}
     >
-      {query.isRefetchError && <StaleBanner message={t('files.staleFailed')} onRetry={readAgain} />}
+      {query.isRefetchError && (
+        <StaleBanner className="px-4" message={t('files.staleFailed')} onRetry={readAgain} />
+      )}
       {body}
     </PanelFrame>
   );

@@ -49,7 +49,7 @@ const ProfilePanelView = ({ person }: { readonly person: User }): React.JSX.Elem
       focus={focus}
     >
       {members.isRefetchError && (
-        <StaleBanner message={t('profile.staleFailed')} onRetry={readAgain} />
+        <StaleBanner className="px-4" message={t('profile.staleFailed')} onRetry={readAgain} />
       )}
       <section className="flex flex-col items-start gap-3 p-4">
         <Avatar

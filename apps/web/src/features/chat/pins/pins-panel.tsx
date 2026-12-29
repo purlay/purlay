@@ -174,7 +174,9 @@ const PinsPanelView = ({
       closeLabel={t('pins.close')}
       focus={focus}
     >
-      {query.isRefetchError && <StaleBanner message={t('pins.staleFailed')} onRetry={readAgain} />}
+      {query.isRefetchError && (
+        <StaleBanner className="px-4" message={t('pins.staleFailed')} onRetry={readAgain} />
+      )}
       {body}
     </PanelFrame>
   );

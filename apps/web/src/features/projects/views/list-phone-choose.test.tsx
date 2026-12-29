@@ -54,6 +54,8 @@ const onPhone = async (body: () => Promise<void>): Promise<void> => {
   }
 };
 
+/** Longer than any timer a mounted screen sets. */
+const AN_HOUR_MS = 60 * 60 * 1_000;
 const KIRA = 'Kira sözleşmesi';
 const RAF = 'Raf montajı';
 
@@ -244,9 +246,10 @@ describe('choosing List rows on a phone', () => {
         client.setQueryData(key, snapshot);
         jest.advanceTimersByTime(1);
       });
-      // What the cache scheduled on the page's clock runs before the real clock is back, or it would never run.
+      // Every timer set on the page's clock runs before the real clock is back, the far ones too: one left waiting stops the
+      // real clock's next timer of no delay from ever running.
       act(() => {
-        jest.runOnlyPendingTimers();
+        jest.advanceTimersByTime(AN_HOUR_MS);
       });
       jest.useRealTimers();
       await settle();

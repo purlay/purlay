@@ -20,6 +20,7 @@ import {
 } from '@purlay/types';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { hasOpenBlocker } from './blocked';
+import { topOfBranch } from './branch-top';
 import { dayOf } from './dates';
 import { liveItems } from './live-items';
 import { shippedTemplateNamed } from './shipped-templates';
@@ -351,17 +352,27 @@ const addStages = async (
     .execute();
   if (stages.length === 0) return;
   const under = await executor
-    .selectFrom(liveItems('item'))
-    .innerJoin(liveItems('parent'), 'parent.id', 'item.parent_id')
-    .innerJoin('project_types', 'project_types.id', 'item.type_id')
+    .selectFrom((from) =>
+      from
+        .selectFrom(liveItems('item'))
+        .innerJoin('project_types', 'project_types.id', 'item.type_id')
+        .select((builder) => [
+          'item.parent_id',
+          builder.fn.countAll<string>().as('tasks'),
+          builder.fn.countAll<string>().filterWhere('item.state', '=', 'done').as('done'),
+        ])
+        .where('item.workspace_id', '=', context.workspaceId)
+        .where('item.parent_id', 'is not', null)
+        .where('project_types.contains', '=', false)
+        .groupBy('item.parent_id')
+        .as('under'),
+    )
     .select((builder) => [
-      builder.fn.coalesce('parent.parent_id', 'item.parent_id').$castTo<string>().as('topId'),
-      builder.fn.countAll<string>().as('tasks'),
-      builder.fn.countAll<string>().filterWhere('item.state', '=', 'done').as('done'),
+      topOfBranch(builder.ref('under.parent_id').$notNull()).as('topId'),
+      builder.fn.sum<string>('under.tasks').as('tasks'),
+      builder.fn.sum<string>('under.done').as('done'),
     ])
-    .where('item.workspace_id', '=', context.workspaceId)
-    .where('project_types.contains', '=', false)
-    .groupBy((builder) => builder.fn.coalesce('parent.parent_id', 'item.parent_id'))
+    .groupBy((builder) => topOfBranch(builder.ref('under.parent_id').$notNull()))
     .execute();
   const tally = new Map(under.map((row) => [row.topId, row]));
   for (const stage of stages) {

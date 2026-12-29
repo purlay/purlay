@@ -57,7 +57,7 @@ import {
 } from '../parts/item-context-menu';
 import { useKeptPlace } from '../parts/kept-place';
 import { isMenuKey } from '../../../ui/menu';
-import { WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
+import { WorkMenuChoice, WorkMenuGroup, WorkMenuSeparator } from '../parts/work-menu';
 import { currentStageOf, isContainer } from '../project-work';
 import { screenParentChange, useMoveUnder } from '../item-moves';
 import { useStatusMove } from '../status-moves';
@@ -288,23 +288,26 @@ const CardMenu = ({
       onDelete={onDelete}
     >
       {!work.rights.edit ? null : <WorkMenuSeparator />}
-      {!work.rights.edit ? null : <WorkMenuLabel>{t('projects.board.moveTo')}</WorkMenuLabel>}
-      {(work.rights.edit ? work.project.statuses : []).map((status, index) => {
-        const look = lookOf(work, status.id);
-        return (
-          <WorkMenuChoice
-            key={status.id}
-            checked={status.id === item.statusId}
-            {...(index < 9 ? { shortcut: String(index + 1) } : {})}
-            mark={<StatusGlyph shape={look.shape} size="sm" className={DOT_TEXT[look.hue]} />}
-            onSelect={() => {
-              if (status.id !== item.statusId) onMove(status);
-            }}
-          >
-            {status.name}
-          </WorkMenuChoice>
-        );
-      })}
+      {!work.rights.edit ? null : (
+        <WorkMenuGroup label={t('projects.board.moveTo')}>
+          {work.project.statuses.map((status, index) => {
+            const look = lookOf(work, status.id);
+            return (
+              <WorkMenuChoice
+                key={status.id}
+                checked={status.id === item.statusId}
+                {...(index < 9 ? { shortcut: String(index + 1) } : {})}
+                mark={<StatusGlyph shape={look.shape} size="sm" className={DOT_TEXT[look.hue]} />}
+                onSelect={() => {
+                  if (status.id !== item.statusId) onMove(status);
+                }}
+              >
+                {status.name}
+              </WorkMenuChoice>
+            );
+          })}
+        </WorkMenuGroup>
+      )}
     </ItemMenu>
   );
 };

@@ -191,7 +191,7 @@ export const SidebarSlot = (): React.JSX.Element => {
         />
         <RadixDialog.Content
           id={nav.panelId}
-          className="fixed inset-y-0 left-0 z-overlay flex max-w-full shadow-float outline-none data-[state=closed]:animate-nav-drawer-out data-[state=open]:animate-nav-drawer-in"
+          className="fixed inset-y-0 left-0 z-overlay flex max-w-full card-edge-forced shadow-float outline-none data-[state=closed]:animate-nav-drawer-out data-[state=open]:animate-nav-drawer-in"
           onOpenAutoFocus={(event) => {
             forgetWaiting();
             // A screen that sent focus somewhere in the panel gets it there, not on the panel's first control.

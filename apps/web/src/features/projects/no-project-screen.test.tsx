@@ -502,7 +502,8 @@ describe('the items with no project, drawn as a project', () => {
     await settle();
     const bar = view.getByRole('toolbar', { name: 'Selected items' });
     await person().click(within(bar).getByRole('button', { name: 'Status' }));
-    await person().click(await view.findByRole('menuitemradio', { name: /Done/ }));
+    const statuses = await view.findByRole('group', { name: 'Status' });
+    await person().click(within(statuses).getByRole('menuitemradio', { name: /Done/ }));
     await settle();
     // A status is sent as the state it stands for; the second time only what was met, by the time of what is there now.
     expect(

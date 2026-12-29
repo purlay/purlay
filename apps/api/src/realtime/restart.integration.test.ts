@@ -23,6 +23,7 @@ import { aSignedInUser } from '../testing/signed-in';
 import { testConfig, testDependencies } from '../testing/doubles';
 import { fixedClock } from '../platform/clock';
 import { aUniqueSlug } from '../testing/users';
+import { untilOpen } from '../testing/socket-open';
 
 const origin = 'https://purlay.test';
 const NOW = new Date('2026-09-09T12:00:00.000Z');
@@ -77,11 +78,7 @@ const converse = async (
       resolve(event.code);
     });
   });
-  await new Promise<void>((resolve) => {
-    socket.addEventListener('open', () => {
-      resolve();
-    });
-  });
+  await untilOpen(socket);
   for (const frame of frames) socket.send(JSON.stringify(frame));
   const deadline = performance.now() + 5_000;
   while (!done(received)) {

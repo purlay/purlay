@@ -29,6 +29,7 @@ import { fixedClock } from '../platform/clock';
 import { deadlinesOf } from '../platform/request-deadline';
 import { aSignedInUser } from '../testing/signed-in';
 import { aUniqueSlug } from '../testing/users';
+import { untilOpen } from '../testing/socket-open';
 
 const NOW = new Date('2026-09-09T12:00:00.000Z');
 const clock = fixedClock(NOW);
@@ -132,14 +133,7 @@ const connect = async (cookie: string): Promise<Client> => {
     if (Value.Check(ServerFrame, received)) frames.push(received);
     else outsideContract.push(String(event.data));
   });
-  await new Promise<void>((resolve, reject) => {
-    socket.addEventListener('open', () => {
-      resolve();
-    });
-    socket.addEventListener('error', () => {
-      reject(new Error('the socket did not open'));
-    });
-  });
+  await untilOpen(socket);
   return {
     frames,
     send: (frame): void => {

@@ -22,6 +22,7 @@ import { messageId, type ServerFrame } from '@purlay/types';
 import { createApp, type HttpApplication } from '../ingress/http/app';
 import { aSignedInUser } from '../testing/signed-in';
 import { testConfig, testDependencies } from '../testing/doubles';
+import { untilOpen } from '../testing/socket-open';
 import { fixedClock } from '../platform/clock';
 import type { Auth } from '../modules/auth/better-auth';
 
@@ -103,14 +104,7 @@ const opened = async (cookie: string, n: number): Promise<WebSocket> => {
   socket.addEventListener('message', (event) => {
     frames.push(JSON.parse(String(event.data)) as ServerFrame);
   });
-  await new Promise<void>((resolve, reject) => {
-    socket.addEventListener('open', () => {
-      resolve();
-    });
-    socket.addEventListener('error', () => {
-      reject(new Error('the socket did not open'));
-    });
-  });
+  await untilOpen(socket);
   const id = messageId(new Date(NOW.getTime() + 100_000 + n));
   socket.send(JSON.stringify({ id, op: 'PING', payload: {} }));
   await until('a PONG', () => frames.some((frame) => frame.refId === id));

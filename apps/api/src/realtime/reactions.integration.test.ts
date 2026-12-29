@@ -23,6 +23,7 @@ import { fixedClock } from '../platform/clock';
 import { aRecordingLogger, NOW, testConfig, testDependencies } from '../testing/doubles';
 import { aSignedInUser, type SignedInUser } from '../testing/signed-in';
 import { aUniqueSlug } from '../testing/users';
+import { untilOpen } from '../testing/socket-open';
 
 const clock = fixedClock(NOW);
 const origin = 'https://purlay.test';
@@ -89,14 +90,7 @@ const connect = async (who: SignedInUser): Promise<Client> => {
     if (Value.Check(ServerFrame, received)) frames.push(received);
     else outsideContract.push(String(event.data));
   });
-  await new Promise<void>((resolve, reject) => {
-    socket.addEventListener('open', () => {
-      resolve();
-    });
-    socket.addEventListener('error', () => {
-      reject(new Error('the socket did not open'));
-    });
-  });
+  await untilOpen(socket);
   return {
     frames,
     send: (frame): void => {

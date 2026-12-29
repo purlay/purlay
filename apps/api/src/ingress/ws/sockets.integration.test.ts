@@ -56,6 +56,7 @@ import { aMemoryStore } from '../../testing/storage';
 import { SESSION_COOKIE } from '../../platform/cookies';
 import { aSession, aSignedInUser } from '../../testing/signed-in';
 import { aUniqueSlug } from '../../testing/users';
+import { untilOpen } from '../../testing/socket-open';
 import type { PushSender } from '../../modules/push/sender';
 
 const NOW = new Date('2026-09-09T12:00:00.000Z');
@@ -202,14 +203,7 @@ const connect = async (cookie: string, listening = server): Promise<Client> => {
     if (Value.Check(ServerFrame, received)) frames.push(received);
     else outsideContract.push(String(event.data));
   });
-  await new Promise<void>((resolve, reject) => {
-    socket.addEventListener('open', () => {
-      resolve();
-    });
-    socket.addEventListener('error', () => {
-      reject(new Error('the socket did not open'));
-    });
-  });
+  await untilOpen(socket);
 
   return {
     frames,

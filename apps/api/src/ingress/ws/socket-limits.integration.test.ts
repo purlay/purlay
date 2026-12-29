@@ -22,6 +22,7 @@ import { testConfig, testDependencies } from '../../testing/doubles';
 import { fixedClock } from '../../platform/clock';
 import { AUTH_BUDGET, COSTLY_READ_BUDGET, WRITE_BUDGET } from '../http/rate-limit';
 import { aUniqueSlug } from '../../testing/users';
+import { untilOpen } from '../../testing/socket-open';
 
 const origin = 'https://purlay.test';
 const NOW = new Date('2026-09-09T12:00:00.000Z');
@@ -73,14 +74,7 @@ const connect = async (cookie: string, at: string = server): Promise<Client> => 
   socket.addEventListener('message', (event) => {
     frames.push(JSON.parse(String(event.data)) as ServerFrame);
   });
-  await new Promise<void>((resolve, reject) => {
-    socket.addEventListener('open', () => {
-      resolve();
-    });
-    socket.addEventListener('error', () => {
-      reject(new Error('the socket did not open'));
-    });
-  });
+  await untilOpen(socket);
   const client: Client = {
     frames,
     send: (frame) => {

@@ -23,6 +23,7 @@ import {
   type GitHubStub,
 } from '../testing/github-sign-in';
 import { aSignedInUser } from '../testing/signed-in';
+import { untilOpen } from '../testing/socket-open';
 import { fixedClock } from '../platform/clock';
 
 const origin = 'https://purlay.test';
@@ -120,11 +121,7 @@ describe('integration: draining for shutdown', () => {
         resolve(event.code);
       });
     });
-    await new Promise<void>((resolve) => {
-      socket.addEventListener('open', () => {
-        resolve();
-      });
-    });
+    await untilOpen(socket);
 
     // A sign-in, started and still waiting on GitHub when the drain begins.
     const started = await fetch(`${server}/auth/github`, { redirect: 'manual' });
@@ -209,11 +206,7 @@ describe('integration: draining for shutdown', () => {
     const socket = new WebSocket(`${server.replace('http', 'ws')}/ws`, {
       headers: { cookie: user.cookie, origin },
     } as unknown as string[]);
-    await new Promise<void>((resolve) => {
-      socket.addEventListener('open', () => {
-        resolve();
-      });
-    });
+    await untilOpen(socket);
 
     slow = true;
     socket.send(

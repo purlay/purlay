@@ -22,6 +22,7 @@ import { aSignedInUser, type SignedInUser } from '../testing/signed-in';
 import { aUniqueSlug } from '../testing/users';
 import { inProcessBackplane } from './bus';
 import { testNeeding } from '../testing/needs';
+import { untilOpen } from '../testing/socket-open';
 
 const NOW = new Date('2026-09-09T12:00:00.000Z');
 const clock = fixedClock(NOW);
@@ -121,14 +122,7 @@ const connect = async (at: Node, cookie: string): Promise<Client> => {
     const received: unknown = JSON.parse(String(event.data));
     if (Value.Check(ServerFrame, received)) frames.push(received);
   });
-  await new Promise<void>((resolve, reject) => {
-    socket.addEventListener('open', () => {
-      resolve();
-    });
-    socket.addEventListener('error', () => {
-      reject(new Error('the socket did not open'));
-    });
-  });
+  await untilOpen(socket);
   return {
     frames,
     send: (frame): void => {

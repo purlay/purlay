@@ -34,6 +34,7 @@ import { aSignedInUser } from '../../testing/signed-in';
 import { aGitHubPerson, cookiesFrom } from '../../testing/github-sign-in';
 import { aGitHubStub, GITHUB_STUB_CREDENTIALS } from '../../testing/github-stub';
 import { aScriptedRelay, type ScriptedRelay } from '../../testing/smtp-relay';
+import { untilOpen } from '../../testing/socket-open';
 import { readSettings, saveSettings, type SmtpSettings } from '../../modules/setup/settings';
 import {
   applySettings,
@@ -740,16 +741,6 @@ describe('integration: a socket across a change of the settings', () => {
       new WebSocket(`ws://127.0.0.1:${String(port)}/ws`, {
         headers: { cookie: person.cookie, origin: ORIGIN },
       } as unknown as string[]);
-    const opened = async (socket: WebSocket): Promise<void> => {
-      await new Promise<void>((resolve, reject) => {
-        socket.addEventListener('open', () => {
-          resolve();
-        });
-        socket.addEventListener('error', () => {
-          reject(new Error('the socket did not open'));
-        });
-      });
-    };
     const until = async (done: () => boolean): Promise<void> => {
       for (let tries = 0; !done(); tries += 1) {
         if (tries > 300) throw new Error(`waited in vain; saw ${JSON.stringify(events)}`);
@@ -766,7 +757,7 @@ describe('integration: a socket across a change of the settings', () => {
       await admission.entered.promise;
       await swapTo('B');
       const opening = arm();
-      const firstOpened = opened(first);
+      const firstOpened = untilOpen(first);
       admission.release.resolve();
       // The open is a flow of its own: it starts on B, and is held there while the settings change again.
       await opening.entered.promise;
@@ -784,7 +775,7 @@ describe('integration: a socket across a change of the settings', () => {
       // A socket opened now is admitted, and opened, by C.
       const second = open();
       sockets.push(second);
-      await opened(second);
+      await untilOpen(second);
       await until(() => events.filter((event) => event === 'lookup C').length >= 2);
       touched.resolve();
       await until(() => events.filter((event) => event === 'lookup B').length >= 2);

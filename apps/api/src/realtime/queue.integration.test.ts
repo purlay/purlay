@@ -16,6 +16,7 @@ import { messageId } from '@purlay/types';
 import { createApp, type HttpApplication } from '../ingress/http/app';
 import { aSignedInUser } from '../testing/signed-in';
 import { aRecordingLogger, testConfig, testDependencies } from '../testing/doubles';
+import { untilOpen } from '../testing/socket-open';
 import { fixedClock } from '../platform/clock';
 import { FRAME_QUEUE_MAX } from './hub';
 
@@ -58,11 +59,7 @@ describe('integration: a connection that outpaces its frames', () => {
     const socket = new WebSocket(`${server.replace('http', 'ws')}/ws`, {
       headers: { cookie: user.cookie, origin },
     } as unknown as string[]);
-    await new Promise<void>((resolve) => {
-      socket.addEventListener('open', () => {
-        resolve();
-      });
-    });
+    await untilOpen(socket);
 
     slow = true;
     // Each subscription waits on the database, so none is finished before the

@@ -6,6 +6,7 @@
  * What stays on the bar is measured, so no test says which action is where: only that each is in one of the two places.
  */
 import type { Browser, BrowserContextOptions, Locator, Page } from '@playwright/test';
+import type { ChangeWorkItemsRequest } from '@purlay/types';
 import { expect, test } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady, snapshotOf } from './projects-world';
 import { isNarrow, uniqueName, type ApiClient, type Tenant } from './support';
@@ -171,16 +172,21 @@ const onScreen = async (
   }
 };
 
-/** Every change of an item is refused, so My work's bar says how many are left, with Retry. */
+/** Every change of many items is refused for each of them, so My work's bar says how many are left, with Retry. */
 const refuseChanges = (page: Page, items: string): Promise<unknown> =>
-  page.route(`**${items}/*`, (route) =>
-    route.request().method() === 'PATCH'
-      ? route.fulfill({
-          status: 409,
-          json: { error: { code: 'WORK_ITEM_CHANGED', message: 'refused' } },
-        })
-      : route.fallback(),
-  );
+  page.route(`**${items}/changes`, (route) => {
+    const { changes } = route.request().postDataJSON() as ChangeWorkItemsRequest;
+    return route.fulfill({
+      status: 200,
+      json: {
+        results: changes.map(({ itemId }) => ({
+          itemId,
+          outcome: 'refused',
+          error: { code: 'WORK_ITEM_CHANGED', message: 'refused' },
+        })),
+      },
+    });
+  });
 
 /** Each test sets its own widths, so the narrow project would only run them again. */
 test.skip(({ page }) => isNarrow(page), 'sets its own widths');

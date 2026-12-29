@@ -82,7 +82,8 @@ export const TemplateEdit = ({
       }
       footer={
         edited.gone ? null : (
-          <>
+          // One group: where the foot is too narrow for all three, the two keep together.
+          <span className="flex gap-2">
             {/* As Edit project's: what was written is let go, where All templates keeps it (D-520). */}
             <WorkButton
               height="primary"
@@ -106,7 +107,7 @@ export const TemplateEdit = ({
             >
               {t('projects.itemTemplates.save')}
             </ActionButton>
-          </>
+          </span>
         )
       }
     >

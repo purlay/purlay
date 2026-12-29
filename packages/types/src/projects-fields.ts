@@ -10,6 +10,7 @@
  */
 import { Type, type Static, type TSchema } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
+import { FORBIDDEN_IN_NAME } from './formats';
 import { FromClient, Uuid } from './models';
 import { StatusTone } from './projects-tones';
 
@@ -337,6 +338,8 @@ export const clearsField = (kind: FieldKind, value: FieldValueInput): boolean =>
  */
 export const fieldValueFits = (kind: FieldKind, value: FieldValueInput): boolean => {
   if (!Value.Check(VALUE_OF[kind], value)) return false;
+  // The address rule asks for an @ and a dot and lets by a NUL, which PostgreSQL cannot store: an address is one line, as a name is.
+  if (kind === 'email' && typeof value === 'string' && FORBIDDEN_IN_NAME.test(value)) return false;
   const max = LENGTH_OF[kind];
   // A text is kept with its edges trimmed, so it is counted so.
   if (max !== undefined && typeof value === 'string')

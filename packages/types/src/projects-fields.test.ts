@@ -223,6 +223,10 @@ describe('a project’s fields on the wire (D-457)', () => {
       ['url', `https://purlay.test/${'a'.repeat(FIELD_URL_MAX)}`],
       ['email', 'ayse'],
       ['email', 'ayse@purlay'],
+      // What the address rule lets by and no column can hold, or no eye can read.
+      ['email', 'ay\0se@purlay.test'],
+      ['email', 'ay\uD800se@purlay.test'],
+      ['email', 'ayse\u202E@purlay.test'],
       ['email', `${'a'.repeat(FIELD_EMAIL_MAX)}@purlay.test`],
     ];
     for (const [kind, value] of refused)

@@ -1128,6 +1128,8 @@ describe('integration: the values an item holds (D-457)', () => {
         ['url', 'example.com'],
         ['email', 'not-an-address'],
         ['email', 'hukuk@'],
+        // PostgreSQL stores no NUL: let by, this is a 500.
+        ['email', 'hu\0kuk@purlay.test'],
         ['email', true],
       ];
       for (const [kind, value] of refusals) {

@@ -8,12 +8,13 @@ import type { PROJECTS_ITEM_STATUS_CHANGED } from '@purlay/types';
 import { targetsRecordedAt, type AuditEntry } from '../../modules/audit/audit';
 import type { ModuleNotice } from '../../platform/ports/notification-sink';
 import type { WorkspaceContext } from '../../platform/tenancy';
+import type { ItemWriter } from './item-changes';
 import type { ItemRow, Place } from './item-row';
 import type { ProjectsTx } from './schema';
 
 /** What the trail says of an item: who, what, which one, and for a change from what to what — never its words. */
 export const audit = (
-  context: WorkspaceContext,
+  writer: ItemWriter,
   action:
     | 'work_item.created'
     | 'work_item.status_changed'
@@ -23,8 +24,8 @@ export const audit = (
   itemId: string,
   metadata: Readonly<Record<string, string>> = {},
 ): AuditEntry => ({
-  workspaceId: context.workspaceId,
-  actorUserId: context.userId,
+  workspaceId: writer.workspaceId,
+  actorUserId: writer.userId,
   action,
   targetType: 'work_item',
   targetId: itemId,

@@ -8,9 +8,9 @@ import {
   type CreateWorkItemRequest,
   type WorkItemState,
 } from '@purlay/types';
-import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import { MAKE_CONTAINER_REFUSAL, MAKE_DONE_REFUSAL, parentDone, requireGatekeeper } from './gate';
+import { MAKE_CONTAINER_REFUSAL, MAKE_DONE_REFUSAL, parentDone } from './gate';
+import type { ItemMaker } from './item-maker';
 import { invalid, type Place } from './item-row';
 import { liveItems } from './live-items';
 import {
@@ -68,7 +68,7 @@ const holdParents = async (
  */
 export const holdPlaces = async (
   transaction: ProjectsTx,
-  context: WorkspaceContext,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
   projectId: string,
   parentIds: readonly string[],
 ): Promise<HeldPlaces | undefined> => {
@@ -108,8 +108,7 @@ export const statusesFilledBy = (
 ];
 
 export const placeOfNew = (
-  context: WorkspaceContext,
-  permissions: PermissionTable,
+  maker: ItemMaker,
   places: HeldPlaces | null,
   /** The items made before this one, by id: a parent may be one of them. */
   made: ReadonlyMap<string, Place>,
@@ -131,9 +130,7 @@ export const placeOfNew = (
       ? firstStatusOf(shape, 'open')
       : statusOf(shape, input.statusId, 'statusId');
   if (type.contains)
-    requireGatekeeper(
-      context,
-      permissions,
+    maker.requireGatekeeper(
       shape.leadId,
       status.category === 'done' ? MAKE_DONE_REFUSAL : MAKE_CONTAINER_REFUSAL,
     );

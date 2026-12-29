@@ -470,7 +470,7 @@ describe('integration: the statements of a make', () => {
     });
   };
 
-  test('one item takes no more than it did one at a time (32, and 38 with an assignee); fifty-one take what six do', async () => {
+  test('one item takes 27, and 33 with an assignee; fifty-one take what six do, 43', async () => {
     await withRollback(async (db) => {
       const alone = await statementsOf(db, (world) => [toMake(world, 'Bir')]);
       const assigned = await statementsOf(db, (world) => [
@@ -481,8 +481,9 @@ describe('integration: the statements of a make', () => {
         await statementsOf(db, (world) => threeLevels(world, 51)),
       ];
       console.log(`a make: ${JSON.stringify({ alone, assigned, six, all })} statements`);
-      expect(alone).toBeLessThanOrEqual(32);
-      expect(assigned).toBeLessThanOrEqual(38);
+      expect(alone).toBeLessThanOrEqual(27);
+      expect(assigned).toBeLessThanOrEqual(33);
+      expect(six).toBeLessThanOrEqual(43);
       expect(all).toBe(six);
     });
   });

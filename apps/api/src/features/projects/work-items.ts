@@ -86,6 +86,7 @@ import {
 } from './item-fields';
 import { holdProjects, lockItems, lockWorkspace } from './lock-order';
 import { liveItems } from './live-items';
+import { personMaking } from './item-maker';
 import { createWorkItems } from './make-items';
 import { moveBranchBelow, nextItemNumber, placeAfter } from './place';
 import { rankFor, requireStill, targetSet, whereaboutsOf, type SiblingSet } from './rank';
@@ -149,10 +150,8 @@ export const createWorkItem = async (
   const { items, told } = await createWorkItems(
     transaction,
     clock,
-    context,
-    permissions,
+    personMaking(context, permissions, inbox),
     [{ id: newId(clock.now()), input }],
-    inbox,
   );
   return { item: items[0], told };
 };

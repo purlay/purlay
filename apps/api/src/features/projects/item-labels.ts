@@ -103,7 +103,7 @@ interface Labelled {
 /** Puts the labels on the items, in their order, after `takeLabelsOff`: one statement, each item's places 0 to 9. */
 export const putLabelsOn = async (
   transaction: ProjectsTx,
-  context: WorkspaceContext,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
   items: readonly Labelled[],
 ): Promise<void> => {
   const rows = items.flatMap(({ id, project_id: projectId, labelIds }) =>

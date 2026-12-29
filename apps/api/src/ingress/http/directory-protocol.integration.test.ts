@@ -208,6 +208,32 @@ describe('integration: mounted native directory protocol', () => {
     };
   };
 
+  test('an address of the server’s own is refused, and no account made', async () => {
+    await using directory = await mountedDirectory();
+    const credential = await directory.directoryCredential('Corporate directory');
+    const userName = `somebody-${crypto.randomUUID()}@Erased.Invalid`;
+    const refused = await directory.call(
+      'POST',
+      `${scim}/Users`,
+      {
+        schemas: ['urn:ietf:params:scim:schemas:core:2.0:User'],
+        externalId: crypto.randomUUID(),
+        userName,
+        active: true,
+      },
+      credential.token,
+      'application/scim+json',
+    );
+    expect(refused.status).toBe(403);
+    expect(
+      await clone.db
+        .selectFrom('users')
+        .select('id')
+        .where('email', '=', userName.toLowerCase())
+        .execute(),
+    ).toEqual([]);
+  });
+
   test('a core-only directory supports provider connection tests, filtered reads and provisioning through its issued bearer', async () => {
     await using directory = await mountedDirectory();
     const { workspace, domainName, directoryCredential, call } = directory;

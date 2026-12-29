@@ -21,8 +21,17 @@ const ADDRESS = new RegExp(`^(?:${ATOM}\\.)*${ATOM}(?<!')@(?:${LABEL}\\.)+[a-z]{
 /** The longest an address may be (RFC 5321): the contract's and every field's that takes one. */
 export const EMAIL_MAX = 254;
 
-/** The address as it is stored and compared (D-40): trimmed, lower-cased, one mailbox — or nothing. */
+/** The domain of the addresses the server gives itself (D-139 §5). It is nobody's: `.invalid` is never a real one (RFC 2606). */
+export const OWN_EMAIL_DOMAIN = 'erased.invalid';
+
+/** Whether the address is one of the server's own, however it is written: no account is made with one or changed to one. */
+export const isOwnAddress = (address: string): boolean =>
+  address.trim().toLowerCase().endsWith(`@${OWN_EMAIL_DOMAIN}`);
+
+/** The address as it is stored and compared (D-40): trimmed, lower-cased, one mailbox somebody may have — or nothing. */
 export const normalisedMailbox = (typed: string): string | undefined => {
   const address = typed.trim().toLowerCase();
-  return address.length <= EMAIL_MAX && ADDRESS.test(address) ? address : undefined;
+  return address.length <= EMAIL_MAX && ADDRESS.test(address) && !isOwnAddress(address)
+    ? address
+    : undefined;
 };

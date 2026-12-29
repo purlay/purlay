@@ -21,7 +21,12 @@
 import { serializeServerAdministrators } from '../administration/changes';
 import { linksForAddressKey, linksMadeByKey } from '../administration/password-link-rules';
 import { sql, type Database, type SelectQueryBuilder, type Transaction } from '@purlay/db';
-import { ERASED_USERNAME_PREFIX, ERASURE_SIGN_IN_MINUTES, type UserRole } from '@purlay/types';
+import {
+  ERASED_USERNAME_PREFIX,
+  ERASURE_SIGN_IN_MINUTES,
+  OWN_EMAIL_DOMAIN,
+  type UserRole,
+} from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import type { CredentialCipher } from '../../platform/crypto';
 import { AppError } from '../../platform/errors';
@@ -381,7 +386,8 @@ export const eraseAccount = async (
     .updateTable('users')
     .set({
       deleted_at: now,
-      email: `erased-${person.id}@erased.invalid`,
+      // One of the server's own, made now: it names nobody.
+      email: `erased-${crypto.randomUUID()}@${OWN_EMAIL_DOMAIN}`,
       username: placeholder,
       display_name: placeholder,
       avatar_url: null,

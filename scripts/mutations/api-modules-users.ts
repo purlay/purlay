@@ -105,7 +105,7 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     id: 'erasure-keeps-the-address',
     why: 'an erased person’s address stays on their row (I-11)',
     file: 'apps/api/src/modules/users/erasure.ts',
-    find: '      email: `erased-${person.id}@erased.invalid`,\n',
+    find: '      email: `erased-${crypto.randomUUID()}@${OWN_EMAIL_DOMAIN}`,\n',
     replace: '      email: person.email,\n',
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },
@@ -246,6 +246,14 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     replace:
       "  await executor.selectFrom('users').select('id').where('id', '=', person.id).forUpdate().execute();\n  await holdSessionsOf(executor, person.id);\n",
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
+    id: 'erasure-names-the-person-in-the-address',
+    why: 'an erased account’s address says whose it was (D-139 §5)',
+    file: 'apps/api/src/modules/users/erasure.ts',
+    find: 'erased-${crypto.randomUUID()}@',
+    replace: 'erased-${person.id}@',
+    tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },
   {
     id: 'erasure-of-the-last-owner',

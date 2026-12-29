@@ -1,11 +1,12 @@
 /** Admission is independent of workspace roles. Old accounts are grandfathered; invitation is not an exemption. */
 import { setupStatus } from '../setup/setup';
 import type { Executor, Transaction } from '@purlay/db';
-import type {
-  AdmissionState,
-  InstanceInfo,
-  ServerPreferences,
-  ServerPreferencesRequest,
+import {
+  isOwnAddress,
+  type AdmissionState,
+  type InstanceInfo,
+  type ServerPreferences,
+  type ServerPreferencesRequest,
 } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
@@ -39,8 +40,10 @@ export const readServerPreferences = async (db: Executor): Promise<ServerPrefere
 /** Intentionally public: server identity and joining requirements. */
 export const instanceInfo = async (db: Executor): Promise<InstanceInfo> =>
   await readServerPreferences(db);
+/** Whether an account may be made with the address: never one of the server's own, and one of the domains where some are named. */
 export const emailDomainAllowed = (email: string, allowed: readonly string[]): boolean =>
-  allowed.length === 0 || allowed.includes(email.slice(email.lastIndexOf('@') + 1).toLowerCase());
+  !isOwnAddress(email) &&
+  (allowed.length === 0 || allowed.includes(email.slice(email.lastIndexOf('@') + 1).toLowerCase()));
 
 /** The library's user includes our non-input columns. Missing fields occur in pre-upgrade test doubles. */
 export const admissionStateOf = (user: unknown): AdmissionState | 'verify-email' => {

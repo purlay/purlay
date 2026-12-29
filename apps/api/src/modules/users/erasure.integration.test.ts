@@ -416,8 +416,9 @@ describe('integration: erasing an account', () => {
         .selectAll()
         .where('id', '=', ada.userId)
         .executeTakeFirstOrThrow();
+      expect(row.email).toMatch(/^erased-[0-9a-f-]{36}@erased\.invalid$/);
+      expect(row.email).not.toContain(ada.userId);
       expect(row).toMatchObject({
-        email: `erased-${ada.userId}@erased.invalid`,
         github_id: null,
         github_login: null,
         github_connected_at: null,

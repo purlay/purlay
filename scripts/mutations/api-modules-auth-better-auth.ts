@@ -25,6 +25,14 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     tests: [AUTH_TESTS],
   },
   {
+    id: 'auth-address-changed-to-one-of-the-servers',
+    why: 'an account’s address is changed to one of the server’s own (D-139 §5)',
+    file: 'apps/api/src/modules/auth/better-auth.ts',
+    find: "if (typeof user.email === 'string' && isOwnAddress(user.email)) throw addressRefused();",
+    replace: '',
+    tests: ['apps/api/src/ingress/http/own-addresses.integration.test.ts'],
+  },
+  {
     id: 'auth-change-email-open',
     why: 'a library route Purlay never uses answers, though it should not be a route at all',
     file: BETTER_AUTH,
@@ -869,9 +877,9 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     id: 'sign-in-link-promotes-an-unproven-account',
     why: 'a link spent past every check strips an unproven account, ends its sessions and marks it verified (D-179 §4)',
     file: 'apps/api/src/modules/auth/better-auth.ts',
-    find: '          before: (_user, context) => {\n            directoryNative.denyGlobalProfileWrite();\n            refusedWhileSpendingALink(context);\n',
+    find: '          before: (user, context) => {\n            directoryNative.denyGlobalProfileWrite();\n            refusedWhileSpendingALink(context);\n',
     replace:
-      '          before: (_user, context) => {\n            directoryNative.denyGlobalProfileWrite();\n',
+      '          before: (user, context) => {\n            directoryNative.denyGlobalProfileWrite();\n',
     tests: ['apps/api/src/ingress/http/magic-link-guard.integration.test.ts'],
   },
   {

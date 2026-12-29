@@ -2,6 +2,8 @@
 
 *Amended by D-507: GitHub or Google removed from the account, its first password needs a sign-in made after that.*
 
+*Amended by D-503: a first password may also come from a link a server administrator sends, also where no mail can be sent (§1, §4). An administrator still never sets one for somebody.*
+
 **Decided (the owner, 2026-12-23).** Since D-179 one account has a password: the administrator's, made by the setup. Everybody
 else signs in with GitHub, Google, single sign-on or a mailed link. A mailed link needs the mailbox at hand on the device, and
 some people cannot have that: somebody who reviews the application for a store is given an address and a password and

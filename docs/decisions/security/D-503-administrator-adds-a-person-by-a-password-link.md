@@ -1,0 +1,74 @@
+# D-503. A server administrator adds a person, and sends a link to choose a password — amends D-179, D-363, D-481
+
+**Decided (the owner, 2026-12-29).** A person asks for a password reset themselves (D-363). Where the server sends no mail, the only
+way back is a command on the server, for an administrator's account. The console cannot add anybody, and on a server with
+neither mail nor a sign-in provider an invitation leads to a card that offers only *Sign in with your password*: somebody invited has
+no way to get an account at all.
+
+**What changed.**
+
+1. **Two acts in the console, one kind of link.** *Add a person* takes an address, and a name if the administrator has one. *Send a
+   password link* is on an account there is. Both make a link to a page where whoever opens it, and not the administrator, chooses the
+   password. The contracts are `packages/types/src/password-links.ts`.
+2. **The server decides how the link travels.** Where it can send mail the link is mailed and never shown. Where it cannot, it is
+   answered once, for the administrator to pass on. Never both, and the client cannot ask for one of them. A mailed link proves
+   the address and sets `email_verified`; a copied one proves nothing and leaves it.
+3. **A new person's account is made when the link is used**, not before: a mistyped address leaves nothing behind and holds nothing.
+   It is made by the library's own adapter in our transaction, outside a request of the library, as the setup makes its administrator, so the
+   user hook gives the username and reads through that same transaction. `admission_state` is set to `approved` after it: an
+   administrator chose the person. The server's list of allowed domains still holds. The person is in no workspace and is invited as
+   anybody is, since a server administrator has no say in one (D-278).
+4. **Who it is refused for**, `409 PASSWORD_LINK_REFUSED` with the reason. Always: a server administrator, oneself included, who has the
+   mailed reset and the server's command; an account suspended or not approved; a server whose password sign-in is off. **An account
+   without a password** also where GitHub, Google, single sign-on or a company's directory made it or signs it in: D-138 §2,
+   D-200 §6 and D-251 stand. An account that has one only gets it replaced. **Without mail** also a server that admits only some
+   domains, and an account held until its address is proved, since nothing could prove it. An address that has an account is
+   `409 EMAIL_TAKEN`, which tells an administrator nothing the console's search does not.
+5. **The token** is 32 random bytes in the fragment of `APP_URL/sign-in/password`, kept as its SHA-256 digest in `verifications` under
+   `purlay-password-link:`, and opens for 24 hours (`PASSWORD_LINK_TTL_HOURS`): it may be passed on by hand and opened the next day. One
+   is open per address, a new one replaces it, any administrator withdraws it, and it is spent once, by `POST`, after a preview that
+   spends nothing. The hourly sweep removes expired ones. An erasure deletes them by the account and by the address.
+6. **It stops opening** when, at its use, the administrator who made it no longer is an active one; the account is erased, suspended, made an
+   administrator or linked to single sign-on, or its address is another; password sign-in is off; or, for a copied link, the server has
+   come to admit only some domains. All of these are one answer with a link never made: `404 PASSWORD_LINK_NOT_FOUND`.
+7. **Use, in one transaction**, in the order of `auth/person-locks.ts`: the administrators' lock, under which the maker is read again;
+   the account's sessions; the person; then the token, by the delete that returns it. The administrators' lock also puts two makers of a link
+   for one address in turn. The password is held to the policy and hashed before any of it. For an account there is, every session
+   ends and its open pages are told, native codes not yet traded go, and every open reset and link of the account with them. **The second
+   step stays as it was**, and using a link signs nobody in.
+8. **A reset and a link do not replace each other when they are made**, so a stranger who asks for a reset cannot cancel an
+   administrator's link. When either is used, both kinds go.
+9. **A copied link to an existing account asks for a recent sign-in.** It is one more act of D-517's list, `ACTS_ASKING_RECENT_SIGN_IN`,
+   not a rule of its own, and joins the list with its route. A mailed link does not ask, nor does a link for a new person, whose
+   account is empty.
+10. **Limits**, counted in the database before anything is made: sixty links an hour for an administrator, five an hour for an address from
+    all of them. Preview and use count per client with a reset's, sixty in fifteen minutes.
+11. **The trail** has seven actions: `server.person_link_mailed` and `server.person_link_copied`, `server.password_link_mailed` and
+    `server.password_link_copied`, `server.password_link_withdrawn`, `server.person_added` with the administrator who made the link as
+    actor, and `account.password_set_by_link` with the person as actor and target. None carries an address, a token or a link.
+12. **The person is told.** Where there is mail, by a letter, as after a reset. Everywhere, by a notice in the application while
+    `users.password_link_used_at` is later than `users.password_link_seen_at` (migration 0142): dismissing it writes the second. Who made
+    the link, and when it was used, are read from the trail, so nothing is kept twice.
+13. **A server without mail or a provider can be set up**: with passwords on and no list of domains, password sign-in counts as the way in
+    that was tried, and the setup says that others are added by a link.
+
+**What it does to earlier decisions.** D-179 §3: a server administrator's link is the one exception to "nobody makes a password account over
+HTTP"; `/auth/sign-up/email` stays closed. D-179 §5: an ordinary invitation, which names nobody, may be accepted by an account whose
+address is not verified, as the code has always had it. Only a guest's, which names an address, asks for a verified one. Without this a
+person added by a copied link could join no workspace. D-363 §2 stands for the reset a person asks for: it never makes a password. D-481 §1
+and §4: a first password may come from an administrator's link too, also where no mail can be sent.
+
+**What it does not prevent.** On a server without mail, an administrator can copy a link to somebody's account and turn its second step off
+(D-504), and so enter it. Whoever hands a link over could always have used it first. It is made visible rather than impossible: both acts
+ask for a recent sign-in and leave a row on the trail, the person is signed out everywhere with a password that no longer works, and
+the notice tells them what happened.
+
+**Rejected.** *A password the administrator types or is shown:* they would know it (D-481). *Making the account at once:* every typing mistake
+leaves an account and holds an address. *Opening `/auth/sign-up/email` under a setting:* it has none of the rules above. *The reset's
+token with a longer life:* D-363's promise that it never makes a password would end. *Calling a copied link's address verified:* nobody
+has shown it is theirs. *A table of its own:* the trail says what became of a link, and `verifications` is for tokens that live
+a short while. *Letting the administrator choose to copy where there is mail:* the link would pass through one more hand for
+nothing. *Adding the person to a workspace in the same act:* its people are its owners' to choose.
+
+**Cost of reversing.** Remove the routes, the page and the console's acts. Open links stop working at once and are swept. Accounts made this way
+stay, with their passwords. The two columns are dropped by a new migration.

@@ -24,6 +24,7 @@ const WORK: ProjectWork = {
   today: '2026-12-03',
   notes: new Map(),
   movingBack: new Set(),
+  noProject: false,
   changes: {
     change: () => new Promise(() => undefined),
     changeMany: () => new Promise(() => undefined),

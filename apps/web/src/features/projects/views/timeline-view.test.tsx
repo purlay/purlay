@@ -183,6 +183,7 @@ const draw = async (
     rights: { edit: true, containers: true },
     notes: new Map(),
     movingBack: new Set(),
+    noProject: false,
     changes: {
       change: () => new Promise(() => undefined),
       changeMany: () => new Promise(() => undefined),

@@ -156,7 +156,7 @@ export const useReorderByKey = (
     if (step === null) return false;
     event.preventDefault();
     event.stopPropagation();
-    if (!work.rights.edit || !governs || work.noProject !== undefined) return true;
+    if (!work.rights.edit || !governs || work.noProject) return true;
     // Sorted, grouped or narrowed, the step would change an order nobody sees: nothing is sent, and the reason is said.
     const refusal = stepRefusal(order);
     if (refusal !== null) {

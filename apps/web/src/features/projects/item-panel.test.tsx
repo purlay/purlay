@@ -215,6 +215,7 @@ const Harness = ({
     notes: new Map(),
     movingBack: new Set(),
     changes,
+    noProject: false,
     blockedBy: new Map(),
     links: [],
     linkedItems: [],

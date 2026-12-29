@@ -39,7 +39,7 @@ export const useItemPlaces = (work: ProjectWork, row: SnapshotItem | undefined):
     return (): Placing => {
       if (made !== null) return made;
       const parents =
-        row === undefined || work.noProject !== undefined
+        row === undefined || work.noProject
           ? []
           : allowedParents(work.project, work.items, row);
       made = { parents, places: placesInPlanOrder(work.project, work.items, parents) };

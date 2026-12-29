@@ -76,49 +76,19 @@ describe('every workflow with a required check runs on the merge queue', () => {
   });
 
   /**
-   * git waits for ever on a server that has stopped answering, so a checkout that stood still held its job to the limit
-   * and the entry left the queue with no check failed (#2648). With these git ends a transfer that stays under 1000 bytes
-   * a second for a minute, and the checkout action, which hands its environment to git, fetches again, twice at most.
+   * git waits for ever on a server that has stopped answering. With these it ends a transfer that stays under 1000 bytes a
+   * second for a minute, in whatever step it is made. Not one that stands still while it is still connecting, so a checkout
+   * has a limit of its own (`checkout-again.test.ts`).
    */
-  test.each(workflows)(
-    '%s ends a fetch that stands still, for the checkout to try again',
-    (file) => {
-      const { env, jobs } = load(file);
-      const bounds = { GIT_HTTP_LOW_SPEED_LIMIT: '1000', GIT_HTTP_LOW_SPEED_TIME: '60' };
-      expect(env).toMatchObject(bounds);
-      // A job's or a step's own value would win over the workflow's.
-      expect(JSON.stringify(jobs)).not.toContain('GIT_HTTP_LOW_SPEED');
-    },
-  );
-
-  /**
-   * git's own bound counts only while it waits on the network, and a checkout has stood still past it for thirty minutes
-   * (#2648). The step's limit ends one whatever it stands in, and a second step makes it once more. One commit deep: what a
-   * job compares with is fetched alone, and none of them reads the history.
-   */
-  test.each([
-    ['ci.yml', 'mutations-changed'],
-    ['image.yml', 'build'],
-    ['restore-rehearsal.yml', 'rehearse'],
-  ])('%s: the checkout of %s is ended by a limit of its own, and made once more', (file, name) => {
-    const [first, again] = load(file).jobs[name]!.steps;
-    expect(first?.uses).toStartWith('actions/checkout@');
-    expect(first).toMatchObject({
-      id: 'checkout',
-      'timeout-minutes': 3,
-      'continue-on-error': true,
-      with: { 'persist-credentials': false },
-    });
-    // The same checkout, and the last: its failure is the job's.
-    expect(again).toEqual({
-      name: 'check out again, the first having failed',
-      if: "steps.checkout.outcome == 'failure'",
-      uses: first!.uses!,
-      'timeout-minutes': 3,
-      with: first!.with!,
-    });
+  test.each(workflows)('%s ends a transfer that stands still', (file) => {
+    const { env, jobs } = load(file);
+    const bounds = { GIT_HTTP_LOW_SPEED_LIMIT: '1000', GIT_HTTP_LOW_SPEED_TIME: '60' };
+    expect(env).toMatchObject(bounds);
+    // A job's or a step's own value would win over the workflow's.
+    expect(JSON.stringify(jobs)).not.toContain('GIT_HTTP_LOW_SPEED');
   });
 
+  /** One commit deep: what a job compares with is fetched alone, and none of them reads the history. */
   test.each(workflows)('%s checks no job out with the whole history', (file) => {
     for (const [name, { steps }] of Object.entries(load(file).jobs))
       for (const { with: given } of steps)

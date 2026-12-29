@@ -484,7 +484,10 @@ describe('the required isolated job', () => {
     );
     expect(job['timeout-minutes']).toBe(10);
     expect(job.permissions).toEqual({ contents: 'read', packages: 'read' });
-    expect(job.steps.some((step) => step['continue-on-error'] !== undefined)).toBe(false);
+    // Only a checkout may fail, which is made once more then (`scripts/checkout-again.test.ts`).
+    expect(
+      job.steps.filter((step) => step['continue-on-error'] !== undefined).map(({ id }) => id),
+    ).toEqual(['checkout', 'main-source']);
     const pkg = JSON.parse(readFileSync('package.json', 'utf8')) as {
       scripts: Record<string, string>;
     };
@@ -503,8 +506,13 @@ describe('the required isolated job', () => {
       BASE_COMMIT: '${{ steps.reference.outputs.commit }}',
     });
     // Everything after the question is asked by it: a step without the condition would pay for what is not measured. But
-    // for keeping the commit as passed, which a push that has the same inputs as one that passed is too.
-    for (const step of job.steps.slice(unchanged + 1))
+    // for keeping the commit as passed, which a push that has the same inputs as one that passed is too. And but for what
+    // follows main's checkout when it was ended: where that one was skipped, so are the two.
+    const afterEnded = job.steps.filter(
+      ({ if: condition }) => condition === "steps.main-source.outcome == 'failure'",
+    );
+    expect(afterEnded).toHaveLength(2);
+    for (const step of job.steps.slice(unchanged + 1).filter((one) => !afterEnded.includes(one)))
       expect(step.if, step.name).toBe(
         step.uses?.startsWith('actions/upload-artifact@') === true
           ? "always() && steps.cohort.outcome != 'skipped'"

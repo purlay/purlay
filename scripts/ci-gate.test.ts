@@ -440,26 +440,29 @@ describe('the verify job in ci.yml', () => {
 
   // A job or step that may fail and still succeed would make the verdict, or a job it judges, a formality.
   test('nothing it judges or runs may fail and still succeed', () => {
+    // Read as GitHub reads it: a step written once and named again by other jobs is in each of them.
+    const { jobs } = Bun.YAML.parse(workflow) as {
+      jobs: Record<string, { 'continue-on-error'?: unknown; steps: Step[] }>;
+    };
     for (const name of ['verify', ...GATED]) {
-      const block =
-        new RegExp(`^ {2}${name}:\\n([\\s\\S]*?)(?=^ {2}[\\w-]+:\\n|(?![\\s\\S]))`, 'm').exec(
-          workflow,
-        )?.[1] ?? '';
-      expect(block).not.toBe('');
-      // But a checkout the next step makes once more: that one's failure is the job's (`merge-queue-workflows.test.ts`).
-      const { steps } = (Bun.YAML.parse(workflow) as { jobs: Record<string, { steps: Step[] }> })
-        .jobs[name]!;
-      const madeAgain = steps.filter(
+      const { steps, ...rest } = jobs[name]!;
+      expect(rest['continue-on-error'], name).toBeUndefined();
+      // But a checkout the next step makes once more: that one's failure is the job's (`checkout-again.test.ts`).
+      const mayFail = steps.filter(
         (step, at) =>
-          step.uses?.startsWith('actions/checkout@') === true &&
-          step['continue-on-error'] === true &&
-          steps[at + 1]?.if === `steps.${String(step.id)}.outcome == 'failure'` &&
-          steps[at + 1]?.uses === step.uses &&
-          Bun.deepEquals(steps[at + 1]?.with, step.with),
+          step['continue-on-error'] !== undefined &&
+          !(
+            step.uses?.startsWith('actions/checkout@') === true &&
+            steps[at + 2]?.if === `steps.${String(step.id)}.outcome == 'failure'` &&
+            steps[at + 2]?.uses === step.uses &&
+            Bun.deepEquals(steps[at + 2]?.with, step.with)
+          ),
       );
-      expect(block.match(/continue-on-error/g) ?? [], name).toHaveLength(madeAgain.length);
+      expect(mayFail, name).toEqual([]);
     }
-    expect(job.match(/^\s+if:/gm)).toHaveLength(1);
+    // The gate itself runs on no condition: only what follows a checkout that failed has one.
+    const conditions = jobs['verify']!.steps.flatMap((step) => step.if ?? []);
+    expect([...new Set(conditions)]).toEqual(["steps.checkout.outcome == 'failure'"]);
   });
 
   test('the mutations job is skipped by the outputs of `changes` and `scope` the gate reads, and by nothing else', () => {
@@ -572,9 +575,11 @@ describe('the suite in areas, in ci.yml', () => {
     const check = (schema?.steps ?? []).find((step) => step.run === 'bun run coverage:floor');
     expect(check?.env?.['AREAS_RESULT']).toBe('${{ needs.schema-area.result }}');
     expect(check?.if).toBeUndefined();
-    // Every `run:` is a package script (the local verify runs everything CI runs): no bare shell in this job.
+    // Every `run:` is a package script (the local verify runs everything CI runs): no bare shell in this job, but for what
+    // follows a checkout that was ended (`checkout-again.test.ts`), which no developer has.
     for (const step of schema?.steps ?? []) {
-      if (step.run !== undefined) expect(step.run).toMatch(/^bun run [\w:-]+$/);
+      if (step.run === undefined || step.if === "steps.checkout.outcome == 'failure'") continue;
+      expect(step.run).toMatch(/^bun run [\w:-]+$/);
     }
   });
 

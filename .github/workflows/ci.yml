@@ -24,7 +24,7 @@ concurrency:
 permissions:
   contents: read
 
-# git gives up a transfer that has stood still for a minute, and the checkout tries again (docs/runbooks/merge-queue.md, #2648).
+# git gives up a transfer that has stood still for a minute; a checkout has a limit of its own (docs/runbooks/merge-queue.md).
 env:
   GIT_HTTP_LOW_SPEED_LIMIT: '1000'
   GIT_HTTP_LOW_SPEED_TIME: '60'
@@ -52,7 +52,27 @@ jobs:
       promote: ${{ steps.scope.outputs.promote }}
       legs: ${{ steps.scope.outputs.legs }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # How every job checks out: ended after a minute whatever it stands in, and made once more (docs/runbooks/merge-queue.md).
+      # `scripts/checkout-again.test.ts` holds every checkout of every workflow to it.
+      - &checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          # No job pushes; the token stays out of .git/config where later steps could read it.
+          persist-credentials: false
+      # The step is ended and not the git it started, which would write into the folder of the second. `scripts/checkout-again.ts`
+      # says what each part is for.
+      - &checkout-token
+        name: stop the ended checkout's git and remove its token
+        if: steps.checkout.outcome == 'failure'
+        run: &after-an-ended-checkout timeout 10 bash -c 'until { pkill -KILL -u "$UID" -x "git(-.*)?"; [ $? -eq 1 ]; }; do sleep 0.1; done' && rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - &checkout-again
+        name: check out again, the first having failed
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -86,10 +106,9 @@ jobs:
       pull-requests: read
       issues: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # No job pushes; the token stays out of .git/config where later steps could read it.
-          persist-credentials: false
+      - *checkout
+      - *checkout-token
+      - *checkout-again
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           # One source: package.json's packageManager field. Pinning it here as
@@ -230,9 +249,9 @@ jobs:
       mutations: ${{ steps.paths.outputs.mutations }}
       cells: ${{ steps.cells.outputs.matrix }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
+      - *checkout-token
+      - *checkout-again
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -269,11 +288,21 @@ jobs:
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
         with:
-          # No job pushes; the token stays out of .git/config where later steps could read it.
           persist-credentials: false
           # The last release tag is the starting point of `modules:upgrade`; a shallow checkout has none.
+          fetch-tags: true
+      - *checkout-token
+      - name: check out again, the first having failed
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
           fetch-tags: true
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -327,9 +356,9 @@ jobs:
       # The cell's server exists for nothing else and goes with the runner, as schema-area's does.
       PURLAY_ALLOW_NONDURABLE_ON: purlay
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
+      - *checkout-token
+      - *checkout-again
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -412,10 +441,23 @@ jobs:
     env:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # As every job checks out, and for the weekly run the commit before main's head too: it is measured as main (D-443).
+      - &checkout-with-the-one-before
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           persist-credentials: false
-          # The weekly run reads the commit before main's head.
+          fetch-depth: ${{ github.event_name == 'schedule' && 2 || 1 }}
+      - *checkout-token
+      - &checkout-with-the-one-before-again
+        name: check out again, the first having failed
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
+        with:
+          persist-credentials: false
           fetch-depth: ${{ github.event_name == 'schedule' && 2 || 1 }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
@@ -465,9 +507,26 @@ jobs:
       - name: start the database
         if: steps.unchanged.outputs.unchanged != 'true'
         run: bun run db:up:postgres
-      - name: check out main's comparison source
+      - &main-source
+        id: main-source
+        name: check out main's comparison source
         if: steps.unchanged.outputs.unchanged != 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          ref: ${{ steps.reference.outputs.commit }}
+          path: .budget/main-source
+          persist-credentials: false
+      - &main-source-token
+        name: stop the ended checkout's git and remove its token
+        if: steps.main-source.outcome == 'failure'
+        run: *after-an-ended-checkout
+      - &main-source-again
+        name: check out main's comparison source again, the first having failed
+        if: steps.main-source.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           ref: ${{ steps.reference.outputs.commit }}
           path: .budget/main-source
@@ -529,19 +588,9 @@ jobs:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
       REDIS_URL: redis://localhost:6379
     steps:
-      # Ended after three minutes whatever it stands in, and made once more (docs/runbooks/merge-queue.md).
-      - id: checkout
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 3
-        continue-on-error: true
-        with:
-          persist-credentials: false
-      - name: check out again, the first having failed
-        if: steps.checkout.outcome == 'failure'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        timeout-minutes: 3
-        with:
-          persist-credentials: false
+      - *checkout
+      - *checkout-token
+      - *checkout-again
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -630,12 +679,9 @@ jobs:
       # How many shards each project's suite is. The matrix lists them: `scripts/browser-measurement.test.ts` holds the two together.
       SUITE_SHARDS: '{"chromium-dark":3,"chromium-light":2,"chromium-dark-narrow":1,"chromium-light-narrow":2}'
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # No job pushes; the token stays out of .git/config where later steps could read it.
-          persist-credentials: false
-          # The weekly run's measurements read the commit before main's head, as main (D-443).
-          fetch-depth: ${{ github.event_name == 'schedule' && 2 || 1 }}
+      - *checkout-with-the-one-before
+      - *checkout-token
+      - *checkout-with-the-one-before-again
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -808,13 +854,18 @@ jobs:
           BEFORE: ${{ github.event.before }}
           PASSED_FILE: .budget/browser-passed
         run: bun run ci:latency-reference
-      - name: check out main's browser comparison source
+      - id: main-source
+        name: check out main's browser comparison source
         if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
         with:
           ref: ${{ steps.reference.outputs.commit }}
           path: .budget/main-source
           persist-credentials: false
+      - *main-source-token
+      - *main-source-again
       - name: install main's pinned browser dependencies
         if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
         working-directory: .budget/main-source
@@ -925,10 +976,9 @@ jobs:
       # The shard's server exists for nothing else and goes with the runner, as schema-area's does.
       PURLAY_ALLOW_NONDURABLE_ON: purlay
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # No job pushes; the token stays out of .git/config where later steps could read it.
-          persist-credentials: false
+      - *checkout
+      - *checkout-token
+      - *checkout-again
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -1075,10 +1125,9 @@ jobs:
       PURLAY_ALLOW_NONDURABLE_ON: purlay
       PURLAY_TEST_AREA: ${{ matrix.area }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # No job pushes; the token stays out of .git/config where later steps could read it.
-          persist-credentials: false
+      - *checkout
+      - *checkout-token
+      - *checkout-again
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           # One source: package.json's packageManager field. Pinning it here as
@@ -1198,9 +1247,9 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
+      - *checkout-token
+      - *checkout-again
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -1228,9 +1277,9 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
+      - *checkout-token
+      - *checkout-again
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -1255,11 +1304,9 @@ jobs:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
       REDIS_URL: redis://localhost:6379
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # The weekly run reads the commit before main's head.
-          fetch-depth: ${{ github.event_name == 'schedule' && 2 || 1 }}
+      - *checkout-with-the-one-before
+      - *checkout-token
+      - *checkout-with-the-one-before-again
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -1319,13 +1366,9 @@ jobs:
           REUSE: ${{ vars.CI_PROOF_REUSE }}
           EVENT: ${{ github.event_name }}
         run: bun run ci:proof -- --unchanged
-      - name: check out main's comparison source
-        if: steps.unchanged.outputs.unchanged != 'true'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: ${{ steps.reference.outputs.commit }}
-          path: .budget/main-source
-          persist-credentials: false
+      - *main-source
+      - *main-source-token
+      - *main-source-again
       - name: install main's pinned dependencies
         if: steps.unchanged.outputs.unchanged != 'true'
         working-directory: .budget/main-source
@@ -1400,9 +1443,9 @@ jobs:
       # The queue run's artifacts.
       actions: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
+      - *checkout-token
+      - *checkout-again
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -1456,9 +1499,9 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
+      - *checkout-token
+      - *checkout-again
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -1507,10 +1550,9 @@ jobs:
     # Checkout and Bun's download, then a few milliseconds of judging; the margin is for a slow download.
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # No job pushes; the token stays out of .git/config where later steps could read it.
-          persist-credentials: false
+      - *checkout
+      - *checkout-token
+      - *checkout-again
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
@@ -1524,10 +1566,9 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          # No job pushes; the token stays out of .git/config where later steps could read it.
-          persist-credentials: false
+      - *checkout
+      - *checkout-token
+      - *checkout-again
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: '3.15'

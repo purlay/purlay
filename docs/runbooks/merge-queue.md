@@ -53,11 +53,17 @@ request's run and the weekly run are its signal. A workflow that is not listed (
   number, and its content is the one those rules judged. `check:branch` recognises `gh-readonly-queue/*`.
 - The scale ratchet runs against the group's base branch, `mutations-changed` against its base commit, and
   `api-measurements` compares with the base commit on the same runner, as a pull request does.
-- A checkout that stands still is ended after a minute and tried again, twice at most (#2648): git waits for ever by default, and the
-  job was cancelled at its limit. Every workflow with a required check sets `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`,
-  held together by `scripts/merge-queue-workflows.test.ts`. git counts that minute only while it waits on the network, and a checkout
-  has stood still past it, so three jobs (`mutations-changed`, `image`, `restore-rehearsal`) also have a limit
-  of three minutes on the step, and a second step that makes the checkout again when the first failed.
+- A checkout that stands still is ended after a minute and made once more, for two minutes at most (#2648, #2714). About one in three
+  hundred did, for two to thirty minutes, and a job of five minutes was cancelled there with its whole run. Every job of every workflow
+  has the same three steps, held by `scripts/checkout-again.test.ts`: the checkout; the stopping of an ended one's git, which the end of the
+  step does not stop, and the removal of the token it leaves (`scripts/checkout-again.ts`; red there when git does not go within ten
+  seconds); and the second checkout. A file writes them once (`&checkout`, `&checkout-token`, `&checkout-again`) and its other jobs name them (`*checkout`
+  and so on); a checkout with other inputs is written out beside them. When the second fails too, the job is
+  red at the step `check out again, the first having failed`: that is GitHub or the network and not the change, and the failed jobs may
+  be run again.
+- Every workflow with a required check also sets `GIT_HTTP_LOW_SPEED_LIMIT` and `GIT_HTTP_LOW_SPEED_TIME`, held by
+  `scripts/merge-queue-workflows.test.ts`: git, which waits for ever by default, then ends a transfer that stands still for a minute, in any
+  step. It counts only once a request is under way and not while the connection is being made, so a checkout does not rely on it.
 - A cancelled job is a refusal in the `verify` gate, exactly as before. Concurrency never cancels a queue entry:
   each has a ref of its own, and `cancel-in-progress` is for pull requests only.
 - `deploy` reacts only to a `push` run on `main`; a queue run is not one. `release-image` is started by `deploy` when it published a release.

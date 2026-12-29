@@ -311,7 +311,9 @@ describe('the table', () => {
   test('Open items is a column a person can show, kept for them; Compact rows drop the second lines', async () => {
     const view = await visit();
     await person().click(view.getByRole('button', { name: 'Columns' }));
-    expect(groupNameOf(view.getByRole('menuitemcheckbox', { name: 'Open items' }))).toBe('Columns');
+    expect(groupNameOf(view.getByRole('menuitemcheckbox', { name: 'Open items' }))).toBe(
+      'Columns to show',
+    );
     await person().click(view.getByRole('menuitemcheckbox', { name: 'Open items' }));
     await person().keyboard('{Escape}');
     const [late, lateByDate, , , , empty] = rowsOf(view).map(cellsOf);

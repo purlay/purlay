@@ -3,9 +3,9 @@
  * work is read from (`overview-why.ts`).
  *
  * It joins the items twice, and is written twice, for the planner prices a join by the rows the statistics count. Where they count
- * the items (`rowsCounted`), reading them all is dear and looking one up is cheap, whatever else the statistics know: a plain join
+ * the items and the links (`rowsCounted`), reading them all is dear and looking one up is cheap, whatever else the statistics know: a plain join
  * is safe there, and starts from the few links or reads the items once, by their number. Where they count none, both cost the same,
- * and with the links counted as none too the planner read every item once for every link (538 456 rows for 1 210 items, #2827).
+ * and the planner read every item once for every link (538 456 rows for 1 210 items, #2827).
  * There each side is read once and put together by `full join`, which PostgreSQL does by hashing or merging and never by a loop.
  * That one alone would be some 14 ms slower at 50 000 items and 500 links. Only the one that is called for runs.
  */
@@ -185,7 +185,7 @@ export const openWaits = (
   blockerDueBefore?: string,
 ): AliasableExpression<OpenWait> =>
   tables
-    .selectFrom(rowsCounted(tables, 'work_items'))
+    .selectFrom(rowsCounted(tables, 'work_items', 'work_item_links'))
     .innerJoinLateral(
       (from) =>
         from

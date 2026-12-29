@@ -74,6 +74,18 @@ export const leave = async (world: {
 };
 
 /** The Projects toasts live in one store for the whole run: each said here is taken away, so the next test starts with none. */
+/**
+ * A toast's line of what was left out, matched whole: its item keys are elements of their own, so that none breaks at its
+ * hyphen, and text is otherwise matched element by element.
+ */
+export const wholeLine =
+  (line: string | RegExp) =>
+  (_: string, element: Element | null): boolean => {
+    if (element === null || !element.hasAttribute('data-toast-detail')) return false;
+    const said = element.textContent ?? '';
+    return typeof line === 'string' ? said === line : line.test(said);
+  };
+
 export const clearToasts = async (): Promise<void> => {
   for (const toast of document.querySelectorAll('[aria-live="polite"] > div'))
     fireEvent.keyDown(toast, { key: 'Escape' });

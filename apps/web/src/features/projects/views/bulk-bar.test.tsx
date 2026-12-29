@@ -29,6 +29,7 @@ import {
   settle,
   tallViewports,
   type World,
+  wholeLine,
 } from '../testing/project-world';
 
 installDom();
@@ -459,7 +460,9 @@ describe('the bar, round 3', () => {
     expect(world.view.getByText('The connection was lost')).toBeDefined();
     expect(
       world.view.getByText(
-        'No answer came for IZM-10, IZM-11, IZM-12, and 22 more, which may have been changed. Check your connection and try again.',
+        wholeLine(
+          'No answer came for IZM-10, IZM-11, IZM-12, and 22 more, which may have been changed. Check your connection and try again.',
+        ),
       ),
     ).toBeDefined();
     expect(world.view.queryAllByRole('alert')).toHaveLength(1);
@@ -475,14 +478,18 @@ describe('the bar, round 3', () => {
     await inProgress(world);
     expect(
       world.view.getByText(
-        'Remaining: IZM-10 and IZM-11. Something went wrong on our side. Try again in a moment.',
+        wholeLine(
+          'Remaining: IZM-10 and IZM-11. Something went wrong on our side. Try again in a moment.',
+        ),
       ),
     ).toBeDefined();
     await person().click(within(bar(world)).getByRole('button', { name: 'Delete' }));
     await settle();
     expect(
       world.view.getByText(
-        'Not deleted: IZM-10 and IZM-11. Something went wrong on our side. Try again in a moment.',
+        wholeLine(
+          'Not deleted: IZM-10 and IZM-11. Something went wrong on our side. Try again in a moment.',
+        ),
       ),
     ).toBeDefined();
     await leave(world);
@@ -496,7 +503,9 @@ describe('the bar, round 3', () => {
     expect(world.view.getByText('Nothing was changed')).toBeDefined();
     expect(
       world.view.getByText(
-        'Remaining: IZM-10, IZM-11, IZM-12, and 22 more. Your session ended. Sign in again to carry on.',
+        wholeLine(
+          'Remaining: IZM-10, IZM-11, IZM-12, and 22 more. Your session ended. Sign in again to carry on.',
+        ),
       ),
     ).toBeDefined();
     expect(world.view.queryAllByRole('alert')).toHaveLength(1);
@@ -508,7 +517,9 @@ describe('the bar, round 3', () => {
     expect(world.view.getByText('Nothing was put back')).toBeDefined();
     expect(
       world.view.getByText(
-        'Remaining: IZM-10, IZM-11, IZM-12, and 22 more. Your session ended. Sign in again to carry on.',
+        wholeLine(
+          'Remaining: IZM-10, IZM-11, IZM-12, and 22 more. Your session ended. Sign in again to carry on.',
+        ),
       ),
     ).toBeDefined();
     await leave(world);
@@ -539,7 +550,9 @@ describe('the bar, round 3', () => {
     expect(world.view.getByText('Nothing was restored')).toBeDefined();
     expect(
       world.view.getByText(
-        'Not restored: IZM-10 and IZM-11. Your session ended. Sign in again to carry on.',
+        wholeLine(
+          'Not restored: IZM-10 and IZM-11. Your session ended. Sign in again to carry on.',
+        ),
       ),
     ).toBeDefined();
     await leave(world);
@@ -606,7 +619,9 @@ describe('the bar, round 3', () => {
     await undo(world);
     expect(world.updated.slice(3).map((each) => each.itemId)).toEqual([id(10), id(12)]);
     expect(world.view.getByText('Put back 2 items')).toBeDefined();
-    expect(world.view.getByText('Not put back: IZM-11 (it changed meanwhile)')).toBeDefined();
+    expect(
+      world.view.getByText(wholeLine('Not put back: IZM-11 (it changed meanwhile)')),
+    ).toBeDefined();
     await leave(world);
   });
 
@@ -709,7 +724,9 @@ describe('the bar, round 3', () => {
       world.view.getAllByRole('button', { name: 'Undo' }).at(-1) ?? document.body,
     );
     expect(await world.view.findByText('Put back 2 items', {}, { timeout: 3000 })).toBeDefined();
-    expect(world.view.getByText('Not put back: IZM-22 (that place is done)')).toBeDefined();
+    expect(
+      world.view.getByText(wholeLine('Not put back: IZM-22 (that place is done)')),
+    ).toBeDefined();
     // Sıra 4 asked to follow Sıra 3, which is not back: asked again, it follows Sıra 2, the nearest before it that is there.
     expect(world.updated.slice(3)).toMatchObject([
       { itemId: id(21), request: { parentId: id(1), after: id(20) } },

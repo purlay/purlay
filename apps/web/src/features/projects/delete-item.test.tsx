@@ -24,6 +24,7 @@ import {
   rowOf,
   settle,
   type World,
+  wholeLine,
 } from './testing/project-world';
 
 installDom();
@@ -292,7 +293,7 @@ describe('many items', () => {
     });
     await deleteChosen(world, ['Raf montajı', 'Kira sözleşmesi']);
     expect(await world.view.findByText('1 item moved to the trash')).toBeDefined();
-    expect(world.view.getByText(/^Not deleted: IZM-6\. /)).toBeDefined();
+    expect(world.view.getByText(wholeLine(/^Not deleted: IZM-6\. /))).toBeDefined();
     await leave(world);
   });
 

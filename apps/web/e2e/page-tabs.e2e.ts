@@ -330,7 +330,7 @@ test.describe('a list page’s tabs', () => {
       const first = links.filter({ hasText: 'Awaiting' });
       await first.focus();
       await page.keyboard.press('Enter');
-      await expect(page).toHaveURL(/\/projects\/ideas\??$/);
+      await expect(page).toHaveURL(/\/projects\/ideas$/);
       await expect(current).toHaveText('Awaiting');
       await expect(first).toBeFocused();
       await expect.poll(async () => (await boxOf(first)).x).toBeGreaterThanOrEqual(0);

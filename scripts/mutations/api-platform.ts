@@ -2435,6 +2435,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     tests: ['apps/api/src/modules/inbox/module-seams.integration.test.ts'],
   },
   {
+    id: 'seam-many-notices-never-announced',
+    why: 'a worker’s batch is committed and the people’s tabs, devices and counts never hear of it',
+    file: 'apps/api/src/platform/ports/module-seams.ts',
+    find: '          written.push(...told);\n',
+    replace: '',
+    tests: ['apps/api/src/modules/inbox/module-seams.integration.test.ts'],
+  },
+  {
     id: 'seam-publishes-as-the-fact-owner',
     why: 'a seam publishes as whichever module owns the fact, not as the module whose it is (D-283 §2)',
     file: 'apps/api/src/platform/ports/module-seams.ts',

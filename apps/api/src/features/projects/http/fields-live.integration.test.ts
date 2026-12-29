@@ -18,7 +18,12 @@ import {
 import { messageId, parseServerMessage, type ProjectDetail, type ServerFrame } from '@purlay/types';
 import { compositionFor, type Composition } from '../../../composition';
 import { createApp, type HttpApplication } from '../../../ingress/http/app';
+import { recordPrimaryAuthentication } from '../../../modules/auth/authentication-evidence';
+import { NO_SESSION_LIFETIME } from '../../../modules/auth/session-lifetime';
+import { workspaceAccessStatus } from '../../../modules/workspaces/security/access';
 import { systemClock } from '../../../platform/clock';
+import { credentialCipher } from '../../../platform/crypto';
+import { requireWorkspaceSecurityMembership } from '../../../platform/tenancy';
 import { AppError } from '../../../platform/errors';
 import { NO_LOG, projectChangedPublications, publishAfterCommit } from '../../../platform/events';
 import { currentRequest, createLogger, withinRequest } from '../../../platform/logging';
@@ -345,6 +350,46 @@ const close = async (server: Served, ears: ReadonlyMap<Kind, Ear>): Promise<void
   await server.app.stop(true);
 };
 
+/** An enforced access policy, the person's session admitted to it as `testing/governed-workspaces.ts` admits one. */
+const enforceAPolicy = async (workspaceId: string, person: SignedInUser): Promise<void> => {
+  await db
+    .updateTable('workspaces')
+    .set({ access_policy_epoch: '1' })
+    .where('id', '=', workspaceId)
+    .execute();
+  await db
+    .insertInto('workspace_access_policies')
+    .values({
+      workspace_id: workspaceId,
+      epoch: '1',
+      mode: 'enforced',
+      sign_in: 'any',
+      require_mfa: false,
+      idle_minutes: 15,
+      max_age_hours: 1,
+      mfa_max_age_minutes: 5,
+    })
+    .execute();
+  await recordPrimaryAuthentication(db, person.sessionId, person.userId, {
+    method: 'password',
+    authenticatedAt: systemClock.now(),
+  });
+  const sessionLifetime = (): typeof NO_SESSION_LIFETIME => NO_SESSION_LIFETIME;
+  const access = await workspaceAccessStatus(
+    {
+      database: db,
+      clock: systemClock,
+      lifetime: sessionLifetime,
+      cipher: credentialCipher(Buffer.alloc(32, 7).toString('base64')),
+    },
+    {
+      context: await requireWorkspaceSecurityMembership(db, person.userId, workspaceId),
+      sessionId: person.sessionId,
+    },
+  );
+  expect(access.state).toBe('allowed');
+};
+
 describe('integration: a change of a project’s fields reaches who sees the project', () => {
   test('each of the eight writes tells everyone who reaches projects once, and nobody else', async () => {
     const server = served(OPEN);
@@ -462,7 +507,28 @@ describe('integration: a change of a project’s fields reaches who sees the pro
     }
   });
 
-  test('a company sign-in hears of its own company’s workspace and of no other the person is in', async () => {
+  test('a sign-in policy switched on while screens are open ends the telling, and no socket', async () => {
+    const server = served(OPEN);
+    const world = await aWorld(server);
+    const owner = world.people.get('owner');
+    if (owner === undefined) throw new Error('no owner');
+    const ear = await listenAs(server.port, owner.cookie);
+    const make = async (name: string): Promise<number> =>
+      (await server.call('POST', world.fields, owner.cookie, { id: anId(), name, kind: 'text' }))
+        .status;
+    try {
+      expect(await make('Önce')).toBe(201);
+      expect((await ear.heard()).map(({ event }) => event)).toEqual(['PROJECT_CHANGED']);
+      await enforceAPolicy(world.workspace, owner);
+      expect(await make('Sonra')).toBe(201);
+      expect(await ear.heard()).toEqual([]);
+    } finally {
+      ear.close();
+      await server.app.stop(true);
+    }
+  });
+
+  test('a workspace with a company sign-in is told nothing of its fields', async () => {
     const company = await signInCompanyNative(db);
     const server = served(OPEN, company.auth);
     const person = company.companySession.userId;
@@ -501,12 +567,7 @@ describe('integration: a change of a project’s fields reaches who sees the pro
         { id: anId(), name: 'Aşama', kind: 'text' },
       );
       expect(field.status).toBe(201);
-      expect((await ear.heard()).map(({ event, data }) => ({ event, data }))).toEqual([
-        {
-          event: 'PROJECT_CHANGED',
-          data: { workspaceId: own, projectId: project, what: 'fields' },
-        },
-      ]);
+      expect(await ear.heard()).toEqual([]);
     } finally {
       ear.close();
       await server.app.stop(true);

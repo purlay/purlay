@@ -157,35 +157,26 @@ describe('integration: who may have a project’s frame', () => {
     expect(Object.values(gone)).not.toContain(true);
   });
 
-  test('who is asked session by session is asked together, and is given their own frame back', async () => {
-    const seen: ServerFrame[] = [];
-    const projector = projectFrames(db, (_identity, _channels, frame) => {
-      seen.push(frame);
-      return Promise.resolve({ frame });
+  test('a sign-in policy switched on since the frame was published leaves it to the session’s own asking', async () => {
+    const { workspaceId, ids } = await aWorld();
+    await db
+      .updateTable('workspaces')
+      .set({ access_policy_epoch: '1' })
+      .where('id', '=', workspaceId)
+      .execute();
+    const asked: string[] = [];
+    const projector = projectFrames(db, (identity) => {
+      asked.push(identity.userId);
+      return Promise.resolve({ workspaceId, channelIds: [] });
     });
-    const projectId = crypto.randomUUID();
-    const workspaceId = crypto.randomUUID();
-    const frames = [1, 2].map((ts): ServerFrame => ({
-      event: 'PROJECT_CHANGED',
-      data: { workspaceId, projectId, what: 'fields' },
-      ts,
-    }));
-    const answers = await Promise.all(
-      frames.map((frame) =>
-        projector(
-          {
-            sessionId: crypto.randomUUID(),
-            userId: crypto.randomUUID(),
-            companyWorkspaceId: workspaceId,
-          },
-          [],
-          frame,
-          AbortSignal.timeout(10_000),
-        ),
-      ),
+    const userId = ids.get('member') ?? '';
+    const answer = await projector(
+      { sessionId: crypto.randomUUID(), userId },
+      [],
+      aFrame(workspaceId),
+      AbortSignal.timeout(10_000),
     );
-    // One object is what the readings behind are shared by.
-    expect(seen).toEqual([frames[0]!, frames[0]!]);
-    expect(answers).toEqual(frames.map((frame) => ({ frame })));
+    expect(asked).toEqual([userId]);
+    expect(answer).toEqual({ workspaceId, channelIds: [] });
   });
 });

@@ -42,7 +42,23 @@ jobs:
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
       REDIS_URL: redis://localhost:6379
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Ended after a minute whatever it stands in, and made once more (docs/runbooks/merge-queue.md).
+      - &checkout
+        id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          persist-credentials: false
+      - &checkout-token
+        name: stop the ended checkout's git and remove its token
+        if: steps.checkout.outcome == 'failure'
+        run: timeout 10 bash -c 'until { pkill -KILL -u "$UID" -x "git(-.*)?"; [ $? -eq 1 ]; }; do sleep 0.1; done' && rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - &checkout-again
+        name: check out again, the first having failed
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           persist-credentials: false
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
@@ -95,9 +111,9 @@ jobs:
       TITLE: 'Weekly mutation run: a mutation survived, is stale or did not run'
     steps:
       # For `file-issue.ts`, which imports nothing that has to be installed.
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
+      - *checkout
+      - *checkout-token
+      - *checkout-again
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json

@@ -98,7 +98,21 @@ jobs:
       # The tag, when this commit is the release: empty on every push that released nothing.
       published: ${{ steps.publish.outputs.published }}
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # Ended after a minute whatever it stands in, and made once more (docs/runbooks/merge-queue.md).
+      - id: checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 1
+        continue-on-error: true
+        with:
+          ref: ${{ needs.gate.outputs.commit }}
+          persist-credentials: false
+      - name: stop the ended checkout's git and remove its token
+        if: steps.checkout.outcome == 'failure'
+        run: timeout 10 bash -c 'until { pkill -KILL -u "$UID" -x "git(-.*)?"; [ $? -eq 1 ]; }; do sleep 0.1; done' && rm -f "$RUNNER_TEMP"/git-credentials-*.config
+      - name: check out again, the first having failed
+        if: steps.checkout.outcome == 'failure'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        timeout-minutes: 2
         with:
           ref: ${{ needs.gate.outputs.commit }}
           persist-credentials: false

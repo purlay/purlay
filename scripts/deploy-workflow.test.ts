@@ -102,7 +102,12 @@ describe('what release publication is allowed', () => {
   test('publication runs on GitHub and checks out the gated commit', () => {
     expect(job(text, 'gate')).toContain('runs-on: ubuntu-latest');
     expect(job(text, 'release')).toContain('runs-on: ubuntu-latest');
-    expect(job(text, 'release')).toContain('ref: ${{ needs.gate.outputs.commit }}');
+    // Each checkout of it: the one that is ended after a minute, and the one made in its place.
+    expect(
+      job(text, 'release')
+        .match(/^ +ref: .*$/gm)
+        ?.map((line) => line.trim()),
+    ).toEqual(['ref: ${{ needs.gate.outputs.commit }}', 'ref: ${{ needs.gate.outputs.commit }}']);
     expect(job(text, 'release')).toMatch(/permissions:\s*\n(\s+#.*\n)*\s+contents: write/);
     expect(text).not.toMatch(/(actions|id-token|pull-requests|issues): write/);
     // Naming the image writes packages, in a job of its own: no job that runs this repository's code to publish may.

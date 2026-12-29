@@ -10,6 +10,7 @@ import { describe, expect, test } from 'bun:test';
 import { ESLint } from 'eslint';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
+import { AFTER_AN_ENDED_CHECKOUT } from './checkout-again';
 
 /** The file of a decision in the record (`docs/decisions/<category>/D-<n>-….md`, D-345). */
 const decisionFile = (number: number): string => {
@@ -139,6 +140,8 @@ describe('the local verify runs everything CI runs', () => {
   };
   const ciCommands = Object.values(parsed.jobs)
     .flatMap((job) => job.steps ?? [])
+    // Neither does what follows a checkout that was ended, which is only ever the runner's.
+    .filter((step) => step.run !== AFTER_AN_ENDED_CHECKOUT)
     .flatMap((step) => (step.run ?? '').split('\n'))
     .map((line) => line.trim())
     .filter((command) => command !== '' && !setup.test(command) && !controlFlow.test(command))

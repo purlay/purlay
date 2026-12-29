@@ -1806,6 +1806,12 @@ describe('the workflow', () => {
           }
           // A measurement leg never looks for a proof (`proof` runs on a suite leg only): it measures every time.
           if (step.if?.startsWith("matrix.part == 'measurements'") === true) continue;
+          // What follows that leg's own checkout when it was ended: where that one was skipped, so are these.
+          if (step.if === "steps.main-source.outcome == 'failure'") {
+            const source = after.find((one) => one.id === 'main-source');
+            expect(source?.if).toStartWith("matrix.part == 'measurements'");
+            continue;
+          }
           expect(step.if ?? '', step.name ?? step.uses ?? step.run).toContain(
             "steps.proof.outputs.reused != 'true'",
           );

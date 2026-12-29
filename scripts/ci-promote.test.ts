@@ -171,7 +171,9 @@ describe('main’s push of the commit the queue measured', () => {
 
   test('fails the run when a promotion fails, and is no part of `verify`, which no push is held by', () => {
     for (const name of ['promote-browser', 'promote-latency']) {
-      expect(JSON.stringify(job(name)), name).not.toContain('continue-on-error');
+      // But the checkout, which is made once more when it was ended (`checkout-again.test.ts`).
+      const whole = { ...job(name), steps: job(name).steps.filter(({ id }) => id !== 'checkout') };
+      expect(JSON.stringify(whole), name).not.toContain('continue-on-error');
       expect(GATED as readonly string[], name).not.toContain(name);
       // Reading another run's artifacts is all it needs of GitHub.
       expect(job(name).permissions ?? {}, name).not.toHaveProperty('id-token');

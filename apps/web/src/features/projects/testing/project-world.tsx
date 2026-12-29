@@ -81,8 +81,8 @@ export const leave = async (world: {
 export const wholeLine =
   (line: string | RegExp) =>
   (_: string, element: Element | null): boolean => {
-    if (element === null || !element.hasAttribute('data-toast-detail')) return false;
-    const said = element.textContent ?? '';
+    if (element?.hasAttribute('data-toast-detail') !== true) return false;
+    const said = element.textContent;
     return typeof line === 'string' ? said === line : line.test(said);
   };
 

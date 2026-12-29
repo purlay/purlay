@@ -5,8 +5,10 @@
  *
  * The bar waits while a change runs. One asked elsewhere meanwhile is made beside it, as a change of other items is, and leaves
  * what the bar says to the first.
+ *
+ * Why an item was left out stands beside it for as long as the bar says so.
  */
-import { useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { useChosenRun, type ChosenRun, type Undone } from '../parts/chosen-run';
 import type { RowChoice } from '../parts/row-choice';
@@ -15,6 +17,21 @@ import { focusWithBar, placeAfterDelete, useBulkDelete } from './bulk-delete';
 import type { ProjectWork, WorkActions } from './project-views';
 
 const NONE: readonly SnapshotItem[] = [];
+const NO_IDS: ReadonlySet<string> = new Set();
+
+/** Keeps what is said beside the items the bar speaks of, and lets it go with that. */
+const useNotesKept = (undone: readonly string[], keepNotes: WorkActions['keepNotes']): void => {
+  const ids = undone.join(' ');
+  useEffect(() => {
+    keepNotes(ids === '' ? NO_IDS : new Set(ids.split(' ')));
+  }, [ids, keepNotes]);
+  useEffect(
+    () => (): void => {
+      keepNotes(NO_IDS);
+    },
+    [keepNotes],
+  );
+};
 
 export interface ChosenChanges extends Pick<ChosenRun<SnapshotItem>, 'waiting' | 'failure'> {
   /** The chosen items, as the project holds them now. */
@@ -45,28 +62,29 @@ export const useChosenChanges = ({
     () => (selected.size === 0 ? NONE : held.filter((item) => selected.has(item.id))),
     [held, selected],
   );
-  const { run, waiting, failure } = useChosenRun<SnapshotItem>({
+  const { run, waiting, failure, undone } = useChosenRun<SnapshotItem>({
     items,
-    onSettled: (sent, undone) => {
-      if (undone.length > 0) letGo(sent.filter((itemId) => !undone.includes(itemId)));
+    onSettled: (sent, notDone) => {
+      if (notDone.length > 0) letGo(sent.filter((itemId) => !notDone.includes(itemId)));
     },
   });
+  useNotesKept(undone, actions.keepNotes);
   const removeAll = async (chosen: readonly SnapshotItem[]): Promise<Undone> => {
     const next = latest.current.focusAfter();
     const ids = chosen.map((item) => item.id);
-    const undone = await latest.current.deleteMany(new Set(ids));
-    if (undone.ids.length > 0) return undone;
+    const end = await latest.current.deleteMany(new Set(ids));
+    if (end.ids.length > 0) return end;
     const placed = !focusWithBar();
     letGo(ids);
     if (!placed) placeAfterDelete(next, actions.focusItem);
-    return undone;
+    return end;
   };
   return {
     items,
     waiting,
     failure,
     change: async (given, step, said): Promise<void> => {
-      if (waiting) {
+      if (waiting !== null) {
         await bulk(given, step, said);
         return;
       }
@@ -74,12 +92,11 @@ export const useChosenChanges = ({
       await run(async (chosen) => {
         const now = new Map(chosen.map((item) => [item.id, item]));
         const asked = order.flatMap((itemId) => now.get(itemId) ?? []);
-        const { undone } = await latest.current.bulk(asked, step, said);
-        return undone;
+        return (await latest.current.bulk(asked, step, said)).undone;
       });
     },
     remove: (): void => {
-      void (waiting ? removeAll(items) : run(removeAll, 'delete'));
+      void (waiting === null ? run(removeAll, 'delete') : removeAll(items));
     },
   };
 };

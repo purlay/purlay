@@ -5,20 +5,20 @@
  * - **Where:** at a desk it floats at the foot of the list, toast style; on a phone it is a sheet along the screen's foot, the
  *   count (or what could not be changed, with Retry) and Clear on its first line and the actions across the second, each a
  *   finger's 44 (`selection-actions.tsx`).
- * - **Said:** the count is said to a screen reader as it changes (a status region), and the toasts stand above the bar while it
- *   is shown (on a phone they come down from the top), so what a change says never covers the next control (r3 M2).
+ * - **Said:** the count, and a change on its way, are said to a screen reader (`selection-said.tsx`), and the toasts stand above
+ *   the bar while it is shown, a phone's sheet too, so what a change says never covers the next control (r3 M2).
  * - **Whole at every width of a desk** (D-502): the actions its list has no room for go into "⋯" from the end, measured as the
  *   list is resized (`selection-fit.ts`). Clear never leaves, and a focus on a button that leaves goes with it to "⋯". On a phone
  *   "⋯" holds every action the sheet does not draw.
  * - **Beside the open item panel**, never over it: it stands in the middle of what the panel leaves of its list, and where that is
  *   nothing, under the panel with it (`beside-panel.ts`).
  * - **Escape** lets the chosen rows go from anywhere on the bar but an open menu or picker, which keeps its own.
- * - **What could not be changed** stays chosen: the bar says how many, and Retry sends the same change for them again.
+ * - **What could not be changed** stays chosen: the bar says how many, and Retry sends the same change for them again. In the
+ *   little an open panel leaves, a number stands for the words, which head the menu of "⋯", Retry under them.
  */
-import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
 import { lengthPx } from '@purlay/tokens';
 import { useI18n } from '../../../i18n/i18n-provider';
-import type { CountKey } from '../../../i18n/types';
 import { cn } from '../../../ui/cn';
 import { OVER_TOASTS } from '../../../ui/over-toasts';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
@@ -27,17 +27,20 @@ import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { tokenPixels } from '../views/row-parts';
 import { roomBesidePanel, useRestingMouse } from './beside-panel';
 import { useBoxResize } from './measured-fit';
-import {
-  ActionRuler,
-  BarMore,
-  FINGER_ICON,
-  FINGER_PRESS,
-  OnBar,
-  type BarAction,
-} from './selection-actions';
+import { ActionRuler, BarMore, FINGER_ICON, OnBar, type BarAction } from './selection-actions';
 import { ALL_SHOWN, fitSelection, sameFit, type SelectionFit } from './selection-fit';
+import {
+  COUNT,
+  LeftUndone,
+  NUMBER,
+  SaidRuler,
+  useFocusAfterRetry,
+  useSaid,
+  type BarFailure,
+  type BarWait,
+} from './selection-said';
 import { showInPage } from './show-in-page';
-import { WorkButton, workButtonClasses, WorkIconButton } from './work-button';
+import { WorkIconButton } from './work-button';
 import { WhereToastsStand } from './work-menu';
 
 /**
@@ -66,17 +69,6 @@ const standInWindow = (bar: HTMLElement | null): (() => void) | undefined => {
   return barAtFoot(bar);
 };
 
-/** What the last change left undone: how many, and the same change again for them. */
-export interface BarFailure {
-  readonly count: number;
-  /** What is said of them, by their count. */
-  readonly words: CountKey;
-  readonly onRetry: () => void;
-}
-
-const COUNT = 'mr-2 text-control font-semibold tabular-nums max-phone:mr-0 max-phone:flex-1';
-const FAILURE =
-  'ml-2 flex items-center gap-2 text-control text-pill-red-ink max-phone:ml-0 max-phone:flex-1';
 const LINE = 'mx-1 h-5 w-hair bg-table-divider max-phone:hidden';
 
 /** The list the bar floats over, whose frame clips it. A phone's sheet has none: it is placed in the window. */
@@ -108,11 +100,13 @@ const readFit = (bar: HTMLElement, ruler: HTMLElement, room: number): SelectionF
     ruler.querySelector(`[data-measure="${part}"]`)?.getBoundingClientRect().width ?? 0;
   const style = getComputedStyle(bar);
   const px = (length: string): number => Number.parseFloat(length) || 0;
-  const failure = width('failure');
+  const [failure, wait] = [width('failure'), width('wait')];
   return fitSelection({
     room: room - 2 * SIDE_PX - px(style.paddingLeft) - px(style.paddingRight),
+    sides: 2 * SIDE_PX,
     gap: px(style.columnGap),
     count: width('count'),
+    number: width('number'),
     actions: [...ruler.querySelectorAll<HTMLElement>('[data-measure-action]')].map((action) => ({
       id: action.dataset['measureAction'] ?? '',
       width: action.getBoundingClientRect().width,
@@ -120,7 +114,9 @@ const readFit = (bar: HTMLElement, ruler: HTMLElement, room: number): SelectionF
     })),
     more: width('icon'),
     failure: failure === 0 ? null : failure,
-    end: [width('line'), width('icon')],
+    wait: wait === 0 ? null : wait,
+    line: width('line'),
+    clear: width('icon'),
   });
 };
 
@@ -212,32 +208,26 @@ export const SelectionBar = ({
   failure,
   above,
   beside = false,
-  waiting = false,
+  waiting,
   actions,
 }: {
   readonly count: number;
   /** The toolbar's name: the screen's ("Chosen items"). */
   readonly label: string;
   readonly onClear: () => void;
-  readonly failure?: BarFailure | null;
+  readonly failure: BarFailure | null;
   /** How far above its place at a desk it stands, in px: over the List's totals, so they stay in sight (spec §4.5). */
   readonly above?: number | undefined;
   /** Whether the item panel is open: the bar stands beside it, and never over it. */
   readonly beside?: boolean;
-  /** While a change of the chosen rows runs: its actions say so and do nothing, keeping the focus. */
-  readonly waiting?: boolean;
+  /** While a change of the chosen rows runs: the bar says so, and its actions do nothing, keeping the focus. */
+  readonly waiting: BarWait | null;
   /** What can be done to the chosen rows, in the bar's order. */
   readonly actions: readonly BarAction[];
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const counted = t('projects.list.selected', { count });
-  // The status region is drawn empty and filled after: a region that arrives with its words is often not read out.
-  const [spoken, setSpoken] = useState('');
-  useEffect(() => {
-    setSpoken(counted);
-  }, [counted]);
-  const failed = failure !== undefined && failure !== null && failure.count > 0 ? failure : null;
-  const failedWords = failed === null ? null : t(failed.words, { count: failed.count });
+  const said = useSaid(count, failure, waiting);
+  const isWaiting = waiting !== null;
   const bar = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLDivElement>(null);
   const stand = useCallback((element: HTMLDivElement | null): (() => void) => {
@@ -251,7 +241,7 @@ export const SelectionBar = ({
   const { fit, middle } = useStanding(
     bar,
     ruler,
-    [counted, failedWords, ...actions.map((action) => action.label)].join('\n'),
+    [said.counted, said.failed, said.wait, ...actions.map((action) => action.label)].join('\n'),
     {
       beside,
       offPhone: actions
@@ -260,16 +250,19 @@ export const SelectionBar = ({
         .join(' '),
     },
   );
+  const retry = useFocusAfterRetry(bar);
   const folded = actions.filter((action) => fit.folded.has(action.id));
+  const wait = fit.waits ? said.wait : null;
   return (
     <div
       ref={stand}
       role="toolbar"
       aria-label={label}
       data-selection-bar=""
+      data-waits={said.wait === null ? undefined : ''}
       style={{
-        ...(above === undefined ? {} : { bottom: `calc(var(--space-6) + ${String(above)}px)` }),
-        ...(middle === null ? {} : { left: middle }),
+        bottom: above === undefined ? undefined : `calc(var(--space-6) + ${String(above)}px)`,
+        left: middle ?? undefined,
       }}
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented) return;
@@ -286,35 +279,47 @@ export const SelectionBar = ({
           chosen is exactly that. */}
       <span
         aria-hidden="true"
-        className={cn(COUNT, failed !== null && 'max-phone:hidden', !fit.counted && 'hidden')}
+        className={cn(COUNT, failure !== null && 'max-phone:hidden', !fit.counted && 'hidden')}
       >
-        {counted}
+        {failure === null && wait !== null ? wait : said.counted}
       </span>
+      {fit.tight === 'number' ? (
+        <span aria-hidden="true" className={cn(NUMBER, failure !== null && 'text-pill-red-ink')}>
+          {said.number}
+        </span>
+      ) : null}
+      {/* The number, or nothing, stands for it: a screen reader still hears it in full. */}
+      {fit.tight === null || said.failed === null ? null : (
+        <VisuallyHidden>{said.failed}</VisuallyHidden>
+      )}
       <div className="flex items-center gap-1 max-phone:order-last max-phone:w-full max-phone:gap-2">
         <WhereToastsStand.Provider value>
           {actions.map((action) =>
             fit.folded.has(action.id) ? null : (
-              <OnBar key={action.id} action={action} waiting={waiting} />
+              <OnBar key={action.id} action={action} waiting={isWaiting} />
             ),
           )}
-          {folded.length === 0 ? null : <BarMore actions={folded} waiting={waiting} />}
+          {folded.length === 0 ? null : (
+            <BarMore
+              actions={folded}
+              waiting={isWaiting}
+              // What the bar has no room to say.
+              head={fit.tight === null ? null : (said.failed ?? said.counted)}
+              onRetry={fit.tight === null ? undefined : failure?.onRetry}
+            />
+          )}
         </WhereToastsStand.Provider>
       </div>
-      {failed === null || !fit.told ? null : (
-        <span className={FAILURE}>
-          <span className="max-phone:flex-1">{failedWords}</span>
-          <WorkButton
-            tier="secondary"
-            height="small"
-            phone="touch"
-            onClick={failed.onRetry}
-            className={FINGER_PRESS}
-          >
-            {t('common.retry')}
-          </WorkButton>
-        </span>
+      {failure === null || said.failed === null || !fit.told ? null : (
+        <LeftUndone
+          words={wait ?? said.failed}
+          isWait={wait !== null}
+          waiting={isWaiting}
+          retry={retry}
+          onRetry={failure.onRetry}
+        />
       )}
-      <span aria-hidden="true" className={LINE} />
+      {fit.tight === null ? <span aria-hidden="true" className={LINE} /> : null}
       <WorkIconButton
         glyph="close"
         label={t('projects.list.clearSelection')}
@@ -322,7 +327,7 @@ export const SelectionBar = ({
         className={cn('max-phone:size-touch', FINGER_ICON)}
       />
       <VisuallyHidden>
-        <span role="status">{spoken}</span>
+        <span role="status">{said.spoken}</span>
       </VisuallyHidden>
       {/* What every part measures, out of sight and out of reach: the fit reads it, nobody else. Its box has no size, so what it
           holds never makes the list wider. */}
@@ -333,22 +338,11 @@ export const SelectionBar = ({
         className="pointer-events-none invisible absolute top-0 left-0 size-0 overflow-hidden"
       >
         <div className="flex w-max">
-          {/* Each in a box of its own: a margin is not in what a box measures. */}
-          <span data-measure="count" className="inline-flex">
-            <span className={COUNT}>{counted}</span>
-          </span>
+          <SaidRuler said={said} />
           {actions.map((action) => (
             <ActionRuler key={action.id} action={action} />
           ))}
           <span data-measure="icon" className={cn('size-control shrink-0', FINGER_ICON)} />
-          {failed === null ? null : (
-            <span data-measure="failure" className="inline-flex">
-              <span className={FAILURE}>
-                {failedWords}
-                <span className={workButtonClasses('secondary', 'small')}>{t('common.retry')}</span>
-              </span>
-            </span>
-          )}
           <span data-measure="line" className="inline-flex">
             <span className={LINE} />
           </span>

@@ -82,22 +82,6 @@ export const inOneLine = (lines: readonly (string | null)[]): { readonly detail?
   };
 };
 
-/** What is said of items that may be done all the same, by whether an answer came at all. */
-const UNSURE = {
-  lost: {
-    change: 'projects.bulk.unsure',
-    undo: 'projects.bulk.undoUnsure',
-    delete: 'projects.trash.unsureOf',
-    restore: 'projects.trash.restoreUnsureOf',
-  },
-  failed: {
-    change: 'projects.bulk.unsureFailed',
-    undo: 'projects.bulk.undoUnsureFailed',
-    delete: 'projects.trash.unsureFailed',
-    restore: 'projects.trash.restoreUnsureFailed',
-  },
-} as const;
-
 /** The codes of a server, or of a proxy before it, that answered that it failed: the connection was there. */
 const FAILED_THERE: ReadonlySet<string> = new Set<ApiErrorCode>([
   'INTERNAL',
@@ -107,12 +91,6 @@ const FAILED_THERE: ReadonlySet<string> = new Set<ApiErrorCode>([
 
 const hasFailedThere = (failure: unknown): boolean =>
   isApiError(failure) && FAILED_THERE.has(failure.code);
-
-/** The words for items nobody here knows of, by the failure that left them so. */
-export const unsureWords = (
-  failure: unknown,
-): (typeof UNSURE)['lost'] | (typeof UNSURE)['failed'] =>
-  hasFailedThere(failure) ? UNSURE.failed : UNSURE.lost;
 
 /** What a run says that did nothing, where that is known. */
 const NONE = {
@@ -141,8 +119,8 @@ export interface NotDone {
   readonly unsure: readonly string[];
   /** What stopped the run, in words that say what to do. Asked for again, what was done stays done. */
   readonly stopped: string;
-  /** What stopped it, as it failed; null where nothing did. */
-  readonly stoppedBy: unknown;
+  /** What stopped it, as it failed, where the toast leads with that (`noneWords`): a server's error is not said twice. */
+  readonly ledBy?: unknown;
 }
 
 /** What is said of those refused, by whether the run changed them or put them back. */
@@ -160,16 +138,15 @@ export const useNotDone = (): ((
   const listed = useListed();
   const leftOut = useLeftOut();
   return useCallback(
-    (doing, { refused, left, unsure, stopped, stoppedBy }) => {
+    (doing, { refused, left, unsure, stopped, ledBy }) => {
       const names = leftOut(refused);
+      const isStopped = unsure.length + left.length > 0;
+      const isSaid = unsure.length > 0 && hasFailedThere(ledBy);
       return inOneLine([
         names === null ? null : t(NOT_DONE[doing], { items: names }),
-        unsure.length === 0 ? null : t(unsureWords(stoppedBy)[doing], { items: listed(unsure) }),
-        left.length === 0
-          ? unsure.length === 0
-            ? null
-            : stopped
-          : t('projects.bulk.left', { items: listed(left), reason: stopped }),
+        unsure.length === 0 ? null : t('projects.bulk.unknown', { items: listed(unsure) }),
+        left.length === 0 ? null : t('projects.bulk.left', { items: listed(left) }),
+        isStopped && !isSaid ? stopped : null,
       ]);
     },
     [t, listed, leftOut],

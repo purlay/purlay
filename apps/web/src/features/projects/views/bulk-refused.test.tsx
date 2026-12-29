@@ -4,10 +4,11 @@
  * one left out. All of it is said once, by that toast.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import type { UpdateWorkItemRequest } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import {
   DONE,
@@ -94,15 +95,28 @@ const finishIn = async (world: World): Promise<void> => {
 };
 
 describe('items a change of many left out for want of a right', () => {
-  test('one reason: the toast says it, and the row has a mark with the same words behind it', async () => {
+  test('one reason: the toast says it, and the row has a mark whose tip the keyboard opens, there until the bar lets it go', async () => {
     const world = await chosen([ZEMIN], { failure: new ApiError(403, 'FORBIDDEN', 'No.') });
-    const reason = 'You don’t have permission to do this here.';
+    const reason = 'You don’t have permission to do this here';
     expectOneToast(world);
     expect(must(toasts(world)[0]).textContent).toContain(reason);
-    const mark = within(world.main()).getByText('Not changed');
-    expect(mark.parentElement?.getAttribute('title')).toBe(reason);
-    expect(mark.parentElement?.textContent).toBe(`Not changed${reason}`);
-    expect(mark.closest('[data-item-id]')?.getAttribute('data-item-id')).toBe(ZEMIN);
+    const mark = within(world.main()).getByRole('button', { name: `${reason}.` });
+    expect(mark.textContent).toStartWith('Not changed');
+    const row = must(mark.closest<HTMLElement>('[data-item-id]'));
+    expect(row.getAttribute('data-item-id')).toBe(ZEMIN);
+    // The row's quick actions are there beside it.
+    expect(within(row).getByRole('group', { name: 'Quick actions' })).toBeDefined();
+    act(() => {
+      row.focus();
+    });
+    while (document.activeElement !== mark && row.contains(document.activeElement))
+      await person().keyboard('{Tab}');
+    expectFocusOn(mark);
+    expect((await world.view.findByRole('tooltip')).textContent).toBe(`${reason}.`);
+    // The one left is let go: the bar says nothing of it any more, and neither does its row.
+    await person().click(within(row).getByRole('checkbox'));
+    await settle();
+    expect(within(world.main()).queryByText('Not changed')).toBeNull();
     await leave(world);
   });
 });

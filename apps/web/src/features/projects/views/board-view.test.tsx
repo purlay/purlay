@@ -229,6 +229,7 @@ const draw = async (
     dismissNote: (itemId) => {
       dismissed.push(itemId);
     },
+    keepNotes: () => undefined,
     openLinked: () => undefined,
     finishAnyway: () => undefined,
     focusItem: { current: null },

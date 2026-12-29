@@ -10,17 +10,17 @@ import { cn } from '../../../ui/cn';
 import { ItemActionMenu, ItemMenuOpener } from './item-menu';
 import { workButtonClasses, WorkButton, WorkIconButton } from './work-button';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
-import { WorkMenu, WorkMenuSub } from './work-menu';
+import { WorkMenu, WorkMenuLabel, WorkMenuSeparator, WorkMenuSub } from './work-menu';
 
 /** A bar's button while what it opens is open: the pressed fill, the keyboard's ring left for focus (addendum Q1). */
 const OPEN_PRESSED = 'data-[state=open]:bg-button-press data-[state=open]:text-ink';
 
 /**
- * A button while a change of the chosen rows runs: faint, a moment after it began, so a quick change does not blink. It comes back
- * at once.
+ * A button while a change of the chosen rows runs: faint once the bar says so (`data-waits`), a moment after it began, so a quick
+ * change does not blink.
  */
-const WAITS =
-  'aria-disabled:cursor-progress aria-disabled:bg-transparent aria-disabled:text-disabled-ink aria-disabled:delay-200';
+export const WAITS =
+  'waits-forced aria-disabled:cursor-progress aria-disabled:bg-transparent [[data-waits]_&]:text-disabled-ink';
 
 /**
  * At a desk a finger presses a button of the bar over 44, its look unchanged: the bar is 48 tall round its 32. On a phone the
@@ -158,13 +158,19 @@ export const ActionRuler = ({ action }: { readonly action: BarAction }): React.J
 /** What a picker opened from "⋯" opens beside: the button's own place, nothing to see or press. */
 const AT_MORE = <span aria-hidden="true" className="block size-full" />;
 
-/** "⋯", with the actions the list leaves no room for, in the bar's order. */
+/** "⋯", with the actions the list leaves no room for, in the bar's order, under what the bar has no room to say. */
 export const BarMore = ({
   actions,
   waiting,
+  head,
+  onRetry,
 }: {
   readonly actions: readonly BarAction[];
   readonly waiting: boolean;
+  /** How many are chosen, or what could not be changed; `null` where the bar says it. */
+  readonly head: string | null;
+  /** The last change again for those it left undone, where the bar has no room for its button. */
+  readonly onRetry: (() => void) | undefined;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const button = useRef<HTMLButtonElement>(null);
@@ -257,6 +263,21 @@ export const BarMore = ({
           />
         }
       >
+        {head === null ? null : <WorkMenuLabel>{head}</WorkMenuLabel>}
+        {onRetry === undefined ? null : (
+          <>
+            <ItemMenuOpener
+              glyph="refresh"
+              onOpen={() => {
+                button.current?.focus();
+                onRetry();
+              }}
+            >
+              {t('common.retry')}
+            </ItemMenuOpener>
+            <WorkMenuSeparator />
+          </>
+        )}
         {actions.map(entryOf)}
       </ItemActionMenu>
     </span>

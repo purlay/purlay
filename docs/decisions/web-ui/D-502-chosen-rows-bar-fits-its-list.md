@@ -31,9 +31,13 @@ and Clear on the other, and could not be pressed.
 9. **Beside the open item panel, never over it** (#2748). The panel covers the right 540 px of the page, and the bar lay over its
    lower part. While the panel is open the bar stands in the middle of what is left of the list, fitted to that: 532 px at 1440
    with the sidebar open, 116 at 1024. Where that is too little for Status and Assignee, they go into "⋯" too, then the count goes,
-   and last what could not be changed, which the toast has said. Where the panel covers the whole list, the bar is under it. **It does
+   and last what could not be changed. A number stands for the words then, if it fits, up to the list's very sides; the words head
+   the menu of "⋯", with Retry under them, and a screen reader hears them in full. Where the panel covers the whole list, the bar is under it. **It does
    not come under the mouse:** the press that opened the panel was on a row, and the second one of a double click would have been on
    the bar, so with the mouse at its height the bar moves only once the mouse has.
+10. **A change on its way is said in the place of the count**, or of what could not be changed, after a fifth of a second (#2748), and to
+   a screen reader. It folds no action: where the bar as it stands has no room for the words, only the buttons show it. Retry waits
+   where it was pressed and keeps the focus.
 
 Below 721 the bar is the phone's sheet: Status and Assignee, or My work's three, on its second line, and the rest in "⋯" (#2748). It was
 Status and Assignee alone, with no way to the others.

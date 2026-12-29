@@ -209,13 +209,14 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
 
   /** The toast's second part, of the items not changed or not put back. */
   const detailOf = useCallback(
-    (doing: 'change' | 'undo', { refused, left, unsure, ...stop }: NotKept) => {
+    (doing: 'change' | 'undo', done: number, notKept: NotKept) => {
       const { name } = latest.current;
       return notDoneWords(doing, {
-        refused: refused.map(({ item, reason }) => ({ key: name(item), reason })),
-        left: left.map(name),
-        unsure: unsure.map(name),
-        ...stop,
+        refused: notKept.refused.map(({ item, reason }) => ({ key: name(item), reason })),
+        left: notKept.left.map(name),
+        unsure: notKept.unsure.map(name),
+        stopped: notKept.stopped,
+        ...(done === 0 && { ledBy: notKept.stoppedBy }),
       });
     },
     [notDoneWords],
@@ -238,7 +239,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
           back > 0
             ? t('projects.bulk.undone', { count: back })
             : t(noneWords('undo', { isUnsure: end.unsure.length > 0, failure: end.stoppedBy })),
-        ...detailOf('undo', end),
+        ...detailOf('undo', back, end),
       });
     },
     [show, t, detailOf],
@@ -263,7 +264,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
     }): void => {
       const failed = itemsOf(notKept).length;
       const unsure = notKept.unsure.length > 0;
-      const detail = detailOf('change', notKept);
+      const detail = detailOf('change', done, notKept);
       if (done === 0) {
         if (failed === 0)
           show({ tag, glyph: 'check', message: t('projects.bulk.nothingToChange') });
@@ -478,7 +479,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
                 putBack.length === 0
                   ? t('projects.bulk.noneUndone')
                   : t('projects.bulk.undone', { count: putBack.length }),
-              ...detailOf('undo', {
+              ...detailOf('undo', putBack.length, {
                 ...TO_THE_END,
                 refused: before.items.flatMap((item) => {
                   const reason = reasons.get(item.id);

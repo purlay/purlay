@@ -50,6 +50,7 @@ describe('a priority asked of a card', () => {
       movedBack: () => undefined,
       noteRefused: () => undefined,
       dismissNote: () => undefined,
+      keepNotes: () => undefined,
       focusItem: { current: null },
     };
     const held: { move: PriorityMove | null } = { move: null };

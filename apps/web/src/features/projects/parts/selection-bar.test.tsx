@@ -15,7 +15,8 @@ import { person } from '../../../testing/user';
 import { TooltipProvider } from '../../../ui/tooltip';
 import { barRoom, type BarRoom } from '../testing/bar-room';
 import type { BarAction } from './selection-actions';
-import { SelectionBar, type BarFailure } from './selection-bar';
+import { SelectionBar } from './selection-bar';
+import type { BarFailure, BarWait } from './selection-said';
 import { WorkToaster } from './work-toast';
 
 installDom();
@@ -90,11 +91,13 @@ const STATUS: BarAction = {
   onPress: () => undefined,
 };
 
+const CHANGING: BarWait = { count: 2, words: 'projects.bulk.changing' };
+
 const mount = async (
   bar: {
     readonly onClear?: () => void;
     readonly failure?: BarFailure;
-    readonly waiting?: boolean;
+    readonly waiting?: BarWait;
     readonly actions?: readonly BarAction[];
   } = {},
 ): Promise<Mounted> => {
@@ -115,7 +118,7 @@ const mount = async (
             label="Selected items"
             onClear={bar.onClear ?? ((): undefined => undefined)}
             failure={bar.failure ?? null}
-            waiting={bar.waiting ?? false}
+            waiting={bar.waiting ?? null}
             beside={beside}
             actions={bar.actions ?? [STATUS]}
           />
@@ -427,7 +430,7 @@ describe('the bar fits its list (#2520)', () => {
 
   test('while a change runs its actions say so and neither a menu nor “⋯” opens', async () => {
     room = barRoom(ROOM_FOR_ALL - 1);
-    const { view } = await mount({ actions: threeActions().actions, waiting: true });
+    const { view } = await mount({ actions: threeActions().actions, waiting: CHANGING });
     for (const name of ['Priority', 'More']) {
       const button = view.getByRole('button', { name });
       expect(button.getAttribute('aria-disabled')).toBe('true');
@@ -477,10 +480,96 @@ describe('the bar fits its list (#2520)', () => {
   test('while a change runs a press does nothing, and it is drawn as waiting', async () => {
     room = barRoom(ROOM_FOR_ALL);
     const { actions, done } = threeActions();
-    const { view } = await mount({ actions, waiting: true });
-    const button = view.getByRole('button', { name: 'Delete' });
-    expect(button.className).toContain('aria-disabled:text-disabled-ink');
-    await person().click(button);
+    const { view } = await mount({ actions, waiting: CHANGING });
+    await person().click(view.getByRole('button', { name: 'Delete' }));
     expect(done).toEqual([]);
+    await waitFor(() => {
+      expect(view.getByRole('toolbar').hasAttribute('data-waits')).toBe(true);
+    });
+  });
+
+  test('what is said of a change on its way folds nothing: without the room for it the count stays, and a screen reader is told', async () => {
+    room = barRoom(ROOM_FOR_ALL);
+    const { view } = await mount({ actions: threeActions().actions, waiting: CHANGING });
+    const bar = view.getByRole('toolbar');
+    const drawn = (): string | null | undefined => bar.querySelector('span')?.textContent;
+    await waitFor(() => {
+      expect(within(bar).getByRole('status').textContent).toBe('Changing 2 items…');
+    });
+    expect(drawn()).toBe('2 selected');
+    expect(names(view)).toEqual(['Status', 'Priority', 'Delete', 'Clear selection']);
+    room.resize(ROOM_FOR_ALL + 60);
+    expect(drawn()).toBe('Changing 2 items…');
+  });
+
+  test('a change on its way is said in the place of what could not be changed, beside a Retry that waits', async () => {
+    room = barRoom(ROOM_FOR_ALL + 200);
+    let retried = 0;
+    const failure = {
+      count: 2,
+      words: 'projects.bulk.failedLeft',
+      onRetry: (): void => {
+        retried += 1;
+      },
+    } as const;
+    const { view } = await mount({
+      actions: threeActions().actions,
+      failure,
+      waiting: CHANGING,
+    });
+    const retry = view.getByRole('button', { name: 'Retry' });
+    await waitFor(() => {
+      expect(retry.parentElement?.textContent).toBe('Changing 2 items…Retry');
+    });
+    expect(retry.getAttribute('aria-disabled')).toBe('true');
+    await person().click(retry);
+    expect(retried).toBe(0);
+  });
+
+  test('in the least room a number stands for the words, which head “⋯”, Retry under them', async () => {
+    room = barRoom(120);
+    let retried = 0;
+    const failure = {
+      count: 1,
+      words: 'projects.bulk.failedLeft',
+      onRetry: (): void => {
+        retried += 1;
+      },
+    } as const;
+    const plain = await mount({ actions: threeActions().actions });
+    const bar = plain.view.getByRole('toolbar');
+    expect(bar.querySelector('span:nth-of-type(2)')?.textContent).toBe('2');
+    await person().click(plain.view.getByRole('button', { name: 'More' }));
+    expect((await plain.view.findByRole('menu', { name: 'More' })).textContent).toStartWith(
+      '2 selected',
+    );
+    plain.view.unmount();
+
+    const { view } = await mount({ actions: threeActions().actions, failure });
+    const more = view.getByRole('button', { name: 'More' });
+    await person().click(more);
+    const menu = await view.findByRole('menu', { name: 'More' });
+    expect(menu.textContent).toStartWith('1 could not be changed');
+    await person().click(within(menu).getByRole('menuitem', { name: 'Retry' }));
+    await waitFor(() => {
+      expect(retried).toBe(1);
+    });
+    expectFocusOn(more);
+  });
+
+  test('the focus on Retry goes to “⋯” as the list leaves it no room', async () => {
+    room = barRoom(ROOM_FOR_ALL + 200);
+    const failure = {
+      count: 1,
+      words: 'projects.bulk.failedLeft',
+      onRetry: (): void => undefined,
+    } as const;
+    const { view } = await mount({ actions: threeActions().actions, failure });
+    act(() => {
+      view.getByRole('button', { name: 'Retry' }).focus();
+    });
+    room.resize(120);
+    expect(names(view)).toEqual(['More', 'Clear selection']);
+    expectFocusOn(view.getByRole('button', { name: 'More' }));
   });
 });

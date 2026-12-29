@@ -282,6 +282,8 @@ export interface WorkActions {
   readonly movedBack: (itemId: string) => void;
   /** Takes away what is said beside an item: a refusal the person has read and dismissed. */
   readonly dismissNote: (itemId: string) => void;
+  /** Keeps what is said beside these items, in place of those kept before, whose words go: for as long as the bar speaks of them. */
+  readonly keepNotes: (itemIds: ReadonlySet<string>) => void;
   /** Opens the add row at the project's top for its stage (the design's Add stage); absent where the viewer may not add one. */
   readonly addContainer?: () => void;
   /** Where the view puts focus on an item's row or card when the panel closes; set by the view once it is drawn. */

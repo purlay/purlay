@@ -1,11 +1,13 @@
 import { describe, expect, test } from 'bun:test';
-import { fitSelection, sameFit, type SelectionMeasures } from './selection-fit';
+import { ALL_SHOWN, fitSelection, sameFit, type SelectionMeasures } from './selection-fit';
 
 /** The count 80, five actions of 100 of which the first two stay, "⋯" 30, the line 10 and Clear 30, 4 between them all. */
 const measures = (room: number, over: Partial<SelectionMeasures> = {}): SelectionMeasures => ({
   room,
+  sides: 16,
   gap: 4,
   count: 80,
+  number: 10,
   actions: ['status', 'assignee', 'due', 'move', 'delete'].map((id, at) => ({
     id,
     width: 100,
@@ -13,7 +15,9 @@ const measures = (room: number, over: Partial<SelectionMeasures> = {}): Selectio
   })),
   more: 30,
   failure: null,
-  end: [10, 30],
+  wait: null,
+  line: 10,
+  clear: 30,
   ...over,
 });
 
@@ -67,11 +71,32 @@ describe('how the bar for chosen rows fits its list (#2520)', () => {
     expect(fitSelection(measures(281, { failure: 200 })).told).toBe(false);
   });
 
+  test('in the least room a number stands for the words, up to the list’s very sides, and then nothing', () => {
+    // The number, ⋯ and Clear: 10 + 30 + 30 + 8 = 78, less the 16 at the sides.
+    expect(fitSelection(measures(62)).tight).toBe('number');
+    expect(fitSelection(measures(61)).tight).toBe('bare');
+    expect(fitSelection(measures(62, { failure: 200 })).tight).toBe('number');
+    expect(fitSelection(measures(162)).tight).toBeNull();
+  });
+
+  test('a change on its way is said where the bar as it stands has the room, and folds nothing', () => {
+    // 60 wider than the count, or than what could not be changed.
+    expect(fitSelection(measures(708, { wait: 140 })).waits).toBe(true);
+    const fit = fitSelection(measures(707, { wait: 140 }));
+    expect(fit.waits).toBe(false);
+    expect([...fit.folded]).toEqual([]);
+    expect(fitSelection(measures(912, { failure: 200, wait: 260 })).waits).toBe(true);
+    expect(fitSelection(measures(911, { failure: 200, wait: 260 })).waits).toBe(false);
+    expect(fitSelection(measures(62, { wait: 0 })).waits).toBe(false);
+  });
+
   test('two fits are the same by what they hold', () => {
-    const fit = { folded: new Set(['move']), counted: true, told: true };
+    const fit = { ...ALL_SHOWN, folded: new Set(['move']) };
     expect(sameFit(fit, { ...fit, folded: new Set(['move']) })).toBe(true);
     expect(sameFit(fit, { ...fit, folded: new Set(['due']) })).toBe(false);
     expect(sameFit(fit, { ...fit, counted: false })).toBe(false);
     expect(sameFit(fit, { ...fit, told: false })).toBe(false);
+    expect(sameFit(fit, { ...fit, tight: 'bare' })).toBe(false);
+    expect(sameFit(fit, { ...fit, waits: false })).toBe(false);
   });
 });

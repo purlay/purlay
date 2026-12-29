@@ -1466,10 +1466,8 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
     await settle();
     expect(requests).toBe(2);
-    const said = must(
-      (await view.findAllByText(wholeLine(/No answer came for IZM-2 and IZM-3/))).at(-1),
-    );
-    expect(said.textContent).toContain('which may have been changed');
+    const said = must((await view.findAllByText(wholeLine(/Unknown: IZM-2 and IZM-3/))).at(-1));
+    expect(said.textContent).toContain('Check your connection');
     expect(view.queryByText('Nothing was changed')).toBeNull();
     expect(within(bar(view)).getByRole('status').textContent).toBe('2 selected');
     view.unmount();

@@ -1449,6 +1449,17 @@ lies on a plate of its own and its ring is drawn on the plate.
   dialog keeps no draft. What it shows is what is made, the type and the status too. Create pressed again after a lost answer makes
   nothing twice; where the first press had made it and the person has written on since, that is said, the item is opened, and the
   newer words are New item's draft.
+- **A project's Item templates… window** (D-516) lists them in the project's order, each with *Use*. Who may change them has a menu
+  on each: Edit, Replace with an item, Move up and Move down (⌥↑ and ⌥↓ on the row, the new place said politely), Delete, asked
+  first. One being edited takes the list's place in the same window, with a way back to all of them; what is
+  written there and not saved comes back with the template, however it was left (D-520). A replacement shows what goes and what
+  comes before it is sent. What somebody else changed meanwhile is said and shown, only what this person changed is sent, and
+  nothing is written over what they have not seen. A title written for a sub-item goes back to that sub-item alone: where another
+  stands in its place, it is shown as words and not saved. A save whose answer was lost is not somebody else's change. While they
+  write on, the answer to a save does not put the list over the form; the way back goes to the template's row. A template that has
+  a start day shows it beside the due day.
+- **A dialog whose buttons stay at its foot** keeps what the keyboard reaches clear of them, by the foot's own height. A
+  pointer's press moves nothing.
 - **A button whose menu is open stays pressed** (filter, group, sort, a view's chevron, the more button): the pressed grey,
   a step past the hover's, with its words in ink, read from `aria-expanded`. It stays apart from the disabled grey by its ink
   and its edge, which a disabled button drops.

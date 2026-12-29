@@ -172,7 +172,12 @@ const WorkScreen = ({
         }
       >
         <div data-screen="project" className={screenClasses}>
-          <ScreenHead project={project} screen={screen} onEdit={dialogs.edit} />
+          <ScreenHead
+            project={project}
+            screen={screen}
+            onEdit={dialogs.edit}
+            onTemplates={templates.list}
+          />
           <ViewsTop views={views} toolbar={toolbar} />
           <ProjectStale projectId={projectId} source={source} />
           <ScreenSummary screen={screen} />

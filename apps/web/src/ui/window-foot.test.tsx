@@ -1,6 +1,6 @@
 /** What stands at the window's foot, and where the toasts stand for it: which layers count for whom, and when it is read again. */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render } from '@testing-library/react';
 import { installDom } from '../testing/dom';
 import {
   aToast,
@@ -8,6 +8,7 @@ import {
   composerAtFoot,
   coversFoot,
   keepFocusClearSoon,
+  roomOverFoot,
   SHEET_BUTTONS,
   sheetAtFoot,
   toastsAtFoot,
@@ -258,6 +259,68 @@ describe('a sheet that leaves the toasts no room over it', () => {
     view.getByLabelText('Last').focus();
     await nextFrame();
     expect(sheet.scrollTop).toBe(0);
+  });
+});
+
+describe('a dialog’s pinned foot', () => {
+  const at = (position: 'sticky' | 'static'): HTMLElement => {
+    const { container } = render(
+      <div role="dialog">
+        <button type="button">Use</button>
+        <div ref={roomOverFoot} data-top="764" style={{ position }} />
+      </div>,
+    );
+    const dialog = container.querySelector<HTMLElement>('[role="dialog"]');
+    if (dialog === null) throw new Error('no dialog');
+    return dialog;
+  };
+
+  test('is kept clear as the keyboard scrolls to what it reaches; one that scrolls along takes no room', () => {
+    // 80 high, and 8 between.
+    expect(at('sticky').style.scrollPaddingBottom).toBe('88px');
+    expect(at('static').style.scrollPaddingBottom).toBe('');
+  });
+
+  test('a focus moved under it without scrolling is scrolled clear; one in sight is left where it is', () => {
+    const button = at('sticky').querySelector('button');
+    if (button === null) throw new Error('no button');
+    let bottom = 40;
+    let scrolled = 0;
+    button.getBoundingClientRect = (): DOMRect => new DOMRect(0, bottom - 32, 60, 32);
+    button.scrollIntoView = (): void => {
+      scrolled += 1;
+    };
+    const foot = button.nextElementSibling;
+    if (foot === null) throw new Error('no foot');
+    foot.getBoundingClientRect = (): DOMRect => new DOMRect(0, 144, 360, 81);
+    act(() => {
+      button.focus({ preventScroll: true });
+    });
+    expect(scrolled).toBe(0);
+    button.blur();
+    bottom = 191;
+    act(() => {
+      button.focus({ preventScroll: true });
+    });
+    expect(scrolled).toBe(1);
+
+    // A press, held or let go, is the pointer's, until a key is.
+    const again = (): void => {
+      button.blur();
+      act(() => {
+        button.focus({ preventScroll: true });
+      });
+    };
+    fireEvent.pointerDown(button);
+    again();
+    expect(scrolled).toBe(1);
+    fireEvent.pointerUp(button);
+    document.documentElement.setAttribute('data-pointer', '');
+    again();
+    expect(scrolled).toBe(1);
+    document.documentElement.removeAttribute('data-pointer');
+    again();
+    expect(scrolled).toBe(2);
   });
 });
 

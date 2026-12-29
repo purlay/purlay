@@ -9,6 +9,10 @@
  */
 const POINTER_ATTRIBUTE = 'data-pointer';
 
+/** Whether a pointer, and not the keyboard, last drove the page. */
+export const pointerDrives = (): boolean =>
+  document.documentElement.hasAttribute(POINTER_ATTRIBUTE);
+
 /** Starts tracking on `root`; the returned function stops it. */
 export const trackInputModality = (target: Document): (() => void) => {
   const root = target.documentElement;

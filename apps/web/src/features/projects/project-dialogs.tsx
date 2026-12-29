@@ -6,14 +6,20 @@ import { lazy, Suspense, useMemo, useState } from 'react';
 import { itemKeyOf, type ProjectDetail } from '@purlay/types';
 import { FinishAnywayDialog } from './finish-anyway-dialog';
 import type { TemplateDialogs } from './item-templates/use-template-dialogs';
+import { NO_ITEMS } from './project-source';
+import type { ProjectItems } from './item-templates/template-facts';
 import type { NewItems } from './use-new-items';
 import type { OpenWork } from './use-project-work';
 import type { ScreenWork } from './use-screen-work';
 import type { BlockedRefusal, WorkActions } from './views/project-views';
 
 const EditProjectDialog = lazy(() => import('./edit-project-dialog'));
+const TemplatesDialog = lazy(() => import('./item-templates/templates-dialog'));
 const SaveTemplateDialog = lazy(() => import('./item-templates/save-template-dialog'));
 const NewItemDialog = lazy(() => import('./new-item-dialog'));
+
+/** While the project's items are still read. */
+const NOTHING_YET: ProjectItems = { items: NO_ITEMS, labels: [], fields: [] };
 
 /** The item whose refused finish Finish anyway is open for (G2 design §3.4). */
 interface RefusedFinish {
@@ -102,6 +108,7 @@ const SaveTemplate = ({
         item={item}
         has={{ items: work.allItems, labels: work.labels, fields: work.fields }}
         onClose={templates.close}
+        onOpenTemplates={templates.list}
       />
     </Suspense>
   );
@@ -138,6 +145,24 @@ export const ProjectDialogs = ({
           typeId={newItem.typeId}
           {...(newItem.templateId === null ? {} : { templateId: newItem.templateId })}
           onClose={newItem.close}
+        />
+      </Suspense>
+    )}
+    {templates.listed && (
+      <Suspense fallback={null}>
+        <TemplatesDialog
+          project={project}
+          has={
+            work === null
+              ? NOTHING_YET
+              : { items: work.allItems, labels: work.labels, fields: work.fields }
+          }
+          onUse={(templateId) => {
+            templates.close();
+            newItem.openFrom(templateId);
+          }}
+          onFromItem={templates.save}
+          onClose={templates.close}
         />
       </Suspense>
     )}

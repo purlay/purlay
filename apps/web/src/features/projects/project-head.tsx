@@ -242,6 +242,7 @@ export const ProjectHead = memo(function ProjectHead({
   assigneeIds,
   members,
   onEdit,
+  onTemplates,
   itemsNow,
 }: {
   readonly project: ProjectDetail;
@@ -251,6 +252,7 @@ export const ProjectHead = memo(function ProjectHead({
   readonly assigneeIds: readonly string[];
   readonly members: readonly WorkspaceMember[];
   readonly onEdit: () => void;
+  readonly onTemplates: () => void;
   /** The project's items as they are now, for its menu's delete. */
   readonly itemsNow: () => readonly SnapshotItem[];
 }): React.JSX.Element {
@@ -269,7 +271,12 @@ export const ProjectHead = memo(function ProjectHead({
         <div className="ml-auto flex shrink-0 items-center gap-2">
           <People ids={assigneeIds} members={members} />
           <ShareButton projectId={project.id} />
-          <ProjectMenu project={project} itemsNow={itemsNow} onEdit={onEdit} />
+          <ProjectMenu
+            project={project}
+            itemsNow={itemsNow}
+            onEdit={onEdit}
+            onTemplates={onTemplates}
+          />
         </div>
       </div>
       {archived && (

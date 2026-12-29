@@ -19,7 +19,13 @@ import { useEditedProject } from './edit-project-form';
 import { ShapeList } from './edit-project-shape';
 import { LeadPicker, nameReason } from './new-project-dialog';
 import { DayField } from './parts/day-field';
-import { FieldError, WorkInput, fieldClasses, fieldLabelClasses } from './parts/work-field';
+import {
+  FieldError,
+  WorkInput,
+  fieldClasses,
+  fieldLabelClasses,
+  intoSight,
+} from './parts/work-field';
 import { WorkDialog } from './parts/work-dialog';
 import { ActionButton, saveLabels } from './parts/action-button';
 import { useActionCycle } from './parts/action-cycle';
@@ -40,11 +46,6 @@ const keepCaret = ({
   queueMicrotask(() => {
     if (document.activeElement === field) field.setSelectionRange(selectionStart, selectionEnd);
   });
-};
-
-/** Save stands under lists that may be longer than the window: why it did not save comes into sight, and is not pressed past. */
-const intoSight = (reason: HTMLElement | null): void => {
-  reason?.scrollIntoView({ block: 'center' });
 };
 
 const EditProjectDialog = ({

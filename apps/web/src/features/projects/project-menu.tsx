@@ -36,11 +36,13 @@ export const ProjectMenu = ({
   project,
   itemsNow,
   onEdit,
+  onTemplates,
 }: {
   readonly project: ProjectDetail;
   /** The project's items as they are now, read only when the delete asks what goes with the project. */
   readonly itemsNow: () => readonly SnapshotItem[];
   readonly onEdit: () => void;
+  readonly onTemplates: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -79,6 +81,9 @@ export const ProjectMenu = ({
         >
           <WorkMenuItem glyph="edit" onSelect={onEdit}>
             {t('projects.work.edit')}
+          </WorkMenuItem>
+          <WorkMenuItem glyph="template" onSelect={onTemplates}>
+            {t('projects.itemTemplates.open')}
           </WorkMenuItem>
           <WorkMenuItem
             glyph="trash"

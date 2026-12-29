@@ -44,8 +44,8 @@ export const PlacePicker = ({
   readonly label: string;
   readonly projectKey: string;
   readonly places: readonly Place[];
-  /** The choice that takes the item out of every place: No stage, or the top of the project. */
-  readonly outLabel: string;
+  /** The choice that takes the item out of every place: No stage, or the top of the project; `null` where an item must be chosen. */
+  readonly outLabel: string | null;
   /** Where the item is now; null at the top. */
   readonly value: string | null;
   readonly onChange: (parentId: string | null) => void;
@@ -67,9 +67,9 @@ export const PlacePicker = ({
   const choices = useMemo((): readonly Choice[] => {
     const query = fold(typed.trim());
     const all: Choice[] = places.map((place) => ({ kind: 'place', place }));
-    if (query === '') return [{ kind: 'out' }, ...all];
+    if (query === '') return outLabel === null ? all : [{ kind: 'out' }, ...all];
     return [
-      ...(fold(outLabel).includes(query) ? [{ kind: 'out' } as const] : []),
+      ...(outLabel !== null && fold(outLabel).includes(query) ? [{ kind: 'out' } as const] : []),
       ...all.filter(
         (choice) =>
           choice.kind === 'place' &&
@@ -147,7 +147,7 @@ export const PlacePicker = ({
             aria-controls={listId}
             aria-autocomplete="list"
             aria-activedescendant={activeId}
-            placeholder={t('projects.place.find')}
+            placeholder={t(outLabel === null ? 'projects.place.findItem' : 'projects.place.find')}
             value={typed}
             autoComplete="off"
             spellCheck={false}

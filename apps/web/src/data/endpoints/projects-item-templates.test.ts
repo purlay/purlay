@@ -63,6 +63,22 @@ describe('the endpoints of item templates', () => {
     expect(one.calls).toEqual([[`GET ${AT}/${IDS.api}`, undefined]]);
   });
 
+  test('one is changed over what was read, all are put in order, and one is deleted', async () => {
+    const written = harness(whole);
+    const change = { name: 'Sürüm 2', expectedUpdatedAt: WHEN };
+    expect(await written.api.updateItemTemplate(IDS.workspace, PROJECT, IDS.api, change)).toEqual(
+      whole,
+    );
+    expect(written.calls).toEqual([[`PATCH ${AT}/${IDS.api}`, change]]);
+    const ordered = harness(list);
+    const order = { ids: [IDS.api] };
+    expect(await ordered.api.reorderItemTemplates(IDS.workspace, PROJECT, order)).toEqual(list);
+    expect(ordered.calls).toEqual([[`PUT ${AT}/order`, order]]);
+    const deleted = harness(null);
+    await deleted.api.deleteItemTemplate(IDS.workspace, PROJECT, IDS.api);
+    expect(deleted.calls).toEqual([[`DELETE ${AT}/${IDS.api}`, undefined]]);
+  });
+
   test('one is kept from an item, and its items are made, each under the id the client gives', async () => {
     const kept = harness(whole);
     const from = { id: IDS.api, name: 'Sürüm', fromItemId: IDS.me };

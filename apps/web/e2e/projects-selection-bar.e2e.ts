@@ -476,6 +476,38 @@ test('on a phone every action is on the sheet or in its “⋯”, each with 44 
   }
 });
 
+test('on a phone a finger that closed “⋯” clears the choice with its next tap', async ({
+  browser,
+  page: signedIn,
+  signIn,
+  api,
+  tenant,
+}) => {
+  const made = await threeItems(api('dogancan'), tenant);
+  await signIn();
+  const screen = {
+    viewport: { width: 1024, height: HEIGHT },
+    hasTouch: true,
+    locale: ENGLISH.locale,
+  };
+  await onScreen(browser, signedIn, screen, async (page) => {
+    await page.goto(made.path);
+    await projectReady(page, made.name);
+    await itemRow(page, TITLES[0]).getByRole('checkbox').tap();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await drawnAt(page, 390);
+    const bar = barOf(page, ENGLISH);
+    await bar.getByRole('button', { name: ENGLISH.more, exact: true }).tap();
+    const menu = page.getByRole('menu', { name: ENGLISH.more, exact: true });
+    await expect(menu).toBeVisible();
+    await page.touchscreen.tap(195, 60);
+    await expect(menu).toHaveCount(0);
+    expect(await smallForAFinger(bar)).toEqual([]);
+    await bar.getByRole('button', { name: 'Clear selection', exact: true }).tap();
+    await expect(bar).toHaveCount(0);
+  });
+});
+
 test.describe('what the bar keeps in “⋯” at 900', () => {
   test('from the keys: a due date and a place, the focus back on “⋯” after each, held by the server', async ({
     page,

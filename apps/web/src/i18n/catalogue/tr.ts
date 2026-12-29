@@ -3107,6 +3107,7 @@ export const tr = {
     other: '{count} iş “{place}” altına taşındı',
   },
   'projects.bulk.refused': 'Değişmeyenler: {items}',
+  'projects.bulk.notChanged': 'Değişmedi',
   'projects.bulk.refusedOne': '{key} ({reason})',
   'projects.bulk.more': '{count} tane daha',
   'projects.bulk.noneChanged': 'Hiçbir şey değişmedi',

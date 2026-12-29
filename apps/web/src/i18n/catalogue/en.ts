@@ -3164,6 +3164,7 @@ export const en = {
     other: 'Moved {count} items to {place}',
   },
   'projects.bulk.refused': 'Not changed: {items}',
+  'projects.bulk.notChanged': 'Not changed',
   'projects.bulk.refusedOne': '{key} ({reason})',
   'projects.bulk.more': '{count} more',
   'projects.bulk.noneChanged': 'Nothing was changed',

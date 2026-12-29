@@ -6,7 +6,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { waitFor, within } from '@testing-library/react';
 import type { UpdateWorkItemRequest } from '@purlay/types';
-import type { ApiError } from '../../../data/errors';
+import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
 import {
@@ -38,7 +38,11 @@ const BLOCKERS = [{ id: id(1), projectId: null, key: 'IZM-1', title: 'Plan', arc
 /** The three as they are chosen, `refused` waiting on open work; whoever may finish them anyway can. */
 const chosen = async (
   refused: readonly string[],
-  { path = '', mayOverride = true }: { path?: string; mayOverride?: boolean } = {},
+  {
+    path = '',
+    mayOverride = true,
+    failure = blockedRefusal(BLOCKERS, 1, mayOverride),
+  }: { path?: string; mayOverride?: boolean; failure?: ApiError } = {},
 ): Promise<World> => {
   const world = await open({
     path,
@@ -48,7 +52,7 @@ const chosen = async (
     ],
     refuse: (itemId: string, request: UpdateWorkItemRequest): boolean | ApiError =>
       refused.includes(itemId) && request.status === DONE && request.override === undefined
-        ? blockedRefusal(BLOCKERS, 1, mayOverride)
+        ? failure
         : false,
   });
   for (const title of TITLES)
@@ -88,6 +92,20 @@ const finishIn = async (world: World): Promise<void> => {
     expect(world.updated.at(-1)?.request.override).toEqual({ reason: 'Bekleyemez' });
   });
 };
+
+describe('items a change of many left out for want of a right', () => {
+  test('one reason: the toast says it, and the row has a mark with the same words behind it', async () => {
+    const world = await chosen([ZEMIN], { failure: new ApiError(403, 'FORBIDDEN', 'No.') });
+    const reason = 'You don’t have permission to do this here.';
+    expectOneToast(world);
+    expect(must(toasts(world)[0]).textContent).toContain(reason);
+    const mark = within(world.main()).getByText('Not changed');
+    expect(mark.parentElement?.getAttribute('title')).toBe(reason);
+    expect(mark.parentElement?.textContent).toBe(`Not changed${reason}`);
+    expect(mark.closest('[data-item-id]')?.getAttribute('data-item-id')).toBe(ZEMIN);
+    await leave(world);
+  });
+});
 
 describe('items a change of many left out over open blockers', () => {
   test('the only one left out: the one toast offers Finish anyway, by one request of its own, and keeps its Undo', async () => {

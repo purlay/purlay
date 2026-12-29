@@ -13,7 +13,7 @@ import { kindGlyph } from './new-item-kinds';
 import { WorkButton } from './parts/work-button';
 import { FieldError } from './parts/work-field';
 import { WorkGlyph } from './parts/work-glyph';
-import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from './parts/work-menu';
+import { WorkMenu, WorkMenuChoice, WorkMenuGroup } from './parts/work-menu';
 import { requestDetail } from './parts/work-toast';
 import type { NewItems } from './use-new-items';
 import type { ScreenWork } from './use-screen-work';
@@ -52,19 +52,20 @@ const AddedType = ({
         </WorkButton>
       }
     >
-      <WorkMenuLabel>{t('projects.work.newItem.type')}</WorkMenuLabel>
-      {types.map((each) => (
-        <WorkMenuChoice
-          key={each.id}
-          checked={each.id === type?.id}
-          mark={<WorkGlyph name={kindGlyph(each)} className="text-ink-tertiary" />}
-          onSelect={() => {
-            onType(each.id);
-          }}
-        >
-          {each.name}
-        </WorkMenuChoice>
-      ))}
+      <WorkMenuGroup label={t('projects.work.newItem.type')}>
+        {types.map((each) => (
+          <WorkMenuChoice
+            key={each.id}
+            checked={each.id === type?.id}
+            mark={<WorkGlyph name={kindGlyph(each)} className="text-ink-tertiary" />}
+            onSelect={() => {
+              onType(each.id);
+            }}
+          >
+            {each.name}
+          </WorkMenuChoice>
+        ))}
+      </WorkMenuGroup>
     </WorkMenu>
   );
 };

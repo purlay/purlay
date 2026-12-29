@@ -4,6 +4,7 @@
  * lead or an admin, a stage's refusal with the server's count, the Board and its keys, the search, filter, grouping and sort
  * kept in the address, the bulk bar, the project's menu, a guest's read-only screen, and the states it loads and fails in.
  */
+import { groupNameOf } from '../../testing/group-name';
 import { afterEach, describe, expect, jest, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { ChangedWorkItem, ProjectDetail } from '@purlay/types';
@@ -403,6 +404,9 @@ describe('the List', () => {
     const world = await open();
     const row = rowOf(world, 'Raf montajı');
     await person().click(within(row).getByRole('button', { name: /^Status of Raf montajı/ }));
+    expect(groupNameOf(await world.view.findByRole('menuitemradio', { name: /In progress/ }))).toBe(
+      'Status',
+    );
     await person().click(await world.view.findByRole('menuitemradio', { name: /In progress/ }));
     await settle();
     expect(world.updated).toMatchObject([{ itemId: id(6), request: { status: DOING } }]);
@@ -603,6 +607,10 @@ describe('New item and Add stage', () => {
       (each) => each.textContent,
     );
     expect(choices).toEqual(['Stage', 'Task']);
+    expect(world.view.getAllByRole('menuitemradio').map(groupNameOf)).toEqual([
+      'Type of the new item',
+      'Type of the new item',
+    ]);
     await person().click(world.view.getByRole('menuitemradio', { name: 'Stage' }));
     await settle();
     const field = within(world.main()).getByPlaceholderText('Add an item and press Enter');

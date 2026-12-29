@@ -53,7 +53,7 @@ import { InWorkDialog, WorkButton } from './parts/work-button';
 import { workDialogOverlayClasses } from './parts/work-dialog';
 import { FieldError, compactFieldClasses } from './parts/work-field';
 import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
-import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from './parts/work-menu';
+import { WorkMenu, WorkMenuChoice, WorkMenuGroup } from './parts/work-menu';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { projectSnapshotQuery } from './project-store';
 import {
@@ -484,34 +484,35 @@ const NewItemDialog = ({
                         </SelectButton>
                       }
                     >
-                      <WorkMenuLabel>{t('projects.newItem.type')}</WorkMenuLabel>
-                      {types.length === 0 ? (
-                        <WorkMenuChoice
-                          checked
-                          mark={<WorkGlyph name="task" className="text-ink-tertiary" />}
-                          onSelect={() => undefined}
-                        >
-                          {t('projects.newItem.item')}
-                        </WorkMenuChoice>
-                      ) : (
-                        types.map((each) => (
+                      <WorkMenuGroup label={t('projects.newItem.type')}>
+                        {types.length === 0 ? (
                           <WorkMenuChoice
-                            key={each.id}
-                            checked={each.id === type?.id}
-                            mark={
-                              <WorkGlyph
-                                name={glyphOf(each.contains)}
-                                className="text-ink-tertiary"
-                              />
-                            }
-                            onSelect={() => {
-                              setChosenType(each.id);
-                            }}
+                            checked
+                            mark={<WorkGlyph name="task" className="text-ink-tertiary" />}
+                            onSelect={() => undefined}
                           >
-                            {each.name}
+                            {t('projects.newItem.item')}
                           </WorkMenuChoice>
-                        ))
-                      )}
+                        ) : (
+                          types.map((each) => (
+                            <WorkMenuChoice
+                              key={each.id}
+                              checked={each.id === type?.id}
+                              mark={
+                                <WorkGlyph
+                                  name={glyphOf(each.contains)}
+                                  className="text-ink-tertiary"
+                                />
+                              }
+                              onSelect={() => {
+                                setChosenType(each.id);
+                              }}
+                            >
+                              {each.name}
+                            </WorkMenuChoice>
+                          ))
+                        )}
+                      </WorkMenuGroup>
                     </WorkMenu>
                   </Field>
                   {inProject && status !== undefined && (

@@ -15,7 +15,7 @@
  */
 import { lengthPx } from '@purlay/tokens';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
-import { cloneElement, useEffect, useRef, useState } from 'react';
+import { cloneElement, useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type GlyphName } from '../components/icon';
 import { cn } from './cn';
@@ -504,13 +504,13 @@ export const MenuSub = ({ glyph, label, children }: MenuSubProps): React.JSX.Ele
   );
 };
 
+const labelClasses = 'px-2 py-1 text-label text-ink-muted';
+
 export const MenuLabel = ({
   children,
 }: {
   readonly children: React.ReactNode;
-}): React.JSX.Element => (
-  <RadixMenu.Label className="px-2 py-1 text-label text-ink-muted">{children}</RadixMenu.Label>
-);
+}): React.JSX.Element => <RadixMenu.Label className={labelClasses}>{children}</RadixMenu.Label>;
 
 export const MenuSeparator = (): React.JSX.Element => (
   <RadixMenu.Separator className="my-1 border-t-hairline border-border-subtle" />
@@ -519,18 +519,33 @@ export const MenuSeparator = (): React.JSX.Element => (
 interface MenuRadioGroupProps {
   readonly value: string;
   readonly onValueChange: (value: string) => void;
+  /** What the choices are about, drawn over them and said as their group's name (#1873). */
+  readonly label?: string;
   readonly children: React.ReactNode;
 }
 
 export const MenuRadioGroup = ({
   value,
   onValueChange,
+  label,
   children,
-}: MenuRadioGroupProps): React.JSX.Element => (
-  <RadixMenu.RadioGroup value={value} onValueChange={onValueChange}>
-    {children}
-  </RadixMenu.RadioGroup>
-);
+}: MenuRadioGroupProps): React.JSX.Element => {
+  const labelId = useId();
+  return (
+    <RadixMenu.RadioGroup
+      value={value}
+      onValueChange={onValueChange}
+      {...(label === undefined ? {} : { 'aria-labelledby': labelId })}
+    >
+      {label === undefined ? null : (
+        <RadixMenu.Label id={labelId} className={labelClasses}>
+          {label}
+        </RadixMenu.Label>
+      )}
+      {children}
+    </RadixMenu.RadioGroup>
+  );
+};
 
 interface MenuRadioItemProps {
   readonly value: string;

@@ -32,7 +32,6 @@ import { Dialog } from '../../../ui/dialog';
 import {
   AnchoredMenu,
   MenuItem,
-  MenuLabel,
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
@@ -205,8 +204,8 @@ export const RowMenu = ({
         {level !== null && (
           <>
             {first.length > 0 && <MenuSeparator />}
-            <MenuLabel>{t('level.label')}</MenuLabel>
             <MenuRadioGroup
+              label={t('level.label')}
               value={level}
               onValueChange={(value) => {
                 const chosen = levels.find((each) => each === value);

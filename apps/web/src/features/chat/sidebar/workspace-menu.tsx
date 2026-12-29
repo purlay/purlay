@@ -20,14 +20,7 @@ import { useRoute } from '../../../router/router-provider';
 import { Avatar, initialsOf } from '../../../ui/avatar';
 import { cn } from '../../../ui/cn';
 import { Dialog } from '../../../ui/dialog';
-import {
-  Menu,
-  MenuItem,
-  MenuLabel,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuSeparator,
-} from '../../../ui/menu';
+import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator } from '../../../ui/menu';
 import { useMembers } from '../../../data/queries';
 import { useCopier } from '../../content/content-ports';
 import { useRuns, useSession } from '../../session/session';
@@ -144,9 +137,9 @@ export const WorkspaceMenu = (): React.JSX.Element => {
           </div>
         </div>
         <MenuSeparator />
-        <MenuLabel>{t('sidebar.workspaces')}</MenuLabel>
         {/* One of several, so a radio: a screen reader says which one is this, not only the eye. */}
         <MenuRadioGroup
+          label={t('sidebar.workspaces')}
           value={workspace.id}
           onValueChange={(id) => {
             const next = memberships.find((membership) => membership.workspace.id === id);

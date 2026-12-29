@@ -13,7 +13,7 @@ import {
   MENU_GAP_PX,
   WorkMenu,
   WorkMenuChoice,
-  WorkMenuLabel,
+  WorkMenuGroup,
   type MenuOffsets,
 } from '../parts/work-menu';
 import { useNarrow } from '../../shell/narrow';
@@ -177,25 +177,26 @@ export const StatusMenu = ({
   const choices = useMemo(
     () => (
       <>
-        <WorkMenuLabel>{t('projects.work.status')}</WorkMenuLabel>
-        {statuses.map((each, at) => (
-          <WorkMenuChoice
-            key={each.id}
-            checked={each.id === checkedId}
-            // Past nine no digit: the keys are 1–9 (`statusOfKey`), as the panel's menu draws them.
-            {...(at < 9 ? { shortcut: String(at + 1) } : {})}
-            mark={
-              <span className={DOT_TEXT[hueOfTone(each.tone)]}>
-                <StatusGlyph shape={each.glyph} size="sm" />
-              </span>
-            }
-            onSelect={() => {
-              chooseNow.current(each.id);
-            }}
-          >
-            {each.name}
-          </WorkMenuChoice>
-        ))}
+        <WorkMenuGroup label={t('projects.work.status')}>
+          {statuses.map((each, at) => (
+            <WorkMenuChoice
+              key={each.id}
+              checked={each.id === checkedId}
+              // Past nine no digit: the keys are 1–9 (`statusOfKey`), as the panel's menu draws them.
+              {...(at < 9 ? { shortcut: String(at + 1) } : {})}
+              mark={
+                <span className={DOT_TEXT[hueOfTone(each.tone)]}>
+                  <StatusGlyph shape={each.glyph} size="sm" />
+                </span>
+              }
+              onSelect={() => {
+                chooseNow.current(each.id);
+              }}
+            >
+              {each.name}
+            </WorkMenuChoice>
+          ))}
+        </WorkMenuGroup>
       </>
     ),
     [checkedId, statuses, t],

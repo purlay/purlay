@@ -3,6 +3,7 @@
  * add line on a project's screen and the New item dialog on the Overview; an item made is said, with Open; a guest is offered
  * neither.
  */
+import { groupNameOf } from '../../testing/group-name';
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { OverviewRow } from '@purlay/types';
@@ -387,6 +388,9 @@ describe('New item', () => {
     await person().click(within(dialog).getByRole('button', { name: 'Project: No project' }));
     await person().click(await world.view.findByRole('menuitemradio', { name: PROJECT.name }));
     await person().click(await within(dialog).findByRole('button', { name: 'Type: Task' }));
+    expect(groupNameOf(await world.view.findByRole('menuitemradio', { name: 'Stage' }))).toBe(
+      'Type',
+    );
     await person().click(await world.view.findByRole('menuitemradio', { name: 'Stage' }));
     expect(within(dialog).getByRole('button', { name: 'Type: Stage' })).toBeDefined();
     await person().click(within(dialog).getByRole('textbox', { name: 'Title' }));

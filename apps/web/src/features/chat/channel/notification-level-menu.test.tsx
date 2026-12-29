@@ -2,6 +2,7 @@
  * The channel's notification level, from its header (D-107): for a member only, painted before the
  * server answers, put back when it refuses, and said in both languages.
  */
+import { groupNameOf } from '../../../testing/group-name';
 import { describe, expect, test } from 'bun:test';
 import type { Channel, NotificationLevel } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
@@ -30,6 +31,9 @@ describe('the notification level', () => {
     });
     await person().click(view.getByRole('button', { name: 'Notifications: mentions and replies' }));
     await expectNoAxeViolations(view.getByRole('menu'));
+    expect(groupNameOf(view.getByRole('menuitemradio', { name: /Nothing/ }))).toBe(
+      'Notify me about',
+    );
     await person().click(view.getByRole('menuitemradio', { name: /Nothing/ }));
     expect(asked).toEqual([[IDS.api, 'none']]);
     expect(view.getByRole('button', { name: 'Notifications: nothing' })).toBeDefined();

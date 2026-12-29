@@ -25,6 +25,7 @@ import {
   WorkMenuCheck,
   WorkMenuChoice,
   WorkMenuItem,
+  WorkMenuGroup,
   WorkMenuLabel,
   WorkMenuSeparator,
 } from './work-menu';
@@ -86,60 +87,63 @@ export const CardOptionsMenu = ({
         </WorkButton>
       }
     >
-      <WorkMenuLabel>{t('projects.board.density')}</WorkMenuLabel>
-      {SAVED_VIEW_DENSITIES.map((choice) => (
-        <WorkMenuChoice
-          key={choice}
-          keepOpen
-          checked={density === choice}
-          onSelect={() => {
-            if (choice !== density) onDensity(choice);
-          }}
-        >
-          {t(`projects.board.density.${choice}`)}
-        </WorkMenuChoice>
-      ))}
+      <WorkMenuGroup label={t('projects.board.density')}>
+        {SAVED_VIEW_DENSITIES.map((choice) => (
+          <WorkMenuChoice
+            key={choice}
+            keepOpen
+            checked={density === choice}
+            onSelect={() => {
+              if (choice !== density) onDensity(choice);
+            }}
+          >
+            {t(`projects.board.density.${choice}`)}
+          </WorkMenuChoice>
+        ))}
+      </WorkMenuGroup>
       <WorkMenuSeparator />
-      <WorkMenuLabel>{t('projects.board.fields')}</WorkMenuLabel>
-      {fields.map((field) => (
-        <WorkMenuCheck
-          key={field.key}
-          checked={!hidden.has(field.key)}
-          onCheckedChange={(shown) => {
-            const next = new Set(hidden);
-            if (shown) next.delete(field.key);
-            else next.add(field.key);
-            onHidden(canonicalHidden([...next]));
-          }}
-        >
-          {t(field.label)}
-        </WorkMenuCheck>
-      ))}
-      {sameHidden([...hidden], DEFAULT_HIDDEN) ? null : (
-        <WorkMenuItem
-          glyph="reset"
-          onSelect={() => {
-            onHidden(DEFAULT_HIDDEN);
-          }}
-        >
-          {t('projects.toolbar.fieldsReset')}
-        </WorkMenuItem>
-      )}
+      <WorkMenuGroup label={t('projects.board.fields')}>
+        {fields.map((field) => (
+          <WorkMenuCheck
+            key={field.key}
+            checked={!hidden.has(field.key)}
+            onCheckedChange={(shown) => {
+              const next = new Set(hidden);
+              if (shown) next.delete(field.key);
+              else next.add(field.key);
+              onHidden(canonicalHidden([...next]));
+            }}
+          >
+            {t(field.label)}
+          </WorkMenuCheck>
+        ))}
+        {sameHidden([...hidden], DEFAULT_HIDDEN) ? null : (
+          <WorkMenuItem
+            glyph="reset"
+            onSelect={() => {
+              onHidden(DEFAULT_HIDDEN);
+            }}
+          >
+            {t('projects.toolbar.fieldsReset')}
+          </WorkMenuItem>
+        )}
+      </WorkMenuGroup>
       <CardFieldsSection card={card} onCard={onCard} />
       <WorkMenuSeparator />
-      <WorkMenuLabel>{t('projects.board.accent')}</WorkMenuLabel>
-      {offeredAccents(columnsSay).map((choice) => (
-        <WorkMenuChoice
-          key={choice}
-          keepOpen
-          checked={accent === choice}
-          onSelect={() => {
-            choose({ ...options, accent: choice });
-          }}
-        >
-          {t(`projects.board.accent.${choice}`)}
-        </WorkMenuChoice>
-      ))}
+      <WorkMenuGroup label={t('projects.board.accent')}>
+        {offeredAccents(columnsSay).map((choice) => (
+          <WorkMenuChoice
+            key={choice}
+            keepOpen
+            checked={accent === choice}
+            onSelect={() => {
+              choose({ ...options, accent: choice });
+            }}
+          >
+            {t(`projects.board.accent.${choice}`)}
+          </WorkMenuChoice>
+        ))}
+      </WorkMenuGroup>
       {changed ? (
         <>
           <WorkMenuSeparator />

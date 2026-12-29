@@ -2,6 +2,7 @@
  * The Board's card options, as its toolbar offers them (Board design v1, D-394): the view's density and fields, kept with the
  * view, and the colour of a card's edge, the person's on this device; each choice keeping the menu open.
  */
+import { groupNameOf } from '../../../testing/group-name';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
@@ -89,6 +90,16 @@ describe('the card options', () => {
     ]);
     expect(view.getByText('Density, saved with the view')).toBeDefined();
     expect(view.getByText('Shown on the card')).toBeDefined();
+    expect(view.getAllByRole('menuitemradio').map(groupNameOf)).toEqual([
+      'Density, saved with the view',
+      'Density, saved with the view',
+      'Density, saved with the view',
+      'Colour cards by',
+      'Colour cards by',
+    ]);
+    expect(new Set(view.getAllByRole('menuitemcheckbox').map(groupNameOf))).toEqual(
+      new Set(['Shown on the card']),
+    );
   });
 
   test('a density chosen is the view’s; the menu stays open', async () => {

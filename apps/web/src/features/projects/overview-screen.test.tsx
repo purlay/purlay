@@ -3,6 +3,7 @@
  * saying how it is going and why in words, its date, stage, lead and open items; the health counts as filters kept in the
  * address; the rows walked by the keyboard; a project the find opened marked and focused; and the same rows at a phone's width.
  */
+import { groupNameOf } from '../../testing/group-name';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
 import type {
@@ -310,6 +311,7 @@ describe('the table', () => {
   test('Open items is a column a person can show, kept for them; Compact rows drop the second lines', async () => {
     const view = await visit();
     await person().click(view.getByRole('button', { name: 'Columns' }));
+    expect(groupNameOf(view.getByRole('menuitemcheckbox', { name: 'Open items' }))).toBe('Columns');
     await person().click(view.getByRole('menuitemcheckbox', { name: 'Open items' }));
     await person().keyboard('{Escape}');
     const [late, lateByDate, , , , empty] = rowsOf(view).map(cellsOf);

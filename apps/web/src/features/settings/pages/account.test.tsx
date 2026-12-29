@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import type { BoundFunctions, queries } from '@testing-library/react';
+import type { MySignIn, PasswordByLink } from '@purlay/types';
 import { en } from '../../../i18n/catalogue/en';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
@@ -14,6 +15,7 @@ import { expectNoAxeViolations } from '../../../testing/axe';
 import { expectFocusOn } from '../../../testing/focus';
 import { installDom } from '../../../testing/dom';
 import { aSession, aSignedInApi } from '../../../testing/fixtures';
+import { anApi } from '../../../testing/fake-api';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import { Toaster } from '../../../ui/toast';
@@ -781,6 +783,70 @@ describe('change password', () => {
     expect(card.queryAllByRole('button')).toEqual([]);
     expect(view.queryByRole('region', { name: 'Set a password' })).toBeNull();
     await expectNoAxeViolations(view.container);
+  });
+
+  describe('one an administrator’s link chose (D-503)', () => {
+    const chosen = async (byLink?: PasswordByLink): Promise<MySignIn> => ({
+      ...(await (withPassword.mySignIn?.() ?? Promise.reject(new Error('no ways in')))),
+      ...(byLink === undefined ? {} : { passwordByLink: byLink }),
+    });
+    const BY_LINK: PasswordByLink = {
+      usedAt: '2026-12-28T11:02:00.000Z',
+      madeBy: 'Ayşe Yılmaz',
+      resetByMail: true,
+    };
+
+    test('is said on its card, with the way to a reset for their own address', async () => {
+      const view = await open({
+        mySignIn: async () => await chosen(BY_LINK),
+        authMethods: async () => ({ ...(await anApi().authMethods()), passwordReset: true }),
+      });
+      const card = view.getByRole('region', { name: 'Password' });
+      expect(card.textContent).toMatch(
+        /Your password was chosen on Dec 28, 2026.* through a link from Ayşe Yılmaz\. Not you\? Reset it by email\./,
+      );
+      await expectNoAxeViolations(view.container);
+      await person().click(within(card).getByRole('link', { name: 'Reset password' }));
+      const address = await view.findByRole('textbox', { name: 'Email address' });
+      expect(address.getAttribute('value')).toBe('dogancan@example.test');
+    });
+
+    test('names nobody who is gone, and where no reset would be mailed sends them to who runs the server', async () => {
+      const view = await open({
+        mySignIn: async () => await chosen({ ...BY_LINK, madeBy: null, resetByMail: false }),
+      });
+      const card = view.getByRole('region', { name: 'Password' });
+      expect(card.textContent).toContain('through a link from a server administrator.');
+      expect(card.textContent).toContain('Not you? Tell the people who run this server.');
+      expect(within(card).queryByRole('link')).toBeNull();
+    });
+
+    test('is said no more once they have changed it, also where the other sessions could not be ended', async () => {
+      for (const outcome of [
+        (): Promise<void> => Promise.resolve(),
+        (): Promise<void> => Promise.reject(new LibraryFailure(500, 'OTHER_SESSIONS_NOT_ENDED')),
+      ]) {
+        let own = false;
+        const view = await open({
+          mySignIn: async () => await chosen(own ? undefined : BY_LINK),
+          changePassword: async () => {
+            own = true;
+            await outcome();
+          },
+        });
+        expect(view.getByText(/through a link from Ayşe Yılmaz/)).toBeDefined();
+        await fill(view, 'the-old-one-1', 'a-fine-long-passphrase-7');
+        await person().click(view.getByRole('button', { name: 'Change password' }));
+        await settle();
+        expect(view.queryByText(/through a link from/)).toBeNull();
+        view.unmount();
+      }
+    });
+
+    test('is not said of one they chose themselves, nor by an older server', async () => {
+      const view = await open({ mySignIn: async () => await chosen() });
+      expect(view.queryByText(/through a link from/)).toBeNull();
+    });
   });
 
   test('reads the policy as the password is typed, from the shared function', async () => {

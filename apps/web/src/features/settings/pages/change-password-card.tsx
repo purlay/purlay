@@ -5,10 +5,12 @@
  * ends every other session of the person — the page says so — and keeps this one. A wrong current
  * password is one sentence; a wait is told in minutes.
  */
-import { passwordProblem, type PasswordProblem } from '@purlay/types';
+import { passwordProblem, type PasswordByLink, type PasswordProblem } from '@purlay/types';
+import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
 import { isLibraryFailure } from '../../../data/errors';
+import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { waitMinutes } from '../../../lib/wait-minutes';
 import type { PlainKey } from '../../../i18n/types';
@@ -23,6 +25,7 @@ import {
 } from '../../password/password-rules';
 import { useSession } from '../../session/session';
 import { SettingsCard } from '../page';
+import { PasswordByLinkLine } from './password-by-link';
 
 type Said =
   | { readonly field: 'current' | 'next' | 'form'; readonly key: PlainKey }
@@ -57,9 +60,17 @@ const refusalOf = (caught: unknown): Said => {
   return { field: 'form', key: 'settings.account.password.failed' };
 };
 
-export const ChangePasswordCard = ({ email }: { readonly email: string }): React.JSX.Element => {
+export const ChangePasswordCard = ({
+  email,
+  byLink,
+}: {
+  readonly email: string;
+  /** The administrator's link that chose the password, while it is the account's. */
+  readonly byLink?: PasswordByLink | undefined;
+}): React.JSX.Element => {
   const { t } = useI18n();
   const api = useApi();
+  const client = useQueryClient();
   const { user } = useSession();
   const formId = useId();
   const [current, setCurrent] = useState('');
@@ -74,6 +85,13 @@ export const ChangePasswordCard = ({ email }: { readonly email: string }): React
   const words = (about: Said['field']): { error: string } | Record<string, never> =>
     said?.field === about ? { error: sentence(said) } : {};
 
+  // The password is their own now, and no link's: what the card says of the one before goes.
+  const changed = (): void => {
+    setCurrent('');
+    setNext('');
+    void client.invalidateQueries({ queryKey: keys.mySignIn });
+  };
+
   const submit = async (): Promise<void> => {
     setDone(false);
     if (problem !== undefined) {
@@ -84,15 +102,11 @@ export const ChangePasswordCard = ({ email }: { readonly email: string }): React
     setSaid(null);
     try {
       await api.changePassword({ currentPassword: current, newPassword: next });
-      setCurrent('');
-      setNext('');
+      changed();
       setDone(true);
     } catch (caught) {
       // The password did change, whatever the other sessions' fate: the fields are not kept.
-      if (isLibraryFailure(caught) && caught.code === 'OTHER_SESSIONS_NOT_ENDED') {
-        setCurrent('');
-        setNext('');
-      }
+      if (isLibraryFailure(caught) && caught.code === 'OTHER_SESSIONS_NOT_ENDED') changed();
       setSaid(refusalOf(caught));
     } finally {
       setBusy(false);
@@ -117,6 +131,7 @@ export const ChangePasswordCard = ({ email }: { readonly email: string }): React
         </>
       }
     >
+      {byLink !== undefined && <PasswordByLinkLine use={byLink} />}
       <form
         id={formId}
         aria-label={t('settings.account.password.title')}

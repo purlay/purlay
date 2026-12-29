@@ -15,6 +15,7 @@ import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { Button } from '../../ui/button';
 import { LogoMark } from '../../ui/notice';
+import { PasswordLinkNotice } from './password-link-notice';
 import { ScheduledDeletions } from './scheduled-deletions';
 import { useSession } from '../session/session';
 import { frontDoorTarget, waitingInThisTab } from './front-door';
@@ -40,6 +41,7 @@ export const Home = (): React.JSX.Element | null => {
     <StandaloneScreen placement="top">
       <div className="flex w-full max-w-dialog flex-col gap-6 rounded-overlay border-hairline border-border-subtle bg-surface-100 p-8 shadow-card">
         <LogoMark />
+        <PasswordLinkNotice />
         {/* An owner whose last workspace is being deleted can still keep it from here (D-242). */}
         {isServerAdmin && (
           <Button

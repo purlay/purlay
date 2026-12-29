@@ -1871,6 +1871,18 @@ export const en = {
   'deleteWorkspace.mismatch': 'That is not the workspace’s name.',
   'deleteWorkspace.submit': 'Delete workspace',
   'deleteWorkspace.failed': 'The workspace was not deleted.',
+  'passwordLink.notice.region': 'Password chosen through a link',
+  'passwordLink.notice.body':
+    'Your password was chosen on {when} through a link from {name}, a server administrator.',
+  'passwordLink.bodyUnnamed':
+    'Your password was chosen on {when} through a link from a server administrator.',
+  'passwordLink.notYou': 'Not you? Reset it by email.',
+  'passwordLink.notYouNoMail': 'Not you? Tell the people who run this server.',
+  'passwordLink.notice.earlier': 'Links were also used on:',
+  'passwordLink.notice.earlierUse': '{when}, from {name}',
+  'passwordLink.reset': 'Reset password',
+  'passwordLink.notice.dismiss': 'Got it',
+  'passwordLink.notice.failed': 'The notice was not dismissed.',
   'scheduledDeletion.region': 'Workspaces being deleted',
   'scheduledDeletion.notice': '{workspace} is being deleted: its content is erased after {when}.',
   'scheduledDeletion.keep': 'Keep {workspace}',
@@ -4844,6 +4856,8 @@ export const en = {
   'settings.account.remove.lastWayIn':
     'Nothing else signs in to your account any more, so {provider} was not removed.',
   'settings.account.remove.failed': '{provider} was not removed.',
+  'settings.account.password.byLink':
+    'Your password was chosen on {when} through a link from {name}.',
   'settings.account.password.title': 'Password',
   'settings.account.password.description':
     'Change the password you sign in with. Your other sessions are signed out.',
@@ -5814,7 +5828,7 @@ export const en = {
   'admin.audit.action.server.account_restored': 'Account suspension lifted',
   'admin.audit.action.account.password_set': 'First password set by the person',
   'admin.audit.action.account.password_set_by_link':
-    'Password chosen by the person through an administrator’s link',
+    'Password chosen through an administrator’s link',
   'admin.audit.action.account.identity_linked': 'Another way to sign in linked by the person',
   'admin.audit.action.account.identity_removed': 'A way to sign in removed by the person',
   'admin.audit.action.account.export_requested': 'Personal data export requested',

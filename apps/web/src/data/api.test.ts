@@ -1494,6 +1494,14 @@ describe('the endpoints', () => {
       body: { password: 'new' },
     });
 
+    const read = harness(null);
+    await read.api.dismissPasswordLinkNotice('2026-12-28T11:02:00.000Z');
+    expect(read.calls[0]).toEqual({
+      method: 'POST',
+      url: '/api/me/password-link/seen',
+      body: { usedAt: '2026-12-28T11:02:00.000Z' },
+    });
+
     const removed = harness(null);
     await removed.api.removeMyIdentity({ provider: 'google', password: 'pw', code: '123456' });
     expect(removed.calls[0]).toEqual({

@@ -52,7 +52,14 @@ const writeFields = async <Answer>(
   workspaceId: string,
   projectId: string,
   write: (transaction: ProjectsTx, context: WorkspaceContext) => Promise<Answer>,
-  changed: (answer: Answer) => boolean = () => true,
+  {
+    changed = (): boolean => true,
+    what = 'fields',
+  }: {
+    readonly changed?: (answer: Answer) => boolean;
+    /** `values` for a write that changes items' values too: a delete takes them with it, by the database's keys. */
+    readonly what?: 'fields' | 'values';
+  } = {},
 ): Promise<Answer> => {
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
@@ -70,7 +77,7 @@ const writeFields = async <Answer>(
     },
   );
   await publishAfterCommit(log, [
-    projectChangedPublications(bus, clock, told, context.workspaceId, projectId),
+    projectChangedPublications(bus, clock, told, context.workspaceId, projectId, what),
   ]);
   return answer;
 };
@@ -102,7 +109,7 @@ export const postField = async (
         input,
       );
     },
-    madeNow,
+    { changed: madeNow },
   );
 
 /** `PATCH …/fields/:fieldId` — the field as it is now. */
@@ -135,7 +142,7 @@ export const removeField = async (
   projectId: string,
   fieldId: string,
 ): Promise<void> => {
-  await writeFields(dependencies, request, workspaceId, projectId, async (transaction, context) => {
+  const write = async (transaction: ProjectsTx, context: WorkspaceContext): Promise<void> => {
     await deleteField(
       transaction,
       dependencies.clock,
@@ -144,7 +151,8 @@ export const removeField = async (
       projectId,
       fieldId,
     );
-  });
+  };
+  await writeFields(dependencies, request, workspaceId, projectId, write, { what: 'values' });
 };
 
 /** `PUT …/fields/order` — every field in its new order; the fields as they now stand. */
@@ -186,7 +194,7 @@ export const postFieldOption = async (
         input,
       );
     },
-    madeNow,
+    { changed: madeNow },
   );
 
 /** `PATCH …/fields/:fieldId/options/:optionId` — the option as it is now. */
@@ -222,7 +230,7 @@ export const removeFieldOption = async (
   fieldId: string,
   optionId: string,
 ): Promise<void> => {
-  await writeFields(dependencies, request, workspaceId, projectId, async (transaction, context) => {
+  const write = async (transaction: ProjectsTx, context: WorkspaceContext): Promise<void> => {
     await deleteOption(
       transaction,
       dependencies.clock,
@@ -232,7 +240,8 @@ export const removeFieldOption = async (
       fieldId,
       optionId,
     );
-  });
+  };
+  await writeFields(dependencies, request, workspaceId, projectId, write, { what: 'values' });
 };
 
 /** `PUT …/fields/:fieldId/options/order` — every option in its new order; the field as it now stands. */

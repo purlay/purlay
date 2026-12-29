@@ -6,29 +6,37 @@ option that was gone (#2503).
 
 **What changed.**
 
-- **One frame,** `PROJECT_CHANGED { workspaceId, projectId }`, after each committed write of a project's fields and options. It
-  carries neither what changed nor why, so it serves a later change of a project's items as it is.
+- **One frame,** `PROJECT_CHANGED { workspaceId, projectId, what }`, after each committed write of a project's fields and
+  options. `what` is the server's word on how much moved: `values` where the write changed items' values (a field or an
+  option deleted; nothing else does), `fields` otherwise. It carries no content.
 - **Who is told:** every member of the workspace who reaches projects, and a guest whose access is live and names projects, each on
   their own `user:` topic, the writer included (their other tabs). Read in the write's transaction. A project has no narrower
   audience than that, so the frame tells nobody of a project they may not see. Each socket is asked again as the frame is written,
   by the gate every frame of a workspace passes (its sign-in policy, a company sign-in's one workspace, a guest's modules: for
   this frame projects, not chat).
 - **Nothing for nothing:** a write that is refused, and a make sent again with the same id, tell nobody.
-- **A client reads again** the project's items and the project, where it holds them, and nothing else; and every project it holds
-  each time its socket opens, as a frame told while it was down is lost. Nothing is patched from the frame.
+- **A client reads only what moved.** On `fields`, the definitions alone (`GET …/projects/:projectId/fields`, the
+  snapshot's own projection and gate) and puts them into the snapshot it holds, each value found by its field's and option's
+  id; on `values`, the items. A read of the items on its way is followed by another instead, a later answer is never put
+  under an earlier one, and definitions that cannot be had alone are read with the items. The project itself is read again
+  either way, and every project held, items and all, each time the socket opens, as a frame told while it was down is lost.
+- **Spread.** The read begins after a random wait of up to two seconds, one wait a project, so those told at once do not ask
+  at once; a tab out of sight reads when it is seen.
 - **Not under the person's own save.** A read begun before a save is answered would put the old words back over it, and a save
-  cancels the read on its way. So the items are not read while one is under way, and are read once when the last one ends.
+  cancels the read on its way. So nothing of the items is read or put while one is under way, and it is read once when the
+  last one ends.
 - **The core carries the event,** as it carries `INBOX_UPDATED` for a module. A module a workspace is granted declares no event of
   its own, since the socket closes per process and not per workspace (D-289); this one is sent only by a write that has just passed
   the grant, and holds nothing open for a withdrawal to close.
 
 **Rejected.**
 
-- **The changed field in the frame.** A client would patch what it holds, and two frames out of order would leave it wrong; values
-  are keyed by a field's and an option's place, so every delete and reorder reads again anyway.
+- **The changed field in the frame.** A client would patch what it holds from it, and two frames out of order would leave it
+  wrong.
+- **Reading the items on every frame.** Every reader of a large project asked for all of it at once for a renamed field.
 - **A topic for each project** that open screens subscribe to. It tells fewer sockets, and asks for a subscription, its refusal and
   its closing as access changes. Field writes are rare.
 - **Making projects a module that is always granted,** to list the event in its manifest.
-- **Gathering frames,** one a project a burst. Field writes come one at a time; it is for when items are told (#2385).
-
+- **Gathering frames on the server,** one a project a burst. Field writes come one at a time, and each client already takes
+  those told within its wait as one; it is for when items are told (#2385).
 **Cost of reversing.** Nothing is stored. An older client ignores an event it does not know (D-82).

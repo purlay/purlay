@@ -383,11 +383,19 @@ export const InboxUpdatedFrame = Type.Object({
 /**
  * A project changed (D-514): a field or an option of it was made, changed, ordered or deleted. Told to everyone of the
  * workspace who reaches projects, on their own `user:` topic only, after the commit, with neither what changed nor why in
- * it: a client reads the project again, where it holds it.
+ * it, beyond whether items' values changed: `fields` says the fields' definitions alone moved and no item's value did,
+ * `values` that values went with them (a field or an option deleted). A client reads that much of the project again.
  */
 export const ProjectChangedFrame = Type.Object({
   event: Type.Literal('PROJECT_CHANGED'),
-  data: Type.Object({ workspaceId: Uuid, projectId: Uuid }, { additionalProperties: false }),
+  data: Type.Object(
+    {
+      workspaceId: Uuid,
+      projectId: Uuid,
+      what: Type.Union([Type.Literal('fields'), Type.Literal('values')]),
+    },
+    { additionalProperties: false },
+  ),
   ...envelope,
 });
 

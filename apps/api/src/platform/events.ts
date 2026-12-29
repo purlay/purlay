@@ -459,12 +459,13 @@ export const projectChangedPublications = (
   userIds: readonly string[],
   workspaceId: string,
   projectId: string,
+  what: 'fields' | 'values',
 ): Publish[] =>
   userIds.map((userId) =>
     publication('PROJECT_CHANGED', () =>
       bus.publish(userTopic(userId), {
         event: 'PROJECT_CHANGED',
-        data: { workspaceId, projectId },
+        data: { workspaceId, projectId, what },
         ts: clock.now().getTime(),
       }),
     ),

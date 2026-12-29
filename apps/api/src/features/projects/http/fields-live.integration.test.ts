@@ -313,14 +313,14 @@ const toldSince = async (
 };
 
 /** One frame to each who reaches projects, naming the workspace and the project and nothing else. */
-const oneEach = (world: World): unknown =>
+const oneEach = (world: World, what: 'fields' | 'values' = 'fields'): unknown =>
   Object.fromEntries(
     TOLD.map((kind) => [
       kind,
       [
         {
           event: 'PROJECT_CHANGED',
-          data: { workspaceId: world.workspace, projectId: world.project },
+          data: { workspaceId: world.workspace, projectId: world.project, what },
         },
       ],
     ]),
@@ -370,7 +370,8 @@ describe('integration: a change of a project’s fields reaches who sees the pro
         expect({ method, path, told: await toldSince(ears) }).toEqual({
           method,
           path,
-          told: oneEach(world) as never,
+          // A delete takes items' values with it: the one kind that says so.
+          told: oneEach(world, method === 'DELETE' ? 'values' : 'fields') as never,
         });
       }
     } finally {
@@ -482,7 +483,10 @@ describe('integration: a change of a project’s fields reaches who sees the pro
       );
       expect(field.status).toBe(201);
       expect((await ear.heard()).map(({ event, data }) => ({ event, data }))).toEqual([
-        { event: 'PROJECT_CHANGED', data: { workspaceId: own, projectId: project } },
+        {
+          event: 'PROJECT_CHANGED',
+          data: { workspaceId: own, projectId: project, what: 'fields' },
+        },
       ]);
     } finally {
       ear.close();

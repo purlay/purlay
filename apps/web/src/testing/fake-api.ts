@@ -191,6 +191,7 @@ export const anApi = (overrides: Partial<Api> = {}): Api => ({
   projectOverview: unexpected('projectOverview'),
   projects: unexpected('projects'),
   projectSnapshot: unexpected('projectSnapshot'),
+  projectFields: unexpected('projectFields'),
   projectViews: unexpected('projectViews'),
   createSavedView: unexpected('createSavedView'),
   createLabel: unexpected('createLabel'),

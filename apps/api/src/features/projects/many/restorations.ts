@@ -15,7 +15,7 @@ import { itemNotFound, type ItemRow } from '../item-row';
 import type { HeldProjects } from '../lock-order';
 import { projectFull, workspaceFull } from '../place';
 import { mayRestore, restoreForbidden } from '../trash';
-import { wipLimitReached } from '../wip-limit';
+import { wipLimitReached, type HardLimits } from '../wip-limit';
 import { projectArchived } from '../write-rule';
 import type { HeldItem, PlacedItem } from './world';
 
@@ -54,7 +54,7 @@ export interface RestoreFacts {
   /** How many items in use each project holds. */
   readonly projectItems: ReadonlyMap<string, number>;
   /** Each status with a hard limit that a card comes back to. */
-  readonly limited: ReadonlyMap<string, { readonly limit: number; readonly count: number }>;
+  readonly limited: HardLimits;
   /** The types whose items hold others: such an item is no card. */
   readonly containers: ReadonlySet<string>;
   /** The ideas that the items which come back are the work of. */

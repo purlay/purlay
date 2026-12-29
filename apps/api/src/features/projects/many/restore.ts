@@ -27,6 +27,7 @@ import { RankRoomNeeded } from '../rank';
 import type { ProjectsTx } from '../schema';
 import { dropClosingLinksOf } from '../trash-links';
 import { holdIdeasOf } from '../trash-restore';
+import { holdHardLimits } from '../wip-limit';
 import { known } from './branches';
 import {
   planRestores,
@@ -102,41 +103,6 @@ const itemsIn = async (
   );
 };
 
-/** Those of these statuses with a hard limit, held by id, and the cards each holds: counted after, as `requireStatusRoom` does. */
-const holdLimited = async (
-  transaction: ProjectsTx,
-  statusIds: readonly string[],
-): Promise<RestoreFacts['limited']> => {
-  if (statusIds.length === 0) return new Map();
-  const statuses = await transaction
-    .selectFrom('project_statuses')
-    .select(['id', 'wip_limit'])
-    .where('id', 'in', statusIds)
-    .where('wip_mode', '=', 'hard')
-    .where('wip_limit', 'is not', null)
-    .orderBy('id')
-    .forNoKeyUpdate()
-    .$narrowType<{ wip_limit: number }>()
-    .execute();
-  if (statuses.length === 0) return new Map();
-  const counted = await transaction
-    .selectFrom(liveItems())
-    .innerJoin('project_types', 'project_types.id', 'work_items.type_id')
-    .select((builder) => ['work_items.status_id', builder.fn.countAll<string>().as('count')])
-    .where(
-      'work_items.status_id',
-      'in',
-      statuses.map(({ id }) => id),
-    )
-    .where('project_types.contains', '=', false)
-    .groupBy('work_items.status_id')
-    .execute();
-  const cards = new Map(counted.map((row) => [row.status_id, Number(row.count)]));
-  return new Map(
-    statuses.map(({ id, wip_limit: limit }) => [id, { limit, count: cards.get(id) ?? 0 }]),
-  );
-};
-
 /** The ideas these deletions' items are the work of, and the converts of those ideas whose work is in use. */
 const ideasOf = async (
   transaction: ProjectsTx,
@@ -198,7 +164,7 @@ const holdRestores = async (
     known(deletions.map(({ item }) => item.deleted_from_parent_id)),
   );
   const rows = deletions.flatMap((deletion) => deletion.rows);
-  const limited = await holdLimited(transaction, known(rows.map((row) => row.status_id)));
+  const limited = await holdHardLimits(transaction, known(rows.map((row) => row.status_id)));
   return {
     context,
     permissions,

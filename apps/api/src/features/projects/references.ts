@@ -55,10 +55,69 @@ export const descriptionReferences = (body: string, format: string): readonly st
 /** The items a comment refers to. */
 export const commentReferences = (body: string): readonly string[] => itemReferencesInPlain(body);
 
+/** The items of the workspace some texts refer to: those held for key share, and those there but held by another writer. */
+export interface Referable {
+  readonly held: ReadonlySet<string>;
+  readonly busy: ReadonlySet<string>;
+}
+
 /**
- * Refuses a text that refers to too many items, or to one new to it that is not an item of the workspace. `kept` are the items
- * the text referred to before this write.
+ * Holds what the texts refer to for key share so an item cannot be deleted between this read and the row that names it, without
+ * waiting: the writer may already hold its own item, and a delete, a move or any change of an item holds it for update (deepest
+ * first for a branch), so waiting here on one of them could be a circle (`lock-order.ts`). A text with too many is refused by
+ * `requireReferableAmong`, and nothing of it is held.
  */
+export const holdReferable = async (
+  transaction: ProjectsTx,
+  workspaceId: string,
+  texts: readonly (readonly string[])[],
+): Promise<Referable> => {
+  const wanted = [
+    ...new Set(texts.filter((ids) => ids.length <= ITEM_REFERENCES_PER_TEXT_MAX).flat()),
+  ];
+  if (wanted.length === 0) return { held: new Set(), busy: new Set() };
+  const held = await transaction
+    .selectFrom(liveItems())
+    .select('id')
+    .where('workspace_id', '=', workspaceId)
+    .where('id', 'in', wanted)
+    .forKeyShare()
+    .skipLocked()
+    .execute();
+  if (held.length === wanted.length) return { held: new Set(wanted), busy: new Set() };
+  const there = await transaction
+    .selectFrom(liveItems())
+    .select('id')
+    .where('workspace_id', '=', workspaceId)
+    .where('id', 'in', wanted)
+    .execute();
+  return { held: new Set(held.map(({ id }) => id)), busy: new Set(there.map(({ id }) => id)) };
+};
+
+/**
+ * Refuses a text that refers to too many items, or to one new to it that is not an item of the workspace; one another writer holds
+ * is busy, and the writer is told so and sends again. `kept` are those not asked again: what the text referred to before this
+ * write, or what is made in it before the text's own item.
+ */
+export const requireReferableAmong = (
+  { held, busy }: Referable,
+  ids: readonly string[],
+  kept: { readonly has: (id: string) => boolean } = new Set(),
+  field = 'body',
+): void => {
+  if (ids.length > ITEM_REFERENCES_PER_TEXT_MAX)
+    throw invalid(field, `Refer to at most ${String(ITEM_REFERENCES_PER_TEXT_MAX)} items.`);
+  const fresh = ids.filter((id) => !kept.has(id) && !held.has(id));
+  if (fresh.length === 0) return;
+  if (fresh.some((id) => !busy.has(id)))
+    throw invalid(field, 'Refer only to items of this workspace that are still there.');
+  throw new AppError({
+    code: 'REFERENCED_ITEM_BUSY',
+    message: 'An item this refers to is being changed right now: send it again.',
+  });
+};
+
+/** Holds what one text newly refers to, and refuses it by `requireReferableAmong`. */
 export const requireReferable = async (
   transaction: ProjectsTx,
   workspaceId: string,
@@ -66,35 +125,31 @@ export const requireReferable = async (
   kept: ReadonlySet<string> = new Set(),
   field = 'body',
 ): Promise<void> => {
-  if (ids.length > ITEM_REFERENCES_PER_TEXT_MAX)
-    throw invalid(field, `Refer to at most ${String(ITEM_REFERENCES_PER_TEXT_MAX)} items.`);
-  const fresh = ids.filter((id) => !kept.has(id));
-  if (fresh.length === 0) return;
-  // Held for key share so an item cannot be deleted between this read and the row that names it, without waiting: the writer
-  // already holds its own item, and a delete, a move or any change of an item holds it for update (deepest first for a branch),
-  // so waiting here on one of them could be a circle (`lock-order.ts`). An item held that way is busy; the writer is told so
-  // and sends again.
-  const held = await transaction
-    .selectFrom(liveItems())
-    .select('id')
-    .where('workspace_id', '=', workspaceId)
-    .where('id', 'in', fresh)
-    .forKeyShare()
-    .skipLocked()
-    .execute();
-  if (held.length === fresh.length) return;
-  const there = await transaction
-    .selectFrom(liveItems())
-    .select('id')
-    .where('workspace_id', '=', workspaceId)
-    .where('id', 'in', fresh)
-    .execute();
-  if (there.length !== fresh.length)
-    throw invalid(field, 'Refer only to items of this workspace that are still there.');
-  throw new AppError({
-    code: 'REFERENCED_ITEM_BUSY',
-    message: 'An item this refers to is being changed right now: send it again.',
-  });
+  const referable =
+    ids.length > ITEM_REFERENCES_PER_TEXT_MAX
+      ? { held: new Set<string>(), busy: new Set<string>() }
+      : await holdReferable(transaction, workspaceId, [ids.filter((id) => !kept.has(id))]);
+  requireReferableAmong(referable, ids, kept, field);
+};
+
+/** Writes what the descriptions of new items refer to, each item held or made by the caller: one statement for all. */
+export const addReferences = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  items: readonly { readonly id: string; readonly references: readonly string[] }[],
+  at: Date,
+): Promise<void> => {
+  const rows = items.flatMap(({ id, references }) =>
+    references.map((target) => ({
+      workspace_id: context.workspaceId,
+      target_id: target,
+      source_item_id: id,
+      source_comment_id: null,
+      referenced_by: context.userId,
+      referenced_at: at,
+    })),
+  );
+  if (rows.length > 0) await transaction.insertInto('work_item_references').values(rows).execute();
 };
 
 /** Makes the source's rows the items `ids` names, but itself: those it no longer names go, new ones are added as `by`'s at `at`. */

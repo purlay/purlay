@@ -22,7 +22,6 @@ import {
   IDEA_SEVERITY_PRIORITY,
   WORK_ITEM_BODY_MAX,
   ideaKey,
-  messageId as newId,
   type ConvertIdeaRequest,
   type ConvertedIdea,
   type CreateWorkItemRequest,
@@ -39,7 +38,7 @@ import { languageOf } from '../language';
 import { liveItems } from '../live-items';
 import { lockWorkspace } from '../lock-order';
 import type { ProjectsTx } from '../schema';
-import { createWorkItems, type ItemToMake } from '../work-items';
+import { createWorkItems, idInMake, type ItemToMake } from '../make-items';
 import { ideaById } from './idea-read';
 import {
   alreadyConverted,
@@ -304,8 +303,9 @@ const itemsToMake = async (
     ...(input.statusId === undefined ? {} : { statusId: input.statusId }),
   };
   const severity = idea.severity as IdeaSeverity | null;
+  const now = clock.now();
   const own: ItemToMake = {
-    id: newId(clock.now()),
+    id: idInMake(now, 0),
     input: {
       ...place,
       title: held.title,
@@ -322,8 +322,8 @@ const itemsToMake = async (
   if (input.shape === 'single') return [own];
   return [
     own,
-    ...input.children.map((child): ItemToMake => ({
-      id: newId(clock.now()),
+    ...input.children.map((child, at): ItemToMake => ({
+      id: idInMake(now, at + 1),
       input: { ...place, title: child.title, parentId: own.id },
     })),
   ];
@@ -360,7 +360,7 @@ export const convertIdea = async (
   await transaction
     .insertInto('idea_work_items')
     .values(
-      made.map(({ item }) => ({
+      made.items.map((item) => ({
         workspace_id: context.workspaceId,
         idea_id: held.id,
         work_item_id: item.id,
@@ -380,21 +380,20 @@ export const convertIdea = async (
       actor_id: context.userId,
       from_value: 'do',
       to_value: input.shape,
-      work_item_id: made[0].item.id,
+      work_item_id: made.items[0].id,
     })
     // The id held by another workspace's line: refused below, and the transaction, the make with it, rolled back.
     .onConflict((conflict) => conflict.column('id').doNothing())
     .returning('id')
     .executeTakeFirst();
   if (line === undefined) throw ideaIdReused();
-  const [first, ...rest] = made;
   return {
     converted: {
       idea: await ideaById(transaction, context, held.id),
       eventId: input.id,
-      items: [first.item, ...rest.map(({ item }) => item)],
+      items: [...made.items],
     },
     made: true,
-    told: made.flatMap(({ told }) => told),
+    told: made.told,
   };
 };

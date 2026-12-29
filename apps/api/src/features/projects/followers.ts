@@ -77,6 +77,26 @@ export const followAutomatically = async (
     .execute();
 };
 
+/** Makes each new item followed by who made it and whoever it is given to: nobody follows it yet, so there is room for both. */
+export const followAsMade = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  items: readonly { readonly id: string; readonly assignee_id: string | null }[],
+): Promise<void> => {
+  await transaction
+    .insertInto('work_item_followers')
+    .values(
+      items.flatMap(({ id, assignee_id: assigneeId }) =>
+        [...new Set([context.userId, assigneeId ?? context.userId])].map((userId) => ({
+          workspace_id: context.workspaceId,
+          item_id: id,
+          user_id: userId,
+        })),
+      ),
+    )
+    .execute();
+};
+
 /** An item and somebody the product makes follow it. */
 interface Following {
   readonly itemId: string;

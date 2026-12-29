@@ -21,7 +21,7 @@
  *   the assignment or not at all, and the caller announces what was written once it has committed.
  * - **Only its creator, or an owner or admin, deletes it**, which puts it and the items under it in the trash (`trash.ts`, D-508).
  *
- * What a write did to its projects is recorded by `item-changes.ts`. Where an item goes and whether there is room for it is
+ * Items are made by `make-items.ts`, one or several. What a write did to its projects is recorded by `item-changes.ts`. Where an item goes and whether there is room for it is
  * `place.ts`, who may be given it `assignable.ts`, what it says of itself `item-trail.ts`, the gates it passes `gate.ts`, the
  * lists that read it `list.ts`, and its row `item-row.ts`.
  */
@@ -48,8 +48,9 @@ import type { NotificationSink, WrittenNotice } from '../../platform/ports/notif
 import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import { requireAssignable, requirePeople } from './assignable';
+import { requirePeople } from './assignable';
 import { dayOf } from './dates';
+import { requireStartNotAfterDue } from './dates-in-order';
 import { PROJECTS_CLOSE_ANY_STAGE, passContainerGate } from './gate';
 import {
   ITEM_COLUMNS,
@@ -85,15 +86,15 @@ import {
 } from './item-fields';
 import { holdProjects, lockItems, lockWorkspace } from './lock-order';
 import { liveItems } from './live-items';
-import { moveBranchBelow, nextItemNumber, placeAfter, placeOfNew, requireRoom } from './place';
-import { rankFor, rankLast, requireStill, targetSet, whereaboutsOf, type SiblingSet } from './rank';
+import { createWorkItems } from './make-items';
+import { moveBranchBelow, nextItemNumber, placeAfter } from './place';
+import { rankFor, requireStill, targetSet, whereaboutsOf, type SiblingSet } from './rank';
 import { followAutomatically, followersToTell } from './followers';
 import type { ProjectWatch } from './events';
 import { recordItemChange, watchesOf } from './item-changes';
 import {
   assignedEntry,
   assignedNotice,
-  audit,
   movedEntry,
   priorityEntry,
   stateNotice,
@@ -137,117 +138,6 @@ const tellAssignee = async (
 /** A title's edges are trimmed; the contract has already refused one with nothing visible in it (the `name` format). */
 const titleOf = (title: string): string => title.trim();
 
-/** One item of a make: what it is sent, and the id it is made under. */
-export interface ItemToMake {
-  readonly id: string;
-  readonly input: CreateWorkItemRequest;
-}
-
-/**
- * Makes items in one project (or in none), in the order given, so a later one may name an earlier one as its parent: what a make
- * of one item does, with the lock order held across them (`lock-order.ts`). The workspace's row is locked first (level 0), every
- * assignee is checked (level 1), the workspace's room for all of them is counted once under its row, each item is then placed,
- * numbered, ranked and written as a make of one is, and the project's log is written once, last of all (level 5), with the
- * first item as its cause: written after each item, it would be taken before the next item's status row.
- */
-export const createWorkItems = async (
-  transaction: ProjectsTx,
-  clock: Clock,
-  context: WorkspaceContext,
-  permissions: PermissionTable,
-  items: readonly [ItemToMake, ...ItemToMake[]],
-  inbox: NotificationSink,
-): Promise<readonly [WorkItemWrite, ...WorkItemWrite[]]> => {
-  requireWriter(context);
-  await lockWorkspace(transaction, context);
-  for (const { input } of items) {
-    requireStartNotAfterDue(input.startsOn ?? null, input.dueOn ?? null, true);
-    const assigneeId = input.assigneeId ?? null;
-    if (assigneeId !== null) await requireAssignable(transaction, context, assigneeId);
-  }
-  await requireRoom(transaction, context, items.length);
-  let watches: readonly ProjectWatch[] | undefined;
-  const made: { readonly row: ItemRow; readonly told: readonly WrittenNotice[] }[] = [];
-  for (const { id, input } of items) {
-    // The items its description refers to, each of this workspace (D-391).
-    const references = descriptionReferences(input.body ?? '', input.bodyFormat ?? 'plain');
-    await requireReferable(transaction, context.workspaceId, references);
-    const place = await placeOfNew(transaction, context, permissions, input);
-    if (made.length > 0 && place.project_id !== made[0]?.row.project_id)
-      throw new Error('the items of one make are of one project');
-    const number =
-      place.project_id === null ? null : await nextItemNumber(transaction, place.project_id);
-    // The project's health before the make's first write, which its log is judged against.
-    watches ??= await watchesOf(transaction, clock, context, [place.project_id]);
-    const now = clock.now();
-    // Last among its siblings (design §6.28).
-    const rank =
-      place.project_id === null
-        ? null
-        : await rankLast(
-            transaction,
-            { projectId: place.project_id, parentId: place.parent_id },
-            id,
-          );
-    // Last before the write: the status's row, when its hard limit is to be counted (`lock-order.ts`).
-    await requireWipRoom(transaction, null, place);
-    const row = await transaction
-      .insertInto('work_items')
-      .values({
-        id,
-        workspace_id: context.workspaceId,
-        number,
-        rank,
-        title: titleOf(input.title),
-        body: input.body ?? '',
-        body_format: input.bodyFormat ?? 'plain',
-        priority: input.priority ?? 'none',
-        assignee_id: input.assigneeId ?? null,
-        created_by: context.userId,
-        created_at: now,
-        updated_at: now,
-        updated_by: context.userId,
-        ...placeColumns(place),
-        // Made done, it was finished as it was made.
-        completed_at: place.state === 'done' ? now : null,
-        starts_on: input.startsOn ?? null,
-        due_on: input.dueOn ?? null,
-      })
-      .returning(ITEM_COLUMNS)
-      .executeTakeFirstOrThrow();
-    await replaceReferences(
-      transaction,
-      { workspaceId: context.workspaceId, itemId: row.id, commentId: null },
-      references,
-      context.userId,
-      now,
-    );
-    await recordAudit(transaction, clock, audit(context, 'work_item.created', row.id));
-    // Its maker and its assignee follow it (design §6.16), in the lock order: the new row is this transaction's own.
-    await followAutomatically(
-      transaction,
-      context,
-      row.id,
-      row.assignee_id === null ? [context.userId] : [context.userId, row.assignee_id],
-    );
-    made.push({ row, told: await tellAssignee(transaction, inbox, context, row) });
-  }
-  const [first, ...rest] = made;
-  if (first === undefined) throw new Error('a make makes at least one item');
-  // Last, after every row the make holds (`events.ts`).
-  await recordItemChange(transaction, clock, context, watches ?? [], {
-    id: first.row.id,
-    typeId: first.row.type_id,
-    before: null,
-    after: first.row,
-  });
-  const written = ({ row, told }: (typeof made)[number]): WorkItemWrite => ({
-    item: toWorkItem(row),
-    told,
-  });
-  return [written(first), ...rest.map(written)];
-};
-
 export const createWorkItem = async (
   transaction: ProjectsTx,
   clock: Clock,
@@ -256,7 +146,7 @@ export const createWorkItem = async (
   input: CreateWorkItemRequest,
   inbox: NotificationSink,
 ): Promise<WorkItemWrite> => {
-  const [made] = await createWorkItems(
+  const { items, told } = await createWorkItems(
     transaction,
     clock,
     context,
@@ -264,7 +154,7 @@ export const createWorkItem = async (
     [{ id: newId(clock.now()), input }],
     inbox,
   );
-  return made;
+  return { item: items[0], told };
 };
 
 const statusNameOf = async (
@@ -313,20 +203,6 @@ interface Changes {
   readonly starts_on?: string | null;
   readonly estimate_minutes?: number | null;
 }
-
-/**
- * A start after the due day is refused here by the field the change gave, rather than by the table's check as a 500: the start
- * when it gave one, else the due day.
- */
-export const requireStartNotAfterDue = (
-  startsOn: string | null,
-  dueOn: string | null,
-  startGiven: boolean,
-): void => {
-  if (startsOn === null || dueOn === null || startsOn <= dueOn) return;
-  if (startGiven) throw invalid('startsOn', 'The start is on or before the due date.');
-  throw invalid('dueOn', 'The due date is on or after the start.');
-};
 
 const requireDatesInOrder = (before: ItemRow, changes: Changes): void => {
   requireStartNotAfterDue(

@@ -28,7 +28,7 @@ import {
   type Shape,
 } from '../place';
 import { AFTER_REFUSALS, type SiblingSet } from '../rank';
-import { requireStartNotAfterDue } from '../work-items';
+import { requireStartNotAfterDue } from '../dates-in-order';
 import { wipLimitReached } from '../wip-limit';
 import { projectArchived } from '../write-rule';
 import type { Orders } from './orders';

@@ -7,20 +7,13 @@ import {
   WORK_ITEMS_PER_PROJECT_MAX,
   WORK_ITEMS_PER_WORKSPACE_MAX,
   WORK_ITEM_DEPTH_MAX,
-  type CreateWorkItemRequest,
   type UpdateWorkItemRequest,
   type WorkItemState,
 } from '@purlay/types';
 import { AppError } from '../../platform/errors';
-import type { PermissionTable } from '../../platform/module-kit/permissions';
 import { limitFor, passes } from '../../platform/quotas';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import {
-  MAKE_CONTAINER_REFUSAL,
-  MAKE_DONE_REFUSAL,
-  requireGatekeeper,
-  requireOpenParent,
-} from './gate';
+import { requireOpenParent } from './gate';
 import { invalid, type ItemRow, type Place } from './item-row';
 import { liveItems } from './live-items';
 import { lockWorkspace, type LockedItem } from './lock-order';
@@ -39,12 +32,21 @@ export const requireProjectRoom = async (
   adding = 1,
 ): Promise<void> => {
   await lockWorkspace(transaction, context);
+  const held = await itemsInProject(transaction, projectId);
+  if (held + adding > WORK_ITEMS_PER_PROJECT_MAX) throw projectFull();
+};
+
+/** How many items in use the project holds. */
+export const itemsInProject = async (
+  transaction: ProjectsTx,
+  projectId: string,
+): Promise<number> => {
   const held = await transaction
     .selectFrom(liveItems())
     .select((builder) => builder.fn.countAll<string>().as('count'))
     .where('project_id', '=', projectId)
     .executeTakeFirstOrThrow();
-  if (Number(held.count) + adding > WORK_ITEMS_PER_PROJECT_MAX) throw projectFull();
+  return Number(held.count);
 };
 
 export const projectFull = (): AppError =>
@@ -107,7 +109,7 @@ export interface Shape extends Destination {
  * A make holds the project's row for no key update instead, which it numbers its item under (`nextItemNumber`): taken here,
  * before its types, as a change of the shape takes the project before them, and before any item (`lock-order.ts`).
  */
-const requireShape = async (
+export const requireShape = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
   projectId: string,
@@ -151,7 +153,7 @@ const requireShape = async (
  * in use just before an archiving committed, with the same answer. One that read it before the archiving began lands, and
  * is then one more of the project's, hidden with the rest.
  */
-const requireNotArchived = (shape: Shape): void => {
+export const requireNotArchived = (shape: Shape): void => {
   if (shape.archived) throw projectArchived();
 };
 
@@ -185,7 +187,7 @@ export const holdsOthers = (shape: Pick<Shape, 'types'>, typeId: string | null):
  * sub-tasks; an item that holds others (a stage, an epic, a milestone) sits only at the top. The item goes one level below its
  * parent, and with the `height` levels of its own branch it stays within `WORK_ITEM_DEPTH_MAX`, else `409 DEPTH_LIMIT` says
  * where it would land and how tall its branch is. Read under a key-share lock, so the parent is not deleted between this read
- * and the write that names it; the same lock the gate's read of it then takes (`requireOpenParent`), so one row is never asked
+ * and the write that names it, as a make's are (`place-of-new.ts`); the same lock the gate's read of it then takes (`requireOpenParent`), so one row is never asked
  * for in two strengths. Answers the depth the item takes.
  */
 const requireParent = async (
@@ -278,7 +280,7 @@ export const moveBranchBelow = async (
     .execute();
 };
 
-const NO_PROJECT = {
+export const NO_PROJECT = {
   project_id: null,
   type_id: null,
   status_id: null,
@@ -286,69 +288,28 @@ const NO_PROJECT = {
   depth: 1,
 } as const;
 
-/** Where a new item goes: in no project, open; or in the project named, by what was given and the project's first rows. */
-export const placeOfNew = async (
-  transaction: ProjectsTx,
-  context: WorkspaceContext,
-  permissions: PermissionTable,
-  input: CreateWorkItemRequest,
-): Promise<Place> => {
-  if (input.projectId === undefined) {
-    for (const field of ['typeId', 'statusId', 'parentId'] as const) {
-      if (input[field] !== undefined)
-        throw invalid(field, 'Only an item in a project has one: name the project.');
-    }
-    return { ...NO_PROJECT, state: 'open' };
-  }
-  const shape = await requireShape(transaction, context, input.projectId, true);
-  requireNotArchived(shape);
-  await requireProjectRoom(transaction, context, shape.projectId);
-  const type =
-    input.typeId === undefined
-      ? shape.types.find((row) => !row.contains)
-      : shape.types.find((row) => row.id === input.typeId);
-  if (type === undefined) throw invalid('typeId', 'Choose a type of this project.');
-  const status =
-    input.statusId === undefined
-      ? firstStatusOf(shape, 'open')
-      : statusOf(shape, input.statusId, 'statusId');
-  if (type.contains)
-    requireGatekeeper(
-      context,
-      permissions,
-      shape.leadId,
-      status.category === 'done' ? MAKE_DONE_REFUSAL : MAKE_CONTAINER_REFUSAL,
-    );
-  const depth =
-    input.parentId === undefined
-      ? 1
-      : await requireParent(transaction, shape.projectId, input.parentId, type.contains);
-  const place: Place = {
-    project_id: shape.projectId,
-    type_id: type.id,
-    status_id: status.id,
-    parent_id: input.parentId ?? null,
-    depth,
-    state: status.category,
-  };
-  await requireOpenParent(transaction, null, place);
-  return place;
-};
-
 /**
  * The next number of the project (design §6.26): its count of numbers given, raised by one under its row, which a make or a move
  * into it holds for no key update from before any item (`requireShape`, `lockProjectForNumbers`). Taken in the write's own
  * transaction, so a refused write gives none back and leaves no gap; never given twice, a deleted item's included.
  */
 export const nextItemNumber = async (transaction: ProjectsTx, projectId: string): Promise<number> =>
-  (
-    await transaction
-      .updateTable('projects')
-      .set((builder) => ({ last_item_number: builder('last_item_number', '+', 1) }))
-      .where('id', '=', projectId)
-      .returning('last_item_number')
-      .executeTakeFirstOrThrow()
-  ).last_item_number;
+  await nextItemNumbers(transaction, projectId, 1);
+
+/** The first of the next `count` numbers of the project, the others right after it (`nextItemNumber`). */
+export const nextItemNumbers = async (
+  transaction: ProjectsTx,
+  projectId: string,
+  count: number,
+): Promise<number> => {
+  const { last_item_number: last } = await transaction
+    .updateTable('projects')
+    .set((builder) => ({ last_item_number: builder('last_item_number', '+', count) }))
+    .where('id', '=', projectId)
+    .returning('last_item_number')
+    .executeTakeFirstOrThrow();
+  return last - count + 1;
+};
 
 /** What the move rule reads of an item: whether its type holds others, and whether it holds any now. */
 const movingOf = async (

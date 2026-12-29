@@ -8,6 +8,37 @@ import { administers } from './server-administrator';
 
 const PASSWORD = 'uzun bir parola cümlesi 7';
 
+test('the console adds a person, lists the link and withdraws it', async ({
+  browserName,
+  world,
+  newcomer,
+}) => {
+  const administrator = await newcomer('admin');
+  administers(world.database, administrator.userId);
+  const email = `konsol-${browserName}-${crypto.randomUUID().slice(0, 8)}@example.test`;
+  const page = await administrator.page();
+  await page.goto('/server/users');
+  await page.getByRole('button', { name: 'Add a person' }).click();
+  const dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Email address').fill(email);
+  await dialog.getByLabel('Name', { exact: true }).fill('Konsol Kişisi');
+  await dialog.getByRole('button', { name: 'Make link' }).click();
+  const link = dialog.getByLabel('Link', { exact: true });
+  await expect(link).toHaveValue(/\/sign-in\/password#[0-9a-f]{64}$/);
+  await expect(dialog.getByRole('button', { name: 'Copy link' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await dialog.getByRole('button', { name: 'Close anyway' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  const row = page
+    .getByRole('region', { name: 'Open links' })
+    .getByRole('listitem')
+    .filter({ hasText: email });
+  await expect(row).toContainText('New person');
+  await row.getByRole('button', { name: 'Withdraw' }).click();
+  await expect(row).toHaveCount(0);
+});
+
 test('a link makes an account once, and opened again says that it ended @look', async ({
   browserName,
   browser,

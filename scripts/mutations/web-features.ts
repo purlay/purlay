@@ -1949,6 +1949,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/sign-in/password-sign-in.test.tsx'],
   },
   {
+    id: 'password-link-copy-said-though-refused',
+    why: 'the browser refused the copy and the button says Link copied (D-503)',
+    file: 'apps/web/src/features/administration/password-link-dialog.tsx',
+    find: "setCopied('refused');",
+    replace: 'done();',
+    tests: ['apps/web/src/features/administration/password-links.test.tsx'],
+  },
+  {
     id: 'password-link-ended-keeps-the-form',
     why: 'A link that ended while its page was open leaves a button that can never succeed.',
     file: 'apps/web/src/features/sign-in/password-link-screen.tsx',
@@ -1979,6 +1987,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '    if (!(await session.end())) return;\n',
     replace: '',
     tests: ['apps/web/src/features/sign-in/password-link.test.tsx'],
+  },
+  {
+    id: 'password-link-lost-to-a-stray-press',
+    why: 'Escape closes the dialog over a link nobody copied, which is never shown again (D-503)',
+    file: 'apps/web/src/features/administration/password-link-dialog.tsx',
+    find: "if (url === null || copied === 'yes') onClose();\n    else setLeaving(true);",
+    replace: 'onClose();',
+    tests: ['apps/web/src/features/administration/password-links.test.tsx'],
   },
   {
     id: 'password-link-name-not-asked-first',
@@ -2021,12 +2037,28 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/shell/password-link-notice.test.tsx'],
   },
   {
+    id: 'password-link-offered-for-an-administrator',
+    why: 'the row of an administrator offers a link the server always refuses (D-503)',
+    file: 'apps/web/src/features/administration/account-actions.tsx',
+    find: "user.admissionState === 'approved' && !user.isServerAdmin && user.suspendedAt === null && (",
+    replace: "user.admissionState === 'approved' && user.suspendedAt === null && (",
+    tests: ['apps/web/src/features/administration/password-links.test.tsx'],
+  },
+  {
     id: 'password-link-token-in-the-address-while-loading',
     why: 'The token stays in the address until the code of the page has come.',
     file: 'apps/web/src/features/sign-in/link-door.tsx',
     find: 'return clean ? (',
     replace: 'return clean || !clean ? (',
     tests: ['apps/web/src/app/link-routes.test.tsx'],
+  },
+  {
+    id: 'password-link-withdrawn-drops-the-focus',
+    why: 'a withdrawn link takes the focus with it, and a keyboard starts again from the top (D-503)',
+    file: 'apps/web/src/features/administration/open-password-links.tsx',
+    find: '      withdrawn.current = true;\n',
+    replace: '',
+    tests: ['apps/web/src/features/administration/password-links.test.tsx'],
   },
   {
     id: 'password-reset-ended-keeps-its-card',

@@ -21,8 +21,12 @@ import { keys } from '../../data/keys';
 import { AccountActions, type AccountAction } from './account-actions';
 import { useAdministrationClient } from './context';
 import { useEndOwnSessions } from './own-sessions';
-import { Empty, Facts, Pagination, QueryState, usePages } from './parts';
+import { OpenPasswordLinks } from './open-password-links';
+import { PasswordLinkDialog, type LinkFor } from './password-link-dialog';
+import { SectionPage } from './section-page';
+import { Empty, Pagination, QueryState, usePages } from './parts';
 import { useSuspensionEffect } from './suspension-effect';
+import { UserDetail } from './user-detail';
 import { BatchApprovals } from './batch-approvals';
 
 /** What the dialog says before an action is taken. */
@@ -52,8 +56,23 @@ export const Users = (): React.JSX.Element => {
   const [status, setStatus] = useState<ServerUsersQuery['status']>();
   const [filter, setFilter] = useState<ServerUsersQuery>({});
   const [working, setWorking] = useState(false);
+  const [linkFor, setLinkFor] = useState<LinkFor | null>(null);
   return (
-    <>
+    <SectionPage
+      label="admin.users"
+      body="admin.users.body"
+      action={
+        <Button
+          variant="primary"
+          disabled={working}
+          onClick={() => {
+            setLinkFor({ kind: 'new' });
+          }}
+        >
+          {t('admin.addPerson')}
+        </Button>
+      }
+    >
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {
@@ -102,8 +121,30 @@ export const Users = (): React.JSX.Element => {
           {t('admin.find')}
         </Button>
       </form>
-      <UserList key={JSON.stringify(filter)} filter={filter} onBusy={setWorking} />
-    </>
+      <OpenPasswordLinks onRenew={setLinkFor} />
+      <UserList
+        key={JSON.stringify(filter)}
+        filter={filter}
+        onBusy={setWorking}
+        onPasswordLink={({ id, email, displayName }) => {
+          setLinkFor({ kind: 'account', id, email, name: displayName });
+        }}
+      />
+      {linkFor !== null && (
+        <PasswordLinkDialog
+          target={linkFor}
+          onClose={() => {
+            setLinkFor(null);
+          }}
+          onShowAccount={(email) => {
+            setLinkFor(null);
+            setQ(email);
+            setStatus(undefined);
+            setFilter({ q: email });
+          }}
+        />
+      )}
+    </SectionPage>
   );
 };
 
@@ -120,6 +161,7 @@ const AccountRow = ({
   onDetails,
   onAsk,
   onRestore,
+  onPasswordLink,
 }: {
   readonly user: ServerUser;
   readonly busy: boolean;
@@ -134,6 +176,7 @@ const AccountRow = ({
   readonly onDetails: () => void;
   readonly onAsk: (action: AccountAction) => void;
   readonly onRestore: () => void;
+  readonly onPasswordLink: (user: ServerUser) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const describedBy = `account-${user.id}`;
@@ -181,6 +224,9 @@ const AccountRow = ({
           onDetails={onDetails}
           onAsk={onAsk}
           onRestore={onRestore}
+          onPasswordLink={() => {
+            onPasswordLink(user);
+          }}
         />
       </div>
     </li>
@@ -253,9 +299,11 @@ const AccountQuestion = ({
 const UserList = ({
   filter,
   onBusy,
+  onPasswordLink,
 }: {
   readonly filter: ServerUsersQuery;
   readonly onBusy: (busy: boolean) => void;
+  readonly onPasswordLink: (user: ServerUser) => void;
 }): React.JSX.Element => {
   const client = useAdministrationClient();
   const { t } = useI18n();
@@ -395,6 +443,7 @@ const UserList = ({
                       onRestore={() => {
                         void change(user, 'restore');
                       }}
+                      onPasswordLink={onPasswordLink}
                     />
                   ))}
                 </ul>
@@ -430,85 +479,5 @@ const UserList = ({
         />
       )}
     </>
-  );
-};
-
-const UserDetail = ({
-  id,
-  onClose,
-}: {
-  readonly id: string;
-  readonly onClose: () => void;
-}): React.JSX.Element => {
-  const client = useAdministrationClient();
-  const { t, format } = useI18n();
-  const pages = usePages();
-  const query = useQuery({
-    queryKey: keys.serverUser(id, pages.after),
-    queryFn: async ({ signal }) => await client.user(id, pages.after, signal),
-    retry: false,
-  });
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-      title={t('admin.details')}
-      description={t('admin.users.body')}
-      closeLabel={t('common.close')}
-    >
-      <QueryState query={query}>
-        {(data) => (
-          <>
-            <div className="flex flex-col gap-1">
-              <h3 className="text-heading text-ink break-words">{data.user.displayName}</h3>
-              <p className="text-caption text-ink-muted break-all">
-                @{data.user.username} · {data.user.email}
-              </p>
-            </div>
-            <Facts
-              flush
-              items={[
-                [t('admin.created'), format.absolute(data.user.createdAt)],
-                [
-                  t('admin.lastSeen'),
-                  data.lastSeenAt === null
-                    ? t('admin.lastSeen.unknown')
-                    : t('admin.lastSeen.since', { when: format.absolute(data.lastSeenAt) }),
-                ],
-                [t('admin.sessions'), data.activeSessions],
-              ]}
-            />
-            <section className="flex flex-col gap-1">
-              <h3 className="text-label text-ink-muted">{t('admin.memberships')}</h3>
-              {data.memberships.length === 0 ? (
-                // A line, not the page's empty state: in a dialog's section a framed glyph outweighs the facts above it.
-                <p role="status" className="py-2 text-body text-ink-muted">
-                  {t('admin.empty')}
-                </p>
-              ) : (
-                <ul className="divide-y-hairline divide-border-subtle">
-                  {data.memberships.map((m) => (
-                    <li
-                      key={m.workspaceId}
-                      className="flex items-baseline justify-between gap-4 py-2"
-                    >
-                      <span className="min-w-0 text-body text-ink break-words">
-                        {m.workspaceName}
-                      </span>
-                      <span className="shrink-0 text-caption text-ink-muted">
-                        {t(`members.role.${m.role}`)}
-                      </span>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
-            <Pagination pages={pages} nextCursor={data.nextCursor} busy={query.isFetching} />
-          </>
-        )}
-      </QueryState>
-    </Dialog>
   );
 };

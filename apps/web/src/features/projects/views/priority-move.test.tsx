@@ -4,7 +4,10 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { installDom } from '../../../testing/dom';
+import { aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
+import { SessionGate } from '../../session/session';
+import { WorkspaceScopeProvider } from '../../shell/workspace';
 import { ITEMS, PROJECT, id, must, settle } from '../testing/project-world';
 import { usePriorityMove, type PriorityMove } from './priority-move';
 import type { ChangeEnd, ProjectWork, WorkActions } from './project-views';
@@ -54,7 +57,14 @@ describe('a priority asked of a card', () => {
       held.move = usePriorityMove(WORK, actions);
       return null;
     };
-    await renderApp(<Asker />);
+    await renderApp(
+      <SessionGate>
+        <WorkspaceScopeProvider slug="acme" notFound={<p>missing</p>}>
+          <Asker />
+        </WorkspaceScopeProvider>
+      </SessionGate>,
+      { api: aSignedInApi() },
+    );
     await settle();
     const ends: ChangeEnd[] = [];
     must(held.move)(KIRA, 'high', (end) => ends.push(end));

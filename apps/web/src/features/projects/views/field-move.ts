@@ -9,8 +9,8 @@ import { itemKeyOf, type ProjectField, type SnapshotItem, type User } from '@pur
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Locale, Translate } from '../../../i18n/types';
 import { fieldColumnOf } from '../fields/field-text';
-import { placeKey } from '../fields/field-values';
 import { useWorkToast } from '../parts/work-toast';
+import { usePutBack } from '../put-back';
 import type { BoardLane } from './board-lanes';
 import type { BulkStep } from './bulk-steps';
 import { valueSave } from './cell-saves';
@@ -60,7 +60,7 @@ export const useFieldMove = (
 ): FieldMove => {
   const { t, locale } = useI18n();
   const { show } = useWorkToast();
-  // The items as they are now, for an Undo pressed after later changes.
+  const putBack = usePutBack(work.project, actions);
   const latest = useRef(work);
   latest.current = work;
   return (item, to, then) => {
@@ -79,8 +79,6 @@ export const useFieldMove = (
       return;
     }
     const key = itemKeyOf(latest.current.project.key, item.number);
-    const place = placeKey(fields.findIndex((field) => field.id === to.field.id));
-    const moved = save.shown.values?.[place] ?? null;
     actions.change(item, save.shown, save.sent, (end) => {
       then?.(end);
       if (end !== 'accepted') return;
@@ -90,11 +88,11 @@ export const useFieldMove = (
         tag: `field:${item.id}`,
         actionLabel: t('projects.board.undo'),
         onAction: (): void => {
-          const items = latest.current.allItems ?? latest.current.items;
-          const now = items.find((each) => each.id === item.id);
-          // Moved on since: this Undo no longer says where it stands, so it takes nothing back.
-          if (now === undefined || (now.values?.[place] ?? null) !== moved) return;
-          actions.change(now, save.back, save.sentBack);
+          putBack({
+            item,
+            left: save.shown,
+            back: { shown: save.back, request: save.sentBack },
+          });
         },
       });
     });

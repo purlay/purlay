@@ -98,7 +98,7 @@ describe('what follows a refused stale change (spec §7)', () => {
   test('an item that already holds what was asked is saved: two people chose the same', () => {
     const current = { ...seen, priority: 'low' as const, updatedBy: JONAS };
     expect(holdsAll(current, { priority: 'low' })).toBe(true);
-    expect(courseOf(current, { priority: 'low' }, ['priority'], ME)).toBe('held');
+    expect(courseOf(current, { priority: 'low' }, ['priority'])).toBe('held');
   });
 
   test('a status is held only with its category', () => {
@@ -109,22 +109,22 @@ describe('what follows a refused stale change (spec §7)', () => {
 
   test('another person’s value in the field the change sets is the person’s to decide', () => {
     const current = { ...seen, priority: 'urgent' as const, updatedBy: JONAS };
-    expect(courseOf(current, { priority: 'low' }, ['priority'], ME)).toBe('ask');
+    expect(courseOf(current, { priority: 'low' }, ['priority'])).toBe('ask');
   });
 
-  test('the viewer’s own write in that field is never somebody else’s: sent again', () => {
+  test('a value the person did not see is asked about whoever wrote last: theirs may lie over somebody else’s (#2745)', () => {
     const current = { ...seen, priority: 'urgent' as const, updatedBy: ME };
-    expect(courseOf(current, { priority: 'low' }, ['priority'], ME)).toBe('resend');
+    expect(courseOf(current, { priority: 'low' }, ['priority'])).toBe('ask');
   });
 
   test('another person’s write of other fields only is sent again over, as it always was', () => {
     const current = { ...seen, dueOn: '2026-11-20', updatedBy: JONAS };
-    expect(courseOf(current, { priority: 'low' }, [], ME)).toBe('resend');
+    expect(courseOf(current, { priority: 'low' }, [])).toBe('resend');
   });
 
   test('a writer nobody knows is another person', () => {
     const current = { ...seen, priority: 'urgent' as const, updatedBy: null };
-    expect(courseOf(current, { priority: 'low' }, ['priority'], ME)).toBe('ask');
+    expect(courseOf(current, { priority: 'low' }, ['priority'])).toBe('ask');
   });
 });
 
@@ -171,7 +171,7 @@ describe('a project’s own fields, each a field of its own (D-457)', () => {
     const wanted = { values: { '1': 412_500 } };
     const { both } = conflictOf(fielded, current, { fieldValues: { [AMOUNT]: 412_500 } }, wanted);
     expect(both).toEqual([]);
-    expect(courseOf(current, wanted, both, AMOUNT)).toBe('resend');
+    expect(courseOf(current, wanted, both)).toBe('resend');
   });
 
   test('their change of the same field is the person’s to decide; their same value is held', () => {
@@ -179,7 +179,7 @@ describe('a project’s own fields, each a field of its own (D-457)', () => {
     const wanted = { values: { '1': 412_500 } };
     const { both } = conflictOf(fielded, current, { fieldValues: { [AMOUNT]: 412_500 } }, wanted);
     expect(both).toEqual(['values.1']);
-    expect(courseOf(current, wanted, both, AMOUNT)).toBe('ask');
+    expect(courseOf(current, wanted, both)).toBe('ask');
     expect(holdsAll({ ...current, values: { '1': 412_500 } }, wanted)).toBe(true);
   });
 

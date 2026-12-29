@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import type { SnapshotItem } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
@@ -95,6 +96,39 @@ describe('a title edited in place', () => {
         itemId: id(6),
         request: { title: 'Raf montajı' },
       });
+    });
+    await leave(world);
+  });
+
+  test('changed by somebody else since, Undo leaves their title and says why; a change of another field is no hindrance', async () => {
+    const world = await open();
+    const undo = async (): Promise<void> => {
+      await person().click(world.view.getByRole('button', { name: 'Undo' }));
+      await settle();
+    };
+    const rename = async (from: string, to: string): Promise<void> => {
+      await ontoTitle(rowOf(world, from));
+      await press('{F2}');
+      await typeOver(to);
+      await press('{Enter}');
+    };
+    const theyChange = (over: Partial<SnapshotItem>, updatedAt: string): Promise<void> =>
+      world.elsewhere((items) =>
+        items.map((each) => (each.id === id(6) ? { ...each, ...over, updatedAt } : each)),
+      );
+    await rename('Raf montajı', 'Benim');
+    await theyChange({ title: 'Onların' }, '2026-12-02T09:00:00.000Z');
+    await undo();
+    expect(world.updated).toHaveLength(1);
+    expect(rowOf(world, 'Onların')).toBeDefined();
+    expect(world.view.getByText('IZM-6 was not put back: it changed meanwhile')).toBeDefined();
+    await clearToasts();
+    await rename('Onların', 'Yine benim');
+    await theyChange({ priority: 'high' }, '2026-12-03T09:00:00.000Z');
+    await undo();
+    expect(world.updated.at(-1)).toEqual({
+      itemId: id(6),
+      request: { title: 'Onların', expectedUpdatedAt: '2026-12-03T09:00:00.000Z' },
     });
     await leave(world);
   });

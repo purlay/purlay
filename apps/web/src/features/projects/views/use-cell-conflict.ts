@@ -83,7 +83,7 @@ export const useCellConflict = ({
         const onCell = cell !== undefined && cell !== null && isOnCell(cell, column);
         if (onCell) setAsking({ itemId, column });
         else setAsking((was) => (was?.itemId === itemId ? null : was));
-        return { words: said };
+        return { words: asked.by === 'oneself' ? { ...said, own: true } : said };
       },
     }),
     answer: (itemId, how, answer): void => {

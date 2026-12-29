@@ -41,17 +41,20 @@ import type { ValuesPatch } from '../fields/field-values';
 /** How a change ended for the view that asked: taken by the server, or not (refused, or another person's write kept). */
 export type ChangeEnd = 'accepted' | 'refused';
 
+/** Who is said to have changed a field meanwhile: somebody by name, somebody nobody knows, or the person themselves. */
+export type ConflictWriter = { readonly displayName: string } | 'oneself' | null;
+
 /**
- * Another person's write, since the person began, of a field the person's change sets too (spec §7.4): their value stands,
- * and the person decides whether it stays.
+ * A write the person did not see, since they began, of a field their change sets too (spec §7.4): the value it left stands, and
+ * the person decides whether it stays.
  */
 interface FieldConflict {
   /** The item as it now is, their value in it. */
   readonly current: SnapshotItem;
   /** The fields both changed. */
   readonly fields: readonly ConflictField[];
-  /** Who wrote it, where the project knows them. */
-  readonly by: { readonly displayName: string; readonly username: string } | null;
+  /** Who wrote it last, where the project knows them; `oneself`, from another tab, is not named. */
+  readonly by: ConflictWriter;
   /** Use mine: the person's change sent again, against the item as it now is. */
   readonly useMine: () => void;
 }
@@ -70,6 +73,8 @@ export type Sentence = readonly Phrase[];
 export interface ConflictWords {
   readonly theirs: Sentence;
   readonly mine: Sentence;
+  /** The last write was the person's own: what stands is not called somebody's. */
+  readonly own?: boolean;
 }
 
 /** A sentence's words, as a toast or a screen reader's text says them. */
@@ -187,7 +192,7 @@ export interface ProjectWork {
   /** The viewer's own day, which overdue is judged against. */
   readonly today: string;
   /**
-   * What is said beside an item's row: why a change of it was refused, or that somebody changed it meanwhile; a container's
+   * What is said beside an item's row: why a change of it was refused, or that it changed meanwhile; a container's
    * refusal has a second line, what to do then.
    */
   readonly notes: ReadonlyMap<string, Note>;

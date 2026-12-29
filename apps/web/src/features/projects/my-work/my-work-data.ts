@@ -445,11 +445,13 @@ export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemCh
       item: WorkItem,
       request: UpdateWorkItemRequest,
       failed: string,
-    ): Promise<WorkItem | null> => {
       // An item in a project is changed only as it was read; one in no project, last write wins here: a change here carries no
-      // words, and is carried on by nothing that a later write is guarded with.
+      // words, and is carried on by nothing that a later write is guarded with. An Undo is always guarded: it takes back what
+      // was done here, never what somebody did since.
+      guard: 'as-read' | 'last-write' = item.projectId === null ? 'last-write' : 'as-read',
+    ): Promise<WorkItem | null> => {
       const guarded =
-        item.projectId === null ? request : { ...request, expectedUpdatedAt: item.updatedAt };
+        guard === 'last-write' ? request : { ...request, expectedUpdatedAt: item.updatedAt };
       try {
         return await api.updateWorkItem(workspace.id, item.id, guarded);
       } catch (failure: unknown) {
@@ -499,7 +501,8 @@ export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemCh
             tag: `change:${item.id}`,
             actionLabel: t('projects.board.undo'),
             onAction: (): void => {
-              void change(answer, was, t('projects.mine.undoFailed', { key: name(item) }));
+              const failed = t('projects.mine.undoFailed', { key: name(item) });
+              void change(answer, was, failed, 'as-read');
             },
           });
         },

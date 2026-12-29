@@ -178,8 +178,8 @@ const ItemPanel = ({
     () => panel.current?.querySelector<HTMLElement>(STATUS_PILL),
   );
   /** A move under another item (or out of every stage, `null`), said as every move is; a refusal is said here. */
-  const moveUnder = useMoveUnder(work, actions, (item, shown, request, accepted) => {
-    edits.change(item, shown, request, { accepted });
+  const moveUnder = useMoveUnder(work, actions, (item, shown, request, accepted, seen) => {
+    edits.change(item, shown, request, { accepted, seen });
   });
   const copyLink = useCopyItemLink(work.project.id);
   const link = (): void => {

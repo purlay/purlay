@@ -490,6 +490,59 @@ describe('somebody else’s change', () => {
     await clearToasts();
   });
 
+  test('somebody’s title under the person’s own last write, from another tab, is asked about and not written over; nobody is named', async () => {
+    // Ayşe wrote the title, then the person themselves the due date elsewhere: the item knows the last of the two alone.
+    const theirsUnderMine = recordOf(
+      { ...ROW, title: 'Ayşe’nin başlığı', dueOn: '2026-12-24' },
+      { updatedAt: THEIRS_AT, updatedBy: IDS.me },
+    );
+    let calls = 0;
+    const { view, asked } = await draw({
+      current: theirsUnderMine,
+      update: (request) => {
+        calls += 1;
+        return calls === 1
+          ? Promise.reject(STALE)
+          : Promise.resolve(
+              answerOf({ ...ROW, title: request.title ?? '' }, '2026-11-30T10:00:00.000Z'),
+            );
+      },
+    });
+    const title = within(panelOf(view)).getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Title',
+    });
+    await person().clear(title);
+    await person().type(title, 'Benim başlığım{Enter}');
+    await settle();
+    expect(asked).toEqual([{ title: 'Benim başlığım', expectedUpdatedAt: SEEN_AT }]);
+    expect(title.value).toBe('Ayşe’nin başlığı');
+    expect(view.getByText('Changed elsewhere meanwhile: title and due date')).toBeDefined();
+    expect(view.getAllByText('Changed meanwhile')).toHaveLength(2);
+    expect(view.queryByText(/^Changed by/)).toBeNull();
+    expect(view.queryByText(/while you were editing/)).toBeNull();
+    await person().click(view.getByRole('button', { name: 'Use mine' }));
+    await settle();
+    expect(asked.at(-1)).toEqual({ title: 'Benim başlığım', expectedUpdatedAt: THEIRS_AT });
+    expect(title.value).toBe('Benim başlığım');
+  });
+
+  test('the same title given by both is saved: nothing is sent again, nobody is asked', async () => {
+    const theirs = recordOf(
+      { ...ROW, title: 'Aynı başlık' },
+      { updatedAt: THEIRS_AT, updatedBy: AYSE.id },
+    );
+    const { view, asked } = await draw({ current: theirs, update: () => Promise.reject(STALE) });
+    const title = within(panelOf(view)).getByRole<HTMLTextAreaElement>('textbox', {
+      name: 'Title',
+    });
+    await person().clear(title);
+    await person().type(title, 'Aynı başlık{Enter}');
+    await settle();
+    expect(asked).toHaveLength(1);
+    expect(title.value).toBe('Aynı başlık');
+    expect(view.queryByText(/while you were editing/)).toBeNull();
+  });
+
   /** Their write reaching the snapshot over the live channel, while the person has a field or a menu open (#1980). */
   const landLive = (
     view: Awaited<ReturnType<typeof draw>>['view'],

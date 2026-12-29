@@ -133,10 +133,21 @@ pill's press began the cell's edit, its frame was p50 31–33 ms: that is why th
 (`conflictOf`). What follows is one pure choice of the screen's, `courseOf` in `conflict.ts`:
 
 12. **Held, resent or asked.** The item already holding the person's values counts as saved, said as any save is (its
-    toast with Undo), and no conflict is. Another's
-    write to other fields only, or a write by the viewer themselves (`updatedBy` is the viewer: another tab, the panel), sends
-    the change again at once against the item as it is; a viewer's own write is never said as someone else's. Another's write
-    to the same field asks.
+    toast with Undo), and no conflict is. A
+    write to other fields only sends the change again at once against the item as it is. A field the change sets that no longer
+    has the value the person saw asks, whoever wrote last. The row, the item panel and a change of many items ask this one
+    choice (#2745); a change of many has nobody to ask, and says the item was not changed.
+    *Amended 2026-12-29 (#2745):* a last write by the viewer themselves (`updatedBy`), from another tab, was sent over at once.
+    An item knows only its last writer: where somebody else had written the title and the viewer then another field, their title
+    was overwritten unseen. It asks now as any other, and only the words differ: the viewer's own write is never said as
+    someone else's, and names nobody ("While you were editing, the priority changed to Urgent.", **Leave it**).
+    **An Undo asks before it sends** (#2745, `put-back.ts`): where the item no longer holds what the change left, it is not
+    sent, and a toast names the item and says that it changed, or that it is gone. Sent with the item's newest time, it was
+    taken by the server and wrote over their value. A change of another field is no hindrance; an item put back already says
+    nothing. So is the Undo of every change of one item's values made in a project's views and panel. Two have a way of their
+    own: closing a stage (D-511), and My work's Mark done, whose list holds no finished item to ask: its Undo is sent guarded by
+    the time its own answer gave, so any change since refuses it, and a toast says so. A row dragged within its siblings is a
+    place and no value: its Undo puts it after the row it followed, whoever moved it since.
 13. **Asked under the cell.** A view may say a conflict itself (`SaidByView.conflict`); the List does. While the focus is
     still in that cell, a dialog opens under it (`cell-conflict.tsx`, `role="alertdialog"`, the menus' card): "{name} changed
     the {field} to {value} while you were editing" and "Your change to {value} wasn't saved.", **Keep theirs** focused and

@@ -972,8 +972,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'many-items-sent-over-somebody-elses-write',
     why: 'An item refused as changed since is sent again over the very field somebody else has just set (D-511)',
     file: 'apps/web/src/features/projects/many-changes.ts',
-    find: 'return both.length === 0 ?',
-    replace: 'return both.length >= 0 ?',
+    find: "else if (course === 'resend') again.push(",
+    replace: 'else again.push(',
     tests: ['apps/web/src/features/projects/many-changes.test.ts'],
   },
   {
@@ -1022,6 +1022,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     file: 'apps/web/src/features/projects/my-work/my-work-data.ts',
     find: '            completed_from: from,\n',
     replace: '',
+    tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
+  },
+  {
+    id: 'my-work-undo-over-somebody-elses-change',
+    why: 'Undo of one item finished in no project reopens it over whatever somebody did since (#2745)',
+    file: 'apps/web/src/features/projects/my-work/my-work-data.ts',
+    find: "void change(answer, was, failed, 'as-read');",
+    replace: 'void change(answer, was, failed);',
     tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
   },
   {
@@ -1248,6 +1256,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '  if (!onScreen) return readAroundSnapshot(client, workspaceId, projectId);\n',
     replace: '',
     tests: ['apps/web/src/features/projects/own-screen.test.tsx'],
+  },
+  {
+    id: 'own-write-said-as-somebody-elses',
+    why: 'A cell of the List says somebody else changed what the person changed themselves in another tab (D-448)',
+    file: 'apps/web/src/features/projects/use-row-change.ts',
+    find: "by: current.updatedBy === viewerId ? 'oneself' : (by ?? null),",
+    replace: 'by: by ?? null,',
+    tests: ['apps/web/src/features/projects/views/cell-conflict.test.tsx'],
   },
   {
     id: 'palette-actions-chosen-taken-for-a-held-row-outside-them',
@@ -2845,6 +2861,26 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/messages/message-row.test.tsx'],
   },
   {
+    id: 'undo-in-an-emptied-project-sent',
+    why: 'Undo of a change to the only item of a project, deleted since, is sent as if the project were let go of (#2745)',
+    file: 'apps/web/src/features/projects/project-store.ts',
+    find: 'isHeld: () => client.getQueryData<ProjectSnapshot>(queryKey) !== undefined,',
+    replace:
+      'isHeld: () => (client.getQueryData<ProjectSnapshot>(queryKey)?.items.length ?? 0) > 0,',
+    tests: ['apps/web/src/features/projects/put-back.test.tsx'],
+  },
+  {
+    id: 'undo-over-somebody-elses-change',
+    why: 'An Undo pressed after somebody else changed the same field takes back their value, not the person’s own (D-366)',
+    file: 'apps/web/src/features/projects/put-back.ts',
+    find: 'if (now !== undefined && holdsAll(now, left)) {',
+    replace: 'if (now !== undefined) {',
+    tests: [
+      'apps/web/src/features/projects/item-moves.test.tsx',
+      'apps/web/src/features/projects/views/list-edit.test.tsx',
+    ],
+  },
+  {
     id: 'unreads-asks-for-every-channel-at-once',
     why: 'All unreads asks for every waiting channel as it opens, so it is slower the more there is to catch up on',
     file: 'apps/web/src/features/chat/unreads/unreads-screen.tsx',
@@ -2899,6 +2935,17 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: 'line.getBoundingClientRect().top + box.scrollTop;',
     replace: 'line.getBoundingClientRect().top;',
     tests: ['apps/web/src/features/chat/unreads/held-place.test.tsx'],
+  },
+  {
+    id: 'unseen-value-written-over',
+    why: 'The panel or a change of many writes over a value the person has not seen (#2745)',
+    file: 'apps/web/src/features/projects/conflict.ts',
+    find: "return both.length === 0 ? 'resend' : 'ask';",
+    replace: "return both.length >= 0 ? 'resend' : 'ask';",
+    tests: [
+      'apps/web/src/features/projects/item-panel.test.tsx',
+      'apps/web/src/features/projects/many-changes.test.ts',
+    ],
   },
   {
     id: 'update-bar-never-shown',

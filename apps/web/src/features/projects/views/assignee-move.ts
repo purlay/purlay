@@ -6,6 +6,7 @@ import { useRef } from 'react';
 import { itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkToast } from '../parts/work-toast';
+import { usePutBack } from '../put-back';
 import type { ChangeEnd, ProjectWork, SaidByView, WorkActions } from './project-views';
 
 export type AssigneeMove = (
@@ -21,7 +22,8 @@ export type AssigneeMove = (
 export const useAssigneeMove = (work: ProjectWork, actions: WorkActions): AssigneeMove => {
   const { t } = useI18n();
   const { show } = useWorkToast();
-  // The items as they are now, for an Undo pressed after later changes.
+  const putBack = usePutBack(work.project, actions);
+  // The members as they are when the server has taken it.
   const latest = useRef(work);
   latest.current = work;
   return (item, to, then, seen, byView) => {
@@ -53,11 +55,12 @@ export const useAssigneeMove = (work: ProjectWork, actions: WorkActions): Assign
         tag: `assign:${item.id}`,
         actionLabel: t('projects.board.undo'),
         onAction: (): void => {
-          const items = latest.current.allItems ?? latest.current.items;
-          const now = items.find((each) => each.id === item.id) ?? item;
-          // Given to someone else since: this Undo no longer says who has it, so it takes nothing back.
-          if (now.assigneeId !== to.assigneeId) return;
-          actions.change(now, { assigneeId: was }, { assigneeId: was });
+          const back = { assigneeId: was };
+          putBack({
+            item,
+            left: { assigneeId: to.assigneeId },
+            back: { shown: back, request: back },
+          });
         },
       });
     };

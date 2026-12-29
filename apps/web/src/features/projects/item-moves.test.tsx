@@ -72,4 +72,37 @@ describe('moving an item in a project with no stages', () => {
     expect(world.updated.at(-1)).toMatchObject({ itemId: id(2), request: { parentId: id(1) } });
     await leave(world);
   });
+
+  test('moved on by somebody else since, Undo leaves it where they put it and says why', async () => {
+    const world = await open({ project: FLAT, items: FLAT_ITEMS });
+    const places = await placeOf(world, 'Başka iş');
+    await person().click(within(places).getByRole('option', { name: 'Ana iş' }));
+    await settle();
+    await world.elsewhere((items) =>
+      items.map((each) =>
+        each.id === id(3)
+          ? { ...each, parentId: id(2), depth: 3, updatedAt: '2026-12-02T09:00:00.000Z' }
+          : each,
+      ),
+    );
+    await person().click(world.view.getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(world.updated).toHaveLength(1);
+    expect(world.items().find((each) => each.id === id(3))?.parentId).toBe(id(2));
+    expect(world.view.getByText('IZM-3 was not put back: it changed meanwhile')).toBeDefined();
+    await leave(world);
+  });
+
+  test('deleted by somebody else since, Undo sends nothing and says it is gone', async () => {
+    const world = await open({ project: FLAT, items: FLAT_ITEMS });
+    const places = await placeOf(world, 'Başka iş');
+    await person().click(within(places).getByRole('option', { name: 'Ana iş' }));
+    await settle();
+    await world.elsewhere((items) => items.filter((each) => each.id !== id(3)));
+    await person().click(world.view.getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(world.updated).toHaveLength(1);
+    expect(world.view.getByText('IZM-3 was not put back: it is no longer there')).toBeDefined();
+    await leave(world);
+  });
 });

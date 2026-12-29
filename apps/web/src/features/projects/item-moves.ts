@@ -5,29 +5,38 @@
  * among its siblings there (r3 M8): manual order is the List's first order, and a move's Undo must not change it. A refused move
  * is said only as the refusal, by the place that asked (beside the row, in the panel).
  */
-import { useRef } from 'react';
 import { itemKeyOf, type SnapshotItem, type UpdateWorkItemRequest } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkToast } from './parts/work-toast';
 import { isContainer, noContainerWords, stageType } from './project-work';
+import { usePutBack } from './put-back';
 import { placeAfter, siblingBefore } from './views/manual-order';
-import type { ProjectWork, WorkActions } from './views/project-views';
+import type { ItemChange, ProjectWork, WorkActions } from './views/project-views';
 
 /** A change of the item's parent, sent the way the asking place sends its changes; `accepted` once the server took it. */
 export type ParentChange = (
   item: SnapshotItem,
-  shown: { readonly parentId: string | null; readonly rank?: string },
+  shown: Parameters<ItemChange>[1],
   request: UpdateWorkItemRequest,
   accepted: () => void,
+  /** The item an Undo was asked of, which its change is guarded against. */
+  seen?: SnapshotItem,
 ) => void;
 
 /** The screen's own way: a refusal is said beside the item's row. */
 export const screenParentChange =
   (actions: WorkActions): ParentChange =>
-  (item, shown, request, accepted) => {
-    actions.change(item, shown, request, (end) => {
-      if (end === 'accepted') accepted();
-    });
+  (item, shown, request, accepted, seen) => {
+    actions.change(
+      item,
+      shown,
+      request,
+      (end) => {
+        if (end === 'accepted') accepted();
+      },
+      undefined,
+      seen,
+    );
   };
 
 /**
@@ -52,15 +61,12 @@ export const useMoveUnder = (
   const { t, locale } = useI18n();
   const { show } = useWorkToast();
   const container = stageType(work.project);
-  // The items as they are when Undo is pressed, which may be long after the move.
-  const latest = useRef(work);
-  latest.current = work;
-  const itemsNow = (): readonly SnapshotItem[] => latest.current.allItems ?? latest.current.items;
+  const putBack = usePutBack(work.project, actions);
   return (item, parent) => {
     const key = itemKeyOf(work.project.key, item.number);
     const was = item.parentId;
     const to = parent?.id ?? null;
-    const before = siblingBefore(itemsNow(), item);
+    const before = siblingBefore(work.allItems ?? work.items, item);
     change(item, { parentId: to }, { parentId: to }, () => {
       actions.revealItem?.current?.(item.id);
       followWithFocus(actions, item.id);
@@ -84,15 +90,31 @@ export const useMoveUnder = (
         tag: `move:${item.id}`,
         actionLabel: t('projects.board.undo'),
         onAction: (): void => {
-          const place = placeAfter(itemsNow(), item.id, was, before);
-          change(
-            { ...item, parentId: to },
-            { parentId: was, ...(place.rank === null ? {} : { rank: place.rank }) },
-            { parentId: was, ...(place.after === undefined ? {} : { after: place.after }) },
-            () => {
-              actions.revealItem?.current?.(item.id);
+          putBack({
+            item,
+            left: { parentId: to },
+            back: (items) => {
+              const place = placeAfter(items, item.id, was, before);
+              return {
+                shown: { parentId: was, ...(place.rank === null ? {} : { rank: place.rank }) },
+                request: {
+                  parentId: was,
+                  ...(place.after === undefined ? {} : { after: place.after }),
+                },
+              };
             },
-          );
+            send: (now, { shown, request }) => {
+              change(
+                now,
+                shown,
+                request,
+                () => {
+                  actions.revealItem?.current?.(item.id);
+                },
+                now,
+              );
+            },
+          });
         },
       });
     });

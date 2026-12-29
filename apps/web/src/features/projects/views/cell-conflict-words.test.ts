@@ -160,6 +160,34 @@ describe('a conflict’s words', () => {
     );
   });
 
+  test('name nobody where the last write was the person’s own, from another tab (#2745)', () => {
+    const theirs: SnapshotItem = { ...FULL, values: { '0': 1 } };
+    const own = (
+      t: typeof EN,
+      locale: 'en' | 'tr',
+      column: Parameters<typeof conflictWords>[3],
+      now = theirs,
+    ): string => plainOf(conflictWords(t, locale, WORK, column, 'oneself', now, FULL).theirs);
+    expect(own(EN, 'en', 'priority', { ...theirs, priority: 'urgent' })).toBe(
+      'While you were editing, the priority changed to Urgent.',
+    );
+    expect(own(TR, 'tr', 'priority', { ...theirs, priority: 'urgent' })).toBe(
+      'Siz düzenlerken öncelik Acil olarak değişti.',
+    );
+    expect(own(EN, 'en', 'due', { ...theirs, dueOn: null })).toBe(
+      'While you were editing, the due date was cleared.',
+    );
+    expect(own(TR, 'tr', `f:${id(950)}`)).toBe(
+      'Siz düzenlerken Segment alanı KOBİ olarak değişti.',
+    );
+    expect(own(EN, 'en', `f:${id(950)}`, { ...theirs, values: {} })).toBe(
+      'While you were editing, the Segment field was cleared.',
+    );
+    expect(own(EN, 'en', `f:${id(999)}`)).toBe(
+      'While you were editing, this item changed; this field is gone.',
+    );
+  });
+
   test('name a project’s field by its name, and its value as the field shows it (D-457)', () => {
     const theirs = { ...FULL, values: { '0': 1, '1': 96_000 } };
     const mine = { ...FULL, values: { '0': 0, '1': 412_500 } };

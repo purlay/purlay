@@ -1302,7 +1302,8 @@ the ring is never cut. The bulk bar
 sets **Priority** too (keys 1–4, 0), hidden on a phone with Due date and Move.
 
 `T` binds nothing. **What a change says**: a status, a stage move, a bulk change, Follow and a
-new item are each said in the Projects toast once the server took them, with Undo (or Open for a new item); a refusal is said in
+new item are each said in the Projects toast once the server took them, with Undo (or Open for a new item); an Undo pressed after
+somebody else changed the same field, moved the item on or deleted it takes nothing back, and a toast names the item and says so; a refusal is said in
 a toast as well as beside its row; a failed request's state and toast say "Request ID" and its first nine characters, and the
 state's copies the whole id. **A toast is used without leaving what covers the page** (D-494), a dialog, a sheet or a phone's item
 panel: a press on it closes nothing unless its action goes somewhere (Open), a field being written in keeps the focus, Tab goes round the panel and the toasts, so a toast's Undo is reached by the keyboard, Escape
@@ -1566,7 +1567,8 @@ lies on a plate of its own and its ring is drawn on the plate.
   **OK** ("Tamam"), names theirs ("Ayşe Yılmaz changed the due date while you were editing. Showing theirs."), whole, not
   beside the title; on the List it stays until OK or the row's next change, and choosing another view clears it (#2026).
   A write the person made
-  themselves elsewhere is never said as someone else's: their change is sent again. **Try again** after a change the network
+  themselves elsewhere is asked about the same way and never said as someone else's: "While you were editing, the priority
+  changed to Urgent." ("Siz düzenlerken öncelik Acil olarak değişti."), with **Leave it** ("Öyle kalsın") for Keep theirs. **Try again** after a change the network
   never answered reads the item first: one that already holds the value (the answer was lost, not the change) counts as
   saved and nothing is sent twice.
 - **Labels** (D-439, plan PR 12). A Labels column, hidden until shown from Fields, 120 px (96–360); shown, Item's default

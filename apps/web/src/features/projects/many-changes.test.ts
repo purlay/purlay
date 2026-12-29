@@ -23,7 +23,7 @@ const SEEN = '2026-11-30T09:00:00.000Z';
 const NOW = '2026-11-30T10:00:00.000Z';
 const LATER = '2026-11-30T11:00:00.000Z';
 const [ONE, TWO, THREE] = [id(1), id(2), id(3)];
-const [AYSE, BORA] = [id(501), id(502)];
+const [AYSE, BORA, ME] = [id(501), id(502), id(503)];
 
 const row = (itemId: string, over: Partial<SnapshotItem> = {}): SnapshotItem => ({
   ...item(1),
@@ -183,6 +183,21 @@ describe('many items changed together', () => {
     expect(kindsOf(ends)).toEqual(['changed', 'refused']);
     expect(ends.get(TWO)).toMatchObject({ failure: { code: 'WORK_ITEM_CHANGED' } });
     expect(world.many).toHaveLength(2);
+  });
+
+  test('a value the person did not see is not written over, their own last write or not; one that is so already is left as it is', async () => {
+    const theirs = [
+      row(ONE, { assigneeId: BORA, updatedAt: LATER, updatedBy: ME }),
+      row(TWO, { assigneeId: AYSE, updatedAt: LATER, updatedBy: BORA }),
+    ];
+    const world = aWorld({ theirs });
+    const run = world.changes.changeMany([toAyse(row(ONE)), toAyse(row(TWO))], { here });
+    await flush();
+    world.many[0]?.answer([stale(ONE), stale(TWO)]);
+    await flush();
+    expect(world.many).toHaveLength(1);
+    expect(kindsOf(await run)).toEqual(['refused', 'unchanged']);
+    expect(world.rowOf(TWO)?.assigneeId).toBe(AYSE);
   });
 
   test('one changed again before it is sent again is left: no third try', async () => {

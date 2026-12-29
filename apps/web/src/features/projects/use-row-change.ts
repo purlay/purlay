@@ -8,11 +8,12 @@ import type { ProjectDetail, SnapshotItem, WorkspaceMember } from '@purlay/types
 import { isApiError } from '../../data/errors';
 import { codeOf, failureKey, useDescribeFailure } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
-import type { PlainKey, Translate } from '../../i18n/types';
+import type { Translate } from '../../i18n/types';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
-import { conflictOf, courseOf, fieldsAsked } from './conflict';
-import { placeOfValueField } from './fields/field-values';
+import { fieldWord, type ItemField } from './changed-fields';
+import { conflictOf, courseOf, fieldsAsked, fieldsToName } from './conflict';
+import type { ValueField } from './fields/field-values';
 import type { ChangeGuard, ChangeOutcome, OptimisticChanges } from './optimistic-change';
 import type { ProjectHeld } from './project-source';
 import { NO_ITEMS } from './project-source';
@@ -31,34 +32,12 @@ import {
 
 type OutcomeOf<Kind extends ChangeOutcome['kind']> = Extract<ChangeOutcome, { kind: Kind }>;
 
-/** The words for a field another person changed meanwhile, as `changedElsewhere` names it. */
-const FIELD_WORDS: Readonly<Record<string, PlainKey>> = {
-  title: 'projects.work.field.title',
-  state: 'projects.work.field.status',
-  statusId: 'projects.work.field.status',
-  assigneeId: 'projects.work.field.assignee',
-  parentId: 'projects.work.field.place',
-  startsOn: 'projects.work.field.start',
-  dueOn: 'projects.work.field.due',
-  estimateMinutes: 'projects.work.field.estimate',
-  remainingMinutes: 'projects.work.field.remaining',
-  priority: 'projects.work.field.priority',
-  labelRefs: 'projects.work.field.labels',
-};
-
-/** The words for the fields, each once. A project's own field is named by its name (D-457); one gone since, as fields are. */
+/** The words for the fields, each once. */
 const fieldWordsOf = (
   t: Translate,
   projectFields: ProjectHeld['fields'],
-  fields: readonly string[],
-): string => {
-  const wordOf = (field: string): string => {
-    const place = placeOfValueField(field);
-    if (place >= 0) return projectFields[place]?.name ?? t('projects.work.field.fields');
-    return t(FIELD_WORDS[field] ?? 'projects.work.field.title');
-  };
-  return [...new Set(fields.map(wordOf))].join(', ');
-};
+  fields: readonly (ItemField | ValueField)[],
+): string => [...new Set(fields.map((field) => fieldWord(t, projectFields, field)))].join(', ');
 
 /**
  * Whether the view that asked says a refusal itself, so the screen does not say it twice: a change that never left (`unsent`), in
@@ -108,7 +87,11 @@ const rowChange = ({
   const items = held.items ?? NO_ITEMS;
   const personOf = (userId: string | null): WorkspaceMember['user'] | undefined =>
     members?.find((member) => member.user.id === userId)?.user;
-  const fieldWords = (fields: readonly string[]): string => fieldWordsOf(t, held.fields, fields);
+  /** Who wrote what the person did not see: nobody is named where it was the person themselves, from another tab. */
+  const writerOf = (userId: string | null): ReturnType<typeof personOf> =>
+    userId === viewerId ? undefined : personOf(userId);
+  const fieldWords = (fields: Parameters<typeof fieldWordsOf>[2]): string =>
+    fieldWordsOf(t, held.fields, fields);
 
   const refusalNote = (
     item: SnapshotItem,
@@ -143,15 +126,16 @@ const rowChange = ({
     notes.put(item.id, { ...note, said: true });
   };
 
-  // Somebody else's write is never overwritten unseen: a change that touched none of their fields is sent again; one that did
-  // is left as theirs, and said beside the row — or asked under its cell by the view that offers to (spec §7.4). An item that
-  // already holds the change took it; the viewer's own write is nobody else's (review S4).
+  // A value the person did not see is never overwritten: a change that touched none of the fields changed meanwhile is sent
+  // again; one that did is left as it is, and said beside the row — or asked under its cell by the view that offers to (spec
+  // §7.4). An item that already holds the change took it.
   const conflicted = (asked: Asked, outcome: OutcomeOf<'conflict'>): void => {
     const { item, shown, request, then, byView } = asked;
     const { current } = outcome;
-    const { theirs, both } = conflictOf(outcome.shown, current, request, shown);
-    const course = courseOf(current, shown, both, viewerId);
-    const by = personOf(current.updatedBy);
+    const conflict = conflictOf(outcome.shown, current, request, shown);
+    const { both } = conflict;
+    const course = courseOf(current, shown, both);
+    const by = writerOf(current.updatedBy);
     // Use mine: sent again against the item as it was read here, their write included, and no later one: a write that lands
     // while the person decides refuses it in turn, never laid over unseen. Its first act clears the note. Sent again, a change
     // is not Try again: the item was just read.
@@ -165,7 +149,12 @@ const rowChange = ({
     else then?.('refused');
     const said =
       course === 'ask'
-        ? byView?.conflict?.({ current, fields: both, by: by ?? null, useMine })
+        ? byView?.conflict?.({
+            current,
+            fields: both,
+            by: current.updatedBy === viewerId ? 'oneself' : (by ?? null),
+            useMine,
+          })
         : undefined;
     if (said !== undefined) {
       notes.put(item.id, {
@@ -176,10 +165,9 @@ const rowChange = ({
       });
       return;
     }
-    // What another person changed that is not what the person asked for, said beside the row: a field both set to the same
-    // value is no news.
-    const named = course === 'held' ? theirs.filter((field) => !both.includes(field)) : theirs;
-    if (named.length === 0 || current.updatedBy === viewerId) return;
+    // What changed meanwhile that is not what the person asked for, said beside the row.
+    const named = fieldsToName(course, conflict);
+    if (named.length === 0) return;
     const fields = fieldWords(named);
     const words =
       by === undefined
@@ -191,7 +179,7 @@ const rowChange = ({
   const settled = ({ item }: Asked, outcome: OutcomeOf<'settled'>): void => {
     if (outcome.changedElsewhere.length === 0) return;
     const fields = fieldWords(outcome.changedElsewhere);
-    const by = personOf(outcome.changedBy);
+    const by = writerOf(outcome.changedBy);
     const words =
       by === undefined
         ? t('projects.work.changedElsewhere', { fields })

@@ -227,7 +227,7 @@ describe('New item', () => {
     const world = await open({
       over: {
         createWorkItem: () =>
-          new Promise((_, reject) => {
+          new Promise((_, reject): void => {
             refuse = () => {
               reject(new ApiError(500, 'INTERNAL', 'no'));
             };

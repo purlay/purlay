@@ -79,6 +79,20 @@ import { whilePersonHere } from '../../lib/page-person';
 
 const NO_MEMBERS: readonly WorkspaceMember[] = [];
 
+/** The keys that press the button they stand on; a phone has none to press. */
+const KeyCaps = ({ caps }: { readonly caps: readonly string[] }): React.JSX.Element => (
+  <span aria-hidden="true" className="ml-1 inline-flex items-center gap-0-5 max-phone:hidden">
+    {caps.map((cap) => (
+      <kbd
+        key={cap}
+        className="inline-grid h-kbd min-w-kbd place-items-center rounded-check bg-surface-well px-1 font-sans text-door text-ink-tertiary"
+      >
+        {cap}
+      </kbd>
+    ))}
+  </span>
+);
+
 const NewItemDialog = ({
   onClose,
   projectId: askedProject,
@@ -619,19 +633,7 @@ const NewItemDialog = ({
                     }}
                   >
                     {t('projects.newItem.createAnother')}
-                    <span
-                      aria-hidden="true"
-                      className="ml-1 inline-flex items-center gap-0-5 max-phone:hidden"
-                    >
-                      {anotherKeys.map((cap) => (
-                        <kbd
-                          key={cap}
-                          className="inline-grid h-kbd min-w-kbd place-items-center rounded-check bg-surface-well px-1 font-sans text-door text-ink-tertiary"
-                        >
-                          {cap}
-                        </kbd>
-                      ))}
-                    </span>
+                    <KeyCaps caps={anotherKeys} />
                   </WorkButton>
                   <ActionButton
                     type="submit"

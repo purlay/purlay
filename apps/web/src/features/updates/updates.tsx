@@ -25,7 +25,8 @@ import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
 import { Icon } from '../../components/icon';
 import { useI18n } from '../../i18n/i18n-provider';
-import type { NoticeSentences } from '../../modules/manifest';
+import type { Translate } from '../../i18n/types';
+import type { ModuleNotice, NoticeSentences } from '../../modules/manifest';
 import { noticesOf } from '../../modules/registry';
 import { useRoute } from '../../router/router-provider';
 import { Avatar } from '../../ui/avatar';
@@ -137,17 +138,13 @@ export const UpdatesReadAll = (): React.JSX.Element | null => {
   );
 };
 
-const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element => {
-  const { t, format } = useI18n();
-  const { workspace } = useWorkspace();
-  const { navigate } = useRoute();
-  const { modules } = useSession();
-  const clock = systemClock;
-  const { readIds } = useReadUpdates();
-  const members = useMembers(workspace.id).data;
-  const actor = members?.find((member) => member.user.id === entry.actorId)?.user;
-  const name = actor?.displayName ?? t('user.erased');
-  const declared = noticesOf(modules)[entry.kind];
+/** What a notice's line says, and whether it names nobody: one that does so is drawn with no face. */
+const saidOf = (
+  t: Translate,
+  declared: ModuleNotice | undefined,
+  entry: InboxEntry,
+  name: string,
+): { readonly line: string; readonly unsigned: boolean } => {
   // One kind may say several things by a param (a finish or a reopen): that value's words, else the kind's.
   const by = declared?.byParam;
   const value = by === undefined ? undefined : entry.params[by.param];
@@ -155,7 +152,6 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
     declared === undefined
       ? undefined
       : ((typeof value === 'string' ? by?.values[value] : undefined) ?? declared);
-  const unread = entry.readAt === null;
   const title = entry.params['title'];
   const named = typeof title === 'string' && title !== '' ? title : undefined;
   const sentence =
@@ -168,6 +164,30 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
         : said.titled !== undefined && named !== undefined
           ? t(said.titled, { name, title: named })
           : t(said.words, { name });
+  // One notice of a write of many items names the first and says how many more there are (`many/notices.ts`).
+  const { others } = entry.params;
+  return {
+    line:
+      typeof others === 'number' && others > 0
+        ? t('inbox.updates.more', { sentence, count: others })
+        : sentence,
+    unsigned: said?.unsigned === true,
+  };
+};
+
+const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element => {
+  const { t, format } = useI18n();
+  const { workspace } = useWorkspace();
+  const { navigate } = useRoute();
+  const { modules } = useSession();
+  const clock = systemClock;
+  const { readIds } = useReadUpdates();
+  const members = useMembers(workspace.id).data;
+  const actor = members?.find((member) => member.user.id === entry.actorId)?.user;
+  const name = actor?.displayName ?? t('user.erased');
+  const declared = noticesOf(modules)[entry.kind];
+  const unread = entry.readAt === null;
+  const { line, unsigned } = saidOf(t, declared, entry, name);
   return (
     <li className={cn('group relative', listRowClasses)}>
       <button
@@ -187,7 +207,7 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
           )}
         />
         {/* Words that name nobody have no face beside them; the column keeps its width, so the rows stay aligned. */}
-        {said?.unsigned === true ? (
+        {unsigned ? (
           <span aria-hidden="true" className="size-avatar shrink-0" />
         ) : (
           <Avatar name={name} username={actor?.username ?? name} />
@@ -203,7 +223,7 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
               )}
             >
               {unread ? <VisuallyHidden>{`${t('sidebar.unread')} `}</VisuallyHidden> : null}
-              {sentence}
+              {line}
             </span>
             <time
               dateTime={entry.createdAt}

@@ -2,7 +2,7 @@
  * The project's item templates (D-516), opened from its menu: every member uses one from here; its lead, an owner or an admin
  * makes, changes, orders and deletes them. One being changed takes the list's place in the same window.
  */
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ITEM_TEMPLATES_PER_PROJECT_MAX,
   type ItemTemplate,
@@ -14,13 +14,14 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { PlacePicker } from '../parts/place-picker';
 import { WorkButton } from '../parts/work-button';
 import { WorkDialogFrame, WorkDialogParts } from '../parts/work-dialog';
-import { SkeletonRows, WorkError, WorkState } from '../parts/work-states';
+import { WorkError, WorkState } from '../parts/work-states';
 import { placesInPlanOrder, useWorkRights } from '../project-work';
 import { useItemTemplates } from './item-templates-query';
 import { ReplaceTemplateDialog } from './replace-template-dialog';
 import { TemplateEdit } from './template-edit';
 import type { ProjectItems } from './template-facts';
 import { TemplatesList } from './templates-list';
+import { TemplatesSkeleton } from './templates-skeleton';
 import { useTemplateChanges } from './use-template-changes';
 import { useTemplateOpening } from './use-template-opening';
 
@@ -56,8 +57,7 @@ const NoList = ({
         }}
       />
     );
-  if (read.data === undefined)
-    return <SkeletonRows label={t('projects.itemTemplates.loading')} rows={4} className="mt-4" />;
+  if (read.data === undefined) return <TemplatesSkeleton />;
   const words = !manages ? 'noneMember' : hasItems ? 'noneManager' : 'noneYetToKeep';
   const body = archived
     ? 'projects.work.refused.archived'
@@ -120,7 +120,11 @@ const TemplatesDialog = ({
   const { reading, replacing, open, notReplaced } = useTemplateOpening(project.id, setEdited);
   const editingId = edited?.id ?? null;
   const title = useNameFocused(editingId);
-  const itemPlaces = placesInPlanOrder(project, has.items, has.items);
+  // Every item sorted into the plan's order: once for the items as they are, not at each drawing.
+  const itemPlaces = useMemo(
+    () => placesInPlanOrder(project, has.items, has.items),
+    [project, has.items],
+  );
 
   const others = templates.filter(({ id }) => id !== editingId);
   const fromItem = (
@@ -178,7 +182,8 @@ const TemplatesDialog = ({
             pinnedFooter="always"
             titleRef={title}
             title={t('projects.itemTemplates.title')}
-            description={t('projects.itemTemplates.about')}
+            // What new items start from is said over the templates there are.
+            description={templates.length === 0 ? '' : t('projects.itemTemplates.about')}
             note={note}
             footer={listFoot}
           >
@@ -195,6 +200,7 @@ const TemplatesDialog = ({
                 project={project}
                 templates={templates}
                 items={has.items}
+                itemPlaces={itemPlaces}
                 changes={changes}
                 reading={reading}
                 onUse={onUse}
@@ -215,7 +221,9 @@ const TemplatesDialog = ({
           template={replacing.template}
           item={replacing.by}
           described={replacing.described}
+          madeAt={replacing.madeAt}
           has={has}
+          told={project.people}
           changes={changes}
           onClose={notReplaced}
         />

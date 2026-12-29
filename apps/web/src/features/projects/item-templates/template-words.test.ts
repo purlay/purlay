@@ -36,14 +36,17 @@ const RICH = template(1, 'Sürüm', [
 
 describe('what a template brings besides the fields in sight', () => {
   test('is one sentence, in the language’s own way of joining', () => {
-    expect(bringsWords(inEnglish, 'en', RICH)).toBe(
-      'Also from the template: 2 sub-items, 1 label, 1 field, an estimate of 1h 30m, and a start date',
+    // The template starts its item one day after the day it is used.
+    expect(bringsWords(inEnglish, 'en', RICH, '2027-01-02')).toBe(
+      'Also from the template: 2 sub-items, 1 label, 1 field, an estimate of 1h 30m, and a start on Jan 3',
     );
-    expect(bringsWords(inTurkish, 'tr', RICH)).toStartWith('Şablondan ayrıca gelir: 2 alt iş, ');
+    expect(bringsWords(inTurkish, 'tr', RICH, '2027-01-02')).toBe(
+      'Şablondan ayrıca gelir: 2 alt iş, 1 etiket, 1 alan, 1 sa 30 dk tahmin ve başlangıç tarihi 3 Oca',
+    );
   });
 
   test('is not said where it brings nothing more, and one item is no number', () => {
-    expect(bringsWords(inEnglish, 'en', template(2, 'Hata'))).toBeNull();
+    expect(bringsWords(inEnglish, 'en', template(2, 'Hata'), '2027-01-02')).toBeNull();
     expect(underWords(inEnglish, 0)).toBeUndefined();
     expect(underWords(inEnglish, 1)).toBe('1 sub-item');
   });

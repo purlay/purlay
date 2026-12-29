@@ -8,8 +8,13 @@ import {
   itemKeyOf,
   type ItemTemplate,
   type SnapshotItem,
+  type User,
 } from '@purlay/types';
+import { useMembers } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { useWorkspace } from '../../shell/workspace';
+import { knownPeople } from '../projects-api';
+import { useWorkspaceDays } from '../workspace-days';
 import type { Translate } from '../../../i18n/types';
 import { ActionButton, saveLabels } from '../parts/action-button';
 import { useActionCycle } from '../parts/action-cycle';
@@ -17,7 +22,14 @@ import { WorkButton } from '../parts/work-button';
 import { WorkDialog } from '../parts/work-dialog';
 import { FieldError, intoSight } from '../parts/work-field';
 import { useWorkToast } from '../parts/work-toast';
-import { factsOf, factsOfTemplate, heldWords, type ProjectItems } from './template-facts';
+import {
+  factsOf,
+  factsOfTemplate,
+  heldWords,
+  valuesOfItem,
+  valuesOfTemplate,
+  type ProjectItems,
+} from './template-facts';
 import { itemItself } from './template-fill';
 import type { ChangeAnswer, TemplateChanges } from './use-template-changes';
 
@@ -63,7 +75,9 @@ export const ReplaceTemplateDialog = ({
   template,
   item,
   described,
+  madeAt,
   has,
+  told,
   changes,
   onClose,
 }: {
@@ -71,7 +85,10 @@ export const ReplaceTemplateDialog = ({
   readonly template: ItemTemplate;
   readonly item: SnapshotItem;
   readonly described: boolean;
+  readonly madeAt: string;
   readonly has: ProjectItems;
+  /** The people the project names, beside the workspace's members. */
+  readonly told: readonly User[] | undefined;
   readonly changes: TemplateChanges;
   readonly onClose: () => void;
 }): React.JSX.Element => {
@@ -81,6 +98,9 @@ export const ReplaceTemplateDialog = ({
   // Read again where somebody else had changed it, so what goes is what is there.
   const [now, setNow] = useState(template);
   const [refusal, setRefusal] = useState<string | null>(null);
+  const { workspace } = useWorkspace();
+  const people = knownPeople(useMembers(workspace.id).data, told) ?? [];
+  const { dayOf } = useWorkspaceDays();
   const comes = factsOf(item, has, described);
   const tooMany = comes.under > ITEM_TEMPLATE_ITEMS_UNDER_MAX;
   const key = itemKeyOf(projectKey, item.number);
@@ -136,12 +156,17 @@ export const ReplaceTemplateDialog = ({
         <Side
           heading={t('projects.itemTemplates.goes')}
           title={itemItself(now.definition).title}
-          holds={heldWords(t, locale, factsOfTemplate(now.definition, has))}
+          holds={heldWords(
+            t,
+            locale,
+            factsOfTemplate(now.definition, has),
+            valuesOfTemplate(now.definition, people),
+          )}
         />
         <Side
           heading={t('projects.itemTemplates.comes')}
           title={`${key} ${item.title}`}
-          holds={heldWords(t, locale, comes)}
+          holds={heldWords(t, locale, comes, valuesOfItem(item, has, dayOf(madeAt), people))}
         />
       </div>
       {said === null ? null : (

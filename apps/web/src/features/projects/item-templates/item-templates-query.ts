@@ -1,8 +1,8 @@
 /**
- * A project's item templates as the web reads them (D-516): and a failure leaves New item working without
- * them. They are asked for as the project's screen opens, beside its items and holding nothing up: New item is a split button
- * where there is one, and on a phone nothing comes before the press, so read any later they would come into a menu already open
- * and move it under the finger.
+ * A project's item templates as the web reads them (D-516). They are asked for as the project's screen opens, beside its items
+ * and holding nothing up: New item is a split button where there is one, and on a phone nothing comes before the press, so read
+ * any later they would come into a menu already open and move it under the finger. A read that fails leaves New item working
+ * without them.
  */
 import { useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import type {

@@ -8,9 +8,13 @@ import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { PlainRichSurface } from '../../../testing/plain-rich-surface';
-import { WHEN } from '../../../testing/fixtures';
+import { IDS, WHEN } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
-import { itemTemplatesServer, template } from '../testing/item-templates-server';
+import {
+  itemTemplatesServer,
+  template,
+  type ItemTemplatesServer,
+} from '../testing/item-templates-server';
 import {
   ITEMS,
   PROJECT,
@@ -351,6 +355,136 @@ describe('a template replaced with an item', () => {
       'disabled',
       true,
     );
+    await leave(world);
+  });
+});
+
+/** A server whose first read of a template is answered when the test says, and the rest at once. */
+const firstReadHeld = (
+  failure: Error | null = null,
+): {
+  readonly server: ItemTemplatesServer;
+  readonly over: ItemTemplatesServer['api'];
+  readonly answerFirst: () => Promise<void>;
+} => {
+  const server = itemTemplatesServer(ALL);
+  let answer: () => void = () => undefined;
+  let reads = 0;
+  const over: ItemTemplatesServer['api'] = {
+    ...server.api,
+    itemTemplate: async (...input) => {
+      reads += 1;
+      if (reads === 1) {
+        await new Promise<void>((resolve) => {
+          answer = resolve;
+        });
+        if (failure !== null) throw failure;
+      }
+      return await server.api.itemTemplate(...input);
+    },
+  };
+  const answerFirst = async (): Promise<void> => {
+    answer();
+    await settle();
+  };
+  return { server, over, answerFirst };
+};
+
+describe('one asked for after another', () => {
+  test('to be changed: an earlier answer that comes late does not take the window', async () => {
+    const { server, over, answerFirst } = firstReadHeld();
+    const { world, dialog } = await opened(server, { over });
+    await act(world, 'Sürüm', 'Edit…');
+    await act(world, 'Hata kaydı', 'Edit…');
+    const name = within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Template name' });
+    name.focus();
+    await answerFirst();
+    expect(name.value).toBe('Hata kaydı');
+    expectFocusOn(name);
+    await leave(world);
+  });
+
+  test('to be replaced: an earlier answer that comes late asks nothing', async () => {
+    const { server, over, answerFirst } = firstReadHeld();
+    const { world } = await opened(server, { over });
+    for (const [name, by] of [
+      ['Sürüm', /Tadilat firması/],
+      ['Hata kaydı', /Raf montajı/],
+    ] as const) {
+      await act(world, name, 'Replace with an item…');
+      await person().click(await world.view.findByRole('option', { name: by }));
+      await settle();
+    }
+    const dialog = world.view.getByRole('dialog', { name: 'Replace “Hata kaydı”?' });
+    await answerFirst();
+    expect(within(dialog).getByText(/Raf montajı/)).toBeDefined();
+    expect(within(dialog).queryByText(/Tadilat firması/) === null).toBe(true);
+    await leave(world);
+  });
+
+  test('the window left for another view, its answer says nothing there', async () => {
+    const { server, over, answerFirst } = firstReadHeld(new ApiError(500, 'INTERNAL', 'no'));
+    const { world, dialog } = await opened(server, { over });
+    await act(world, 'Sürüm', 'Edit…');
+    await person().click(within(dialog).getByRole('button', { name: 'Use “Hata kaydı”' }));
+    await world.view.findByRole('dialog', { name: 'New item' });
+    await answerFirst();
+    expect(world.view.queryByText(/couldn’t be opened/)).toBeNull();
+    expect(world.view.queryByText(/couldn’t be read/)).toBeNull();
+    await leave(world);
+  });
+});
+
+describe('what is said of it', () => {
+  test('one that cannot be read is said of itself, not of them all', async () => {
+    const { world } = await opened(
+      itemTemplatesServer(ALL, (call) =>
+        call === 'itemTemplate' ? new ApiError(500, 'INTERNAL', 'no') : null,
+      ),
+    );
+    await act(world, 'Sürüm', 'Edit…');
+    expect(world.view.getByText(/^The template couldn’t be opened\./)).toBeDefined();
+    await leave(world);
+  });
+
+  test('the sentence about what items start from stands only over a list of them', async () => {
+    const none = await opened(itemTemplatesServer([]));
+    expect(within(none.dialog).queryByText(/^New items start from these/)).toBeNull();
+    await leave(none.world);
+    const some = await opened(itemTemplatesServer(ALL));
+    expect(within(some.dialog).getByText(/^New items start from these/)).toBeDefined();
+    await leave(some.world);
+  });
+
+  test('while they are read, the place is held in the shape of the list', async () => {
+    const server = itemTemplatesServer(ALL);
+    const { world, dialog } = await opened(server, {
+      over: { ...server.api, itemTemplates: () => new Promise<never>(() => undefined) },
+    });
+    const rows = dialog.querySelectorAll('[data-skeleton-row]');
+    expect(rows).toHaveLength(4);
+    // An icon, two lines and a button, as a template's row has.
+    expect(rows[0]?.querySelectorAll('.skeleton-shimmer')).toHaveLength(4);
+    await leave(world);
+  });
+
+  test('to be replaced, who is assigned and the days are named on both sides', async () => {
+    const dated = template(1, 'Sürüm', [
+      { title: 'Sürüm çıkar', assigneeId: IDS.alice, startOffsetDays: 1, dueOffsetDays: 5 },
+    ]);
+    const { world } = await opened(itemTemplatesServer([dated]), {
+      items: ITEMS.map((each) =>
+        each.id === id(4) ? { ...each, startsOn: '2026-11-22', dueOn: '2026-11-25' } : each,
+      ),
+    });
+    await act(world, 'Sürüm', 'Replace with an item…');
+    await person().click(await world.view.findByRole('option', { name: /Tadilat firması/ }));
+    const dialog = await world.view.findByRole('dialog', { name: 'Replace “Sürüm”?' });
+    const [goes, comes] = within(dialog).getAllByRole('list');
+    expect(goes?.textContent).toContain('Assignee: Ayşe Yılmaz');
+    expect(goes?.textContent).toContain('Dates: 1 to 5 days after the day it is used');
+    expect(comes?.textContent).toContain('Assignee: Dogancan');
+    expect(comes?.textContent).toContain('Dates: 0 to 3 days after the day it is used');
     await leave(world);
   });
 });

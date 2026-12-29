@@ -112,7 +112,13 @@ export const itemTemplatesTr: Words = {
   'projects.itemTemplates.brings.labels': { other: '{count} etiket' },
   'projects.itemTemplates.brings.fields': { other: '{count} alan' },
   'projects.itemTemplates.brings.estimate': '{time} tahmin',
-  'projects.itemTemplates.brings.start': 'başlangıç tarihi',
+  'projects.itemTemplates.brings.start': 'başlangıç tarihi {day}',
+  'projects.itemTemplates.days.same': 'Tarihler: kullanıldığı gün',
+  'projects.itemTemplates.days.after': { other: 'Tarihler: kullanıldığı günden {count} gün sonra' },
+  'projects.itemTemplates.days.range': {
+    other: 'Tarihler: kullanıldığı günden {first}–{count} gün sonra',
+  },
+  'projects.itemTemplates.openFailed': 'Şablon açılamadı',
   'projects.itemTemplates.madeEarlier': '{item} zaten oluşturulmuştu',
   'projects.itemTemplates.madeEarlierKept':
     'Önceki yazdıklarınızı taşıyor. Sonradan değiştirdikleriniz Yeni iş penceresinde duruyor.',

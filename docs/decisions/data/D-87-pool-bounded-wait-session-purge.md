@@ -12,7 +12,8 @@ root could not be reached with verification on.
 maps to a new code, `DATABASE_UNAVAILABLE`, with status `503` and no detail: it is the server being busy,
 the request changed nothing, and a client may retry. The wait is bounded at the moment the connection is
 asked for, in the pool wrapper, so no caller has to remember to classify a driver error by its text. A
-pool error is handed to a callback, and the composition root logs it.
+pool error is handed to a callback, and the composition root logs it. A connection lost while in use is
+heard on the connection itself and told the same way: the pool listens to its idle ones only, and the process ended (#2822).
 
 **Decided: `DATABASE_SSL_CA_FILE`, a path.** A mounted file is how a deployment already carries a
 certificate, and it keeps a multi-line PEM out of an environment variable. It needs `DATABASE_SSL=true` and

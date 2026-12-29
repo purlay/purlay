@@ -41,6 +41,21 @@ const Rows = ({ focusItem }: { readonly focusItem: FocusItem }): React.JSX.Eleme
   );
 };
 
+test('with no panel closing, the focus stays in the one that is open (#2729)', async () => {
+  const focusItem: FocusItem = { current: null };
+  const { container } = render(
+    <>
+      <Rows focusItem={focusItem} />
+      <aside data-item-panel="">
+        <button type="button" id="in-panel" />
+      </aside>
+    </>,
+  );
+  container.querySelector<HTMLElement>('#in-panel')?.focus();
+  await focusAfterClosing(focusItem, ['next'], null);
+  expect(document.activeElement?.id).toBe('in-panel');
+});
+
 test('the first candidate on screen keeps the focus, however late the page draws: the one after it is not asked too', async () => {
   const focusItem: FocusItem = { current: null };
   render(<Rows focusItem={focusItem} />);

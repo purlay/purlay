@@ -1754,6 +1754,21 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
+  // An item that repeats ada set goes on, under the anonymised account (D-521, `projects/0036`).
+  project_item_repeats: by('project_item_repeats', 'created_by', adas, async (db, world) => {
+    await db
+      .insertInto('project_item_repeats')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        project_id: await aProject(db, world),
+        definition: JSON.stringify({ v: 1 }),
+        rule: JSON.stringify({ unit: 'day', every: 1 }),
+        starts_on: '2026-09-09',
+        created_by: world.adaId,
+      })
+      .execute();
+  }),
   // A label ada made stays the project's, under the anonymised account (D-439, `projects/0029`).
   project_labels: by('project_labels', 'created_by', adas, async (db, world) => {
     const project = await aProject(db, world);

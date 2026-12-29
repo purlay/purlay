@@ -336,6 +336,17 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   // account, until the project's lead or an admin deletes them, or the project goes. A person a definition names by id, an
   // assignee or a person field's, names the anonymised account from then on, as in a saved view's filter (D-516, `projects/0035`).
   project_item_templates: decided('anonymised', 'until-removed'),
+  // An item that repeats is the project's work, not its setter's: it goes on under an erased one, naming the anonymised account, as
+  // whoever its definition names does, until somebody who may deletes it, or the project goes (D-521, `projects/0036`).
+  project_item_repeats: decided('anonymised', 'until-removed'),
+  // The days it was made on: no column names a person; they go with the repeat.
+  project_item_repeat_runs: decided(
+    {
+      nobody:
+        'the days an item that repeats was made on, and each day’s item; no column names a person',
+    },
+    'with-parent',
+  ),
   // A field's options: no column names a person; they go with their field, or when the lead or an admin deletes them.
   project_field_options: decided(
     { nobody: 'a field’s options, by name, tone and place; no column names a person' },

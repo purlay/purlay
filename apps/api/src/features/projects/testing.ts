@@ -189,6 +189,23 @@ export const seedLifecycle = async (
       position: 0,
     })
     .execute();
+  // An item that repeats (D-521), set by nobody known, and the day it was made on.
+  const repeatId = newId(SEEDED_AT);
+  await transaction
+    .insertInto('project_item_repeats')
+    .values({
+      id: repeatId,
+      ...inWorkspace,
+      project_id: projectId,
+      definition: JSON.stringify({ v: 1 }),
+      rule: JSON.stringify({ unit: 'day', every: 1 }),
+      starts_on: '2026-09-09',
+    })
+    .execute();
+  await transaction
+    .insertInto('project_item_repeat_runs')
+    .values({ repeat_id: repeatId, occurs_on: '2026-09-09', ...inWorkspace })
+    .execute();
   // A label of the project and the first item wearing it (D-439), made by nobody known.
   const labelId = newId(SEEDED_AT);
   await transaction

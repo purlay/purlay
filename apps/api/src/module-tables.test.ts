@@ -221,6 +221,8 @@ describe('the tables a module names', () => {
       'work_item_github_links',
       'work_item_github_operations',
       'project_item_templates',
+      'project_item_repeats',
+      'project_item_repeat_runs',
       'my_work_placements',
       'idea_counters',
       'ideas',

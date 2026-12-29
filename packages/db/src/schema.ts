@@ -837,6 +837,32 @@ export interface ProjectFields {
   workspace_id: string;
 }
 
+export interface ProjectItemRepeatRuns {
+  item_id: string | null;
+  made_at: Generated<Timestamp>;
+  occurs_on: Timestamp;
+  repeat_id: string;
+  workspace_id: string;
+}
+
+export interface ProjectItemRepeats {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  definition: Json;
+  ends_on: Timestamp | null;
+  id: string;
+  next_on: Timestamp | null;
+  parent_id: string | null;
+  paused_at: Timestamp | null;
+  project_id: string;
+  refusal: string | null;
+  refused_at: Timestamp | null;
+  rule: Json;
+  starts_on: Timestamp;
+  updated_at: Generated<Timestamp>;
+  workspace_id: string;
+}
+
 export interface ProjectItemTemplates {
   created_at: Generated<Timestamp>;
   created_by: string | null;
@@ -2010,6 +2036,8 @@ export interface DB {
   project_events_since: ProjectEventsSince;
   project_field_options: ProjectFieldOptions;
   project_fields: ProjectFields;
+  project_item_repeat_runs: ProjectItemRepeatRuns;
+  project_item_repeats: ProjectItemRepeats;
   project_item_templates: ProjectItemTemplates;
   project_labels: ProjectLabels;
   project_saved_views: ProjectSavedViews;

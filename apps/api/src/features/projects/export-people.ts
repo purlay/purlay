@@ -68,6 +68,9 @@ export const peopleOfProjects = (scope: Scope): RawBuilder<unknown>[] =>
         ...ifThere(scope, 'project_item_templates', [
           namedInWorkspace('project_item_templates', 'created_by', scope),
         ]),
+        ...ifThere(scope, 'project_item_repeats', [
+          namedInWorkspace('project_item_repeats', 'created_by', scope),
+        ]),
         ...ifThere(scope, 'ideas', [
           namedInWorkspace('ideas', 'author_id', scope),
           namedInWorkspace('ideas', 'scored_by', scope),

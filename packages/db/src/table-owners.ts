@@ -187,6 +187,9 @@ export const TABLE_OWNERS = {
   work_item_github_operations: 'projects',
   // A project's item templates (D-516, `projects/0035`).
   project_item_templates: 'projects',
+  // Items that repeat, and the days they were made on (D-521, `projects/0036`).
+  project_item_repeats: 'projects',
+  project_item_repeat_runs: 'projects',
   // Each person's own My work sections (D-386, `projects/0026`).
   my_work_placements: 'projects',
   // Fikirler: ideas and bugs, their decisions, votes, notes, history and the work they became (`projects/0030`).

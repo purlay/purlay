@@ -31,6 +31,127 @@ const newRowKey = (list: readonly ShapeRow[]): string => {
   return `new-${String(made)}`;
 };
 
+/** A status's kind, chosen from the Projects menu, not the browser's select, so it reads as one of the row's controls (G0a audit B3). */
+const CategoryMenu = ({
+  category: chosen,
+  onChange,
+}: {
+  readonly category: WorkItemState | undefined;
+  readonly onChange: (category: WorkItemState) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const word = t(CATEGORY_WORD[chosen ?? 'open']);
+  return (
+    <WorkMenu
+      align="end"
+      label={t('projects.panel.status')}
+      trigger={
+        <WorkButton
+          aria-label={`${t('projects.panel.status')}: ${word}`}
+          className="max-narrow:h-touch"
+        >
+          {word}
+          <WorkGlyph name="chevron" size="xs" className="text-ink-tertiary" />
+        </WorkButton>
+      }
+    >
+      {(['open', 'done'] as const).map((category) => (
+        <WorkMenuChoice
+          key={category}
+          checked={chosen === category}
+          onSelect={() => {
+            onChange(category);
+          }}
+        >
+          {t(CATEGORY_WORD[category])}
+        </WorkMenuChoice>
+      ))}
+    </WorkMenu>
+  );
+};
+
+/** One entry: its name, its kind or whether it contains others, and its places and removal. */
+const ShapeListRow = ({
+  row,
+  title,
+  kind,
+  isFirst,
+  isLast,
+  element,
+  onChange,
+  onMove,
+  onRemove,
+}: {
+  readonly row: ShapeRow;
+  readonly title: string;
+  readonly kind: ShapeKind;
+  readonly isFirst: boolean;
+  readonly isLast: boolean;
+  readonly element: React.RefCallback<HTMLLIElement>;
+  readonly onChange: (patch: Partial<ShapeRow>) => void;
+  readonly onMove: (by: -1 | 1) => void;
+  readonly onRemove: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <li
+      ref={element}
+      // A type's "contains other items" choice takes a line of its own under the name, so the name keeps the row
+      // however long the choice reads in the screen's language (Turkish: "Başka işleri içerir (bir kapı)").
+      className="flex min-h-10 flex-wrap items-center gap-x-2 border-b-hairline border-table-divider px-1"
+    >
+      <input
+        aria-label={title}
+        value={row.name}
+        onChange={(event) => {
+          onChange({ name: event.target.value });
+        }}
+        className="h-control min-w-0 flex-1 rounded-segment bg-transparent px-2 text-row text-ink transition duration-hover ease-standard hover:bg-table-hover focus:bg-table-surface focus:shadow-title-focus focus:outline-none max-narrow:h-touch"
+      />
+      {kind === 'statuses' ? (
+        <CategoryMenu
+          category={row.category}
+          onChange={(category) => {
+            onChange({ category });
+          }}
+        />
+      ) : (
+        <label className="order-last flex basis-full items-center gap-2 pb-2 pl-2 text-meta text-ink-tertiary">
+          <Checkbox
+            checked={row.contains === true}
+            onChange={(event) => {
+              onChange({ contains: event.target.checked });
+            }}
+          />
+          {t('projects.edit.contains')}
+        </label>
+      )}
+      <WorkIconButton
+        label={t('projects.edit.up', { name: row.name })}
+        glyph="chevron-up"
+        disabled={isFirst}
+        onClick={() => {
+          onMove(-1);
+        }}
+      />
+      <WorkIconButton
+        label={t('projects.edit.down', { name: row.name })}
+        glyph="chevron"
+        disabled={isLast}
+        onClick={() => {
+          onMove(1);
+        }}
+      />
+      <WorkIconButton
+        label={t('projects.edit.remove', { name: row.name })}
+        glyph="trash"
+        disabled={isFirst && isLast}
+        onClick={onRemove}
+      />
+    </li>
+  );
+};
+
 export const ShapeList = ({
   title,
   rows: list,
@@ -63,9 +184,6 @@ export const ShapeList = ({
   const [refusal, setRefusal] = useState<string | null>(null);
   const elements = useRef(new Map<string, HTMLElement>());
   const first = useRef<Boxes | null>(null);
-  const changeRow = (key: string, patch: Partial<ShapeRow>): void => {
-    onChange(list.map((each) => (each.key === key ? { ...each, ...patch } : each)));
-  };
   useLayoutEffect(() => {
     if (first.current === null) return;
     playFlip(first.current, layoutMotion(reduced));
@@ -103,87 +221,27 @@ export const ShapeList = ({
       <h3 className="m-0 mb-2 text-control font-semibold text-ink">{title}</h3>
       <ul className="flex flex-col border-t-hairline border-table-divider">
         {list.map((row, at) => (
-          <li
+          <ShapeListRow
             key={row.key}
-            ref={(element) => {
+            row={row}
+            title={title}
+            kind={kind}
+            isFirst={at === 0}
+            isLast={at === list.length - 1}
+            element={(element) => {
               if (element === null) elements.current.delete(row.key);
               else elements.current.set(row.key, element);
             }}
-            // A type's "contains other items" choice takes a line of its own under the name, so the name keeps the row
-            // however long the choice reads in the screen's language (Turkish: "Başka işleri içerir (bir kapı)").
-            className="flex min-h-10 flex-wrap items-center gap-x-2 border-b-hairline border-table-divider px-1"
-          >
-            <input
-              aria-label={title}
-              value={row.name}
-              onChange={(event) => {
-                changeRow(row.key, { name: event.target.value });
-              }}
-              className="h-control min-w-0 flex-1 rounded-segment bg-transparent px-2 text-row text-ink transition duration-hover ease-standard hover:bg-table-hover focus:bg-table-surface focus:shadow-title-focus focus:outline-none max-narrow:h-touch"
-            />
-            {kind === 'statuses' ? (
-              // The Projects menu, not the browser's select, so the kind reads as one of the row's controls (G0a audit B3).
-              <WorkMenu
-                align="end"
-                label={t('projects.panel.status')}
-                trigger={
-                  <WorkButton
-                    aria-label={`${t('projects.panel.status')}: ${t(CATEGORY_WORD[row.category ?? 'open'])}`}
-                    className="max-narrow:h-touch"
-                  >
-                    {t(CATEGORY_WORD[row.category ?? 'open'])}
-                    <WorkGlyph name="chevron" size="xs" className="text-ink-tertiary" />
-                  </WorkButton>
-                }
-              >
-                {(['open', 'done'] as const).map((category) => (
-                  <WorkMenuChoice
-                    key={category}
-                    checked={row.category === category}
-                    onSelect={() => {
-                      changeRow(row.key, { category });
-                    }}
-                  >
-                    {t(CATEGORY_WORD[category])}
-                  </WorkMenuChoice>
-                ))}
-              </WorkMenu>
-            ) : (
-              <label className="order-last flex basis-full items-center gap-2 pb-2 pl-2 text-meta text-ink-tertiary">
-                <Checkbox
-                  checked={row.contains === true}
-                  onChange={(event) => {
-                    changeRow(row.key, { contains: event.target.checked });
-                  }}
-                />
-                {t('projects.edit.contains')}
-              </label>
-            )}
-            <WorkIconButton
-              label={t('projects.edit.up', { name: row.name })}
-              glyph="chevron-up"
-              disabled={at === 0}
-              onClick={() => {
-                move(at, -1);
-              }}
-            />
-            <WorkIconButton
-              label={t('projects.edit.down', { name: row.name })}
-              glyph="chevron"
-              disabled={at === list.length - 1}
-              onClick={() => {
-                move(at, 1);
-              }}
-            />
-            <WorkIconButton
-              label={t('projects.edit.remove', { name: row.name })}
-              glyph="trash"
-              disabled={list.length === 1}
-              onClick={() => {
-                onChange(list.filter((each) => each.key !== row.key));
-              }}
-            />
-          </li>
+            onChange={(patch) => {
+              onChange(list.map((each) => (each.key === row.key ? { ...each, ...patch } : each)));
+            }}
+            onMove={(by) => {
+              move(at, by);
+            }}
+            onRemove={() => {
+              onChange(list.filter((each) => each.key !== row.key));
+            }}
+          />
         ))}
       </ul>
       {refusal !== null && <FieldError>{refusal}</FieldError>}

@@ -5,13 +5,10 @@
  * - **Under the claim, at its step, once.** Only the browser holding the claim (`requireSetupClaim`'s
  *   session, weighed again under the row's lock), only while the setup stands at `claim`, and only
  *   while no administrator is recorded: a second is `admin-exists`, whatever it is called.
- * - **One transaction.** The account through the library's own adapter — `createUser`, so its user hook
- *   gives the username by the rules every account is named by (`identity.ts`, Ruling R23), and
- *   `linkAccount` with a credential (`provider_id` `credential`, `account_id` the user's id, the
- *   library's own hash) — then `users.is_server_admin` (Ruling R16), `setup_state.admin_user_id` and the
- *   `admin` step, all in the transaction that holds the row. The library is pointed at that transaction
- *   by an adapter of its own kind over it (`kyselyAdapter`, `runWithAdapter`), so a failure anywhere
- *   leaves no user, no password and no administrator (Ruling R10).
+ * - **One transaction.** The account through the library's own adapter (`auth/password-account.ts`), then
+ *   `users.is_server_admin` (Ruling R16), `setup_state.admin_user_id` and the `admin` step, all in the
+ *   transaction that holds the row, so a failure anywhere leaves no user, no password and no administrator
+ *   (Ruling R10).
  * - **The address unverified.** Whoever has the code runs the server, but has not shown the address is
  *   theirs; one mistyped could be taken through GitHub (spec §7.9). The wizard's own mail proves it
  *   later (Ruling R32); until then no magic link reaches the account (`magic-link.ts`).
@@ -23,9 +20,7 @@
  * Signing in is the library's (`signInAdmin`): its `/sign-in/email`, its cookie, its session row —
  * nothing here makes a session by hand.
  */
-import { kyselyAdapter } from '@better-auth/kysely-adapter';
-import { runWithAdapter } from '@better-auth/core/context';
-import { sessionTokenHashing, type Executor } from '@purlay/db';
+import type { Executor } from '@purlay/db';
 import {
   DISPLAY_NAME_MAX,
   FORBIDDEN_IN_NAME,
@@ -36,6 +31,7 @@ import {
 import type { Clock } from '../../platform/clock';
 import { atomicallyOn } from '../../platform/transactions';
 import { CLIENT_ADDRESS_HEADER, type Auth } from '../auth/better-auth';
+import { makePasswordAccount, takenMeanwhile } from '../auth/password-account';
 import { heldBy, SetupRefused, type SetupClaimDigest, type SetupRefusal } from './setup';
 
 /** Why the administrator was not made, beyond the claim's own refusals (`SetupRefused`). */
@@ -77,15 +73,6 @@ export interface AdminInput {
   readonly password: string;
 }
 
-/** A unique index refused the write: an account with the address made by another request meanwhile. */
-const emailTaken = (error: unknown): boolean => {
-  for (let at: unknown = error; at instanceof Error; at = at.cause) {
-    const { code, constraint } = at as { readonly code?: unknown; readonly constraint?: unknown };
-    if (code === '23505' && constraint === 'users_email_key') return true;
-  }
-  return false;
-};
-
 /**
  * The administrator, made under the session's claim: the id of the account, and nothing else — the
  * password and its hash are never handed back.
@@ -122,25 +109,12 @@ export const createAdmin = async (
       if (taken !== undefined) return { reason: 'email-taken' as const };
       // Hashed only now, past every refusal: scrypt is the slow part, and nobody without the claim may
       // make the server spend it. The row stays locked meanwhile — once in a server's life.
-      const hash = await context.password.hash(input.password);
-
-      // The library's adapter, over this transaction: every write it makes below is in it.
-      const adapter = kyselyAdapter(transaction.withPlugin(sessionTokenHashing()), {
-        type: 'postgres',
-        transaction: false,
-      })(context.options);
-      const userId = await runWithAdapter(adapter, async () => {
-        const user = await context.internalAdapter.createUser(
-          { email, name, emailVerified: false },
-          { method: 'email-password' },
-        );
-        await context.internalAdapter.linkAccount({
-          userId: user.id,
-          providerId: 'credential',
-          accountId: user.id,
-          password: hash,
-        });
-        return user.id;
+      const passwordHash = await context.password.hash(input.password);
+      const userId = await makePasswordAccount(auth, transaction, {
+        email,
+        name,
+        emailVerified: false,
+        passwordHash,
       });
       await transaction
         .updateTable('users')
@@ -161,7 +135,7 @@ export const createAdmin = async (
       return { userId };
     });
   } catch (error) {
-    if (emailTaken(error)) throw new AdminRefused({ reason: 'email-taken' });
+    if (takenMeanwhile(error) === 'address') throw new AdminRefused({ reason: 'email-taken' });
     throw error;
   }
   if ('userId' in outcome) return { userId: outcome.userId };

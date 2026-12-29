@@ -1323,6 +1323,23 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/invitation-passport.integration.test.ts'],
   },
   {
+    id: 'password-account-hooks-on-another-connection',
+    why: 'an account the server makes asks for a second connection while it holds one',
+    file: 'apps/api/src/modules/auth/password-account.ts',
+    find: '  return await holdingTransaction(\n    transaction,\n    async () =>\n',
+    replace:
+      '  return await holdingTransaction(\n    undefined as unknown as Transaction,\n    async () =>\n',
+    tests: ['apps/api/src/ingress/http/password-account.integration.test.ts'],
+  },
+  {
+    id: 'password-account-outside-the-transaction',
+    why: 'the account is written outside the transaction it belongs to: a failure leaves an account and a password behind (R10)',
+    file: 'apps/api/src/modules/auth/password-account.ts',
+    find: 'await runWithAdapter(adapter, async () => {\n',
+    replace: 'await runWithAdapter(context.adapter, async () => {\n',
+    tests: ['apps/api/src/modules/setup/admin.integration.test.ts'],
+  },
+  {
     id: 'password-admission-buckets-commit-apart',
     why: 'A pair-rejected burst must not temporarily spend the shared client budget before its refusal is refunded, excluding the genuine tenth admissible attempt.',
     file: 'apps/api/src/modules/auth/password-attempts.ts',

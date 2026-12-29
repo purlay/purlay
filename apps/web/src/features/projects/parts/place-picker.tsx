@@ -28,18 +28,7 @@ const fold = (words: string): string =>
 
 type Choice = { readonly kind: 'out' } | { readonly kind: 'place'; readonly place: Place };
 
-export const PlacePicker = ({
-  label,
-  projectKey,
-  places,
-  outLabel,
-  value,
-  onChange,
-  trigger,
-  open: held,
-  onOpenChange,
-  onClosed,
-}: {
+interface PlaceChoicesProps {
   /** What is chosen: the card's name and the field's. */
   readonly label: string;
   readonly projectKey: string;
@@ -48,20 +37,21 @@ export const PlacePicker = ({
   readonly outLabel: string | null;
   /** Where the item is now; null at the top. */
   readonly value: string | null;
-  readonly onChange: (parentId: string | null) => void;
-  /** The button that opens it, or, with `open` given, the element it opens beside. */
-  readonly trigger: React.ReactElement;
-  readonly open?: boolean;
-  readonly onOpenChange?: (open: boolean) => void;
-  /** Where the focus goes once it has closed, held open beside an anchor with no button of its own (a context menu's). */
-  readonly onClosed?: () => void;
+}
+
+/** What stands in the card. Its own component, drawn while the card is: a closed picker works nothing out, and a list holds many. */
+const PlaceChoices = ({
+  label,
+  projectKey,
+  places,
+  outLabel,
+  value,
+  onTake,
+}: PlaceChoicesProps & {
+  readonly onTake: (parentId: string | null) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const menuCard = useWorkMenuContentClasses();
   const listId = useId();
-  const anchor = useRef<HTMLSpanElement>(null);
-  const [own, setOwn] = useState(false);
-  const open = held ?? own;
   const [typed, setTyped] = useState('');
 
   const choices = useMemo((): readonly Choice[] => {
@@ -86,18 +76,10 @@ export const PlacePicker = ({
       const choice = choices[at];
       return choice?.kind === 'place' ? choice.place.item.id : 'out';
     },
-    drawn: open,
   });
 
-  const setOpen = (next: boolean): void => {
-    setOwn(next);
-    onOpenChange?.(next);
-    setTyped('');
-    setActive(0);
-  };
   const take = (choice: Choice): void => {
-    onChange(choice.kind === 'out' ? null : choice.place.item.id);
-    setOpen(false);
+    onTake(choice.kind === 'out' ? null : choice.place.item.id);
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
@@ -109,6 +91,103 @@ export const PlacePicker = ({
 
   const checkedOf = (choice: Choice): boolean =>
     choice.kind === 'out' ? value === null : choice.place.item.id === value;
+
+  return (
+    <>
+      <input
+        ref={watchField}
+        type="text"
+        role="combobox"
+        aria-label={label}
+        aria-expanded="true"
+        aria-controls={listId}
+        aria-autocomplete="list"
+        aria-activedescendant={activeId}
+        placeholder={t(outLabel === null ? 'projects.place.findItem' : 'projects.place.find')}
+        value={typed}
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(event) => {
+          setTyped(event.target.value);
+          setActive(0);
+        }}
+        onKeyDown={onKeyDown}
+        className={workMenuSearchClasses}
+      />
+      <div className="mx-2 mb-1 h-hair bg-table-divider" />
+      <ul
+        id={listId}
+        role="listbox"
+        aria-label={label}
+        className="m-0 max-h-palette-list list-none overflow-y-auto p-0"
+      >
+        {choices.map((choice, at) => {
+          const checked = checkedOf(choice);
+          return (
+            <li
+              key={choice.kind === 'out' ? 'out' : choice.place.item.id}
+              id={optionId(at)}
+              role="option"
+              aria-selected={checked}
+              data-highlighted={at === active ? '' : undefined}
+              onPointerMove={(event) => {
+                if (at !== active && pointerMoved(event)) setActive(at);
+              }}
+              // The field keeps the focus: a press chooses without taking it.
+              onPointerDown={(event) => {
+                event.preventDefault();
+              }}
+              onClick={() => {
+                take(choice);
+              }}
+              className={cn(
+                workMenuItemClasses,
+                choice.kind === 'place' && INDENT[choice.place.level],
+                choice.kind === 'place' && choice.place.stage ? 'font-medium text-ink' : 'text-ink',
+              )}
+            >
+              <span className="min-w-0 flex-1 truncate">
+                {choice.kind === 'out' ? outLabel : choice.place.item.title}
+              </span>
+              {checked ? <WorkGlyph name="check" className="text-accent-text" /> : null}
+            </li>
+          );
+        })}
+      </ul>
+      {choices.length === 0 ? (
+        <p role="status" className="m-0 px-3 py-2 text-control text-ink-tertiary">
+          {t('projects.place.none')}
+        </p>
+      ) : null}
+    </>
+  );
+};
+
+export const PlacePicker = ({
+  onChange,
+  trigger,
+  open: held,
+  onOpenChange,
+  onClosed,
+  ...choosing
+}: PlaceChoicesProps & {
+  readonly onChange: (parentId: string | null) => void;
+  /** The button that opens it, or, with `open` given, the element it opens beside. */
+  readonly trigger: React.ReactElement;
+  readonly open?: boolean;
+  readonly onOpenChange?: (open: boolean) => void;
+  /** Where the focus goes once it has closed, held open beside an anchor with no button of its own (a context menu's). */
+  readonly onClosed?: () => void;
+}): React.JSX.Element => {
+  const menuCard = useWorkMenuContentClasses();
+  const anchor = useRef<HTMLSpanElement>(null);
+  const [own, setOwn] = useState(false);
+  const open = held ?? own;
+
+  const setOpen = (next: boolean): void => {
+    setOwn(next);
+    onOpenChange?.(next);
+  };
 
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
@@ -128,7 +207,7 @@ export const PlacePicker = ({
           side="bottom"
           sideOffset={4}
           collisionPadding={8}
-          aria-label={label}
+          aria-label={choosing.label}
           className={cn(menuCard, 'flex flex-col')}
           onCloseAutoFocus={(event) => {
             if (held === undefined) return;
@@ -138,73 +217,13 @@ export const PlacePicker = ({
             else button.focus();
           }}
         >
-          <input
-            ref={watchField}
-            type="text"
-            role="combobox"
-            aria-label={label}
-            aria-expanded="true"
-            aria-controls={listId}
-            aria-autocomplete="list"
-            aria-activedescendant={activeId}
-            placeholder={t(outLabel === null ? 'projects.place.findItem' : 'projects.place.find')}
-            value={typed}
-            autoComplete="off"
-            spellCheck={false}
-            onChange={(event) => {
-              setTyped(event.target.value);
-              setActive(0);
+          <PlaceChoices
+            {...choosing}
+            onTake={(parentId) => {
+              onChange(parentId);
+              setOpen(false);
             }}
-            onKeyDown={onKeyDown}
-            className={workMenuSearchClasses}
           />
-          <div className="mx-2 mb-1 h-hair bg-table-divider" />
-          <ul
-            id={listId}
-            role="listbox"
-            aria-label={label}
-            className="m-0 max-h-palette-list list-none overflow-y-auto p-0"
-          >
-            {choices.map((choice, at) => {
-              const checked = checkedOf(choice);
-              return (
-                <li
-                  key={choice.kind === 'out' ? 'out' : choice.place.item.id}
-                  id={optionId(at)}
-                  role="option"
-                  aria-selected={checked}
-                  data-highlighted={at === active ? '' : undefined}
-                  onPointerMove={(event) => {
-                    if (at !== active && pointerMoved(event)) setActive(at);
-                  }}
-                  // The field keeps the focus: a press chooses without taking it.
-                  onPointerDown={(event) => {
-                    event.preventDefault();
-                  }}
-                  onClick={() => {
-                    take(choice);
-                  }}
-                  className={cn(
-                    workMenuItemClasses,
-                    choice.kind === 'place' && INDENT[choice.place.level],
-                    choice.kind === 'place' && choice.place.stage
-                      ? 'font-medium text-ink'
-                      : 'text-ink',
-                  )}
-                >
-                  <span className="min-w-0 flex-1 truncate">
-                    {choice.kind === 'out' ? outLabel : choice.place.item.title}
-                  </span>
-                  {checked ? <WorkGlyph name="check" className="text-accent-text" /> : null}
-                </li>
-              );
-            })}
-          </ul>
-          {choices.length === 0 ? (
-            <p role="status" className="m-0 px-3 py-2 text-control text-ink-tertiary">
-              {t('projects.place.none')}
-            </p>
-          ) : null}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

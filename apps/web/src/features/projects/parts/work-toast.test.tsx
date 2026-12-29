@@ -123,6 +123,22 @@ describe('the Projects toast', () => {
     });
   });
 
+  test('a line never breaks inside an item’s key, at its hyphen or elsewhere (#2749)', () => {
+    const { container, toast } = mount();
+    let id = 0;
+    act(() => {
+      id = toast().show({ message: 'IAS-27 and ŞUBE-3 moved', detail: 'Not moved: IAS-4.' });
+    });
+    const [only] = stack(container);
+    const whole = [...(only?.querySelectorAll('.whitespace-nowrap') ?? [])];
+    expect(whole.map((each) => each.textContent)).toEqual(['IAS-27', 'ŞUBE-3', 'IAS-4']);
+    expect(only?.textContent).toBe('IAS-27 and ŞUBE-3 movedNot moved: IAS-4.');
+    // The store outlives the test.
+    act(() => {
+      toast().dismiss(id);
+    });
+  });
+
   test('stands apart from chat’s: a face, its words, a quieter line and one action', () => {
     const { container, toast } = mount();
     const useMine = mock(() => undefined);

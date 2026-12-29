@@ -194,7 +194,7 @@ const LEAVE_MS = 150;
 const HOVER_HOLD_MS = 10_000;
 
 const stackClasses =
-  'pointer-events-none fixed inset-x-4 top-2 bottom-(--toasts-foot) toasts-layer mx-auto flex max-w-toast-wide flex-col items-center justify-end-safe gap-2 empty:hidden max-narrow:bottom-(--toasts-foot-narrow)';
+  'pointer-events-none fixed toasts-over-page top-2bottom-(--toasts-foot) toasts-layer mx-auto flex max-w-toast-wide flex-col items-center justify-end-safe gap-2 empty:hidden max-narrow:bottom-(--toasts-foot-narrow)';
 const toastClasses =
   'work-type work-inverse work-surface pointer-events-auto flex w-full items-start gap-2 rounded-popover bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
 
@@ -278,6 +278,22 @@ const ToastActions = ({
   );
 };
 
+/** An item's key as words name it: the project's letters, a hyphen, the number. */
+const ITEM_KEY = /(\p{Lu}[\p{Lu}\p{N}]*-\p{N}+)/u;
+
+/** The words with each item's key kept on one line: a line may break at a hyphen, and "IAS-" says nothing (#2749). */
+const keysWhole = (words: string): readonly React.ReactNode[] =>
+  // Split by a captured pattern, every second part is a key.
+  words.split(ITEM_KEY).map((part, at) =>
+    at % 2 === 1 ? (
+      <span key={at} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
+  );
+
 /** A toast's lead and words; `id` names the words for the buttons they describe. */
 const ToastWords = ({
   toast,
@@ -302,9 +318,9 @@ const ToastWords = ({
       {toast.title === undefined ? null : (
         <strong className="block truncate font-semibold">{toast.title}</strong>
       )}
-      {toast.message}
+      {keysWhole(toast.message)}
       {toast.detail === undefined ? null : (
-        <span className="block text-toast-ink-muted">{toast.detail}</span>
+        <span className="block text-toast-ink-muted">{keysWhole(toast.detail)}</span>
       )}
     </span>
   </>

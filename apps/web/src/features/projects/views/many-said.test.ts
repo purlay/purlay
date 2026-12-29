@@ -18,7 +18,7 @@ import {
   must,
 } from '../testing/project-world';
 import { isContainer } from '../project-work';
-import { inOneLine, leftOutReason } from './many-said';
+import { inOneLine, leftOutReason, refusedPhrase } from './many-said';
 
 const EN = createTranslate('en', en);
 const [STAGE_ROW, TASK_ROW] = [id(1), id(4)].map((itemId) =>
@@ -87,6 +87,17 @@ describe('why an item was left out', () => {
   test('in Turkish too', () => {
     expect(reasonOf(refusedWith('WORK_ITEM_CHANGED'), { t: createTranslate('tr', tr) })).toBe(
       tr['projects.bulk.changedSince'] as string,
+    );
+  });
+});
+
+describe('those left out with why', () => {
+  test('a reason that is a sentence leaves its full stop outside the brackets (#2749)', () => {
+    expect(refusedPhrase(EN, 'IZM-3', 'Something went wrong.')).toBe(
+      'IZM-3 (Something went wrong)',
+    );
+    expect(refusedPhrase(EN, 'IZM-3', 'the status is at its limit')).toBe(
+      'IZM-3 (the status is at its limit)',
     );
   });
 });

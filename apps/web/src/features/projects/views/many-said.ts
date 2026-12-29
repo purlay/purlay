@@ -53,6 +53,10 @@ export const byReason = (left: readonly LeftOut[]): ReadonlyMap<string, readonly
   return groups;
 };
 
+/** An item left out with why in brackets: a reason that is a whole sentence leaves its full stop outside them (#2749). */
+export const refusedPhrase = (t: Translate, key: string, reason: string): string =>
+  t('projects.bulk.refusedOne', { key, reason: reason.replace(/\.$/, '') });
+
 /** Those left out in one phrase, "IZM-3 and IZM-4 (it starts after that day)"; null for none. */
 const useLeftOut = (): ((left: readonly LeftOut[]) => string | null) => {
   const { t, locale } = useI18n();
@@ -62,9 +66,7 @@ const useLeftOut = (): ((left: readonly LeftOut[]) => string | null) => {
       left.length === 0
         ? null
         : new Intl.ListFormat(locale, { type: 'conjunction' }).format(
-            [...byReason(left)].map(([reason, keys]) =>
-              t('projects.bulk.refusedOne', { key: listed(keys), reason }),
-            ),
+            [...byReason(left)].map(([reason, keys]) => refusedPhrase(t, listed(keys), reason)),
           ),
     [t, locale, listed],
   );

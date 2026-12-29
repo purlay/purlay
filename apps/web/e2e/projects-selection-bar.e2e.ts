@@ -36,7 +36,7 @@ const ENGLISH: Words = {
 const TURKISH: Words = {
   locale: 'tr-TR',
   bar: 'Seçili işler',
-  more: 'Diğer',
+  more: 'Daha fazla',
   clear: 'Seçimi temizle',
   actions: ['Durum', 'Atanan kişi', 'Öncelik', 'Son tarih', 'Taşı', 'Sil'],
   mine: ['Bitti yap', 'Son tarih', 'Taşı'],

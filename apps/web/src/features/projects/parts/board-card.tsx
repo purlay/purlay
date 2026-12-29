@@ -408,7 +408,11 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
           />
         )}
         <div className="flex h-pill-sm items-center gap-1 text-fine text-ink-tertiary tabular-nums">
-          <span data-card-glyph="" className="relative inline-grid shrink-0 place-items-center">
+          {/* As wide as the box that lies over it, whichever glyph it holds, so neither touches the key (#2749). */}
+          <span
+            data-card-glyph=""
+            className="relative inline-grid size-check shrink-0 place-items-center"
+          >
             {facts.sub ? <WorkGlyph name="sub" size="xs" /> : <WorkGlyph name="task" size="sm" />}
             {chooseBox}
           </span>

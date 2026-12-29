@@ -1515,6 +1515,14 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/channels/members.integration.test.ts'],
   },
   {
+    id: 'project-frame-closes-another-workspaces-company-session',
+    why: 'a company session is closed to read again for a frame of a workspace that is not its own',
+    file: 'apps/api/src/features/chat/channels/workspace-audience.ts',
+    find: 'return { frame: undefined };',
+    replace: 'return { workspaceId, channelIds: [] };',
+    tests: ['apps/api/src/features/chat/channels/workspace-audience-policy.integration.test.ts'],
+  },
+  {
     id: 'read-all-crosses-workspaces',
     why: "marking every channel read reads the person's channels in their other workspaces too (D-238)",
     file: 'apps/api/src/features/chat/channels/guard.ts',

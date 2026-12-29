@@ -134,6 +134,22 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/my-work.concurrency.integration.test.ts'],
   },
   {
+    id: 'project-change-told-under-a-company-sign-in',
+    why: 'reads by company sessions that follow the frame refuse writes and slow everyone',
+    file: 'apps/api/src/features/projects/project-audience.ts',
+    find: '    .where(membershipWithoutCompanySignIn())\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/fields-live.integration.test.ts'],
+  },
+  {
+    id: 'project-change-under-a-policy-says-no-spread',
+    why: 'screens of a workspace with a sign-in policy read within two seconds and are refused',
+    file: 'apps/api/src/features/projects/project-audience.ts',
+    find: '{ readWithinMs: POLICY_READ_WITHIN_MS }',
+    replace: '{}',
+    tests: ['apps/api/src/features/projects/http/fields-live.integration.test.ts'],
+  },
+  {
     id: 'projects-admin-cannot-delete-others',
     why: 'an admin cannot delete an item somebody else made (D-254)',
     file: 'apps/api/src/features/projects/trash.ts',

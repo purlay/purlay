@@ -757,6 +757,14 @@ export const WEB_REALTIME: readonly Mutation[] = [
     tests: ['apps/web/src/realtime/engine.test.ts'],
   },
   {
+    id: 'project-reads-ignore-the-said-spread',
+    why: 'the server says to spread the reads further and the client does not',
+    file: 'apps/web/src/realtime/project-reads.ts',
+    find: 'random() * withinMs',
+    replace: 'random() * PROJECT_SPREAD_MS',
+    tests: ['apps/web/src/realtime/engine.test.ts'],
+  },
+  {
     id: 'reconnect-leaves-the-saved-messages-unread',
     why: 'what the person saved or let go on another device while the socket was down went to a topic nobody was listening on: the saved list stays as it was until a reload',
     file: 'apps/web/src/realtime/engine.ts',

@@ -35,7 +35,12 @@ import { chatMessagesSource } from './search/source';
 /** What a socket checks each live frame of a channel by, on every node (D-352). */
 const chatFrameProjection: FrameProjection = ({ database, clock, lifetime }) => ({
   companyFrame: companyFrameProjector(database, { clock, lifetime }),
-  workspaceFrame: projectFrames(database, workspaceFrameProjector(database, clock, lifetime)),
+  workspaceFrame: projectFrames(
+    database,
+    clock,
+    lifetime,
+    workspaceFrameProjector(database, clock, lifetime),
+  ),
 });
 
 export const chatModule = {

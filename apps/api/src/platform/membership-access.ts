@@ -6,7 +6,7 @@ import { currentWorkspaceContentFence } from './workspace-content-fence';
 import { workspaceAccessRequired } from './workspace-content-access';
 
 /** A guest's access has begun and not ended, by the database's clock: expiry is read here, whatever the cleanup has done. */
-export const liveGuestWindow = (): RawBuilder<boolean> => sql<boolean>`(
+const liveGuestWindow = (): RawBuilder<boolean> => sql<boolean>`(
     workspace_members.guest_since <= statement_timestamp()
     and (workspace_members.guest_expires_at is null
       or workspace_members.guest_expires_at > statement_timestamp())
@@ -60,3 +60,24 @@ export const requireCapturedWorkspaceAccess = async (
     .executeTakeFirst();
   if (live === undefined) throw workspaceAccessRequired(workspaceId);
 };
+
+/**
+ * Whether the person of the joined `workspace_members` row may open `module` in the workspace, by the rule the guard applies to a
+ * request (`readWorkspaceMembership`): a full member, or a guest whose access is live and names the module. For a module that names
+ * somebody other than the caller in its record (an assignee): the caller's own fences are the guard's, and the workspace's grant of
+ * the module is the caller's request having reached it.
+ */
+export const membershipReachesModule = (module: string): RawBuilder<boolean> => sql<boolean>`(
+  workspace_members.access_kind = 'member'
+  or (
+    workspace_members.access_kind = 'guest'
+    and ${liveGuestWindow()}
+    and ${module} = any(coalesce(workspace_members.guest_modules, '{}'::text[]))
+  )
+)`;
+
+/** A membership of a workspace that has no company sign-in in force. */
+export const membershipWithoutCompanySignIn = (): RawBuilder<boolean> => sql<boolean>`not exists (
+  select 1 from workspace_identity_connections as company
+  where company.workspace_id = workspace_members.workspace_id and company.enabled and company.deleted_at is null
+)`;

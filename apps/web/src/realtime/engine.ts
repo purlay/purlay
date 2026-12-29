@@ -916,7 +916,7 @@ export const createEngine = (options: EngineOptions): Engine => {
         return;
       case 'PROJECT_CHANGED':
         // No state in the frame (D-514): the project is read again where it is held.
-        projects.owe(frame.data.workspaceId, frame.data.projectId, frame.data.what);
+        projects.told(frame.data);
         return;
       case 'WORKSPACE_UPDATED':
         if (frame.data.accessChanged === true) {

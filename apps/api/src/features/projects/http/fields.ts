@@ -71,12 +71,20 @@ const writeFields = async <Answer>(
       const answer = await write(transaction, context);
       // A make sent again, or a save of what already stands, leaves nothing for anybody to read.
       const same = isDeepStrictEqual(before, await fieldsOfProject(transaction, projectId));
-      const told = same ? [] : await projectAudience(transaction, context.workspaceId);
+      const told = same ? { userIds: [] } : await projectAudience(transaction, context.workspaceId);
       return { answer, told };
     },
   );
   await publishAfterCommit(log, [
-    projectChangedPublications(bus, clock, told, context.workspaceId, projectId, what),
+    projectChangedPublications(
+      bus,
+      clock,
+      told.userIds,
+      context.workspaceId,
+      projectId,
+      what,
+      told.readWithinMs,
+    ),
   ]);
   return answer;
 };

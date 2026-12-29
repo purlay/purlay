@@ -21,6 +21,7 @@ import * as Popover from '@radix-ui/react-popover';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { isNowhere } from '../../../ui/focus-home';
 import { parseDuration } from '../../../ui/motion';
 import { prefersReducedMotion } from '../../../ui/reduced-motion';
 import { useSlidingStrip } from '../../../ui/sliding-strip';
@@ -184,8 +185,7 @@ export const ViewBar = memo(function ViewBar({
   useEffect(() => {
     const closed = wasAdding.current !== null && adding === null;
     wasAdding.current = adding;
-    if (closed && (document.activeElement === null || document.activeElement === document.body))
-      addButton.current?.focus({ preventScroll: true });
+    if (closed && isNowhere()) addButton.current?.focus({ preventScroll: true });
   }, [adding]);
   const [fit, setFit] = useState<BarFit>({ hidden: new Set(), compact: new Set(), tight: false });
   const [menuFor, setMenuFor] = useState<string | null>(null);

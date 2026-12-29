@@ -6,6 +6,7 @@
 import { useMemo, useRef, useState } from 'react';
 import type { SnapshotItem, TreeSort } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { isNowhere } from '../../../ui/focus-home';
 import { PlacePicker } from '../parts/place-picker';
 import type { FromMore } from '../parts/selection-actions';
 import {
@@ -118,7 +119,7 @@ export const BulkMove = ({
             open: from.open,
             onClosed: (): void => {
               // Closed by a press elsewhere, the focus is where the person put it.
-              if (document.activeElement === document.body) from.more()?.focus();
+              if (isNowhere()) from.more()?.focus();
             },
           })}
     />

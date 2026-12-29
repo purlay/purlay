@@ -5,6 +5,7 @@
 import { useState, type RefObject } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { focusOnArrival } from '../../../ui/ask-for-focus';
+import { isNowhere } from '../../../ui/focus-home';
 import { useWorkspace } from '../../shell/workspace';
 import { WorkButton } from '../parts/work-button';
 import { WorkConfirmDialog } from '../parts/work-dialog';
@@ -50,7 +51,7 @@ export const EmptyTrashButton = ({
       });
     await readAgain();
     setEmptying(false);
-    if (document.activeElement === document.body) focusOnArrival(title.current);
+    if (isNowhere()) focusOnArrival(title.current);
   };
   return (
     <>

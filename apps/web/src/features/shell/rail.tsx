@@ -31,6 +31,7 @@ import { useUpdatesUnread } from '../../data/queries';
 import { useDeepWork } from './deep-work';
 import { Link, handledByBrowser, useRoute } from '../../router/router-provider';
 import { spell, type RouteName } from '../../router/routes';
+import { isNowhere } from '../../ui/focus-home';
 import { Tooltip } from '../../ui/tooltip';
 import { InboxLink } from '../chat/inbox/inbox-link';
 import { RailItemContent, RailMark, railDoorClasses, railItemClasses } from './rail-item';
@@ -307,8 +308,7 @@ const usePlacesChange = (
     if (leaving === open) return;
     const left = focused.current;
     focused.current = null;
-    const lost = document.activeElement === null || document.activeElement === document.body;
-    if (left === null || left.isConnected || !lost || leaving === null) return;
+    if (left === null || left.isConnected || !isNowhere() || leaving === null) return;
     rail.current
       ?.querySelector<HTMLElement>(`[data-rail-door="${leaving}"]`)
       ?.focus({ preventScroll: true });

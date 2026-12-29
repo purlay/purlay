@@ -273,8 +273,7 @@ export const ColumnHead = ({
   // field, the column folded, the name's field.
   const next = useRef<'add' | 'collapse' | 'hide' | 'rename' | 'limit' | null>(null);
   // A status's own name and colour are the project's: changed by whoever may change its items, never in a column by person.
-  const statusLane =
-    lane.kind === 'status' && work.rights.edit && !work.noProject ? lane : null;
+  const statusLane = lane.kind === 'status' && work.rights.edit && !work.noProject ? lane : null;
   return (
     // On a phone its buttons are 44 to the touch, so its first line is too.
     <header className={COLUMN_HEAD.frame}>

@@ -10,6 +10,7 @@ import { Avatar } from '../../../ui/avatar';
 import { pointerMoved } from '../../../ui/pointer-moved';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
+import { highlighted } from '../../../ui/highlighted';
 import { SuggestionPopover } from '../../content/editing/suggestion-popover';
 import type { SlashName } from './slash';
 
@@ -65,6 +66,7 @@ export const MentionList = ({
           id={mentionOptionId(listId, index)}
           role="option"
           aria-selected={index === current}
+          {...highlighted(index === current)}
           onClick={() => {
             onChoose(person.username);
           }}
@@ -72,7 +74,7 @@ export const MentionList = ({
             if (index !== current && pointerMoved(event)) onHover(index);
           }}
           className={cn(
-            'flex cursor-pointer items-center gap-3 rounded-md px-3 py-2',
+            'reached-forced flex cursor-pointer items-center gap-3 rounded-md px-3 py-2',
             index === current && 'bg-accent-subtle',
           )}
         >
@@ -128,6 +130,7 @@ export const CommandList = ({
             id={commandOptionId(listId, name)}
             role="option"
             aria-selected={index === current}
+            {...highlighted(index === current)}
             onClick={() => {
               onChoose(name);
             }}
@@ -135,7 +138,7 @@ export const CommandList = ({
               if (index !== current && pointerMoved(event)) onHover(index);
             }}
             className={cn(
-              'table-row cursor-pointer rounded-md',
+              'reached-forced table-row cursor-pointer rounded-md',
               index === current && 'bg-accent-subtle',
             )}
           >

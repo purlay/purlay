@@ -37,8 +37,6 @@ import {
 } from 'react';
 import { SEARCH_QUERY_MAX } from '@purlay/types';
 import { Icon } from '../../components/icon';
-import { Avatar } from '../../ui/avatar';
-import { GroupFace } from '../../ui/group-face';
 import { CELL_EDITOR } from '../../ui/grid-focus';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
@@ -55,6 +53,7 @@ import type { PaletteSource } from '../../modules/manifest';
 import { useWorkspace } from '../shell/workspace';
 import { RenderBoundary } from '../shell/failure-boundary';
 import { foundItems, useFind } from './find';
+import { PaletteRow } from './palette-row';
 import {
   GROUPS,
   rank,
@@ -69,40 +68,6 @@ export interface CommandPaletteProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
 }
-
-/** A label with the matched letters in semibold. */
-const Emphasised = ({
-  text,
-  positions,
-}: {
-  readonly text: string;
-  readonly positions: readonly number[];
-}): React.JSX.Element => {
-  if (positions.length === 0) return <>{text}</>;
-  const marked = new Set(positions);
-  const runs: { readonly text: string; readonly strong: boolean }[] = [];
-  // By UTF-16 position, as the matcher reports them; a run is rejoined, so a pair is never torn.
-  for (let index = 0; index < text.length; index++) {
-    const character = text.charAt(index);
-    const strong = marked.has(index);
-    const last = runs.at(-1);
-    if (last?.strong === strong) runs[runs.length - 1] = { text: last.text + character, strong };
-    else runs.push({ text: character, strong });
-  }
-  return (
-    <>
-      {runs.map((run, index) =>
-        run.strong ? (
-          <b key={index} className="font-semibold text-ink">
-            {run.text}
-          </b>
-        ) : (
-          <span key={index}>{run.text}</span>
-        ),
-      )}
-    </>
-  );
-};
 
 const GROUP_LABEL = {
   // Each subject's actions are a section headed by the subject (`section`, D-420); this one is never drawn as one.
@@ -621,7 +586,7 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
                   index += 1;
                   const mine = index;
                   return (
-                    <Row
+                    <PaletteRow
                       key={entry.item.id}
                       id={optionId(mine)}
                       entry={entry}
@@ -675,91 +640,6 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
         </span>
       </div>
     </>
-  );
-};
-
-/** One option: its tile, its words, and at its end its quiet second line, why it is off, its key or its check. */
-const Row = ({
-  id,
-  entry,
-  active,
-  onActivate,
-  onPointerMove,
-}: {
-  readonly id: string;
-  readonly entry: Shown;
-  readonly active: boolean;
-  readonly onActivate: () => void;
-  readonly onPointerMove: (event: React.PointerEvent<HTMLDivElement>) => void;
-}): React.JSX.Element => {
-  const { item } = entry;
-  const off = item.off;
-  const reason = off?.reason ?? null;
-  return (
-    <div
-      id={id}
-      role="option"
-      aria-selected={active}
-      aria-disabled={off === undefined ? undefined : true}
-      // The choice in use (the stage the item is in) is said, not only drawn: its check is hidden from a screen reader.
-      aria-checked={item.checked === true ? true : undefined}
-      onClick={onActivate}
-      onPointerMove={onPointerMove}
-      // One height for every row, whatever its tile (glyph, avatar or faces): the list is a column.
-      className={cn(
-        'flex h-10 max-narrow:h-touch items-center gap-3 rounded-row px-3 text-body',
-        // An off row reads as the menu's disabled entry: its pointer says no, its glyph is as faint as its words.
-        off === undefined ? 'cursor-pointer' : 'cursor-not-allowed',
-        off !== undefined
-          ? 'text-ink-faint'
-          : item.danger === true
-            ? 'text-pill-red-ink'
-            : 'text-ink',
-        active && 'bg-accent-subtle',
-      )}
-    >
-      {item.faces !== undefined ? (
-        <GroupFace peers={item.faces} surface={active ? 'selected' : 'surface'} />
-      ) : item.avatar === undefined ? (
-        <span
-          aria-hidden="true"
-          className={cn(
-            'inline-flex size-avatar-sm shrink-0 items-center justify-center rounded-md bg-surface-200',
-            off !== undefined
-              ? 'text-ink-faint'
-              : item.danger === true
-                ? 'text-pill-red-ink'
-                : 'text-ink-muted',
-          )}
-        >
-          {item.tile ?? <Icon name={item.glyph} />}
-        </span>
-      ) : (
-        <Avatar size="sm" name={item.avatar.name} username={item.avatar.username} />
-      )}
-      <span className="min-w-0 flex-1 truncate">
-        <Emphasised text={item.label} positions={entry.positions} />
-      </span>
-      {reason !== null && off?.said === false ? (
-        // Said once under the rows that share it, as a menu's note says it, but every one of them names it for a screen reader.
-        <VisuallyHidden>{reason}</VisuallyHidden>
-      ) : null}
-      {reason !== null && off?.said === true ? (
-        <span className="max-w-1/2 shrink-0 truncate text-caption text-ink-muted">{reason}</span>
-      ) : item.hint === undefined ? null : (
-        <span className="max-w-1/3 shrink-0 truncate text-caption text-ink-muted">{item.hint}</span>
-      )}
-      {item.shortcut === undefined || off !== undefined ? null : (
-        <span aria-hidden="true" className="shrink-0">
-          <Kbd>{item.shortcut}</Kbd>
-        </span>
-      )}
-      {item.checked === true ? (
-        <span aria-hidden="true" className="inline-flex shrink-0 text-accent-text">
-          <Icon name="confirm" />
-        </span>
-      ) : null}
-    </div>
   );
 };
 

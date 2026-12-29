@@ -626,6 +626,20 @@
 }
 
 /*
+ * The row the keys or the pointer stand on in a list, in forced colours (D-518): it says so with `data-highlighted`, as a
+ * menu's item does, and a list whose field keeps the focus tells it by a fill alone, which is dropped there. The same inward
+ * edge as what is chosen.
+ */
+@utility reached-forced {
+  @media (forced-colors: active) {
+    &[data-highlighted] {
+      outline: var(--stroke-focus) solid Highlight;
+      outline-offset: calc(var(--stroke-focus) * -1);
+    }
+  }
+}
+
+/*
  * An idea's trace in forced colours (D-451): its steps are fills, which forced colours drop, so each keeps an edge in the text's
  * colour and the step it stands on is filled with the highlight.
  */

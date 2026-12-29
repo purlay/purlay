@@ -63,7 +63,7 @@ export const Radio = ({ className, ...rest }: InputProps): React.JSX.Element => 
     <input {...rest} type="radio" className={cn(boxClasses, 'rounded-pill', className)} />
     <span
       aria-hidden="true"
-      className="pointer-events-none absolute inset-0 m-auto size-icon-sm scale-0 rounded-pill bg-on-accent transition-transform duration-hover ease-standard peer-checked:scale-50"
+      className="pointer-events-none absolute inset-0 m-auto size-icon-sm scale-0 rounded-pill bg-on-accent mark-forced transition-transform duration-hover ease-standard peer-checked:scale-50"
     />
   </span>
 );

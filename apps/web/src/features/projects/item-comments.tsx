@@ -36,6 +36,7 @@ import { EXTERNAL_LINK } from '../../ui/external-link';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { useWorkToast, requestDetail } from './parts/work-toast';
 import { VisuallyHidden } from '../../ui/visually-hidden';
+import { highlighted } from '../../ui/highlighted';
 import { systemClock } from '../../system-clock';
 import { useSession } from '../session/session';
 import { readCommentDraft, writeCommentDraft, type PickedPerson } from './comment-drafts';
@@ -396,12 +397,13 @@ const Composer = ({
               id={`${id}-${member.user.id}`}
               role="option"
               aria-selected={at === active}
+              {...highlighted(at === active)}
               onMouseDown={(event) => {
                 event.preventDefault();
                 pick(member);
               }}
               className={cn(
-                'flex h-control cursor-default items-center gap-2 rounded-md px-3 text-control font-normal text-ink coarse:h-touch',
+                'reached-forced flex h-control cursor-default items-center gap-2 rounded-md px-3 text-control font-normal text-ink coarse:h-touch',
                 at === active && 'bg-table-hover',
               )}
             >

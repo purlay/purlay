@@ -30,8 +30,17 @@ a storage key of its own, and three of them lost words in rare cases.
    before anybody else's first screen, as after a session that ended by itself. The same person finds theirs.
 8. **An act on an idea refused once by a 401** reads the identity again. While the session holds, the act is said as not saved, and an
    Undo as not done; only when it is over does the sign-in screen speak for it.
+9. **A form for something new uses `begunDraft` and `useBegunDraft`** (`apps/web/src/data/use-begun-draft.ts`). What is made has one
+   id from its first word on, kept with the words, so a try again after a lost answer makes it once, from a form opened again too. Once
+   it is made, what it was made from is ended, and words written since the press begin the next one under an id of its own. A choice
+   alone (a kind, a template) or blanks are no draft.
+10. **A choice that gives somebody a right never comes back by itself**, for it could be sent unseen days later: a new project's lead
+    and who sees a new view are chosen again.
 
-The first forms on it are Edit project, a message's edit and an item template's (D-516). The rest follow in two more changes.
+The first forms on it are Edit project, a message's edit and an item template's (D-516). These forms of Projects followed: New
+project, New view, New idea, an idea's note and its edit, an idea turned into work, and the reason of Finish anyway. An edit of an idea
+opened from its toast offers the toast again when it is left with words, as nothing else leads back to it. A field's dialog, New item,
+Settings and Administration come next.
 
 **Rejected.** Asking before a form closes: a question at every Escape, and Back cannot be held. Browser storage for every form: words
 about other people's work would lie on a shared machine with nobody having chosen it. Keeping whole forms: a field the person never

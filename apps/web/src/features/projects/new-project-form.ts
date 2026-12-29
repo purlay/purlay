@@ -44,17 +44,21 @@ export const monthsAfter = (day: string, months: number): string => {
 };
 
 /**
- * The key a project will have: the person's own, else one made from its name that no other project holds. `sentKey` is the one a
- * make not yet answered was sent with: that project may be what holds it, so it does not stop the press that finds out.
+ * The key a project will have: the person's own, else one made from its name that no other project holds. The project of the draft's
+ * own `id`, made by a press whose answer was lost, is no other: what it holds does not stop the press that finds out.
  */
 export const useProjectKey = (
   { name, ownKey }: Pick<NewProject, 'name' | 'ownKey'>,
-  sentKey: string | null,
+  id: string,
 ): { readonly key: string; readonly taken: boolean } => {
+  const overview = useProjectOverview().data;
   // The keys the workspace's projects hold, archived ones too: the suggestion is the one the server would make (G0 minor 6).
-  const takenKeys = useProjectOverview().data?.takenKeys;
+  const takenKeys = overview?.takenKeys;
   const taken = useMemo(() => new Set(takenKeys ?? []), [takenKeys]);
-  if (ownKey !== null) return { key: ownKey, taken: ownKey !== sentKey && taken.has(ownKey) };
+  if (ownKey !== null) {
+    const isThere = overview?.rows.some((row) => row.projectId === id) === true;
+    return { key: ownKey, taken: !isThere && taken.has(ownKey) };
+  }
   const suggested = name.trim() === '' ? '' : uniqueProjectKey(projectKeyFrom(name), taken);
   return { key: suggested, taken: false };
 };

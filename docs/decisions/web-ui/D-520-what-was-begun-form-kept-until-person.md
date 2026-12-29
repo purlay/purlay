@@ -34,10 +34,8 @@ a storage key of its own, and three of them lost words in rare cases.
    id from its first word on, kept with the words, so a try again after a lost answer makes it once, from a form opened again too. Once
    it is made, what it was made from is ended, and words written since the press begin the next one under an id of its own. A choice
    alone (a kind, a template) or blanks are no draft. **Where an earlier press had made it, the answer is what that one asked for:**
-   that is said, and what was written since is kept (a view's name, the sub-items of an idea turned into work). **A project's request
-   carries no id yet**, so the form looks before it asks again (`features/projects/new-project-sent.ts`): it waits for the answer on
-   its way, and where that was lost it reads the newest projects. One of the person's own by the name, not there before, is the one
-   made; where it cannot tell, it says so and the next press makes it; where the look fails, nothing is sent.
+   that is said, and what was written since is kept (a view's name, the sub-items of an idea turned into work). A project's request
+   takes that id as the others do (#2830), so nothing has to be looked for before it is asked again.
 10. **A choice that gives somebody a right never comes back by itself**, for it could be sent unseen days later: a new project's lead
     and who sees a new view are chosen again. The notice names what is to be chosen again, where one had been.
 
@@ -52,8 +50,7 @@ touched would undo what somebody else saved meanwhile. A list of fields not to k
 new frame for a saved project: the reading before a save is needed with it too, as a frame can be late or lost.
 
 **Known limits.** Somebody else's save in the moment between the reading and the save itself is not seen: the contract carries no
-version of a project to refuse it by. A project the server makes only after the look for it is not seen, and a second one may be made,
-until its request carries an id. The words of an edit whose message is deleted meanwhile have no place to come back to. Cancel in New idea and New item still keeps the draft, as it did. A message's hint still says that Esc cancels, though
+version of a project to refuse it by. The words of an edit whose message is deleted meanwhile have no place to come back to. Cancel in New idea and New item still keeps the draft, as it did. A message's hint still says that Esc cancels, though
 the words wait. If another person opens a sign-in link and stops at their second step, words in the browser's storage stay unread there
 until an identity is read. The composer's drafts, an item's description and the weekly review keep ways of their own.
 

@@ -3638,8 +3638,7 @@ export const en = {
   'projects.newProject.madeEarlier': '“{name}” had been made already',
   'projects.newProject.madeEarlierKept':
     'It is as you first asked. What you changed since is kept in New project.',
-  'projects.newProject.perhapsMade':
-    'There is a project called “{name}” now, and your last try got no answer. Look whether it is yours; if not, create the project again.',
+  'projects.newProject.madeEarlierAsFirst': 'It is as you first asked.',
   'projects.newProject.createdStages': {
     one: '{count} stage from {start} to the due date',
     other: '{count} stages from {start} to the due date',

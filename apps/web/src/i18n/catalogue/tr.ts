@@ -3560,8 +3560,7 @@ export const tr = {
   'projects.newProject.madeEarlier': '“{name}” zaten oluşturulmuştu',
   'projects.newProject.madeEarlierKept':
     'İlk istediğiniz haliyle duruyor. Sonradan değiştirdikleriniz Yeni proje’de saklanıyor.',
-  'projects.newProject.perhapsMade':
-    'Şimdi “{name}” adlı bir proje var ve son denemeniz yanıt almadı. Sizin projeniz mi, bakın; değilse projeyi yeniden oluşturun.',
+  'projects.newProject.madeEarlierAsFirst': 'İlk istediğiniz haliyle duruyor.',
   'projects.newProject.createdStages': {
     one: '{start} tarihinden son tarihe {count} aşama',
     other: '{start} tarihinden son tarihe {count} aşama',

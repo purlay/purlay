@@ -31,7 +31,6 @@ import { useNewProject, useProjectKey, type TemplateId } from './new-project-for
 import { LateStages } from './new-project-late-stages';
 import { useMakeProject } from './new-project-make';
 import { projectRefusal, type ProjectRefusal } from './new-project-refusal';
-import { useSentProject } from './new-project-sent';
 import { characters, titleProblem } from './work-item-text';
 
 /**
@@ -227,8 +226,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
   const keyErrorId = useId();
   const templatesLabel = useId();
   const begun = useNewProject();
-  const sent = useSentProject();
-  const makeProject = useMakeProject(begun, sent);
+  const makeProject = useMakeProject(begun);
   const { template, name, start, due, leadChosen } = begun.draft;
   const nameField = useRef<HTMLInputElement>(null);
   const [lead, setLead] = useState(user.id);
@@ -236,7 +234,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
   const [tried, setTried] = useState(false);
   const cycle = useActionCycle();
   const [refused, setRefused] = useState<ProjectRefusal | null>(null);
-  const { key, taken: keyTaken } = useProjectKey(begun.draft, sent.ownKey);
+  const { key, taken: keyTaken } = useProjectKey(begun.draft, begun.id);
   const nameSaid = nameReason(t, name, tried) ?? (refused?.field === 'name' ? refused.words : null);
   const keySaid =
     key !== '' && !KEY.test(key)

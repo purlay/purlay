@@ -26,6 +26,7 @@ type Rest<Draft> = (held: Begun<Draft>) => Begun<Draft>;
 export interface DraftForm<Draft> {
   readonly keeps: readonly FieldOf<Draft>[];
   readonly choices: readonly FieldOf<Draft>[];
+  readonly typed: (fields: Partial<Draft>) => boolean;
   readonly renewed: (fields: Partial<Draft>) => Partial<Draft>;
   readonly words: BegunWords<Begun<Draft>>;
   /** The openings on screen: one opened again while the last was being made is told that it is there. */
@@ -40,16 +41,25 @@ export interface DraftForm<Draft> {
 export const begunDraft = <Draft extends object>({
   keeps,
   choices = [],
-  renewed = (fields) => fields,
+  typed = (fields): boolean =>
+    Object.entries(fields).some(
+      ([name, value]) =>
+        !choices.includes(name as FieldOf<Draft>) &&
+        !(typeof value === 'string' && value.trim() === ''),
+    ),
+  renewed = (fields): Partial<Draft> => fields,
 }: {
   readonly keeps: readonly FieldOf<Draft>[];
   /** Fields that are no draft by themselves (a kind, a template): kept beside words, and as they are for the next one. */
   readonly choices?: readonly FieldOf<Draft>[];
+  /** Whether what was changed is worth bringing back: by default, anything but a choice or blanks. */
+  readonly typed?: (fields: Partial<Draft>) => boolean;
   /** What is left for the next one, where a field has ids of its own that are taken now. */
   readonly renewed?: (fields: Partial<Draft>) => Partial<Draft>;
 }): DraftForm<Draft> => ({
   keeps,
   choices,
+  typed,
   renewed,
   words: begunOnPage<Begun<Draft>>(),
   open: new Set(),
@@ -77,6 +87,8 @@ export interface MakingDraft<Draft> {
 }
 
 export interface BegunDraft<Draft> {
+  /** What it will be made under. */
+  readonly id: string;
   readonly draft: Draft;
   /** Whether this opening brought words back. */
   readonly back: boolean;
@@ -103,7 +115,7 @@ export const useBegunDraft = <Draft extends object>(
     readonly empty: Draft;
   },
 ): BegunDraft<Draft> => {
-  const { words, open, keeps, choices, renewed } = form;
+  const { words, open, keeps, choices, typed, renewed } = form;
   const [left] = useState(() => words.read(userId, about));
   const [begun, setBegun] = useState<Begun<Draft>>(() => left ?? { id: newId(), fields: {} });
   const [back, setBack] = useState(left !== undefined);
@@ -119,13 +131,8 @@ export const useBegunDraft = <Draft extends object>(
   };
   const keep = ({ id, fields }: Begun<Draft>): void => {
     const kept = only(fields, (name) => keeps.includes(name));
-    const written = only(
-      kept,
-      (name, value) =>
-        !choices.includes(name) && !(typeof value === 'string' && value.trim() === ''),
-    );
-    if (Object.keys(written).length === 0) words.drop(userId, about);
-    else words.keep(userId, about, { id, fields: kept });
+    if (typed(kept)) words.keep(userId, about, { id, fields: kept });
+    else words.drop(userId, about);
   };
 
   useEffect(() => {
@@ -143,6 +150,7 @@ export const useBegunDraft = <Draft extends object>(
   }, [open]);
 
   return {
+    id: begun.id,
     draft: { ...base, ...begun.fields },
     back,
     change: (patch): void => {
@@ -154,7 +162,7 @@ export const useBegunDraft = <Draft extends object>(
       show(next);
       keep(next);
     },
-    press: () => {
+    press: (): MakingDraft<Draft> => {
       const { id, fields: pressed } = latest.current;
       const draft = { ...base, ...pressed };
       return {

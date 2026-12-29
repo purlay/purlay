@@ -30,7 +30,7 @@ const open = ({ userId = 'ayse', about = 'w1', empty = EMPTY } = {}): {
   const view = renderHook(() => useBegunDraft(IDEA, { userId, about, empty }));
   return {
     at: () => view.result.current,
-    change: (patch) => {
+    change: (patch): void => {
       act(() => {
         view.result.current.change(patch);
       });
@@ -73,6 +73,25 @@ describe('something new closed before it was made', () => {
     first.change({ kind: 'bug', title: '  ', secret: 'whsec_1' });
     first.close();
     expect(open().at().back).toBe(false);
+  });
+
+  test('is a draft by what the form calls typed, where a blank row is none', () => {
+    const form = begunDraft<Idea>({
+      keeps: ['parts'],
+      typed: ({ parts = [] }) => parts.some((part) => part.name !== ''),
+    });
+    const view = renderHook(() =>
+      useBegunDraft(form, { userId: 'ayse', about: 'w1', empty: EMPTY }),
+    );
+    const put = (name: string): void => {
+      act(() => {
+        view.result.current.change({ parts: [{ id: 'a', name }] });
+      });
+    };
+    put('');
+    expect(form.words.read('ayse', 'w1')).toBeUndefined();
+    put('Raf');
+    expect(form.words.read('ayse', 'w1')?.id).toBe(view.result.current.id);
   });
 
   test('takes what it opens with from today where the person changed nothing', () => {

@@ -15,9 +15,9 @@ import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { createContext, use, useContext, useEffect, useId, useRef, useState } from 'react';
 import { cn } from '../../../ui/cn';
 import { useSubMenu } from '../../../ui/menu';
+import { MenuTrigger } from '../../../ui/menu-trigger';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
 import { OVER_TOASTS } from '../../../ui/over-toasts';
-import { Tooltip } from '../../../ui/tooltip';
 import { InWorkDialog } from './work-button';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
@@ -317,13 +317,9 @@ export const WorkMenu = ({
       onOpenChange={change}
       {...(modal === undefined ? {} : { modal })}
     >
-      {tip === undefined ? (
-        <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
-      ) : (
-        <Tooltip look="slip" side="bottom" content={tip}>
-          <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
-        </Tooltip>
-      )}
+      <MenuTrigger open={open ?? openHere} onOpenChange={change} tip={tip}>
+        {trigger}
+      </MenuTrigger>
       <RadixMenu.Portal>
         <WorkMenuContent
           align={align}

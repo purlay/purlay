@@ -68,6 +68,8 @@ export const ListGrid = ({
       ref={listBox}
       data-list-frame=""
       data-choosing={choice.choosing ? '' : undefined}
+      // On a phone a tap is then the row's, on a status pill too (D-415, `row-parts.tsx`).
+      data-tap-chooses={phone && choice.choosing ? '' : undefined}
       // Where some row of a phone's List opens, every row keeps a chevron's room before its title (`list-title-cell.tsx`, D-458).
       data-nested={nested ? '' : undefined}
       // The columns as one CSS value and the frame's width (D-433): a width changed is drawn by CSS, no row drawn again.

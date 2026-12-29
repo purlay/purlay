@@ -20,6 +20,7 @@ import { createPortal } from 'react-dom';
 import { Icon, type GlyphName } from '../components/icon';
 import { cn } from './cn';
 import { Kbd } from './kbd';
+import { MenuTrigger } from './menu-trigger';
 import { useOpenUntilGone } from './use-open-until-gone';
 import { VisuallyHidden } from './visually-hidden';
 
@@ -203,17 +204,16 @@ export const Menu = ({
   const [live, setLive] = useState(false);
   const [focused, setFocused] = useState(false);
   if (dormant && !live && !focused) return cloneElement(trigger, closedTrigger);
+  const change = (next: boolean): void => {
+    setOpen(next);
+    if (next) setLive(true);
+    onOpenChange?.(next);
+  };
   return (
-    <RadixMenu.Root
-      open={open}
-      onOpenChange={(next) => {
-        setOpen(next);
-        if (next) setLive(true);
-        onOpenChange?.(next);
-      }}
-    >
-      <RadixMenu.Trigger
-        asChild
+    <RadixMenu.Root open={open} onOpenChange={change}>
+      <MenuTrigger
+        open={open}
+        onOpenChange={change}
         onFocus={() => {
           setFocused(true);
         }}
@@ -222,7 +222,7 @@ export const Menu = ({
         }}
       >
         {trigger}
-      </RadixMenu.Trigger>
+      </MenuTrigger>
       <RadixMenu.Portal>
         <RadixMenu.Content
           className={contentClasses}

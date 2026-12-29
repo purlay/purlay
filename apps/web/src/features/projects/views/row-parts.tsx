@@ -77,6 +77,15 @@ export const underCell = (
 ): MenuOffsets => ({ side: cell.bottom - pill.bottom + MENU_GAP_PX, align: cell.left - pill.left });
 
 /**
+ * A status pill's click is the pill's own, but for a phone's tap while rows are chosen, which is the row's (D-415): the menu
+ * declines it (`ui/menu-trigger.tsx`). A click on a shut menu's pill is a tap's, a mouse's press having opened it by now.
+ */
+const keepOrLeaveClick = (event: React.MouseEvent<HTMLElement>, open: boolean): void => {
+  if (!open && event.currentTarget.closest('[data-tap-chooses]') !== null) event.preventDefault();
+  else event.stopPropagation();
+};
+
+/**
  * The status pill of a row or a card (approved design): its tone and shape with its name; its menu the keyboard's and the
  * pointer's way to move the item between statuses, each of the first nine its number key; a plain pill for one who may not
  * change it.
@@ -242,7 +251,7 @@ export const StatusMenu = ({
           aria-haspopup="menu"
           aria-label={t('projects.work.statusOf', { title: item.title, status: look.name })}
           onClick={(event) => {
-            event.stopPropagation();
+            keepOrLeaveClick(event, open);
           }}
           // On a phone the 24px pill takes a finger's 44 (polish v5.2), over the row's own padding.
           className={cn(

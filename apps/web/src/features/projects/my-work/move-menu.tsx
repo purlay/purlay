@@ -10,6 +10,7 @@ import type { WorkItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
+import { MenuTrigger } from '../../../ui/menu-trigger';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { sheetAtFoot } from '../../../ui/window-foot';
 import { workDialogOverlayClasses } from '../parts/work-dialog';
@@ -89,7 +90,9 @@ export const MoveMenu = ({
   const { t, format } = useI18n();
   return (
     <RadixMenu.Root open={open} onOpenChange={onOpenChange}>
-      <RadixMenu.Trigger asChild>{trigger}</RadixMenu.Trigger>
+      <MenuTrigger open={open} onOpenChange={onOpenChange}>
+        {trigger}
+      </MenuTrigger>
       <RadixMenu.Portal>
         <WorkMenuContent
           align="end"

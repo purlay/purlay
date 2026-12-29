@@ -67,6 +67,7 @@ const SHARED = [
   'Change due date',
   'Copy ID',
   'Copy link',
+  'Save as a template…',
   'Add sub-item',
   'Move to stage…',
   'Move up',

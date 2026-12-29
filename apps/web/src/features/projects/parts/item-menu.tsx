@@ -357,6 +357,13 @@ export const useProjectItemActions = (): ((
           copyIds([itemKeyOf(work.project.key, item.number)]);
         },
         'copy-link': onCopyLink,
+        ...(actions.saveAsTemplate === undefined
+          ? {}
+          : {
+              'save-as-template': (): void => {
+                actions.saveAsTemplate?.(item.id);
+              },
+            }),
         'add-sub-item': (): void => {
           actions.open(item.id, 'sub-item');
         },

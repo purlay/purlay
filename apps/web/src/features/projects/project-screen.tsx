@@ -25,6 +25,7 @@ import { PanelHost, preloadItemPanel } from './panel-host';
 import { usePreloadWhenIdle } from './parts/preloadable';
 import { SummaryStripWaiting } from './parts/summary-strip';
 import { WorkPage, viewRoomClasses } from './parts/work-page';
+import { useTemplateDialogs } from './item-templates/use-template-dialogs';
 import { ProjectDialogs, useOpenDialogs } from './project-dialogs';
 import { ProjectHeadWaiting } from './project-head';
 import {
@@ -88,12 +89,14 @@ const WorkScreen = ({
   const { project, items } = held;
   const newItems = useNewItems(projectId, project, rights);
   const dialogs = useOpenDialogs();
+  const templates = useTemplateDialogs();
   const actions = useWorkActions({
     screen,
     handles,
     say,
     open: opened.open,
     finishAnyway: dialogs.finishAnyway,
+    saveAsTemplate: templates.save,
     newItems,
   });
   const madeItem = useMadeItem({ project, noProject, open: opened.open });
@@ -162,6 +165,7 @@ const WorkScreen = ({
               screen={screen}
               dialogs={dialogs}
               newItem={newItems.dialog}
+              templates={templates}
               actions={actions}
             />
           </>

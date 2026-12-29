@@ -1,16 +1,18 @@
 /**
- * The fields a form that makes work chooses with (addendum Q6): a field drawn as a select, its name over it, and the two pickers
- * New item opens with and turning an idea into work reuses, the project and the status. Each picker is the Projects menu of its
+ * The fields a form that makes work chooses with (addendum Q6): a field drawn as a select, its name over it, and the pickers
+ * New item, a template and turning an idea into work share. Each picker is the Projects menu of its
  * choices, the chosen one checked; what a choice changes beyond itself is the form's to say.
  */
-import type { OverviewRow, ProjectStatus } from '@purlay/types';
+import type { OverviewRow, ProjectDetail, ProjectStatus, WorkItemPriority } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { StatusGlyph } from '../../../ui/status-glyph';
-import { DOT_TEXT, hueOfTone } from './pill';
+import { Face } from './face';
+import { PersonPicker } from './person-picker';
+import { DOT_TEXT, PRIORITIES_MOST_FIRST, PriorityGlyph, hueOfTone } from './pill';
 import { compactFieldClasses } from './work-field';
-import { WorkGlyph } from './work-glyph';
-import { WorkMenu, WorkMenuChoice } from './work-menu';
+import { WorkGlyph, type WorkGlyphName } from './work-glyph';
+import { WorkMenu, WorkMenuChoice, WorkMenuGroup } from './work-menu';
 
 /** A field drawn as a select: the chosen value with its glyph and a chevron, opening its menu. */
 export const SelectButton = ({
@@ -182,6 +184,142 @@ export const StatusPicker = ({
           }}
         >
           {each.name}
+        </WorkMenuChoice>
+      ))}
+    </WorkMenu>
+  );
+};
+
+type ProjectType = ProjectDetail['types'][number];
+
+const typeGlyph = (contains: boolean | undefined): WorkGlyphName =>
+  contains === true ? 'flag' : 'task';
+
+/** The type picker: the types offered, in the project's order; with none (No project) it says Item alone. */
+export const TypePicker = ({
+  types,
+  type,
+  onChoose,
+}: {
+  readonly types: readonly ProjectType[];
+  readonly type: ProjectType | undefined;
+  readonly onChoose: (typeId: string) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const label = t('projects.newItem.type');
+  const name = type?.name ?? t('projects.newItem.item');
+  return (
+    <WorkMenu
+      align="start"
+      label={label}
+      trigger={
+        <SelectButton
+          glyph={<WorkGlyph name={typeGlyph(type?.contains)} size="sm" />}
+          aria-label={`${label}: ${name}`}
+        >
+          {name}
+        </SelectButton>
+      }
+    >
+      <WorkMenuGroup label={label}>
+        {types.length === 0 ? (
+          <WorkMenuChoice
+            checked
+            mark={<WorkGlyph name="task" className="text-ink-tertiary" />}
+            onSelect={() => undefined}
+          >
+            {t('projects.newItem.item')}
+          </WorkMenuChoice>
+        ) : (
+          types.map((each) => (
+            <WorkMenuChoice
+              key={each.id}
+              checked={each.id === type?.id}
+              mark={<WorkGlyph name={typeGlyph(each.contains)} className="text-ink-tertiary" />}
+              onSelect={() => {
+                onChoose(each.id);
+              }}
+            >
+              {each.name}
+            </WorkMenuChoice>
+          ))
+        )}
+      </WorkMenuGroup>
+    </WorkMenu>
+  );
+};
+
+/** The assignee's field: who it is, or nobody, and the person picker behind it. */
+export const AssigneeField = ({
+  assigneeId,
+  onChoose,
+  ...picker
+}: Pick<React.ComponentProps<typeof PersonPicker>, 'members' | 'meId' | 'leadId'> & {
+  readonly people: NonNullable<React.ComponentProps<typeof PersonPicker>['people']>;
+  readonly assigneeId: string | null;
+  readonly onChoose: (assigneeId: string | null) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const label = t('projects.panel.assignee');
+  const assignee = picker.people.find((person) => person.id === assigneeId);
+  return (
+    <PersonPicker
+      {...picker}
+      label={label}
+      value={assigneeId}
+      onChange={onChoose}
+      trigger={
+        <SelectButton
+          glyph={
+            assignee === undefined ? (
+              <WorkGlyph name="user" size="sm" />
+            ) : (
+              <Face name={assignee.displayName} username={assignee.username} size="xs" />
+            )
+          }
+          aria-label={`${label}: ${assignee?.displayName ?? t('projects.items.nobody')}`}
+        >
+          {assignee?.displayName ?? (
+            <span className="text-ink-tertiary">{t('projects.items.nobody')}</span>
+          )}
+        </SelectButton>
+      }
+    />
+  );
+};
+
+/** The priority picker, the most pressing first. */
+export const PriorityPicker = ({
+  priority,
+  onChoose,
+}: {
+  readonly priority: WorkItemPriority;
+  readonly onChoose: (priority: WorkItemPriority) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const label = t('projects.panel.priority');
+  return (
+    <WorkMenu
+      align="start"
+      label={label}
+      trigger={
+        <SelectButton
+          glyph={<PriorityGlyph priority={priority} />}
+          aria-label={`${label}: ${t(`projects.priority.${priority}`)}`}
+        >
+          {t(`projects.priority.${priority}`)}
+        </SelectButton>
+      }
+    >
+      {PRIORITIES_MOST_FIRST.map((each) => (
+        <WorkMenuChoice
+          key={each}
+          checked={priority === each}
+          onSelect={() => {
+            onChoose(each);
+          }}
+        >
+          {t(`projects.priority.${each}`)}
         </WorkMenuChoice>
       ))}
     </WorkMenu>

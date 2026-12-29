@@ -1440,7 +1440,15 @@ lies on a plate of its own and its ring is drawn on the plate.
   with its digit and opens the dialog on it. A choice becomes the default for that person in that project, kept in this
   browser; C and the palette open the quick add row on it. The split is one Tab stop, the arrows move between its
   parts, Alt+↓ opens the menu, and each part draws its own ring above its neighbour. A project with one kind keeps the plain
-  button. The sidebar's New item is a plus.
+  button, unless it has item templates. The sidebar's New item is a plus.
+- **New item starts from a template** where the project keeps any (D-516): its menu lists them under the kinds, in a part that
+  scrolls by itself so the kinds stay in sight, and the dialog's head offers the same list with *No template*. Each says how
+  many sub-items it makes, and a letter finds one. The choice fills the dialog, said politely; what it brings that the dialog has
+  no field for stands right under the title, in sight before Create on a phone too. Another choice, or none, replaces only what
+  the person has not written, and never where the item goes. It is no default for the next time: closed with nothing written, the
+  dialog keeps no draft. What it shows is what is made, the type and the status too. Create pressed again after a lost answer makes
+  nothing twice; where the first press had made it and the person has written on since, that is said, the item is opened, and the
+  newer words are New item's draft.
 - **A button whose menu is open stays pressed** (filter, group, sort, a view's chevron, the more button): the pressed grey,
   a step past the hover's, with its words in ink, read from `aria-expanded`. It stays apart from the disabled grey by its ink
   and its edge, which a disabled button drops.
@@ -2375,7 +2383,7 @@ rows chosen), Status, Assignee and Mark done last of all, Clear never, and the t
 With an item's panel open it stands in the middle of what the panel leaves of the list, and goes there only once the mouse that opened the panel has moved. The command palette or the
 shortcuts opened over a Projects menu close it. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
 opens the item's menu at the pointer, and Shift+F10 or the menu key under the focused one — the ⋯'s entries (Open, Assign to me,
-Change due date, **Copy ID**, Copy link, Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the
+Change due date, **Copy ID**, Copy link, Save as a template… (D-516), Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the
 Timeline has no Delete), each offered only to who may, a reader having Open, Copy ID and Copy link. Copy ID copies the item's
 key ("Copied OT-1"). On a List row or a Board card among several chosen it acts on them all: Assign to me, Copy IDs, Copy links, Delete; on one
 outside the choice, or chosen alone, it acts on that one and the choice stays. Escape

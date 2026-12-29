@@ -20,6 +20,9 @@ requests of their own, each held to this.
   finds what it made, with no table for it: the workspace's trail says of each item a use made which template and which use it was,
   and that id under any other item, the same person's own too, is refused. Somebody given several of the items is told once. A template whose item holds others is
   used by who may make such an item.
+- **On the web** a template is saved from an item's own menu, by who may, in a window that names what this item gives it and what it
+  does not. New item starts from one in its menu and in its window (`UX.md` §7, *New item starts from a template*). It is an item of
+  the project like any other from then on, so what was filled is shown before it is made, never after.
 - **A copy, never a link.** Changing or deleting a template changes no item made from it, and an item does not say which one it came
   from; the trail does.
 - **A day is kept as days after the day it is used**, a day in a date field too, and is counted from the start of the item it was

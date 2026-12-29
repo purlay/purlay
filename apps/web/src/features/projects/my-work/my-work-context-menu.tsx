@@ -50,6 +50,7 @@ const rightsOf = (canEdit: boolean, readable: boolean): ItemRights => ({
   move: false,
   step: false,
   delete: false,
+  template: false,
 });
 
 export interface Entries {

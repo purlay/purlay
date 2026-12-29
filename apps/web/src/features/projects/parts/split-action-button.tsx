@@ -10,12 +10,23 @@
  * With one option there is nothing to split: the caller draws a plain button.
  */
 import { useId, useRef, useState } from 'react';
+import type { ItemTemplateSummary } from '@purlay/types';
+import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Tooltip } from '../../../ui/tooltip';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { TemplatesScroll } from '../item-templates/templates-scroll';
+import { underWords } from '../item-templates/template-words';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 import { splitPartClasses } from './work-button';
-import { WorkMenu, WorkMenuChoice, WorkMenuGroup } from './work-menu';
+import {
+  WORK_MENU_OF_A_FILLING_GROUP,
+  WorkMenu,
+  WorkMenuChoice,
+  WorkMenuItem,
+  WorkMenuGroup,
+  WorkMenuSeparator,
+} from './work-menu';
 
 export interface SplitOption {
   readonly id: string;
@@ -37,10 +48,47 @@ export interface SplitActionButtonProps {
   readonly moreLabel: string;
   /** What the main part makes now, said as its description: "Makes a Bug". */
   readonly describeDefault: (option: SplitOption) => string;
+  /** The project's templates (D-516), under the options: one used makes an item once, and never becomes the default. */
+  readonly templates: readonly ItemTemplateSummary[];
+  readonly onTemplate: (id: string) => void;
   readonly className?: string;
 }
 
 const DIGIT = /^[1-9]$/;
+
+/** The project's templates under the kinds: they scroll by themselves, so the kinds stay in sight however many there are. */
+const SplitTemplates = ({
+  templates,
+  onChoose,
+}: {
+  readonly templates: readonly ItemTemplateSummary[];
+  readonly onChoose: (templateId: string) => void;
+}): React.JSX.Element | null => {
+  const { t } = useI18n();
+  if (templates.length === 0) return null;
+  return (
+    <>
+      <WorkMenuSeparator />
+      <WorkMenuGroup fills label={t('projects.itemTemplates.group')}>
+        <TemplatesScroll>
+          {templates.map(({ id, name, itemsUnder }) => (
+            <WorkMenuItem
+              key={id}
+              wraps
+              glyph="template"
+              trail={underWords(t, itemsUnder)}
+              onSelect={() => {
+                onChoose(id);
+              }}
+            >
+              {name}
+            </WorkMenuItem>
+          ))}
+        </TemplatesScroll>
+      </WorkMenuGroup>
+    </>
+  );
+};
 
 export const SplitActionButton = ({
   options,
@@ -50,6 +98,8 @@ export const SplitActionButton = ({
   label,
   moreLabel,
   describeDefault,
+  templates,
+  onTemplate,
   className,
 }: SplitActionButtonProps): React.JSX.Element => {
   const [stop, setStop] = useState<'main' | 'more'>('main');
@@ -58,12 +108,14 @@ export const SplitActionButton = ({
   const more = useRef<HTMLButtonElement>(null);
   // A choice, run once the menu has gone: what it opens (the add row's title) takes the focus then, which the menu would
   // otherwise keep while it closes and hand back to the chevron.
-  const chosen = useRef<SplitOption | null>(null);
+  const chosen = useRef<(() => void) | null>(null);
   const describedBy = useId();
   const current = options.find((option) => option.id === defaultId) ?? options[0];
 
   const choose = (option: SplitOption): void => {
-    chosen.current = option;
+    chosen.current = (): void => {
+      onRun(option.id);
+    };
     onChoose(option.id);
     setOpen(false);
   };
@@ -113,16 +165,19 @@ export const SplitActionButton = ({
         className="w-hair self-stretch bg-split-divider group-hover:invisible"
       />
       <WorkMenu
+        className={WORK_MENU_OF_A_FILLING_GROUP}
         align="end"
         label={moreLabel}
         open={open}
         onOpenChange={setOpen}
         onCloseAutoFocus={(event) => {
-          const option = chosen.current;
-          if (option === null) return;
+          const run = chosen.current;
+          if (run === null) return;
           chosen.current = null;
           event.preventDefault();
-          onRun(option.id);
+          // Here first: a window it opens gives the focus back to where it was, and this menu's items are gone.
+          more.current?.focus();
+          run();
         }}
         onKeyDown={(event) => {
           if (!DIGIT.test(event.key)) return;
@@ -167,6 +222,15 @@ export const SplitActionButton = ({
             </WorkMenuChoice>
           ))}
         </WorkMenuGroup>
+        <SplitTemplates
+          templates={templates}
+          onChoose={(id) => {
+            chosen.current = (): void => {
+              onTemplate(id);
+            };
+            setOpen(false);
+          }}
+        />
       </WorkMenu>
     </div>
   );

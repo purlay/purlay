@@ -19,6 +19,7 @@ import { MenuTrigger } from '../../../ui/menu-trigger';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
 import { OVER_TOASTS } from '../../../ui/over-toasts';
 import { InWorkDialog } from './work-button';
+import { ONE_LINE, useWords, type ItemWords } from './work-menu-words';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
 /** How far a menu opens from its button, and how far it stays from the window's edge. */
@@ -60,14 +61,12 @@ export const useWorkMenuContentClasses = (): string => cn(useWorkPopoverLayer(),
  * wider than a tip, so a long name (a project's) ends in an ellipsis rather than drawing the menu across the screen.
  */
 const ROOM = 'max-h-menu-room max-w-tip overflow-y-auto overscroll-contain';
+/** A menu with a group that scrolls by itself (`fills`): the group takes the room the rest leaves, so its end is in sight. */
+export const WORK_MENU_OF_A_FILLING_GROUP = 'flex flex-col';
 
 /** An item's box, its words and its states, without its height or its tint when reached (each has two kinds). */
 const ITEM =
   'flex w-full cursor-pointer items-center gap-2 rounded-md px-3 text-left text-control font-normal data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-faint';
-/** One line: 32 tall, 44 in a narrow window and wherever the pointer is a finger (#2535). */
-const ONE_LINE = 'h-control max-narrow:h-touch coarse:h-touch';
-/** Two lines, the words and a second line under them: as tall as they are, 44 with their 4 above and below. */
-const TWO_LINES = 'py-1';
 // The well's grey, not the table's hover: on dark the table's hover is a step below the card and drew no change at all
 // (#1a1a1e on #1b1b1e); the well is a step above it, and in light it is the same #f4f4f5.
 const REACHED = 'data-[highlighted]:bg-surface-well';
@@ -109,48 +108,6 @@ const CellKey = ({ children }: { readonly children: string }): React.JSX.Element
     {children}
   </span>
 );
-
-/**
- * An item's words and, under them, its second line. The words alone are its name (its content, the line hidden): the line is said
- * after it as its description, never run into it.
- */
-const useWords = (
-  children: React.ReactNode,
-  description: React.ReactNode,
-): {
-  readonly aria: { readonly 'aria-labelledby': string } | { readonly 'aria-describedby': string };
-  readonly height: string;
-  readonly words: React.JSX.Element;
-} => {
-  const id = useId();
-  const nameId = `${id}-name`;
-  const lineId = `${id}-line`;
-  return {
-    // With a second line the item is named by its content, which the hidden line leaves out (a name pointed at by
-    // `aria-labelledby` failed axe's visible-words rule), and described by that line.
-    aria:
-      description === undefined ? { 'aria-labelledby': nameId } : { 'aria-describedby': lineId },
-    height: description === undefined ? ONE_LINE : TWO_LINES,
-    words: (
-      <span className="flex min-w-0 flex-1 flex-col">
-        <span id={nameId} className="truncate">
-          {children}
-        </span>
-        {description === undefined ? null : (
-          // Out of the item's name (axe: its visible words must be in its name, which is its first line) and read as its
-          // description through `aria-describedby`, which reads a hidden element: said once, after the name.
-          <span
-            id={lineId}
-            aria-hidden="true"
-            className="text-pill-small font-normal text-ink-tertiary"
-          >
-            {description}
-          </span>
-        )}
-      </span>
-    ),
-  };
-};
 
 interface WorkMenuContentProps {
   readonly label?: string;
@@ -349,7 +306,7 @@ export const WorkMenu = ({
   );
 };
 
-interface WorkMenuItemProps {
+interface WorkMenuItemProps extends ItemWords {
   /** What choosing it does; none for an item that is only ever off (a view type not built yet). */
   readonly onSelect?: () => void;
   readonly glyph?: WorkGlyphName;
@@ -370,13 +327,15 @@ export const WorkMenuItem = ({
   glyph,
   mark,
   shortcut,
+  trail,
+  wraps,
   description,
   danger = false,
   disabled = false,
   keepsOpen = false,
   children,
 }: WorkMenuItemProps): React.JSX.Element => {
-  const { aria, height, words } = useWords(children, description);
+  const { aria, height, words } = useWords(children, { description, trail, wraps });
   // An item off with a reason stays reachable, as WAI-ARIA asks of a disabled menu item, so the arrows reach it and its reason
   // is said; it does nothing when chosen and the menu stays. One off with no reason is passed by, as Radix passes it.
   const offWithReason = disabled && description !== undefined;
@@ -429,12 +388,14 @@ export const WorkMenuChoice = ({
   onSelect,
   mark,
   shortcut,
+  trail,
+  wraps,
   description,
   disabled = false,
   toggle = false,
   keepOpen = false,
   children,
-}: {
+}: ItemWords & {
   readonly checked: boolean;
   readonly toggle?: boolean;
   /** The menu stays open on the choice, so its effect is seen at once and the next one tried (a view's display options). */
@@ -442,12 +403,10 @@ export const WorkMenuChoice = ({
   readonly onSelect: () => void;
   readonly mark?: React.ReactNode;
   readonly shortcut?: string;
-  /** A second line under the words: what the choice does, or how it stands (a sort's direction, drawn with its arrow). */
-  readonly description?: React.ReactNode;
   readonly disabled?: boolean;
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
-  const { aria, height, words } = useWords(children, description);
+  const { aria, height, words } = useWords(children, { description, trail, wraps });
   const inCell = use(InCell);
   return (
     <RadixMenu.CheckboxItem
@@ -703,14 +662,20 @@ export const WorkMenuLabel = ({
  */
 export const WorkMenuGroup = ({
   label,
+  fills = false,
   children,
 }: {
   readonly label: string;
+  /** A part of it scrolls by itself: it shrinks to the room the menu has left (`WORK_MENU_OF_A_FILLING_GROUP`). */
+  readonly fills?: boolean;
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
   const labelId = useId();
   return (
-    <RadixMenu.Group aria-labelledby={labelId}>
+    <RadixMenu.Group
+      aria-labelledby={labelId}
+      {...(fills ? { className: 'flex min-h-0 flex-col' } : {})}
+    >
       <RadixMenu.Label id={labelId} className={workMenuLabelClasses}>
         {label}
       </RadixMenu.Label>

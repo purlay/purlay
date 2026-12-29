@@ -157,6 +157,13 @@ const GLYPHS = {
       <path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" />
     </>
   ),
+  // An item template (D-516): a sheet with its corner turned, and the plus of what is made from it.
+  template: (
+    <>
+      <path d="M13.5 3.5H7A1.5 1.5 0 0 0 5.5 5v14A1.5 1.5 0 0 0 7 20.5h10a1.5 1.5 0 0 0 1.5 -1.5V8.5Z" />
+      <path d="M13.5 3.5v5h5M12 11.5v5M9.5 14h5" />
+    </>
+  ),
   // The Overview's Export (approved design v1.7): out of the box, never Copy's two sheets.
   export: (
     <>

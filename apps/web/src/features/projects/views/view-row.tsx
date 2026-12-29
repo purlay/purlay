@@ -30,7 +30,7 @@ export interface ToolbarSearch {
  */
 export type NewItemChoice = Pick<
   SplitActionButtonProps,
-  'options' | 'defaultId' | 'onRun' | 'onChoose'
+  'options' | 'defaultId' | 'onRun' | 'onChoose' | 'templates' | 'onTemplate'
 >;
 
 /** Narrower than a desk the search gives up its width first, down to 120 px, so New item keeps the line at 1180 (spec §3.4). */
@@ -56,7 +56,7 @@ const Search = ({ query, setQuery }: ToolbarSearch): React.JSX.Element => {
 
 const NewItemButton = ({ choice }: { readonly choice: NewItemChoice }): React.JSX.Element => {
   const { t } = useI18n();
-  if (choice.options.length > 1)
+  if (choice.options.length > 1 || choice.templates.length > 0)
     return (
       <SplitActionButton
         {...choice}

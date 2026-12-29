@@ -994,9 +994,9 @@
       "complexity": [44, 39, 36]
     },
     "apps/web/src/features/projects/new-item-dialog.tsx": {
-      "lines": [650],
-      "functions": [550],
-      "complexity": [83]
+      "lines": [600],
+      "functions": [525],
+      "complexity": [59]
     },
     "apps/web/src/features/projects/new-project-dialog.tsx": {
       "lines": [525],
@@ -1035,7 +1035,7 @@
       "functions": [170]
     },
     "apps/web/src/features/projects/parts/work-menu.tsx": {
-      "lines": [575]
+      "lines": [550]
     },
     "apps/web/src/features/projects/parts/work-toast.test.tsx": {
       "waits": [8]
@@ -1321,9 +1321,6 @@
     },
     "apps/web/src/ui/date-field.tsx": {
       "functions": [240]
-    },
-    "apps/web/src/ui/menu.tsx": {
-      "lines": [525]
     },
     "apps/web/src/ui/overlays.test.tsx": {
       "waits": [3]

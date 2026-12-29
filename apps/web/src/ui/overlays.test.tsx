@@ -22,9 +22,9 @@ import {
   MenuRadioGroup,
   MenuRadioItem,
   MenuSeparator,
-  scrollEdges,
   subPlacement,
 } from './menu';
+import { scrollEdges } from './scroll-cues';
 import { Tooltip } from './tooltip';
 import { expectFocusOn } from '../testing/focus';
 

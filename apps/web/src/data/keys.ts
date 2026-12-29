@@ -258,6 +258,9 @@ export const keys = {
   /** A project's saved views and its defaults (D-377): not in the items' family, as no change to an item touches them. */
   projectViews: (workspaceId: string, projectId: string) =>
     ['project-views', workspaceId, projectId] as const,
+  /** A project's item templates (D-516): not in the items' family, as no change to an item touches them. */
+  projectItemTemplates: (workspaceId: string, projectId: string) =>
+    ['project-item-templates', workspaceId, projectId] as const,
   /** A list behind one of the dashboard's numbers. */
   projectDashboardItems: (workspaceId: string, today: string, drill: string) =>
     ['work-items', workspaceId, 'dashboard-items', today, drill] as const,

@@ -121,6 +121,14 @@ export const API_INGRESS_HTTP_SETUP: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/invitation-passport.integration.test.ts'],
   },
   {
+    id: 'password-links-read-spends-the-slow-budget',
+    why: 'the list read again after each link spends what the links are made from: the thirty-sixth person in a row is refused (D-503)',
+    file: 'apps/api/src/ingress/http/rate-limit.ts',
+    find: 'mail-test|password-links|users',
+    replace: 'mail-test|users',
+    tests: ['apps/api/src/ingress/http/password-links.integration.test.ts'],
+  },
+  {
     id: 'refused-change-spends-the-signed-in-persons-limit',
     why: 'changes left on a page of the person before use up what the person signed in now may write (#2668)',
     file: 'apps/api/src/ingress/http/rate-limit.ts',

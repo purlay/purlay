@@ -60,6 +60,7 @@ const aProject = async (): Promise<Told> => {
     put: (_workspace, _project, fields) => {
       put.push(fields.map((each) => each.name).join());
     },
+    random: () => 0,
   });
   const answerItems = async (): Promise<void> => {
     await flush();

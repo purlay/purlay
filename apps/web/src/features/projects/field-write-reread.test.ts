@@ -5,8 +5,13 @@
 import { describe, expect, test } from 'bun:test';
 import type { ProjectField, ProjectFields, ProjectSnapshot } from '@purlay/types';
 import { createQueryClient } from '../../app/query-client';
-import { keepDefinitions, projectChanged } from '../../data/project-cache';
-import { projectSnapshotKey, putFieldInSnapshot, reloadSnapshot } from './project-store';
+import { projectChanged } from '../../data/project-cache';
+import {
+  keepSnapshotDefinitions,
+  projectSnapshotKey,
+  putFieldInSnapshot,
+  reloadSnapshot,
+} from './project-store';
 
 const WS = '0199155c-9400-7b7f-8c11-2a4d3f9e1b01';
 const PROJECT = '0199155c-9400-7b7f-8c11-2a4d3f9e1b02';
@@ -33,18 +38,13 @@ const aProject = (): Held => {
     fields: [field('before')],
   });
   const asked: ((name: string) => void)[] = [];
-  keepDefinitions(client, {
-    read: () =>
+  keepSnapshotDefinitions(client, {
+    projectFields: () =>
       new Promise<ProjectFields>((resolve) => {
         asked.push((name) => {
           resolve({ projectId: PROJECT, fields: [field(name)] });
         });
       }),
-    put: (_workspace, _project, fields) => {
-      client.setQueryData<ProjectSnapshot>(key, (held) =>
-        held === undefined ? held : { ...held, fields: [...fields] },
-      );
-    },
   });
   return {
     client,

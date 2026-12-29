@@ -38,20 +38,20 @@ export const createProjectReads = ({
     }
     const entry: { what: ProjectChange; cancel?: () => void } = { what };
     owed.set(name, entry);
-    const read = (): void => {
+    const read = (onReturn: boolean): void => {
       owed.delete(name);
-      projectChanged(client, workspaceId, projectId, entry.what);
+      projectChanged(client, workspaceId, projectId, entry.what, { onReturn });
     };
     entry.cancel = schedule(
       () => {
         if (focusManager.isFocused()) {
-          read();
+          read(false);
           return;
         }
         const unsubscribe = focusManager.subscribe((seen) => {
           if (!seen) return;
           unsubscribe();
-          read();
+          read(true);
         });
         entry.cancel = unsubscribe;
       },

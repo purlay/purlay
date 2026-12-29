@@ -23,6 +23,11 @@ phone the inbox's last kinds were cut off with nothing to say there were more.
 6. **Replies are not a warning.** The count of open questions and a thread's replies are muted ink; the warning colour is left
    for the question nobody has answered. A thread's `T` cap shows with the pointer or the focus on it.
 
+**Amended 2026-12-29 (#2456).** Ideas' three views take the same component in place of a copy of its look. There each view is an
+address worth a step back, so the page gives `PageTabs` a `link` and the tabs are a navigation of links with `aria-current`: each a
+stop of Tab, opened in a new tab of the browser as any link, no `tablist`, the page drawing the view itself. The line, the look,
+the sliding and the fade are one code. On a phone Ideas' glyphs go, as in Chat, and no name breaks over two lines.
+
 **Rejected.** One component with Projects' views bar: its tabs are links to saved views, with menus, *N more*, dragging and
 changes not yet saved, none of which a page's parts have; the two share the sliding and the look. The filter always on its own line: at a desk it moved every list down by its height. Wrapping the tabs on a
 phone: two lines of underlined words, and the list lower still.
@@ -30,4 +35,4 @@ phone: two lines of underlined words, and the list lower still.
 **Known limits.** All unreads and Followed conversations have no parts, so no tabs; Followed's All and Unread was this filter
 already.
 
-**Cost of reversing.** `ui/page-tabs` and the four screens that wrap their list in it.
+**Cost of reversing.** `ui/page-tabs`, the four screens that wrap their list in it, and Ideas' tabs.

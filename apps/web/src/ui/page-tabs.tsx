@@ -4,14 +4,15 @@
  * end while both fit, else on a line of its own under it. On a phone a row too long slides, no word cut short, and the glyphs
  * give their room to the words, so the next tab shows at the edge.
  *
- * One stop of Tab; ← → Home and End choose the tab they reach, as the channel details' tabs do.
+ * One stop of Tab; ← → Home and End choose the tab they reach, as the channel details' tabs do. Where each part has an address of
+ * its own that is worth a step back (Ideas), the page gives its `link` and the tabs are a navigation of links instead: each a stop
+ * of Tab, opened in a new tab as any link, the page drawing the part itself.
  */
-import { useId, useLayoutEffect, useRef } from 'react';
-import { Icon } from '../components/icon';
+import { Fragment, useId, useLayoutEffect, useRef } from 'react';
+import { Icon, type GlyphName } from '../components/icon';
 import { cn } from './cn';
-import type { ListFilterProps } from './list-column';
 import { KEEPS_FOCUS } from './main';
-import { SlideTrack } from './slide-track';
+import { SlideTrack, type SlideTrackProps } from './slide-track';
 import { slideFocusIntoView, useSlidingStrip } from './sliding-strip';
 
 /**
@@ -36,25 +37,135 @@ const tabReached = (key: string, at: number, count: number): number | null => {
   }
 };
 
-export const PageTabs = <V extends string>({
+interface PageTab<V extends string> {
+  readonly value: V;
+  readonly label: string;
+  /** One of the shared glyphs, or the page's own drawing at that size. */
+  readonly glyph?: GlyphName | React.ReactElement;
+}
+
+interface TabsOf<V extends string> {
+  /** What the parts are of, said as the tabs are entered; also the name the sliding mark is kept by. */
+  readonly label: string;
+  readonly value: V;
+  readonly choices: readonly PageTab<V>[];
+}
+
+interface PartTabs<V extends string> extends TabsOf<V> {
+  readonly onChange: (value: V) => void;
+  readonly aside?: React.ReactNode;
+  /** The chosen part. */
+  readonly children: React.ReactNode;
+}
+
+/** What a tab that is a link is given: its look, its words, and whether it is the page's own address. */
+interface TabLink {
+  readonly className: string;
+  readonly 'aria-current': 'page' | undefined;
+  readonly children: React.ReactNode;
+}
+
+interface LinkTabs<V extends string> extends TabsOf<V> {
+  /** The link to a part, with what it is given on it. */
+  readonly link: (value: V, tab: TabLink) => React.ReactElement;
+}
+
+const tabLook = (chosen: boolean): string =>
+  cn(
+    // A word shorter than a finger is pressed as wide as one, into the gaps beside it.
+    'relative inline-flex h-view-tab shrink-0 items-center gap-1-5 rounded-sm text-control whitespace-nowrap transition-colors duration-hover ease-standard after:absolute after:top-1/2 after:left-1/2 after:h-full after:w-full after:-translate-1/2 focus-visible:-outline-offset-focus max-narrow:h-touch max-narrow:after:min-w-touch',
+    chosen ? 'font-medium text-ink' : 'text-ink-secondary hover:text-ink',
+  );
+
+const TabWords = ({
+  tab,
+  chosen,
+}: {
+  readonly tab: PageTab<string>;
+  readonly chosen: boolean;
+}): React.JSX.Element => (
+  <>
+    {tab.glyph !== undefined && (
+      <span
+        className={cn(
+          'inline-flex max-phone:hidden',
+          chosen ? 'text-accent-text' : 'text-ink-tertiary',
+        )}
+      >
+        {typeof tab.glyph === 'string' ? <Icon name={tab.glyph} size="sm" /> : tab.glyph}
+      </span>
+    )}
+    {tab.label}
+  </>
+);
+
+/** The line the tabs stand on, and their row, which slides on a phone. `chosen` finds the chosen tab in it. */
+const TabStrip = <V extends string>({
+  label,
+  value,
+  choices,
+  chosen,
+  strip,
+  ...rest
+}: TabsOf<V> & {
+  readonly chosen: string;
+  readonly strip: React.RefObject<HTMLDivElement | null>;
+} & Pick<SlideTrackProps, 'as' | 'role' | 'onKeyDown' | 'children'>): React.JSX.Element => {
+  const edges = useSlidingStrip(
+    strip,
+    chosen,
+    `${value} ${choices.map((choice) => choice.label).join()}`,
+  );
+  return (
+    // The line is the holder's: the strip fades at its edges, and the line does not.
+    <div className="min-w-0 flex-auto border-b-hairline border-edge-container max-phone:-mx-4">
+      <SlideTrack
+        memory={`page-tabs:${label}`}
+        mark="underline"
+        trackRef={strip}
+        onScroll={edges}
+        onFocus={slideFocusIntoView}
+        aria-label={label}
+        className="-mb-hair flex gap-5 max-phone:overflow-x-auto max-phone:page-strip max-phone:px-4"
+        {...rest}
+      />
+    </div>
+  );
+};
+
+export const PageTabs = <V extends string>(props: PartTabs<V> | LinkTabs<V>): React.JSX.Element =>
+  'link' in props ? <TabsAsLinks {...props} /> : <TabsOfParts {...props} />;
+
+const TabsAsLinks = <V extends string>({ link, ...tabs }: LinkTabs<V>): React.JSX.Element => {
+  const strip = useRef<HTMLDivElement>(null);
+  return (
+    <TabStrip {...tabs} as="nav" strip={strip} chosen='[aria-current="page"]'>
+      {tabs.choices.map((tab) => {
+        const chosen = tab.value === tabs.value;
+        return (
+          <Fragment key={tab.value}>
+            {link(tab.value, {
+              className: tabLook(chosen),
+              'aria-current': chosen ? 'page' : undefined,
+              children: <TabWords tab={tab} chosen={chosen} />,
+            })}
+          </Fragment>
+        );
+      })}
+    </TabStrip>
+  );
+};
+
+const TabsOfParts = <V extends string>({
   label,
   value,
   choices,
   onChange,
   aside,
   children,
-}: ListFilterProps<V> & {
-  readonly aside?: React.ReactNode;
-  /** The chosen part. */
-  readonly children: React.ReactNode;
-}): React.JSX.Element => {
+}: PartTabs<V>): React.JSX.Element => {
   const base = useId();
   const strip = useRef<HTMLDivElement>(null);
-  const edges = useSlidingStrip(
-    strip,
-    '[aria-selected="true"]',
-    `${value} ${choices.map((choice) => choice.label).join()}`,
-  );
   const choose = (next: V): void => {
     if (next === value) return;
     held = label;
@@ -80,62 +191,43 @@ export const PageTabs = <V extends string>({
   return (
     <>
       <div className="flex flex-wrap items-end gap-y-4">
-        {/* The line is the holder's: the strip fades at its edges, and the line does not. */}
-        <div className="min-w-0 flex-auto border-b-hairline border-edge-container max-phone:-mx-4">
-          <SlideTrack
-            memory={`page-tabs:${label}`}
-            mark="underline"
-            trackRef={strip}
-            onScroll={edges}
-            onFocus={slideFocusIntoView}
-            onKeyDown={(event) => {
-              const at = choices.findIndex((choice) => choice.value === value);
-              const next = choices[tabReached(event.key, at, choices.length) ?? -1];
-              if (next === undefined) return;
-              event.preventDefault();
-              choose(next.value);
-            }}
-            role="tablist"
-            aria-label={label}
-            className="-mb-hair flex gap-5 max-phone:overflow-x-auto max-phone:page-strip max-phone:px-4"
-          >
-            {choices.map((choice) => {
-              const chosen = choice.value === value;
-              return (
-                <button
-                  key={choice.value}
-                  type="button"
-                  role="tab"
-                  {...{ [KEEPS_FOCUS]: '' }}
-                  id={`${base}-${choice.value}`}
-                  aria-selected={chosen}
-                  aria-controls={`${base}-part`}
-                  tabIndex={chosen ? 0 : -1}
-                  onClick={() => {
-                    choose(choice.value);
-                  }}
-                  className={cn(
-                    // A word shorter than a finger is pressed as wide as one, into the gaps beside it.
-                    'relative inline-flex h-view-tab shrink-0 items-center gap-1-5 rounded-sm text-control whitespace-nowrap transition-colors duration-hover ease-standard after:absolute after:top-1/2 after:left-1/2 after:h-full after:w-full after:-translate-1/2 focus-visible:-outline-offset-focus max-narrow:h-touch max-narrow:after:min-w-touch',
-                    chosen ? 'font-medium text-ink' : 'text-ink-secondary hover:text-ink',
-                  )}
-                >
-                  {choice.glyph !== undefined && (
-                    <span
-                      className={cn(
-                        'inline-flex max-phone:hidden',
-                        chosen ? 'text-accent-text' : 'text-ink-tertiary',
-                      )}
-                    >
-                      <Icon name={choice.glyph} size="sm" />
-                    </span>
-                  )}
-                  {choice.label}
-                </button>
-              );
-            })}
-          </SlideTrack>
-        </div>
+        <TabStrip
+          label={label}
+          value={value}
+          choices={choices}
+          strip={strip}
+          chosen='[aria-selected="true"]'
+          role="tablist"
+          onKeyDown={(event) => {
+            const at = choices.findIndex((choice) => choice.value === value);
+            const next = choices[tabReached(event.key, at, choices.length) ?? -1];
+            if (next === undefined) return;
+            event.preventDefault();
+            choose(next.value);
+          }}
+        >
+          {choices.map((choice) => {
+            const chosen = choice.value === value;
+            return (
+              <button
+                key={choice.value}
+                type="button"
+                role="tab"
+                {...{ [KEEPS_FOCUS]: '' }}
+                id={`${base}-${choice.value}`}
+                aria-selected={chosen}
+                aria-controls={`${base}-part`}
+                tabIndex={chosen ? 0 : -1}
+                onClick={() => {
+                  choose(choice.value);
+                }}
+                className={tabLook(chosen)}
+              >
+                <TabWords tab={choice} chosen={chosen} />
+              </button>
+            );
+          })}
+        </TabStrip>
         {aside !== undefined && <div className="max-narrow:w-full narrow:pl-5">{aside}</div>}
       </div>
       <div

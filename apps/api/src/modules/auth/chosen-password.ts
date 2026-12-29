@@ -4,7 +4,7 @@
  * tries, how the policy refuses and how a credential is written. What each may do for whom is its own file's to say.
  */
 import { sql, type Executor, type Transaction } from '@purlay/db';
-import { passwordProblem } from '@purlay/types';
+import { passwordProblem, type PasswordLinkLimitDetails } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { limitKeyFor } from '../../platform/client-key';
 import { AppError } from '../../platform/errors';
@@ -27,9 +27,14 @@ export const storedUnder = async (prefix: string, token: string): Promise<string
   `${prefix}${Buffer.from(await tokenDigest(token), 'hex').toString('base64url')}`;
 
 /** Past a limit: `429`, with how long the window it is counted in still lasts. */
-export const tooMany = (count: Count, now: Date, message: string): AppError =>
+export const tooMany = (
+  count: Count,
+  now: Date,
+  message: string,
+  details?: PasswordLinkLimitDetails,
+): AppError =>
   new AppError(
-    { code: 'RATE_LIMITED', message },
+    { code: 'RATE_LIMITED', message, ...(details === undefined ? {} : { details }) },
     { retryAfterSeconds: Math.max(1, Math.ceil((count.closes - now.getTime()) / 1000)) },
   );
 

@@ -115,13 +115,16 @@ const countLink = async (
   const now = clock.now();
   const made = await counted(database, linksMadeByKey(admin.userId), now, HOUR_MS);
   if (made.count > PASSWORD_LINKS_PER_MAKER)
-    throw tooMany(made, now, 'You have made many links this hour. Wait a little.');
+    throw tooMany(made, now, 'You have made many links this hour. Wait a little.', {
+      reason: 'links-by-maker',
+    });
   const forAddress = await counted(database, await linksForAddressKey(email), now, HOUR_MS);
   if (forAddress.count > PASSWORD_LINKS_PER_ADDRESS)
     throw tooMany(
       forAddress,
       now,
       'Many links were made for this address this hour. Wait a little.',
+      { reason: 'links-for-address' },
     );
 };
 

@@ -315,7 +315,7 @@ export const httpLimits = (dependencies: HttpLimitDependencies): AdmitHttp => {
       const address = clientAddress(peer, request.headers, trustProxy);
       if (
         method === 'GET' &&
-        /^\/api\/server\/(?:overview|operations|audit|workspaces|preferences|backups|mail-test|users(?:\/[^/]+)?)$/.test(
+        /^\/api\/server\/(?:overview|operations|audit|workspaces|preferences|backups|mail-test|password-links|users(?:\/[^/]+)?)$/.test(
           pathname,
         )
       ) {

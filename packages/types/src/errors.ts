@@ -871,6 +871,16 @@ export const PasswordLinkRefusedDetails = Type.Object({
 export type PasswordLinkRefusedDetails = Static<typeof PasswordLinkRefusedDetails>;
 
 /**
+ * Which of an hour's limits on links to choose a password was reached (`429 RATE_LIMITED`, D-503 §10): the administrator's own,
+ * or the address's, by every administrator together. Absent from every other `RATE_LIMITED`, a client's limit on the server's
+ * administration included.
+ */
+export const PasswordLinkLimitDetails = Type.Object({
+  reason: Type.Union([Type.Literal('links-by-maker'), Type.Literal('links-for-address')]),
+});
+export type PasswordLinkLimitDetails = Static<typeof PasswordLinkLimitDetails>;
+
+/**
  * How many items under a parent are still open, at both levels below it, when its finish was refused (`409
  * STAGE_HAS_OPEN_ITEMS`), and whether the parent is a container (a stage's words) or a task with sub-items (D-366).
  */
@@ -1048,6 +1058,11 @@ export const AppErrorBody = Type.Union([
     details: PasswordLinkRefusedDetails,
   }),
   Type.Object({
+    code: Type.Literal('RATE_LIMITED'),
+    message: Type.String(),
+    details: Type.Optional(PasswordLinkLimitDetails),
+  }),
+  Type.Object({
     code: Type.Literal('STAGE_HAS_OPEN_ITEMS'),
     message: Type.String(),
     details: StageHasOpenItemsDetails,
@@ -1110,6 +1125,7 @@ export const AppErrorBody = Type.Union([
         Type.Literal('PASSWORD_REJECTED'),
         Type.Literal('PASSWORD_NOT_OFFERED'),
         Type.Literal('PASSWORD_LINK_REFUSED'),
+        Type.Literal('RATE_LIMITED'),
         Type.Literal('STAGE_HAS_OPEN_ITEMS'),
         Type.Literal('DEPTH_LIMIT'),
         Type.Literal('CONTAINER_DONE'),

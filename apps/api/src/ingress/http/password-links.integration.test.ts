@@ -737,7 +737,11 @@ describe('integration: limits, counted in the database', () => {
       expect((await makeLink(server, await anAdmin(server), person.userId)).status).toBe(201);
     const last = await linksOf(db, person.userId);
     const refused = await makeLink(server, await anAdmin(server), person.userId);
-    expect([refused.status, (await errorOf(refused)).code]).toEqual([429, 'RATE_LIMITED']);
+    expect(refused.status).toBe(429);
+    expect(await errorOf(refused)).toMatchObject({
+      code: 'RATE_LIMITED',
+      details: { reason: 'links-for-address' },
+    });
     expect(Number(refused.headers.get('retry-after'))).toBe(60 * 60);
     // The one that is open stays open.
     expect(await linksOf(db, person.userId)).toEqual(last);
@@ -760,6 +764,33 @@ describe('integration: limits, counted in the database', () => {
     expect((await makeLink(server, admin, person.userId)).status).toBe(201);
     expect((await makeLink(server, admin, person.userId)).status).toBe(429);
     expect((await makeLink(server, await anAdmin(server), person.userId)).status).toBe(201);
+  });
+
+  test('sixty people added in a row, the open links read again after each: the sixty-first meets the links’ own limit', async () => {
+    const server = aLinkServer(db, { mail: false });
+    const admin = await anAdmin(server);
+    const client = aClient();
+    const add = async (person: number): Promise<Response> =>
+      await call(server, 'POST', '/api/server/people', {
+        body: { email: `pl-row-${String(person)}-${admin.userId}@example.test`, locale: 'en' },
+        cookie: admin.cookie,
+        client,
+      });
+    for (let person = 1; person <= PASSWORD_LINKS_PER_MAKER; person += 1) {
+      expect([person, (await add(person)).status]).toEqual([person, 201]);
+      const read = await call(server, 'GET', '/api/server/password-links?limit=5', {
+        cookie: admin.cookie,
+        client,
+      });
+      expect([person, read.status]).toEqual([person, 200]);
+      // As fast as a hand types the next one.
+      server.clock.advance(5000);
+    }
+    const refused = await add(PASSWORD_LINKS_PER_MAKER + 1);
+    expect([refused.status, (await errorOf(refused)).details?.reason]).toEqual([
+      429,
+      'links-by-maker',
+    ]);
   });
 
   test('showing and using are counted for a client, with a reset’s', async () => {

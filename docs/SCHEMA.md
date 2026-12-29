@@ -318,7 +318,7 @@ CREATE TABLE rate_limits (
 Deleting a user deletes its `accounts`. No row of `verifications` is keyed by a person, and one of
 `rate_limits` is, for a day: an inviter's count of invitation e-mails (`purlay:invite-mail:inviter:` and
 their id; the workspace's is `…:workspace:` and its id), which an erasure deletes. Both are short-lived: a sign-in link's `identifier` is `magic-link:` and its token's digest, and its
-`value` the address as JSON, which is how erasure finds it; a password reset's (D-363) is `purlay-password-reset:` and the token's digest, base64url, its `value` the user's id — one live row per account, deleted by the spend that uses it, and by erasure with its counters (`purlay:password-reset:address:…`). The
+`value` the address as JSON, which is how erasure finds it; a password reset's (D-363) is `purlay-password-reset:` and the token's digest, base64url, its `value` the user's id — one live row per account, deleted by the spend that uses it, and by erasure with its counters (`purlay:password-reset:address:…`). An administrator's link to choose a password (D-503) is `purlay-password-link:` and the same digest, its `value` JSON of the account's id and address, who made it and whether it was mailed or copied: one open row per account, deleted by its use, a withdrawal, a newer one, a reset that is spent and an erasure, which takes its counters too (`purlay:password-link:address:…`, `purlay:password-link:maker:…`). The
 library's `rate_limits` rows are a client address and a path; Purlay's own sign-in-link counters are
 `purlay:sign-in-link:client:<digest>`, `purlay:sign-in-link:address:<digest>` and, per client,
 `purlay:sign-in-link:address:<digest>:client:<digest>` (D-231 §2), with `last_request` the moment the hour

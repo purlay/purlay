@@ -55,6 +55,7 @@ import type { RouteContext } from './route-context';
 import { probeRoutes } from './routes/probe-routes';
 import { signInRoutes } from './routes/sign-in-routes';
 import { setupRoutes } from './routes/setup-routes';
+import { passwordLinkRoutes } from './routes/password-link-routes';
 import { serverRoutes } from './routes/server-routes';
 import { meRoutes } from './routes/me-routes';
 import { workspaceRoutes } from './routes/workspace-routes';
@@ -339,6 +340,7 @@ export const createApp = (given: Dependencies): HttpApplication => {
     signInRoutes(context, afterSignInAnswers.run, given.apnsScope !== undefined),
     setupRoutes(context, setup),
     serverRoutes(context, setup, administration),
+    passwordLinkRoutes(context),
     meRoutes(context, {
       browserPush,
       apnsScope: given.apnsScope,

@@ -1,6 +1,7 @@
 /** The contract of an administrator's link to choose a password (D-503): what is taken, and what is never answered. */
 import { describe, expect, test } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
+import { AppErrorBody, statusFor } from './errors';
 import {
   PasswordLinkConsume,
   PasswordLinkMade,
@@ -101,5 +102,28 @@ describe('the page the link opens', () => {
     expect(Value.Check(PasswordLinkConsume, { token: TOKEN, password: 'x'.repeat(1025) })).toBe(
       false,
     );
+  });
+});
+
+describe('the refusals', () => {
+  test('a link that does not open is absent; one refused is a conflict', () => {
+    expect(statusFor('PASSWORD_LINK_NOT_FOUND')).toBe(404);
+    expect(statusFor('PASSWORD_LINK_REFUSED')).toBe(409);
+  });
+
+  test('a refused link always says why, from the closed set', () => {
+    const refusal = { code: 'PASSWORD_LINK_REFUSED', message: 'Not for this account.' };
+    for (const reason of [
+      'passwords-off',
+      'administrator',
+      'suspended',
+      'not-approved',
+      'other-sign-in',
+      'needs-mail',
+    ]) {
+      expect(Value.Check(AppErrorBody, { ...refusal, details: { reason } })).toBe(true);
+    }
+    expect(Value.Check(AppErrorBody, refusal)).toBe(false);
+    expect(Value.Check(AppErrorBody, { ...refusal, details: { reason: 'no' } })).toBe(false);
   });
 });

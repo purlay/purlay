@@ -386,6 +386,11 @@ export const ErrorCode = Type.Union([
   /** A password-reset link that does not open — unknown, used, replaced, expired, or its account may not use it: one answer (D-363 §5). */
   Type.Literal('PASSWORD_RESET_NOT_FOUND'),
   /**
+   * A server administrator's link to choose a password that does not open — unknown, used, replaced, withdrawn, expired,
+   * or what it was made on no longer holds: one answer (D-503).
+   */
+  Type.Literal('PASSWORD_LINK_NOT_FOUND'),
+  /**
    * A native sign-in code that does not open — unknown, spent, expired, burnt, its person erased, or a wrong
    * verifier: one answer for all, so nothing says which (D-191).
    */
@@ -452,6 +457,8 @@ export const ErrorCode = Type.Union([
   Type.Literal('PASSWORD_REJECTED'),
   /** A first password this account may not be given; `details.reason` says why (D-481). */
   Type.Literal('PASSWORD_NOT_OFFERED'),
+  /** A link to choose a password a server administrator may not make; `details.reason` says why (D-503). */
+  Type.Literal('PASSWORD_LINK_REFUSED'),
   /** The provider is not linked to the caller's account, or is not any more (D-507). */
   Type.Literal('IDENTITY_NOT_LINKED'),
   /** Removing the provider would leave the account with nothing that signs in to it (D-507); nothing was changed. */
@@ -665,6 +672,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   EXPORT_IN_PROGRESS: 409,
   SIGN_IN_LINK_NOT_FOUND: 404,
   PASSWORD_RESET_NOT_FOUND: 404,
+  PASSWORD_LINK_NOT_FOUND: 404,
   NATIVE_CODE_NOT_FOUND: 404,
   GITHUB_FEED_NOT_FOUND: 404,
   INCOMING_WEBHOOK_NOT_FOUND: 404,
@@ -689,6 +697,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   PASSWORD_RESET_UNAVAILABLE: 503,
   PASSWORD_REJECTED: 400,
   PASSWORD_NOT_OFFERED: 409,
+  PASSWORD_LINK_REFUSED: 409,
   IDENTITY_NOT_LINKED: 404,
   LAST_WAY_IN: 409,
   DATABASE_UNAVAILABLE: 503,
@@ -815,6 +824,25 @@ export const PasswordNotOfferedDetails = Type.Object({
   ]),
 });
 export type PasswordNotOfferedDetails = Static<typeof PasswordNotOfferedDetails>;
+
+/**
+ * Why a server administrator may not make a link to choose a password (`409 PASSWORD_LINK_REFUSED`, D-503).
+ * `passwords-off` — password sign-in is off on this server. For an account: `administrator` — it runs the server, the
+ * caller's own included; `suspended`; `not-approved`; `other-sign-in` — it has no password, and GitHub, Google, single
+ * sign-on or a company's directory made it or signs it in; `needs-mail` — the server admits only some domains, or holds
+ * the account until its address is proved, and a server that cannot send mail cannot prove one.
+ */
+export const PasswordLinkRefusedDetails = Type.Object({
+  reason: Type.Union([
+    Type.Literal('passwords-off'),
+    Type.Literal('administrator'),
+    Type.Literal('suspended'),
+    Type.Literal('not-approved'),
+    Type.Literal('other-sign-in'),
+    Type.Literal('needs-mail'),
+  ]),
+});
+export type PasswordLinkRefusedDetails = Static<typeof PasswordLinkRefusedDetails>;
 
 /**
  * How many items under a parent are still open, at both levels below it, when its finish was refused (`409
@@ -989,6 +1017,11 @@ export const AppErrorBody = Type.Union([
     details: PasswordNotOfferedDetails,
   }),
   Type.Object({
+    code: Type.Literal('PASSWORD_LINK_REFUSED'),
+    message: Type.String(),
+    details: PasswordLinkRefusedDetails,
+  }),
+  Type.Object({
     code: Type.Literal('STAGE_HAS_OPEN_ITEMS'),
     message: Type.String(),
     details: StageHasOpenItemsDetails,
@@ -1050,6 +1083,7 @@ export const AppErrorBody = Type.Union([
         Type.Literal('CLIENT_TOO_OLD'),
         Type.Literal('PASSWORD_REJECTED'),
         Type.Literal('PASSWORD_NOT_OFFERED'),
+        Type.Literal('PASSWORD_LINK_REFUSED'),
         Type.Literal('STAGE_HAS_OPEN_ITEMS'),
         Type.Literal('DEPTH_LIMIT'),
         Type.Literal('CONTAINER_DONE'),

@@ -321,6 +321,18 @@ export const consumeSecondFactorPrimary = async (
     : { method: waiting.method, authenticatedAt };
 };
 
+/**
+ * Every sign-in of the person that waits for its code, whatever its first step was: forgotten. The library's own row of
+ * the challenge stays and opens nothing, since no session is made without this one (`consumeSecondFactorPrimary`).
+ */
+export const forgetWaitingSteps = async (executor: Executor, userId: string): Promise<void> => {
+  await sql`delete from verifications
+    where identifier like 'native-primary-2fa:%'
+      and case when pg_input_is_valid(value, 'jsonb') then (value::jsonb) ->> 'userId' = ${userId} end`.execute(
+    executor,
+  );
+};
+
 /** The person's identities of one provider that wait for a code: forgotten, so their challenges link nothing (D-507). */
 export const forgetWaitingLinks = async (
   executor: Executor,

@@ -221,6 +221,7 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'EXPORT_NOT_FOUND':
     case 'SIGN_IN_LINK_NOT_FOUND':
     case 'PASSWORD_RESET_NOT_FOUND':
+    case 'PASSWORD_LINK_NOT_FOUND':
     case 'NATIVE_CODE_NOT_FOUND':
     case 'GITHUB_FEED_NOT_FOUND':
     case 'INCOMING_WEBHOOK_NOT_FOUND':
@@ -359,6 +360,8 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'GITHUB_REQUEST_CONFLICT':
     case 'INCIDENT_ID_CONFLICT':
     case 'ACCOUNT_EMAIL_CONFLICT':
+    // The console says it in words of its own, beside the account (D-503).
+    case 'PASSWORD_LINK_REFUSED':
     // A lost race on the GitHub id's index, said by the callback as `failed` (D-179).
     case 'GITHUB_ACCOUNT_TAKEN':
       return 'failure.refused';

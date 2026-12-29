@@ -1284,6 +1284,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/password-reset.integration.test.ts'],
   },
   {
+    id: 'password-reset-leaves-an-administrators-link',
+    why: 'a link an administrator made undoes the password the person has just chosen (D-503)',
+    file: 'apps/api/src/modules/auth/password-reset.ts',
+    find: '    await forgetAdministratorLinks(transaction, current);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/password-links.integration.test.ts'],
+  },
+  {
     id: 'password-reset-link-kept-in-the-clear',
     why: 'a link is kept under its token itself, so a copy of the database holds every live reset (D-363 §3)',
     file: 'apps/api/src/modules/auth/chosen-password.ts',

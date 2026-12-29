@@ -3,7 +3,7 @@ import { describe, expect, test } from 'bun:test';
 import { act, render, waitFor } from '@testing-library/react';
 import { personLeft } from '../lib/page-person';
 import { installDom } from '../testing/dom';
-import { Announcer, announce, useAnnounce } from './announcer';
+import { Announcer, announce, announceForNow, useAnnounce } from './announcer';
 
 installDom();
 
@@ -88,6 +88,24 @@ describe.each(['polite', 'assertive'] as const)('what the %s region gets', (tone
     announce(tone, 'PUR-7 scored 12');
     await nextFrame();
     expect(got()).toEqual(['PUR-7 scored 12', 'PUR-7 scored 12']);
+  });
+
+  test('is withdrawn by the one who said it alone: the same sentence said again since stays', async () => {
+    const { container } = render(<Announcer />);
+    const said = (): string | null | undefined =>
+      container.querySelector(`[aria-live="${tone}"]`)?.textContent;
+    const withdrawFirst = announceForNow(tone, 'Signed in');
+    await nextFrame();
+    const withdrawSecond = announceForNow(tone, 'Signed in');
+    // Before the second is in the region, and once it is.
+    withdrawFirst();
+    await nextFrame();
+    expect(said()).toBe('Signed in');
+    withdrawFirst();
+    await nextFrame();
+    expect(said()).toBe('Signed in');
+    withdrawSecond();
+    expect(said()).toBe('');
   });
 
   test('is the later of two said in one moment: it tells how things stand', async () => {

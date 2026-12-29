@@ -19,6 +19,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/ui/announcer.test.tsx'],
   },
   {
+    id: 'announcer-withdraws-what-was-said-since',
+    why: 'the timer of an earlier sign-in takes away the same sentence said again, before it is heard (#2722)',
+    file: 'apps/web/src/ui/announcer.tsx',
+    find: "    if (turns[tone] === mine) announce(tone, '');",
+    replace: "    if (turns[tone] >= mine) announce(tone, '');",
+    tests: ['apps/web/src/ui/announcer.test.tsx'],
+  },
+  {
     id: 'audit-actions-offered-ignore-the-running-modules',
     why: 'every module’s actions are offered whether the server runs it or not, so a module that is off still shows in the filter (D-265)',
     file: 'apps/web/src/modules/registry.ts',

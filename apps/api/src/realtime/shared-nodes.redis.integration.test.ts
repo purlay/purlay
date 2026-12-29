@@ -40,6 +40,7 @@ import { onlinePresence, type OnlinePresence } from './online';
 import { redisPresenceDirectory } from './redis-presence';
 import { sharedRealtime } from './shared';
 import { testNeeding } from '../testing/needs';
+import { untilOpen } from '../testing/socket-open';
 
 const namespace = `nodes-${crypto.randomUUID().replaceAll('-', '').slice(0, 16)}`;
 const names = redisNames(namespace);
@@ -153,14 +154,7 @@ const connect = async (node: Node, cookie: string): Promise<Client> => {
     if (Value.Check(ServerFrameSchema, received)) frames.push(received);
     else throw new Error(`a frame outside the contract: ${String(event.data)}`);
   });
-  await new Promise<void>((resolve, reject) => {
-    socket.addEventListener('open', () => {
-      resolve();
-    });
-    socket.addEventListener('error', () => {
-      reject(new Error('the socket did not open'));
-    });
-  });
+  await untilOpen(socket);
   return {
     frames,
     send: (frame): void => {

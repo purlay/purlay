@@ -21,6 +21,7 @@ import { createLogger } from '../platform/logging';
 import { testConfig, testDependencies } from '../testing/doubles';
 import { aSession, aSignedInUser, type SignedInUser } from '../testing/signed-in';
 import { aUserRow } from '../testing/users';
+import { untilOpen } from '../testing/socket-open';
 import type { Timers } from './hub';
 import { startLivenessSweep, SWEEP_BATCH_MAX } from './liveness';
 import { NO_SESSION_LIFETIME, type SessionLifetime } from '../modules/auth/session-lifetime';
@@ -112,14 +113,7 @@ const connect = async (cookie: string): Promise<Client> => {
     const received: unknown = JSON.parse(String(event.data));
     if (Value.Check(ServerFrameSchema, received)) frames.push(received);
   });
-  await new Promise<void>((resolve, reject) => {
-    socket.addEventListener('open', () => {
-      resolve();
-    });
-    socket.addEventListener('error', () => {
-      reject(new Error('the socket did not open'));
-    });
-  });
+  await untilOpen(socket);
   // The hub resolves identity after the open, and answers a frame only once it knows this session: even one it cannot read.
   socket.send('{}');
   await until(() => frames.some((frame) => frame.event === 'ERROR'), 'the hub to know the session');

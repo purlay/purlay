@@ -24,6 +24,7 @@ import { aSignedInUser, type SignedInUser } from '../testing/signed-in';
 import { testConfig, testDependencies } from '../testing/doubles';
 import { fixedClock } from '../platform/clock';
 import { aUniqueSlug } from '../testing/users';
+import { untilOpen } from '../testing/socket-open';
 import { inProcessBackplane } from './bus';
 
 const origin = 'https://purlay.test';
@@ -140,14 +141,7 @@ const connect = async (cookie: string): Promise<Client> => {
     if (Value.Check(ServerFrameSchema, received)) frames.push(received);
     else throw new Error(`a frame outside the contract: ${String(event.data)}`);
   });
-  await new Promise<void>((resolve, reject) => {
-    socket.addEventListener('open', () => {
-      resolve();
-    });
-    socket.addEventListener('error', () => {
-      reject(new Error('the socket did not open'));
-    });
-  });
+  await untilOpen(socket);
   const client: Client = {
     frames,
     send: (frame): void => {

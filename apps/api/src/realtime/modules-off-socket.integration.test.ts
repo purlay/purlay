@@ -23,6 +23,7 @@ import { noSuspension } from '../platform/suspended-modules';
 import { testConfig, testDependencies } from '../testing/doubles';
 import { aSignedInUser } from '../testing/signed-in';
 import { aUniqueSlug } from '../testing/users';
+import { untilOpen } from '../testing/socket-open';
 
 const NOW = new Date('2026-09-09T12:00:00.000Z');
 const clock = fixedClock(NOW);
@@ -97,14 +98,7 @@ const answers = async (
   socket.addEventListener('message', (event) => {
     seen.push(JSON.parse(String(event.data)) as ServerFrame);
   });
-  await new Promise<void>((resolve, reject) => {
-    socket.addEventListener('open', () => {
-      resolve();
-    });
-    socket.addEventListener('error', () => {
-      reject(new Error('the socket did not open'));
-    });
-  });
+  await untilOpen(socket);
   for (const frame of frames) socket.send(JSON.stringify(frame));
   const deadline = Date.now() + 5_000;
   while (

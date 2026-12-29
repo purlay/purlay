@@ -24,6 +24,7 @@ import { readExposition, sampleOf, type ReadPage } from '../../testing/expositio
 import { aSignedInUser } from '../../testing/signed-in';
 import { aUniqueSlug } from '../../testing/users';
 import { testNeeding } from '../../testing/needs';
+import { untilOpen } from '../../testing/socket-open';
 
 const owners = composition.owner;
 const NOW = new Date('2026-10-31T12:00:00.000Z');
@@ -245,14 +246,7 @@ const refusedFor = async (user: string, frame: string): Promise<number> => {
     answered += 1;
     if (reply.data?.code === 'RATE_LIMITED') refusals += 1;
   });
-  await new Promise<void>((resolve, reject) => {
-    socket.addEventListener('open', () => {
-      resolve();
-    });
-    socket.addEventListener('error', () => {
-      reject(new Error('the socket did not open'));
-    });
-  });
+  await untilOpen(socket);
   for (let sent = 0; sent < 70; sent += 1) {
     socket.send(frame);
     const deadline = performance.now() + 2_000;
@@ -271,14 +265,7 @@ describe('integration: the socket and the rate on the page', () => {
     const socket = new WebSocket(`ws://127.0.0.1:${String(port)}/ws`, {
       headers: { cookie, origin: ORIGIN },
     } as unknown as string[]);
-    await new Promise<void>((resolve, reject) => {
-      socket.addEventListener('open', () => {
-        resolve();
-      });
-      socket.addEventListener('error', () => {
-        reject(new Error('the socket did not open'));
-      });
-    });
+    await untilOpen(socket);
     await until('purlay_websocket_connections', {}, 1);
     socket.close();
     await until('purlay_websocket_connections', {}, 0);

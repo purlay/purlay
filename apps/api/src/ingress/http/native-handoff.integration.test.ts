@@ -29,6 +29,7 @@ import { AUTH_BUDGET, COSTLY_READ_BUDGET, NATIVE_TOKEN_BUDGET, WRITE_BUDGET } fr
 import { fixedClock } from '../../platform/clock';
 import { aSignedInUser, type SignedInUser } from '../../testing/signed-in';
 import { aRecordingLogger, testConfig, testDependencies } from '../../testing/doubles';
+import { untilOpen } from '../../testing/socket-open';
 
 const origin = 'https://purlay.test';
 const clock = fixedClock(new Date('2026-10-26T12:00:00.000Z'));
@@ -679,14 +680,7 @@ describe('integration: a session the handoff made, on a real socket', () => {
     const socket = new WebSocket(`ws://127.0.0.1:${String(port)}/ws`, {
       headers: { cookie: `__Host-purlay_session=${value}`, origin },
     } as unknown as string[]);
-    await new Promise<void>((resolve, reject) => {
-      socket.addEventListener('open', () => {
-        resolve();
-      });
-      socket.addEventListener('error', () => {
-        reject(new Error('the socket did not open'));
-      });
-    });
+    await untilOpen(socket);
     return socket;
   };
 

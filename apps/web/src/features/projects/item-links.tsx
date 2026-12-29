@@ -791,7 +791,7 @@ const AddLink = ({
                   setRefusal(null);
                 }}
                 className={cn(
-                  'h-7 rounded-md text-control font-medium transition-colors duration-hover ease-standard max-phone:h-touch',
+                  'chosen-forced h-7 rounded-md text-control font-medium transition-colors duration-hover ease-standard max-phone:h-touch',
                   kind === each.kind
                     ? 'bg-table-surface text-ink shadow-raised-edge'
                     : 'text-ink-secondary hover:text-ink',

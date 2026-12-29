@@ -193,7 +193,7 @@ const OptionLine = ({
       {dropOn ? (
         <span
           aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 top-0 h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring drop-line-forced"
+          className="pointer-events-none absolute inset-x-0 top-0 h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring mark-forced"
         />
       ) : null}
       <span className="flex items-center gap-1">

@@ -792,7 +792,7 @@ const ShapeChoice = ({
               move(event, each);
             }}
             className={cn(
-              'press relative flex min-h-touch items-start gap-3 rounded-card border-hairline p-3 pr-10 text-left transition-colors duration-hover ease-standard',
+              'chosen-forced press relative flex min-h-touch items-start gap-3 rounded-card border-hairline p-3 pr-10 text-left transition-colors duration-hover ease-standard',
               chosen
                 ? 'border-accent bg-accent-soft'
                 : 'border-table-border bg-table-surface hover:border-edge-strong',

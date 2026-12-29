@@ -58,7 +58,7 @@ import { timelineWords } from './timeline-words';
 /** The tray is open at first from this width of the window on; narrower, the grid keeps the room. */
 const TRAY_FROM_WIDTH = 1200;
 const PRESSED_LOOK =
-  'calendar-pressed-forced aria-pressed:border-button-edge-hover aria-pressed:bg-button-press';
+  'chosen-forced aria-pressed:border-button-edge-hover aria-pressed:bg-button-press';
 
 /** The same day of the month `by` months on, held to the last day of a shorter month. */
 const sameDayInMonth = (day: number, by: 1 | -1): number => {
@@ -308,7 +308,7 @@ const CalendarBody = ({ work, view, actions, label }: ProjectViewProps): React.J
                 onClick={() => {
                   setPrefs({ mode: each });
                 }}
-                className={cn(segmentLook(mode === each, 'control'), 'calendar-pressed-forced')}
+                className={segmentLook(mode === each, 'control')}
               >
                 {t(`projects.calendar.${each}`)}
               </button>

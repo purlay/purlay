@@ -42,7 +42,7 @@ interface NewViewProps {
 
 const choiceClasses = (chosen: boolean): string =>
   cn(
-    'flex items-center gap-2 rounded-row border-hairline text-left text-control font-normal text-ink transition duration-hover ease-standard',
+    'chosen-forced flex items-center gap-2 rounded-row border-hairline text-left text-control font-normal text-ink transition duration-hover ease-standard',
     chosen
       ? 'border-accent bg-table-selected'
       : 'border-button-edge bg-table-surface hover:border-button-edge-hover',
@@ -178,7 +178,9 @@ export const NewView = ({
                     visibility === each ? 'border-accent' : 'border-border-strong',
                   )}
                 >
-                  {visibility === each ? <span className="size-2 rounded-pill bg-accent" /> : null}
+                  {visibility === each ? (
+                    <span className="size-2 rounded-pill bg-accent mark-forced" />
+                  ) : null}
                 </span>
                 <span className="min-w-0">
                   <span className="block font-medium">

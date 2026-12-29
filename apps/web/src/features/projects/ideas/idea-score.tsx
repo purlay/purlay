@@ -202,7 +202,7 @@ export const IdeaScore = ({
                     }}
                     className={cn(
                       segmentLook(chosen, 'control', 'touch'),
-                      'min-w-0 flex-1 justify-center gap-1-5 transition-colors duration-hover ease-standard calendar-pressed-forced',
+                      'min-w-0 flex-1 justify-center gap-1-5 transition-colors duration-hover ease-standard',
                       chosen && cn(AXIS_TONE[axis].ink, 'font-medium'),
                     )}
                   >

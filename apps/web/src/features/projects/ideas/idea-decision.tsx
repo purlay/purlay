@@ -324,7 +324,7 @@ export const DecisionBar = ({
                 }}
                 // Chosen, it takes its hue and keeps its size: the bar does not move under the pointer as a choice is made.
                 className={cn(
-                  'press inline-flex h-control items-center gap-1-5 rounded-md border-hairline px-3 text-control whitespace-nowrap transition-colors duration-hover ease-standard max-phone:h-10 max-phone:flex-1 max-phone:justify-center',
+                  'chosen-forced press inline-flex h-control items-center gap-1-5 rounded-md border-hairline px-3 text-control whitespace-nowrap transition-colors duration-hover ease-standard max-phone:h-10 max-phone:flex-1 max-phone:justify-center',
                   chosen
                     ? cn(PILL_HUE[DECISION_HUE[value]], 'border-transparent font-medium')
                     : 'border-button-edge bg-table-surface text-ink shadow-control hover:border-button-edge-hover hover:bg-button-secondary-hover',

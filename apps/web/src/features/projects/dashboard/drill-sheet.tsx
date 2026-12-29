@@ -461,6 +461,7 @@ export const DrillSheet = ({
                 <button
                   type="button"
                   data-d="dchip"
+                  className="chosen-forced"
                   aria-pressed={project === null}
                   onClick={() => {
                     setProject(null);
@@ -476,6 +477,7 @@ export const DrillSheet = ({
                       key={projectId}
                       type="button"
                       data-d="dchip"
+                      className="chosen-forced"
                       aria-pressed={project === projectId}
                       onClick={() => {
                         setProject(projectId);

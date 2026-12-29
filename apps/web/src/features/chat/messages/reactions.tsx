@@ -145,7 +145,7 @@ const Chip = ({
         // A soft pill, as Slack's, Discord's and Linear's are (D-209): no frame at rest, the accent's
         // tint under the pointer — what a click would make it — and yours in it, and in the heavier weight.
         className={cn(
-          'relative inline-flex h-6 touch-only:h-control items-center gap-1 rounded-pill px-2 text-caption font-medium transition-colors duration-hover ease-standard data-arrived:animate-arrive',
+          'chosen-forced relative inline-flex h-6 touch-only:h-control items-center gap-1 rounded-pill px-2 text-caption font-medium transition-colors duration-hover ease-standard data-arrived:animate-arrive',
           // A finger's press is 44 high and wide, in the room between the chips and never over a neighbour's (D-500).
           // Raised, as the next message's row is drawn later and would take the press's foot; its bar stays over it.
           'touch-only:z-raised touch-only:after:absolute touch-only:after:-inset-x-1 touch-only:after:-inset-y-1-5',

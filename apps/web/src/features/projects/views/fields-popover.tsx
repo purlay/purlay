@@ -294,7 +294,7 @@ export const FieldsPopover = ({
                     // Where it lands: a 2 px line in the focus colour on the row's top edge, as a List row's drop.
                     <span
                       aria-hidden="true"
-                      className="pointer-events-none absolute inset-x-1 top-0 h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring drop-line-forced"
+                      className="pointer-events-none absolute inset-x-1 top-0 h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring mark-forced"
                     />
                   ) : null}
                   <WorkGlyph name="grip" size="sm" className="shrink-0 text-ink-faint" />

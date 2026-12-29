@@ -18,7 +18,7 @@ const CHOSEN = '[aria-pressed="true"], [aria-selected="true"]';
  * button's soft edge (D-400), so the choice reads by more than its shadow.
  */
 const segmentTrackClasses =
-  'relative isolate inline-flex shrink-0 rounded-primary bg-surface-well p-0-5';
+  '*:chosen-forced relative isolate inline-flex shrink-0 rounded-primary bg-surface-well p-0-5';
 
 /** Where the key goes: under the chosen segment, measured from the track's own left edge. */
 const placeOf = (track: HTMLElement): { readonly left: number; readonly width: number } | null => {

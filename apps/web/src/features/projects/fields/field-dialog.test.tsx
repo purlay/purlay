@@ -203,10 +203,10 @@ describe('a choice’s options', () => {
     };
     fireEvent.dragStart(grip, { dataTransfer });
     fireEvent.dragOver(last);
-    expect(last.querySelector('.drop-line-forced')).not.toBeNull();
+    expect(last.querySelector('.mark-forced')).not.toBeNull();
     fireEvent.drop(last);
     fireEvent.dragEnd(grip);
     expect(optionNames(dialog)).toEqual(['Sözleşme', 'Teslim', 'Teklif']);
-    expect(dialog.querySelector('.drop-line-forced')).toBeNull();
+    expect(dialog.querySelector('.mark-forced')).toBeNull();
   });
 });

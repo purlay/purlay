@@ -21,7 +21,7 @@ const LIFTED_TURN = 'rotate(-0.6deg)';
 const DropLine = (): React.JSX.Element => (
   <div
     aria-hidden="true"
-    className="pointer-events-none absolute top-0 right-0 left-11 h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring drop-line-forced"
+    className="pointer-events-none absolute top-0 right-0 left-11 h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring mark-forced"
   />
 );
 

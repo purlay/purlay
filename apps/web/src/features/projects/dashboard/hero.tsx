@@ -308,6 +308,7 @@ export const PortfolioHero = (): React.JSX.Element => {
                 type="button"
                 aria-pressed={pressed}
                 data-d={dd(hot === part.health && 'hot')}
+                className="chosen-forced"
                 aria-label={t(
                   pressed
                     ? 'projects.dashboard.health.rowAll'

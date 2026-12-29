@@ -502,6 +502,53 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
     expect(await edgeOf(dialog)).not.toBe('0px');
   });
 
+  test('under forced colours what is chosen keeps an edge its unchosen neighbour has not (#2031) @look', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.skip(isNarrow(page), 'the view bar’s form and the rail are a desk’s');
+    const owner = api('dogancan');
+    const name = uniqueName('Secili');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await page.emulateMedia({ forcedColors: 'active' });
+    const edgeOf = (control: Locator): Promise<string> =>
+      control.evaluate((element) => getComputedStyle(element).outlineStyle);
+    const onlyTheChosen = async (chosen: Locator, other: Locator): Promise<void> => {
+      expect(await edgeOf(chosen)).not.toBe('none');
+      expect(await edgeOf(other)).toBe('none');
+    };
+
+    // A segment of a track, and a place in the rail.
+    const main = page.getByRole('main');
+    await onlyTheChosen(
+      main.getByRole('button', { name: 'Comfortable rows' }),
+      main.getByRole('button', { name: 'Compact rows' }),
+    );
+    await onlyTheChosen(
+      page.locator('[data-door-current]'),
+      page.locator('a').filter({ hasText: 'Chat' }).first(),
+    );
+
+    await main.getByRole('button', { name: 'Add view' }).click();
+    await page.getByRole('menuitem', { name: 'New view…' }).click();
+    const form = page.getByRole('dialog', { name: 'New view' });
+    await onlyTheChosen(
+      form.getByRole('radio', { name: 'List' }),
+      form.getByRole('radio', { name: 'Board' }),
+    );
+    await onlyTheChosen(
+      form.getByRole('radio', { name: /^Only me/ }),
+      form.getByRole('radio', { name: /^Everyone/ }),
+    );
+  });
+
   test('every visible word of the Overview, the List, the Board and the panel holds AA, in both themes @look', async ({
     page,
     signIn,

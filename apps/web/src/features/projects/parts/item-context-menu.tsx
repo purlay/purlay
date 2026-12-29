@@ -14,7 +14,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import type { MenuAnchor } from '../../../ui/menu';
+import { boxInView, boxOf, type MenuAnchor } from '../../../ui/menu';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 
 /** Where a right click is the browser's: a field's own menu (paste, spelling), a link's (open in a new tab). */
@@ -43,8 +43,10 @@ export interface ItemContextMenu<S> {
     subject: S,
     item?: Element,
   ) => boolean;
-  /** Shift+F10 or the menu key on a focused item: the menu opens under it. */
+  /** Shift+F10 or the menu key on a focused item: it is brought into view and the menu opens under it. */
   readonly openUnder: (element: Element, subject: S) => void;
+  /** A press on what opens it: the menu opens under it, and nothing moves from under the pointer. */
+  readonly openBelow: (element: Element, subject: S) => void;
   /** The menu of opening `n` closed: a later opening (a right click on another item) is left open. */
   readonly close: (n: number) => void;
   /** The item it was for has left the view (`kept-place.ts`): nothing is held for it, so the item back opens no menu by itself. */
@@ -55,11 +57,6 @@ export interface ItemContextMenu<S> {
    */
   readonly closed: (n: number, focus: () => void) => void;
 }
-
-const boxOf = (element: Element): MenuAnchor => {
-  const box = element.getBoundingClientRect();
-  return { x: box.left, y: box.top, width: box.width, height: box.height };
-};
 
 /** Whether what a menu was opened from is no longer where it was then: moved by a scroll, or gone from the page with its row. */
 const hasLeft = (opener: Element, was: MenuAnchor): boolean => {
@@ -117,12 +114,15 @@ export const useItemContextMenu = <S,>(): ItemContextMenu<S> => {
       const opener = item ?? event.currentTarget;
       const box =
         event.clientX === 0 && event.clientY === 0
-          ? boxOf(opener)
+          ? boxInView(opener)
           : { x: event.clientX, y: event.clientY, width: 0, height: 0 };
       show(subject, box, opener);
       return true;
     },
     openUnder: (element, subject): void => {
+      show(subject, boxInView(element), element);
+    },
+    openBelow: (element, subject): void => {
       show(subject, boxOf(element), element);
     },
     close: (n): void => {

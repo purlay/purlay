@@ -285,7 +285,7 @@ export const ColumnHeads = ({
     frame,
     own,
     headOf,
-    openMenu: menu.openUnder,
+    openMenu: menu.openBelow,
     onSortHead,
     keepWidthMode: () => {
       endWidthMode(true);
@@ -415,7 +415,7 @@ export const ColumnHeads = ({
         onClick={(event) => {
           event.stopPropagation();
           const head = headOf(key);
-          if (head !== null) menu.openUnder(head, key);
+          if (head !== null) menu.openBelow(head, key);
         }}
         // A sorted column's arrow stays in sight, whether the head was just clicked, is focused or meets a finger: the
         // chevron covers it only under the pointer that is on the button itself, or while its menu is open.

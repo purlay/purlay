@@ -475,6 +475,34 @@ describe('integration: what ends a link', () => {
     expect((await account(person.userId)).password_link_used_at).toBeNull();
   });
 
+  test('a suspension, also after it is lifted', async () => {
+    const server = aLinkServer(db);
+    const admin = await anAdmin(server);
+    const person = await aLinkPerson(server, 'pl-lifted');
+    const token = await aToken(server, admin, person.userId);
+    const path = `/api/server/accounts/${person.userId}/suspension`;
+    for (const method of ['PUT', 'DELETE']) {
+      const answer = await call(server, method, path, { cookie: admin.cookie });
+      expect(answer.status).toBe(204);
+    }
+    await expectDead(server, token);
+    expect(await linksOf(db, person.userId)).toEqual([]);
+  });
+
+  test('a link for the account that has the address now', async () => {
+    const server = aLinkServer(db);
+    const admin = await anAdmin(server);
+    const moved = await aLinkPerson(server, 'pl-moved');
+    await aToken(server, admin, moved.userId);
+    await change(moved, { email: `other-${moved.email}` });
+    const person = await aLinkPerson(server, 'pl-has-it');
+    await change(person, { email: moved.email });
+    await aToken(server, admin, person.userId);
+    // One is open for an address, whoever's account it was when the older one was made.
+    expect(await linksOf(db, moved.userId)).toEqual([]);
+    expect(await linksOf(db, person.userId)).toHaveLength(1);
+  });
+
   test('its last millisecond still opens it', async () => {
     const server = aLinkServer(db);
     const person = await aLinkPerson(server, 'pl-last');

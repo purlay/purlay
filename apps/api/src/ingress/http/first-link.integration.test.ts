@@ -409,6 +409,28 @@ for (const provider of PROVIDERS) {
       expect(await linkedProviders(world.user.userId)).toContain(provider);
     });
 
+    test('a password chosen anew before the code: the person starts again, and nothing is linked', async () => {
+      const world = await aWorld(`fl-pw-${provider}`);
+      const challenge = await asked(world, provider);
+      const changed = await post(
+        world.server,
+        '/auth/change-password',
+        { currentPassword: PASSWORD, newPassword: 'a brand new passphrase 9' },
+        world.cookie,
+      );
+      expect(changed.status).toBe(200);
+      const before = await stateOf(world.user.userId);
+      await expectOver(
+        await post(
+          world.server,
+          VERIFY_APP,
+          { code: unusedCode(world), linking: provider },
+          challenge,
+        ),
+      );
+      expect(await stateOf(world.user.userId)).toEqual(before);
+    });
+
     test('a provider no longer connected by the time of the code links nothing', async () => {
       const world = await aWorld(`fl-gone-${provider}`);
       const challenge = await asked(world, provider);

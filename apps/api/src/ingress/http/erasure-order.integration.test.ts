@@ -31,8 +31,7 @@ import { SESSION_COOKIE, TWO_FACTOR_COOKIE } from '../../platform/cookies';
 import { credentialCipher } from '../../platform/crypto';
 import { keepAuthorization } from '../../modules/github/app';
 import { authorizeNative, exchangeNativeCode } from '../../modules/auth/native-handoff';
-import { ADMINISTRATOR_LINK_PREFIX } from '../../modules/auth/chosen-password';
-import { TOKEN_PREFIX } from '../../modules/auth/password-reset';
+import { ADMINISTRATOR_LINK_PREFIX, RESET_LINK_PREFIX } from '../../modules/auth/chosen-password';
 import { sweepEmailSignIns } from '../../modules/jobs/jobs';
 import { resetAdministratorPassword } from '../../modules/setup/reset-password';
 import { issueAdminVerification, VerificationRefused } from '../../modules/setup/verification';
@@ -225,7 +224,11 @@ const aPerson = async ({ password = true, administers = false } = {}): Promise<P
         const expires_at = new Date(Date.now() + from);
         return [
           { identifier: `reset-password:${crypto.randomUUID()}`, value: user.userId, expires_at },
-          { identifier: `${TOKEN_PREFIX}${crypto.randomUUID()}`, value: user.userId, expires_at },
+          {
+            identifier: `${RESET_LINK_PREFIX}${crypto.randomUUID()}`,
+            value: user.userId,
+            expires_at,
+          },
           {
             identifier: `magic-link:${crypto.randomUUID()}`,
             value: JSON.stringify({ email: user.email }),
@@ -801,7 +804,7 @@ const WRITERS: readonly Writer[] = [
   },
   {
     name: 'a password changed',
-    writes: ['auth/better-auth.ts#createAuth'],
+    writes: ['auth/new-password.ts#libraryPassword'],
     ready:
       ({ other }) =>
       () =>
@@ -822,6 +825,7 @@ const WRITERS: readonly Writer[] = [
   },
   {
     name: 'the second step confirmed',
+    writes: ['auth/better-auth.ts#createAuth'],
     ready: async ({ other }) => {
       const begun = await post('/auth/two-factor/enable', { password: PASSWORD }, other.cookie);
       const key = keyOf(((await begun.json()) as { totpURI: string }).totpURI);
@@ -1079,6 +1083,7 @@ const WRITERS: readonly Writer[] = [
 /** Statements no line of `WRITERS` drives, and why none need: they hold nothing while they wait. */
 const ALONE: Readonly<Record<string, string>> = {
   'auth/person-locks.ts#endSessionsOf': 'the statement itself: whoever asks for it is named',
+  'auth/new-password.ts#endWhatItOpened': 'the rule itself: whoever asks for it is named',
   'auth/session-lifetime.ts#endLapsedSession': 'one session, in a statement of its own',
   'auth/session-lifetime.ts#noteSessionActivity': 'one session, in a statement of its own',
   'users/away.ts#setAwayChoice': 'the person, in a statement of its own',
@@ -1122,7 +1127,7 @@ const BARRIERS = {
       .selectFrom('verifications')
       .select('id')
       .where('value', '=', userId)
-      .where('identifier', 'like', `${TOKEN_PREFIX}%`)
+      .where('identifier', 'like', `${RESET_LINK_PREFIX}%`)
       .forUpdate()
       .execute(),
 } as const;
@@ -1640,7 +1645,7 @@ describe('integration: what names or reaches somebody, beside the end of their p
 const writersInTheSource = (): readonly string[] => {
   const modules = join(import.meta.dir, '..', '..', 'modules');
   const writes =
-    /\.(?:insertInto|updateTable|deleteFrom)\(\s*'(?:sessions|verifications|users)'|\b(?:insert\s+into|update|delete\s+from)\s+(?:sessions|verifications|users)\b|\b(?:createVerificationValue|issueSession)\(|\bendSessionsOf\((?!\s*executor: )/g;
+    /\.(?:insertInto|updateTable|deleteFrom)\(\s*'(?:sessions|verifications|users)'|\b(?:insert\s+into|update|delete\s+from)\s+(?:sessions|verifications|users)\b|\b(?:createVerificationValue|issueSession)\(|\b(?:endSessionsOf|endWhatItOpened)\((?!\s*executor: )/g;
   const found = ['auth', 'users', 'setup', 'administration'].flatMap((module) =>
     readdirSync(join(modules, module), { recursive: true, encoding: 'utf8' })
       .filter((file) => file.endsWith('.ts') && !file.endsWith('.test.ts'))

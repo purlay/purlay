@@ -106,7 +106,8 @@ import {
 } from './session-lifetime';
 import { callerOf, nobody, type Caller } from './caller';
 import { SESSION_CLOCK, requireSessionFromHeaders } from './sessions';
-import { endSessionsOf, holdLivePerson } from './person-locks';
+import { libraryPassword, type PasswordRound } from './new-password';
+import { holdLivePerson } from './person-locks';
 import {
   companySessionCookies,
   readSessionAuthority,
@@ -305,7 +306,7 @@ export const deriveAuthSecret = (encryptionKey: string): string =>
  * One request through the library, as far as Purlay's own columns care: the GitHub account the
  * provider's call vouched for, and whether the library made an account for it.
  */
-interface SignInRound extends SecondStepRound {
+interface SignInRound extends SecondStepRound, PasswordRound {
   admissionRefused?: boolean;
   browserInvitationId?: string | undefined;
   emailInvitation?: string | undefined;
@@ -317,8 +318,6 @@ interface SignInRound extends SecondStepRound {
   made: boolean;
   /** The person a request that ends sessions acts for, and the sessions they had before it ran. */
   ending?: { readonly userId: string; readonly sessionIds: readonly string[] };
-  /** A change of password: the caller's own session, kept while the person's others end after it. */
-  keeping?: { readonly userId: string; readonly sessionId: string } | undefined;
   /**
    * Turning two-step verification on or off (D-236): the id of the caller's session, which the library would
    * replace with a new one. Kept, and the new one undone after the request, so the session stays the same row.
@@ -991,8 +990,6 @@ const refusedWhileSpendingALink = (context: { readonly path?: string } | null): 
  */
 const SIGN_IN_WITH_PASSWORD = '/sign-in/email';
 const CHANGE_PASSWORD = '/change-password';
-/** The code of the answer to a change of password whose other sessions could not be ended. */
-const OTHER_SESSIONS_NOT_ENDED = 'OTHER_SESSIONS_NOT_ENDED';
 /** The code of the answer to a password sign-in where the server turned passwords off (D-239). */
 const PASSWORD_SIGN_IN_DISABLED = 'PASSWORD_SIGN_IN_DISABLED';
 
@@ -1357,30 +1354,15 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     }
   };
 
-  /**
-   * After a password changed: every other session of the person ends, in one statement — one
-   * transaction — that names the rows it deleted, and exactly those are told to their sockets. Never
-   * the caller's own. The password is already changed when this runs, so a failure is not silent: it is
-   * written down (redacted) and answered with a typed error that says what is true — the password
-   * changed, the other sessions stand — and what to do.
-   */
-  const endOtherSessions = async (keeping: {
-    readonly userId: string;
-    readonly sessionId: string;
-  }): Promise<void> => {
-    let ended: readonly string[];
-    try {
-      ended = await endSessionsOf(deps.database, keeping.userId, keeping.sessionId);
-    } catch (error) {
-      log.error('the password changed but the other sessions could not be ended', { err: error });
-      throw new APIError('INTERNAL_SERVER_ERROR', {
-        code: OTHER_SESSIONS_NOT_ENDED,
-        message:
-          'Your password changed, but your other sessions could not be signed out. Use "Sign out everywhere".',
-      });
-    }
-    await sessionsEnded(ended);
-  };
+  /** A password that became another ends what the one before opened, and what was checked against that one is refused. */
+  const password = libraryPassword({
+    database: deps.database,
+    log,
+    round: () => signInRounds.getStore(),
+    sessionsEnded: async (ended) => {
+      await sessionsEnded(ended);
+    },
+  });
 
   /**
    * After a route on which the library replaces the caller's session (`ROTATING_PATHS`, D-236): the caller's
@@ -1755,6 +1737,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     emailAndPassword: {
       enabled: true,
       disableSignUp: true,
+      password: { verify: password.verify },
       // The policy's numbers (`@purlay/types`): every route of the library's that takes a password —
       // sign-in and change — refuses outside them before any hashing.
       minPasswordLength: PASSWORD_MIN_LENGTH,
@@ -1845,7 +1828,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         const keeping = round?.keeping;
         if (round !== undefined && keeping !== undefined) {
           round.keeping = undefined;
-          if (!isAPIError(ctx.context.returned)) await endOtherSessions(keeping);
+          if (!isAPIError(ctx.context.returned)) await password.changed(keeping);
         }
         const unrotated = round?.unrotated;
         if (round !== undefined && unrotated !== undefined) {
@@ -1969,7 +1952,12 @@ export const createAuth = (deps: AuthDependencies): Auth => {
             return { data: withoutTokens(account) };
           },
         },
-        update: { before: (account) => Promise.resolve({ data: withoutTokens(account) }) },
+        update: {
+          before: async (account) => {
+            await password.changes(heldTransaction(), account);
+            return { data: withoutTokens(account) };
+          },
+        },
         delete: {
           before: (account, context) => {
             if (account.providerId.startsWith(COMPANY_PROVIDER_PREFIX))
@@ -2101,6 +2089,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
             // Held until the session is committed, and asked again: an erasure or a suspension that this waited for leaves an
             // account that no session is made for, and one that comes now waits, and ends this session with the rest (D-139 §5).
             if (!(await holdLivePerson(executor, session.userId))) throw refusedSession();
+            if (!(await password.opens(executor, session.userId))) throw refusedSession();
             if (invitationId !== undefined)
               await recordInvitationApplicant(executor, deps.clock, session.userId, invitationId);
             return {

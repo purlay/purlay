@@ -634,6 +634,14 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/modules/auth/magic-link.integration.test.ts'],
   },
   {
+    id: 'new-password-session-by-the-one-before',
+    why: 'a sign-in that checked the password before makes a session after another was chosen',
+    file: 'apps/api/src/modules/auth/better-auth.ts',
+    find: '            if (!(await password.opens(executor, session.userId))) throw refusedSession();\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/new-password.integration.test.ts'],
+  },
+  {
     id: 'passport-email-path-unguarded',
     why: 'the spend of an email link is not recognised as a sign-up: a link made while a passport lived makes an account after it died',
     file: 'apps/api/src/modules/auth/better-auth.ts',
@@ -690,28 +698,11 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/modules/auth/admitted-by-passport.integration.test.ts'],
   },
   {
-    id: 'password-change-announces-the-callers-session',
-    why: 'the caller’s own open page is told its session ended, though it did not',
-    file: BETTER_AUTH,
-    find: '    await sessionsEnded(ended);\n  };\n\n  /**\n   * After a route on which',
-    replace:
-      '    await sessionsEnded([...ended, keeping.sessionId]);\n  };\n\n  /**\n   * After a route on which',
-    tests: ['apps/api/src/ingress/ws/sockets.integration.test.ts'],
-  },
-  {
     id: 'password-change-ends-others-though-refused',
     why: 'a wrong current password, or a weak new one, signs the other devices out all the same',
     file: BETTER_AUTH,
-    find: '          if (!isAPIError(ctx.context.returned)) await endOtherSessions(keeping);\n',
-    replace: '          await endOtherSessions(keeping);\n',
-    tests: [SESSIONS_TESTS],
-  },
-  {
-    id: 'password-change-ends-the-callers-own-session',
-    why: 'the step that signs out the other devices signs this one out too',
-    file: BETTER_AUTH,
-    find: 'await endSessionsOf(deps.database, keeping.userId, keeping.sessionId)',
-    replace: 'await endSessionsOf(deps.database, keeping.userId)',
+    find: '          if (!isAPIError(ctx.context.returned)) await password.changed(keeping);\n',
+    replace: '          await password.changed(keeping);\n',
     tests: [SESSIONS_TESTS],
   },
   {

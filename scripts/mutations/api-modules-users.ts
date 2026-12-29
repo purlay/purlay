@@ -369,12 +369,20 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/accounts.integration.test.ts'],
   },
   {
+    id: 'suspension-leaves-a-password-link',
+    why: 'a link opens again once the suspension is lifted (D-503)',
+    file: 'apps/api/src/modules/users/suspension.ts',
+    find: '  await forgetAdministratorLinks(executor, { id: userId, email: account.email });\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/password-links.integration.test.ts'],
+  },
+  {
     id: 'suspension-lets-a-session-be-made',
     why: 'a suspension does not wait for a sign-in under way, and leaves the session it makes (D-233)',
     file: 'apps/api/src/modules/users/suspension.ts',
-    find: "    .where('deleted_at', 'is', null)\n    .forUpdate()\n    .executeTakeFirst();\n  if (row === undefined) throw accountNotFound();\n  return { isServerAdmin",
+    find: "    .where('deleted_at', 'is', null)\n    .forUpdate()\n    .executeTakeFirst();\n  if (row === undefined) throw accountNotFound();\n  return {",
     replace:
-      "    .where('deleted_at', 'is', null)\n    .forNoKeyUpdate()\n    .executeTakeFirst();\n  if (row === undefined) throw accountNotFound();\n  return { isServerAdmin",
+      "    .where('deleted_at', 'is', null)\n    .forNoKeyUpdate()\n    .executeTakeFirst();\n  if (row === undefined) throw accountNotFound();\n  return {",
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {

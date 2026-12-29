@@ -29,7 +29,7 @@ import { counted } from './counters';
 import { madeByGitHub, madeByGoogle } from './magic-link';
 import { OIDC_PROVIDER_ID } from './oidc';
 import { firstPasswordLetter, type ResetLocale } from './password-reset-letters';
-import { holdSessionsOf } from './person-locks';
+import { endWhatItOpened, holdForNewPassword } from './new-password';
 import { requireRecentSignIn } from './recent-sign-in';
 import { removedSinceSignIn } from './removed-identity';
 
@@ -173,21 +173,20 @@ export const setFirstPassword = async (
   const ended = await atomicallyOn(database)(async (transaction) => {
     // The sessions first, all of them in one order, then the person's row: as an erasure and every write of the
     // person's take them, so two of these from two devices wait for each other and never cross.
-    await holdSessionsOf(transaction, caller.userId);
+    await holdForNewPassword(transaction, caller.userId, caller.sessionId);
     await allowed(transaction, true);
     await writePassword(transaction, clock, caller.userId, hash);
-    const others = await transaction
-      .deleteFrom('sessions')
-      .where('user_id', '=', caller.userId)
-      .where('id', '<>', caller.sessionId)
-      .returning('id')
-      .execute();
+    const others = await endWhatItOpened(
+      transaction,
+      { id: caller.userId, email },
+      caller.sessionId,
+    );
     await recordServerAudit(transaction, clock, {
       actorUserId: caller.userId,
       action: 'account.password_set',
       targetUserId: caller.userId,
     });
-    return others.map((session) => session.id);
+    return others;
   });
   // After the commit, and `resets` is there: without it the account was refused above.
   await resets?.sessionsEnded(ended);

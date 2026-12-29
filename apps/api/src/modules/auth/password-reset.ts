@@ -38,13 +38,13 @@ import { atomicallyOn } from '../../platform/transactions';
 import { recordServerAudit } from '../audit/server-audit';
 import {
   countedTry,
-  forgetAdministratorLinks,
   PASSWORD_LINK_TRIES_PER_CLIENT,
   requireAllowedPassword,
+  RESET_LINK_PREFIX,
   storedUnder,
 } from './chosen-password';
 import { counted } from './counters';
-import { holdSessionsOf } from './person-locks';
+import { endWhatItOpened, holdForNewPassword } from './new-password';
 import type { PasswordResets } from './better-auth';
 import { changedLetter, resetLetter, type ResetLocale } from './password-reset-letters';
 
@@ -56,8 +56,6 @@ export const PASSWORD_RESETS_PER_ADDRESS = 10;
 export const PASSWORD_RESET_REQUESTS_PER_HOUR = 20;
 /** How many times a client may show or spend a link in a window. */
 export const PASSWORD_RESET_TRIES_PER_CLIENT = PASSWORD_LINK_TRIES_PER_CLIENT;
-
-export const TOKEN_PREFIX = 'purlay-password-reset:';
 
 /** What a counter of ours is kept under in `rate_limits`: a purpose and a digest, never an address. */
 const counterKey = async (what: 'address' | 'client', value: string): Promise<string> =>
@@ -132,7 +130,7 @@ const issue = async (
 ): Promise<void> => {
   if (!resets?.passwordsOn) return;
   const token = randomToken();
-  const identifier = await storedUnder(TOKEN_PREFIX, token);
+  const identifier = await storedUnder(RESET_LINK_PREFIX, token);
   const now = clock.now();
   const owner = await atomicallyOn(database)(async (transaction) => {
     // Locked, then read: a second request for the account waits for this one's rows, and replaces them.
@@ -140,7 +138,7 @@ const issue = async (
     if (found === undefined) return undefined;
     await transaction
       .deleteFrom('verifications')
-      .where('identifier', 'like', `${TOKEN_PREFIX}%`)
+      .where('identifier', 'like', `${RESET_LINK_PREFIX}%`)
       .where('value', '=', found.id)
       .execute();
     await transaction
@@ -222,7 +220,7 @@ const linked = async (
   const row = await database
     .selectFrom('verifications')
     .select('value')
-    .where('identifier', '=', await storedUnder(TOKEN_PREFIX, token))
+    .where('identifier', '=', await storedUnder(RESET_LINK_PREFIX, token))
     .where('expires_at', '>', clock.now())
     .executeTakeFirst();
   const owner = row === undefined ? undefined : await ownerOf(database, { id: row.value });
@@ -258,10 +256,10 @@ export const consumePasswordReset = async (
   const owner = await linked(dependencies, input.token);
   requireAllowedPassword(input.password, owner);
   const hash = await hashPassword(input.password);
-  const identifier = await storedUnder(TOKEN_PREFIX, input.token);
+  const identifier = await storedUnder(RESET_LINK_PREFIX, input.token);
   const ended = await atomicallyOn(database)(async (transaction) => {
     // The sessions it ends, then the account, as a request for a link takes it, then the token (`person-locks.ts`).
-    await holdSessionsOf(transaction, owner.id);
+    await holdForNewPassword(transaction, owner.id);
     const current = await ownerOf(transaction, { id: owner.id }, true);
     const spent = await transaction
       .deleteFrom('verifications')
@@ -276,19 +274,13 @@ export const consumePasswordReset = async (
       .where('user_id', '=', owner.id)
       .where('provider_id', '=', 'credential')
       .execute();
-    // An administrator's link that waits would undo what the person has just chosen (D-503).
-    await forgetAdministratorLinks(transaction, current);
-    const sessions = await transaction
-      .deleteFrom('sessions')
-      .where('user_id', '=', owner.id)
-      .returning('id')
-      .execute();
+    const sessions = await endWhatItOpened(transaction, current);
     await recordServerAudit(transaction, clock, {
       actorUserId: owner.id,
       action: 'server.password_reset_by_mail',
       targetUserId: owner.id,
     });
-    return sessions.map((session) => session.id);
+    return sessions;
   });
   // `resets` is present: a link was found. After the commit, never thrown: the reset is already written.
   await resets?.sessionsEnded(ended);

@@ -8,9 +8,8 @@
  * Read without a lock: an item changed at the same moment is kept as it was or as it is, and either is an item somebody saw.
  */
 import {
-  ITEM_TEMPLATE_DAYS_MAX,
   ITEM_TEMPLATE_ITEMS_UNDER_MAX,
-  daysBetween,
+  templateDayOffset,
   type FieldKind,
   type FieldValue,
   type ItemTemplateDefinition,
@@ -58,13 +57,6 @@ const firstDayOf = async (
   return start ?? (await workspaceDay(transaction, context, item.created_at));
 };
 
-/** A day as days after the first, or none for one before it or past the furthest a template names. */
-const daysAfter = (first: string, day: string | null): number | undefined => {
-  if (day === null) return undefined;
-  const days = daysBetween(first, day);
-  return days < 0 || days > ITEM_TEMPLATE_DAYS_MAX ? undefined : days;
-};
-
 const valuesFrom = (
   first: string,
   values: Readonly<Record<string, FieldValue>>,
@@ -73,7 +65,7 @@ const valuesFrom = (
   Object.fromEntries(
     Object.entries(values).flatMap(([fieldId, value]) => {
       if (fields.get(fieldId)?.kind !== 'date') return [[fieldId, value]];
-      const days = daysAfter(first, String(value));
+      const days = templateDayOffset(first, String(value));
       return days === undefined ? [] : [[fieldId, days]];
     }),
   );
@@ -114,8 +106,8 @@ export const templateOfItem = async (
     // An item of a project has a type, by the table's own check.
     if (item.typeId === null) throw new Error(`item ${item.id} of a project has no type`);
     const parentKey = row === root || item.parentId === null ? undefined : keyOf.get(item.parentId);
-    const startOffsetDays = daysAfter(first, item.startsOn);
-    const dueOffsetDays = daysAfter(first, item.dueOn);
+    const startOffsetDays = templateDayOffset(first, item.startsOn);
+    const dueOffsetDays = templateDayOffset(first, item.dueOn);
     return {
       key: keyOf.get(item.id) ?? '',
       ...(parentKey === undefined ? {} : { parentKey }),

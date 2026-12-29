@@ -19,6 +19,7 @@ import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
+import { personLeft } from '../../../lib/page-person';
 import { openIdeas, panelOf, press } from '../testing/idea-screen-world';
 import { aDecidedIdea, anIdea } from '../testing/idea-world';
 import {
@@ -40,6 +41,7 @@ installDom();
 
 afterEach(async () => {
   await clearToasts();
+  personLeft();
 });
 
 const EPIC = id(903);
@@ -294,6 +296,40 @@ describe('an epic with sub-items', () => {
       children: [{ title: 'Şema' }, { title: 'Akış' }],
     });
     expect(toastText()).toContain('IZM-41 created; F-7 is Planned');
+  });
+
+  test('left by accident, its sub-items are there again under the same convert; Cancel lets them go (#2483)', async () => {
+    const lost: string[] = [];
+    await openWith(aDecidedIdea('do'), {
+      project: WITH_EPIC,
+      over: {
+        convertIdea: (_workspace, _ideaId, request) => {
+          lost.push(request.id);
+          return Promise.reject(new ApiError(503, 'INTERNAL', 'Lost.'));
+        },
+      },
+    });
+    await openDialog();
+    await click(within(dialog()).getByRole('radio', { name: /Epic with sub-items/ }));
+    await type(childField(1), 'Birinci iş');
+    await click(inDialog('Preview'));
+    await click(inDialog('Create 2 items'));
+    await press('Escape');
+    await openDialog();
+    expect(childField(1).value).toBe('Birinci iş');
+    expect(within(dialog()).getByText('The draft you closed is back')).toBeTruthy();
+    await click(inDialog('Add sub-item'));
+    await type(childField(2), 'İkinci iş');
+    expect([childField(1).value, childField(2).value]).toEqual(['Birinci iş', 'İkinci iş']);
+    await click(inDialog('Preview'));
+    await click(inDialog('Create 3 items'));
+    expect(lost).toHaveLength(2);
+    expect(lost[1]).toBe(lost[0]);
+    await click(inDialog('Back'));
+    await click(inDialog('Cancel'));
+    await openDialog();
+    expect(within(dialog()).queryByRole('textbox')).toBeNull();
+    expect(within(dialog()).queryByText('The draft you closed is back')).toBeNull();
   });
 
   test('the last row removed gives the focus to Add', async () => {

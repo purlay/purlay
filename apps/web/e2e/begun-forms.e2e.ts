@@ -180,6 +180,20 @@ test.describe('Edit project', () => {
     expect(saved.types.map((type) => type.name).sort()).toEqual(
       [...types.map((type) => type.name), 'Başkasının türü', 'New type'].sort(),
     );
+
+    // Taken, it is no draft: theirs is there on opening again, and a save of the description alone leaves the lists be.
+    await openForm(page);
+    await expect(dialog.getByText(BACK)).toHaveCount(0);
+    await dialog.getByRole('textbox', { name: 'Description' }).fill('Yalnız açıklama');
+    const sent: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PUT') sent.push(request.url());
+    });
+    await dialog.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    const after = await read();
+    expect([after.description, after.types]).toEqual(['Yalnız açıklama', saved.types]);
+    expect(sent).toEqual([]);
   });
 
   test.describe('under a finger', () => {

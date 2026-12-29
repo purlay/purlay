@@ -11,7 +11,12 @@ import { useState } from 'react';
 import type { ProjectDetail, UpdateProjectRequest } from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { keys } from '../../data/keys';
-import { begunForm, useBegunForm, type BegunFields } from '../../data/use-begun-form';
+import {
+  begunForm,
+  useBegunForm,
+  type BegunFields,
+  type BegunSave,
+} from '../../data/use-begun-form';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useSession } from '../session/session';
 import { useWorkspaceRole } from '../settings/role';
@@ -20,6 +25,7 @@ import { SHAPE_LIST, type ShapeRow } from './edit-project-merge';
 import { projectQuery } from './project-work';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
 
+const OWN_FIELDS = ['name', 'description', 'leadId', 'startsOn', 'dueOn'] as const;
 /** The two lists of a project's shape. */
 const SHAPE_KINDS = ['types', 'statuses'] as const;
 export type ShapeKind = (typeof SHAPE_KINDS)[number];
@@ -48,10 +54,10 @@ const FIELD_LABEL = {
   statuses: 'projects.edit.statuses',
 } as const satisfies Readonly<Record<keyof ProjectFields, string>>;
 
-const EDIT_PROJECT = begunForm<ProjectFields>(
-  ['name', 'description', 'leadId', 'startsOn', 'dueOn', ...SHAPE_KINDS],
-  { types: SHAPE_LIST, statuses: SHAPE_LIST },
-);
+const EDIT_PROJECT = begunForm<ProjectFields>([...OWN_FIELDS, ...SHAPE_KINDS], {
+  types: SHAPE_LIST,
+  statuses: SHAPE_LIST,
+});
 
 const fieldsOf = (project: ProjectDetail): ProjectFields => ({
   name: project.name,
@@ -153,7 +159,7 @@ export const useEditedProject = (opened: ProjectDetail): EditedProject => {
       `${t(place === 'fields' ? 'projects.edit.failed' : 'projects.edit.shapeFailed')} ${describe(failure)}`,
     );
 
-  const sendShape = async (kind: ShapeKind, rows: readonly ShapeRow[]): Promise<void> => {
+  const sendShape = async (kind: ShapeKind, rows: readonly ShapeRow[]): Promise<ProjectDetail> => {
     const answer = await putShape(api, [workspace.id, opened.id], kind, rows).catch(
       (failure: unknown) => {
         const inUse =
@@ -165,17 +171,33 @@ export const useEditedProject = (opened: ProjectDetail): EditedProject => {
         throw refuse(kind, t('projects.edit.inUse'));
       },
     );
-    begun.saved({ [kind]: rows }, fieldsOf(await hold(answer)));
+    return await hold(answer);
   };
-  const sendFields = async (changes: Partial<ProjectFields>): Promise<void> => {
-    const request = requestOf(changes, mayLead);
-    if (Object.keys(request).length === 0) return;
+  const sendFields = async (request: UpdateProjectRequest): Promise<ProjectDetail> => {
     const answer = await api
       .updateProject(workspace.id, opened.id, request)
       .catch((failure: unknown) => {
         throw failed('fields', failure);
       });
-    begun.saved(changes, fieldsOf(await hold(answer)));
+    return await hold(answer);
+  };
+  /** Sends what changed, the lists first; each part taken ends what it was made from, one with nothing to send too. */
+  const send = async (
+    sending: BegunSave<ProjectFields>,
+    fresh: ProjectDetail,
+    only: ShapeKind | undefined,
+  ): Promise<void> => {
+    let answered = fresh;
+    for (const kind of SHAPE_KINDS) {
+      if (only !== undefined && kind !== only) continue;
+      const rows = sending.changes[kind];
+      if (rows !== undefined) answered = await sendShape(kind, rows);
+      sending.saved([kind], fieldsOf(answered));
+    }
+    if (only !== undefined) return;
+    const request = requestOf(sending.changes, mayLead);
+    if (Object.keys(request).length > 0) answered = await sendFields(request);
+    sending.saved(OWN_FIELDS, fieldsOf(answered));
   };
 
   return {
@@ -193,6 +215,7 @@ export const useEditedProject = (opened: ProjectDetail): EditedProject => {
       const place = only ?? 'fields';
       const asked = (field: keyof ProjectFields): boolean => only === undefined || field === only;
       setRefusals({});
+      const against = begun.press();
       if (!(Object.keys(begun.changes) as (keyof ProjectFields)[]).some(asked)) return;
       const fresh = await api
         .project(workspace.id, opened.id)
@@ -200,19 +223,15 @@ export const useEditedProject = (opened: ProjectDetail): EditedProject => {
         .catch((failure: unknown) => {
           throw failed(place, failure);
         });
-      const { changes, meanwhile } = begun.against(fieldsOf(fresh));
+      const sending = against(fieldsOf(fresh));
       // What the form already said as Save was pressed is known: this press is the answer to it.
-      const unsaid = meanwhile.filter(
+      const unsaid = sending.meanwhile.filter(
         (field) =>
           asked(field) && JSON.stringify(fieldsOf(fresh)[field]) !== JSON.stringify(now[field]),
       );
       if (unsaid.length > 0) throw refuse(place, t('projects.edit.changedMeanwhile'));
       try {
-        for (const kind of SHAPE_KINDS) {
-          const rows = changes[kind];
-          if (rows !== undefined && asked(kind)) await sendShape(kind, rows);
-        }
-        if (only === undefined) await sendFields(changes);
+        await send(sending, fresh, only);
       } finally {
         void client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
       }

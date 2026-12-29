@@ -180,3 +180,73 @@ describe('what somebody else saved meanwhile', () => {
     expect(open().at().values.name).toBe('Depo 2');
   });
 });
+
+describe('a save the server took', () => {
+  /** A list two people add to: what the person added goes after what is saved now. */
+  const ADDS = begunForm<Hook>(['name', 'note', 'days'], {
+    days: {
+      lay: (over, mine, now) => [...now, ...mine.filter((day) => !over.includes(day))],
+      adopt: (mine) => mine,
+    },
+  });
+  const openAdds = (now: Hook = SAVED): ReturnType<typeof open> => {
+    const view = renderHook(
+      (saved: Hook) => useBegunForm(ADDS, { userId: 'ayse', about: 'h1', now: saved }),
+      { initialProps: now },
+    );
+    return { at: () => view.result.current, nowIs: view.rerender, close: view.unmount };
+  };
+  const THEIRS: Hook = { ...SAVED, note: 'Başkası', days: [1, 2, 7] };
+  const TAKEN: Hook = { ...THEIRS, name: 'Depo 2', days: [1, 2, 7, 9] };
+
+  test('ends what it was made from, though what was sent is not what was kept', () => {
+    const form = openAdds();
+    change(form, { name: 'Depo 2', days: [1, 2, 9] });
+    const sending = form.at().press()(THEIRS);
+    expect(sending.changes).toEqual({ name: 'Depo 2', days: [1, 2, 7, 9] });
+    form.nowIs(TAKEN);
+    act(() => {
+      sending.saved(['name', 'days'], TAKEN);
+    });
+    expect([form.at().changes, form.at().values]).toEqual([{}, TAKEN]);
+    form.close();
+    const again = openAdds(TAKEN);
+    expect([again.at().back, again.at().changes, again.at().values]).toEqual([false, {}, TAKEN]);
+  });
+
+  test('ends a change somebody else had made too, which was not sent', () => {
+    const form = openAdds();
+    change(form, { name: 'Depo 2', note: 'Yeni' });
+    const sending = form.at().press()({ ...SAVED, note: 'Yeni' });
+    expect(sending.changes).toEqual({ name: 'Depo 2' });
+    act(() => {
+      sending.saved(['name', 'note', 'days'], { ...SAVED, name: 'Depo 2', note: 'Yeni' });
+    });
+    form.close();
+    expect(openAdds({ ...SAVED, name: 'Depo 2', note: 'Üçüncü' }).at().back).toBe(false);
+  });
+
+  test('leaves only what was written after the press, here and for the next opening', () => {
+    const form = openAdds();
+    change(form, { name: 'Depo 2', days: [1, 2, 9] });
+    const against = form.at().press();
+    change(form, { days: [1, 2, 9, 10] });
+    const sending = against(THEIRS);
+    expect(sending.changes.days).toEqual([1, 2, 7, 9]);
+    form.nowIs(TAKEN);
+    act(() => {
+      sending.saved(['name', 'days'], TAKEN);
+    });
+    expect(form.at().changes).toEqual({ days: [1, 2, 7, 9, 10] });
+    form.close();
+    expect(openAdds(TAKEN).at().changes).toEqual({ days: [1, 2, 7, 9, 10] });
+  });
+
+  test('refused, it leaves everything', () => {
+    const form = openAdds();
+    change(form, { name: 'Depo 2', days: [1, 2, 9] });
+    form.at().press()(THEIRS);
+    form.close();
+    expect(openAdds(THEIRS).at().changes).toEqual({ name: 'Depo 2', days: [1, 2, 7, 9] });
+  });
+});

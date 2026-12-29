@@ -51,6 +51,17 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/data/use-begun-form.test.tsx'],
   },
   {
+    id: 'begun-form-keeps-a-merged-save',
+    why: 'a list saved with somebody else’s rows in it stays a draft without them, and the next save deletes theirs (#2483)',
+    file: 'apps/web/src/data/use-begun-form.ts',
+    find: '    if (same(field.mine, was.mine)) {',
+    replace: '    if (same(field.mine, sent[name])) {',
+    tests: [
+      'apps/web/src/data/use-begun-form.test.tsx',
+      'apps/web/src/features/projects/edit-project-dialog.test.tsx',
+    ],
+  },
+  {
     id: 'begun-notice-not-read-out',
     why: 'that words were brought back, or changed meanwhile, is drawn and never read out (#2483)',
     file: 'apps/web/src/ui/begun-notice.tsx',

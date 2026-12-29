@@ -586,7 +586,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'edit-over-a-sent-edit-lost',
     why: 'an edit’s answer lets go of what the person has begun to write over it since (#2483)',
     file: 'apps/web/src/features/chat/messages/editing.tsx',
-    find: '          begun.saved({ content }, { content });',
+    find: "          sending.saved(['content'], { content });",
     replace: '          begun.done();',
     tests: ['apps/web/src/features/chat/messages/editing.test.tsx'],
   },

@@ -166,10 +166,11 @@ const useKeptEdit = (
         begun.done();
         return;
       }
+      const sending = begun.press()({ content: message.content });
       edit(message, content).then(
         () => {
           // Kept until it is saved; what the person has begun to write over it since stays theirs.
-          begun.saved({ content }, { content });
+          sending.saved(['content'], { content });
         },
         (failure: unknown) => {
           show({ message: `${t('message.editFailed')} ${describe(failure)}` });

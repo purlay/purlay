@@ -14,7 +14,8 @@ a storage key of its own, and three of them lost words in rare cases.
    it keeps, and the default is none. **A password, a token, a webhook's secret or a code is never named.** Only a field the person
    changed is kept, with the value it was written over, and only those fields are sent by a save.
 3. **Words are let go only when the person asks:** Cancel, Clear, emptying the field, or a save the server took. A save on its way
-   or refused still has them.
+   or refused still has them. One that was taken ends what it was made from as it was pressed, whatever shape was sent in the end;
+   only what was written since stays.
 4. **Brought back, the form says so** with New idea's line and its Clear (`ui/begun-notice.tsx`). A field whose saved value is another
    one since is named before a save puts the person's in its place, and is read out. What the person's own save made of a field is no
    news to them, on its way or answered.

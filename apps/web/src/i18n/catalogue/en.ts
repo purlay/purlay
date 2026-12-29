@@ -2395,6 +2395,7 @@ export const en = {
   'projects.opened.gone':
     'This item is no longer available. It may have been deleted, or you may have lost access to it.',
   'projects.opened.error': 'The item could not be loaded',
+  'projects.staleFailed': 'The project could not be brought up to date.',
   'projects.opened.close': 'Close',
   'projects.opened.project': 'Opened project',
   'projects.opened.project.notInUse':

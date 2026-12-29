@@ -11,6 +11,7 @@
  * files arriving, or one deleted (`realtime/engine.ts`); the states are the panel's own (§8):
  * loading, failed with Retry, and empty.
  */
+import { StaleBanner } from '../../../ui/stale-banner';
 import { useMemo, useState } from 'react';
 import type { ChannelFile } from '@purlay/types';
 import { Icon } from '../../../components/icon';
@@ -25,7 +26,7 @@ import { isPlainClick, useImageViewer, type ViewedImage } from '../messages/imag
 import { useThreads } from '../threads/thread-context';
 import { useFeedPorts } from './feed-ports';
 import { useNowMinute } from './now-minute';
-import { PanelEmpty, PanelFrame, StaleBanner, usePanelFocus } from './panel-frame';
+import { PanelEmpty, PanelFrame, usePanelFocus } from './panel-frame';
 import { useSidePanel } from './side-panel';
 import { attachmentUrl } from '../../../data/attachment-url';
 import { EXTERNAL_LINK } from '../../../ui/external-link';

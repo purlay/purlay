@@ -80,7 +80,7 @@ const GuestInvitationControls = ({
     queryKey: keys.guestInvitationAvailability(workspace.id),
     queryFn: ({ signal }) => api.guestInvitationAvailability(workspace.id, signal),
   });
-  const ready = availability.data?.enabled === true && !availability.isError;
+  const ready = availability.data?.enabled === true && !failureInPlace(availability);
   const channels = useChannels(workspace.id, ready && expanded && made === null);
   const choices = (channels.data ?? []).filter((channel) => channel.type !== 'direct_message');
   const filtered = choices.filter((channel) =>
@@ -116,7 +116,7 @@ const GuestInvitationControls = ({
       return;
     }
     if (
-      channels.isError ||
+      failureInPlace(channels) ||
       channels.data === undefined ||
       [...selected].some((value) => !choices.some((choice) => choice.id === value))
     ) {
@@ -396,7 +396,7 @@ const GuestInvitationControls = ({
                 type="submit"
                 variant="primary"
                 busy={making}
-                disabled={!ready || channels.data === undefined || channels.isError}
+                disabled={!ready || channels.data === undefined || failureInPlace(channels)}
               >
                 {t('guestInvite.submit')}
               </Button>

@@ -3,7 +3,7 @@
  * held where it is; a refusal of the right, or of a thing that is gone, takes it away.
  */
 import { describe, expect, test } from 'bun:test';
-import { act } from '@testing-library/react';
+import { act, within } from '@testing-library/react';
 import type { ProjectSnapshot } from '@purlay/types';
 import { ApiError, type ApiErrorCode } from '../../data/errors';
 import { installDom } from '../../testing/dom';
@@ -78,4 +78,65 @@ describe('a later read of a project on screen that fails (D-515)', () => {
       await leave(world);
     });
   }
+});
+
+describe('a project the server refused stays off the screen', () => {
+  test.each(['project', 'items'] as const)(
+    'of the %s: refused, then only failing, until a read succeeds again',
+    async (which) => {
+      let failure: ApiError | null = null;
+      const answered = <T,>(of: typeof which, value: T): Promise<T> =>
+        failure !== null && which === of ? Promise.reject(failure) : Promise.resolve(value);
+      const world = await open({
+        over: {
+          project: () => answered('project', PROJECT),
+          projectSnapshot: () => answered('items', SNAPSHOT),
+        },
+      });
+      const readAgain = async (next: ApiError | null): Promise<string> => {
+        failure = next;
+        await act(() => world.view.world.client.refetchQueries({ queryKey: ['work-items'] }));
+        await settle();
+        return world.main().textContent;
+      };
+      expect(world.main().textContent).toContain(TITLE);
+      for (const next of [
+        new ApiError(403, 'FORBIDDEN', 'x'),
+        new ApiError(503, 'DATABASE_UNAVAILABLE', 'x'),
+        new ApiError(404, 'PROJECT_NOT_FOUND', 'x'),
+        new ApiError(0, 'NETWORK', 'x'),
+      ])
+        expect(await readAgain(next)).not.toContain(TITLE);
+      expect(await readAgain(null)).toContain(TITLE);
+      await leave(world);
+    },
+  );
+
+  test('a project that could not be read twice in a row says what is shown is old, once', async () => {
+    let failing = false;
+    const world = await open({
+      over: {
+        project: () => Promise.resolve(PROJECT),
+        projectSnapshot: () =>
+          failing
+            ? Promise.reject(new ApiError(503, 'DATABASE_UNAVAILABLE', 'x'))
+            : Promise.resolve(SNAPSHOT),
+      },
+    });
+    const readAgain = async (): Promise<number> => {
+      await act(() => world.view.world.client.refetchQueries({ queryKey: ['work-items'] }));
+      await settle();
+      return within(world.main())
+        .queryAllByRole('alert')
+        .filter((alert) => alert.textContent.includes('brought up to date')).length;
+    };
+    failing = true;
+    expect(await readAgain()).toBe(0);
+    expect(await readAgain()).toBe(1);
+    expect(await readAgain()).toBe(1);
+    expect(world.main().textContent).toContain(TITLE);
+    failing = false;
+    expect(await readAgain()).toBe(0);
+    await leave(world);
+  });
 });

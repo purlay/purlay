@@ -20,7 +20,10 @@ import { noProjectDetail, useNoProjectSnapshot } from './no-project';
 import { useProjectSnapshot } from './project-store';
 import { useProject } from './project-work';
 
-interface ProjectRead extends Pick<UseQueryResult<ProjectDetail>, 'data' | 'error' | 'isError'> {
+interface ProjectRead extends Pick<
+  UseQueryResult<ProjectDetail>,
+  'data' | 'error' | 'isError' | 'errorUpdatedAt'
+> {
   readonly refetch: () => Promise<unknown>;
 }
 
@@ -47,7 +50,13 @@ export const useNoProject = (): ProjectSource => {
   const items = snapshot.data?.items;
   const data = useMemo(() => noProjectDetail(t, items), [t, items]);
   const project = useMemo(
-    (): ProjectRead => ({ data, error: null, isError: false, refetch: snapshot.refetch }),
+    (): ProjectRead => ({
+      data,
+      error: null,
+      isError: false,
+      errorUpdatedAt: 0,
+      refetch: snapshot.refetch,
+    }),
     [data, snapshot.refetch],
   );
   return { project, snapshot };

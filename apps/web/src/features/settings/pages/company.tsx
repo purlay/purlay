@@ -184,8 +184,8 @@ const CompanyManagement = ({
               verified.length === 0 ||
               entries.length >= COMPANY_CONNECTIONS_MAX ||
               connections.data === undefined ||
-              connections.isError ||
-              domains.isError
+              failureInPlace(connections) ||
+              failureInPlace(domains)
             }
             onClick={(event) => {
               opener.current = event.currentTarget;

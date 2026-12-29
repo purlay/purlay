@@ -6,6 +6,7 @@
  * first. With none open, it is how to declare one, and when the last was resolved. Its states are the
  * panel's own (§8): loading, failed with Retry, none, open, resolved.
  */
+import { StaleBanner } from '../../../ui/stale-banner';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import type {
   Channel,
@@ -25,7 +26,7 @@ import { cn } from '../../../ui/cn';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { ListFilter } from '../../../ui/list-column';
 import { ErrorState } from '../../../ui/states';
-import { PanelEmpty, PanelFrame, StaleBanner, usePanelFocus } from '../channel/panel-frame';
+import { PanelEmpty, PanelFrame, usePanelFocus } from '../channel/panel-frame';
 import { useSidePanel } from '../channel/side-panel';
 import { Responders } from './responders';
 import { headingClasses, sectionClasses } from './section';

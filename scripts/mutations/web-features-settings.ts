@@ -288,8 +288,8 @@ export const WEB_FEATURES_SETTINGS: readonly Mutation[] = [
     id: 'guest-invitation-ui-readiness-ignored',
     why: 'An unavailable deployment offers the guest creation controls.',
     file: 'apps/web/src/features/settings/guest-invitation.tsx',
-    find: '  const ready = availability.data?.enabled === true && !availability.isError;',
-    replace: '  const ready = !availability.isError;',
+    find: '  const ready = availability.data?.enabled === true && !failureInPlace(availability);',
+    replace: '  const ready = !failureInPlace(availability);',
     tests: ['apps/web/src/features/settings/guest-invitation.test.tsx'],
   },
   {

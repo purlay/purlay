@@ -20,8 +20,10 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { workspaceAccessRequired } from '../data/access-change';
 import { isApiError, isTransient } from '../data/errors';
-import { readAgainWhileHeld } from '../data/held-read';
+import { dropRefused, mayRetryAtOnce, readAgainWhileHeld } from '../data/held-read';
 import { keys } from '../data/keys';
+import type { Clock } from '../lib/clock';
+import { systemClock } from '../system-clock';
 
 /** How long a fetched page counts as fresh. */
 export const STALE_AFTER_MS = 30_000;
@@ -44,11 +46,19 @@ const rereadSessionOnClosedRoute = (client: QueryClient, error: unknown): void =
 
 export const createQueryClient = ({
   retries = 1,
-}: { readonly retries?: number } = {}): QueryClient => {
+  random = Math.random,
+  clock = systemClock,
+}: {
+  readonly retries?: number;
+  readonly random?: () => number;
+  readonly clock?: Clock;
+} = {}): QueryClient => {
   const client: QueryClient = new QueryClient({
     queryCache: new QueryCache({
       onError: (error, query): void => {
+        // The person themself is the session's to judge (`session.tsx`).
         if (query.queryKey[0] === keys.me[0]) return;
+        dropRefused(query, error);
         rereadSessionOnClosedRoute(client, error);
       },
     }),
@@ -61,8 +71,9 @@ export const createQueryClient = ({
       queries: {
         staleTime: STALE_AFTER_MS,
         // Off but for data held over a read that failed (D-515).
-        ...readAgainWhileHeld,
-        retry: (failures, error) => failures < retries && isTransient(error),
+        ...readAgainWhileHeld(random, clock),
+        retry: (failures, error) =>
+          failures < retries && isTransient(error) && mayRetryAtOnce(error),
       },
     },
   });

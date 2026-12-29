@@ -3,11 +3,12 @@
  * and handle, their title, their status line, and the time it is where they are, with the zone.
  * Read from the workspace's members, which carry every profile and are read again when one changes.
  */
+import { StaleBanner } from '../../../ui/stale-banner';
 import { nameOf } from '../../../lib/author';
 import type { User } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Avatar } from '../../../ui/avatar';
-import { PanelFrame, StaleBanner, usePanelFocus } from '../channel/panel-frame';
+import { PanelFrame, usePanelFocus } from '../channel/panel-frame';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { useSidePanel } from '../channel/side-panel';
 import { BlockPersonControl } from './block-person';

@@ -77,6 +77,20 @@ if (typeof document !== 'undefined')
 export const isNowhere = (active: Element | null = document.activeElement): boolean =>
   active === null || active === document.body || !active.isConnected;
 
+/**
+ * A layer's focus trap gives its own box the focus when what had it is removed from the layer (Radix `FocusScope`), even while a
+ * window over it is closing: a box holding somewhere the window would send it has it in nobody's name (#2602).
+ */
+const BOX = '[role="dialog"], [role="alertdialog"]';
+
+const isItsTrapsBox = (places: readonly (HTMLElement | null)[]): boolean => {
+  const active = document.activeElement;
+  return (
+    active?.matches(BOX) === true &&
+    places.some((place) => place !== null && place !== active && active.contains(place))
+  );
+};
+
 /** Asked as something is sent or begins to load; answers, once it is back, whether the person has not gone on since. */
 export const focusStays = (): (() => boolean) => {
   const from = document.activeElement;
@@ -158,21 +172,24 @@ export const focusHome = (active: Element | null): GoHome => {
   const address = window.location.pathname;
   const giveBack = (): boolean => places.some(takes);
   return ({ first, otherwise } = {}) => {
-    // What has taken the focus meanwhile keeps it, the place that was opened among it.
-    if (!isNowhere()) return true;
-    const told = first?.();
+    // What has taken the focus meanwhile keeps it, the place that was opened among it. Where to go is asked only of one who
+    // may still be sent there: asking can have its own effects.
+    if (!isNowhere() && document.activeElement?.matches(BOX) !== true) return true;
+    const told = first?.() ?? null;
+    const unheld = (): boolean => isNowhere() || isItsTrapsBox([told, ...places, ...before]);
+    if (!unheld()) return true;
     // Told where to go is not yet there: a hidden or inert place ignores the call.
-    if (told != null && takes(told)) return true;
+    if (told !== null && takes(told)) return true;
     // The page itself is nobody's place: what has come into it goes first.
     if (opener?.id !== MAIN_ID && giveBack()) {
       forgetWaiting();
       return true;
     }
     giveToWaiting();
-    if (!isNowhere() || giveBack()) return true;
+    if (!unheld() || giveBack()) return true;
     // What it was told may find nothing to take it: then the layers under, on the same page.
     otherwise?.();
-    if (!isNowhere() || (window.location.pathname === address && takesUnder(before))) return true;
+    if (!unheld() || (window.location.pathname === address && takesUnder(before))) return true;
     // All of it gone, or another page.
     return hadOne && takesGround();
   };

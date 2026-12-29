@@ -14,7 +14,7 @@ import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import type { ActionCycle } from './action-cycle';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
-import { workButtonClasses, type ButtonHeight, type Tier } from './work-button';
+import { workButtonClasses, type ButtonHeight, type PhoneHeight, type Tier } from './work-button';
 
 export interface ActionLabels {
   /** While it waits: "Creating…". */
@@ -39,6 +39,8 @@ export interface ActionButtonProps extends Omit<
   readonly labels: ActionLabels;
   readonly tier?: Tier;
   readonly height?: ButtonHeight;
+  /** As `WorkButton`'s: 44 on a phone where it asks for the touch target. */
+  readonly phone?: PhoneHeight;
   readonly glyph?: WorkGlyphName;
   /** The screen says a success in a toast of its own: the polite line then leaves Created to it, so it is heard once. */
   readonly toastSaysDone?: boolean;
@@ -74,6 +76,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(
       labels,
       tier = 'primary',
       height,
+      phone,
       glyph,
       toastSaysDone = false,
       type = 'button',
@@ -103,7 +106,7 @@ export const ActionButton = forwardRef<HTMLButtonElement, ActionButtonProps>(
             }
             if (work !== undefined) cycle.press(work, afterDone);
           }}
-          className={cn('group', workButtonClasses(tier, height, ended), className)}
+          className={cn('group', workButtonClasses(tier, height, ended, phone), className)}
         >
           <span className="stacked-faces">
             <span data-face="" {...on(phase === 'idle' || phase === 'waiting')}>

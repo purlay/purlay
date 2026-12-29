@@ -48,6 +48,7 @@ const NoList = ({
       <WorkError
         as="h3"
         className="py-6"
+        retryPhone="touch"
         title={t('projects.itemTemplates.failed')}
         body={describe(read.error)}
         failure={read.error}

@@ -608,7 +608,8 @@ test('a long name leaves the date beside it on one line (#2749)', async ({ newco
   const { user } = await writer.api.get<{ user: { displayName: string } }>('/api/me');
   const page = await viewer.page();
   // An older day, said as two words ("Dec 20"), by somebody whose name fills a phone's line.
-  await page.route('**/api/**', async (route) => {
+  // The one reading the card is drawn from, and it alone: a route over every reading is still answering as the page goes.
+  await page.route(`**/api/channels/${id}/unreads*`, async (route) => {
     const response = await route.fetch();
     const body = (await response.text())
       .replaceAll(JSON.stringify(user.displayName), JSON.stringify(name))
@@ -622,4 +623,5 @@ test('a long name leaves the date beside it on one line (#2749)', async ({ newco
   await expect(author).toBeVisible();
   const height = async (part: Locator): Promise<number> => (await part.boundingBox())?.height ?? 0;
   expect(await height(date)).toBeLessThan((await height(author)) * 1.5);
+  await page.unrouteAll({ behavior: 'wait' });
 });

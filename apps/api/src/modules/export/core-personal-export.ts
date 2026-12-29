@@ -39,6 +39,9 @@ const head = [
       quiet_days: 'export',
       // Since when they asked to be mailed about what they missed (D-240): a setting of theirs.
       missed_mail_since: 'export',
+      // When a link of an administrator's last gave the account a password, and when they were told of it (D-503).
+      password_link_used_at: 'export',
+      password_link_seen_at: 'export',
       two_factor_enabled: 'export',
       is_server_admin: 'export',
       suspended_at: 'export',

@@ -385,6 +385,9 @@ export const eraseAccount = async (
       two_factor_enabled: false,
       // Nothing is mailed to an erased account, and its address is gone (D-240).
       missed_mail_since: null,
+      // When a link last gave the account a password, and when its person was told (D-503).
+      password_link_used_at: null,
+      password_link_seen_at: null,
       updated_at: now,
     })
     .where('id', '=', person.id)

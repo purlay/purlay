@@ -1147,6 +1147,8 @@ const FROZEN_SHAPE: Record<string, unknown> = {
         'last_seen_at',
         'locale',
         'missed_mail_since',
+        'password_link_seen_at',
+        'password_link_used_at',
         'quiet_days',
         'quiet_from',
         'quiet_to',

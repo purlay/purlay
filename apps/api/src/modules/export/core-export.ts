@@ -76,6 +76,9 @@ const head = [
       quiet_days: 'omit',
       // Whether the person asked for email about what they missed (D-240): their own setting, as quiet hours.
       missed_mail_since: 'omit',
+      // When an administrator's link last gave the account a password (D-503): a credential's neighbour.
+      password_link_used_at: 'omit',
+      password_link_seen_at: 'omit',
       locale: 'omit',
       last_seen_at: 'omit',
       updated_at: 'omit',

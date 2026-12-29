@@ -320,7 +320,9 @@ const ToastWords = ({
       )}
       {toast.message}
       {toast.detail === undefined ? null : (
-        <span className="block text-toast-ink-muted">{keysWhole(toast.detail)}</span>
+        <span data-toast-detail="" className="block text-toast-ink-muted">
+          {keysWhole(toast.detail)}
+        </span>
       )}
     </span>
   </>

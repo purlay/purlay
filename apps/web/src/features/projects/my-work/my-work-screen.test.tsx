@@ -46,6 +46,7 @@ import {
   must,
   settle,
   tallViewports,
+  wholeLine,
 } from '../testing/project-world';
 import { barRoom } from '../testing/bar-room';
 import { manyChangesServer } from '../testing/many-server';
@@ -1465,7 +1466,9 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
     await settle();
     expect(requests).toBe(2);
-    const said = must((await view.findAllByText(/No answer came for IZM-2 and IZM-3/)).at(-1));
+    const said = must(
+      (await view.findAllByText(wholeLine(/No answer came for IZM-2 and IZM-3/))).at(-1),
+    );
     expect(said.textContent).toContain('which may have been changed');
     expect(view.queryByText('Nothing was changed')).toBeNull();
     expect(within(bar(view)).getByRole('status').textContent).toBe('2 selected');

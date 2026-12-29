@@ -30,9 +30,8 @@ import { useBoxResize } from './measured-fit';
 import { ActionRuler, BarMore, FINGER_ICON, OnBar, type BarAction } from './selection-actions';
 import { ALL_SHOWN, fitSelection, sameFit, type SelectionFit } from './selection-fit';
 import {
-  COUNT,
+  Counted,
   LeftUndone,
-  NUMBER,
   SaidRuler,
   useFocusAfterRetry,
   useSaid,
@@ -275,23 +274,7 @@ export const SelectionBar = ({
         beside ? 'z-sticky' : 'z-popover',
       )}
     >
-      {/* On a phone, and where the list has no room for both, what could not be changed takes the count's place: what stays
-          chosen is exactly that. */}
-      <span
-        aria-hidden="true"
-        className={cn(COUNT, failure !== null && 'max-phone:hidden', !fit.counted && 'hidden')}
-      >
-        {failure === null && wait !== null ? wait : said.counted}
-      </span>
-      {fit.tight === 'number' ? (
-        <span aria-hidden="true" className={cn(NUMBER, failure !== null && 'text-pill-red-ink')}>
-          {said.number}
-        </span>
-      ) : null}
-      {/* The number, or nothing, stands for it: a screen reader still hears it in full. */}
-      {fit.tight === null || said.failed === null ? null : (
-        <VisuallyHidden>{said.failed}</VisuallyHidden>
-      )}
+      <Counted said={said} fit={fit} wait={wait} />
       <div className="flex items-center gap-1 max-phone:order-last max-phone:w-full max-phone:gap-2">
         <WhereToastsStand.Provider value>
           {actions.map((action) =>

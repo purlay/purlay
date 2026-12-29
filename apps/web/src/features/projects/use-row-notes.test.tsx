@@ -59,7 +59,7 @@ describe('the notes beside items', () => {
     const { now, noted } = notesOnBoard();
     const blocked = { blockers: [], count: 1, mayOverride: true, shown: {}, request: {} };
     act(() => {
-      now().put('a', { ...REFUSED, blocked } as unknown as Parameters<RowNotes['put']>[1]);
+      now().put('a', { ...REFUSED, blocked });
       now().keep(new Set(['a']));
       now().keep(NONE);
     });

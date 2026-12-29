@@ -126,17 +126,20 @@ const listTurns = ({ api, workspaceId, shape, draw }: ListServer): ItemTurns => 
   };
 };
 
-/** A change of many is a save of the items as one of one is: no read of them lands over it (D-514). */
+/**
+ * Every change of an item, one or many, is a save of the items: no read of them lands over it (D-514). The save ends beside
+ * its answer, which is heard no later for it, so the row is drawn with what is said under it.
+ */
 const asSaves =
-  (
-    client: QueryClient,
-    workspaceId: string,
-    projectId: string,
-    changeAll: ChangeMany,
-  ): ChangeMany =>
-  (changes, options) => {
+  (client: QueryClient, workspaceId: string, projectId: string) =>
+  <Args extends unknown[], Answer>(
+    ask: (...args: Args) => Promise<Answer>,
+  ): ((...args: Args) => Promise<Answer>) =>
+  (...args) => {
     const saved = savingItems(client, workspaceId, projectId);
-    return changeAll(changes, options).finally(saved);
+    const answer = ask(...args);
+    void answer.then(saved, saved);
+    return answer;
   };
 
 /**
@@ -202,7 +205,6 @@ export const optimisticChanges = ({
     const seen = seenRow?.updatedAt;
     const pending: Pending = { fields: optimistic };
     add(itemId, pending);
-    const saved = savingItems(client, workspaceId, projectId);
     // A read of the snapshot already in flight would overwrite the change with what was there before it: it is let go.
     owed.letGo();
     rows.stopReading();
@@ -285,12 +287,11 @@ export const optimisticChanges = ({
       // Beside the end, not before it: what the end says under the row is drawn in the row's own frame (`afterRowsDrawn`).
       void ended.then(owed.settled, owed.settled);
       return ended;
-    }).finally(saved);
+    });
   };
 
-  const write: OptimisticChanges['write'] = (itemId, seen, request, sending) => {
-    const saved = savingItems(client, workspaceId, projectId);
-    return inTurn([itemId], async () => {
+  const write: OptimisticChanges['write'] = (itemId, seen, request, sending) =>
+    inTurn([itemId], async () => {
       const against = expectedAt(itemId, seen);
       sending?.(against);
       const item = await send(itemId, request, against);
@@ -306,11 +307,10 @@ export const optimisticChanges = ({
           });
       }
       return item;
-    }).finally(saved);
-  };
+    });
   const many = { workspaceId, api, shape, readAll, rows, flight, turns, owed, onMoveBack };
-  const changeMany = asSaves(client, workspaceId, projectId, manyChanges(many));
-  return { change, changeMany, write };
+  const saves = asSaves(client, workspaceId, projectId);
+  return { change: saves(change), changeMany: saves(manyChanges(many)), write: saves(write) };
 };
 
 /**

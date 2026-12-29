@@ -105,6 +105,12 @@ export const itemTemplateDefinitionBytes = (definition: ItemTemplateDefinition):
   new TextEncoder().encode(JSON.stringify(definition)).length;
 
 /**
+ * What a definition over the size is refused with. A window that reads it from an item (`fromItemId`) knows its refusal by it,
+ * and says which text is too long in its own words.
+ */
+export const ITEM_TEMPLATE_TOO_LARGE_MESSAGE = `At most ${String(ITEM_TEMPLATE_DEFINITION_MAX_BYTES)} bytes are kept: the descriptions are too long together.`;
+
+/**
  * What a definition's shape cannot say, each refused `400` on `definition`: a key twice, an item under none or under one not
  * named before it (which also rules out a circle), a first item under another, more levels than a project has, a start after its
  * due day, more field values than a project has fields, and more octets than are kept.

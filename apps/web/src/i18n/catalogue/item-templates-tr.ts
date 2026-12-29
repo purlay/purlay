@@ -102,6 +102,8 @@ export const itemTemplatesTr: Words = {
     'Bir şablonda en çok {max} alt iş olur, bu işin {count} alt işi var.',
   'projects.itemTemplates.startsOn':
     'Şablon bunu {day} tarihinde başlatır. O günü veya sonrasını seçin.',
+  'projects.itemTemplates.tooLong':
+    'Bu işin açıklamaları birlikte saklanamayacak kadar uzun. Birini kısaltıp yeniden deneyin.',
   'projects.itemTemplates.choose': 'Şablon kullan',
   'projects.itemTemplates.chosen': 'Şablon: {name}',
   'projects.itemTemplates.filled': 'Alanlar “{name}” şablonundan dolduruldu.',

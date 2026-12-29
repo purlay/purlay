@@ -25,6 +25,7 @@ import { useWorkToast } from '../parts/work-toast';
 import { useDescribeWorkFailure, useProjectsApi } from '../projects-api';
 import { useItemTemplateList, useItemTemplates } from './item-templates-query';
 import { factsOf, heldWords, type ItemFacts, type ProjectItems } from './template-facts';
+import { tooLongToKeep } from './template-words';
 import { nameFromTitle, nameReason } from './template-name';
 
 const KeptAndNot = ({ facts }: { readonly facts: ItemFacts }): React.JSX.Element => {
@@ -82,6 +83,8 @@ const SaveTemplateDialog = ({
   const [name, setName] = useState(() => nameFromTitle(item.title));
   const [tried, setTried] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
+  // Refused for the item's own text, which the name field is not at fault for.
+  const [tooLong, setTooLong] = useState(false);
   // One id for as long as the window is open: Save again after a lost answer finds the one it made.
   const [id] = useState(() => messageId(systemClock.now()));
   const cycle = useActionCycle();
@@ -103,13 +106,15 @@ const SaveTemplateDialog = ({
         fromItemId: item.id,
       });
     } catch (failure) {
-      const code = codeOf(failure);
-      setRefusal(
-        code === 'ITEM_TEMPLATE_NAME_TAKEN'
-          ? t('projects.itemTemplates.nameTaken')
-          : `${t('projects.itemTemplates.notSaved')} ${describe(failure)}`,
-      );
-      field.current?.focus();
+      if (tooLongToKeep(failure)) setTooLong(true);
+      else {
+        setRefusal(
+          codeOf(failure) === 'ITEM_TEMPLATE_NAME_TAKEN'
+            ? t('projects.itemTemplates.nameTaken')
+            : `${t('projects.itemTemplates.notSaved')} ${describe(failure)}`,
+        );
+        field.current?.focus();
+      }
       throw failure;
     }
     await list.readAgain();
@@ -123,6 +128,7 @@ const SaveTemplateDialog = ({
   const submit = (): void => {
     if (tooMany) return;
     setRefusal(null);
+    setTooLong(false);
     if (nameReason(t, name, others) !== null) {
       setTried(true);
       field.current?.focus();
@@ -190,6 +196,7 @@ const SaveTemplateDialog = ({
           })}
         </FieldError>
       ) : null}
+      {tooLong ? <FieldError>{t('projects.itemTemplates.tooLong')}</FieldError> : null}
       <KeptAndNot facts={facts} />
     </WorkDialog>
   );

@@ -139,7 +139,7 @@ export const DayList = ({
       onKeyDown={onKeyDown}
       onBlur={onBlur}
       style={{ left, top }}
-      className="absolute z-popover flex max-h-calendar-day-list-max w-calendar-day-list flex-col rounded-popover bg-table-surface p-2 shadow-float-edge outline-none animate-pop-in"
+      className="absolute z-popover flex max-h-calendar-day-list-max w-calendar-day-list flex-col rounded-popover card-edge-forced bg-table-surface p-2 shadow-float-edge outline-none animate-pop-in"
     >
       <div className="flex items-center justify-between gap-2 py-1 pr-1 pl-2">
         <h3 className="m-0 text-row font-semibold text-ink">{words.dayLong(day)}</h3>

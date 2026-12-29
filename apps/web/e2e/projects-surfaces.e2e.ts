@@ -12,7 +12,7 @@
  *
  * `pairs.ts` holds the tokens' numbers; this holds that the screens draw with them.
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { itemRow, makeProject, populate, projectReady } from './projects-world';
 import { isNarrow, onEngine, shellReady, uniqueName } from './support';
@@ -459,6 +459,47 @@ test.describe('the projects’ screens hold the approved design’s colours', ()
         MENU[theme],
       );
     }
+  });
+
+  test('under forced colours a floating card, a dialog and a toast each keep an edge (#2031) @look', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.skip(isNarrow(page), 'the view bar’s form is a desk’s');
+    const owner = api('dogancan');
+    const name = uniqueName('Kenar');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    // Forced colours drop every shadow: what is drawn by its shadow alone has no edge there.
+    await page.emulateMedia({ forcedColors: 'active' });
+    const edgeOf = (card: Locator): Promise<string> =>
+      card.evaluate((element) => getComputedStyle(element).borderTopWidth);
+
+    await page.getByRole('main').getByRole('button', { name: 'Add view' }).click();
+    await page.getByRole('menuitem', { name: 'New view…' }).click();
+    const form = page.getByRole('dialog', { name: 'New view' });
+    await expect(form).toBeVisible();
+    expect(await edgeOf(form)).not.toBe('0px');
+    await page.keyboard.press('Escape');
+    await expect(form).toHaveCount(0);
+
+    await page.locator('[data-item-row]').first().click({ button: 'right' });
+    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    const toast = page.locator('[data-work-toasts] [data-toast]').first();
+    await expect(toast).toBeVisible();
+    expect(await edgeOf(toast)).not.toBe('0px');
+
+    await page.goto(`/w/${tenant.slug}/projects/new`);
+    const dialog = page.getByRole('dialog', { name: 'New project' });
+    await expect(dialog).toBeVisible();
+    expect(await edgeOf(dialog)).not.toBe('0px');
   });
 
   test('every visible word of the Overview, the List, the Board and the panel holds AA, in both themes @look', async ({

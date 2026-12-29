@@ -163,7 +163,7 @@ export const BlockedTip = ({
     <div
       aria-hidden="true"
       data-blocked-tooltip=""
-      className="pointer-events-none fixed z-popover flex max-w-tip flex-col gap-0-5 rounded-row bg-toast-bg px-3 py-2 text-fine text-toast-ink shadow-float"
+      className="pointer-events-none fixed z-popover flex max-w-tip flex-col gap-0-5 rounded-row card-edge-forced bg-toast-bg px-3 py-2 text-fine text-toast-ink shadow-float"
       style={{ left: shown.left, top: shown.top }}
     >
       <span className="text-toast-ink-muted">{t('projects.chip.tipTitle')}</span>

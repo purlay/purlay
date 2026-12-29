@@ -23,6 +23,11 @@ membership, was outside the share only because one handler happened to put it be
    unleased database; and the guards that decide whether a module's request may be made (`requireWorkspaceMembership`,
    `requireDeletionMembership`) are the core's whichever module asks (`inTheCore`), so a person who is not in a workspace
    holds no slot of a module they have no part in — what `features/issues/http/budget.integration.test.ts` held before and still holds.
+   **A frame's delivery is nobody's request.** Who may have a frame of a project is asked after the write that published it has
+   answered, so it takes neither that write's share nor its time (`asFrameDelivery`): it has a share of its own inside what the
+   modules hold together, as many connections at once as the core keeps, first in line for the next one freed and with a time
+   limit of its own. Where the workspace has no sign-in policy one statement answers everyone waiting. An answer that cannot
+   be had closes the socket to be read again, never sends unasked.
 4. **The share's time limit is the connection's.** The lease sets `statement_timeout` when the share's differs from the
    pool's, and only then, remembered for the connection so that one a share set to five seconds is not found so by
    the next holder; a transaction no longer sets it itself. A statement past it is cancelled by the database (`57014`) and

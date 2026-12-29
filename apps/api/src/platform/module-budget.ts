@@ -13,7 +13,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { ConnectionLease, LeaseConnection } from '@purlay/db';
 import { AppError } from './errors';
-import { currentRequest, type RequestScope } from './logging';
+import { currentRequest, withinRequest, type RequestScope } from './logging';
 import type { BudgetLimits, ModuleManifest } from './module-kit/manifest';
 
 export type ModuleBudget = BudgetLimits;
@@ -97,6 +97,34 @@ interface Hold {
   readonly granted: Promise<boolean>;
 }
 
+/** The share a frame's delivery takes, a name no module has. */
+const FRAME_DELIVERY = 'frame delivery';
+/**
+ * The longest a delivery waits for a connection, and the longest its statement runs: an answer about access older than this
+ * is worth less than the socket closed and read again.
+ */
+const FRAME_DELIVERY_MS = 3_000;
+
+/**
+ * Makes `work` the delivery of a frame, whoever's request published it. A frame is asked about after its publisher's answer,
+ * so it takes neither that request's share nor its time: it has a share of its own, inside what the modules hold together,
+ * as many connections at once as the core keeps, and first in line for the next one freed (D-266).
+ */
+export const asFrameDelivery = <Result>(
+  work: () => Result,
+  signal: AbortSignal = AbortSignal.timeout(FRAME_DELIVERY_MS),
+): Result =>
+  withinRequest({ requestId: 'live:delivery', startedAt: 0, module: FRAME_DELIVERY, signal }, work);
+
+const frameDeliveryShare = (poolMax: number): Share => {
+  const limits = {
+    maxConcurrent: Math.max(1, coreReserve(poolMax)),
+    queueTimeoutMs: FRAME_DELIVERY_MS,
+    statementTimeoutMs: FRAME_DELIVERY_MS,
+  };
+  return { module: FRAME_DELIVERY, limits, slots: slots(limits.maxConcurrent) };
+};
+
 /**
  * The lease of each module of a build, made once from what the manifests declare (`budget`): the share a module
  * says, applied to the requests and frames noted as its own (`noteModule`). Nothing here names a module, so a module
@@ -106,7 +134,7 @@ export const moduleConnections = (
   manifests: readonly Pick<ModuleManifest, 'id' | 'budget'>[],
   poolMax: number,
 ): LeaseConnection => {
-  const shares = new Map<string, Share>();
+  const shares = new Map<string, Share>([[FRAME_DELIVERY, frameDeliveryShare(poolMax)]]);
   for (const { id, budget } of manifests) {
     if (!('poolShare' in budget)) continue;
     const limits = budget.poolShare(poolMax);

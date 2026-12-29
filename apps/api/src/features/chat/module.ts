@@ -20,6 +20,7 @@ import { forgetWhatChatKeeps } from './channels/user-hooks';
 import { requireReadableAttachment } from './reports/attachments';
 import { chatWorkspaceChannels } from './channels/workspace-channels';
 import { companyFrameProjector } from './channels/company-delivery';
+import { projectFrames } from './channels/workspace-audience';
 import { workspaceFrameProjector } from './channels/workspace-delivery';
 import { announcePresence } from './presence/presence';
 import type { FrameProjection } from '../../platform/ports/channel-delivery';
@@ -34,7 +35,7 @@ import { chatMessagesSource } from './search/source';
 /** What a socket checks each live frame of a channel by, on every node (D-352). */
 const chatFrameProjection: FrameProjection = ({ database, clock, lifetime }) => ({
   companyFrame: companyFrameProjector(database, { clock, lifetime }),
-  workspaceFrame: workspaceFrameProjector(database, clock, lifetime),
+  workspaceFrame: projectFrames(database, workspaceFrameProjector(database, clock, lifetime)),
 });
 
 export const chatModule = {

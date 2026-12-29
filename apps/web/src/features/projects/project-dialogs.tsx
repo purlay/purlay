@@ -5,12 +5,14 @@
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { itemKeyOf, type ProjectDetail } from '@purlay/types';
 import { FinishAnywayDialog } from './finish-anyway-dialog';
+import type { TemplateDialogs } from './item-templates/use-template-dialogs';
 import type { NewItems } from './use-new-items';
 import type { OpenWork } from './use-project-work';
 import type { ScreenWork } from './use-screen-work';
 import type { BlockedRefusal, WorkActions } from './views/project-views';
 
 const EditProjectDialog = lazy(() => import('./edit-project-dialog'));
+const SaveTemplateDialog = lazy(() => import('./item-templates/save-template-dialog'));
 const NewItemDialog = lazy(() => import('./new-item-dialog'));
 
 /** The item whose refused finish Finish anyway is open for (G2 design §3.4). */
@@ -82,17 +84,42 @@ const FinishAnyway = ({
   );
 };
 
+const SaveTemplate = ({
+  itemId,
+  work,
+  templates,
+}: {
+  readonly itemId: string;
+  readonly work: OpenWork;
+  readonly templates: TemplateDialogs;
+}): React.JSX.Element | null => {
+  const item = work.allItems.find((each) => each.id === itemId);
+  if (item === undefined) return null;
+  return (
+    <Suspense fallback={null}>
+      <SaveTemplateDialog
+        projectId={work.project.id}
+        item={item}
+        has={{ items: work.allItems, labels: work.labels, fields: work.fields }}
+        onClose={templates.close}
+      />
+    </Suspense>
+  );
+};
+
 export const ProjectDialogs = ({
   project,
   screen: { noProject, work },
   dialogs,
   newItem,
+  templates,
   actions,
 }: {
   readonly project: ProjectDetail;
   readonly screen: Pick<ScreenWork, 'noProject' | 'work'>;
   readonly dialogs: OpenDialogs;
   readonly newItem: NewItems['dialog'];
+  readonly templates: TemplateDialogs;
   readonly actions: WorkActions;
 }): React.JSX.Element => (
   <>
@@ -109,9 +136,13 @@ export const ProjectDialogs = ({
         <NewItemDialog
           projectId={noProject ? '' : project.id}
           typeId={newItem.typeId}
+          {...(newItem.templateId === null ? {} : { templateId: newItem.templateId })}
           onClose={newItem.close}
         />
       </Suspense>
+    )}
+    {templates.savingId !== null && work !== null && (
+      <SaveTemplate itemId={templates.savingId} work={work} templates={templates} />
     )}
     {dialogs.editing && (
       <Suspense fallback={null}>

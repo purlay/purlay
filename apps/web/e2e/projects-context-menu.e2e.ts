@@ -210,7 +210,7 @@ test.describe('an item’s context menu', () => {
     // focus defers it), so each step is waited for before the next press: a press made on a stale read of the focus walked past
     // the entry to Delete (#1834).
     const move = menu.getByRole('menuitem', { name: 'Move to stage…' });
-    const walk = [/^Copy ID/, /^Copy link/, /^Add sub-item/].map((name) =>
+    const walk = [/^Copy ID/, /^Copy link/, /^Save as a template/, /^Add sub-item/].map((name) =>
       menu.getByRole('menuitem', { name }),
     );
     for (const entry of [...walk, move]) {

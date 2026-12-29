@@ -49,12 +49,13 @@ import {
 } from '@purlay/types';
 import { Type } from '@sinclair/typebox';
 import type { Http } from '../http';
+import { createItemTemplatesApi, type ItemTemplatesApi } from './projects-item-templates';
 import { createManyItemsApi, type ManyItemsApi } from './projects-many';
 import { createSnapshotApi, type SnapshotApi } from './projects-snapshot';
 import { createTrashApi, type TrashApi } from './projects-trash';
 import { at, options } from './request';
 
-export interface ProjectsApi extends TrashApi, ManyItemsApi, SnapshotApi {
+export interface ProjectsApi extends TrashApi, ManyItemsApi, SnapshotApi, ItemTemplatesApi {
   /** The workspace’s work items, newest first, a page of `query.limit` from `query.before`. */
   readonly workItems: (
     workspaceId: string,
@@ -343,6 +344,7 @@ const itemPath = (workspaceId: string, itemId: string): string =>
 
 export const createProjectsApi = (http: Http): ProjectsApi => ({
   ...createTrashApi(http),
+  ...createItemTemplatesApi(http),
   ...createManyItemsApi(http),
   ...createSnapshotApi(http),
   workItems: (workspaceId, { blocked, ...query } = {}, signal) =>

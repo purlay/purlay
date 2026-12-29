@@ -135,6 +135,7 @@ export interface CreateFailure {
   readonly tone?: 'error';
   /** A quieter line under it: the request's id (`requestDetail`). */
   readonly detail?: string;
+  readonly tag?: string;
 }
 
 /**
@@ -154,31 +155,52 @@ export const useCreateItem = (
       readonly made?: (item: WorkItem) => Promise<void>;
     },
   ) => void;
+  /** The same for what an item is made with besides its own fields: a template's (D-516). */
+  readonly createBy: <Made>(
+    make: (asked: string) => Promise<Made>,
+    said: {
+      readonly failed: (failure: unknown) => CreateFailure;
+      readonly made: (made: Made) => Promise<void>;
+    },
+  ) => void;
 } => {
   const api = useProjectsApi();
   const client = useQueryClient();
   const { workspace } = useWorkspace();
   const { show } = useWorkToast();
   const [saving, setSaving] = useState(0);
+  const createBy = <Made>(
+    make: (asked: string) => Promise<Made>,
+    said: {
+      readonly failed: (failure: unknown) => CreateFailure;
+      readonly made: (made: Made) => Promise<void>;
+    },
+  ): void => {
+    const asked = title.take();
+    if (asked === null) return;
+    setSaving((was) => was + 1);
+    make(asked)
+      .then(said.made)
+      .catch((failure: unknown) => {
+        title.giveBack(asked);
+        show(said.failed(failure));
+      })
+      .finally(() => {
+        setSaving((was) => was - 1);
+      });
+  };
   return {
     saving,
+    createBy,
     create: (requestOf, said): void => {
-      const asked = title.take();
-      if (asked === null) return;
-      setSaving((was) => was + 1);
-      api
-        .createWorkItem(workspace.id, requestOf(asked))
-        .then(async (item) => {
-          if (said.made !== undefined) await said.made(item);
-          else await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-        })
-        .catch((failure: unknown) => {
-          title.giveBack(asked);
-          show(said.failed(failure));
-        })
-        .finally(() => {
-          setSaving((was) => was - 1);
-        });
+      createBy(async (asked) => await api.createWorkItem(workspace.id, requestOf(asked)), {
+        failed: said.failed,
+        made:
+          said.made ??
+          (async (): Promise<void> => {
+            await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+          }),
+      });
     },
   };
 };

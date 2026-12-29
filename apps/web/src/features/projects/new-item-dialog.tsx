@@ -13,12 +13,11 @@ import * as RadixDialog from '@radix-ui/react-dialog';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
 import {
-  itemKeyOf,
   WORK_ITEM_BODY_MAX,
   type CreateWorkItemRequest,
+  type ItemTemplate,
   type WorkspaceMember,
   type SnapshotItem,
-  type WorkItemPriority,
 } from '@purlay/types';
 import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
@@ -27,7 +26,6 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
-import { openerOf } from '../../ui/focus-home';
 import { currentPlatformIsMac, formatShortcut } from '../../ui/keys';
 import { SHEET_BUTTONS, sheetAtFoot } from '../../ui/window-foot';
 import { useSession } from '../session/session';
@@ -38,22 +36,27 @@ import { useProjectOverview } from './overview-query';
 import { ActionButton, createLabels } from './parts/action-button';
 import { useActionCycle } from './parts/action-cycle';
 import { DayPicker } from './parts/day-picker';
-import { Face } from './parts/face';
-import { PersonPicker } from './parts/person-picker';
 import {
+  AssigneeField,
   NO_PROJECT,
   PickerField as Field,
+  PriorityPicker,
   ProjectPicker,
   SelectButton,
   StatusPicker,
+  TypePicker,
 } from './parts/item-pickers';
-import { PRIORITIES_MOST_FIRST, PriorityGlyph } from './parts/pill';
 import { PlacePicker } from './parts/place-picker';
 import { InWorkDialog, WorkButton } from './parts/work-button';
 import { workDialogOverlayClasses } from './parts/work-dialog';
 import { FieldError, compactFieldClasses } from './parts/work-field';
-import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
-import { WorkMenu, WorkMenuChoice, WorkMenuGroup } from './parts/work-menu';
+import { WorkGlyph } from './parts/work-glyph';
+import { TemplateChoice } from './item-templates/template-choice';
+import { TemplateNote } from './item-templates/template-note';
+import { useTemplateFill } from './item-templates/use-template-fill';
+import { useTemplateMake } from './item-templates/use-template-make';
+import type { ItemWindowFields } from './item-templates/template-fill';
+import { madeWords, type MadeItem } from './item-templates/made-words';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { projectSnapshotQuery } from './project-store';
 import {
@@ -68,53 +71,20 @@ import {
 } from './project-work';
 import { knownPeople, useProjectsApi } from './projects-api';
 import { bodyProblem, characters, titleProblem } from './work-item-text';
+import { CURRENT_STAGE, EMPTY, drafts, openingOf, type Draft } from './new-item-draft';
+import { useOpener } from './use-opener';
 import { useToday } from './today';
 import { shortDay } from './health-words';
-import { begunOnPage } from '../../data/begun-words';
 import { whilePersonHere } from '../../lib/page-person';
 
 const NO_MEMBERS: readonly WorkspaceMember[] = [];
-
-/** A new item's description before anything is written in it. */
-const NO_DESCRIPTION = { text: '', format: 'markdown' } as const;
-
-/** Where its work goes in a project: the current stage until the person chooses a parent, or the top (`null`). */
-type Placing = 'current-stage' | { readonly parentId: string | null };
-const CURRENT_STAGE: Placing = 'current-stage';
-
-/** What the dialog held when it closed with a title not made, and what it opens on. */
-interface Draft {
-  readonly title: string;
-  readonly projectId: string;
-  readonly typeId: string | null;
-  readonly statusId: string | null;
-  readonly assigneeId: string | null;
-  readonly dueOn: string | null;
-  readonly priority: WorkItemPriority;
-  readonly place: Placing;
-  readonly body: string;
-}
-
-const EMPTY: Omit<Draft, 'title' | 'projectId' | 'typeId'> = {
-  statusId: null,
-  assigneeId: null,
-  dueOn: null,
-  priority: 'none',
-  place: CURRENT_STAGE,
-  body: '',
-};
-
-/**
- * Drafts by person and workspace, for the page's life: no free text is written to the browser's storage, and whoever signs in
- * next in this tab finds none of another's.
- */
-const drafts = begunOnPage<Draft>();
 
 const NewItemDialog = ({
   onClose,
   projectId: askedProject,
   typeId: askedType,
   assigneeId: askedAssignee,
+  templateId: askedTemplate,
 }: {
   readonly onClose: () => void;
   /** The project it opens on (a project's screen), else the last draft's, else No project. */
@@ -123,6 +93,8 @@ const NewItemDialog = ({
   readonly typeId?: string;
   /** Whom it opens assigned to where no draft says (My work's: the person, so the new item is theirs to plan). */
   readonly assigneeId?: string;
+  /** The template it opens on (New item's menu). */
+  readonly templateId?: string;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
@@ -135,51 +107,23 @@ const NewItemDialog = ({
   const titleId = useId();
   const reasonId = useId();
   const bodyId = useId();
-  // What opened it, read as it first draws: the title's autofocus moves the focus into the dialog before Radix's open
-  // focus runs, so asking then would find the title, and the focus went nowhere when it closed.
-  const [opener] = useState(() => openerOf(document.activeElement));
-  const returnTo = useRef<HTMLElement | null>(opener);
-  // How to find the opener again if what drew it drew a new one meanwhile (the toolbar's split button does): the same kind of
-  // control with the same name, where the opener was (audit F11).
-  const [openerName] = useState(() =>
-    opener === null
-      ? null
-      : {
-          tag: opener.tagName,
-          label: opener.getAttribute('aria-label'),
-          words: opener.textContent.trim(),
-          within: opener.closest('[data-screen], aside, main'),
-        },
-  );
-  const backTo = (): HTMLElement | null => {
-    const was = returnTo.current;
-    if (was?.isConnected === true) return was;
-    if (openerName === null) return null;
-    const scope = openerName.within?.isConnected === true ? openerName.within : document;
-    return (
-      [...scope.querySelectorAll<HTMLElement>(openerName.tag)].find(
-        (each) =>
-          each.getAttribute('aria-label') === openerName.label &&
-          each.textContent.trim() === openerName.words,
-      ) ?? null
-    );
-  };
+  const backTo = useOpener();
   const input = useRef<HTMLInputElement>(null);
   const { user } = useSession();
   // Whose dialog it is, from its opening: it may close because they left.
   const [opensFor] = useState(whilePersonHere);
-  const [begun] = useState(() => {
-    const kept = drafts.read(user.id, workspace.id);
-    // Opened from a project's screen, it opens there: a draft begun elsewhere keeps only its words.
-    if (askedProject === undefined || kept === undefined || kept.projectId === askedProject)
-      return kept;
-    return { ...kept, ...EMPTY, body: kept.body, projectId: askedProject, typeId: null };
-  });
-  const title = useNewTitle(t, begun?.title);
-  const { create } = useCreateItem(title);
+  const [begun] = useState(() =>
+    openingOf(drafts.read(user.id, workspace.id), {
+      projectId: askedProject,
+      typeId: askedType,
+      assigneeId: askedAssignee,
+    }),
+  );
+  const title = useNewTitle(t, begun.title);
+  const { createBy } = useCreateItem(title);
   const rows = useProjectOverview().data?.rows ?? [];
   const members = useMembers(workspace.id).data ?? NO_MEMBERS;
-  const [projectId, setProjectId] = useState(begun?.projectId ?? askedProject ?? NO_PROJECT);
+  const [projectId, setProjectId] = useState(begun.projectId);
   const projectRead = useProject(projectId);
   const project = projectRead.data;
   // The project's items as its screen holds them: read once where nothing holds them yet (the Overview), never read again
@@ -194,16 +138,48 @@ const NewItemDialog = ({
   const made = useRef(false);
   const rights = useWorkRights(project);
   const types = project === undefined ? [] : typesToAdd(project, rights);
-  // The kind New item was pressed for wins over a draft's: it is what the person just asked for.
-  const [chosenType, setChosenType] = useState<string | null>(askedType ?? begun?.typeId ?? null);
-  const [statusId, setStatusId] = useState(begun?.statusId ?? EMPTY.statusId);
-  const [assigneeId, setAssigneeId] = useState(
-    begun?.assigneeId ?? askedAssignee ?? EMPTY.assigneeId,
-  );
-  const [dueOn, setDueOn] = useState(begun?.dueOn ?? EMPTY.dueOn);
-  const [priority, setPriority] = useState<WorkItemPriority>(begun?.priority ?? EMPTY.priority);
-  const [place, setPlace] = useState<Placing>(begun?.place ?? EMPTY.place);
-  const [body, setBody] = useState(begun?.body ?? EMPTY.body);
+  const [chosenType, setChosenType] = useState(begun.typeId);
+  const [statusId, setStatusId] = useState(begun.statusId);
+  const [assigneeId, setAssigneeId] = useState(begun.assigneeId);
+  const [dueOn, setDueOn] = useState(begun.dueOn);
+  const [priority, setPriority] = useState(begun.priority);
+  const [place, setPlace] = useState(begun.place);
+  const [body, setBody] = useState(begun.body);
+  const fieldsNow: ItemWindowFields = {
+    title: title.title,
+    body,
+    priority,
+    assigneeId,
+    dueOn,
+    typeId: chosenType,
+    statusId,
+  };
+  const filling = useTemplateFill({
+    projectId,
+    opened: {
+      title: '',
+      body: EMPTY.body,
+      priority: EMPTY.priority,
+      assigneeId: askedAssignee ?? EMPTY.assigneeId,
+      dueOn: EMPTY.dueOn,
+      typeId: askedType ?? null,
+      statusId: EMPTY.statusId,
+    },
+    begun: begun.template,
+    asked: askedTemplate,
+    now: fieldsNow,
+    fill: (next) => {
+      title.change(next.title);
+      setBody(next.body);
+      setPriority(next.priority);
+      setAssigneeId(next.assigneeId);
+      setDueOn(next.dueOn);
+      setChosenType(next.typeId);
+      setStatusId(next.statusId);
+    },
+  });
+  const { template } = filling;
+  const making = useTemplateMake(projectId, begun.making);
   // A project's first type of work unless another was chosen; No project has none.
   const type =
     types.find((each) => each.id === chosenType) ??
@@ -215,7 +191,9 @@ const NewItemDialog = ({
       ? t('projects.none.title')
       : (rows.find((row) => row.projectId === projectId)?.name ?? project?.name ?? '');
   // A project's types are read once it is chosen, and its items for where the work goes: Create waits for both.
-  const ready = projectId === NO_PROJECT || (type !== undefined && snapshot.data !== undefined);
+  const ready =
+    filling.reading === null &&
+    (projectId === NO_PROJECT || (type !== undefined && snapshot.data !== undefined));
   const bodyTooLong = bodyProblem(body) === 'tooLong';
 
   const statuses = project?.statuses ?? [];
@@ -227,7 +205,6 @@ const NewItemDialog = ({
     () => knownPeople(members, project?.people) ?? [],
     [members, project?.people],
   );
-  const assignee = people.find((person) => person.id === assigneeId);
 
   // Where it may go is worked out once its picker opens, as the panel's are: two walks of every item, not one per key typed.
   const [placesAsked, setPlacesAsked] = useState(false);
@@ -242,7 +219,7 @@ const NewItemDialog = ({
     () => (project === undefined ? undefined : currentStageOf(project, items)),
     [project, items],
   );
-  const parentId = place === CURRENT_STAGE ? currentStage?.id : (place.parentId ?? undefined);
+  const parentId = place === 'current-stage' ? currentStage?.id : (place.parentId ?? undefined);
   const placeItem = items.find((each) => each.id === parentId);
   // A project with stages calls the way out of them No stage; one without, the top of the project (as the panel does).
   const containerType = project?.types.find((each) => each.contains);
@@ -251,25 +228,32 @@ const NewItemDialog = ({
       ? t('projects.panel.parent.none')
       : noContainerWords(t, locale, containerType);
 
-  /** What was begun is kept with its choices; an empty title forgets them. */
+  /** What stands in the window, as a draft; `sentTitle` is the title of a press, taken out of its field, unless another is there. */
+  const draftNow = (sentTitle = ''): Draft => ({
+    title: title.title === '' ? sentTitle : title.title,
+    projectId,
+    typeId: chosenType,
+    statusId,
+    assigneeId,
+    dueOn,
+    priority,
+    place,
+    body,
+    template,
+    making: making.unanswered(),
+  });
+  const keepOver = useEffectEvent((sentTitle: string): void => {
+    if (opensFor()) drafts.keep(user.id, workspace.id, draftNow(sentTitle));
+  });
+  /** What was begun is kept with its choices; with nothing written, nothing is. */
   const keep = useEffectEvent((): void => {
     // Made, and only waiting for Created to be read: nothing is left to keep as a draft.
     if (made.current) return;
     // They have left and their drafts are forgotten: closing puts nothing back.
     if (!opensFor()) return;
-    if (title.title.trim() === '' && body.trim() === '') drafts.drop(user.id, workspace.id);
-    else
-      drafts.keep(user.id, workspace.id, {
-        title: title.title,
-        projectId,
-        typeId: chosenType,
-        statusId,
-        assigneeId,
-        dueOn,
-        priority,
-        place,
-        body,
-      });
+    if (filling.written || making.unanswered() !== null)
+      drafts.keep(user.id, workspace.id, draftNow());
+    else drafts.drop(user.id, workspace.id);
   });
   // However it goes: closed, or left for another page by a press on a message's toast or by Back (#2474).
   useEffect(
@@ -298,49 +282,89 @@ const NewItemDialog = ({
     };
   };
 
+  /** Its items from the template, of the type and the status the window shows. */
+  const makeFrom = (from: ItemTemplate, asked: string): Promise<MadeItem> =>
+    making.make(
+      from,
+      {
+        ...fieldsNow,
+        title: asked,
+        typeId: type?.id ?? null,
+        statusId: status?.id ?? null,
+        parentId: type?.contains === true ? null : (parentId ?? null),
+      },
+      { today, firstStatusId: firstOpen?.id },
+    );
+
+  /** One an earlier press had made: it is opened, and what was written since is New item's draft. */
+  const openEarlier = ({ item }: MadeItem, sentTitle: string): void => {
+    keepOver(sentTitle);
+    if (made.current) return;
+    made.current = true;
+    onClose();
+    navigate(href('workItem', { slug: workspace.slug, itemId: item.id }));
+  };
+
+  // What is said of one item goes by one tag, so its being made takes the place of an earlier press's refusal.
+  const madeSoFar = useRef(0);
+  const saidTag = (): string => `${titleId}.${String(madeSoFar.current)}`;
+
   /** Makes the item. Settles when the server has answered, made or refused (each said in a toast), for Create to show. */
   const make = async (keepOpen: boolean): Promise<void> => {
     await new Promise<void>((resolve, reject) => {
       // Set inside `create` as it sends: an object, as the type checker cannot see a callback write a plain local.
-      const sent = { asked: false };
-      create(
-        (asked): CreateWorkItemRequest => {
-          sent.asked = true;
-          return requestOf(asked);
+      const sent = { title: '' };
+      createBy(
+        async (asked): Promise<MadeItem> => {
+          sent.title = asked;
+          return template !== null && inProject
+            ? await makeFrom(template, asked)
+            : {
+                item: await api.createWorkItem(workspace.id, requestOf(asked)),
+                under: 0,
+                left: [],
+                earlier: false,
+              };
         },
         {
           failed: (failure) => {
             reject(failure instanceof Error ? failure : new Error('refused'));
             return {
               tone: 'error',
+              tag: saidTag(),
               message: `${t('projects.items.new.failed')} ${describe(failure)}`,
               ...requestDetail(t, failure),
             };
           },
-          made: async (item) => {
+          made: async (madeNow) => {
             resolve();
             // Closed once Created has shown (the press's `afterDone`): a refusal gives the title back to the field, which is
             // still there. Made, it is no draft.
-            drafts.drop(user.id, workspace.id);
-            made.current = !keepOpen;
-            if (keepOpen) setBody('');
+            if (madeNow.earlier) openEarlier(madeNow, sent.title);
+            else {
+              drafts.drop(user.id, workspace.id);
+              made.current = !keepOpen;
+              if (keepOpen) filling.next(body);
+            }
             await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
             show({
               glyph: 'check',
-              message: !inProject
-                ? t('projects.newItem.addedNoProject', { title: item.title })
-                : item.number === null
-                  ? t('projects.work.addedTitled', { title: item.title })
-                  : t('projects.work.added', { key: itemKeyOf(project.key, item.number) }),
-              actionLabel: t('projects.newProject.open'),
-              onAction: (): void => {
-                navigate(href('workItem', { slug: workspace.slug, itemId: item.id }));
-              },
+              tag: saidTag(),
+              ...madeWords(t, locale, madeNow, inProject ? project.key : null),
+              ...(madeNow.earlier
+                ? {}
+                : {
+                    actionLabel: t('projects.newProject.open'),
+                    onAction: (): void => {
+                      navigate(href('workItem', { slug: workspace.slug, itemId: madeNow.item.id }));
+                    },
+                  }),
             });
+            madeSoFar.current += 1;
           },
         },
       );
-      if (!sent.asked) reject(new Error('no title'));
+      if (sent.title === '') reject(new Error('no title'));
     });
     if (keepOpen) input.current?.focus();
   };
@@ -360,8 +384,6 @@ const NewItemDialog = ({
 
   const mac = currentPlatformIsMac();
   const anotherKeys = formatShortcut('Mod+Enter', mac);
-  const glyphOf = (contains: boolean | undefined): WorkGlyphName =>
-    contains === true ? 'flag' : 'task';
 
   return (
     <RadixDialog.Root
@@ -397,9 +419,18 @@ const NewItemDialog = ({
                   submit(true);
                 }}
               >
-                <RadixDialog.Title className="m-0 text-dialog-title text-ink">
-                  {t('projects.toolbar.newItem')}
-                </RadixDialog.Title>
+                <div className="flex items-center justify-between gap-4">
+                  <RadixDialog.Title className="m-0 shrink-0 text-dialog-title text-ink">
+                    {t('projects.toolbar.newItem')}
+                  </RadixDialog.Title>
+                  {inProject ? (
+                    // Taller than the title it stands beside, it takes no room of its own: nothing moves as the templates come.
+                    <div className="-my-1 flex min-w-0 justify-end max-phone:-my-2-5">
+                      <TemplateChoice project={project} filling={filling} />
+                    </div>
+                  ) : null}
+                </div>
+                {inProject ? <TemplateNote filling={filling} /> : null}
                 <label className="flex flex-col gap-2">
                   <span id={titleId} className="text-fine-loose font-medium text-ink-secondary">
                     {t('projects.newItem.title')}
@@ -432,15 +463,18 @@ const NewItemDialog = ({
                       </span>
                     }
                     // A new item's description is written in the editor: Markdown from the start (D-384).
-                    source={NO_DESCRIPTION}
-                    draft={body === '' ? null : { text: body, format: 'markdown' }}
+                    key={template?.id ?? ''}
+                    source={filling.description}
+                    draft={
+                      body === filling.description.text ? null : { text: body, format: 'markdown' }
+                    }
                     maxLength={WORK_ITEM_BODY_MAX}
                     label={t('projects.panel.description')}
                     placeholder={t('projects.panel.description.placeholder')}
                     invalid={bodyTooLong}
                     describedBy={bodyTooLong ? bodyId : undefined}
                     onChange={(written) => {
-                      setBody(written?.text ?? '');
+                      setBody(written?.text ?? filling.description.text);
                     }}
                     onLeave={() => undefined}
                     // Escape in the text closes the dialog as anywhere in it, keeping what was begun.
@@ -464,6 +498,8 @@ const NewItemDialog = ({
                       name={projectName}
                       withNoProject
                       onChoose={(next) => {
+                        // A template is one project's: its filling goes with it, and what the person wrote stays.
+                        filling.leaveProject();
                         setProjectId(next);
                         setChosenType(null);
                         setStatusId(null);
@@ -472,48 +508,7 @@ const NewItemDialog = ({
                     />
                   </Field>
                   <Field label={t('projects.newItem.type')}>
-                    <WorkMenu
-                      align="start"
-                      label={t('projects.newItem.type')}
-                      trigger={
-                        <SelectButton
-                          glyph={<WorkGlyph name={glyphOf(type?.contains)} size="sm" />}
-                          aria-label={`${t('projects.newItem.type')}: ${type?.name ?? t('projects.newItem.item')}`}
-                        >
-                          {type?.name ?? t('projects.newItem.item')}
-                        </SelectButton>
-                      }
-                    >
-                      <WorkMenuGroup label={t('projects.newItem.type')}>
-                        {types.length === 0 ? (
-                          <WorkMenuChoice
-                            checked
-                            mark={<WorkGlyph name="task" className="text-ink-tertiary" />}
-                            onSelect={() => undefined}
-                          >
-                            {t('projects.newItem.item')}
-                          </WorkMenuChoice>
-                        ) : (
-                          types.map((each) => (
-                            <WorkMenuChoice
-                              key={each.id}
-                              checked={each.id === type?.id}
-                              mark={
-                                <WorkGlyph
-                                  name={glyphOf(each.contains)}
-                                  className="text-ink-tertiary"
-                                />
-                              }
-                              onSelect={() => {
-                                setChosenType(each.id);
-                              }}
-                            >
-                              {each.name}
-                            </WorkMenuChoice>
-                          ))
-                        )}
-                      </WorkMenuGroup>
-                    </WorkMenu>
+                    <TypePicker types={types} type={type} onChoose={setChosenType} />
                   </Field>
                   {inProject && status !== undefined && (
                     <Field label={t('projects.panel.status')}>
@@ -528,34 +523,13 @@ const NewItemDialog = ({
                     </Field>
                   )}
                   <Field label={t('projects.panel.assignee')}>
-                    <PersonPicker
-                      label={t('projects.panel.assignee')}
+                    <AssigneeField
                       members={members}
                       meId={user.id}
                       leadId={project?.leadId ?? null}
-                      value={assigneeId}
                       people={people}
-                      onChange={setAssigneeId}
-                      trigger={
-                        <SelectButton
-                          glyph={
-                            assignee === undefined ? (
-                              <WorkGlyph name="user" size="sm" />
-                            ) : (
-                              <Face
-                                name={assignee.displayName}
-                                username={assignee.username}
-                                size="xs"
-                              />
-                            )
-                          }
-                          aria-label={`${t('projects.panel.assignee')}: ${assignee?.displayName ?? t('projects.items.nobody')}`}
-                        >
-                          {assignee?.displayName ?? (
-                            <span className="text-ink-tertiary">{t('projects.items.nobody')}</span>
-                          )}
-                        </SelectButton>
-                      }
+                      assigneeId={assigneeId}
+                      onChoose={setAssigneeId}
                     />
                   </Field>
                   <Field label={t('projects.panel.due')}>
@@ -579,30 +553,7 @@ const NewItemDialog = ({
                     />
                   </Field>
                   <Field label={t('projects.panel.priority')}>
-                    <WorkMenu
-                      align="start"
-                      label={t('projects.panel.priority')}
-                      trigger={
-                        <SelectButton
-                          glyph={<PriorityGlyph priority={priority} />}
-                          aria-label={`${t('projects.panel.priority')}: ${t(`projects.priority.${priority}`)}`}
-                        >
-                          {t(`projects.priority.${priority}`)}
-                        </SelectButton>
-                      }
-                    >
-                      {PRIORITIES_MOST_FIRST.map((each) => (
-                        <WorkMenuChoice
-                          key={each}
-                          checked={priority === each}
-                          onSelect={() => {
-                            setPriority(each);
-                          }}
-                        >
-                          {t(`projects.priority.${each}`)}
-                        </WorkMenuChoice>
-                      ))}
-                    </WorkMenu>
+                    <PriorityPicker priority={priority} onChoose={setPriority} />
                   </Field>
                   {inProject && type !== undefined && !type.contains && (
                     <Field label={t('projects.panel.parent')}>

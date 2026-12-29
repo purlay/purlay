@@ -7,9 +7,13 @@ import { groupNameOf } from '../../../testing/group-name';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { expectNoAxeViolations } from '../../../testing/axe';
+import { en } from '../../../i18n/catalogue/en';
+import { I18nProvider } from '../../../i18n/i18n-provider';
 import { installDom } from '../../../testing/dom';
+import { memoryStorage } from '../../../testing/fakes';
 import { expectFocusOn } from '../../../testing/focus';
 import { TooltipProvider } from '../../../ui/tooltip';
+import { template } from '../testing/item-templates-server';
 import { chosenOf, rememberedKey, useRememberedChoice } from './remembered-choice';
 import { SplitActionButton, type SplitOption } from './split-action-button';
 
@@ -24,9 +28,11 @@ const CONTEXT = 'project:p1:new-item';
 
 const Harness = ({
   person = 'u1',
+  templates = [],
   runs,
 }: {
   readonly person?: string;
+  readonly templates?: React.ComponentProps<typeof SplitActionButton>['templates'];
   readonly runs: string[];
 }): React.JSX.Element => {
   const [chosen, choose] = useRememberedChoice(
@@ -35,32 +41,53 @@ const Harness = ({
     OPTIONS.map((option) => option.id),
   );
   return (
-    <TooltipProvider>
-      <SplitActionButton
-        options={OPTIONS}
-        defaultId={chosen ?? 'task'}
-        onRun={(id) => {
-          runs.push(id);
-        }}
-        onChoose={choose}
-        label="New item"
-        moreLabel="Other kinds of item"
-        describeDefault={(option) => `Makes a ${option.label}`}
-      />
-    </TooltipProvider>
+    <I18nProvider
+      ports={{
+        storage: memoryStorage(),
+        languages: ['en'],
+        load: () => Promise.resolve(en),
+        target: { setAttribute: () => undefined },
+      }}
+    >
+      <TooltipProvider>
+        <SplitActionButton
+          options={OPTIONS}
+          defaultId={chosen ?? 'task'}
+          onRun={(id) => {
+            runs.push(id);
+          }}
+          onChoose={choose}
+          label="New item"
+          moreLabel="Other kinds of item"
+          describeDefault={(option) => `Makes a ${option.label}`}
+          templates={templates}
+          onTemplate={(id) => {
+            runs.push(`template:${id}`);
+          }}
+        />
+      </TooltipProvider>
+    </I18nProvider>
   );
 };
 
-const mount = (
+const mount = async (
   person?: string,
-): {
+  templates?: React.ComponentProps<typeof SplitActionButton>['templates'],
+): Promise<{
   readonly runs: string[];
   readonly view: ReturnType<typeof render>;
   readonly main: () => HTMLElement;
   readonly more: () => HTMLElement;
-} => {
+}> => {
   const runs: string[] = [];
-  const view = render(<Harness runs={runs} {...(person === undefined ? {} : { person })} />);
+  const view = render(
+    <Harness
+      runs={runs}
+      {...(person === undefined ? {} : { person })}
+      {...(templates === undefined ? {} : { templates })}
+    />,
+  );
+  await view.findByRole('button', { name: 'New item' });
   return {
     runs,
     view,
@@ -94,7 +121,7 @@ afterEach(() => {
 
 describe('a split primary', () => {
   test('is one group with one Tab stop, the main part first; the arrows move between its parts and take the Tab stop along', async () => {
-    const { main, more, view } = mount();
+    const { main, more, view } = await mount();
     expect(view.getByRole('group', { name: 'New item' })).toBeDefined();
     expect(main().tabIndex).toBe(0);
     expect(more().tabIndex).toBe(-1);
@@ -117,8 +144,8 @@ describe('a split primary', () => {
     view.unmount();
   });
 
-  test('its main part runs the default, its name stays its words and the default is its description', () => {
-    const { main, runs, view } = mount();
+  test('its main part runs the default, its name stays its words and the default is its description', async () => {
+    const { main, runs, view } = await mount();
     fireEvent.click(main());
     expect(runs).toEqual(['task']);
     const describedBy = main().getAttribute('aria-describedby') ?? '';
@@ -127,7 +154,7 @@ describe('a split primary', () => {
   });
 
   test('its main part keeps the plus whatever the default is; the kind is in its description and the menu', async () => {
-    const { main, more, view } = mount();
+    const { main, more, view } = await mount();
     const glyphOf = (): string => main().querySelector('svg')?.innerHTML ?? '';
     const atTask = glyphOf();
     expect(main().querySelectorAll('svg')).toHaveLength(1);
@@ -142,7 +169,7 @@ describe('a split primary', () => {
   });
 
   test('its chevron says it opens a menu, and the menu offers every option, the default checked, each with its digit', async () => {
-    const { more, view } = mount();
+    const { more, view } = await mount();
     expect(more().getAttribute('aria-haspopup')).toBe('menu');
     expect(more().getAttribute('aria-expanded')).toBe('false');
     await openMenu(more());
@@ -156,7 +183,7 @@ describe('a split primary', () => {
   });
 
   test('a choice runs, becomes the default for this person and place, and is kept in this browser', async () => {
-    const { main, more, runs, view } = mount();
+    const { main, more, runs, view } = await mount();
     await openMenu(more());
     await act(async () => {
       fireEvent.click(view.getByRole('menuitemradio', { name: /Bug/ }));
@@ -170,14 +197,14 @@ describe('a split primary', () => {
     expect(document.getElementById(describedBy)?.textContent).toBe('Makes a Bug');
     view.unmount();
     // Another person in the same browser keeps their own.
-    const other = mount('u2');
+    const other = await mount('u2');
     fireEvent.click(other.main());
     expect(other.runs).toEqual(['task']);
     other.view.unmount();
   });
 
   test('a digit in the open menu chooses at once', async () => {
-    const { more, runs, view } = mount();
+    const { more, runs, view } = await mount();
     await openMenu(more());
     await act(async () => {
       fireEvent.keyDown(view.getByRole('menu'), { key: '3' });
@@ -189,7 +216,7 @@ describe('a split primary', () => {
   });
 
   test('Alt+ArrowDown on the main part opens the menu', async () => {
-    const { main, more, view } = mount();
+    const { main, more, view } = await mount();
     await act(async () => {
       main().focus();
       fireEvent.keyDown(main(), { key: 'ArrowDown', altKey: true });
@@ -199,8 +226,28 @@ describe('a split primary', () => {
     view.unmount();
   });
 
+  test('the project’s templates stand under the kinds in a group of their own that scrolls; one chosen runs and is no default', async () => {
+    const { more, main, runs, view } = await mount('u4', [
+      { ...template(1, 'Release'), itemsUnder: 6 },
+      template(2, 'Bug report'),
+    ]);
+    await openMenu(more());
+    const listed = view.getByRole('group', { name: 'Templates' });
+    expect(view.getAllByRole('group', { hidden: true }).at(-1)).toBe(listed);
+    expect(
+      listed.querySelector('.overflow-y-auto')?.querySelectorAll('[role="menuitem"]'),
+    ).toHaveLength(2);
+    expect(listed.textContent).toContain('6 sub-items');
+    await expectNoAxeViolations(view.getByRole('menu'));
+    fireEvent.click(view.getByRole('menuitem', { name: 'Release' }));
+    await chosenRuns(runs, [`template:${template(1, 'Release').id}`]);
+    fireEvent.click(main());
+    expect(runs).toEqual([`template:${template(1, 'Release').id}`, 'task']);
+    view.unmount();
+  });
+
   test('has nothing axe finds, closed and open', async () => {
-    const { more, view } = mount();
+    const { more, view } = await mount();
     await expectNoAxeViolations(view.container);
     await openMenu(more());
     await expectNoAxeViolations(view.getByRole('menu'));
@@ -223,7 +270,7 @@ describe('the remembered default', () => {
     const writes = spyOn(Storage.prototype, 'setItem').mockImplementation(refuse);
     const reads = spyOn(Storage.prototype, 'getItem').mockImplementation(refuse);
     try {
-      const { more, main, runs, view } = mount('u3');
+      const { more, main, runs, view } = await mount('u3');
       await openMenu(more());
       await act(async () => {
         fireEvent.click(view.getByRole('menuitemradio', { name: /Epic/ }));

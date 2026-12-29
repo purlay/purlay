@@ -22,6 +22,7 @@ export type ItemActionId =
   | 'change-due'
   | 'copy-id'
   | 'copy-link'
+  | 'save-as-template'
   | 'add-sub-item'
   | 'move-to-place'
   | 'move-to-section'
@@ -60,6 +61,8 @@ export interface ItemRights {
   readonly move: boolean;
   readonly step: boolean;
   readonly delete: boolean;
+  /** Keep it as a template of its project (D-516). */
+  readonly template: boolean;
 }
 
 /** What one project item's rights are worked out from. */
@@ -87,6 +90,7 @@ export const projectItemRights = (rules: ProjectItemRules): ItemRights => {
     move: rules.edit && governs && !rules.container && rules.inProject,
     step: rules.edit && governs && rules.inProject,
     delete: rules.edit && governs && rules.deletable,
+    template: rules.edit && rules.containers && rules.inProject,
   };
 };
 
@@ -97,6 +101,7 @@ export const everyRight = (each: readonly ItemRights[]): ItemRights => ({
   move: each.length > 0 && each.every((rights) => rights.move),
   step: each.length > 0 && each.every((rights) => rights.step),
   delete: each.length > 0 && each.every((rights) => rights.delete),
+  template: each.length > 0 && each.every((rights) => rights.template),
 });
 
 export interface ItemActionFacts {
@@ -178,6 +183,12 @@ export const itemActions = (
     group: 'item',
     label: t(one ? 'projects.list.copyLink' : 'projects.menu.copyLinks'),
     glyph: 'link',
+  });
+  offer('save-as-template', one && rights.template, {
+    group: 'item',
+    label: t('projects.itemTemplates.saveAsTemplate'),
+    glyph: 'template',
+    afterClose: true,
   });
   offer('add-sub-item', one && rights.addUnder, {
     group: 'place',

@@ -276,6 +276,8 @@ export interface WorkActions {
   readonly openLinked: (itemId: string, projectId: string | null) => void;
   /** Opens Finish anyway for an item whose finish was refused over open blockers (the lead's, an owner's, an admin's). */
   readonly finishAnyway: (itemId: string, refusal: BlockedRefusal) => void;
+  /** Opens Save as a template for an item (D-516); offered by the item's menu to who may. */
+  readonly saveAsTemplate?: (itemId: string) => void;
   readonly change: ItemChange;
   /** Puts beside an item why a run of many left it out, as a single change's refusal is put there; the run's toast says it. */
   readonly noteRefused: NoteRefused;

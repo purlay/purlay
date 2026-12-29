@@ -82,6 +82,7 @@ export const useWorkActions = ({
   say,
   open,
   finishAnyway,
+  saveAsTemplate,
   newItems: { container, row },
 }: {
   readonly screen: Pick<
@@ -93,6 +94,8 @@ export const useWorkActions = ({
   readonly open: OpenedItem['open'];
   /** The same function at every drawing. */
   readonly finishAnyway: WorkActions['finishAnyway'];
+  /** The same function at every drawing. */
+  readonly saveAsTemplate: NonNullable<WorkActions['saveAsTemplate']>;
   readonly newItems: NewItems;
 }): WorkActions => {
   const { fields } = held;
@@ -127,6 +130,7 @@ export const useWorkActions = ({
         latest.current.noteRefused?.(...asked);
       },
       finishAnyway,
+      saveAsTemplate,
       dismissNote,
       keepNotes,
       movedBack,
@@ -145,6 +149,7 @@ export const useWorkActions = ({
       open,
       projectId,
       finishAnyway,
+      saveAsTemplate,
       dismissNote,
       keepNotes,
       movedBack,

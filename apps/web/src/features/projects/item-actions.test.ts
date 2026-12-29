@@ -28,11 +28,26 @@ const ALL: Readonly<Record<ItemActionId, () => void>> = {
   'move-to-section': () => undefined,
   'move-up': () => undefined,
   'move-down': () => undefined,
+  'save-as-template': () => undefined,
   delete: () => undefined,
 };
 
-const EVERY: ItemRights = { edit: true, addUnder: true, move: true, step: true, delete: true };
-const NONE: ItemRights = { edit: false, addUnder: false, move: false, step: false, delete: false };
+const EVERY: ItemRights = {
+  edit: true,
+  addUnder: true,
+  move: true,
+  step: true,
+  delete: true,
+  template: true,
+};
+const NONE: ItemRights = {
+  edit: false,
+  addUnder: false,
+  move: false,
+  step: false,
+  delete: false,
+  template: false,
+};
 const FREE_STEP = { up: true, down: true, refusal: null };
 
 const RULES = {
@@ -49,8 +64,15 @@ const ids = (runs: ItemActionRuns, rights: ItemRights, count = 1): ItemActionId[
   itemActions({ count, rights, mine: false, step: FREE_STEP }, runs, t).map((action) => action.id);
 
 describe('the rights an item is offered by', () => {
-  test('a member who may change it may do all of it to an open task they made', () => {
-    expect(projectItemRights(RULES)).toEqual(EVERY);
+  test('a member who may change it may do all of it to an open task they made but keep it as a template', () => {
+    expect(projectItemRights(RULES)).toEqual({ ...EVERY, template: false });
+  });
+
+  test('who may change the containers may keep any item of the project as a template, and none of no project', () => {
+    expect(projectItemRights({ ...RULES, containers: true })).toEqual(EVERY);
+    expect(projectItemRights({ ...RULES, containers: true, inProject: false }).template).toBe(
+      false,
+    );
   });
 
   test('a reader may do nothing', () => {
@@ -64,6 +86,7 @@ describe('the rights an item is offered by', () => {
       move: false,
       step: false,
       delete: false,
+      template: false,
     });
     expect(projectItemRights({ ...RULES, container: true, depth: 1, containers: true })).toEqual({
       ...EVERY,
@@ -79,6 +102,7 @@ describe('the rights an item is offered by', () => {
       addUnder: false,
       move: false,
       step: false,
+      template: false,
     });
   });
 
@@ -103,6 +127,7 @@ describe('the item actions', () => {
       ['change-due', 'item'],
       ['copy-id', 'item'],
       ['copy-link', 'item'],
+      ['save-as-template', 'item'],
       ['add-sub-item', 'place'],
       ['move-to-place', 'place'],
       ['move-to-section', 'place'],
@@ -117,6 +142,7 @@ describe('the item actions', () => {
       'Change due date',
       'Copy ID',
       'Copy link',
+      'Save as a template…',
       'Add sub-item',
       'Move under…',
       'Move to',
@@ -177,6 +203,7 @@ describe('the item actions', () => {
     expect(of('move-to-place')?.label).toBe('Move to stage…');
     expect(actions.filter((action) => action.afterClose).map((action) => action.id)).toEqual([
       'change-due',
+      'save-as-template',
       'add-sub-item',
       'move-to-place',
       'move-to-section',

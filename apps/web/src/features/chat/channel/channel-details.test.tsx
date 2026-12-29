@@ -507,6 +507,47 @@ describe('taking somebody out (D-172)', () => {
     view.unmountAll();
   });
 
+  test('a refused removal does not draw the members again once the read of them is refused too', async () => {
+    let reads = 0;
+    let refuse: (failure: ApiError) => void = () => undefined;
+    const view = await mountChannel({
+      messages: page([]),
+      members: [{ user: ME, role: 'owner' }, { user: ALICE }, { user: BOB }],
+      api: {
+        // Read, then refused, and from then on unanswered: nothing but the put-back could draw anybody again.
+        channelMembers: () => {
+          reads += 1;
+          if (reads === 1) return Promise.resolve(inChannel(ME, ALICE, BOB));
+          return reads === 2
+            ? Promise.reject(new ApiError(403, 'FORBIDDEN', 'no'))
+            : new Promise<ChannelMember[]>(() => undefined);
+        },
+        removeChannelMember: () =>
+          new Promise<void>((_resolve, reject) => {
+            refuse = reject;
+          }),
+      },
+    });
+    const dialog = await openDetails(view);
+    await showTab(dialog, /^Members/);
+    await person().click(
+      within(dialog).getByRole('button', { name: 'Remove Alice from the channel' }),
+    );
+    const question = within(dialog).getByRole('group', { name: 'Remove Alice from the channel' });
+    await person().click(within(question).getByRole('button', { name: 'Remove' }));
+    await act(async () => {
+      await view.world.client.invalidateQueries({ queryKey: keys.channelMembers(IDS.api) });
+    });
+    await act(async () => {
+      refuse(new ApiError(403, 'FORBIDDEN', 'no'));
+      await Promise.resolve();
+    });
+    await settle();
+    expect(view.world.client.getQueryData(keys.channelMembers(IDS.api))).toBeUndefined();
+    expect(within(dialog).queryByText('Bob') === null).toBe(true);
+    view.unmountAll();
+  });
+
   test('a failure it cannot explain is said in words', async () => {
     const view = await mountChannel({
       messages: page([]),

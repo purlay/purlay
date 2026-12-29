@@ -23,5 +23,8 @@ has failed; a screen reader is told once. Screens that already say their data is
 **Left as they were.** The rail's counts show no number over any failure (they are never stale), and what a suspension would take is
 said as unknown until it is read afresh (it is asked before a destructive act).
 
+A change painted ahead of its answer and then refused puts the old value back only where something is still held
+(`putBack`): a read refused meanwhile has taken it away.
+
 **Cost of reversing.** One pull request: the branches ask `isError` again, and the client's default loses the rereading and the
 removal. Nothing is stored and no contract changes.

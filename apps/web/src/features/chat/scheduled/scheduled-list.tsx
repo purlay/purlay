@@ -9,6 +9,7 @@
  * that is still possible. Editing moves the words back into the place's draft and cancels the schedule,
  * in that order, so nothing is lost when either step fails (`useEditScheduled`).
  */
+import { putBack } from '../../../data/held-read';
 import { useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useContext, useMemo, useRef, useState } from 'react';
 import type { Channel, ScheduledMessage, ScheduledMessageList } from '@purlay/types';
@@ -262,7 +263,7 @@ const useScheduledActions = (): {
           if (code === 'SCHEDULED_MESSAGE_SENT') {
             show({ message: t('scheduled.alreadySent') });
           } else {
-            if (before !== undefined) client.setQueryData(listKey, before);
+            putBack(client, listKey, before);
             const reason = reasonKey(code);
             show({
               message:

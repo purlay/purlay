@@ -297,7 +297,8 @@ test('a failed refresh retains role rows while disabling writes and stale revisi
     await view.world.client.invalidateQueries({ queryKey: ['workspace-provisioning'] });
   });
   await waitFor(() => {
-    expect(view.queryByText(ROLE.name)).toBeNull();
+    // A yes or no: a failed look at an element prints all of it, which here takes longer than the case may.
+    expect(view.queryByText(ROLE.name) === null).toBe(true);
   });
 });
 

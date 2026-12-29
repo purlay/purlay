@@ -4,6 +4,7 @@
  * was taken without asking again; a new order is shown before the answer. A write that fails reads the list again: what the
  * bar shows is then the server's.
  */
+import { putBack } from '../../../data/held-read';
 import { useMemo } from 'react';
 import {
   useQuery,
@@ -297,7 +298,7 @@ export const useSavedViewWrites = (projectId: string): SavedViewWrites => {
         try {
           await answered(() => api.reorderSavedViews(workspace.id, projectId, input));
         } catch (failure) {
-          if (before !== undefined) client.setQueryData(key, withoutWaiting(before, waiting));
+          putBack(client, key, before === undefined ? undefined : withoutWaiting(before, waiting));
           throw failure;
         }
       },

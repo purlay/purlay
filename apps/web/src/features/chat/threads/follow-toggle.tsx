@@ -14,6 +14,7 @@
  * disabled, so the header does not move when it arrives; if it could not be read, pressing it reads
  * it again.
  */
+import { putBack } from '../../../data/held-read';
 import { useEffect, useRef } from 'react';
 import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import type { ThreadFollow } from '@purlay/types';
@@ -58,7 +59,7 @@ export const useSetThreadFollow = (rootId: string): ((following: boolean) => voi
         },
         (failure: unknown) => {
           undo?.();
-          if (before !== undefined) client.setQueryData<ThreadFollow>(key, before);
+          putBack(client, key, before);
           show({
             message: `${t(following ? 'thread.follow.failed' : 'thread.follow.unfollowFailed')} ${describe(failure)}`,
             ...(isTransient(failure)

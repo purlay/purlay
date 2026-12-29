@@ -110,7 +110,7 @@ export const WEB_FEATURES_CHANNEL: readonly Mutation[] = [
     id: 'channel-removal-refusal-leaves-the-row-gone',
     why: 'a refused removal leaves the person out of the list while the server kept them in (D-172)',
     file: 'apps/web/src/features/chat/channel/channel-details.tsx',
-    find: '      client.setQueryData(key, before);\n',
+    find: '      putBack(client, key, before);\n',
     replace: '',
     tests: ['apps/web/src/features/chat/channel/channel-details.test.tsx'],
   },

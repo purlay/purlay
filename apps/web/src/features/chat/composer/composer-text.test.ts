@@ -108,15 +108,16 @@ describe('addressing everybody', () => {
 
   test('is linear: four times the pathological input takes about four times as long, not sixteen', () => {
     // A quadratic scan would take sixteen times as long for four times the text. The best of a few runs of each
-    // size, so a busy machine's pause is not read as growth, and a ratio rather than a number of milliseconds,
-    // which depends on the machine. Small enough to finish in seconds on a loaded runner (a line break costs about
-    // three microseconds a character): the shape of the growth is what is judged, not the size.
+    // size, in processor time, so a busy machine's pause is not read as growth, and a ratio rather than a number
+    // of milliseconds, which depends on the machine. Small enough to finish in seconds on a loaded runner (a line
+    // break costs about three microseconds a character): the shape of the growth is what is judged, not the size.
     const best = (text: string): number => {
       let fastest = Number.POSITIVE_INFINITY;
       for (let run = 0; run < 3; run++) {
-        const started = performance.now();
+        const started = process.cpuUsage();
         broadcastMention(text);
-        fastest = Math.min(fastest, performance.now() - started);
+        const { user, system } = process.cpuUsage(started);
+        fastest = Math.min(fastest, (user + system) / 1000);
       }
       return fastest;
     };

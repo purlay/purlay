@@ -1,6 +1,12 @@
 import { describe, expect, test } from 'bun:test';
 import pg from 'pg';
-import { isDeadlock, retryOnDeadlock, type Retry } from './retry';
+import {
+  isDeadlock,
+  isLockTimeout,
+  isStatementCanceled,
+  retryOnDeadlock,
+  type Retry,
+} from './retry';
 
 const databaseError = (code: string, message: string): pg.DatabaseError => {
   const error = new pg.DatabaseError(message, 0, 'error');
@@ -10,6 +16,30 @@ const databaseError = (code: string, message: string): pg.DatabaseError => {
 const deadlock = (): pg.DatabaseError => databaseError('40P01', 'deadlock detected');
 
 const FAST = { attempts: 4, pausesMilliseconds: [1, 2, 3] } as const;
+
+describe('why a statement did not get what it waited for', () => {
+  const lockTimeout = databaseError('55P03', 'canceling statement due to lock timeout');
+  const canceled = databaseError('57014', 'canceling statement due to statement timeout');
+
+  test('a lock not given in time and a statement ended are two answers, told apart by the code and not the words', () => {
+    expect([lockTimeout, canceled, deadlock()].map(isLockTimeout)).toEqual([true, false, false]);
+    expect([lockTimeout, canceled, deadlock()].map(isStatementCanceled)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+  });
+
+  test('what the database did not say is neither, though it carries the words or the code', () => {
+    for (const error of [
+      new Error(canceled.message),
+      Object.assign(new Error('from elsewhere'), { code: '57014' }),
+      Object.assign(new Error('from elsewhere'), { code: '55P03' }),
+      undefined,
+    ])
+      expect([isLockTimeout(error), isStatementCanceled(error)]).toEqual([false, false]);
+  });
+});
 
 describe('retrying a migration that was the victim of a deadlock', () => {
   test('only SQLSTATE 40P01 is a deadlock', () => {

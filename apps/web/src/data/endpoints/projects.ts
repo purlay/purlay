@@ -48,7 +48,7 @@ import {
   type WorkItemQuery,
 } from '@purlay/types';
 import { Type } from '@sinclair/typebox';
-import type { Http } from '../http';
+import type { Http, Made } from '../http';
 import { createItemTemplatesApi, type ItemTemplatesApi } from './projects-item-templates';
 import { createManyItemsApi, type ManyItemsApi } from './projects-many';
 import { createSnapshotApi, type SnapshotApi } from './projects-snapshot';
@@ -263,10 +263,11 @@ export interface ProjectsApi extends TrashApi, ManyItemsApi, SnapshotApi, ItemTe
     projectId: string,
     signal?: AbortSignal,
   ) => Promise<ProjectDetail>;
+  /** `made`: by this request, or by an earlier one under the same id, whose project it answers as it stands (#2830). */
   readonly createProject: (
     workspaceId: string,
     input: CreateProjectRequest,
-  ) => Promise<ProjectDetail>;
+  ) => Promise<Made<ProjectDetail>>;
   readonly updateProject: (
     workspaceId: string,
     projectId: string,
@@ -570,8 +571,7 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
   project: (workspaceId, projectId, signal) =>
     http.request('GET', projectPath(workspaceId, projectId), ProjectDetail, options({}, signal)),
   createProject: (workspaceId, input) =>
-    http.request(
-      'POST',
+    http.requestMade(
       `/api/workspaces/${at(workspaceId)}/projects`,
       ProjectDetail,
       options({ body: input }),

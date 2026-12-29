@@ -310,7 +310,7 @@ test.describe('what is being made in a project', () => {
     await dialog.getByRole('button', { name: 'Create project' }).click();
     await expect(dialog.getByText(/The project was not made/)).toBeVisible();
     await dialog.getByRole('button', { name: /Create project|Try again/ }).click();
-    await expect(page.getByText(`Created ${name}`)).toBeVisible();
+    await expect(page.getByText(`“${name}” had been made already`)).toBeVisible();
     await expect(dialog).toHaveCount(0);
     const { data } = await viewer.api.get<{ data: readonly { name: string }[] }>(projects);
     expect(data.filter((each) => each.name === name)).toHaveLength(1);

@@ -1523,6 +1523,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/new-project-dialog.test.tsx'],
   },
   {
+    id: 'new-project-made-now-said-as-earlier',
+    why: 'a project made just now is said to have been there already where the server wrote its name another way (#2830)',
+    file: 'apps/web/src/features/projects/new-project-make.ts',
+    find: '    if (made) {',
+    replace: '    if (made && project.name === making.draft.name.trim()) {',
+    tests: ['apps/web/src/features/projects/new-project-dialog.test.tsx'],
+  },
+  {
     id: 'new-view-asked-under-another-id',
     why: 'a view whose answer was lost is asked for under a new id and made twice (#2483)',
     file: 'apps/web/src/features/projects/views/use-view-bar.tsx',

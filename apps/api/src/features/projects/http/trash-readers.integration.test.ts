@@ -15,11 +15,22 @@
  * **The numbers are told by the end.** A count, a health or a "blocked by" says nothing of the item it came from, so every answer
  * given while the branch lies in the trash is held to the one given once it is gone for good: nobody reads a difference.
  *
+ * **On a database of its own.** Among the reads is the one that takes the push settings from the environment the first time, which
+ * writes the server's one row of settings. Rolled back only once the walks are over, it kept that row from every other test for
+ * six seconds, and a push test beside it ran out of its five (#2720).
+ *
  * @needs-modules chat, projects
  */
 import { itemReferenceMarkdown } from '@purlay/markdown';
-import { afterAll, describe, expect, test } from 'bun:test';
-import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
+import {
+  cloneIntegrationDatabase,
+  CLONE_HOOK_MS,
+  DROP_HOOK_MS,
+  withRollback,
+  type ClonedDatabase,
+  type Executor,
+} from '@purlay/db';
 import {
   itemKeyOf,
   messageId,
@@ -42,9 +53,15 @@ import {
   type World,
 } from '../../../testing/trash-world';
 
+let cloned: ClonedDatabase;
+
+beforeAll(async () => {
+  cloned = await cloneIntegrationDatabase();
+}, CLONE_HOOK_MS);
+
 afterAll(async () => {
-  await closeIntegrationDatabase();
-});
+  await cloned.drop();
+}, DROP_HOOK_MS);
 
 /** Four walks of some hundred and thirty requests: three to seven seconds, past the default five on a loaded machine. */
 const WALKS_TIMEOUT_MS = 60_000;
@@ -370,7 +387,7 @@ describe('integration: every read leaves out what is in the trash', () => {
             Object.entries(said).filter(([at]) => !told.some((key) => at.startsWith(`${key} `))),
           );
         expect(without(during)).toEqual(without(forGood));
-      });
+      }, cloned.db);
     },
     WALKS_TIMEOUT_MS,
   );
@@ -400,6 +417,6 @@ describe('integration: every read leaves out what is in the trash', () => {
       expect(await reason()).toMatchObject({ ...short, needMinutes: 9_000, unestimated: 0 });
       await restored(world, deletionId);
       expect(await reason()).toMatchObject({ ...short, needMinutes: 9_600, unestimated: 1 });
-    });
+    }, cloned.db);
   });
 });

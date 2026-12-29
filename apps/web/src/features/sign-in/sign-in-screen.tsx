@@ -38,7 +38,7 @@ import { cn } from '../../ui/cn';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { browserNativePorts, nativeAppName, pendingNativeHandoff } from '../native/pending';
 import { browserSchedule } from '../../lib/schedule';
-import { announce, withdraw } from '../../ui/announcer';
+import { announce, announceForNow } from '../../ui/announcer';
 import { Main } from '../../ui/main';
 import { frontDoorTarget, waitingInThisTab } from '../shell/front-door';
 import { GitHubButton } from './github-button';
@@ -229,12 +229,8 @@ export const SignInScreen = (): React.JSX.Element => {
       navigate(href('home'), { replace: true });
       return;
     }
-    const said = t('signIn.handoff');
     handingOff.current = true;
-    announce('polite', said);
-    browserSchedule(() => {
-      withdraw('polite', said);
-    }, HANDOFF_HEARD_MS);
+    browserSchedule(announceForNow('polite', t('signIn.handoff')), HANDOFF_HEARD_MS);
     flushSync(() => {
       setLeaving(true);
     });

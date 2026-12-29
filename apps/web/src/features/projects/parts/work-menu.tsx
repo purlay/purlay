@@ -29,8 +29,14 @@ export const MENU_EDGE_PX = lengthPx['space-2'];
 const MENU_CARD =
   'work-type work-surface min-w-menu rounded-popover card-edge-forced bg-table-surface p-1 text-ink shadow-float-edge data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 
+/**
+ * The page's layer for a menu or a picker, which the toasts go under while it is open: they stand where a row's menu opens
+ * (#2749), and their clocks, unlike under `OVER_TOASTS`, run on.
+ */
+const PAGE_LAYER = 'z-popover covers-toasts';
+
 /** The menu's card, for a picker drawn as the menu is (`person-picker.tsx`), over the page. */
-export const workMenuContentClasses = cn('z-popover', MENU_CARD);
+export const workMenuContentClasses = cn(PAGE_LAYER, MENU_CARD);
 
 /** Whether what is opened here opens where the toasts stand: from the bar for chosen rows, just under them (D-502). */
 export const WhereToastsStand = createContext(false);
@@ -43,7 +49,7 @@ export const WhereToastsStand = createContext(false);
 export const useWorkPopoverLayer = (): string => {
   const whereToastsStand = useContext(WhereToastsStand);
   if (useContext(InWorkDialog)) return 'z-toast';
-  return whereToastsStand ? OVER_TOASTS : 'z-popover';
+  return whereToastsStand ? OVER_TOASTS : PAGE_LAYER;
 };
 
 /** The menu's card in the layer it opens in: the menu's own and every picker drawn as it is. */

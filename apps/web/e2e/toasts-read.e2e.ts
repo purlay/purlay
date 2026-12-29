@@ -75,7 +75,9 @@ test('a fourth toast takes the next oldest, not the one with the focus, whose Un
   const toasts = page.locator('[data-work-toasts] [data-toast]:not(.animate-work-toast-out)');
   const askToDelete = async (title: string): Promise<void> => {
     await itemRow(page, title).click({ button: 'right' });
-    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+    // The row's menu is over the toasts that stand where it opens: a press that waited for one to leave would find fewer of
+    // them standing (#2749).
+    await page.getByRole('menuitem', { name: 'Delete', exact: true }).click({ timeout: 3_000 });
   };
   for (const title of [first, second, third]) {
     await askToDelete(title);
@@ -83,6 +85,8 @@ test('a fourth toast takes the next oldest, not the one with the focus, whose Un
   }
   await expect(toasts).toHaveCount(3);
   await askToDelete(fourth);
+  // Left where the menu was, the pointer would rest on a toast, which then is being read too.
+  await page.mouse.move(0, 0);
 
   const from = page.getByRole('main').getByRole('button').first();
   await from.focus();

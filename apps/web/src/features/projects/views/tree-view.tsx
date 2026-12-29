@@ -38,7 +38,7 @@ import { fieldPeople, knownPeople } from '../projects-api';
 import { useStatusMove } from '../status-moves';
 import { useDeleteItem } from '../use-delete-item';
 import { BulkBar } from './bulk-bar';
-import { focusWithBar, placeAfterDelete, useBulkDelete } from './bulk-delete';
+import { useChosenChanges } from './chosen-changes';
 import type { ChosenSubject } from './chosen-menu';
 import { CloseStageDialog } from './close-stage-dialog';
 import { ListContextMenu } from './list-context-menu';
@@ -177,17 +177,14 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     itemsNow,
     focusBack,
   });
-  const deleteMany = useBulkDelete(work, actions.focusItem);
   const deleteItem = useDeleteItem(work, actions.focusItem);
-  const deleteChosen = (): void => {
+  const chosenChanges = useChosenChanges({
+    work,
+    actions,
+    choice,
     // With none of them drawn any more, the place the menu or the bar kept takes the focus (`useKeptPlace`).
-    const next = rowAfterGone(lines, selected);
-    void deleteMany(selected).then(() => {
-      const placed = !focusWithBar();
-      choice.clear();
-      if (!placed) placeAfterDelete(next?.item.id, actions.focusItem);
-    });
-  };
+    focusAfter: () => rowAfterGone(lines, selected)?.item.id,
+  });
   const acts = useRowActs({
     work,
     actions,
@@ -240,7 +237,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     chosen: selected,
     moveUnder: rowContext.moveUnder,
     onDelete: rowContext.deleteItem,
-    onDeleteChosen: deleteChosen,
+    changes: chosenChanges,
   });
 
   useMeasuredFrame(listBox, phone, listColumns.setFrame);
@@ -336,7 +333,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           target={menu.target}
           work={work}
           ctx={rowContext}
-          onDeleteChosen={deleteChosen}
+          changes={chosenChanges}
         />
       )}
       {choosing && (
@@ -344,15 +341,16 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           work={work}
           actions={actions}
           selected={selected}
+          chosen={chosenChanges}
           sort={view.sort}
           above={foot?.height}
+          beside={view.openId !== null}
           onClear={() => {
             // The bar goes with the choice: the focus goes back to the chosen row it was last on, else to the first row.
             const back = choice.backTo();
             choice.clear();
             if (back !== undefined) actions.focusItem.current?.(back);
           }}
-          onDelete={deleteChosen}
         />
       )}
       {stages.dialog === null ? null : <CloseStageDialog {...stages.dialog} />}

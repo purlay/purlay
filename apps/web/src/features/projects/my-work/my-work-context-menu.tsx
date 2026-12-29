@@ -94,8 +94,8 @@ export const useMineActions = (): ((input: Entries) => readonly ItemAction[]) =>
           actions.markDone(only);
           return;
         }
-        void bulk.markDone(items).then((failed) => {
-          letGo(items.map((item) => item.id).filter((itemId) => !failed.includes(itemId)));
+        void bulk.markDone(items).then(({ ids }) => {
+          letGo(items.map((item) => item.id).filter((itemId) => !ids.includes(itemId)));
         });
       },
       // Copy ID is offered where every item has a key: an item in no project has none.

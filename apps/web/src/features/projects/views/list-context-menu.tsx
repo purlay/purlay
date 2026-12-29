@@ -11,7 +11,7 @@ import {
   type ItemContextMenu,
 } from '../parts/item-context-menu';
 import { ItemMenu } from '../parts/item-menu';
-import { useBulkChange } from './bulk-changes';
+import type { ChosenChanges } from './chosen-changes';
 import { ChosenMenu, type ChosenSubject } from './chosen-menu';
 import type { ProjectWork } from './project-views';
 import type { RowContext } from './row-context';
@@ -21,8 +21,8 @@ interface ListContextMenuProps {
   readonly target: ContextTarget<ChosenSubject>;
   readonly work: ProjectWork;
   readonly ctx: RowContext;
-  /** Asks whether to delete the rows chosen (the List's question). */
-  readonly onDeleteChosen: () => void;
+  /** What is done to the rows chosen, as the List's bar does it. */
+  readonly changes: ChosenChanges;
 }
 
 export const ListContextMenu = ({
@@ -30,12 +30,12 @@ export const ListContextMenu = ({
   target,
   work,
   ctx,
-  onDeleteChosen,
+  changes,
 }: ListContextMenuProps): React.JSX.Element | null => {
   const { t } = useI18n();
   // Held here, not in the menu drawn anew at each opening, so an Undo pressed later reads the project as it is then.
   const assignMe = useAssignMe(work, ctx.actions, ctx.me);
-  const bulk = useBulkChange(work, ctx.actions);
+
   const all = ctx.itemsNow();
   const { itemId, chosen } = target.subject;
   const item = all.find((each) => each.id === itemId);
@@ -58,8 +58,8 @@ export const ListContextMenu = ({
         items={all.filter((each) => wanted.has(each.id))}
         me={ctx.me}
         keyOf={ctx.keyOf}
-        bulk={bulk}
-        onDelete={onDeleteChosen}
+        bulk={changes.change}
+        onDelete={changes.remove}
         onOpenChange={onOpenChange}
         onClosed={onClosed}
       />

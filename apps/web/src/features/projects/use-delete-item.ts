@@ -8,7 +8,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkspace } from '../shell/workspace';
-import { deleteOutcomeOf } from './delete-outcome';
+import { deleteOutcomeOf, type DeleteOutcome } from './delete-outcome';
 import { useLeaveItem } from './item-leaving';
 import { isOnItsWay, itemMoveOf, settleItemMove, startItemMove } from './moves-under-way';
 import { focusAfterClosing } from './panel-focus';
@@ -18,10 +18,11 @@ import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
 import { useReadItemsAgain, useSayDeleteOutcome } from './trash-acts';
 import type { ProjectWork, WorkActions } from './views/project-views';
 
+/** Deletes the item given, resolving with what became of it; null where its delete is on its way already. */
 export const useDeleteItem = (
   work: ProjectWork,
   focusItem: WorkActions['focusItem'],
-): ((item: SnapshotItem) => Promise<void>) => {
+): ((item: SnapshotItem) => Promise<DeleteOutcome['state'] | null>) => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
@@ -33,7 +34,7 @@ export const useDeleteItem = (
   return async (item) => {
     const from = work.project.id;
     // Asked once: the panel, opened again while the delete is on its way, still offers it.
-    if (isOnItsWay(itemMoveOf(client, from, item.id))) return;
+    if (isOnItsWay(itemMoveOf(client, from, item.id))) return null;
     const all = work.allItems ?? work.items;
     const branch = branchOf(all, item.id);
     const taken = all.filter((each) => branch.has(each.id));
@@ -56,7 +57,7 @@ export const useDeleteItem = (
     if (outcome.state === 'refused' || outcome.state === 'unsure') {
       settle();
       sayIt();
-      return;
+      return outcome.state;
     }
     // In one turn, so the screen never draws an address that names an item it no longer holds.
     for (const id of branch) removeFromSnapshot(client, workspace.id, from, id);
@@ -64,5 +65,6 @@ export const useDeleteItem = (
     settle();
     sayIt();
     await readAgain();
+    return outcome.state;
   };
 };

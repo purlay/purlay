@@ -37,7 +37,7 @@ export const useRowActs = ({
   readonly open: ListFolds['open'];
   readonly moveStatus: StatusMove;
   readonly edits: CellEditing;
-  readonly deleteItem: (item: SnapshotItem) => Promise<void>;
+  readonly deleteItem: (item: SnapshotItem) => Promise<unknown>;
 }): RowActs => {
   const copyLink = useCopyItemLink(work.project.id);
   const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));

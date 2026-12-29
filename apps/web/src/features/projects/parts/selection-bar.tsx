@@ -8,19 +8,24 @@
  * - **Said:** the count is said to a screen reader as it changes (a status region), and the toasts stand above the bar while it
  *   is shown (on a phone they come down from the top), so what a change says never covers the next control (r3 M2).
  * - **Whole at every width of a desk** (D-502): the actions its list has no room for go into "⋯" from the end, measured as the
- *   list is resized (`selection-fit.ts`). Clear never leaves, and a focus on a button that leaves goes with it to "⋯".
+ *   list is resized (`selection-fit.ts`). Clear never leaves, and a focus on a button that leaves goes with it to "⋯". On a phone
+ *   "⋯" holds every action the sheet does not draw.
+ * - **Beside the open item panel**, never over it: it stands in the middle of what the panel leaves of its list, and where that is
+ *   nothing, under the panel with it (`beside-panel.ts`).
  * - **Escape** lets the chosen rows go from anywhere on the bar but an open menu or picker, which keeps its own.
  * - **What could not be changed** stays chosen: the bar says how many, and Retry sends the same change for them again.
  */
 import { useCallback, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { lengthPx } from '@purlay/tokens';
 import { useI18n } from '../../../i18n/i18n-provider';
+import type { CountKey } from '../../../i18n/types';
 import { cn } from '../../../ui/cn';
 import { OVER_TOASTS } from '../../../ui/over-toasts';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { barAtFoot } from '../../../ui/window-foot';
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { tokenPixels } from '../views/row-parts';
+import { roomBesidePanel, useRestingMouse } from './beside-panel';
 import { useBoxResize } from './measured-fit';
 import {
   ActionRuler,
@@ -64,6 +69,8 @@ const standInWindow = (bar: HTMLElement | null): (() => void) | undefined => {
 /** What the last change left undone: how many, and the same change again for them. */
 export interface BarFailure {
   readonly count: number;
+  /** What is said of them, by their count. */
+  readonly words: CountKey;
   readonly onRetry: () => void;
 }
 
@@ -75,10 +82,28 @@ const LINE = 'mx-1 h-5 w-hair bg-table-divider max-phone:hidden';
 /** The list the bar floats over, whose frame clips it. A phone's sheet has none: it is placed in the window. */
 const listOf = (bar: HTMLElement): Element | null => bar.offsetParent;
 
-/** Reads the ruler: the fit for the room the list leaves, or `null` where nothing is laid out. */
-const readFit = (bar: HTMLElement, ruler: HTMLElement): SelectionFit | null => {
-  const room = listOf(bar)?.clientWidth ?? 0;
+/** What of the bar is drawn, and where its middle stands from its list's left: `null` for the list's own middle. */
+interface Standing {
+  readonly fit: SelectionFit;
+  readonly middle: number | null;
+}
+
+const WHOLE: Standing = { fit: ALL_SHOWN, middle: null };
+
+const sameStanding = (a: Standing, b: Standing): boolean =>
+  a.middle === b.middle && sameFit(a.fit, b.fit);
+
+/** Reads the ruler: how the bar stands in the room the list leaves, or `null` where nothing is laid out, or nothing left. */
+const readStanding = (bar: HTMLElement, ruler: HTMLElement, beside: boolean): Standing | null => {
+  const list = listOf(bar);
+  const whole = list?.clientWidth ?? 0;
+  if (list === null || whole === 0) return null;
+  const room = beside ? roomBesidePanel(list) : whole;
   if (room === 0) return null;
+  return { fit: readFit(bar, ruler, room), middle: room === whole ? null : room / 2 };
+};
+
+const readFit = (bar: HTMLElement, ruler: HTMLElement, room: number): SelectionFit => {
   const width = (part: string): number =>
     ruler.querySelector(`[data-measure="${part}"]`)?.getBoundingClientRect().width ?? 0;
   const style = getComputedStyle(bar);
@@ -118,29 +143,51 @@ const focusedAction = (bar: HTMLElement, fit: SelectionFit): string | null => {
     : (more?.dataset['picking'] ?? firstFolded);
 };
 
+/** The strip of the list the bar stands in at a desk, as wide as the list: where it may come to be. */
+const stripOf = (bar: HTMLElement): DOMRect => {
+  const { top, height } = bar.getBoundingClientRect();
+  const list = (listOf(bar) ?? bar).getBoundingClientRect();
+  return DOMRect.fromRect({ x: list.left, y: top, width: list.width, height });
+};
+
 /**
- * What of the bar its list has room for, read again as `drawn` (the words on it) changes and as the list is resized. The focus
- * goes with a button that leaves the bar to "⋯", and back from a "⋯" that is no longer needed to the first action it held.
+ * What of the bar its list has room for, and where it stands, read again as `drawn` (the words on it) changes, as the list is
+ * resized and as the item panel opens or closes. The focus goes with a button that leaves the bar to "⋯", and back from a "⋯" that
+ * is no longer needed to the first action it held. `offPhone` are the actions a phone's sheet does not draw, parted by spaces.
  */
-const useSelectionFit = (
+const useStanding = (
   bar: React.RefObject<HTMLDivElement | null>,
   ruler: React.RefObject<HTMLDivElement | null>,
   drawn: string,
-): SelectionFit => {
+  { beside, offPhone }: { readonly beside: boolean; readonly offPhone: string },
+): Standing => {
   const phone = usePhone(useContext(NarrowPortContext));
-  const [fit, setFit] = useState<SelectionFit>(ALL_SHOWN);
-  const taken = useRef<SelectionFit>(ALL_SHOWN);
+  const [standing, setStanding] = useState<Standing>(WHOLE);
+  const taken = useRef<Standing>(WHOLE);
   const focused = useRef<string | null>(null);
-  const refit = useCallback((): void => {
-    if (bar.current === null || ruler.current === null) return;
-    // A phone's sheet has its own two lines, and what it leaves out is left out by its style.
-    const next = phone ? ALL_SHOWN : readFit(bar.current, ruler.current);
+  const read = useCallback((): Standing | null => {
+    if (bar.current === null || ruler.current === null) return null;
+    if (!phone) return readStanding(bar.current, ruler.current, beside);
+    // A phone's sheet has its own two lines: which actions they draw is fixed.
+    const folded = new Set(offPhone === '' ? [] : offPhone.split(' '));
+    return { fit: { ...ALL_SHOWN, folded }, middle: null };
+  }, [bar, ruler, phone, beside, offPhone]);
+  const take = useCallback((): void => {
+    const next = read();
     const was = taken.current;
-    if (next === null || sameFit(was, next)) return;
-    focused.current = focusedAction(bar.current, was);
+    if (bar.current === null || next === null || sameStanding(was, next)) return;
+    focused.current = focusedAction(bar.current, was.fit);
     taken.current = next;
-    setFit(next);
-  }, [bar, ruler, phone]);
+    setStanding(next);
+  }, [bar, read]);
+  const { isIn } = useRestingMouse(take);
+  const refit = useCallback((): void => {
+    const opened = beside && taken.current.middle === null && !phone;
+    // The panel has just opened: the bar does not come under the mouse that opened it.
+    if (opened && bar.current !== null && isIn(stripOf(bar.current))) return;
+    take();
+  }, [bar, beside, phone, isIn, take]);
+  const { fit } = standing;
   useLayoutEffect(() => {
     refit();
   }, [refit, drawn]);
@@ -155,7 +202,7 @@ const useSelectionFit = (
       bar.current?.querySelector<HTMLElement>('[data-bar-more]');
     button?.focus();
   }, [bar, fit]);
-  return fit;
+  return standing;
 };
 
 export const SelectionBar = ({
@@ -164,6 +211,7 @@ export const SelectionBar = ({
   onClear,
   failure,
   above,
+  beside = false,
   waiting = false,
   actions,
 }: {
@@ -174,7 +222,9 @@ export const SelectionBar = ({
   readonly failure?: BarFailure | null;
   /** How far above its place at a desk it stands, in px: over the List's totals, so they stay in sight (spec §4.5). */
   readonly above?: number | undefined;
-  /** While a change of the chosen rows runs: its actions say so and open nothing, keeping the focus. */
+  /** Whether the item panel is open: the bar stands beside it, and never over it. */
+  readonly beside?: boolean;
+  /** While a change of the chosen rows runs: its actions say so and do nothing, keeping the focus. */
   readonly waiting?: boolean;
   /** What can be done to the chosen rows, in the bar's order. */
   readonly actions: readonly BarAction[];
@@ -187,8 +237,7 @@ export const SelectionBar = ({
     setSpoken(counted);
   }, [counted]);
   const failed = failure !== undefined && failure !== null && failure.count > 0 ? failure : null;
-  const failedWords =
-    failed === null ? null : t('projects.bulk.failedLeft', { count: failed.count });
+  const failedWords = failed === null ? null : t(failed.words, { count: failed.count });
   const bar = useRef<HTMLDivElement>(null);
   const ruler = useRef<HTMLDivElement>(null);
   const stand = useCallback((element: HTMLDivElement | null): (() => void) => {
@@ -199,10 +248,17 @@ export const SelectionBar = ({
       leave?.();
     };
   }, []);
-  const fit = useSelectionFit(
+  const { fit, middle } = useStanding(
     bar,
     ruler,
     [counted, failedWords, ...actions.map((action) => action.label)].join('\n'),
+    {
+      beside,
+      offPhone: actions
+        .filter((action) => action.onPhone !== true)
+        .map((action) => action.id)
+        .join(' '),
+    },
   );
   const folded = actions.filter((action) => fit.folded.has(action.id));
   return (
@@ -211,15 +267,20 @@ export const SelectionBar = ({
       role="toolbar"
       aria-label={label}
       data-selection-bar=""
-      style={
-        above === undefined ? undefined : { bottom: `calc(var(--space-6) + ${String(above)}px)` }
-      }
+      style={{
+        ...(above === undefined ? {} : { bottom: `calc(var(--space-6) + ${String(above)}px)` }),
+        ...(middle === null ? {} : { left: middle }),
+      }}
       onKeyDown={(event) => {
         if (event.key !== 'Escape' || event.defaultPrevented) return;
         event.preventDefault();
         onClear();
       }}
-      className="absolute bottom-6 left-1/2 z-popover flex -translate-x-1/2 animate-rise-in items-center gap-1 rounded-popover bg-table-surface py-2 pr-2 pl-4 whitespace-nowrap shadow-float-edge max-phone:fixed max-phone:inset-x-0 max-phone:bottom-0 max-phone:left-0 max-phone:translate-x-0 max-phone:flex-wrap max-phone:gap-2 max-phone:rounded-b-none max-phone:px-4 max-phone:py-2"
+      className={cn(
+        'absolute bottom-6 left-1/2 flex -translate-x-1/2 animate-rise-in items-center gap-1 rounded-popover bg-table-surface py-2 pr-2 pl-4 whitespace-nowrap shadow-float-edge max-phone:fixed max-phone:inset-x-0 max-phone:bottom-0 max-phone:left-0 max-phone:translate-x-0 max-phone:flex-wrap max-phone:gap-2 max-phone:rounded-b-none max-phone:px-4 max-phone:py-2',
+        // Under the open panel, which is an overlay.
+        beside ? 'z-sticky' : 'z-popover',
+      )}
     >
       {/* On a phone, and where the list has no room for both, what could not be changed takes the count's place: what stays
           chosen is exactly that. */}
@@ -239,7 +300,7 @@ export const SelectionBar = ({
           {folded.length === 0 ? null : <BarMore actions={folded} waiting={waiting} />}
         </WhereToastsStand.Provider>
       </div>
-      {failed === null ? null : (
+      {failed === null || !fit.told ? null : (
         <span className={FAILURE}>
           <span className="max-phone:flex-1">{failedWords}</span>
           <WorkButton

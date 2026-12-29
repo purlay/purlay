@@ -25,7 +25,7 @@ import {
   useCopyItemAddresses,
   useProjectItemActions,
 } from './parts/item-menu';
-import { useBulkChange } from './views/bulk-changes';
+import type { ChosenChanges } from './views/chosen-changes';
 import { useChosenActions } from './views/chosen-menu';
 import type { ListDrag } from './views/manual-order';
 import type { ProjectWork, WorkActions } from './views/project-views';
@@ -50,13 +50,13 @@ interface ProjectViewInput {
   readonly moveUnder: (item: SnapshotItem, parent: SnapshotItem | null) => void;
   /** Deletes an item into the trash; absent where the view offers no Delete (the Timeline). */
   readonly onDelete?: (item: SnapshotItem) => void;
-  /** Deletes the items chosen, as the view's bar does. */
-  readonly onDeleteChosen?: () => void;
+  /** What is done to the items chosen, as the view's bar does it; absent where the view chooses none. */
+  readonly changes?: ChosenChanges;
 }
 
 /** One project item's actions under its heading, as its menu offers them, Move to… going on to its choices. */
 const useOneItemGroup = (): ((
-  input: Omit<ProjectViewInput, 'chosen' | 'onDeleteChosen' | 'place'> & {
+  input: Omit<ProjectViewInput, 'chosen' | 'changes' | 'place'> & {
     readonly place: 'row' | 'card' | 'panel';
     readonly onAssignMe: (item: SnapshotItem) => void;
   },
@@ -121,11 +121,10 @@ const useOneItemGroup = (): ((
 export const useProjectViewActions = (input: ProjectViewInput): void => {
   const { t } = useI18n();
   const onAssignMe = useAssignMe(input.work, input.actions, input.me);
-  const bulk = useBulkChange(input.work, input.actions);
   const oneGroup = useOneItemGroup();
   const chosenActions = useChosenActions();
   usePaletteActions((ask) => {
-    const { work, chosen, onDeleteChosen } = input;
+    const { work, chosen, changes } = input;
     const all = input.all();
     const keyOf = (item: SnapshotItem): string => itemKeyOf(work.project.key, item.number);
     const one = { ...input, onAssignMe };
@@ -144,14 +143,21 @@ export const useProjectViewActions = (input: ProjectViewInput): void => {
       groups.push(oneGroup(one, only, subject.weight, false));
       return groups;
     }
-    if (items.length < 2 || onDeleteChosen === undefined) return groups;
+    if (items.length < 2 || changes === undefined) return groups;
     groups.push({
       id: 'chosen',
       heading: headingOf(t, items.map(keyOf)),
       weight: subject.weight,
       found: false,
       itemIds: items.map((item) => item.id),
-      actions: chosenActions({ work, items, me: input.me, keyOf, bulk, onDelete: onDeleteChosen }),
+      actions: chosenActions({
+        work,
+        items,
+        me: input.me,
+        keyOf,
+        bulk: changes.change,
+        onDelete: changes.remove,
+      }),
       steps: {},
     });
     return groups;

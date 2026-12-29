@@ -4,26 +4,18 @@
  * that only the person sees where their items sit, as a row's does; Due date says first that it changes the date for everyone
  * on the items' projects.
  *
- * What could not be changed stays chosen, said on the bar with Retry, which sends the same change for those items again.
+ * One change runs at a time, and what it could not do stays chosen with Retry (`parts/chosen-run.ts`).
  */
-import { useState } from 'react';
 import type { WorkItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { BulkDuePicker } from '../parts/bulk-due-picker';
+import { useChosenRun } from '../parts/chosen-run';
 import type { BarAction } from '../parts/selection-actions';
 import { SelectionBar } from '../parts/selection-bar';
 import { WorkMenuItem, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
 import { SECTION_KEYS } from './model';
 import { SectionMark } from './move-menu';
 import type { MyWorkBulk } from './my-work-bulk';
-
-/** The last change and the items it left undone: Retry sends it again for those of them still chosen, and no other. */
-interface Left {
-  readonly ids: ReadonlySet<string>;
-  readonly change: Change;
-}
-
-type Change = (chosen: readonly WorkItem[]) => Promise<readonly string[]>;
 
 export const MyWorkBar = ({
   items,
@@ -49,29 +41,7 @@ export const MyWorkBar = ({
   readonly onClear: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const [left, setLeft] = useState<Left | null>(null);
-  // While a change runs the bar's actions wait: a second press would send the same items again, as they were read before. They
-  // say so (`aria-disabled`) and keep the focus, which a disabled button would drop to the page.
-  const [busy, setBusy] = useState(false);
-  // What the last change could not do, among the rows chosen now: a row chosen since is not sent the old change again.
-  const undone = left === null ? [] : items.filter((each) => left.ids.has(each.id));
-
-  /**
-   * Runs a change of the chosen items; what it could not do stays chosen, with Retry for that change. Retry reads the items as
-   * the list holds them then (read again after the run), so one refused for a change made meanwhile is sent as it is now.
-   */
-  const run = (change: Change, chosen: readonly WorkItem[] = items): void => {
-    if (busy) return;
-    const sent = chosen.map((each) => each.id);
-    const hadFocus = (document.activeElement?.closest('[data-selection-bar]') ?? null) !== null;
-    setLeft(null);
-    setBusy(true);
-    void change(chosen).then((failed) => {
-      setBusy(false);
-      onSettled(sent, failed, hadFocus);
-      setLeft(failed.length === 0 ? null : { ids: new Set(failed), change });
-    });
-  };
+  const { run, waiting, failure } = useChosenRun({ items, onSettled });
 
   const markDone: BarAction = {
     kind: 'press',
@@ -81,7 +51,7 @@ export const MyWorkBar = ({
     keeps: true,
     onPhone: true,
     onPress: () => {
-      run(bulk.markDone);
+      void run(bulk.markDone);
     },
   };
   const due: BarAction = {
@@ -92,10 +62,9 @@ export const MyWorkBar = ({
     onPhone: true,
     picker: (trigger, from) => (
       <BulkDuePicker
-        waiting={busy}
         note={t('projects.mine.bulk.dueNote')}
         onDue={(day) => {
-          run((chosen) => bulk.setDue(chosen, day));
+          void run((chosen) => bulk.setDue(chosen, day));
         }}
         trigger={trigger}
         from={from}
@@ -119,7 +88,7 @@ export const MyWorkBar = ({
             key={section}
             mark={<SectionMark section={section} className="text-ink-tertiary" />}
             onSelect={() => {
-              run((chosen) => bulk.move(chosen, section));
+              void run((chosen) => bulk.move(chosen, section));
             }}
           >
             {t(`projects.mine.section.${section}`)}
@@ -134,17 +103,8 @@ export const MyWorkBar = ({
       count={items.length}
       label={t('projects.list.bulk')}
       onClear={onClear}
-      failure={
-        left === null || undone.length === 0
-          ? null
-          : {
-              count: undone.length,
-              onRetry: (): void => {
-                run(left.change, undone);
-              },
-            }
-      }
-      waiting={busy}
+      failure={failure}
+      waiting={waiting}
       actions={canEdit ? [markDone, due, move] : [move]}
     />
   );

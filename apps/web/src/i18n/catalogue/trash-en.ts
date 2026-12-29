@@ -79,6 +79,8 @@ export const trashEn = {
   },
   'projects.trash.unsureOf': 'No answer came for {items}, which may have been deleted',
   'projects.trash.restoreUnsureOf': 'No answer came for {items}, which may have been restored',
+  'projects.trash.unsureFailed': 'May have been deleted all the same: {items}',
+  'projects.trash.restoreUnsureFailed': 'May have been restored all the same: {items}',
   'projects.trash.noneKnown': 'The connection was lost',
   'projects.trash.noneMoved': 'Nothing was deleted',
   'projects.trash.notMoved': 'Not deleted: {items}. {reason}',

@@ -17,7 +17,7 @@ import {
   useCopyItemIds,
 } from '../parts/item-menu';
 import { WorkMenuLabel } from '../parts/work-menu';
-import type { useBulkChange } from './bulk-changes';
+import type { ChangeChosen } from './bulk-changes';
 import { assigneeStep } from './bulk-steps';
 import type { ProjectWork } from './project-views';
 
@@ -42,7 +42,7 @@ interface ChosenMenuProps {
   readonly me: string;
   readonly keyOf: (item: SnapshotItem) => string;
   /** The view's paced change, held where it outlives the menu: its Undo reads the project as it is when pressed. */
-  readonly bulk: ReturnType<typeof useBulkChange>;
+  readonly bulk: ChangeChosen;
   /** Asks whether to delete the items chosen (the view's question, as its bar asks it). */
   readonly onDelete: () => void;
   readonly onOpenChange: (open: boolean) => void;

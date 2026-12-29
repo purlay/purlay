@@ -19,6 +19,7 @@ const PROGRESS_SHOWN_MS = 30_000;
 /** What a run says while it lasts, by what it does. */
 const PROGRESS = {
   change: 'projects.bulk.progress',
+  undo: 'projects.bulk.progressUndo',
   delete: 'projects.bulk.progressDelete',
   restore: 'projects.trash.progressRestore',
 } as const;
@@ -81,6 +82,55 @@ export const inOneLine = (lines: readonly (string | null)[]): { readonly detail?
   };
 };
 
+/** What is said of items that may be done all the same, by whether an answer came at all. */
+const UNSURE = {
+  lost: {
+    change: 'projects.bulk.unsure',
+    undo: 'projects.bulk.undoUnsure',
+    delete: 'projects.trash.unsureOf',
+    restore: 'projects.trash.restoreUnsureOf',
+  },
+  failed: {
+    change: 'projects.bulk.unsureFailed',
+    undo: 'projects.bulk.undoUnsureFailed',
+    delete: 'projects.trash.unsureFailed',
+    restore: 'projects.trash.restoreUnsureFailed',
+  },
+} as const;
+
+/** The codes of a server, or of a proxy before it, that answered that it failed: the connection was there. */
+const FAILED_THERE: ReadonlySet<string> = new Set<ApiErrorCode>([
+  'INTERNAL',
+  'DATABASE_UNAVAILABLE',
+  'MALFORMED',
+]);
+
+const hasFailedThere = (failure: unknown): boolean =>
+  isApiError(failure) && FAILED_THERE.has(failure.code);
+
+/** The words for items nobody here knows of, by the failure that left them so. */
+export const unsureWords = (
+  failure: unknown,
+): (typeof UNSURE)['lost'] | (typeof UNSURE)['failed'] =>
+  hasFailedThere(failure) ? UNSURE.failed : UNSURE.lost;
+
+/** What a run says that did nothing, where that is known. */
+const NONE = {
+  change: 'projects.bulk.noneChanged',
+  undo: 'projects.bulk.noneUndone',
+  delete: 'projects.trash.noneMoved',
+  restore: 'projects.trash.noneRestored',
+} as const;
+
+/** What leads the toast of a run not one item is known to be done by. */
+export const noneWords = (
+  doing: keyof typeof NONE,
+  { isUnsure, failure }: { readonly isUnsure: boolean; readonly failure: unknown },
+): PlainKey => {
+  if (!isUnsure) return NONE[doing];
+  return hasFailedThere(failure) ? 'projects.bulk.serverFailed' : 'projects.trash.noneKnown';
+};
+
 /** The items a run did not come to the end of, by key. */
 export interface NotDone {
   /** Those left out, each with why. */
@@ -91,12 +141,14 @@ export interface NotDone {
   readonly unsure: readonly string[];
   /** What stopped the run, in words that say what to do. Asked for again, what was done stays done. */
   readonly stopped: string;
+  /** What stopped it, as it failed; null where nothing did. */
+  readonly stoppedBy: unknown;
 }
 
-/** What is said of those not done, by whether the run changed them or put them back. */
+/** What is said of those refused, by whether the run changed them or put them back. */
 const NOT_DONE = {
-  change: { refused: 'projects.bulk.refused', unsure: 'projects.bulk.unsure' },
-  undo: { refused: 'projects.bulk.notUndone', unsure: 'projects.bulk.undoUnsure' },
+  change: 'projects.bulk.refused',
+  undo: 'projects.bulk.notUndone',
 } as const;
 
 /** The toast's second part: which items were not done and why; nothing where all were. */
@@ -108,11 +160,11 @@ export const useNotDone = (): ((
   const listed = useListed();
   const leftOut = useLeftOut();
   return useCallback(
-    (doing, { refused, left, unsure, stopped }) => {
+    (doing, { refused, left, unsure, stopped, stoppedBy }) => {
       const names = leftOut(refused);
       return inOneLine([
-        names === null ? null : t(NOT_DONE[doing].refused, { items: names }),
-        unsure.length === 0 ? null : t(NOT_DONE[doing].unsure, { items: listed(unsure) }),
+        names === null ? null : t(NOT_DONE[doing], { items: names }),
+        unsure.length === 0 ? null : t(unsureWords(stoppedBy)[doing], { items: listed(unsure) }),
         left.length === 0
           ? unsure.length === 0
             ? null
@@ -201,7 +253,7 @@ export const nextRunTag = (kind: 'bulk' | 'trash'): string => {
 
 /**
  * Runs what sends many items, with the page guarded against being left and how far it is said in the run's own toast. The end
- * takes that toast's place where it is said; `quiet` is for a run whose end is not, whose progress then goes.
+ * takes that toast's place; `wasSaid` tells a run that would end without a word that how far it was is on the screen.
  */
 export const useRunOfMany = (): (<T>(
   run: (onProgress: (done: number) => void) => Promise<T>,
@@ -210,25 +262,22 @@ export const useRunOfMany = (): (<T>(
     readonly tag: string;
     readonly doing: keyof typeof PROGRESS;
   },
-) => Promise<{ readonly end: T; readonly quiet: () => void }>) => {
+) => Promise<{ readonly end: T; readonly wasSaid: boolean }>) => {
   const { t } = useI18n();
-  const { show, dismiss } = useWorkToast();
+  const { show } = useWorkToast();
   return async (run, { total, tag, doing }) => {
-    const shown: number[] = [];
+    const said: number[] = [];
     const end = await whileSending(() =>
       run((done) => {
-        shown[0] = show({
-          message: t(PROGRESS[doing], { done, total }),
-          tag,
-          durationMs: PROGRESS_SHOWN_MS,
-        });
+        said.push(
+          show({
+            message: t(PROGRESS[doing], { done, total }),
+            tag,
+            durationMs: PROGRESS_SHOWN_MS,
+          }),
+        );
       }),
     );
-    return {
-      end,
-      quiet: (): void => {
-        if (shown[0] !== undefined) dismiss(shown[0]);
-      },
-    };
+    return { end, wasSaid: said.length > 0 };
   };
 };

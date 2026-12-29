@@ -15,7 +15,7 @@ import { useBulkChange, type BulkEnd } from './bulk-changes';
 import { moveStep, statusStep } from './bulk-steps';
 import type { CloseStageDialog } from './close-stage-dialog';
 import { inManualOrder } from './manual-order';
-import { leftOutReason, useDescribeRunFailure, useKeyOf, useNotDone } from './many-said';
+import { leftOutReason, noneWords, useDescribeRunFailure, useKeyOf, useNotDone } from './many-said';
 import type { ProjectWork, WorkActions } from './project-views';
 import type { StageActions } from './stage-cell';
 import type { ListFolds } from './use-list-folds';
@@ -104,6 +104,7 @@ const useStageUndo = (
             left: [],
             unsure: [],
             stopped: '',
+            stoppedBy: null,
           }),
         });
       return;
@@ -120,7 +121,7 @@ const useStageUndo = (
       show({
         tag: rest.tag,
         tone: 'error',
-        message: t(isUnsure ? 'projects.trash.noneKnown' : 'projects.bulk.noneUndone'),
+        message: t(noneWords('undo', { isUnsure, failure })),
         ...notDoneWords('undo', {
           refused: isUnsure
             ? []
@@ -128,6 +129,7 @@ const useStageUndo = (
           left: rest.keys,
           unsure: isUnsure ? [key] : [],
           stopped: t('projects.list.restWaits'),
+          stoppedBy: failure,
         }),
         actionLabel: t('common.retry'),
         onAction: () => void undo(set),
@@ -207,7 +209,7 @@ const useStageChanges = ({
   ): Promise<void> => {
     const [items, step, said] = rest;
     const end = await bulk(items, step, said, { saidWithNext: true });
-    if (end.notChanged === 0) setStage(stage, 'done', end);
+    if (end.undone.ids.length === 0) setStage(stage, 'done', end);
   };
   const openUnderStage = (stage: SnapshotItem): SnapshotItem[] =>
     openUnder(work.allItems ?? work.items, stage);

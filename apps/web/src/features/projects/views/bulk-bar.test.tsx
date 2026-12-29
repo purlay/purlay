@@ -256,11 +256,12 @@ describe('the bar', () => {
     await person().click(box(world, 'Raf montajı'));
     await person().click(within(bar(world)).getByRole('button', { name: 'Assignee' }));
     const menu = await world.view.findByRole('menu', { name: 'Assignee' });
-    // Each choice draws the person's face, their initials, before the name.
-    const names = within(menu)
+    const [nobody, ...people] = within(menu)
       .getAllByRole('menuitemradio')
-      .map((choice) => choice.textContent.slice(2));
-    expect(names).toEqual(['Dogancan', 'Ayşe Yılmaz']);
+      .map((choice) => choice.textContent);
+    expect(nobody).toBe('Nobody');
+    // Each person's choice draws their face, their initials, before the name.
+    expect(people.map((words) => words.slice(2))).toEqual(['Dogancan', 'Ayşe Yılmaz']);
     await leave(world);
   });
 

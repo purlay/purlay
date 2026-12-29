@@ -133,6 +133,29 @@ describe('choosing List rows on a phone', () => {
     });
   });
 
+  test('what the sheet has no room for is in its “⋯”: Priority, Due date, Move and Delete', async () => {
+    await onPhone(async () => {
+      const world = await open({ items: ITEMS });
+      await press(world, KIRA, LONG_PRESS_MS);
+      const bar = world.view.getByRole('toolbar', { name: 'Selected items' });
+      const named = within(bar)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+      expect(named).toEqual(['Status', 'Assignee', 'More', 'Clear selection']);
+      await person().click(within(bar).getByRole('button', { name: 'More' }));
+      const menu = await world.view.findByRole('menu', { name: 'More' });
+      expect(
+        within(menu)
+          .getAllByRole('menuitem')
+          .map((entry) => entry.textContent),
+      ).toEqual(['Priority', 'Due date', 'Move', 'Delete']);
+      await person().click(within(menu).getByRole('menuitem', { name: 'Delete' }));
+      await settle();
+      expect(world.deleted).toEqual([id(3)]);
+      await leave(world);
+    });
+  });
+
   test('a hold the browser ends with no click (a lift or a cancel) does not swallow the next tap', async () => {
     await onPhone(async () => {
       const world = await open();

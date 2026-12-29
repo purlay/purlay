@@ -11,13 +11,12 @@ import type { FromMore } from './selection-actions';
 export const BulkDuePicker = ({
   onDue,
   note,
-  waiting = false,
+
   trigger,
   from,
 }: {
   readonly onDue: (day: string | null) => void;
-  /** While a change of the chosen rows runs: it does not open, its button keeping the focus. */
-  readonly waiting?: boolean;
+
   readonly note?: string;
   /** Its button on the bar, or what it opens beside from "⋯". */
   readonly trigger: React.ReactElement;
@@ -30,7 +29,7 @@ export const BulkDuePicker = ({
       label={t('projects.bulk.due')}
       today={today}
       onChange={onDue}
-      waiting={waiting}
+
       {...(note === undefined ? {} : { note })}
       {...(from === undefined ? {} : { returnTo: from.more })}
       {...(from?.asked === undefined ? {} : { asked: from.asked })}

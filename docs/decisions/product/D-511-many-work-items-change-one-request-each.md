@@ -66,7 +66,9 @@ them; another person's edit in the same project 17.7 ms and 12.6; no deadlock.
   as after a change of it alone: finishing over open work is still offered item by item, each by a request of its own with its reason
   (D-378), since a request for many takes no reason. There is no pace of the web's own. A server an update has not
   reached yet has none of the three routes: the person is told to try again, and nothing falls back to one request an item. My work's
-  Mark done and due date go the same way (`sendChanges`).
+  Mark done and due date go the same way (`sendChanges`). What a change or a delete could not do stays chosen, on the List, the
+  Board and in My work, with Retry on the bar; the items it did are let go then, so Retry and the next change go to those left. A
+  server that answered that it failed leaves its items as unknown as a lost answer does, and is said as what it was.
 - **A stage closes after its items, by a request of its own.** Its open items are marked or moved in one request; only when every one
   of them went through is the stage asked to close, so it is never tried over an item that was refused. One toast says the close and
   how many items were marked or moved. Its Undo opens the stage again and gives the items their former status or place back, and says

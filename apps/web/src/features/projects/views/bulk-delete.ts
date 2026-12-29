@@ -9,6 +9,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { SnapshotItem } from '@purlay/types';
 import { codeOf } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
+import type { PlainKey } from '../../../i18n/types';
 import { whilePersonHere } from '../../../lib/page-person';
 import { takesGround } from '../../../ui/focus-home';
 import { useWorkspace } from '../../shell/workspace';
@@ -18,6 +19,7 @@ import { sendMany, type ManyEnd } from '../many-items';
 import { isOnItsWay, itemMoveOf, settleItemMove, startItemMove } from '../moves-under-way';
 import { useProjectsApi } from '../projects-api';
 import { branchOf, deleteRefusalWords, linksOf } from '../project-work';
+import type { Undone } from '../parts/chosen-run';
 import { useWorkToast } from '../parts/work-toast';
 import { useReadItemsAgain } from '../trash-acts';
 import { useDeleteItem } from '../use-delete-item';
@@ -26,6 +28,8 @@ import {
   byReason,
   inOneLine,
   nextRunTag,
+  noneWords,
+  unsureWords,
   useDescribeRunFailure,
   useKeyOf,
   useListed,
@@ -56,6 +60,12 @@ export const placeAfterDelete = (
 
 /** Nobody here knows of it: its request went out twice and no answer came. */
 const isUnsure = (end: ManyEnd<unknown>): boolean => end.kind === 'left' && end.asked;
+
+/** The failure that left those nobody knows of so: one run is stopped by one. */
+const unsureBy = (ends: readonly ManyEnd<unknown>[]): unknown => {
+  const end = ends.find(isUnsure);
+  return end?.kind === 'left' ? end.failure : null;
+};
 
 const isNotFound = (end: ManyEnd<unknown>): boolean =>
   end.kind === 'refused' && codeOf(end.failure) === 'WORK_ITEM_NOT_FOUND';
@@ -136,11 +146,13 @@ const useRestoreMany = (
       ...(back.length === 0 ? { tone: 'error' as const } : { glyph: 'check' as const }),
       message:
         back.length === 0
-          ? t(unsure.length > 0 ? 'projects.trash.noneKnown' : 'projects.trash.noneRestored')
+          ? t(noneWords('restore', { isUnsure: unsure.length > 0, failure: unsureBy(ends) }))
           : t('projects.trash.restoredMany', { count: back.length }),
       ...inOneLine([
         dropped === 0 ? null : t('projects.trash.linksDropped', { count: dropped }),
-        unsure.length === 0 ? null : t('projects.trash.restoreUnsureOf', { items: listed(unsure) }),
+        unsure.length === 0
+          ? null
+          : t(unsureWords(unsureBy(ends)).restore, { items: listed(unsure) }),
         ...[...byReason(left)].map(([reason, keys]) =>
           t('projects.trash.notRestored', { items: listed(keys), reason }),
         ),
@@ -150,11 +162,14 @@ const useRestoreMany = (
   };
 };
 
-/** Deletes the chosen items, resolving once the items are read again. */
+/** Nothing was left undone. */
+const ALL_DONE: Undone = { ids: [], unsure: false };
+
+/** Deletes the chosen items, resolving once the items are read again, with those it could not delete. */
 export const useBulkDelete = (
   work: ProjectWork,
   focusItem: WorkActions['focusItem'],
-): ((chosen: ReadonlySet<string>) => Promise<void>) => {
+): ((chosen: ReadonlySet<string>) => Promise<Undone>) => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
@@ -169,10 +184,10 @@ export const useBulkDelete = (
   const keyOf = useKeyOf(work.project);
   const restoreMany = useRestoreMany(keyOf);
   /** What the toast says first: what was deleted, else what somebody else had, else that nothing was, as far as is known. */
-  const headline = (moved: number, already: number, unsure: number): string => {
+  const headline = (moved: number, already: number, otherwise: PlainKey): string => {
     if (moved > 0) return t('projects.trash.movedMany', { count: moved });
     if (already > 0) return t('projects.trash.alreadyMany', { count: already });
-    return t(unsure > 0 ? 'projects.trash.noneKnown' : 'projects.trash.noneMoved');
+    return t(otherwise);
   };
   return async (chosen) => {
     const from = work.project.id;
@@ -187,10 +202,12 @@ export const useBulkDelete = (
       (item) => !isOnItsWay(itemMoveOf(client, from, item.id)),
     );
     const [only] = items;
-    if (only === undefined) return;
+    if (only === undefined) return ALL_DONE;
     if (items.length === 1) {
-      await deleteOne(only);
-      return;
+      const state = await deleteOne(only);
+      return state === 'refused' || state === 'unsure'
+        ? { ids: [only.id], unsure: state === 'unsure' }
+        : ALL_DONE;
     }
     const tag = nextRunTag('trash');
     const here = whilePersonHere();
@@ -217,12 +234,16 @@ export const useBulkDelete = (
       ...(gone.length + already.length === 0
         ? { tone: 'error' as const }
         : { glyph: 'trash' as const }),
-      message: headline(gone.length, already.length, unsure.length),
+      message: headline(
+        gone.length,
+        already.length,
+        noneWords('delete', { isUnsure: unsure.length > 0, failure: unsureBy(ends) }),
+      ),
       ...inOneLine([
         subItems === 0 ? null : t('projects.trash.movedManyUnder', { count: subItems }),
         unsure.length === 0
           ? null
-          : t('projects.trash.unsureOf', { items: listed(unsure.map(keyOf)) }),
+          : t(unsureWords(unsureBy(ends)).delete, { items: listed(unsure.map(keyOf)) }),
         already.length === 0 || gone.length === 0
           ? null
           : t('projects.trash.alreadyMany', { count: already.length }),
@@ -244,5 +265,9 @@ export const useBulkDelete = (
       await readAgain();
     }
     for (const row of going) settleItemMove(client, from, row.id, null);
+    return {
+      ids: [...left.map(({ item }) => item.id), ...unsure.map((item) => item.id)],
+      unsure: unsure.length > 0,
+    };
   };
 };

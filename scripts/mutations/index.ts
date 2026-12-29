@@ -48,6 +48,7 @@ import { API_MODULES_USERS } from './api-modules-users';
 import { API_MODULES_WORKERS } from './api-modules-workers';
 import { API_MODULES_WORKSPACES } from './api-modules-workspaces';
 import { API_PLATFORM } from './api-platform';
+import { API_PLATFORM_COMPANY_SESSION } from './api-platform-company-session';
 import { API_REALTIME } from './api-realtime';
 import { API_ROOT } from './api-root';
 import { API_TESTING } from './api-testing';
@@ -113,6 +114,7 @@ export const MUTATIONS_BY_AREA: Readonly<Record<AreaName, readonly Mutation[]>> 
   'api-modules-workers': API_MODULES_WORKERS,
   'api-modules-workspaces': API_MODULES_WORKSPACES,
   'api-platform': API_PLATFORM,
+  'api-platform-company-session': API_PLATFORM_COMPANY_SESSION,
   'api-realtime': API_REALTIME,
   'api-testing': API_TESTING,
   'web-core': WEB_CORE,

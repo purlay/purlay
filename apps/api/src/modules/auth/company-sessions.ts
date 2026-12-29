@@ -2,7 +2,7 @@
 import { createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
 import { makeSignature } from 'better-auth/crypto';
 import { sql, sessionTokenDigest, type Executor } from '@purlay/db';
-import { liveCompanySessionProof } from '../../platform/company-session';
+import { capturedCompanySessionProof } from '../../platform/company-session';
 import {
   COMPANY_SESSION_COOKIE,
   SESSION_COOKIE,
@@ -13,6 +13,8 @@ import { systemClock } from '../../platform/clock';
 
 export interface SessionAuthority {
   readonly companyWorkspaceId?: string;
+  /** Of a company's session: the directory it came through, or none. */
+  readonly companyDirectoryId?: string | null;
 }
 
 /** Missing provenance after a purge invalidates the retained origin; it never restores independent authority. */
@@ -23,7 +25,7 @@ export const readSessionAuthority = async (
 ): Promise<SessionAuthority | undefined> => {
   const row = await database
     .selectFrom('sessions')
-    .select('company_workspace_id')
+    .select(['company_workspace_id', 'directory_id'])
     .where('id', '=', sessionId)
     .where('user_id', '=', userId)
     .where('expires_at', '>', systemClock.now())
@@ -38,9 +40,18 @@ export const readSessionAuthority = async (
     .where('user_id', '=', userId)
     .where('company_workspace_id', '=', row.company_workspace_id)
     .where('expires_at', '>', systemClock.now())
-    .where(liveCompanySessionProof(sessionId, sql<string>`sessions.company_workspace_id`, userId))
+    .where(
+      capturedCompanySessionProof(
+        sessionId,
+        sql<string>`sessions.company_workspace_id`,
+        userId,
+        row.directory_id,
+      ),
+    )
     .executeTakeFirst();
-  return current === undefined ? undefined : { companyWorkspaceId: row.company_workspace_id };
+  return current === undefined
+    ? undefined
+    : { companyWorkspaceId: row.company_workspace_id, companyDirectoryId: row.directory_id };
 };
 
 const valueOf = (

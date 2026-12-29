@@ -1,7 +1,7 @@
 /** Live guest authority is checked by the database, independently of delayed expiry cleanup. */
 import { sql, type Executor, type RawBuilder } from '@purlay/db';
 import { currentRequest } from './logging';
-import { liveCompanySessionProof } from './company-session';
+import { capturedCompanySessionProof } from './company-session';
 import { currentWorkspaceContentFence } from './workspace-content-fence';
 import { workspaceAccessRequired } from './workspace-content-access';
 
@@ -30,7 +30,7 @@ export const activeWorkspaceMembership = (
         and company_source.user_id = workspace_members.user_id
         and company_source.company_workspace_id = workspace_members.workspace_id
         and company_source.expires_at > statement_timestamp()
-        and ${liveCompanySessionProof(sessionId, sql<string>`workspace_members.workspace_id`, sql<string>`workspace_members.user_id`)}
+        and ${capturedCompanySessionProof(sessionId, sql<string>`workspace_members.workspace_id`, sql<string>`workspace_members.user_id`, request.companySession.directoryId)}
     )
   )`;
   const content =

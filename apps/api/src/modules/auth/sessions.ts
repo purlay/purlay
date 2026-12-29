@@ -30,7 +30,7 @@ import { currentRequest } from '../../platform/logging';
 import { requireStillAtWork, type MemberAtWork } from '../../platform/tenancy';
 import { atomicallyOn } from '../../platform/transactions';
 import { readCookie, SESSION_COOKIE, COMPANY_SESSION_COOKIE } from '../../platform/cookies';
-import { liveCompanySessionProof } from '../../platform/company-session';
+import { capturedCompanySessionProof } from '../../platform/company-session';
 import { randomToken } from '../../platform/tokens';
 import type { Auth } from './better-auth';
 import { endSessionsOf, holdWorkspace } from './person-locks';
@@ -88,6 +88,8 @@ export interface IssuedSession {
 
 export interface SessionOwner {
   readonly companyWorkspaceId?: string;
+  /** Of a company's session: the directory it came through, or none. */
+  readonly companyDirectoryId?: string | null;
   readonly sessionId: string;
   readonly userId: string;
   /**
@@ -325,7 +327,12 @@ export const requireLiveSession = async (
   const live = await transaction
     .selectFrom('sessions')
     .innerJoin('users', 'users.id', 'sessions.user_id')
-    .select(['sessions.id', 'sessions.user_id', 'sessions.company_workspace_id'])
+    .select([
+      'sessions.id',
+      'sessions.user_id',
+      'sessions.company_workspace_id',
+      'sessions.directory_id',
+    ])
     .where('sessions.id', '=', sessionId)
     .where('sessions.expires_at', '>', clock.now())
     .where(accountMaySignIn())
@@ -339,7 +346,14 @@ export const requireLiveSession = async (
       .selectFrom('sessions')
       .select('id')
       .where('id', '=', sessionId)
-      .where(liveCompanySessionProof(sessionId, live.company_workspace_id, live.user_id))
+      .where(
+        capturedCompanySessionProof(
+          sessionId,
+          live.company_workspace_id,
+          live.user_id,
+          live.directory_id,
+        ),
+      )
       .executeTakeFirst();
     if (proof === undefined)
       throw new AppError({ code: 'UNAUTHENTICATED', message: 'Sign in first.' });

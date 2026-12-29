@@ -1,6 +1,6 @@
 /** Bounded read-only canonical facts for foreground and deferred workspace admission. */
 import { type Database, type Executor, type Selectable } from '@purlay/db';
-import { liveCompanySessionProof } from './company-session';
+import { capturedCompanySessionProof } from './company-session';
 import { snapshotOn } from './transactions';
 import { accountMaySignIn } from './may-sign-in';
 export {
@@ -132,10 +132,11 @@ export const readWorkspaceAccessFacts = async (
               'connection_id',
               'authentication_revision',
               'authenticated_at',
-              liveCompanySessionProof(
+              capturedCompanySessionProof(
                 input.sessionId,
                 session.company_workspace_id,
                 input.userId,
+                session.directory_id,
               ).as('live'),
             ])
             .where('session_id', '=', input.sessionId)

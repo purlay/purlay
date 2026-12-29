@@ -1,6 +1,6 @@
 /** A final SQL fence binds a shared access decision to the exact native, policy and factor facts it observed. */
 import { sql, type Executor, type RawBuilder } from '@purlay/db';
-import { liveCompanySessionProof } from './company-session';
+import { capturedCompanySessionProof } from './company-session';
 import { currentRequest } from './logging';
 import {
   evaluateWorkspaceAccess,
@@ -116,13 +116,10 @@ const captureWorkspaceSessionAccess = (
     ) and ${
       session.company_workspace_id === null
         ? sql<boolean>`true`
-        : liveCompanySessionProof(
+        : capturedCompanySessionProof(
             input.sessionId,
             input.workspaceId,
             input.userId,
-            undefined,
-            undefined,
-            undefined,
             session.directory_id,
           )
     } and ${primary} and ${assuranceFence(read, facts, input.workspaceId)}

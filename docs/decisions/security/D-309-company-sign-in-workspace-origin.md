@@ -63,6 +63,11 @@ Unsent upload removal applies the same source-aware SQL predicate as reading an 
 pump exits the waking request's async context; its work is authorized by each durable claim and device,
 so one company's request cannot cancel an independent device's other-workspace work.
 
+A request asks the proof when its session is resolved and again in the statement of the membership's guard, never less: the
+second is what refuses a person withdrawn between the two. Resolving asks it once, after the library has answered, not in the
+library's hook as well; any other call of the library is still asked in the hook. The proof is read in two closed steps because
+PostgreSQL plans it anew each time, and planning, not reading, is its cost (#2796).
+
 **Cost of reversing.** Close company admission and end company-origin sessions before removing
 these readers. Retain the additive origin column and existing audit evidence; do not reinterpret
 a source-bearing row as independent or rewrite an applied migration. Independent sessions,

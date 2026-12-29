@@ -188,7 +188,7 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'company-origin-lost-after-provider-purge',
     why: 'Cascading provider deletion must invalidate a retained company origin rather than restore global authority.',
     file: 'apps/api/src/modules/auth/company-sessions.ts',
-    find: '    .where(liveCompanySessionProof(sessionId, sql<string>`sessions.company_workspace_id`, userId))',
+    find: '    .where(\n      capturedCompanySessionProof(\n        sessionId,\n        sql<string>`sessions.company_workspace_id`,\n        userId,\n        row.directory_id,\n      ),\n    )',
     replace: '    .where(sql<boolean>`true`)',
     tests: ['apps/api/src/ingress/http/company-session.integration.test.ts'],
   },

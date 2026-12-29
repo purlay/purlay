@@ -254,7 +254,7 @@ export const API_INGRESS_HTTP_AUTH: readonly Mutation[] = [
     id: 'trail-forgets-the-session',
     why: 'an administrative act is on the trail with nothing saying which signed-in session did it',
     file: 'apps/api/src/ingress/http/session.ts',
-    find: '  noteSession(\n    sessionId,\n    companyWorkspaceId === undefined ? undefined : { userId, workspaceId: companyWorkspaceId },\n  );',
+    find: '  noteSession(\n    sessionId,\n    companyWorkspaceId === undefined\n      ? undefined\n      : { userId, workspaceId: companyWorkspaceId, directoryId: companyDirectoryId },\n  );',
     replace: '',
     tests: ['apps/api/src/ingress/http/permissions.integration.test.ts'],
   },

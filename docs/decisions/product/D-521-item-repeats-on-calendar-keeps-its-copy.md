@@ -1,0 +1,51 @@
+# D-521. An item repeats on the calendar, and keeps a copy of what it makes
+
+**Decided (2026-12-29).** A weekly report, a monthly invoice and a backup to check were made again by hand each time (#2278). The
+projects' design left recurring items out of its first release for want of "a scheduler of its own, and the first job beside the daily
+line" (§6.22 of the design, 2026-12-02). That reason is gone: projects runs workers of its own in the API today. This records what a
+repeat is, on which days it falls and how it is kept. Setting one, the worker that makes the items and the screens follow in pull
+requests of their own, each held to this.
+
+The maintainer has not yet said a last word on four points, built as recommended, each kept in one place so that another answer
+is a small change: the next item comes though the last is still open; every full member may set a repeat; it follows the calendar and
+not the day the last one was finished; and the table is made in this release.
+
+**What changed.**
+
+- **A repeat keeps its own copy** of what it makes, in the form an item template has (`ItemTemplateDefinition`, D-516): the item with
+  what is under it, people and settings by id, days as days after the day it is made on. A template or an item it was read from can
+  change or go, and the repeat does not. What its project no longer has is left out when it is made, by D-516's rules, and said
+  where the repeat is read.
+- **It may stand under an item** of the project (`parent_id`), which a template cannot. The parent is named with no key: one that is
+  done, in the trash, moved or gone never ends the repeat, whose item is then made at the top of the project.
+- **How often is one of three shapes** (`ItemRepeatRule`): every so many days; every so many weeks on chosen days of the week; every so
+  many months on a day of the month. More shapes can be added without changing what is stored, so a client that is answered a
+  `unit` it does not know says only that the item repeats.
+- **A day is the workspace's** (D-375). Only calendar days are compared, never hours, so a change of the clocks moves nothing.
+- **Every day is counted from the first**, never from the last one made. The 31st is the last day of a shorter month and the 31st
+  again after it; 29 February is the 28th in other years. `dayOnOrAfter` and `dayOnOrBefore` answer for the server and for the
+  screens alike.
+- **A day is made once.** `project_item_repeat_runs` has the repeat and the day as its primary key, written in the transaction that
+  makes the items, so two processes at once cannot make a second one. The day stays when its item is deleted for good.
+- **After a standstill the newest day missed is made and the others are not**, whatever stopped it: five daily check lists at once help
+  nobody, and none at all would lose a month's invoice to one bad night. What fell while a person had it paused is not made.
+- **It is the project's work, not its setter's.** It goes on when they leave or are erased; the rows go on naming the anonymised
+  account (D-256). It is in the workspace's export, with the days it was made on, and in no person's.
+- **It goes** with its project, with the workspace's purge, or when somebody who may deletes it. The items it made stay.
+
+**Rejected.**
+
+- **Naming a template.** Deleting or changing one would silently change work that comes back, and a member's repeat would hang on what
+  only the lead may manage.
+- **Copying the last item each time.** What somebody typed into last week's report would come back for ever, and deleting that item
+  would end the repeat.
+- **Counting from the day the last one was finished.** It suits one person's chores; a team's reports, invoices and reviews follow
+  the calendar, and one that is forgotten would stop all after it. It can be one more shape of the rule.
+- **A next day worked out from the last one made.** 31 January, 28 February, then 28 March: the rhythm would lose its day at the first
+  short month.
+- **Pausing a repeat that could not be made.** One full column on a Monday at midnight would end a team's weekly report until somebody
+  notices. The refusal is kept (`refused_at`, `refusal`) and it is tried again.
+- **A mark on the item instead of a row for each day.** An item deleted for good would take the mark with it, and the day would be made
+  again.
+
+**Cost of reversing.** Both tables are dropped, and every repeat with them; the items they made stay as they are.

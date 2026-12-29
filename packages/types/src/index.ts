@@ -51,6 +51,7 @@ export * from './projects-field-calcs';
 export * from './projects-github';
 export * from './projects-health';
 export * from './characters';
+export * from './projects-item-repeats';
 export * from './projects-item-templates';
 export * from './projects-keys';
 export * from './projects-many';

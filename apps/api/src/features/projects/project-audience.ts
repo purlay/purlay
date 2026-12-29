@@ -9,7 +9,7 @@ import type { ProjectsTx } from './schema';
  * A member whose account is not erased, or a guest whose access is live and names projects (`membershipReachesModule`). The
  * workspace's grant of the module is the caller's request having reached it.
  *
- * Nobody where the workspace has a sign-in policy or a company sign-in (`membershipAsksNoSignIn`): a frame there is asked
+ * Nobody where the workspace has or had a sign-in policy, or has a company sign-in (`membershipAsksNoSignIn`): a frame there is asked
  * about session by session, which many open screens cannot yet be given in time, and a screen reads as it did without one.
  */
 export const projectAudience = async (

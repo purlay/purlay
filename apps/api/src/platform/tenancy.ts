@@ -227,8 +227,8 @@ export const membershipReachesModule = (module: string): RawBuilder<boolean> => 
 )`;
 
 /**
- * A membership of a workspace that asks nothing of how its people sign in: no access policy has been set and no company
- * sign-in is in force. Elsewhere a live frame is asked about session by session.
+ * A membership of a workspace that asks nothing of how its people sign in: no access policy was ever set (one switched off
+ * keeps its epoch, and is still asked about session by session) and no company sign-in is in force. Elsewhere a live frame is asked about session by session.
  */
 export const membershipAsksNoSignIn = (): RawBuilder<boolean> => sql<boolean>`(
   exists (

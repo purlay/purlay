@@ -100,7 +100,7 @@ export const holdsValidator = (ifNoneMatch: string | null, validator: string): b
     .map((tag) => tag.trim().replace(/^W\//, ''))
     .some((tag) => tag === '*' || tag === `"${validator}"`) ?? false;
 
-/** The one gate of what the snapshot reads, its fields' definitions among it: the project of this workspace, or `404`. */
+/** The snapshot's gate: the project is of this workspace, archived or not, or `404`. */
 const requireProjectHere = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,

@@ -15,13 +15,15 @@
  *   nothing is put in it or reopened in it. Passing a gate, either way, is for the project's lead or whoever holds
  *   `projects.close-any-stage`; with no lead, only the latter (design §6.7).
  * - **The assignee is a current member** of the workspace, or a guest whose live access lets them into projects, checked
- *   under the membership row's share lock so a member removed at that moment is not assigned. One who leaves later is
+ *   under the membership row's share lock (`assignable.ts`) so a member removed at that moment is not assigned. One who leaves later is
  *   taken off the open items when the core's fact of it is delivered (`facts.ts`, D-355).
  * - **An assignee is told** in the core's inbox, in the same transaction as the assignment (D-286): the notice is committed with
  *   the assignment or not at all, and the caller announces what was written once it has committed.
  * - **Only its creator, or an owner or admin, deletes it**, which puts it and the items under it in the trash (`trash.ts`, D-508).
  *
- * What a write did to its projects is recorded by `item-changes.ts`. Where an item goes is `place.ts`, the gates it passes `gate.ts`, the lists that read it `list.ts`, and its row `item-row.ts`.
+ * What a write did to its projects is recorded by `item-changes.ts`. Where an item goes and whether there is room for it is
+ * `place.ts`, who may be given it `assignable.ts`, what it says of itself `item-trail.ts`, the gates it passes `gate.ts`, the
+ * lists that read it `list.ts`, and its row `item-row.ts`.
  */
 import {
   commentReferences,
@@ -31,7 +33,6 @@ import {
 } from './references';
 import {
   PROJECTS_ITEM_STATUS_CHANGED,
-  WORK_ITEMS_PER_WORKSPACE_MAX,
   messageId as newId,
   type CreateWorkItemRequest,
   type ItemFieldValues,
@@ -43,15 +44,11 @@ import {
 import { recordAudit } from '../../modules/audit/audit';
 import type { Clock } from '../../platform/clock';
 import type { FactPublisher } from '../../platform/ports/fact-publisher';
-import type {
-  ModuleNotice,
-  NotificationSink,
-  WrittenNotice,
-} from '../../platform/ports/notification-sink';
+import type { NotificationSink, WrittenNotice } from '../../platform/ports/notification-sink';
 import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
-import { limitFor, passes } from '../../platform/quotas';
-import { membershipReachesModule, type WorkspaceContext } from '../../platform/tenancy';
+import type { WorkspaceContext } from '../../platform/tenancy';
+import { requireAssignable, requirePeople } from './assignable';
 import { dayOf } from './dates';
 import { PROJECTS_CLOSE_ANY_STAGE, passContainerGate } from './gate';
 import {
@@ -88,16 +85,18 @@ import {
 } from './item-fields';
 import { holdProjects, lockItems, lockWorkspace } from './lock-order';
 import { liveItems } from './live-items';
-import { moveBranchBelow, nextItemNumber, placeAfter, placeOfNew } from './place';
+import { moveBranchBelow, nextItemNumber, placeAfter, placeOfNew, requireRoom } from './place';
 import { rankFor, rankLast, requireStill, targetSet, whereaboutsOf, type SiblingSet } from './rank';
 import { followAutomatically, followersToTell } from './followers';
 import type { ProjectWatch } from './events';
 import { recordItemChange, watchesOf } from './item-changes';
 import {
   assignedEntry,
+  assignedNotice,
   audit,
   movedEntry,
   priorityEntry,
+  stateNotice,
   statusChanged,
   statusEntry,
   statusFact,
@@ -123,31 +122,6 @@ export interface WorkItemChange extends WorkItemWrite {
   readonly fieldValues: ItemFieldValues;
 }
 
-/** The kind of notice an assignment writes: a `type` of the manifest's `notifications` (`PROJECTS_NOTIFICATION_KINDS`). */
-const ASSIGNED = 'work_item_assigned';
-
-/** The notice of an assignment. */
-export const assignedNotice = (
-  item: Pick<ItemRow, 'id' | 'title'>,
-  recipientId: string,
-): ModuleNotice => ({
-  kind: ASSIGNED,
-  recipientId,
-  subject: { type: 'work_item', id: item.id },
-  params: { title: item.title },
-});
-
-/** The notice of an item finished or reopened: a client says which of the two it was, not both. */
-export const stateNotice = (
-  item: Pick<ItemRow, 'id' | 'title' | 'state'>,
-  recipientId: string,
-): ModuleNotice => ({
-  kind: 'work_item_status_changed',
-  recipientId,
-  subject: { type: 'work_item', id: item.id },
-  params: { title: item.title, state: item.state },
-});
-
 /** Tells the new assignee, in the caller's transaction; nobody when there is none, and nobody twice for one write. */
 const tellAssignee = async (
   transaction: ProjectsTx,
@@ -162,135 +136,6 @@ const tellAssignee = async (
 
 /** A title's edges are trimmed; the contract has already refused one with nothing visible in it (the `name` format). */
 const titleOf = (title: string): string => title.trim();
-
-/** This module's id, as a guest's access names the modules it lets them into. */
-const PROJECTS_MODULE = 'projects';
-
-/**
- * Whether the person may be given an item of the workspace now: a member whose account is not erased, or a guest whose access is
- * live and lets them into projects — whoever the guard would let open it (`membershipReachesModule`), so nobody is told of an item they
- * cannot see (D-300).
- */
-export const isAssignable = async (
-  transaction: ProjectsTx,
-  workspaceId: string,
-  userId: string,
-): Promise<boolean> => (await assignableAmong(transaction, workspaceId, [userId])).has(userId);
-
-/**
- * Those of these people who may be given an item (`isAssignable`), in the same two statements however many they are. Serialize the
- * check with assignments and departure cleanup for the same person and workspace: each one's lock is taken in the order of their
- * ids, which PostgreSQL sorts before it evaluates a volatile function. The membership rows' share lock also prevents a removal
- * from racing an assignment.
- */
-export const assignableAmong = async (
-  transaction: ProjectsTx,
-  workspaceId: string,
-  userIds: readonly string[],
-): Promise<ReadonlySet<string>> => {
-  if (userIds.length === 0) return new Set();
-  await transaction
-    .selectFrom('users')
-    .select((builder) =>
-      builder
-        .fn('pg_advisory_xact_lock', [
-          builder.fn('hashtextextended', [
-            builder.fn('concat', [
-              builder.cast(builder.val(`projects:assignee:${workspaceId}:`), 'text'),
-              builder.ref('users.id'),
-            ]),
-            builder.lit(0),
-          ]),
-        ])
-        .as('lock'),
-    )
-    .where('users.id', 'in', userIds)
-    .orderBy('users.id')
-    .execute();
-  const members = await transaction
-    .selectFrom('workspace_members')
-    .innerJoin('users', 'users.id', 'workspace_members.user_id')
-    .select('workspace_members.user_id')
-    .where('workspace_members.workspace_id', '=', workspaceId)
-    .where('workspace_members.user_id', 'in', userIds)
-    .where('users.deleted_at', 'is', null)
-    .where(membershipReachesModule(PROJECTS_MODULE))
-    .orderBy('workspace_members.user_id')
-    .forKeyShare()
-    .execute();
-  return new Set(members.map((member) => member.user_id));
-};
-
-const requireAssignable = async (
-  transaction: ProjectsTx,
-  context: WorkspaceContext,
-  assigneeId: string,
-): Promise<void> => {
-  if (!(await isAssignable(transaction, context.workspaceId, assigneeId)))
-    throw invalid('assigneeId', 'Choose a current member of this workspace.');
-};
-
-/**
- * A change's assignee and the people its person fields name (D-457), each checked once at level 1 (`lock-order.ts`), in the
- * order of their ids, so two changes naming the same two people take their locks in one order. A refusal names the assignee
- * where it is one, else `fieldValues`. Answers the people checked.
- */
-const requirePeople = async (
-  transaction: ProjectsTx,
-  context: WorkspaceContext,
-  assigneeId: string | null | undefined,
-  named: readonly string[],
-): Promise<ReadonlySet<string>> => {
-  // An assignee cleared (`null`) is nobody to check.
-  const assignee = assigneeId !== undefined && assigneeId !== null ? [assigneeId] : [];
-  const people = [...new Set([...assignee, ...named])].toSorted();
-  for (const person of people)
-    if (!(await isAssignable(transaction, context.workspaceId, person)))
-      throw invalid(
-        person === assigneeId ? 'assigneeId' : 'fieldValues',
-        'Choose a current member of this workspace.',
-      );
-  return new Set(named);
-};
-
-/**
- * Whether the workspace may hold `adding` more items, counted under its row, which the caller has locked (`lockWorkspace`), so
- * that two makes at the cap cannot both be the last: one for a make, a template's ready-made items for a project made from one.
- */
-export const requireRoom = async (
-  transaction: ProjectsTx,
-  context: WorkspaceContext,
-  adding = 1,
-): Promise<void> => {
-  const { held, limit } = await workspaceItems(transaction, context);
-  if (passes(limit, held, adding)) throw workspaceFull(limit);
-};
-
-/** How many items in use the workspace holds, and how many it may. */
-export const workspaceItems = async (
-  transaction: ProjectsTx,
-  context: WorkspaceContext,
-): Promise<{ readonly held: number; readonly limit: number | null }> => {
-  const held = await transaction
-    .selectFrom(liveItems())
-    .select((builder) => builder.fn.countAll<string>().as('count'))
-    .where('workspace_id', '=', context.workspaceId)
-    .executeTakeFirstOrThrow();
-  // The workspace's own limit when the operator set one (`quota:set`), else the same for every workspace.
-  const limit = await limitFor(
-    transaction,
-    context.workspaceId,
-    'projects:items',
-    WORK_ITEMS_PER_WORKSPACE_MAX,
-  );
-  return { held: Number(held.count), limit };
-};
-
-export const workspaceFull = (limit: number | null): AppError =>
-  new AppError({
-    code: 'WORK_ITEMS_LIMIT',
-    message: `A workspace holds at most ${String(limit)} work items; delete some first.`,
-  });
 
 /** One item of a make: what it is sent, and the id it is made under. */
 export interface ItemToMake {

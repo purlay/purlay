@@ -70,9 +70,9 @@ import { atomicallyOn } from '../../platform/transactions';
 import { cutAt, ideaSections, wordsOf } from './ideas/idea-convert';
 import { ideaWorkOf, reachesGitHub, type IdeaWork } from './ideas/idea-work';
 import { invalid, itemNotFound, requireItemId } from './item-row';
+import { languageOf } from './language';
 import { liveItems } from './live-items';
 import { yieldGitHubWork } from './trash-links';
-import { languageOf } from './projects';
 import type { ProjectsDb, ProjectsTx } from './schema';
 
 /** The App's connection is the core's (D-461); what Projects writes of an issue is in its own tables, through `ProjectsDb`. */

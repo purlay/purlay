@@ -25,7 +25,6 @@ import {
   type ProjectDetail,
   type ProjectPage,
   type ProjectQuery,
-  type PushLocale,
   type PutProjectStatusesRequest,
   type PutProjectTypesRequest,
   type UpdateProjectRequest,
@@ -61,7 +60,9 @@ import { projectArchived } from './write-rule';
 import { requireWorkspaceLinksRoom } from './links';
 import { rowsFromTemplate, wordsIn } from './template-copy';
 import { PROJECTS_DELETE_ANY } from './trash';
-import { isAssignable, requireRoom as requireItemsRoom } from './work-items';
+import { isAssignable } from './assignable';
+import { languageOf } from './language';
+import { requireRoom as requireItemsRoom } from './place';
 import { PROJECTS_CLOSE_ANY_STAGE } from './gate';
 
 const projectNotFound = (): AppError =>
@@ -293,16 +294,6 @@ const keysHeld = async (
 };
 
 const KEY_TAKEN = 'Another project of this workspace has this key: choose another.';
-
-/** The language the person reads Purlay in: a shipped template's names are copied in it, and the overview sorts names by it. */
-export const languageOf = async (executor: ProjectsDb, userId: string): Promise<PushLocale> => {
-  const person = await executor
-    .selectFrom('users')
-    .select('locale')
-    .where('id', '=', userId)
-    .executeTakeFirst();
-  return person?.locale === 'tr' ? 'tr' : 'en';
-};
 
 /**
  * A project made from a template, with the template's copy (`rowsFromTemplate`) in the same transaction. The templates are the

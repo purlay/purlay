@@ -18,15 +18,16 @@ import { putValuesOn, takeValuesOff } from '../item-fields';
 import { putLabelsOn, takeLabelsOff } from '../item-labels';
 import {
   assignedEntry,
+  assignedNotice,
   movedEntry,
   priorityEntry,
+  stateNotice,
   statusChanged,
   statusEntry,
   statusFact,
 } from '../item-trail';
 import { dropOthersPlacements } from '../my-work';
 import type { ProjectsTx } from '../schema';
-import { assignedNotice, stateNotice } from '../work-items';
 import type { Accepted, Plan } from './judge';
 import { gathered } from './notices';
 import type { HeldItem, PlacedItem } from './world';

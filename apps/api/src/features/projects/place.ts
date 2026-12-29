@@ -1,9 +1,11 @@
 /**
  * Where an item goes (D-364 design §6.1, D-366 design §6.11): a project and its type, status and parent there, or none of them;
- * its depth under its parent; what a move between projects maps it to (`move.ts`); and the project's room for one more.
+ * its depth under its parent; what a move between projects maps it to (`move.ts`); and the room of the project and of the
+ * workspace for more.
  */
 import {
   WORK_ITEMS_PER_PROJECT_MAX,
+  WORK_ITEMS_PER_WORKSPACE_MAX,
   WORK_ITEM_DEPTH_MAX,
   type CreateWorkItemRequest,
   type UpdateWorkItemRequest,
@@ -11,6 +13,7 @@ import {
 } from '@purlay/types';
 import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
+import { limitFor, passes } from '../../platform/quotas';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import {
   MAKE_CONTAINER_REFUSAL,
@@ -48,6 +51,45 @@ export const projectFull = (): AppError =>
   new AppError({
     code: 'PROJECT_ITEMS_LIMIT',
     message: `A project holds at most ${String(WORK_ITEMS_PER_PROJECT_MAX)} items; move or delete some first.`,
+  });
+
+/**
+ * Whether the workspace may hold `adding` more items, counted under its row, which the caller has locked (`lockWorkspace`), so
+ * that two makes at the cap cannot both be the last: one for a make, a template's ready-made items for a project made from one.
+ */
+export const requireRoom = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  adding = 1,
+): Promise<void> => {
+  const { held, limit } = await workspaceItems(transaction, context);
+  if (passes(limit, held, adding)) throw workspaceFull(limit);
+};
+
+/** How many items in use the workspace holds, and how many it may. */
+export const workspaceItems = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+): Promise<{ readonly held: number; readonly limit: number | null }> => {
+  const held = await transaction
+    .selectFrom(liveItems())
+    .select((builder) => builder.fn.countAll<string>().as('count'))
+    .where('workspace_id', '=', context.workspaceId)
+    .executeTakeFirstOrThrow();
+  // The workspace's own limit when the operator set one (`quota:set`), else the same for every workspace.
+  const limit = await limitFor(
+    transaction,
+    context.workspaceId,
+    'projects:items',
+    WORK_ITEMS_PER_WORKSPACE_MAX,
+  );
+  return { held: Number(held.count), limit };
+};
+
+export const workspaceFull = (limit: number | null): AppError =>
+  new AppError({
+    code: 'WORK_ITEMS_LIMIT',
+    message: `A workspace holds at most ${String(limit)} work items; delete some first.`,
   });
 
 /** A project's types and statuses, each in its order, as an item is placed by them, and whether it is archived. */

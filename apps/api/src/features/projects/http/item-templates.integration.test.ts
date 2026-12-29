@@ -711,6 +711,54 @@ describe('integration: item templates, a definition', () => {
     });
   });
 
+  test('a choice is kept while it is one of its own field’s options, and left out once it is deleted', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const [red, narrow, wide] = [anId(), anId(), anId()];
+      const colour = await aPart(world, 'fields', {
+        name: 'Renk',
+        kind: 'select',
+        options: [{ id: red, name: 'Kırmızı' }],
+      });
+      const widths = await aPart(world, 'fields', {
+        name: 'En',
+        kind: 'multi_select',
+        options: [
+          { id: narrow, name: 'Dar' },
+          { id: wide, name: 'Geniş' },
+        ],
+      });
+      const chosen = aNode(world, { fieldValues: { [colour]: red, [widths]: [narrow, wide] } });
+      const template = await madeOf(world, 'Etiket', holding([chosen]));
+      expect(template).toMatchObject({ left: [], definition: { items: [chosen] } });
+
+      // An option of another field is no choice of this one.
+      const crossed = await madeOf(
+        world,
+        'Karışık',
+        holding([aNode(world, { fieldValues: { [colour]: wide, [widths]: [red, narrow] } })]),
+      );
+      expect(crossed.left).toEqual([{ kind: 'option', count: 2 }]);
+      expect(crossed.definition.items).toEqual([
+        aNode(world, { fieldValues: { [widths]: [narrow] } }),
+      ]);
+
+      for (const [field, option] of [
+        [colour, red],
+        [widths, narrow],
+      ] as const) {
+        const path = `projects/${world.project.id}/fields/${field}/options/${option}`;
+        const gone = await world.call('DELETE', inWorkspace(world, path), world.lea);
+        expect(gone.status).toBeLessThan(300);
+      }
+      const answer = await read(world, template.id);
+      expect(answer.left).toEqual([{ kind: 'option', count: 2 }]);
+      expect(answer.definition.items).toEqual([
+        aNode(world, { fieldValues: { [widths]: [wide] } }),
+      ]);
+    });
+  });
+
   test('one the contract refuses is refused, and the template stays as it was', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

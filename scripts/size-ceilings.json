@@ -221,9 +221,8 @@
       "lines": [625]
     },
     "apps/api/src/features/projects/work-items.ts": {
-      "lines": [550],
       "functions": [250],
-      "complexity": [72, 25, 21]
+      "complexity": [72, 21]
     },
     "apps/api/src/ingress/http/app.ts": {
       "functions": [300]

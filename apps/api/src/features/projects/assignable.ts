@@ -84,12 +84,12 @@ export const assignableNow = async (
 ): Promise<ReadonlySet<string>> =>
   userIds.length === 0 ? new Set() : await whoMayBeGiven(executor, workspaceId, userIds, false);
 
-export const requireAssignable = async (
-  transaction: ProjectsTx,
-  context: WorkspaceContext,
-  assigneeId: string,
-): Promise<void> => {
-  if (!(await isAssignable(transaction, context.workspaceId, assigneeId)))
+/** Refuses an assignee who is not among those who may be given an item (`assignableAmong`); nobody is anyone's to give. */
+export const requireAssigneeAmong = (
+  people: ReadonlySet<string>,
+  assigneeId: string | null,
+): void => {
+  if (assigneeId !== null && !people.has(assigneeId))
     throw invalid('assigneeId', 'Choose a current member of this workspace.');
 };
 

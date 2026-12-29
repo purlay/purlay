@@ -39,6 +39,14 @@
  * the project for share before them. What must reach a person's or a project's every item takes those in the trash in the same
  * pass (`everyItem`), so it and a purge take turns and never wait in a circle.
  *
+ * A make of items (`make-items.ts`), one or several, holds what makes of them one after another would, a level at a time, each level
+ * in one statement, and judges none before the last of them: the workspace's row (level 0); the people they name, by id (level 1);
+ * the items their descriptions refer to, for key share and never waited for, as above; their project for no key update, which it
+ * numbers them under, with its types and statuses for key share (level 2); the items there that they go under, for key share,
+ * deepest first and by id (level 3; one that goes under another of the same make asks for nothing: that row is the make's own);
+ * the labels, the fields and their options, for key share, each by id (level 4); the statuses with a hard limit, by id, last before
+ * the rows; then the rows, and the project's log (level 5).
+ *
  * A request of many items (`many/`, D-511) holds what the items' own writes would, a level at a time, each level in one statement,
  * and judges nothing before the last of them. A change of many: the workspace's row, locked if an item gets
  * another parent (level 0); the people it names (level 1); every project of the items and of the say, in one strength, the strongest a change of it asks; the items named,
@@ -110,7 +118,7 @@
  * write: their votes, follows, seen marks and lines, and the core's inbox. Sonra's return (`return:later`) holds the ideas it
  * returns for update, skipping any a change holds. An edit and a delete hold their idea for update and take nothing else. A
  * convert (`idea-convert.ts`) takes the workspace's row, then its idea for update, then makes its work as a make of items does
- * (`createWorkItems`: the project, the parent, the status's row, the project's log last), and only then writes its links and
+ * (`createWorkItems`), and only then writes its links and
  * its line, rows of the idea it already holds. A shipping (`idea-shipped.ts`, projects' own status fact) holds the ideas the
  * finished item reaches for update in the order of their ids, after the change that finished it has committed, and takes no
  * item. An item's GitHub issue (`work-item-github.ts`, D-454) is claimed, and an issue or pull request linked, under the idea

@@ -119,10 +119,57 @@ export const rankLast = async (
     .orderBy('id', 'desc')
     .limit(1)
     .executeTakeFirst();
-  const key = rankAfter(last?.rank ?? null);
+  return nextRank(siblings, last?.rank ?? null);
+};
+
+/** The key after a set's last. */
+export const nextRank = (siblings: SiblingSet, last: string | null): string => {
+  const key = rankAfter(last);
   // Past the bound only after a set's last key has grown for some thousands of makes: renumbered first, as a reorder is.
   if (!rankFits(key)) throw new RankRoomNeeded(siblings);
   return key;
+};
+
+/**
+ * The last key under each of these parents, `null` for the top of the project; a parent with nothing under it is not answered. One
+ * statement for the top and one for the others, each set read by its last row alone.
+ */
+export const lastRanks = async (
+  transaction: ProjectsTx,
+  projectId: string,
+  parentIds: readonly (string | null)[],
+): Promise<ReadonlyMap<string | null, string | null>> => {
+  const last = new Map<string | null, string | null>();
+  if (parentIds.includes(null)) {
+    const top = await transaction
+      .selectFrom(liveItems())
+      .select('rank')
+      .where('project_id', '=', projectId)
+      .where('parent_id', 'is', null)
+      .orderBy('rank', 'desc')
+      .limit(1)
+      .executeTakeFirst();
+    last.set(null, top?.rank ?? null);
+  }
+  const parents = parentIds.filter((id) => id !== null);
+  if (parents.length === 0) return last;
+  const rows = await transaction
+    .selectFrom(liveItems('parent'))
+    .select((parent) => [
+      'parent.id',
+      parent
+        .selectFrom(liveItems('child'))
+        .select('child.rank')
+        .where('child.project_id', '=', projectId)
+        .whereRef('child.parent_id', '=', 'parent.id')
+        .orderBy('child.rank', 'desc')
+        .limit(1)
+        .as('last'),
+    ])
+    .where('parent.id', 'in', parents)
+    .execute();
+  for (const row of rows) last.set(row.id, row.last);
+  return last;
 };
 
 /** Keys and ids in the order the database compares them: byte by byte (`COLLATE "C"`, a UUID's bytes). */

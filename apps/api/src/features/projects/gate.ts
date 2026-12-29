@@ -28,12 +28,12 @@ const forbidden = (message: string): AppError => new AppError({ code: 'FORBIDDEN
  */
 export const requireOpenParent = async (
   transaction: ProjectsTx,
-  before: Place | null,
+  before: Place,
   after: Place,
 ): Promise<void> => {
   if (after.parent_id === null) return;
-  const joins = before?.parent_id !== after.parent_id;
-  const reopens = before?.state === 'done' && after.state === 'open';
+  const joins = before.parent_id !== after.parent_id;
+  const reopens = before.state === 'done' && after.state === 'open';
   if (!joins && !reopens) return;
   const parent = await transaction
     .selectFrom(liveItems())

@@ -262,6 +262,20 @@ export interface MenuAnchor {
   readonly height: number;
 }
 
+export const boxOf = (element: Element): MenuAnchor => {
+  const box = element.getBoundingClientRect();
+  return { x: box.left, y: box.top, width: box.width, height: box.height };
+};
+
+/**
+ * The box of the element the keys are on, for a menu they open under it: it is brought into view first, or a menu under one
+ * scrolled out of sight opens out of sight with it. A pointer's menu takes `boxOf`: what is under the pointer stays there.
+ */
+export const boxInView = (element: Element): MenuAnchor => {
+  element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  return boxOf(element);
+};
+
 interface AnchoredMenuProps {
   /** Where it opens, while it is open; null is closed. */
   readonly anchor: MenuAnchor | null;

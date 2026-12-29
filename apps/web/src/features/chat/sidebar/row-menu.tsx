@@ -18,7 +18,7 @@ import { useChannelTitle } from '../channel/channel-header';
 import { LEVELS, useChooseLevel } from '../channel/notification-level-menu';
 import { useStar } from '../channel/star-toggle';
 import { useContentPorts } from '../../content/content-ports';
-import { isMenuKey, type MenuAnchor } from '../../../ui/menu';
+import { boxInView, isMenuKey, type MenuAnchor } from '../../../ui/menu';
 import { useToast } from '../../../ui/toast';
 import { LONG_PRESS_MS, driftedPastPress } from '../../../ui/long-press';
 
@@ -107,8 +107,7 @@ export const useRowMenu = (
       letGo();
       // A keyboard's `contextmenu` has no point of its own (0, 0, or the element's corner): under the row.
       if (event.clientX === 0 && event.clientY === 0) {
-        const box = event.currentTarget.getBoundingClientRect();
-        open({ x: box.left, y: box.top, width: box.width, height: box.height });
+        open(boxInView(event.currentTarget));
       } else {
         open({ x: event.clientX, y: event.clientY, width: 0, height: 0 });
       }
@@ -117,8 +116,7 @@ export const useRowMenu = (
       if (!isMenuKey(event)) return;
       event.preventDefault();
       row.current = event.currentTarget;
-      const box = event.currentTarget.getBoundingClientRect();
-      open({ x: box.left, y: box.top, width: box.width, height: box.height });
+      open(boxInView(event.currentTarget));
     },
     onPointerDown: (event) => {
       pressed.current = false;

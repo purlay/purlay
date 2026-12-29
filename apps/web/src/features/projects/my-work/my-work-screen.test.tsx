@@ -1888,7 +1888,7 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     await settle();
     const none = await toastOf(view, 'Nothing was changed');
     expect(none.textContent).toContain(
-      'Not changed: IZM-2 and IZM-3 (This is no longer available. It may have been removed, or you may have lost access.)',
+      'Not changed: IZM-2 and IZM-3 (This is no longer available. It may have been removed, or you may have lost access)',
     );
     expect(bar(view).textContent).toContain('2 could not be changed');
     view.unmount();

@@ -652,3 +652,33 @@ test.describe('what the bar keeps in “⋯” at 900', () => {
     await expect(bar.locator('button:focus')).toHaveCount(1);
   });
 });
+
+test('a toast stands above the bar of chosen items, in the page’s middle, at 1440 and 390 (#2749)', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  const made = await threeItems(api('dogancan'), tenant);
+  await signIn();
+  await chosenAt900(page, made.path, made.name);
+  await page.setViewportSize({ width: 1440, height: HEIGHT });
+  const bar = barOf(page, ENGLISH);
+  await bar.getByRole('button', { name: 'Priority', exact: true }).click();
+  await page.getByRole('menuitemradio', { name: /^Urgent/ }).click();
+  const toast = page.locator('[data-work-toasts] > *').first();
+  // Held by the focus, so it stands while the window is made narrower.
+  await toast.getByRole('button', { name: 'Undo', exact: true }).focus();
+  for (const width of [1440, 390]) {
+    await page.setViewportSize({ width, height: HEIGHT });
+    await expect
+      .poll(async () => {
+        const [said, under] = [await toast.boundingBox(), await bar.boundingBox()];
+        if (said === null || under === null) return null;
+        const gap = under.y - (said.y + said.height);
+        const aside = said.x + said.width / 2 - (under.x + under.width / 2);
+        return { above: gap >= 0 && gap <= 24, middle: Math.abs(aside) <= 1 };
+      })
+      .toEqual({ above: true, middle: true });
+  }
+});

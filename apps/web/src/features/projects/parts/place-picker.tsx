@@ -13,6 +13,7 @@ import { useId, useMemo, useRef, useState } from 'react';
 import { itemKeyOf } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { pointerMoved } from '../../../ui/pointer-moved';
 import type { Place } from '../project-work';
 import { useActiveOption } from './active-option';
 import { WorkGlyph } from './work-glyph';
@@ -173,8 +174,8 @@ export const PlacePicker = ({
                   role="option"
                   aria-selected={checked}
                   data-highlighted={at === active ? '' : undefined}
-                  onPointerMove={() => {
-                    if (at !== active) setActive(at);
+                  onPointerMove={(event) => {
+                    if (at !== active && pointerMoved(event)) setActive(at);
                   }}
                   // The field keeps the focus: a press chooses without taking it.
                   onPointerDown={(event) => {

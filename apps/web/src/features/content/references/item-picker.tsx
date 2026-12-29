@@ -27,6 +27,7 @@ import { keys } from '../../../data/keys';
 import { useMembers } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Avatar } from '../../../ui/avatar';
+import { pointerMoved } from '../../../ui/pointer-moved';
 import { buttonStyle } from '../../../ui/button';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
@@ -229,8 +230,8 @@ const Option = ({
       role="option"
       aria-selected={active}
       onClick={onChoose}
-      onPointerMove={() => {
-        if (!active) onHover();
+      onPointerMove={(event) => {
+        if (!active && pointerMoved(event)) onHover();
       }}
       className={cn(ROW, active && 'bg-table-selected')}
     >

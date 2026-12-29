@@ -24,6 +24,7 @@ import {
 } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { pointerMoved } from '../../../ui/pointer-moved';
 import { Kbd } from '../../../ui/kbd';
 import { sameValue } from '../same-value';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
@@ -321,8 +322,8 @@ export const LabelPicker = ({
                   data-disabled={why === null ? undefined : ''}
                   data-highlighted={at === active ? '' : undefined}
                   {...(why === null ? {} : { title: why })}
-                  onPointerMove={() => {
-                    if (at !== active) setActive(at);
+                  onPointerMove={(event) => {
+                    if (at !== active && pointerMoved(event)) setActive(at);
                   }}
                   // The field keeps the focus: a press ticks without taking it.
                   onPointerDown={(event) => {

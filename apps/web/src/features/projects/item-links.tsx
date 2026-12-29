@@ -846,7 +846,6 @@ const AddLink = ({
                     key={each.id}
                     id={resultId(each.id)}
                     role="option"
-                    aria-selected={each.id === chosen?.id}
                     aria-disabled={each.why !== null || undefined}
                     data-highlighted={each.id === chosen?.id ? '' : undefined}
                     onPointerDown={(event) => {

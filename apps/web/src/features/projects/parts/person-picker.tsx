@@ -14,6 +14,7 @@ import type { User, WorkspaceMember } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { compareText } from '../../../lib/collation';
 import { cn } from '../../../ui/cn';
+import { pointerMoved } from '../../../ui/pointer-moved';
 import { peopleMatching } from '../person-match';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
 import type { EditEnd } from '../views/cell-edit';
@@ -244,8 +245,8 @@ export const PersonPicker = ({
                   aria-selected={checked}
                   aria-disabled={choice.kind === 'holder' ? true : undefined}
                   data-highlighted={at === active ? '' : undefined}
-                  onPointerMove={() => {
-                    if (at !== active) setActive(at);
+                  onPointerMove={(event) => {
+                    if (at !== active && pointerMoved(event)) setActive(at);
                   }}
                   // The field keeps the focus: a press chooses without taking it.
                   onPointerDown={(event) => {

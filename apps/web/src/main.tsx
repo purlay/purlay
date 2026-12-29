@@ -11,6 +11,7 @@ import { App } from './app/app';
 import { bundledReleaseNotes } from './features/about/release-notes-files';
 import { browserInvitationPorts, captureInvitation } from './features/invitations/pending';
 import { trackInputModality } from './ui/input-modality';
+import { trackPointer } from './ui/pointer-moved';
 import { browserNativePorts, captureNativeHandoff } from './features/native/pending';
 
 // Before anything routes or asks who is signed in: an invitation's token leaves the address now,
@@ -21,6 +22,7 @@ captureInvitation(window.location, browserInvitationPorts());
 captureNativeHandoff(window.location, browserNativePorts());
 
 trackInputModality(document);
+trackPointer(document);
 
 const root = document.getElementById('root');
 if (root === null) throw new Error('index.html has no #root to mount into');

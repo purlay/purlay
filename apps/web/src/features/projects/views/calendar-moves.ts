@@ -8,6 +8,7 @@ import { useCallback, useRef } from 'react';
 import { itemKeyOf, type SnapshotItem, type UpdateWorkItemRequest } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkToast } from '../parts/work-toast';
+import { usePutBack } from '../put-back';
 import { movedWords } from './calendar-words';
 import { dayNumber } from './timeline-model';
 import { timelineWords } from './timeline-words';
@@ -29,7 +30,7 @@ export type Reschedule = (item: SnapshotItem, to: ItemDays) => void;
 export const useReschedule = (work: ProjectWork, actions: WorkActions): Reschedule => {
   const { t, locale } = useI18n();
   const { show } = useWorkToast();
-  // The items as they are now, for an Undo pressed after later changes.
+  const putBack = usePutBack(work.project, actions);
   const latest = useRef(work);
   latest.current = work;
   return useCallback(
@@ -47,19 +48,11 @@ export const useReschedule = (work: ProjectWork, actions: WorkActions): Reschedu
           tag: `days:${item.id}`,
           actionLabel: t('projects.board.undo'),
           onAction: (): void => {
-            const items = latest.current.allItems ?? latest.current.items;
-            const now = items.find((each) => each.id === item.id);
-            // Deleted since: nothing to give back.
-            if (now === undefined) return;
-            const same = (days: ItemDays): boolean =>
-              now.startsOn === days.startsOn && now.dueOn === days.dueOn;
-            // Changed again since, by anyone: this Undo no longer says what it holds, so it takes nothing back.
-            if (!same(to) && !same(was)) return;
-            actions.change(now, was, { startsOn: was.startsOn, dueOn: was.dueOn });
+            putBack({ item, left: to, back: { shown: was, request: was } });
           },
         });
       });
     },
-    [actions, locale, show, t],
+    [actions, locale, putBack, show, t],
   );
 };

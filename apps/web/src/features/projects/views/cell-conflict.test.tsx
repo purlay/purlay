@@ -1,7 +1,7 @@
 /**
  * Another person's write of the field a List cell saves (spec §7.4, #2006), by the keys alone: the dialog under the cell, Keep
  * theirs focused and Escape keeping theirs, Use mine sent again against their write; a person who moved on is told on the
- * row's line, the focus left where it is; a choice the item already holds is saved; the viewer's own write is nobody else's;
+ * row's line, the focus left where it is; a choice the item already holds is saved; the person's own last write is asked about and names nobody;
  * and Try again reads the item first, so a save whose answer was lost is said as saved, once.
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
@@ -390,7 +390,7 @@ describe('a choice another person’s write of the same field refused, the perso
     await leave(world);
   });
 
-  test('a write that was the viewer’s own names nobody: the choice is sent again', async () => {
+  test('under the person’s own last write, from another tab, it is asked about as any other, and nobody is named (#2745)', async () => {
     let sends = 0;
     const world = await open({
       path: EVERY_FIELD,
@@ -398,13 +398,17 @@ describe('a choice another person’s write of the same field refused, the perso
       over: { workItem: () => Promise.resolve(theirs({ updatedBy: IDS.me })) },
     });
     await chooseLow(rowOf(world, 'Raf montajı'));
-    expect(dialog()).toBeNull();
+    expect(world.updated).toHaveLength(1);
+    expect(said(must(dialog()), 'aria-labelledby')).toBe(
+      'While you were editing, the priority changed to Urgent.',
+    );
+    expect(focused()?.textContent).toBe('Leave it');
+    await person().click(within(must(dialog())).getByRole('button', { name: 'Use mine' }));
+    await settle();
     expect(world.updated.at(-1)).toEqual({
       itemId: id(6),
       request: { priority: 'low', expectedUpdatedAt: THEIR_TIME },
     });
-    expect(world.main().textContent).not.toContain('while you were editing');
-    expect(world.main().textContent).not.toContain('Dogancan changed');
     await leave(world);
   });
 });

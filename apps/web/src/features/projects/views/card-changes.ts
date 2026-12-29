@@ -7,6 +7,7 @@ import { useRef } from 'react';
 import { itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkToast } from '../parts/work-toast';
+import { usePutBack } from '../put-back';
 import { shortDay } from '../health-words';
 import type { ProjectWork, WorkActions } from './project-views';
 
@@ -20,7 +21,7 @@ const useUndoableChange = <F extends Field>(
 ): ((item: SnapshotItem, to: SnapshotItem[F], seen?: SnapshotItem) => void) => {
   const { t } = useI18n();
   const { show } = useWorkToast();
-  // The items as they are now, for an Undo pressed after later changes.
+  const putBack = usePutBack(work.project, actions);
   const latest = useRef(work);
   latest.current = work;
   return (item, to, seen) => {
@@ -40,12 +41,8 @@ const useUndoableChange = <F extends Field>(
           tag: `${field}:${item.id}`,
           actionLabel: t('projects.board.undo'),
           onAction: (): void => {
-            const items = latest.current.allItems ?? latest.current.items;
-            const now = items.find((each) => each.id === item.id) ?? item;
-            // Changed again since, by anyone: this Undo no longer says what it holds, so it takes nothing back.
-            if (now[field] !== to && now[field] !== was) return;
             const back = { [field]: was } as Pick<SnapshotItem, F>;
-            actions.change(now, back, back);
+            putBack({ item, left: change, back: { shown: back, request: back } });
           },
         });
       },

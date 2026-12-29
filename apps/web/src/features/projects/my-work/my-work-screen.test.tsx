@@ -519,6 +519,38 @@ describe('My work', () => {
     view.unmount();
   });
 
+  test('Undo of an item in no project is sent against what its finish left, and one changed since is left and said (#2745)', async () => {
+    let answers = 0;
+    const { view, sent } = await visit({
+      over: {
+        updateWorkItem: (_workspaceId, itemId, request) => {
+          answers += 1;
+          sent.updated.push({ itemId, request });
+          return answers === 1
+            ? Promise.resolve({
+                ...must(ITEMS[3]),
+                state: 'done' as const,
+                updatedAt: '2026-12-02T09:00:00.000Z',
+                previousUpdatedBy: null,
+              })
+            : Promise.reject(new ApiError(409, 'WORK_ITEM_CHANGED', 'Changed.'));
+        },
+      },
+    });
+    fireEvent.click(within(rowOf(view, 'Kişisel not')).getByRole('button', { name: 'Mark done' }));
+    await settle();
+    // By its words: a move's toast from the test before outlives its screen, with an Undo of its own.
+    const toast = await view.findByText('Moved “Kişisel not” to Done');
+    fireEvent.click(within(must(toast.closest('div'))).getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(sent.updated.map(({ request }) => request)).toEqual([
+      { state: 'done' },
+      { state: 'open', expectedUpdatedAt: '2026-12-02T09:00:00.000Z' },
+    ]);
+    expect(await view.findByText(/Couldn’t undo the change to “Kişisel not”/)).toBeDefined();
+    view.unmount();
+  });
+
   test('an item in no project is finished by its state, and a refusal is said and the row comes back', async () => {
     const { view, sent } = await visit({
       over: {

@@ -7,7 +7,7 @@
  * - another field: the person's choice is sent again at once, theirs kept, and said on the note line under the row; no dialog;
  * - the answer lost on the way back, then Try again: the item is read first, holds the choice already, and counts as saved —
  *   nothing sent twice, no dialog;
- * - the person's own write from elsewhere: never said as someone else's, the choice sent again;
+ * - the person's own write from elsewhere: asked about as any other, and never said as someone else's;
  * - the panel's title being typed when another's title lands keeps the words typed (#1991); saved, theirs stands, Use mine;
  * - axe finds nothing with the dialog open, and the dialog is photographed in each theme.
  */
@@ -187,7 +187,7 @@ test.describe('a List cell’s change meeting another’s write (D-448, plan PR 
     expect((await owner.get<WorkItem>(itemUrl)).priority).toBe('urgent');
   });
 
-  test('another field: the choice is sent again at once and theirs kept; a lost answer and Try again count as saved; my own write is never someone else’s', async ({
+  test('another field: the choice is sent again at once and theirs kept; a lost answer and Try again count as saved; my own write is asked about and names nobody', async ({
     page,
     signIn,
     api,
@@ -262,7 +262,7 @@ test.describe('a List cell’s change meeting another’s write (D-448, plan PR 
     await expect(page.getByRole('alertdialog')).toHaveCount(0);
     await page.unroute('**/api/workspaces/*/work-items/*');
 
-    // The person's own write from elsewhere (another tab): refused as stale, it is sent again, and nobody else is named.
+    // The person's own write from elsewhere (another tab): refused as stale, it is asked about, and nobody is named.
     await ontoCell(page, row, 'priority');
     await page.keyboard.press('Enter');
     await expect(page.getByRole('menu')).toBeVisible();
@@ -271,8 +271,14 @@ test.describe('a List cell’s change meeting another’s write (D-448, plan PR 
       expectedUpdatedAt: (await itemNow()).updatedAt,
     });
     await page.keyboard.press('4');
+    const asks = page.getByRole('alertdialog', {
+      name: 'While you were editing, the priority changed to Urgent.',
+    });
+    await expect(asks).toBeVisible();
+    expect((await itemNow()).priority).toBe('urgent');
+    await asks.getByRole('button', { name: 'Use mine' }).click();
     await expect.poll(async () => (await itemNow()).priority).toBe('low');
-    await expect(page.getByRole('alertdialog')).toHaveCount(0);
+    await expect(asks).toHaveCount(0);
     // Their due date's note from before may stand; nothing names a priority changed by someone.
     await expect(
       page.getByText(/changed the priority|cleared the priority|Someone else/),

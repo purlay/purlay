@@ -45,7 +45,7 @@ describe('why an item was left out', () => {
   test('each refusal has its few words', () => {
     const said = (
       [
-        [refusedWith('WORK_ITEM_CHANGED'), 'somebody changed it meanwhile'],
+        [refusedWith('WORK_ITEM_CHANGED'), 'it changed meanwhile'],
         [refusedWith('WORK_ITEM_NOT_FOUND'), 'it is no longer there'],
         [refusedWith('STAGE_HAS_OPEN_ITEMS'), 'an item under it is open'],
         [blockedRefusal([], 1, true), en['projects.mine.bulk.blocked']],
@@ -53,7 +53,7 @@ describe('why an item was left out', () => {
         [refusedWith('WIP_LIMIT_REACHED'), 'the status is at its limit'],
         [refusedWith('VALIDATION_FAILED', { dueOn: 'x' }), 'it starts after that day'],
         [refusedWith('VALIDATION_FAILED', { parentId: 'x' }), 'it can’t go there'],
-        [refusedWith('VALIDATION_FAILED', { after: 'x' }), 'somebody changed it meanwhile'],
+        [refusedWith('VALIDATION_FAILED', { after: 'x' }), 'it changed meanwhile'],
       ] as const
     ).map(([failure, words]) => [failure.code, reasonOf(failure), words]);
     expect(said.map(([code, now]) => [code, now])).toEqual(

@@ -4,8 +4,8 @@
  * of one of them goes before it or after it, never against it.
  *
  * - **Somebody else's write is never overwritten.** Each item is sent against the row the person's change is measured from. Refused
- *   as changed since (`WORK_ITEM_CHANGED`), the items are read once: one whose change touches other fields is sent again against
- *   the row as it is, one of the same field is left as they put it.
+ *   as changed since (`WORK_ITEM_CHANGED`), the items are read once and each goes as a change of one does (`courseOf`): sent again
+ *   against the row as it is where nobody else's value is in its way, left as they put it where one is.
  * - **`unchanged` is not this run's doing**, unless its request was sent twice: an Undo of it would take back what somebody else did.
  * - **The answer has an item's time and nothing else of it**: what the server worked out (a rank, a depth, when it was finished) is
  *   read again once, when nothing is in flight.
@@ -28,7 +28,7 @@ import {
   type OwedRead,
   type Pending,
 } from './changes-in-flight';
-import { conflictOf } from './conflict';
+import { conflictOf, courseOf } from './conflict';
 import { withShown } from './fields/field-values';
 import type { ItemTurns, UnguardedRequest } from './item-turns';
 import { jsonBytes, sendMany } from './many-items';
@@ -46,7 +46,7 @@ export interface ManyChange {
 export type ManyChangeEnd =
   /** This run changed it; `updatedAt` is the item's own since, which guards its Undo. */
   | { readonly kind: 'changed'; readonly updatedAt: string }
-  /** It was so already. */
+  /** It was so already, or became so by somebody else's write. */
   | { readonly kind: 'unchanged' }
   | { readonly kind: 'refused'; readonly failure: unknown }
   /** The run stopped at it or before it: `asked` where no answer came, so it may have been changed. */
@@ -162,7 +162,7 @@ export const manyChanges = ({
     return ends;
   };
 
-  /** Those refused as changed since whose change touches nothing the other person's did, sent again against the rows as they are. */
+  /** Those refused as changed since that nobody else's value is in the way of, sent again against the rows as they are. */
   const sendStaleAgain = async (
     changes: readonly ManyChange[],
     first: Ends,
@@ -173,14 +173,18 @@ export const manyChanges = ({
     // Not read, they stay refused as changed since, which they were.
     const rows = await readAll().catch(() => []);
     const now = new Map(rows.map((row) => [row.id, row] as const));
-    const again = stale.flatMap((change) => {
-      const current = now.get(change.from.id);
-      if (current === undefined) return [];
-      const { both } = conflictOf(change.from, current, change.request, change.shown);
-      return both.length === 0 ? [{ ...change, from: current }] : [];
-    });
-    if (again.length === 0) return first;
-    return new Map([...first, ...(await send(again, { here }))]);
+    const held: [string, ManyChangeEnd][] = [];
+    const again: ManyChange[] = [];
+    for (const change of stale) {
+      const { from, shown, request } = change;
+      const current = now.get(from.id);
+      if (current === undefined) continue;
+      const course = courseOf(current, shown, conflictOf(from, current, request, shown).both);
+      if (course === 'held') held.push([from.id, { kind: 'unchanged' }]);
+      else if (course === 'resend') again.push({ ...change, from: current });
+    }
+    const resent: Ends = again.length === 0 ? new Map() : await send(again, { here });
+    return new Map([...first, ...held, ...resent]);
   };
 
   /** The rows as they are to be drawn once it is known what became of each. */

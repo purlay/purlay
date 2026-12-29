@@ -3,28 +3,14 @@
  * row, takes off it again, and waits for before the list is read again.
  */
 import type { SnapshotItem } from '@purlay/types';
+import type { ItemField } from './changed-fields';
 import { withShown, type ShownFields, type ValuesPatch } from './fields/field-values';
-
-/** The fields of a row a person changes; the rest (its depth, its times) follow from them on the server. */
-export const CHANGED_FIELDS = [
-  'title',
-  'state',
-  'statusId',
-  'assigneeId',
-  'parentId',
-  'startsOn',
-  'dueOn',
-  'estimateMinutes',
-  'remainingMinutes',
-  'priority',
-  'labelRefs',
-] as const satisfies readonly (keyof SnapshotItem)[];
 
 /**
  * A field a change shows at once, the rank among them (a reorder, design §6.28): an item's place, which is never "somebody else's
- * change" of its content, so it is not one of `CHANGED_FIELDS`.
+ * change" of its content, so it is not one of `ITEM_FIELDS`.
  */
-export type ChangedField = (typeof CHANGED_FIELDS)[number] | 'rank';
+type ChangedField = ItemField | 'rank';
 
 /**
  * What a change shown at once looks like on its row: the fields it sets, and the values of its project's fields it sets, each

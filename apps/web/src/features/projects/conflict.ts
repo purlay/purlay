@@ -7,6 +7,7 @@
  * (`values.0`), never the item's values as one.
  */
 import type { SnapshotItem, UpdateWorkItemRequest } from '@purlay/types';
+import { ASKED_FIELDS, askedAs, type AskedField } from './changed-fields';
 import {
   valueField,
   valuesChanged,
@@ -16,41 +17,15 @@ import {
 } from './fields/field-values';
 import { sameValue } from './same-value';
 
-/** The fields of an item a person sees in the panel and another person's write can change. */
-const FIELDS = [
-  'title',
-  'statusId',
-  'assigneeId',
-  'parentId',
-  'startsOn',
-  'dueOn',
-  'estimateMinutes',
-  'priority',
-  'labelRefs',
-] as const satisfies readonly (keyof SnapshotItem)[];
-
 /** An item's own field, or one of its project's fields by its place. */
-export type ConflictField = (typeof FIELDS)[number] | ValueField;
-
-/** The request's name for each field, where it differs: a status is sent as `status`, the labels worn as their ids. */
-const ASKED_AS: Readonly<Record<(typeof FIELDS)[number], keyof UpdateWorkItemRequest>> = {
-  title: 'title',
-  statusId: 'status',
-  assigneeId: 'assigneeId',
-  parentId: 'parentId',
-  startsOn: 'startsOn',
-  dueOn: 'dueOn',
-  estimateMinutes: 'estimateMinutes',
-  priority: 'priority',
-  labelRefs: 'labelIds',
-};
+export type ConflictField = AskedField | ValueField;
 
 /** The fields whose value differs between what was shown and what the item is now, in the panel's order, its values last. */
 export const fieldsChanged = (
   shown: SnapshotItem,
   current: SnapshotItem,
 ): readonly ConflictField[] => [
-  ...FIELDS.filter((field) => !sameValue(shown[field], current[field])),
+  ...ASKED_FIELDS.filter((field) => !sameValue(shown[field], current[field])),
   ...valuesChanged(shown, current),
 ];
 
@@ -59,7 +34,7 @@ export const fieldsAsked = (
   request: UpdateWorkItemRequest,
   wanted: ShownFields = {},
 ): readonly ConflictField[] => [
-  ...FIELDS.filter((field) => ASKED_AS[field] in request),
+  ...ASKED_FIELDS.filter((field) => askedAs(field) in request),
   ...Object.keys(wanted.values ?? {}).map(valueField),
 ];
 
@@ -91,11 +66,11 @@ export const holdsAll = (current: SnapshotItem, wanted: ShownFields): boolean =>
 };
 
 /**
- * What follows a refused stale change (spec §7, review S3/S4): `held`, the item already holds what the change shows (the other
- * person chose the same, or the person's own answer was lost on the way), so it is saved; `resend`, no other person's value
- * stands in its way (the last write was the viewer's own, from another tab or a lost answer, or the other person changed other
- * fields only), so it is sent again against the item as it is; `ask`, another person changed a field the change sets, which is
- * the person's to decide.
+ * What follows a refused stale change (spec §7, review S3/S4): `held`, the item already holds what the change shows (another
+ * person chose the same, or the person's own answer was lost on the way), so it is saved; `resend`, what changed meanwhile is
+ * other fields only, so it is sent again against the item as it is; `ask`, a field the change sets has another value than the
+ * person saw, which is theirs to decide. It asks whoever wrote last: an item knows only its last writer, and a write of the
+ * person's own from another tab may lie over somebody else's they have not seen (#2745).
  */
 export type ConflictCourse = 'held' | 'resend' | 'ask';
 
@@ -103,8 +78,14 @@ export const courseOf = (
   current: SnapshotItem,
   wanted: ShownFields,
   both: readonly ConflictField[],
-  viewerId: string,
 ): ConflictCourse => {
   if (holdsAll(current, wanted)) return 'held';
-  return both.length === 0 || current.updatedBy === viewerId ? 'resend' : 'ask';
+  return both.length === 0 ? 'resend' : 'ask';
 };
+
+/** The fields to name to the person after it: what changed meanwhile, but for one the item holds as the person asked. */
+export const fieldsToName = (
+  course: ConflictCourse,
+  { theirs, both }: ReturnType<typeof conflictOf>,
+): readonly ConflictField[] =>
+  course === 'held' ? theirs.filter((field) => !both.includes(field)) : theirs;

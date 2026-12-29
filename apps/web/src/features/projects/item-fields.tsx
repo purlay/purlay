@@ -56,19 +56,24 @@ export const Prop = ({
 export const propButtonClasses =
   'max-phone:relative max-phone:after:absolute max-phone:after:inset-x-0 max-phone:after:top-1/2 max-phone:after:h-touch max-phone:after:-translate-y-1/2 -ml-2 inline-flex min-h-control min-w-24 items-center gap-2 rounded-segment px-2 py-0-5 text-left text-control font-normal text-ink transition-colors duration-hover ease-standard hover:bg-table-hover data-[state=open]:bg-table-hover';
 
-/** The amber note beside a field another person changed. */
+/** The amber note beside a field changed while the person was editing: by whom, or by nobody named where it was themselves. */
 export const ChangedChip = ({
-  name,
-  username,
+  by,
 }: {
-  readonly name: string;
-  readonly username: string;
+  readonly by: { readonly name: string; readonly username: string } | null;
 }): React.JSX.Element => {
   const { t } = useI18n();
   return (
-    <span className="inline-flex h-pill animate-fade-in items-center gap-1 rounded-pill bg-pill-amber-bg pr-2 pl-1 text-pill text-pill-amber-ink">
-      <Face name={name} username={username} size="xs" />
-      {t('projects.panel.changedBy', { name })}
+    <span
+      className={cn(
+        'inline-flex h-pill animate-fade-in items-center gap-1 rounded-pill bg-pill-amber-bg pr-2 text-pill text-pill-amber-ink',
+        by === null ? 'pl-2' : 'pl-1',
+      )}
+    >
+      {by === null ? null : <Face name={by.name} username={by.username} size="xs" />}
+      {by === null
+        ? t('projects.panel.changedMeanwhile')
+        : t('projects.panel.changedBy', { name: by.name })}
     </span>
   );
 };

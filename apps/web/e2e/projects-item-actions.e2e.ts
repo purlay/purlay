@@ -94,6 +94,85 @@ test.describe('acting on items', () => {
       .toBe(plan.id);
   });
 
+  test('Undo of an edited title and of a move leaves what somebody else changed since, and names the item', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Geç geri alma');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan, prepare, trial] = made.stages;
+    if (plan === undefined || prepare === undefined || trial === undefined)
+      throw new Error('no stages');
+    const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Vitrin ölçüsü', {
+      parentId: plan.id,
+    });
+    /** Somebody else's change, and the window taking the focus back, which reads the items again. */
+    const theyChange = async (change: Readonly<Record<string, unknown>>): Promise<void> => {
+      await api('carol').patch(
+        `/api/workspaces/${tenant.workspaceId}/work-items/${task.id}`,
+        change,
+      );
+      await page.evaluate(() => {
+        window.dispatchEvent(new Event('focus'));
+      });
+    };
+    const stored = async (): Promise<{ title: string; parentId: string | null }> => {
+      const items = await snapshotOf(owner, tenant.workspaceId, made.detail.id);
+      const found = items.find((item) => item.id === task.id);
+      return { title: found?.title ?? '', parentId: found?.parentId ?? null };
+    };
+    /** Undo pressed on the toast that says `words`: no change leaves the page, and the item is named. */
+    const undoLeavesIt = async (words: string): Promise<void> => {
+      const sent: string[] = [];
+      page.on('request', (request) => {
+        if (request.method() === 'PATCH') sent.push(request.url());
+      });
+      await toasts(page)
+        .locator(':scope > div', { hasText: words })
+        .getByRole('button', { name: 'Undo' })
+        .click();
+      await expect(
+        toasts(page).getByText(
+          `${keyOf(made.detail, task)} was not put back: it changed meanwhile`,
+        ),
+      ).toBeVisible();
+      expect(sent).toEqual([]);
+    };
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+
+    const row = page.locator(`[data-item-id="${task.id}"]`);
+    await row.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('F2');
+    await page.keyboard.type('Benim başlığım');
+    await page.keyboard.press('Enter');
+    await expect(toasts(page).getByText('set to “Benim başlığım”')).toBeVisible();
+    await theyChange({ title: 'Onların başlığı' });
+    await expect(row).toContainText('Onların başlığı');
+    await undoLeavesIt('set to “Benim başlığım”');
+    expect((await stored()).title).toBe('Onların başlığı');
+
+    await row.hover();
+    await row.getByRole('button', { name: 'More' }).click();
+    await page.getByRole('menuitem', { name: 'Move to stage…' }).click();
+    await page
+      .getByRole('listbox', { name: 'Move to stage…' })
+      .getByRole('option', { name: 'Prepare' })
+      .click();
+    const moved = `Moved ${keyOf(made.detail, task)} to Prepare`;
+    await expect(toasts(page).getByText(moved)).toBeVisible();
+    await theyChange({ parentId: trial.id });
+    await expect(stageRow(page, 'Trial')).toContainText('0/1 done');
+    await undoLeavesIt(moved);
+    expect((await stored()).parentId).toBe(trial.id);
+  });
+
   test('I assigns the focused row to me, a number sets its status with Undo, D opens its date, J the next item', async ({
     page,
     signIn,

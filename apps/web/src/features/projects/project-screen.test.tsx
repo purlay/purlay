@@ -1083,7 +1083,7 @@ describe('a closed stage, and closing one (G0 M1)', () => {
       within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
     ).toBeDefined();
     const said = must((await world.view.findByText('Put back 1 item')).closest('div'));
-    expect(said.textContent).toContain('Not put back: IZM-5 (somebody changed it meanwhile)');
+    expect(said.textContent).toContain('Not put back: IZM-5 (it changed meanwhile)');
     await leave(world);
   });
 

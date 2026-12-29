@@ -19,14 +19,13 @@ import {
   removeFromSnapshot,
 } from './project-store';
 import {
-  CHANGED_FIELDS,
   changesInFlight,
   owedRead,
   undone,
-  type ChangedField,
   type OptimisticFields,
   type Pending,
 } from './changes-in-flight';
+import { ITEM_FIELDS, type ItemField } from './changed-fields';
 import { holdsAll } from './conflict';
 import { valueField, valuesChanged, withShown, type ValueField } from './fields/field-values';
 import { itemTurns, type ItemTurns, type UnguardedRequest } from './item-turns';
@@ -42,10 +41,10 @@ const elsewhere = (
   answered: SnapshotItem,
   expected: SnapshotItem,
   change: OptimisticFields,
-): readonly (ChangedField | ValueField)[] => {
+): readonly (ItemField | ValueField)[] => {
   const set = new Set(Object.keys(change.values ?? {}).map(valueField));
   return [
-    ...CHANGED_FIELDS.filter(
+    ...ITEM_FIELDS.filter(
       (field) => !(field in change) && !sameValue(answered[field], expected[field]),
     ),
     ...valuesChanged(answered, expected).filter((field) => !set.has(field)),
@@ -61,7 +60,7 @@ export type ChangeOutcome =
   | {
       readonly kind: 'settled';
       readonly item: ChangedWorkItem;
-      readonly changedElsewhere: readonly (ChangedField | ValueField)[];
+      readonly changedElsewhere: readonly (ItemField | ValueField)[];
       readonly changedBy: string | null;
     }
   | { readonly kind: 'refused'; readonly failure: unknown; readonly restored: SnapshotItem }
@@ -226,7 +225,7 @@ export const optimisticChanges = ({
           patch(withPending(answered, itemId));
           if (unknownRefs) relearn();
         }
-        const changedElsewhere: readonly (ChangedField | ValueField)[] =
+        const changedElsewhere: readonly (ItemField | ValueField)[] =
           answered === null || before === undefined
             ? []
             : elsewhere(answered, withShown(before, optimistic), optimistic);

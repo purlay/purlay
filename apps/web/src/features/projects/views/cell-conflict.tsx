@@ -16,7 +16,7 @@ import { fieldColumnOf, isChosenKind, valueWords } from '../fields/field-text';
 import { placeKey } from '../fields/field-values';
 import { knownPeople } from '../projects-api';
 import { useI18n } from '../../../i18n/i18n-provider';
-import type { Locale, Translate } from '../../../i18n/types';
+import type { Locale, PlainKey, Translate } from '../../../i18n/types';
 import { cn } from '../../../ui/cn';
 import { timeWords } from '../estimate';
 import { shortDay } from '../health-words';
@@ -24,7 +24,7 @@ import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
 import { isChosenColumn, type EditableColumn } from './cell-edit';
-import type { ConflictWords, Phrase, ProjectWork, Sentence } from './project-views';
+import type { ConflictWords, ConflictWriter, Phrase, ProjectWork, Sentence } from './project-views';
 
 /** What a cell's value reads as in a sentence; null where the cell holds none (no date, nobody, no priority). */
 const valueOf = (
@@ -64,17 +64,27 @@ const NAME_SLOT = '\u{E000}';
 const VALUE_SLOT = '\u{E001}';
 
 /** A sentence of the catalogue's, its slots filled with the name and the value, each a phrase of its own. */
-const sentenceOf = (text: string, name: string, value: string | null): Sentence =>
+const sentenceOf = (text: string, name: string | null, value: string | null): Sentence =>
   text
     .split(/(\u{E000}|\u{E001})/u)
     .filter((part) => part !== '')
     .map((part): Phrase =>
       part === NAME_SLOT
-        ? { text: name, mark: 'name' }
+        ? { text: name ?? '', mark: 'name' }
         : part === VALUE_SLOT
           ? { text: value ?? '', mark: 'value' }
           : { text: part, mark: 'plain' },
     );
+
+/** What leaving the value as it stands is called: theirs, but where the last write was the person's own. */
+const keepWord = ({ own }: ConflictWords): PlainKey =>
+  own === true ? 'projects.list.conflict.keepIt' : 'projects.list.conflict.keepTheirs';
+
+/** That a field changed by the person's own write from another tab: nobody is named. */
+const ownWords = (t: Translate, field: string, value: string | null): string =>
+  value === null
+    ? t('projects.list.conflict.selfCleared', { field })
+    : t('projects.list.conflict.selfChanged', { field, value: VALUE_SLOT });
 
 /**
  * The note's two sentences (spec §12, #2025): "Jonas Berg changed the priority to Urgent while you were editing." and "Your
@@ -87,20 +97,24 @@ export const conflictWords = (
   locale: Locale,
   work: Pick<ProjectWork, 'project' | 'members' | 'labels' | 'fields'>,
   column: EditableColumn,
-  by: { readonly displayName: string } | null,
+  by: ConflictWriter,
   current: SnapshotItem,
   wanted: SnapshotItem,
 ): ConflictWords => {
-  const name = by?.displayName ?? t('projects.list.conflict.someone');
-  if (isFieldRef(column)) return valueConflictWords(t, locale, work, column, name, current, wanted);
+  const own = by === 'oneself';
+  const name = own ? '' : (by?.displayName ?? t('projects.list.conflict.someone'));
+  if (isFieldRef(column))
+    return valueConflictWords(t, locale, work, column, own ? null : name, current, wanted);
   const field = t(`projects.list.conflict.field.${column}`);
   const theirs = valueOf(t, locale, work, column, current);
   const mine = valueOf(t, locale, work, column, wanted);
   return {
     theirs: sentenceOf(
-      theirs === null
-        ? t('projects.list.conflict.cleared', { name: NAME_SLOT, field })
-        : t('projects.list.conflict.changed', { name: NAME_SLOT, field, value: VALUE_SLOT }),
+      own
+        ? ownWords(t, t(`projects.work.field.${column}`), theirs)
+        : theirs === null
+          ? t('projects.list.conflict.cleared', { name: NAME_SLOT, field })
+          : t('projects.list.conflict.changed', { name: NAME_SLOT, field, value: VALUE_SLOT }),
       name,
       theirs,
     ),
@@ -130,7 +144,8 @@ const valueConflictWords = (
   locale: Locale,
   work: Pick<ProjectWork, 'project' | 'members' | 'fields'>,
   column: FieldRef,
-  name: string,
+  /** Who changed it; null where it was the person themselves. */
+  name: string | null,
   current: SnapshotItem,
   wanted: SnapshotItem,
 ): ConflictWords => {
@@ -139,7 +154,13 @@ const valueConflictWords = (
   // A field deleted meanwhile has no name and no value to say: the note says it is gone.
   if (field === undefined)
     return {
-      theirs: sentenceOf(t('projects.fields.conflict.gone', { name: NAME_SLOT }), name, null),
+      theirs: sentenceOf(
+        name === null
+          ? t('projects.fields.conflict.selfGone')
+          : t('projects.fields.conflict.gone', { name: NAME_SLOT }),
+        name,
+        null,
+      ),
       mine: sentenceOf(t('projects.fields.conflict.mineGone'), name, null),
     };
   const people = knownPeople(work.members, work.project.people) ?? [];
@@ -150,13 +171,15 @@ const valueConflictWords = (
   const mine = valueIn(wanted);
   return {
     theirs: sentenceOf(
-      theirs === null
-        ? t('projects.fields.conflict.cleared', { name: NAME_SLOT, field: fieldName })
-        : t('projects.fields.conflict.changed', {
-            name: NAME_SLOT,
-            field: fieldName,
-            value: VALUE_SLOT,
-          }),
+      name === null
+        ? ownWords(t, t('projects.fields.conflict.selfField', { field: fieldName }), theirs)
+        : theirs === null
+          ? t('projects.fields.conflict.cleared', { name: NAME_SLOT, field: fieldName })
+          : t('projects.fields.conflict.changed', {
+              name: NAME_SLOT,
+              field: fieldName,
+              value: VALUE_SLOT,
+            }),
       name,
       theirs,
     ),
@@ -434,7 +457,7 @@ export const NoteLine = (props: NoteLineProps): React.JSX.Element => {
                 keepWith('key');
               }}
             >
-              {t('projects.list.conflict.keepTheirs')}
+              {t(keepWord(words))}
             </WorkButton>
             <WorkButton
               tier="secondary"

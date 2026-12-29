@@ -606,9 +606,7 @@ describe('the bar, round 3', () => {
     await undo(world);
     expect(world.updated.slice(3).map((each) => each.itemId)).toEqual([id(10), id(12)]);
     expect(world.view.getByText('Put back 2 items')).toBeDefined();
-    expect(
-      world.view.getByText('Not put back: IZM-11 (somebody changed it meanwhile)'),
-    ).toBeDefined();
+    expect(world.view.getByText('Not put back: IZM-11 (it changed meanwhile)')).toBeDefined();
     await leave(world);
   });
 

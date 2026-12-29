@@ -363,6 +363,8 @@ export const outdateAroundSnapshot = (
 export interface HeldItems {
   /** The items now, every answer already in them; none once the cache has let the project go. */
   readonly now: () => readonly SnapshotItem[];
+  /** Whether the cache holds the project, though it may have no item: what tells an emptied one from one let go of. */
+  readonly isHeld: () => boolean;
   /** Reads them again from the server; `unwatched` only while no screen does, whose items nobody keeps up to date. */
   readonly readAgain: (which: 'always' | 'unwatched') => Promise<void>;
 }
@@ -377,6 +379,7 @@ export const useHeldItems = (projectId: string): HeldItems => {
   const queryKey = projectSnapshotKey(workspace.id, projectId);
   return {
     now: () => client.getQueryData<ProjectSnapshot>(queryKey)?.items ?? [],
+    isHeld: () => client.getQueryData<ProjectSnapshot>(queryKey) !== undefined,
     readAgain: (which) =>
       client.refetchQueries({
         queryKey,

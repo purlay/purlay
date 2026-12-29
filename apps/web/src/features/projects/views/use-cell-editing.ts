@@ -12,6 +12,7 @@ import { fieldColumnOf } from '../fields/field-text';
 import { placeKey } from '../fields/field-values';
 import { claimsGoneOption, stayedAt, useRecoverGoneOption } from '../fields/gone-option';
 import { useWorkToast } from '../parts/work-toast';
+import { usePutBack } from '../put-back';
 import { useAssigneeMove } from './assignee-move';
 import {
   editableColumnsOf,
@@ -108,6 +109,7 @@ const useCellSave = ({
 }): SaveCell => {
   const { t, locale } = useI18n();
   const { show } = useWorkToast();
+  const putBack = usePutBack(work.project, actions);
   const moveAssignee = useAssigneeMove(work, actions);
   const recoverGone = useRecoverGoneOption(work.project.id, work.fields);
   /** The item as the project holds it now, for a toast's action that runs later. */
@@ -157,8 +159,11 @@ const useCellSave = ({
             message: field.said(key),
             actionLabel: t('projects.board.undo'),
             onAction: (): void => {
-              const moved = itemNow(now.id);
-              if (moved !== undefined) actions.change(moved, field.back, field.sentBack);
+              putBack({
+                item: now,
+                left: field.shown,
+                back: { shown: field.back, request: field.sentBack },
+              });
             },
           });
           return;

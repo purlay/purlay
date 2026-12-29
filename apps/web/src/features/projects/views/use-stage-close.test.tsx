@@ -197,9 +197,7 @@ describe('a stage closed with its rest moved to the next', () => {
     const sentBefore = world.updated.length;
     await undo(world);
     expect(world.updated.slice(sentBefore).map((each) => each.itemId)).not.toContain(id(21));
-    expect(
-      world.view.getByText('Not put back: IZM-21 (somebody changed it meanwhile)'),
-    ).toBeDefined();
+    expect(world.view.getByText('Not put back: IZM-21 (it changed meanwhile)')).toBeDefined();
     // Sıra 2 is under Açılış, which is folded.
     expect(drawn(world)).toEqual([
       'Plan',
@@ -284,9 +282,7 @@ describe('a stage closed with its rest moved to the next', () => {
       id(23),
       id(24),
     ]);
-    expect(
-      world.view.getByText('Not put back: IZM-21 (somebody changed it meanwhile)'),
-    ).toBeDefined();
+    expect(world.view.getByText('Not put back: IZM-21 (it changed meanwhile)')).toBeDefined();
     await leave(world);
   });
 
@@ -465,7 +461,7 @@ describe('Undo of a stage somebody has changed since', () => {
       id(24),
     ]);
     const said = must(world.view.getByText('Put back 4 items').closest('div'));
-    expect(said.textContent).toContain('Not put back: IZM-1 (somebody changed it meanwhile)');
+    expect(said.textContent).toContain('Not put back: IZM-1 (it changed meanwhile)');
     expect(drawn(world).slice(0, 7)).toEqual(PLAN_AS_IT_STOOD);
     await leave(world);
   });
@@ -485,9 +481,7 @@ describe('Undo of a stage somebody has changed since', () => {
     await undo(world);
     expect(statusesOf(world, PLAN)).toEqual([DONE]);
     expect(world.view.getByText('Nothing was put back')).toBeDefined();
-    expect(
-      world.view.getByText('Not put back: IZM-1 (somebody changed it meanwhile)'),
-    ).toBeDefined();
+    expect(world.view.getByText('Not put back: IZM-1 (it changed meanwhile)')).toBeDefined();
     await leave(world);
   });
 

@@ -4,19 +4,15 @@
  */
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { ProjectField, SnapshotItem, UpdateWorkItemRequest } from '@purlay/types';
+import type { SnapshotItem, UpdateWorkItemRequest } from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { codeOf, failureKey } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
-import type { PlainKey, Translate } from '../../i18n/types';
+import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
-import { conflictOf, fieldsAsked, type ConflictField } from './conflict';
-import {
-  isValueField,
-  placeOfValueField,
-  type ValueField,
-  type ValuesPatch,
-} from './fields/field-values';
+import { fieldWord } from './changed-fields';
+import { conflictOf, courseOf, fieldsAsked, fieldsToName, type ConflictField } from './conflict';
+import type { ValuesPatch } from './fields/field-values';
 import { CONFLICT_TOAST_MS } from './use-description-toasts';
 import { ChangedChip } from './item-fields';
 import type { ChangeGuard, ChangeOutcome } from './optimistic-change';
@@ -26,25 +22,6 @@ import { linksOf, refusalWords, type useUnlinkRights } from './project-work';
 import { useDescribeWorkFailure, type knownPeople } from './projects-api';
 import type { PanelRefusal } from './use-panel-refusal';
 import type { ProjectWork } from './views/project-views';
-
-/** The words for an item's own field another person changed; a project's field is named by its name (`fieldWord`). */
-const FIELD_WORDS: Readonly<Record<Exclude<ConflictField, ValueField>, PlainKey>> = {
-  title: 'projects.work.field.title',
-  statusId: 'projects.work.field.status',
-  assigneeId: 'projects.work.field.assignee',
-  parentId: 'projects.work.field.place',
-  startsOn: 'projects.work.field.start',
-  dueOn: 'projects.work.field.due',
-  estimateMinutes: 'projects.work.field.estimate',
-  priority: 'projects.work.field.priority',
-  labelRefs: 'projects.work.field.labels',
-};
-
-/** A field another person changed, in words: an item's own by its word, a project's field by its name (D-457). */
-const fieldWord = (t: Translate, fields: readonly ProjectField[], field: ConflictField): string => {
-  if (!isValueField(field)) return t(FIELD_WORDS[field]);
-  return fields[placeOfValueField(field)]?.name ?? t('projects.work.field.fields');
-};
 
 /** What a change made in the panel shows on the item's row before its answer. */
 type Shown = Partial<
@@ -68,7 +45,8 @@ type Shown = Partial<
 interface Conflict {
   readonly itemId: string;
   readonly fields: readonly ConflictField[];
-  readonly by: { readonly name: string; readonly username: string };
+  /** Null where the last write was the person's own, from another tab. */
+  readonly by: { readonly name: string; readonly username: string } | null;
 }
 
 /** What travels with a change, and with it each time it is sent again. */
@@ -94,7 +72,7 @@ export interface ItemEdits {
     request: UpdateWorkItemRequest,
     extras?: ChangeExtras,
   ) => void;
-  /** "Changed by …", on a field somebody else changed. */
+  /** "Changed by …", on a field changed meanwhile. */
   readonly changedBy: (field: ConflictField) => React.JSX.Element | null;
   readonly forgetConflict: () => void;
 }
@@ -117,6 +95,7 @@ export const useItemEdits = ({
 }): ItemEdits => {
   const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
+  const { user } = useSession();
   const client = useQueryClient();
   const describe = useDescribeWorkFailure();
   const { show } = useWorkToast();
@@ -142,10 +121,10 @@ export const useItemEdits = ({
 
   /**
    * A change made here: shown at once and sent against the item as this panel showed it. A refusal is said in the panel. A
-   * write somebody else made since is never overwritten unseen: the server refuses the change, the panel shows their values
-   * with "Changed by …" on each field they changed and a toast naming those fields; where the person had changed the same
-   * field, the toast offers Use mine, which sends the person's value again against the item as it now is. A change that
-   * touched none of their fields is sent again at once.
+   * write made since is never overwritten unseen: the server refuses the change, the panel shows the values as they now are
+   * with "Changed by …" on each field changed and a toast naming those fields; where the person had changed the same field, the
+   * toast offers Use mine, which sends the person's value again against the item as it now is. A change that touched none of
+   * those fields is sent again at once; one the item already holds is saved.
    */
   const change: ItemEdits['change'] = (item, shown, request, extras = {}) => {
     refusal.clear();
@@ -170,17 +149,24 @@ export const useItemEdits = ({
           offline: failureKey(codeOf(failure)) === 'failure.network',
         });
       } else if (outcome.kind === 'conflict') {
-        const { theirs, both } = conflictOf(outcome.shown, outcome.current, request, shown);
-        if (both.length === 0) change(outcome.current, shown, request, again);
-        if (theirs.length > 0)
-          said(outcome.current, theirs, both.length === 0 ? null : { shown, request, again });
+        const { current } = outcome;
+        const found = conflictOf(outcome.shown, current, request, shown);
+        const course = courseOf(current, shown, found.both);
+        if (course === 'held') extras.accepted?.();
+        else if (course === 'resend') change(current, shown, request, again);
+        const named = fieldsToName(course, found);
+        if (named.length > 0)
+          said(current, named, course === 'ask' ? { shown, request, again } : null);
       }
       // My work and the project's health show this item too.
       void outdateAroundSnapshot(client, workspace.id, work.project.id);
     });
   };
 
-  /** Another person's write, said: who, on each field they changed, and Use mine when the person's change was refused. */
+  /**
+   * A write the person did not see, said: who, on each field changed, and Use mine when the person's change was refused. Their
+   * own, from another tab, is said as a change and by nobody.
+   */
   const said = (
     current: SnapshotItem,
     theirs: readonly ConflictField[],
@@ -190,20 +176,21 @@ export const useItemEdits = ({
       readonly again: ChangeExtras;
     } | null,
   ): void => {
-    const by = people.find((person) => person.id === current.updatedBy);
+    const own = current.updatedBy === user.id;
+    const by = own ? undefined : people.find((person) => person.id === current.updatedBy);
     const name = by?.displayName ?? t('projects.comments.former');
+    const fields = new Intl.ListFormat(locale, { type: 'conjunction' }).format(
+      theirs.map((field) => fieldWord(t, work.fields, field)),
+    );
     setConflict({
       itemId: current.id,
       fields: theirs,
-      by: { name, username: by?.username ?? name },
+      by: own ? null : { name, username: by?.username ?? name },
     });
     show({
-      message: t('projects.panel.conflict', {
-        name,
-        fields: new Intl.ListFormat(locale, { type: 'conjunction' }).format(
-          theirs.map((field) => fieldWord(t, work.fields, field)),
-        ),
-      }),
+      message: own
+        ? t('projects.work.changedElsewhere', { fields })
+        : t('projects.panel.conflict', { name, fields }),
       ...(by === undefined ? {} : { face: { name: by.displayName, username: by.username } }),
       durationMs: CONFLICT_TOAST_MS,
       ...(mine === null
@@ -229,7 +216,7 @@ export const useItemEdits = ({
     change,
     changedBy: (field) =>
       conflict?.itemId === itemId && conflict.fields.includes(field) ? (
-        <ChangedChip name={conflict.by.name} username={conflict.by.username} />
+        <ChangedChip by={conflict.by} />
       ) : null,
     forgetConflict: (): void => {
       setConflict(null);

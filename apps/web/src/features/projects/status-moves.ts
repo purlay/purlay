@@ -8,6 +8,7 @@ import { useRef } from 'react';
 import { itemKeyOf, type ProjectStatus, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkToast } from './parts/work-toast';
+import { usePutBack } from './put-back';
 import { useDoneMoment, type DoneMomentPlace } from './views/use-done-moment';
 import type {
   ChangeEnd,
@@ -40,7 +41,7 @@ export const useStatusMove = (
 ): StatusMove => {
   const { t } = useI18n();
   const { show } = useWorkToast();
-  // The items as they are now, for an Undo pressed after later changes: it puts back the item as it is then.
+  const putBack = usePutBack(work.project, actions);
   const latest = useRef(work);
   latest.current = work;
   const done = useDoneMoment(work, placeOf);
@@ -63,15 +64,14 @@ export const useStatusMove = (
           : {
               actionLabel: t('projects.board.undo'),
               onAction: (): void => {
-                const all = latest.current.allItems ?? latest.current.items;
-                const now = all.find((each) => each.id === item.id) ?? item;
-                // Moved on since, from elsewhere: this Undo no longer says where the item is, so it takes nothing back.
-                if (now !== item && now.statusId !== to.id) return;
-                actions.change(
-                  { ...now, statusId: to.id, state: to.category },
-                  { statusId: was.id, state: was.category },
-                  { status: was.id },
-                );
+                putBack({
+                  item,
+                  left: { statusId: to.id },
+                  back: {
+                    shown: { statusId: was.id, state: was.category },
+                    request: { status: was.id },
+                  },
+                });
               },
             }),
       });

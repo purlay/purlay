@@ -14,6 +14,13 @@ option that was gone (#2503).
   audience than that, so the frame tells nobody of a project they may not see. Each socket is asked again as the frame is written,
   by the gate every frame of a workspace passes (its sign-in policy, a company sign-in's one workspace, a guest's modules: for
   this frame projects, not chat).
+- **Not live under a sign-in policy yet.** A workspace with a sign-in policy or a company sign-in is told nothing: a frame there
+  is asked about session by session, and with 500 screens open half the reads that followed were refused and `/api/me` answered
+  in 1.4 s instead of 0.2 s. A screen there learns of a change when it next reads, as it did before this frame. Decided as the
+  write is committed, so no frame is withheld from a socket. It is live there once that question is one statement.
+- **Measured** with 500 screens already open and quiet and 20 changes in ten seconds: no write refused, three reads a screen,
+  none refused, the last screen right 2 s after the last change. While 500 screens open at the same moment, what their opening
+  tells everyone is still on its way: the last screen is then right after 30 to 49 s, and up to 21 % of reads were refused.
 - **Nothing for nothing:** a write that is refused, and one that leaves the fields as they were (a make sent again with the same
   id, a save of what already stands), tell nobody.
 - **A client reads only what moved.** On `fields`, the definitions alone (`GET …/projects/:projectId/fields`, the

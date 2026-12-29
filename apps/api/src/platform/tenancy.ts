@@ -226,6 +226,20 @@ export const membershipReachesModule = (module: string): RawBuilder<boolean> => 
   )
 )`;
 
+/**
+ * A membership of a workspace that asks nothing of how its people sign in: no access policy has been set and no company
+ * sign-in is in force. Elsewhere a live frame is asked about session by session.
+ */
+export const membershipAsksNoSignIn = (): RawBuilder<boolean> => sql<boolean>`(
+  exists (
+    select 1 from workspaces as asked
+    where asked.id = workspace_members.workspace_id and asked.access_policy_epoch = 0
+  ) and not exists (
+    select 1 from workspace_identity_connections as company
+    where company.workspace_id = workspace_members.workspace_id and company.enabled and company.deleted_at is null
+  )
+)`;
+
 const workspaceMembership = async (
   executor: Executor,
   userId: string,

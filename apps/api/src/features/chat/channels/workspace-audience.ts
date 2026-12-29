@@ -3,7 +3,6 @@
  * workspace has no sign-in policy of its own (D-514). The rule is the one the other frames of a workspace are written by:
  * an active membership of a workspace that stands, and for a guest the frame's module among their own.
  */
-import type { ServerFrame } from '@purlay/types';
 import { withinRequest } from '../../../platform/logging';
 import { asFrameDelivery } from '../../../platform/module-budget';
 import type { WorkspaceFrameProjector } from '../../../platform/ports/channel-delivery';
@@ -110,25 +109,6 @@ const workspaceAudience = (
 };
 
 /**
- * Each person told of one change holds a frame of their own, and the readings behind `bySession` are shared by the object:
- * one of them stands for all that say the same in a turn, so that those waiting are asked together.
- */
-const sharedFrames = (): ((frame: ServerFrame) => ServerFrame) => {
-  const turn = new Map<string, ServerFrame>();
-  return (frame) => {
-    const key = JSON.stringify([frame.event, 'data' in frame ? frame.data : undefined]);
-    const first = turn.get(key);
-    if (first !== undefined) return first;
-    if (turn.size === 0)
-      queueMicrotask(() => {
-        turn.clear();
-      });
-    turn.set(key, frame);
-    return frame;
-  };
-};
-
-/**
  * The delivery of a project's frames (D-514): who may have one is asked for everyone waiting at once, apart from the request
  * that published it. Every other frame is `bySession`'s, as it was.
  */
@@ -137,7 +117,6 @@ export const projectFrames = (
   bySession: WorkspaceFrameProjector,
 ): WorkspaceFrameProjector => {
   const audience = workspaceAudience(database);
-  const shared = sharedFrames();
   return async (identity, channelIds, frame, signal, scope) => {
     if (frame.event !== 'PROJECT_CHANGED')
       return await bySession(identity, channelIds, frame, signal, scope);
@@ -146,12 +125,10 @@ export const projectFrames = (
       const may = await audience(workspaceId, moduleOfFrame(frame), identity.userId, signal);
       if (may !== 'by session') return may ? { frame } : { workspaceId, channelIds: [] };
     }
-    // A sign-in policy, or a company's sign-in: asked session by session, on the delivery's share.
-    const asked = shared(frame);
-    const answer = await asFrameDelivery(
-      async () => await bySession(identity, channelIds, asked, signal, scope),
+    // A sign-in policy switched on since the frame was published: asked session by session, on the delivery's share.
+    return await asFrameDelivery(
+      async () => await bySession(identity, channelIds, frame, signal, scope),
       signal,
     );
-    return 'frame' in answer && answer.frame === asked ? { frame } : answer;
   };
 };

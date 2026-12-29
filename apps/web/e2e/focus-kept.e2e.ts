@@ -3,7 +3,8 @@
  * #2519, #2543): it goes to what was opened, or back to the control the person came from.
  */
 import type { Locator, Page } from '@playwright/test';
-import { expect, test, workspaceFor, type Newcomer } from './fixtures';
+import { arrowTo } from './arrows';
+import { expect, tabTo, test, workspaceFor, type Newcomer } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady } from './projects-world';
 import { openNav, uniqueName } from './support';
 
@@ -190,15 +191,6 @@ test.describe('the palette over an open picker (#2543)', () => {
 });
 
 test.describe('a window opened from a menu that leaves no button (#2543)', () => {
-  /** Presses `key` until `target` has the focus: the way there is the keyboard's own, as a person's is. */
-  const walkTo = async (page: Page, key: 'Tab' | 'ArrowDown', target: Locator): Promise<void> => {
-    for (let step = 0; step < 20; step += 1) {
-      if (await target.evaluate((element) => element === document.activeElement)) return;
-      await page.keyboard.press(key);
-    }
-    await expect(target).toBeFocused();
-  };
-
   for (const by of ['press', 'keyboard'] as const)
     test(`Forward from a message’s menu, by the ${by}: Escape does not leave the focus on the page’s body`, async ({
       newcomer,
@@ -223,9 +215,11 @@ test.describe('a window opened from a menu that leaves no button (#2543)', () =>
         await forward.click();
       } else {
         await message.focus();
-        await walkTo(page, 'Tab', more);
+        await tabTo(page, more);
         await page.keyboard.press('Enter');
-        await walkTo(page, 'ArrowDown', forward);
+        // The menu takes the focus a moment after it opens: the walk down starts from inside it.
+        await expect(page.locator('[role="menu"] :focus')).toHaveCount(1);
+        await arrowTo(page, forward);
         await page.keyboard.press('Enter');
       }
       const dialog = page.getByRole('dialog');

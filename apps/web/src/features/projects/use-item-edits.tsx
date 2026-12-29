@@ -7,7 +7,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import type { ProjectField, SnapshotItem, UpdateWorkItemRequest } from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { codeOf, failureKey } from '../../data/failure';
-import { keys } from '../../data/keys';
+
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey, Translate } from '../../i18n/types';
 import { useWorkspace } from '../shell/workspace';
@@ -22,6 +22,7 @@ import { CONFLICT_TOAST_MS } from './use-description-toasts';
 import { ChangedChip } from './item-fields';
 import type { ChangeGuard, ChangeOutcome } from './optimistic-change';
 import { useWorkToast } from './parts/work-toast';
+import { outdateAroundSnapshot } from './project-store';
 import { linksOf, refusalWords, type useUnlinkRights } from './project-work';
 import { useDescribeWorkFailure, type knownPeople } from './projects-api';
 import type { PanelRefusal } from './use-panel-refusal';
@@ -175,8 +176,8 @@ export const useItemEdits = ({
         if (theirs.length > 0)
           said(outcome.current, theirs, both.length === 0 ? null : { shown, request, again });
       }
-      // A finish or a reopen can change the project's health: the overview, which the header and sidebar read, is asked again.
-      void client.invalidateQueries({ queryKey: [...keys.workItems(workspace.id), 'overview'] });
+      // My work and the project's health show this item too.
+      void outdateAroundSnapshot(client, workspace.id, work.project.id);
     });
   };
 

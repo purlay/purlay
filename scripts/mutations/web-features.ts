@@ -1225,6 +1225,23 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/push/push.test.tsx'],
   },
   {
+    id: 'one-item-kept-from-my-work',
+    why: 'My work still lists an item as to do after the person finished it on its project’s screen',
+    file: 'apps/web/src/features/projects/project-store.ts',
+    find: "    ...aroundSnapshot(workspaceId, projectId),\n    refetchType: 'none',\n",
+    replace:
+      "    queryKey: [...keys.workItems(workspaceId), 'overview'],\n    refetchType: 'none',\n",
+    tests: ['apps/web/src/features/projects/own-screen.test.tsx'],
+  },
+  {
+    id: 'one-item-kept-from-the-screen-gone-to',
+    why: 'My work, gone to before the server answered, lists the item as to do though it is finished',
+    file: 'apps/web/src/features/projects/project-store.ts',
+    find: '  if (!onScreen) return readAroundSnapshot(client, workspaceId, projectId);\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/own-screen.test.tsx'],
+  },
+  {
     id: 'palette-actions-chosen-taken-for-a-held-row-outside-them',
     why: 'a row held outside the items chosen acts on every chosen item, not on the row alone as its context menu does (D-420)',
     file: 'apps/web/src/features/projects/palette-actions.tsx',

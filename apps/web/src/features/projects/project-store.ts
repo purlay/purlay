@@ -11,6 +11,7 @@ import {
   replaceEqualDeep,
   useQuery,
   useQueryClient,
+  type InvalidateQueryFilters,
   type QueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
@@ -317,19 +318,45 @@ export const reloadSnapshot = (
   client.invalidateQueries({ queryKey: projectSnapshotKey(workspaceId, projectId) });
 
 /**
- * Everything that shows the project's items but its snapshot, read again after a change of many: My work, the open item, the
- * overview. The snapshot is its change's own to read, once nothing is in flight: read before that, it draws a row as it was.
+ * Everything that shows the project's items but its snapshot: My work, the open item, the overview. A write of items makes all
+ * of it stale. The snapshot is its change's own to read, once nothing is in flight: read before that, it draws a row as it was.
  */
+const aroundSnapshot = (
+  workspaceId: string,
+  projectId: string,
+): Pick<InvalidateQueryFilters, 'queryKey' | 'predicate'> => {
+  const snapshot = hashKey(projectSnapshotKey(workspaceId, projectId));
+  return {
+    queryKey: keys.workItems(workspaceId),
+    predicate: (query) => query.queryHash !== snapshot,
+  };
+};
+
+/** After a change of many: all of it that is on screen is read again now, once for the run. */
 export const readAroundSnapshot = (
   client: QueryClient,
   workspaceId: string,
   projectId: string,
+): Promise<void> => client.invalidateQueries(aroundSnapshot(workspaceId, projectId));
+
+/**
+ * After a change of one: each is read again when it is next opened. While the project is on screen only the overview is read
+ * now, as a finish or a reopen can change the project's health: reading all the open panel shows too would be many requests at
+ * each change. A person who left before the answer came may be on a screen that shows the item as it was, which is read again.
+ */
+export const outdateAroundSnapshot = (
+  client: QueryClient,
+  workspaceId: string,
+  projectId: string,
 ): Promise<void> => {
-  const snapshot = hashKey(projectSnapshotKey(workspaceId, projectId));
-  return client.invalidateQueries({
-    queryKey: keys.workItems(workspaceId),
-    predicate: (query) => query.queryHash !== snapshot,
+  const snapshot = projectSnapshotKey(workspaceId, projectId);
+  const onScreen = client.getQueryCache().find({ queryKey: snapshot })?.isActive() === true;
+  if (!onScreen) return readAroundSnapshot(client, workspaceId, projectId);
+  void client.invalidateQueries({
+    ...aroundSnapshot(workspaceId, projectId),
+    refetchType: 'none',
   });
+  return client.invalidateQueries({ queryKey: [...keys.workItems(workspaceId), 'overview'] });
 };
 
 /** A project's items as the cache holds them, whether or not its screen is still drawn. */

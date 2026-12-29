@@ -11,6 +11,7 @@
  */
 import type { PermissionTable } from '../../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../../platform/tenancy';
+import { assignableAmong } from '../assignable';
 import type { OpenBlocker } from '../blocking';
 import { holdFields, peopleNamedIn, valuesHeldBy } from '../item-fields';
 import { holdLabels, labelsWornBy } from '../item-labels';
@@ -19,7 +20,7 @@ import { holdManyProjects, lockWorkspace } from '../lock-order';
 import type { Ranked, SiblingSet } from '../rank';
 import type { ProjectsTx } from '../schema';
 import { waitGraphOf } from '../trash-links';
-import { assignableAmong, mayReopen, readsLeads } from '../work-items';
+import { mayReopen, readsLeads } from '../work-items';
 import { branchesUnder, known, look } from './branches';
 import type { Change, FarEnd, HeldShape, Plan } from './judge';
 import { ordersOf, type Orders } from './orders';

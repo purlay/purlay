@@ -22,11 +22,11 @@ import { recordItemChanges, watchesOf } from '../item-changes';
 import { invalid, itemNotFound } from '../item-row';
 import { everyItem, liveItems } from '../live-items';
 import { holdManyProjects, lockWorkspace } from '../lock-order';
+import { workspaceItems } from '../place';
 import { RankRoomNeeded } from '../rank';
 import type { ProjectsTx } from '../schema';
 import { dropClosingLinksOf } from '../trash-links';
 import { holdIdeasOf } from '../trash-restore';
-import { workspaceItems } from '../work-items';
 import { known } from './branches';
 import {
   planRestores,

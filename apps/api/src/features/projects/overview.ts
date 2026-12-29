@@ -17,9 +17,9 @@ import {
 } from '@purlay/types';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { dayOf } from './dates';
+import { languageOf } from './language';
 import { liveItems } from './live-items';
 import { blockerChainsOf, NOT_WIDENED, unestimatedOf, widenedFactsOf } from './overview-why';
-import { languageOf } from './projects';
 import type { ProjectsDb } from './schema';
 import { hashOf, sharedHashes, validatorOf } from './version-hash';
 

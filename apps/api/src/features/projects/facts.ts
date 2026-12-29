@@ -13,9 +13,9 @@ import { recordAudits } from '../../modules/audit/audit';
 import { holdWorkspace } from '../../modules/auth/person-locks';
 import { fixedClock } from '../../platform/clock';
 import { consumerOf, type FactConsumers } from '../../platform/fact-consumers';
+import { isAssignable } from './assignable';
 import { shipIdeas } from './ideas/idea-shipped';
 import { lockItems, lockProjectsLedBy } from './lock-order';
-import { isAssignable } from './work-items';
 
 export const projectsFactConsumers: FactConsumers = {
   // An item finished may ship the idea it was made from (D-450 §8): its own fact, heard after the change committed.

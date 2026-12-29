@@ -13,10 +13,9 @@ import { passes } from '../../../platform/quotas';
 import type { WorkspaceContext } from '../../../platform/tenancy';
 import { itemNotFound, type ItemRow } from '../item-row';
 import type { HeldProjects } from '../lock-order';
-import { projectFull } from '../place';
+import { projectFull, workspaceFull } from '../place';
 import { mayRestore, restoreForbidden } from '../trash';
 import { wipLimitReached } from '../wip-limit';
-import { workspaceFull } from '../work-items';
 import { projectArchived } from '../write-rule';
 import type { HeldItem, PlacedItem } from './world';
 

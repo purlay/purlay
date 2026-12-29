@@ -1,0 +1,97 @@
+/**
+ * Who may be given work of a workspace's projects: an item, a project's lead, a person field (D-457). The check takes the
+ * first locks of a write (`lock-order.ts`, level 1).
+ */
+import { membershipReachesModule, type WorkspaceContext } from '../../platform/tenancy';
+import { invalid } from './item-row';
+import type { ProjectsTx } from './schema';
+
+/** This module's id, as a guest's access names the modules it lets them into. */
+const PROJECTS_MODULE = 'projects';
+
+/**
+ * Whether the person may be given an item of the workspace now: a member whose account is not erased, or a guest whose access is
+ * live and lets them into projects — whoever the guard would let open it (`membershipReachesModule`), so nobody is told of an item they
+ * cannot see (D-300).
+ */
+export const isAssignable = async (
+  transaction: ProjectsTx,
+  workspaceId: string,
+  userId: string,
+): Promise<boolean> => (await assignableAmong(transaction, workspaceId, [userId])).has(userId);
+
+/**
+ * Those of these people who may be given an item (`isAssignable`), in the same two statements however many they are. Serialize the
+ * check with assignments and departure cleanup for the same person and workspace: each one's lock is taken in the order of their
+ * ids, which PostgreSQL sorts before it evaluates a volatile function. The membership rows' share lock also prevents a removal
+ * from racing an assignment.
+ */
+export const assignableAmong = async (
+  transaction: ProjectsTx,
+  workspaceId: string,
+  userIds: readonly string[],
+): Promise<ReadonlySet<string>> => {
+  if (userIds.length === 0) return new Set();
+  await transaction
+    .selectFrom('users')
+    .select((builder) =>
+      builder
+        .fn('pg_advisory_xact_lock', [
+          builder.fn('hashtextextended', [
+            builder.fn('concat', [
+              builder.cast(builder.val(`projects:assignee:${workspaceId}:`), 'text'),
+              builder.ref('users.id'),
+            ]),
+            builder.lit(0),
+          ]),
+        ])
+        .as('lock'),
+    )
+    .where('users.id', 'in', userIds)
+    .orderBy('users.id')
+    .execute();
+  const members = await transaction
+    .selectFrom('workspace_members')
+    .innerJoin('users', 'users.id', 'workspace_members.user_id')
+    .select('workspace_members.user_id')
+    .where('workspace_members.workspace_id', '=', workspaceId)
+    .where('workspace_members.user_id', 'in', userIds)
+    .where('users.deleted_at', 'is', null)
+    .where(membershipReachesModule(PROJECTS_MODULE))
+    .orderBy('workspace_members.user_id')
+    .forKeyShare()
+    .execute();
+  return new Set(members.map((member) => member.user_id));
+};
+
+export const requireAssignable = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  assigneeId: string,
+): Promise<void> => {
+  if (!(await isAssignable(transaction, context.workspaceId, assigneeId)))
+    throw invalid('assigneeId', 'Choose a current member of this workspace.');
+};
+
+/**
+ * A change's assignee and the people its person fields name (D-457), each checked once at level 1 (`lock-order.ts`), in the
+ * order of their ids, so two changes naming the same two people take their locks in one order. A refusal names the assignee
+ * where it is one, else `fieldValues`. Answers the people checked.
+ */
+export const requirePeople = async (
+  transaction: ProjectsTx,
+  context: WorkspaceContext,
+  assigneeId: string | null | undefined,
+  named: readonly string[],
+): Promise<ReadonlySet<string>> => {
+  // An assignee cleared (`null`) is nobody to check.
+  const assignee = assigneeId !== undefined && assigneeId !== null ? [assigneeId] : [];
+  const people = [...new Set([...assignee, ...named])].toSorted();
+  for (const person of people)
+    if (!(await isAssignable(transaction, context.workspaceId, person)))
+      throw invalid(
+        person === assigneeId ? 'assigneeId' : 'fieldValues',
+        'Choose a current member of this workspace.',
+      );
+  return new Set(named);
+};

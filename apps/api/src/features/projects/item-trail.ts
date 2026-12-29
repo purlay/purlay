@@ -1,10 +1,12 @@
 /**
  * What a change of an item says of itself, one item's change (`work-items.ts`) and many at once (`many/`) alike: the trail's entry of
- * each thing it changed, and the fact of a change of status. Ids and states, never an item's words.
+ * each thing it changed, the fact of a change of status, and the notices to people. The trail and the fact carry ids and states,
+ * never an item's words; a notice carries its title.
  */
 import type { Static } from '@sinclair/typebox';
 import type { PROJECTS_ITEM_STATUS_CHANGED } from '@purlay/types';
 import type { AuditEntry } from '../../modules/audit/audit';
+import type { ModuleNotice } from '../../platform/ports/notification-sink';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import type { ItemRow, Place } from './item-row';
 
@@ -89,4 +91,29 @@ export const statusFact = (
   toStatus: names.to,
   fromState: before.state,
   toState: row.state,
+});
+
+/** The kind of notice an assignment writes: a `type` of the manifest's `notifications` (`PROJECTS_NOTIFICATION_KINDS`). */
+const ASSIGNED = 'work_item_assigned';
+
+/** The notice of an assignment. */
+export const assignedNotice = (
+  item: Pick<ItemRow, 'id' | 'title'>,
+  recipientId: string,
+): ModuleNotice => ({
+  kind: ASSIGNED,
+  recipientId,
+  subject: { type: 'work_item', id: item.id },
+  params: { title: item.title },
+});
+
+/** The notice of an item finished or reopened: a client says which of the two it was, not both. */
+export const stateNotice = (
+  item: Pick<ItemRow, 'id' | 'title' | 'state'>,
+  recipientId: string,
+): ModuleNotice => ({
+  kind: 'work_item_status_changed',
+  recipientId,
+  subject: { type: 'work_item', id: item.id },
+  params: { title: item.title, state: item.state },
 });

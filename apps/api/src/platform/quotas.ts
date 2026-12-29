@@ -14,7 +14,7 @@ import type { Executor } from '@purlay/db';
 export const QUOTA_KINDS = {
   /** Facts a workspace queues for delivery in one minute, counted as the outbox's rows (`outbox.ts`). */
   deliveries_per_minute: 'queued deliveries per minute',
-  /** Work items a workspace may hold (`features/projects/work-items.ts`). */
+  /** Work items a workspace may hold (`features/projects/place.ts`). */
   'projects:items': 'work items held',
 } as const;
 

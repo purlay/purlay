@@ -25,13 +25,12 @@ import {
 } from './item-row';
 import { everyItem, liveItems } from './live-items';
 import { holdProjects, lockItems, lockWorkspace, type LockedItem } from './lock-order';
-import { depthUnder, moveBranchBelow, requireProjectRoom } from './place';
+import { depthUnder, moveBranchBelow, requireProjectRoom, requireRoom } from './place';
 import { rankLast } from './rank';
 import type { ProjectsTx } from './schema';
 import { deletedItemOf, mayRestore, restoreForbidden, type DeletedItem } from './trash';
 import { dropClosingLinks } from './trash-links';
 import { requireStatusRoom } from './wip-limit';
-import { requireRoom } from './work-items';
 import { projectArchived } from './write-rule';
 
 /** Holds for share the ideas the deletions' items were made from, by id, so that none is decided or converted under the restore. */

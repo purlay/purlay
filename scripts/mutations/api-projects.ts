@@ -144,7 +144,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-assigned-to-a-guest-it-does-not-reach',
     why: 'an item is given to a guest let into chat alone, or whose access ended, who is told of it in the inbox and cannot open it (D-300)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/assignable.ts',
     find: '    .where(membershipReachesModule(PROJECTS_MODULE))\n',
     replace: '',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
@@ -152,7 +152,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-assigned-to-a-stranger',
     why: 'an item is given to somebody who is not in the workspace, who then holds a title and a body of a team that is not theirs (D-254)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/assignable.ts',
     find: "    .where('workspace_members.workspace_id', '=', workspaceId)\n",
     replace: '',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
@@ -160,7 +160,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-assigned-to-an-erased-account',
     why: 'an item is given to an account that was erased, a person who is not there to do it (D-139, D-254)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/assignable.ts',
     find: "    .where('users.deleted_at', 'is', null)\n",
     replace: '',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
@@ -168,7 +168,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-assignee-cleared-unchecked',
     why: 'clearing an assignee asks whether nobody is a member and is refused (D-254)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/assignable.ts',
     find: '  const assignee = assigneeId !== undefined && assigneeId !== null ? [assigneeId] : [];',
     replace: '  const assignee = assigneeId !== undefined ? [assigneeId ?? ""] : [];',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
@@ -266,7 +266,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-cap-counts-every-workspace',
     why: 'one full workspace stops every other workspace on the server from making an item (D-254)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/place.ts',
     find: "    .where('workspace_id', '=', context.workspaceId)\n    .executeTakeFirstOrThrow();\n  // The workspace",
     replace: '    .executeTakeFirstOrThrow();\n  // The workspace',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
@@ -274,7 +274,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-cap-not-enforced',
     why: 'a workspace’s items grow without bound, each up to ten kilobytes at the write budget of every member (D-254)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/place.ts',
     find: '  if (passes(limit, held, adding)) throw',
     replace: '  if (passes(limit, held, adding) && false) throw',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
@@ -290,7 +290,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-cap-off-by-one',
     why: 'a workspace holds one more item than the cap says (D-254)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/place.ts',
     find: '  if (passes(limit, held, adding)) throw',
     replace: '  if (passes(limit, held, adding - 1)) throw',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
@@ -811,7 +811,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-limit-ignores-the-operators',
     why: 'the work items limit an operator set for one workspace is not the one used, so the workspace is held to the default (#1306)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/place.ts',
     find: "  const limit = await limitFor(\n    transaction,\n    context.workspaceId,\n    'projects:items',\n    WORK_ITEMS_PER_WORKSPACE_MAX,\n  );\n",
     replace: '  const limit: number | null = WORK_ITEMS_PER_WORKSPACE_MAX;\n',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
@@ -1632,7 +1632,7 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-trash-counted-by-the-workspace-limit',
     why: 'an item in the trash takes a place of the workspace’s limit (D-508)',
-    file: 'apps/api/src/features/projects/work-items.ts',
+    file: 'apps/api/src/features/projects/place.ts',
     find: "    .selectFrom(liveItems())\n    .select((builder) => builder.fn.countAll<string>().as('count'))\n    .where('workspace_id', '=', context.workspaceId)",
     replace:
       "    .selectFrom('work_items')\n    .select((builder) => builder.fn.countAll<string>().as('count'))\n    .where('workspace_id', '=', context.workspaceId)",

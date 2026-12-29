@@ -86,6 +86,7 @@ import {
 } from '../../platform/events';
 import type { Logger } from '../../platform/logging';
 import { requireSession, requireIndependentSession } from './session';
+import { standingPasswordLinkNotice } from './password-link-notice';
 import { queryOf, validated } from './validate';
 
 export interface WorkspaceDependencies {
@@ -144,8 +145,9 @@ export const readMe = async (
   return {
     ...me,
     ...(dependencies.auth.company === undefined ? {} : { companySignInAvailable: true }),
+    // The account's password is no business of a session limited to one company.
     ...(companyWorkspaceId === undefined
-      ? {}
+      ? await standingPasswordLinkNotice(dependencies, userId)
       : {
           companyWorkspaceId,
           isServerAdmin: false,

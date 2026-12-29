@@ -56,6 +56,7 @@ import { PresenceChange } from './events';
 import { EMAIL_MAX } from './mailbox';
 import { REPLAY_OVERLAP_MS } from './message-id';
 import { ModuleId } from './modules';
+import { PasswordByLink, PasswordLinkNotice } from './password-link-notice';
 import { LinkedProvider } from './sign-in';
 
 /**
@@ -151,6 +152,11 @@ export const MeResponse = Type.Object({
    * do, until they choose to appear active again.
    */
   awayChosen: Type.Boolean(),
+  /**
+   * An administrator's link chose the account's password and the person has not dismissed that (D-503 §12). Left out when
+   * there is nothing to say, by an older server, and in a company-only session, which has no say in the account's password.
+   */
+  passwordLinkNotice: Type.Optional(PasswordLinkNotice),
 });
 export type MeResponse = Static<typeof MeResponse>;
 
@@ -2478,6 +2484,11 @@ export const MySignIn = Type.Object({
    * that: a client offers it only where this is `true`. A sign-in that is not recent enough is still refused then.
    */
   canSetPassword: Type.Optional(Type.Boolean()),
+  /**
+   * That an administrator's link chose the password the account has now (D-503 §12), until the person chooses another. Absent
+   * otherwise, for an account its person made by such a link, and on a server older than that.
+   */
+  passwordByLink: Type.Optional(PasswordByLink),
   github: Type.Union([
     Type.Object({ login: Type.Union([Type.String(), Type.Null()]) }),
     Type.Null(),

@@ -14,6 +14,7 @@ import {
 } from '../auth';
 import { clientAddress, peerOf } from '../client-address';
 import { endMySession, readMySessions } from '../devices';
+import { dismissMyPasswordLinkNotice } from '../password-link-notice';
 import { readMe } from '../workspaces';
 import {
   readPushKey,
@@ -104,6 +105,11 @@ export const meRoutes = (
       })
       .post('/api/me/password', async ({ request, body, set }) => {
         await setMyFirstPassword(dependencies, request, body);
+        set.status = 204;
+        return null;
+      })
+      .post('/api/me/password-link/seen', async ({ request, body, set }) => {
+        await dismissMyPasswordLinkNotice(dependencies, request, body);
         set.status = 204;
         return null;
       })

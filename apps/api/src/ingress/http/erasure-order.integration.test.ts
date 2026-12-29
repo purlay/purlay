@@ -606,6 +606,18 @@ const OWNERS_CHANGES: Readonly<
   ],
 };
 
+/** Their password was chosen through a link, and they are about to say that they have read so. */
+const dismissingTheNotice = async ({ userId, other }: Person): Promise<Act> => {
+  const usedAt = new Date();
+  await db
+    .updateTable('users')
+    .set({ password_link_used_at: usedAt })
+    .where('id', '=', userId)
+    .execute();
+  return () =>
+    answered(post('/api/me/password-link/seen', { usedAt: usedAt.toISOString() }, other.cookie));
+};
+
 const MODULES_CHANGES = [
   ...Object.entries(CHAT_CHANGES).map(([name, change]) => ({ name, needs: 'chat', change })),
   ...Object.entries(PROJECTS_CHANGES).map(([name, change]) => ({
@@ -802,6 +814,11 @@ const WRITERS: readonly Writer[] = [
       const token = await administratorsLink(userId, cookie);
       return () => answered(post('/auth/password-link/consume', { token, password: ANOTHER }));
     },
+  },
+  {
+    name: 'the notice of a link that chose their password dismissed',
+    writes: ['administration/password-link-notice.ts#dismissPasswordLinkNotice'],
+    ready: async (person) => await dismissingTheNotice(person),
   },
   {
     name: 'a person added by the administrator',
@@ -1329,6 +1346,30 @@ describe('integration: beside an erasure and a password reset', () => {
       describeNeeding(writer.needs)(writer.name, () => {
         beside(writer);
       });
+});
+
+describe('integration: the notice of a link dismissed as the account is erased', () => {
+  // Each act on a connection of its own, both held at the person's row, the last the dismissal takes and its only one.
+  test.each([true, false])('leaves nothing on the erased account, first: %p', async (first) => {
+    const person = await aPerson();
+    const dismiss = await dismissingTheNotice(person);
+    const erase = erasing(person);
+    const answers = await inOrder(
+      async (holding) => await BARRIERS['the person'](holding, person),
+      first ? [dismiss, erase] : [erase, dismiss],
+    );
+    const [erased, dismissed] = first ? answers.toReversed() : answers;
+    expect(erased).toBe(204);
+    // Behind the erasure it finds no use to dismiss, or its session gone.
+    expect(first ? [204] : [204, 401]).toContain(dismissed ?? 0);
+    expect(
+      await db
+        .selectFrom('users')
+        .select(['password_link_used_at', 'password_link_seen_at'])
+        .where('id', '=', person.userId)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ password_link_used_at: null, password_link_seen_at: null });
+  });
 });
 
 /** Somebody in the workspace and its channel whom an owner's act names or reaches, and that owner. */

@@ -111,6 +111,14 @@ const ownerOf = async (
   };
 };
 
+/** Whether a reset asked for by this person would be mailed: the server can and the account may have one. */
+export const mayResetByMail = async (
+  executor: Executor,
+  userId: string,
+  resets: PasswordResets | undefined,
+): Promise<boolean> =>
+  resets?.passwordsOn === true && (await ownerOf(executor, { id: userId })) !== undefined;
+
 export interface PasswordResetDependencies {
   readonly database: Executor;
   readonly clock: Clock;

@@ -286,7 +286,8 @@ describe('integration: the link is used and the account made', () => {
       email_verified: true,
       admission_state: 'approved',
       is_server_admin: false,
-      password_link_used_at: server.clock.now(),
+      // Their own password: no notice says that another chose it.
+      password_link_used_at: null,
     });
     expect(await signsIn(server, email, NEW)).toBe(true);
     expect(await trailOf(db, account.id)).toEqual([

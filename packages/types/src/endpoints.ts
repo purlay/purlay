@@ -28,6 +28,7 @@ import {
 import { CatchUpQuery, ChannelCatchUp } from './catch-up';
 import { WorkspaceExport, WorkspaceExportList } from './export';
 import { MissedMailSetting, SetMissedMailRequest } from './missed-mail';
+import { DismissPasswordLinkNoticeRequest } from './password-link-notice';
 import { QuietHoursSetting, SetQuietHoursRequest } from './quiet-hours';
 import {
   ChannelGroup,
@@ -508,6 +509,15 @@ export const ENDPOINTS = [
     path: '/api/me/password',
     auth: 'session',
     body: SetFirstPasswordRequest,
+    responses: { 204: null },
+  }),
+  // The notice that an administrator's link chose the account's password, read and dismissed (D-503 §12).
+  read({
+    id: 'dismissMyPasswordLinkNotice',
+    method: 'POST',
+    path: '/api/me/password-link/seen',
+    auth: 'session',
+    body: DismissPasswordLinkNoticeRequest,
     responses: { 204: null },
   }),
   // A provider stops signing in to the caller's account (D-507). Every other session of the person ends, and a letter

@@ -93,8 +93,10 @@ const setPassword = async (
     // Everything again, now that nothing of it can change.
     const { account, kept } = await opened(transaction, clock, passwordsOn, identifier);
     if (account === undefined) throw notFound();
+    // One instant for the credential, the person and the trail: by it is known that the password is this use's, and whose link.
     const now = clock.now();
-    await writePassword(transaction, clock, account.id, passwordHash);
+    const atOnce: Clock = { now: () => now };
+    await writePassword(transaction, atOnce, account.id, passwordHash);
     const emailVerified = account.emailVerified || kept.delivery === 'mailed';
     await transaction
       .updateTable('users')
@@ -102,8 +104,9 @@ const setPassword = async (
       .where('id', '=', account.id)
       .execute();
     const sessions = await endWhatItOpened(transaction, account);
-    await recordServerAudit(transaction, clock, {
-      actorUserId: account.id,
+    // The administrator who made the link, as of a person added: who holds a link is not known.
+    await recordServerAudit(transaction, atOnce, {
+      actorUserId: kept.issuedBy,
       action: 'account.password_set_by_link',
       targetUserId: account.id,
     });
@@ -132,10 +135,11 @@ const makeAccount = async (
     emailVerified,
     ...chosen,
   });
-  // An administrator chose the person, so nobody has to approve them again.
+  // An administrator chose the person, so nobody has to approve them again. The password is their own, which no notice says
+  // another chose: neither of its columns is written (`password-link-notice.ts`).
   await transaction
     .updateTable('users')
-    .set({ admission_state: 'approved', password_link_used_at: clock.now() })
+    .set({ admission_state: 'approved' })
     .where('id', '=', userId)
     .execute();
   await forgetAdministratorLinks(transaction, { id: userId, email: kept.email });

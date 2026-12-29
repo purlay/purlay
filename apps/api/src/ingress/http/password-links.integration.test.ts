@@ -608,7 +608,7 @@ describe('integration: the page the link opens, and its use', () => {
       expect(await signsIn(server, person.email, OLD)).toBe(false);
       expect((await account(person.userId)).password_link_used_at).toEqual(server.clock.now());
       expect(await trailOf(db, person.userId)).toEqual([
-        { action: 'account.password_set_by_link', actor_user_id: person.userId },
+        { action: 'account.password_set_by_link', actor_user_id: admin.userId },
         { action: 'server.password_link_mailed', actor_user_id: admin.userId },
       ]);
       expect(server.logged()).not.toContain(NEW);

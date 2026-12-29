@@ -2148,6 +2148,8 @@ export const UNSCOPED: Readonly<Record<string, string>> = {
     'erases the caller’s own account and names no workspace; the ones it touches are their own (D-139 §5)',
   'POST /api/me/password':
     'sets the first password of the caller’s own account and names no workspace (D-481)',
+  'POST /api/me/password-link/seen':
+    'dismisses the caller’s own notice that a link chose their password and names no workspace (D-503)',
   'POST /api/me/sign-in/remove':
     'removes a provider from the ways the caller’s own account signs in and names no workspace (D-507)',
   'GET /api/me/sign-in':

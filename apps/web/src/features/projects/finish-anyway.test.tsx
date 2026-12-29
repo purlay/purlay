@@ -10,6 +10,7 @@ import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
 import { expectFocusOn } from '../../testing/focus';
 import { person } from '../../testing/user';
+import { personLeft } from '../../lib/page-person';
 import {
   DONE,
   blockedRefusal,
@@ -31,6 +32,7 @@ tallViewports();
 
 afterEach(async () => {
   await clearToasts();
+  personLeft();
 });
 
 const RAF = id(6);
@@ -70,6 +72,44 @@ describe('a finish refused over an open blocker', () => {
     await waitFor(() => {
       expect(world.here()).toContain(`item=${TADILAT}`);
     });
+    await leave(world);
+  });
+
+  test('a reason left by accident is there again, and gone once it is cancelled (#2483)', async () => {
+    const world = await open({
+      links: [blocksLink(1, TADILAT, RAF)],
+      over: { updateWorkItem: () => Promise.reject(blockedRefusal([blocker], 1, true)) },
+    });
+    await finishRaf(world);
+    const ask = async (): Promise<{ dialog: HTMLElement; reason: HTMLTextAreaElement }> => {
+      const line = must(world.main().querySelector<HTMLElement>('[data-refusal-line]'));
+      await person().click(within(line).getByRole('button', { name: 'Finish anyway…' }));
+      const dialog = await world.view.findByRole('dialog', { name: /anyway\?$/ });
+      return {
+        dialog,
+        reason: within(dialog).getByRole<HTMLTextAreaElement>('textbox', {
+          name: /Why it can finish now/,
+        }),
+      };
+    };
+    const first = await ask();
+    fireEvent.change(first.reason, { target: { value: 'Sözlü onay var' } });
+    fireEvent.keyDown(first.reason, { key: 'Escape' });
+    await settle();
+    const again = await ask();
+    expect(again.reason.value).toBe('Sözlü onay var');
+    expect(within(again.dialog).getByText('The draft you closed is back')).toBeDefined();
+    await person().click(within(again.dialog).getByRole('button', { name: 'Cancel' }));
+    const cancelled = await ask();
+    expect(cancelled.reason.value).toBe('');
+    fireEvent.change(cancelled.reason, { target: { value: 'Başka' } });
+    fireEvent.keyDown(cancelled.reason, { key: 'Escape' });
+    await settle();
+    const last = await ask();
+    await person().click(within(last.dialog).getByRole('button', { name: 'Clear' }));
+    expect(last.reason.value).toBe('');
+    expect(document.activeElement === last.reason).toBe(true);
+    expect(within(last.dialog).queryByText('The draft you closed is back')).toBeNull();
     await leave(world);
   });
 

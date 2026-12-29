@@ -2,7 +2,7 @@
  * The New view form (views spec §4, §11) on its own: what a person chooses in it — a name, a type, who sees it, whether it starts
  * from what is on screen — is what is asked of `onCreate`; a name refused is said under it and the form stays open.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import type { ShippedViewKind } from './shipped-views';
 import * as Popover from '@radix-ui/react-popover';
 import { within } from '@testing-library/react';
@@ -10,11 +10,14 @@ import { installDom } from '../../../testing/dom';
 import { aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
+import { personLeft } from '../../../lib/page-person';
+import { SessionGate } from '../../session/session';
 import { NewView, type NewViewAsk } from './new-view';
 import { PROJECT_VIEWS } from './project-views';
 import type { AddMode } from './view-bar';
 
 installDom();
+afterEach(personLeft);
 
 interface Options {
   readonly mode?: AddMode;
@@ -40,24 +43,27 @@ const draw = async ({
   const asked: NewViewAsk[] = [];
   const closed = { count: 0 };
   const view = await renderApp(
-    <Popover.Root open>
-      <Popover.Anchor />
-      <NewView
-        mode={mode}
-        kinds={PROJECT_VIEWS}
-        kind={kind}
-        modified={modified}
-        leads={leads}
-        problem={problem}
-        onCreate={(ask) => {
-          asked.push(ask);
-          return create(ask);
-        }}
-        onClose={() => {
-          closed.count += 1;
-        }}
-      />
-    </Popover.Root>,
+    <SessionGate>
+      <Popover.Root open>
+        <Popover.Anchor />
+        <NewView
+          projectId="p1"
+          mode={mode}
+          kinds={PROJECT_VIEWS}
+          kind={kind}
+          modified={modified}
+          leads={leads}
+          problem={problem}
+          onCreate={(ask) => {
+            asked.push(ask);
+            return create(ask);
+          }}
+          onClose={() => {
+            closed.count += 1;
+          }}
+        />
+      </Popover.Root>
+    </SessionGate>,
     { api: aSignedInApi() },
   );
   return { view, asked, closed };
@@ -68,6 +74,51 @@ const settle = async (): Promise<void> => {
 };
 
 describe('the New view form', () => {
+  test('left by accident opens again with its name and type; who sees it is chosen again (#2483)', async () => {
+    const first = await draw();
+    const form = await first.view.findByRole('dialog', { name: 'New view' });
+    await person().type(within(form).getByLabelText(/^Name/), 'Yarım kalan');
+    await person().click(within(form).getByRole('radio', { name: 'Board' }));
+    await person().click(within(form).getByRole('radio', { name: /Everyone in this project/ }));
+    first.view.unmount();
+
+    const { view } = await draw();
+    const again = await view.findByRole('dialog', { name: 'New view' });
+    const name = within(again).getByLabelText<HTMLInputElement>(/^Name/);
+    expect(name.value).toBe('Yarım kalan');
+    expect([name.selectionStart, name.selectionEnd]).toEqual([11, 11]);
+    expect(within(again).getByText('The draft you closed is back')).toBeDefined();
+    const checked = (radio: string | RegExp): string | null =>
+      within(again).getByRole('radio', { name: radio }).getAttribute('aria-checked');
+    expect([checked('Board'), checked(/Only me/)]).toEqual(['true', 'true']);
+    await person().click(within(again).getByRole('button', { name: 'Cancel' }));
+    view.unmount();
+    const last = await draw();
+    const empty = await last.view.findByRole('dialog', { name: 'New view' });
+    expect(within(empty).getByLabelText<HTMLInputElement>(/^Name/).value).toBe('');
+    last.view.unmount();
+  });
+
+  test('Clear empties the name that came back, keeps the type, and gives the name the focus (#2483)', async () => {
+    const first = await draw();
+    const form = await first.view.findByRole('dialog', { name: 'New view' });
+    await person().type(within(form).getByLabelText(/^Name/), 'Yarım kalan');
+    await person().click(within(form).getByRole('radio', { name: 'Board' }));
+    first.view.unmount();
+
+    const { view } = await draw();
+    const again = await view.findByRole('dialog', { name: 'New view' });
+    await person().click(within(again).getByRole('button', { name: 'Clear' }));
+    const name = within(again).getByLabelText<HTMLInputElement>(/^Name/);
+    expect(name.value).toBe('');
+    expect(document.activeElement === name).toBe(true);
+    expect(within(again).getByRole('radio', { name: 'Board' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    expect(within(again).queryByText('The draft you closed is back')).toBeNull();
+    view.unmount();
+  });
+
   test('what is chosen is what is asked: the name trimmed, the type, who sees it, and starting from what is on screen', async () => {
     const { view, asked } = await draw();
     const form = await view.findByRole('dialog', { name: 'New view' });

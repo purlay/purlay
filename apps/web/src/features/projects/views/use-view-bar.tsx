@@ -901,6 +901,7 @@ export const useViewBar = ({
       newView: mayAdd
         ? (mode): React.ReactNode => (
             <NewView
+              projectId={projectId}
               mode={mode}
               kinds={PROJECT_VIEWS}
               kind={kind}

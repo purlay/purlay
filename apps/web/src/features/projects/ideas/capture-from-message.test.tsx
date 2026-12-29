@@ -418,6 +418,28 @@ describe('a message becomes an idea', () => {
     }
   });
 
+  test('Clear puts an Edit that came back to what is saved, and sends nothing (#2483)', async () => {
+    const server = aServer();
+    const view = await mount(server);
+    try {
+      await openMenu(view, said.id);
+      await person().click(view.getByRole('menuitem', { name: /Turn into idea/ }));
+      await settle();
+      const dialog = await openEdit(view);
+      const saved = titleOf(dialog).value;
+      fireEvent.change(titleOf(dialog), { target: { value: 'Yarım kalan' } });
+      fireEvent.keyDown(titleOf(dialog), { key: 'Escape' });
+      await settle();
+      const again = await openEdit(view);
+      await person().click(within(again).getByRole('button', { name: 'Clear' }));
+      expect(titleOf(again).value).toBe(saved);
+      expect(within(again).queryByText('The draft you closed is back')).toBeNull();
+      expect(server.updates).toEqual([]);
+    } finally {
+      view.unmountAll();
+    }
+  });
+
   test('an Edit says what somebody else changed before it sends, and never sends a field left alone (#2483)', async () => {
     const server = aServer();
     const view = await mount(server);

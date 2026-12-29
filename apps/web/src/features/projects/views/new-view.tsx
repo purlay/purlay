@@ -3,13 +3,16 @@
  * name, a type among the views built, who sees it — only the person, or everyone in the project — and whether it starts from
  * what is on screen now. A name that is empty, a standard view's or taken is refused in words where it is typed.
  */
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import * as Popover from '@radix-ui/react-popover';
 import { SAVED_VIEW_NAME_MAX, type SavedViewVisibility } from '@purlay/types';
 import type { ShippedViewKind } from './shipped-views';
+import { begunDraft, useBegunDraft } from '../../../data/use-begun-draft';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Checkbox } from '../../../ui/checkbox';
 import { cn } from '../../../ui/cn';
+import { useSession } from '../../session/session';
 import { ActionButton, createLabels } from '../parts/action-button';
 import { useActionCycle } from '../parts/action-cycle';
 import { WorkButton } from '../parts/work-button';
@@ -26,6 +29,7 @@ export interface NewViewAsk {
 }
 
 interface NewViewProps {
+  readonly projectId: string;
   readonly mode: AddMode;
   readonly kinds: readonly StandardView[];
   /** The type on screen now: what a view made from it starts as. */
@@ -40,6 +44,12 @@ interface NewViewProps {
   readonly onClose: () => void;
 }
 
+/** A view begun and not made, by project. Who sees it is chosen anew each time: nobody is shown a view by a choice left lying. */
+const NEW_VIEW = begunDraft<Pick<NewViewAsk, 'name' | 'kind'>>({
+  keeps: ['name', 'kind'],
+  choices: ['kind'],
+});
+
 const choiceClasses = (chosen: boolean): string =>
   cn(
     'chosen-forced flex items-center gap-2 rounded-row border-hairline text-left text-control font-normal text-ink transition duration-hover ease-standard',
@@ -48,7 +58,69 @@ const choiceClasses = (chosen: boolean): string =>
       : 'border-button-edge bg-table-surface hover:border-button-edge-hover',
   );
 
+/** Only the person, or everyone in the project; to a lead it says that they alone change it. */
+const WhoSees = ({
+  visibility,
+  leads,
+  onChoose,
+}: {
+  readonly visibility: SavedViewVisibility;
+  readonly leads: boolean;
+  readonly onChoose: (visibility: SavedViewVisibility) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const label = useId();
+  return (
+    <>
+      <p id={label} className="mt-3-5 mb-1 text-pill-small font-medium text-ink">
+        {t('projects.views.who')}
+      </p>
+      <div role="radiogroup" aria-labelledby={label} className="flex flex-col gap-1">
+        {(['personal', 'shared'] as const).map((each) => (
+          <button
+            key={each}
+            type="button"
+            role="radio"
+            aria-checked={visibility === each}
+            onClick={() => {
+              onChoose(each);
+            }}
+            className={cn(choiceClasses(visibility === each), 'items-start px-3 py-2')}
+          >
+            <span
+              aria-hidden="true"
+              className={cn(
+                'mt-hair inline-grid size-icon-md shrink-0 place-items-center rounded-pill border-hairline',
+                visibility === each ? 'border-accent' : 'border-border-strong',
+              )}
+            >
+              {visibility === each ? (
+                <span className="size-2 rounded-pill bg-accent mark-forced" />
+              ) : null}
+            </span>
+            <span className="min-w-0">
+              <span className="block font-medium">
+                {t(each === 'personal' ? 'projects.views.onlyMe' : 'projects.views.everyone')}
+              </span>
+              <span className="block text-pill-small text-ink-tertiary">
+                {t(
+                  each === 'personal'
+                    ? 'projects.views.onlyMeSub'
+                    : leads
+                      ? 'projects.views.everyoneSubLead'
+                      : 'projects.views.everyoneSub',
+                )}
+              </span>
+            </span>
+          </button>
+        ))}
+      </div>
+    </>
+  );
+};
+
 export const NewView = ({
+  projectId,
   mode,
   kinds,
   kind: onScreen,
@@ -59,9 +131,19 @@ export const NewView = ({
   onClose,
 }: NewViewProps): React.JSX.Element => {
   const { t, format } = useI18n();
-  const ids = { title: useId(), name: useId(), why: useId(), type: useId(), who: useId() };
-  const [name, setName] = useState('');
-  const [kind, setKind] = useState<ShippedViewKind>(onScreen);
+  const ids = { title: useId(), name: useId(), why: useId(), type: useId() };
+  const begun = useBegunDraft(NEW_VIEW, {
+    userId: useSession().user.id,
+    about: projectId,
+    empty: { name: '', kind: onScreen },
+  });
+  const { name, kind } = begun.draft;
+  const field = useRef<HTMLInputElement>(null);
+  // A name brought back is written on, never replaced by the first key.
+  useEffect(() => {
+    const end = field.current?.value.length ?? 0;
+    field.current?.setSelectionRange(end, end);
+  }, []);
   const [visibility, setVisibility] = useState<SavedViewVisibility>('personal');
   const [fromCurrent, setFromCurrent] = useState(modified || mode === 'save');
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -69,8 +151,12 @@ export const NewView = ({
 
   /** Asks for the view; settles once answered, for Create view to show. A refusal is said under the name. */
   const create = async (): Promise<void> => {
+    const making = begun.press();
     const refused = await onCreate({ name: name.trim(), kind, visibility, fromCurrent });
-    if (refused === null) return;
+    if (refused === null) {
+      making.made();
+      return;
+    }
     setRefusal(refused);
     throw new Error(refused);
   };
@@ -117,6 +203,7 @@ export const NewView = ({
             </span>
           </label>
           <WorkInput
+            ref={field}
             id={ids.name}
             autoFocus
             autoComplete="off"
@@ -126,12 +213,20 @@ export const NewView = ({
             invalid={refusal !== null}
             aria-describedby={refusal === null ? undefined : ids.why}
             onChange={(event) => {
-              setName(event.target.value);
+              begun.change({ name: event.target.value });
               setRefusal(null);
             }}
             className="h-primary rounded-md px-3 text-row"
           />
           {refusal === null ? null : <FieldError id={ids.why}>{refusal}</FieldError>}
+          <BegunNotice
+            back={begun.back}
+            className="mt-3"
+            onClear={() => {
+              begun.clear();
+              field.current?.focus();
+            }}
+          />
           <p id={ids.type} className="mt-3-5 mb-1 text-pill-small font-medium text-ink">
             {t('projects.views.type')}
           </p>
@@ -143,7 +238,7 @@ export const NewView = ({
                 role="radio"
                 aria-checked={kind === each.id}
                 onClick={() => {
-                  setKind(each.id);
+                  begun.change({ kind: each.id });
                 }}
                 className={cn(choiceClasses(kind === each.id), 'h-primary px-3')}
               >
@@ -155,50 +250,14 @@ export const NewView = ({
               </button>
             ))}
           </div>
-          <p id={ids.who} className="mt-3-5 mb-1 text-pill-small font-medium text-ink">
-            {t('projects.views.who')}
-          </p>
-          <div role="radiogroup" aria-labelledby={ids.who} className="flex flex-col gap-1">
-            {(['personal', 'shared'] as const).map((each) => (
-              <button
-                key={each}
-                type="button"
-                role="radio"
-                aria-checked={visibility === each}
-                onClick={() => {
-                  setVisibility(each);
-                  setRefusal(null);
-                }}
-                className={cn(choiceClasses(visibility === each), 'items-start px-3 py-2')}
-              >
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'mt-hair inline-grid size-icon-md shrink-0 place-items-center rounded-pill border-hairline',
-                    visibility === each ? 'border-accent' : 'border-border-strong',
-                  )}
-                >
-                  {visibility === each ? (
-                    <span className="size-2 rounded-pill bg-accent mark-forced" />
-                  ) : null}
-                </span>
-                <span className="min-w-0">
-                  <span className="block font-medium">
-                    {t(each === 'personal' ? 'projects.views.onlyMe' : 'projects.views.everyone')}
-                  </span>
-                  <span className="block text-pill-small text-ink-tertiary">
-                    {t(
-                      each === 'personal'
-                        ? 'projects.views.onlyMeSub'
-                        : leads
-                          ? 'projects.views.everyoneSubLead'
-                          : 'projects.views.everyoneSub',
-                    )}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
+          <WhoSees
+            visibility={visibility}
+            leads={leads}
+            onChoose={(each) => {
+              setVisibility(each);
+              setRefusal(null);
+            }}
+          />
           <label className="mt-3 flex items-start gap-2 text-control font-normal text-ink-secondary">
             <Checkbox
               checked={fromCurrent}
@@ -209,7 +268,13 @@ export const NewView = ({
             <span className="mt-0-5">{t('projects.views.fromCurrent')}</span>
           </label>
           <div className="mt-4 flex justify-end gap-2">
-            <WorkButton height="primary" onClick={onClose}>
+            <WorkButton
+              height="primary"
+              onClick={() => {
+                begun.done();
+                onClose();
+              }}
+            >
               {t('common.cancel')}
             </WorkButton>
             <ActionButton

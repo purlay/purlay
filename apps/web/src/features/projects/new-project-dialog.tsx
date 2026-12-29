@@ -5,14 +5,12 @@
  *
  * A chunk of its own: only the address `projects/new` asks for it (the sidebar's `+`, the palette).
  */
-import { useId, useMemo, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   STAGED_DELIVERY_STAGE_DUE_DAYS,
   PROJECT_KEY_PATTERN,
   PROJECT_NAME_MAX,
-  projectKeyFrom,
-  uniqueProjectKey,
   type WorkspaceMember,
 } from '@purlay/types';
 import { isApiError } from '../../data/errors';
@@ -22,6 +20,7 @@ import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey, Translate } from '../../i18n/types';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
+import { BegunNotice } from '../../ui/begun-notice';
 import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
@@ -36,10 +35,10 @@ import { WorkButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkMenu, WorkMenuChoice } from './parts/work-menu';
 import { useWorkToast } from './parts/work-toast';
-import { useProjectOverview } from './overview-query';
 import { useCanEditProjects, useDescribeWorkFailure, useProjectsApi } from './projects-api';
 import { shortDay } from './health-words';
-import { useToday } from './today';
+import { useNewProject, useProjectKey, type TemplateId } from './new-project-form';
+import { LateStages } from './new-project-late-stages';
 import { characters, titleProblem } from './work-item-text';
 
 /**
@@ -86,29 +85,12 @@ const TEMPLATES = [
     parts: [],
   },
 ] as const satisfies readonly {
-  readonly id: string;
+  readonly id: TemplateId;
   readonly art: readonly string[];
   readonly creates:
     'projects.template.creates.stages' | 'projects.template.creates.statuses' | null;
   readonly parts: readonly PlainKey[];
 }[];
-
-type TemplateId = (typeof TEMPLATES)[number]['id'];
-
-/** How far after its start a new project is first due (approved design: a start and a due date some months apart). */
-const FIRST_DUE_MONTHS = 4;
-
-/**
- * The day `months` calendar months after a `YYYY-MM-DD` day, kept in its month when that month is shorter: Oct 31 and four
- * months is Feb 28 (29 in a leap year), not a day in March.
- */
-export const monthsAfter = (day: string, months: number): string => {
-  const [year = 0, month = 1, date = 1] = day.split('-').map(Number);
-  const last = new Date(Date.UTC(year, month - 1 + months + 1, 0)).getUTCDate();
-  return new Date(Date.UTC(year, month - 1 + months, Math.min(date, last)))
-    .toISOString()
-    .slice(0, 10);
-};
 
 /**
  * The server's own words for a refused key name why: a key another project of the workspace holds is said as that, any
@@ -134,10 +116,6 @@ export const nameReason = (t: Translate, name: string, tried: boolean): string |
 };
 
 type FieldName = 'name' | 'key' | 'leadId' | 'startsOn' | 'dueOn' | 'templateId';
-
-/** The day `days` after `day`, both ISO dates, counted in whole UTC days so no clock change moves it. */
-const dayAfter = (day: string, days: number): string =>
-  new Date(Date.parse(`${day}T00:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** A template as a radio card: its drawing, its name, its line; the chosen one edged in the accent, with a tick. */
 const TemplateCard = ({
@@ -255,7 +233,6 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
   const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
   const { user } = useSession();
-  const today = useToday();
   const api = useProjectsApi();
   const client = useQueryClient();
   const { navigate } = useRoute();
@@ -271,41 +248,25 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
   const nameErrorId = useId();
   const keyErrorId = useId();
   const templatesLabel = useId();
-  const [template, setTemplate] = useState<TemplateId>('staged-delivery');
-  const [name, setName] = useState('');
-  // The key follows the name until the person writes one of their own.
-  const [ownKey, setOwnKey] = useState<string | null>(null);
+  const begun = useNewProject();
+  const { template, name, ownKey, start, due } = begun.draft;
+  const nameField = useRef<HTMLInputElement>(null);
   const [lead, setLead] = useState(user.id);
-  // Opened with today and a due date some months on, as the design draws it; both stay the person's to change or clear.
-  const [start, setStart] = useState<string | null>(today);
-  const [due, setDue] = useState<string | null>(() => monthsAfter(today, FIRST_DUE_MONTHS));
   const [tried, setTried] = useState(false);
   const cycle = useActionCycle();
   const [refused, setRefused] = useState<{ field: FieldName | null; words: string } | null>(null);
-  // The keys the workspace's projects hold, archived ones too: the suggestion is the one the server would make (G0 minor 6).
-  const takenKeys = useProjectOverview().data?.takenKeys;
-  const taken = useMemo(() => new Set(takenKeys ?? []), [takenKeys]);
-  const key = ownKey ?? (name.trim() === '' ? '' : uniqueProjectKey(projectKeyFrom(name), taken));
+  const { key, taken: keyTaken } = useProjectKey(begun.draft);
   const nameSaid = nameReason(t, name, tried) ?? (refused?.field === 'name' ? refused.words : null);
   const keySaid =
     key !== '' && !KEY.test(key)
       ? t('projects.newProject.keyInvalid')
-      : ownKey !== null && taken.has(ownKey)
+      : keyTaken
         ? t('projects.newProject.keyTaken')
         : refused?.field === 'key'
           ? refused.words
           : null;
   const ready = nameReason(t, name, true) === null && keySaid === null;
   const chosen = TEMPLATES.find((each) => each.id === template) ?? TEMPLATES[0];
-  // Staged delivery's stages fall due at fixed days from the start: said before the project is made when some would fall after
-  // its due date, silently past it otherwise, the project green while its plan cannot be met (G0c UX-H3).
-  const lateStages =
-    template !== 'staged-delivery' || start === null || due === null
-      ? []
-      : STAGED_DELIVERY_STAGE_DUE_DAYS.map((days) => dayAfter(start, days)).filter(
-          (stageDue) => stageDue > due,
-        );
-  const lastLate = lateStages.at(-1);
 
   /** Back on the Overview, once Created has shown. */
   const leave = (): void => {
@@ -315,6 +276,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
   /** Asks the server for the project; settles once it has answered, for Create project to show. A refusal is said by its field. */
   const make = (): Promise<void> => {
     setRefused(null);
+    const making = begun.press();
     return api
       .createProject(workspace.id, {
         templateId: template,
@@ -327,6 +289,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
         dueOn: due,
       })
       .then(async (project) => {
+        making.made();
         await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
         // Back on the Overview, where the new project takes its place among the others, with Open beside its name (the
         // owner's answer, 2026-12-02; design §12 question 19).
@@ -381,7 +344,13 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
       note={template === 'staged-delivery' ? t('projects.newProject.stagesNote') : null}
       footer={
         <>
-          <WorkButton height="primary" onClick={onClose}>
+          <WorkButton
+            height="primary"
+            onClick={() => {
+              begun.done();
+              onClose();
+            }}
+          >
             {t('common.cancel')}
           </WorkButton>
           <ActionButton
@@ -418,7 +387,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
               template={each}
               chosen={template === each.id}
               onChoose={() => {
-                setTemplate(each.id);
+                begun.change({ template: each.id });
               }}
             />
           ))}
@@ -444,6 +413,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
           {t('projects.newProject.name')}
         </label>
         <WorkInput
+          ref={nameField}
           id={nameId}
           value={name}
           autoComplete="off"
@@ -451,11 +421,19 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
           invalid={nameSaid !== null}
           {...(nameSaid === null ? {} : { 'aria-describedby': nameErrorId })}
           onChange={(event) => {
-            setName(event.target.value);
+            begun.change({ name: event.target.value });
             if (refused?.field === 'name') setRefused(null);
           }}
         />
         {nameSaid === null ? null : <FieldError id={nameErrorId}>{nameSaid}</FieldError>}
+        <BegunNotice
+          back={begun.back}
+          className="mt-3"
+          onClear={() => {
+            begun.clear();
+            nameField.current?.focus();
+          }}
+        />
         <div className="grid grid-cols-2 gap-x-4 max-phone:grid-cols-1">
           <div>
             <span className={fieldLabelClasses}>{t('projects.newProject.lead')}</span>
@@ -474,7 +452,9 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
               invalid={keySaid !== null}
               {...(keySaid === null ? {} : { 'aria-describedby': keyErrorId })}
               onChange={(event) => {
-                setOwnKey(event.target.value.toLocaleUpperCase('en-US').replace(/\s/g, ''));
+                begun.change({
+                  ownKey: event.target.value.toLocaleUpperCase('en-US').replace(/\s/g, ''),
+                });
                 if (refused?.field === 'key') setRefused(null);
               }}
             />
@@ -494,7 +474,9 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
               refusal={t('projects.panel.startAfterDue')}
               invalid={refused?.field === 'startsOn'}
               describedBy={refused?.field === 'startsOn' ? startErrorId : undefined}
-              onChange={setStart}
+              onChange={(day) => {
+                begun.change({ start: day });
+              }}
             />
             {refused?.field === 'startsOn' ? (
               <FieldError id={startErrorId}>{refused.words}</FieldError>
@@ -513,25 +495,16 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
               refusal={t('projects.panel.startAfterDue')}
               invalid={refused?.field === 'dueOn'}
               describedBy={refused?.field === 'dueOn' ? dueErrorId : undefined}
-              onChange={setDue}
+              onChange={(day) => {
+                begun.change({ due: day });
+              }}
             />
             {refused?.field === 'dueOn' ? (
               <FieldError id={dueErrorId}>{refused.words}</FieldError>
             ) : null}
           </div>
         </div>
-        {lastLate === undefined ? null : (
-          <p
-            role="status"
-            className="mt-4 flex items-start gap-2 rounded-row bg-pill-amber-bg px-3 py-2 text-note text-pill-amber-ink"
-          >
-            <WorkGlyph name="calendar" size="sm" className="mt-hair shrink-0" />
-            {t('projects.newProject.stagesAfterDue', {
-              count: lateStages.length,
-              date: shortDay(locale, lastLate),
-            })}
-          </p>
-        )}
+        {template === 'staged-delivery' ? <LateStages start={start} due={due} /> : null}
         {refused !== null &&
           refused.field !== 'name' &&
           refused.field !== 'key' &&

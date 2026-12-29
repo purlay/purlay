@@ -70,7 +70,8 @@ import { knownPeople, useProjectsApi } from './projects-api';
 import { bodyProblem, characters, titleProblem } from './work-item-text';
 import { useToday } from './today';
 import { shortDay } from './health-words';
-import { ofThePerson, whilePersonHere } from '../../lib/page-person';
+import { begunOnPage } from '../../data/begun-words';
+import { whilePersonHere } from '../../lib/page-person';
 
 const NO_MEMBERS: readonly WorkspaceMember[] = [];
 
@@ -107,7 +108,7 @@ const EMPTY: Omit<Draft, 'title' | 'projectId' | 'typeId'> = {
  * Drafts by person and workspace, for the page's life: no free text is written to the browser's storage, and whoever signs in
  * next in this tab finds none of another's.
  */
-const drafts = ofThePerson(new Map<string, Draft>());
+const drafts = begunOnPage<Draft>();
 
 const NewItemDialog = ({
   onClose,
@@ -165,11 +166,10 @@ const NewItemDialog = ({
   };
   const input = useRef<HTMLInputElement>(null);
   const { user } = useSession();
-  const draftKey = `${user.id}.${workspace.id}`;
   // Whose dialog it is, from its opening: it may close because they left.
   const [opensFor] = useState(whilePersonHere);
   const [begun] = useState(() => {
-    const kept = drafts.get(draftKey);
+    const kept = drafts.read(user.id, workspace.id);
     // Opened from a project's screen, it opens there: a draft begun elsewhere keeps only its words.
     if (askedProject === undefined || kept === undefined || kept.projectId === askedProject)
       return kept;
@@ -257,9 +257,9 @@ const NewItemDialog = ({
     if (made.current) return;
     // They have left and their drafts are forgotten: closing puts nothing back.
     if (!opensFor()) return;
-    if (title.title.trim() === '' && body.trim() === '') drafts.delete(draftKey);
+    if (title.title.trim() === '' && body.trim() === '') drafts.drop(user.id, workspace.id);
     else
-      drafts.set(draftKey, {
+      drafts.keep(user.id, workspace.id, {
         title: title.title,
         projectId,
         typeId: chosenType,
@@ -321,7 +321,7 @@ const NewItemDialog = ({
             resolve();
             // Closed once Created has shown (the press's `afterDone`): a refusal gives the title back to the field, which is
             // still there. Made, it is no draft.
-            drafts.delete(draftKey);
+            drafts.drop(user.id, workspace.id);
             made.current = !keepOpen;
             if (keepOpen) setBody('');
             await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });

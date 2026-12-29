@@ -48,7 +48,7 @@ import { useDecidesIdeas } from './ideas-api';
 import { decisionOf, traceOf, type ScoreAxis } from './ideas-model';
 import { listedIdea, useIdeaDetail } from './ideas-queries';
 import { useDescribeFailure } from '../../../data/failure';
-import { ofThePerson } from '../../../lib/page-person';
+import { begunOnPage } from '../../../data/begun-words';
 
 interface Person {
   readonly name: string;
@@ -555,7 +555,7 @@ const IdeaNotesAndHistory = ({
  * Notes written and not yet added, by person and idea, for the page's life; never stored. Each keeps the id it was given, so
  * a try again after a lost answer is the same note, however often the notes are drawn again in between.
  */
-const noteDrafts = ofThePerson(new Map<string, { readonly text: string; readonly id: string }>());
+const noteDrafts = begunOnPage<{ readonly text: string; readonly id: string }>();
 
 const IdeaNotes = ({
   idea,
@@ -568,17 +568,17 @@ const IdeaNotes = ({
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const actions = useIdeaActions();
-  const draftKey = `${useSession().user.id}/${idea.id}`;
+  const userId = useSession().user.id;
   const [draft, setDraft] = useState(
-    () => noteDrafts.get(draftKey) ?? { text: '', id: newIdeaId() },
+    () => noteDrafts.read(userId, idea.id) ?? { text: '', id: newIdeaId() },
   );
   const text = draft.text;
   // A note being written outlives the panel (Escape, J, K, History): it is there again, with its id, when the idea is opened.
   const setText = (next: string): void => {
     const kept = { text: next, id: draft.id };
     setDraft(kept);
-    if (next === '') noteDrafts.delete(draftKey);
-    else noteDrafts.set(draftKey, kept);
+    if (next === '') noteDrafts.drop(userId, idea.id);
+    else noteDrafts.keep(userId, idea.id, kept);
   };
   const [busy, setBusy] = useState(false);
   const id = useId();
@@ -589,7 +589,7 @@ const IdeaNotes = ({
     const note = await actions.addNote(idea, { id: draft.id, body });
     setBusy(false);
     if (note === null) return;
-    noteDrafts.delete(draftKey);
+    noteDrafts.drop(userId, idea.id);
     setDraft({ text: '', id: newIdeaId() });
   };
   return (

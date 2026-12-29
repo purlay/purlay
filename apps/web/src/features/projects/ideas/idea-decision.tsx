@@ -16,12 +16,10 @@ import {
   type RevisitIn,
 } from '@purlay/types';
 import { useEffect, useId, useRef, useState } from 'react';
-import { useClientStorage } from '../../../data/storage-provider';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
-import { useSession } from '../../session/session';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { shortDay } from '../health-words';
 import { segmentLook } from '../parts/density-switch';
@@ -33,7 +31,7 @@ import { FieldError, fieldClasses } from '../parts/work-field';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import { characters } from '../work-item-text';
 import { useWorkspaceDays } from '../workspace-days';
-import { decisionDraftsOf } from './decision-drafts';
+import { useDecisionDraft } from './decision-drafts';
 import { witnessDecision } from './decision-moment';
 import { basedOnOf, decisionOf } from './ideas-model';
 
@@ -141,7 +139,7 @@ export const DecisionBar = ({
   const { shown } = useSingleKeys();
   const fieldId = useId();
   const decided = decisionOf(idea);
-  const drafts = decisionDraftsOf(useClientStorage(), useSession().user.id, idea.id);
+  const drafts = useDecisionDraft(idea.id);
   const basedOn = basedOnOf(idea);
   // Words written over the decision the idea still holds fill the field; over another one they are only shown, so nobody
   // overwrites a decision they have not read with what they wrote before it (#2367).

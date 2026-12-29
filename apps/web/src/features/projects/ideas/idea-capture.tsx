@@ -16,8 +16,10 @@ import {
   type IdeaSeverity,
 } from '@purlay/types';
 import { useContext, useId, useRef, useState } from 'react';
+import { begunOnPage } from '../../../data/begun-words';
 import { isApiError } from '../../../data/errors';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
 import { useSession } from '../../session/session';
@@ -43,24 +45,12 @@ import {
   updateRequest,
   type CaptureDraft,
 } from './ideas-model';
-import { forgetWithPerson } from '../../../lib/page-person';
 
 /**
- * The draft a closed dialog leaves, with the id it will be sent under: kept for the page's life, as the design asks (a person
- * who closed by mistake gets their words back), never stored. It is the person's in that workspace alone: signing out does
- * not reload the page, and another person or another workspace never gets it back.
+ * What was written and not saved, by person and workspace, with the id it will be sent under: a person who closed by mistake,
+ * or left by Back, gets their words back.
  */
-let kept: {
-  readonly owner: string;
-  readonly draft: CaptureDraft;
-  readonly id: string;
-} | null = null;
-forgetWithPerson(() => {
-  kept = null;
-});
-
-const keptFor = (owner: string): { readonly draft: CaptureDraft; readonly id: string } | null =>
-  kept?.owner === owner ? kept : null;
+const drafts = begunOnPage<{ readonly draft: CaptureDraft; readonly id: string }>();
 
 const OPTIONAL = 'text-meta font-normal text-ink-tertiary';
 
@@ -127,9 +117,12 @@ export const IdeaCapture = ({
   const phone = usePhone(useContext(NarrowPortContext));
   const actions = useIdeaActions();
   const toast = useWorkToast();
-  const owner = `${useSession().user.id}/${useWorkspace().workspace.id}`;
-  const [left] = useState(() => (editing === undefined ? keptFor(owner) : null));
-  const back = left !== null;
+  const userId = useSession().user.id;
+  const workspaceId = useWorkspace().workspace.id;
+  const [left] = useState(() =>
+    editing === undefined ? drafts.read(userId, workspaceId) : undefined,
+  );
+  const back = left !== undefined;
   const [draft, setDraft] = useState<CaptureDraft>(
     () => left?.draft ?? (editing === undefined ? EMPTY_DRAFT : captureDraftOf(editing)),
   );
@@ -146,13 +139,13 @@ export const IdeaCapture = ({
   const showProblem = tried ? problem : problem === 'long' ? problem : null;
 
   const edit = (patch: Partial<CaptureDraft>): void => {
-    setDraft((was) => ({ ...was, ...patch }));
+    const next = { ...draft, ...patch };
+    setDraft(next);
     setFailed(null);
-  };
-
-  const close = (): void => {
-    if (editing === undefined) kept = isEmptyDraft(draft) ? null : { owner, draft, id };
-    onClose();
+    if (editing !== undefined) return;
+    // As it is written, so that whatever takes the dialog away (Escape, a press outside, Back) leaves it kept.
+    if (isEmptyDraft(next)) drafts.drop(userId, workspaceId);
+    else drafts.keep(userId, workspaceId, { draft: next, id });
   };
 
   /** The field that stops a save takes the focus, its message already under it. */
@@ -199,7 +192,7 @@ export const IdeaCapture = ({
     setSaving(true);
     try {
       const idea = await actions.capture(request);
-      kept = null;
+      drafts.drop(userId, workspaceId);
       const notice: SavedNotice = {
         message: t('projects.ideas.capture.saved', { key: ideaKey(idea.number) }),
         actionLabel: t('projects.ideas.capture.open'),
@@ -244,7 +237,7 @@ export const IdeaCapture = ({
 
   return (
     <WorkDialog
-      onClose={close}
+      onClose={onClose}
       {...(returnFocus === undefined ? {} : { returnFocus })}
       title={
         editing === undefined
@@ -267,7 +260,7 @@ export const IdeaCapture = ({
       }
       footer={
         <>
-          <WorkButton height="primary" onClick={close}>
+          <WorkButton height="primary" onClick={onClose}>
             {t('projects.ideas.cancel')}
           </WorkButton>
           <WorkButton
@@ -314,25 +307,18 @@ export const IdeaCapture = ({
               : t('projects.ideas.capture.titleLong', { max: IDEA_TITLE_MAX })}
           </FieldError>
         )}
-        {restored ? (
-          <p className="m-0 mt-3 flex items-center gap-2 rounded-md bg-surface-well px-3 py-2 text-meta text-ink-secondary">
-            <span className="min-w-0 flex-1">{t('projects.ideas.capture.draftBack')}</span>
-            <button
-              type="button"
-              className="rounded-sm font-medium text-accent-text hover:underline"
-              onClick={() => {
-                kept = null;
-                setDraft({ ...EMPTY_DRAFT, kind: draft.kind });
-                setId(newIdeaId());
-                setTried(false);
-                setRestored(false);
-                titleField.current?.focus();
-              }}
-            >
-              {t('projects.ideas.capture.clear')}
-            </button>
-          </p>
-        ) : null}
+        <BegunNotice
+          back={restored}
+          className="mt-3"
+          onClear={() => {
+            drafts.drop(userId, workspaceId);
+            setDraft({ ...EMPTY_DRAFT, kind: draft.kind });
+            setId(newIdeaId());
+            setTried(false);
+            setRestored(false);
+            titleField.current?.focus();
+          }}
+        />
         <LabelRow label={t('projects.ideas.capture.kind')} optional={null} />
         <SegmentTrack
           chosen={draft.kind}

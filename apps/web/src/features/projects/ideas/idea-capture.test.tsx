@@ -8,6 +8,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import type { CaptureIdeaRequest } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
+import { personLeft } from '../../../lib/page-person';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { onPhone, openIdeas, press } from '../testing/idea-screen-world';
@@ -18,6 +19,8 @@ installDom();
 
 afterEach(async () => {
   await clearToasts();
+  // What was written and not saved waits for the page's life: the next test starts with nobody's.
+  personLeft();
 });
 
 type View = Awaited<ReturnType<typeof openIdeas>>['view'];
@@ -247,6 +250,17 @@ describe('writing an idea down', () => {
     expect(
       within(dialogOf(view, 'New idea')).queryByText('The draft you closed is back'),
     ).toBeNull();
+    await leave({ view });
+  });
+
+  test('taken away by another page, as Back does, it is kept as well (#2483)', async () => {
+    const first = await openIdeas([anIdea()], {}, '?new=idea');
+    write(titleOf(dialogOf(first.view, 'New idea')), 'Yarım kalan fikir');
+    first.view.unmount();
+    const { view } = await openIdeas([anIdea()], {}, '?new=idea');
+    const again = dialogOf(view, 'New idea');
+    expect(titleOf(again).value).toBe('Yarım kalan fikir');
+    expect(within(again).getByText('The draft you closed is back')).toBeTruthy();
     await leave({ view });
   });
 

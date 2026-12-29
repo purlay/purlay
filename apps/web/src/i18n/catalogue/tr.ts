@@ -647,6 +647,9 @@ export const tr = {
   // ── Ortak ───────────────────────────────────────────────────────────────
   'common.close': 'Kapat',
   'common.cancel': 'Vazgeç',
+  'begun.back': 'Kapattığınız taslak geri geldi',
+  'begun.clear': 'Temizle',
+  'begun.meanwhile': 'Bu arada değişti: {fields}. Kaydederseniz sizinki geçerli olur.',
   'common.copy': 'Kopyala',
   'common.copied': 'Kopyalandı',
   'common.retry': 'Yeniden dene',
@@ -3548,6 +3551,7 @@ export const tr = {
   'message.editSave': 'Kaydet',
   'message.editHint.save': 'kaydeder',
   'message.editHint.cancel': 'vazgeçer',
+  'message.editMeanwhile': 'Mesaj',
   'message.editFailed': 'Düzenlemeniz kaydedilmedi.',
   'message.deleteTitle': 'Bu mesaj silinsin mi?',
   'message.deleteBody': 'Yerine silindiğini söyleyen bir not gelir. Yanıtları kalır.',

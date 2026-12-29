@@ -39,7 +39,7 @@ import { VisuallyHidden } from '../../ui/visually-hidden';
 import { highlighted } from '../../ui/highlighted';
 import { systemClock } from '../../system-clock';
 import { useSession } from '../session/session';
-import { readCommentDraft, writeCommentDraft, type PickedPerson } from './comment-drafts';
+import { commentDrafts, type PickedPerson } from './comment-drafts';
 import { useWorkspaceRole } from '../settings/role';
 import { useWorkspace } from '../shell/workspace';
 import { useCanEditProjects, useDescribeWorkFailure, useProjectsApi } from './projects-api';
@@ -205,8 +205,9 @@ const Composer = ({
   const id = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const storage = useClientStorage();
+  const drafts = useMemo(() => commentDrafts(storage), [storage]);
   const [kept] = useState(() =>
-    keptFor === undefined ? undefined : readCommentDraft(storage, keptFor.userId, keptFor.itemId),
+    keptFor === undefined ? undefined : drafts.read(keptFor.userId, keptFor.itemId),
   );
   const [text, setText] = useState(
     () =>
@@ -245,8 +246,9 @@ const Composer = ({
   const keptItem = keptFor?.itemId;
   useEffect(() => {
     if (keptUser === undefined || keptItem === undefined) return;
-    writeCommentDraft(storage, keptUser, keptItem, text === '' ? null : { text, picked });
-  }, [storage, keptUser, keptItem, text, picked]);
+    if (text === '') drafts.drop(keptUser, keptItem);
+    else drafts.keep(keptUser, keptItem, { text, picked });
+  }, [drafts, keptUser, keptItem, text, picked]);
   const body = serialise(text, picked);
   const problem = commentProblem(t, text, body);
   const typing = TYPING_MENTION.exec(text.slice(0, caret));
@@ -286,7 +288,7 @@ const Composer = ({
       setBusy(false);
       if (sent) {
         // Forgotten here as well as by the emptied field: a panel closed while the comment was on its way is gone by now.
-        if (keptFor !== undefined) writeCommentDraft(storage, keptFor.userId, keptFor.itemId, null);
+        if (keptFor !== undefined) drafts.drop(keptFor.userId, keptFor.itemId);
         setText('');
         setPicked([]);
       }

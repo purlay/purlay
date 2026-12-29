@@ -266,8 +266,6 @@ export const ideasTr: Words = {
   'projects.ideas.capture.failed': 'Fikir kaydedilmedi; yazdıklarınız duruyor',
   'projects.ideas.capture.saved': '{key} Fikirler’e eklendi',
   'projects.ideas.capture.open': 'Aç',
-  'projects.ideas.capture.draftBack': 'Kapattığınız taslak geri geldi',
-  'projects.ideas.capture.clear': 'Temizle',
   'projects.ideas.review.open': 'Gözden geçir',
   'projects.ideas.review.title': 'Gözden geçirme',
   'projects.ideas.review.position': 'Fikir {at} / {total}',

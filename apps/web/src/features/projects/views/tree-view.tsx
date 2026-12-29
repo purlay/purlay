@@ -38,7 +38,7 @@ import { fieldPeople, knownPeople } from '../projects-api';
 import { useStatusMove } from '../status-moves';
 import { useDeleteItem } from '../use-delete-item';
 import { BulkBar } from './bulk-bar';
-import { focusWithBar, useBulkDelete } from './bulk-delete';
+import { focusWithBar, placeAfterDelete, useBulkDelete } from './bulk-delete';
 import type { ChosenSubject } from './chosen-menu';
 import { CloseStageDialog } from './close-stage-dialog';
 import { ListContextMenu } from './list-context-menu';
@@ -185,7 +185,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     void deleteMany(selected).then(() => {
       const placed = !focusWithBar();
       choice.clear();
-      if (!placed && next !== undefined) actions.focusItem.current?.(next.item.id);
+      if (!placed) placeAfterDelete(next?.item.id, actions.focusItem);
     });
   };
   const acts = useRowActs({

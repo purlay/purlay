@@ -100,7 +100,7 @@ import { ColumnCount, ColumnHead, ColumnMark, laneHue } from './board-column-hea
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { BulkBar } from './bulk-bar';
-import { focusWithBar, useBulkDelete } from './bulk-delete';
+import { focusWithBar, placeAfterDelete, useBulkDelete } from './bulk-delete';
 import { CardChooseBox, CarriedStack, useBoardChoice, useCarryMany } from './board-choice';
 import { useBulkChange } from './bulk-changes';
 import { ChosenMenu, chosenSubject, type ChosenSubject } from './chosen-menu';
@@ -1011,7 +1011,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     void deleteMany(choice.selected).then(() => {
       const placed = !focusWithBar();
       choice.clear();
-      if (!placed && next !== undefined) actions.focusItem.current?.(next.id);
+      if (!placed) placeAfterDelete(next?.id, actions.focusItem);
     });
   };
   // The palette offers what a card's menu does: for the card in focus, the cards chosen, or a card named by its key (D-420).

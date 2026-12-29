@@ -121,7 +121,8 @@ const takesUnder = (homes: readonly HTMLElement[]): boolean => {
     .some(takes);
 };
 
-const takesGround = (): boolean =>
+/** With nothing left to go back to: what covers the page takes the focus, or else the page itself, never its body. */
+export const takesGround = (): boolean =>
   [covering(), document.getElementById(MAIN_ID)].some((ground) => {
     if (!(ground instanceof HTMLElement)) return false;
     // A panel that takes no focus itself is entered at its first stop: `focus()` on it would leave the focus on the body.

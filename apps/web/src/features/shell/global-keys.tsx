@@ -18,8 +18,8 @@
  *
  * It stands down for an event somebody already handled (`defaultPrevented`) and for
  * an IME composition in progress, where a key is a character being chosen. While an
- * overlay is open the channel keys do nothing: they would navigate a page the person
- * cannot see.
+ * overlay is open, or a window or a panel covers the page, the channel keys do nothing:
+ * they would navigate a page the person cannot see.
  *
  * `preventDefault` on the chords it takes, because the browser has meanings for them
  * (`Cmd+K` focuses the address bar in some browsers, `Alt+←` is Back).
@@ -31,6 +31,7 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { CELL_EDITOR } from '../../ui/grid-focus';
+import { covering } from '../../ui/layers';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { displayName, inSidebarOrder, stepUnread } from '../palette/channels';
 import { isMacPlatform, type PlatformSource } from '../shortcuts/platform';
@@ -137,6 +138,9 @@ export const GlobalKeys = ({ platform }: GlobalKeysProps): React.JSX.Element => 
         !event.shiftKey &&
         (event.key === 'ArrowUp' || event.key === 'ArrowDown')
       ) {
+        // A window over the page: a field in it keeps its own meaning of the chord (the palette and the keys' sheet are the
+        // application's own overlays, whose chord is taken and does nothing).
+        if (overlay === null && covering() !== null) return;
         event.preventDefault();
         if (overlay !== null || !chat) return;
         const target = stepUnread(

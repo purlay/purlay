@@ -272,6 +272,24 @@ describe('Alt+↑ and Alt+↓', () => {
     expect(here()).toBe(`/w/acme/c/${IDS.api}`);
   });
 
+  test.each([
+    ['a window', { role: 'dialog', 'data-state': 'open' }],
+    ['a panel that covers the page, as an item’s on a phone', { 'aria-modal': 'true' }],
+  ])('leave the key to %s over the page', async (_, attributes) => {
+    const { here } = await mount();
+    const window = document.body.appendChild(document.createElement('div'));
+    for (const [name, value] of Object.entries(attributes)) window.setAttribute(name, value);
+    const field = window.appendChild(document.createElement('input'));
+    // Not taken: a field keeps its own meaning of the chord.
+    expect(press({ key: 'ArrowDown', altKey: true }, field)).toBe(true);
+    await settle();
+    expect(here()).toBe(`/w/acme/c/${IDS.api}`);
+    window.remove();
+    press({ key: 'ArrowDown', altKey: true });
+    await settle();
+    expect(here()).toBe(`/w/acme/c/${IDS.deploys}`);
+  });
+
   test('from a view that is not a channel start at the end they are travelling from', async () => {
     const { here } = await mount(channels(), '/w/acme/questions');
     press({ key: 'ArrowDown', altKey: true });

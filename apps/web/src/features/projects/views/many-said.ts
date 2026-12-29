@@ -9,7 +9,6 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import type { PlainKey, Translate } from '../../../i18n/types';
 import { useWorkToast } from '../parts/work-toast';
 import { useDescribeWorkFailure } from '../projects-api';
-import { isContainer } from '../project-work';
 import { whileSending } from '../while-sending';
 
 /** How many items the toast names before it counts the rest. */
@@ -55,7 +54,7 @@ export const byReason = (left: readonly LeftOut[]): ReadonlyMap<string, readonly
 };
 
 /** Those left out in one phrase, "IZM-3 and IZM-4 (it starts after that day)"; null for none. */
-export const useLeftOut = (): ((left: readonly LeftOut[]) => string | null) => {
+const useLeftOut = (): ((left: readonly LeftOut[]) => string | null) => {
   const { t, locale } = useI18n();
   const listed = useListed();
   return useCallback(
@@ -78,6 +77,49 @@ export const inOneLine = (lines: readonly (string | null)[]): { readonly detail?
   return {
     detail: said.reduce((all, line) => `${all}${/[.!?]$/.test(all) ? '' : '.'} ${line}`),
   };
+};
+
+/** The items a run did not come to the end of, by key. */
+export interface NotDone {
+  /** Those left out, each with why. */
+  readonly refused: readonly LeftOut[];
+  /** Those a stopped run did not come to. */
+  readonly left: readonly string[];
+  /** Those whose answer was lost: they may be done, and nobody here knows. */
+  readonly unsure: readonly string[];
+  /** What stopped the run, in words that say what to do. Asked for again, what was done stays done. */
+  readonly stopped: string;
+}
+
+/** What is said of those not done, by whether the run changed them or put them back. */
+const NOT_DONE = {
+  change: { refused: 'projects.bulk.refused', unsure: 'projects.bulk.unsure' },
+  undo: { refused: 'projects.bulk.notUndone', unsure: 'projects.bulk.undoUnsure' },
+} as const;
+
+/** The toast's second part: which items were not done and why; nothing where all were. */
+export const useNotDone = (): ((
+  doing: keyof typeof NOT_DONE,
+  notDone: NotDone,
+) => { readonly detail?: string }) => {
+  const { t } = useI18n();
+  const listed = useListed();
+  const leftOut = useLeftOut();
+  return useCallback(
+    (doing, { refused, left, unsure, stopped }) => {
+      const names = leftOut(refused);
+      return inOneLine([
+        names === null ? null : t(NOT_DONE[doing].refused, { items: names }),
+        unsure.length === 0 ? null : t(NOT_DONE[doing].unsure, { items: listed(unsure) }),
+        left.length === 0
+          ? unsure.length === 0
+            ? null
+            : stopped
+          : t('projects.bulk.left', { items: listed(left), reason: stopped }),
+      ]);
+    },
+    [t, listed, leftOut],
+  );
 };
 
 /** The short words of a refusal, or none where it is said in full. */
@@ -112,19 +154,17 @@ const SHORT: Partial<
 
 /**
  * Why the server left one item of many out, short enough for the brackets after its key; what has no short words is said as any
- * failure is (`describe`).
+ * failure is (`describe`). `container` is a stage or an epic, which only the project's lead or an admin may close.
  */
 export const leftOutReason = (
   t: Translate,
   describe: (failure: unknown) => string,
   failure: unknown,
-  project: ProjectDetail,
-  item: SnapshotItem,
+  container: boolean,
   request: WorkItemSet = {},
 ): string => {
   if (!isApiError(failure)) return describe(failure);
-  const short =
-    SHORT[failure.code]?.({ failure, request, container: isContainer(project, item) }) ?? null;
+  const short = SHORT[failure.code]?.({ failure, request, container }) ?? null;
   return short === null ? describe(failure) : t(short);
 };
 

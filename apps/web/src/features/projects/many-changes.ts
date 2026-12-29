@@ -17,6 +17,7 @@ import {
   WORK_ITEM_CHANGES_BODY_MAX_BYTES,
   type SnapshotItem,
   type WorkItemSet,
+  type WorkItemState,
 } from '@purlay/types';
 import type { ProjectsApi } from '../../data/endpoints/projects';
 import { isApiError } from '../../data/errors';
@@ -75,12 +76,50 @@ interface Showing extends ManyChange {
 const isStale = (end: ManyChangeEnd | undefined): boolean =>
   end?.kind === 'refused' && isApiError(end.failure) && end.failure.code === 'WORK_ITEM_CHANGED';
 
+/** One item's change on its way to the server. */
+export interface ChangeToSend {
+  readonly itemId: string;
+  readonly depth: number;
+  /** What it finishes or reopens the item to; none for a change of anything else. */
+  readonly state: WorkItemState | undefined;
+  /** The time that guards it; none where the last write is to win, as for an item of no project. */
+  readonly expectedUpdatedAt: string | undefined;
+  readonly set: WorkItemSet;
+}
+
 /** The changes in the order they are asked for: as given, but for a finish or a reopen. */
-const inSendingOrder = (changes: readonly ManyChange[]): readonly ManyChange[] => {
-  const state = changes[0]?.shown.state;
+const inSendingOrder = (changes: readonly ChangeToSend[]): readonly ChangeToSend[] => {
+  const state = changes[0]?.state;
   if (state === undefined) return changes;
   const down = state === 'open' ? 1 : -1;
-  return changes.toSorted((one, two) => (one.from.depth - two.from.depth) * down);
+  return changes.toSorted((one, two) => (one.depth - two.depth) * down);
+};
+
+/** Sends the changes, as many in a request as it takes, and says what became of each item. The one way many are sent. */
+export const sendChanges = async (
+  api: Pick<ProjectsApi, 'changeWorkItems'>,
+  workspaceId: string,
+  changes: readonly ChangeToSend[],
+  options: Options,
+): Promise<Ends> => {
+  const asked = inSendingOrder(changes).map(({ itemId, expectedUpdatedAt, set }) => ({
+    itemId,
+    ...(expectedUpdatedAt === undefined ? {} : { expectedUpdatedAt }),
+    set,
+  }));
+  const ends = await sendMany(asked, {
+    ...options,
+    send: (part) => api.changeWorkItems(workspaceId, { changes: [...part] }),
+    room: { bytesOf: jsonBytes, max: ITEMS_BYTES_MAX },
+  });
+  const endOf = (end: (typeof ends)[number] | undefined): ManyChangeEnd => {
+    if (end === undefined) return { kind: 'left', failure: null, asked: false };
+    if (end.kind !== 'done') return end;
+    const { outcome, updatedAt } = end.answer;
+    if (outcome === 'unchanged' && !end.again) return { kind: 'unchanged' };
+    return { kind: 'changed', updatedAt };
+  };
+  return new Map(asked.map(({ itemId }, at) => [itemId, endOf(ends[at])]));
 };
 
 export const manyChanges = ({
@@ -108,28 +147,19 @@ export const manyChanges = ({
 }): ChangeMany => {
   const send = async (changes: readonly ManyChange[], options: Options): Promise<Ends> => {
     // Read once the items' turns have come: a write of the person's own that was before this one has moved the time on.
-    const asked = changes.map(({ from, request }) => ({
+    const asked = changes.map(({ from, shown, request }) => ({
       itemId: from.id,
+      depth: from.depth,
+      state: shown.state,
       expectedUpdatedAt: expectedAt(from.id, from.updatedAt),
       set: shape(request),
     }));
-    const ends = await sendMany(asked, {
-      ...options,
-      send: (part) => api.changeWorkItems(workspaceId, { changes: [...part] }),
-      room: { bytesOf: jsonBytes, max: ITEMS_BYTES_MAX },
-    });
-    const endOf = (
-      { itemId, expectedUpdatedAt }: (typeof asked)[number],
-      end: (typeof ends)[number] | undefined,
-    ): ManyChangeEnd => {
-      if (end === undefined) return { kind: 'left', failure: null, asked: false };
-      if (end.kind !== 'done') return end;
-      const { outcome, updatedAt } = end.answer;
-      if (outcome === 'unchanged' && !end.again) return { kind: 'unchanged' };
-      wrote(itemId, expectedUpdatedAt, updatedAt);
-      return { kind: 'changed', updatedAt };
-    };
-    return new Map(asked.map((each, at) => [each.itemId, endOf(each, ends[at])]));
+    const ends = await sendChanges(api, workspaceId, asked, options);
+    for (const { itemId, expectedUpdatedAt } of asked) {
+      const end = ends.get(itemId);
+      if (end?.kind === 'changed') wrote(itemId, expectedUpdatedAt, end.updatedAt);
+    }
+    return ends;
   };
 
   /** Those refused as changed since whose change touches nothing the other person's did, sent again against the rows as they are. */
@@ -184,7 +214,7 @@ export const manyChanges = ({
     return inTurn(
       changes.map(({ from }) => from.id),
       async () => {
-        const first = await send(inSendingOrder(changes), options);
+        const first = await send(changes, options);
         const ends = await sendStaleAgain(changes, first, options);
         patch(...settled(showing, ends));
         // The person has gone, and what was held of them with them: nothing is read for the next one.

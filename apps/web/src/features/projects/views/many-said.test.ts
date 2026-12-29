@@ -17,6 +17,7 @@ import {
   id,
   must,
 } from '../testing/project-world';
+import { isContainer } from '../project-work';
 import { inOneLine, leftOutReason } from './many-said';
 
 const EN = createTranslate('en', en);
@@ -38,7 +39,7 @@ const reasonOf = (
     readonly request?: WorkItemSet;
     readonly t?: typeof EN;
   } = {},
-): string => leftOutReason(t, () => 'said in full', failure, PROJECT, row, request);
+): string => leftOutReason(t, () => 'said in full', failure, isContainer(PROJECT, row), request);
 
 describe('why an item was left out', () => {
   test('each refusal has its few words', () => {

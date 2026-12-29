@@ -2257,9 +2257,10 @@ places their own items but changes none, and is told so. **Choosing rows** (a ro
 Ctrl/⌘ A for the focused section's rows shown, Escape to let go; on a phone the row's sheet's Select, then a tap chooses another)
 opens the bar the List has, in the same frame: Mark done, Due date (saying first it changes the date for everyone on the items'
 projects) and Move to (saying first only the person sees it); a guest has Move to alone. Only rows drawn are acted on. Done and
-due go item by item at the server's pace, a move is one bulk placement a hundred items at a time; one toast says it with one
-Undo (a move put back to the sections it left, at their end), and what could not be changed is said as how many of how many,
-named, and stays chosen with Retry. It is one view, the List's rows, so it has no tab row: no
+due go together, five hundred items in a request (D-511), a move is one bulk placement a hundred items at a time; one toast says
+it with one Undo (a move put back to the sections it left, at their end), and what could not be changed is said as how many of
+how many, named, and stays chosen with Retry; items whose answer never came are said to be unknown, and stay chosen too. It is
+one view, the List's rows, so it has no tab row: no
 saved views, no Board, no Timeline or Calendar of its own. The client reads every page of the open work, up to 1 000 items, and says so when there are more.
 **Done lately** (G4.4, D-413) sits under Do later: what the person finished in the last seven days by the workspace's day
 (the dashboard's week), newest first, ten rows at most and the rest said as a count; a record, not a section, so a row has no

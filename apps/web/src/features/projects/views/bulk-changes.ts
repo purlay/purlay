@@ -15,7 +15,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { SnapshotItem } from '@purlay/types';
 import { isApiError } from '../../../data/errors';
-
 import { useI18n } from '../../../i18n/i18n-provider';
 import { whilePersonHere } from '../../../lib/page-person';
 import { useWorkspace } from '../../shell/workspace';
@@ -24,21 +23,20 @@ import { withShown } from '../fields/field-values';
 import type { ManyChange, ManyChangeEnd } from '../many-changes';
 import { useWorkToast } from '../parts/work-toast';
 import { readAroundSnapshot, useHeldItems } from '../project-store';
-
+import { isContainer } from '../project-work';
 import { blockedRefusalOf, type ProjectWork, type WorkActions } from './project-views';
 import { refusalToastAction } from './row-parts';
 import type { BulkBack, BulkStep, Changing } from './bulk-steps';
 import {
-  inOneLine,
   leftOutReason,
   nextRunTag,
   useDescribeRunFailure,
   useKeyOf,
-  useLeftOut,
-  useListed,
+  useNotDone,
   useRunOfMany,
   type LeftOut,
 } from './many-said';
+
 /** How a run ended, for a caller that says it with what comes next (`saidWithNext`), in the run's own toast (`tag`). */
 export interface BulkEnd {
   /** How many were refused, or left when the run stopped. */
@@ -48,7 +46,7 @@ export interface BulkEnd {
   readonly words: string | null;
   /** Says it on its own after all, with its Undo: what was to come next did not. */
   readonly say: () => void;
-  /** Puts back what was kept. */
+  /** Puts back what was kept, and says how many came back: the caller's own change is undone in the same press. */
   readonly undo: () => Promise<void>;
 }
 
@@ -80,13 +78,6 @@ interface SentEnd<Asked> {
   /** What stopped it. */
   readonly stoppedBy: unknown;
 }
-
-/** After items nobody knows of: what stopped the run, whose words say what to do. Asked for again, what was done stays done. */
-const whatToDo = (
-  unsure: readonly SnapshotItem[],
-  stoppedBy: unknown,
-  describe: (failure: unknown) => string,
-): string | null => (unsure.length === 0 ? null : describe(stoppedBy));
 
 /** A refusal of one field of the change: the parent it names, or the sibling it is to follow. */
 const refusedFor = (failure: unknown, field: 'parentId' | 'after'): boolean =>
@@ -172,7 +163,11 @@ const useSend = (
 const useUndo = (
   work: ProjectWork,
   actions: WorkActions,
-): ((kept: readonly Kept[], tag: string) => Promise<void>) => {
+): ((
+  kept: readonly Kept[],
+  tag: string,
+  options?: { readonly sayAll?: boolean },
+) => Promise<void>) => {
   const { t } = useI18n();
   const { show, dismiss } = useWorkToast();
   const describe = useDescribeRunFailure();
@@ -181,8 +176,7 @@ const useUndo = (
   const offer = useOffer(actions);
   const run = useRunOfMany();
   const keyOf = useKeyOf(work.project);
-  const listed = useListed();
-  const leftOut = useLeftOut();
+  const notDoneWords = useNotDone();
 
   /** What each is to go back to, worked out from the items as they are and as those before it leave them; or why it is not. */
   const plan = (
@@ -217,7 +211,7 @@ const useUndo = (
     return { asked, notAsked };
   };
 
-  return async (kept, tag) => {
+  return async (kept, tag, { sayAll = false } = {}) => {
     const here = whilePersonHere();
     // Somebody may have changed one since; with no screen on the project, nothing has read that.
     await held.readAgain('unwatched');
@@ -249,7 +243,7 @@ const useUndo = (
               key: keyOf(item),
               reason: refusedFor(failure, 'parentId')
                 ? t('projects.bulk.placeWasGone')
-                : leftOutReason(t, describe, failure, work.project, item, to.request),
+                : leftOutReason(t, describe, failure, isContainer(work.project, item), to.request),
             })),
           );
           if (over) return { ...sent, back, notBack, refused };
@@ -263,13 +257,16 @@ const useUndo = (
     if (here()) noteEach(actions, refused);
     const words = t('projects.bulk.undone', { count: back });
     const notDone = notBack.length + left.length + unsure.length;
+    if (notDone === 0 && sayAll) {
+      show({ tag, glyph: 'check', message: words });
+      return;
+    }
     if (notDone === 0) {
       quiet();
       // Every row back is to be seen; a screen reader is told.
       actions.say?.(words);
       return;
     }
-    const names = leftOut(notBack);
     const said = show({
       tag,
       tone: 'error',
@@ -280,18 +277,12 @@ const useUndo = (
         back > 0
           ? words
           : t(unsure.length > 0 ? 'projects.trash.noneKnown' : 'projects.bulk.noneUndone'),
-      ...inOneLine([
-        names === null ? null : t('projects.bulk.notUndone', { items: names }),
-        unsure.length === 0
-          ? null
-          : t('projects.bulk.undoUnsure', { items: listed(unsure.map(keyOf)) }),
-        left.length === 0
-          ? whatToDo(unsure, stoppedBy, describe)
-          : t('projects.bulk.left', {
-              items: listed(left.map(keyOf)),
-              reason: describe(stoppedBy),
-            }),
-      ]),
+      ...notDoneWords('undo', {
+        refused: notBack,
+        left: left.map(keyOf),
+        unsure: unsure.map(keyOf),
+        stopped: describe(stoppedBy),
+      }),
     });
   };
 };
@@ -318,8 +309,7 @@ export const useBulkChange = (
   const undo = useUndo(work, actions);
   const run = useRunOfMany();
   const keyOf = useKeyOf(work.project);
-  const listed = useListed();
-  const leftOut = useLeftOut();
+  const notDoneWords = useNotDone();
 
   /**
    * Whether the place the items were to go to is gone: the server says the same of a place one item alone cannot take, so the
@@ -359,7 +349,7 @@ export const useBulkChange = (
         .filter((each) => !misplaced.includes(each))
         .map(({ item, to, failure }) => ({
           key: keyOf(item),
-          reason: leftOutReason(t, describe, failure, work.project, item, to.request),
+          reason: leftOutReason(t, describe, failure, isContainer(work.project, item), to.request),
         })),
     ];
     const kept = end.kept.map(({ asked: { item, step: to }, updatedAt }) => ({
@@ -370,14 +360,13 @@ export const useBulkChange = (
     const { unsure } = end;
     const notChanged = refused.length + left.length + unsure.length;
     const words = kept.length === 0 ? null : said(kept.length);
-    const putBack = (): Promise<void> => undo(kept, tag);
+
     const say = (offers = true): void => {
       // Every chosen item had it already: said, so the press is not taken for one that did nothing (r3 S15).
       if (words === null && notChanged === 0) {
         show({ tag, glyph: 'check', message: t('projects.bulk.nothingToChange') });
         return;
       }
-      const names = leftOut(refused);
       const said = show({
         tag,
         ...(words === null ? { tone: 'error' as const } : { glyph: 'check' as const }),
@@ -389,24 +378,18 @@ export const useBulkChange = (
           : {}),
         message:
           words ?? t(unsure.length > 0 ? 'projects.trash.noneKnown' : 'projects.bulk.noneChanged'),
-        ...inOneLine([
-          names === null ? null : t('projects.bulk.refused', { items: names }),
-          unsure.length === 0
-            ? null
-            : t('projects.bulk.unsure', { items: listed(unsure.map(keyOf)) }),
-          left.length === 0
-            ? whatToDo(unsure, end.stoppedBy, describe)
-            : t('projects.bulk.left', {
-                items: listed(left.map(keyOf)),
-                reason: isGone ? t('projects.bulk.placeGone') : describe(end.stoppedBy),
-              }),
-        ]),
+        ...notDoneWords('change', {
+          refused,
+          left: left.map(keyOf),
+          unsure: unsure.map(keyOf),
+          stopped: isGone ? t('projects.bulk.placeGone') : describe(end.stoppedBy),
+        }),
         ...(words === null
           ? {}
           : {
               actionLabel: t('projects.board.undo'),
               onAction: (): void => {
-                void putBack();
+                void undo(kept, tag);
               },
             }),
       });
@@ -419,7 +402,7 @@ export const useBulkChange = (
       say: (): void => {
         say();
       },
-      undo: putBack,
+      undo: () => undo(kept, tag, { sayAll: true }),
     };
   };
 };

@@ -48,6 +48,7 @@ import {
   tallViewports,
 } from '../testing/project-world';
 import { barRoom } from '../testing/bar-room';
+import { manyChangesServer } from '../testing/many-server';
 import { applyMove, type MyWorkData } from './model';
 import { paletteGroups, publishedNow, type ActionGroup } from '../palette-actions';
 
@@ -114,6 +115,8 @@ interface Sent {
   readonly placedMany: PlaceMyWorkBulkRequest['placements'][];
   readonly unplaced: string[];
   readonly updated: { readonly itemId: string; readonly request: UpdateWorkItemRequest }[];
+  /** How many items each request of many asked for. */
+  readonly manyRequests: number[];
   readonly created: CreateWorkItemRequest[];
   readonly asked: {
     readonly state?: string;
@@ -159,6 +162,7 @@ const visit = async ({
     placedMany: [],
     unplaced: [],
     updated: [],
+    manyRequests: [],
     created: [],
     asked: [],
   };
@@ -179,6 +183,22 @@ const visit = async ({
       ...(guest ? { access: { kind: 'guest' as const, historySince: WHEN, expiresAt: null } } : {}),
     })),
   };
+  const updateHere: Api['updateWorkItem'] = (_workspace, itemId, request) => {
+    sent.updated.push({ itemId, request });
+    const was = must(world.items.find((each) => each.id === itemId));
+    const status = PROJECT.statuses.find((each) => each.id === request.status);
+    const now: WorkItem = {
+      ...was,
+      ...(status === undefined ? {} : { statusId: status.id, state: status.category }),
+      ...(request.state === undefined ? {} : { state: request.state }),
+      ...(request.dueOn === undefined ? {} : { dueOn: request.dueOn }),
+      updatedAt: '2026-12-09T10:00:00.000Z',
+    };
+    world = { ...world, items: world.items.map((each) => (each.id === itemId ? now : each)) };
+    return Promise.resolve({ ...now, previousUpdatedBy: null } satisfies ChangedWorkItem);
+  };
+  // What a test says of one item's route holds for one of many, and such a test keeps no items of its own to look at.
+  const updateWorkItem = over.updateWorkItem ?? updateHere;
   const view = await renderApp(<Outlet />, {
     path: '/w/acme/projects/mine',
     ...(locale === undefined ? {} : { locale }),
@@ -235,20 +255,21 @@ const visit = async ({
         world = applyMove(world, { kind: 'unplace', itemId });
         return Promise.resolve();
       },
-      updateWorkItem: (_workspace, itemId, request) => {
-        sent.updated.push({ itemId, request });
-        const was = must(world.items.find((each) => each.id === itemId));
-        const status = PROJECT.statuses.find((each) => each.id === request.status);
-        const now: WorkItem = {
-          ...was,
-          ...(status === undefined ? {} : { statusId: status.id, state: status.category }),
-          ...(request.state === undefined ? {} : { state: request.state }),
-          ...(request.dueOn === undefined ? {} : { dueOn: request.dueOn }),
-          updatedAt: '2026-12-09T10:00:00.000Z',
-        };
-        world = { ...world, items: world.items.map((each) => (each.id === itemId ? now : each)) };
-        return Promise.resolve({ ...now, previousUpdatedBy: null } satisfies ChangedWorkItem);
-      },
+      updateWorkItem,
+      changeWorkItems: manyChangesServer({
+        rowOf: (itemId) =>
+          updateWorkItem === updateHere
+            ? world.items.find((each) => each.id === itemId)
+            : undefined,
+        update: (itemId, request) => updateWorkItem(IDS.workspace, itemId, request),
+        keep: () => {
+          const was = world;
+          return (): void => {
+            world = was;
+          };
+        },
+        onRequest: (count) => sent.manyRequests.push(count),
+      }),
       createWorkItem: (_workspace, input) => {
         sent.created.push(input);
         const made = record(50 + sent.created.length, {
@@ -1335,6 +1356,8 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
       [id(2), DONE],
       [id(4), 'done'],
     ]);
+    // One request for them all, however many (D-511).
+    expect(sent.manyRequests).toEqual([2]);
     expect(noBar(view)).toBe(true);
     const toast = await toastOf(view, 'Marked 2 items done');
     fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }));
@@ -1345,8 +1368,75 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
       [id(2), TODO],
       [id(4), 'open'],
     ]);
-    // Undo sends each as the server answered it, so a change made since is not overwritten.
-    expect(sent.updated[2]?.request.expectedUpdatedAt).toBe('2026-12-09T10:00:00.000Z');
+    // Undo sends each as the server answered it, one in no project too, so a change made since is not overwritten.
+    expect(sent.updated.slice(2).map((each) => each.request.expectedUpdatedAt)).toEqual([
+      '2026-12-09T10:00:00.000Z',
+      '2026-12-09T10:00:00.000Z',
+    ]);
+    expect(sent.manyRequests).toEqual([2, 2]);
+    view.unmount();
+  });
+
+  test('an item under another is finished before it and put back after it, whichever was chosen first', async () => {
+    const { view, sent } = await visit({
+      items: [record(1), record(2, { parentId: id(1), depth: 2 })],
+      placements: { [id(1)]: null, [id(2)]: null },
+    });
+    await choose(view, 'Item 1', 'Item 2');
+    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
+    await settle();
+    const toast = await toastOf(view, 'Marked 2 items done');
+    fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(sent.updated.map((each) => each.itemId)).toEqual([id(2), id(1), id(1), id(2)]);
+    view.unmount();
+  });
+
+  test('an item somebody else had finished already is not this change’s: it is not counted, and Undo leaves it', async () => {
+    const asked: string[][] = [];
+    const { view } = await visit({
+      over: {
+        changeWorkItems: (_workspace, { changes }) => {
+          asked.push(changes.map((each) => each.itemId));
+          return Promise.resolve({
+            results: changes.map(({ itemId }) => ({
+              itemId,
+              outcome: itemId === id(3) ? ('unchanged' as const) : ('changed' as const),
+              updatedAt: WHEN,
+            })),
+          });
+        },
+      },
+    });
+    await choose(view, 'release notes', 'Taşıma');
+    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
+    await settle();
+    expect(noBar(view)).toBe(true);
+    const toast = await toastOf(view, 'Marked 1 item done');
+    fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(asked).toEqual([[id(2), id(3)], [id(2)]]);
+    view.unmount();
+  });
+
+  test('a change whose answer never came is asked again once, then said as not known, and kept chosen', async () => {
+    let requests = 0;
+    const { view } = await visit({
+      over: {
+        changeWorkItems: () => {
+          requests += 1;
+          return Promise.reject(new ApiError(0, 'NETWORK', 'lost'));
+        },
+      },
+    });
+    await choose(view, 'release notes', 'Taşıma');
+    fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
+    await settle();
+    expect(requests).toBe(2);
+    const said = must((await view.findAllByText(/No answer came for IZM-2 and IZM-3/)).at(-1));
+    expect(said.textContent).toContain('which may have been changed');
+    expect(view.queryByText('Nothing was changed')).toBeNull();
+    expect(within(bar(view)).getByRole('status').textContent).toBe('2 selected');
     view.unmount();
   });
 
@@ -1437,7 +1527,7 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     view.unmount();
   });
 
-  test('a session over on the way stops the change there: what was sent for nothing and never sent are both said and kept chosen', async () => {
+  test('a session over on the way stops the change there: the rest is said with why and kept chosen', async () => {
     const many = Array.from({ length: 12 }, (_, at) =>
       record(20 + at, { title: `Görev ${String(20 + at)}` }),
     );
@@ -1445,9 +1535,12 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
       items: many,
       placements: Object.fromEntries(many.map((each) => [each.id, null])),
       over: {
+        // Too large as one, so it goes in halves; the session ends between them.
         updateWorkItem: (_workspace, itemId, request) => {
           sent.updated.push({ itemId, request });
-          return sent.updated.length > 1
+          if (sent.updated.length === 1)
+            return Promise.reject(new ApiError(413, 'PAYLOAD_TOO_LARGE', 'Too large'));
+          return sent.updated.length > 7
             ? Promise.reject(new ApiError(401, 'UNAUTHENTICATED', 'Sign in first.'))
             : Promise.resolve({
                 ...must(many.find((each) => each.id === itemId)),
@@ -1461,10 +1554,10 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     await choose(view, ...many.map((each) => each.title));
     fireEvent.click(within(bar(view)).getByRole('button', { name: 'Mark done' }));
     await settle();
-    const toast = await toastOf(view, /Marked 1 of 12 done, 11 could not be changed/);
-    expect(toast.textContent).toContain('and 8 more (Your session ended.');
-    expect(sent.updated).toHaveLength(10);
-    expect(within(bar(view)).getByRole('status').textContent).toBe('11 selected');
+    const toast = await toastOf(view, /Marked 6 of 12 done, 6 could not be changed/);
+    expect(toast.textContent).toContain('and 3 more. Your session ended.');
+    expect(sent.manyRequests).toEqual([12, 6, 6]);
+    expect(within(bar(view)).getByRole('status').textContent).toBe('6 selected');
     // Never sent, so drawn as it was again.
     expect(rowOf(view, 'Görev 31')).toBeDefined();
     fireEvent.click(within(toast).getByRole('button', { name: 'Undo' }));
@@ -2453,7 +2546,7 @@ describe('My work’s context menu (D-417)', () => {
     guest.view.unmount();
   });
 
-  test('a row among several chosen acts on them all: Mark done goes item by item, the copies take every key', async () => {
+  test('a row among several chosen acts on them all: Mark done goes in one request, the copies take every key', async () => {
     const copied = withClipboard();
     const { view, sent } = await visit();
     fireEvent.click(within(rowOf(view, 'Sözleşme')).getByRole('checkbox'));
@@ -2476,6 +2569,7 @@ describe('My work’s context menu (D-417)', () => {
     await waitFor(() => {
       expect(sent.updated.map((each) => each.itemId).toSorted()).toEqual([id(1), id(3)]);
     });
+    expect(sent.manyRequests).toEqual([2]);
     view.unmount();
   });
 

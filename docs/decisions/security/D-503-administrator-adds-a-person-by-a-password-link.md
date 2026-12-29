@@ -57,13 +57,24 @@ no way to get an account at all.
 10. **Limits**, counted in the database before anything is made: sixty links an hour for an administrator, five an hour for an address from
     all of them. Preview and use count per client with a reset's, sixty in fifteen minutes.
 11. **The trail** has seven actions: `server.person_link_mailed` and `server.person_link_copied`, `server.password_link_mailed` and
-    `server.password_link_copied`, `server.password_link_withdrawn`, `server.person_added` with the administrator who made the link as
-    actor and the new account as target, and `account.password_set_by_link` with the person as actor and target. A new person's link has
-    no target until it is used, and none carries an address, a token or a link.
+    `server.password_link_copied`, `server.password_link_withdrawn`, and for a use `server.person_added` and
+    `account.password_set_by_link`, both with the administrator who made the link as actor and the account as target: who held the
+    link is not known, whose it was is. A new person's link has no target until it is used, and none carries an address, a token or a
+    link.
 12. **The person is told.** Where there is mail and the address is proved, by a letter, as after a reset; a new person's says that the
-    account was made. Everywhere, by a notice in the application while
-    `users.password_link_used_at` is later than `users.password_link_seen_at` (migration 0142): dismissing it writes the second. Who made
-    the link, and when it was used, are read from the trail, so nothing is kept twice.
+    account was made. Everywhere, in the application, in two places:
+    - **A notice**, until it is dismissed. Dismissing writes the use the person was shown (`users.password_link_used_at`) as the one seen
+      (`users.password_link_seen_at`, migration 0142), and the notice stands while the two differ. They are never ordered, since a later
+      use can be written by a node whose clock is behind.
+    - **A line on the password's card** in Settings, for as long as that password is the account's, dismissed or not: the credential was
+      written at the instant of the use. It goes when another password is chosen, by a change or by a reset.
+
+    **Dismissing takes away the notice and nothing else**, because whoever used the link can sign in and dismiss it. Who made the link is
+    read from the use's own row on the trail; the notice names up to three uses before too. A trail that no longer says takes the names
+    away and never the fact. Both are left out of a session limited to one company, which has no say in the account's password. Somebody
+    who did not choose the password does not know it, so both lead to a reset by mail, or where none would be sent to the people who run
+    the server. **A person who made their own account by a link is shown neither**: the password is their own, and that use writes neither
+    instant.
 13. **A server without mail or a provider can be set up**: with passwords on and no list of domains, password sign-in counts as the way in
     that was tried, and the setup says that others are added by a link.
 
@@ -77,7 +88,9 @@ and §4: a first password may come from an administrator's link too, also where 
 (D-504), and so enter it. Whoever hands a link over could always have used it first, a new person's too: that account is then theirs, its
 address stays unproved, and the trail names who made the link. It is made visible rather than impossible: both acts
 ask for a recent sign-in and leave a row on the trail, the person is signed out everywhere with a password that no longer works, and
-the notice tells them what happened.
+the notice tells them what happened. Without mail there is no letter, and whoever used the link can dismiss the notice. The line in Settings
+then remains, until they choose another password, which they can, since they know this one. After that only the server's trail says it,
+and what the owner of the account has is a password that does not work.
 
 **Rejected.** *A password the administrator types or is shown:* they would know it (D-481). *Making the account at once:* every typing mistake
 leaves an account and holds an address. *Opening `/auth/sign-up/email` under a setting:* it has none of the rules above. *The reset's

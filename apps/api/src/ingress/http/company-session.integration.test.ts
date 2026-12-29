@@ -11,6 +11,7 @@ import {
 import { AuthMethods, MeResponse, MembershipList } from '@purlay/types';
 import { systemClock } from '../../platform/clock';
 import { COMPANY_SESSION_COOKIE, readCookie, SESSION_COOKIE } from '../../platform/cookies';
+import { recordServerAudit } from '../../modules/audit/server-audit';
 import { sessionFromHeaders } from '../../modules/auth/sessions';
 import { testDependencies } from '../../testing/doubles';
 import { aRoom } from '../../testing/rooms';
@@ -23,6 +24,7 @@ import {
 } from '../../testing/company-native-auth';
 import { aBrowser, KEYS } from '../../testing/push-service';
 import { subscribe } from '../../modules/push/subscriptions';
+import { withoutRequest } from '../../platform/logging';
 import { atomicallyOn } from '../../platform/transactions';
 import { createApp } from './app';
 let clone: ClonedDatabase;
@@ -293,6 +295,29 @@ describe('integration: company session authority', () => {
       }),
     );
     expect(removal.status).toBe(403);
+    // It is neither told that a link chose the account's password nor takes that from the person (D-503 §12).
+    const usedAt = new Date();
+    await clone.db
+      .updateTable('users')
+      .set({ password_link_used_at: usedAt })
+      .where('id', '=', fixture.member.context.userId)
+      .execute();
+    await withoutRequest(async () => {
+      await recordServerAudit(clone.db, systemClock, {
+        actorUserId: fixture.member.context.userId,
+        action: 'account.password_set_by_link',
+        targetUserId: fixture.member.context.userId,
+      });
+    });
+    expect(await (await read('/api/me')).json()).not.toHaveProperty('passwordLinkNotice');
+    const dismissal = await app.handle(
+      new Request('https://purlay.test/api/me/password-link/seen', {
+        method: 'POST',
+        headers: headers(cookie),
+        body: JSON.stringify({ usedAt: usedAt.toISOString() }),
+      }),
+    );
+    expect(dismissal.status).toBe(403);
     expect((await read('/auth/get-session')).status).toBe(200);
     // The product already hides account inventory; a native credential mutation is refused too.
     expect((await read('/auth/list-accounts')).status).toBe(404);

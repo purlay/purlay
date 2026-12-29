@@ -146,8 +146,9 @@ CREATE TABLE users (
     -- NULL is off, as every account starts. Only what they were told since is ever mailed. (0069)
     missed_mail_since TIMESTAMPTZ,
 
-    -- When a password was last chosen through a link a server administrator made, and when the person last dismissed
-    -- the notice of it (D-503), which stands while the first is later. Who made the link is in `server_audit_log`. (0142)
+    -- When a link a server administrator made last chose the password of an account there was, and the use whose notice
+    -- the person dismissed (D-503): it stands while the two differ. While the credential in `accounts` was updated at the
+    -- first, that password is still the account's. Who made the link is in `server_audit_log`. (0142)
     password_link_used_at TIMESTAMPTZ,
     password_link_seen_at TIMESTAMPTZ,
 
@@ -4508,7 +4509,7 @@ action names both (`server.github_connected`, `server.github_disconnected`, `ser
 `server.smtp_disconnected`, `server.sign_up_changed`, `server.workspace_creators_changed`, `server.account_suspended` and
 `server.account_restored` (with `target_user_id`, whose account, D-233), `server.two_factor_turned_off` (the same, D-504), `account.export_requested` and
 `account.export_downloaded` (a person's export of their own data, the person as actor and `target_user_id`, D-241), `server.admin_password_reset`, written by
-`bun run admin:reset-password` with the account itself as the actor and no session, `server.password_reset_by_mail`, written when a password is chosen from a mailed link (D-363; the account as actor and `target_user_id`), `account.password_set`, written when a person gives their own account its first password (D-481; the same two), `account.identity_linked`, written when a code links a provider to an account (D-506; the same two), `account.identity_removed`, written when a person removes one from their own (D-507; the same two), an administrator's link to choose a password (D-503): `server.person_link_mailed` and `server.person_link_copied` for a person with no account yet, `server.password_link_mailed` and `server.password_link_copied` with the account as `target_user_id`, `server.password_link_withdrawn`, `server.person_added` when a new person used one, with the administrator who made it as actor, and `account.password_set_by_link`, with the person as actor and `target_user_id`, and `server.workspace_purged`
+`bun run admin:reset-password` with the account itself as the actor and no session, `server.password_reset_by_mail`, written when a password is chosen from a mailed link (D-363; the account as actor and `target_user_id`), `account.password_set`, written when a person gives their own account its first password (D-481; the same two), `account.identity_linked`, written when a code links a provider to an account (D-506; the same two), `account.identity_removed`, written when a person removes one from their own (D-507; the same two), an administrator's link to choose a password (D-503): `server.person_link_mailed` and `server.person_link_copied` for a person with no account yet, `server.password_link_mailed` and `server.password_link_copied` with the account as `target_user_id`, `server.password_link_withdrawn`, and, when one is used, `server.person_added` for a new person and `account.password_set_by_link` for an account there was, both with the administrator who made it as actor and the account as `target_user_id`, and `server.workspace_purged`
 (with `target_workspace_id`, written by `purge:workspaces` with no actor once a deleted workspace's content is gone,
 D-242), and `server.audit_export_requested` (a metadata download request, D-278) — and never the value, a secret least of all. Written in the transaction that saves the setting
 (`modules/audit/server-audit.ts`), so a change that did not commit leaves no row and one that did

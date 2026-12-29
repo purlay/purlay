@@ -1076,6 +1076,11 @@ const STEPS: readonly Step[] = [
 
   // ── The person's settings and their exports
   { id: 'getMySignIn', spec: () => ({}), status: 200 },
+  {
+    id: 'dismissMyPasswordLinkNotice',
+    spec: () => ({ json: { usedAt: '2026-12-30T09:00:00.000Z' } }),
+    status: 204,
+  },
   { id: 'setMyLocale', spec: () => ({ json: { locale: 'tr' } }), status: 204 },
   { id: 'getMyQuietHours', spec: () => ({}), status: 200 },
   // A window is read on the profile's clock, so the profile names one first.

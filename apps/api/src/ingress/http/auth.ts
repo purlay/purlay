@@ -36,6 +36,7 @@ import {
   publishWorkspaceUpdated,
 } from '../../platform/events';
 import { atomicallyOn } from '../../platform/transactions';
+import { lastingPasswordLink } from './password-link-notice';
 import { validated } from './validate';
 import { AppError } from '../../platform/errors';
 import type { Executor } from '@purlay/db';
@@ -565,6 +566,7 @@ export const readMySignIn = async (
       auth.providers,
       auth.passwordReset,
     )),
+    ...(await lastingPasswordLink({ auth, database }, caller.userId)),
     // Of the session that asks and not of the account: what the console says before a form is filled (D-517).
     recentSignInSeconds: await recentSignInSeconds(
       database,

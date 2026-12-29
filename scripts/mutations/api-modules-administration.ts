@@ -3,6 +3,14 @@ import type { Mutation } from '../mutate';
 
 export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
   {
+    id: 'account-with-an-address-of-the-servers',
+    why: 'an address of the server’s own is somebody’s account (D-139 §5)',
+    file: 'apps/api/src/modules/administration/admission.ts',
+    find: '  !isOwnAddress(email) &&\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/own-addresses.integration.test.ts'],
+  },
+  {
     id: 'administrator-granted-from-an-older-sign-in',
     why: 'somebody is made an administrator without the recent sign-in it asks for (D-517)',
     file: 'apps/api/src/modules/administration/changes.ts',

@@ -40,9 +40,9 @@ critique of the first plan found four of its answers wrong; what follows is what
 5. **Account erasure is the person's own act, over HTTP** (`POST /api/me/erase`): the request must come
    from a session signed in within the last fifteen minutes and carry the account's username, typed — the
    one irreversible thing a stolen or forgotten session could otherwise do. In one transaction: the
-   `users` columns of D-27 §2 and D-131 (email to `erased-<id>@erased.invalid`, username and display name
+   `users` columns of D-27 §2 and D-131 (email to an address of the server's own, `erased-<random id>@erased.invalid`, username and display name
    to the reserved `deleted-user-…` made unique as D-38's collision is, `github_id` and the profile
-   cleared), every session revoked with its address and agent cleared (D-81), push subscriptions,
+   cleared; addresses of the server's own are refused to everybody, `isOwnAddress`), every session revoked with its address and agent cleared (D-81), push subscriptions,
    pending sign-in links for the old address (under the address's lock, D-138 §7), saved messages and
    notifications deleted. Messages, reactions, memberships, responders and audit rows stay, under the
    anonymised row; every surface shows the person as one localised "deleted user". After commit their

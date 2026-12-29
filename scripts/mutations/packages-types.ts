@@ -241,6 +241,14 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/invitation-mail.integration.test.ts'],
   },
   {
+    id: 'mailbox-takes-the-servers-own-address',
+    why: 'an address of the server’s own passes for a mailbox somebody may have (D-139 §5)',
+    file: 'packages/types/src/mailbox.ts',
+    find: ' && !isOwnAddress(address)',
+    replace: '',
+    tests: ['packages/types/src/mailbox.test.ts'],
+  },
+  {
     id: 'me-modules-is-a-free-string',
     why: '`MeResponse.modules` is a list of any strings again: a client generated from the bundle has no ids to know',
     file: 'packages/types/src/api.ts',
@@ -691,9 +699,8 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     id: 'sign-in-address-loose',
     why: 'one mailbox written many ways is many counts, and none matches the account holding it; what the library refuses is a 500',
     file: 'packages/types/src/mailbox.ts',
-    find: '  return address.length <= EMAIL_MAX && ADDRESS.test(address) ? address : undefined;\n',
-    replace:
-      "  return address.includes('@') && !/[\\u0000-\\u001F]/.test(address) ? address : undefined;\n",
+    find: 'address.length <= EMAIL_MAX && ADDRESS.test(address)',
+    replace: "address.includes('@') && !/[\\u0000-\\u001F]/.test(address)",
     tests: [
       'apps/api/src/ingress/http/magic-link.integration.test.ts',
       'packages/types/src/mailbox.test.ts',

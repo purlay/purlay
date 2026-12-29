@@ -347,6 +347,7 @@ describe('integration: the setup’s administrator (D-179 §4.3)', () => {
     const cases: readonly (readonly [Partial<typeof ADA>, AdminRefusal])[] = [
       [{ email: 'not an address' }, { reason: 'invalid-email' }],
       [{ email: 'x<ada@example.com>' }, { reason: 'invalid-email' }],
+      [{ email: 'ada@erased.invalid' }, { reason: 'invalid-email' }],
       [{ name: '' }, { reason: 'invalid-name' }],
       [{ name: '   ' }, { reason: 'invalid-name' }],
       [{ name: 'a'.repeat(129) }, { reason: 'invalid-name' }],

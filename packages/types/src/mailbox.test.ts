@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'bun:test';
-import { normalisedMailbox } from './mailbox';
+import { isOwnAddress, normalisedMailbox } from './mailbox';
 
 describe('normalisedMailbox', () => {
   test('trims and lower-cases one mailbox', () => {
@@ -20,6 +20,15 @@ describe('normalisedMailbox', () => {
       '',
     ]) {
       expect(normalisedMailbox(typed)).toBeUndefined();
+    }
+  });
+
+  test('refuses the addresses of the server’s own, however they are written, and no other', () => {
+    for (const typed of ['somebody@erased.invalid', ' Some.Body@Erased.INVALID ']) {
+      expect([isOwnAddress(typed), normalisedMailbox(typed)]).toEqual([true, undefined]);
+    }
+    for (const typed of ['erased.invalid@b.test', 'a@noterased.invalid', 'a@erased.invalid.test']) {
+      expect([isOwnAddress(typed), normalisedMailbox(typed)]).toEqual([false, typed]);
     }
   });
 

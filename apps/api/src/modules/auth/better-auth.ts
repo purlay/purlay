@@ -41,6 +41,7 @@ import {
   NATIVE_STATE_PATTERN,
   isNativeSignInPlatform,
   type NativeSignInHandoff,
+  isOwnAddress,
   normalisedMailbox,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
@@ -960,6 +961,13 @@ const googleAdmission =
       message: 'Google does not vouch for that address.',
     });
   };
+
+/** Neither an account made with it nor one changed to it: `emailDomainAllowed` says of which address. */
+const addressRefused = (): APIError =>
+  new APIError('FORBIDDEN', {
+    code: 'EMAIL_DOMAIN_NOT_ALLOWED',
+    message: 'This email domain cannot create an account on this server.',
+  });
 
 /** Refused as the provider's own switch refused: the callback maps it to `signup-closed`. */
 const signupClosed = (): APIError =>
@@ -1977,9 +1985,10 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         // Spending a link updates an account only to mark an unproven address verified, after it has
         // stripped the account: refused, so the transaction the spend runs in undoes all of it.
         update: {
-          before: (_user, context) => {
+          before: (user, context) => {
             directoryNative.denyGlobalProfileWrite();
             refusedWhileSpendingALink(context);
+            if (typeof user.email === 'string' && isOwnAddress(user.email)) throw addressRefused();
             return Promise.resolve();
           },
         },
@@ -1992,10 +2001,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
             if (!emailDomainAllowed(user.email, admission.allowedEmailDomains)) {
               const round = signInRounds.getStore();
               if (round !== undefined) round.admissionRefused = true;
-              throw new APIError('FORBIDDEN', {
-                code: 'EMAIL_DOMAIN_NOT_ALLOWED',
-                message: 'This email domain cannot create an account on this server.',
-              });
+              throw addressRefused();
             }
             if (settings.signUp === 'invite-only' && !directoryAdmission) {
               const invitationId = await admittedByPassport(deps, user.email, context);

@@ -5,7 +5,7 @@
 import type { IdeaKind, IdeaSort, IdeaSource } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Link } from '../../../router/router-provider';
-import { cn } from '../../../ui/cn';
+import { PageTabs } from '../../../ui/page-tabs';
 import { useWorkspace } from '../../shell/workspace';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -101,36 +101,25 @@ export const IdeaTabs = ({ address }: { readonly address: IdeasAddress }): React
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   return (
-    <nav
-      aria-label={t('projects.ideas.tabs')}
-      className="mt-5 flex items-end gap-5 border-b-hairline border-edge-container max-phone:-mx-4 max-phone:px-4"
-    >
-      {IDEA_TABS.map((tab) => {
-        const current = address.tab === tab;
-        return (
+    <div className="mt-5">
+      <PageTabs
+        label={t('projects.ideas.tabs')}
+        value={address.tab}
+        choices={IDEA_TABS.map((tab) => ({
+          value: tab,
+          label: t(`projects.ideas.tab.${tab}`),
+          glyph: <WorkGlyph name={TAB_GLYPH[tab]} size="sm" />,
+        }))}
+        link={(tab, given) => (
           <Link
-            key={tab}
+            {...given}
             to="projectsIdeas"
             params={{ slug: workspace.slug }}
             search={ideasSearch(onTab(address, tab)).slice(1)}
-            aria-current={current ? 'page' : undefined}
-            className={cn(
-              'relative -mb-hair inline-flex h-view-tab items-center gap-1-5 text-control no-underline transition-colors duration-hover ease-standard max-phone:h-touch',
-              current
-                ? 'font-medium text-ink after:absolute after:inset-x-0 after:bottom-0 after:h-0-5 after:rounded-pill after:bg-accent'
-                : 'text-ink-secondary hover:text-ink',
-            )}
-          >
-            <WorkGlyph
-              name={TAB_GLYPH[tab]}
-              size="sm"
-              className={current ? 'text-accent-text' : 'text-ink-tertiary'}
-            />
-            {t(`projects.ideas.tab.${tab}`)}
-          </Link>
-        );
-      })}
-    </nav>
+          />
+        )}
+      />
+    </div>
   );
 };
 

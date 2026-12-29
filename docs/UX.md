@@ -238,7 +238,9 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
 - **A list page's parts** (`ui/page-tabs`, D-489) — underlined tabs on one line under the head, as a project's views; what narrows
   a part is the filter at the line's right end. One stop of Tab, ← → Home End; a choice adds no step to go
   back over. On a phone the tabs, and a filter wider than the column, slide: no name is cut short, an edge with more past it
-  fades over the last name in view, and the chosen one is brought into view (`page-tabs.e2e.ts`).
+  fades over the last name in view, and the chosen one is brought into view (`page-tabs.e2e.ts`). Ideas' three views have the
+  same tabs, but each is a link with an address of its own: a navigation, each a stop of Tab, a step to go back over, opened in
+  a new tab of the browser as any link (#2456).
 - **Member list** — collapsed by default. Presence is decoration, not information.
 - **Thread panel (440px)** — on the right of the channel, only while a thread is open (§4, D-122).
   The feed keeps the rest of the width. Restricted guests can continue post-join replies beneath an earlier

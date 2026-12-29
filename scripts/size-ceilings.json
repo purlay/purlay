@@ -895,9 +895,6 @@
     "apps/web/src/features/projects/edit-project-dialog.tsx": {
       "functions": [195]
     },
-    "apps/web/src/features/projects/edit-project-shape.tsx": {
-      "functions": [180]
-    },
     "apps/web/src/features/projects/fields/field-calcs.ts": {
       "complexity": [21]
     },

@@ -71,6 +71,16 @@ describe('focusHome', () => {
     expectFocusOn(byId('button'));
   });
 
+  for (const state of ['hidden', 'inert'])
+    test(`goes on to the next place where the one it was told is ${state}, and so takes no focus (#2602)`, () => {
+      document.body.innerHTML = `${page}<button id="told" ${state}></button>`;
+      const goHome = focusHome(byId('button'));
+      // Ignores the call, which this document does not know of.
+      byId('told').focus = (): void => undefined;
+      expect(goHome({ first: () => byId('told') })).toBe(true);
+      expectFocusOn(byId('button'));
+    });
+
   test('is nowhere, and says so, where nothing had the focus or all of it has gone', () => {
     document.body.innerHTML = page;
     expect(focusHome(document.body)()).toBe(false);

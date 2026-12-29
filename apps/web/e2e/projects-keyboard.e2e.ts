@@ -9,7 +9,7 @@
  * step of the work has a path at all.
  */
 import type { Locator, Page } from '@playwright/test';
-import { arrowTo, focusedName } from './arrows';
+import { arrowTo, expectFocused, focusedName } from './arrows';
 import { expect, test } from './fixtures';
 import { onEngine, shellReady, uniqueName } from './support';
 import type { SnapshotItem, WorkItemLinks } from '@purlay/types';
@@ -79,7 +79,7 @@ const markWithArrows = async (page: Page, option: Locator, limit = 12): Promise<
 const expectTabOrder = async (page: Page, targets: readonly Locator[]): Promise<void> => {
   for (const target of targets) {
     await page.keyboard.press('Tab');
-    await expect(target, `the next stop is ${await focusedName(page)}`).toBeFocused();
+    await expectFocused(page, target, 'the next stop');
   }
 };
 
@@ -125,7 +125,7 @@ const expectRingOnFocused = async (page: Page, what: string): Promise<void> => {
 
 /** The focus on the named control, with its ring on it: said once, for a step that lands the focus. */
 const focusedWithRing = async (page: Page, target: Locator, what: string): Promise<void> => {
-  await expect(target, what).toBeFocused();
+  await expectFocused(page, target, what);
   await expectRingOnFocused(page, what);
 };
 

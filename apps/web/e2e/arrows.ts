@@ -1,7 +1,7 @@
 /**
  * Walking by ↓ in a real browser, one press at a time (#1834), and naming what has the focus for a walk that fails.
  */
-import { errors, type Locator, type Page } from '@playwright/test';
+import { errors, expect, type Locator, type Page } from '@playwright/test';
 
 /** What has the focus, by its tag, role and name. */
 export const focusedName = (page: Page): Promise<string> =>
@@ -17,6 +17,21 @@ export const focusedName = (page: Page): Promise<string> =>
       (labelled === '' ? element.textContent.trim().slice(0, 40) : labelled);
     return `<${element.tagName.toLowerCase()} ${element.getAttribute('role') ?? ''}> ${label}`;
   });
+
+/**
+ * Expects `target` to hold the focus, and where it does not says what does (#2602). The name is read after the wait has
+ * run out: one read before it says where the focus was, not where it stayed.
+ */
+export const expectFocused = async (page: Page, target: Locator, what?: string): Promise<void> => {
+  try {
+    await expect(target, what).toBeFocused();
+  } catch (error) {
+    if (!(error instanceof Error)) throw error;
+    // A page that has closed cannot be asked: the expectation's own failure is still the one to report.
+    const holder = await focusedName(page).catch(() => 'unreadable, the page is gone');
+    throw new Error(`${error.message}\nThe focus is on ${holder}`, { cause: error });
+  }
+};
 
 /** How long one ↓ may take to move the focus before the walk counts it as the end of the list. */
 const FOCUS_MOVE_TIMEOUT = 2_000;

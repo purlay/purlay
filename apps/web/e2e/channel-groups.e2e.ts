@@ -1,4 +1,5 @@
 /** Personal channel organization, keyboard focus and same-owner live synchronization (#1198). */
+import { expectFocused } from './arrows';
 import { expect, test } from './fixtures';
 import { openNavigation } from './support';
 
@@ -83,7 +84,7 @@ test('personal headings can be created, moved, renamed and deleted, with the oth
   await editor.getByRole('textbox', { name: 'Group name' }).fill(name);
   await editor.getByRole('button', { name: 'Create group', exact: true }).click();
   await expect(editor).toBeHidden();
-  await expect(options).toBeFocused();
+  await expectFocused(page, options);
   await expect(
     page.getByRole('navigation', { name: `Channel group: ${name}`, exact: true }),
   ).toBeVisible();
@@ -105,7 +106,7 @@ test('personal headings can be created, moved, renamed and deleted, with the oth
     .getByRole('navigation', { name: `Channel group: ${name}`, exact: true })
     .getByRole('link', { name: made.name, exact: true });
   await expect(placed).toBeVisible();
-  await expect(placed).toBeFocused();
+  await expectFocused(page, placed);
   await expect(
     other
       .getByRole('navigation', { name: `Channel group: ${name}`, exact: true })
@@ -141,7 +142,7 @@ test('personal headings can be created, moved, renamed and deleted, with the oth
   await expect(
     other.getByRole('navigation', { name: `Channel group: ${renamed}`, exact: true }),
   ).toHaveCount(0);
-  await expect(options).toBeFocused();
+  await expectFocused(page, options);
 });
 
 for (const theme of ['light', 'dark']) {

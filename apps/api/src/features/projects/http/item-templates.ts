@@ -9,6 +9,8 @@ import {
   CreateItemTemplateRequest,
   ReorderItemTemplatesRequest,
   UpdateItemTemplateRequest,
+  UseItemTemplateRequest,
+  writeCostOfItems,
 } from '@purlay/types';
 import { atomicallyIn } from '../../../modules/auth/sessions';
 import {
@@ -28,8 +30,10 @@ import {
   reorderItemTemplates,
   updateItemTemplate,
 } from '../item-templates';
+import { makeFromItemTemplate, type UsedTemplate } from '../item-template-use';
 import type { ProjectsDb, ProjectsTx } from '../schema';
 import { requireProjectInUse } from '../write-rule';
+import { withRoomToPlace } from './handlers';
 
 type Dependencies = ModuleRouteDependencies<ProjectsDb>;
 
@@ -40,11 +44,15 @@ const requireMember = async (
   { auth, database }: Dependencies,
   request: Request,
   workspaceId: string,
-): Promise<{ readonly sessionId: string; readonly context: WorkspaceContext }> => {
+): Promise<{
+  readonly userId: string;
+  readonly sessionId: string;
+  readonly context: WorkspaceContext;
+}> => {
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireFullMembership(context, GUEST_REFUSAL);
-  return { sessionId, context };
+  return { userId, sessionId, context };
 };
 
 /** A read of the templates, in one snapshot of the database: a template and the project it is fitted to are of one moment. */
@@ -74,6 +82,50 @@ const writeTemplates = async <Answer>(
     await requireProjectInUse(transaction, context, projectId);
     return await write(transaction, context);
   });
+};
+
+/**
+ * Items made from a template: charged by how many it makes, read before the write as a list reads them, then one transaction, run
+ * again when the siblings' order had no room; then the people given an item are told.
+ */
+const useTemplate = async (
+  dependencies: Dependencies,
+  request: Request,
+  {
+    workspaceId,
+    projectId,
+    templateId,
+  }: { readonly workspaceId: string; readonly projectId: string; readonly templateId: string },
+  body: unknown,
+): Promise<UsedTemplate> => {
+  const { userId, sessionId, context } = await requireMember(dependencies, request, workspaceId);
+  const { database, clock, inbox, permissions, chargeWrite } = dependencies;
+  const choices = validated(UseItemTemplateRequest, body, IN_CHARACTERS);
+  const { templates } = await snapshotOn(database)(
+    async (transaction) => await itemTemplates(transaction, context, projectId),
+  );
+  const under = templates.find(({ id }) => id === templateId)?.itemsUnder ?? 0;
+  await chargeWrite(userId, writeCostOfItems(under + 1));
+  const used = await withRoomToPlace(
+    database,
+    context,
+    async () =>
+      await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
+        await requireProjectInUse(transaction, context, projectId);
+        return await makeFromItemTemplate(
+          transaction,
+          clock,
+          context,
+          permissions,
+          projectId,
+          templateId,
+          choices,
+          inbox,
+        );
+      }),
+  );
+  await inbox.announce(used.told);
+  return used;
 };
 
 export const itemTemplateRoutes = (dependencies: Dependencies): AnyElysia => {
@@ -122,6 +174,14 @@ export const itemTemplateRoutes = (dependencies: Dependencies): AnyElysia => {
         );
         set.status = made ? 201 : 200;
         return template;
+      },
+    )
+    .post(
+      '/api/workspaces/:workspaceId/projects/:projectId/item-templates/:templateId/items',
+      async ({ request, params, body, set }) => {
+        const { answer, made } = await useTemplate(dependencies, request, params, body);
+        set.status = made ? 201 : 200;
+        return answer;
       },
     )
     .put(

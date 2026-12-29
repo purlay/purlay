@@ -323,6 +323,8 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'LINKS_LIMIT':
     case 'BLOCKED_BY_OPEN_ITEM':
     case 'BLOCKING_LEAD_REQUIRED':
+    // Item templates (D-516): the window that uses one says it in words of its own, and sends again under a new id.
+    case 'WORK_ITEM_ID_REUSED':
     // Fikirler (D-450): the capture, the decision bar and the toast that say them in words of their own are built with the
     // ideas' screens.
     case 'IDEA_ID_REUSED':

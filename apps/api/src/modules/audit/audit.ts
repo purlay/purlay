@@ -113,6 +113,29 @@ export const recordAudits = async (
 };
 
 /**
+ * What the entries of one instant name, by one person's hand, of one action and with this in their metadata: how a write finds again
+ * what it made (a use of a template, `features/projects/item-trail.ts`). A range of ids, as a window of `trailPage` is, so the read
+ * stays on the workspace's index however long the trail is.
+ */
+export const targetsRecordedAt = async (
+  executor: Executor,
+  at: Date,
+  { workspaceId, actorUserId, action, metadata }: Omit<AuditEntry, 'targetType' | 'targetId'>,
+): Promise<readonly string[]> => {
+  const entries = await executor
+    .selectFrom('audit_log')
+    .select('target_id')
+    .where('workspace_id', '=', workspaceId)
+    .where('id', '>=', messageIdFloor(at.getTime()))
+    .where('id', '<', messageIdFloor(at.getTime() + 1))
+    .where('actor_user_id', 'is not distinct from', actorUserId)
+    .where('action', '=', action)
+    .where(sql<boolean>`metadata @> ${JSON.stringify(metadata ?? {})}::jsonb`)
+    .execute();
+  return entries.flatMap(({ target_id: target }) => (target === null ? [] : [target]));
+};
+
+/**
  * Native role and finite delegated audit authority are read again for pages and streamed downloads.
  * A workspace grant does not grant a module's separate owner-only audit permission (D-311).
  */

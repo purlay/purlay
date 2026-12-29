@@ -94,6 +94,12 @@ export const holdReferable = async (
   return { held: new Set(held.map(({ id }) => id)), busy: new Set(there.map(({ id }) => id)) };
 };
 
+/** Refuses a text that refers to more items than one may, whatever they are: a gone one, or one it was copied with, counts too. */
+export const requireFewReferences = (ids: readonly string[], field = 'body'): void => {
+  if (ids.length > ITEM_REFERENCES_PER_TEXT_MAX)
+    throw invalid(field, `Refer to at most ${String(ITEM_REFERENCES_PER_TEXT_MAX)} items.`);
+};
+
 /**
  * Refuses a text that refers to too many items, or to one new to it that is not an item of the workspace; one another writer holds
  * is busy, and the writer is told so and sends again. `kept` are those not asked again: what the text referred to before this
@@ -105,8 +111,7 @@ export const requireReferableAmong = (
   kept: { readonly has: (id: string) => boolean } = new Set(),
   field = 'body',
 ): void => {
-  if (ids.length > ITEM_REFERENCES_PER_TEXT_MAX)
-    throw invalid(field, `Refer to at most ${String(ITEM_REFERENCES_PER_TEXT_MAX)} items.`);
+  requireFewReferences(ids, field);
   const fresh = ids.filter((id) => !kept.has(id) && !held.has(id));
   if (fresh.length === 0) return;
   if (fresh.some((id) => !busy.has(id)))

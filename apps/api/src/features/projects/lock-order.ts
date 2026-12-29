@@ -78,7 +78,9 @@
  * A project's item templates (`item-templates.ts`, D-516) are written under the project's row held for no key update, at level 2,
  * then the template's row. The item one is made from, the parts of the project it names and the people in it are read without a
  * lock: a template points at none of them by a key and gives nobody anything, so what goes at the same moment is left out of the
- * next read of it.
+ * next read of it. A use of one (`item-template-use.ts`) takes the workspace's row, everybody the template names (level 1) and the
+ * project for no key update, reads the project's parts under it, and then makes its items as any make does, which asks for the
+ * same rows again and no others of those levels; the template itself is read without a lock.
  *
  * A person's My work placements (`my-work.ts`, D-386) are written under the person's own My work lock first, a
  * transaction-level advisory lock of its own key that no other writer takes, so it never waits on anything a writer of the

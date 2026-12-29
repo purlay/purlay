@@ -85,6 +85,14 @@ export const API_MODULES_AUDIT: readonly Mutation[] = [
     tests: ['apps/api/src/modules/audit/audit.integration.test.ts'],
   },
   {
+    id: 'projects-item-template-use-answers-another-persons-item',
+    why: 'a use under the id of somebody else’s item answers that item as if it had made it (D-516)',
+    file: 'apps/api/src/modules/audit/audit.ts',
+    find: "    .where('actor_user_id', 'is not distinct from', actorUserId)\n",
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/item-template-use.integration.test.ts'],
+  },
+  {
     id: 'report-decision-read-by-the-reported',
     why: 'an owner reads in the trail that a report about them was decided',
     file: 'apps/api/src/modules/audit/audit.ts',

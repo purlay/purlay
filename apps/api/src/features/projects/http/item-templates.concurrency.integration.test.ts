@@ -15,6 +15,7 @@ import {
   messageId,
   type ItemTemplate,
   type ItemTemplateDefinition,
+  type UseItemTemplateRequest,
 } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
@@ -25,12 +26,17 @@ import { atomicallyOn } from '../../../platform/transactions';
 import { memberAtWork, somebodyWaits } from '../../../testing/at-work';
 import { NOW } from '../../../testing/doubles';
 import { aUniqueSlug, aUserRow } from '../../../testing/users';
+import { assignableAmong } from '../assignable';
+import { createField, deleteField, deleteOption } from '../fields';
+import { makeFromItemTemplate, type UsedTemplate } from '../item-template-use';
 import {
   createItemTemplate,
   deleteItemTemplate,
   reorderItemTemplates,
   updateItemTemplate,
 } from '../item-templates';
+import { createLabel, deleteLabel } from '../labels';
+import { lockWorkspace } from '../lock-order';
 import { projectsModule } from '../module';
 import { createProject } from '../projects';
 import type { ProjectsTx } from '../schema';
@@ -332,5 +338,365 @@ describe('integration: item templates written together (D-516)', () => {
       'ITEM_TEMPLATE_CHANGED',
     ]);
     expect(await namesOf(place)).toEqual(['Bir', 'İki', 'Üç']);
+  });
+
+  const use =
+    (
+      place: Place,
+      template: ItemTemplate,
+      id = anId(),
+      choices: Omit<UseItemTemplateRequest, 'id'> = {},
+      answered: (used: UsedTemplate) => void = () => undefined,
+    ): Write =>
+    async (transaction, context) => {
+      const made = await makeFromItemTemplate(
+        transaction,
+        nextClock(),
+        context,
+        permissions,
+        place.projectId,
+        template.id,
+        { id, ...choices },
+        quiet,
+      );
+      answered(made);
+    };
+
+  /** What a use made and left, once it has waited for `first`. */
+  const usedAfter = async (
+    place: Place,
+    template: ItemTemplate,
+    first: Write,
+  ): Promise<UsedTemplate['answer']> => {
+    const answers: UsedTemplate[] = [];
+    const second = use(place, template, anId(), {}, (made) => {
+      answers.push(made);
+    });
+    expect(await inTurn(place, first, second)).toEqual(['done', 'done']);
+    const [used] = answers;
+    if (used === undefined) throw new Error('a use answers');
+    return used.answer;
+  };
+
+  const itemsUnder = async (place: Place, id: string): Promise<number> =>
+    (
+      await cloned.db
+        .selectFrom('work_items')
+        .select('id')
+        .where('workspace_id', '=', place.workspaceId)
+        .where('id', '=', id)
+        .execute()
+    ).length;
+
+  test('a use under an id that is taken leaves nothing of the items under it, nor a number used', async () => {
+    const place = await aPlace('taken-id');
+    const template = await aTemplate(place, 'Sürüm');
+    const [root] = place.definition.items;
+    if (root === undefined) throw new Error('a definition has an item');
+    const under = { ...root, key: 'b', parentKey: root.key };
+    expect(
+      await written(
+        place,
+        async (transaction, context) =>
+          await updateItemTemplate(
+            transaction,
+            nextClock(),
+            context,
+            permissions,
+            place.projectId,
+            template.id,
+            {
+              expectedUpdatedAt: template.updatedAt,
+              definition: { ...place.definition, items: [root, under] },
+            },
+          ),
+      ),
+    ).toBe('done');
+    const standing = async (): Promise<unknown> => ({
+      items: await cloned.db
+        .selectFrom('work_items')
+        .select('id')
+        .where('workspace_id', '=', place.workspaceId)
+        .orderBy('id')
+        .execute(),
+      numbers: await cloned.db
+        .selectFrom('projects')
+        .select(['id', 'last_item_number'])
+        .where('workspace_id', '=', place.workspaceId)
+        .orderBy('id')
+        .execute(),
+    });
+    const before = await standing();
+    expect(
+      await written(place, use(place, template, place.itemOf[place.otherProjectId] ?? '')),
+    ).toBe('WORK_ITEM_ID_REUSED');
+    expect(await standing()).toEqual(before);
+  });
+
+  test('one use sent twice at once makes its items once, and both are answered', async () => {
+    const place = await aPlace('twice-used');
+    const template = await aTemplate(place, 'Sürüm');
+    const id = anId();
+    expect(await inTurn(place, use(place, template, id), use(place, template, id))).toEqual([
+      'done',
+      'done',
+    ]);
+    expect(await itemsUnder(place, id)).toBe(1);
+  });
+
+  test('a use beside a delete of its template, and beside a label it names being deleted: neither refuses the other’s work', async () => {
+    const place = await aPlace('used-beside');
+    const template = await aTemplate(place, 'Sürüm');
+    const label = anId();
+    const write = async (task: Write): Promise<void> => {
+      expect(await written(place, task)).toBe('done');
+    };
+    await write(async (transaction, context) => {
+      await createLabel(transaction, nextClock(), context, place.projectId, {
+        id: label,
+        name: 'Acil',
+      });
+    });
+    await write(
+      async (transaction, context) =>
+        await updateItemTemplate(
+          transaction,
+          nextClock(),
+          context,
+          permissions,
+          place.projectId,
+          template.id,
+          {
+            expectedUpdatedAt: template.updatedAt,
+            definition: {
+              ...place.definition,
+              items: place.definition.items.map((item) => ({ ...item, labelIds: [label] })),
+            },
+          },
+        ),
+    );
+    // The label goes while the use waits for the project: the use reads the project after it, and leaves the label out.
+    const id = anId();
+    expect(
+      await inTurn(
+        place,
+        async (transaction, context) => {
+          await deleteLabel(transaction, nextClock(), context, permissions, place.projectId, label);
+        },
+        use(place, template, id),
+      ),
+    ).toEqual(['done', 'done']);
+    expect(await itemsUnder(place, id)).toBe(1);
+    // A copy: the template read before its delete is used all the same, or it is not there; never half of it.
+    const last = anId();
+    expect(await inTurn(place, use(place, template, last), remove(place, template))).toEqual([
+      'done',
+      'done',
+    ]);
+    expect(await itemsUnder(place, last)).toBe(1);
+    expect(await written(place, use(place, template))).toBe('ITEM_TEMPLATE_NOT_FOUND');
+  });
+
+  test('a repeat is answered while another makes something in the workspace: it waits for nobody', async () => {
+    const place = await aPlace('repeat-waits-not');
+    const template = await aTemplate(place, 'Sürüm');
+    const id = anId();
+    expect(await written(place, use(place, template, id))).toBe('done');
+    const answers: UsedTemplate[] = [];
+    await written(
+      place,
+      async (transaction, context) => {
+        await lockWorkspace(transaction, context);
+      },
+      async () => {
+        const repeat = use(place, template, id, {}, (made) => {
+          answers.push(made);
+        });
+        // Had it to wait, it would be for this very transaction, which waits for it.
+        expect(
+          await Promise.race([
+            written(place, repeat),
+            somebodyWaits(cloned.db).then(
+              () => 'waited',
+              () => 'nobody waited',
+            ),
+          ]),
+        ).toBe('done');
+      },
+    );
+    expect(answers.map(({ made, answer }) => [made, answer.items.map((item) => item.id)])).toEqual([
+      [false, [id]],
+    ]);
+  });
+
+  test('a template changed while a use of it waits makes what it held when it was read, whole; the next use makes the change', async () => {
+    const place = await aPlace('changed-while-used');
+    const template = await aTemplate(place, 'Sürüm');
+    const [root] = place.definition.items;
+    if (root === undefined) throw new Error('a definition has an item');
+    const definition = {
+      ...place.definition,
+      items: [
+        { ...root, title: 'Yeni' },
+        { ...root, key: 'b', parentKey: root.key, title: 'Yeni alt' },
+      ],
+    };
+    const answer = await usedAfter(
+      place,
+      template,
+      async (transaction, context) =>
+        await updateItemTemplate(
+          transaction,
+          nextClock(),
+          context,
+          permissions,
+          place.projectId,
+          template.id,
+          { expectedUpdatedAt: template.updatedAt, definition },
+        ),
+    );
+    expect(answer.items.map(({ title }) => title)).toEqual(['Sürüm çıkar']);
+    const next: UsedTemplate[] = [];
+    await written(
+      place,
+      use(place, template, anId(), {}, (made) => {
+        next.push(made);
+      }),
+    );
+    expect(next[0]?.answer.items.map(({ title }) => title)).toEqual(['Yeni', 'Yeni alt']);
+  });
+
+  test('a field, or an option, deleted while a use that names it waits is left out and said, and the item is made', async () => {
+    const place = await aPlace('field-gone');
+    const [text, choice, option] = [anId(), anId(), anId()];
+    const write = async (task: Write): Promise<void> => {
+      expect(await written(place, task)).toBe('done');
+    };
+    await write(async (transaction, context) => {
+      for (const input of [
+        { id: text, name: 'Not', kind: 'text' as const },
+        {
+          id: choice,
+          name: 'Renk',
+          kind: 'select' as const,
+          options: [{ id: option, name: 'Mavi' }],
+        },
+      ])
+        await createField(transaction, nextClock(), context, permissions, place.projectId, input);
+    });
+    const template = await aTemplate(place, 'Sürüm');
+    await write(
+      async (transaction, context) =>
+        await updateItemTemplate(
+          transaction,
+          nextClock(),
+          context,
+          permissions,
+          place.projectId,
+          template.id,
+          {
+            expectedUpdatedAt: template.updatedAt,
+            definition: {
+              ...place.definition,
+              items: place.definition.items.map((item) => ({
+                ...item,
+                fieldValues: { [text]: 'gider', [choice]: option },
+              })),
+            },
+          },
+        ),
+    );
+    const withoutOption = await usedAfter(place, template, async (transaction, context) => {
+      await deleteOption(
+        transaction,
+        nextClock(),
+        context,
+        permissions,
+        place.projectId,
+        choice,
+        option,
+      );
+    });
+    expect(withoutOption.left).toEqual([{ kind: 'option', count: 1 }]);
+    const withoutField = await usedAfter(place, template, async (transaction, context) => {
+      await deleteField(transaction, nextClock(), context, permissions, place.projectId, text);
+    });
+    expect(withoutField.left).toEqual([
+      { kind: 'field', count: 1 },
+      { kind: 'option', count: 1 },
+    ]);
+    const held = await cloned.db
+      .selectFrom('work_item_field_values')
+      .select('field_id')
+      .where('workspace_id', '=', place.workspaceId)
+      .execute();
+    expect(held.map((row) => row.field_id)).toEqual([]);
+  });
+
+  test('whom the person chose is held before the project: a use that waits for them keeps nobody from the project', async () => {
+    const place = await aPlace('chosen-first');
+    const template = await aTemplate(place, 'Sürüm');
+    let waiting: Promise<string> | undefined;
+    const held = await written(place, async (transaction, context) => {
+      await assignableAmong(transaction, context.workspaceId, [place.userId]);
+      waiting = written(place, use(place, template, anId(), { assigneeId: place.userId }));
+      await somebodyWaits(cloned.db);
+      await transaction
+        .selectFrom('projects')
+        .select('id')
+        .where('id', '=', place.projectId)
+        .forUpdate()
+        .noWait()
+        .execute();
+    });
+    expect([held, await waiting]).toEqual(['done', 'done']);
+  });
+
+  test('an item its words refer to that somebody is changing is busy, not gone: the use is refused and sent again', async () => {
+    const place = await aPlace('busy-reference');
+    const template = await aTemplate(place, 'Sürüm');
+    const target = place.itemOf[place.otherProjectId] ?? '';
+    expect(
+      await written(
+        place,
+        async (transaction, context) =>
+          await updateItemTemplate(
+            transaction,
+            nextClock(),
+            context,
+            permissions,
+            place.projectId,
+            template.id,
+            {
+              expectedUpdatedAt: template.updatedAt,
+              definition: {
+                ...place.definition,
+                items: place.definition.items.map((item) => ({
+                  ...item,
+                  body: `[O-1](purlay:item/${target})`,
+                })),
+              },
+            },
+          ),
+      ),
+    ).toBe('done');
+    const id = anId();
+    let answer = '';
+    await written(
+      place,
+      async (transaction) =>
+        await transaction
+          .selectFrom('work_items')
+          .select('id')
+          .where('id', '=', target)
+          .forUpdate()
+          .execute(),
+      async () => {
+        answer = await written(place, use(place, template, id));
+      },
+    );
+    expect(answer).toBe('REFERENCED_ITEM_BUSY');
+    expect(await itemsUnder(place, id)).toBe(0);
+    expect(await written(place, use(place, template, id))).toBe('done');
   });
 });

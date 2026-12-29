@@ -3,6 +3,7 @@
  * transaction that does it — so a refused or rolled-back action writes none — and the row says who
  * did what to whom, never anything that was said.
  */
+import { randomUUID } from 'node:crypto';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, isTransaction, withRollback, type Executor } from '@purlay/db';
 import { fixedClock } from '../../platform/clock';
@@ -16,7 +17,13 @@ import { composition } from '../../composition';
 import { auditAccess } from '../../platform/module-kit/audit-access';
 import { CORE_PERMISSIONS, permissionTable } from '../../platform/module-kit/permissions';
 import { requireLiveSession } from '../auth/sessions';
-import { auditTrail as trailAs, recordAudit, recordAudits } from './audit';
+import {
+  auditTrail as trailAs,
+  recordAudit,
+  recordAudits,
+  targetsRecordedAt,
+  type AuditEntry,
+} from './audit';
 import { aSession } from '../../testing/signed-in';
 import { withinRequest } from '../../platform/logging';
 import { chatWorkspaceChannels } from '../../features/chat/channels/workspace-channels';
@@ -284,6 +291,83 @@ describe('integration: a row with no request behind it', () => {
       // The sweep deletes a dead session (D-87); the trail keeps the row and lets the link go.
       await db.deleteFrom('sessions').where('id', '=', sessionId).execute();
       expect(await sessionOf()).toBeNull();
+    });
+  });
+});
+
+describe('integration: what one instant recorded', () => {
+  test('is what one person’s hand made then, of one action and with that metadata, and nothing beside it', async () => {
+    await withRollback(async (db) => {
+      const room = await aRoom(db, ['alice', 'bob']);
+      const other = await aRoom(db, ['carol']);
+      const use = randomUUID();
+      const asked: Omit<AuditEntry, 'targetType' | 'targetId'> = {
+        workspaceId: room.workspaceId,
+        actorUserId: idOf(room, 'alice'),
+        action: 'work_item.created',
+        metadata: { use },
+      };
+      const wrote = async (at: Date, over: Partial<AuditEntry> = {}): Promise<string> => {
+        const targetId = randomUUID();
+        await recordAudit(db, fixedClock(at), {
+          ...asked,
+          targetType: 'work_item',
+          targetId,
+          ...over,
+        });
+        return targetId;
+      };
+      const first = await wrote(NOW, { metadata: { use, number: '1' } });
+      const second = await wrote(NOW);
+      // A row whose target was erased says nothing to find.
+      const erased = await wrote(NOW);
+      await db
+        .updateTable('audit_log')
+        .set({ target_id: null })
+        .where('target_id', '=', erased)
+        .execute();
+      await wrote(NOW, { actorUserId: idOf(room, 'bob') });
+      await wrote(NOW, { actorUserId: null });
+      await wrote(NOW, { workspaceId: other.workspaceId });
+      await wrote(NOW, { action: 'work_item.deleted' });
+      await wrote(NOW, { metadata: { use: randomUUID() } });
+      await wrote(NOW, { metadata: {} });
+      await wrote(new Date(NOW.getTime() - 1));
+      await wrote(new Date(NOW.getTime() + 1));
+      expect((await targetsRecordedAt(db, NOW, asked)).toSorted()).toEqual(
+        [first, second].toSorted(),
+      );
+    });
+  });
+
+  test('without metadata is all that hand made then, and by nobody’s hand its own', async () => {
+    await withRollback(async (db) => {
+      const room = await aRoom(db, ['alice']);
+      const byNobody = randomUUID();
+      const byAlice = randomUUID();
+      const entry = {
+        workspaceId: room.workspaceId,
+        action: 'work_item.created',
+        targetType: 'work_item',
+      } as const;
+      await recordAudit(db, clock, { ...entry, actorUserId: null, targetId: byNobody });
+      await recordAudit(db, clock, {
+        ...entry,
+        actorUserId: idOf(room, 'alice'),
+        targetId: byAlice,
+        metadata: { number: '4' },
+      });
+      const { workspaceId, action } = entry;
+      expect(await targetsRecordedAt(db, NOW, { workspaceId, action, actorUserId: null })).toEqual([
+        byNobody,
+      ]);
+      expect(
+        await targetsRecordedAt(db, NOW, {
+          workspaceId,
+          action,
+          actorUserId: idOf(room, 'alice'),
+        }),
+      ).toEqual([byAlice]);
     });
   });
 });

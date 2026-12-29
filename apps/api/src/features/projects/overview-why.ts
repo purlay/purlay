@@ -8,6 +8,9 @@
  * Every read starts from the workspace's own rows (`work_items.workspace_id`, `work_item_links.workspace_id`), and a link joins two
  * items of one workspace by construction (D-378), so nothing of another workspace is ever read. Who may read the names is the
  * overview's reader: every member and every guest let into projects reads every project and item (design §6.7, D-382).
+ *
+ * The items are never joined to themselves (`branch-top.ts`): what one asks of its parent or its sub-tasks is looked up, and
+ * "none" is a lookup that is null, never `not exists`, which the planner turns into a join (#2811).
  */
 import {
   BLOCKED_ITEMS_READ_MAX,
@@ -19,6 +22,7 @@ import {
   type WorkLeft,
 } from '@purlay/types';
 import type { Expression } from '@purlay/db';
+import { topOfBranch } from './branch-top';
 import { dayOf } from './dates';
 import { liveItems } from './live-items';
 import type { ProjectsDb } from './schema';
@@ -72,11 +76,9 @@ const workLeftOf = async (
     .selectFrom(liveItems('item'))
     .innerJoin('projects', 'projects.id', 'item.project_id')
     .innerJoin('project_types', 'project_types.id', 'item.type_id')
-    .leftJoin(liveItems('parent'), 'parent.id', 'item.parent_id')
     .select((builder) => [
       'item.project_id as projectId',
-      // The item at the top of its branch: its parent's parent, else its parent; none for an item at the top.
-      builder.fn.coalesce('parent.parent_id', 'item.parent_id').as('topId'),
+      topOfBranch(builder.ref('item.parent_id')).as('topId'),
       'item.assignee_id as assigneeId',
       builder.fn
         .sum<string>(builder.fn.coalesce('item.remaining_minutes', 'item.estimate_minutes'))
@@ -93,26 +95,25 @@ const workLeftOf = async (
     )
     .where('projects.archived_at', 'is', null)
     .where('project_types.contains', '=', false)
-    .where((where) =>
-      where.not(
-        where.exists(
-          where
-            .selectFrom(liveItems('kid'))
-            .select('kid.id')
-            .whereRef('kid.parent_id', '=', 'item.id')
-            .where((inner) =>
-              inner.or([
-                inner('kid.estimate_minutes', 'is not', null),
-                inner('kid.remaining_minutes', 'is not', null),
-              ]),
-            ),
-        ),
-      ),
+    .where(
+      (where) =>
+        where
+          .selectFrom(liveItems('kid'))
+          .select('kid.id')
+          .whereRef('kid.parent_id', '=', 'item.id')
+          .where((inner) =>
+            inner.or([
+              inner('kid.estimate_minutes', 'is not', null),
+              inner('kid.remaining_minutes', 'is not', null),
+            ]),
+          )
+          .limit(1),
+      'is',
+      null,
     )
     .groupBy([
       'item.project_id',
-      (builder): Expression<string | null> =>
-        builder.fn.coalesce('parent.parent_id', 'item.parent_id'),
+      (builder): Expression<string | null> => topOfBranch(builder.ref('item.parent_id')),
       'item.assignee_id',
     ])
     .$narrowType<{ projectId: string }>()
@@ -163,10 +164,9 @@ export const unestimatedOf = async (
   const groups = await executor
     .selectFrom(liveItems('item'))
     .innerJoin('project_types', 'project_types.id', 'item.type_id')
-    .leftJoin(liveItems('parent'), 'parent.id', 'item.parent_id')
     .select((builder) => [
       'item.project_id as projectId',
-      builder.fn.coalesce('parent.parent_id', 'item.parent_id').as('topId'),
+      topOfBranch(builder.ref('item.parent_id')).as('topId'),
       builder.fn.countAll<string>().as('count'),
     ])
     .where('item.project_id', '=', (builder) => builder.fn.any(builder.val([...projectIds])))
@@ -175,55 +175,53 @@ export const unestimatedOf = async (
     .where('item.estimate_minutes', 'is', null)
     .where('item.remaining_minutes', 'is', null)
     .where('project_types.contains', '=', false)
-    .where((where) =>
-      where.not(
-        where.exists(
-          where
-            .selectFrom(liveItems('kid'))
-            .select('kid.id')
-            .whereRef('kid.parent_id', '=', 'item.id'),
-        ),
-      ),
+    .where(
+      (where) =>
+        where
+          .selectFrom(liveItems('kid'))
+          .select('kid.id')
+          .whereRef('kid.parent_id', '=', 'item.id')
+          .limit(1),
+      'is',
+      null,
     )
     // No parent standing for it: none, a stage, or one with no estimate of its own, or one with an estimated sub-task.
-    .where((where) =>
-      where.not(
-        where.exists(
-          where
-            .selectFrom(liveItems('up'))
-            .innerJoin('project_types as upType', 'upType.id', 'up.type_id')
-            .select('up.id')
-            .whereRef('up.id', '=', 'item.parent_id')
-            .where('upType.contains', '=', false)
-            .where((inner) =>
-              inner.or([
-                inner('up.estimate_minutes', 'is not', null),
-                inner('up.remaining_minutes', 'is not', null),
-              ]),
-            )
-            .where((inner) =>
-              inner.not(
-                inner.exists(
-                  inner
-                    .selectFrom(liveItems('sibling'))
-                    .select('sibling.id')
-                    .whereRef('sibling.parent_id', '=', 'up.id')
-                    .where((deep) =>
-                      deep.or([
-                        deep('sibling.estimate_minutes', 'is not', null),
-                        deep('sibling.remaining_minutes', 'is not', null),
-                      ]),
-                    ),
-                ),
-              ),
-            ),
-        ),
-      ),
+    .where(
+      (where) =>
+        where
+          .selectFrom(liveItems('up'))
+          .innerJoin('project_types as upType', 'upType.id', 'up.type_id')
+          .select('up.id')
+          .whereRef('up.id', '=', 'item.parent_id')
+          .where('upType.contains', '=', false)
+          .where((inner) =>
+            inner.or([
+              inner('up.estimate_minutes', 'is not', null),
+              inner('up.remaining_minutes', 'is not', null),
+            ]),
+          )
+          .where(
+            (inner) =>
+              inner
+                .selectFrom(liveItems('sibling'))
+                .select('sibling.id')
+                .whereRef('sibling.parent_id', '=', 'up.id')
+                .where((deep) =>
+                  deep.or([
+                    deep('sibling.estimate_minutes', 'is not', null),
+                    deep('sibling.remaining_minutes', 'is not', null),
+                  ]),
+                )
+                .limit(1),
+            'is',
+            null,
+          ),
+      'is',
+      null,
     )
     .groupBy([
       'item.project_id',
-      (builder): Expression<string | null> =>
-        builder.fn.coalesce('parent.parent_id', 'item.parent_id'),
+      (builder): Expression<string | null> => topOfBranch(builder.ref('item.parent_id')),
     ])
     .$narrowType<{ projectId: string }>()
     .execute();

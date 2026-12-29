@@ -13,8 +13,10 @@ import type { ProjectsSchema } from './schema';
 
 const tables = expressionBuilder<ProjectsSchema>();
 
-/** The id of the item at the top of the branch that what is under `parentId` is in. */
-export const topOfBranch = (parentId: Expression<string>): AliasableExpression<string> =>
+/** The id of the item at the top of the branch that what is under `parentId` is in; none where `parentId` is none. */
+export const topOfBranch = <Id extends string | null>(
+  parentId: Expression<Id>,
+): AliasableExpression<Id> =>
   tables.fn
     .coalesce(
       tables
@@ -23,4 +25,4 @@ export const topOfBranch = (parentId: Expression<string>): AliasableExpression<s
         .where('parent.id', '=', parentId),
       parentId,
     )
-    .$castTo<string>();
+    .$castTo<Id>();

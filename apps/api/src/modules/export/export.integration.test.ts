@@ -65,6 +65,9 @@ const ITEM_TEMPLATE_DEFINITION = {
   ],
 };
 
+/** Every Monday (D-521). */
+const ITEM_REPEAT_RULE = { unit: 'week', every: 1, weekdays: [1] };
+
 /** The shared view's definition, with the List table's sorts and columns (D-431): an export copies it as it is stored. */
 const SHARED_VIEW_DEFINITION = {
   v: 1,
@@ -454,6 +457,28 @@ const fill = async (
       created_by: author.userId,
     })
     .execute();
+  // An item that repeats, set by the author (D-521): made on two days, the item of the first deleted for good since.
+  const repeat = messageId(next());
+  await db
+    .insertInto('project_item_repeats')
+    .values({
+      id: repeat,
+      ...inWorkspace,
+      project_id: project,
+      definition: JSON.stringify(ITEM_TEMPLATE_DEFINITION),
+      rule: JSON.stringify(ITEM_REPEAT_RULE),
+      starts_on: '2027-01-04',
+      next_on: '2027-01-18',
+      created_by: author.userId,
+    })
+    .execute();
+  await db
+    .insertInto('project_item_repeat_runs')
+    .values([
+      { repeat_id: repeat, occurs_on: '2027-01-04', ...inWorkspace },
+      { repeat_id: repeat, occurs_on: '2027-01-11', ...inWorkspace, item_id: item },
+    ])
+    .execute();
   const template = messageId(next());
   await db
     .insertInto('project_templates')
@@ -585,7 +610,19 @@ const fill = async (
     .execute();
   return {
     secrets: [feedSecret, tokenHash, storageKey, outgoingSecret, outgoingUrl],
-    ids: [id, fileId, incident, item, itemTemplate, outgoingId, project, type, status, template],
+    ids: [
+      id,
+      fileId,
+      incident,
+      item,
+      itemTemplate,
+      outgoingId,
+      project,
+      repeat,
+      type,
+      status,
+      template,
+    ],
   };
 };
 
@@ -682,6 +719,12 @@ describe('integration: exporting a workspace', () => {
       expect(
         (await lines(target, 'project_item_templates')).map((row) => row['definition']),
       ).toEqual([ITEM_TEMPLATE_DEFINITION]);
+      expect(await lines(target, 'project_item_repeats')).toMatchObject([
+        { definition: ITEM_TEMPLATE_DEFINITION, rule: ITEM_REPEAT_RULE, next_on: '2027-01-18' },
+      ]);
+      expect(
+        (await lines(target, 'project_item_repeat_runs')).map((row) => row['occurs_on']),
+      ).toEqual(['2027-01-04', '2027-01-11']);
 
       // Not one byte of the other workspace's, and no secret of either.
       let everything = '';
@@ -775,6 +818,10 @@ describe('integration: exporting a workspace', () => {
       expect((await lines(target, 'work_items')).map((row) => row['title'])).toEqual([
         'Restart once',
       ]);
+      // The day whose item is in the trash goes with it; the day whose item is gone for good names none, and stays.
+      expect(await lines(target, 'project_item_repeat_runs')).toMatchObject([
+        { occurs_on: '2027-01-04', item_id: null },
+      ]);
       const manifest: unknown = JSON.parse(await readFile(join(target, 'manifest.json'), 'utf8'));
       expect(Value.Check(ExportManifest, manifest)).toBe(true);
       expect(manifest).toMatchObject({
@@ -804,6 +851,17 @@ describe('integration: exporting a workspace', () => {
       await db
         .updateTable('work_items')
         .set({ updated_by: changer.id })
+        .where('workspace_id', '=', a.workspaceId)
+        .execute();
+      // And somebody named by nothing but having set an item that repeats, who left since (D-521).
+      const setter = await db
+        .insertInto('users')
+        .values({ email: 'setter@example.test', username: 'setter', display_name: 'Iraz' })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await db
+        .updateTable('project_item_repeats')
+        .set({ created_by: setter.id })
         .where('workspace_id', '=', a.workspaceId)
         .execute();
       const target = join(await mkdtemp(join(tmpdir(), 'purlay-export-')), 'out');
@@ -841,6 +899,7 @@ describe('integration: exporting a workspace', () => {
       }
       const people = new Set((await lines(target, 'users')).map((person) => person['id']));
       expect([...named].filter((id) => !people.has(id))).toEqual([]);
+      expect(people).toContain(setter.id);
       expect(named.size).toBeGreaterThan(1);
     });
   });
@@ -1356,6 +1415,8 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'project_events.ndjson',
       'project_field_options.ndjson',
       'project_fields.ndjson',
+      'project_item_repeat_runs.ndjson',
+      'project_item_repeats.ndjson',
       'project_item_templates.ndjson',
       'project_labels.ndjson',
       'project_saved_views.ndjson',
@@ -1726,6 +1787,30 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       project_types: {
         rows: 1,
         columns: ['contains', 'glyph', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_item_repeat_runs: {
+        rows: 2,
+        columns: ['item_id', 'made_at', 'occurs_on', 'repeat_id', 'workspace_id'],
+      },
+      project_item_repeats: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'definition',
+          'ends_on',
+          'id',
+          'next_on',
+          'parent_id',
+          'paused_at',
+          'project_id',
+          'refusal',
+          'refused_at',
+          'rule',
+          'starts_on',
+          'updated_at',
+          'workspace_id',
+        ],
       },
       project_item_templates: {
         rows: 1,
@@ -1917,6 +2002,8 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'project_events.ndjson',
       'project_field_options.ndjson',
       'project_fields.ndjson',
+      'project_item_repeat_runs.ndjson',
+      'project_item_repeats.ndjson',
       'project_item_templates.ndjson',
       'project_labels.ndjson',
       'project_saved_views.ndjson',
@@ -2287,6 +2374,30 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       project_types: {
         rows: 1,
         columns: ['contains', 'glyph', 'id', 'name', 'position', 'project_id', 'workspace_id'],
+      },
+      project_item_repeat_runs: {
+        rows: 2,
+        columns: ['item_id', 'made_at', 'occurs_on', 'repeat_id', 'workspace_id'],
+      },
+      project_item_repeats: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'definition',
+          'ends_on',
+          'id',
+          'next_on',
+          'parent_id',
+          'paused_at',
+          'project_id',
+          'refusal',
+          'refused_at',
+          'rule',
+          'starts_on',
+          'updated_at',
+          'workspace_id',
+        ],
       },
       project_item_templates: {
         rows: 1,

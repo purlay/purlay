@@ -12,6 +12,7 @@ import {
 } from '../../modules/export/catalogue';
 import { IN_THE_TRASH, ofItemsInUse } from './export-in-use';
 import { OWN_SET, peopleOfProjects, SHARED } from './export-people';
+import { REPEAT_TABLES, repeats } from './export-repeats';
 
 // Parents before their children: a project, then its types and statuses, then the items that name all three.
 const tables = [
@@ -305,6 +306,7 @@ const tables = [
     },
     inWorkspace,
   ),
+  ...repeats,
   tableExport(
     'project_templates',
     {
@@ -465,8 +467,8 @@ export const projectsExport = {
   id: 'projects',
   tables,
   // The log (`projects/0019`), the saved views (`projects/0023`), the links (`projects/0024`), the labels (`projects/0029`), the
-  // fields (`projects/0031`), the GitHub links (`projects/0032`) and the item templates (`projects/0035`) are asked after too, so a
-  // database before them exports the rest and leaves them out.
+  // fields (`projects/0031`), the GitHub links (`projects/0032`), the item templates (`projects/0035`) and the items that repeat
+  // (`projects/0036`) are asked after too, so a database before them exports the rest and leaves them out.
   ownSet: [
     ...OWN_SET,
     'project_events',
@@ -478,6 +480,7 @@ export const projectsExport = {
     ...FIELD_TABLES,
     ...GITHUB_TABLES,
     'project_item_templates',
+    ...REPEAT_TABLES,
   ],
   people: peopleOfProjects,
   leftOut: [IN_THE_TRASH],

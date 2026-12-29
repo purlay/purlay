@@ -575,6 +575,22 @@ export const PACKAGES_DB: readonly Mutation[] = [
     tests: ['apps/api/src/platform/outbox-report.integration.test.ts'],
   },
   {
+    id: 'projects-item-repeat-day-goes-with-its-item',
+    why: 'an item that repeats is made again for a day whose item was deleted for good (D-521)',
+    file: 'packages/db/migrations/projects/0036_projects_item_repeats.sql',
+    find: 'ON DELETE SET NULL (item_id)',
+    replace: 'ON DELETE CASCADE',
+    tests: ['packages/db/src/projects-migration.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-repeat-day-made-twice',
+    why: 'two processes that make one day of an item that repeats both do, and the item is there twice (D-521)',
+    file: 'packages/db/migrations/projects/0036_projects_item_repeats.sql',
+    find: 'PRIMARY KEY (repeat_id, occurs_on),',
+    replace: 'PRIMARY KEY (repeat_id, occurs_on, made_at),',
+    tests: ['packages/db/src/projects-migration.integration.test.ts'],
+  },
+  {
     id: 'query-scan-callback-borrows-unrelated-builder',
     why: 'An unrelated builder inside a join callback borrows another statement’s indexed columns, hiding an unindexed read (#1429).',
     file: 'packages/db/src/query-columns.ts',

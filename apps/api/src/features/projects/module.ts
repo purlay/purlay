@@ -129,6 +129,8 @@ const projectsWorkspacePurge: WorkspacePurge = {
     'ideas',
     'idea_counters',
     'my_work_placements',
+    'project_item_repeat_runs',
+    'project_item_repeats',
     'work_item_references',
     'work_item_github_operations',
     'work_item_github_links',

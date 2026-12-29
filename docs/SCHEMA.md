@@ -4060,6 +4060,49 @@ CREATE TABLE project_item_templates (
 );
 CREATE INDEX idx_project_item_templates_workspace ON project_item_templates (workspace_id);  -- the export, the purge
 CREATE INDEX idx_project_item_templates_created_by ON project_item_templates (created_by) WHERE created_by IS NOT NULL;
+
+-- projects/0036 (D-521): items that repeat. `definition` is the repeat's own copy of what it makes, as a template's above;
+-- `parent_id` is the item it is made under, with no key: one that is gone, done or elsewhere makes the item at the top.
+CREATE TABLE project_item_repeats (
+    id           UUID PRIMARY KEY,                      -- UUIDv7 made by the client: a repeated make answers the repeat
+    workspace_id UUID NOT NULL,
+    project_id   UUID NOT NULL,
+    definition   JSONB NOT NULL CHECK (jsonb_typeof(definition) = 'object' AND octet_length(definition::text) <= 131072),
+    parent_id    UUID,
+    rule         JSONB NOT NULL CHECK (jsonb_typeof(rule) = 'object' AND octet_length(rule::text) <= 1024),  -- ItemRepeatRule
+    starts_on    DATE NOT NULL,                         -- the day every other is counted from
+    ends_on      DATE,                                  -- the last day it may fall on
+    next_on      DATE,                                  -- the next day it is due, in the workspace's zone; NULL once ended
+    paused_at    TIMESTAMPTZ,
+    refused_at   TIMESTAMPTZ,                           -- the last try, where it was refused, and why in a word of the API's
+    refusal      TEXT CHECK (char_length(refusal) BETWEEN 1 AND 32),
+    created_by   UUID REFERENCES users(id) ON DELETE SET NULL,  -- an erased account stays, anonymised
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),    -- moved by a person's change, never by a day that was made
+    CONSTRAINT project_item_repeats_days CHECK (ends_on >= starts_on AND next_on BETWEEN starts_on AND COALESCE(ends_on, next_on)),
+    CONSTRAINT project_item_repeats_refused_with_reason CHECK ((refused_at IS NULL) = (refusal IS NULL)),
+    CONSTRAINT project_item_repeats_project_fkey
+        FOREIGN KEY (project_id, workspace_id) REFERENCES projects(id, workspace_id) ON DELETE CASCADE,
+    CONSTRAINT project_item_repeats_workspace_repeat UNIQUE (id, workspace_id)  -- what a run names
+);
+CREATE INDEX idx_project_item_repeats_due ON project_item_repeats (workspace_id, next_on, id);  -- due; the export, the purge
+CREATE INDEX idx_project_item_repeats_project ON project_item_repeats (project_id);
+CREATE INDEX idx_project_item_repeats_created_by ON project_item_repeats (created_by) WHERE created_by IS NOT NULL;
+
+CREATE TABLE project_item_repeat_runs (
+    repeat_id    UUID NOT NULL,
+    occurs_on    DATE NOT NULL,
+    workspace_id UUID NOT NULL,
+    item_id      UUID,                                  -- the item made; NULL once it is deleted for good, and the day stays
+    made_at      TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (repeat_id, occurs_on),                 -- a day is made once, whatever two processes do
+    CONSTRAINT project_item_repeat_runs_repeat_fkey
+        FOREIGN KEY (repeat_id, workspace_id) REFERENCES project_item_repeats(id, workspace_id) ON DELETE CASCADE,
+    CONSTRAINT project_item_repeat_runs_item_fkey
+        FOREIGN KEY (item_id, workspace_id) REFERENCES work_items(id, workspace_id) ON DELETE SET NULL (item_id)
+);
+CREATE UNIQUE INDEX idx_project_item_repeat_runs_item ON project_item_repeat_runs (item_id) WHERE item_id IS NOT NULL;  -- one repeat's
+CREATE INDEX idx_project_item_repeat_runs_workspace ON project_item_repeat_runs (workspace_id);  -- the export, the purge
 ```
 
 ## 8. GitHub Integration
@@ -5669,6 +5712,7 @@ projects/0032_projects_work_item_github.sql work_item_github_links and work_item
 projects/0033_projects_trash.sql           the four nullable columns of the trash on work_items, with the key and the check of their shape; no row changed; outside a transaction, the validations statements of their own; the way back (which makes every item in the trash one in use) in its header and docs/runbooks/migrations-0.21.0.md  (D-508)
 projects/0034_projects_trash_indexes.sql   idx_work_items_trash and idx_work_items_deleted_by, partial, over the rows in the trash; CONCURRENTLY; nothing is lost by undoing it  (D-508)
 projects/0035_projects_item_templates.sql  project_item_templates, its keys and indexes; a new table, no existing table changed, no backfill; the way back (which deletes every template) in its header and docs/runbooks/migrations-0.21.0.md  (D-516)
+projects/0036_projects_item_repeats.sql    project_item_repeats and project_item_repeat_runs, their keys (the repeat and its day the runs' primary key) and indexes; new tables, no existing table changed, no backfill; the way back (which deletes every repeat) in its header and docs/runbooks/migrations-0.21.0.md  (D-521)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

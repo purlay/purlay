@@ -2695,9 +2695,13 @@ describe('integration: a project’s labels and the labels an item wears (projec
         // The way back the header gives: both tables and the projects' key go, every label with them; every item stays.
         await sql`insert into users (id, email, username, display_name)
             values (${AYSE}, 'ayse-0029b@example.test', 'ayse0029b', 'Ayşe Yılmaz')`.execute(db);
-        // Later files' keys lean on the projects' key (`0035`'s templates, `0031`'s fields): undone first, newest first, as a
-        // rollback would be.
-        for (const later of ['0035_projects_item_templates.sql', '0031_projects_fields.sql']) {
+        // Later files' keys lean on the projects' key (`0036`'s repeats, `0035`'s templates, `0031`'s fields): undone first,
+        // newest first, as a rollback would be.
+        for (const later of [
+          '0036_projects_item_repeats.sql',
+          '0035_projects_item_templates.sql',
+          '0031_projects_fields.sql',
+        ]) {
           const text = readFileSync(join(import.meta.dir, '../migrations/projects', later), 'utf8');
           for (const statement of splitStatements(downOf(text)))
             await sql.raw(statement).execute(db);
@@ -4727,6 +4731,246 @@ describe('integration: a project’s item templates (projects/0035, D-516)', () 
             await sql.raw(statement).execute(transaction);
         });
         expect(await names(db)).toEqual([]);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
+describe('integration: items that repeat (projects/0036, D-521)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b361';
+  const OTHER_WORKSPACE = '00000000-0000-7000-8000-00000000b362';
+  const AYSE = '00000000-0000-7000-8000-00000000a361';
+  const PROJECT = '00000000-0000-7000-8000-00000000c361';
+  const SECOND_PROJECT = '00000000-0000-7000-8000-00000000c362';
+  const TYPE = '00000000-0000-7000-8000-00000000d361';
+  const STATUS = '00000000-0000-7000-8000-00000000d362';
+  const TEMPLATE = '00000000-0000-7000-8000-00000000e361';
+  const REPORT = '00000000-0000-7000-8000-00000000e362';
+  const BACKUP = '00000000-0000-7000-8000-00000000e363';
+  const FIRST = '00000000-0000-7000-8000-00000000f361';
+  const SECOND = '00000000-0000-7000-8000-00000000f362';
+  const MONDAY = '2027-01-04';
+  const NEXT_MONDAY = '2027-01-11';
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** The projects set as the item templates left it: its files up to `0035`, under the set's own id. */
+  const atTemplates = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0035-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00([0-2]\d|3[0-5])_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+
+  const fileText = (): string =>
+    readFileSync(
+      join(import.meta.dir, '../migrations/projects', '0036_projects_item_repeats.sql'),
+      'utf8',
+    );
+
+  /** The header's way back, as written in the file: the statements indented under its "Undone by" paragraph. */
+  const downOf = (text: string): string =>
+    text
+      .slice(text.indexOf('Undone by'))
+      .split('\n')
+      .filter((line) => /^-- {3}/.test(line))
+      .map((line) => line.replace(/^-- {3}/, ''))
+      .join('\n');
+
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  /** Every row of what the new tables point at and of the table made before them, whole. */
+  const rowsBefore = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select to_jsonb(p)::text as line from projects p
+        union all select to_jsonb(u)::text from users u
+        union all select to_jsonb(i)::text from work_items i
+        union all select to_jsonb(t)::text from project_item_templates t order by 1`.execute(db)
+    ).rows.map((row) => row.line);
+
+  /** Each day a repeat was made on, with the item that is still there. */
+  const runs = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select occurs_on::text || ' ' || coalesce(item_id::text, 'gone') as line
+        from project_item_repeat_runs order by repeat_id, occurs_on`.execute(db)
+    ).rows.map((row) => row.line);
+
+  const tablesThere = async (db: Kysely<unknown>): Promise<number> =>
+    (
+      await sql<{ there: number }>`
+        select count(*)::int as there from pg_class
+        where relkind = 'r' and relname in ('project_item_repeats', 'project_item_repeat_runs')`.execute(
+        db,
+      )
+    ).rows[0]?.there ?? 0;
+
+  interface Repeat {
+    readonly id?: string;
+    readonly workspace?: string;
+    readonly project?: string;
+    readonly definition?: string;
+    readonly rule?: string;
+    readonly startsOn?: string;
+    readonly endsOn?: string | null;
+    readonly nextOn?: string | null;
+    readonly refusedAt?: string | null;
+    readonly refusal?: string | null;
+  }
+
+  const repeat = (db: Kysely<unknown>, row: Repeat): Promise<unknown> =>
+    sql`insert into project_item_repeats
+          (id, workspace_id, project_id, definition, rule, starts_on, ends_on, next_on, refused_at, refusal, created_by)
+        values (${row.id ?? crypto.randomUUID()}, ${row.workspace ?? WORKSPACE}, ${row.project ?? PROJECT},
+                ${row.definition ?? '{"v":1}'}::jsonb, ${row.rule ?? '{"unit":"week","every":1,"weekdays":[1]}'}::jsonb,
+                ${row.startsOn ?? MONDAY}, ${row.endsOn ?? null}, ${row.nextOn ?? null}, ${row.refusedAt ?? null},
+                ${row.refusal ?? null}, ${AYSE})`.execute(db);
+
+  const run = (
+    db: Kysely<unknown>,
+    repeatId: string,
+    day: string,
+    itemId: string | null,
+    workspace = WORKSPACE,
+  ): Promise<unknown> =>
+    sql`insert into project_item_repeat_runs (repeat_id, occurs_on, workspace_id, item_id)
+        values (${repeatId}, ${day}, ${workspace}, ${itemId})`.execute(db);
+
+  test(
+    'nothing there before changes; a repeat keeps to its project and its days; a day is made once and an item is one repeat’s; the day outlives its item; and the way back rehearses',
+    async () => {
+      const db = await withChat();
+      try {
+        await migrated(db, [...setsNamedBy('chat'), atTemplates()]);
+        await sql`insert into users (id, email, username, display_name)
+            values (${AYSE}, 'ayse-0036@example.test', 'ayse0036', 'Ayşe Yılmaz')`.execute(db);
+        await sql`insert into workspaces (id, name, slug) values
+            (${WORKSPACE}, 'Acme', 'acme-0036'), (${OTHER_WORKSPACE}, 'Başka', 'baska-0036')`.execute(
+          db,
+        );
+        await sql`insert into projects (id, workspace_id, name, key, lead_id, last_item_number) values
+            (${PROJECT}, ${WORKSPACE}, 'İzmir', 'IZM', ${AYSE}, 2), (${SECOND_PROJECT}, ${WORKSPACE}, 'Iğdır', 'IGD', null, 0)`.execute(
+          db,
+        );
+        await sql`insert into project_types (id, workspace_id, project_id, name, position, glyph)
+            values (${TYPE}, ${WORKSPACE}, ${PROJECT}, 'Görev', 0, 'task')`.execute(db);
+        await sql`insert into project_statuses (id, workspace_id, project_id, name, position, category)
+            values (${STATUS}, ${WORKSPACE}, ${PROJECT}, 'Yapılacak', 0, 'open')`.execute(db);
+        for (const [number, id] of [FIRST, SECOND].entries())
+          await sql`insert into work_items
+              (id, workspace_id, project_id, type_id, status_id, title, number, rank, created_by)
+            values (${id}, ${WORKSPACE}, ${PROJECT}, ${TYPE}, ${STATUS}, 'Haftalık rapor', ${number + 1},
+              ${`a${String(number)}`}, ${AYSE})`.execute(db);
+        await sql`insert into project_item_templates
+            (id, workspace_id, project_id, name, name_key, definition, position, created_by)
+          values (${TEMPLATE}, ${WORKSPACE}, ${PROJECT}, 'Sürüm', 'sürüm', '{"v":1}', 0, ${AYSE})`.execute(
+          db,
+        );
+        const before = await rowsBefore(db);
+        expect(before).toHaveLength(6);
+
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await rowsBefore(db)).toEqual(before);
+        expect(await tablesThere(db)).toBe(2);
+        expect(await runs(db)).toEqual([]);
+
+        await repeat(db, { id: REPORT, nextOn: NEXT_MONDAY });
+        await repeat(db, { id: BACKUP, project: SECOND_PROJECT, endsOn: MONDAY });
+        // A workspace is the project's own.
+        expect(await refusal(repeat(db, { workspace: OTHER_WORKSPACE }))).toBe(
+          FOREIGN_KEY_VIOLATION_CODE,
+        );
+        // It is due within its days, and ends on none before its first.
+        for (const days of [
+          { endsOn: '2027-01-03' },
+          { nextOn: '2027-01-03' },
+          { endsOn: '2027-01-10', nextOn: NEXT_MONDAY },
+        ])
+          expect({ days, refused: await refusal(repeat(db, days)) }).toEqual({
+            days,
+            refused: CHECK_VIOLATION_CODE,
+          });
+        expect(await refusal(repeat(db, { endsOn: NEXT_MONDAY, nextOn: NEXT_MONDAY }))).toBe(
+          'none',
+        );
+        // A refusal has its reason and its time, or neither.
+        for (const half of [{ refusedAt: '2027-01-04T00:01:00Z' }, { refusal: 'error' }])
+          expect(await refusal(repeat(db, half))).toBe(CHECK_VIOLATION_CODE);
+        expect(
+          await refusal(repeat(db, { refusedAt: '2027-01-04T00:01:00Z', refusal: 'error' })),
+        ).toBe('none');
+        // Both documents are objects, and no larger than anything the API takes can be.
+        for (const documents of [
+          { definition: '[]' },
+          { rule: '"weekly"' },
+          { definition: JSON.stringify({ of: 'x'.repeat(131_072) }) },
+          { rule: JSON.stringify({ of: 'x'.repeat(1_024) }) },
+        ])
+          expect(await refusal(repeat(db, documents))).toBe(CHECK_VIOLATION_CODE);
+
+        // The key alone keeps a day from being made twice, and an item is made by one repeat.
+        await run(db, REPORT, MONDAY, FIRST);
+        expect(await refusal(run(db, REPORT, MONDAY, SECOND))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(await refusal(run(db, REPORT, NEXT_MONDAY, FIRST))).toBe(UNIQUE_VIOLATION_CODE);
+        await run(db, REPORT, NEXT_MONDAY, SECOND);
+        await run(db, BACKUP, MONDAY, null);
+        await run(db, BACKUP, NEXT_MONDAY, null);
+        expect(await refusal(run(db, BACKUP, '2027-01-18', null, OTHER_WORKSPACE))).toBe(
+          FOREIGN_KEY_VIOLATION_CODE,
+        );
+        // An item deleted for good leaves its day behind, in its workspace, so it is not made again.
+        await sql`delete from work_items where id = ${FIRST}`.execute(db);
+        expect(await runs(db)).toEqual([
+          `${MONDAY} gone`,
+          `${NEXT_MONDAY} ${SECOND}`,
+          `${MONDAY} gone`,
+          `${NEXT_MONDAY} gone`,
+        ]);
+        expect(await refusal(run(db, REPORT, MONDAY, null))).toBe(UNIQUE_VIOLATION_CODE);
+
+        // The way back the header gives, with repeats and their days there: the tables go, and nothing else.
+        const kept = await rowsBefore(db);
+        const back = async (): Promise<void> => {
+          for (const statement of splitStatements(downOf(fileText())))
+            await sql.raw(statement).execute(db);
+        };
+        await back();
+        expect(await tablesThere(db)).toBe(0);
+        expect(await rowsBefore(db)).toEqual(kept);
+        // And forward again, in a transaction as the migrator runs it.
+        await db.transaction().execute(async (transaction) => {
+          for (const statement of splitStatements(fileText()))
+            await sql.raw(statement).execute(transaction);
+        });
+        expect(await rowsBefore(db)).toEqual(kept);
+        expect(await runs(db)).toEqual([]);
+
+        // A repeat outlives who set it, and goes with its project and no other, its days with it.
+        await repeat(db, { id: REPORT });
+        await repeat(db, { id: BACKUP, project: SECOND_PROJECT });
+        await run(db, REPORT, MONDAY, SECOND);
+        await run(db, BACKUP, MONDAY, null);
+        await sql`delete from users where id = ${AYSE}`.execute(db);
+        await sql`delete from projects where id = ${PROJECT}`.execute(db);
+        const left = await sql<{ id: string; created_by: string | null }>`
+          select id, created_by from project_item_repeats`.execute(db);
+        expect(left.rows).toEqual([{ id: BACKUP, created_by: null }]);
+        expect(await runs(db)).toEqual([`${MONDAY} gone`]);
       } finally {
         await db.destroy();
       }

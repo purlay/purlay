@@ -7,6 +7,7 @@ import { CancelledError, type QueryClient, type QueryKey } from '@tanstack/react
 import type { ProjectFields, ProjectField } from '@purlay/types';
 import { readAgain } from './cache';
 import { isApiError, isTransient } from './errors';
+import { HELD_READ_LONGEST_WAIT_MS, HELD_READ_WAIT_MS } from './held-read';
 import { keys } from './keys';
 
 /** The saves of one project's items under way, and whether a read of them waits for the last to end. */
@@ -83,17 +84,13 @@ export const keepDefinitions = (client: QueryClient, source: FieldDefinitions): 
   definitions.set(client, source);
 };
 
-/** The wait before the definitions are asked for again, doubled with each failure, up to the longest. */
-const ASK_AGAIN_MS = 2_000;
-const ASK_AGAIN_LONGEST_MS = 60_000;
-
 /** Whether the same request may be answered later: not a refusal, nor a server without the route. */
 const mayAnswerLater = (error: unknown): boolean =>
   isTransient(error) || (isApiError(error) && error.status >= 500);
 
 /** Never sooner than the server asked, and up to twice as long, so those refused together do not all ask together. */
 const waitAfter = (failures: number, error: unknown, random: () => number): number => {
-  const grown = Math.min(ASK_AGAIN_MS * 2 ** failures, ASK_AGAIN_LONGEST_MS);
+  const grown = Math.min(HELD_READ_WAIT_MS * 2 ** failures, HELD_READ_LONGEST_WAIT_MS);
   const asked = isApiError(error) ? (error.retryAfter ?? 0) * 1_000 : 0;
   return Math.max(asked, grown) + Math.floor(random() * grown);
 };

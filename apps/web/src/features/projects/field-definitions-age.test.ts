@@ -8,6 +8,7 @@ import { focusManager, QueryObserver, type QueryClient } from '@tanstack/react-q
 import type { ProjectField, ProjectSnapshot, SnapshotItem } from '@purlay/types';
 import { createQueryClient } from '../../app/query-client';
 import { ApiError } from '../../data/errors';
+import { HELD_READ_WAIT_MS } from '../../data/held-read';
 import { projectChanged } from '../../data/project-cache';
 import { createProjectReads } from '../../realtime/project-reads';
 import { backToRealClock } from '../../testing/real-clock';
@@ -59,7 +60,7 @@ interface HeldProject {
 
 /** A held project on screen over a server that answers each read when the test says. */
 const aProject = (held: ProjectSnapshot, { watched = true } = {}): HeldProject => {
-  const client: QueryClient = createQueryClient({ retries: 0 });
+  const client: QueryClient = createQueryClient({ retries: 0, random: () => 0 });
   client.mount();
   const items: Asked<ProjectSnapshot>[] = [];
   const fields: Asked<readonly ProjectField[]>[] = [];
@@ -130,6 +131,24 @@ describe('the definitions beside the items (D-514)', () => {
     project.fields[0]?.answer([NOTE]);
     await settle();
     expect(project.client.getQueryState(KEY)?.status).toBe('error');
+    project.done();
+  });
+
+  test('items whose read failed are still read again by themselves (D-515)', async () => {
+    const project = aProject(snapshot([], {}));
+    projectChanged(project.client, WS, PROJECT, 'values');
+    await settle();
+    project.items[0]?.fail(new ApiError(503, 'DATABASE_UNAVAILABLE', 'busy'));
+    await settle();
+    projectChanged(project.client, WS, PROJECT, 'fields');
+    await settle();
+    project.fields[0]?.answer([NOTE]);
+    await settle();
+    const query = project.client.getQueryCache().find({ queryKey: KEY, exact: true });
+    const interval = project.client.getDefaultOptions().queries?.refetchInterval;
+    expect(typeof interval === 'function' && query !== undefined && interval(query)).toBe(
+      HELD_READ_WAIT_MS,
+    );
     project.done();
   });
 

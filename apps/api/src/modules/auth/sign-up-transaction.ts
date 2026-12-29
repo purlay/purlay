@@ -15,8 +15,14 @@ import { isTransaction, type Executor, type Transaction } from '@purlay/db';
 
 const held = new AsyncLocalStorage<Transaction>();
 
-/** The library's transaction this code is running inside, if it is inside one. */
+/** The transaction an account is being made in, the library's or the server's own, if this code runs inside one. */
 export const heldTransaction = (): Transaction | undefined => held.getStore();
+
+/** Runs `body` with `transaction` as the one its account is made in: for an account the server makes itself. */
+export const holdingTransaction = async <T>(
+  transaction: Transaction,
+  body: () => Promise<T>,
+): Promise<T> => await held.run(transaction, body);
 
 /** What `Reflect.get` found on `target`, a method bound to it: a proxy's `this` is the proxy, not Kysely. */
 const boundTo = (target: object, property: string | symbol): unknown => {

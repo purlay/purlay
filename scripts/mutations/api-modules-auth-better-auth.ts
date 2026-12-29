@@ -355,6 +355,14 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     tests: [AUTH_TESTS],
   },
   {
+    id: 'auth-sign-up-reads-on-another-connection',
+    why: 'every sign-up asks the pool for a second connection while it holds one',
+    file: 'apps/api/src/modules/auth/better-auth.ts',
+    find: 'directoryNative.executor() ?? inHand();',
+    replace: 'directoryNative.executor() ?? deps.database;',
+    tests: ['apps/api/src/ingress/http/password-account.integration.test.ts'],
+  },
+  {
     id: 'auth-state-cookie-plantable',
     why: 'the OAuth state rides a cookie without __Host-, which a sibling subdomain can plant to sign a victim into its own account (#199)',
     file: BETTER_AUTH,

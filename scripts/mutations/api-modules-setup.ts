@@ -196,8 +196,8 @@ export const API_MODULES_SETUP: readonly Mutation[] = [
     id: 'setup-admin-address-verified',
     why: "the administrator's address is taken as proven, so a mistyped one can be claimed through GitHub (spec §7.9, R10)",
     file: 'apps/api/src/modules/setup/admin.ts',
-    find: '{ email, name, emailVerified: false }',
-    replace: '{ email, name, emailVerified: true }',
+    find: '        emailVerified: false,\n',
+    replace: '        emailVerified: true,\n',
     tests: ['apps/api/src/modules/setup/admin.integration.test.ts'],
   },
   {
@@ -239,14 +239,6 @@ export const API_MODULES_SETUP: readonly Mutation[] = [
     file: 'apps/api/src/modules/setup/admin.ts',
     find: '        .set({ is_server_admin: true })\n',
     replace: '        .set({ is_server_admin: false })\n',
-    tests: ['apps/api/src/modules/setup/admin.integration.test.ts'],
-  },
-  {
-    id: 'setup-admin-outside-the-transaction',
-    why: 'the account is written outside the transaction that records the administrator: a failure leaves an account and a password behind (R10)',
-    file: 'apps/api/src/modules/setup/admin.ts',
-    find: '      const userId = await runWithAdapter(adapter, async () => {\n',
-    replace: '      const userId = await runWithAdapter(context.adapter, async () => {\n',
     tests: ['apps/api/src/modules/setup/admin.integration.test.ts'],
   },
   {

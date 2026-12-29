@@ -1306,6 +1306,8 @@ export const createAuth = (deps: AuthDependencies): Auth => {
   /** The requirement in force: on, and a password a way in for it to protect. */
   const twoFactorRequired = policy.requireTwoFactor && policy.passwordSignIn;
   const get = deps.fetch ?? fetch;
+  /** The transaction an account is being made in, or the pool outside one. */
+  const inHand = (): Executor => heldTransaction() ?? deps.database;
   const endpoints = githubEndpoints(deps.githubUrls);
 
   /**
@@ -1937,7 +1939,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       account: {
         create: {
           before: async (account, context) => {
-            const executor = heldTransaction() ?? deps.database;
+            const executor = inHand();
             const round = signInRounds.getStore();
             const link = await firstLink.waiting(executor, account, context?.path, round?.profile);
             if (link !== undefined) {
@@ -1983,7 +1985,8 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         },
         create: {
           before: async (user, context) => {
-            const executor = directoryNative.executor() ?? deps.database;
+            // The transaction that makes the account, so one connection is enough and what it wrote is seen.
+            const executor = directoryNative.executor() ?? inHand();
             const directoryAdmission = await directoryNative.consumeAdmission(user.email);
             const admission = await readServerPreferences(executor);
             if (!emailDomainAllowed(user.email, admission.allowedEmailDomains)) {

@@ -2695,13 +2695,13 @@ describe('integration: a project’s labels and the labels an item wears (projec
         // The way back the header gives: both tables and the projects' key go, every label with them; every item stays.
         await sql`insert into users (id, email, username, display_name)
             values (${AYSE}, 'ayse-0029b@example.test', 'ayse0029b', 'Ayşe Yılmaz')`.execute(db);
-        // A later file's keys lean on the projects' key (`0031`'s fields): undone first, newest first, as a rollback would be.
-        const fields = readFileSync(
-          join(import.meta.dir, '../migrations/projects', '0031_projects_fields.sql'),
-          'utf8',
-        );
-        for (const statement of splitStatements(downOf(fields)))
-          await sql.raw(statement).execute(db);
+        // Later files' keys lean on the projects' key (`0035`'s templates, `0031`'s fields): undone first, newest first, as a
+        // rollback would be.
+        for (const later of ['0035_projects_item_templates.sql', '0031_projects_fields.sql']) {
+          const text = readFileSync(join(import.meta.dir, '../migrations/projects', later), 'utf8');
+          for (const statement of splitStatements(downOf(text)))
+            await sql.raw(statement).execute(db);
+        }
         for (const statement of splitStatements(downOf(fileText())))
           await sql.raw(statement).execute(db);
         expect(await tables(db)).toEqual([]);
@@ -4551,6 +4551,183 @@ describe('integration: the trash of work items (projects/0033 and 0034, D-508)',
         expect(written.rows).toEqual([{ title: `iş ${String(writes)}`, between: writes }]);
       } finally {
         await writer.destroy();
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
+describe('integration: a project’s item templates (projects/0035, D-516)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b351';
+  const OTHER_WORKSPACE = '00000000-0000-7000-8000-00000000b352';
+  const AYSE = '00000000-0000-7000-8000-00000000a351';
+  const PROJECT = '00000000-0000-7000-8000-00000000c351';
+  const SECOND_PROJECT = '00000000-0000-7000-8000-00000000c352';
+  const RELEASE = '00000000-0000-7000-8000-00000000e351';
+  const CUSTOMER = '00000000-0000-7000-8000-00000000e352';
+  const SECOND_RELEASE = '00000000-0000-7000-8000-00000000e353';
+  const NEEDLE = '00000000-0000-7000-8000-00000000e354';
+  /** The largest definition the contract takes (`ITEM_TEMPLATE_DEFINITION_MAX_BYTES`), in octets of its compact JSON. */
+  const CONTRACT_MAX_BYTES = 57_344;
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** The projects set as the trash left it: its files up to `0034`, under the set's own id. */
+  const atTrash = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0034-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00([0-2]\d|3[0-4])_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+
+  const fileText = (): string =>
+    readFileSync(
+      join(import.meta.dir, '../migrations/projects', '0035_projects_item_templates.sql'),
+      'utf8',
+    );
+
+  /** The header's way back, as written in the file: the statements indented under its "Undone by" paragraph. */
+  const downOf = (text: string): string =>
+    text
+      .slice(text.indexOf('Undone by'))
+      .split('\n')
+      .filter((line) => /^-- {3}/.test(line))
+      .map((line) => line.replace(/^-- {3}/, ''))
+      .join('\n');
+
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  /** Every row of what the new table points at, whole. */
+  const rowsBefore = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select to_jsonb(p)::text as line from projects p
+        union all select to_jsonb(u)::text from users u order by 1`.execute(db)
+    ).rows.map((row) => row.line);
+
+  const names = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ name: string }>`
+        select name from project_item_templates order by project_id, position`.execute(db)
+    ).rows.map((row) => row.name);
+
+  const isThere = async (db: Kysely<unknown>): Promise<boolean> =>
+    (
+      await sql<{ there: boolean }>`
+        select to_regclass('project_item_templates') is not null as there`.execute(db)
+    ).rows[0]?.there === true;
+
+  interface Template {
+    readonly id?: string;
+    readonly workspace?: string;
+    readonly project?: string;
+    readonly name?: string;
+    /** As the API computes it (`savedViewNameKey`), never the database: `lower()` follows its locale, and C knows no `Ü`. */
+    readonly key?: string;
+    readonly definition?: string;
+    readonly position?: number;
+  }
+
+  const template = (db: Kysely<unknown>, row: Template): Promise<unknown> =>
+    sql`insert into project_item_templates
+          (id, workspace_id, project_id, name, name_key, definition, position, created_by)
+        values (${row.id ?? crypto.randomUUID()}, ${row.workspace ?? WORKSPACE}, ${row.project ?? PROJECT},
+                ${row.name ?? 'Başka'}, ${row.key ?? (row.name ?? 'Başka').toLowerCase()}, ${row.definition ?? '{"v":1}'}::jsonb,
+                ${row.position ?? 9}, ${AYSE})`.execute(db);
+
+  test(
+    'no project and no account changes; a template keeps to its project, its name and its size; an order is written at once; it outlives its maker and goes with its project; and the way back rehearses',
+    async () => {
+      const db = await withChat();
+      try {
+        await migrated(db, [...setsNamedBy('chat'), atTrash()]);
+        await sql`insert into users (id, email, username, display_name)
+            values (${AYSE}, 'ayse-0035@example.test', 'ayse0035', 'Ayşe Yılmaz')`.execute(db);
+        await sql`insert into workspaces (id, name, slug) values
+            (${WORKSPACE}, 'Acme', 'acme-0035'), (${OTHER_WORKSPACE}, 'Başka', 'baska-0035')`.execute(
+          db,
+        );
+        await sql`insert into projects (id, workspace_id, name, key, lead_id) values
+            (${PROJECT}, ${WORKSPACE}, 'İzmir', 'IZM', ${AYSE}), (${SECOND_PROJECT}, ${WORKSPACE}, 'Iğdır', 'IGD', null)`.execute(
+          db,
+        );
+        const before = await rowsBefore(db);
+        expect(before).toHaveLength(3);
+
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await rowsBefore(db)).toEqual(before);
+        expect(await names(db)).toEqual([]);
+
+        await template(db, { id: RELEASE, name: 'Sürüm', position: 0 });
+        await template(db, { id: CUSTOMER, name: 'Yeni müşteri', position: 1 });
+        await template(db, {
+          id: SECOND_RELEASE,
+          project: SECOND_PROJECT,
+          name: 'Sürüm',
+          position: 0,
+        });
+        // A name is one template's in its project, by its key, and free in another; a workspace is the project's own.
+        expect(await refusal(template(db, { name: 'SÜRÜM' }))).toBe(UNIQUE_VIOLATION_CODE);
+        await template(db, { id: NEEDLE, name: 'İğne', key: 'iğne', position: 2 });
+        expect(await refusal(template(db, { name: 'IĞNE', key: 'iğne' }))).toBe(
+          UNIQUE_VIOLATION_CODE,
+        );
+        await sql`delete from project_item_templates where id = ${NEEDLE}`.execute(db);
+        expect(await refusal(template(db, { workspace: OTHER_WORKSPACE }))).toBe(
+          FOREIGN_KEY_VIOLATION_CODE,
+        );
+        expect(await refusal(template(db, { name: 'ş'.repeat(61) }))).toBe(CHECK_VIOLATION_CODE);
+        // Two on one place are refused when the statement's transaction ends, so an order is written at once.
+        expect(await refusal(template(db, { position: 1 }))).toBe(UNIQUE_VIOLATION_CODE);
+        await sql`update project_item_templates set position = 1 - position where project_id = ${PROJECT}`.execute(
+          db,
+        );
+        expect(await names(db)).toEqual(['Yeni müşteri', 'Sürüm', 'Sürüm']);
+
+        // A definition is an object. The largest the contract takes is kept, spelled with as many spaces as jsonb can give it.
+        expect(await refusal(template(db, { definition: '[]' }))).toBe(CHECK_VIOLATION_CODE);
+        const ones = (count: number): string => JSON.stringify({ v: 1, of: Array(count).fill(1) });
+        const largest = ones((CONTRACT_MAX_BYTES - ones(1).length) / 2 + 1);
+        expect(largest).toHaveLength(CONTRACT_MAX_BYTES);
+        expect(
+          await refusal(template(db, { name: 'En büyük', definition: largest, position: 2 })),
+        ).toBe('none');
+        expect(await refusal(template(db, { definition: ones(50_000) }))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+
+        // It outlives its maker, and goes with its project and no other.
+        await sql`delete from users where id = ${AYSE}`.execute(db);
+        const makers = await sql<{ made: number }>`
+          select count(created_by)::int as made from project_item_templates`.execute(db);
+        expect(makers.rows).toEqual([{ made: 0 }]);
+        await sql`delete from projects where id = ${PROJECT}`.execute(db);
+        expect(await names(db)).toEqual(['Sürüm']);
+
+        // The way back the header gives: the table goes, and nothing else. And forward again, in a transaction as the migrator runs it.
+        const kept = await rowsBefore(db);
+        for (const statement of splitStatements(downOf(fileText())))
+          await sql.raw(statement).execute(db);
+        expect(await isThere(db)).toBe(false);
+        expect(await rowsBefore(db)).toEqual(kept);
+        await db.transaction().execute(async (transaction) => {
+          for (const statement of splitStatements(fileText()))
+            await sql.raw(statement).execute(transaction);
+        });
+        expect(await names(db)).toEqual([]);
+      } finally {
         await db.destroy();
       }
     },

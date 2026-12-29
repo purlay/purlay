@@ -288,6 +288,23 @@ const tables = [
     },
     inWorkspaceWhere('visibility', SHARED),
   ),
+  // The project's item templates (D-516): the project's own, as its labels and fields are.
+  tableExport(
+    'project_item_templates',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      project_id: 'export',
+      name: 'export',
+      name_key: 'export',
+      definition: 'export',
+      position: 'export',
+      created_by: 'export',
+      created_at: 'export',
+      updated_at: 'export',
+    },
+    inWorkspace,
+  ),
   tableExport(
     'project_templates',
     {
@@ -448,8 +465,8 @@ export const projectsExport = {
   id: 'projects',
   tables,
   // The log (`projects/0019`), the saved views (`projects/0023`), the links (`projects/0024`), the labels (`projects/0029`), the
-  // fields (`projects/0031`) and the GitHub links (`projects/0032`) are asked after too, so a database before them exports the
-  // rest and leaves them out.
+  // fields (`projects/0031`), the GitHub links (`projects/0032`) and the item templates (`projects/0035`) are asked after too, so a
+  // database before them exports the rest and leaves them out.
   ownSet: [
     ...OWN_SET,
     'project_events',
@@ -460,6 +477,7 @@ export const projectsExport = {
     ...IDEA_TABLES,
     ...FIELD_TABLES,
     ...GITHUB_TABLES,
+    'project_item_templates',
   ],
   people: peopleOfProjects,
   leftOut: [IN_THE_TRASH],

@@ -443,6 +443,22 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/idea-shipped.integration.test.ts'],
   },
   {
+    id: 'projects-item-template-one-level-too-deep',
+    why: 'a template keeps an item a level deeper than a project has, so using it is refused every time (D-516)',
+    file: 'packages/types/src/projects-item-templates.ts',
+    find: "if (above === WORK_ITEM_DEPTH_MAX) return 'too-deep';",
+    replace: "if (above > WORK_ITEM_DEPTH_MAX) return 'too-deep';",
+    tests: ['packages/types/src/projects-item-templates.test.ts'],
+  },
+  {
+    id: 'projects-item-template-size-in-letters',
+    why: 'a template is held to its size in letters, so one in Turkish or with emoji is stored and cannot be sent back (D-516)',
+    file: 'packages/types/src/projects-item-templates.ts',
+    find: 'new TextEncoder().encode(JSON.stringify(definition)).length;',
+    replace: 'JSON.stringify(definition).length;',
+    tests: ['packages/types/src/projects-item-templates.test.ts'],
+  },
+  {
     id: 'projects-key-of-one-word-takes-its-initial',
     why: "a project of one word is given a key of one letter, which the key's own rule refuses, so every such project is PRJ (design §6.26)",
     file: 'packages/types/src/projects-keys.ts',

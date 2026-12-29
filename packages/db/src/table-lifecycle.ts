@@ -332,6 +332,10 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   // A project's fields are its own shape, not their maker's: they stay under an erased maker, naming the anonymised account,
   // until the project's lead or an admin deletes them, or the project goes (D-457, `projects/0031`).
   project_fields: decided('anonymised', 'until-removed'),
+  // A project's item templates are the project's, not their maker's: they stay under an erased maker, naming the anonymised
+  // account, until the project's lead or an admin deletes them, or the project goes. A person a definition names by id, an
+  // assignee or a person field's, names the anonymised account from then on, as in a saved view's filter (D-516, `projects/0035`).
+  project_item_templates: decided('anonymised', 'until-removed'),
   // A field's options: no column names a person; they go with their field, or when the lead or an admin deletes them.
   project_field_options: decided(
     { nobody: 'a field’s options, by name, tone and place; no column names a person' },

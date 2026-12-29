@@ -837,6 +837,19 @@ export interface ProjectFields {
   workspace_id: string;
 }
 
+export interface ProjectItemTemplates {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  definition: Json;
+  id: string;
+  name: string;
+  name_key: string;
+  position: number;
+  project_id: string;
+  updated_at: Generated<Timestamp>;
+  workspace_id: string;
+}
+
 export interface ProjectLabels {
   created_at: Generated<Timestamp>;
   created_by: string | null;
@@ -1995,6 +2008,7 @@ export interface DB {
   project_events_since: ProjectEventsSince;
   project_field_options: ProjectFieldOptions;
   project_fields: ProjectFields;
+  project_item_templates: ProjectItemTemplates;
   project_labels: ProjectLabels;
   project_saved_views: ProjectSavedViews;
   project_statuses: ProjectStatuses;

@@ -230,6 +230,8 @@ const excluded = {
   project_types: 'a project’s types are the workspace’s, not a person’s',
   project_statuses: 'a project’s statuses are the workspace’s, not a person’s',
   project_templates: 'the workspace’s templates are not written to a person’s export',
+  project_item_templates:
+    'a project’s item templates are its own, in the workspace’s export, not a person’s',
   project_events: 'a project’s recorded week is the workspace’s record, not a person’s',
   project_events_since: 'one row, when recording began: no person’s',
   work_item_references:

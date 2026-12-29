@@ -142,6 +142,7 @@ const projectsWorkspacePurge: WorkspacePurge = {
     'project_events',
     'project_view_prefs',
     'project_saved_views',
+    'project_item_templates',
     'project_field_options',
     'project_fields',
     'project_labels',

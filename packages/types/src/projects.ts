@@ -287,7 +287,7 @@ export const WorkItem = /* @__PURE__ */ Type.Object({
 export type WorkItem = Static<typeof WorkItem>;
 
 /** A field of the item's project, as an item's values are keyed: its id (D-457). */
-const FieldIdKey = /* @__PURE__ */ Type.String({ pattern: `^${FIELD_ID_TEXT}$` });
+export const FieldIdKey = /* @__PURE__ */ Type.String({ pattern: `^${FIELD_ID_TEXT}$` });
 
 /**
  * The values an item holds, by field id (D-457): each `FieldValue` by its field's kind; a field with no value is absent, so an
@@ -606,13 +606,13 @@ export type WorkItemQuery = Static<typeof WorkItemQuery>;
  * characters, code points as JSON Schema counts a string's length and the table's `char_length` does: the API judges it so,
  * where TypeBox alone would count UTF-16 units and take half as many emoji.
  */
-const ItemTitle = /* @__PURE__ */ Type.String({
+export const ItemTitle = /* @__PURE__ */ Type.String({
   minLength: 1,
   maxLength: WORK_ITEM_TITLE_MAX,
   format: 'name',
 });
 /** Text that may span lines, and that the database can store: no NUL, no lone surrogate. Its length is in characters too. */
-const ItemBody = /* @__PURE__ */ Type.String({
+export const ItemBody = /* @__PURE__ */ Type.String({
   maxLength: WORK_ITEM_BODY_MAX,
   format: 'plain-text',
 });

@@ -212,7 +212,7 @@ moves toward the scale. A use of one is reported by `bun run design:report`, not
 
 ## Named exceptions
 
-52 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
+51 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
 value, a place the scanner cannot read, a contrast under its floor. Each names its sites by content, its value, why, and the
 record that allows it and names it.
 
@@ -243,7 +243,6 @@ record that allows it and names it.
 | `measured-positions` | not-understood | a position measured at runtime | A tip placed beside its mark, a confetti piece’s flight: measured or randomised when drawn. | D-401 | 2 |
 | `heat-stagger-index` | not-understood | a cell’s index (week × 7 + day) | The heat calendar’s stagger: the stylesheet multiplies a duration token by it. | D-401 | 1 |
 | `outline-indents` | not-understood | a token × depth, at most 3 levels | The Timeline’s outline indents a level by a space token, capped at three levels. | D-401 | 2 |
-| `follow-tone-surgery` | not-understood | a ghost button’s tone swapped by string replace | Follow swaps the ghost tier’s ink for the accent by replacing text in its class list; its own tier replaces this in the button follow-up. | D-401 | 1 |
 | `runtime-class-choices` | not-understood | a class chosen when the component mounts, or from a template’s art | The step’s movement is chosen once on mount from `movementClass`, whose table is judged; a template card’s art heights come from its data. | D-401 | 2 |
 | `table-frame-join` | not-understood | `overflow-clip ${RAISED_CONTAINER}` | Two class lists joined with ${}; `overflow-clip` is not read where it is written. `cn()` fixes it in a follow-up; found by the scanner’s new reach. | D-401 | 1 |
 | `timeline-skeleton-widths` | unknown-class | w-32 … w-72, ml-40 … ml-96 | Fifteen of the Timeline skeleton’s bar widths and offsets name no token: the Tailwind compiler emits no rule for them, so those bars do not get the length or the place the table gives them. Found by the scanner’s new reach; the fix changes pixels, so it follows in the Timeline polish, not here. | D-401 | 15 |
@@ -418,10 +417,6 @@ record that allows it and names it.
 
 - `style paddingLeft: phone ? 'calc(var(--space-2) + var(--space-2) * ${String(Math.min(row.depth, 3))})' : 'calc(var(--space-3) + var(--space-5) * ${String(Math.min(row.depth, 3))})' in RowView`
 - `style paddingLeft: 'calc(var(--space-4) + var(--space-3) * ${String(Math.min(line.depth, 3))})' in TimelineList`
-
-### `follow-tone-surgery`
-
-- `class workButtonClasses('ghost').replace( 'text-ink-secondary hover:bg-button-hover hover:text-ink', 'text-accent-text hover:bg-button-hover', ) in FollowButton`
 
 ### `runtime-class-choices`
 

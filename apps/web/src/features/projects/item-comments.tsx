@@ -47,8 +47,9 @@ import { useCanEditProjects, useDescribeWorkFailure, useProjectsApi } from './pr
 import { characters } from './work-item-text';
 import { peopleMatching } from './person-match';
 import { Face } from './parts/face';
-import { BAND_PRESS, WorkButton, WorkIconButton } from './parts/work-button';
+import { WorkButton, WorkIconButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
+import { MentionButton } from './comment-mention-button';
 import { WorkConfirmDialog } from './parts/work-dialog';
 
 const MENTION = /<@([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})>/gi;
@@ -190,36 +191,6 @@ interface ComposerProps {
   /** Escape in a field that holds words: the focus leaves it for the panel, which stays open (r2 M2). */
   readonly onLeave?: () => void;
 }
-
-/** Writes an `@` at the caret; refused, and still focused, while the comment is on its way. */
-const MentionButton = ({
-  busy,
-  onPress,
-}: {
-  readonly busy: boolean;
-  readonly onPress: () => void;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  return (
-    <button
-      type="button"
-      aria-disabled={busy || undefined}
-      onClick={() => {
-        if (!busy) onPress();
-      }}
-      // Pressed over a control's 32 high, a finger's 44 on a phone, where it is drawn as tall as the row's 40px Comment beside
-      // it: its press, like Comment's, reaches 2px above and below the row, never sideways onto it (G0a audit B4).
-      className={cn(
-        BAND_PRESS,
-        'inline-flex items-center gap-1 rounded-sm after:-inset-x-0-5 hover:text-ink max-phone:h-10',
-        'aria-disabled:cursor-not-allowed aria-disabled:text-disabled-ink',
-      )}
-    >
-      <WorkGlyph name="mentions" size="sm" />
-      {t('projects.comments.mention')}
-    </button>
-  );
-};
 
 /** The field a comment is written in, new or edited: suggestions after `@`, the picked people as chips, Enter to send. */
 const Composer = ({

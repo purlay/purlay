@@ -290,6 +290,9 @@ describe('integration: erasing an account', () => {
           last_seen_at: NOW,
           // She asked to be mailed about what she missed, and was (D-240).
           missed_mail_since: NOW,
+          // An administrator's link gave her a password, and she dismissed the notice of it (D-503).
+          password_link_used_at: NOW,
+          password_link_seen_at: NOW,
         })
         .where('id', '=', ada.userId)
         .execute();
@@ -424,6 +427,8 @@ describe('integration: erasing an account', () => {
         status_text: null,
         last_seen_at: null,
         missed_mail_since: null,
+        password_link_used_at: null,
+        password_link_seen_at: null,
         deleted_at: NOW,
       });
       expect(isErased({ username: row.username })).toBe(true);

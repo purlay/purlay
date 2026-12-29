@@ -1243,6 +1243,8 @@ export interface Users {
   last_seen_at: Timestamp | null;
   locale: Generated<string>;
   missed_mail_since: Timestamp | null;
+  password_link_seen_at: Timestamp | null;
+  password_link_used_at: Timestamp | null;
   quiet_days: number | null;
   quiet_from: number | null;
   quiet_to: number | null;

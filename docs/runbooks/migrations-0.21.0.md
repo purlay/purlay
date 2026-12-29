@@ -17,6 +17,8 @@ item templates, in the migrator's transaction. No row is changed.
 
 The release carries `0141_channel_name_key` (D-509) as well, which runs before them, in the migrator's transaction: it holds
 `channels` under one lock, for well under a second on 100,000 of them, as its header says. Its time is not measured on this page.
+`0142_password_link_notice` (D-503) runs next, outside that transaction: two nullable columns with no default on `users`, under one
+`ACCESS EXCLUSIVE` lock with a 10 s `lock_timeout`; nothing is rewritten.
 
 | File | Changes | Locks on existing tables |
 |---|---|---|
@@ -62,6 +64,7 @@ As in [the v0.19.0 runbook](migrations-0.19.0.md#applying-the-migration-first), 
 docker run --rm --network <stack>_default --env-file production.env \
   …-api:<release> packages/db/src/cli/migrate.ts
 # … applied 0141_channel_name_key
+# … applied 0142_password_link_notice
 # … applied projects/0033_projects_trash
 # … applied projects/0034_projects_trash_indexes
 # … applied projects/0035_projects_item_templates
@@ -71,7 +74,7 @@ docker run --rm --network <stack>_default --env-file production.env \
 database that has not reached `0033`.
 
 The previous release keeps serving meanwhile: it names its columns and reads none of the new ones. **Once
-`0141_channel_name_key`, the first of the four, is recorded, a container of the previous release that restarts does not start.**
+`0141_channel_name_key`, the first of the five, is recorded, a container of the previous release that restarts does not start.**
 Move to the release's image now. **While both releases serve, the
 previous one reads an item in the trash as an item in use, and deletes for good**; do not leave the two side by side.
 
@@ -96,7 +99,7 @@ An index that says `f` was cut off in its build: `0034` was not recorded then, a
 ## Going back
 
 v0.20.2 does not start on the migrated database: `corrupted migrations: previously applied migration 0141_channel_name_key is
-missing` (ARCHITECTURE §11 step 5). It names the first file it does not have; the three of projects are missing to it as well. There
+missing` (ARCHITECTURE §11 step 5). It names the first file it does not have; the later four are missing to it as well. There
 are two ways back, and the first is the one to take.
 
 **A. Restore the dump (the rule, D-86, ARCHITECTURE §11 step 6)**, as in
@@ -104,7 +107,7 @@ are two ways back, and the first is the one to take.
 **Everything written after the dump is lost.**
 
 **B. Take the change back (only with the owner's agreement: an exception to D-86).** For going back to v0.20.2, whose migrations end
-before these four; if the release carries another one by then, this block is not enough. **The previous release has no trash, so
+before these five; if the release carries another one by then, this block is not enough. **The previous release has no trash, so
 every item in it is an item in use again: open, in the lists and counts, at the top of its project.** Two channels whose names differ
 only in the case of a letter outside ASCII (`Özet`, `özet`) can be made again. Every item
 template is deleted; the items made from one stay. Look first at what is there:
@@ -137,9 +140,10 @@ docker exec <stack>-postgres-1 psql -U purlay -v ON_ERROR_STOP=1 -c "begin;
   alter table channels drop column kept_name;
   drop function purlay_channel_name_key(text);
   drop table if exists project_item_templates;
+  alter table users drop column if exists password_link_used_at, drop column if exists password_link_seen_at;
   delete from kysely_migration where name in ('projects/0035_projects_item_templates', 'projects/0034_projects_trash_indexes',
     'projects/0033_projects_trash',
-    '0141_channel_name_key');
+    '0142_password_link_notice', '0141_channel_name_key');
   commit;"
 ```
 

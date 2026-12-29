@@ -146,6 +146,11 @@ CREATE TABLE users (
     -- NULL is off, as every account starts. Only what they were told since is ever mailed. (0069)
     missed_mail_since TIMESTAMPTZ,
 
+    -- When a password was last chosen through a link a server administrator made, and when the person last dismissed
+    -- the notice of it (D-503), which stands while the first is later. Who made the link is in `server_audit_log`. (0142)
+    password_link_used_at TIMESTAMPTZ,
+    password_link_seen_at TIMESTAMPTZ,
+
     -- The stable identity anchor across auth methods. Normalised to lowercase ASCII by the
     -- application; COLLATE "C" so comparison is byte-wise and identical everywhere. (D-40)
     email         TEXT COLLATE "C" NOT NULL UNIQUE,
@@ -5602,6 +5607,7 @@ file that leaves its transaction runs statement by statement and must be safe to
 0139_workspace_time_zone.sql  workspaces.time_zone: the zone the workspace's days are read in, its creator's when made since D-375's r5 amendment, else NULL (UTC) until an owner or admin sets it  (D-375)
 0140_workspace_forbidden_words.sql  workspaces.forbidden_words: the words a workspace does not allow, empty by default; undone by dropping the column  (D-480)
 0141_channel_name_key.sql    purlay_channel_name_key and idx_channels_unique_name built on it, channels.kept_name for a pair of one name already there, which is not renamed; one lock of a third of a second for 100 000 channels; the way back in its header  (D-509)
+0142_password_link_notice.sql  users.password_link_used_at and password_link_seen_at: the notice that an administrator's link gave the account a password; nullable, undone by dropping both  (D-503)
 chat/0001_message_attachments.sql  chat's set: message_attachments, the link of a file to its message  (D-250)
 chat/0002_scheduled_messages.sql  scheduled_messages, scheduled_message_attachments: durable personal scheduled messages and the files they reserve
 chat/0003_message_reminders.sql   message_reminders; notification_type gains reminder

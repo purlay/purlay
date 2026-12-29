@@ -26,6 +26,8 @@ export const CORE_ROUTES = {
   signInEmail: `${SIGN_IN_PATH}/email`,
   // Choosing a new password: asking for the link, and the link's page, its token in the fragment (D-363 §3, §9).
   signInReset: `${SIGN_IN_PATH}/reset`,
+  // The page of an administrator's link to choose a password, its token in the fragment (D-503).
+  signInPassword: `${SIGN_IN_PATH}/password`,
   // Where the native application sends a person to say yes (D-191); its pair waits in the tab.
   signInNative: `${SIGN_IN_PATH}/native`,
   // Making an account, where the server lets anybody (R51); by invitation it says so and points back.

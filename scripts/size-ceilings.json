@@ -605,9 +605,6 @@
     "apps/web/scripts/e2e-run.test.ts": {
       "waits": [1]
     },
-    "apps/web/src/app/outlet.tsx": {
-      "functions": [160]
-    },
     "apps/web/src/data/access-change.ts": {
       "depth": [4, 4]
     },
@@ -1276,10 +1273,6 @@
     },
     "apps/web/src/features/sign-in/password-reset-ask.tsx": {
       "functions": [200]
-    },
-    "apps/web/src/features/sign-in/password-reset-choose.tsx": {
-      "functions": [250],
-      "complexity": [21]
     },
     "apps/web/src/features/sign-in/password-step.tsx": {
       "functions": [300],

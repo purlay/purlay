@@ -21,6 +21,8 @@ import {
   type RemoveIdentityRequest,
   type UpdateProfileRequest,
   type WaitingLink,
+  PasswordLinkPreview,
+  type PasswordLinkConsume,
 } from '@purlay/types';
 import type { Http } from '../http';
 import { at, options } from './request';
@@ -48,6 +50,13 @@ export interface AccountApi {
   ) => Promise<PasswordResetPreview>;
   /** Spends the link with the password chosen; no session is opened (D-363 §6, §7). */
   readonly consumePasswordReset: (token: string, password: string) => Promise<void>;
+  /** Whose password an administrator's link chooses, without spending it (D-503). */
+  readonly previewPasswordLink: (
+    token: string,
+    signal?: AbortSignal,
+  ) => Promise<PasswordLinkPreview>;
+  /** Spends an administrator's link; a new person's account is made by it. No session is opened. */
+  readonly consumePasswordLink: (input: PasswordLinkConsume) => Promise<void>;
   /** Password sign-in, the library's route; a refusal is a `LibraryFailure`. The session cookie is set. */
   /**
    * The library's password sign-in: `signed-in` with the session cookie set, or `second-step` when the account
@@ -131,6 +140,15 @@ export const createAccountApi = (http: Http): AccountApi => ({
     ),
   consumePasswordReset: (token, password) =>
     http.send('POST', '/auth/password-reset/consume', options({ body: { token, password } })),
+  previewPasswordLink: (token, signal) =>
+    http.request(
+      'POST',
+      '/auth/password-link/preview',
+      PasswordLinkPreview,
+      options({ body: { token } }, signal),
+    ),
+  consumePasswordLink: (input) =>
+    http.send('POST', '/auth/password-link/consume', options({ body: input })),
   signInWithPassword: async (input) =>
     (await http.libraryRequest('/auth/sign-in/email', PasswordSignInAnswer, input))
       .twoFactorRedirect === true

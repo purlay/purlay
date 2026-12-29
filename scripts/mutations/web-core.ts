@@ -1338,9 +1338,9 @@ export const WEB_CORE: readonly Mutation[] = [
     id: 'web-chat-screen-imported-statically',
     why: 'a chat screen is imported at the top of the outlet again, so the shell carries chat whether or not the server runs it (D-250)',
     file: 'apps/web/src/app/outlet.tsx',
-    find: "import { isModuleMatch, moduleOf, type Match } from '../router/routes';",
+    find: "import { href, isModuleMatch, moduleOf, type Match } from '../router/routes';",
     replace:
-      "import { isModuleMatch, moduleOf, type Match } from '../router/routes';\nimport { UnreadsScreen } from '../features/chat/unreads/unreads-screen';\nexport const kept = UnreadsScreen;",
+      "import { href, isModuleMatch, moduleOf, type Match } from '../router/routes';\nimport { UnreadsScreen } from '../features/chat/unreads/unreads-screen';\nexport const kept = UnreadsScreen;",
     tests: ['apps/web/src/features/chat/chat-chunk.test.ts'],
   },
   {

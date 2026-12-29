@@ -20,8 +20,8 @@ import { IN_CHARACTERS, queryOf, validated } from '../../../ingress/http/validat
 import type { ProjectsDb } from '../schema';
 import { requireWriter } from '../item-row';
 import { requireProjectInUse } from '../write-rule';
+import { makeProject, type MadeProject } from '../project-make';
 import {
-  createProject,
   deleteProject,
   projectDetail,
   projectPage,
@@ -64,19 +64,19 @@ export const getProject = async (
   );
 };
 
-/** `POST /api/workspaces/:workspaceId/projects` — `201` with the project, its shape copied from the template. */
+/** `POST /api/workspaces/:workspaceId/projects` — the project, its shape copied from the template, or the one its id made before. */
 export const postProject = async (
   { auth, database, clock }: ModuleRouteDependencies<ProjectsDb>,
   request: Request,
   workspaceId: string,
   body: unknown,
-): Promise<ProjectDetail> => {
+): Promise<MadeProject> => {
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
   const input = validated(CreateProjectRequest, body, IN_CHARACTERS);
   return await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
-    return await createProject(transaction, clock, context, input);
+    return await makeProject(transaction, clock, context, input);
   });
 };
 

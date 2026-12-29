@@ -1388,7 +1388,7 @@ export const ENDPOINTS = [
     path: '/api/workspaces/:workspaceId/projects',
     auth: 'session',
     body: CreateProjectRequest,
-    responses: { 201: ProjectDetail },
+    responses: { 200: ProjectDetail, 201: ProjectDetail },
   }),
   read({
     id: 'getProject',

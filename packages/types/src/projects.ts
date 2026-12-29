@@ -1003,8 +1003,12 @@ export type ProjectQuery = Static<typeof ProjectQuery>;
  * `POST /api/workspaces/:workspaceId/projects` — a project, its types and statuses copied from the template named: a
  * shipped one by its key (`simple-list`). The lead defaults to nobody; the dates to none; the key to the one its name makes
  * (`projectKeyFrom`), with the smallest number from 2 when another project of the workspace holds that.
+ *
+ * `id` is a UUIDv7 the client made: the same person asking again under it is answered the project it made, as it stands (`200`),
+ * so a try again after a lost answer makes one. Without it the server gives one, and two requests make two projects.
  */
 export const CreateProjectRequest = /* @__PURE__ */ FromClient({
+  id: /* @__PURE__ */ Type.Optional(Uuid),
   templateId: /* @__PURE__ */ Type.String({ minLength: 1, maxLength: 64 }),
   name: ProjectName,
   key: /* @__PURE__ */ Type.Optional(ProjectKey),

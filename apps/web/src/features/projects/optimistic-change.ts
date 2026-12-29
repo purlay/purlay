@@ -126,6 +126,19 @@ const listTurns = ({ api, workspaceId, shape, draw }: ListServer): ItemTurns => 
   };
 };
 
+/** A change of many is a save of the items as one of one is: no read of them lands over it (D-514). */
+const asSaves =
+  (
+    client: QueryClient,
+    workspaceId: string,
+    projectId: string,
+    changeAll: ChangeMany,
+  ): ChangeMany =>
+  (changes, options) => {
+    const saved = savingItems(client, workspaceId, projectId);
+    return changeAll(changes, options).finally(saved);
+  };
+
 /**
  * The one way an item's change is shown at once (D-366, design §6.25): the row in the project's snapshot changes before the
  * request leaves, so it moves in the frame of the click; the server's answer replaces it, being the authority; a refusal or a
@@ -267,14 +280,12 @@ export const optimisticChanges = ({
         return { kind: 'refused', failure, restored: restored ?? before ?? emptyRow(itemId) };
       }
     };
-    const done = inTurn([itemId], () => {
+    return inTurn([itemId], () => {
       const ended = run();
       // Beside the end, not before it: what the end says under the row is drawn in the row's own frame (`afterRowsDrawn`).
       void ended.then(owed.settled, owed.settled);
       return ended;
-    });
-    void done.then(saved, saved);
-    return done;
+    }).finally(saved);
   };
 
   const write: OptimisticChanges['write'] = (itemId, seen, request, sending) => {
@@ -298,12 +309,7 @@ export const optimisticChanges = ({
     }).finally(saved);
   };
   const many = { workspaceId, api, shape, readAll, rows, flight, turns, owed, onMoveBack };
-  const changeAll = manyChanges(many);
-  // A change of many is a save of the items as one of one is: no read of them lands over it (D-514).
-  const changeMany: ChangeMany = (changes, options) => {
-    const saved = savingItems(client, workspaceId, projectId);
-    return changeAll(changes, options).finally(saved);
-  };
+  const changeMany = asSaves(client, workspaceId, projectId, manyChanges(many));
   return { change, changeMany, write };
 };
 

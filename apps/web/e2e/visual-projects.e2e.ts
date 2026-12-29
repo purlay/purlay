@@ -22,6 +22,9 @@ import { isNarrow } from './support';
 
 const PROJECT = 'Gebze depo kurulumu';
 
+/** The day on which the day picker's baselines were taken. */
+const PICTURED_DAY = new Date('2026-12-21T12:00:00Z');
+
 interface Photographed {
   readonly page: Page;
   readonly made: MadeProject;
@@ -161,6 +164,9 @@ test.describe('the projects screens, photographed', () => {
     world,
   }) => {
     const { page, made } = await aWorld(newcomer, world.database, 'ayse-cell-editors');
+    // The day picker's quick choices print the day they land on, and a mask is as wide as the words under it: a week whose
+    // days are wider or narrower than the picture's was red with nothing changed (#2724). The page's day is the picture's.
+    await page.clock.setFixedTime(PICTURED_DAY);
     await page.goto(`${made.path}?cols=status,assignee,due,priority`);
     await projectReady(page, PROJECT);
     const row = itemRow(page, 'Yangın tüpü denetimi');
@@ -169,7 +175,7 @@ test.describe('the projects screens, photographed', () => {
     const photograph = async (
       column: string,
       name: string,
-      mask: ((open: Locator) => Locator[]) | null = null,
+      mask: (open: Locator) => Locator[] = () => [],
     ): Promise<void> => {
       await row.focus();
       const cell = row.locator(`[data-cell="${column}"]`);
@@ -181,15 +187,14 @@ test.describe('the projects screens, photographed', () => {
       await expect(card).toBeVisible();
       await page.mouse.move(0, 0);
       await page.evaluate(() => document.fonts.ready);
-      if (mask === null) await snap(card, name, STILL);
-      else await snap(card, name, TOKEN_STEP, mask(card));
+      await snap(card, name, STILL, mask(card));
       await page.keyboard.press('Escape');
       await expect(card).toHaveCount(0);
     };
     await photograph('status', 'cell-status-menu.png');
     await photograph('priority', 'cell-priority-menu.png');
     await photograph('assignee', 'cell-person-picker.png');
-    // The quick choices print the day they land on, which is the day the test runs; the month is its due date's, 2020.
+    // The quick choices' days are masked, and as wide on every run by the page's day; the month is its due date's, 2020.
     await photograph('due', 'cell-day-picker.png', (open) => [
       open.locator('button:not([data-day]) span.tabular-nums'),
     ]);

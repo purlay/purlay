@@ -70,7 +70,9 @@ them; another person's edit in the same project 17.7 ms and 12.6; no deadlock.
 - **A stage closes after its items, by a request of its own.** Its open items are marked or moved in one request; only when every one
   of them went through is the stage asked to close, so it is never tried over an item that was refused. One toast says the close and
   how many items were marked or moved. Its Undo opens the stage again and gives the items their former status or place back, and says
-  how many came back: an item somebody changed since stays as they put it and is named, and the stage stays open all the same.
+  how many came back: an item somebody changed since stays as they put it and is named, and the stage stays open all the same. A
+  stage somebody changed since stays as they put it too, and is named with the items. Where the server does not open the stage, the
+  toast says why, names the items that wait for it, and offers Retry.
 
 **Rejected.**
 

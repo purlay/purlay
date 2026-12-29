@@ -3169,6 +3169,7 @@ export const en = {
   'projects.bulk.noneUndone': 'Nothing was put back',
   'projects.bulk.notUndone': 'Not put back: {items}',
   'projects.bulk.left': 'Remaining: {items}. {reason}',
+  'projects.list.restWaits': 'They can go back once what they were under is open again.',
   'projects.bulk.placeGone': 'That place is no longer there.',
   'projects.bulk.progress': 'Changing {done} of {total} items…',
   'projects.bulk.progressDelete': 'Deleting {done} of {total} items…',

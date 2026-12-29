@@ -110,6 +110,10 @@ export const fieldsEn = {
   'projects.fields.deleteConfirm': 'Delete field',
 
   'projects.fields.done.created': '“{name}” added',
+  'projects.fields.done.madeEarlier': '“{name}” had been made already',
+  'projects.fields.done.madeEarlierKept':
+    'It is as you first asked. What you changed since is kept in New field.',
+  'projects.fields.done.madeEarlierAsFirst': 'It is as you first asked.',
   'projects.fields.done.saved': '“{name}” saved',
   'projects.fields.done.deleted': '“{name}” deleted',
 

@@ -132,6 +132,32 @@ export const placedOption = (
   return placed;
 };
 
+/**
+ * What of a new field's draft an earlier press had made otherwise, as that one asked it: the rest of the draft was written since.
+ */
+export const madeOtherwise = (
+  draft: FieldDraft,
+  made: ProjectField,
+): Partial<Pick<FieldDraft, 'name' | 'options'>> => {
+  const { name, options } = draftOf(made);
+  const named = keptOptions(draft.options, new Set()).map((option) => ({
+    id: option.id,
+    name: savedViewName(option.name),
+    tone: option.tone,
+  }));
+  const asMade =
+    named.length === options.length &&
+    named.every((option, at) => {
+      const there = options[at];
+      return option.id === there?.id && option.name === there.name && option.tone === there.tone;
+    });
+  return {
+    ...(savedViewName(draft.name) === name ? {} : { name }),
+    // With every option taken out since, nothing of them is left to keep.
+    ...(asMade || named.length === 0 ? {} : { options }),
+  };
+};
+
 /** The request a new field is made with: the names as the server keeps them, a number's look, a choice's named options. */
 export const createRequestOf = (
   id: string,
@@ -180,28 +206,17 @@ const sameNumberFormat = (a: FieldNumberFormat, b: FieldNumberFormat): boolean =
  * those leave. Nothing for what did not change, so a save of an untouched dialog sends nothing, and one tried again after a
  * failure sends only what is left.
  *
- * `original` are the options the dialog opened with and `made` those it added since (a save that went half way may have made
- * them before it was refused). Only these are the person's to remove: an option made meanwhile by somebody else is kept, and
- * one the person saw that somebody else has since removed is not made again.
+ * The draft is the person's change laid on the field as it stands (`OPTION_LIST`): an option somebody else made meanwhile is in
+ * it, and one they removed is not, so whatever the field holds and the draft does not is the person's own removal.
  */
-export const editStepsOf = (
-  current: ProjectField,
-  draft: FieldDraft,
-  original: OriginalOptionIds,
-  made: ReadonlySet<string> = new Set(),
-): readonly EditStep[] => {
+export const editStepsOf = (current: ProjectField, draft: FieldDraft): readonly EditStep[] => {
   const steps: EditStep[] = [];
   const currentOptions: readonly ProjectFieldOption[] = 'options' in current ? current.options : [];
   const heldIds = new Set(currentOptions.map((option) => option.id));
-  const wanted = keptOptions(draft.options, original).filter(
-    (option) => heldIds.has(option.id) || !original.has(option.id),
-  );
+  const wanted = keptOptions(draft.options, heldIds);
   const wantedIds = new Set(wanted.map((option) => option.id));
-  const theirs = (id: string): boolean => original.has(id) || made.has(id);
   for (const option of currentOptions)
-    if (theirs(option.id) && !wantedIds.has(option.id))
-      steps.push({ step: 'deleteOption', optionId: option.id });
-  const unseen = currentOptions.filter((option) => !theirs(option.id) && !wantedIds.has(option.id));
+    if (!wantedIds.has(option.id)) steps.push({ step: 'deleteOption', optionId: option.id });
 
   const name = savedViewName(draft.name);
   const change: { name?: string; number?: FieldNumberFormat } = {};
@@ -230,13 +245,10 @@ export const editStepsOf = (
 
   // What the steps above leave: the options that stay in their order, then the new ones as they were made.
   const left = [
-    ...currentOptions
-      .filter((option) => wantedIds.has(option.id) || !theirs(option.id))
-      .map((option) => option.id),
+    ...currentOptions.filter((option) => wantedIds.has(option.id)).map((option) => option.id),
     ...created.map((option) => option.id),
   ];
-  // Options made meanwhile by somebody else keep their place after the person's own.
-  const ids = [...wanted.map((option) => option.id), ...unseen.map((option) => option.id)];
+  const ids = wanted.map((option) => option.id);
   if (left.join() !== ids.join()) steps.push({ step: 'reorderOptions', ids });
   return steps;
 };

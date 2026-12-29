@@ -163,13 +163,13 @@ export interface ProjectsApi
   ) => Promise<ProjectLabel>;
   /**
    * A new field of the project, last in its order (D-457), by its lead, an owner or an admin; the same id again answers the
-   * field it made, so a make sent twice makes one.
+   * field it made, so a make sent twice makes one, and says which it was.
    */
   readonly createField: (
     workspaceId: string,
     projectId: string,
     input: CreateProjectFieldRequest,
-  ) => Promise<ProjectField>;
+  ) => Promise<Made<ProjectField>>;
   /** A field's new name, a number field's new look, or both; its kind never changes. */
   readonly updateField: (
     workspaceId: string,
@@ -466,12 +466,7 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       options({ body: input }),
     ),
   createField: (workspaceId, projectId, input) =>
-    http.request(
-      'POST',
-      fieldsPath(workspaceId, projectId),
-      ProjectField,
-      options({ body: input }),
-    ),
+    http.requestMade(fieldsPath(workspaceId, projectId), ProjectField, options({ body: input })),
   updateField: (workspaceId, projectId, fieldId, input) =>
     http.request(
       'PATCH',

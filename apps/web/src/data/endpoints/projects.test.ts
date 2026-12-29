@@ -856,7 +856,7 @@ describe('a project’s labels and fields (D-457)', () => {
       options: [option],
     };
     const make = harness(field, 201);
-    expect(await make.api.createField(ID, ITEM, input)).toEqual(field);
+    expect(await make.api.createField(ID, ITEM, input)).toEqual({ answer: field, made: true });
     expect(make.calls).toEqual([{ method: 'POST', url: fieldsPath, body: input }]);
 
     const change = harness({ ...field, name: 'Aciliyet' });

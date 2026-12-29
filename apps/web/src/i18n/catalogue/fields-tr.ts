@@ -115,6 +115,10 @@ export const fieldsTr: Words = {
   'projects.fields.deleteConfirm': 'Alanı sil',
 
   'projects.fields.done.created': '“{name}” alanı eklendi',
+  'projects.fields.done.madeEarlier': '“{name}” alanı zaten oluşturulmuştu',
+  'projects.fields.done.madeEarlierKept':
+    'İlk istediğiniz haliyle duruyor. Sonradan değiştirdikleriniz Yeni alan’da saklanıyor.',
+  'projects.fields.done.madeEarlierAsFirst': 'İlk istediğiniz haliyle duruyor.',
   'projects.fields.done.saved': '“{name}” alanı kaydedildi',
   'projects.fields.done.deleted': '“{name}” alanı silindi',
 

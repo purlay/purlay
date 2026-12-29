@@ -38,7 +38,8 @@ const withOptions = (
 
 /**
  * Runs the steps in order against the field as it stands. A refusal ends the run where it is, with the steps before it made:
- * the caller reads the project again, and a save tried once more is planned against what is left.
+ * the caller reads the project again, and a save tried once more is planned against what is left. `reached` is told the field
+ * as each step leaves it, so a run that ends half way is known by what it made.
  */
 export const runEditSteps = async (
   calls: FieldCalls,
@@ -46,6 +47,7 @@ export const runEditSteps = async (
   projectId: string,
   field: ProjectField,
   steps: readonly EditStep[],
+  reached: (field: ProjectField) => void = () => undefined,
 ): Promise<EditOutcome> => {
   let latest = field;
   let reread = false;
@@ -92,6 +94,7 @@ export const runEditSteps = async (
         reread = true;
         break;
     }
+    reached(latest);
   }
   return { field: latest, reread };
 };

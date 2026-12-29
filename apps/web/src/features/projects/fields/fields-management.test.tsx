@@ -19,6 +19,8 @@ import { IDS } from '../../../testing/fixtures';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
+import type { Made } from '../../../data/http';
+import { personLeft } from '../../../lib/page-person';
 import {
   ITEMS,
   PROJECT,
@@ -37,6 +39,7 @@ tallViewports();
 
 afterEach(async () => {
   await clearToasts();
+  personLeft();
 });
 
 const fieldId = (n: number): string =>
@@ -78,7 +81,8 @@ const serving = (
           linkedItems: [],
           fields: [...fields],
         }),
-      createField: (_workspace, _project, input): Promise<ProjectField> => {
+      projectFields: () => Promise.resolve({ projectId: PROJECT_ID, fields: [...fields] }),
+      createField: (_workspace, _project, input): Promise<Made<ProjectField>> => {
         made.push(input);
         const field: ProjectField =
           input.kind === 'number'
@@ -96,7 +100,7 @@ const serving = (
                 }
               : { id: input.id, name: input.name, kind: input.kind };
         fields.push(field);
-        return Promise.resolve(field);
+        return Promise.resolve({ answer: field, made: true });
       },
       deleteField: (_workspace, _project, id): Promise<void> => {
         deletedFields.push(id);
@@ -451,6 +455,187 @@ const openEditDialog = async (world: World, fieldName: string): Promise<HTMLElem
   return await world.view.findByRole('dialog', { name: 'Edit field' });
 };
 
+describe('a field’s dialog left with something typed in it (#2483)', () => {
+  const leaveIt = async (dialog: HTMLElement): Promise<void> => {
+    fireEvent.keyDown(nameBox(dialog), { key: 'Escape' });
+    await settle();
+    expect(dialog.isConnected).toBe(false);
+  };
+  const nameIn = (dialog: HTMLElement): string => (nameBox(dialog) as HTMLInputElement).value;
+
+  test('a new one opens again as it was, for its kind alone, and Cancel lets it go', async () => {
+    const server = serving([]);
+    const world = await open({ over: server.over });
+    const dialog = await chooseKind(world, 'Select');
+    await typeInto(nameBox(dialog), 'Bölge');
+    await typeInto(within(dialog).getByRole('textbox', { name: 'Option 1 of 2' }), 'Doğu');
+    await leaveIt(dialog);
+    const other = await chooseKind(world, 'Text');
+    expect(nameIn(other)).toBe('');
+    await leaveIt(other);
+    const again = await chooseKind(world, 'Select');
+    expect(nameIn(again)).toBe('Bölge');
+    expect(within(again).getByDisplayValue('Doğu')).toBeDefined();
+    expect(within(again).getByText('The draft you closed is back')).toBeDefined();
+    await person().click(within(again).getByRole('button', { name: 'Cancel' }));
+    expect(nameIn(await chooseKind(world, 'Select'))).toBe('');
+  });
+
+  test('Clear empties a new one that came back, and what is typed then has options of its own', async () => {
+    const server = serving([]);
+    const world = await open({ over: server.over });
+    const dialog = await chooseKind(world, 'Select');
+    await typeInto(nameBox(dialog), 'Bölge');
+    await leaveIt(dialog);
+    const again = await chooseKind(world, 'Select');
+    await person().click(within(again).getByRole('button', { name: 'Clear' }));
+    expect(nameIn(again)).toBe('');
+    expect(within(again).queryByText('The draft you closed is back')).toBeNull();
+    await leaveIt(again);
+    expect(nameIn(await chooseKind(world, 'Select'))).toBe('');
+  });
+
+  test('options named while the field is being made begin the next one, under ids of their own', async () => {
+    const asked: CreateProjectFieldRequest[] = [];
+    let answer: () => void = () => undefined;
+    const server = serving([]);
+    const world = await open({
+      over: {
+        ...server.over,
+        createField: (workspace, project, input) => {
+          asked.push(input);
+          const made = must(server.over.createField)(workspace, project, input);
+          return new Promise((resolve) => {
+            answer = (): void => {
+              resolve(made);
+            };
+          });
+        },
+      },
+    });
+    const optionsOf = (
+      request: CreateProjectFieldRequest | undefined,
+    ): readonly Pick<ProjectFieldOption, 'id' | 'name'>[] =>
+      request !== undefined && 'options' in request ? (request.options ?? []) : [];
+    const dialog = await chooseKind(world, 'Select');
+    await typeInto(nameBox(dialog), 'Bölge');
+    await typeInto(within(dialog).getByRole('textbox', { name: 'Option 1 of 2' }), 'Doğu');
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await typeInto(within(dialog).getByRole('textbox', { name: 'Option 2 of 2' }), 'Batı');
+    await leaveIt(dialog);
+    answer();
+    await settle();
+
+    const next = await chooseKind(world, 'Select');
+    expect(nameIn(next)).toBe('');
+    expect(within(next).getByDisplayValue('Batı')).toBeDefined();
+    await typeInto(nameBox(next), 'Yön');
+    await person().click(within(next).getByRole('button', { name: 'Add field' }));
+    const [first, second] = asked;
+    expect(asked).toHaveLength(2);
+    expect(second?.id).not.toBe(first?.id);
+    const taken = new Set(optionsOf(first).map((option) => option.id));
+    expect(optionsOf(second).map((option) => option.name)).toContain('Batı');
+    expect(optionsOf(second).filter((option) => taken.has(option.id))).toEqual([]);
+    answer();
+    await settle();
+  });
+
+  test('an edit of a name says that somebody else changed the name, and sends nothing until it is pressed again', async () => {
+    const fields: ProjectField[] = [STAGE_FIELD];
+    const server = serving(fields);
+    const sent: unknown[] = [];
+    const world = await open({
+      over: {
+        ...server.over,
+        updateField: (_workspace, _project, _field, change) => {
+          sent.push(change);
+          return Promise.resolve({ ...must(fields[0]), ...change } as ProjectField);
+        },
+      },
+    });
+    const dialog = await openEditDialog(world, 'Aşama');
+    await typeInto(nameBox(dialog), 'Evre');
+    fields[0] = { ...STAGE_FIELD, name: 'Safha' };
+    await person().click(within(dialog).getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(sent).toEqual([]);
+    expect(within(dialog).getByText(/Changed meanwhile: Name\./)).toBeDefined();
+    expect(nameIn(dialog)).toBe('Evre');
+    await person().click(within(dialog).getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(sent).toEqual([{ name: 'Evre' }]);
+  });
+
+  test('an edit says what somebody else renamed before it sends, keeps their option, and sends nothing left alone', async () => {
+    const fields: ProjectField[] = [STAGE_FIELD];
+    const server = serving(fields);
+    const sent: unknown[] = [];
+    const world = await open({
+      over: {
+        ...server.over,
+        updateField: (_workspace, _project, _field, change) => {
+          sent.push(change);
+          return Promise.resolve({ ...must(fields[0]), ...change } as ProjectField);
+        },
+        updateFieldOption: (_workspace, _project, _field, option, change) => {
+          sent.push([option, change]);
+          return Promise.resolve({ id: option, name: 'Teklif 2', tone: 'blue' });
+        },
+      },
+    });
+    const first = await openEditDialog(world, 'Aşama');
+    await typeInto(within(first).getByDisplayValue('Teklif'), 'Teklif 2');
+    await leaveIt(first);
+
+    const dialog = await openEditDialog(world, 'Aşama');
+    expect(within(dialog).getByDisplayValue('Teklif 2')).toBeDefined();
+    // Renamed and added to by somebody else, which this page was not told: only the name is not the person's.
+    fields[0] = {
+      ...STAGE_FIELD,
+      name: 'Safha',
+      options: [...STAGE_FIELD.options, { id: optionId(7), name: 'Onların', tone: 'red' }],
+    };
+    await person().click(within(dialog).getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(sent).toEqual([]);
+    expect(within(dialog).getByText(/Changed meanwhile: Options\. Saving adds/)).toBeDefined();
+    expect(nameIn(dialog)).toBe('Safha');
+    expect(within(dialog).getByDisplayValue('Onların')).toBeDefined();
+    await person().click(within(dialog).getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(sent).toEqual([[optionId(1), { name: 'Teklif 2' }]]);
+    expect(dialog.isConnected).toBe(false);
+  });
+
+  test('a save closed while it runs closes no dialog opened since', async () => {
+    let answer: () => void = () => undefined;
+    const server = serving([]);
+    const world = await open({
+      over: {
+        ...server.over,
+        createField: (_workspace, _project, input) =>
+          new Promise((resolve) => {
+            answer = (): void => {
+              resolve({
+                answer: { id: input.id, name: input.name, kind: 'text' },
+                made: true,
+              });
+            };
+          }),
+      },
+    });
+    const dialog = await chooseKind(world, 'Text');
+    await typeInto(nameBox(dialog), 'Not');
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await leaveIt(dialog);
+    const other = await chooseKind(world, 'Date');
+    answer();
+    await settle();
+    expect(other.isConnected).toBe(true);
+  });
+});
+
 describe('a save that goes half way', () => {
   /** A server that keeps the options and numbers an item's option by its place, as the snapshot does; the first rename is refused. */
   const keeping = (): {
@@ -489,6 +674,11 @@ describe('a save that goes half way', () => {
               fields: [{ id: fieldId(1), name: 'Aşama', kind: 'select', options: [...options] }],
             }),
           ),
+        projectFields: () =>
+          Promise.resolve({
+            projectId: PROJECT_ID,
+            fields: [{ id: fieldId(1), name: 'Aşama', kind: 'select', options: [...options] }],
+          }),
         deleteFieldOption: (_workspace, _project, _field, option): Promise<void> => {
           calls.push(`delete ${option}`);
           options = options.filter((each) => each.id !== option);
@@ -573,6 +763,8 @@ describe('a save that goes half way', () => {
       `update ${optionId(3)}`,
       `update ${optionId(3)}`,
     ]);
+    // What its own first half changed was no news to it.
+    expect(within(dialog).queryByText(/Changed meanwhile/)).toBeNull();
     expect(world.view.queryByRole('dialog', { name: 'Edit field' })).toBeNull();
   });
 });
@@ -592,7 +784,7 @@ describe('a make whose answer was lost', () => {
             linkedItems: [],
             fields: [...fields],
           }),
-        createField: (_workspace, _project, input): Promise<ProjectField> => {
+        createField: (_workspace, _project, input): Promise<Made<ProjectField>> => {
           ids.push(input.id);
           if (!fields.some((field) => field.id === input.id))
             fields.push({ id: input.id, name: input.name, kind: 'text' });
@@ -600,7 +792,10 @@ describe('a make whose answer was lost', () => {
             lost = false;
             return Promise.reject(new ApiError(500, 'INTERNAL', 'Down.'));
           }
-          return Promise.resolve(must(fields.find((field) => field.id === input.id)));
+          return Promise.resolve({
+            answer: must(fields.find((field) => field.id === input.id)),
+            made: false,
+          });
         },
       },
     });
@@ -615,6 +810,63 @@ describe('a make whose answer was lost', () => {
     expect(ids).toHaveLength(2);
     expect(ids[1]).toBe(ids[0] ?? '');
     expect(world.view.queryByRole('dialog', { name: 'New field' })).toBeNull();
+    expect(world.view.getByText('“Not” had been made already')).toBeDefined();
+    expect(world.view.getByText('It is as you first asked.')).toBeDefined();
+    expect((nameBox(await chooseKind(world, 'Text')) as HTMLInputElement).value).toBe('');
+  });
+
+  /** A server that makes the field each time it is not there yet, and whose first answer is lost. */
+  const losing = (fields: ProjectField[]): Partial<Api> => {
+    const { over } = serving(fields);
+    let lost = false;
+    return {
+      ...over,
+      createField: async (workspace, project, input): Promise<Made<ProjectField>> => {
+        const there = fields.find((field) => field.id === input.id);
+        if (there !== undefined) return { answer: there, made: false };
+        const answer = await must(over.createField)(workspace, project, input);
+        if (lost) return answer;
+        lost = true;
+        throw new ApiError(500, 'INTERNAL', 'Down.');
+      },
+    };
+  };
+
+  test('and what was written since is the next one’s: the field keeps its first name, and the draft the new one', async () => {
+    const fields: ProjectField[] = [];
+    const world = await open({ over: losing(fields) });
+    const dialog = await chooseKind(world, 'Text');
+    await typeInto(nameBox(dialog), 'Not');
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await settle();
+    await typeInto(nameBox(dialog), 'Açıklama');
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await settle();
+    expect(fields.map((field) => field.name)).toEqual(['Not']);
+    expect(world.view.getByText('“Not” had been made already')).toBeDefined();
+    expect(world.view.getByText(/What you changed since is kept in New field/)).toBeDefined();
+    const next = await chooseKind(world, 'Text');
+    expect((nameBox(next) as HTMLInputElement).value).toBe('Açıklama');
+    await person().click(within(next).getByRole('button', { name: 'Add field' }));
+    await settle();
+    expect(fields.map((field) => field.name)).toEqual(['Not', 'Açıklama']);
+  });
+
+  test('and an option named since is kept with it, under ids of their own', async () => {
+    const fields: ProjectField[] = [];
+    const world = await open({ over: losing(fields) });
+    const dialog = await chooseKind(world, 'Select');
+    await typeInto(nameBox(dialog), 'Bölge');
+    await typeInto(within(dialog).getByRole('textbox', { name: 'Option 1 of 2' }), 'Doğu');
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await settle();
+    await typeInto(within(dialog).getByRole('textbox', { name: 'Option 2 of 2' }), 'Batı');
+    await person().click(within(dialog).getByRole('button', { name: 'Add field' }));
+    await settle();
+    expect(world.view.getByText(/What you changed since is kept in New field/)).toBeDefined();
+    const next = await chooseKind(world, 'Select');
+    expect((nameBox(next) as HTMLInputElement).value).toBe('');
+    expect(within(next).getByDisplayValue('Batı')).toBeDefined();
   });
 
   test('a refusal that comes after the dialog was closed is said in a toast', async () => {
@@ -623,7 +875,7 @@ describe('a make whose answer was lost', () => {
       over: {
         ...serving([]).over,
         createField: () =>
-          new Promise<ProjectField>((_resolve, reject) => {
+          new Promise<Made<ProjectField>>((_resolve, reject) => {
             refuse = reject;
           }),
       },
@@ -647,7 +899,7 @@ describe('a refusal that comes late', () => {
       over: {
         ...serving([]).over,
         createField: () =>
-          new Promise<ProjectField>((_resolve, reject) => {
+          new Promise<Made<ProjectField>>((_resolve, reject) => {
             refuse = reject;
           }),
       },

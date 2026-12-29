@@ -2,19 +2,22 @@
  * The field dialog on its own (D-457, F4): what it says of a name or an option it cannot keep, a number's currency and decimals,
  * and an option's tone, order and removal, each sent to the save as the draft it ends with.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { fireEvent, render, within } from '@testing-library/react';
 import type { ProjectField } from '@purlay/types';
 import { en } from '../../../i18n/catalogue/en';
 import { I18nProvider } from '../../../i18n/i18n-provider';
 import { installDom } from '../../../testing/dom';
 import { memoryStorage } from '../../../testing/fakes';
+import { personLeft } from '../../../lib/page-person';
 import { person } from '../../../testing/user';
 import { TooltipProvider } from '../../../ui/tooltip';
 import FieldDialog, { type FieldDialogTarget } from './field-dialog';
 import type { FieldDraft } from './field-rules';
 
 installDom();
+// What a test typed and left waits for the page's life: the next one starts with nobody's.
+afterEach(personLeft);
 
 const optionId = (n: number): string =>
   `0197a2c0-0000-7000-8000-0000000003${String(n).padStart(2, '0')}`;
@@ -54,9 +57,10 @@ const mount = async (
       <TooltipProvider>
         <FieldDialog
           target={target}
+          keptFor={{ userId: 'ayse', projectId: 'p1' }}
           fields={[]}
           usage={usage}
-          onSave={(draft) => {
+          onSave={({ draft }) => {
             saved.push(draft);
             return Promise.resolve(null);
           }}

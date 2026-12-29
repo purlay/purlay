@@ -107,9 +107,11 @@ export const OpenPasswordLinks = ({
       return;
     }
     if (!withdrawn.current || query.isPlaceholderData) return;
-    withdrawn.current = false;
-    (list.current ?? document.getElementById(MAIN_ID))?.focus();
-  }, [query.data, query.isPlaceholderData, emptied]);
+    // What a page held before is drawn while it is read again, and may be gone by then too.
+    withdrawn.current = query.isFetching;
+    if (document.activeElement === document.body)
+      (list.current ?? document.getElementById(MAIN_ID))?.focus();
+  }, [query.data, query.isPlaceholderData, query.isFetching, emptied]);
 
   const withdraw = async (id: string): Promise<void> => {
     if (withdrawing !== null) return;

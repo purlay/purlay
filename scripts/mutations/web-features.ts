@@ -1989,6 +1989,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/sign-in/password-link.test.tsx'],
   },
   {
+    id: 'password-link-list-not-read-again',
+    why: 'a link just made is not in the list of open ones until the page is loaded again (D-503)',
+    file: 'apps/web/src/features/administration/password-link-dialog.tsx',
+    find: '[keys.serverPasswordLinks, keys.serverAudit]',
+    replace: '[keys.serverAudit]',
+    tests: ['apps/web/src/features/administration/password-links.test.tsx'],
+  },
+  {
     id: 'password-link-lost-to-a-stray-press',
     why: 'Escape closes the dialog over a link nobody copied, which is never shown again (D-503)',
     file: 'apps/web/src/features/administration/password-link-dialog.tsx',
@@ -2053,11 +2061,27 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/app/link-routes.test.tsx'],
   },
   {
+    id: 'password-link-used-offers-a-retry',
+    why: 'the person of an open link has made their account, and the page offers to try again without end (D-503)',
+    file: 'apps/web/src/features/administration/password-link-dialog.tsx',
+    find: "target.kind === 'person' && isSetupFailure(failure) && failure.code === 'EMAIL_TAKEN';",
+    replace: "target.kind === 'person' && isSetupFailure(failure) && failure.code === 'NETWORK';",
+    tests: ['apps/web/src/features/administration/password-links.test.tsx'],
+  },
+  {
     id: 'password-link-withdrawn-drops-the-focus',
     why: 'a withdrawn link takes the focus with it, and a keyboard starts again from the top (D-503)',
     file: 'apps/web/src/features/administration/open-password-links.tsx',
     find: '      withdrawn.current = true;\n',
     replace: '',
+    tests: ['apps/web/src/features/administration/password-links.test.tsx'],
+  },
+  {
+    id: 'password-link-withdrawn-focus-lost-among-emptied-pages',
+    why: 'others end the pages before while one is withdrawn, and the focus falls to the body (D-503)',
+    file: 'apps/web/src/features/administration/open-password-links.tsx',
+    find: 'withdrawn.current = query.isFetching;',
+    replace: 'withdrawn.current = false;',
     tests: ['apps/web/src/features/administration/password-links.test.tsx'],
   },
   {

@@ -32,7 +32,7 @@ import {
 } from '../settings/sign-in-again';
 import { isSetupFailure } from '../setup/client';
 import { useAdministrationClient } from './context';
-import { addressRefusal, linkRefusal } from './password-link-refusal';
+import { addressRefusal, linkLimit, linkRefusal } from './password-link-refusal';
 
 /** Whom the link is for. A `person` has no account yet: their link made it anew keeps the name they were given. */
 export type LinkFor =
@@ -60,11 +60,12 @@ const useDelivery = (): PasswordLinkMade['delivery'] | null => {
 const Refusal = ({ failure }: { readonly failure: unknown }): React.JSX.Element => {
   const { t } = useI18n();
   const refused = linkRefusal(failure);
+  const limit = linkLimit(failure);
   const said =
     refused !== null
       ? t(refused)
-      : isSetupFailure(failure) && failure.code === 'RATE_LIMITED'
-        ? t('admin.passwordLink.tooMany', { count: waitMinutes(failure.retryAfter) })
+      : limit !== null && isSetupFailure(failure)
+        ? t(limit, { count: waitMinutes(failure.retryAfter) })
         : null;
   return said === null ? (
     <ChangeFailure failure={failure} />
@@ -141,6 +142,17 @@ interface Face {
   readonly dismiss: () => void;
 }
 
+/** Whether what was wrong is said beside the field it is about. */
+const isBeside = (target: LinkFor, failure: unknown): boolean =>
+  failure === 'not-an-address' ||
+  (target.kind === 'new' &&
+    (addressRefusal(failure) !== null ||
+      (isSetupFailure(failure) && failure.fields['name'] !== undefined)));
+
+/** Whether the person of an open link has used it since the list was read: they have an account, and its row makes the next. */
+const hasJoined = (target: LinkFor, failure: unknown): target is LinkFor & { kind: 'person' } =>
+  target.kind === 'person' && isSetupFailure(failure) && failure.code === 'EMAIL_TAKEN';
+
 /** Asked before the link is made. */
 const useQuestion = ({
   target,
@@ -165,14 +177,10 @@ const useQuestion = ({
   const [failure, setFailure] = useState<unknown>(null);
   const asksFirst = target.kind === 'account' && delivery === 'copy' && openedToOld;
   const signInFirst = asksFirst || isSignInTooOld(failure);
-  const beside =
-    failure === 'not-an-address' ||
-    (target.kind === 'new' &&
-      (addressRefusal(failure) !== null ||
-        (isSetupFailure(failure) && failure.fields['name'] !== undefined)));
+  const joined = hasJoined(target, failure);
 
   const make = async (): Promise<void> => {
-    if (busy || signInFirst) return;
+    if (busy || signInFirst || joined) return;
     const email = target.kind === 'new' ? normalisedMailbox(person.email) : target.email;
     if (email === undefined) {
       setFailure('not-an-address');
@@ -181,6 +189,8 @@ const useQuestion = ({
     const name = (target.kind === 'new' ? person.name : (target.name ?? '')).trim();
     setBusy(true);
     setFailure(null);
+    // What the page shows and this may have changed.
+    let stale: readonly (readonly string[])[] = [keys.serverPasswordLinks, keys.serverAudit];
     try {
       const link =
         target.kind === 'account'
@@ -190,11 +200,14 @@ const useQuestion = ({
     } catch (caught) {
       setFailure(caught);
       setBusy(false);
+      // An account this page may not know of yet, to be found in the list.
+      if (isSetupFailure(caught) && caught.code === 'EMAIL_TAKEN') stale = [keys.server];
     }
-    await Promise.all([
-      queries.invalidateQueries({ queryKey: keys.serverPasswordLinks }),
-      queries.invalidateQueries({ queryKey: keys.serverAudit }),
-    ]);
+    await Promise.all(
+      stale.map(async (queryKey) => {
+        await queries.invalidateQueries({ queryKey });
+      }),
+    );
   };
 
   return {
@@ -213,6 +226,15 @@ const useQuestion = ({
         </Button>
         {signInFirst ? (
           <SignInAgainButton />
+        ) : joined ? (
+          <Button
+            variant="primary"
+            onClick={() => {
+              onShowAccount(target.email);
+            }}
+          >
+            {t('admin.addPerson.showAccount')}
+          </Button>
         ) : (
           <Button variant="primary" type="submit" form={formId} busy={busy}>
             {t('admin.passwordLink.make')}
@@ -256,7 +278,12 @@ const useQuestion = ({
           </p>
         </form>
         {asksFirst && <SignInAgainFirst />}
-        {failure !== null && !beside && <Refusal failure={failure} />}
+        {joined && (
+          <p role="alert" className="text-pretty text-label text-ink">
+            {t('admin.passwordLink.joined')}
+          </p>
+        )}
+        {failure !== null && !joined && !isBeside(target, failure) && <Refusal failure={failure} />}
       </>
     ),
   };
@@ -306,7 +333,8 @@ const useAnswer = (made: Made | null, onClose: () => void): Face | null => {
           {t('common.close')}
         </Button>
       ) : (
-        <>
+        // The Turkish words are wider than the narrowest window: the buttons stand one over the other there.
+        <div className="flex flex-wrap justify-end gap-2">
           <Button onClick={leaving ? onClose : leave}>
             {t(leaving ? 'admin.passwordLink.closeAnyway' : 'common.close')}
           </Button>
@@ -322,7 +350,7 @@ const useAnswer = (made: Made | null, onClose: () => void): Face | null => {
           >
             {t(copied === 'yes' ? 'admin.passwordLink.copied' : 'admin.passwordLink.copy')}
           </Button>
-        </>
+        </div>
       ),
     body: (
       <>

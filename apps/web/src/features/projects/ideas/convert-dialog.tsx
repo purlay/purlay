@@ -30,13 +30,13 @@ import { href } from '../../../router/routes';
 import { useRoute } from '../../../router/router-provider';
 import { systemClock } from '../../../system-clock';
 import { useAnnounce } from '../../../ui/announcer';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { cn } from '../../../ui/cn';
+import { useStillHere } from '../../../ui/still-here';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useReferencedItem } from '../../content/references/use-referenced-item';
-import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
-import { useProjectOverview } from '../overview-query';
 import {
   NO_PROJECT,
   PickerField,
@@ -51,9 +51,8 @@ import { FieldError, fieldLabelClasses, WorkInput } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkState } from '../parts/work-states';
 import { useWorkToast } from '../parts/work-toast';
-import { useProject } from '../project-work';
 import { titleReason } from '../item-change';
-import { newIdeaId } from './idea-id';
+import { useConvertDraft } from './convert-draft';
 import { KindGlyph } from './idea-marks';
 import { useDecidesIdeas, useIdeasApi } from './ideas-api';
 import { listedIdea, putIdea, useIdeaDetail } from './ideas-queries';
@@ -62,17 +61,13 @@ import {
   convertProblem,
   convertRefusal,
   convertRequest,
-  hasEpicType,
   namedChildren,
-  openStatuses,
   roomForChild,
   type ChildRow,
-  type ConvertDraft,
   type ConvertProblem,
   type ConvertRefusal,
   type ConvertShape,
 } from './convert-model';
-import { ofThePerson } from '../../../lib/page-person';
 
 /** The steps the bar names: GitHub joins them once the workspace's app can open issues (plan PR 10). */
 const STEPS = ['shape', 'preview'] as const;
@@ -80,12 +75,6 @@ type Step = (typeof STEPS)[number];
 
 /** A step's two buttons, one group: where the footer wraps (a phone's sheet), they go to the next line together. */
 const FOOT_BUTTONS = 'flex items-center gap-2';
-
-/**
- * The project the person last turned an idea into work in, by person and workspace, for the page's life: the next convert opens
- * there, as ideas of one product mostly go to one project. Never stored.
- */
-const lastProject = ofThePerson(new Map<string, string>());
 
 interface ConvertDialogProps {
   readonly ideaId: string;
@@ -256,22 +245,15 @@ const ConvertSteps = ({
   const api = useIdeasApi();
   const client = useQueryClient();
   const { workspace } = useWorkspace();
-  const { user } = useSession();
   const { navigate } = useRoute();
   const toast = useWorkToast();
   const describe = useDescribeFailure();
   const fieldId = useId();
-  const rememberedAt = `${user.id}/${workspace.id}`;
-  const rows = useProjectOverview().data?.rows;
   const [step, setStep] = useState<Step>('shape');
-  const [shape, setShape] = useState<ConvertShape>('single');
-  const [chosenProject, setChosenProject] = useState<string | null>(null);
-  const [statusId, setStatusId] = useState<string | null>(null);
-  const [children, setChildren] = useState<readonly ChildRow[]>([]);
-  const nextKey = useRef(0);
+  const held = useConvertDraft(idea);
+  const { begun, rows, project, statuses, status, draft, epicAllowed, ready } = held;
+  const { shape, projectId, children } = draft;
   const [problem, setProblem] = useState<ConvertProblem | null>(null);
-  // Made once, as the dialog opens: a try again after a lost answer is the same convert (`200`, the work it made).
-  const [requestId] = useState(newIdeaId);
   const [sending, setSending] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const title = useRef<HTMLHeadingElement>(null);
@@ -280,33 +262,10 @@ const ConvertSteps = ({
   const addButton = useRef<HTMLButtonElement>(null);
   const childFields = useRef(new Map<number, HTMLInputElement>());
 
-  // The project last used, while it is still in use; else the first the Overview lists.
-  const remembered = lastProject.get(rememberedAt);
-  const projectId =
-    chosenProject ??
-    rows?.find((row) => row.projectId === remembered)?.projectId ??
-    rows?.[0]?.projectId ??
-    NO_PROJECT;
-  const projectRead = useProject(projectId);
-  const project = projectRead.data;
-  const statuses = project === undefined ? [] : openStatuses(project);
-  const status = statuses.find((each) => each.id === statusId) ?? statuses[0];
-  const epicAllowed = project !== undefined && hasEpicType(project);
-  const draft: ConvertDraft = { shape, projectId, statusId, children };
-  // A preview names the project's key and its status: it waits for the project's read.
-  const ready = projectId === NO_PROJECT || project !== undefined;
-
   // The preview gives its heading the focus and says which step it is; Back gives it to the shape chosen, as the dialog opened
   // (spec §6). Never left on the footer, where a second Enter would close the draft.
   const stepped = useRef(false);
-  const open = useRef(true);
-  // Set on every mount, not only the first: StrictMode mounts, unmounts and mounts again.
-  useEffect(() => {
-    open.current = true;
-    return (): void => {
-      open.current = false;
-    };
-  }, []);
+  const here = useStillHere();
   useEffect(() => {
     if (!stepped.current) {
       stepped.current = true;
@@ -327,15 +286,17 @@ const ConvertSteps = ({
 
   const addChild = (at: number = children.length): void => {
     if (!roomForChild(children)) return;
-    const key = nextKey.current++;
-    setChildren((was) => [...was.slice(0, at), { key, title: '' }, ...was.slice(at)]);
+    const key = held.newKey();
+    begun.change({
+      children: [...children.slice(0, at), { key, title: '' }, ...children.slice(at)],
+    });
     setProblem(null);
     requestAnimationFrame(() => childFields.current.get(key)?.focus());
   };
 
   const removeChild = (index: number): void => {
     const rest = children.filter((_, at) => at !== index);
-    setChildren(rest);
+    begun.change({ children: rest });
     setProblem(null);
     // The row in its place takes its name too, so the removal is said, not only seen.
     announce('polite', t('projects.ideas.convert.child.removed'));
@@ -348,11 +309,11 @@ const ConvertSteps = ({
   };
 
   const chooseShape = (next: ConvertShape): void => {
-    setShape(next);
+    begun.change({ shape: next });
     setProblem(null);
     if (next === 'epic' && children.length === 0) {
       // An epic opens with a row to name its first sub-item in; the focus stays on the choice.
-      setChildren([{ key: nextKey.current++, title: '' }]);
+      begun.change({ children: [{ key: held.newKey(), title: '' }] });
     }
   };
 
@@ -391,7 +352,7 @@ const ConvertSteps = ({
     putIdea(client, workspace.id, converted.idea);
     void client.invalidateQueries({ queryKey: keys.ideas(workspace.id) });
     void client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-    lastProject.set(rememberedAt, projectId);
+    held.rememberProject();
     // The contract's answer holds one item at least: the idea's own, first.
     const first = converted.items[0];
     const itemKey =
@@ -418,7 +379,7 @@ const ConvertSteps = ({
       tag: `idea-decision-${idea.id}`,
     });
     // Closed while it sent, the person has moved on: the work is made and said, but the screen's address is left where it is.
-    if (open.current) onConverted();
+    if (here()) onConverted();
   };
 
   const create = async (): Promise<void> => {
@@ -426,7 +387,14 @@ const ConvertSteps = ({
     setSending(true);
     setFailure(null);
     try {
-      done(await api.convertIdea(workspace.id, idea.id, convertRequest(requestId, draft)));
+      const converted = await api.convertIdea(
+        workspace.id,
+        idea.id,
+        convertRequest(begun.id, draft),
+      );
+      // Once is all an idea is turned into work: nothing written since has anywhere to go.
+      begun.done();
+      done(converted);
     } catch (refused) {
       setSending(false);
       // The idea moved meanwhile (converted, decided again, merged): it is read again, and the dialog says why it stops.
@@ -526,7 +494,13 @@ const ConvertSteps = ({
       pinnedFooter
       footer={
         <div className={FOOT_BUTTONS}>
-          <WorkButton height="primary" onClick={onClose}>
+          <WorkButton
+            height="primary"
+            onClick={() => {
+              begun.done();
+              onClose();
+            }}
+          >
             {t('projects.ideas.cancel')}
           </WorkButton>
           <WorkButton tier="primary" aria-disabled={!ready || undefined} onClick={toPreview}>
@@ -536,6 +510,15 @@ const ConvertSteps = ({
       }
     >
       <SourceCard idea={idea} />
+      <BegunNotice
+        back={begun.back}
+        className="mt-3"
+        onClear={() => {
+          begun.clear();
+          setProblem(null);
+          shapeGroup.current?.querySelector<HTMLElement>('[role="radio"]')?.focus();
+        }}
+      />
       <span id={`${fieldId}-shape`} className={fieldLabelClasses}>
         {t('projects.ideas.convert.shape')}
       </span>
@@ -564,8 +547,7 @@ const ConvertSteps = ({
             {...(projectProblem ? { describedBy: `${fieldId}-project-error` } : {})}
             {...(statusProblem ? { describedBy: `${fieldId}-status-error` } : {})}
             onChoose={(next) => {
-              setChosenProject(next);
-              setStatusId(null);
+              begun.change({ chosenProject: next, statusId: null });
               setProblem(null);
             }}
           />
@@ -585,7 +567,7 @@ const ConvertSteps = ({
               status={status}
               onChoose={(each) => {
                 // The first open status is the server's own: not sent when chosen back.
-                setStatusId(each.id === statuses[0]?.id ? null : each.id);
+                begun.change({ statusId: each.id === statuses[0]?.id ? null : each.id });
               }}
             />
           )}
@@ -605,7 +587,7 @@ const ConvertSteps = ({
           {t('projects.ideas.convert.status.none')}
         </FieldError>
       ) : null}
-      {projectRead.isError ? <FieldError>{t('projects.newItem.projectFailed')}</FieldError> : null}
+      {held.projectFailed ? <FieldError>{t('projects.newItem.projectFailed')}</FieldError> : null}
       {shape === 'epic' ? (
         <ChildList
           fieldId={fieldId}
@@ -615,9 +597,9 @@ const ConvertSteps = ({
           fields={childFields.current}
           addRef={addButton}
           onChange={(index, typed) => {
-            setChildren((was) =>
-              was.map((row, at) => (at === index ? { ...row, title: typed } : row)),
-            );
+            begun.change({
+              children: children.map((row, at) => (at === index ? { ...row, title: typed } : row)),
+            });
             if (problem?.field === 'children') setProblem(null);
           }}
           onAdd={addChild}

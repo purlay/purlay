@@ -16,7 +16,19 @@ bound to the owner.
 
 1. `BUDGET_BYTES` in `scripts/budget-api.ts` is `128 * 1024 * 1024`, and its report lines say 128 MiB.
 2. `PRD.md` §5 says `< 128 MB`, and `CONTRIBUTING.md` and the CI comment say 128 MiB.
-3. The budget keeps its meaning: a real API, started and settled, read once; it blocks a merge at or above the bound.
+3. The budget keeps its meaning: a real API, started and settled, read once (five times since 2026-12-29, below); it blocks a
+   merge at or above the bound.
+
+*Amended 2026-12-29 (#1314, #2733): the middle of five readings is judged, in one place.* The bound was judged twice in a run, each
+time from one reading: by `budget:api` in `api-measurements` and by the integration test inside the suite. On one commit the first
+read 124.2 MiB and the second 128.06, and a change that touched the client alone left the merge queue. Measured afterwards on four
+of CI's Linux runners, on one commit: 40 readings in a row outside the suite were 124.3 to 126.9 MiB, 20 inside `bun test` alone
+123.0 to 124.6, and 40 beside the whole `scripts` area 120.9 to 125.0. So the suite does not read higher and 128.06 did not come
+again: it is one reading out of the ordinary, whose cause is not known. `budget:api` now starts five processes one after the
+other, prints every reading and judges the middle one; the integration test only shows that what is read is a real process's
+memory. Growth moves all five, so it is not hidden: the middle of five was 124.9 to 125.5 on each of those runners. The bound stays.
+**Rejected:** the lowest reading, which hides growth until every reading is over; the mean, which one reading moves; and a second
+try after a failure, which a coin toss also passes. It costs about 20 seconds more in `api-measurements`.
 
 **Rejected.**
 

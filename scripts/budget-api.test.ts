@@ -6,6 +6,7 @@
 import { describe, expect, spyOn, test } from 'bun:test';
 import {
   BUDGET_BYTES,
+  READINGS,
   judge,
   main,
   measureIdleRss,
@@ -19,19 +20,32 @@ const MIB = 1024 * 1024;
 
 describe('the idle RSS verdict', () => {
   test('under the budget passes, and says how much room is left', () => {
-    expect(judge(96 * MIB)).toEqual({
+    expect(judge([96 * MIB])).toEqual({
       ok: true,
-      line: 'API idle RSS: 96.0 MiB of 128 MiB (32.0 MiB to spare)',
+      line: 'API idle RSS: 96.0 MiB of 128 MiB (32.0 MiB to spare); readings: 96.0',
     });
   });
 
   test('at the budget, or over it, fails, and says by how much', () => {
-    expect(judge(BUDGET_BYTES).ok).toBe(false);
-    expect(judge(BUDGET_BYTES - 1).ok).toBe(true);
-    expect(judge(138 * MIB)).toEqual({
+    expect(judge([BUDGET_BYTES]).ok).toBe(false);
+    expect(judge([BUDGET_BYTES - 1]).ok).toBe(true);
+    expect(judge([138 * MIB])).toEqual({
       ok: false,
-      line: 'API idle RSS: 138.0 MiB of 128 MiB — 10.0 MiB over (PRD.md §5)',
+      line: 'API idle RSS: 138.0 MiB of 128 MiB — 10.0 MiB over (PRD.md §5); readings: 138.0',
     });
+  });
+
+  test('is on the middle reading: one that stands out decides nothing, and it is printed all the same', () => {
+    const highOnce = judge([124.8, 124.9, 131, 125.2, 124.7].map((mib) => mib * MIB));
+    expect(highOnce.ok).toBe(true);
+    expect(highOnce.line).toStartWith('API idle RSS: 124.9 MiB');
+    expect(highOnce.line).toEndWith('readings: 124.8, 124.9, 131.0, 125.2, 124.7');
+    // Growth moves every reading, and a low one does not hide it.
+    expect(judge([128.6, 120, 128.4, 129, 121].map((mib) => mib * MIB)).ok).toBe(false);
+  });
+
+  test('with no reading there is no verdict', () => {
+    expect(() => judge([])).toThrow('no reading');
   });
 });
 
@@ -54,12 +68,19 @@ describe('the command', () => {
       socket: { data: () => undefined },
     });
     const url = `postgres://u:p@127.0.0.1:${String(listener.port)}/db`;
-    expect(await main({ DATABASE_URL: url }, () => Promise.resolve(90 * MIB_))).toMatchObject({
+    const measured: string[] = [];
+    const taking =
+      (figures: readonly number[]) =>
+      (server: string): Promise<number> => {
+        measured.push(server);
+        return Promise.resolve((figures[(measured.length - 1) % figures.length] ?? 0) * MIB_);
+      };
+    expect(await main({ DATABASE_URL: url }, taking([129, 90, 91, 129, 92]))).toMatchObject({
       code: 0,
+      line: expect.stringContaining('readings: 129.0, 90.0, 91.0, 129.0, 92.0') as string,
     });
-    expect(await main({ DATABASE_URL: url }, () => Promise.resolve(129 * MIB_))).toMatchObject({
-      code: 1,
-    });
+    expect(measured).toEqual(Array.from({ length: READINGS }, () => url));
+    expect(await main({ DATABASE_URL: url }, taking([129]))).toMatchObject({ code: 1 });
     listener.stop(true);
   });
 });

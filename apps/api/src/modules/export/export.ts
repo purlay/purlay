@@ -23,7 +23,7 @@ import { recordAudit } from '../audit/audit';
 import { exportDirectory, type ExportDirectory } from './write';
 import { workspacePrefix, type ObjectStore } from '../../platform/storage';
 import { sql, type RawBuilder } from '@purlay/db';
-import type { Catalogue, Scope, TableExport } from './catalogue';
+import { namesNoneOf, type Catalogue, type Scope, type TableExport } from './catalogue';
 
 /** Rows one fetch of a cursor holds. */
 const PAGE = 1_000;
@@ -34,6 +34,10 @@ const projection = (table: TableExport, scope: Scope): RawBuilder<unknown> => {
     const name = sql.ref(column);
     if (kind === 'omit') return [];
     if (kind === 'export') return [name];
+    if (typeof kind === 'object')
+      return [
+        sql`case when ${namesNoneOf(table.name, [column], kind)} then ${name} end as ${name}`,
+      ];
     // An address only ever reaches its owner in the product (`models.ts`): an owner's export has none;
     // the operator's, the controller's own records, has the current members' (D-140 §3).
     if (kind === 'operator' && scope.kind !== 'all') return [sql`null as ${name}`];

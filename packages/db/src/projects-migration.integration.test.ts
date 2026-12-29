@@ -4752,6 +4752,7 @@ describe('integration: items that repeat (projects/0036, D-521)', () => {
   const BACKUP = '00000000-0000-7000-8000-00000000e363';
   const FIRST = '00000000-0000-7000-8000-00000000f361';
   const SECOND = '00000000-0000-7000-8000-00000000f362';
+  const THEIRS = '00000000-0000-7000-8000-00000000f363';
   const MONDAY = '2027-01-04';
   const NEXT_MONDAY = '2027-01-11';
   const made: string[] = [];
@@ -4922,6 +4923,26 @@ describe('integration: items that repeat (projects/0036, D-521)', () => {
           { rule: JSON.stringify({ of: 'x'.repeat(1_024) }) },
         ])
           expect(await refusal(repeat(db, documents))).toBe(CHECK_VIOLATION_CODE);
+        // A reason is a word of the API's, neither empty nor a text.
+        const refusedAt = '2027-01-04T00:01:00Z';
+        for (const [length, answer] of [
+          [0, CHECK_VIOLATION_CODE],
+          [32, 'none'],
+          [33, CHECK_VIOLATION_CODE],
+        ] as const)
+          expect({
+            length,
+            answer: await refusal(repeat(db, { refusedAt, refusal: 'x'.repeat(length) })),
+          }).toEqual({ length, answer });
+        // What asks what is due, and the export and the purge of the days, find their rows by these.
+        const indexes = await sql<{ line: string }>`
+          select substring(indexdef from 'INDEX (.*)$') as line from pg_indexes
+          where indexname in ('idx_project_item_repeats_due', 'idx_project_item_repeat_runs_workspace')
+          order by 1`.execute(db);
+        expect(indexes.rows.map((row) => row.line)).toEqual([
+          'idx_project_item_repeat_runs_workspace ON public.project_item_repeat_runs USING btree (workspace_id)',
+          'idx_project_item_repeats_due ON public.project_item_repeats USING btree (workspace_id, next_on, id)',
+        ]);
 
         // The key alone keeps a day from being made twice, and an item is made by one repeat.
         await run(db, REPORT, MONDAY, FIRST);
@@ -4931,6 +4952,12 @@ describe('integration: items that repeat (projects/0036, D-521)', () => {
         await run(db, BACKUP, MONDAY, null);
         await run(db, BACKUP, NEXT_MONDAY, null);
         expect(await refusal(run(db, BACKUP, '2027-01-18', null, OTHER_WORKSPACE))).toBe(
+          FOREIGN_KEY_VIOLATION_CODE,
+        );
+        // Nor does a run name an item of another workspace.
+        await sql`insert into work_items (id, workspace_id, title, created_by)
+          values (${THEIRS}, ${OTHER_WORKSPACE}, 'Başkasının işi', ${AYSE})`.execute(db);
+        expect(await refusal(run(db, BACKUP, '2027-01-18', THEIRS))).toBe(
           FOREIGN_KEY_VIOLATION_CODE,
         );
         // An item deleted for good leaves its day behind, in its workspace, so it is not made again.

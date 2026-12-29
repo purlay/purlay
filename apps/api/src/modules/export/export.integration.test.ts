@@ -796,6 +796,30 @@ describe('integration: exporting a workspace', () => {
         .set({ deleted_at: NOW, deletion_id: messageId(next()), updated_by: only.id })
         .where('id', '=', item.id)
         .execute();
+      const inUse = await db
+        .selectFrom('work_items')
+        .select('id')
+        .where('workspace_id', '=', a.workspaceId)
+        .where('title', '=', 'Restart once')
+        .executeTakeFirstOrThrow();
+      // One repeat under each: the trash is no reason to lose the repeat, only its parent's name.
+      const repeat = await db
+        .updateTable('project_item_repeats')
+        .set({ parent_id: item.id })
+        .where('workspace_id', '=', a.workspaceId)
+        .returningAll()
+        .executeTakeFirstOrThrow();
+      const underOneInUse = messageId(next());
+      await db
+        .insertInto('project_item_repeats')
+        .values({
+          ...repeat,
+          id: underOneInUse,
+          definition: JSON.stringify(repeat.definition),
+          rule: JSON.stringify(repeat.rule),
+          parent_id: inUse.id,
+        })
+        .execute();
       const target = join(await mkdtemp(join(tmpdir(), 'purlay-export-')), 'out');
       await exportWorkspace(
         {
@@ -817,6 +841,15 @@ describe('integration: exporting a workspace', () => {
       );
       expect((await lines(target, 'work_items')).map((row) => row['title'])).toEqual([
         'Restart once',
+      ]);
+      expect(
+        (await lines(target, 'project_item_repeats')).map((row) => [
+          row['id'] === underOneInUse,
+          row['parent_id'],
+        ]),
+      ).toEqual([
+        [false, null],
+        [true, inUse.id],
       ]);
       // The day whose item is in the trash goes with it; the day whose item is gone for good names none, and stays.
       expect(await lines(target, 'project_item_repeat_runs')).toMatchObject([

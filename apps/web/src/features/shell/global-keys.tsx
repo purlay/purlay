@@ -46,6 +46,14 @@ import { useWorkspace } from './workspace';
  */
 const TOPMOST = `[role="dialog"], [role="alertdialog"], [role="menu"], [${CELL_EDITOR}]`;
 
+/** `Alt+↑` or `Alt+↓`, with no other modifier held. */
+const isChannelChord = (event: KeyboardEvent): boolean =>
+  event.altKey &&
+  !event.metaKey &&
+  !event.ctrlKey &&
+  !event.shiftKey &&
+  (event.key === 'ArrowUp' || event.key === 'ArrowDown');
+
 interface GlobalKeysProps {
   /** What to read the platform from; the browser's `navigator` when absent. */
   readonly platform?: PlatformSource;
@@ -132,12 +140,7 @@ export const GlobalKeys = ({ platform }: GlobalKeysProps): React.JSX.Element => 
         setOverlay((now) => (now === 'shortcuts' ? null : 'shortcuts'));
         return;
       }
-      if (
-        event.altKey &&
-        !command &&
-        !event.shiftKey &&
-        (event.key === 'ArrowUp' || event.key === 'ArrowDown')
-      ) {
+      if (isChannelChord(event)) {
         // A window over the page: a field in it keeps its own meaning of the chord (the palette and the keys' sheet are the
         // application's own overlays, whose chord is taken and does nothing).
         if (overlay === null && covering() !== null) return;

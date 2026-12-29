@@ -9,7 +9,7 @@ beforeEach(() => {
 });
 
 const report = (type: string, x: number, y: number): boolean => {
-  const event = new window.MouseEvent(type, { bubbles: true, clientX: x, clientY: y });
+  const event = new window.PointerEvent(type, { bubbles: true, clientX: x, clientY: y });
   document.body.dispatchEvent(event);
   return pointerMoved({ nativeEvent: event });
 };

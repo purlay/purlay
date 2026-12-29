@@ -25,6 +25,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { useRoute } from '../../../router/router-provider';
 import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { cn } from '../../../ui/cn';
+import { isNowhere } from '../../../ui/focus-home';
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { useWorkspace } from '../../shell/workspace';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
@@ -459,7 +460,7 @@ const IdeasPlace = (): React.JSX.Element => {
             go({ ...address, capture: false }, true);
             // Opened by C with the focus nowhere, the dialog has nothing to give it back to: New idea takes it.
             requestAnimationFrame(() => {
-              if (document.activeElement === document.body) newIdea.current?.focus();
+              if (isNowhere()) newIdea.current?.focus();
             });
           }}
           onOpen={(idea) => {

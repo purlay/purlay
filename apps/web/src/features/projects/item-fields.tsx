@@ -3,6 +3,7 @@ import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
+import { isNowhere } from '../../ui/focus-home';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { readEstimate, timeWords } from './estimate';
 import { Face } from './parts/face';
@@ -11,12 +12,6 @@ import { DayPicker } from './parts/day-picker';
 import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
 import { shortDay } from './health-words';
 import { titleProblem } from './work-item-text';
-
-/** Focus fell to the page: nothing in it holds it. */
-export const focusFell = (): boolean => {
-  const held = document.activeElement;
-  return held === null || held === document.body || !held.isConnected;
-};
 
 /** A property's row: its name with its glyph in the label column (`size-props-label`), its value beside it. */
 export const Prop = ({
@@ -169,7 +164,7 @@ export const usePropEditor = (): {
     if (editing || !returning.current) return;
     returning.current = false;
     // The field took focus away with it: the value it was opened from takes it back, unless the person went elsewhere.
-    if (focusFell()) button.current?.focus();
+    if (isNowhere()) button.current?.focus();
   }, [editing]);
   return {
     editing,

@@ -11,6 +11,7 @@
 import { Fragment, useId, useLayoutEffect, useRef } from 'react';
 import { Icon, type GlyphName } from '../components/icon';
 import { cn } from './cn';
+import { isNowhere } from './focus-home';
 import { KEEPS_FOCUS } from './main';
 import { SlideTrack, type SlideTrackProps } from './slide-track';
 import { slideFocusIntoView, useSlidingStrip } from './sliding-strip';
@@ -174,9 +175,7 @@ const TabsOfParts = <V extends string>({
   useLayoutEffect(() => {
     const tabs = strip.current;
     // Focus that went elsewhere since is not taken back.
-    const nowhere =
-      document.activeElement === document.body || document.activeElement?.isConnected !== true;
-    if (tabs?.contains(document.activeElement) === true || (held === label && nowhere))
+    if (tabs?.contains(document.activeElement) === true || (held === label && isNowhere()))
       tabs?.querySelector<HTMLElement>('[aria-selected="true"]')?.focus({ preventScroll: true });
     held = null;
     return (): void => {

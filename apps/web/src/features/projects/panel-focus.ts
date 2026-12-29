@@ -1,9 +1,8 @@
 /** Where the focus is as the item panel (`item-panel.tsx`) arrives, and where it goes once the panel has closed. */
 import { flushSync } from 'react-dom';
 import type { SnapshotItem } from '@purlay/types';
-import { personGoneOn } from '../../ui/focus-home';
+import { isNowhere, personGoneOn } from '../../ui/focus-home';
 import { CELL_EDITOR, DRAFT_ROW } from '../../ui/grid-focus';
-import { focusFell } from './item-fields';
 import type { WorkActions } from './views/project-views';
 
 /** Where focus goes when the item's own row is not on screen to take it: the view's tab stop, a row or a card. */
@@ -64,7 +63,7 @@ export const focusAfterClosing = async (
   const thisClose = lastClose;
   /** It is this close's to place, and it fell to the page or is still in the panel that is closing: nothing that stays holds it. */
   const focusLost = (): boolean =>
-    thisClose === lastClose && (focusFell() || closing?.contains(document.activeElement) === true);
+    thisClose === lastClose && (isNowhere() || closing?.contains(document.activeElement) === true);
   const goneOn = personGoneOn();
   await frame();
   // Frames come far apart on a slow page: by the next one the person may be on another view, or have pressed something (#2131).

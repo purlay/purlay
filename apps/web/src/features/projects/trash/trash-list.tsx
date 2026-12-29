@@ -18,13 +18,13 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
 import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { cn } from '../../../ui/cn';
+import { isNowhere } from '../../../ui/focus-home';
 import { LoadingStatus } from '../../../ui/skeleton';
 import { useWorkspace } from '../../shell/workspace';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { WorkButton } from '../parts/work-button';
 import { WorkConfirmDialog } from '../parts/work-dialog';
 import { SkeletonBar } from '../parts/work-states';
-import { focusFell } from '../item-fields';
 import { knownPeople } from '../projects-api';
 import { usePurgeDeletion, useRestoreDeletion } from '../trash-acts';
 import { useWorkspaceDays } from '../workspace-days';
@@ -112,7 +112,7 @@ const useFocusOfGone = (
     const was = last.current;
     if (was === null || now.includes(was.id) || !before.includes(was.id)) return;
     last.current = null;
-    if (!focusFell()) return;
+    if (!isNowhere()) return;
     const [beside] = besideGone(before, now, was.id).flatMap((id) => {
       const row = list.current?.querySelector(`[data-deletion="${id}"]`);
       const act =
@@ -128,7 +128,7 @@ const useFocusOfGone = (
       const heading = title.current;
       if (last.current === null || heading === null) return;
       queueMicrotask(() => {
-        if (heading.isConnected && focusFell()) focusOnArrival(heading);
+        if (heading.isConnected && isNowhere()) focusOnArrival(heading);
       });
     },
     [title],

@@ -10,9 +10,9 @@ import type { SnapshotItem } from '@purlay/types';
 import { codeOf } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { whilePersonHere } from '../../../lib/page-person';
-import { takesGround } from '../../../ui/focus-home';
+import { isNowhere, takesGround } from '../../../ui/focus-home';
 import { useWorkspace } from '../../shell/workspace';
-import { focusFell } from '../item-fields';
+
 import { useLeaveItem } from '../item-leaving';
 import { sendMany, type ManyEnd } from '../many-items';
 import { isOnItsWay, itemMoveOf, settleItemMove, startItemMove } from '../moves-under-way';
@@ -43,7 +43,7 @@ interface Gone {
 
 /** Whether the focus is the delete's to place once the items are gone: it fell to the page, or is still in the bar that goes. */
 export const focusWithBar = (): boolean =>
-  focusFell() || document.activeElement?.closest('[data-selection-bar]') != null;
+  isNowhere() || document.activeElement?.closest('[data-selection-bar]') != null;
 
 /** Once the chosen are gone: the focus to what takes their place, and with no item left to the page itself. */
 export const placeAfterDelete = (

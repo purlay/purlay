@@ -23,6 +23,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { askForFocus, focusOnArrival } from '../../../ui/ask-for-focus';
 import { Button } from '../../../ui/button';
 import { cn } from '../../../ui/cn';
+import { isNowhere } from '../../../ui/focus-home';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { ListFilter } from '../../../ui/list-column';
 import { ErrorState } from '../../../ui/states';
@@ -357,7 +358,7 @@ const IncidentPanelView = ({
         : 'open';
   useEffect(() => {
     askForFocus(focus.headingRef.current, () => {
-      if (document.activeElement === document.body) focus.headingRef.current?.focus();
+      if (isNowhere()) focus.headingRef.current?.focus();
     });
   }, [kind, focus.headingRef]);
 

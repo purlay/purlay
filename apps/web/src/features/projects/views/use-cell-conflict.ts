@@ -4,6 +4,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { isNowhere } from '../../../ui/focus-home';
 import { CELL_ATTRIBUTE } from '../../../ui/grid-focus';
 import { withShown, type ShownFields } from '../fields/field-values';
 import { conflictWords, type ConflictEnd } from './cell-conflict';
@@ -60,8 +61,7 @@ export const useCellConflict = ({
   useEffect(() => {
     if (!askingGone) return;
     setAsking(null);
-    if (document.activeElement === document.body)
-      listBox.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
+    if (isNowhere()) listBox.current?.querySelector<HTMLElement>('[tabindex="0"]')?.focus();
   }, [askingGone]);
   return {
     asks: askingNow ? asking.itemId : null,

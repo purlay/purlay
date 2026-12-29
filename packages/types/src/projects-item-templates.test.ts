@@ -8,6 +8,7 @@ import {
   ItemTemplateDefinition,
   itemTemplateDefinitionBytes,
   itemTemplateDefinitionFault,
+  templateDayOffset,
   type ItemTemplateDefinitionFault,
   type ItemTemplateNode,
 } from './projects-item-templates';
@@ -143,5 +144,17 @@ describe('an item template’s definition (D-516)', () => {
     const more = filled(Math.floor(room / 2) + 1);
     expect(Value.Check(ItemTemplateDefinition, more)).toBe(true);
     expect(itemTemplateDefinitionFault(more)).toBe('too-large');
+  });
+});
+
+describe('a day as a template keeps it', () => {
+  test('is counted from the first day; one before it, past the furthest, or none is not kept', () => {
+    expect(templateDayOffset('2026-12-30', '2026-12-30')).toBe(0);
+    expect(templateDayOffset('2026-12-30', '2027-01-02')).toBe(3);
+    expect(templateDayOffset('2026-12-30', '2026-12-29')).toBeUndefined();
+    // The furthest day named is a hundred years on.
+    expect(templateDayOffset('1900-01-01', '1999-12-08')).toBe(ITEM_TEMPLATE_DAYS_MAX);
+    expect(templateDayOffset('1900-01-01', '1999-12-09')).toBeUndefined();
+    expect(templateDayOffset('2026-12-30', null)).toBeUndefined();
   });
 });

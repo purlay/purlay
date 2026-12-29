@@ -21,6 +21,7 @@ import {
   WorkItemPriority,
 } from './projects';
 import { FieldValue, FIELDS_PER_PROJECT_MAX } from './projects-fields';
+import { daysBetween } from './projects-health';
 
 /** The most items a template makes under its own: one use of it is one transaction. */
 export const ITEM_TEMPLATE_ITEMS_UNDER_MAX = 50;
@@ -31,6 +32,16 @@ export const ITEM_TEMPLATE_ITEMS_UNDER_MAX = 50;
 export const ITEM_TEMPLATE_DEFINITION_MAX_BYTES = 57_344;
 /** The furthest day a template names, counted from the day it is used: a hundred years, so no date ends past the calendar's. */
 export const ITEM_TEMPLATE_DAYS_MAX = 36_500;
+
+/**
+ * A day as a template keeps it, counted from the item's first day (its start, or the day it was made): none for one before it, or
+ * past the furthest a template names. What keeps an item and what says beforehand what will be kept count alike.
+ */
+export const templateDayOffset = (first: string, day: string | null): number | undefined => {
+  if (day === null) return undefined;
+  const days = daysBetween(first, day);
+  return days < 0 || days > ITEM_TEMPLATE_DAYS_MAX ? undefined : days;
+};
 
 const Day = /* @__PURE__ */ Type.String({ format: 'date' });
 /** A day as a template keeps it: how many days after the day it is used. */

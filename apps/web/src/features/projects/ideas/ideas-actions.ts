@@ -176,8 +176,8 @@ export const useIdeaActions = (): IdeaActions => {
         onUndone?.(back);
       } catch (failure) {
         if (!stillHere() || (await endedSession(failure)) || !stillHere()) return;
-        // A refused sign-in says nothing of whether it can be undone, only that it was not.
-        const said = isRefusedSignIn(failure) ? 'undoSignIn' : 'undoFailed';
+        // Refused this once while the session holds: it was not undone, and it still can be. Over, the sign-in screen says so.
+        const said = isRefusedSignIn(failure) ? 'undoRefused' : 'undoFailed';
         sayOfDecision(idea, { message: t(`projects.ideas.toast.${said}`), failure });
         void readAgain();
       }

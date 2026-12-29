@@ -325,8 +325,8 @@ describe('the Group and Sort menus offer the fields, for a guest', () => {
     await person().click(sort);
     const menu = await world.view.findByRole('menu', { name: /^Sort/ });
     // The fields after the List's own keys, under their heading; the one sorted by is checked.
-    expect(within(menu).getByText('Fields')).toBeDefined();
-    const fields = within(menu).getAllByRole('menuitemradio').slice(-FIELDS.length);
+    const group = within(menu).getByRole('group', { name: 'Fields' });
+    const fields = within(group).getAllByRole('menuitemradio');
     expect(fields.map((each) => each.textContent)).toEqual([
       'Segment',
       'Bedel',

@@ -176,7 +176,9 @@ export const useIdeaActions = (): IdeaActions => {
         onUndone?.(back);
       } catch (failure) {
         if (!stillHere() || (await endedSession(failure)) || !stillHere()) return;
-        sayOfDecision(idea, { message: t('projects.ideas.toast.undoFailed'), failure });
+        // A refused sign-in says nothing of whether it can be undone, only that it was not.
+        const said = isRefusedSignIn(failure) ? 'undoSignIn' : 'undoFailed';
+        sayOfDecision(idea, { message: t(`projects.ideas.toast.${said}`), failure });
         void readAgain();
       }
     },

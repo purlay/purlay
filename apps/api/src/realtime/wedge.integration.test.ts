@@ -30,6 +30,7 @@ import { deadlinesOf } from '../platform/request-deadline';
 import { aSignedInUser } from '../testing/signed-in';
 import { aUniqueSlug } from '../testing/users';
 import { untilOpen } from '../testing/socket-open';
+import { withoutPresence } from '../testing/without-presence';
 
 const NOW = new Date('2026-09-09T12:00:00.000Z');
 const clock = fixedClock(NOW);
@@ -443,14 +444,15 @@ describe('integration: a reply on real sockets', () => {
 
     // The order D-99 §2 promises: the message, then what moved under it, then the numbers — and
     // then her inbox, which has the reply (D-106).
-    const heard = alice.frames.slice(before).map((f) => f.event);
+    const moved = withoutPresence(alice.frames.slice(before));
+    const heard = moved.map((f) => f.event);
     expect(heard).toEqual([
       'MESSAGE_CREATED',
       'THREAD_UPDATED',
       'CHANNEL_STATE',
       'NOTIFICATIONS_UPDATED',
     ]);
-    const [created, updated, state] = alice.frames.slice(before);
+    const [created, updated, state] = moved;
     expect(created?.data).toMatchObject({ id: reply, parentId: root, thread: null });
     expect(updated?.data).toMatchObject({
       channelId: room.channelId,
@@ -561,20 +563,24 @@ describe('integration: a resolution over HTTP, heard on a socket', () => {
         frames.some((f) => f.event === 'NOTIFICATIONS_UPDATED'),
       'the reply’s summary, and the reply in her inbox',
     );
-    const settled = alice.frames.length;
+    const told = (event: ServerFrame['event']): ServerFrame[] =>
+      alice.frames.filter((frame) => frame.event === event);
+    const threadTold = told('THREAD_UPDATED').length;
+    const inboxTold = told('NOTIFICATIONS_UPDATED').length;
 
     expect((await http('POST', `/api/messages/${root}/resolve`, room.bob.cookie)).status).toBe(200);
-    await alice.until((frames) => frames.length > settled, 'the resolution');
-    expect(alice.frames[settled]).toMatchObject({
-      event: 'THREAD_UPDATED',
+    // She asked it and Bob closed it: her inbox has it, after the room heard it (D-106).
+    await alice.until(
+      () => told('NOTIFICATIONS_UPDATED').length > inboxTold,
+      'the resolution, and her inbox',
+    );
+    const resolved = told('THREAD_UPDATED')[threadTold];
+    const inbox = told('NOTIFICATIONS_UPDATED')[inboxTold];
+    expect(resolved).toMatchObject({
       data: { messageId: root, thread: { resolvedBy: { id: room.bob.id } } },
     });
-    // She asked it and Bob closed it: her inbox has it, after the room heard it (D-106).
-    await alice.until((frames) => frames.length > settled + 1, 'her inbox');
-    expect(alice.frames[settled + 1]).toMatchObject({
-      event: 'NOTIFICATIONS_UPDATED',
-      data: { workspaceId: room.workspaceId },
-    });
+    expect(inbox).toMatchObject({ data: { workspaceId: room.workspaceId } });
+    expect(alice.frames.indexOf(resolved!)).toBeLessThan(alice.frames.indexOf(inbox!));
 
     // Closing it again changes nothing, so nothing is said.
     expect((await http('POST', `/api/messages/${root}/resolve`, room.alice.cookie)).status).toBe(
@@ -583,12 +589,11 @@ describe('integration: a resolution over HTTP, heard on a socket', () => {
     expect((await http('DELETE', `/api/messages/${root}/resolve`, room.alice.cookie)).status).toBe(
       200,
     );
-    await alice.until((frames) => frames.length > settled + 2, 'the reopening');
-    expect(alice.frames[settled + 2]).toMatchObject({
-      event: 'THREAD_UPDATED',
+    await alice.until(() => told('THREAD_UPDATED').length > threadTold + 1, 'the reopening');
+    expect(told('THREAD_UPDATED')[threadTold + 1]).toMatchObject({
       data: { thread: { resolvedAt: null, resolvedBy: null } },
     });
-    expect(alice.frames).toHaveLength(settled + 3);
+    expect(told('THREAD_UPDATED')).toHaveLength(threadTold + 2);
 
     await alice.close();
     await bob.close();

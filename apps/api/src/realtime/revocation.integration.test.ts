@@ -38,6 +38,7 @@ import { createLogger, withoutRequest } from '../platform/logging';
 import { aUniqueSlug } from '../testing/users';
 import { theDefaultChannelOf } from '../testing/channels';
 import { untilOpen } from '../testing/socket-open';
+import { withoutPresence } from '../testing/without-presence';
 import { inProcessBackplane, type Backplane, type InspectableEventBus } from './bus';
 
 const origin = 'https://purlay.test';
@@ -765,7 +766,7 @@ describe('integration: a session that ends on another node', () => {
 
     expect(await socket.ended).toBe(CLOSE_CODES.SESSION_ENDED);
     // A person hears their own presence (D-257); the only other word is why the socket closes.
-    expect(socket.frames.filter((f) => f.event !== 'PRESENCE')).toMatchObject([
+    expect(withoutPresence(socket.frames)).toMatchObject([
       { event: 'SESSION_ENDED', data: { reason: 'signed-out' } },
     ]);
   });
@@ -783,9 +784,9 @@ describe('integration: a session that ends on another node', () => {
     await publishUserDeleted(publisher, clock, alice.userId);
 
     expect(await socket.ended).toBe(CLOSE_CODES.SESSION_ENDED);
-    expect(socket.frames.slice(beforeDeletion).filter((f) => f.event !== 'PRESENCE')).toMatchObject(
-      [{ event: 'SESSION_ENDED', data: { reason: 'account-deleted' } }],
-    );
+    expect(withoutPresence(socket.frames.slice(beforeDeletion))).toMatchObject([
+      { event: 'SESSION_ENDED', data: { reason: 'account-deleted' } },
+    ]);
     // The control: the same publish left someone else's socket open and usable.
     await settle(other);
     expect(other.frames.some((f) => f.event === 'SESSION_ENDED')).toBe(false);

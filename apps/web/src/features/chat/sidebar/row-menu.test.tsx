@@ -4,6 +4,7 @@
  * only what applies to the row and what the person may do; each action painted at once and put back
  * with a toast when refused; Leave asked first; and said in Turkish when the interface is.
  */
+import { groupNameOf } from '../../../testing/group-name';
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import type { Channel, ChannelState, MessagePage, NotificationLevel } from '@purlay/types';
@@ -232,6 +233,9 @@ describe('what it offers', () => {
         .getByRole('menuitemradio', { name: 'Mentions and replies' })
         .getAttribute('aria-checked'),
     ).toBe('true');
+    expect(groupNameOf(view.getByRole('menuitemradio', { name: 'Mentions and replies' }))).toBe(
+      'Notify me about',
+    );
     view.unmount();
   });
 

@@ -15,7 +15,7 @@ import { PersonPicker } from './parts/person-picker';
 import { DOT_TEXT, PILL_HOVER, PRIORITIES_MOST_FIRST, PriorityMark, pillLook } from './parts/pill';
 import { PlacePicker } from './parts/place-picker';
 import { BAND_PRESS } from './parts/work-button';
-import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from './parts/work-menu';
+import { WorkMenu, WorkMenuChoice, WorkMenuGroup } from './parts/work-menu';
 import { statusOfKey } from './project-work';
 import type { knownPeople } from './projects-api';
 import type { ItemEdits } from './use-item-edits';
@@ -97,27 +97,28 @@ export const StatusProperty = ({
           }
         >
           <>
-            <WorkMenuLabel>{t('projects.panel.status')}</WorkMenuLabel>
-            {statuses.map((each, at) => {
-              const shape = statusLook(work, each.id);
-              return (
-                <WorkMenuChoice
-                  key={each.id}
-                  checked={each.id === item.statusId}
-                  {...(at < 9 ? { shortcut: String(at + 1) } : {})}
-                  mark={
-                    <span className={DOT_TEXT[shape.hue]}>
-                      <StatusGlyph shape={shape.shape} size="sm" />
-                    </span>
-                  }
-                  onSelect={() => {
-                    choose(each.id);
-                  }}
-                >
-                  {each.name}
-                </WorkMenuChoice>
-              );
-            })}
+            <WorkMenuGroup label={t('projects.panel.status')}>
+              {statuses.map((each, at) => {
+                const shape = statusLook(work, each.id);
+                return (
+                  <WorkMenuChoice
+                    key={each.id}
+                    checked={each.id === item.statusId}
+                    {...(at < 9 ? { shortcut: String(at + 1) } : {})}
+                    mark={
+                      <span className={DOT_TEXT[shape.hue]}>
+                        <StatusGlyph shape={shape.shape} size="sm" />
+                      </span>
+                    }
+                    onSelect={() => {
+                      choose(each.id);
+                    }}
+                  >
+                    {each.name}
+                  </WorkMenuChoice>
+                );
+              })}
+            </WorkMenuGroup>
           </>
         </WorkMenu>
       ) : (

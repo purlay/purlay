@@ -3,6 +3,7 @@
  * other options, a choice runs and becomes the default for that person and place, and the keyboard moves between the parts
  * with the arrows. The default survives a refused storage and falls back when it is no longer offered.
  */
+import { groupNameOf } from '../../../testing/group-name';
 import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { act, fireEvent, render, waitFor } from '@testing-library/react';
 import { expectNoAxeViolations } from '../../../testing/axe';
@@ -148,6 +149,8 @@ describe('a split primary', () => {
     expect(more().getAttribute('aria-expanded')).toBe('true');
     const rows = view.getAllByRole('menuitemradio');
     expect(rows.map((row) => row.textContent)).toEqual(['Task', 'Bug2', 'Epic3']);
+    expect(new Set(rows.map(groupNameOf)).size).toBe(1);
+    expect(groupNameOf(rows[0] ?? document.body)).not.toBeNull();
     expect(rows[0]?.getAttribute('aria-checked')).toBe('true');
     view.unmount();
   });

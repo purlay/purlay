@@ -4,6 +4,7 @@
  * names those fields, and Use mine sends the person's value again; the start and the estimate are changed in place, the
  * estimate typed as "1h 30m"; the add line gives focus back to Add sub-item; a guest sees the item but nothing to change it.
  */
+import { groupNameOf } from '../../testing/group-name';
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
@@ -1421,6 +1422,7 @@ describe('its properties', () => {
     await person().keyboard('2');
     await settle();
     await person().click(panel.getByRole('button', { name: /^Status of/ }));
+    expect(groupNameOf(view.getByRole('menuitemradio', { name: /To do/ }))).toBe('Status');
     await person().click(view.getByRole('menuitemradio', { name: /To do/ }));
     await settle();
     await person().click(panel.getByRole('button', { name: /Zeynep Kaya/ }));

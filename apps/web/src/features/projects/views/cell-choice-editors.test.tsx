@@ -5,6 +5,7 @@
  * second would land later, over whatever has the focus by then: the dialog of a conflict, which a focus outside it closes,
  * keeping theirs unasked (#2035, #2032).
  */
+import { groupNameOf } from '../../../testing/group-name';
 import { describe, expect, test } from 'bun:test';
 import { act } from '@testing-library/react';
 import type { ProjectStatus, SnapshotItem } from '@purlay/types';
@@ -81,6 +82,7 @@ describe('a cell’s menu ends its edit once', () => {
         }}
       />,
     );
+    expect(groupNameOf(must(document.querySelector('[role="menuitemradio"]')))).toBe('Priority');
     await person().keyboard('4');
     await settle();
     giveCellFocus();
@@ -108,6 +110,7 @@ describe('a cell’s menu ends its edit once', () => {
         }}
       />,
     );
+    expect(groupNameOf(must(document.querySelector('[role="menuitemradio"]')))).toBe('Status');
     await person().keyboard('2');
     await settle();
     giveCellFocus();

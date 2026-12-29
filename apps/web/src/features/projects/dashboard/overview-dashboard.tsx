@@ -31,7 +31,7 @@ import { useToday } from '../today';
 import { shortDay } from '../health-words';
 import { useWorkCopier, useWorkToast } from '../parts/work-toast';
 import { WorkButton } from '../parts/work-button';
-import { WorkMenu, WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
+import { WorkMenu, WorkMenuChoice, WorkMenuGroup, WorkMenuSeparator } from '../parts/work-menu';
 import { Face } from '../parts/face';
 import { BurnUpWidget, DueHeat, DueTimeline, HeatTiles, PlanChecks, StatusWidget } from './charts';
 import { DrillSheet, type OpenDrill } from './drill-sheet';
@@ -523,47 +523,48 @@ const OverviewDashboard = ({
           </WorkButton>
         }
       >
-        <WorkMenuLabel>{t('projects.dashboard.filters.leadMenu')}</WorkMenuLabel>
-        <WorkMenuChoice
-          checked={state.lead === null}
-          onSelect={() => {
-            setParams({ [PARAM.lead]: null });
-          }}
-        >
-          {t('projects.dashboard.filters.anyone')}
-        </WorkMenuChoice>
-        {leads.map(([leadId, count]) => {
-          const person = personOf(leadId);
-          return (
-            <WorkMenuChoice
-              key={leadId}
-              checked={state.lead === leadId}
-              shortcut={String(count)}
-              mark={
-                person === undefined ? undefined : (
-                  <Face name={person.displayName} username={person.username} size="xs" />
-                )
-              }
-              onSelect={() => {
-                setParams({ [PARAM.lead]: leadId });
-              }}
-            >
-              {nameOf(leadId)}
-            </WorkMenuChoice>
-          );
-        })}
-        {/* After the people, the projects nobody leads (spec v1.7 §3), while there are some or they are the filter. */}
-        {unled > 0 || state.lead === NO_LEAD ? (
+        <WorkMenuGroup label={t('projects.dashboard.filters.leadMenu')}>
           <WorkMenuChoice
-            checked={state.lead === NO_LEAD}
-            shortcut={String(unled)}
+            checked={state.lead === null}
             onSelect={() => {
-              setParams({ [PARAM.lead]: NO_LEAD });
+              setParams({ [PARAM.lead]: null });
             }}
           >
-            {t('projects.overview.lead.none')}
+            {t('projects.dashboard.filters.anyone')}
           </WorkMenuChoice>
-        ) : null}
+          {leads.map(([leadId, count]) => {
+            const person = personOf(leadId);
+            return (
+              <WorkMenuChoice
+                key={leadId}
+                checked={state.lead === leadId}
+                shortcut={String(count)}
+                mark={
+                  person === undefined ? undefined : (
+                    <Face name={person.displayName} username={person.username} size="xs" />
+                  )
+                }
+                onSelect={() => {
+                  setParams({ [PARAM.lead]: leadId });
+                }}
+              >
+                {nameOf(leadId)}
+              </WorkMenuChoice>
+            );
+          })}
+          {/* After the people, the projects nobody leads (spec v1.7 §3), while there are some or they are the filter. */}
+          {unled > 0 || state.lead === NO_LEAD ? (
+            <WorkMenuChoice
+              checked={state.lead === NO_LEAD}
+              shortcut={String(unled)}
+              onSelect={() => {
+                setParams({ [PARAM.lead]: NO_LEAD });
+              }}
+            >
+              {t('projects.overview.lead.none')}
+            </WorkMenuChoice>
+          ) : null}
+        </WorkMenuGroup>
       </WorkMenu>
       <WorkMenu
         label={t('projects.dashboard.filters.typeMenu')}
@@ -579,26 +580,27 @@ const OverviewDashboard = ({
           </WorkButton>
         }
       >
-        <WorkMenuLabel>{t('projects.dashboard.filters.typeMenu')}</WorkMenuLabel>
-        <WorkMenuChoice
-          checked={state.type === null}
-          onSelect={() => {
-            setParams({ [PARAM.type]: null });
-          }}
-        >
-          {t('projects.dashboard.filters.allTypes')}
-        </WorkMenuChoice>
-        {types.map((type) => (
+        <WorkMenuGroup label={t('projects.dashboard.filters.typeMenu')}>
           <WorkMenuChoice
-            key={type}
-            checked={state.type === type}
+            checked={state.type === null}
             onSelect={() => {
-              setParams({ [PARAM.type]: type });
+              setParams({ [PARAM.type]: null });
             }}
           >
-            {typeName(type)}
+            {t('projects.dashboard.filters.allTypes')}
           </WorkMenuChoice>
-        ))}
+          {types.map((type) => (
+            <WorkMenuChoice
+              key={type}
+              checked={state.type === type}
+              onSelect={() => {
+                setParams({ [PARAM.type]: type });
+              }}
+            >
+              {typeName(type)}
+            </WorkMenuChoice>
+          ))}
+        </WorkMenuGroup>
       </WorkMenu>
       {/* Dates shapes the dashboard's widgets, not the list of projects: the Table has none (spec v1.7 §3). */}
       {tableShown ? null : (
@@ -614,18 +616,19 @@ const OverviewDashboard = ({
             </WorkButton>
           }
         >
-          <WorkMenuLabel>{t('projects.dashboard.filters.datesMenu')}</WorkMenuLabel>
-          {DUE_RANGES.map((range) => (
-            <WorkMenuChoice
-              key={range}
-              checked={state.range === range}
-              onSelect={() => {
-                setParams({ [PARAM.range]: String(range) });
-              }}
-            >
-              {t('projects.dashboard.filters.next', { count: range })}
-            </WorkMenuChoice>
-          ))}
+          <WorkMenuGroup label={t('projects.dashboard.filters.datesMenu')}>
+            {DUE_RANGES.map((range) => (
+              <WorkMenuChoice
+                key={range}
+                checked={state.range === range}
+                onSelect={() => {
+                  setParams({ [PARAM.range]: String(range) });
+                }}
+              >
+                {t('projects.dashboard.filters.next', { count: range })}
+              </WorkMenuChoice>
+            ))}
+          </WorkMenuGroup>
         </WorkMenu>
       )}
       {/* The health filter is no chip here (spec v1.7 §6): the legend's pressed row, the Table's tab and the head say it. */}
@@ -662,44 +665,45 @@ const OverviewDashboard = ({
             </WorkButton>
           }
         >
-          <WorkMenuLabel>{t('projects.dashboard.saved.menu')}</WorkMenuLabel>
-          <WorkMenuChoice
-            checked={saved === 'weekly'}
-            onSelect={() => {
-              setParams({
-                [PARAM.lead]: null,
-                [PARAM.type]: null,
-                [PARAM.health]: null,
-                [PARAM.range]: null,
-                [OVERDUE_PARAM]: null,
-              });
-            }}
-          >
-            {t('projects.dashboard.saved.weekly')}
-          </WorkMenuChoice>
-          <WorkMenuChoice
-            checked={saved === 'mine'}
-            onSelect={() => {
-              setParams({ [PARAM.lead]: user.id, [PARAM.type]: null, [PARAM.health]: null });
-            }}
-          >
-            {t('projects.dashboard.saved.mine')}
-          </WorkMenuChoice>
-          {hidden.size > 0 ? (
-            <>
-              <WorkMenuSeparator />
-              <WorkMenuChoice
-                checked={false}
-                shortcut={String(hidden.size)}
-                onSelect={() => {
-                  setHidden(new Set());
-                  writeStored(hiddenKey, []);
-                }}
-              >
-                {t('projects.dashboard.saved.showHidden')}
-              </WorkMenuChoice>
-            </>
-          ) : null}
+          <WorkMenuGroup label={t('projects.dashboard.saved.menu')}>
+            <WorkMenuChoice
+              checked={saved === 'weekly'}
+              onSelect={() => {
+                setParams({
+                  [PARAM.lead]: null,
+                  [PARAM.type]: null,
+                  [PARAM.health]: null,
+                  [PARAM.range]: null,
+                  [OVERDUE_PARAM]: null,
+                });
+              }}
+            >
+              {t('projects.dashboard.saved.weekly')}
+            </WorkMenuChoice>
+            <WorkMenuChoice
+              checked={saved === 'mine'}
+              onSelect={() => {
+                setParams({ [PARAM.lead]: user.id, [PARAM.type]: null, [PARAM.health]: null });
+              }}
+            >
+              {t('projects.dashboard.saved.mine')}
+            </WorkMenuChoice>
+            {hidden.size > 0 ? (
+              <>
+                <WorkMenuSeparator />
+                <WorkMenuChoice
+                  checked={false}
+                  shortcut={String(hidden.size)}
+                  onSelect={() => {
+                    setHidden(new Set());
+                    writeStored(hiddenKey, []);
+                  }}
+                >
+                  {t('projects.dashboard.saved.showHidden')}
+                </WorkMenuChoice>
+              </>
+            ) : null}
+          </WorkMenuGroup>
         </WorkMenu>
       </span>
     </div>

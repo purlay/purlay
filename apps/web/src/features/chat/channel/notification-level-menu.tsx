@@ -95,8 +95,8 @@ const LevelChoices = ({
   const current = channel.notificationLevel ?? 'mentions';
   return (
     <>
-      <MenuLabel>{t('level.label')}</MenuLabel>
       <MenuRadioGroup
+        label={t('level.label')}
         value={current}
         onValueChange={(value) => {
           const level = levelOf(value);

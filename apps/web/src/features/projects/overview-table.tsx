@@ -39,7 +39,7 @@ import {
 import { useDensity } from './parts/density';
 import { DensitySwitch } from './parts/density-switch';
 import { BAND_PRESS, WorkIconButton } from './parts/work-button';
-import { WorkMenu, WorkMenuCheck, WorkMenuLabel } from './parts/work-menu';
+import { WorkMenu, WorkMenuCheck, WorkMenuGroup } from './parts/work-menu';
 import { readStored, writeStored } from './dashboard/stored';
 import { percentOf } from './dashboard/days';
 import { useSession } from '../session/session';
@@ -453,18 +453,19 @@ const ColumnMenu = ({
       label={t('projects.overview.columns.menu')}
       trigger={<WorkIconButton glyph="board" label={t('projects.overview.columns.button')} />}
     >
-      <WorkMenuLabel>{t('projects.overview.columns.menu')}</WorkMenuLabel>
-      {COLUMNS.map((column) => (
-        <WorkMenuCheck
-          key={column.key}
-          checked={shown.includes(column.key)}
-          onCheckedChange={(on) => {
-            onChange(column.key, on);
-          }}
-        >
-          {t(column.label)}
-        </WorkMenuCheck>
-      ))}
+      <WorkMenuGroup label={t('projects.overview.columns.menu')}>
+        {COLUMNS.map((column) => (
+          <WorkMenuCheck
+            key={column.key}
+            checked={shown.includes(column.key)}
+            onCheckedChange={(on) => {
+              onChange(column.key, on);
+            }}
+          >
+            {t(column.label)}
+          </WorkMenuCheck>
+        ))}
+      </WorkMenuGroup>
     </WorkMenu>
   );
 };

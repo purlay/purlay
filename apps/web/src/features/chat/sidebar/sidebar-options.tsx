@@ -60,8 +60,8 @@ export const SidebarOptions = (): React.JSX.Element => {
           />
         }
       >
-        <MenuLabel>{t('sidebar.options.show')}</MenuLabel>
         <MenuRadioGroup
+          label={t('sidebar.options.show')}
           value={preferences.unreadOnly ? 'unread' : 'all'}
           onValueChange={(value) => {
             change({ unreadOnly: value === 'unread' });
@@ -71,8 +71,8 @@ export const SidebarOptions = (): React.JSX.Element => {
           <MenuRadioItem value="unread">{t('sidebar.options.showUnread')}</MenuRadioItem>
         </MenuRadioGroup>
         <MenuSeparator />
-        <MenuLabel>{t('sidebar.options.sort')}</MenuLabel>
         <MenuRadioGroup
+          label={t('sidebar.options.sort')}
           value={preferences.channelOrder}
           onValueChange={(value) => {
             const channelOrder: ChannelOrder = value === 'activity' ? 'activity' : 'name';

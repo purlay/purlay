@@ -15,7 +15,7 @@ import { Tooltip } from '../../../ui/tooltip';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 import { splitPartClasses } from './work-button';
-import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from './work-menu';
+import { WorkMenu, WorkMenuChoice, WorkMenuGroup } from './work-menu';
 
 export interface SplitOption {
   readonly id: string;
@@ -152,20 +152,21 @@ export const SplitActionButton = ({
           </button>
         }
       >
-        <WorkMenuLabel>{moreLabel}</WorkMenuLabel>
-        {options.map((option, index) => (
-          <WorkMenuChoice
-            key={option.id}
-            checked={option.id === current?.id}
-            shortcut={String(index + 1)}
-            mark={<WorkGlyph name={option.glyph} className="text-ink-tertiary" />}
-            onSelect={() => {
-              choose(option);
-            }}
-          >
-            {option.label}
-          </WorkMenuChoice>
-        ))}
+        <WorkMenuGroup label={moreLabel}>
+          {options.map((option, index) => (
+            <WorkMenuChoice
+              key={option.id}
+              checked={option.id === current?.id}
+              shortcut={String(index + 1)}
+              mark={<WorkGlyph name={option.glyph} className="text-ink-tertiary" />}
+              onSelect={() => {
+                choose(option);
+              }}
+            >
+              {option.label}
+            </WorkMenuChoice>
+          ))}
+        </WorkMenuGroup>
       </WorkMenu>
     </div>
   );

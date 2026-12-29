@@ -2,6 +2,7 @@
  * The sidebar as a person meets it: through the real frame, over an API the test writes.
  * Every state of every section, every action, and the keyboard.
  */
+import { groupNameOf } from '../../../testing/group-name';
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { Outlet } from '../../../app/outlet';
@@ -701,12 +702,10 @@ describe('the people section', () => {
 
 /** The workspaces in the menu (D-209): radios, by name, and which is the one the person is in. */
 const workspacesIn = (view: View): [string, string | null][] =>
-  view
-    .getAllByRole('menuitemradio')
-    .map((item) => [
-      item.querySelector('.flex-1')?.textContent ?? '',
-      item.getAttribute('aria-checked'),
-    ]);
+  view.getAllByRole('menuitemradio').map((item) => {
+    expect(groupNameOf(item)).not.toBeNull();
+    return [item.querySelector('.flex-1')?.textContent ?? '', item.getAttribute('aria-checked')];
+  });
 
 /** Marking every channel read, with its key as the menu prints it off a Mac (D-238). */
 const READ_ALL = `${en['readAll.label']}Shift+Esc`;

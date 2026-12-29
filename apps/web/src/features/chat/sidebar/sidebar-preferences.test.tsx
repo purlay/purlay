@@ -4,6 +4,7 @@
  * real frame, over an API the test writes. What each choice leaves listed is in `preferences.test.ts`; here is
  * that the choices are offered, do what they say, are said in the button, and are kept per person and workspace.
  */
+import { groupNameOf } from '../../../testing/group-name';
 import { describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
 import { Outlet } from '../../../app/outlet';
@@ -80,7 +81,9 @@ const options = async (view: View): Promise<void> => {
 
 const choose = async (view: View, name: string): Promise<void> => {
   await options(view);
-  await person().click(view.getByRole('menuitemradio', { name }));
+  const choice = view.getByRole('menuitemradio', { name });
+  expect(['Show', 'Sort channels']).toContain(groupNameOf(choice) ?? '');
+  await person().click(choice);
   await settle();
 };
 

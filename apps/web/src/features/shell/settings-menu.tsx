@@ -19,14 +19,7 @@ import { LOCALES } from '../../i18n/types';
 import { THEME_CHOICES, parseChoice } from '../../theme/theme';
 import { useTheme } from '../../theme/theme-provider';
 import { IconButton } from '../../ui/icon-button';
-import {
-  Menu,
-  MenuItem,
-  MenuLabel,
-  MenuRadioGroup,
-  MenuRadioItem,
-  MenuSeparator,
-} from '../../ui/menu';
+import { Menu, MenuItem, MenuRadioGroup, MenuRadioItem, MenuSeparator } from '../../ui/menu';
 import { isMacPlatform, keyLabels, type PlatformSource } from '../shortcuts/platform';
 import { useShortcutsDoor } from './overlay';
 
@@ -42,8 +35,8 @@ const PreferenceItems = ({ platform }: PreferencesProps): React.JSX.Element => {
   const mod = useMemo(() => keyLabels(isMacPlatform(platform ?? navigator)).mod, [platform]);
   return (
     <>
-      <MenuLabel>{t('theme.label')}</MenuLabel>
       <MenuRadioGroup
+        label={t('theme.label')}
         value={choice}
         onValueChange={(value) => {
           setChoice(parseChoice(value));
@@ -56,8 +49,8 @@ const PreferenceItems = ({ platform }: PreferencesProps): React.JSX.Element => {
         ))}
       </MenuRadioGroup>
       <MenuSeparator />
-      <MenuLabel>{t('language.label')}</MenuLabel>
       <MenuRadioGroup
+        label={t('language.label')}
         value={locale}
         onValueChange={(value) => {
           const next = parseLocale(value);

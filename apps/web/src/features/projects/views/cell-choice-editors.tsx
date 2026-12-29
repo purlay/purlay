@@ -25,7 +25,7 @@ import { DayPicker } from '../parts/day-picker';
 import { LabelPicker, type MakeFailure, type MakeLabel } from '../parts/label-picker';
 import { PersonPicker } from '../parts/person-picker';
 import { PRIORITIES_MOST_FIRST, PriorityGlyph, priorityKey, priorityOfKey } from '../parts/pill';
-import { WorkMenu, WorkMenuChoice, WorkMenuLabel, WorkMenuSeparator } from '../parts/work-menu';
+import { WorkMenu, WorkMenuChoice, WorkMenuGroup, WorkMenuSeparator } from '../parts/work-menu';
 import { addLabelToSnapshot, projectSnapshotKey } from '../project-store';
 import { knownPeople, useProjectsApi } from '../projects-api';
 import { sameValue } from '../same-value';
@@ -97,15 +97,16 @@ export const PriorityEditor = ({ item, onSave, onEnd }: ChoiceEditorProps): Reac
           end();
         }}
       >
-        <WorkMenuLabel>{t('projects.panel.priority')}</WorkMenuLabel>
-        {PRIORITIES_MOST_FIRST.map((priority) => (
-          <PriorityChoice
-            key={priority}
-            priority={priority}
-            checked={priority === item.priority}
-            onChoose={choose}
-          />
-        ))}
+        <WorkMenuGroup label={t('projects.panel.priority')}>
+          {PRIORITIES_MOST_FIRST.map((priority) => (
+            <PriorityChoice
+              key={priority}
+              priority={priority}
+              checked={priority === item.priority}
+              onChoose={choose}
+            />
+          ))}
+        </WorkMenuGroup>
       </WorkMenu>
     </EditorScope>
   );

@@ -2,6 +2,7 @@
  * The Overview dashboard's own choices through the screen: the filter bar's menus (Lead, Type, Dates, View), what a widget's menu
  * hides and links, the review's way in and out, a drill list closed by Back, a retry, the trend, and the load moment's end.
  */
+import { groupNameOf } from '../../../testing/group-name';
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import type {
@@ -169,7 +170,9 @@ const here = (view: View): string => view.world.history.stack.at(-1) ?? '';
 const choose = async (view: View, menu: RegExp, choice: RegExp): Promise<void> => {
   const bar = within(view.getByRole('group', { name: 'Filters' }));
   await person().click(bar.getByRole('button', { name: menu }));
-  await person().click(await view.findByRole('menuitemradio', { name: choice }));
+  const item = await view.findByRole('menuitemradio', { name: choice });
+  expect(groupNameOf(item)).not.toBeNull();
+  await person().click(item);
   await settle();
 };
 

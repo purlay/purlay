@@ -1,3 +1,4 @@
+import { groupNameOf } from '../../testing/group-name';
 import { installDom } from '../../testing/dom';
 import { describe, expect, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
@@ -46,6 +47,7 @@ describe('SettingsMenu', () => {
       'false',
     ]);
     expect(getByRole('menuitem', { name: /Keyboard shortcuts/ }).textContent).toContain('⌘/');
+    expect([...new Set(radios.map(groupNameOf))]).toEqual(['Theme', 'Language']);
   });
 
   test('choosing a theme applies it to the page and remembers it', async () => {

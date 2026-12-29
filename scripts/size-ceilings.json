@@ -1258,7 +1258,7 @@
       "complexity": [27]
     },
     "apps/web/src/features/shell/global-keys.tsx": {
-      "complexity": [25]
+      "complexity": [23]
     },
     "apps/web/src/features/shell/module-nav.test.tsx": {
       "waits": [1]

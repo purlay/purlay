@@ -55,10 +55,11 @@ import { ConfirmDialog } from '../../../ui/confirm-dialog';
 const PasswordSection = (): React.JSX.Element | null => {
   const signIn = useMySignIn();
   if (signIn.data === undefined) return null;
-  const { email, hasPassword, canSetPassword, twoFactor, twoFactorRequired } = signIn.data;
+  const { email, hasPassword, canSetPassword, passwordByLink, twoFactor, twoFactorRequired } =
+    signIn.data;
   return hasPassword ? (
     <>
-      <ChangePasswordCard email={email} />
+      <ChangePasswordCard email={email} byLink={passwordByLink} />
       <TwoFactorCard email={email} enabled={twoFactor} required={twoFactorRequired} />
     </>
   ) : (

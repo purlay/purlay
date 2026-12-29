@@ -2,27 +2,11 @@
  * An administrator's link against the real server (D-503): a person made by it signs in, and the same link opened again
  * says that it ended. The e2e server sends no mail, so the link is answered to the administrator, as it is to be passed on.
  */
-import { spawnSync } from 'node:child_process';
-import { join } from 'node:path';
 import type { PasswordLinkMade } from '@purlay/types';
 import { expect, test } from './fixtures';
+import { administers } from './server-administrator';
 
 const PASSWORD = 'uzun bir parola cümlesi 7';
-
-/** There is no request that makes the first administrator of a running server: written into the scratch database. */
-const administers = (database: string, userId: string): void => {
-  const script = `
-    const sql = new Bun.SQL(process.env.DATABASE_URL);
-    await sql\`update users set is_server_admin = true where id = \${process.argv[1]}::uuid\`;
-    await sql.close();
-  `;
-  const ran = spawnSync('bun', ['--no-env-file', '-e', script, userId], {
-    cwd: join(import.meta.dirname, '../../..'),
-    env: { ...process.env, DATABASE_URL: database },
-    encoding: 'utf8',
-  });
-  if (ran.status !== 0) throw new Error(`making an administrator failed: ${ran.stderr}`);
-};
 
 test('a link makes an account once, and opened again says that it ended @look', async ({
   browserName,

@@ -18,6 +18,7 @@ import { ConnectionBar } from './connection-bar';
 import { ReleaseNotesOnce } from '../about/release-notes-once';
 import { LostSends } from './lost-sends';
 import { ScreenBoundary } from './failure-boundary';
+import { PasswordLinkNotice } from './password-link-notice';
 import { UpdateBar } from './update-bar';
 import { DeepWorkBar, DeepWorkProvider } from './deep-work';
 import { ScheduledDeletions } from './scheduled-deletions';
@@ -96,6 +97,7 @@ export const Shell = ({
                       <Work>
                         <ConnectionBar />
                         <UpdateBar />
+                        <PasswordLinkNotice />
                         <DeepWorkBar />
                         <ScheduledDeletions />
                         <Main className="flex min-h-0 flex-1 flex-col">

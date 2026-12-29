@@ -1888,6 +1888,18 @@ export const tr = {
   'deleteWorkspace.mismatch': 'Bu, çalışma alanının adı değil.',
   'deleteWorkspace.submit': 'Çalışma alanını sil',
   'deleteWorkspace.failed': 'Çalışma alanı silinmedi.',
+  'passwordLink.notice.region': 'Bağlantıyla belirlenen parola',
+  'passwordLink.notice.body':
+    'Parolanız {when} tarihinde, sunucu yöneticisi {name} tarafından oluşturulan bağlantıyla belirlendi.',
+  'passwordLink.bodyUnnamed':
+    'Parolanız {when} tarihinde, bir sunucu yöneticisinin oluşturduğu bağlantıyla belirlendi.',
+  'passwordLink.notYou': 'Siz yapmadıysanız e-postayla sıfırlayın.',
+  'passwordLink.notYouNoMail': 'Siz yapmadıysanız bu sunucuyu yönetenlere bildirin.',
+  'passwordLink.notice.earlier': 'Daha önce kullanılan bağlantılar:',
+  'passwordLink.notice.earlierUse': '{when}, oluşturan: {name}',
+  'passwordLink.reset': 'Parolayı sıfırla',
+  'passwordLink.notice.dismiss': 'Anladım',
+  'passwordLink.notice.failed': 'Bildirim kapatılamadı.',
   'scheduledDeletion.region': 'Silinmekte olan çalışma alanları',
   'scheduledDeletion.notice':
     '{workspace} siliniyor: içeriği {when} sonrasında kalıcı olarak silinecek.',
@@ -4766,6 +4778,8 @@ export const tr = {
   'settings.account.remove.lastWayIn':
     'Hesabınıza artık başka bir yolla oturum açılamadığı için {provider} kaldırılmadı.',
   'settings.account.remove.failed': '{provider} kaldırılmadı.',
+  'settings.account.password.byLink':
+    'Parolanız {when} tarihinde, {name} tarafından oluşturulan bağlantıyla belirlendi.',
   'settings.account.password.title': 'Parola',
   'settings.account.password.description':
     'Oturum açtığınız parolayı değiştirin. Diğer oturumlarınız kapatılır.',
@@ -5738,8 +5752,7 @@ export const tr = {
   'admin.audit.action.server.account_suspended': 'Hesap askıya alındı',
   'admin.audit.action.server.account_restored': 'Hesabın askıya alınması kaldırıldı',
   'admin.audit.action.account.password_set': 'Kişi ilk parolasını belirledi',
-  'admin.audit.action.account.password_set_by_link':
-    'Kişi, yönetici bağlantısıyla parolasını belirledi',
+  'admin.audit.action.account.password_set_by_link': 'Yöneticinin bağlantısıyla parola belirlendi',
   'admin.audit.action.account.identity_linked': 'Kişi başka bir giriş yolu bağladı',
   'admin.audit.action.account.identity_removed': 'Kişi bir giriş yolunu kaldırdı',
   'admin.audit.action.account.export_requested': 'Kişisel veri dışa aktarımı istendi',

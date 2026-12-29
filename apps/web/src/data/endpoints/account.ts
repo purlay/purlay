@@ -92,6 +92,8 @@ export interface AccountApi {
   }) => Promise<void>;
   /** The first password of an account that has none, ending every other session of the person (D-481). */
   readonly setFirstPassword: (password: string) => Promise<void>;
+  /** The person has read that an administrator's link chose their password, at that instant (D-503 §12). */
+  readonly dismissPasswordLinkNotice: (usedAt: string) => Promise<void>;
   /**
    * GitHub or Google stops signing in to the caller's account, ending every other session (D-507). With the password
    * where the account has one and a code where its second step is on.
@@ -178,6 +180,8 @@ export const createAccountApi = (http: Http): AccountApi => ({
     http.library('/auth/change-password', { ...input, revokeOtherSessions: true }),
   setFirstPassword: (password) =>
     http.send('POST', '/api/me/password', options({ body: { password } })),
+  dismissPasswordLinkNotice: (usedAt) =>
+    http.send('POST', '/api/me/password-link/seen', options({ body: { usedAt } })),
   removeMyIdentity: (input) =>
     http.send('POST', '/api/me/sign-in/remove', options({ body: input })),
   previewEmailSignIn: (token, signal) =>

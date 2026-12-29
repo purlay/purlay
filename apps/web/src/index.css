@@ -1927,7 +1927,8 @@
 }
 /*
  * The toasts' layer: over everything, but under a menu or a picker opened where they stand (`OVER_TOASTS`, D-502), which they
- * would cover until they went. It keeps the page's own layer, under every dialog and the palette, and comes after them.
+ * would cover until they went, and under any other menu of Projects (`covers-toasts`, #2749). The menu keeps the page's own
+ * layer, under every dialog and the palette, and comes after them.
  */
 @utility over-toasts {
   z-index: var(--z-popover);
@@ -1951,7 +1952,7 @@
     right: calc(anchor(--page right, 0%) + var(--space-4));
   }
 }
-body:has(.over-toasts) .toasts-layer {
+body:has(.over-toasts, .covers-toasts) .toasts-layer {
   z-index: var(--z-popover);
 }
 /*

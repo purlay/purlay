@@ -182,6 +182,39 @@ test.describe('Edit project', () => {
     );
   });
 
+  test.describe('under a finger', () => {
+    test.use({ hasTouch: true });
+
+    test('Clear takes a finger’s height, and its line is as high as a mouse’s', async ({
+      newcomer,
+    }) => {
+      const viewer = await newcomer('begun-finger');
+      const made = await makeProject(viewer.api, await workspaceFor(viewer), uniqueName('Şube'));
+      const page = await viewer.page();
+      await page.goto(made.path);
+      await shellReady(page);
+      const coarse = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+      test.skip(!coarse, 'this engine draws a touch screen as a mouse’s');
+      await openForm(page);
+      await page.keyboard.type(' 2');
+      await page.keyboard.press('Escape');
+      await expect(dialogOf(page)).toHaveCount(0);
+      await openForm(page);
+      const clear = dialogOf(page).getByRole('button', { name: 'Clear' });
+      const { reach, line } = await clear.evaluate((button) => {
+        const box = button.getBoundingClientRect();
+        const middle = box.left + box.width / 2;
+        const hits = (y: number): boolean => document.elementFromPoint(middle, y) === button;
+        let [top, bottom] = [box.top + box.height / 2, box.top + box.height / 2];
+        while (hits(top - 1)) top -= 1;
+        while (hits(bottom + 1)) bottom += 1;
+        return { reach: bottom - top + 1, line: box.height };
+      });
+      expect(reach).toBeGreaterThanOrEqual(43);
+      expect(line).toBeLessThan(24);
+    });
+  });
+
   test('left by one person holds nothing of it for the next one on the page', async ({
     newcomer,
   }) => {

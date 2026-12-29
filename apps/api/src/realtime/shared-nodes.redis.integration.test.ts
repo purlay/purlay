@@ -401,8 +401,9 @@ describe('integration: who is away across nodes', () => {
       clock,
       timers,
       log: silent,
-      announce: (change): Promise<void> => {
-        told.push(change);
+      windowMs: 0,
+      announce: (changes): Promise<void> => {
+        told.push(...changes);
         return Promise.resolve();
       },
       awayAfterMs: AWAY_MS,

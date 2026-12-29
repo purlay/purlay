@@ -17,7 +17,12 @@ import { Value } from '@sinclair/typebox/value';
 import { compose } from '../composition';
 import { createApp, type HttpApplication } from '../ingress/http/app';
 import { fixedClock } from '../platform/clock';
-import { aManualTimers, testConfig, testDependencies } from '../testing/doubles';
+import {
+  type aManualTimers,
+  aNodesManualTimers,
+  testConfig,
+  testDependencies,
+} from '../testing/doubles';
 import { aSignedInUser, type SignedInUser } from '../testing/signed-in';
 import { aUniqueSlug } from '../testing/users';
 import { inProcessBackplane } from './bus';
@@ -53,7 +58,7 @@ interface Node {
 
 /** A process of its own over the shared database, on the backplane it is given (one cluster, or its own). */
 const node = (running: 'chat' | 'none', backplane = inProcessBackplane()): Node => {
-  const timers = aManualTimers();
+  const timers = aNodesManualTimers();
   const app = createApp(
     testDependencies({
       database: db,

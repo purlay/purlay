@@ -88,19 +88,10 @@ beforeAll(async () => {
         JSON.stringify(args.node.where).includes('"operator":"in"') &&
         JSON.stringify(args.node.where).includes(JSON.stringify(authorisationChannelId));
       if (channelAuthority) authorisations.add(args.queryId);
+      // Presence's read of the memberships around those who changed, told by the alias of its subquery.
       if (
         args.node.kind === 'SelectQueryNode' &&
-        args.node.from?.froms.some(
-          (from) =>
-            from.kind === 'AliasNode' &&
-            'alias' in from &&
-            typeof from.alias === 'object' &&
-            from.alias !== null &&
-            'kind' in from.alias &&
-            from.alias.kind === 'IdentifierNode' &&
-            'name' in from.alias &&
-            from.alias.name === 'mine',
-        ) === true
+        JSON.stringify(args.node.where ?? null).includes('"name":"theirs"')
       )
         presenceReads.add(args.queryId);
       return args.node;
@@ -1115,7 +1106,7 @@ describe('integration: a membership that ends', () => {
     const announce = async (): Promise<void> => {
       await announcePresence(
         { database: nodeBDatabase, bus: publisher, clock, log: createLogger({ level: 'silent' }) },
-        { userId: room.bob.userId, online: true, away: false, version: 1 },
+        [{ userId: room.bob.userId, online: true, away: false, version: 1 }],
       );
     };
     const reached = Promise.withResolvers<undefined>();

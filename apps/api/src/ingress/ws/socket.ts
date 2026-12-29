@@ -201,8 +201,8 @@ export const createSocketLifecycle = (dependencies: SocketDependencies): SocketL
           clock,
           timers: dependencies.timers ?? systemTimers,
           log,
-          announce: async (change) => {
-            await announcePresence({ database, bus, clock, log }, change);
+          announce: async (changes) => {
+            await announcePresence({ database, bus, clock, log }, changes);
           },
           ...(dependencies.shared === undefined
             ? {}

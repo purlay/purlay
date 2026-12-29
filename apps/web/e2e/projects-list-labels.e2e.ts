@@ -120,11 +120,20 @@ test.describe('an item’s labels in the List (D-439)', () => {
     // Put there and left: from here on only the list moves under it.
     await page.mouse.move((box?.x ?? 0) + 40, (box?.y ?? 0) + 20);
     await page.mouse.move((box?.x ?? 0) + 41, (box?.y ?? 0) + 60);
+    const list = picker.getByRole('listbox');
+    const moves = await list.evaluateHandle((element) => {
+      const heard = { count: 0 };
+      element.addEventListener('pointermove', () => (heard.count += 1));
+      return heard;
+    });
+    const heardSoFar = (): Promise<number> => moves.evaluate((heard) => heard.count);
+    const scrolled = (): Promise<number> => list.evaluate((element) => element.scrollTop);
     await field.press('Home');
     for (let step = 1; step <= 25; step++) {
+      const [at, heard] = [await scrolled(), await heardSoFar()];
       await field.press('ArrowDown');
-      // WebKit says a move for the row that scrolls under the pointer a moment later.
-      await page.waitForTimeout(100);
+      // WebKit says a move for the row that scrolls under the pointer a moment later: that move is what is waited for.
+      if ((await scrolled()) !== at) await expect.poll(heardSoFar).toBeGreaterThan(heard);
       await expect(field).toHaveAttribute(
         'aria-activedescendant',
         (await options.nth(step).getAttribute('id')) ?? '',

@@ -820,8 +820,8 @@
       "waits": [2]
     },
     "apps/web/src/features/palette/command-palette.tsx": {
-      "lines": [725],
-      "functions": [360],
+      "lines": [700],
+      "functions": [350],
       "complexity": [38, 25]
     },
     "apps/web/src/features/palette/match.test.ts": {

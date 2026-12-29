@@ -97,6 +97,37 @@ describe('focusHome', () => {
     expectFocusOn(byId('next'));
   });
 
+  test('takes it back from a layer’s own box, where the layer’s trap put it as what had it was removed (#2602)', () => {
+    // A phone's drawer with a group in it: the group's menu button opened a dialog, and both have since lost the group.
+    document.body.innerHTML = `
+      <div role="dialog" id="drawer" tabindex="-1">
+        <button id="options"></button><button id="group"></button>
+      </div>`;
+    byId('group').focus();
+    const goHome = focusHome(byId('group'));
+    byId('group').remove();
+    byId('drawer').focus();
+    expect(goHome({ first: () => byId('options') })).toBe(true);
+    expectFocusOn(byId('options'));
+  });
+
+  test('takes it back from that box to the opener, where the opener is still in the layer', () => {
+    document.body.innerHTML = `<div role="dialog" id="drawer" tabindex="-1"><button id="button"></button></div>`;
+    const goHome = focusHome(byId('button'));
+    byId('drawer').focus();
+    expect(goHome()).toBe(true);
+    expectFocusOn(byId('button'));
+  });
+
+  test('leaves the focus on the box of a window opened meanwhile: where it would go is not in it', () => {
+    document.body.innerHTML = `
+      <button id="button"></button><div role="dialog" id="next" tabindex="-1"><button></button></div>`;
+    const goHome = focusHome(byId('button'));
+    byId('next').focus();
+    expect(goHome()).toBe(true);
+    expectFocusOn(byId('next'));
+  });
+
   test('from a dialog that is closing is where that dialog came from; from one still open, what was pressed in it', () => {
     document.body.innerHTML = `
       <button id="button"></button>

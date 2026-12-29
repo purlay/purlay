@@ -6,15 +6,7 @@
  * A chunk of its own: only the address `projects/new` asks for it (the sidebar's `+`, the palette).
  */
 import { useId, useRef, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
-import {
-  STAGED_DELIVERY_STAGE_DUE_DAYS,
-  PROJECT_KEY_PATTERN,
-  PROJECT_NAME_MAX,
-  type WorkspaceMember,
-} from '@purlay/types';
-import { isApiError } from '../../data/errors';
-import { keys } from '../../data/keys';
+import { PROJECT_KEY_PATTERN, PROJECT_NAME_MAX, type WorkspaceMember } from '@purlay/types';
 import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey, Translate } from '../../i18n/types';
@@ -34,11 +26,12 @@ import { useActionCycle } from './parts/action-cycle';
 import { WorkButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkMenu, WorkMenuChoice } from './parts/work-menu';
-import { useWorkToast } from './parts/work-toast';
-import { useCanEditProjects, useDescribeWorkFailure, useProjectsApi } from './projects-api';
-import { shortDay } from './health-words';
+import { useCanEditProjects, useDescribeWorkFailure } from './projects-api';
 import { useNewProject, useProjectKey, type TemplateId } from './new-project-form';
 import { LateStages } from './new-project-late-stages';
+import { useMakeProject } from './new-project-make';
+import { projectRefusal, type ProjectRefusal } from './new-project-refusal';
+import { useSentProject } from './new-project-sent';
 import { characters, titleProblem } from './work-item-text';
 
 /**
@@ -92,16 +85,6 @@ const TEMPLATES = [
   readonly parts: readonly PlainKey[];
 }[];
 
-/**
- * The server's own words for a refused key name why: a key another project of the workspace holds is said as that, any
- * other refusal of the key as the rule a key follows. Its words are English and for a log; the person reads the catalogue's.
- */
-const TAKEN_KEY = /has this key/i;
-const keyRefusal = (t: Translate, serverWords: string): string =>
-  TAKEN_KEY.test(serverWords)
-    ? t('projects.newProject.keyTaken')
-    : t('projects.newProject.keyInvalid');
-
 const KEY = new RegExp(PROJECT_KEY_PATTERN);
 
 /** What is wrong with a name, said beside its field: a title's rules, at a project's length. */
@@ -114,8 +97,6 @@ export const nameReason = (t: Translate, name: string, tried: boolean): string |
   if (problem === 'empty') return tried ? t('projects.newProject.name.empty') : null;
   return t('projects.newProject.name.invalid');
 };
-
-type FieldName = 'name' | 'key' | 'leadId' | 'startsOn' | 'dueOn' | 'templateId';
 
 /** A template as a radio card: its drawing, its name, its line; the chosen one edged in the accent, with a tick. */
 const TemplateCard = ({
@@ -230,13 +211,10 @@ export const LeadPicker = ({
 };
 
 const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JSX.Element => {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { workspace } = useWorkspace();
   const { user } = useSession();
-  const api = useProjectsApi();
-  const client = useQueryClient();
   const { navigate } = useRoute();
-  const { show } = useWorkToast();
   const describe = useDescribeWorkFailure();
   const members = useMembers(workspace.id).data ?? [];
   const nameId = useId();
@@ -249,13 +227,16 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
   const keyErrorId = useId();
   const templatesLabel = useId();
   const begun = useNewProject();
-  const { template, name, ownKey, start, due } = begun.draft;
+  const sent = useSentProject();
+  const makeProject = useMakeProject(begun, sent);
+  const { template, name, start, due, leadChosen } = begun.draft;
   const nameField = useRef<HTMLInputElement>(null);
   const [lead, setLead] = useState(user.id);
+  const [leadSettled, setLeadSettled] = useState(false);
   const [tried, setTried] = useState(false);
   const cycle = useActionCycle();
-  const [refused, setRefused] = useState<{ field: FieldName | null; words: string } | null>(null);
-  const { key, taken: keyTaken } = useProjectKey(begun.draft);
+  const [refused, setRefused] = useState<ProjectRefusal | null>(null);
+  const { key, taken: keyTaken } = useProjectKey(begun.draft, sent.ownKey);
   const nameSaid = nameReason(t, name, tried) ?? (refused?.field === 'name' ? refused.words : null);
   const keySaid =
     key !== '' && !KEY.test(key)
@@ -276,57 +257,10 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
   /** Asks the server for the project; settles once it has answered, for Create project to show. A refusal is said by its field. */
   const make = (): Promise<void> => {
     setRefused(null);
-    const making = begun.press();
-    return api
-      .createProject(workspace.id, {
-        templateId: template,
-        name: name.trim(),
-        // Only a key the person wrote is sent: the one suggested from the name is left to the server, which makes one no
-        // other project of the workspace holds.
-        ...(ownKey === null || ownKey === '' ? {} : { key: ownKey }),
-        leadId: lead === '' ? null : lead,
-        startsOn: start,
-        dueOn: due,
-      })
-      .then(async (project) => {
-        making.made();
-        await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-        // Back on the Overview, where the new project takes its place among the others, with Open beside its name (the
-        // owner's answer, 2026-12-02; design §12 question 19).
-        const stages = template === 'staged-delivery' ? STAGED_DELIVERY_STAGE_DUE_DAYS.length : 0;
-        show({
-          glyph: 'check',
-          message: t('projects.newProject.created', { name: name.trim() }),
-          ...(stages === 0 || start === null
-            ? {}
-            : {
-                detail: t('projects.newProject.createdStages', {
-                  count: stages,
-                  start: shortDay(locale, start),
-                }),
-              }),
-          actionLabel: t('projects.newProject.open'),
-          onAction: (): void => {
-            navigate(href('project', { slug: workspace.slug, projectId: project.id }));
-          },
-        });
-      })
-      .catch((failure: unknown) => {
-        const field =
-          isApiError(failure) && failure.code === 'VALIDATION_FAILED'
-            ? ((['name', 'key', 'leadId', 'startsOn', 'dueOn', 'templateId'] as const).find(
-                (each) => each in failure.fields,
-              ) ?? null)
-            : null;
-        setRefused({
-          field,
-          words:
-            field === 'key' && isApiError(failure)
-              ? keyRefusal(t, failure.fields['key'] ?? '')
-              : describe(failure),
-        });
-        throw failure;
-      });
+    return makeProject(lead === '' ? null : lead).catch((failure: unknown) => {
+      setRefused(projectRefusal(t, describe, failure));
+      throw failure;
+    });
   };
 
   const create = (): void => {
@@ -428,6 +362,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
         {nameSaid === null ? null : <FieldError id={nameErrorId}>{nameSaid}</FieldError>}
         <BegunNotice
           back={begun.back}
+          again={leadChosen && !leadSettled ? [t('projects.newProject.lead')] : []}
           className="mt-3"
           onClear={() => {
             begun.clear();
@@ -437,7 +372,16 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
         <div className="grid grid-cols-2 gap-x-4 max-phone:grid-cols-1">
           <div>
             <span className={fieldLabelClasses}>{t('projects.newProject.lead')}</span>
-            <LeadPicker lead={lead} me={user.id} members={members} onChange={setLead} />
+            <LeadPicker
+              lead={lead}
+              me={user.id}
+              members={members}
+              onChange={(next) => {
+                setLead(next);
+                setLeadSettled(true);
+                begun.change({ leadChosen: next !== user.id });
+              }}
+            />
           </div>
           <div>
             <label className={fieldLabelClasses} htmlFor={keyId}>
@@ -505,13 +449,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
           </div>
         </div>
         {template === 'staged-delivery' ? <LateStages start={start} due={due} /> : null}
-        {refused !== null &&
-          refused.field !== 'name' &&
-          refused.field !== 'key' &&
-          refused.field !== 'startsOn' &&
-          refused.field !== 'dueOn' && (
-            <FieldError>{`${t('projects.newProject.failed')} ${refused.words}`}</FieldError>
-          )}
+        {refused?.field === null ? <FieldError>{refused.words}</FieldError> : null}
         {/* Enter in a field makes the project, as the footer's button does. */}
         <button type="submit" hidden>
           {t('projects.newProject.create')}

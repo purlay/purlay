@@ -12,7 +12,6 @@
 import {
   IDEA_CONVERT_CHILDREN_MAX,
   IDEA_TITLE_MAX,
-  itemKeyOf,
   ideaKey,
   type ConvertedIdea,
   type Idea,
@@ -35,7 +34,6 @@ import { cn } from '../../../ui/cn';
 import { useStillHere } from '../../../ui/still-here';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
-import { useReferencedItem } from '../../content/references/use-referenced-item';
 import { useWorkspace } from '../../shell/workspace';
 import {
   NO_PROJECT,
@@ -53,6 +51,8 @@ import { WorkState } from '../parts/work-states';
 import { useWorkToast } from '../parts/work-toast';
 import { titleReason } from '../item-change';
 import { useConvertDraft } from './convert-draft';
+import { ConvertedLine, LockedLine } from './converted-line';
+import { convertedWords } from './converted-words';
 import { KindGlyph } from './idea-marks';
 import { useDecidesIdeas, useIdeasApi } from './ideas-api';
 import { listedIdea, putIdea, useIdeaDetail } from './ideas-queries';
@@ -63,6 +63,7 @@ import {
   convertRequest,
   namedChildren,
   roomForChild,
+  rowsLeft,
   type ChildRow,
   type ConvertProblem,
   type ConvertRefusal,
@@ -183,7 +184,7 @@ const RefusalLine = ({
       words = t('projects.ideas.convert.membersNote');
       break;
     case 'converted':
-      return <ConvertedLine ideaKey={key} itemId={refusal.itemId} />;
+      return <ConvertedLine ideaId={idea.id} ideaKey={key} itemId={refusal.itemId} />;
     case 'merged':
       words = t('projects.ideas.convert.why.merged', { key });
       break;
@@ -198,34 +199,6 @@ const RefusalLine = ({
       break;
   }
   return <LockedLine>{words}</LockedLine>;
-};
-
-const LockedLine = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => (
-  <p className="m-0 mt-4 flex items-start gap-2 rounded-md bg-surface-well px-3 py-2-5 text-row text-ink">
-    <WorkGlyph name="lock" size="sm" className="mt-0-5 shrink-0 text-ink-tertiary" />
-    <span className="min-w-0 wrap-anywhere">{children}</span>
-  </p>
-);
-
-/** An idea already turned into work names it by its key once the item is read, and plainly until then. */
-const ConvertedLine = ({
-  ideaKey: key,
-  itemId,
-}: {
-  readonly ideaKey: string;
-  readonly itemId: string;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  const { workspace } = useWorkspace();
-  const item = useReferencedItem(workspace.id, itemId);
-  const itemKey = item.kind === 'item' ? item.item.key : null;
-  return (
-    <LockedLine>
-      {itemKey === null
-        ? t('projects.ideas.convert.why.convertedPlain', { key })
-        : t('projects.ideas.convert.why.converted', { key, item: itemKey })}
-    </LockedLine>
-  );
 };
 
 /** The two steps over an idea that converts. */
@@ -348,25 +321,16 @@ const ConvertSteps = ({
     setStep('preview');
   };
 
-  const done = (converted: ConvertedIdea): void => {
+  /** `left`: named since an earlier press, whose work this is, and not in it. */
+  const done = (converted: ConvertedIdea, left: boolean): void => {
     putIdea(client, workspace.id, converted.idea);
     void client.invalidateQueries({ queryKey: keys.ideas(workspace.id) });
     void client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
     held.rememberProject();
-    // The contract's answer holds one item at least: the idea's own, first.
-    const first = converted.items[0];
-    const itemKey =
-      first === undefined
-        ? ideaKey(converted.idea.number)
-        : project === undefined || first.number === null
-          ? first.title
-          : itemKeyOf(project.key, first.number);
+    const [first] = converted.items;
     // The decision's toast goes with its Undo: the idea is being acted on now (spec §12, S8).
     toast.show({
-      message: t('projects.ideas.convert.created', {
-        key: itemKey,
-        idea: ideaKey(converted.idea.number),
-      }),
+      ...convertedWords(t, converted, project, left),
       glyph: 'check',
       ...(first === undefined
         ? {}
@@ -379,7 +343,8 @@ const ConvertSteps = ({
       tag: `idea-decision-${idea.id}`,
     });
     // Closed while it sent, the person has moved on: the work is made and said, but the screen's address is left where it is.
-    if (here()) onConverted();
+    // What is left stays in sight: the dialog lists it beside the way to the work.
+    if (here() && !left) onConverted();
   };
 
   const create = async (): Promise<void> => {
@@ -392,9 +357,11 @@ const ConvertSteps = ({
         idea.id,
         convertRequest(begun.id, draft),
       );
-      // Once is all an idea is turned into work: nothing written since has anywhere to go.
-      begun.done();
-      done(converted);
+      const [, ...made] = converted.items.map((item) => item.title);
+      const left = shape === 'epic' ? rowsLeft(children, made) : [];
+      if (left.length > 0) begun.change({ children: left });
+      else begun.done();
+      done(converted, left.length > 0);
     } catch (refused) {
       setSending(false);
       // The idea moved meanwhile (converted, decided again, merged): it is read again, and the dialog says why it stops.

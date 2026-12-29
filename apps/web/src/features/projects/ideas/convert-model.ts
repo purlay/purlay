@@ -124,6 +124,16 @@ export const convertRequest = (id: string, draft: ConvertDraft): ConvertIdeaRequ
   return { ...place, shape: 'epic', children: titles.map((title) => ({ title })) };
 };
 
+/** The rows named that are not among `made`, each title counted as often as it is there. */
+export const rowsLeft = (rows: readonly ChildRow[], made: readonly string[]): ChildRow[] => {
+  const there = [...made];
+  return namedRows(rows).filter((row) => {
+    const at = there.indexOf(row.title.trim());
+    if (at >= 0) there.splice(at, 1);
+    return at < 0;
+  });
+};
+
 /** Whether the project can hold an epic made from an idea: a container type with the epic's glyph, as the server looks for one. */
 export const hasEpicType = (project: Pick<ProjectDetail, 'types'>): boolean =>
   project.types.some((type) => type.glyph === 'epic' && type.contains);

@@ -230,6 +230,10 @@ export const ideasEn = {
   'projects.ideas.convert.failed': 'The work was not created. {reason}',
   'projects.ideas.convert.created': '{key} created; {idea} is Planned',
   'projects.ideas.convert.openWork': 'Open item',
+  'projects.ideas.convert.madeEarlier': '{key} had been made already',
+  'projects.ideas.convert.madeEarlierKept':
+    'It is as you first asked. The sub-items you named since are not in it; they are kept in the dialog.',
+  'projects.ideas.convert.left': 'Sub-items you named, kept here. Add those the work lacks:',
   'projects.ideas.convert.why.converted': '{key} has already become {item}',
   'projects.ideas.convert.why.convertedPlain': '{key} has already become work',
   'projects.ideas.convert.why.merged':

@@ -235,6 +235,11 @@ export const ideasTr: Words = {
   'projects.ideas.convert.failed': 'İş oluşturulmadı. {reason}',
   'projects.ideas.convert.created': '{key} oluşturuldu; {idea} Planlandı',
   'projects.ideas.convert.openWork': 'İşi aç',
+  'projects.ideas.convert.madeEarlier': '{key} zaten oluşturulmuştu',
+  'projects.ideas.convert.madeEarlierKept':
+    'İlk istediğiniz haliyle duruyor. Sonradan yazdığınız alt işler içinde yok; pencerede saklanıyor.',
+  'projects.ideas.convert.left':
+    'Yazdığınız alt işler burada duruyor. İşte eksik olanları ekleyin:',
   'projects.ideas.convert.why.converted': '{key} zaten {item} işine dönüştü',
   'projects.ideas.convert.why.convertedPlain': '{key} zaten işe dönüştü',
   'projects.ideas.convert.why.merged': '{key} başka bir fikirle birleştirildi; işe dönüşmez',

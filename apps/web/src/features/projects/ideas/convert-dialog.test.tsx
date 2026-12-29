@@ -332,6 +332,67 @@ describe('an epic with sub-items', () => {
     expect(within(dialog()).queryByText('The draft you closed is back')).toBeNull();
   });
 
+  test('made by an earlier press whose answer was lost, it says so and keeps the sub-items named since (#2483)', async () => {
+    const idea = aDecidedIdea('do', { number: 7 });
+    const asked: ConvertIdeaRequest[] = [];
+    let made: ConvertedIdea | null = null;
+    const { world } = await openWith(idea, {
+      project: WITH_EPIC,
+      over: {
+        idea: () => Promise.resolve({ idea: made?.idea ?? idea, notes: [], events: [] }),
+        referencedItems: () => Promise.resolve([WORK]),
+        convertIdea: (_workspace, _ideaId, request) => {
+          asked.push(request);
+          if (made !== null) return Promise.resolve(made);
+          made = convertedOf(idea, request);
+          return Promise.reject(new ApiError(0, 'NETWORK', 'Lost.'));
+        },
+      },
+    });
+    await openDialog();
+    await click(within(dialog()).getByRole('radio', { name: /Epic with sub-items/ }));
+    await type(childField(1), 'Birinci iş');
+    await click(inDialog('Preview'));
+    await click(inDialog('Create 2 items'));
+    await click(inDialog('Back'));
+    await click(inDialog('Add sub-item'));
+    await type(childField(2), 'İkinci iş');
+    await click(inDialog('Preview'));
+    await click(inDialog('Create 3 items'));
+    await settle();
+    expect(asked).toHaveLength(2);
+    expect(toastText()).toContain('had been made already');
+    expect(addressOf(world)).toContain('convert=work');
+    const kept = within(dialog()).getByRole('list', { name: /Sub-items you named/ });
+    expect(
+      within(kept)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent),
+    ).toEqual(['İkinci iş']);
+  });
+
+  test('once made, nothing of it is kept, though the idea is without work again (#2483)', async () => {
+    const idea = aDecidedIdea('do');
+    await openWith(idea, {
+      project: WITH_EPIC,
+      over: {
+        // Its work deleted since: a Do with no work, which converts anew.
+        idea: () => Promise.resolve({ idea, notes: [], events: [] }),
+        convertIdea: (_workspace, _ideaId, request) =>
+          Promise.resolve({ ...convertedOf(idea, request), idea }),
+      },
+    });
+    await openDialog();
+    await click(within(dialog()).getByRole('radio', { name: /Epic with sub-items/ }));
+    await type(childField(1), 'Birinci iş');
+    await click(inDialog('Preview'));
+    await click(inDialog('Create 2 items'));
+    await settle();
+    await openDialog();
+    expect(within(dialog()).queryByRole('textbox')).toBeNull();
+    expect(within(dialog()).queryByText('The draft you closed is back')).toBeNull();
+  });
+
   test('the last row removed gives the focus to Add', async () => {
     await openWith(aDecidedIdea('do'), { project: WITH_EPIC });
     await openDialog();

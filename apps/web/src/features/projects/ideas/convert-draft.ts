@@ -36,6 +36,13 @@ const NO_CONVERT: BegunConvert = {
   children: [],
 };
 
+const useBegunConvert = (ideaId: string): BegunDraft<BegunConvert> =>
+  useBegunDraft(CONVERT, { userId: useSession().user.id, about: ideaId, empty: NO_CONVERT });
+
+/** The sub-items named for an idea that is work by now, which that work may lack. */
+export const useLeftSubItems = (ideaId: string): readonly string[] =>
+  namedChildren(useBegunConvert(ideaId).draft.children);
+
 export interface ConvertState {
   readonly begun: BegunDraft<BegunConvert>;
   /** The projects in use, once read. */
@@ -59,7 +66,7 @@ export const useConvertDraft = (idea: Pick<Idea, 'id'>): ConvertState => {
   const { user } = useSession();
   const rows = useProjectOverview().data?.rows;
   // Its id is made once: a try again after a lost answer is the same convert (`200`, the work it made).
-  const begun = useBegunDraft(CONVERT, { userId: user.id, about: idea.id, empty: NO_CONVERT });
+  const begun = useBegunConvert(idea.id);
   const { shape, chosenProject, children } = begun.draft;
   const nextKey = useRef(1 + Math.max(-1, ...children.map((row) => row.key)));
 

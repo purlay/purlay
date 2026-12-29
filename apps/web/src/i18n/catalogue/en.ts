@@ -633,6 +633,7 @@ export const en = {
   'common.cancel': 'Cancel',
   // A form that brings back what was begun in it (#2483).
   'begun.back': 'The draft you closed is back',
+  'begun.again': 'Choose again: {fields}',
   'begun.clear': 'Clear',
   'begun.meanwhile': 'Changed meanwhile: {fields}. Saving puts yours in its place.',
   'begun.joined': 'Changed meanwhile: {fields}. Saving adds your changes to it.',
@@ -2512,6 +2513,9 @@ export const en = {
   'projects.views.nameTaken': 'You already have a view with this name',
   'projects.views.nameTakenShared': 'This project already has a view with this name',
   'projects.views.created': '“{name}” created',
+  'projects.views.madeEarlier': '“{name}” had been made already',
+  'projects.views.madeEarlierMine': 'It is as you first asked. Only you see it.',
+  'projects.views.madeEarlierShared': 'It is as you first asked. Everyone in this project sees it.',
   'projects.views.saved': '“{name}” saved',
   'projects.views.deleted': '“{name}” deleted',
   'projects.views.copyName': '{name} copy',
@@ -3595,6 +3599,11 @@ export const en = {
   'projects.newProject.create': 'Create project',
   'projects.newProject.failed': 'The project was not made.',
   'projects.newProject.created': 'Created {name}',
+  'projects.newProject.madeEarlier': '“{name}” had been made already',
+  'projects.newProject.madeEarlierKept':
+    'It is as you first asked. What you changed since is kept in New project.',
+  'projects.newProject.perhapsMade':
+    'There is a project called “{name}” now, and your last try got no answer. Look whether it is yours; if not, create the project again.',
   'projects.newProject.createdStages': {
     one: '{count} stage from {start} to the due date',
     other: '{count} stages from {start} to the due date',

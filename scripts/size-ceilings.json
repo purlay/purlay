@@ -911,8 +911,8 @@
       "complexity": [23]
     },
     "apps/web/src/features/projects/ideas/convert-dialog.tsx": {
-      "lines": [1000],
-      "functions": [360],
+      "lines": [975],
+      "functions": [350],
       "complexity": [45]
     },
     "apps/web/src/features/projects/ideas/idea-capture.tsx": {
@@ -995,9 +995,8 @@
       "complexity": [59]
     },
     "apps/web/src/features/projects/new-project-dialog.tsx": {
-      "lines": [525],
-      "functions": [280],
-      "complexity": [36]
+      "functions": [240],
+      "complexity": [35]
     },
     "apps/web/src/features/projects/optimistic-change.ts": {
       "complexity": [30],

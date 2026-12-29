@@ -10,6 +10,7 @@ import {
   projectKeyFrom,
   type CreateProjectRequest,
   type MeResponse,
+  type Project,
   type ProjectDetail,
 } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
@@ -45,6 +46,7 @@ const open = async (
   locale: 'en' | 'tr' = 'en',
   guest = false,
   takenKeys: readonly string[] = [],
+  over: Partial<Api> = {},
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
   // The route's screen and the dialog are chunks of their own: read before the render, so a cold run (CI's, every file a fresh
   // transpile) does not find the dialog still loading when the test looks for it (#1810, as #1707 for the project screen).
@@ -77,6 +79,7 @@ const open = async (
       if (refusal instanceof Promise) return refusal;
       return refusal instanceof Error ? Promise.reject(refusal) : Promise.resolve(refusal);
     },
+    ...over,
   });
   const view = await renderApp(<Outlet />, { path: '/w/acme/projects/new', api, locale });
   await settle();
@@ -115,8 +118,13 @@ describe('the New project dialog, left with something typed in it (#2483)', () =
     ]);
     const template = within(dialogOf(again)).getByRole('radio', { name: /Software team/ });
     expect(template.getAttribute('aria-checked')).toBe('true');
-    expect(within(dialogOf(again)).getByText('The draft you closed is back')).toBeDefined();
+    expect(
+      within(dialogOf(again)).getByText('The draft you closed is back. Choose again: Lead'),
+    ).toBeDefined();
     expect(lead(again).textContent).not.toContain('No lead');
+    await person().click(lead(again));
+    await person().click(await again.findByRole('menuitemradio', { name: 'No lead' }));
+    expect(within(dialogOf(again)).getByText('The draft you closed is back')).toBeDefined();
     await person().click(within(dialogOf(again)).getByRole('button', { name: 'Clear' }));
     expect(field(again, 'Name').value).toBe('');
     expectFocusOn(field(again, 'Name'));
@@ -146,6 +154,183 @@ describe('the New project dialog, left with something typed in it (#2483)', () =
     const next = await open();
     expect(field(next, 'Name').value).toBe('');
     next.unmount();
+  });
+});
+
+describe('a project sent whose answer has not come (#2483)', () => {
+  const ME_ID = aSession().user.id;
+  const LOST = new ApiError(0, 'NETWORK', 'Lost.');
+  const aProject = (over: Partial<Project> = {}): Project => ({
+    id: '0197a2c0-0000-7000-8000-000000000901',
+    name: 'Iğdır şubesi',
+    key: 'IS',
+    description: '',
+    leadId: null,
+    startsOn: null,
+    dueOn: null,
+    archivedAt: null,
+    templateName: null,
+    createdBy: ME_ID,
+    createdAt: '2026-12-29T08:00:00.000Z',
+    updatedAt: '2026-12-29T08:00:00.000Z',
+    ...over,
+  });
+  const there = (...data: Project[]): Partial<Api> => ({
+    projects: () => Promise.resolve({ data, nextCursor: null }),
+  });
+  const nameOf = (view: Awaited<ReturnType<typeof open>>): HTMLInputElement =>
+    within(dialogOf(view)).getByLabelText<HTMLInputElement>('Name');
+  const write = (view: Awaited<ReturnType<typeof open>>, name: string): void => {
+    fireEvent.change(nameOf(view), { target: { value: name } });
+  };
+  const create = async (view: Awaited<ReturnType<typeof open>>): Promise<void> => {
+    await person().click(within(dialogOf(view)).getByRole('button', { name: 'Create project' }));
+    await settle();
+  };
+  const leaveIt = async (view: Awaited<ReturnType<typeof open>>): Promise<void> => {
+    fireEvent.keyDown(nameOf(view), { key: 'Escape' });
+    await settle();
+    view.unmount();
+  };
+
+  test('left while it is on its way and pressed again, it is made once', async () => {
+    const asked: CreateProjectRequest[] = [];
+    let answer: (project: ProjectDetail) => void = () => undefined;
+    const first = await open(
+      asked,
+      new Promise<ProjectDetail>((resolve) => {
+        answer = resolve;
+      }),
+    );
+    write(first, 'Iğdır şubesi');
+    await create(first);
+    await leaveIt(first);
+    const again = await open(asked);
+    expect(nameOf(again).value).toBe('Iğdır şubesi');
+    await create(again);
+    expect(asked).toHaveLength(1);
+    answer(aProject() as ProjectDetail);
+    await settle();
+    expect(asked).toHaveLength(1);
+    expect(again.getByText('“Iğdır şubesi” had been made already')).toBeDefined();
+    again.unmount();
+  });
+
+  test('its answer lost, Create looks first: made, it says so and keeps what was written since', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const first = await open(asked, LOST);
+    write(first, 'Iğdır şubesi');
+    await create(first);
+    await leaveIt(first);
+    const again = await open(asked, LOST, 'en', false, ['IS'], there(aProject()));
+    write(again, 'Van şubesi');
+    await create(again);
+    expect(asked).toHaveLength(1);
+    expect(again.getByText('“Iğdır şubesi” had been made already')).toBeDefined();
+    expect(again.getByText(/What you changed since is kept in New project/)).toBeDefined();
+    again.unmount();
+    const next = await open(asked);
+    expect(nameOf(next).value).toBe('Van şubesi');
+    next.unmount();
+  });
+
+  test('its answer lost and nothing there, Create makes it', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const first = await open(asked, LOST);
+    write(first, 'Iğdır şubesi');
+    await create(first);
+    await create(first);
+    expect(asked).toHaveLength(2);
+    first.unmount();
+  });
+
+  test('its answer lost, one of the person’s own that was there before by the name is not taken for it', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const before = aProject();
+    const row = {
+      projectId: before.id,
+      name: before.name,
+      leadId: null,
+      health: 'on_track',
+      reason: null,
+      stage: null,
+      stageDueOn: null,
+      dueOn: null,
+      date: null,
+      daysOver: null,
+      openItems: 0,
+      overdueItems: 0,
+      totalItems: 0,
+      doneItems: 0,
+      containerItems: 0,
+      finishedAt: null,
+    } as const;
+    const view = await open(asked, LOST, 'en', false, [], {
+      ...there(before),
+      projectOverview: () =>
+        Promise.resolve({ rows: [row], noProjectCount: 0, myOpenCount: 0, takenKeys: ['IS'] }),
+    });
+    write(view, 'Iğdır şubesi');
+    await create(view);
+    await create(view);
+    expect(asked).toHaveLength(2);
+    expect(view.queryByText(/had been made already/)).toBeNull();
+    view.unmount();
+  });
+
+  test('its answer lost and one of somebody else’s there by the name, it says so, and only the next press makes it', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const theirs = aProject({ createdBy: '0197a2c0-0000-7000-8000-000000000077' });
+    const view = await open(asked, LOST, 'en', false, [], there(theirs));
+    write(view, 'Iğdır şubesi');
+    await create(view);
+    await create(view);
+    expect(asked).toHaveLength(1);
+    expect(
+      within(dialogOf(view)).getByText(/There is a project called “Iğdır şubesi” now/),
+    ).toBeDefined();
+    await create(view);
+    expect(asked).toHaveLength(2);
+    view.unmount();
+  });
+
+  test('its answer lost and the look failed, nothing is sent', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const view = await open(asked, LOST, 'en', false, [], {
+      projects: () => Promise.reject(LOST),
+    });
+    write(view, 'Iğdır şubesi');
+    await create(view);
+    await create(view);
+    expect(asked).toHaveLength(1);
+    expect(nameOf(view).value).toBe('Iğdır şubesi');
+    view.unmount();
+  });
+
+  test('a key of its own that it took itself does not hold Create back', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const first = await open(asked, LOST);
+    write(first, 'Iğdır şubesi');
+    fireEvent.change(within(dialogOf(first)).getByLabelText('Key'), { target: { value: 'IGD' } });
+    await create(first);
+    await leaveIt(first);
+    const again = await open(asked, LOST, 'en', false, ['IGD'], there(aProject({ key: 'IGD' })));
+    await create(again);
+    expect(asked).toHaveLength(1);
+    expect(again.getByText('“Iğdır şubesi” had been made already')).toBeDefined();
+    again.unmount();
+  });
+
+  test('refused, it was not made: the next press asks without looking', async () => {
+    const asked: CreateProjectRequest[] = [];
+    const view = await open(asked, new ApiError(409, 'PROJECTS_LIMIT', 'Full.'), 'en', false, [], {
+      projects: () => Promise.reject(new Error('nobody looks')),
+    });
+    write(view, 'Iğdır şubesi');
+    await create(view);
+    await create(view);
+    expect(asked).toHaveLength(2);
+    view.unmount();
   });
 });
 

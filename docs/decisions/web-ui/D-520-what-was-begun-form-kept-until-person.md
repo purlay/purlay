@@ -22,7 +22,7 @@ a storage key of its own, and three of them lost words in rare cases.
 5. **A form no frame keeps fresh reads what it edits anew as it opens, and again as Save is pressed, before anything is sent.** A save
    of a project tells no other page. Where a field the person changed is another one since, that is said, nothing is sent, and the next
    Save sends theirs. A reading that fails is said as a refused save is. **A list that is saved whole is laid on the one saved now**
-   (`features/projects/edit-project-merge.ts`): what the person added, renamed, moved or removed is theirs, every other row is as it is
+   (`data/laid-list.ts`): what the person added, renamed, moved or removed is theirs, every other row is as it is
    saved, so a type somebody else added stays.
 6. **A write the browser's storage refuses** keeps the newest words on the page and takes the older record out, so an older text never
    comes back in their place.
@@ -38,11 +38,13 @@ a storage key of its own, and three of them lost words in rare cases.
    takes that id as the others do (#2830), so nothing has to be looked for before it is asked again.
 10. **A choice that gives somebody a right never comes back by itself**, for it could be sent unseen days later: a new project's lead
     and who sees a new view are chosen again. The notice names what is to be chosen again, where one had been.
+11. **A save the server took in part** leaves the words, and what it made is no news. A field's edit is several calls: tried again,
+    it sends what is left. An option somebody else removed stays gone, as its values went with it.
 
 The first forms on it are Edit project, a message's edit and an item template's (D-516). These forms of Projects followed: New
-project, New view, New idea, an idea's note and its edit, an idea turned into work, and the reason of Finish anyway. An edit of an idea
-opened from its toast offers the toast again when it is left with words, as nothing else leads back to it. A field's dialog, New item,
-Settings and Administration come next.
+project, New view, New idea, an idea's note and its edit, an idea turned into work, a field made or edited, and the reason of Finish
+anyway. An edit of an idea opened from its toast offers the toast again when it is left with words, as nothing else leads back to it.
+New item, Settings and Administration come next.
 
 **Rejected.** Asking before a form closes: a question at every Escape, and Back cannot be held. Browser storage for every form: words
 about other people's work would lie on a shared machine with nobody having chosen it. Keeping whole forms: a field the person never

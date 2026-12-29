@@ -10,7 +10,7 @@ import { installDom } from '../../../testing/dom';
 import { aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { expectFocusOn } from '../../../testing/focus';
-import { OVER_TOASTS } from '../../../ui/over-toasts';
+import { COVERED_AT_MOST_MS, OVER_TOASTS } from '../../../ui/over-toasts';
 import { ToastProvider, Toaster } from '../../../ui/toast';
 import { TooltipProvider } from '../../../ui/tooltip';
 import { SessionGate } from '../../session/session';
@@ -349,6 +349,26 @@ describe('the Projects toast', () => {
       expect(shownNow(container, 'MovedUndo')).toBe(true);
       await tick(1_500);
       expect(shownNow(container, 'MovedUndo')).toBe(false);
+    });
+
+    test('under a row’s menu a toast waits too, and for no longer than a menu is read (#2749)', async () => {
+      jest.useFakeTimers();
+      const { container, toast } = mount();
+      act(() => {
+        toast().show({ message: 'Moved', actionLabel: 'Undo', onAction: () => undefined });
+      });
+      const menu = document.createElement('div');
+      menu.className = 'covers-toasts';
+      document.body.append(menu);
+      await tick(1);
+      await tick(COVERED_AT_MOST_MS - 1_000);
+      expect(shownNow(container, 'MovedUndo')).toBe(true);
+      // Left open, it keeps no toast for ever: the clocks start again, and run their full time.
+      await tick(1_000);
+      expect(shownNow(container, 'MovedUndo')).toBe(true);
+      await tick(15_000);
+      expect(shownNow(container, 'MovedUndo')).toBe(false);
+      menu.remove();
     });
 
     test('a toast with an action given a time of its own keeps it', async () => {

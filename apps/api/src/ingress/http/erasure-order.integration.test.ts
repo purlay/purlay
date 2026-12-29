@@ -1561,7 +1561,8 @@ describe('integration: what names or reaches somebody, beside the end of their p
         async ({ ending, end, answers, hold, actFirst }) => {
           const named = await aNamedPerson();
           const [method, path, body] = await act(named);
-          const before = await workNaming(named.person);
+          // Asked only where projects runs: a build without it has none of its tables.
+          const before = needs === 'projects' ? await workNaming(named.person) : [];
           const write: Act = () => answered(send(method, path, body, named.owner.other.cookie));
           const both = await inOrder(
             async (holding) => await hold(holding, named),

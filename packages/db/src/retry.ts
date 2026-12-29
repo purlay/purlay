@@ -19,6 +19,10 @@ export const isDeadlock = (error: unknown): boolean =>
 export const isLockTimeout = (error: unknown): boolean =>
   error instanceof pg.DatabaseError && error.code === '55P03';
 
+/** `query_canceled`: a statement ran, or waited, past its `statement_timeout`, or somebody ended it (`pg_cancel_backend`). */
+export const isStatementCanceled = (error: unknown): boolean =>
+  error instanceof pg.DatabaseError && error.code === '57014';
+
 export interface RetryPolicy {
   /** Attempts in all, the first included. */
   readonly attempts: number;

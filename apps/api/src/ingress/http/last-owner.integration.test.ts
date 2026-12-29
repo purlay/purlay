@@ -454,11 +454,11 @@ describe('integration: an account is made an owner of another workspace while it
     const locking = new WeakSet<object>();
     const database = pool.withPlugin({
       transformQuery: ({ node, queryId }) => {
+        // Their first workspace's row: locked once each time the locks are taken, however many there are by then.
         if (
           node.kind === 'SelectQueryNode' &&
-          node.endModifiers?.some(
-            ({ modifier, of }) => modifier === 'ForUpdate' && of !== undefined,
-          )
+          node.endModifiers?.some(({ modifier }) => modifier === 'ForUpdate') &&
+          JSON.stringify(node.where).includes(world.workspaceId)
         )
           locking.add(queryId);
         return node;

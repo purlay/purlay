@@ -190,16 +190,83 @@ describe('integration: a workspace is held while something is done in it', () =>
     expect(await others()).toEqual({ end: true, work: true });
   });
 
+  /** Holds the workspace's row as the foreign keys of a message do, past the gate; answers how to let it go. */
+  const aMessageWritten = async (): Promise<() => Promise<void>> => {
+    const held = Promise.withResolvers<undefined>();
+    const sent = Promise.withResolvers<undefined>();
+    const done = cloned.db.transaction().execute(async (writing) => {
+      await writing
+        .selectFrom('workspaces')
+        .select('id')
+        .where('id', '=', member.workspaceId)
+        .forKeyShare()
+        .execute();
+      held.resolve(undefined);
+      await sent.promise;
+    });
+    await held.promise;
+    return async () => {
+      sent.resolve(undefined);
+      await done;
+    };
+  };
+
+  /** Far more than fit into the limit below, so that only a wait with no end of its own outlasts them. */
+  const MESSAGES_MAX = 2_000;
+
+  test('and when messages hold the row one after another, none of them for as long as the limit', async () => {
+    let send = await aMessageWritten();
+    const wait: { answered: boolean } = { answered: false };
+    const refused = cloned.db
+      .transaction()
+      .execute(async (ending) => {
+        // By itself it would begin anew with each message. Many times what one of them takes, on a busy machine too.
+        await sql`set local lock_timeout = '500ms'`.execute(ending);
+        await holdWorkspacesAlone(ending, [member.workspaceId]);
+      })
+      .catch((error: unknown) => error)
+      .finally(() => {
+        wait.answered = true;
+      });
+    for (let sent = 0; sent < MESSAGES_MAX && !wait.answered; sent += 1) {
+      const next = await aMessageWritten();
+      await send();
+      send = next;
+    }
+    await send();
+    expect(await refused).toMatchObject({ status: 503, body: { code: 'DATABASE_UNAVAILABLE' } });
+    expect(await others()).toEqual({ end: true, work: true });
+  });
+
+  test('a wait that somebody ends before its time is not called busy', async () => {
+    const ended = await cloned.db.transaction().execute(async (working) => {
+      await holdWorkspace(working, member.workspaceId);
+      const waiting = cloned.db
+        .transaction()
+        .execute(async (ending) => {
+          await holdWorkspacesAlone(ending, [member.workspaceId]);
+        })
+        .catch((error: unknown) => error);
+      await somebodyWaits(cloned.db);
+      await sql`select pg_cancel_backend(pid) from pg_stat_activity
+        where datname = current_database() and cardinality(pg_blocking_pids(pid)) > 0`.execute(
+        cloned.db,
+      );
+      return await waiting;
+    });
+    expect(ended).toMatchObject({ code: '57014' });
+  });
+
   test('the limit is one for all the workspaces, and is gone once they are held', async () => {
     const second = await aWorkspaceRow(cloned.db);
     const limits = await cloned.db.transaction().execute(async (transaction) => {
       const limit = async (): Promise<string | undefined> =>
         (
-          await sql<{ now: string }>`select current_setting('lock_timeout') as now`.execute(
+          await sql<{ now: string }>`select current_setting('statement_timeout') as now`.execute(
             transaction,
           )
         ).rows[0]?.now;
-      await sql`set local lock_timeout = '7s'`.execute(transaction);
+      await sql`set local statement_timeout = '7s'`.execute(transaction);
       await holdWorkspacesAlone(transaction, [second, member.workspaceId]);
       return {
         after: await limit(),

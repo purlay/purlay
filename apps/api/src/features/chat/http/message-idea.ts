@@ -12,6 +12,7 @@
  */
 import { Elysia, type AnyElysia } from 'elysia';
 import { IdeaFromMessageRequest } from '@purlay/types';
+import { holdWorkspace } from '../../../modules/auth/person-locks';
 import { atomicallyAs } from '../../../modules/auth/sessions';
 import { AppError } from '../../../platform/errors';
 import type { MessageIdea } from '../../../platform/ports/message-ideas';
@@ -37,6 +38,10 @@ const postMessageIdea = async (
 ): Promise<MessageIdea> => {
   const { userId, sessionId } = await requireSession(auth, request);
   return await atomicallyAs(database, clock, sessionId, async (transaction) => {
+    // The message says which workspace this is about, whose gate comes before anything is written in it. What was read of the
+    // message and the member before the gate is as old as the wait there: both are asked about again.
+    const found = await requireMessageById(transaction, userId, messageId);
+    await holdWorkspace(transaction, found.context.workspaceId);
     const { context: channel } = await requireMessageById(transaction, userId, messageId);
     const context = await requireWorkspaceMembership(transaction, userId, channel.workspaceId);
     const ideas = ports.of(context)['projects.ideas'];

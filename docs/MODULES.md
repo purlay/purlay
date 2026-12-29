@@ -602,7 +602,10 @@ In detail:
   the module and the worker, counted in `purlay_worker_failures_total{module,worker}` (one series for each worker the build
   carries, made at zero, so the label set is closed by the manifests), and the next iteration comes an interval after the
   last one ended; one flight a worker, and the process goes on. On a crash or a shutdown the workers stop, and the pool is
-  closed after the iterations in flight, which their deadlines bound. Idle, a worker costs a timer and the two statements it
+  closed after the iterations in flight, which their deadlines bound. **In a loop written per workspace a throw is that
+  workspace's alone** (`perWorkspaceWorker`, #2788): it is logged with the workspace (`FAILED_VISIT_LINES_MAX` lines a pass, then
+  one with the number), counted in the same series, and the walk goes on; only the iteration's deadline and the workers' stop
+  end it early. Idle, a worker costs a timer and the two statements it
   always did; the scheduler adds an abort controller, one timer cleared at the iteration's end and a slot taken and given back
   per iteration (D-281 has the numbers);
 - *Built* (D-285, §10 step 14k): each search source of `find` runs as its own module, so in its share, under the abort signal of a
@@ -1062,7 +1065,7 @@ telling the inbox and appearing in the find; every item is a defect or a gap of 
 
 - A member of `FindTarget` (`packages/types/src/find.ts`) for a search source whose hits lead somewhere a client does not know: the union is
   the wire's, not derivable from the manifests, and a client that does not know a member ignores it.
-- Closed (D-286 §13, D-283 §11): a consumer's handler and a per-workspace worker's visit are given `notify` and `publishFact`, bound to the module and the workspace the framework handed out, in their transaction (`platform/ports/module-seams.ts`, `module-seams.integration.test.ts`; mutations `seam-publishes-as-the-fact-owner`, `workspace-turn-accepts-any-scope`, `outbox-chain-of-facts-has-no-end`, `delivery-notice-never-announced`).
+- Closed (D-286 §13, D-283 §11): a consumer's handler and a per-workspace worker's visit are given `notify`, `notifyMany` and `publishFact`, bound to the module and the workspace the framework handed out, in their transaction (`platform/ports/module-seams.ts`, `module-seams.integration.test.ts`; mutations `seam-publishes-as-the-fact-owner`, `workspace-turn-accepts-any-scope`, `outbox-chain-of-facts-has-no-end`, `delivery-notice-never-announced`).
 - Closed (D-286 §11): a feature's code imports `composition.ts` no more (the lint refuses it, `verify:enforcement` proves it, mutation
   `module-code-may-import-the-composition`), and the sink a module is handed is bound to that module, so a notice of another module's
   kind (`zz` writing `work_item_assigned`) is refused and written as no one else's (`sink.test.ts`, `sink.integration.test.ts`, mutation

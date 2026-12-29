@@ -6,6 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 import { render } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import {
   InWorkDialog,
@@ -203,5 +204,58 @@ describe('a Projects button', () => {
       expect(classes, outcome).not.toContain('disabled:bg-disabled-bg');
       expect(classes, outcome).not.toContain('disabled:text-disabled-ink');
     }
+  });
+});
+
+describe('a Projects button that waits on a request', () => {
+  test('keeps the focus, refuses the press and sends no form, and looks as a disabled one does', async () => {
+    let pressed = 0;
+    let sent = 0;
+    const { getByRole, rerender } = render(<WaitingForm waiting={false} />);
+    function WaitingForm({ waiting }: { readonly waiting: boolean }): React.JSX.Element {
+      return (
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            sent += 1;
+          }}
+        >
+          <input aria-label="Name" />
+          <WorkButton
+            type="submit"
+            waiting={waiting}
+            onClick={() => {
+              pressed += 1;
+            }}
+          >
+            Send
+          </WorkButton>
+        </form>
+      );
+    }
+    const button = getByRole('button', { name: 'Send' });
+    button.focus();
+    rerender(<WaitingForm waiting />);
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    expect((button as HTMLButtonElement).disabled).toBe(false);
+    await person().click(button);
+    await person().keyboard('{Enter}');
+    expect([pressed, sent]).toEqual([0, 0]);
+    expectFocusOn(button);
+    for (const tier of TIERS) {
+      expect(workButtonClasses(tier), tier).toContain('data-waiting:bg-disabled-bg');
+    }
+    rerender(<WaitingForm waiting={false} />);
+    await person().click(button);
+    expect([pressed, sent]).toEqual([1, 1]);
+  });
+
+  test('it outranks `disabled`, which would drop the focus', () => {
+    const { getByRole } = render(
+      <WorkButton waiting disabled>
+        Save
+      </WorkButton>,
+    );
+    expect((getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(false);
   });
 });

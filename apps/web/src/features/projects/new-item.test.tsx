@@ -222,6 +222,38 @@ describe('New item', () => {
     await leave(world);
   });
 
+  test('Create and add another keeps the focus while it waits and after a refusal', async () => {
+    let refuse: () => void = () => undefined;
+    const world = await open({
+      over: {
+        createWorkItem: () =>
+          new Promise((_, reject) => {
+            refuse = () => {
+              reject(new ApiError(500, 'INTERNAL', 'no'));
+            };
+          }),
+      },
+    });
+    await toOverview(world);
+    await person().keyboard('c');
+    const dialog = await world.view.findByRole('dialog', { name: 'New item' });
+    await person().type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Birinci');
+    const another = within(dialog).getByRole('button', { name: /^Create and add another/ });
+    await person().click(another);
+    await settle();
+    expect(another.getAttribute('aria-disabled')).toBe('true');
+    expectFocusOn(another);
+    refuse();
+    await settle();
+    expect(another.getAttribute('aria-disabled')).toBeNull();
+    expectFocusOn(another);
+    // Emptied, so no draft is left for the next opening.
+    await person().clear(within(dialog).getByRole('textbox', { name: 'Title' }));
+    await person().keyboard('{Escape}');
+    await settle();
+    await leave(world);
+  });
+
   test('in a chosen project its first type of work goes into the current stage; ⌘/Ctrl Enter makes it and keeps the dialog open', async () => {
     const world = await open();
     await toOverview(world);

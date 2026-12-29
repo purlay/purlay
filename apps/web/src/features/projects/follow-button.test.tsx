@@ -7,12 +7,14 @@ import { act, fireEvent } from '@testing-library/react';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
 import { aSignedInApi } from '../../testing/fixtures';
+import { expectFocusOn } from '../../testing/focus';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { SessionGate } from '../session/session';
 import { WorkspaceScopeProvider } from '../shell/workspace';
 import { FollowButton } from './follow-button';
 import { WorkToaster } from './parts/work-toast';
+import { clearToasts } from './testing/project-world';
 
 installDom();
 
@@ -75,5 +77,30 @@ describe('Follow', () => {
     // The Projects toasts live in one store for the whole run: this one is taken away.
     fireEvent.keyDown(toast.closest('[aria-live="polite"] > div') ?? toast, { key: 'Escape' });
     await settle();
+  });
+});
+
+describe('Follow on its way', () => {
+  test('keeps the focus, and a second press asks nothing', async () => {
+    let answer: () => void = () => undefined;
+    const { view, asked } = await draw(
+      (following) =>
+        new Promise((resolve) => {
+          answer = () => {
+            resolve({ following });
+          };
+        }),
+    );
+    const button = view.getByRole('button', { name: 'Follow' });
+    await person().click(button);
+    await settle();
+    expect(button.getAttribute('aria-disabled')).toBe('true');
+    await person().click(button);
+    expectFocusOn(button);
+    expect(asked).toEqual([true]);
+    answer();
+    await settle();
+    expectFocusOn(view.getByRole('button', { name: 'Following' }));
+    await clearToasts();
   });
 });

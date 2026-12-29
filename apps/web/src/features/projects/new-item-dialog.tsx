@@ -610,7 +610,8 @@ const NewItemDialog = ({
                     tier="secondary"
                     height="primary"
                     // Not while an item is on its way: a second press would make it twice (the cycle ignores it unsaid).
-                    disabled={!ready || cycle.phase === 'waiting' || cycle.phase === 'pending'}
+                    disabled={!ready}
+                    waiting={cycle.phase === 'waiting' || cycle.phase === 'pending'}
                     aria-keyshortcuts={mac ? 'Meta+Enter' : 'Control+Enter'}
                     onClick={() => {
                       submit(true);

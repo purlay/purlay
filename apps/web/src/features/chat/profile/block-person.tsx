@@ -100,7 +100,7 @@ export const BlockPersonControl = ({
       <div className="flex flex-col items-start gap-2">
         <p className="text-body text-ink-muted">{t('block.standing')}</p>
         <Button
-          disabled={busy}
+          waiting={busy}
           onClick={() => {
             unblock(person);
           }}
@@ -114,7 +114,7 @@ export const BlockPersonControl = ({
       <Button
         variant="ghost"
         glyph="unavailable"
-        disabled={busy}
+        waiting={busy}
         onClick={() => {
           setAsking(true);
         }}
@@ -150,9 +150,9 @@ export const BlockedMessageNote = ({
           <button
             type="button"
             className="text-label underline"
-            disabled={busy}
+            aria-disabled={busy || undefined}
             onClick={() => {
-              unblock(person);
+              if (!busy) unblock(person);
             }}
           >
             {t('block.undo')}

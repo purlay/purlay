@@ -51,10 +51,10 @@ const ScheduledDeletion = ({
       </span>
       <button
         type="button"
-        disabled={busy}
+        aria-disabled={busy || undefined}
         aria-busy={busy}
         onClick={() => {
-          void keep();
+          if (!busy) void keep();
         }}
         className="underline"
       >

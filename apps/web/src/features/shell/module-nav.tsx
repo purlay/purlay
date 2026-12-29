@@ -210,9 +210,11 @@ const RowsBody = ({
           type="button"
           data-rove="more"
           data-ring-on
-          disabled={rows.more.busy}
-          onClick={rows.more.load}
-          className="press-icon inline-flex h-small items-center self-start rounded-md px-3 text-control font-medium text-nav-ink hover:bg-nav-hover disabled:text-nav-ink-muted"
+          aria-disabled={rows.more.busy || undefined}
+          onClick={() => {
+            if (rows.more?.busy !== true) rows.more?.load();
+          }}
+          className="press-icon inline-flex h-small items-center self-start rounded-md px-3 text-control font-medium text-nav-ink hover:bg-nav-hover aria-disabled:cursor-not-allowed aria-disabled:text-nav-ink-muted"
         >
           {rows.more.label}
         </button>

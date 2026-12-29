@@ -316,7 +316,7 @@ const Group = <Row,>({
           phone="touch"
           className="mt-1 ml-1"
           aria-busy={query.isFetchingNextPage || undefined}
-          disabled={query.isFetchingNextPage}
+          waiting={query.isFetchingNextPage}
           onClick={() => {
             void query.fetchNextPage();
           }}

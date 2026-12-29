@@ -131,7 +131,7 @@ const BlockedDrill = ({
             height="small"
             press="grown"
             phone="touch"
-            disabled={page.isFetchingNextPage}
+            waiting={page.isFetchingNextPage}
             onClick={() => {
               void page.fetchNextPage();
             }}

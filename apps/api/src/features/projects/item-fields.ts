@@ -66,7 +66,7 @@ const asKind = (kind: string): FieldKind => kind as FieldKind;
  */
 export const peopleNamedIn = async (
   transaction: ProjectsTx,
-  context: WorkspaceContext,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
   ...changes: readonly (GivenFieldValues | undefined)[]
 ): Promise<readonly string[]> => {
   const all = changes.filter((given) => given !== undefined);
@@ -406,7 +406,7 @@ const CHOICES_PER_STATEMENT = 5_000;
 /** Puts the values on the items, after `takeValuesOff`: one statement for the single values and one for the options (`CHOICES_PER_STATEMENT`). */
 export const putValuesOn = async (
   transaction: ProjectsTx,
-  context: WorkspaceContext,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
   items: readonly (Valued & { readonly project_id: string | null })[],
 ): Promise<void> => {
   const kept = items.flatMap(({ id, project_id: projectId, writes }) =>

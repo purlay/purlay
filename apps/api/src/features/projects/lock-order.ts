@@ -42,7 +42,8 @@
  * pass (`everyItem`), so it and a purge take turns and never wait in a circle.
  *
  * A make of items (`make-items.ts`), one or several, holds what makes of them one after another would, a level at a time, each level
- * in one statement, and judges none before the last of them: the workspace's row (level 0); the people they name, by id (level 1);
+ * in one statement, and judges none before the last of them: the workspace's row (level 0); the people they name, by id, and with
+ * them whoever they are made for who is not at work (`item-maker.ts`, level 1);
  * their project for no key update, which it numbers them under, with its types and statuses for key share (level 2); the items there that they go under, for key share,
  * deepest first and by id (level 3; one that goes under another of the same make asks for nothing: that row is the make's own);
  * the items their descriptions refer to, for key share and never waited for, as above;
@@ -224,7 +225,7 @@ export type HeldProjects = ReadonlyMap<string, HeldProject>;
  */
 export const holdProjects = async (
   transaction: ProjectsTx,
-  context: WorkspaceContext,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
   ids: Iterable<string | null>,
   changing: string | null = null,
 ): Promise<HeldProjects> => {
@@ -314,7 +315,7 @@ export const lockProjectsLedBy = async (
  */
 export const lockWorkspace = async (
   transaction: ProjectsTx,
-  context: WorkspaceContext,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
 ): Promise<void> => {
   await transaction
     .selectFrom('workspaces')

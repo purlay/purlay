@@ -793,7 +793,7 @@ describe('integration: who uses a template, and how often', () => {
     });
   });
 
-  test('its statements do not grow with its items', async () => {
+  test('its statements, 41, do not grow with its items', async () => {
     await withRollback(async (db) => {
       const world = await aMakeWorld(db);
       const of = async (under: number): Promise<ItemTemplate> =>
@@ -830,6 +830,7 @@ describe('integration: who uses a template, and how often', () => {
         });
       }
       console.log(`a use of a template: ${JSON.stringify(costs)} statements`);
+      expect(costs[0]).toBeLessThanOrEqual(41);
       expect(costs[1]).toBe(costs[0]);
     });
   });

@@ -31,6 +31,10 @@ not the day the last one was finished; and the table is made in this release.
   nobody, and none at all would lose a month's invoice to one bad night. What fell while a person had it paused is not made.
 - **It is the project's work, not its setter's.** It goes on when they leave or are erased; the rows go on naming the anonymised
   account (D-256). It is in the workspace's export, with the days it was made on, and in no person's.
+- **Its items are made for its setter and done by nobody.** An item is its setter's (`created_by`; they follow it, and may delete it)
+  while they are a full member whose account is neither suspended nor erased, asked under the locks that hold them there; after
+  that it is nobody's, and made all the same. The trail, the project's log, a reference and `updated_by` name nobody, for nobody did
+  it at midnight. An item that holds others needs its gate when the repeat is set, not again each time (`item-maker.ts`).
 - **It goes** with its project, with the workspace's purge, or when somebody who may deletes it. The items it made stay.
 
 **Rejected.**

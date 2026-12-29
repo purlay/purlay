@@ -38,6 +38,7 @@ import { dayOf } from './dates';
 import { membersAmong } from './dashboard';
 import { invalid, itemNotFound } from './item-row';
 import { mentionExcerpt, mentionedPeopleIn } from './mention-excerpt';
+import type { ItemWriter } from './item-changes';
 import { liveItems } from './live-items';
 import type { ProjectsDb, ProjectsTx } from './schema';
 
@@ -140,17 +141,17 @@ export const requireReferable = async (
 /** Writes what the descriptions of new items refer to, each item held or made by the caller: one statement for all. */
 export const addReferences = async (
   transaction: ProjectsTx,
-  context: WorkspaceContext,
+  writer: ItemWriter,
   items: readonly { readonly id: string; readonly references: readonly string[] }[],
   at: Date,
 ): Promise<void> => {
   const rows = items.flatMap(({ id, references }) =>
     references.map((target) => ({
-      workspace_id: context.workspaceId,
+      workspace_id: writer.workspaceId,
       target_id: target,
       source_item_id: id,
       source_comment_id: null,
-      referenced_by: context.userId,
+      referenced_by: writer.userId,
       referenced_at: at,
     })),
   );

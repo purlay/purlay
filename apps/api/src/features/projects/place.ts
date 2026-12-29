@@ -61,7 +61,7 @@ export const projectFull = (): AppError =>
  */
 export const requireRoom = async (
   transaction: ProjectsTx,
-  context: WorkspaceContext,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
   adding = 1,
 ): Promise<void> => {
   const { held, limit } = await workspaceItems(transaction, context);
@@ -71,7 +71,7 @@ export const requireRoom = async (
 /** How many items in use the workspace holds, and how many it may. */
 export const workspaceItems = async (
   transaction: ProjectsTx,
-  context: WorkspaceContext,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
 ): Promise<{ readonly held: number; readonly limit: number | null }> => {
   const held = await transaction
     .selectFrom(liveItems())
@@ -111,7 +111,7 @@ export interface Shape extends Destination {
  */
 export const shapeOf = async (
   transaction: ProjectsTx,
-  context: WorkspaceContext,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
   projectId: string,
   numbering = false,
 ): Promise<Shape | undefined> => {

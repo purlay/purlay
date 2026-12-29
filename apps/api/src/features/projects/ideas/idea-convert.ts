@@ -34,6 +34,7 @@ import type { Clock } from '../../../platform/clock';
 import type { PermissionTable } from '../../../platform/module-kit/permissions';
 import type { NotificationSink, WrittenNotice } from '../../../platform/ports/notification-sink';
 import type { WorkspaceContext } from '../../../platform/tenancy';
+import { personMaking } from '../item-maker';
 import { ITEM_COLUMNS, invalid, toWorkItem } from '../item-row';
 import { languageOf } from '../language';
 import { liveItems } from '../live-items';
@@ -352,10 +353,8 @@ export const convertIdea = async (
   const made = await createWorkItems(
     transaction,
     clock,
-    context,
-    permissions,
+    personMaking(context, permissions, inbox),
     await itemsToMake(transaction, clock, context, held, input),
-    inbox,
   );
   const now = await nextLineAt(transaction, held.id, clock.now());
   await transaction

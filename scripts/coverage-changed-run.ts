@@ -2,11 +2,11 @@
 import { type Measured, shortfallOf } from './coverage-floor';
 import { type Floor, ownerOf } from './test-area';
 
-/** Of the changed files, those the floor is held to: TypeScript of an area, and neither a test nor what tests share. */
+/** Of the changed files, those the floor is held to: TypeScript of an area or a lint rule (`.mjs`), and neither a test nor what tests share. */
 export const sourcesOf = (changed: readonly string[]): string[] =>
   changed.filter(
     (path) =>
-      /\.tsx?$/.test(path) &&
+      /\.(tsx?|mjs)$/.test(path) &&
       !/\.(test|d)\.tsx?$/.test(path) &&
       !/^apps\/[^/]+\/src\/testing\//.test(path) &&
       ownerOf(path) !== undefined,

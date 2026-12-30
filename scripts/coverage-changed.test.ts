@@ -15,11 +15,18 @@ describe('what is judged', () => {
         'apps/web/src/env.d.ts',
         'apps/api/src/testing/world.ts',
         'packages/db/src/client.ts',
+        'scripts/rule.mjs',
+        'scripts/rule.d.mts',
         'scripts/run.sh',
         'eslint.config.ts',
         '',
       ]),
-    ).toEqual(['apps/api/src/app.ts', 'apps/web/src/page.tsx', 'packages/db/src/client.ts']);
+    ).toEqual([
+      'apps/api/src/app.ts',
+      'apps/web/src/page.tsx',
+      'packages/db/src/client.ts',
+      'scripts/rule.mjs',
+    ]);
   });
 
   test('a file is over the floor, under it, or loaded by no test that ran', () => {

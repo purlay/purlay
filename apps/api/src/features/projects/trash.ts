@@ -40,10 +40,11 @@ import {
 import { everyItem, liveItems, notInTrash } from './live-items';
 import { holdProjects, lockItems, lockWorkspace, type LockedItem } from './lock-order';
 import { moveBranchBelow } from './place';
+import { PROJECTS_DELETE_ANY, steersProject } from './steering';
 import type { ProjectsTx } from './schema';
 
-/** The permission to delete an item somebody else made, as the manifest declares it (`module.ts`). */
-export const PROJECTS_DELETE_ANY = 'projects.delete-any';
+// Read from here too, beside the rules of what may be deleted.
+export { PROJECTS_DELETE_ANY };
 
 /** Whether the caller may delete an item: the one who made it, or whoever holds the permission to delete any. */
 export const mayDelete = (
@@ -260,11 +261,7 @@ export const deletedItemOf = async (
 };
 
 /** Whether the caller leads the item's project, or may delete anybody's: who deletes for good, and who puts anything back. */
-export const mayPurge = (
-  permissions: PermissionTable,
-  context: Pick<WorkspaceContext, 'role' | 'userId'>,
-  leadId: string | null,
-): boolean => permissions.holds(context.role, PROJECTS_DELETE_ANY) || leadId === context.userId;
+export const mayPurge = steersProject;
 
 /** Whether the caller may put it back: the one who deleted it, or whoever may delete it for good. */
 export const mayRestore = (

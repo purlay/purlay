@@ -60,7 +60,7 @@ import { holdProjectInUse, projectNotFound } from './settings-hold';
 import { projectArchived } from './write-rule';
 import { requireWorkspaceLinksRoom } from './links';
 import { rowsFromTemplate, wordsIn } from './template-copy';
-import { PROJECTS_DELETE_ANY } from './trash';
+import { steersProject } from './steering';
 import { isAssignable } from './assignable';
 import { languageOf } from './language';
 import { requireRoom as requireItemsRoom } from './place';
@@ -690,9 +690,7 @@ const mayGovern = (
   context: WorkspaceContext,
   project: ProjectRow,
 ): boolean =>
-  project.created_by === context.userId ||
-  project.lead_id === context.userId ||
-  permissions.holds(context.role, PROJECTS_DELETE_ANY);
+  project.created_by === context.userId || steersProject(permissions, context, project.lead_id);
 
 export const deleteProject = async (
   transaction: ProjectsTx,

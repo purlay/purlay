@@ -53,7 +53,7 @@ import type { WorkspaceContext } from '../../platform/tenancy';
 import { invalid } from './item-row';
 import type { ProjectsDb, ProjectsSchema, ProjectsTx } from './schema';
 import { holdProjectInUse, projectNotFound, type ProjectHeld } from './settings-hold';
-import { PROJECTS_DELETE_ANY } from './trash';
+import { steersProject } from './steering';
 
 const viewNotFound = (): AppError =>
   new AppError({ code: 'SAVED_VIEW_NOT_FOUND', message: 'Saved view not found.' });
@@ -192,21 +192,14 @@ export const projectViews = async (
   };
 };
 
-/** Whether the caller steers the project's shared views: its lead, or whoever holds `projects.delete-any`. */
-const steers = (
-  permissions: PermissionTable,
-  context: WorkspaceContext,
-  project: ProjectHeld,
-): boolean =>
-  project.lead_id === context.userId || permissions.holds(context.role, PROJECTS_DELETE_ANY);
-
 /** Whether the caller may change a shared view: whoever shared it, or one who steers the project's views. */
 const changesShared = (
   permissions: PermissionTable,
   context: WorkspaceContext,
   project: ProjectHeld,
   view: ViewRow,
-): boolean => view.created_by === context.userId || steers(permissions, context, project);
+): boolean =>
+  view.created_by === context.userId || steersProject(permissions, context, project.lead_id);
 
 /** A view the caller can see in the project, locked for its change; another person's personal view is not there. */
 const visibleView = async (
@@ -628,7 +621,7 @@ export const reorderSavedViews = async (
   input: ReorderSavedViewsRequest,
 ): Promise<ProjectViews> => {
   const project = await holdProjectInUse(transaction, context, projectId);
-  if (input.visibility === 'shared' && !steers(permissions, context, project))
+  if (input.visibility === 'shared' && !steersProject(permissions, context, project.lead_id))
     throw forbidden(
       'Only the project’s lead, or an owner or an admin, can change the order of its shared views.',
     );
@@ -688,7 +681,7 @@ export const putViewDefault = async (
   input: PutViewDefaultRequest,
 ): Promise<ProjectViews> => {
   const project = await holdProjectInUse(transaction, context, projectId);
-  if (input.scope === 'project' && !steers(permissions, context, project))
+  if (input.scope === 'project' && !steersProject(permissions, context, project.lead_id))
     throw forbidden('Only the project’s lead, or an owner or an admin, can set its default view.');
   const columns = await defaultColumns(transaction, context, projectId, input);
   if (input.scope === 'project') {

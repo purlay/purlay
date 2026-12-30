@@ -37,7 +37,7 @@ import type { WorkspaceContext } from '../../platform/tenancy';
 import { invalid } from './item-row';
 import type { ProjectsTx } from './schema';
 import { holdProjectInUse, type ProjectHeld } from './settings-hold';
-import { PROJECTS_DELETE_ANY } from './trash';
+import { steersProject } from './steering';
 
 const labelNotFound = (): AppError =>
   new AppError({ code: 'LABEL_NOT_FOUND', message: 'Label not found.' });
@@ -77,8 +77,7 @@ const requireSteering = (
   context: WorkspaceContext,
   project: ProjectHeld,
 ): void => {
-  if (project.lead_id !== context.userId && !permissions.holds(context.role, PROJECTS_DELETE_ANY))
-    throw forbidden();
+  if (!steersProject(permissions, context, project.lead_id)) throw forbidden();
 };
 
 /** A label of the project, locked for its change; one of another project, or none, is not there. */

@@ -45,8 +45,7 @@ import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { invalid } from './item-row';
 import type { ProjectsTx } from './schema';
-import { holdProjectInUse } from './settings-hold';
-import { PROJECTS_DELETE_ANY } from './trash';
+import { holdProjectToSteer } from './steering';
 
 const fieldNotFound = (): AppError =>
   new AppError({ code: 'FIELD_NOT_FOUND', message: 'Field not found.' });
@@ -129,18 +128,6 @@ export const numberColumns = (
         currency: format.style === 'currency' ? format.currency : null,
         decimals: format.decimals,
       };
-
-/** The project held, and the caller its lead or one who holds `projects.delete-any`: every write of a field asks both. */
-const holdProjectToSteer = async (
-  transaction: ProjectsTx,
-  context: WorkspaceContext,
-  permissions: PermissionTable,
-  projectId: string,
-): Promise<void> => {
-  const project = await holdProjectInUse(transaction, context, projectId);
-  if (project.lead_id !== context.userId && !permissions.holds(context.role, PROJECTS_DELETE_ANY))
-    throw forbidden();
-};
 
 /** A field of the project, locked for its change; one of another project, or none, is not there. */
 const fieldOf = async (
@@ -429,7 +416,7 @@ export const createField = async (
   projectId: string,
   input: CreateProjectFieldRequest,
 ): Promise<Made<ProjectField>> => {
-  await holdProjectToSteer(transaction, context, permissions, projectId);
+  await holdProjectToSteer(transaction, context, permissions, projectId, forbidden);
   const before = await fieldMadeBefore(transaction, context, projectId, input.id);
   if (before !== null) return before;
   const { name, key } = nameOf(input.name);
@@ -510,7 +497,7 @@ export const updateField = async (
   fieldId: string,
   input: UpdateProjectFieldRequest,
 ): Promise<ProjectField> => {
-  await holdProjectToSteer(transaction, context, permissions, projectId);
+  await holdProjectToSteer(transaction, context, permissions, projectId, forbidden);
   const field = await fieldOf(transaction, projectId, fieldId);
   if (input.number !== undefined && kindOf(field) !== 'number')
     throw invalid('number', 'Only a number field has a format.');
@@ -559,7 +546,7 @@ export const deleteField = async (
   projectId: string,
   fieldId: string,
 ): Promise<void> => {
-  await holdProjectToSteer(transaction, context, permissions, projectId);
+  await holdProjectToSteer(transaction, context, permissions, projectId, forbidden);
   const field = await fieldOf(transaction, projectId, fieldId);
   await transaction.deleteFrom('project_fields').where('id', '=', field.id).execute();
   await record(
@@ -612,7 +599,7 @@ export const reorderFields = async (
   projectId: string,
   input: ReorderProjectFieldsRequest,
 ): Promise<ProjectFields> => {
-  await holdProjectToSteer(transaction, context, permissions, projectId);
+  await holdProjectToSteer(transaction, context, permissions, projectId, forbidden);
   const held = await transaction
     .selectFrom('project_fields')
     .select('id')
@@ -660,7 +647,7 @@ export const createOption = async (
   fieldId: string,
   input: CreateFieldOptionRequest,
 ): Promise<Made<ProjectFieldOption>> => {
-  await holdProjectToSteer(transaction, context, permissions, projectId);
+  await holdProjectToSteer(transaction, context, permissions, projectId, forbidden);
   const field = await optionFieldOf(transaction, projectId, fieldId);
   const before = await optionMadeBefore(transaction, context, field.id, input.id);
   if (before !== null) return before;
@@ -712,7 +699,7 @@ export const updateOption = async (
   optionId: string,
   input: UpdateFieldOptionRequest,
 ): Promise<ProjectFieldOption> => {
-  await holdProjectToSteer(transaction, context, permissions, projectId);
+  await holdProjectToSteer(transaction, context, permissions, projectId, forbidden);
   const field = await optionFieldOf(transaction, projectId, fieldId);
   const option = await optionOf(transaction, field.id, optionId);
   const renamed = input.name === undefined ? null : nameOf(input.name);
@@ -753,7 +740,7 @@ export const deleteOption = async (
   fieldId: string,
   optionId: string,
 ): Promise<void> => {
-  await holdProjectToSteer(transaction, context, permissions, projectId);
+  await holdProjectToSteer(transaction, context, permissions, projectId, forbidden);
   const field = await optionFieldOf(transaction, projectId, fieldId);
   const option = await optionOf(transaction, field.id, optionId);
   await transaction.deleteFrom('project_field_options').where('id', '=', option.id).execute();
@@ -779,7 +766,7 @@ export const reorderOptions = async (
   fieldId: string,
   input: ReorderFieldOptionsRequest,
 ): Promise<ProjectField> => {
-  await holdProjectToSteer(transaction, context, permissions, projectId);
+  await holdProjectToSteer(transaction, context, permissions, projectId, forbidden);
   const field = await optionFieldOf(transaction, projectId, fieldId);
   const held = await transaction
     .selectFrom('project_field_options')

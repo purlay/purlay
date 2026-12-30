@@ -231,7 +231,7 @@ const againstMain = async (
   name: string,
   take: (side: Side) => Promise<number>,
 ): Promise<Pick<Result, 'verdict' | 'refused'>> => {
-  const trials = await inTurn([name], async (side) => ({ [name]: await take(side) }), LINE);
+  const trials = await inTurn([[name]], async (side) => ({ [name]: await take(side) }), LINE);
   const { regressed, lines } = judgeTrials(trials, LINE);
   return { verdict: lines.join('\n'), refused: regressed };
 };

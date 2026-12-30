@@ -35,7 +35,7 @@ const settled = async (
   line?: number,
 ): Promise<{ readonly rounds: number; readonly regressed: boolean }> => {
   const { asked, measure } = measuring(values('a', main), values('a', change));
-  const trials = await inTurn(['a'], measure, line);
+  const trials = await inTurn([['a']], measure, line);
   return { rounds: asked.length / 2, regressed: judgeTrials(trials, line).regressed };
 };
 
@@ -45,7 +45,7 @@ describe('measuring in turn', () => {
       values('a', [100, 101, 102, 103]),
       values('a', [140, 141, 142, 143]),
     );
-    const trials = await inTurn(['a'], measure);
+    const trials = await inTurn([['a']], measure);
     expect(asked.map(([side]) => side)).toEqual(
       Array.from({ length: 4 }, () => ['main', 'change']).flat(),
     );
@@ -96,7 +96,7 @@ describe('measuring in turn', () => {
       [{ a: 100, b: 100 }, { b: 100 }, { b: 100 }],
       [{ a: 100, b: 110 }, { b: 100 }, { b: 100 }],
     );
-    const trials = await inTurn(['a', 'b'], measure);
+    const trials = await inTurn([['a', 'b']], measure);
     expect(asked.map(([, names]) => names)).toEqual([
       ['a', 'b'],
       ['a', 'b'],
@@ -110,9 +110,71 @@ describe('measuring in turn', () => {
 
   test('stops at once for a number a side did not measure: its verdict is given', async () => {
     const { asked, measure } = measuring([{}], values('a', [100]));
-    const trials = await inTurn(['a'], measure);
+    const trials = await inTurn([['a']], measure);
     expect(asked).toHaveLength(2);
     expect(judgeTrials(trials).regressed).toBe(true);
+  });
+});
+
+describe('when the time is up first (#2987)', () => {
+  /** Rounds of 100 against these, ended by the time before the next, with what the change took before them. */
+  const cut = (change: readonly number[], first?: number): ReturnType<typeof judgeTrials> =>
+    judgeTrials(
+      trialsOf(
+        change.map(() => 100),
+        change,
+      ),
+      Infinity,
+      first === undefined ? {} : { a: first },
+    );
+
+  test('every group had its round before any had a second, and a half round is on neither side', async () => {
+    const asked: string[] = [];
+    const trials = await inTurn([['a'], ['b', 'c']], (side, names) => {
+      asked.push(`${side} ${names.join(' ')}`);
+      const value = side === 'main' ? 100 : 120;
+      return Promise.resolve(asked.length > 5 ? undefined : { a: value, b: value, c: value });
+    });
+    expect(asked).toEqual(['main a', 'change a', 'main b c', 'change b c', 'main a', 'change a']);
+    const once = { main: [100], change: [120] };
+    expect(Object.fromEntries(trials)).toEqual({ a: once, b: once, c: once });
+  });
+
+  test('two rounds are judged by the same two factors, and say that they are two', () => {
+    expect(cut([110, 112])).toEqual({
+      regressed: false,
+      lines: [
+        'a: 111.0 ms (110.0, 112.0), main 100.0 ms (100.0, 100.0) (rounds: 2 of 4, the time was up)',
+      ],
+    });
+    const slower = cut([150, 151]);
+    expect(slower.regressed).toBe(true);
+    expect(slower.lines[0]).toContain('REGRESSED: 1.50 times main (rounds: 2 of 4');
+  });
+
+  test('one round clears only a change that was near main in it and before it', () => {
+    expect(cut([112], 114).regressed).toBe(false);
+    expect(cut([112], 118).regressed).toBe(true);
+    expect(cut([118], 112).regressed).toBe(true);
+    // Nothing before it to go by, as where only the server changed.
+    expect(cut([112]).regressed).toBe(true);
+    expect(cut([118], 112).lines[0]).toBe(
+      'a: NOT JUDGED: 118.0 ms and 112.0 before it, main 100.0 ms, and the time was up after one round',
+    );
+  });
+
+  test('a number without a round is refused, never passed for want of a measurement', () => {
+    expect(cut([], 100)).toEqual({
+      regressed: true,
+      lines: ['a: NOT JUDGED: the time was up before a round of it'],
+    });
+  });
+
+  test('a first round as quick as main’s had its verdict already', () => {
+    expect(cut([104])).toEqual({
+      regressed: false,
+      lines: ['a: 104.0 ms (104.0), main 100.0 ms (100.0)'],
+    });
   });
 });
 

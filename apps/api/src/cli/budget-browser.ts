@@ -4,7 +4,7 @@
  * to `test-results/performance/<measure>-<project>.json`), and the projects' 5 000-item project
  * (`apps/web/e2e/projects-performance.e2e.ts`, D-369).
  *
- *   bun run budget:browser -- --project <name> [--shard <1|2|3>] [--from <folder>] [--keep <file>] [--needs-main | --main-source <checkout> | --promote] [--server-only]
+ *   bun run budget:browser -- --project <name> [--shard <1|2|3>] [--from <folder>] [--keep <file>] [--needs-main | --main-source <checkout> [--until <seconds since 1970>] | --promote] [--server-only]
  *
  * **It blocks on a regression, never on the line**, by the same rule as `budget:latency`: on a hosted
  * runner the channel switch measured 120–170 ms where a laptop measures 33 ms, and moves by tens of
@@ -39,6 +39,8 @@ import { benchOf, takeTrials, type Bench } from './budget-browser-trials';
 import { optionOf } from './budget-latency';
 import { jumped, REGRESSION_FACTOR } from './budget-latency-verdict';
 import { handOver } from './pipeline-answer';
+import { timeIsUpAt } from './budget-browser-time';
+import { systemClock } from '../platform/clock';
 import { stopSignal } from './stop-signal';
 
 /**
@@ -506,7 +508,7 @@ const TRIALS_FILE = '.budget/browser-trials.json';
 /** The verdict of the trials: each of these numbers, by the test that writes it, against main's in turn on this runner. */
 const againstMain = async (
   titles: ReadonlyMap<string, string>,
-  { project, shard, folder, mainSource, unused, trialsFile }: LastLook,
+  { project, shard, folder, mainSource, ...known }: LastLook,
   bench: Bench,
 ): Promise<Said> => {
   const folders = { main: join(mainSource, FROM), change: folder };
@@ -518,8 +520,7 @@ const againstMain = async (
       folders,
       files: ownedBy(shard).map(({ file }) => file),
       read: (side) => measured(folders[side], project, shard, side === 'main'),
-      unused,
-      trialsFile,
+      ...known,
     },
     bench,
   );
@@ -533,12 +534,15 @@ interface LastLook {
   /** Whether this leg has run no browser before. */
   readonly unused: boolean;
   readonly trialsFile: string;
+  readonly first?: Measured;
+  readonly kept?: readonly Measured[] | null;
+  readonly timeIsUp: AbortSignal | undefined;
 }
 
 /** What a change to the server alone is held to: asks for main, judges against it, or says there is nothing to measure. */
 const judgeServerOnly = async (
   args: readonly string[],
-  look: Omit<LastLook, 'mainSource' | 'unused'>,
+  look: Omit<LastLook, 'mainSource' | 'unused' | 'timeIsUp'>,
   bench: Bench,
 ): Promise<Said> => {
   const titles = new Map(
@@ -554,7 +558,8 @@ const judgeServerOnly = async (
   const mainSource = optionOf(args, '--main-source');
   if (mainSource === undefined)
     return { lines: ['--server-only takes --needs-main or --main-source <checkout>'], code: 1 };
-  return await againstMain(titles, { ...look, mainSource, unused: true }, bench);
+  const timeIsUp = timeIsUpAt(args, systemClock);
+  return await againstMain(titles, { ...look, mainSource, unused: true, timeIsUp }, bench);
 };
 
 /** What the command prints, its exit code, and what it hands to the pipeline. */
@@ -585,8 +590,8 @@ export const main = async (
     };
   }
   const folder = optionOf(args, '--from') ?? FROM;
-  if (args.includes('--server-only'))
-    return await judgeServerOnly(args, { project, shard, folder, trialsFile }, bench);
+  const look = { project, shard, folder, trialsFile };
+  if (args.includes('--server-only')) return await judgeServerOnly(args, look, bench);
   const now = await measured(folder, project, shard);
   if (Object.keys(now).length === 0) {
     return { lines: [`budget:browser — nothing was measured for ${project}`], code: 1 };
@@ -623,12 +628,13 @@ export const main = async (
   const mainSource = optionOf(args, '--main-source');
   if (mainSource === undefined) return { lines, code: 1 };
 
+  const timeIsUp = timeIsUpAt(args, systemClock);
   const titles = new Map<string, string>();
   for (const { name, file } of ownedBy(shard))
     if (pastLimit.includes(name)) titles.set(name, await testOf(folder, file, project));
   const verdict = await againstMain(
     titles,
-    { project, shard, folder, mainSource, unused: false, trialsFile },
+    { ...look, mainSource, unused: false, first: now, kept: history, timeIsUp },
     bench,
   );
   return { lines: [...lines, 'the numbers jumped:', ...verdict.lines], code: verdict.code };

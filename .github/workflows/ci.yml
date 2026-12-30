@@ -678,6 +678,11 @@ jobs:
       # How many shards each project's suite is. The matrix lists them: `scripts/browser-measurement.test.ts` holds the two together.
       SUITE_SHARDS: '{"chromium-dark":3,"chromium-light":2,"chromium-dark-narrow":1,"chromium-light-narrow":3}'
     steps:
+      # First of all, as the job's limit counts from here: the trials against main end three minutes before it, with a verdict.
+      # Cut by the limit they say nothing (#2987).
+      - name: when the measuring has to end
+        if: matrix.part == 'measurements'
+        run: echo "MEASURING_ENDS=$(( $(date +%s) + 47 * 60 ))" >> "$GITHUB_ENV"
       - *checkout-with-the-one-before
       - *checkout-token
       - *checkout-with-the-one-before-again
@@ -871,7 +876,7 @@ jobs:
         run: bun install --frozen-lockfile
       - name: the browser budgets hold against main measured in turn on this runner
         if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
-        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --main-source .budget/main-source ${{ steps.server.outputs.unchanged == 'true' && '--server-only' || '' }}
+        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --main-source .budget/main-source --until "$MEASURING_ENDS" ${{ steps.server.outputs.unchanged == 'true' && '--server-only' || '' }}
       # The numbers themselves, when they held: main's push of the commit a queue entry measured takes them from here (D-472).
       # Not those of a machine so slow that main was measured beside it, which no history holds (D-443).
       - name: keep the numbers this leg took

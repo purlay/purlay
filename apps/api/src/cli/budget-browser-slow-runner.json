@@ -1,0 +1,77 @@
+{
+  "about": "A runner about ten times as slow as usual (#2987): browser (chromium-dark, measurements, 3) of run for #2974, 2026-12-30, job cancelled at its limit. In ms. `kept` is the slowest of main's kept runs, `first` the change's pass before the trials, `rounds` every pass of the trials in order. The Calendar was suspected as well and never reached.",
+  "titles": {
+    "List scroll with Labels": "labels",
+    "labels editor": "labels",
+    "grouping by label": "labels",
+    "card picked up": "column",
+    "card put back": "column",
+    "card carried": "column",
+    "Timeline scroll": "timeline",
+    "Timeline zoom": "timeline",
+    "Timeline with links, scroll": "links",
+    "Timeline with links, zoom": "links"
+  },
+  "kept": {
+    "List scroll with Labels": 109.5,
+    "labels editor": 92.5,
+    "grouping by label": 347.3,
+    "card picked up": 45.7,
+    "card put back": 203.3,
+    "card carried": 17.4,
+    "Timeline scroll": 23.5,
+    "Timeline zoom": 21.9,
+    "Timeline with links, scroll": 28.6,
+    "Timeline with links, zoom": 24.4
+  },
+  "first": {
+    "List scroll with Labels": 629.1,
+    "labels editor": 539.5,
+    "grouping by label": 1995.8,
+    "card picked up": 155.5,
+    "card put back": 1116.5,
+    "card carried": 38,
+    "Timeline scroll": 235.2,
+    "Timeline zoom": 99.7,
+    "Timeline with links, scroll": 292.8,
+    "Timeline with links, zoom": 123.7
+  },
+  "rounds": {
+    "labels": {
+      "main": [
+        { "List scroll with Labels": 708.9, "labels editor": 562, "grouping by label": 1977.2 }
+      ],
+      "change": [
+        { "List scroll with Labels": 655.5, "labels editor": 539.1, "grouping by label": 2011 }
+      ]
+    },
+    "column": {
+      "main": [
+        { "card picked up": 174.7, "card put back": 1060, "card carried": 40.5 },
+        { "card picked up": 197.3, "card put back": 1057.2, "card carried": 43.6 },
+        { "card picked up": 149.4, "card put back": 1003.8, "card carried": 34.7 }
+      ],
+      "change": [
+        { "card picked up": 141.4, "card put back": 1142.9, "card carried": 41 },
+        { "card picked up": 160, "card put back": 1165, "card carried": 38.2 },
+        { "card picked up": 151.8, "card put back": 1059.6, "card carried": 36.9 }
+      ]
+    },
+    "timeline": {
+      "main": [
+        { "Timeline scroll": 224.1, "Timeline zoom": 92.5 },
+        { "Timeline scroll": 243.3, "Timeline zoom": 112.2 },
+        { "Timeline scroll": 240.4, "Timeline zoom": 95.1 }
+      ],
+      "change": [
+        { "Timeline scroll": 244, "Timeline zoom": 88.8 },
+        { "Timeline scroll": 235.2, "Timeline zoom": 97.8 },
+        { "Timeline scroll": 252.1, "Timeline zoom": 102.3 }
+      ]
+    },
+    "links": {
+      "main": [{ "Timeline with links, scroll": 296, "Timeline with links, zoom": 108.9 }],
+      "change": [{ "Timeline with links, scroll": 283.3, "Timeline with links, zoom": 122.1 }]
+    }
+  }
+}

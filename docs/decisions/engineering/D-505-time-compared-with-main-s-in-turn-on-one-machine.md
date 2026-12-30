@@ -1,5 +1,7 @@
 # D-505. A time is compared with main's in turn on one machine, and not at all when main is the same code — amends D-227, D-333, D-399, D-472, D-496, D-497
 
+*Amended by D-537: the browser's trials end before the job's limit, and the verdict is given on the rounds there are.*
+
 **Decided under the owner's standing instruction to decide and proceed (2026-12-24)** (#2559, #2562). The workspace cohort was held to
 200 ms on whatever runner it got (D-227): a slow runner fails unchanged code, as in run 51507958232, and a fast one hides a change a
 half slower. A browser measurement refused a change whose client was byte for byte main's, after 34 minutes (job 159193763713).

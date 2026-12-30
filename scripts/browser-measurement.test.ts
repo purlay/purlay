@@ -263,6 +263,15 @@ describe('the browser job', () => {
     expect(job?.['timeout-minutes']).toBe("${{ matrix.part == 'measurements' && 50 || 20 }}");
   });
 
+  // #2987: on a runner ten times as slow the trials ran into the job's limit, and 16 passes of them said nothing.
+  test('ends the trials three minutes before the limit of a measuring leg, counted from its first step', () => {
+    const limit = Number(/&& (\d+) \|\|/.exec(String(job?.['timeout-minutes']))?.[1]);
+    expect(steps[0]?.if).toBe("matrix.part == 'measurements'");
+    expect(steps[0]?.run).toBe(
+      `echo "MEASURING_ENDS=$(( $(date +%s) + ${String(limit - 3)} * 60 ))" >> "$GITHUB_ENV"`,
+    );
+  });
+
   test('boots the app with fewer modules once a project, in its first shard', () => {
     const boots = steps.filter((step) => step.run?.startsWith('bun run test:modules-') === true);
     expect(boots.map((step) => step.run)).toEqual([
@@ -356,7 +365,10 @@ describe('the browser job', () => {
     expect(steps[install]?.['working-directory']).toBe('.budget/main-source');
     // Judged by the change's own command, against the same history, which runs the tests of both checkouts itself.
     expect(steps[verdict]?.run).toBe(
-      steps[budget]?.run?.replace('--needs-main', '--main-source .budget/main-source'),
+      steps[budget]?.run?.replace(
+        '--needs-main',
+        '--main-source .budget/main-source --until "$MEASURING_ENDS"',
+      ),
     );
     // Every trial is kept, whichever way the verdict went.
     const trials = steps.find((step) => step.name === 'keep the trials on this runner');

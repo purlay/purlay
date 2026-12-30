@@ -6,12 +6,16 @@
  * so the shell carries none of it.
  */
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { lengthPx } from '@purlay/tokens';
 import { useStore } from 'zustand';
 import { cn } from '../../../ui/cn';
 import { forgetWithPerson, useSaidWhileHere } from '../../../lib/page-person';
 import { browserSchedule } from '../../../lib/schedule';
 import { useHeldWhileCovered } from '../../../ui/over-toasts';
+import { useRowsClear } from '../../../ui/rows-clear';
+import { ariaKeyShortcuts, currentPlatformIsMac, formatShortcut } from '../../../ui/keys';
 import { createToastStore, waitsForPerson, type Toast, type ToastState } from '../../../ui/toast';
+import { Tooltip } from '../../../ui/tooltip';
 import { TOASTS } from '../../../ui/layers';
 import { useToastStack } from '../../../ui/toast-round';
 import {
@@ -229,25 +233,48 @@ const CloseToast = ({
   </button>
 );
 
+const UNDO_KEYS = 'Mod+Z';
+/** A toast's own padding (`py-3`), which its buttons stand in from its edge. */
+const TOAST_PADDING_PX = lengthPx['space-3'];
+
 /** 20 tall as words; the press it takes is 32 (polish v5.2: no target under 24), and on a phone 44 by 44 at least. */
 const ToastActionButton = ({
   label,
   describedBy,
+  undoes = false,
   onPress,
 }: {
   readonly label: string;
   readonly describedBy: string | undefined;
+  /** Whether Cmd/Ctrl+Z does the same (D-530): its tip prints the key. */
+  readonly undoes?: boolean;
   readonly onPress: () => void;
-}): React.JSX.Element => (
-  <button
-    type="button"
-    aria-describedby={describedBy}
-    className="relative h-5 shrink-0 rounded-check px-1 text-control font-semibold text-toast-action after:absolute after:-inset-x-1 after:top-1/2 after:h-control after:-translate-y-1/2 hover:underline max-phone:after:inset-x-auto max-phone:after:left-1/2 max-phone:after:h-touch max-phone:after:w-full max-phone:after:min-w-touch max-phone:after:-translate-x-1/2"
-    onClick={onPress}
-  >
-    {label}
-  </button>
-);
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const mac = currentPlatformIsMac();
+  const button = (
+    <button
+      type="button"
+      aria-describedby={describedBy}
+      aria-keyshortcuts={undoes ? ariaKeyShortcuts(UNDO_KEYS, mac) : undefined}
+      className="relative h-5 shrink-0 rounded-check px-1 text-control font-semibold text-toast-action after:absolute after:-inset-x-1 after:top-1/2 after:h-control after:-translate-y-1/2 hover:underline max-phone:after:inset-x-auto max-phone:after:left-1/2 max-phone:after:h-touch max-phone:after:w-full max-phone:after:min-w-touch max-phone:after:-translate-x-1/2"
+      onClick={onPress}
+    >
+      {label}
+    </button>
+  );
+  if (!undoes) return button;
+  return (
+    <Tooltip
+      look="slip"
+      within={TOAST_PADDING_PX}
+      content={t('shortcuts.projects.undo')}
+      shortcut={formatShortcut(UNDO_KEYS, mac).join(mac ? '' : '+')}
+    >
+      {button}
+    </Tooltip>
+  );
+};
 
 interface ToastWay {
   readonly label: string;
@@ -258,11 +285,14 @@ interface ToastWay {
 const ToastActions = ({
   first,
   action,
+  undoes,
   describedBy,
   onAction,
 }: {
   readonly first: ToastWay | null;
   readonly action: ToastWay | null;
+  /** Whether its action is the Undo that Cmd/Ctrl+Z does next. */
+  readonly undoes: boolean;
   readonly describedBy: string | undefined;
   readonly onAction: (run: () => void) => void;
 }): React.JSX.Element | null => {
@@ -271,6 +301,7 @@ const ToastActions = ({
       <ToastActionButton
         label={action.label}
         describedBy={describedBy}
+        undoes={undoes}
         onPress={() => {
           onAction(action.run);
         }}
@@ -356,6 +387,7 @@ export const WorkToaster = ({
   /** How long a resting pointer holds a toast; a test makes it short. */
   readonly hoverHoldMs?: number;
 } = {}): React.JSX.Element => {
+  const { t } = useI18n();
   const live = useStore(workStore, (state) => state.toasts);
   const foot = useAboveFoot(['bar'], 'var(--space-6)');
   // A narrow window has no room beside the shell's toasts: these stand above them.
@@ -413,10 +445,13 @@ export const WorkToaster = ({
     fit(fits);
   }, [fit, fits]);
   useEffect(keepFocusClearSoon, [live, leaving, footNarrow]);
+  useRowsClear(live, leaving);
   // Two that wait for the person have buttons of the same names: each is described by its own toast's words.
   const stackId = useId();
   const wordsId = (toast: Toast): string | undefined =>
     waitsForPerson(toast) ? `${stackId}-${String(toast.id)}` : undefined;
+  // The key takes back the newest change alone, so an older toast's Undo does not name it.
+  const lastUndo = live.findLast(({ action }) => action?.label === t('common.undo'))?.id;
   const drawn = inOrder([
     ...leaving.map((toast) => ({ toast, out: true })),
     ...live.map((toast) => ({ toast, out: false })),
@@ -474,6 +509,7 @@ export const WorkToaster = ({
             <ToastActions
               first={firstAction}
               action={action}
+              undoes={toast.id === lastUndo}
               describedBy={wordsId(toast)}
               onAction={(run) => {
                 if (toast.staysOnAction === true) run();

@@ -30,6 +30,7 @@ import {
 } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { cn } from '../../../ui/cn';
+import { SCROLLS_ROWS } from '../../../ui/rows-clear';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { windowOf } from '../../../ui/windowed-rows';
@@ -1403,6 +1404,7 @@ export const TimelineGrid = forwardRef<TimelineGridHandle, TimelineGridProps>(fu
         aria-label={label}
         aria-rowcount={count + 1}
         data-timeline-scroller=""
+        {...SCROLLS_ROWS}
         onKeyDown={onKeyDown}
         onPointerDownCapture={menu?.pointerDown}
         onContextMenu={(event) => {

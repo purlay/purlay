@@ -14,6 +14,7 @@ import { lengthPx } from '@purlay/tokens';
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { type SnapshotItem } from '@purlay/types';
 import { cn } from '../../../ui/cn';
+import { SCROLLS_ROWS } from '../../../ui/rows-clear';
 import { StatusGlyph, type StatusShape } from '../../../ui/status-glyph';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
@@ -615,6 +616,7 @@ export const CalendarGrid = ({
     <div ref={root} data-calendar-grid="" className="relative flex min-h-0 flex-1 flex-col">
       <div
         ref={scroller}
+        {...SCROLLS_ROWS}
         role="grid"
         aria-label={`${label}, ${words.t('projects.calendar.itemCount', { count: itemCount })}`}
         aria-colcount={DAYS_IN_WEEK}

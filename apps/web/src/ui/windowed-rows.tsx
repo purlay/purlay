@@ -41,6 +41,7 @@ import {
   ownRowOf,
   rowStep,
 } from './grid-focus';
+import { SCROLLS_ROWS } from './rows-clear';
 import { usePlaceKept } from './windowed-place';
 
 /** Below this many rows every row is drawn: windowing a short list buys nothing and costs the browser's own find. */
@@ -390,6 +391,9 @@ export const WindowedRows = <Row,>({
   const [cellColumn, setCellColumn] = useState<string | null>(null);
   // Between a pointer's press and its click: a focus then is the pointer's, and scrolling it would move what the click lands on.
   const pressing = useRef(false);
+  const endPress = (): void => {
+    pressing.current = false;
+  };
   // Whether rows run under the head, which then lifts with an edge.
   const [scrolled, setScrolled] = useState(false);
   // Whether the rows are scrolled sideways, and whether any of them lies past the right edge, for a list wider than itself.
@@ -860,6 +864,7 @@ export const WindowedRows = <Row,>({
   return (
     <div
       ref={viewport}
+      {...SCROLLS_ROWS}
       role={role}
       aria-label={label}
       aria-rowcount={count + headRows + footRows}
@@ -869,19 +874,12 @@ export const WindowedRows = <Row,>({
       onPointerDownCapture={() => {
         pressing.current = true;
       }}
-      onClickCapture={() => {
-        pressing.current = false;
-      }}
-      onKeyDownCapture={() => {
-        pressing.current = false;
-      }}
+      onClickCapture={endPress}
+      onKeyDownCapture={endPress}
       onBlur={(event) => {
         // A press that never clicked (a drag let go elsewhere) ends when the focus leaves the list.
-        if (
-          !(event.relatedTarget instanceof Node) ||
-          !event.currentTarget.contains(event.relatedTarget)
-        )
-          pressing.current = false;
+        const to = event.relatedTarget;
+        if (!(to instanceof Node) || !event.currentTarget.contains(to)) endPress();
       }}
       onScroll={(event) => {
         // Drawn again only when the scroll changes which rows are in the window: most scroll events of a fling stay

@@ -88,6 +88,8 @@ interface TooltipProps {
    * control inside such a dialog would otherwise open under it, unseen.
    */
   readonly layer?: 'page' | 'dialog';
+  /** How far in from the edge of a surface as dark as the slip (a toast) the control stands, in px: the tip opens clear of it. */
+  readonly within?: number;
 }
 
 export const slipClasses =
@@ -100,6 +102,7 @@ export const Tooltip = ({
   side = 'top',
   look = 'card',
   layer = 'page',
+  within = 0,
 }: TooltipProps): React.JSX.Element => {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -146,7 +149,7 @@ export const Tooltip = ({
               layer === 'dialog' && 'z-toast',
             )}
             side={side}
-            sideOffset={look === 'slip' ? (side === 'right' ? 8 : 6) : 4}
+            sideOffset={within + (look === 'slip' ? (side === 'right' ? 8 : 6) : 4)}
             collisionPadding={8}
             onEscapeKeyDown={passEscapeOn}
           >

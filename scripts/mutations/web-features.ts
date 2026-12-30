@@ -993,8 +993,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'invitation-kept-after-it-closed',
     why: 'a link that no longer opens is kept by the tab and offered again after every sign-in',
     file: 'apps/web/src/features/invitations/invite-screen.tsx',
-    find: '  if (goneFor) {\n    forgetInvitation(ports);\n',
-    replace: '  if (goneFor) {\n',
+    find: '  forgetInvitation(browserInvitationPorts());\n',
+    replace: '',
     tests: ['apps/web/src/features/invitations/invite-screen.test.tsx'],
   },
   {

@@ -1000,7 +1000,7 @@ export const en = {
   'invite.signedOut.title': 'You have been invited',
   'invite.signedOut.body': 'Sign in or make an account to join. The invitation stays with you.',
   'invite.signedOut.byAdministrator':
-    'You need an account on this server to join. If you have none, ask the server’s administrator to add you, then open this invitation again. If you were invited as a guest, ask the person who invited you instead: a guest’s address has to be confirmed, and this server sends no email.',
+    'You need an account on this server to join. If you have none, ask the person who invited you or the server’s administrator, then open this invitation again.',
   'invite.signedOut.haveAccount': 'Already have an account?',
   'invite.signedOut.signIn': 'Sign in with your password',
   'invite.passport.tooMany':

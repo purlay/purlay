@@ -26,6 +26,8 @@ import {
 } from './projects-world';
 import { WEBKIT_TAB, uniqueName } from './support';
 
+test.use({ ownPeople: {} });
+
 const toasts = (page: Page): Locator => page.locator('[data-work-toasts]');
 
 // The rings are reached with Tab, which WebKit does not take to buttons as Chromium does.

@@ -21,6 +21,8 @@ import {
   type MadeProject,
 } from './projects-world';
 
+test.use({ ownPeople: {} });
+
 const groupOf = (page: Page): string | null => new URL(page.url()).searchParams.get('group');
 /** A group's heading row, by the title its pill says (after Urgent's mark, `!`). */
 const groupRow = (page: Page, title: string): Locator =>

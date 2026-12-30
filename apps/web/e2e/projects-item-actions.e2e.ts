@@ -20,6 +20,8 @@ import {
 } from './projects-world';
 import { WEBKIT_TAB, isNarrow, onEngine, uniqueName } from './support';
 
+test.use({ ownPeople: { others: ['carol'] } });
+
 const panelOf = (page: Page): Locator => page.locator('[data-item-panel]');
 const toasts = (page: Page): Locator => page.locator('[data-work-toasts]');
 

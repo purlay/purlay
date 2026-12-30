@@ -56,7 +56,15 @@ interface OwnWorkspace {
 interface World {
   readonly workspace: { readonly id: string; readonly slug: string; readonly name: string };
   readonly personas: Readonly<
-    Record<Persona, { readonly userId: string; readonly username: string; readonly token: string }>
+    Record<
+      Persona,
+      {
+        readonly userId: string;
+        readonly username: string;
+        readonly displayName: string;
+        readonly token: string;
+      }
+    >
   >;
   readonly channels: Readonly<
     Record<'api' | 'deploys' | 'incidents' | 'design' | 'security' | 'dmAlice' | 'dmSelf', string>
@@ -113,6 +121,8 @@ const freshSessionOf = (world: World, outsider: string): string => {
 export interface Newcomer {
   readonly userId: string;
   readonly username: string;
+  /** The session `api` and `page` carry. */
+  readonly token: string;
   /** Speaks to the API with their session. */
   readonly api: ApiClient;
   /** Their browser, in this project's colour scheme and window, signed in and closed with the test. */
@@ -124,11 +134,14 @@ export interface Newcomer {
 const madePerson = async (
   world: World,
   username: string,
+  displayName?: string,
 ): Promise<{ userId: string; token: string }> => {
   const printed = (
     await run(
       'bun',
-      ['--no-env-file', 'run', 'apps/api/src/cli/demo-session.ts', '--new', username],
+      ['--no-env-file', 'run', 'apps/api/src/cli/demo-session.ts', '--new', username].concat(
+        displayName === undefined ? [] : ['--display', displayName],
+      ),
       {
         cwd: join(import.meta.dirname, '../../..'),
         env: { ...process.env, DATABASE_URL: world.database },
@@ -176,7 +189,19 @@ declare global {
   }
 }
 
+/**
+ * People of the test's own in the seeded ones' places (`test.use({ ownPeople: {} })`): `dogancan` is a newcomer who owns a
+ * workspace made for the test, and each persona named in `others` is a newcomer invited into it. `signIn`, `asPerson`, `api`
+ * and `tenant` then speak of them, so a spec that writes much spends nobody else's write budget (#3029). The seeded channels,
+ * messages and projects are not in that workspace, and a persona not named is the seeded one, who is no member of it.
+ */
+interface OwnPeople {
+  readonly others?: readonly Exclude<Persona, 'dogancan'>[];
+}
+
 interface Fixtures {
+  /** `null`, the default, is the seeded workspace and its people (`OwnPeople`). */
+  readonly ownPeople: OwnPeople | null;
   /**
    * Every answer `429` the server gave to a page of this test, named. The write budget is per
    * person, and a test that is refused its budget fails in some unrelated assertion a few seconds
@@ -220,8 +245,8 @@ interface Fixtures {
   readonly asOutsider: (outsider: Outsider, session?: 0 | 1 | 'fresh') => Promise<Page>;
   /** A workspace an outsider makes, through the API, with a name of the test's own. */
   readonly workspaceOf: (outsider: Outsider) => Promise<OwnWorkspace>;
-  /** Somebody nobody else in the run is, named after what they are for (`Newcomer`). */
-  readonly newcomer: (label: string) => Promise<Newcomer>;
+  /** Somebody nobody else in the run is, named after what they are for (`Newcomer`), or shown as `displayName`. */
+  readonly newcomer: (label: string, displayName?: string) => Promise<Newcomer>;
 }
 
 /**
@@ -367,23 +392,39 @@ export const test = base.extend<Fixtures>({
     await use(JSON.parse(readFileSync(path, 'utf8')) as World);
   },
 
-  signIn: async ({ context, world, baseURL }, use) => {
+  ownPeople: [null, { option: true }],
+
+  signIn: async ({ context, tenant }, use) => {
     await use(async (persona = 'dogancan') => {
-      await signInAs(context, baseURL ?? '', world.personas[persona].token);
+      await signInAs(context, tenant.baseURL, tenant.tokens[persona]);
     });
   },
 
-  tenant: async ({ world, baseURL }, use) => {
+  tenant: async ({ world, baseURL, ownPeople, newcomer }, use) => {
     const tokens = {} as Record<Persona, string>;
     const userIds = {} as Record<Persona, string>;
     for (const persona of ['dogancan', 'alice', 'bob', 'carol'] as const) {
       tokens[persona] = world.personas[persona].token;
       userIds[persona] = world.personas[persona].userId;
     }
+    let workspace: Pick<OwnWorkspace, 'id' | 'slug'> = world.workspace;
+    if (ownPeople !== null) {
+      const own = async (persona: Persona): Promise<Newcomer> => {
+        // Called as the seeded one is: a screen's head wraps by the length of a name.
+        const person = await newcomer(persona, world.personas[persona].displayName);
+        tokens[persona] = person.token;
+        userIds[persona] = person.userId;
+        return person;
+      };
+      const owner = await own('dogancan');
+      const others: Newcomer[] = [];
+      for (const persona of ownPeople.others ?? []) others.push(await own(persona));
+      workspace = await workspaceFor(owner, ...others);
+    }
     await use({
       baseURL: baseURL ?? '',
-      slug: world.workspace.slug,
-      workspaceId: world.workspace.id,
+      slug: workspace.slug,
+      workspaceId: workspace.id,
       tokens,
       userIds,
     });
@@ -397,14 +438,14 @@ export const test = base.extend<Fixtures>({
     await use((options) => makeRoom(tenant, options));
   },
 
-  asPerson: async ({ browser, baseURL, world, throttling, securityPolicy }, use, testInfo) => {
+  asPerson: async ({ browser, baseURL, tenant, throttling, securityPolicy }, use, testInfo) => {
     const contexts: BrowserContext[] = [];
     await use(async (persona) => {
       const context = await browserLike(browser, baseURL, testInfo);
       contexts.push(context);
       throttling.watch(context);
       await securityPolicy.watch(context);
-      await signInAs(context, baseURL ?? '', world.personas[persona].token);
+      await signInAs(context, baseURL ?? '', tenant.tokens[persona]);
       return await context.newPage();
     });
     // Before they close: what the last action made a page report must not die with it.
@@ -470,13 +511,14 @@ export const test = base.extend<Fixtures>({
       await signInAs(context, baseURL ?? '', token);
       return await context.newPage();
     };
-    await use(async (label) => {
+    await use(async (label, displayName) => {
       // Unique across tests, projects, attempts and runs; within the 39 a username may have.
       const username = `${label}-${crypto.randomUUID().slice(0, 8)}`.toLowerCase().slice(0, 39);
-      const { userId, token } = await madePerson(world, username);
+      const { userId, token } = await madePerson(world, username, displayName);
       return {
         userId,
         username,
+        token,
         api: sessionApi({ baseURL: baseURL ?? '', workspaceId: undefined, token, who: username }),
         page: async (): Promise<Page> => await pageSignedInWith(token),
         pageWithAnotherSession: async (): Promise<Page> =>

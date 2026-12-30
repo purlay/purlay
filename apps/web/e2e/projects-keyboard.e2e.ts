@@ -22,6 +22,8 @@ import {
   stageRow,
 } from './projects-world';
 
+test.use({ ownPeople: {} });
+
 /**
  * Tabs until `target` holds the focus, and says every stop it passed. A target the Tab never reaches in `limit` presses is a
  * control a keyboard cannot get to.

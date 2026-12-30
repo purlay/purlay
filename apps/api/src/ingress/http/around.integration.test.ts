@@ -42,7 +42,9 @@ const call = async (
 
 interface World {
   readonly alice: string;
+  readonly aliceId: string;
   readonly outsider: string;
+  readonly workspaceId: string;
   readonly channelId: string;
 }
 
@@ -58,22 +60,30 @@ const aWorld = async (db: Executor): Promise<World> => {
     name: 'ops',
   });
   const channelId = ((await channel.json()) as { id: string }).id;
-  return { alice: alice.cookie, outsider: outsider.cookie, channelId };
+  return {
+    alice: alice.cookie,
+    aliceId: alice.userId,
+    outsider: outsider.cookie,
+    workspaceId,
+    channelId,
+  };
 };
 
-/** Sends `count` roots, one millisecond apart so their ids are in the order they were sent. */
+/** `count` roots, one millisecond apart so their ids are in the order they were written: in one statement, for a request each took seconds. */
 const roots = async (db: Executor, world: World, count: number): Promise<string[]> => {
-  const ids: string[] = [];
-  for (let n = 0; n < count; n += 1) {
-    const id = messageId(new Date(NOW.getTime() - 10_000 + n));
-    const sent = await call(db, 'POST', `/api/channels/${world.channelId}/messages`, world.alice, {
-      id,
+  const written = Array.from({ length: count }, (_, n) => {
+    const at = new Date(NOW.getTime() - 10_000 + n);
+    return {
+      id: messageId(at),
+      workspace_id: world.workspaceId,
+      channel_id: world.channelId,
+      sender_id: world.aliceId,
       content: `m${String(n)}`,
-    });
-    expect(sent.status).toBe(201);
-    ids.push(id);
-  }
-  return ids;
+      created_at: at,
+    };
+  });
+  await db.insertInto('messages').values(written).execute();
+  return written.map(({ id }) => id);
 };
 
 const around = async (db: Executor, world: World, id: string): Promise<Response> =>

@@ -1,8 +1,8 @@
 /**
  * The endpoint table is bound to both truths (D-192, `OVERVIEW.md`): the routes the server registers, and the
  * rows `API.md` publishes. An entry nobody serves, or nobody documents, is a lie a generated client would
- * make a method of; a route the table lacks is simply one the macOS application cannot call yet — it cannot
- * be spelled by a client generated from the table.
+ * make a method of; a route the table lacks cannot be spelled by such a client, so each served route is in
+ * the table or left out by name, with a reason (`testing/endpoints-left-out.ts`).
  *
  * This is a mechanism, not a copy: `enforcement.test.ts` already compares `API.md` with the routes for the
  * phase-0 rows; this holds the table to the same two.
@@ -12,6 +12,7 @@ import { readFileSync } from 'node:fs';
 import { Kind, type TSchema } from '@sinclair/typebox';
 import * as types from '@purlay/types';
 import { ENDPOINTS, type EndpointSpec } from '@purlay/types';
+import { LEFT_OUT, LEFT_OUT_PREFIXES, unaccountedRoutes } from '../../testing/endpoints-left-out';
 import { routeSource } from '../../testing/route-sources';
 
 /** The application's, and each module's own folder's (D-280). */
@@ -71,6 +72,37 @@ describe('the endpoint table', () => {
       (route) => !documented.has(route),
     );
     expect(missing).toEqual([]);
+  });
+
+  const tabled = new Set(ENDPOINTS.map((e) => `${e.method} ${e.path}`));
+  const pathOf = (route: string): string => route.slice(route.indexOf(' ') + 1);
+
+  test('every route the application registers is in the table, or left out with a reason', () => {
+    expect(unaccountedRoutes(served, tabled)).toEqual([]);
+  });
+
+  test('a served route that is in neither is told, beside others left out too', () => {
+    const added = [
+      'POST /api/workspaces/:workspaceId/projects/:projectId/labels/merge',
+      'GET /api/server/something-new',
+    ];
+    expect(unaccountedRoutes([...served, ...added], tabled)).toEqual(added);
+  });
+
+  test('what is left out is served, is not in the table, is named once and says why', () => {
+    const named = LEFT_OUT.flatMap((group) => group.routes);
+    expect(named.filter((route) => !served.has(route))).toEqual([]);
+    expect(named.filter((route) => tabled.has(route))).toEqual([]);
+    expect(named.filter((route, at) => named.indexOf(route) !== at)).toEqual([]);
+    expect([...LEFT_OUT, ...LEFT_OUT_PREFIXES].filter(({ why }) => why.trim() === '')).toEqual([]);
+  });
+
+  test('a prefix left out has served routes under it and none of the table’s, and repeats no name', () => {
+    for (const { prefix } of LEFT_OUT_PREFIXES) {
+      const under = (route: string): boolean => pathOf(route).startsWith(prefix);
+      expect({ prefix, served: [...served].some(under) }).toEqual({ prefix, served: true });
+      expect([...tabled, ...LEFT_OUT.flatMap((group) => group.routes)].filter(under)).toEqual([]);
+    }
   });
 
   test('every id is one word in lower camel case, and each is used once', () => {

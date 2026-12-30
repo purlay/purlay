@@ -110,6 +110,14 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/endpoints.test.ts'],
   },
   {
+    id: 'endpoint-served-route-missing-from-the-table',
+    why: 'a route the server serves is dropped from the table and not left out by name: a native client cannot spell it, and nothing says so',
+    file: 'packages/types/src/endpoints.ts',
+    find: "  read({\n    id: 'shareSavedView',\n    method: 'PUT',\n    path: '/api/workspaces/:workspaceId/projects/:projectId/views/:viewId/shared',\n    auth: 'session',\n    responses: { 200: ProjectViews },\n  }),\n",
+    replace: '',
+    tests: ['apps/api/src/ingress/http/endpoints.test.ts'],
+  },
+  {
     id: 'fact-hold-days-unbounded',
     why: 'a fact may be held for any number of days, so the outbox keeps rows for a module nobody will turn on (D-288)',
     file: 'packages/types/src/facts.ts',

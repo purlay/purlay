@@ -15,7 +15,7 @@ import {
   type ClonedDatabase,
   type Executor,
 } from '@purlay/db';
-import { messageId, parseServerMessage, type ProjectDetail, type ServerFrame } from '@purlay/types';
+import { messageId, type ProjectDetail, type ServerFrame } from '@purlay/types';
 import { compositionFor, type Composition } from '../../../composition';
 import { createApp, type HttpApplication } from '../../../ingress/http/app';
 import { recordPrimaryAuthentication } from '../../../modules/auth/authentication-evidence';
@@ -33,12 +33,12 @@ import type { Auth } from '../../../modules/auth/better-auth';
 import { testDependencies, type TestOverrides } from '../../../testing/doubles';
 import { signInCompanyNative } from '../../../testing/company-native-auth';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
+import { listenAs, type Ear } from '../../../testing/live-ear';
 import { aUniqueSlug } from '../../../testing/users';
 
 const ORIGIN = 'https://purlay.test';
 const OPEN = compositionFor(undefined, 'open');
 const MANAGED = compositionFor(undefined, 'managed');
-const WAIT_MS = 5_000;
 
 let cloned: ClonedDatabase;
 let db: Executor;
@@ -54,71 +54,6 @@ afterAll(async () => {
 }, DROP_HOOK_MS);
 
 const anId = (): string => messageId(systemClock.now());
-
-interface Ear {
-  /** The code the server closes the socket with. */
-  readonly closed: Promise<number>;
-  /** Every frame written to the socket since the last call, presence aside, once everything already told has arrived. */
-  readonly heard: () => Promise<readonly ServerFrame[]>;
-  readonly close: () => void;
-}
-
-const listenAs = async (port: number, cookie: string): Promise<Ear> => {
-  // Bun's header-bearing overload is absent from the DOM WebSocket type, as in the existing socket suites.
-  const socket = new WebSocket(`ws://localhost:${String(port)}/ws`, {
-    headers: { cookie, origin: ORIGIN },
-  } as unknown as string[]);
-  let frames: ServerFrame[] = [];
-  let answered: ((refId: string) => void) | undefined;
-  socket.addEventListener('message', (event) => {
-    const parsed = parseServerMessage(String(event.data));
-    if (parsed.kind !== 'frame') return;
-    if (parsed.frame.event === 'PONG') answered?.(parsed.frame.refId ?? '');
-    // Who is online is heard as sockets open, whatever is written: not what these tests are about.
-    else if (parsed.frame.event !== 'PRESENCE') frames.push(parsed.frame);
-  });
-  const closed = new Promise<number>((resolve) => {
-    socket.addEventListener('close', (event) => {
-      resolve(event.code);
-    });
-  });
-  await new Promise<void>((resolve, reject) => {
-    socket.addEventListener('open', () => {
-      resolve();
-    });
-    socket.addEventListener('error', () => {
-      reject(new Error('the socket did not open'));
-    });
-  });
-  const ping = async (): Promise<void> => {
-    const id = anId();
-    await new Promise<void>((resolve, reject) => {
-      const late = setTimeout(() => {
-        reject(new Error('the ping was not answered'));
-      }, WAIT_MS);
-      answered = (refId): void => {
-        if (refId !== id) return;
-        clearTimeout(late);
-        resolve();
-      };
-      socket.send(JSON.stringify({ id, op: 'PING', payload: {} }));
-    });
-  };
-  // Answered once the socket is listening on its topics, so nothing told from here on is missed.
-  await ping();
-  return {
-    closed,
-    heard: async (): Promise<readonly ServerFrame[]> => {
-      await ping();
-      const seen = frames;
-      frames = [];
-      return seen;
-    },
-    close: (): void => {
-      socket.close();
-    },
-  };
-};
 
 interface Answer {
   readonly status: number;
@@ -302,8 +237,14 @@ const aWorld = async (server: Served, grantProjects = false): Promise<World> => 
 };
 
 const earsFor = async (server: Served, world: World): Promise<ReadonlyMap<Kind, Ear>> => {
-  const ears = new Map<Kind, Ear>();
-  for (const kind of EVERYONE) ears.set(kind, await listenAs(server.port, cookieOf(world, kind)));
+  const open = await listenAs(
+    server.app,
+    server.port,
+    EVERYONE.map((kind) => cookieOf(world, kind)),
+  );
+  const ears = new Map(
+    EVERYONE.flatMap((kind, at) => (open[at] ? [[kind, open[at]] as const] : [])),
+  );
   // Removed with the socket already open: a member a moment ago, who is told of nothing after it.
   await db
     .deleteFrom('workspace_members')
@@ -513,8 +454,10 @@ describe('integration: a change of a project’s fields reaches who sees the pro
     const owner = world.people.get('owner');
     const member = world.people.get('member');
     if (owner === undefined || member === undefined) throw new Error('no such person');
-    const admitted = await listenAs(server.port, owner.cookie);
-    const never = await listenAs(server.port, member.cookie);
+    const [admitted, never] = await listenAs(server.app, server.port, [
+      owner.cookie,
+      member.cookie,
+    ]);
     const make = async (name: string): Promise<number> =>
       (await server.call('POST', world.fields, owner.cookie, { id: anId(), name, kind: 'text' }))
         .status;
@@ -556,7 +499,7 @@ describe('integration: a change of a project’s fields reaches who sees the pro
       .where('workspace_id', '=', own)
       .where('user_id', '=', person)
       .execute();
-    const ear = await listenAs(server.port, company.cookie);
+    const [ear] = await listenAs(server.app, server.port, [company.cookie]);
     try {
       const other = await server.call('POST', elsewhere.fields, cookieOf(elsewhere, 'owner'), {
         id: anId(),
@@ -657,7 +600,7 @@ const aWatchedServer = async (): Promise<
 describe('integration: the delivery of that frame stands apart from the request that published it', () => {
   test('it arrives while the publisher’s share of the database is full', async () => {
     const server = await aWatchedServer();
-    const ear = await listenAs(server.port, cookieOf(server.world, 'member'));
+    const [ear] = await listenAs(server.app, server.port, [cookieOf(server.world, 'member')]);
     const release = await server.fillProjects();
     try {
       await server.publish(['member']);
@@ -673,9 +616,11 @@ describe('integration: the delivery of that frame stands apart from the request 
     const server = await aWatchedServer();
     const kinds: readonly Kind[] = ['owner', 'admin', 'lead', 'member', 'guest of projects'];
     const listeners: readonly Kind[] = [...kinds, ...kinds, ...kinds, 'guest of chat'];
-    const ears: Ear[] = [];
-    for (const kind of listeners)
-      ears.push(await listenAs(server.port, cookieOf(server.world, kind)));
+    const ears = await listenAs(
+      server.app,
+      server.port,
+      listeners.map((kind) => cookieOf(server.world, kind)),
+    );
     try {
       const before = server.asked();
       await server.publish([...kinds, 'guest of chat']);
@@ -695,7 +640,7 @@ describe('integration: the delivery of that frame stands apart from the request 
 
   test('a socket whose access cannot be asked is closed to read again, and is told nothing', async () => {
     const server = await aWatchedServer();
-    const ear = await listenAs(server.port, cookieOf(server.world, 'member'));
+    const [ear] = await listenAs(server.app, server.port, [cookieOf(server.world, 'member')]);
     server.breakDelivery();
     try {
       await server.publish(['member']);

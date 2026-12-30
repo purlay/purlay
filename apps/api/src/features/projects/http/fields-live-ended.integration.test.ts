@@ -13,16 +13,16 @@ import {
   type ClonedDatabase,
   type Executor,
 } from '@purlay/db';
-import { messageId, parseServerMessage, type ProjectDetail } from '@purlay/types';
+import { messageId, type ProjectDetail } from '@purlay/types';
 import { createApp, type HttpApplication } from '../../../ingress/http/app';
 import { systemClock } from '../../../platform/clock';
 import { testDependencies } from '../../../testing/doubles';
+import { listenAs, type Ear } from '../../../testing/live-ear';
 import { aSession, aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
 import { SESSION_COOKIE } from '../../../platform/cookies';
 
 const ORIGIN = 'https://purlay.test';
-const WAIT_MS = 5_000;
 
 let cloned: ClonedDatabase;
 let db: Executor;
@@ -59,63 +59,6 @@ const call = async (
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     }),
   );
-
-interface Ear {
-  /** The names of the frames written to the socket, once it is closed or has answered a ping. */
-  readonly heard: () => Promise<readonly string[]>;
-  readonly close: () => void;
-}
-
-const listenAs = async (cookie: string): Promise<Ear> => {
-  // Bun's header-bearing overload is absent from the DOM WebSocket type, as in the existing socket suites.
-  const socket = new WebSocket(`ws://localhost:${String(port)}/ws`, {
-    headers: { cookie, origin: ORIGIN },
-  } as unknown as string[]);
-  const events: string[] = [];
-  let answered: (() => void) | undefined;
-  let closed = false;
-  socket.addEventListener('message', (message) => {
-    const parsed = parseServerMessage(String(message.data));
-    if (parsed.kind !== 'frame') return;
-    if (parsed.frame.event === 'PONG') answered?.();
-    else events.push(parsed.frame.event);
-  });
-  socket.addEventListener('close', () => {
-    closed = true;
-    answered?.();
-  });
-  await new Promise<void>((resolve, reject) => {
-    socket.addEventListener('open', () => {
-      resolve();
-    });
-    socket.addEventListener('error', () => {
-      reject(new Error('the socket did not open'));
-    });
-  });
-  const ping = async (): Promise<void> => {
-    if (closed) return;
-    await new Promise<void>((resolve, reject) => {
-      const late = setTimeout(() => {
-        reject(new Error('neither a pong nor a close'));
-      }, WAIT_MS);
-      answered = (): void => {
-        clearTimeout(late);
-        resolve();
-      };
-      socket.send(JSON.stringify({ id: messageId(systemClock.now()), op: 'PING', payload: {} }));
-    });
-  };
-  await ping();
-  return {
-    heard: async (): Promise<readonly string[]> => {
-      await ping();
-      return events;
-    },
-    close: (): void => {
-      socket.close();
-    },
-  };
-};
 
 interface World {
   readonly workspace: string;
@@ -204,11 +147,13 @@ const ENDINGS: readonly (readonly [string, (world: World) => Promise<Response>])
   ],
 ];
 
+const eventsOf = async (ear: Ear): Promise<readonly string[]> =>
+  (await ear.heard()).map(({ event }) => event);
+
 describe('integration: a socket whose access has ended hears nothing of a project', () => {
   test.each(ENDINGS)('the person %s', async (_how, end) => {
     const world = await aWorld();
-    const theirs = await listenAs(world.member.cookie);
-    const witness = await listenAs(world.owner.cookie);
+    const [theirs, witness] = await listenAs(app, port, [world.member.cookie, world.owner.cookie]);
     try {
       const ended = await end(world);
       expect(ended.status).toBeLessThan(300);
@@ -218,8 +163,8 @@ describe('integration: a socket whose access has ended hears nothing of a projec
         kind: 'text',
       });
       expect(made.status).toBe(201);
-      expect(await witness.heard()).toContain('PROJECT_CHANGED');
-      expect(await theirs.heard()).not.toContain('PROJECT_CHANGED');
+      expect(await eventsOf(witness)).toContain('PROJECT_CHANGED');
+      expect(await eventsOf(theirs)).not.toContain('PROJECT_CHANGED');
     } finally {
       theirs.close();
       witness.close();

@@ -648,7 +648,8 @@ out everywhere publish `SESSION_ENDED` on each ended session's topic; expiry is 
 `expires_at` — or the server's maximum age, if sooner (D-244) — when the socket opens. A session the idle timeout
 ended, or a maximum age set after the socket opened, is found by the liveness sweep within about half a minute. Either way the frame is delivered first and the connection is
 then closed with `CLOSE_CODES.SESSION_ENDED`, so the client knows not to reconnect into a refusal.
-The session is **not** re-read per frame. (D-68)
+The same look closes the connection of a person who must turn on two-step verification first (D-239): the same code, and no
+frame, since their session stands. The session is **not** re-read per frame. (D-68)
 
 **The same is true of the account and of a membership, on every node.** Deleting a user publishes
 `SESSION_ENDED` (`account-deleted`) on `user:{id}`, where each of their sockets listens, and the

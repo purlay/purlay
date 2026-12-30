@@ -1649,6 +1649,18 @@ describe('the frames', () => {
     expect(w.ended.count).toBe(1);
   });
 
+  test('a connection closed as not served here has the page ask who is signed in, and does not come back by itself', () => {
+    const w = world();
+    w.engine.start();
+    w.open();
+    const opened = w.sockets.length;
+    // No SESSION_ENDED before it: the person must turn on their second step first (D-239), and /api/me says so.
+    w.sockets.at(-1)?.handlers.closed(CLOSE_CODES.SESSION_ENDED);
+    expect(w.ended.count).toBe(1);
+    w.timers.advance(120_000);
+    expect(w.sockets).toHaveLength(opened);
+  });
+
   test('a workspace that changed has the memberships read again, not patched from the frame', () => {
     const w = world();
     w.client.setQueryData<MeResponse>(keys.me, aSession());
@@ -3177,8 +3189,10 @@ describe('is the session still there', () => {
   const gone: Me = () => Promise.reject(new ApiError(401, 'UNAUTHENTICATED', 'no'));
   const offline: Me = () => Promise.reject(new ApiError(0, 'NETWORK', 'offline'));
   const broken: Me = () => Promise.reject(new Error('boom'));
+  const heldBack: Me = async () => ({ ...(await answers()), mustEnrolTwoFactor: true });
   const asks: [string, Me, boolean][] = [
     ['answers', answers, false],
+    ['says the second step must be turned on first', heldBack, true],
     ['says the session is gone', gone, true],
     ['cannot be reached', offline, false],
     ['fails in a way nobody expected', broken, false],

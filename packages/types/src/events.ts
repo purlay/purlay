@@ -718,7 +718,11 @@ export type Topic =
  * can help.
  */
 export const CLOSE_CODES = {
-  /** The session ended — signed out, signed out everywhere, or expired. */
+  /**
+   * This session is not served here now: it ended — signed out, signed out everywhere, or expired, a `SESSION_ENDED`
+   * frame before the close saying which — or, with no such frame, its person must first turn on the two-step
+   * verification the server requires (D-239). Do not reconnect; `GET /api/me` says which.
+   */
   SESSION_ENDED: 4401,
   /**
    * This connection fell too far behind what the server had to send it. Unlike

@@ -27,7 +27,8 @@ import {
   type SealedSettingName,
   type ServerSettingsView,
 } from '@purlay/types';
-import type { AuthSettings, SignInPolicy } from '../auth/better-auth';
+import type { AuthSettings } from '../auth/better-auth';
+import type { SignInPolicy } from '../auth/sign-in-policy';
 import type { SessionLifetime } from '../auth/session-lifetime';
 import { workspaceCreatorsOf, type WorkspaceCreators } from '../workspaces/creators';
 import type { Clock } from '../../platform/clock';

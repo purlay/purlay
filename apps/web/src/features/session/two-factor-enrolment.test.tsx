@@ -7,7 +7,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
-import type { MeResponse, TwoFactorEnrolment } from '@purlay/types';
+import { CLOSE_CODES, type MeResponse, type TwoFactorEnrolment } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
@@ -122,6 +122,34 @@ describe('the screen that turns on two-step verification for a person the server
     expect(view.queryByRole('heading', { name: 'Turn on two-step verification' })).toBeNull();
     expect(await view.findByText('acme-eng')).toBeDefined();
     expect(signedOut).toBe(false);
+    view.unmount();
+  });
+
+  test('a page in use goes to the card when its connection is closed for it, and does not try to connect again', async () => {
+    let owing = false;
+    const view = await open(aSignedInApi({ me: () => Promise.resolve(held(() => owing)) }));
+    await act(async () => {
+      view.world.sockets.open();
+      await Promise.resolve();
+    });
+    await settle();
+    expect(await view.findByText('acme-eng')).toBeDefined();
+    const opened = view.world.sockets.sockets.length;
+    // The administrator requires it now; the server closes the connection and says nothing of the session.
+    owing = true;
+    await act(async () => {
+      view.world.sockets.sockets.at(-1)?.handlers.closed(CLOSE_CODES.SESSION_ENDED);
+      await Promise.resolve();
+    });
+    await settle();
+    expect(
+      await view.findByRole('heading', { level: 1, name: 'Turn on two-step verification' }),
+    ).toBeDefined();
+    expect(view.queryByRole('navigation')).toBeNull();
+    act(() => {
+      view.world.timers.advance(120_000);
+    });
+    expect(view.world.sockets.sockets).toHaveLength(opened);
     view.unmount();
   });
 

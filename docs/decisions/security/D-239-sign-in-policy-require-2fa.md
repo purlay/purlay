@@ -6,6 +6,12 @@
 
 *Amended 2026-12-30 (#2983): on the page a choice waits for **Save**, which sends each changed rule as its own request; the server is as it was. An arrow key moves a choice, and these rules touch everybody.*
 
+*Amended 2026-12-30 (#2999): an open connection follows the sign-in rules like a request does. The server's regular look at
+the open connections (`realtime/liveness.ts`) asks the condition a request asks (`modules/auth/sign-in-policy.ts`), in the
+query it already makes, and closes those of a person held back with `CLOSE_CODES.SESSION_ENDED`. No `SESSION_ENDED` frame
+goes before it: the session stands, and an app that keeps it would let it go. The page then reads `GET /api/me` and draws
+the enrolment card; an app that does not read it again on that code says that it is disconnected until it is opened anew.*
+
 **Decided (the owner gave the decision to the maintainer, 2026-11-01).** D-236 made two-step verification
 something each person with a password chooses; a server's administrator could not require it, and with single
 sign-on connected (D-200) could not stop a password from being a way in at all. Two rules join who may sign up on

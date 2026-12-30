@@ -10,6 +10,10 @@
  * know, or older than a maximum age set after the socket opened. The row is left to the next request that
  * presents the session, which deletes it (`session-lifetime.ts`).
  *
+ * **An open connection follows the sign-in rules like a request does** (D-239). A person who has yet to turn on the
+ * two-step verification the server requires is found in the same query, by the condition a request asks, and their
+ * sockets are closed (`holdBack`). Their session lives on, so no `SESSION_ENDED` is sent.
+ *
  * A query that fails is logged and tried again at the next tick, and **closes nothing**: an unreadable
  * database is not a reason to sign everybody out. **No socket, no timer**: a tick is scheduled when a
  * socket opens and again only while any is open. The timer does not keep the process alive and is
@@ -21,6 +25,7 @@ import type { ServerFrame } from '@purlay/types';
 import type { Clock } from '../platform/clock';
 import type { Logger } from '../platform/logging';
 import { lapsed, type SessionLifetime } from '../modules/auth/session-lifetime';
+import { twoFactorOwed, type SignInPolicy } from '../modules/auth/sign-in-policy';
 import type { Timers } from './hub';
 
 /** How often open sockets' sessions are checked: an end by SQL is seen within about half a minute. */
@@ -35,6 +40,10 @@ export interface LivenessSource {
   readonly end: (socketId: string, frame: ServerFrame) => void;
   /** How long a session lives on the server now (D-244): read at each tick, so a change applies at the next. */
   readonly lifetime: () => SessionLifetime;
+  /** The sign-in rules in force now (D-239), read at each tick as the lifetime is. */
+  readonly signInPolicy: () => SignInPolicy;
+  /** Closes a socket whose person must turn on two-step verification first; their session stays. */
+  readonly holdBack: (socketId: string) => void;
 }
 
 /** One-shot timers that do not keep the process alive. */
@@ -88,6 +97,7 @@ export const startLivenessSweep = ({
           'sessions.created_at',
           'sessions.last_used_at',
           'users.deleted_at',
+          twoFactorOwed(source.signInPolicy(), sql<string>`sessions.user_id`).as('held_back'),
         ])
         .where('sessions.id', 'in', [...new Set(batch.map((one) => one.sessionId))])
         .where(
@@ -114,6 +124,8 @@ export const startLivenessSweep = ({
                 : undefined;
         if (reason !== undefined) {
           source.end(socketId, { event: 'SESSION_ENDED', data: { reason }, ts: now });
+        } else if (row?.held_back === true) {
+          source.holdBack(socketId);
         }
       }
     }

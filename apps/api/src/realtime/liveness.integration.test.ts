@@ -25,6 +25,7 @@ import { untilOpen } from '../testing/socket-open';
 import type { Timers } from './hub';
 import { startLivenessSweep, SWEEP_BATCH_MAX } from './liveness';
 import { NO_SESSION_LIFETIME, type SessionLifetime } from '../modules/auth/session-lifetime';
+import { NO_SIGN_IN_POLICY, type SignInPolicy } from '../modules/auth/sign-in-policy';
 
 const origin = 'https://purlay.test';
 
@@ -213,6 +214,12 @@ const counting = (): {
 
 const silent = createLogger({ level: 'silent' });
 
+/** A server that asks nobody for a second step: what a sweep about something else is given. */
+const NOBODY_HELD_BACK = {
+  signInPolicy: (): SignInPolicy => NO_SIGN_IN_POLICY,
+  holdBack: (): void => undefined,
+};
+
 describe('integration: the liveness sweep, one query for all', () => {
   const sessionsOf = (count: number): { socketId: string; sessionId: string }[] =>
     Array.from({ length: count }, () => ({
@@ -235,6 +242,7 @@ describe('integration: the liveness sweep, one query for all', () => {
         log: silent,
         timers: timers.timers,
         source: {
+          ...NOBODY_HELD_BACK,
           sessions: () => sessionsOf(sockets),
           lifetime: () => NO_SESSION_LIFETIME,
           end: (socketId) => {
@@ -261,6 +269,7 @@ describe('integration: the liveness sweep, one query for all', () => {
       log: silent,
       timers: timers.timers,
       source: {
+        ...NOBODY_HELD_BACK,
         sessions: () => {
           asked += 1;
           return open;
@@ -300,6 +309,7 @@ describe('integration: the liveness sweep, one query for all', () => {
       }),
       timers: timers.timers,
       source: {
+        ...NOBODY_HELD_BACK,
         sessions: () => sessionsOf(3),
         lifetime: () => NO_SESSION_LIFETIME,
         end: (socketId) => {
@@ -317,6 +327,97 @@ describe('integration: the liveness sweep, one query for all', () => {
     await until(() => ended.length === 3, 'the next tick to run');
     sweep.stop();
     expect(timers.pending()).toBe(0);
+  });
+});
+
+describe('integration: the liveness sweep and the sign-in rules (D-239)', () => {
+  const REQUIRED: SignInPolicy = { requireTwoFactor: true, passwordSignIn: true };
+
+  /** A person with an open socket: with a password or without, their second step on or off. */
+  const signedIn = async (
+    name: string,
+    { password, secondStep }: { readonly password: boolean; readonly secondStep: boolean },
+  ): Promise<{ readonly socketId: string; readonly sessionId: string }> => {
+    const { userId } = await aUserRow(cloned.db, name);
+    if (password)
+      await cloned.db
+        .insertInto('accounts')
+        .values({
+          user_id: userId,
+          provider_id: 'credential',
+          account_id: userId,
+          password: 'a hash nobody reads here',
+        })
+        .execute();
+    if (secondStep)
+      await cloned.db
+        .updateTable('users')
+        .set({ two_factor_enabled: true })
+        .where('id', '=', userId)
+        .execute();
+    const { sessionId } = await aSession(cloned.db, systemClock, userId);
+    return { socketId: name, sessionId };
+  };
+
+  test('closes the sockets of those who owe the second step, by the rule in force, in the one query', async () => {
+    const owing = await signedIn('rule-owing', { password: true, secondStep: false });
+    const open = [
+      owing,
+      { ...owing, socketId: 'rule-owing-again' },
+      await signedIn('rule-enrolled', { password: true, secondStep: true }),
+      await signedIn('rule-no-password', { password: false, secondStep: false }),
+    ];
+    let policy: SignInPolicy = NO_SIGN_IN_POLICY;
+    const database = counting();
+    const ended: string[] = [];
+    const heldBack: string[] = [];
+    const sweep = startLivenessSweep({
+      database: database.db,
+      clock: systemClock,
+      log: silent,
+      source: {
+        sessions: () => open,
+        lifetime: () => NO_SESSION_LIFETIME,
+        end: (socketId) => void ended.push(socketId),
+        signInPolicy: () => policy,
+        holdBack: (socketId) => void heldBack.push(socketId),
+      },
+    });
+    await sweep.tick();
+    // Asked for, but a password is no way in: there is nothing for the second step to protect.
+    policy = { requireTwoFactor: true, passwordSignIn: false };
+    await sweep.tick();
+    expect(heldBack).toEqual([]);
+    policy = REQUIRED;
+    await sweep.tick();
+    expect(heldBack).toEqual(['rule-owing', 'rule-owing-again']);
+    expect(ended).toEqual([]);
+    expect(database.queries()).toBe(3);
+    sweep.stop();
+  });
+
+  test('a session that is gone is ended as such, whatever its person owes', async () => {
+    const { socketId, sessionId } = await signedIn('rule-gone', {
+      password: true,
+      secondStep: false,
+    });
+    await cloned.db.deleteFrom('sessions').where('id', '=', sessionId).execute();
+    const told: string[] = [];
+    const sweep = startLivenessSweep({
+      database: cloned.db,
+      clock: systemClock,
+      log: silent,
+      source: {
+        sessions: () => [{ socketId, sessionId }],
+        lifetime: () => NO_SESSION_LIFETIME,
+        end: (_socketId, frame) => void told.push(frame.event),
+        signInPolicy: () => REQUIRED,
+        holdBack: () => void told.push('held back'),
+      },
+    });
+    await sweep.tick();
+    expect(told).toEqual(['SESSION_ENDED']);
+    sweep.stop();
   });
 });
 
@@ -356,6 +457,7 @@ describe('integration: the liveness sweep and the server’s session lifetime (D
       clock: systemClock,
       log: silent,
       source: {
+        ...NOBODY_HELD_BACK,
         sessions: () => [
           { socketId: 'socket-unused', sessionId: unused.sessionId },
           { socketId: 'socket-used', sessionId: used.sessionId },

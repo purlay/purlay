@@ -83,6 +83,7 @@ import {
 import { type Schedule } from '../lib/schedule';
 import { loadStored, saveStored, type StoredMessage } from './pending-store';
 import { createServerClock } from './server-clock';
+import { sessionCheck } from './session-check';
 import { createCarriers, createTurns, isUnanswered, untilNoCopyIsStored } from './unanswered-sends';
 
 /** Refused for a reason waiting will not change: the channel is gone, or the person lost it. */
@@ -1009,17 +1010,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       clock: options.clock,
       serverClock,
       canUse: ownsAccount,
-      checkSession: async (signal) => {
-        if (!ownsAccount()) return 'ended';
-        try {
-          const me = await api.me(signal);
-          return ownsAccount() && me.user.id === options.userId ? 'active' : 'ended';
-        } catch (error) {
-          return !ownsAccount() || (isApiError(error) && error.status === 401)
-            ? 'ended'
-            : 'unknown';
-        }
-      },
+      checkSession: sessionCheck({ api, userId: options.userId, ownsAccount }),
       newId: () => messageId(serverClock.now()),
       onFrame,
       onStatus,

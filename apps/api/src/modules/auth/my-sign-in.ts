@@ -6,8 +6,9 @@
 import type { LinkedProvider, MySignIn } from '@purlay/types';
 import type { Executor } from '@purlay/db';
 import { AppError } from '../../platform/errors';
-import type { PasswordResets, SignInPolicy } from './better-auth';
+import type { PasswordResets } from './better-auth';
 import { mayChooseFirstPassword } from './first-password';
+import type { SignInPolicy } from './sign-in-policy';
 import {
   leavesOnlyEmailLink,
   mayRemove,

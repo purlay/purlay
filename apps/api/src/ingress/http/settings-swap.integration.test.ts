@@ -19,6 +19,7 @@ import {
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
+import { CLOSE_CODES } from '@purlay/types';
 import { createApp } from './app';
 import { systemClock } from '../../platform/clock';
 import { SESSION_COOKIE } from '../../platform/cookies';
@@ -29,6 +30,7 @@ import { createLogger } from '../../platform/logging';
 import { outbox, type Mailer } from '../../platform/mail';
 import { deriveAuthSecret } from '../../modules/auth/better-auth';
 import { inProcessEventBus } from '../../realtime/bus';
+import type { Timers } from '../../realtime/hub';
 import { testConfig, testDependencies } from '../../testing/doubles';
 import { aSignedInUser } from '../../testing/signed-in';
 import { aGitHubPerson, cookiesFrom } from '../../testing/github-sign-in';
@@ -82,6 +84,8 @@ const aServer = async (
   githubUrl = 'https://github.com',
   wrap: (built: RuntimeServices) => RuntimeServices = (built) => built,
   checkSchema = true,
+  /** The timers of the look at the open connections; absent, the real ones. */
+  sweepTimers?: Timers,
 ): Promise<Server> => {
   const holder = runtimeServicesHolder(silent);
   const build: Build = (settings, needsReentry) =>
@@ -110,6 +114,7 @@ const aServer = async (
       config: testConfig({ APP_URL: ORIGIN }),
       auth: holder.auth,
       services: holder,
+      ...(sweepTimers === undefined ? {} : { liveness: { timers: sweepTimers } }),
     }),
   );
   return { holder, app, change: { holder, cipher, clock: systemClock, log: silent, build } };
@@ -676,6 +681,103 @@ describe('integration: a change of the settings, served without a restart', () =
 });
 
 describe('integration: a socket across a change of the settings', () => {
+  test('an open connection follows the sign-in rules like a request does, and comes back once the second step is on (D-239)', async () => {
+    // The next look at the open connections, made by hand instead of after half a minute.
+    let look: (() => void) | undefined;
+    const server = await aServer(undefined, undefined, true, {
+      set: (callback): number => {
+        look = callback;
+        return 0;
+      },
+      clear: () => undefined,
+    });
+    const waiting = (): boolean => look !== undefined;
+    const looked = async (): Promise<void> => {
+      const run = look;
+      if (run === undefined) throw new Error('no look at the open connections is waiting');
+      look = undefined;
+      run();
+      while (!waiting()) await Bun.sleep(5);
+    };
+    const owing = await aSignedInUser(cloned.db, systemClock, 'rule-owing');
+    await cloned.db
+      .insertInto('accounts')
+      .values({
+        user_id: owing.userId,
+        provider_id: 'credential',
+        account_id: owing.userId,
+        password: 'a hash nobody reads here',
+      })
+      .execute();
+    const other = await aSignedInUser(cloned.db, systemClock, 'rule-no-password');
+    const port = server.app.listen(0);
+    const connect = async (
+      cookie: string,
+    ): Promise<{
+      readonly socket: WebSocket;
+      readonly events: string[];
+      readonly closed: Promise<readonly [number, string]>;
+    }> => {
+      const socket = new WebSocket(`ws://127.0.0.1:${String(port)}/ws`, {
+        headers: { cookie, origin: ORIGIN },
+      } as unknown as string[]);
+      const events: string[] = [];
+      const known = deferred();
+      socket.addEventListener('message', ({ data }) => {
+        events.push((JSON.parse(String(data)) as { event: string }).event);
+        known.resolve();
+      });
+      const closed = new Promise<readonly [number, string]>((resolve) => {
+        socket.addEventListener('close', ({ code, reason }) => {
+          resolve([code, reason]);
+        });
+      });
+      await untilOpen(socket);
+      // Answered, if only to say that it cannot be read: from here the connection's person is known.
+      socket.send('{}');
+      await known.promise;
+      return { socket, events, closed };
+    };
+    const me = async (): Promise<Response> =>
+      await server.app.handle(
+        new Request(`${ORIGIN}/api/me`, { headers: { cookie: owing.cookie } }),
+      );
+    const open: WebSocket[] = [];
+    try {
+      const held = await connect(owing.cookie);
+      const kept = await connect(other.cookie);
+      open.push(held.socket, kept.socket);
+      await looked();
+      expect([held.socket.readyState, kept.socket.readyState]).toEqual([
+        WebSocket.OPEN,
+        WebSocket.OPEN,
+      ]);
+
+      await applySettings(cloned.db, { requireTwoFactor: true }, server.change);
+      await looked();
+      expect(await held.closed).toEqual([CLOSE_CODES.SESSION_ENDED, 'two-factor-required']);
+      // The session is alive, so nothing says that it ended; asking who is here says what is owed.
+      expect(held.events).toEqual(['ERROR']);
+      expect(await (await me()).json()).toMatchObject({ mustEnrolTwoFactor: true });
+      expect(kept.socket.readyState).toBe(WebSocket.OPEN);
+      expect(await failureOf(connect(owing.cookie))).toBeInstanceOf(Error);
+
+      await cloned.db
+        .updateTable('users')
+        .set({ two_factor_enabled: true })
+        .where('id', '=', owing.userId)
+        .execute();
+      const back = await connect(owing.cookie);
+      open.push(back.socket);
+      await looked();
+      expect(back.socket.readyState).toBe(WebSocket.OPEN);
+    } finally {
+      for (const socket of open) socket.close();
+      await applySettings(cloned.db, { requireTwoFactor: false }, server.change);
+      await server.app.stop(true);
+    }
+  });
+
   test('its admission and its open are each served by the one instance they started on', async () => {
     // Every session lookup and every read of the library's context, by the instance it reached; a
     // lookup armed to be held waits there until the test lets it go.

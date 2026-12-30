@@ -125,6 +125,33 @@ for (const width of [360, 390]) {
       expect(drawn.x + drawn.width).toBeLessThanOrEqual(next.x);
     });
 
+    test('a long name leaves a message’s time beside it on one line', async ({
+      page,
+      signIn,
+      tenant,
+    }) => {
+      const place = await aPlace(tenant, 'uzun-ad');
+      const name = 'Abdurrahman Muhammed Karahisarlıoğlu-Büyükkaragözoğlu';
+      const { user } = await place.bob.get<{ user: { displayName: string } }>('/api/me');
+      await place.bob.say(place.channelId, 'Merhaba');
+      await signIn('alice');
+      await page.route(`**/api/channels/${place.channelId}/messages*`, async (route) => {
+        const response = await route.fetch();
+        // A day ago, said in more than one word.
+        const body = (await response.text())
+          .replaceAll(JSON.stringify(user.displayName), JSON.stringify(name))
+          .replace(/"createdAt":"[^"]*"/g, '"createdAt":"2026-12-20T09:00:00.000Z"');
+        await route.fulfill({ response, body });
+      });
+      await open(page, `${place.path}/c/${place.channelId}`);
+      const row = rowWith(page, 'Merhaba');
+      const [author, time] = [await boxOf(row.getByText(name)), await boxOf(row.locator('time'))];
+      // The name takes two lines or more, the time one.
+      expect(author.height).toBeGreaterThan(time.height * 1.5);
+      expect(time.height).toBeLessThan(24);
+      await page.unrouteAll({ behavior: 'wait' });
+    });
+
     test('in a direct message Send is inside the card, and a delivery that asks for more looks like it @look', async ({
       page,
       signIn,

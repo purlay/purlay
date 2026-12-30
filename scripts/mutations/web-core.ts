@@ -275,6 +275,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/ui/window-foot.test.tsx'],
   },
   {
+    id: 'dialog-form-not-new-at-each-opening',
+    why: 'A form in a dialog that stays on the page would show what it held and never what was begun.',
+    file: 'apps/web/src/ui/per-opening.tsx',
+    find: 'count: open ? seen.count + 1 : seen.count',
+    replace: 'count: seen.count',
+    tests: ['apps/web/src/features/chat/begun-chat.test.tsx'],
+  },
+  {
     id: 'dialog-moves-under-a-press',
     why: 'A press in a text field beside a dialog’s pinned foot moves the dialog from under the pointer, in the middle of a drag.',
     file: 'apps/web/src/ui/room-over-foot.ts',

@@ -91,7 +91,9 @@ after it.
     the anonymised account (D-256), as `createdBy` does. Only an assignment means "who does it" to the product (My work,
     notices); a field's meaning is the team's. *Amended (#2179):* a field's cell and the item panel name one who left, faded
     and said to be a former member (`ProjectDetail.formerPeople`: the public projection of those a field's value names, an
-    erased account as the deleted user only). No picker offers them; elsewhere they stay "a former member".
+    erased account as the deleted user only). No picker offers them; elsewhere they stay "a former member". *Amended (#2189):*
+    a sort by the field gives one who left the place their group has: after everyone still here and before nobody, whichever
+    way it runs, each one's items together. Not last among the empty ones, where a row that names somebody read as unfilled.
 11. **Saved views** (amends D-431, additive): a column, a hidden field, a sort key and a grouping may name a field as `f:<id>`,
     and a filter keeps clauses on fields. A view naming a field since deleted reads without it, as one naming a deleted label
     does; the server does not check that a view's fields exist. A List view also keeps the calculation under each field's

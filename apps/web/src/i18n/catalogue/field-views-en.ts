@@ -5,7 +5,7 @@
 export const fieldViewsEn = {
   'projects.fieldViews.heading': 'Fields',
   'projects.fieldViews.groupNote':
-    'Multi-select, number, date and text fields sort, but do not group.',
+    'Multi-select, number, date, text, link and email fields sort, but do not group.',
   'projects.fieldViews.sortEmptyLast': 'Empty values stay last either way.',
 
   'projects.fieldViews.filled': 'Filled',

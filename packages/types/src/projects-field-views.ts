@@ -6,7 +6,8 @@
  * - **Sort**: a text, an address and a person's name as the reader's language compares them (`compareTitles`, Turkish İ and ı
  *   in Turkish); a number by value; a day by date; a select by its option's place, the field's own order; a multi-select by its
  *   options in the field's order, compared one by one. An empty value sorts last whichever way the sort runs. A checkbox is never
- *   empty: unticked is "no", before "yes" ascending.
+ *   empty: unticked is "no", before "yes" ascending. A person who has left holds the place their group has: after everyone still
+ *   here and before nobody, whichever way the sort runs, each one's items together (#2189).
  * - **Group**: by a select's option, a person, or a checkbox's yes and no; the other kinds are sorted, never grouped (the
  *   owner's decision, 2026-12-22): a multi-select would stand an item in several groups.
  * - **Filter**: each clause any of its values, every clause at once (`fieldsMatcher`); a clause on a field the project no
@@ -66,7 +67,7 @@ const numberIn = (value: SnapshotFieldValue | undefined): number | null =>
 
 /** One item's key under a field's sort, of the type its comparison reads, or none for an empty value. */
 export type FieldSortReader =
-  | { readonly by: 'text'; readonly read: (item: SnapshotItem) => string | null }
+  | { readonly by: 'text' | 'person'; readonly read: (item: SnapshotItem) => string | null }
   | { readonly by: 'number'; readonly read: (item: SnapshotItem) => number | null }
   | { readonly by: 'places'; readonly read: (item: SnapshotItem) => readonly number[] | null };
 
@@ -81,14 +82,13 @@ export const comparePlaces = (a: readonly number[], b: readonly number[]): numbe
 };
 
 /**
- * What a field's sort reads of an item, built once for the sort: the field found, a person's names read through `nameOf` (a
- * map the caller built once), a multi-select's places sorted once an item (kept against its value, which a change replaces).
- * None for a field since deleted: it orders nothing.
+ * What a field's sort reads of an item, built once for the sort: the field found, a person by id (their name is the sort's to
+ * look up), a multi-select's places sorted once an item (kept against its value, which a change replaces). None for a field
+ * since deleted: it orders nothing.
  */
 export const fieldSortReader = (
   fields: readonly ProjectField[],
   ref: FieldRef,
-  nameOf: (personId: string) => string | undefined,
 ): FieldSortReader | null => {
   const placed = placedOf(fields, fieldIdOfRef(ref));
   if (placed === undefined) return null;
@@ -100,13 +100,7 @@ export const fieldSortReader = (
     case 'date':
       return { by: 'text', read: (item) => textIn(valueOf(item, key)) };
     case 'person':
-      return {
-        by: 'text',
-        read: (item): string | null => {
-          const id = textIn(valueOf(item, key));
-          return id === null ? null : (nameOf(id) ?? null);
-        },
-      };
+      return { by: 'person', read: (item) => textIn(valueOf(item, key)) };
     case 'number':
       return { by: 'number', read: (item) => numberIn(valueOf(item, key)) };
     case 'checkbox':

@@ -274,8 +274,7 @@ export const itemActions = (
     group: 'item',
     label: t('projects.list.assignMe'),
     glyph: 'user',
-    // The I key takes the focused item, not the rows chosen.
-    shortcut: one ? 'I' : null,
+    shortcut: 'I',
     state: stateOf(!facts.mine, t('projects.list.assignedToYou')),
   });
   offer('change-due', one && rights.edit, {

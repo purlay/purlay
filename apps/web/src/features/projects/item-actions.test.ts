@@ -233,8 +233,8 @@ describe('the item actions', () => {
     ]);
     expect(actions.map((action) => action.label)).toContain('Copy IDs');
     expect(actions.map((action) => action.label)).toContain('Copy links');
-    // The I key takes the focused item, never the rows chosen.
-    expect(actions.find((action) => action.id === 'assign-me')?.shortcut).toBeNull();
+    // Pressed on one of them, I takes them all (D-531).
+    expect(actions.find((action) => action.id === 'assign-me')?.shortcut).toBe('I');
   });
 
   test('each says its key where it has one, and what opens something runs once the menu has gone', () => {

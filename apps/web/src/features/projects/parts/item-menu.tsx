@@ -29,14 +29,13 @@ import { useWorkspace } from '../../shell/workspace';
 import { useAssignMe } from '../assign-me';
 import {
   itemActions,
-  projectItemRights,
   type FieldActionId,
   type ItemAction,
   type ItemActionRuns,
 } from '../item-actions';
-import { useCanDelete } from '../item-change';
+import { useItemRights } from '../item-rights';
 import { useCopyBranchName, useCopyItemMarkdown } from '../use-copy-item-words';
-import { branchOf, isContainer, type Place } from '../project-work';
+import { branchOf, type Place } from '../project-work';
 import { stepRefusal, stepTarget, type ListDrag, type Step } from '../views/manual-order';
 import { useStepItem } from '../views/reorder';
 import type { ProjectWork, WorkActions } from '../views/project-views';
@@ -330,7 +329,7 @@ export const useProjectItemActions = (): ((
   input: ProjectItemActionsInput,
 ) => readonly ItemAction[]) => {
   const { t } = useI18n();
-  const canDelete = useCanDelete();
+  const rightsOf = useItemRights();
   const copyIds = useCopyItemIds();
   const copyBranch = useCopyBranchName();
   const copyMarkdown = useCopyItemMarkdown();
@@ -350,16 +349,7 @@ export const useProjectItemActions = (): ((
     onDelete,
     fields,
   }) => {
-    const rights = projectItemRights({
-      edit: work.rights.edit,
-      containers: work.rights.containers,
-      archived: work.project.archivedAt !== null,
-      inProject: !work.noProject,
-      container: isContainer(work.project, item),
-      depth: item.depth,
-      open: item.state === 'open',
-      deletable: canDelete(item),
-    });
+    const rights = rightsOf(work, item);
     const all = rights.step || rights.duplicate ? items() : [];
     const refusal = stepRefusal(order);
     const mac = currentPlatformIsMac();

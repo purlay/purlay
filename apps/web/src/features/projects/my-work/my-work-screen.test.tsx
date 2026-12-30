@@ -276,6 +276,26 @@ const visit = async ({
         },
         onRequest: (count) => sent.manyRequests.push(count),
       }),
+      createWorkItems: (_workspace, { items }) => {
+        const made = items.map((asked, at) => {
+          sent.created.push(askedOf(asked));
+          return record(70 + at, {
+            id: asked.id,
+            title: asked.title,
+            projectId: null,
+            number: null,
+          });
+        });
+        world = {
+          ...world,
+          items: [...world.items, ...made],
+          placements: {
+            ...world.placements,
+            ...Object.fromEntries(made.map((each) => [each.id, null])),
+          },
+        };
+        return Promise.resolve({ items: made });
+      },
       createWorkItem: (_workspace, input) => {
         sent.created.push(askedOf(input));
         const made = record(50 + sent.created.length, {
@@ -617,6 +637,45 @@ describe('My work', () => {
       { itemId: id(51), request: { section: 'next_week' } },
       { itemId: id(52), request: { section: 'next_week' } },
     ]);
+    view.unmount();
+  });
+
+  test('a list pasted into a section’s add line is made there: one request to make them, one to place them (D-535)', async () => {
+    const { view, sent } = await visit();
+    fireEvent.click(
+      must(main(view).querySelector('[data-line="add"][data-section="next_week"] button')),
+    );
+    await settle();
+    await person().click(must(main(view).querySelector('[data-draft-row] input')));
+    await person().paste('Bir\nİki');
+    await settle();
+    await person().click(within(main(view)).getByRole('button', { name: 'Make 2' }));
+    await settle();
+    expect(sent.created).toEqual([
+      { title: 'Bir', assigneeId: IDS.me },
+      { title: 'İki', assigneeId: IDS.me },
+    ]);
+    expect(sent.placed).toEqual([]);
+    expect(sent.placedMany.map((many) => many.map((each) => each.section))).toEqual([
+      ['next_week', 'next_week'],
+    ]);
+    view.unmount();
+  });
+
+  test('a list made but not placed says that it stays in To plan (D-535)', async () => {
+    const { view, sent } = await visit({
+      over: { placeMyWorkItems: () => Promise.reject(new ApiError(0, 'NETWORK', 'lost')) },
+    });
+    fireEvent.click(
+      must(main(view).querySelector('[data-line="add"][data-section="next_week"] button')),
+    );
+    await settle();
+    await person().click(must(main(view).querySelector('[data-draft-row] input')));
+    await person().paste('Bir\nİki');
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(sent.created).toHaveLength(2);
+    expect(view.getByText(/^2 items were made, but they stay in To plan\./u)).toBeDefined();
     view.unmount();
   });
 

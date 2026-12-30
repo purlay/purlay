@@ -8,7 +8,7 @@ import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useWorkspace } from '../shell/workspace';
 import { useNewTitle, useCreateItem } from './item-change';
-import { FieldError } from './parts/work-field';
+import { TitleSaid } from './title-said';
 import { DOT_TEXT, hueOfTone } from './parts/pill';
 import { StatusGlyph } from '../../ui/status-glyph';
 import { Face } from './parts/face';
@@ -64,7 +64,6 @@ export const SubItems = ({
   const id = useId();
   const [adding, setAdding] = useState(false);
   const title = useNewTitle(t);
-  const reasonId = useId();
   const said = title.reason !== null;
   // How many of its sub-items are on their way: the line stays open to the next title meanwhile.
   const { saving, create } = useCreateItem(title);
@@ -202,20 +201,15 @@ export const SubItems = ({
             <label className="min-w-0 flex-1">
               <VisuallyHidden>{t('projects.panel.addChild')}</VisuallyHidden>
               <input
+                {...title.field}
                 // The field is what Add sub-item asked for: it takes focus when it appears.
                 autoFocus
-                value={title.title}
-                autoComplete="off"
                 aria-busy={saving > 0}
                 placeholder={t('projects.panel.addChild.placeholder')}
-                {...(said ? { 'aria-invalid': true, 'aria-describedby': reasonId } : {})}
-                onChange={(event) => {
-                  title.change(event.target.value);
-                }}
-                onPaste={title.paste}
                 onKeyDown={(event) => {
                   if (event.key === 'Escape') {
                     event.stopPropagation();
+                    if (title.dropList()) return;
                     setAdding(false);
                     title.clear();
                     // The line goes with its focus: Add sub-item, which opened it, takes it back.
@@ -226,7 +220,7 @@ export const SubItems = ({
               />
             </label>
           </form>
-          {title.reason === null ? null : <FieldError id={reasonId}>{title.reason}</FieldError>}
+          <TitleSaid title={title} under />
         </div>
       )}
     </section>

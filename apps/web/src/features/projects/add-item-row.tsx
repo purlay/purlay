@@ -2,7 +2,7 @@
  * The add row at a project's top (approved design's add row, editing), the quick way to make an item: a type, a title and Enter,
  * the row of the item appearing when the server has made it; Escape closes it.
  */
-import { useId, useRef, useState } from 'react';
+import { useState } from 'react';
 import type { ProjectDetail, SnapshotItem, WorkItem } from '@purlay/types';
 import { useDescribeFailure } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -10,11 +10,12 @@ import { cn } from '../../ui/cn';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useCreateItem, useNewTitle } from './item-change';
 import { kindGlyph } from './new-item-kinds';
+import { TitleSaid } from './title-said';
 import { WorkButton } from './parts/work-button';
-import { FieldError } from './parts/work-field';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkMenu, WorkMenuChoice, WorkMenuGroup } from './parts/work-menu';
 import { requestDetail } from './parts/work-toast';
+import type { MadeItem } from './made-item';
 import type { NewItems } from './use-new-items';
 import type { ScreenWork } from './use-screen-work';
 
@@ -74,11 +75,11 @@ const AddedType = ({
 export const ScreenAddRow = ({
   screen: { projectId, noProject, rights, tallies },
   newItems: { row, types },
-  onMade,
+  madeItem,
 }: {
   readonly screen: Pick<ScreenWork, 'projectId' | 'noProject' | 'rights' | 'tallies'>;
   readonly newItems: NewItems;
-  readonly onMade: (item: WorkItem) => Promise<void>;
+  readonly madeItem: Pick<MadeItem, 'made' | 'listMade'>;
 }): React.JSX.Element | null =>
   row.typeId === null || !rights.edit ? null : (
     <AddItemRow
@@ -88,7 +89,8 @@ export const ScreenAddRow = ({
       typeId={row.typeId}
       onType={row.open}
       onClose={row.close}
-      onMade={onMade}
+      onMade={madeItem.made}
+      onListMade={madeItem.listMade}
     />
   );
 
@@ -100,6 +102,7 @@ const AddItemRow = ({
   onType,
   onClose,
   onMade,
+  onListMade,
 }: {
   /** None for an item in no project, which is sent with no project and no type. */
   readonly projectId: string | null;
@@ -113,14 +116,14 @@ const AddItemRow = ({
   readonly onClose: () => void;
   /** What follows a made item: the items read again, the item shown where it landed and said. */
   readonly onMade: (item: WorkItem) => Promise<void>;
+  /** The same for the items of a pasted list, which says them itself. */
+  readonly onListMade: (items: readonly WorkItem[]) => Promise<void>;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const describe = useDescribeFailure();
   const title = useNewTitle(t);
-  const reasonId = useId();
   // How many of its items are on their way: the row stays open to the next title meanwhile.
   const { saving, create } = useCreateItem(title);
-  const input = useRef<HTMLInputElement>(null);
   // Where the focus was as the row opened (New item's button, a List row C was pressed on): Escape gives it back, as the row's
   // field going takes it from the page otherwise.
   const [opener] = useState(() => document.activeElement);
@@ -154,6 +157,7 @@ const AddItemRow = ({
                 ...requestDetail(t, failure),
               }),
               made: onMade,
+              listMade: onListMade,
             },
           );
         }}
@@ -163,26 +167,19 @@ const AddItemRow = ({
           type={type}
           onType={(chosen) => {
             onType(chosen);
-            input.current?.focus();
+            title.field.ref.current?.focus();
           }}
         />
         <label className="min-w-0 flex-1">
           <VisuallyHidden>{t('projects.items.new.title')}</VisuallyHidden>
           <input
-            ref={input}
+            {...title.field}
             // The add row opens to be typed in: the person asked for it with New item or Add stage.
             autoFocus
-            value={title.title}
-            autoComplete="off"
             aria-busy={saving > 0}
             placeholder={t('projects.work.newItem.placeholder')}
-            {...(said ? { 'aria-invalid': true, 'aria-describedby': reasonId } : {})}
-            onChange={(event) => {
-              title.change(event.target.value);
-            }}
-            onPaste={title.paste}
             onKeyDown={(event) => {
-              if (event.key !== 'Escape') return;
+              if (event.key !== 'Escape' || title.dropList()) return;
               onClose();
               if (opener instanceof HTMLElement && opener.isConnected) opener.focus();
             }}
@@ -195,7 +192,7 @@ const AddItemRow = ({
           </span>
         )}
       </form>
-      {title.reason === null ? null : <FieldError id={reasonId}>{title.reason}</FieldError>}
+      <TitleSaid title={title} />
     </div>
   );
 };

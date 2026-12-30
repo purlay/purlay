@@ -356,26 +356,22 @@ describe('the List', () => {
     await leave(board);
   });
 
-  test('a list of lines pasted into an add line makes no item: the field keeps what it had and says to paste one line (r5 Coord 1)', async () => {
+  test('a list of lines pasted into an add line is not run into one title: the field keeps what it had, and the line asks (r5 Coord 1, D-535)', async () => {
     const pasted =
       'Deneme sevkiyatı 1\nDeneme sevkiyatı 2\r\n\nWMS stok sayımı\nRaf etiketleri\nSayım raporu\n';
-    const refuses = async (world: World, field: HTMLElement): Promise<void> => {
+    const asks = async (world: World, field: HTMLElement): Promise<void> => {
       await person().click(field);
       await person().paste(pasted);
       await settle();
       const alert = await world.view.findByRole('alert');
-      expect(alert.textContent).toBe(
-        'That’s 5 lines, and a title is one. Paste the lines one at a time.',
-      );
+      expect(alert.textContent).toBe('5 lines pasted. Make 5 items?');
       expect((field as HTMLInputElement).value).toBe('');
       expect(field.getAttribute('aria-describedby')).toBe(alert.id);
-      await person().type(field, '{Enter}');
-      await settle();
       expect(world.created).toEqual([]);
-      // A title typed before the paste is still sent by Enter: the refusal kept the field as it was.
+      // Escape lets the list go; a title typed before the paste is still there, and Enter sends it.
       await person().type(field, 'Raf etiketleri');
       await person().paste(pasted);
-      await person().type(field, '{Enter}');
+      await person().type(field, '{Escape}{Enter}');
       await settle();
       expect(world.created).toMatchObject([{ title: 'Raf etiketleri' }]);
       // One line pasted, with its line break, is a title: the field takes it as it would.
@@ -389,7 +385,7 @@ describe('the List', () => {
     const list = await open();
     await person().click(within(list.main()).getByRole('button', { name: 'Add item to Plan' }));
     await settle();
-    await refuses(list, within(list.main()).getByPlaceholderText('Item title, then Enter'));
+    await asks(list, within(list.main()).getByPlaceholderText('Item title, then Enter'));
     await leave(list);
 
     const board = await open({ path: '?view=board' });
@@ -397,7 +393,7 @@ describe('the List', () => {
       must(within(board.main()).getAllByRole('button', { name: 'Add item' })[0]),
     );
     await settle();
-    await refuses(board, within(board.main()).getByRole('textbox', { name: 'New item title' }));
+    await asks(board, within(board.main()).getByRole('textbox', { name: 'New item title' }));
     await leave(board);
   });
 

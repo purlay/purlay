@@ -18,6 +18,8 @@ export interface MadeItem {
   /** The item made last, until its row was shown. */
   readonly item: WorkItem | null;
   readonly made: (item: WorkItem, said?: SaidOfMade) => Promise<void>;
+  /** The items of a pasted list, shown from the first where they landed; said, with their Undo, by whoever made them (`make-list.ts`). */
+  readonly listMade: (items: readonly WorkItem[]) => Promise<void>;
   readonly shown: () => void;
 }
 
@@ -59,10 +61,17 @@ export const useMadeItem = ({
     },
     [client, workspace.id, show, t, project, noProject, open],
   );
+  const listMade = useCallback(
+    async ([first]: readonly WorkItem[]): Promise<void> => {
+      await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+      if (first !== undefined) setItem(first);
+    },
+    [client, workspace.id],
+  );
   const shown = useCallback((): void => {
     setItem(null);
   }, []);
-  return { item, made, shown };
+  return { item, made, listMade, shown };
 };
 
 /** Reveal a created item after its lazy view has mounted and received the refreshed rows. */

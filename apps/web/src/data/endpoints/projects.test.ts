@@ -175,6 +175,12 @@ describe('the projects endpoints', () => {
     expect(make.calls).toEqual([
       { method: 'POST', url: `/api/workspaces/${ID}/work-items`, body: { title: 'İş planı' } },
     ]);
+    const batch = harness({ items: [item] }, 201);
+    const lines = { items: [{ id: ITEM, title: 'Iğdır şubesi' }] };
+    expect(await batch.api.createWorkItems(ID, lines)).toEqual({ items: [item] });
+    expect(batch.calls).toEqual([
+      { method: 'POST', url: `/api/workspaces/${ID}/work-items/batch`, body: lines },
+    ]);
     const copy = harness({ items: [item], left: [] }, 201);
     const asked = { id: ID, subItems: true };
     expect(await copy.api.duplicateWorkItem(ID, ITEM, asked)).toEqual({ items: [item], left: [] });

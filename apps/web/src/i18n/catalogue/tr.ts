@@ -6227,7 +6227,28 @@ export const tr = {
   'projects.newItem.addedElsewhere': 'Şimdi {project} projesinde.',
   'projects.newItem.addedNoProject': '“{title}” Projesiz’e eklendi',
   'projects.items.title.lines':
-    'Bu {count} satır; bir başlık tek satırdır. Satırları tek tek yapıştırın.',
+    'Bu {count} satır; bir başlık tek satırdır. Her satırdan bir iş oluşturmak için bunları listedeki “iş ekle” satırına yapıştırın.',
+  'projects.lines.ask': {
+    other: '{count} satır yapıştırıldı. {count} iş oluşturulsun mu?',
+  },
+  'projects.lines.askUnder': {
+    other: '{count} satır yapıştırıldı. {count} alt iş oluşturulsun mu?',
+  },
+  'projects.lines.make': { other: '{count} iş oluştur' },
+  'projects.lines.tooMany':
+    'Bu {count} satır; bir seferde en fazla {max} iş oluşturulur. Listeyi bölerek yapıştırın.',
+  'projects.lines.refused':
+    '{line}. satır, “{title}”: {reason} Düzeltip listeyi yeniden yapıştırın.',
+  'projects.lines.made': { other: '{count} iş eklendi' },
+  'projects.lines.takenBack': { other: '{count} iş geri alındı' },
+  'projects.lines.failed': 'Hiçbiri eklenmedi.',
+  'projects.lines.failedOn':
+    'Hiçbiri eklenmedi: “{title}” reddedildi. O satırı düzeltip listeyi yeniden yapıştırın.',
+  'projects.lines.placeGone': 'Hiçbiri eklenmedi: işlerin ekleneceği yer artık yok.',
+  'projects.lines.overLimit':
+    'Hiçbiri eklenmedi: sütun en fazla {limit} iş alır, bu listeyle sınır aşılır.',
+  'projects.lines.unknown':
+    'Yanıt gelmedi; işlerin eklenip eklenmediği bilinmiyor. Yeniden deneyin: hiçbiri iki kez eklenmez.',
   'projects.toolbar.noFilterMatch': 'Bu filtrelere uyan iş yok.',
   'projects.panel.prev': 'Önceki iş',
   'projects.panel.next': 'Sonraki iş',

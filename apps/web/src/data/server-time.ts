@@ -38,4 +38,8 @@ export const createServerTime = (local: Clock): ServerTime => {
 export const serverTime = createServerTime(systemClock);
 
 /** An id for what is about to be made. */
-export const newId = (): string => messageId(serverTime.now());
+export const newId = (): string => newIdOf(0);
+
+/** An id for the nth of what is made together, a millisecond after the one before it: listed by their ids, they keep their order. */
+export const newIdOf = (nth: number): string =>
+  messageId(new Date(serverTime.now().getTime() + nth));

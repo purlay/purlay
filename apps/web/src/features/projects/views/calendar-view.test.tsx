@@ -779,6 +779,33 @@ describe('a quick add on a day', () => {
     drawn.view.unmount();
   });
 
+  test('a list pasted into a day’s line makes an item of each due that day (D-535)', async () => {
+    const made: unknown[] = [];
+    const drawn = await draw(
+      {},
+      {
+        createWorkItems: (_workspace, { items }) => {
+          made.push(...items.map(askedOf));
+          return Promise.resolve({ items: [] });
+        },
+      },
+    );
+    const input = await addOn(drawn, '2026-12-17');
+    await person().click(input);
+    await person().paste('Bir\nİki');
+    await person().click(drawn.view.getByRole('button', { name: 'Make 2' }));
+    await settle();
+    expect(made).toEqual(
+      ['Bir', 'İki'].map((title) => ({
+        title,
+        projectId: PROJECT.id,
+        parentId: id(1),
+        dueOn: '2026-12-17',
+      })),
+    );
+    drawn.view.unmount();
+  });
+
   test('N on the chosen day opens it, and Escape discards what was typed and gives the day its focus back', async () => {
     const made: unknown[] = [];
     const drawn = await draw(

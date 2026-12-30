@@ -1839,8 +1839,8 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   stays fast: motion follows the change, never delays it.
   - **What moves, and how long.** Feedback on the control itself — hover, focus, a press — in 100ms. What opens from a
     control — a menu, a submenu, a tip — grows out of it in 150ms and leaves in 100ms (D-211); the palette and a dialog in
-    150ms with the backdrop fading alongside; a toast rises into its corner (D-211), above the sidebar's account row and not
-    over it (D-322). A panel that slides in beside a list (an item, a thread) in 250ms. **Layout moves** — a row or a
+    150ms with the backdrop fading alongside; a toast rises into the page's middle, the dark strip, over the composer and whatever else
+    stands at the foot (D-211, D-541, which left the corner of D-322). A panel that slides in beside a list (an item, a thread) in 250ms. **Layout moves** — a row or a
     card changing place after a drag, a sort, a filter or an arrival; a tree branch opening or closing; a bar on a timeline
     settling after it is let go — in 250ms by FLIP (measure first and last, animate the difference with `transform`),
     so a thousand rows never animate their layout. The selected tab of a side-by-side group, and of every list's filter,

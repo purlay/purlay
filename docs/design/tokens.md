@@ -236,7 +236,7 @@ record that allows it and names it.
 | `confetti-spin` | calc-factor | 0.45 of a piece’s spin | A confetti piece turns less than it travels; the celebration has its own cap. | D-401 | 1 |
 | `flex-basis-pair` | calc-factor | 160px (2 × space-20) | Two columns’ basis, a step doubled. | D-401 | 1 |
 | `radix-room` | not-understood | the room left in the viewport | Radix sets this at runtime to the room under or over the trigger; a menu’s and a popover’s height stops there. | D-401 | 7 |
-| `toasts-foot` | not-understood | space-2 over the measured top of what stands at the window’s foot | A bar’s or a sheet’s height is known only once it is drawn (`ui/window-foot.ts`); the toasts stand above it, never over its buttons. | D-490 | 3 |
+| `toasts-foot` | not-understood | space-2 over the measured top of what stands at the window’s foot | A bar’s or a sheet’s height is known only once it is drawn (`ui/window-foot.ts`); the toasts stand above it, never over its buttons. | D-490 | 2 |
 | `toasts-room` | constant | one toast of each kind and the room between them | Compared with what a sheet leaves over itself, not drawn: with less, the toasts stand over its buttons. | D-490 | 1 |
 | `drag-transform` | not-understood | the drag library’s transform | dnd-kit sets the dragged row’s transform at runtime. | D-401 | 3 |
 | `measured-positions` | not-understood | a position measured at runtime | A tip placed beside its mark, a confetti piece’s flight: measured or randomised when drawn. | D-401 | 2 |
@@ -389,9 +389,8 @@ record that allows it and names it.
 
 ### `toasts-foot`
 
-- `unresolved bottom var(--toasts-foot) bottom-(--toasts-foot) in stackClasses`
-- `unresolved bottom var(--toasts-foot-narrow) max-narrow:bottom-(--toasts-foot-narrow) in stackClasses`
-- `unresolved bottom var(--toasts-foot-narrow) max-narrow:bottom-(--toasts-foot-narrow) in Toaster`
+- `unresolved bottom var(--toasts-foot) bottom-(--toasts-foot) in TOAST_STACK_CLASSES`
+- `unresolved bottom var(--toasts-foot-narrow) max-narrow:bottom-(--toasts-foot-narrow) in TOAST_STACK_CLASSES`
 
 ### `toasts-room`
 

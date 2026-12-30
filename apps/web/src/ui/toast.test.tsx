@@ -850,3 +850,29 @@ describe('a toast taken away with the focus in it, by whoever said it (#2499)', 
     expectFocusOn(goneUnderAPanel(undefined).getByRole('button', { name: 'Close the panel' }));
   });
 });
+
+test('an error leads with its glyph, which a screen reader is not told; other words have none (#3012)', async () => {
+  const Says = (): React.JSX.Element => {
+    const { show } = useToast();
+    return (
+      <div>
+        <Button
+          onClick={() => {
+            show({ message: 'Copied' });
+            show({ message: 'Not sent', tone: 'error' });
+          }}
+        >
+          say
+        </Button>
+        <Toaster dismissLabel="Dismiss" />
+      </div>
+    );
+  };
+  const view = await renderApp(<Says />);
+  await person().click(view.getByRole('button', { name: 'say' }));
+  const leadOf = (words: string): Element | null =>
+    view.getByText(words).closest('[data-toast]')?.querySelector(':scope > [aria-hidden] svg') ??
+    null;
+  expect(leadOf('Not sent')).not.toBeNull();
+  expect(leadOf('Copied')).toBeNull();
+});

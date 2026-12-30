@@ -157,7 +157,7 @@ describe('the list', () => {
   test('a due reminder says so in each language, with the message it is about, and opens on it', async () => {
     for (const [locale, words] of [
       [undefined, 'Your message reminder is due'],
-      ['tr', 'Mesaj hatırlatıcınızın zamanı geldi'],
+      ['tr', 'Mesaj hatırlatmanızın zamanı geldi'],
     ] as const) {
       const view = await visit(
         { notifications: () => Promise.resolve(page([told(6, 'reminder')])) },
@@ -166,6 +166,8 @@ describe('the list', () => {
       const [row] = view.getAllByRole('button', { name: /words 6/ });
       if (row === undefined) throw new Error('no row for the reminder');
       expect(row.textContent).toContain(words);
+      // The clock of every reminder, in the inbox too.
+      expect(row.querySelector('.lucide-alarm-clock')).not.toBeNull();
       expect(row.textContent).toContain('words 6');
       await person().click(row);
       expect(view.world.history.stack.at(-1)).toBe(

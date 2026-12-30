@@ -23,7 +23,7 @@ import { useApi } from '../../data/api-provider';
 import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
-import { Icon } from '../../components/icon';
+import { Icon, type GlyphName } from '../../components/icon';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Formatters } from '../../i18n/format';
 import type { Translate } from '../../i18n/types';
@@ -147,35 +147,47 @@ const dueOf = (format: Formatters, { params }: InboxEntry): string | undefined =
     : undefined;
 };
 
-/** The sentence of a notice whose kind this build knows, naming its subject and its due date as far as the notice carries them. */
+/** The sentence of a notice whose kind this build knows, naming its subject where the notice does. */
 const sentenceOf = (
   t: Translate,
   said: NoticeSentences,
-  {
-    name,
-    title,
-    due,
-  }: {
-    readonly name: string;
-    readonly title: string | undefined;
-    readonly due: string | undefined;
-  },
+  { name, title }: { readonly name: string; readonly title: string | undefined },
 ): string => {
   if (title === undefined) return said.unsigned === true ? t(said.words) : t(said.words, { name });
   if (said.unsigned !== true)
     return said.titled === undefined ? t(said.words, { name }) : t(said.titled, { name, title });
-  if (said.dated !== undefined && due !== undefined) return t(said.dated, { title, date: due });
   return said.titled === undefined ? t(said.words) : t(said.titled, { title });
 };
 
-/** What a notice says, how many more items it is about, and whether it names nobody: one that does so is drawn with no face. */
+/** What stands beside a notice's sentence: how many more items it is about, or when the one it is about is due. */
+const asideOf = (
+  t: Translate,
+  format: Formatters,
+  declared: ModuleNotice | undefined,
+  said: NoticeSentences | undefined,
+  entry: InboxEntry,
+): string | null => {
+  // One notice of a write of many items names the first and says how many more there are (`many/notices.ts`).
+  const { others } = entry.params;
+  if (typeof others === 'number' && others > 0)
+    return t(declared?.more ?? 'inbox.updates.more', { count: others });
+  const due = dueOf(format, entry);
+  return said?.dated === undefined || due === undefined ? null : t(said.dated, { date: due });
+};
+
+/** What a notice says and what stands beside it, its glyph, and whether it names nobody: one that does so is drawn with no face. */
 const saidOf = (
   t: Translate,
   format: Formatters,
   declared: ModuleNotice | undefined,
   entry: InboxEntry,
   name: string,
-): { readonly line: string; readonly more: string | null; readonly unsigned: boolean } => {
+): {
+  readonly line: string;
+  readonly aside: string | null;
+  readonly glyph: GlyphName;
+  readonly unsigned: boolean;
+} => {
   // One kind may say several things by a param (a finish or a reopen): that value's words, else the kind's.
   const by = declared?.byParam;
   const value = by === undefined ? undefined : entry.params[by.param];
@@ -190,16 +202,11 @@ const saidOf = (
       : sentenceOf(t, said, {
           name,
           title: typeof title === 'string' && title !== '' ? title : undefined,
-          due: dueOf(format, entry),
         });
-  // One notice of a write of many items names the first and says how many more there are (`many/notices.ts`).
-  const { others } = entry.params;
   return {
     line: sentence,
-    more:
-      typeof others === 'number' && others > 0
-        ? t(declared?.more ?? 'inbox.updates.more', { count: others })
-        : null,
+    aside: asideOf(t, format, declared, said, entry),
+    glyph: said?.glyph ?? 'notifications',
     unsigned: said?.unsigned === true,
   };
 };
@@ -216,7 +223,7 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
   const name = actor?.displayName ?? t('user.erased');
   const declared = noticesOf(modules)[entry.kind];
   const unread = entry.readAt === null;
-  const { line, more, unsigned } = saidOf(t, format, declared, entry, name);
+  const { line, aside, glyph, unsigned } = saidOf(t, format, declared, entry, name);
   // One line at a desk; on a phone two, so the item the sentence names is still read before the time.
   const sentence = (
     <span
@@ -255,16 +262,16 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
         )}
         <span className="min-w-0 flex-1">
           <span className="flex items-baseline gap-2 text-label text-ink-muted">
-            <Icon name="notifications" size="sm" />
-            {more === null ? (
+            <Icon name={glyph} size="sm" />
+            {aside === null ? (
               sentence
             ) : (
-              // The count stands beside the sentence, under it on a phone: a long title is cut, never the count (#2749).
+              // It stands beside the sentence, under it on a phone: a long title is cut, never the count or the due date (#2749).
               <span className="flex min-w-0 items-baseline gap-2 max-phone:flex-col max-phone:items-start max-phone:gap-0">
                 {sentence}
                 <span className="shrink-0 text-caption">
                   <VisuallyHidden>, </VisuallyHidden>
-                  {more}
+                  {aside}
                 </span>
               </span>
             )}

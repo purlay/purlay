@@ -2437,7 +2437,7 @@ export const en = {
     'Nothing blocks “{title}” any more: {name} cleared the last of it',
   'projects.items.notice.reminder': 'You asked to be reminded of an item',
   'projects.items.notice.reminderTitled': 'Reminder: “{title}”',
-  'projects.items.notice.reminderDated': 'Reminder: “{title}”, due {date}',
+  'projects.items.notice.reminderDated': 'due {date}',
   'projects.items.notice.repeated': 'An item that repeats was made, and it is yours',
   'projects.items.notice.repeatedTitled': '“{title}” was made again, and it is yours',
   'projects.items.notice.repeatRefused':

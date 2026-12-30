@@ -567,7 +567,8 @@ describe('a notice that says one of two things', () => {
       locale: 'en',
       heading: 'Updates',
       lines: [
-        'Reminder: “Sunum”, due Jan 8, 2027',
+        'Reminder: “Sunum”',
+        'due Jan 8, 2027',
         'Reminder: “Fatura”',
         'Reminder: “Bozuk”',
         'You asked to be reminded of an item',
@@ -577,7 +578,8 @@ describe('a notice that says one of two things', () => {
       locale: 'tr',
       heading: 'Güncellemeler',
       lines: [
-        'Hatırlatma: “Sunum”, son tarih 8 Oca 2027',
+        'Hatırlatma: “Sunum”',
+        'son tarih 8 Oca 2027',
         'Hatırlatma: “Fatura”',
         'Hatırlatma: “Bozuk”',
         'Bir iş için hatırlatma istemiştiniz',
@@ -611,6 +613,8 @@ describe('a notice that says one of two things', () => {
       const main = view.getByRole('main');
       for (const line of said.lines) expect(within(main).getByText(line)).toBeDefined();
       expect(main.querySelector('[data-avatar]')).toBeNull();
+      // The clock of every reminder, not the bell of an update.
+      expect(main.querySelectorAll('.lucide-alarm-clock')).toHaveLength(params.length);
     });
 
   // The reason is the named one's; the others may have been refused for another, so theirs is not said.

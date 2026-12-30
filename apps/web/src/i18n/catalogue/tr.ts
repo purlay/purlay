@@ -2399,7 +2399,7 @@ export const tr = {
     '“{title}” işinin önünde engel kalmadı: sonuncusunu {name} kaldırdı',
   'projects.items.notice.reminder': 'Bir iş için hatırlatma istemiştiniz',
   'projects.items.notice.reminderTitled': 'Hatırlatma: “{title}”',
-  'projects.items.notice.reminderDated': 'Hatırlatma: “{title}”, son tarih {date}',
+  'projects.items.notice.reminderDated': 'son tarih {date}',
   'projects.items.notice.repeated': 'Tekrarlanan bir iş günü gelince açıldı, sizde',
   'projects.items.notice.repeatedTitled': '“{title}” günü gelince açıldı, sizde',
   'projects.items.notice.repeatRefused':
@@ -4392,7 +4392,7 @@ export const tr = {
   'inbox.thread.seen': { other: '“{excerpt}” konusunda {count} yanıt' },
   'inbox.thread.newBare': { other: '{count} yeni yanıt' },
   'inbox.thread.seenBare': { other: '{count} yanıt' },
-  'inbox.why.reminder': 'Mesaj hatırlatıcınızın zamanı geldi',
+  'inbox.why.reminder': 'Mesaj hatırlatmanızın zamanı geldi',
   'inbox.why.channel': '{name} yazdı',
   'inbox.readAll': 'Tümünü okundu yap',
   'inbox.readFailed': 'Okundu yapılamadı.',

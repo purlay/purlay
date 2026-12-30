@@ -95,12 +95,12 @@ export type TitleKey = {
       : never;
 }[MessageKey];
 
-/** The keys whose message takes exactly a `{title}` and a `{date}`: a notice's sentence that says by itself when its subject is due. */
-export type DatedKey = {
+/** The keys whose message takes exactly a `{date}`: what stands beside a notice's sentence and says when its subject is due. */
+export type DateKey = {
   readonly [K in MessageKey]: IsPlural<K> extends true
     ? never
-    : [keyof ParamsOf<K>] extends ['title' | 'date']
-      ? [Exclude<'title' | 'date', keyof ParamsOf<K>>] extends [never]
+    : [keyof ParamsOf<K>] extends ['date']
+      ? 'date' extends keyof ParamsOf<K>
         ? K
         : never
       : never;

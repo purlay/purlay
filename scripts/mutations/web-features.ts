@@ -966,6 +966,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/updates/updates.test.tsx'],
   },
   {
+    id: 'inbox-updates-due-date-dropped',
+    why: 'a reminder on an item does not say when the item is due (D-522)',
+    file: 'apps/web/src/features/updates/updates.tsx',
+    find: 't(said.dated, { date: due })',
+    replace: 'null',
+    tests: ['apps/web/src/features/updates/updates.test.tsx'],
+  },
+  {
     id: 'inbox-updates-offered-where-no-module-writes',
     why: 'a server whose modules write no notices still offers an Updates section, which is always empty (D-286)',
     file: 'apps/web/src/features/chat/inbox/categories.ts',

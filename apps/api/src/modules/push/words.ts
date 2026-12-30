@@ -23,7 +23,7 @@ export const PUSH_WORDS: Readonly<Record<PushLocale, Readonly<Record<Said, strin
     group: '{name} wrote to the conversation',
   },
   tr: {
-    reminder: 'Mesaj hatırlatıcınızın zamanı geldi',
+    reminder: 'Mesaj hatırlatmanızın zamanı geldi',
     mention: '{name} sizden bahsetti',
     direct_message: '{name} size yazdı',
     thread_reply: '{name} konunuza yanıt verdi',

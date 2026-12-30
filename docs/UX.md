@@ -356,7 +356,9 @@ reminder is a list the person keeps, as saved messages are. Both are the person'
 on the other.
 
 **A reminder that is due** is a row of the inbox like any other, in **All**: *Your message reminder is due*,
-the bell, where the message is and the message under it; opening it goes to the message and reads it.
+the alarm clock every reminder is drawn with, where the message is and the message under it; opening it goes to
+the message and reads it. One on an item (D-522) is a row of **Updates** with the same clock, *Reminder:* and the
+item's title, and beside it, on a phone under it, when the item is due: a long title is cut, never the date.
 
 **Invitations** (D-115). An invitation is an address, `/invite#…`, that somebody pastes into the
 chat the team already uses.

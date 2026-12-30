@@ -5845,6 +5845,10 @@ export const tr = {
     'Sunucu hesaplarında ad, kullanıcı adı veya e-posta ile arayın. Eski hesapları da denetim kaydındaki kişiye tıklayarak seçebilirsiniz.',
   'admin.audit.selectPerson': '{name} kişisini seç',
   'admin.audit.details': 'Teknik ayrıntılar',
+  'admin.audit.account': 'Hesap: {name}',
+  'admin.audit.newPerson': 'O sırada hesabı olmayan biri için. Kayıt, adresi tutmaz.',
+  'admin.audit.workspace': 'Çalışma alanı: {name}',
+  'admin.audit.workspaceDeleted': 'Çalışma alanı: {name} (silindi)',
   'admin.audit.download': 'Eşleşen kayıtları indir',
   'admin.audit.csv': 'CSV indir',
   'admin.audit.ndjson': 'NDJSON indir',
@@ -6128,6 +6132,10 @@ export const tr = {
   'admin.identity.privacy': 'Gizlilik politikası adresi',
   'admin.identity.terms': 'Hizmet koşulları adresi',
   'admin.identity.legalHint': 'HTTPS bağlantısı. Gizlemek için boş bırakın.',
+  'admin.identity.nameWrong': 'Sunucunun tek satırlık bir adı olmalı.',
+  'admin.identity.supportWrong':
+    'Bu adres kabul edilmedi. https:// ile başlayan bir adres ya da mailto: ve bir e-posta adresi yazın, örneğin mailto:help@example.com.',
+  'admin.identity.legalWrong': 'Bu adres kabul edilmedi. https:// ile başlayan bir adres yazın.',
   'admin.admissionPolicy': 'Yeni hesap kabulü',
   'admin.admissionPolicy.body':
     'Davetle ve oturum açma sağlayıcılarıyla açılanlar dahil yeni hesaplara uygulanır. Mevcut hesapların erişimi korunur. Onayı kapatmak bekleyen hesapları kendiliğinden onaylamaz.',
@@ -6135,7 +6143,9 @@ export const tr = {
   'admin.domainsHint':
     'Virgülle ayrılmış tam alan adları. Joker veya alt alan mirası kullanılmaz. Boş bırakılırsa tüm alanlara izin verilir; kısıtlama varsa adresin doğrulanması gerekir.',
   'admin.approvalRequired': 'Yeni hesaplar için yönetici onayı iste',
-  'admin.preferencesInvalid': 'Adı, alan listesini ve destek adresini kontrol edin.',
+  'admin.domainsWrong':
+    'Kabul edilmedi: {domains}. Alan adını bütün ve küçük harfle yazın, örneğin example.com. a–z dışında harf içeren bir ad xn-- biçimiyle de yazılabilir.',
+  'admin.domainsMany': 'En çok {count} alan adı.',
   'admin.savePreferences': 'Ayarları kaydet',
   'admin.pending': 'Onay bekliyor',
   'admin.denied': 'Katılım reddedilmiş',

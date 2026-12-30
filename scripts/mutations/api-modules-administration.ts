@@ -11,6 +11,14 @@ export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/server-recent-sign-in.integration.test.ts'],
   },
   {
+    id: 'audit-names-an-erased-account',
+    why: 'the made-up name an erased account is given is shown in the audit log as if somebody were called that',
+    file: 'apps/api/src/modules/administration/inventory.ts',
+    find: 'targetUserName: row.target_erased_at === null ? row.target_name : null,',
+    replace: 'targetUserName: row.target_name,',
+    tests: ['apps/api/src/ingress/http/server-audit-names.integration.test.ts'],
+  },
+  {
     id: 'last-seen-finer-than-the-hour',
     why: 'the console names a minute nobody recorded: a use is written once an hour (D-60)',
     file: 'apps/api/src/modules/administration/inventory.ts',

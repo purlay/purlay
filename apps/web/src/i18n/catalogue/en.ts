@@ -5953,6 +5953,10 @@ export const en = {
     'Find a server account by name, username or email. You can also choose former accounts directly from an audit entry.',
   'admin.audit.selectPerson': 'Select {name}',
   'admin.audit.details': 'Technical details',
+  'admin.audit.account': 'Account: {name}',
+  'admin.audit.newPerson': 'For a person who had no account yet. The log keeps no address.',
+  'admin.audit.workspace': 'Workspace: {name}',
+  'admin.audit.workspaceDeleted': 'Workspace: {name} (deleted)',
   'admin.audit.download': 'Download matching entries',
   'admin.audit.csv': 'Download CSV',
   'admin.audit.ndjson': 'Download NDJSON',
@@ -6236,6 +6240,10 @@ export const en = {
   'admin.identity.privacy': 'Privacy policy address',
   'admin.identity.terms': 'Terms of service address',
   'admin.identity.legalHint': 'An HTTPS link. Leave blank to hide it.',
+  'admin.identity.nameWrong': 'The server needs a name, on one line.',
+  'admin.identity.supportWrong':
+    'This address is not taken. Use one that starts with https://, or mailto: and an email address, like mailto:help@example.com.',
+  'admin.identity.legalWrong': 'This address is not taken. Use one that starts with https://.',
   'admin.admissionPolicy': 'New account admission',
   'admin.admissionPolicy.body':
     'Applies to new accounts, including invited accounts and sign-in providers. Existing accounts stay admitted. Turning approval off does not approve the waiting list.',
@@ -6243,7 +6251,9 @@ export const en = {
   'admin.domainsHint':
     'Exact domains separated by commas. No wildcards or subdomain inheritance. Empty allows every domain; a restriction requires the address to be verified.',
   'admin.approvalRequired': 'Require administrator approval for new accounts',
-  'admin.preferencesInvalid': 'Check the name, domain list and support address.',
+  'admin.domainsWrong':
+    'Not taken: {domains}. Write whole domains in small letters, like example.com. A name with letters beyond a to z may also be written in its xn-- form.',
+  'admin.domainsMany': 'At most {count} domains.',
   'admin.savePreferences': 'Save settings',
   'admin.pending': 'Awaiting approval',
   'admin.denied': 'Admission denied',

@@ -15,6 +15,10 @@ import { listServerAudit } from './inventory';
 
 const SERVER_AUDIT_EXPORT_PAGE = 100;
 
+/** An entry's value as a cell holds it: a flag in a word, what is not there as nothing. */
+const inCell = (value: string | boolean | null | undefined): string | null =>
+  value === undefined || value === null ? null : String(value);
+
 /** A page at a time, never read ahead, with current administration authority checked before each chunk. */
 export const exportServerAudit = async (
   db: Executor,
@@ -38,7 +42,7 @@ export const exportServerAudit = async (
   const line = (entry: ServerAuditEntry): string =>
     format === 'ndjson'
       ? `${JSON.stringify(entry)}\n`
-      : `${SERVER_AUDIT_EXPORT_COLUMNS.map((column) => csvCell(entry[column])).join(',')}\r\n`;
+      : `${SERVER_AUDIT_EXPORT_COLUMNS.map((column) => csvCell(inCell(entry[column]))).join(',')}\r\n`;
   let pending: typeof first | null = first;
   let cursor = first.nextCursor;
   let cancelled = false;

@@ -177,7 +177,7 @@ export const CopyField = ({
   readonly value: string;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const [copied, setCopied] = useState(false);
+  const [copied, setCopied] = useState<'no' | 'yes' | 'refused'>('no');
   const copy = (): void => {
     // The setup screen can be served over plain http, where `navigator.clipboard` is absent: the call
     // throws before it can reject, so it is made inside the chain.
@@ -185,23 +185,30 @@ export const CopyField = ({
       .then(() => navigator.clipboard.writeText(value))
       .then(
         () => {
-          setCopied(true);
+          setCopied('yes');
         },
         () => {
-          setCopied(false);
+          setCopied('refused');
         },
       );
   };
   return (
-    <div className="flex w-full items-start gap-2">
-      {/* As tall as Copy beside it while the value fits one line; a longer one wraps and the box grows. */}
-      <p className="flex min-h-control min-w-0 flex-1 items-center rounded-md max-narrow:min-h-touch border-hairline border-border-subtle bg-surface-050 px-3 py-1">
-        <VisuallyHidden>{label}: </VisuallyHidden>
-        <code className="select-all break-all font-mono text-caption text-ink">{value}</code>
-      </p>
-      <Button variant="secondary" glyph={copied ? 'confirm' : 'copy'} onClick={copy}>
-        {copied ? t('common.copied') : t('common.copy')}
-      </Button>
+    <div className="flex w-full flex-col gap-2">
+      <div className="flex items-start gap-2">
+        {/* As tall as Copy beside it while the value fits one line; a longer one wraps and the box grows. */}
+        <p className="flex min-h-control min-w-0 flex-1 items-center rounded-md max-narrow:min-h-touch border-hairline border-border-subtle bg-surface-050 px-3 py-1">
+          <VisuallyHidden>{label}: </VisuallyHidden>
+          <code className="select-all break-all font-mono text-caption text-ink">{value}</code>
+        </p>
+        <Button variant="secondary" glyph={copied === 'yes' ? 'confirm' : 'copy'} onClick={copy}>
+          {copied === 'yes' ? t('common.copied') : t('common.copy')}
+        </Button>
+      </div>
+      {copied === 'refused' && (
+        <p role="alert" className="text-pretty text-label text-danger-text">
+          {t('failure.copy')}
+        </p>
+      )}
     </div>
   );
 };

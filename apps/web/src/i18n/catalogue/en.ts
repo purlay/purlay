@@ -5631,7 +5631,9 @@ export const en = {
   'settings.server.disconnect': 'Disconnect',
   'settings.server.disconnectAnyway': 'Disconnect anyway',
   'settings.server.lastWay':
-    'This is the last way for other people to sign in. Afterwards only your own password signs in, and nobody else can come in or accept an invitation.',
+    'This is the last way to sign in besides a password. Afterwards anyone without a password can no longer sign in, and nobody new can be added until you connect another way.',
+  'settings.server.lastWayButLinks':
+    'This is the last way to sign in besides a password. Afterwards anyone without a password can no longer sign in. You can still add new people with a link you give them: Users and administrators → Add a person.',
   'settings.server.github.title': 'Sign in with GitHub',
   'settings.server.github.description':
     'People sign in with their GitHub account, through an OAuth app you own.',

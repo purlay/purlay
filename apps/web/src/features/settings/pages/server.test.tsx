@@ -69,6 +69,7 @@ const anAnswer = (over: Partial<ServerSettingsAnswer> = {}): ServerSettingsAnswe
     webhookUrl: 'https://purlay.test/api/webhooks/github-app',
   },
   channels: { github: false, email: false, oidc: false, google: false },
+  linksWithoutMail: false,
   adminEmail: 'admin@example.test',
   ...over,
 });
@@ -343,6 +344,7 @@ describe('Settings → Server', () => {
     const dialog = within(view.getByRole('dialog'));
     expect(dialog.getByText('Disconnect GitHub sign-in?')).toBeDefined();
     expect(dialog.queryByText(en['settings.server.lastWay'])).toBeNull();
+    expect(dialog.queryByText(en['settings.server.lastWayButLinks'])).toBeNull();
     expect(asked).toEqual([]);
     await person().click(dialog.getByRole('button', { name: 'Disconnect' }));
     await settle();
@@ -375,6 +377,36 @@ describe('Settings → Server', () => {
     await person().click(dialog.getByRole('button', { name: 'Disconnect anyway' }));
     await settle();
     expect(asked).toEqual([['github', true]]);
+    view.unmount();
+  });
+
+  test('with the administrator’s links left, the question says what is lost and where people are added, and is as strong', async () => {
+    const asked: [string, boolean][] = [];
+    const only = anAnswer({
+      settings: { ...CONNECTED.settings, github: null },
+      channels: { github: false, email: true, oidc: false, google: false },
+      linksWithoutMail: true,
+    });
+    const view = await render(
+      aClient({
+        settings: () => Promise.resolve(only),
+        disconnect: (channel, confirm) => {
+          asked.push([channel, confirm]);
+          return Promise.resolve();
+        },
+      }),
+    );
+    await person().click(
+      within(main(view).getByRole('region', { name: 'E-mail' })).getByRole('button', {
+        name: 'Disconnect',
+      }),
+    );
+    const dialog = within(view.getByRole('dialog'));
+    expect(dialog.getByText(en['settings.server.lastWayButLinks'])).toBeDefined();
+    expect(dialog.queryByText(en['settings.server.lastWay'])).toBeNull();
+    await person().click(dialog.getByRole('button', { name: 'Disconnect anyway' }));
+    await settle();
+    expect(asked).toEqual([['smtp', true]]);
     view.unmount();
   });
 

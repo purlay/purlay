@@ -95,6 +95,7 @@ export const ADMIN_SETTINGS: ServerSettingsAnswer = {
     webhookUrl: 'https://purlay.test/api/webhooks/github-app',
   },
   channels: { github: false, email: false, oidc: false, google: false },
+  linksWithoutMail: true,
   adminEmail: 'admin@example.test',
 };
 export interface AdministrationCall {

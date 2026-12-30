@@ -373,6 +373,14 @@ export const WEB_FEATURES_SETTINGS: readonly Mutation[] = [
     tests: ['apps/web/src/features/settings/pages/server.test.tsx'],
   },
   {
+    id: 'server-disconnect-links-alone-unsaid',
+    why: 'the question before the last way in goes says that nobody can be added, where a link still adds them (D-503 §13)',
+    file: 'apps/web/src/features/settings/server-parts.tsx',
+    find: "? 'settings.server.lastWayButLinks'",
+    replace: "? 'settings.server.lastWay'",
+    tests: ['apps/web/src/features/settings/pages/server.test.tsx'],
+  },
+  {
     id: 'server-page-offered-to-everybody',
     why: 'the Server page is in the navigation and opens for a person who is not the server administrator',
     file: 'apps/web/src/features/settings/sections.ts',

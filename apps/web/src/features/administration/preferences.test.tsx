@@ -69,6 +69,19 @@ describe('server identity and admission forms', () => {
     });
     security.unmount();
   });
+  test('a saved list of domains has the settings read again: it decides whether people can be added by a link', async () => {
+    const view = await renderAdministration('security');
+    const card = within(await view.findByRole('region', { name: 'New account admission' }));
+    const reads = (): number =>
+      view.calls.filter((call) => call.method === 'GET' && call.path === '/api/server/settings')
+        .length;
+    const before = reads();
+    await person().type(card.getByLabelText('Allowed email domains'), 'example.test');
+    await person().click(card.getByRole('button', { name: 'Save settings' }));
+    expect(await card.findByText('Change saved')).toBeDefined();
+    expect(reads()).toBe(before + 1);
+    view.unmount();
+  });
   test('saves and clears the server legal addresses in the identity card', async () => {
     const privacyUrl = 'https://operator.example.test/privacy';
     const termsUrl = 'https://operator.example.test/terms';

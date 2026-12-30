@@ -23,22 +23,14 @@ export const SERVER_TESTS = 'apps/api/src/ingress/http/server.integration.test.t
 /**
  * Every part of the split cross-tenant suite (`testing/cross-tenant-suite.ts`). Built from the count, not read from
  * disk: the list is also loaded from a commit's `scripts/` alone (`mutation-selection.ts`), where no `apps/` exists.
- * `mutations.test.ts` holds the count to the files.
+ * `mutations.test.ts` holds the count to the files. An entry names all of them: a case moves to another part with every case
+ * added before it, and an entry that named one part went on surviving on main (#2328).
  */
-const CROSS_TENANT_PARTS = 16;
-
-/**
- * One part of the suite, for an entry that one or two parts catch: all sixteen run past the mutation runner's limit
- * for one entry (#1838). The suite deals its cases out round-robin, so a case added before the one an entry needs
- * moves that case to another part; the entry then survives the weekly run, and is pointed at the part found again by
- * running a copy of it against each one.
- */
-export const crossTenantPart = (part: number): string =>
-  `apps/api/src/ingress/http/cross-tenant-${String(part)}.integration.test.ts`;
+const CROSS_TENANT_PARTS = 2;
 
 export const CROSS_TENANT_TESTS: readonly string[] = Array.from(
   { length: CROSS_TENANT_PARTS },
-  (_, index) => crossTenantPart(index + 1),
+  (_, index) => `apps/api/src/ingress/http/cross-tenant-${String(index + 1)}.integration.test.ts`,
 );
 
 export const OIDC_TESTS = 'apps/api/src/ingress/http/oidc-sign-in.integration.test.ts';

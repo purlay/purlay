@@ -326,6 +326,6 @@ describe('the cross-tenant suite is run whole, in its parts', () => {
     expect(() =>
       crossTenantPartOf(`cross-tenant-${String(CROSS_TENANT_PARTS + 1)}.integration.test.ts`),
     ).toThrow();
-    expect(crossTenantPartOf('/x/cross-tenant-16.integration.test.ts')).toBe(16);
+    expect(crossTenantPartOf('/x/cross-tenant-2.integration.test.ts')).toBe(2);
   });
 });

@@ -848,8 +848,13 @@ const aimedBy = (crossing: CrossTenantCase, ids: Ids): Ids => {
   return ids;
 };
 
-/** How many files the suite is split into. A part file takes its number from its own name. */
-export const CROSS_TENANT_PARTS = 16;
+/**
+ * How many files the suite is split into. A part file takes its number from its own name. One for each worker of the pool
+ * (`WORKERS`, `scripts/test-all.ts`): a part seeds its worlds before its first case, several seconds of requests, so each
+ * part more than there are workers is that work done again. Two workers ran the same 363 cases in 70 s as sixteen parts, 27 s
+ * as four, 29 s as three and 19 s as two (#2328).
+ */
+export const CROSS_TENANT_PARTS = 2;
 
 const PART_FILE = /cross-tenant-(\d+)\.integration\.test\.ts$/;
 

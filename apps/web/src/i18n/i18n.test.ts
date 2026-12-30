@@ -384,3 +384,10 @@ describe('choosing a locale', () => {
     expect(await loadCatalogue('tr')).toBe(tr);
   });
 });
+
+describe('one of several', () => {
+  test('is joined as a choice, in each language', () => {
+    expect(createFormatters('en').either(['GitHub', 'Google'])).toBe('GitHub or Google');
+    expect(createFormatters('tr').either(['GitHub', 'Google'])).toBe('GitHub veya Google');
+  });
+});

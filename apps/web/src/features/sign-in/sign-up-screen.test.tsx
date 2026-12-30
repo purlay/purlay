@@ -362,3 +362,54 @@ describe('the sign-up screen, before the server has said what it offers', () => 
     expect(view.queryByRole('heading', { name: 'Create your account' })).toBeNull();
   });
 });
+
+describe('the sign-up screen says only the ways this server offers', () => {
+  const NONE: AuthMethods = {
+    github: false,
+    email: false,
+    oidc: null,
+    google: false,
+    signUp: 'open',
+    password: true,
+    passwordReset: false,
+  };
+  const BY_LINK = 'The first link you open makes your account.';
+  const FIRST_TIME = 'Your account is made the first time you sign in.';
+  test.each([
+    ['mail alone', { email: true }, 'Have a sign-in link sent to your email. ' + BY_LINK],
+    [
+      'GitHub and mail',
+      { github: true, email: true },
+      'Continue with GitHub, or have a sign-in link sent to your email. ' + BY_LINK,
+    ],
+    [
+      'Google and mail',
+      { google: true, email: true },
+      'Continue with Google, or have a sign-in link sent to your email. ' + BY_LINK,
+    ],
+    ['GitHub alone', { github: true }, 'Continue with GitHub. ' + FIRST_TIME],
+    ['both', { github: true, google: true }, 'Continue with GitHub or Google. ' + FIRST_TIME],
+    ['company sign-in', { oidc: { name: 'Acme SSO' } }, 'Continue with Acme SSO. ' + FIRST_TIME],
+    [
+      'company sign-in unnamed, with GitHub',
+      { github: true, oidc: { name: null } },
+      'Continue with single sign-on or GitHub. ' + FIRST_TIME,
+    ],
+  ] as const)('%s', async (_, offered, sentence) => {
+    const view = await visit({ ...NONE, ...offered });
+    expect(view.getByText(sentence)).toBeDefined();
+    view.unmount();
+  });
+
+  test.each([
+    ['en', 'No account yet? Ask this server’s administrator to add you.'],
+    ['tr', 'Hesabınız yok mu? Sunucunun yöneticisinden sizi eklemesini isteyin.'],
+  ] as const)(
+    'where only the administrator adds people, it says whom to ask (%s)',
+    async (locale, words) => {
+      const view = await visit(NONE, locale);
+      expect(view.getByText(words)).toBeDefined();
+      view.unmount();
+    },
+  );
+});

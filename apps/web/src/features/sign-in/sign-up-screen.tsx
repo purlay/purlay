@@ -19,6 +19,7 @@ import { GitHubButton } from './github-button';
 import { GoogleButton } from './google-button';
 import { OidcButton } from './oidc-button';
 import { DoorCard } from './door-card';
+import { useSignUpWords } from './sign-up-lede';
 import { failureInPlace } from '../../data/held-read';
 
 export const SignUpScreen = (): React.JSX.Element => {
@@ -26,6 +27,7 @@ export const SignUpScreen = (): React.JSX.Element => {
   const { navigate } = useRoute();
   const me = useMe();
   const methods = useAuthMethods();
+  const words = useSignUpWords(methods.data);
   const github = methods.data?.github === true;
   const google = methods.data?.google === true;
   const oidc = methods.data?.oidc ?? null;
@@ -84,7 +86,7 @@ export const SignUpScreen = (): React.JSX.Element => {
         <>
           <div className="flex flex-col items-center gap-2">
             <h1 className="text-balance text-display">{t('signUp.title')}</h1>
-            <p className="text-balance text-body text-ink-muted">{t('signUp.nothing')}</p>
+            <p className="text-balance text-body text-ink-muted">{words.nothing}</p>
           </div>
           {signIn}
         </>
@@ -92,7 +94,7 @@ export const SignUpScreen = (): React.JSX.Element => {
         <>
           <div className="flex flex-col items-center gap-2">
             <h1 className="text-balance text-display">{t('signUp.title')}</h1>
-            <p className="text-balance text-body text-ink-muted">{t('signUp.lede')}</p>
+            <p className="text-balance text-body text-ink-muted">{words.lede}</p>
           </div>
           {oidc !== null && (
             <div className="flex w-full flex-col items-center gap-3">

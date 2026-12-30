@@ -33,6 +33,8 @@ export interface Formatters {
   readonly percent: (share: number) => string;
   /** Names joined as the language joins them: "Alice, Bob and 3 others", "Alice, Bob ve 3 kişi daha". */
   readonly list: (items: readonly string[]) => string;
+  /** One of several: "GitHub or Google", "GitHub veya Google". */
+  readonly either: (items: readonly string[]) => string;
   /** A size: bytes, then kilobytes, megabytes and gigabytes of 1024, one decimal at most. */
   readonly bytes: (value: number) => string;
   /** The calendar day an instant falls on here, as `YYYY-MM-DD` — what a date field holds. */
@@ -113,6 +115,7 @@ export const createFormatters = (locale: Locale, timeZone?: string): Formatters 
   const numbers = new Intl.NumberFormat(locale);
   const percents = new Intl.NumberFormat(locale, { style: 'percent', maximumFractionDigits: 0 });
   const names = new Intl.ListFormat(locale, { style: 'long', type: 'conjunction' });
+  const choices = new Intl.ListFormat(locale, { style: 'long', type: 'disjunction' });
   const inUnit = (
     unit: 'byte' | 'kilobyte' | 'megabyte' | 'gigabyte',
     unitDisplay: 'short' | 'long' = 'short',
@@ -209,6 +212,7 @@ export const createFormatters = (locale: Locale, timeZone?: string): Formatters 
     number: (value) => numbers.format(value),
     percent: (share) => percents.format(share / 100),
     list: (items) => names.format(items),
+    either: (items) => choices.format(items),
     bytes: (value) =>
       value < 1024
         ? inBytes.format(value)

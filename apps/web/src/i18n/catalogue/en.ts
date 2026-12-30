@@ -927,8 +927,11 @@ export const en = {
   'signIn.byInvitation': 'Accounts are created by invitation.',
   'signIn.byAdministrator': 'No account yet? Ask this server’s administrator to add you.',
   'signUp.title': 'Create your account',
-  'signUp.lede':
-    'Continue with GitHub, or have a sign-in link sent to your email. The first link you open makes your account.',
+  'signUp.lede.link':
+    'Have a sign-in link sent to your email. The first link you open makes your account.',
+  'signUp.lede.ways': 'Continue with {ways}. Your account is made the first time you sign in.',
+  'signUp.lede.waysOrLink':
+    'Continue with {ways}, or have a sign-in link sent to your email. The first link you open makes your account.',
   'signUp.nothing': 'This server has no way to make an account connected yet.',
   'signUp.haveAccount': 'Already have an account?',
   'signUp.signIn': 'Sign in',

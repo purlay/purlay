@@ -638,8 +638,11 @@ it. On a narrow window the navigation opens as the sidebar does.
   gives — this address and the password sign in too, beside a link — and what follows: the other sessions are signed
   out, an email tells, and where the server requires a second step it is turned on next. One field, *New password*, with
   the same rules, and **Set password**. A session signed in too long ago is told so with *Sign out to sign in again*, as
-  deleting the account is; set, a toast says so and the two cards of an account with a password take its place. Not drawn
-  where it may not be, with nothing said: the way in of those accounts is GitHub's, Google's or the organisation's.
+  deleting the account is; set, a toast says so and the two cards of an account with a password take its place. An account
+  GitHub or Google made has the same card without a field (`passwordAfterLetter`, D-540): one line, that a password is
+  possible and that a link comes first, and **Email me a link**, a quiet button. Sent, the card says where to and for how long, and the button is
+  **Send another link**. It is an option: no other screen, badge or reminder speaks of it, least of all on the way in. Not
+  drawn where it may not be, with nothing said: the way in of those accounts is the organisation's.
   Then **Two-step verification** (D-236), for an account with a password only — other ways in say their
   provider keeps them: off, *Turn on* asks for the password, then shows the key as a QR code, as text and as
   an `otpauth://` link, and is on only after a right code from the app; the ten backup codes are shown once,
@@ -2186,6 +2189,12 @@ only the server knows (the person's name) is said in the same place; two that di
 A change that worked is its own card — *Password changed*, every other session signed out, **Sign in** — which
 opens no session, keeps two-step verification on, and hands the address back to the sign-in card under a
 confirmation. A person signed in as that address is told before, that the change signs them out here too.
+
+**The letter before a first password** (D-540). `/sign-in/first-password#<token>` is the reset's card and form, for the account
+signed in on the browser, whose address it names: *Set a password*, that the way in stays, and that the other sessions are
+signed out. Without a session it is *Sign in first*, and the link is opened again after it; a sign-in too long ago is *Sign in
+again first*, with the button that signs out; opened once the account has a password it is *This account has a password*; a link
+replaced, expired or sent for another account is *This link no longer works*, and names who is signed in. The session stays, and the last card leads to the account.
 
 **An administrator's link** (D-503). `/sign-in/password#<token>` is the reset's card with its own words, and its form is the
 reset's (`choose-password-form.tsx`). For a person with no account: *Create your account*, the server and the address it will

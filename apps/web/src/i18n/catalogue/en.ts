@@ -868,6 +868,27 @@ export const en = {
   'signIn.choose.offBody':
     'The link cannot be used, because nobody signs in here with a password now. Sign in another way, or ask the server’s administrator.',
   'signIn.choose.toSignIn': 'Go to sign in',
+  'signIn.first.lede':
+    'It is for {email}. You go on signing in as you do now, and can use the password too.',
+  'signIn.first.signsOut': 'Your other sessions are signed out.',
+  'signIn.first.doneTitle': 'Your password is set',
+  'signIn.first.doneBody':
+    'You can sign in with {email} and the password too. Your other sessions were signed out.',
+  'signIn.first.toAccount': 'Go to your account',
+  'signIn.first.goneBody':
+    'It has been used or replaced, has expired, or was sent for another account. You are signed in as {email}. You can ask for a new link in your account’s settings.',
+  'signIn.first.already': 'This account has a password',
+  'signIn.first.alreadyBody':
+    '{email} has a password already, so this link is not needed any more. You can change the password in your account’s settings.',
+  'signIn.first.incompleteBody':
+    'Open it from the email again. If it still does not open, ask for a new one in your account’s settings.',
+  'signIn.first.signedOut': 'Sign in first',
+  'signIn.first.signedOutBody':
+    'Sign in on this browser, then open the link in the email again. It has not been used.',
+  'signIn.first.stale': 'Sign in again first',
+  'signIn.first.staleBody':
+    'You signed in too long ago to set a password. Sign in again, then open the link in the email once more. It has not been used.',
+  'signIn.first.unreadable': 'Your account could not be read.',
   'signIn.code.form': 'Two-step verification',
   'signIn.code.appHint': 'Enter the {digits}-digit code from your authenticator app.',
   'signIn.code.backupHint': 'Enter one of the backup codes you saved. Each one works once.',
@@ -4968,6 +4989,17 @@ export const en = {
   'settings.account.firstPassword.signInAgain':
     'To set a password, sign in again first, then come back here.',
   'settings.account.firstPassword.failed': 'The password was not set.',
+  'settings.account.passwordLetter.description':
+    'You can sign in with {email} and a password too. A link is sent to that address first.',
+  'settings.account.passwordLetter.submit': 'Email me a link',
+  'settings.account.passwordLetter.again': 'Send another link',
+  'settings.account.passwordLetter.sent':
+    'A link is on its way to {email}. Open it within {minutes} minutes, in a browser where you are signed in.',
+  'settings.account.passwordLetter.failed': 'The link was not sent.',
+  'settings.account.passwordLetter.tooMany': {
+    one: 'Too many links. Try again in {count} minute.',
+    other: 'Too many links. Try again in {count} minutes.',
+  },
   'settings.account.twoFactor.title': 'Two-step verification',
   'settings.account.twoFactor.description':
     'Signing in also asks for a code from an authenticator app on your phone.',

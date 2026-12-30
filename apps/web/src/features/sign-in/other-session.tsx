@@ -15,7 +15,8 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { Button } from '../../ui/button';
 import { useToast } from '../../ui/toast';
 
-const isSignedOut = (failure: unknown): boolean => isApiError(failure) && failure.status === 401;
+export const isSignedOut = (failure: unknown): boolean =>
+  isApiError(failure) && failure.status === 401;
 
 export interface OtherSession {
   /** Who is signed in here, where that is not the account the link is for. */

@@ -877,6 +877,27 @@ export const tr = {
   'signIn.choose.offBody':
     'Burada artık parolayla oturum açılmadığı için bağlantı kullanılamaz. Başka bir yolla oturum açın ya da sunucunun yöneticisine sorun.',
   'signIn.choose.toSignIn': 'Oturum açmaya git',
+  'signIn.first.lede':
+    '{email} hesabınız için. Şimdiki gibi oturum açmaya devam edersiniz, isterseniz parolayı da kullanırsınız.',
+  'signIn.first.signsOut': 'Diğer oturumlarınız kapatılır.',
+  'signIn.first.doneTitle': 'Parolanız belirlendi',
+  'signIn.first.doneBody':
+    'Artık {email} adresi ve parolanızla da oturum açabilirsiniz. Diğer oturumlarınız kapatıldı.',
+  'signIn.first.toAccount': 'Hesabınıza gidin',
+  'signIn.first.goneBody':
+    'Kullanılmış, yenisiyle değiştirilmiş, süresi dolmuş ya da başka bir hesap için gönderilmiş. Şu an {email} olarak oturum açtınız. Hesap ayarlarınızdan yeni bir bağlantı isteyebilirsiniz.',
+  'signIn.first.already': 'Bu hesabın parolası var',
+  'signIn.first.alreadyBody':
+    '{email} hesabının zaten bir parolası var, bu bağlantıya artık gerek yok. Parolayı hesap ayarlarınızdan değiştirebilirsiniz.',
+  'signIn.first.incompleteBody':
+    'E-postadan yeniden açın. Yine açılmazsa hesap ayarlarınızdan yenisini isteyin.',
+  'signIn.first.signedOut': 'Önce oturum açın',
+  'signIn.first.signedOutBody':
+    'Bu tarayıcıda oturum açın, sonra e-postadaki bağlantıyı yeniden açın. Bağlantı kullanılmadı.',
+  'signIn.first.stale': 'Önce yeniden oturum açın',
+  'signIn.first.staleBody':
+    'Parola belirlemek için oturumunuz çok eski. Yeniden oturum açın, sonra e-postadaki bağlantıyı bir kez daha açın. Bağlantı kullanılmadı.',
+  'signIn.first.unreadable': 'Hesabınız okunamadı.',
   'signIn.code.form': 'İki adımlı doğrulama',
   'signIn.code.appHint': 'Doğrulama uygulamanızdaki {digits} haneli kodu girin.',
   'signIn.code.backupHint':
@@ -4856,6 +4877,16 @@ export const tr = {
   'settings.account.firstPassword.signInAgain':
     'Parola belirlemek için önce yeniden oturum açın, sonra buraya dönün.',
   'settings.account.firstPassword.failed': 'Parola belirlenmedi.',
+  'settings.account.passwordLetter.description':
+    '{email} adresi ve bir parolayla da oturum açabilirsiniz. Önce bu adrese bir bağlantı gönderilir.',
+  'settings.account.passwordLetter.submit': 'Bana bağlantı gönder',
+  'settings.account.passwordLetter.again': 'Yeni bağlantı gönder',
+  'settings.account.passwordLetter.sent':
+    'Bağlantı {email} adresine gönderiliyor. {minutes} dakika içinde, oturumunuzun açık olduğu bir tarayıcıda açın.',
+  'settings.account.passwordLetter.failed': 'Bağlantı gönderilmedi.',
+  'settings.account.passwordLetter.tooMany': {
+    other: 'Çok fazla bağlantı istendi. {count} dakika sonra yeniden deneyin.',
+  },
   'settings.account.twoFactor.title': 'İki adımlı doğrulama',
   'settings.account.twoFactor.description':
     'Oturum açarken telefonunuzdaki bir doğrulama uygulamasının kodu da istenir.',

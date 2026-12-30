@@ -136,7 +136,7 @@ export const useEditedRepeat = ({
   readonly title: string;
   readonly reads: RepeatReads;
   /** Set while the person wrote on: the window stays, on the repeat it made. */
-  readonly onSet: (repeat: ItemRepeat) => Promise<void>;
+  readonly onSet?: ((repeat: ItemRepeat) => Promise<void>) | undefined;
   /** Said over the form that takes this one's place: what somebody else did. */
   readonly onElsewhere: (words: string) => void;
 }): EditedRepeat => {
@@ -196,7 +196,7 @@ export const useEditedRepeat = ({
     const later = REPEAT_FORM.words.read(user.id, itemId);
     if (later !== undefined) REPEAT_FORM.words.keep(user.id, repeat.id, later);
     REPEAT_FORM.words.drop(user.id, itemId);
-    await onSet(repeat);
+    await onSet?.(repeat);
   };
   const setAnew = async (itemId: string): Promise<ItemRepeat> => {
     const pressed = begun.press();

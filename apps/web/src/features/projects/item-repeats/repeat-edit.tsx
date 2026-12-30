@@ -81,7 +81,7 @@ export const RepeatEdit = ({
   makes,
   people,
   elsewhere = null,
-  onSet = (): Promise<void> => Promise.resolve(),
+  onSet,
   onElsewhere,
   note,
   onClose,

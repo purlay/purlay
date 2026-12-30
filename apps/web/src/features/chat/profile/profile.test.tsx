@@ -333,11 +333,18 @@ describe('your profile, on its page of Settings', () => {
     view.unmount();
   });
 
-  test('an empty time zone shows the zone this device would fill in, before it is pressed', async () => {
+  test('an empty time zone says that none is set and what that turns off, and never looks like one', async () => {
     const view = await openFrame({}, { title: null, timeZone: null, status: null });
     const zone = field(view, 'Time zone');
     expect(zone.value).toBe('');
-    expect(zone.placeholder).toBe(Intl.DateTimeFormat().resolvedOptions().timeZone);
+    expect(zone.placeholder).toBe('Not set');
+    const said = 'Shown to others as your local time. While none is set, quiet hours stay off.';
+    expect(view.getByText(said)).toBeDefined();
+    await person().click(
+      within(view.getByRole('main')).getByRole('button', { name: 'Use this device’s time zone' }),
+    );
+    expect(view.queryByText(said)).toBeNull();
+    expect(view.getByText('Shown to others as your local time.')).toBeDefined();
     view.unmount();
   });
 

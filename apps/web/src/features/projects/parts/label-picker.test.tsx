@@ -8,6 +8,7 @@ import { fireEvent, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import type { ProjectLabel } from '@purlay/types';
 import { installDom } from '../../../testing/dom';
+import { pressedPart } from '../../../testing/pressed-part';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import type { EditEnd } from '../views/cell-edit';
@@ -302,6 +303,20 @@ describe('at most ten', () => {
     await person().click(within(document.body).getByRole('button', { name: /Done/ }));
     await waitFor(() => {
       expect(ended.at(-1)?.chosen).toHaveLength(9);
+    });
+  });
+});
+
+describe('a press on a part that stops it', () => {
+  test('closes the picker, what is ticked told once as by a press outside', async () => {
+    const ended = await open({ worn: [] });
+    await person().click(optionNamed('Acil'));
+    const part = pressedPart(undefined, { stubborn: true });
+    await person().click(part);
+    part.remove();
+    expect(ended).toEqual([{ chosen: [URGENT.id], how: 'away' }]);
+    await waitFor(() => {
+      expect(within(document.body).queryByRole('listbox')).toBeNull();
     });
   });
 });

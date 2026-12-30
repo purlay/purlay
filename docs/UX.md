@@ -2587,7 +2587,9 @@ under…), its description in markdown, written formatted with Chat's editor and
 **Sub-items** with their progress, **Dependencies**, **Activity** and **Comments**, with **Follow** at its head. Escape or a
 click on the view's empty space closes it (a row or a card opens its item instead; an open add row takes that click first).
 A day (Due, Start) is picked from a month grid with Today, Tomorrow, Next week and No date, typed as 24.12, today marked,
-the days from start to due drawn, and a start after the due date refused in place. The same picker is every day of
+the days from start to due drawn, and a start after the due date refused in place. A typed day left by a press outside is
+saved before what the press does, so the form sent or the panel closed by that press has it, and the picker closes even where
+the pressed part keeps the press to itself; a finger that scrolls presses nothing, and Escape puts the day back. The same picker is every day of
 Projects: a project's start and due date in New project and Edit (shown with the year), the bar's Due date for chosen rows
 and More filters' Before… and Between…, whose first day after the last is refused the same way. The bar's picker shows no
 day chosen and takes a typed day by Enter only; a filter's No date is Clear day, and a Between… with one day says to pick both

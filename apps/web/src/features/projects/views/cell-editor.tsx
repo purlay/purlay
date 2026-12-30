@@ -20,6 +20,7 @@ import { cn } from '../../../ui/cn';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
 import { Kbd } from '../../../ui/kbd';
 import { MAIN_ID } from '../../../ui/main';
+import { useOutsidePress } from '../../../ui/use-outside-press';
 import { timeWords } from '../estimate';
 import { titleReason } from '../item-change';
 import { popoverFieldClasses } from '../parts/work-field';
@@ -90,6 +91,20 @@ export const endOf = (event: React.KeyboardEvent): Exclude<EditEnd, 'away'> | nu
 /** Where an editor's card stands: a step off the cell, two steps in from the window's edge, as a menu does. */
 export const CARD_GAP_PX = lengthPx['space-1'];
 export const CARD_EDGE_PX = lengthPx['space-2'];
+
+/**
+ * A press outside an editor's card cancels it before what the press does: a click that takes the cell away must not save it
+ * on the way. The card takes what this gives.
+ */
+export const useCancelledByPress = (
+  finish: (how: EditEnd) => void,
+): React.RefObject<HTMLDivElement | null> => {
+  const card = useRef<HTMLDivElement>(null);
+  useOutsidePress(true, card, () => {
+    finish('away');
+  });
+  return card;
+};
 
 /** A press in an editor stays in it: not a drag, a choice, a click that opens the item, or the row's menu. */
 export const keepPress = {
@@ -367,6 +382,7 @@ export const EstimateEditor = ({
   };
 
   useExitOnUnmount(leave);
+  const card = useCancelledByPress(finish);
 
   return (
     <Popover.Root open>
@@ -374,6 +390,7 @@ export const EstimateEditor = ({
       <Popover.Anchor className="pointer-events-none absolute inset-0" />
       <Popover.Portal>
         <Popover.Content
+          ref={card}
           {...{ [CELL_EDITOR]: '' }}
           {...keepPress}
           aria-labelledby={labelId}

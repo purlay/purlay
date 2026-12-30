@@ -1262,7 +1262,7 @@
       "functions": [390]
     },
     "apps/web/src/features/projects/parts/label-picker.tsx": {
-      "functions": [300]
+      "functions": [290]
     },
     "apps/web/src/features/projects/parts/person-picker.tsx": {
       "functions": [210]

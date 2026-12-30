@@ -18,6 +18,7 @@ import type { Api } from '../../../data/api';
 import { IDS } from '../../../testing/fixtures';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
+import { pressedPart } from '../../../testing/pressed-part';
 import { person } from '../../../testing/user';
 import { openAddressOf } from './field-cell';
 import {
@@ -621,6 +622,20 @@ describe('an editor’s other keys and ways out', () => {
     await person().type(box, '0');
     await person().keyboard('{Escape}');
     await settle();
+    expect(server.sent).toHaveLength(0);
+    await leave(world);
+  });
+
+  test('a press on a part that stops it ends a typed card, with nothing sent', async () => {
+    const { server, world } = await editing(COUNT_FIELD);
+    await world.view.findByRole('textbox', { name: /Adet/ });
+    // Typed as it opens, its field focused: no press into the card first.
+    await person().keyboard('12');
+    const part = pressedPart(undefined, { stubborn: true });
+    await person().click(part);
+    part.remove();
+    await settle();
+    expect(world.view.queryByRole('textbox', { name: /Adet/ })).toBeNull();
     expect(server.sent).toHaveLength(0);
     await leave(world);
   });

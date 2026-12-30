@@ -64,6 +64,17 @@ export const CompanyPage = (): React.JSX.Element => {
   );
 };
 
+/** The button that opened the editor, for the caller to name; it has the focus again once the editor has closed. */
+const useOpenerFocusedAfter = (editing: boolean): React.RefObject<HTMLButtonElement | null> => {
+  const opener = useRef<HTMLButtonElement | null>(null);
+  const wasEditing = useRef(false);
+  useEffect(() => {
+    if (wasEditing.current && !editing) focusOnArrival(opener.current);
+    wasEditing.current = editing;
+  }, [editing]);
+  return opener;
+};
+
 const CompanyManagement = ({
   callbackUrl,
 }: {
@@ -83,12 +94,7 @@ const CompanyManagement = ({
     null,
   );
   const [editing, setEditing] = useState<CompanyIdentityConnection | 'new' | null>(null);
-  const opener = useRef<HTMLButtonElement | null>(null);
-  const wasEditing = useRef(false);
-  useEffect(() => {
-    if (wasEditing.current && editing === null) focusOnArrival(opener.current);
-    wasEditing.current = editing !== null;
-  }, [editing]);
+  const opener = useOpenerFocusedAfter(editing !== null);
   const [removing, setRemoving] = useState<
     | { readonly kind: 'domain'; readonly value: CompanyIdentityDomain }
     | { readonly kind: 'connection'; readonly value: CompanyIdentityConnection }

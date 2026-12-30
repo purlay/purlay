@@ -97,6 +97,18 @@ export const nameReason = (t: Translate, name: string, tried: boolean): string |
   return t('projects.newProject.name.invalid');
 };
 
+/** What is wrong with a key, said beside its field: its own shape first, then the workspace's, then the server's word on it. */
+const keyReason = (
+  t: Translate,
+  key: string,
+  taken: boolean,
+  refused: ProjectRefusal | null,
+): string | null => {
+  if (key !== '' && !KEY.test(key)) return t('projects.newProject.keyInvalid');
+  if (taken) return t('projects.newProject.keyTaken');
+  return refused?.field === 'key' ? refused.words : null;
+};
+
 /** A template as a radio card: its drawing, its name, its line; the chosen one edged in the accent, with a tick. */
 const TemplateCard = ({
   template,
@@ -236,14 +248,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
   const [refused, setRefused] = useState<ProjectRefusal | null>(null);
   const { key, taken: keyTaken } = useProjectKey(begun.draft, begun.id);
   const nameSaid = nameReason(t, name, tried) ?? (refused?.field === 'name' ? refused.words : null);
-  const keySaid =
-    key !== '' && !KEY.test(key)
-      ? t('projects.newProject.keyInvalid')
-      : keyTaken
-        ? t('projects.newProject.keyTaken')
-        : refused?.field === 'key'
-          ? refused.words
-          : null;
+  const keySaid = keyReason(t, key, keyTaken, refused);
   const ready = nameReason(t, name, true) === null && keySaid === null;
   const chosen = TEMPLATES.find((each) => each.id === template) ?? TEMPLATES[0];
 

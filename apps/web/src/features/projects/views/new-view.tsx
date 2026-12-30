@@ -131,6 +131,14 @@ const WhoSees = ({
   );
 };
 
+/** A name brought back is written on, never replaced by the first key. */
+const useCaretAtEnd = (field: React.RefObject<HTMLInputElement | null>): void => {
+  useEffect(() => {
+    const end = field.current?.value.length ?? 0;
+    field.current?.setSelectionRange(end, end);
+  }, [field]);
+};
+
 export const NewView = ({
   projectId,
   mode,
@@ -151,11 +159,7 @@ export const NewView = ({
   });
   const { name, kind, sharedChosen } = begun.draft;
   const field = useRef<HTMLInputElement>(null);
-  // A name brought back is written on, never replaced by the first key.
-  useEffect(() => {
-    const end = field.current?.value.length ?? 0;
-    field.current?.setSelectionRange(end, end);
-  }, []);
+  useCaretAtEnd(field);
   const [who, setWho] = useState<SavedViewVisibility | null>(null);
   const visibility = who ?? 'personal';
   const [fromCurrent, setFromCurrent] = useState(modified || mode === 'save');

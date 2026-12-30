@@ -2,7 +2,7 @@
  * The project's item templates (D-516), opened from its menu: every member uses one from here; its lead, an owner or an admin
  * makes, changes, orders and deletes them. One being changed takes the list's place in the same window.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ITEM_TEMPLATES_PER_PROJECT_MAX,
   type ItemTemplate,
@@ -12,6 +12,7 @@ import {
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { PlacePicker } from '../parts/place-picker';
+import { useNameFocused } from '../parts/use-name-focused';
 import { WorkButton } from '../parts/work-button';
 import { WorkDialogFrame, WorkDialogParts } from '../parts/work-dialog';
 import { WorkError, WorkState } from '../parts/work-states';
@@ -73,26 +74,6 @@ const NoList = ({
       {...(manages && hasItems ? { actions: fromItem } : {})}
     />
   );
-};
-
-/** The window's name, focused where the list gives way to one of its templates; the list comes back to that one's row. */
-const useNameFocused = (editingId: string | null): React.RefObject<HTMLHeadingElement | null> => {
-  const title = useRef<HTMLHeadingElement>(null);
-  // One view gives way to the other: the focus goes to the window's name, which says which it is now.
-  const shown = useRef(editingId);
-  useEffect(() => {
-    const left = shown.current;
-    if (left === editingId) return;
-    shown.current = editingId;
-    const row =
-      left === null
-        ? undefined
-        : title.current
-            ?.closest('[role="dialog"]')
-            ?.querySelectorAll<HTMLElement>(`[data-template="${left}"] button`);
-    ([...(row ?? [])].at(-1) ?? title.current)?.focus();
-  }, [editingId]);
-  return title;
 };
 
 const TemplatesDialog = ({

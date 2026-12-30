@@ -1364,8 +1364,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'item-template-way-back-loses-the-row',
     why: 'Back from a template’s form the list starts at its top, and the person looks for the row again (D-516).',
-    file: 'apps/web/src/features/projects/item-templates/templates-dialog.tsx',
-    find: '([...(row ?? [])].at(-1) ?? title.current)?.focus();',
+    file: 'apps/web/src/features/projects/parts/use-name-focused.ts',
+    find: '(row ?? title.current)?.focus();',
     replace: 'title.current?.focus();',
     tests: ['apps/web/src/features/projects/item-templates/templates-dialog.test.tsx'],
   },

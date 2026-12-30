@@ -45,16 +45,16 @@ export const mineSubject = (itemId: string, chosen: ReadonlySet<string>): MineSu
 });
 
 /** Placing an item in one's sections is anyone's; changing the item is a member's, on an item whose project they can see. */
-const rightsOf = (canEdit: boolean, readable: boolean): ItemRights => ({
-  edit: canEdit && readable,
+const rightsOf = (canEdit: boolean, readable: boolean, open: boolean): ItemRights => ({
+  edit: canEdit && readable && open,
   addUnder: false,
   move: false,
   step: false,
   delete: false,
   duplicate: false,
   repeat: false,
-  // A reminder is the person's own, so a guest has it too (D-522).
-  remind: readable,
+  // A reminder is the person's own, so a guest has it too (D-522), of work still to do.
+  remind: readable && open,
   template: false,
 });
 
@@ -66,8 +66,8 @@ export interface Entries {
   readonly keyOf: (item: WorkItem) => string | null;
   readonly actions: RowActions;
   readonly bulk: MyWorkBulk;
-  /** Opens the row's Move to menu, as M does. */
-  readonly askMove: (item: WorkItem) => void;
+  /** Opens the row's Move to menu, as M does; none in a list without the person's sections (D-532). */
+  readonly askMove?: (item: WorkItem) => void;
   /** Lets the rows a change reached go from the choice, the rest staying chosen for Retry (as the bar does). */
   readonly letGo: (itemIds: readonly string[]) => void;
 }
@@ -97,9 +97,13 @@ export const useMineActions = (): ((input: Entries) => readonly ItemAction[]) =>
             remind: (): void => {
               actions.remind(only);
             },
-            'move-to-section': (): void => {
-              askMove(only);
-            },
+            ...(askMove === undefined
+              ? {}
+              : {
+                  'move-to-section': (): void => {
+                    askMove(only);
+                  },
+                }),
             ...(onlyKey === undefined
               ? {}
               : {
@@ -137,7 +141,9 @@ export const useMineActions = (): ((input: Entries) => readonly ItemAction[]) =>
     return itemActions(
       {
         count: items.length,
-        rights: everyRight(items.map((item) => rightsOf(canEdit, readable(item, projectOf)))),
+        rights: everyRight(
+          items.map((item) => rightsOf(canEdit, readable(item, projectOf), item.state === 'open')),
+        ),
         mine: true,
       },
       runs,

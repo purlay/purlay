@@ -610,8 +610,8 @@
       "functions": [170]
     },
     "apps/web/src/data/endpoints/projects.ts": {
-      "lines": [600],
-      "functions": [300]
+      "lines": [550],
+      "functions": [280]
     },
     "apps/web/src/data/failure.ts": {
       "functions": [250]
@@ -944,13 +944,13 @@
       "complexity": [21]
     },
     "apps/web/src/features/projects/my-work/my-work-row.tsx": {
-      "functions": [270],
-      "complexity": [32]
+      "functions": [230],
+      "complexity": [30]
     },
     "apps/web/src/features/projects/my-work/my-work-screen.tsx": {
       "lines": [1350],
-      "functions": [1050, 440],
-      "complexity": [44, 38, 36]
+      "functions": [1000, 440],
+      "complexity": [44, 36, 36]
     },
     "apps/web/src/features/projects/new-item-dialog.tsx": {
       "lines": [575],

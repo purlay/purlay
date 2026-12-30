@@ -23,8 +23,7 @@ export const MyWorkTools = ({
   const keys = useSingleKeys();
   const phone = usePhone();
   return (
-    // Under the head with no tab row between (D-389): a group's step (24) away from the lede, not a line's.
-    <div className="mt-6 flex flex-wrap items-center gap-2">
+    <div className="mt-4 flex flex-wrap items-center gap-2">
       <label className="relative flex items-center max-phone:flex-1">
         <VisuallyHidden>{t('projects.mine.search')}</VisuallyHidden>
         <WorkGlyph

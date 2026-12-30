@@ -39,6 +39,7 @@ import {
   useRunOfMany,
 } from '../views/many-said';
 import { SECTION_KEYS, sectionOf, sectionsOf, type SectionKey } from './model';
+import { useMineCache } from './mine-cache';
 import type { ManyMoved, MyWorkMoves, MyWorkRead, RowProject } from './my-work-data';
 
 export interface MyWorkBulk {
@@ -174,31 +175,6 @@ const useSend = (
   };
 };
 
-/** The items named drawn as `patch` makes each, or taken off the list (`null`); the read at the run's end settles them. */
-const usePatchItems = (
-  key: ReturnType<typeof keys.myWork>,
-): ((patches: ReadonlyMap<string, (item: WorkItem) => WorkItem | null>) => void) => {
-  const client = useQueryClient();
-  return useCallback(
-    (patches: ReadonlyMap<string, (item: WorkItem) => WorkItem | null>): void => {
-      client.setQueryData<MyWorkRead>(key, (data) =>
-        data === undefined
-          ? data
-          : {
-              ...data,
-              items: data.items.flatMap((each) => {
-                const patch = patches.get(each.id);
-                if (patch === undefined) return [each];
-                const next = patch(each);
-                return next === null ? [] : [next];
-              }),
-            },
-      );
-    },
-    [client, key],
-  );
-};
-
 /** The items of a move that were refused, each with why. */
 const refusedOf = (
   moving: readonly WorkItem[],
@@ -210,7 +186,7 @@ const refusedOf = (
     return refusal === undefined ? [] : [{ item, reason: describe(refusal.failure) }];
   });
 
-export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk => {
+export const useMyWorkBulk = (naming: Naming, moves: Pick<MyWorkMoves, 'moveMany'>): MyWorkBulk => {
   const client = useQueryClient();
   const { workspace } = useWorkspace();
   const { t, locale } = useI18n();
@@ -224,7 +200,8 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
   sending.current = sendNow;
   const key = useMemo(() => keys.myWork(workspace.id), [workspace.id]);
   const notDoneWords = useNotDone();
-  const patchItems = usePatchItems(key);
+  // Drawn at once wherever My work holds the items; the read at the run's end settles them.
+  const { hold, patch: patchItems } = useMineCache();
 
   /** The toast's second part, of the items not changed or not put back. */
   const detailOf = useCallback(
@@ -322,7 +299,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
         readonly shown: Partial<WorkItem>;
       },
     ): Promise<NotKept & { readonly kept: readonly Kept[] }> => {
-      void client.cancelQueries({ queryKey: key });
+      hold();
       const planned = new Map(items.map((item) => [item.id, plan(item)]));
       patchItems(
         new Map(
@@ -365,7 +342,7 @@ export const useMyWorkBulk = (naming: Naming, moves: MyWorkMoves): MyWorkBulk =>
       });
       return { ...end, kept };
     },
-    [client, key, patchItems],
+    [hold, patchItems],
   );
 
   const markDone = useCallback(

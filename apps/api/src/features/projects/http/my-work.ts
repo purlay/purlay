@@ -7,12 +7,14 @@
  * `MY_WORK_PLACEMENTS_PER_REQUEST_MAX`.
  */
 import {
+  MyWorkItemsQuery,
   MyWorkQuery,
   PlaceMyWorkBulkRequest,
   PlaceMyWorkRequest,
   type MyWorkPage,
   type PlacedMyWork,
   type PlacedMyWorkBulk,
+  type WorkItemPage,
 } from '@purlay/types';
 import { atomicallyIn } from '../../../modules/auth/sessions';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
@@ -22,6 +24,7 @@ import { requireSession } from '../../../ingress/http/session';
 import { queryOf, validated } from '../../../ingress/http/validate';
 import type { ProjectsDb, ProjectsTx } from '../schema';
 import { myWorkPage, placeMyWorkItem, placeMyWorkItems, unplaceMyWorkItem } from '../my-work';
+import { myWorkItemsPage } from '../my-work-lists';
 import { requireItemInUse } from '../write-rule';
 
 type Dependencies = ModuleRouteDependencies<ProjectsDb>;
@@ -37,6 +40,20 @@ export const listMyWork = async (
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   return await atomicallyOn(database)(
     async (transaction) => await myWorkPage(transaction, context, query),
+  );
+};
+
+/** `GET /api/workspaces/:workspaceId/my-work/items?list=&state=&before=&limit=` — the items the caller made, or follows (D-532). */
+export const listMyWorkItems = async (
+  { auth, database }: Dependencies,
+  request: Request,
+  workspaceId: string,
+): Promise<WorkItemPage> => {
+  const { userId } = await requireSession(auth, request);
+  const query = validated(MyWorkItemsQuery, queryOf(new URL(request.url), { numbers: ['limit'] }));
+  const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  return await atomicallyOn(database)(
+    async (transaction) => await myWorkItemsPage(transaction, context, query),
   );
 };
 

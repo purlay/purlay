@@ -182,20 +182,23 @@ type SheetPage = 'root' | 'move' | 'due';
 interface RowSheetProps {
   readonly item: WorkItem;
   readonly name: string;
-  readonly current: SectionKey;
+  /** The person's own section it is in; none in a list without them (D-532), whose sheet has no Move to. */
+  readonly current: SectionKey | null;
   readonly counts: Readonly<Record<SectionKey, number>>;
   readonly today: string;
   /** Whether the person changes the item (a member): a guest's sheet has Move to and Open only. */
   readonly canEdit: boolean;
   readonly dueNote: string;
   readonly onClose: () => void;
-  readonly onMove: (to: SectionKey) => void;
+  /** Left out with no `current`: there is no section to move it to. */
+  readonly onMove?: (to: SectionKey) => void;
   readonly onDone: () => void;
   readonly onDue: (day: string | null) => void;
   readonly onOpen: () => void;
-  readonly onRemind: () => void;
-  /** Chooses the row for the bar, as a box does at a desk (G1.5b). */
-  readonly onSelect: () => void;
+  /** None for an item that is done. */
+  readonly onRemind?: () => void;
+  /** Chooses the row for the bar, as a box does at a desk (G1.5b); none where no row is chosen. */
+  readonly onSelect?: () => void;
 }
 
 /** The sheet's Move to page: My work's sections, the item's own ticked, the others with how many they hold. */
@@ -204,7 +207,8 @@ const MovePage = ({
   current,
   counts,
   onChoose,
-}: Pick<RowSheetProps, 'current' | 'counts'> & {
+}: Pick<RowSheetProps, 'counts'> & {
+  readonly current: SectionKey;
   readonly back: React.ReactNode;
   readonly onChoose: (to: SectionKey) => void;
 }): React.JSX.Element => {
@@ -243,6 +247,61 @@ const MovePage = ({
   );
 };
 
+/** The sheet's Due date page: the days a due date is most often set to, and none. */
+const DuePage = ({
+  back,
+  item,
+  today,
+  note,
+  onDue,
+}: Pick<RowSheetProps, 'item' | 'today' | 'onDue'> & {
+  readonly back: React.ReactNode;
+  readonly note: string;
+}): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  const days = quickDays(today);
+  return (
+    <>
+      {back}
+      <RadixDialog.Title className="m-0 mt-2 px-2 text-row font-semibold">
+        {t('projects.mine.dueDate')}
+      </RadixDialog.Title>
+      <p className="m-0 mb-2 px-2 pt-1 text-control text-ink-tertiary">{note}</p>
+      {(
+        [
+          ['calendar', t('date.today'), days.today],
+          ['arrow-right', t('projects.day.tomorrow'), days.tomorrow],
+          ['timeline', t('projects.day.nextWeek'), days.nextWeek],
+        ] as const
+      ).map(([glyph, words, day]) => (
+        <button
+          key={day}
+          type="button"
+          aria-current={item.dueOn === day ? 'true' : undefined}
+          onClick={() => {
+            onDue(day);
+          }}
+          className={sheetRowClasses}
+        >
+          <WorkGlyph name={glyph} className="text-ink-tertiary" />
+          <span className="flex-1">{words}</span>
+          <span className="text-control text-ink-tertiary">{weekday(locale, day)}</span>
+        </button>
+      ))}
+      <button
+        type="button"
+        onClick={() => {
+          onDue(null);
+        }}
+        className={sheetRowClasses}
+      >
+        <WorkGlyph name="close" className="text-ink-tertiary" />
+        {t('projects.day.none')}
+      </button>
+    </>
+  );
+};
+
 /**
  * A row's actions on a phone (spec §3): a sheet from the bottom over the softer scrim, a grabber, then Mark done, Due date ›,
  * Move to ›, Remind me, Open item; Due date and Move to open a page of their own in the sheet with Back. There is no drag on a phone.
@@ -263,9 +322,8 @@ export const RowSheet = ({
   onRemind,
   onSelect,
 }: RowSheetProps): React.JSX.Element => {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const [page, setPage] = useState<SheetPage>('root');
-  const days = quickDays(today);
   const back = (
     <button
       type="button"
@@ -281,6 +339,10 @@ export const RowSheet = ({
   const close = (then: () => void) => (): void => {
     onClose();
     then();
+  };
+  const chooseDue = (day: string | null): void => {
+    onClose();
+    onDue(day);
   };
   return (
     <RadixDialog.Root
@@ -321,74 +383,43 @@ export const RowSheet = ({
                     {t('projects.mine.dueDate')}
                   </SheetRow>
                 ) : null}
-                <SheetRow
-                  glyph="move"
-                  leadsTo={t(`projects.mine.section.${current}`)}
-                  onPress={() => {
-                    setPage('move');
-                  }}
-                >
-                  {t('projects.mine.moveTo')}
-                </SheetRow>
-                <SheetRow glyph="reminder" onPress={close(onRemind)}>
-                  {t('projects.itemReminders.open')}
-                </SheetRow>
+                {current === null ? null : (
+                  <SheetRow
+                    glyph="move"
+                    leadsTo={t(`projects.mine.section.${current}`)}
+                    onPress={() => {
+                      setPage('move');
+                    }}
+                  >
+                    {t('projects.mine.moveTo')}
+                  </SheetRow>
+                )}
+                {onRemind === undefined ? null : (
+                  <SheetRow glyph="reminder" onPress={close(onRemind)}>
+                    {t('projects.itemReminders.open')}
+                  </SheetRow>
+                )}
                 <SheetRow glyph="arrow-right" onPress={close(onOpen)}>
                   {t('projects.mine.openItem')}
                 </SheetRow>
-                <SheetRow glyph="task" onPress={close(onSelect)}>
-                  {t('projects.mine.select')}
-                </SheetRow>
+                {onSelect === undefined ? null : (
+                  <SheetRow glyph="task" onPress={close(onSelect)}>
+                    {t('projects.mine.select')}
+                  </SheetRow>
+                )}
               </>
-            ) : page === 'move' ? (
+            ) : page === 'move' && current !== null ? (
               <MovePage
                 back={back}
                 current={current}
                 counts={counts}
                 onChoose={(section) => {
                   onClose();
-                  onMove(section);
+                  onMove?.(section);
                 }}
               />
             ) : (
-              <>
-                {back}
-                <RadixDialog.Title className="m-0 mt-2 px-2 text-row font-semibold">
-                  {t('projects.mine.dueDate')}
-                </RadixDialog.Title>
-                <p className="m-0 mb-2 px-2 pt-1 text-control text-ink-tertiary">{dueNote}</p>
-                {(
-                  [
-                    ['calendar', t('date.today'), days.today],
-                    ['arrow-right', t('projects.day.tomorrow'), days.tomorrow],
-                    ['timeline', t('projects.day.nextWeek'), days.nextWeek],
-                  ] as const
-                ).map(([glyph, words, day]) => (
-                  <button
-                    key={day}
-                    type="button"
-                    aria-current={item.dueOn === day ? 'true' : undefined}
-                    onClick={close(() => {
-                      onDue(day);
-                    })}
-                    className={sheetRowClasses}
-                  >
-                    <WorkGlyph name={glyph} className="text-ink-tertiary" />
-                    <span className="flex-1">{words}</span>
-                    <span className="text-control text-ink-tertiary">{weekday(locale, day)}</span>
-                  </button>
-                ))}
-                <button
-                  type="button"
-                  onClick={close(() => {
-                    onDue(null);
-                  })}
-                  className={sheetRowClasses}
-                >
-                  <WorkGlyph name="close" className="text-ink-tertiary" />
-                  {t('projects.day.none')}
-                </button>
-              </>
+              <DuePage back={back} item={item} today={today} note={dueNote} onDue={chooseDue} />
             )}
           </RadixDialog.Content>
         </RadixDialog.Overlay>

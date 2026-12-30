@@ -218,6 +218,7 @@ import {
   TrashQuery,
 } from './projects-trash';
 import {
+  MyWorkItemsQuery,
   MyWorkPage,
   MyWorkQuery,
   PlacedMyWork,
@@ -1772,6 +1773,14 @@ export const ENDPOINTS = [
     auth: 'session',
     query: MyWorkQuery,
     responses: { 200: MyWorkPage },
+  }),
+  read({
+    id: 'listMyWorkItems',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/my-work/items',
+    auth: 'session',
+    query: MyWorkItemsQuery,
+    responses: { 200: WorkItemPage },
   }),
   read({
     id: 'placeMyWorkItems',

@@ -114,6 +114,14 @@ export const sectionsOf = (data: MyWorkData): Sections => {
   return grouped;
 };
 
+/** The counts of a list in none of the person's sections: the items they made or follow (D-532). */
+export const NO_SECTIONS: Readonly<Record<SectionKey, number>> = {
+  plan: 0,
+  today: 0,
+  next_week: 0,
+  later: 0,
+};
+
 /**
  * Why an item is blocked as the List's tooltip and sentence name it (`../blocking.ts`): the page names the first open blocker
  * alone, by its key and title, never its project, so the tooltip says it and "and n more".

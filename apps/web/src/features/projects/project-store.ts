@@ -39,10 +39,14 @@ export const projectSnapshotKey = keys.projectSnapshot;
  * only a tab shown again (`visibilitychange`); a person who comes back from another window in front of the browser, the tab
  * never hidden, was shown the list as it was. A read already on its way is not asked twice.
  */
-export const useRefetchOnWindowFocus = (refetch: UseQueryResult['refetch']): void => {
+export const useRefetchOnWindowFocus = (
+  refetch: UseQueryResult['refetch'],
+  enabled = true,
+): void => {
   const latest = useRef(refetch);
   latest.current = refetch;
   useEffect(() => {
+    if (!enabled) return;
     const again = (): void => {
       void latest.current({ cancelRefetch: false });
     };
@@ -50,7 +54,7 @@ export const useRefetchOnWindowFocus = (refetch: UseQueryResult['refetch']): voi
     return (): void => {
       window.removeEventListener('focus', again);
     };
-  }, []);
+  }, [enabled]);
 };
 
 /** How a project's snapshot is read: its key and its request, for its screen and for a read ahead of it. */

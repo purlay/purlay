@@ -783,6 +783,10 @@ const ItemComments = ({
               void client.invalidateQueries({
                 queryKey: [...keys.workItems(workspace.id), 'follow', itemId],
               });
+              // Whoever comments follows the item from then on, so it is in their list of those (D-532).
+              void client.invalidateQueries({
+                queryKey: keys.myWorkLists(workspace.id, 'following'),
+              });
               return true;
             } catch (failure) {
               show({

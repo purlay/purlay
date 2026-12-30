@@ -17,18 +17,12 @@ import {
   WorkItemLink,
   WorkItemLinks,
   WorkItemPage,
-  MyWorkPage,
-  PlacedMyWork,
-  PlacedMyWorkBulk,
   type CreateFieldOptionRequest,
   type CreateProjectFieldRequest,
   type ReorderFieldOptionsRequest,
   type UpdateFieldOptionRequest,
   type UpdateProjectFieldRequest,
   type CreateProjectRequest,
-  type MyWorkQuery,
-  type PlaceMyWorkBulkRequest,
-  type PlaceMyWorkRequest,
   type CreateSavedViewRequest,
   type CreateWorkItemLinkRequest,
   type DashboardItemsQuery,
@@ -51,6 +45,7 @@ import { ItemRead, createItemRepeatsApi, type ItemRepeatsApi } from './projects-
 import { createItemTemplatesApi, type ItemTemplatesApi } from './projects-item-templates';
 import { createLabelsApi, type ProjectLabelsApi } from './projects-labels';
 import { createManyItemsApi, type ManyItemsApi } from './projects-many';
+import { createMyWorkApi, type MyWorkApi } from './projects-my-work';
 import { createSnapshotApi, type SnapshotApi } from './projects-snapshot';
 import { createTrashApi, type TrashApi } from './projects-trash';
 import { at, options } from './request';
@@ -61,6 +56,7 @@ export interface ProjectsApi
     ManyItemsApi,
     ProjectLabelsApi,
     SnapshotApi,
+    MyWorkApi,
     ItemTemplatesApi,
     ItemRepeatsApi,
     ItemRemindersApi,
@@ -85,31 +81,6 @@ export interface ProjectsApi
     itemId: string,
     input: UpdateWorkItemRequest,
   ) => Promise<ChangedWorkItem>;
-  /**
-   * The caller's own work in due order, a page after `query.after`, with each item's placement or `null` (D-386); with
-   * `completed_from`, only the work done since that instant (Done lately, D-413).
-   */
-  readonly myWork: (
-    workspaceId: string,
-    query: Pick<MyWorkQuery, 'state' | 'completed_from' | 'after' | 'limit'>,
-    signal?: AbortSignal,
-  ) => Promise<MyWorkPage>;
-  /** Places one of the caller's items in a section: last, or beside the neighbour named. */
-  readonly placeMyWorkItem: (
-    workspaceId: string,
-    itemId: string,
-    input: PlaceMyWorkRequest,
-  ) => Promise<PlacedMyWork>;
-  /**
-   * Places or unplaces several of the caller's items at once, in the order given, each last of its section (`null`: To plan);
-   * all or nothing, at most `MY_WORK_PLACEMENTS_PER_REQUEST_MAX`.
-   */
-  readonly placeMyWorkItems: (
-    workspaceId: string,
-    input: PlaceMyWorkBulkRequest,
-  ) => Promise<PlacedMyWorkBulk>;
-  /** Takes the item back to To plan: unplaced, whether it was placed or not. */
-  readonly unplaceMyWorkItem: (workspaceId: string, itemId: string) => Promise<void>;
   /**
    * Every project in use with its health against `today`, the viewer's own day, and the sidebar's two counts; with `cause`, each
    * row's cause too (design §6.15's second depth, the Overview's). Kept by the browser and asked for with its `ETag`.
@@ -351,6 +322,7 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
   ...createManyItemsApi(http),
   ...createLabelsApi(http),
   ...createSnapshotApi(http),
+  ...createMyWorkApi(http),
   workItems: (workspaceId, { blocked, ...query } = {}, signal) =>
     http.request(
       'GET',
@@ -374,33 +346,6 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       )
       // A server older than `previousUpdatedBy` answers the item alone: nobody is known to have changed it before.
       .then((answer) => ({ ...answer, previousUpdatedBy: answer.previousUpdatedBy ?? null })),
-  myWork: (workspaceId, query, signal) =>
-    http.request(
-      'GET',
-      `/api/workspaces/${at(workspaceId)}/my-work`,
-      MyWorkPage,
-      options({ query }, signal),
-    ),
-  placeMyWorkItem: (workspaceId, itemId, input) =>
-    http.request(
-      'PUT',
-      `/api/workspaces/${at(workspaceId)}/my-work/placements/${at(itemId)}`,
-      PlacedMyWork,
-      options({ body: input }),
-    ),
-  placeMyWorkItems: (workspaceId, input) =>
-    http.request(
-      'PUT',
-      `/api/workspaces/${at(workspaceId)}/my-work/placements`,
-      PlacedMyWorkBulk,
-      options({ body: input }),
-    ),
-  unplaceMyWorkItem: (workspaceId, itemId) =>
-    http.send(
-      'DELETE',
-      `/api/workspaces/${at(workspaceId)}/my-work/placements/${at(itemId)}`,
-      options(),
-    ),
   projectOverview: (workspaceId, today, signal, detail) =>
     http.request(
       'GET',

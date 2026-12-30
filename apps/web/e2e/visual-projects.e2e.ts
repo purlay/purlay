@@ -65,7 +65,8 @@ const still = async (page: Page): Promise<void> => {
 
 /**
  * A picture compared at a token step's colour distance (`screenshot-tolerance.ts`, #1830): `STILL` when nothing in it moves
- * with the day, `TOKEN_STEP` when a mask takes the width of the day's words.
+ * with the day, `TOKEN_STEP` when a mask takes the width of the day's words. Soft: the test still fails, once its later pictures
+ * were compared too, so one run shows every one that differs.
  */
 const snap = async (
   target: Locator,
@@ -73,7 +74,7 @@ const snap = async (
   tolerance: typeof STILL | typeof TOKEN_STEP,
   mask: Locator[] = [],
 ): Promise<void> => {
-  await expect(target).toHaveScreenshot(name, { ...tolerance, mask });
+  await expect.soft(target).toHaveScreenshot(name, { ...tolerance, mask });
 };
 
 test.describe('the projects screens, photographed', () => {

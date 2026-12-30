@@ -279,11 +279,13 @@ test.describe('an item’s “Mentioned in”', () => {
               });
             }),
         );
-        // The times are the run's own.
-        await expect(mentioned).toHaveScreenshot(`item-mentions-${String(width)}-${theme}.png`, {
-          animations: 'disabled',
-          mask: [mentioned.locator('time')],
-        });
+        // The times are the run's own. Soft: the test still fails, once all six were compared.
+        await expect
+          .soft(mentioned)
+          .toHaveScreenshot(`item-mentions-${String(width)}-${theme}.png`, {
+            animations: 'disabled',
+            mask: [mentioned.locator('time')],
+          });
       }
     }
   });

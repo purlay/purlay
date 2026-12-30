@@ -1,5 +1,5 @@
 /** Current company authority, shared by session resolution and canonical resource guards (D-309). */
-import { sql, type AliasableExpression, type RawBuilder } from '@purlay/db';
+import { sql, type RawBuilder } from '@purlay/db';
 import { accountMaySignIn } from './may-sign-in';
 
 interface CompanyProofCompanions {
@@ -172,23 +172,7 @@ export const liveJoinedCompanySessionProof = (
     true,
   );
 
-const COMPANY_PROOF_BATCH_NAME = 'ready_company_proofs';
-interface CompanyProofBatchRow {
-  readonly session_id: string;
-  readonly workspace_id: string;
-  readonly connection_id: string;
-  readonly user_id: string;
-  readonly directory_id: string | null;
-}
-interface CompanyProofBatchContext {
-  calls: number;
-  onlyCapturedManual: boolean;
-  readonly workspaceIds: Set<string>;
-  unknownWorkspace: boolean;
-}
-let companyProofBatch: CompanyProofBatchContext | undefined;
-
-/** Outside synchronous final-batch construction, every caller retains the full canonical SQL proof. */
+/** The proof of whichever session, workspace and person a statement asks about. */
 export const liveCompanySessionProof = (
   sessionId: string | RawBuilder<string>,
   workspaceId: string | RawBuilder<string>,
@@ -197,42 +181,16 @@ export const liveCompanySessionProof = (
   companions?: CompanyProofCompanions,
   directoryId?: RawBuilder<string | null>,
   capturedDirectoryId?: string | null,
-): RawBuilder<boolean> => {
-  const batch = companyProofBatch;
-  if (batch === undefined)
-    return canonicalLiveCompanySessionProof(
-      sessionId,
-      workspaceId,
-      userId,
-      connectionId,
-      companions,
-      directoryId,
-      capturedDirectoryId,
-    );
-  if (typeof workspaceId === 'string') batch.workspaceIds.add(workspaceId);
-  else batch.unknownWorkspace = true;
-  batch.calls++;
-  batch.onlyCapturedManual &&= capturedDirectoryId === null;
-  return sql<boolean>`exists (
-    select 1 from ${sql.table(COMPANY_PROOF_BATCH_NAME)} as ready_company_proof
-    where ready_company_proof.session_id = ${sessionId}
-      and ready_company_proof.workspace_id = ${workspaceId}
-      and ready_company_proof.user_id = ${userId}
-      and ${connectionId === undefined ? sql<boolean>`true` : sql<boolean>`ready_company_proof.connection_id = ${connectionId}`}
-      and ${
-        companions === undefined
-          ? sql<boolean>`true`
-          : sql<boolean>`(
-        ${sql.ref(`${companions.member}.workspace_id`)} = ready_company_proof.workspace_id
-        and ${sql.ref(`${companions.member}.user_id`)} = ready_company_proof.user_id
-        and ${sql.ref(`${companions.person}.id`)} = ready_company_proof.user_id
-        and ${sql.ref(`${companions.workspace}.id`)} = ready_company_proof.workspace_id
-      )`
-      }
-      and ready_company_proof.directory_id is not distinct from ${directoryId ?? sql<string | null>`(select origin.directory_id from sessions as origin where origin.id = ${sessionId} and origin.user_id = ${userId})`}
-      and ${capturedDirectoryId === null ? sql<boolean>`ready_company_proof.directory_id is null` : sql<boolean>`true`}
-  )`;
-};
+): RawBuilder<boolean> =>
+  canonicalLiveCompanySessionProof(
+    sessionId,
+    workspaceId,
+    userId,
+    connectionId,
+    companions,
+    directoryId,
+    capturedDirectoryId,
+  );
 
 /** The full proof of a session whose own row was read: `directoryId` is that row's, and says which way in is to be proved. */
 export const capturedCompanySessionProof = (
@@ -250,81 +208,3 @@ export const capturedCompanySessionProof = (
     undefined,
     directoryId,
   );
-
-/** Only synchronous query construction can refer to this statement's canonical proof relation. */
-export const buildCompanyProofBatch = <Row>(
-  sessionIds: readonly string[],
-  build: () => readonly AliasableExpression<Row>[],
-): {
-  readonly name: typeof COMPANY_PROOF_BATCH_NAME;
-  readonly source: RawBuilder<CompanyProofBatchRow>;
-  readonly queries: readonly AliasableExpression<Row>[];
-} => {
-  if (companyProofBatch !== undefined) throw new Error('Company proof batches cannot be nested');
-  const context: CompanyProofBatchContext = {
-    calls: 0,
-    onlyCapturedManual: true,
-    workspaceIds: new Set(),
-    unknownWorkspace: false,
-  };
-  companyProofBatch = context;
-  let queries: readonly AliasableExpression<Row>[];
-  try {
-    queries = build();
-    if (!Array.isArray(queries))
-      throw new Error('Company proof batches require synchronous queries');
-  } finally {
-    companyProofBatch = undefined;
-  }
-  // No canonical proof was requested by these final queries; the relation cannot authorize a source.
-  if (context.calls === 0)
-    return {
-      name: COMPANY_PROOF_BATCH_NAME,
-      source: sql<CompanyProofBatchRow>`(select
-        null::uuid as session_id, null::uuid as workspace_id,
-        null::uuid as connection_id, null::uuid as user_id, null::uuid as directory_id
-        where false)`,
-      queries,
-    };
-  const ids = [...new Set(sessionIds)];
-  const workspaceIds = [...context.workspaceIds];
-  const firstWorkspaceId = workspaceIds[0];
-  const workspaceScope =
-    context.unknownWorkspace || firstWorkspaceId === undefined
-      ? sql<boolean>`true`
-      : workspaceIds.length === 1
-        ? sql<boolean>`company_proof.workspace_id = ${firstWorkspaceId}`
-        : sql<boolean>`company_proof.workspace_id in (${sql.join(workspaceIds)})`;
-  const manual = context.calls > 0 && context.onlyCapturedManual;
-  // Pulling the canonical proof into the origin joins multiplied measured PostgreSQL planning work.
-  const source = sql<CompanyProofBatchRow>`(select
-    company_proof.session_id, company_proof.workspace_id,
-    company_proof.connection_id, batch_company_session.user_id, company_proof.directory_id
-    from workspace_identity_sessions as company_proof
-    join sessions as batch_company_session on batch_company_session.id = company_proof.session_id
-    join workspace_members as batch_company_member
-      on batch_company_member.workspace_id = company_proof.workspace_id
-      and batch_company_member.user_id = batch_company_session.user_id
-    join users as batch_company_person on batch_company_person.id = batch_company_session.user_id
-    join workspaces as batch_company_workspace on batch_company_workspace.id = company_proof.workspace_id
-    where batch_company_session.id in (${ids.length === 0 ? sql`null` : sql.join(ids)})
-    and ${workspaceScope}
-    and ${manual ? sql<boolean>`batch_company_session.directory_id is null` : sql<boolean>`true`}
-    and (${canonicalLiveCompanySessionProof(
-      sql.ref<string>('batch_company_session.id'),
-      sql.ref<string>('company_proof.workspace_id'),
-      sql.ref<string>('batch_company_session.user_id'),
-      sql.ref<string>('company_proof.connection_id'),
-      {
-        member: 'batch_company_member',
-        person: 'batch_company_person',
-        workspace: 'batch_company_workspace',
-      },
-      manual
-        ? sql<string | null>`null`
-        : sql.ref<string | null>('batch_company_session.directory_id'),
-      manual ? null : undefined,
-      true,
-    )}) is true)`;
-  return { name: COMPANY_PROOF_BATCH_NAME, source, queries };
-};

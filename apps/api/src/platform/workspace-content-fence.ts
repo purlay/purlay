@@ -3,11 +3,7 @@ import { sql, type Executor, type RawBuilder } from '@purlay/db';
 import { capturedCompanySessionProof } from './company-session';
 import type { Clock } from './clock';
 import { currentRequest } from './logging';
-import {
-  evaluateWorkspaceAccess,
-  type WorkspaceAccessRead,
-  type WorkspaceAccessDecision,
-} from './workspace-access';
+import { evaluateWorkspaceAccess, type WorkspaceAccessRead } from './workspace-access';
 import { readWorkspacePolicyPreviewPage } from './workspace-policy-preview';
 import { readWorkspaceAccessFacts, type WorkspaceAccessFacts } from './workspace-access-facts';
 import { workspaceAccessRequired } from './workspace-content-access';
@@ -205,12 +201,13 @@ type WorkspaceContentInput = Omit<WorkspaceAccessRead, 'workspaceIds'> & {
   readonly workspaceId: string;
 };
 
-/** Only actual SQL readers in this module can create a captured native authority. */
-const captureWorkspaceSessionAccess = (
+/** Admits the request's own session to the workspace, and has what it reads there stand by the facts it was admitted by. */
+export const requireWorkspaceSessionAccess = async (
+  executor: Executor,
   input: WorkspaceContentInput,
-  facts: WorkspaceAccessFacts | undefined,
-): void => {
+): Promise<void> => {
   const read = { ...input, workspaceIds: [input.workspaceId] };
+  const facts = (await readWorkspaceAccessFacts(executor, read)).get(input.workspaceId);
   if (facts === undefined) throw workspaceAccessRequired(input.workspaceId);
   const decision = evaluateWorkspaceAccess(read, input.workspaceId, facts);
   if (!decision.allowed) throw workspaceAccessRequired(input.workspaceId);
@@ -236,75 +233,6 @@ const captureWorkspaceSessionAccess = (
   });
   minted.add(fence);
   scope.workspaceFences.set(input.workspaceId, fence);
-};
-
-export const requireWorkspaceSessionAccess = async (
-  executor: Executor,
-  input: WorkspaceContentInput,
-): Promise<void> => {
-  const facts = (
-    await readWorkspaceAccessFacts(executor, { ...input, workspaceIds: [input.workspaceId] })
-  ).get(input.workspaceId);
-  captureWorkspaceSessionAccess(input, facts);
-};
-
-export interface WorkspaceContentPermit {
-  readonly userId: string;
-  readonly decision: WorkspaceAccessDecision;
-  /** Installs only this closure's actual native facts in the matching request; final SQL still fences them. */
-  readonly capture: (now: Date) => void;
-}
-
-/** No public plain-facts constructor: all cohort permits originate in the canonical SQL factual loader. */
-export const readWorkspaceContentPermits = async (
-  executor: Executor,
-  input: {
-    readonly workspaceId: string;
-    readonly sessionIds: readonly string[];
-    readonly now: Date;
-    readonly lifetime: WorkspaceAccessRead['lifetime'];
-  },
-): Promise<ReadonlyMap<string, WorkspaceContentPermit>> => {
-  const permits = new Map<string, WorkspaceContentPermit>();
-  const page = await readWorkspacePolicyPreviewPage(executor, {
-    ...input,
-    sessionIds: [...new Set(input.sessionIds)],
-  });
-  for (const row of page.rows) {
-    if (row.sessionId === null) continue;
-    const native = {
-      sessionId: row.sessionId,
-      userId: row.userId,
-      workspaceId: input.workspaceId,
-      now: input.now,
-      lifetime: input.lifetime,
-    };
-    const decision = evaluateWorkspaceAccess(
-      { ...native, workspaceIds: [input.workspaceId] },
-      input.workspaceId,
-      row.facts,
-    );
-    const loadedAt = input.now.getTime();
-    permits.set(
-      row.sessionId,
-      Object.freeze({
-        userId: row.userId,
-        decision,
-        capture: (now: Date): void => {
-          const scope = currentRequest();
-          if (
-            !Number.isFinite(now.getTime()) ||
-            now.getTime() < loadedAt ||
-            scope?.sessionId !== native.sessionId ||
-            (scope.companySession !== undefined && scope.companySession.userId !== native.userId)
-          )
-            throw workspaceAccessRequired(input.workspaceId);
-          captureWorkspaceSessionAccess({ ...native, now }, row.facts);
-        },
-      }),
-    );
-  }
-  return permits;
 };
 
 /** This only preserves a previously evaluated decision; it never creates authority or evaluates policy itself. */

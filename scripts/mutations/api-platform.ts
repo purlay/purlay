@@ -3039,22 +3039,6 @@ export const API_PLATFORM: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/security/access.integration.test.ts'],
   },
   {
-    id: 'workspace-batch-permit-foreign-native-source',
-    why: 'A returned batch permit must not mint authority for another current native SID.',
-    file: 'apps/api/src/platform/workspace-content-fence.ts',
-    find: '            scope?.sessionId !== native.sessionId ||\n',
-    replace: '',
-    tests: ['apps/api/src/modules/workspaces/security/content-permit.integration.test.ts'],
-  },
-  {
-    id: 'workspace-batch-permit-stale-clock-reused',
-    why: 'An MFA deadline crossed during async preparation must be checked with the fresh authoritative clock before capture.',
-    file: 'apps/api/src/platform/workspace-content-fence.ts',
-    find: '          captureWorkspaceSessionAccess({ ...native, now }, row.facts);',
-    replace: '          captureWorkspaceSessionAccess(native, row.facts);',
-    tests: ['apps/api/src/modules/workspaces/security/content-permit.integration.test.ts'],
-  },
-  {
     id: 'workspace-captured-stream-final-denial-ignored',
     why: 'A captured stream must stop when its final live membership, policy or native source no longer matches.',
     file: 'apps/api/src/platform/membership-access.ts',

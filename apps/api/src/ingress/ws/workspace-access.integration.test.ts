@@ -44,16 +44,14 @@ import { inProcessRateLimiter, SOCKET_FRAME_BUDGET } from '../../realtime/rate-l
 import { fixedClock } from '../../platform/clock';
 import { legacyPersonalWorkspaces, requirePreparedWorkspaceSet } from '../../modules/export/source';
 import { companyWorkspaceMfaActor } from '../../modules/workspaces/security/mfa.testing';
-import {
-  readWorkspaceContentPermits,
-  requireWorkspaceSessionAccess,
-} from '../../platform/workspace-content-fence';
+import { requireWorkspaceSessionAccess } from '../../platform/workspace-content-fence';
 import { lockWorkspaceProjectionScope } from '../../modules/workspaces/provisioning/scope';
 import { requireManualWorkspaceSource } from '../../modules/workspaces/provisioning/native-state';
 import { blockWorkspaceAdmission } from '../../modules/workspaces/provisioning/source-offboarding';
 import { activeWorkspaceMembership } from '../../platform/tenancy';
 import { createSocketLifecycle } from './socket';
 import { chatFrameHandlers } from '../../features/chat/frames';
+import { admittedIds } from '../../testing/admitted';
 import { testConfig } from '../../testing/doubles';
 import { channelTopic } from '../../platform/events';
 
@@ -62,33 +60,29 @@ const capturedCompanyRows = async (
   f: GovernedWorkspaces,
   sessionId: string,
 ): Promise<() => Promise<number>> => {
-  const permit = (
-    await readWorkspaceContentPermits(f.db, {
+  const scope = { requestId: 'captured-company-origin', startedAt: 0, sessionId };
+  await withinRequest(scope, async () => {
+    await requireWorkspaceSessionAccess(f.db, {
+      sessionId,
+      userId: f.userId,
       workspaceId: f.a.workspaceId,
-      sessionIds: [sessionId],
       now: f.clock.now(),
       lifetime: f.dependencies.sessionLifetime(),
-    })
-  ).get(sessionId);
-  if (permit === undefined) throw new Error('Missing actual company content permit');
-  expect(permit.decision.allowed).toBe(true);
+    });
+  });
   return async (): Promise<number> =>
-    await withinRequest(
-      { requestId: 'captured-company-origin', startedAt: 0, sessionId },
-      async () => {
-        permit.capture(f.clock.now());
-        return (
-          await f.db
-            .selectFrom('workspaces')
-            .innerJoin('workspace_members', 'workspace_members.workspace_id', 'workspaces.id')
-            .select('workspaces.id')
-            .where('workspaces.id', '=', f.a.workspaceId)
-            .where('workspace_members.user_id', '=', f.userId)
-            .where(activeWorkspaceMembership())
-            .execute()
-        ).length;
-      },
-    );
+    await withinRequest(scope, async () => {
+      return (
+        await f.db
+          .selectFrom('workspaces')
+          .innerJoin('workspace_members', 'workspace_members.workspace_id', 'workspaces.id')
+          .select('workspaces.id')
+          .where('workspaces.id', '=', f.a.workspaceId)
+          .where('workspace_members.user_id', '=', f.userId)
+          .where(activeWorkspaceMembership())
+          .execute()
+      ).length;
+    });
 };
 const revised = (
   channelId: string,
@@ -480,13 +474,13 @@ describe('integration: workspace delivery provenance', () => {
       expect(await rows()).toBe(0);
       expect(
         (
-          await readWorkspaceContentPermits(db, {
+          await admittedIds(db, {
             workspaceId: f.a.workspaceId,
             sessionIds: [company.actor.sessionId],
-            now: f.clock.now(),
+            clock: f.clock,
             lifetime: f.dependencies.sessionLifetime(),
           })
-        ).get(company.actor.sessionId)?.decision.allowed,
+        ).has(company.actor.sessionId),
       ).toBe(false);
     });
   });
@@ -527,13 +521,13 @@ describe('integration: workspace delivery provenance', () => {
         expect(await rows()).toBe(state === 'active' ? 1 : 0);
         expect(
           (
-            await readWorkspaceContentPermits(db, {
+            await admittedIds(db, {
               workspaceId: f.a.workspaceId,
               sessionIds: [company.actor.sessionId],
-              now: f.clock.now(),
+              clock: f.clock,
               lifetime: f.dependencies.sessionLifetime(),
             })
-          ).get(company.actor.sessionId)?.decision.allowed,
+          ).has(company.actor.sessionId),
         ).toBe(state === 'active');
         expect(
           await db

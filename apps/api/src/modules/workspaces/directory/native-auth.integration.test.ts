@@ -36,10 +36,10 @@ import {
 } from '../../../platform/tenancy';
 import { hookList } from '../../../platform/hooks';
 import { withinRequest } from '../../../platform/logging';
-import {
-  readWorkspaceContentPermits,
-  type WorkspaceContentPermit,
-} from '../../../platform/workspace-content-fence';
+import { evaluateWorkspaceAccess } from '../../../platform/workspace-access';
+import { requireWorkspaceSessionAccess } from '../../../platform/workspace-content-fence';
+import { readWorkspacePolicyPreviewPage } from '../../../platform/workspace-policy-preview';
+import { admittedIds } from '../../../testing/admitted';
 import { workspaceAccessStatus } from '../security/access';
 import { companyWorkspaceMfaActor } from '../security/mfa.testing';
 import { NO_SESSION_LIFETIME } from '../../auth/session-lifetime';
@@ -436,17 +436,18 @@ describe('integration: native directory provisioning', () => {
         ): ReturnType<Parameters<Executor['withPlugin']>[0]['transformResult']> =>
           Promise.resolve(args.result),
       });
-      const permits = await readWorkspaceContentPermits(counted, {
-        workspaceId,
-        sessionIds,
-        now: systemClock.now(),
-        lifetime: NO_SESSION_LIFETIME,
-      });
+      const read = { workspaceId, now: systemClock.now(), lifetime: NO_SESSION_LIFETIME };
+      const { rows } = await readWorkspacePolicyPreviewPage(counted, { ...read, sessionIds });
       expect(selects).toBe(7);
-      return sessionIds.map((id): boolean => {
-        const permit = permits.get(id);
-        if (permit === undefined) throw new Error('Missing actual source decision');
-        return permit.decision.allowed;
+      return sessionIds.map((sessionId): boolean => {
+        const row = rows.find((one) => one.sessionId === sessionId);
+        if (row === undefined) throw new Error('Missing actual source decision');
+        const { userId, facts } = row;
+        return evaluateWorkspaceAccess(
+          { ...read, sessionId, userId, workspaceIds: [workspaceId] },
+          workspaceId,
+          facts,
+        ).allowed;
       });
     };
     expect(await decisions([manual.actor.sessionId])).toEqual([true]);
@@ -927,10 +928,7 @@ describe('integration: native directory provisioning', () => {
         mfa_max_age_minutes: 5,
       })
       .execute();
-    const sourcePermit = async (
-      sessionId: string,
-      admit = true,
-    ): Promise<WorkspaceContentPermit> => {
+    const isAdmitted = async (sessionId: string, admit = true): Promise<boolean> => {
       if (admit)
         expect(
           (
@@ -948,44 +946,50 @@ describe('integration: native directory provisioning', () => {
             )
           ).state,
         ).toBe('allowed');
-      const permit = (
-        await readWorkspaceContentPermits(clone.db, {
+      return (
+        await admittedIds(clone.db, {
           workspaceId,
           sessionIds: [sessionId],
-          now: systemClock.now(),
+          clock: systemClock,
           lifetime: NO_SESSION_LIFETIME,
         })
-      ).get(sessionId);
-      if (permit === undefined) throw new Error('Missing real directory content permit');
-      return permit;
+      ).has(sessionId);
     };
-    const capturedRows = async (
-      permit: WorkspaceContentPermit,
-      sessionId: string,
-    ): Promise<number> =>
-      await withinRequest(
-        { requestId: 'captured-directory-fence', startedAt: 0, sessionId },
-        async () => {
-          permit.capture(systemClock.now());
-          return (
-            await clone.db
-              .selectFrom('workspaces')
-              .innerJoin('workspace_members', 'workspace_members.workspace_id', 'workspaces.id')
-              .select('workspaces.id')
-              .where('workspaces.id', '=', workspaceId)
-              .where('workspace_members.user_id', '=', person.id)
-              .where(activeWorkspaceMembership())
-              .execute()
-          ).length;
-        },
-      );
+    /** What a request of the session still reads, from the moment it was let in. */
+    const rowsOnceLetIn = async (sessionId: string): Promise<() => Promise<number>> => {
+      const scope = { requestId: 'captured-directory-fence', startedAt: 0, sessionId };
+      await withinRequest(scope, async () => {
+        await requireWorkspaceSessionAccess(clone.db, {
+          sessionId,
+          userId: person.id,
+          workspaceId,
+          now: systemClock.now(),
+          lifetime: NO_SESSION_LIFETIME,
+        });
+      });
+      return async () =>
+        await withinRequest(
+          scope,
+          async () =>
+            (
+              await clone.db
+                .selectFrom('workspaces')
+                .innerJoin('workspace_members', 'workspace_members.workspace_id', 'workspaces.id')
+                .select('workspaces.id')
+                .where('workspaces.id', '=', workspaceId)
+                .where('workspace_members.user_id', '=', person.id)
+                .where(activeWorkspaceMembership())
+                .execute()
+            ).length,
+        );
+    };
     const oldA = await sessionFromHeaders(f.configured.auth, new Headers({ cookie: aCookie }), {
       recordActivity: false,
     });
     if (oldA === undefined) throw new Error('Missing actual directory-A session');
-    const oldPermit = await sourcePermit(oldA.sessionId);
-    expect(oldPermit.decision.allowed).toBe(true);
-    expect(await capturedRows(oldPermit, oldA.sessionId)).toBe(1);
+    expect(await isAdmitted(oldA.sessionId)).toBe(true);
+    const oldRows = await rowsOnceLetIn(oldA.sessionId);
+    expect(await oldRows()).toBe(1);
     const b = await setupCompanyNative(clone.db);
     await clone.db
       .insertInto('workspace_members')
@@ -1046,8 +1050,8 @@ describe('integration: native directory provisioning', () => {
         recordActivity: false,
       }),
     ).toBeUndefined();
-    expect(await capturedRows(oldPermit, oldA.sessionId)).toBe(0);
-    expect((await sourcePermit(oldA.sessionId, false)).decision.allowed).toBe(false);
+    expect(await oldRows()).toBe(0);
+    expect(await isAdmitted(oldA.sessionId, false)).toBe(false);
     const renewed = await roundtripCompanyNative(
       f.configured,
       { workspace: workspace.slug, connectionId: f.configured.connection.id },
@@ -1064,9 +1068,9 @@ describe('integration: native directory provisioning', () => {
       recordActivity: false,
     });
     if (freshA === undefined) throw new Error('Missing fresh directory-A session');
-    const freshPermit = await sourcePermit(freshA.sessionId);
-    expect(freshPermit.decision.allowed).toBe(true);
-    expect(await capturedRows(freshPermit, freshA.sessionId)).toBe(1);
+    expect(await isAdmitted(freshA.sessionId)).toBe(true);
+    const freshRows = await rowsOnceLetIn(freshA.sessionId);
+    expect(await freshRows()).toBe(1);
     expect(
       (
         await call(f, 'PATCH', `Users/${resource}`, {
@@ -1080,8 +1084,8 @@ describe('integration: native directory provisioning', () => {
         recordActivity: false,
       }),
     ).toBeUndefined();
-    expect(await capturedRows(freshPermit, freshA.sessionId)).toBe(0);
-    expect((await sourcePermit(freshA.sessionId, false)).decision.allowed).toBe(false);
+    expect(await freshRows()).toBe(0);
+    expect(await isAdmitted(freshA.sessionId, false)).toBe(false);
     expect(
       (
         await sessionFromHeaders(f.configured.auth, new Headers({ cookie: bCookie }), {

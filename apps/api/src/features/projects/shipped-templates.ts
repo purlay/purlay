@@ -1,7 +1,8 @@
 /**
  * The templates every workspace has (design §6.2): constants in code, not rows, named in both languages, so a project made
  * from one has its type and status names in the words of the one who made it. Generic by design: nothing in them names a
- * company, an industry or a way of working that is not everyone's.
+ * company, an industry or a way of working that is not everyone's. A template carries a field only where its own shape asks a
+ * question an item has no place to answer (D-523).
  */
 import { STAGED_DELIVERY_STAGE_DUE_DAYS, type PushLocale } from '@purlay/types';
 import type { CopiedDefinition } from './template-copy';
@@ -104,6 +105,19 @@ const SOFTWARE_TEAM: ShippedTemplate = {
       },
     ],
     items: [],
+    // Where a bug is seen, which nothing on an item says. How bad it is stays the priority's to say.
+    fields: [
+      {
+        key: 'environment',
+        name: { en: 'Environment', tr: 'Ortam' },
+        kind: 'select',
+        options: [
+          { name: { en: 'Production', tr: 'Canlı' }, tone: 'red' },
+          { name: { en: 'Test', tr: 'Test' }, tone: 'amber' },
+          { name: { en: 'Development', tr: 'Geliştirme' }, tone: 'teal' },
+        ],
+      },
+    ],
   },
 };
 
@@ -202,6 +216,12 @@ const STAGED_DELIVERY: ShippedTemplate = {
       { kind: 'blocks', fromKey: 'prepare', toKey: 'trial' },
       { kind: 'blocks', fromKey: 'trial', toKey: 'approval' },
       { kind: 'blocks', fromKey: 'approval', toKey: 'handover' },
+    ],
+    // Whom work in Waiting waits for is often nobody of the workspace (a customer, a supplier, an office), so it is words and
+    // not a person; and a Document is kept somewhere else, which its item had no place to say.
+    fields: [
+      { key: 'waiting-for', name: { en: 'Waiting for', tr: 'Kimden bekleniyor' }, kind: 'text' },
+      { key: 'document-link', name: { en: 'Document link', tr: 'Belge bağlantısı' }, kind: 'url' },
     ],
   },
 };

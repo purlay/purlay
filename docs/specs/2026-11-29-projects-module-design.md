@@ -270,6 +270,8 @@ open child.
 | **Software team** | Epic ●, Milestone ●, Task, Bug | Backlog, To do, In progress, In review (open); Done, Won't do (done) | nothing |
 | **Staged delivery** | Stage ●, Task, Document | Not started, In progress, Waiting (open); Done, Not needed (done) | five stages — Plan, Prepare, Trial, Approval, Handover — due at +14, +42, +70, +84 and +98 days from the start |
 
+Software team also carries the field Environment, and Staged delivery the fields Waiting for and Document link (D-523).
+
 A team's own process (its approval steps, its documents) is made by building one project by hand and saving it as a template.
 - **Call:** templates are made by **Save as template** on a project (types, statuses, containers and their items, due dates turned
   into offsets from the project's start), then renamed or deleted. No template editor in the first cut: the editor is a project.

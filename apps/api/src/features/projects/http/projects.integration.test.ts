@@ -18,6 +18,7 @@ import {
   WORK_ITEM_LINKS_PER_WORKSPACE_MAX,
   messageId,
   type Project,
+  type ProjectSnapshot,
   type UserRole,
 } from '@purlay/types';
 import { composition } from '../../../composition';
@@ -279,43 +280,54 @@ describe('integration: making a project', () => {
       const ada = person(w, 'ada');
       // Stored English, as an account that never chose: the screen in Turkish names Turkish.
       await db.updateTable('users').set({ locale: 'en' }).where('id', '=', ada.userId).execute();
-      type Words = readonly [string, readonly string[], readonly string[], readonly string[]];
+      type Words = readonly [
+        string,
+        readonly string[],
+        readonly string[],
+        readonly string[],
+        // Its fields, each with its options after it (D-523).
+        readonly string[],
+      ];
       const words: Readonly<Record<'tr' | 'en', Readonly<Record<string, Words>>>> = {
         tr: {
-          'simple-list': ['Basit liste', ['Görev'], ['Yapılacak', 'Bitti'], []],
+          'simple-list': ['Basit liste', ['Görev'], ['Yapılacak', 'Bitti'], [], []],
           'software-team': [
             'Yazılım ekibi',
             ['Epik', 'Kilometre taşı', 'Görev', 'Hata'],
             ['Bekleme listesi', 'Yapılacak', 'Sürüyor', 'İncelemede', 'Bitti', 'Yapılmayacak'],
             [],
+            ['Ortam', 'Canlı', 'Test', 'Geliştirme'],
           ],
           'staged-delivery': [
             'Aşamalı teslim',
             ['Aşama', 'Görev', 'Belge'],
             ['Başlamadı', 'Sürüyor', 'Bekliyor', 'Bitti', 'Gerekmiyor'],
             ['Planlama', 'Hazırlık', 'Deneme', 'Onay', 'Teslim'],
+            ['Kimden bekleniyor', 'Belge bağlantısı'],
           ],
-          blank: ['Boş', ['Görev'], ['Yapılacak', 'Sürüyor', 'İncelemede', 'Bitti'], []],
+          blank: ['Boş', ['Görev'], ['Yapılacak', 'Sürüyor', 'İncelemede', 'Bitti'], [], []],
         },
         en: {
-          'simple-list': ['Simple list', ['Task'], ['To do', 'Done'], []],
+          'simple-list': ['Simple list', ['Task'], ['To do', 'Done'], [], []],
           'software-team': [
             'Software team',
             ['Epic', 'Milestone', 'Task', 'Bug'],
             ['Backlog', 'To do', 'In progress', 'In review', 'Done', "Won't do"],
             [],
+            ['Environment', 'Production', 'Test', 'Development'],
           ],
           'staged-delivery': [
             'Staged delivery',
             ['Stage', 'Task', 'Document'],
             ['Not started', 'In progress', 'Waiting', 'Done', 'Not needed'],
             ['Plan', 'Prepare', 'Trial', 'Approval', 'Handover'],
+            ['Waiting for', 'Document link'],
           ],
-          blank: ['Blank', ['Task'], ['To do', 'In progress', 'In review', 'Done'], []],
+          blank: ['Blank', ['Task'], ['To do', 'In progress', 'In review', 'Done'], [], []],
         },
       };
       for (const locale of ['tr', 'en'] as const) {
-        for (const [templateId, [template, types, statuses, stages]] of Object.entries(
+        for (const [templateId, [template, types, statuses, stages, fields]] of Object.entries(
           words[locale],
         )) {
           const made = await call('POST', w.path, ada, {
@@ -331,18 +343,24 @@ describe('integration: making a project', () => {
             .where('project_id', '=', project.id)
             .orderBy('number')
             .execute();
+          const snapshot = await call('GET', `${w.path}/${project.id}/items`, ada);
           expect({
             locale,
             template: project.templateName,
             types: project.types.map((type) => type.name),
             statuses: project.statuses.map((status) => status.name),
             stages: items.map((item) => item.title),
+            fields: ((snapshot.body as ProjectSnapshot).fields ?? []).flatMap((field) => [
+              field.name,
+              ...('options' in field ? field.options.map((option) => option.name) : []),
+            ]),
           }).toEqual({
             locale,
             template,
             types: [...types],
             statuses: [...statuses],
             stages: [...stages],
+            fields: [...fields],
           });
         }
       }

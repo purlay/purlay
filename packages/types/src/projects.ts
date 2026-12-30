@@ -5,6 +5,7 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { defineFact, type FactDeclaration } from './fact-declaration';
 import { PAGE_LIMIT, PushLocale } from './api';
+import { isName } from './formats';
 import { FromClient, Timestamp, User, Uuid } from './models';
 import { PROJECT_KEY_PATTERN, WORK_ITEM_KEY_PATTERN } from './projects-keys';
 import { RANK_PATTERN } from './projects-rank';
@@ -1513,8 +1514,8 @@ const nameKeyIn = (words: TemplateWords, language: PushLocale): string =>
   savedViewNameKey(savedViewName(inLanguage(words, language)));
 
 /**
- * Whether a field's or an option's name, as kept, is one its table holds (`projects/0031`): 1 to `FIELD_NAME_MAX` characters
- * once its edges are trimmed, and a key of at most `FIELD_NAME_KEY_MAX`, as the API refuses a longer one.
+ * Whether a field's or an option's name is one the API takes: of the `name` format, and, as kept, one its table holds
+ * (`projects/0031`): 1 to `FIELD_NAME_MAX` characters once its edges are trimmed, and a key of at most `FIELD_NAME_KEY_MAX`.
  */
 const fieldNameFits = (words: string): boolean => {
   const kept = savedViewName(words);
@@ -1522,6 +1523,7 @@ const fieldNameFits = (words: string): boolean => {
   const characters = Array.from(kept).length;
   const key = savedViewNameKey(kept);
   return (
+    isName(words) &&
     characters >= 1 &&
     characters <= FIELD_NAME_MAX &&
     key.length >= 1 &&

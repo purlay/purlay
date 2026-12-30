@@ -13,6 +13,7 @@
  *   under their lock, by the use of the template.
  * - **Recorded:** a template made, renamed, changed or deleted (`project.item_templates_changed`), by name; an order is not.
  */
+import type { AliasableExpression, ExpressionBuilder } from '@purlay/db';
 import { Value } from '@sinclair/typebox/value';
 import {
   ITEM_TEMPLATES_PER_PROJECT_MAX,
@@ -38,7 +39,7 @@ import { invalid } from './item-row';
 import { fitTemplate } from './item-template-fit';
 import { groundOf } from './item-template-ground';
 import { keptDefinition, type GivenDefinition } from './item-template-keep';
-import type { ProjectsDb, ProjectsTx } from './schema';
+import type { ProjectsDb, ProjectsSchema, ProjectsTx } from './schema';
 import { requireProject } from './settings-hold';
 import { holdProjectToSteer } from './steering';
 
@@ -112,6 +113,35 @@ const definitionOf = (row: Pick<TemplateRow, 'definition'>): ItemTemplateDefinit
   return row.definition;
 };
 
+/** How many items a kept definition holds, the item itself among them, counted where it is kept. */
+const itemCount = (
+  row: ExpressionBuilder<ProjectsSchema, 'project_item_templates'>,
+): AliasableExpression<number> =>
+  row.fn<number>('jsonb_array_length', [
+    row.fn('jsonb_extract_path', ['definition', row.val('items')]),
+  ]);
+
+/**
+ * How many items are under one template's item, the size a use of it is charged by; none for a template that is not the
+ * project's, which the use itself then says.
+ */
+export const itemsUnderTemplate = async (
+  executor: ProjectsDb,
+  context: WorkspaceContext,
+  projectId: string,
+  templateId: string,
+): Promise<number> => {
+  await requireProject(executor, context, projectId);
+  if (!Value.Check(Uuid, templateId)) return 0;
+  const row = await executor
+    .selectFrom('project_item_templates')
+    .select((row) => itemCount(row).as('items'))
+    .where('id', '=', templateId)
+    .where('project_id', '=', projectId)
+    .executeTakeFirst();
+  return row === undefined ? 0 : row.items - 1;
+};
+
 /** The project's templates in its order, their definitions left where they are: at most fifty, two statements. */
 export const itemTemplates = async (
   executor: ProjectsDb,
@@ -128,11 +158,7 @@ export const itemTemplates = async (
       'created_at',
       'updated_at',
       row.fn<string>('jsonb_extract_path_text', ['definition', row.val('contains')]).as('contains'),
-      row
-        .fn<number>('jsonb_array_length', [
-          row.fn('jsonb_extract_path', ['definition', row.val('items')]),
-        ])
-        .as('items'),
+      itemCount(row).as('items'),
     ])
     .where('project_id', '=', projectId)
     // One a later version wrote is not this build's to read (`definitionOf`).

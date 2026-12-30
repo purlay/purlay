@@ -82,6 +82,10 @@ const press = async (world: World, title: string, ms: number): Promise<void> => 
   });
   fireEvent.pointerUp(target, { pointerType: 'touch' });
   fireEvent.click(target);
+  // The task a moved focus asks for runs on the page's clock: left waiting, it stops the real clock's next timer (as below).
+  act(() => {
+    jest.advanceTimersByTime(1);
+  });
   jest.useRealTimers();
   await settle();
 };

@@ -681,6 +681,10 @@ describe('choosing cards on a phone', () => {
     });
     fireEvent.pointerUp(target, { pointerType: 'touch' });
     fireEvent.click(target);
+    // The task a moved focus asks for runs on the page's clock: left waiting, it stops the real clock's next timer.
+    act(() => {
+      jest.advanceTimersByTime(1);
+    });
     jest.useRealTimers();
     await settle();
   };

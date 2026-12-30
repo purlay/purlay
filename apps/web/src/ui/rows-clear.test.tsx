@@ -41,16 +41,24 @@ const fixed = { position: 'fixed' } as const;
 const Page = ({
   toast,
   bar,
+  cards = false,
 }: {
   readonly toast?: number;
   readonly bar?: number;
+  /** The rows are the Board's cards, which glide into sight. */
+  readonly cards?: boolean;
 }): React.JSX.Element => {
   useRowsClear(toast, bar);
   return (
     <>
       <div {...SCROLLS_ROWS} data-list="">
         {[300, 700, 860, 940].map((top) => (
-          <div key={top} tabIndex={-1} data-item-id={String(top)} />
+          <div
+            key={top}
+            tabIndex={-1}
+            data-item-id={String(top)}
+            data-board-card={cards ? '' : undefined}
+          />
         ))}
       </div>
       {toast === undefined ? null : <div {...aToast(1)} data-top={toast} style={fixed} />}
@@ -59,30 +67,59 @@ const Page = ({
   );
 };
 
-const nextFrame = (): Promise<void> =>
+/** The task after this one: what a focus asked for has read where things stand. */
+const nextTask = (): Promise<void> =>
   act(
     () =>
       new Promise<void>((resolve) => {
-        requestAnimationFrame(() => {
-          resolve();
-        });
+        setTimeout(resolve);
       }),
   );
+/** The frames asked for, drawn when a test says so: none comes between two of its steps by itself. */
+const frames = new Map<number, FrameRequestCallback>();
+let lastFrame = 0;
+const { requestAnimationFrame: ownRequest, cancelAnimationFrame: ownCancel } = globalThis;
+beforeEach(() => {
+  globalThis.requestAnimationFrame = (draw): number => {
+    lastFrame += 1;
+    frames.set(lastFrame, draw);
+    return lastFrame;
+  };
+  globalThis.cancelAnimationFrame = (asked): void => {
+    frames.delete(asked);
+  };
+});
+afterEach(() => {
+  frames.clear();
+  globalThis.requestAnimationFrame = ownRequest;
+  globalThis.cancelAnimationFrame = ownCancel;
+});
+const nextFrame = (): void => {
+  const due = [...frames.values()];
+  frames.clear();
+  act(() => {
+    for (const draw of due) draw(0);
+  });
+};
 
 const laidOut = (
   page: React.JSX.Element,
 ): {
   readonly list: HTMLElement;
+  /** Puts the focus on a row, nothing answered yet. */
+  readonly start: (top: number) => void;
   readonly focus: (top: number) => Promise<void>;
-  readonly draw: (next: React.JSX.Element) => Promise<void>;
+  readonly blur: () => void;
+  readonly draw: (next: React.JSX.Element) => void;
   readonly unmount: () => void;
 } => {
   const view = render(page);
   const list = view.container.querySelector<HTMLElement>('[data-list]');
   if (list === null) throw new Error('no list');
   const room = (): number => (Number.parseFloat(list.style.paddingBottom) || OWN) - OWN;
-  list.getBoundingClientRect = (): DOMRect => new DOMRect(0, LIST.top, 800, LIST.height);
-  Object.defineProperty(list, 'clientHeight', { value: LIST.height });
+  list.getBoundingClientRect = (): DOMRect => new DOMRect(0, LIST.top, 800, list.clientHeight);
+  // Padding taller than the box makes the box the taller.
+  Object.defineProperty(list, 'clientHeight', { get: () => Math.max(LIST.height, OWN + room()) });
   Object.defineProperty(list, 'scrollHeight', {
     get: () => LIST.height + LIST.scrolls + room(),
   });
@@ -92,17 +129,27 @@ const laidOut = (
   for (const row of list.querySelectorAll<HTMLElement>('[data-item-id]'))
     row.getBoundingClientRect = (): DOMRect =>
       new DOMRect(0, Number(row.dataset['itemId']) - list.scrollTop, 800, ROW);
+  const start = (top: number): void => {
+    act(() => {
+      list.querySelector<HTMLElement>(`[data-item-id="${String(top)}"]`)?.focus();
+    });
+  };
   return {
     list,
+    start,
     focus: async (top): Promise<void> => {
-      act(() => {
-        list.querySelector<HTMLElement>(`[data-item-id="${String(top)}"]`)?.focus();
-      });
-      await nextFrame();
+      start(top);
+      await nextTask();
+      nextFrame();
     },
-    draw: async (next): Promise<void> => {
+    blur: (): void => {
+      act(() => {
+        if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+      });
+    },
+    draw: (next): void => {
       view.rerender(next);
-      await nextFrame();
+      nextFrame();
     },
     unmount: view.unmount,
   };
@@ -126,7 +173,7 @@ describe('the row the keyboard is on', () => {
     expect(page.list.scrollTop).toBe(208);
     // 148 over its own.
     expect(page.list.style.paddingBottom).toBe('164px');
-    await page.draw(<Page />);
+    page.draw(<Page />);
     expect(page.list.style.paddingBottom).toBe('');
     page.unmount();
   });
@@ -135,7 +182,7 @@ describe('the row the keyboard is on', () => {
     const page = laidOut(<Page />);
     await page.focus(860);
     expect(page.list.scrollTop).toBe(0);
-    await page.draw(<Page bar={828} />);
+    page.draw(<Page bar={828} />);
     expect(page.list.scrollTop).toBe(80);
     page.unmount();
   });
@@ -146,8 +193,79 @@ describe('the row the keyboard is on', () => {
     await page.focus(940);
     // Back up the list, the row now under its foot.
     page.list.scrollTop = 0;
-    await page.draw(<Page toast={700} />);
+    page.draw(<Page toast={700} />);
     expect(page.list.scrollTop).toBe(0);
+    page.unmount();
+  });
+
+  test('scrolled out of sight in the frame that answers the focus, it is not brought back (#2990)', async () => {
+    const page = laidOut(<Page toast={700} />);
+    // Once with no room given yet, once with the room it was given still there.
+    for (const room of ['', '244px']) {
+      page.list.scrollTop = LIST.scrolls;
+      const focused = page.focus(940);
+      page.list.scrollTop = 0;
+      await focused;
+      expect(page.list.scrollTop).toBe(0);
+      expect(page.list.style.paddingBottom).toBe(room);
+      page.blur();
+      page.list.scrollTop = LIST.scrolls;
+      await page.focus(940);
+      expect(page.list.scrollTop).toBe(288);
+      page.blur();
+    }
+    page.unmount();
+  });
+
+  test('scrolled a little by hand before that frame, it stays under the toast it is under (#2990)', async () => {
+    const page = laidOut(<Page toast={700} />);
+    page.start(700);
+    await nextTask();
+    page.list.scrollTop = 10;
+    nextFrame();
+    expect(page.list.scrollTop).toBe(10);
+    page.unmount();
+  });
+
+  test('what the view scrolls as it moves the focus is not the person’s, and a key held down ends clear', async () => {
+    const page = laidOut(<Page toast={700} />);
+    for (const top of [300, 700, 860, 940]) {
+      page.start(top);
+      // The view's own, after the focus is told: the row whole in the list.
+      page.list.scrollTop = Math.max(page.list.scrollTop, top + ROW - HEIGHT);
+      await nextTask();
+    }
+    nextFrame();
+    expect(page.list.scrollTop).toBe(288);
+    page.unmount();
+  });
+
+  test('a toast that comes as the focus is answered does not undo a scroll by hand (#2990)', async () => {
+    const page = laidOut(<Page toast={860} />);
+    page.start(700);
+    await nextTask();
+    page.list.scrollTop = 10;
+    page.draw(<Page toast={700} />);
+    expect(page.list.scrollTop).toBe(10);
+    page.unmount();
+  });
+
+  test('a card still gliding into sight is met on its way; one scrolled further off is left (#2990)', async () => {
+    const page = laidOut(<Page toast={700} cards />);
+    // 10 under the list's foot as it takes the focus, and 40 by the next frame.
+    page.list.scrollTop = 30;
+    page.start(940);
+    await nextTask();
+    page.list.scrollTop = 0;
+    nextFrame();
+    expect(page.list.scrollTop).toBe(0);
+    page.blur();
+    page.start(940);
+    await nextTask();
+    // Its glide has begun.
+    page.list.scrollTop = 4;
+    nextFrame();
+    expect(page.list.scrollTop).toBe(288);
     page.unmount();
   });
 });

@@ -14,6 +14,7 @@ const load = (): Promise<typeof Deferred> => import('../../app/deferred');
 
 const Screen = lazy(async () => ({ default: (await load()).SettingsScreen }));
 const Administration = lazy(async () => ({ default: (await load()).AdministrationScreen }));
+const Account = lazy(async () => ({ default: (await load()).AccountScreen }));
 const Nav = lazy(async () => ({ default: (await load()).SettingsNav }));
 const Enrolment = lazy(async () => ({ default: (await load()).TwoFactorEnrolment }));
 
@@ -54,6 +55,12 @@ export const LazyTwoFactorEnrolment = ({
 }): React.JSX.Element => (
   <Suspense fallback={<Waiting className="flex w-full flex-col gap-3 p-10" />}>
     <Enrolment email={email} companyOnly={companyOnly} />
+  </Suspense>
+);
+
+export const LazyAccountScreen = (): React.JSX.Element => (
+  <Suspense fallback={<Waiting className="flex w-full flex-col gap-3 p-10" />}>
+    <Account />
   </Suspense>
 );
 

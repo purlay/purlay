@@ -14,6 +14,7 @@ const OWNERS: Readonly<Record<RouteName, string | null>> = {
   setup: null,
   setupVerify: null,
   home: null,
+  account: null,
   workspaceAccess: null,
   serverHome: null,
   serverSection: null,

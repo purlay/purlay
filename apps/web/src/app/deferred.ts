@@ -14,6 +14,7 @@
  * module rather than becoming another `import()`.
  */
 export { SettingsNav, SettingsScreen } from '../features/settings/settings-screen';
+export { AccountScreen } from '../features/settings/account-screen';
 export { TwoFactorEnrolment } from '../features/session/two-factor-enrolment';
 export {
   ImageViewer,

@@ -17,6 +17,7 @@ describe('matching an address', () => {
     ['/sign-in', 'signIn', {}],
     ['/sign-in/native', 'signInNative', {}],
     ['/', 'home', {}],
+    ['/account', 'account', {}],
     ['/w/acme', 'workspace', { slug: 'acme' }],
     ['/w/acme/c/0199-aa', 'channel', { slug: 'acme', channelId: '0199-aa' }],
     ['/w/acme/questions', 'questions', { slug: 'acme' }],

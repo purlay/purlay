@@ -10,11 +10,12 @@ import {
   OIDC_CLIENT_SECRET_MAX,
   OIDC_ISSUER_MAX,
   OIDC_NAME_MAX,
-  type ProbeResult,
   type ServerSettingsAnswer,
 } from '@purlay/types';
-import { useState } from 'react';
+import { useRef } from 'react';
+import { begunForm } from '../../../data/use-begun-form';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
 import { reasonWords } from '../../setup/errors';
@@ -22,63 +23,65 @@ import { CopyField, Note } from '../../setup/parts';
 import { SaveOutcome, SettingsCard, SettingsRow } from '../page';
 import { useServerClient } from '../server-context';
 import { ConnectionForm } from '../connection-form';
-import { DisconnectDialog, Inset, useRefresh } from '../server-parts';
+import { DisconnectDialog, Inset } from '../server-parts';
+import { useConnection } from '../use-connection';
 
-type Outcome = { readonly ok: boolean; readonly words: string } | null;
+interface OidcFields {
+  readonly issuer: string;
+  readonly clientId: string;
+  readonly clientSecret: string;
+  readonly name: string;
+}
+const OIDC = begunForm<OidcFields>(['issuer', 'clientId', 'name']);
+const LABELS = {
+  issuer: 'settings.server.oidc.issuerLabel',
+  clientId: 'settings.server.oidc.clientIdLabel',
+  clientSecret: 'settings.server.oidc.clientSecretLabel',
+  name: 'settings.server.oidc.nameLabel',
+} as const satisfies Readonly<Record<keyof OidcFields, string>>;
 
 export const OidcCard = ({ view }: { readonly view: ServerSettingsAnswer }): React.JSX.Element => {
   const { t } = useI18n();
   const client = useServerClient();
-  const refresh = useRefresh();
   const oidc = view.settings.oidc;
   const lost = view.needsReentry.includes('oidc');
-  const [open, setOpen] = useState(false);
-  const editing = open || lost;
-  const [issuer, setIssuer] = useState(oidc?.issuer ?? '');
-  const [clientId, setClientId] = useState(oidc?.clientId ?? '');
-  const [clientSecret, setClientSecret] = useState('');
-  const [name, setName] = useState(oidc?.name ?? '');
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<ProbeResult | null>(null);
-  const [failure, setFailure] = useState<unknown>(null);
-  const [outcome, setOutcome] = useState<Outcome>(null);
-  const [asking, setAsking] = useState(false);
+  const connection = useConnection(OIDC, {
+    view,
+    channel: 'oidc',
+    fieldsOf: ({ oidc: saved }) => ({
+      issuer: saved?.issuer ?? '',
+      clientId: saved?.clientId ?? '',
+      clientSecret: '',
+      name: saved?.name ?? '',
+    }),
+  });
+  const { begun, editing, busy, failed, failure, outcome, asking, setAsking, cancel, change } =
+    connection;
+  const { issuer, clientId, clientSecret, name } = begun.values;
+  const first = useRef<HTMLInputElement>(null);
 
-  const failed = result !== null && !result.ok ? result : null;
   const field = failed === null ? null : reasonWords(failed.reason, 'oidc').field;
   const filled = issuer.trim() !== '' && clientId.trim() !== '' && clientSecret.trim() !== '';
 
-  const save = async (): Promise<void> => {
-    if (busy) return;
-    setBusy(true);
-    setFailure(null);
-    setOutcome(null);
-    try {
-      const value = await client.oidc({
-        issuer: issuer.trim(),
-        clientId: clientId.trim(),
-        clientSecret: clientSecret.trim(),
-        name: name.trim(),
-      });
-      setResult(value);
-      if (value.ok) {
-        setClientSecret('');
-        setOpen(false);
-        setOutcome({ ok: true, words: t('settings.server.oidc.saved') });
-        await refresh({
-          oidc: {
-            issuer: issuer.trim(),
-            clientId: clientId.trim(),
-            clientSecret: { set: true },
-            name: name.trim() === '' ? null : name.trim(),
-          },
-        });
-      }
-    } catch (caught) {
-      setFailure(caught);
-    } finally {
-      setBusy(false);
-    }
+  const save = (): void => {
+    connection.save({
+      ask: async () =>
+        await client.oidc({
+          issuer: issuer.trim(),
+          clientId: clientId.trim(),
+          clientSecret: clientSecret.trim(),
+          name: name.trim(),
+        }),
+      connected: () => ({
+        oidc: {
+          issuer: issuer.trim(),
+          clientId: clientId.trim(),
+          clientSecret: { set: true },
+          name: name.trim() === '' ? null : name.trim(),
+        },
+      }),
+      words: t('settings.server.oidc.saved'),
+    });
   };
 
   return (
@@ -137,27 +140,14 @@ export const OidcCard = ({ view }: { readonly view: ServerSettingsAnswer }): Rea
             failed={failed}
             channel="oidc"
             failure={failure}
-            onSave={() => {
-              void save();
-            }}
-            onCancel={
-              lost
-                ? null
-                : (): void => {
-                    setOpen(false);
-                    setIssuer(oidc?.issuer ?? '');
-                    setClientId(oidc?.clientId ?? '');
-                    setClientSecret('');
-                    setName(oidc?.name ?? '');
-                    setResult(null);
-                    setFailure(null);
-                  }
-            }
+            onSave={save}
+            onCancel={cancel}
             onDisconnect={() => {
               setAsking(true);
             }}
           >
             <TextField
+              ref={first}
               readOnly={busy}
               label={t('settings.server.oidc.issuerLabel')}
               hint={t('settings.server.oidc.issuerHint')}
@@ -169,8 +159,15 @@ export const OidcCard = ({ view }: { readonly view: ServerSettingsAnswer }): Rea
               className="font-mono"
               invalid={field === 'issuer'}
               onChange={(event) => {
-                setIssuer(event.target.value);
-                setResult(null);
+                change({ issuer: event.target.value });
+              }}
+            />
+            <BegunNotice
+              back={connection.begun.back}
+              meanwhile={connection.begun.meanwhile.map((each) => t(LABELS[each]))}
+              onClear={() => {
+                connection.clear();
+                first.current?.focus();
               }}
             />
             <TextField
@@ -183,8 +180,7 @@ export const OidcCard = ({ view }: { readonly view: ServerSettingsAnswer }): Rea
               className="font-mono"
               invalid={field === 'clientId'}
               onChange={(event) => {
-                setClientId(event.target.value);
-                setResult(null);
+                change({ clientId: event.target.value });
               }}
             />
             <TextField
@@ -199,8 +195,7 @@ export const OidcCard = ({ view }: { readonly view: ServerSettingsAnswer }): Rea
               hint={t('settings.server.oidc.hint')}
               invalid={field === 'clientSecret'}
               onChange={(event) => {
-                setClientSecret(event.target.value);
-                setResult(null);
+                change({ clientSecret: event.target.value });
               }}
             />
             <TextField
@@ -211,7 +206,7 @@ export const OidcCard = ({ view }: { readonly view: ServerSettingsAnswer }): Rea
               autoComplete="off"
               maxLength={OIDC_NAME_MAX}
               onChange={(event) => {
-                setName(event.target.value);
+                begun.change({ name: event.target.value });
               }}
             />
             <p className="text-caption text-ink-muted">{t('settings.server.oidc.verifiedNote')}</p>
@@ -222,16 +217,7 @@ export const OidcCard = ({ view }: { readonly view: ServerSettingsAnswer }): Rea
           <Button
             variant={oidc === null ? 'primary' : 'secondary'}
             disabled={busy}
-            onClick={() => {
-              setIssuer(oidc?.issuer ?? '');
-              setClientId(oidc?.clientId ?? '');
-              setClientSecret('');
-              setName(oidc?.name ?? '');
-              setResult(null);
-              setFailure(null);
-              setOpen(true);
-              setOutcome(null);
-            }}
+            onClick={connection.start}
           >
             {oidc === null ? t('settings.server.oidc.connect') : t('settings.server.oidc.replace')}
           </Button>
@@ -255,9 +241,7 @@ export const OidcCard = ({ view }: { readonly view: ServerSettingsAnswer }): Rea
         title={t('settings.server.oidc.disconnectTitle')}
         body={t('settings.server.oidc.disconnectBody')}
         done={() => {
-          setOpen(false);
-          setClientSecret('');
-          setOutcome({ ok: true, words: t('settings.server.oidc.disconnected') });
+          connection.disconnected(t('settings.server.oidc.disconnected'));
         }}
       />
     </SettingsCard>

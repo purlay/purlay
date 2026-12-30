@@ -313,19 +313,19 @@ const CompanyManagement = ({
             setProblem(null);
             setEditing(entry);
           }}
-          save={async (input) => {
-            if ('revision' in input && editing === 'new') return false;
-            const saved = await run('connection:save', async () =>
-              'revision' in input
-                ? await api.updateCompanyConnection(
-                    workspace.id,
-                    editing === 'new' ? '' : editing.id,
-                    input,
-                  )
-                : await api.createCompanyConnection(workspace.id, input),
-            );
+          save={async (input, taken) => {
+            if ('revision' in input && editing === 'new') return;
+            const saved = await run('connection:save', async () => {
+              if ('revision' in input)
+                await api.updateCompanyConnection(
+                  workspace.id,
+                  editing === 'new' ? '' : editing.id,
+                  input,
+                );
+              else await api.createCompanyConnection(workspace.id, input);
+              taken();
+            });
             if (saved) setEditing(null);
-            return saved;
           }}
         />
       )}

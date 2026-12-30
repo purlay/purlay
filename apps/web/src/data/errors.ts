@@ -14,6 +14,7 @@ import type {
   BlockedByOpenItemDetails,
   BlockingLeadRequiredDetails,
   ErrorCode,
+  ItemRemindersLimitDetails,
   LinkCycleDetails,
   LinkExistsDetails,
   WipLimitReachedDetails,
@@ -58,6 +59,8 @@ export class ApiError extends Error {
   readonly wipLimit: WipLimitReachedDetails | null;
   /** The word of the workspace's list that a refused write held (`FORBIDDEN_WORD`, D-480); else null. */
   readonly forbiddenWord: string | null;
+  /** Which limit on the person's own reminders is reached (`ITEM_REMINDERS_LIMIT`, D-522); else null. */
+  readonly reminderLimit: ItemRemindersLimitDetails['scope'] | null;
 
   constructor(
     status: number,
@@ -78,6 +81,7 @@ export class ApiError extends Error {
     existingLink: LinkExistsDetails['link'] | null = null,
     wipLimit: WipLimitReachedDetails | null = null,
     forbiddenWord: string | null = null,
+    reminderLimit: ItemRemindersLimitDetails['scope'] | null = null,
   ) {
     super(message, cause === undefined ? undefined : { cause });
     this.name = 'ApiError';
@@ -97,6 +101,7 @@ export class ApiError extends Error {
     this.existingLink = existingLink;
     this.wipLimit = wipLimit;
     this.forbiddenWord = forbiddenWord;
+    this.reminderLimit = reminderLimit;
   }
 }
 

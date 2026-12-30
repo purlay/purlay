@@ -168,6 +168,9 @@ const libraryFailureOf = (
   return new LibraryFailure(status, code, reason, wait);
 };
 
+const reminderLimitOf = (body: AppErrorBody): ApiError['reminderLimit'] =>
+  body.code === 'ITEM_REMINDERS_LIMIT' ? body.details.scope : null;
+
 /** A refusal in the contract's shape as the client's error: a whole answer's, or one item's in an answer of many. */
 export const apiErrorOf = (
   status: number,
@@ -194,6 +197,7 @@ export const apiErrorOf = (
     body.code === 'LINK_EXISTS' ? body.details.link : null,
     body.code === 'WIP_LIMIT_REACHED' ? body.details : null,
     body.code === 'FORBIDDEN_WORD' ? body.details.word : null,
+    reminderLimitOf(body),
   );
 
 /** An error answer, read the same whichever transport carried it. */

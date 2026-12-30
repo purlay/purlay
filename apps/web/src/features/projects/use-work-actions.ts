@@ -84,6 +84,7 @@ export const useWorkActions = ({
   finishAnyway,
   saveAsTemplate,
   repeat,
+  remind,
   newItems: { container, row },
 }: {
   readonly screen: Pick<
@@ -99,6 +100,8 @@ export const useWorkActions = ({
   readonly saveAsTemplate: NonNullable<WorkActions['saveAsTemplate']>;
   /** The same function at every drawing. */
   readonly repeat: NonNullable<WorkActions['repeat']>;
+  /** The same function at every drawing. */
+  readonly remind: NonNullable<WorkActions['remind']>;
   readonly newItems: NewItems;
 }): WorkActions => {
   const { fields } = held;
@@ -135,6 +138,7 @@ export const useWorkActions = ({
       finishAnyway,
       saveAsTemplate,
       repeat,
+      remind,
       dismissNote,
       keepNotes,
       movedBack,
@@ -155,6 +159,7 @@ export const useWorkActions = ({
       finishAnyway,
       saveAsTemplate,
       repeat,
+      remind,
       dismissNote,
       keepNotes,
       movedBack,

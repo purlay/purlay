@@ -21,6 +21,7 @@ import { fieldViewsEn } from './field-views-en';
 import { fieldCalcsEn } from './field-calcs-en';
 import { fieldBoardEn } from './field-board-en';
 import { myWorkEn } from './my-work-en';
+import { itemRemindersEn } from './item-reminders-en';
 import { itemRepeatsEn } from './item-repeats-en';
 import { itemTemplatesEn } from './item-templates-en';
 import { trashEn } from './trash-en';
@@ -6370,6 +6371,7 @@ export const en = {
   ...myWorkEn,
   ...trashEn,
   ...itemRepeatsEn,
+  ...itemRemindersEn,
   ...itemTemplatesEn,
   ...ideasEn,
   ...fieldsEn,

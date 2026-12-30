@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import type { QueryKey } from '@tanstack/react-query';
 import type { Formatters } from '../../i18n/format';
 import type { Clock } from '../../lib/clock';
+import { useI18n } from '../../i18n/i18n-provider';
 import { systemClock } from '../../system-clock';
 import { useWorkspaceDays } from './workspace-days';
 
@@ -26,9 +27,8 @@ export const localToday = (
   return { day, turnsInMs: Date.parse(format.dayStart(nextDay(day))) - now.getTime() };
 };
 
-/** The workspace's day, drawn again when it turns at the midnight of its zone (`useWorkspaceDays`). */
-export const useToday = (clock: Clock = systemClock): string => {
-  const { format } = useWorkspaceDays();
+/** The day in a formatter's zone, drawn again when it turns there, and as the page is looked at again: a timer sleeps with the machine. */
+const useDayIn = (format: Pick<Formatters, 'isoDay' | 'dayStart'>, clock: Clock): string => {
   const [today, setToday] = useState(() => localToday(format, clock));
   useEffect(() => {
     // A day may already have turned since the first draw, or the zone changed: read it again, then wait for the next.
@@ -43,12 +43,27 @@ export const useToday = (clock: Clock = systemClock): string => {
       },
       Math.max(current.turnsInMs, 0) + 1,
     );
+    const lookAgain = (): void => {
+      const now = localToday(format, clock);
+      if (now.day !== today.day) setToday(now);
+    };
+    window.addEventListener('focus', lookAgain);
+    document.addEventListener('visibilitychange', lookAgain);
     return (): void => {
       clearTimeout(timer);
+      window.removeEventListener('focus', lookAgain);
+      document.removeEventListener('visibilitychange', lookAgain);
     };
   }, [format, clock, today.day]);
   return today.day;
 };
+
+/** The workspace's day, drawn again when it turns at the midnight of its zone (`useWorkspaceDays`). */
+export const useToday = (clock: Clock = systemClock): string =>
+  useDayIn(useWorkspaceDays().format, clock);
+
+/** The viewer's own day, which a moment is named by where it is told to them alone (today, tomorrow). */
+export const useViewerDay = (): string => useDayIn(useI18n().format, systemClock);
 
 /** A calendar day as a read's key carries it. */
 const DAY = /^\d{4}-\d{2}-\d{2}$/;

@@ -935,6 +935,22 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/data/server-time.test.ts'],
   },
   {
+    id: 'inbox-frame-reads-every-workspace',
+    why: 'a notice in one workspace makes the inbox of every other read again (D-286)',
+    file: 'apps/web/src/data/inbox-told.ts',
+    find: '  readAgain(client, keys.inbox(workspaceId));',
+    replace: '  readAgain(client, families.inbox);',
+    tests: ['apps/web/src/realtime/engine.test.ts'],
+  },
+  {
+    id: 'inbox-frame-reminder-stays',
+    why: 'a reminder that was told stays on the open page of its item (D-522)',
+    file: 'apps/web/src/data/inbox-told.ts',
+    find: '  readAgain(client, keys.itemReminders(workspaceId));\n',
+    replace: '',
+    tests: ['apps/web/src/realtime/engine.test.ts'],
+  },
+  {
     id: 'inbox-updates-asked-where-no-module-writes',
     why: 'every page of a server whose modules write no notices asks for a count of updates that cannot exist (D-286)',
     file: 'apps/web/src/data/queries.ts',

@@ -280,6 +280,8 @@ export interface WorkActions {
   readonly saveAsTemplate?: (itemId: string) => void;
   /** Opens how an item repeats, or sets one to (D-521); offered by the item's menu to who may, and by its panel where it does. */
   readonly repeat?: (itemId: string) => void;
+  /** Opens the person's own reminders on an item (D-522); offered by its menu, and by its panel where there is one. */
+  readonly remind?: (itemId: string) => void;
   readonly change: ItemChange;
   /** Puts beside an item why a run of many left it out, as a single change's refusal is put there; the run's toast says it. */
   readonly noteRefused: NoteRefused;

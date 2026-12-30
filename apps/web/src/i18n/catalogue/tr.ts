@@ -23,6 +23,7 @@ import { fieldViewsTr } from './field-views-tr';
 import { fieldCalcsTr } from './field-calcs-tr';
 import { fieldBoardTr } from './field-board-tr';
 import { myWorkTr } from './my-work-tr';
+import { itemRemindersTr } from './item-reminders-tr';
 import { itemRepeatsTr } from './item-repeats-tr';
 import { itemTemplatesTr } from './item-templates-tr';
 import { trashTr } from './trash-tr';
@@ -6269,6 +6270,7 @@ export const tr = {
   ...myWorkTr,
   ...trashTr,
   ...itemRepeatsTr,
+  ...itemRemindersTr,
   ...itemTemplatesTr,
   ...ideasTr,
   ...fieldsTr,

@@ -51,6 +51,8 @@ const rightsOf = (canEdit: boolean, readable: boolean): ItemRights => ({
   step: false,
   delete: false,
   repeat: false,
+  // Its window is opened from the item's project (D-522).
+  remind: false,
   template: false,
 });
 

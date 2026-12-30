@@ -379,6 +379,13 @@ describe('an upload', () => {
     expect(await done).toMatchObject({ code: 'WIP_LIMIT_REACHED', wipLimit: details });
   });
 
+  test('a refusal over the most reminders carries which limit it is (D-522)', async () => {
+    const done = client.upload('/u', Thing, file, {}).catch((e: unknown) => e);
+    const details = { scope: 'kept', limit: 1000 };
+    current().answer(409, { error: { code: 'ITEM_REMINDERS_LIMIT', message: 'full', details } });
+    expect(await done).toMatchObject({ code: 'ITEM_REMINDERS_LIMIT', reminderLimit: 'kept' });
+  });
+
   test('a refusal for a forbidden word carries the word (D-480)', async () => {
     const done = client.upload('/u', Thing, file, {}).catch((e: unknown) => e);
     const details = { field: 'content', word: 'darn' };

@@ -104,6 +104,7 @@ export const useChosenActions = (): ((input: ChosenEntriesProps) => readonly Ite
         projectItemRights({
           edit: work.rights.edit,
           containers: work.rights.containers,
+          archived: work.project.archivedAt !== null,
           inProject: !work.noProject,
           container: isContainer(work.project, item),
           depth: item.depth,

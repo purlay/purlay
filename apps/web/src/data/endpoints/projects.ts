@@ -49,6 +49,7 @@ import {
 } from '@purlay/types';
 import { Type } from '@sinclair/typebox';
 import type { Http, Made } from '../http';
+import { createItemRemindersApi, type ItemRemindersApi } from './projects-item-reminders';
 import { ItemRead, createItemRepeatsApi, type ItemRepeatsApi } from './projects-item-repeats';
 import { createItemTemplatesApi, type ItemTemplatesApi } from './projects-item-templates';
 import { createManyItemsApi, type ManyItemsApi } from './projects-many';
@@ -57,7 +58,7 @@ import { createTrashApi, type TrashApi } from './projects-trash';
 import { at, options } from './request';
 
 export interface ProjectsApi
-  extends TrashApi, ManyItemsApi, SnapshotApi, ItemTemplatesApi, ItemRepeatsApi {
+  extends TrashApi, ManyItemsApi, SnapshotApi, ItemTemplatesApi, ItemRepeatsApi, ItemRemindersApi {
   /** The workspace’s work items, newest first, a page of `query.limit` from `query.before`. */
   readonly workItems: (
     workspaceId: string,
@@ -349,6 +350,7 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
   ...createTrashApi(http),
   ...createItemTemplatesApi(http),
   ...createItemRepeatsApi(http),
+  ...createItemRemindersApi(http),
   ...createManyItemsApi(http),
   ...createSnapshotApi(http),
   workItems: (workspaceId, { blocked, ...query } = {}, signal) =>

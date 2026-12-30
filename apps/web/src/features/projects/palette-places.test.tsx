@@ -70,6 +70,7 @@ const SHARED = [
   'Copy ID',
   'Copy link',
   'Repeat…',
+  'Remind me…',
   'Save as a template…',
   'Add sub-item',
   'Move to stage…',
@@ -111,13 +112,18 @@ describe('the List', () => {
     await leave(world);
   });
 
-  test('nothing in focus and nothing chosen offers nothing; a guest is offered Open, Copy ID and Copy link alone', async () => {
+  test('nothing in focus and nothing chosen offers nothing; a guest is offered Open, Copy ID, Copy link and Remind me alone', async () => {
     const world = await open();
     expect(ask(null)).toEqual([]);
     expect(ask(document.body)).toEqual([]);
     await leave(world);
     const guest = await open({ guest: true });
-    expect(labels(ask(rowOf(guest, 'Raf montajı'))[0])).toEqual(['Open', 'Copy ID', 'Copy link']);
+    expect(labels(ask(rowOf(guest, 'Raf montajı'))[0])).toEqual([
+      'Open',
+      'Copy ID',
+      'Copy link',
+      'Remind me…',
+    ]);
     await leave(guest);
   });
 

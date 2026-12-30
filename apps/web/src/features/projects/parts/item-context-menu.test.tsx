@@ -95,6 +95,7 @@ describe('a List row’s context menu', () => {
       'Copy ID',
       'Copy link',
       'Repeat…',
+      'Remind me…',
       'Save as a template…',
       'Add sub-item',
       'Move to stage…',
@@ -227,13 +228,14 @@ describe('a List row’s context menu', () => {
     await leave(world);
   });
 
-  test('a guest is offered Open, Copy ID and Copy link alone', async () => {
+  test('a guest is offered Open, Copy ID, Copy link and Remind me alone', async () => {
     const world = await open({ guest: true });
     rightClick(rowOf(world, RAF));
     expect(entries(await menuOf(world, 'More for IZM-6'))).toEqual([
       'Open',
       'Copy ID',
       'Copy link',
+      'Remind me…',
     ]);
     await leave(world);
   });

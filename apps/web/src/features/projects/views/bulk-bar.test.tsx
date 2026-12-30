@@ -574,8 +574,9 @@ describe('the bar, round 3', () => {
     await person().click(await world.view.findByRole('menuitemradio', { name: /^Done/ }));
     await settle();
     expect(status().textContent).toContain('Done');
+    // The third change of the four before it: this item as its Undo left it.
     expect(world.updated.slice(4)).toMatchObject([
-      { itemId: id(10), request: { status: DONE, expectedUpdatedAt: '2026-12-01T09:00:00.000Z' } },
+      { itemId: id(10), request: { status: DONE, expectedUpdatedAt: '2026-12-01T09:00:02.000Z' } },
     ]);
     await leave(world);
   });

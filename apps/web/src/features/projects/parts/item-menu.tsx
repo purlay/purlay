@@ -315,6 +315,7 @@ export const useProjectItemActions = (): ((
     const rights = projectItemRights({
       edit: work.rights.edit,
       containers: work.rights.containers,
+      archived: work.project.archivedAt !== null,
       inProject: !work.noProject,
       container: isContainer(work.project, item),
       depth: item.depth,
@@ -362,6 +363,13 @@ export const useProjectItemActions = (): ((
           : {
               repeat: (): void => {
                 actions.repeat?.(item.id);
+              },
+            }),
+        ...(actions.remind === undefined
+          ? {}
+          : {
+              remind: (): void => {
+                actions.remind?.(item.id);
               },
             }),
         ...(actions.saveAsTemplate === undefined

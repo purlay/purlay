@@ -4960,6 +4960,8 @@ export const en = {
     'Signing in with GitHub, Google or single sign-on asks for a code only once, to link it to your account. After that it relies on that provider’s own security.',
   'settings.account.twoFactor.required':
     'This server requires it of an account with a password, so it stays on.',
+  'settings.account.twoFactor.requiredOff':
+    'This server requires it of an account with a password. Turn it on.',
   'settings.account.twoFactor.noPassword':
     'Changing this takes a password, and this account has none. The server’s administrator can turn it off for you.',
   'settings.account.twoFactor.status': 'Status',
@@ -5007,7 +5009,7 @@ export const en = {
   'settings.account.hereHint': 'Sign out of Purlay in this browser only.',
   'settings.devices.title': 'Where you are signed in',
   'settings.devices.description':
-    'Each browser and Mac signed in to your account, the one used last first. Sign out any you do not use or do not recognise.',
+    'Each browser and Purlay app signed in to your account, the one used last first. Sign out any you do not use or do not recognise.',
   'settings.devices.list': 'Signed-in devices',
   'settings.devices.browser': 'Web browser',
   'settings.devices.native': 'Purlay app',
@@ -5369,7 +5371,7 @@ export const en = {
     'The server refused the code from this address. Open {address} and enter it there.',
   'setup.admin.title': 'Create the administrator account',
   'setup.admin.lede':
-    'You will manage this server with it. It is the only account with a password; everyone else signs in with GitHub or an email link.',
+    'You will manage this server with it. How everyone else signs in is set in the next steps.',
   'setup.admin.name': 'Name',
   'setup.admin.email': 'Email address',
   'setup.admin.password': 'Password',
@@ -5814,7 +5816,7 @@ export const en = {
   'settings.server.signIn.saved': 'Saved. It applies from the next request.',
   'settings.server.lifetime.title': 'How long a session lasts',
   'settings.server.lifetime.description':
-    'Sign people out after a time without use, or after a time whatever they do — in the browser and the Mac app alike. Sessions already open follow from their next request.',
+    'Sign people out after a time without use, or after a time whatever they do — in the browser and the Purlay app alike. Sessions already open follow from their next request.',
   'settings.server.lifetime.idle': 'Sign out when unused for',
   'settings.server.lifetime.idle.hint':
     'Using Purlay in an open window counts; a window left open does not.',

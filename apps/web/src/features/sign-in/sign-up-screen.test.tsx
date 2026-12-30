@@ -260,6 +260,28 @@ describe('the email form on the sign-up screen', () => {
     expectFocusOn(field(view));
   });
 
+  test('no address, or one that is none, is said on the field in the page’s words, and nothing is sent', async () => {
+    const asked: EmailSignInRequest[] = [];
+    const view = await visit(OPEN, 'tr', asked);
+    const typed = view.getByRole('textbox', { name: 'E-posta adresi' });
+    // The browser's own bubble, in the browser's own language, would come before any word of ours.
+    expect(typed.closest('form')?.noValidate).toBe(true);
+    const submit = view.getByRole('button', { name: 'Bana oturum açma bağlantısı gönder' });
+    for (const [address, words] of [
+      ['', 'E-posta adresinizi girin.'],
+      ['çiğdem', 'Bu bir e-posta adresi değil.'],
+    ] as const) {
+      if (address !== '') await person().type(typed, address);
+      await person().click(submit);
+      await settle();
+      expect(typed.getAttribute('aria-invalid')).toBe('true');
+      expect(view.getByText(words)).toBeDefined();
+      expectFocusOn(typed);
+    }
+    expect(asked).toEqual([]);
+    await expectNoAxeViolations(view.container);
+  });
+
   test('a link the server cannot send is said above the button, and the form stays to try again', async () => {
     const asked: EmailSignInRequest[] = [];
     const view = await visit(OPEN, 'en', asked, () =>

@@ -1170,7 +1170,7 @@
       "functions": [210]
     },
     "apps/web/src/features/settings/pages/two-factor-card.tsx": {
-      "functions": [310]
+      "functions": [300]
     },
     "apps/web/src/features/settings/security/access-screen.tsx": {
       "functions": [165]

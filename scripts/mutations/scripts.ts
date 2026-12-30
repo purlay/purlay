@@ -1606,6 +1606,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/mutate.test.ts'],
   },
   {
+    id: 'mutation-stopped-before-its-database-is-dropped',
+    why: 'a caught mutation of an integration test leaves its cloned databases on the server, hundreds after a weekly run (#2966)',
+    file: 'scripts/mutate.ts',
+    find: " && !path.includes('.integration.')",
+    replace: '',
+    tests: ['scripts/mutate.test.ts'],
+  },
+  {
     id: 'mutation-timeout-counted-as-caught',
     why: 'a mutation pointed at a test file slower than the limit is stopped and reported caught with no test seen failing, so the guard it names is held by nothing (#1838)',
     file: 'scripts/mutate.ts',

@@ -17,6 +17,13 @@ that had grown to about 185 s alone.
 3. The fix for a timed-out entry is a faster, focused test file for it, or, for a mutation that hangs its tests, a test
    that bounds its own wait or a mutation that does not hang (`CONTRIBUTING.md` §5). The eight were fixed so.
 
+**Amended (2026-12-30, #2966).** An entry's run stops at its first failed test (Bun's `--bail`), since that is all `caught`
+means. `--bail` ends the process before any `afterAll`, so an entry that names an integration test, or a directory, still
+runs to its end: nothing else drops the databases it cloned. And a node of the test DOM says itself in a few words where
+it is printed (`apps/web/src/testing/element-words.ts`): a failed `toBeNull()` on an element printed all of happy-dom, 31 s
+on a project's List, which took one entry to its limit. `toEqual` and its like do not ask a value for its words and are as
+slow as before; three lines of the web's tests hand them an element, too few for a lint rule.
+
 **Rejected.**
 
 - **Counting a timeout as caught, as before.** Any entry pointed at a file slower than the limit then passes whatever

@@ -62,7 +62,7 @@ export interface Verdict {
 export interface Options {
   readonly root: string;
   readonly mutations: readonly Mutation[];
-  /** The test command; the mutation's test files are appended. */
+  /** The test command; the mutation's test files are appended. Left out, it is `bun test`, stopped where `endsAtFirstFall`. */
   readonly command?: readonly string[];
   readonly env?: Readonly<Record<string, string | undefined>>;
   /** Longest one mutation's run may take; a run stopped there is `timed-out`. A hang a test notices is its own timeout's failure. */
@@ -141,14 +141,20 @@ const run = (
   return { end: passed ? 'passed' : 'failed', output };
 };
 
+const BUN_TEST = ['bun', '--no-env-file', '--env-file=.env.test', 'test', '--isolate'];
+
+/**
+ * Whether these tests may be stopped at the first that fails, which is all that `caught` means (#2966). Bun's `--bail` ends
+ * the process there, before any `afterAll`: an integration test's database is dropped by nothing else, and the weekly run
+ * would leave hundreds, so one runs to its end. So does a directory, whose files are not known here.
+ */
+export const endsAtFirstFall = (tests: readonly string[]): boolean =>
+  tests.every((path) => /\.test\.tsx?$/.test(path) && !path.includes('.integration.'));
+
 export const runMutations = (options: Options): Verdict[] => {
-  const command = options.command ?? [
-    'bun',
-    '--no-env-file',
-    '--env-file=.env.test',
-    'test',
-    '--isolate',
-  ];
+  const command = options.command ?? BUN_TEST;
+  const commandFor = (tests: readonly string[]): readonly string[] =>
+    options.command === undefined && endsAtFirstFall(tests) ? [...command, '--bail'] : command;
   const timeoutMs = options.timeoutMs ?? 180_000;
   const baselineTimeoutMs = options.baselineTimeoutMs ?? 900_000;
   // The full local suite produced 3.7 MB; 64 MiB leaves room for over ten times that output.
@@ -189,7 +195,14 @@ export const runMutations = (options: Options): Verdict[] => {
       writeFileSync(path, mutated);
       try {
         options.onStart?.(mutation.id);
-        const result = run(copy, command, mutation.tests, options.env, timeoutMs, outputMaxBytes);
+        const result = run(
+          copy,
+          commandFor(mutation.tests),
+          mutation.tests,
+          options.env,
+          timeoutMs,
+          outputMaxBytes,
+        );
         if (result.end === 'timed-out') {
           return {
             id: mutation.id,

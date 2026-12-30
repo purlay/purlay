@@ -151,7 +151,8 @@ export const DECIDES_WHAT_IS_DRAWN: readonly string[] = [
  * reads `bunfig.toml` and holds this to it (#2580).
  */
 // A glob: a plain path written here would be taken for a file every job runs (`filesOfJob`).
-const CLIENT_PRELOADS = 'apps/web/src/testing/{dom-first,dom-preload,radix-preload}.ts';
+const CLIENT_PRELOADS =
+  'apps/web/src/testing/{dom-first,dom-preload,element-words,radix-preload}.ts';
 
 /**
  * The families of proven jobs and what each never reads. Everything else is an input, a file added tomorrow included:

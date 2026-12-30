@@ -8,18 +8,10 @@
  * is made here with `===`, and a failure names both elements. Lint refuses the other form.
  */
 import { expect } from 'bun:test';
+import { elementWords } from './element-words';
 
-/** Enough of an element to tell which one it is in a failure message. */
-const describe = (element: Element | null): string => {
-  if (element === null) return 'nothing';
-  const label =
-    element.getAttribute('aria-label') ??
-    element.getAttribute('data-testid') ??
-    element.textContent.trim().slice(0, 40);
-  return label === ''
-    ? `<${element.tagName.toLowerCase()}>`
-    : `<${element.tagName.toLowerCase()}> "${label}"`;
-};
+const describe = (element: Element | null): string =>
+  element === null ? 'nothing' : elementWords(element);
 
 /** Focus is on exactly `element`: the same node, not one that looks like it. */
 export const expectFocusOn = (element: Element | null): void => {

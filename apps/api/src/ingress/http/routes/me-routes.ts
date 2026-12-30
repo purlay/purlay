@@ -9,6 +9,7 @@ import {
   readMySignIn,
   eraseMyAccount,
   removeMyIdentity,
+  askFirstPasswordLetter,
   setMyFirstPassword,
   type EraseDependencies,
 } from '../auth';
@@ -105,6 +106,11 @@ export const meRoutes = (
       })
       .post('/api/me/password', async ({ request, body, set }) => {
         await setMyFirstPassword(dependencies, request, body);
+        set.status = 204;
+        return null;
+      })
+      .post('/api/me/password/letter', async ({ request, set }) => {
+        await askFirstPasswordLetter(dependencies, request);
         set.status = 204;
         return null;
       })

@@ -1,6 +1,7 @@
 /**
  * The messages about an account's password: the link to choose a new one and — once one is chosen — the word that
- * it was changed (D-363), and the word that an account which had none was given its first (D-481). Each says what to do
+ * it was changed (D-363), the letter that proves the mailbox before a first one (D-540), and the word that an account
+ * which had none was given its first (D-481). Each says what to do
  * if it was not its owner. In the language the person asked in (D-41), as a letter (`composeLetter`): a short
  * note and one button.
  */
@@ -25,9 +26,14 @@ const WORDS = {
     changedButton: 'Sign in to Purlay',
     changedIgnore:
       'If it was not you, choose another one with “Forgot your password?” on the sign-in screen, and tell your server’s administrator.',
+    proofSubject: 'Set a password for Purlay',
+    proof: `You asked to set a password for your Purlay account. Use the button below on a device where you are signed in to Purlay. It works once, for ${MINUTES} minutes.`,
+    proofButton: 'Set a password',
+    proofIgnore:
+      'If you did not ask for it, you can ignore this email: nothing changes in your account.',
     firstSubject: 'A password was set for your Purlay account',
     first:
-      'Your Purlay account had no password, and one was just set from a device signed in to it. Every other device was signed out. From now on the password signs in to the account, beside a link sent to this address.',
+      'Your Purlay account had no password, and one was just set from a device signed in to it. Every other device was signed out. From now on the password signs in to the account too.',
     firstButton: 'It was not me: choose another password',
     firstIgnore:
       'If you set it yourself, there is nothing to do. If you did not, use the button above: choosing another password signs every device out, the one that set it too. Then tell your server’s administrator.',
@@ -44,9 +50,14 @@ const WORDS = {
     changedButton: 'Purlay’da oturum aç',
     changedIgnore:
       'Siz yapmadıysanız oturum açma ekranındaki “Parolanızı mı unuttunuz?” ile başka bir parola seçin ve sunucunuzun yöneticisine haber verin.',
+    proofSubject: 'Purlay için parola belirleyin',
+    proof: `Purlay hesabınıza parola belirlemek istediniz. Aşağıdaki düğmeyi, Purlay’da oturumunuzun açık olduğu bir cihazda kullanın. Bağlantı bir kez ve ${MINUTES} dakika boyunca çalışır.`,
+    proofButton: 'Parola belirle',
+    proofIgnore:
+      'Siz istemediyseniz bu e-postayı görmezden gelebilirsiniz: hesabınızda hiçbir şey değişmez.',
     firstSubject: 'Purlay hesabınıza bir parola belirlendi',
     first:
-      'Purlay hesabınızın parolası yoktu; hesabınızda oturumu açık olan bir cihazdan az önce bir parola belirlendi. Diğer tüm cihazlardaki oturumlar kapatıldı. Bundan sonra bu adrese gönderilen bağlantının yanında bu parolayla da oturum açılır.',
+      'Purlay hesabınızın parolası yoktu; hesabınızda oturumu açık olan bir cihazdan az önce bir parola belirlendi. Diğer tüm cihazlardaki oturumlar kapatıldı. Bundan sonra hesabınızda bu parolayla da oturum açılır.',
     firstButton: 'Ben yapmadım: başka bir parola seç',
     firstIgnore:
       'Parolayı siz belirlediyseniz yapmanız gereken bir şey yok. Siz belirlemediyseniz yukarıdaki düğmeyi kullanın: başka bir parola seçmek, onu belirleyen dahil tüm cihazlardaki oturumları kapatır. Sonra sunucunuzun yöneticisine haber verin.',
@@ -64,6 +75,21 @@ export const resetLetter = (to: string, locale: ResetLocale, url: string): MailM
       { kind: 'paragraph', text: words.link },
       { kind: 'button', label: words.linkButton, url },
       { kind: 'note', text: words.linkIgnore },
+    ],
+  });
+};
+
+/** The letter before a first password (D-540): `url` is the page it opens, its token in the fragment. */
+export const mailboxProofLetter = (to: string, locale: ResetLocale, url: string): MailMessage => {
+  const words = WORDS[locale];
+  return composeLetter({
+    to,
+    subject: words.proofSubject,
+    locale,
+    blocks: [
+      { kind: 'paragraph', text: words.proof },
+      { kind: 'button', label: words.proofButton, url },
+      { kind: 'note', text: words.proofIgnore },
     ],
   });
 };

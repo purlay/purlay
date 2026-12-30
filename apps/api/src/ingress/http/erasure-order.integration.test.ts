@@ -363,6 +363,16 @@ const withGitHub = async ({ userId, email }: Person, linked: boolean): Promise<v
     .execute();
 };
 
+/** An account GitHub made, not one it was linked to. */
+const madeWithGitHub = async (person: Person): Promise<void> => {
+  await withGitHub(person, true);
+  await db
+    .updateTable('users')
+    .set({ github_connected_at: null })
+    .where('id', '=', person.userId)
+    .execute();
+};
+
 const byGitHub = async (): Promise<Act> => {
   const started = await startGitHubSignIn(app, ORIGIN, github);
   return () => answered(returnFromGitHub(app, ORIGIN, started));
@@ -874,6 +884,31 @@ const WRITERS: readonly Writer[] = [
       ({ other }) =>
       () =>
         answered(post('/api/me/password', { password: ANOTHER }, other.cookie)),
+  },
+  {
+    name: 'the letter before a first password, of an account GitHub made',
+    writes: [
+      'auth/first-password.ts#requestFirstPasswordLetter',
+      'auth/chosen-password.ts#forgetMailboxProofs',
+    ],
+    account: { password: false },
+    ready: async (person) => {
+      await madeWithGitHub(person);
+      return () => answered(post('/api/me/password/letter', {}, person.other.cookie));
+    },
+  },
+  {
+    name: 'a first password by that letter',
+    account: { password: false },
+    ready: async (person) => {
+      await madeWithGitHub(person);
+      const posted = mail.posted.length;
+      const { cookie } = person.other;
+      expect((await post('/api/me/password/letter', {}, cookie)).status).toBe(204);
+      const proof = /#([0-9a-f]{64})/.exec(mail.posted[posted]?.text ?? '')?.[1];
+      if (proof === undefined) throw new Error('no letter came');
+      return () => answered(post('/api/me/password', { password: ANOTHER, proof }, cookie));
+    },
   },
   {
     name: 'a password changed',

@@ -857,7 +857,8 @@ export type PasswordRejectedDetails = Static<typeof PasswordRejectedDetails>;
  * Why an account may not be given a first password (`409 PASSWORD_NOT_OFFERED`, D-481): `already-set` — it has one, and
  * `POST /auth/change-password` changes it; `passwords-off` — password sign-in is off on this server; `no-mail` — the
  * server cannot send the letter that tells the person, nor the link that resets it; `address-unverified`;
- * `other-sign-in` — GitHub or Google made the account, or single sign-on is linked to it, and that is how it signs in.
+ * `other-sign-in` — single sign-on, a company's provider or its directory signs the person in; `letter-needed` — GitHub or
+ * Google made the account, and no open letter to its address was shown (D-540).
  */
 export const PasswordNotOfferedDetails = Type.Object({
   reason: Type.Union([
@@ -866,6 +867,7 @@ export const PasswordNotOfferedDetails = Type.Object({
     Type.Literal('no-mail'),
     Type.Literal('address-unverified'),
     Type.Literal('other-sign-in'),
+    Type.Literal('letter-needed'),
   ]),
 });
 export type PasswordNotOfferedDetails = Static<typeof PasswordNotOfferedDetails>;

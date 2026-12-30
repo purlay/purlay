@@ -50,7 +50,7 @@ import {
   linksForAddressKey,
   linksMadeByKey,
 } from '../auth/chosen-password';
-import { firstPasswordKey } from '../auth/first-password';
+import { firstPasswordKey, firstPasswordLetterKey } from '../auth/first-password';
 import { secondStepAttemptsKey } from '../auth/second-step-code';
 import { eraseDirectoryUser } from '../workspaces/directory/erasure';
 import { forgetGitHubConnectionOf } from '../github/erasure';
@@ -110,8 +110,11 @@ const forgetActCounters = async (
 ): Promise<void> => {
   // How many invitation letters the person sent today: kept under their id.
   await executor.deleteFrom('rate_limits').where('key', '=', inviterMailKey(person.id)).execute();
-  // And how many times a first password was tried for the account (D-481), under their id the same way.
-  await executor.deleteFrom('rate_limits').where('key', '=', firstPasswordKey(person.id)).execute();
+  // And how many times a first password was tried for the account (D-481) and a letter asked for before one (D-540), under their id the same way.
+  await executor
+    .deleteFrom('rate_limits')
+    .where('key', 'in', [firstPasswordKey(person.id), firstPasswordLetterKey(person.id)])
+    .execute();
   // And the links to choose a password made for the address, and those the person made as an administrator (D-503).
   await executor
     .deleteFrom('rate_limits')

@@ -7,7 +7,7 @@ import { Value } from '@sinclair/typebox/value';
 import type { Executor } from '@purlay/db';
 import { SignInLocale, type PasswordLinkRefusedDetails } from '@purlay/types';
 import { emailDomainAllowed, limitsDomains, linkServer, type LinkServer } from '../auth/admission';
-import { madeByGitHub, madeByGoogle } from '../auth/magic-link';
+import { signInsOf } from '../auth/sign-in-owner';
 
 const EveryLink = {
   /** The address when the link was made: an account that has another one now is not the link's any more. */
@@ -79,19 +79,10 @@ export const linkAccounts = async (
     .where('id', 'in', ids)
     .where('deleted_at', 'is', null)
     .execute();
-  const accounts = await executor
-    .selectFrom('accounts')
-    .select(['user_id', 'provider_id', 'password'])
-    .where('user_id', 'in', ids)
-    .execute();
-  const provided = await executor
-    .selectFrom('workspace_directory_identity_links')
-    .select('user_id')
-    .where('user_id', 'in', ids)
-    .execute();
+  const signIns = await signInsOf(executor, people);
   return new Map(
     people.map((person) => {
-      const own = accounts.filter((each) => each.user_id === person.id);
+      const signIn = signIns.get(person.id);
       return [
         person.id,
         {
@@ -100,18 +91,12 @@ export const linkAccounts = async (
           name: person.display_name,
           locale: person.locale === 'tr' ? 'tr' : 'en',
           emailVerified: person.email_verified,
-          hasPassword: own.some(
-            (each) => each.provider_id === 'credential' && each.password !== null,
-          ),
+          hasPassword: signIn?.hasPassword === true,
           isServerAdmin: person.is_server_admin,
           suspended: person.suspended_at !== null,
           approved: person.admission_state === 'approved',
           awaitsProof: person.admission_requires_verified_email && !person.email_verified,
-          signsInElsewhere:
-            madeByGitHub(person) ||
-            madeByGoogle(person) ||
-            own.some((each) => each.provider_id !== 'credential') ||
-            provided.some((each) => each.user_id === person.id),
+          signsInElsewhere: signIn?.owner !== 'address',
         },
       ];
     }),

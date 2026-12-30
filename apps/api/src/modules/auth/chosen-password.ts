@@ -19,6 +19,12 @@ const TRIES_WINDOW_MS = 15 * 60 * 1000;
 /** What a password reset is kept under in `verifications`, before the token's digest (D-363). */
 export const RESET_LINK_PREFIX = 'purlay-password-reset:';
 
+/**
+ * What a letter that proves the mailbox before a first password is kept under in `verifications`, before the digest of its
+ * token and the address together (D-540): with another address on the account it is no row at all.
+ */
+export const MAILBOX_PROOF_PREFIX = 'purlay-first-password:';
+
 /** What an administrator's link is kept under in `verifications`, before the token's digest (D-503). */
 export const ADMINISTRATOR_LINK_PREFIX = 'purlay-password-link:';
 
@@ -99,6 +105,18 @@ export const writePassword = async (
       created_at: clock.now(),
       updated_at: clock.now(),
     })
+    .execute();
+};
+
+/** The person's open letters before a first password: gone. Their row is held by the caller. */
+export const forgetMailboxProofs = async (
+  transaction: Transaction,
+  userId: string,
+): Promise<void> => {
+  await transaction
+    .deleteFrom('verifications')
+    .where('identifier', 'like', `${MAILBOX_PROOF_PREFIX}%`)
+    .where('value', '=', userId)
     .execute();
 };
 

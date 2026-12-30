@@ -28,6 +28,7 @@ const ALL: Readonly<Record<ItemActionId, () => void>> = {
   'move-to-section': () => undefined,
   'move-up': () => undefined,
   'move-down': () => undefined,
+  repeat: () => undefined,
   'save-as-template': () => undefined,
   delete: () => undefined,
 };
@@ -38,6 +39,7 @@ const EVERY: ItemRights = {
   move: true,
   step: true,
   delete: true,
+  repeat: true,
   template: true,
 };
 const NONE: ItemRights = {
@@ -46,6 +48,7 @@ const NONE: ItemRights = {
   move: false,
   step: false,
   delete: false,
+  repeat: false,
   template: false,
 };
 const FREE_STEP = { up: true, down: true, refusal: null };
@@ -86,6 +89,7 @@ describe('the rights an item is offered by', () => {
       move: false,
       step: false,
       delete: false,
+      repeat: false,
       template: false,
     });
     expect(projectItemRights({ ...RULES, container: true, depth: 1, containers: true })).toEqual({
@@ -102,6 +106,7 @@ describe('the rights an item is offered by', () => {
       addUnder: false,
       move: false,
       step: false,
+      repeat: false,
       template: false,
     });
   });
@@ -127,6 +132,7 @@ describe('the item actions', () => {
       ['change-due', 'item'],
       ['copy-id', 'item'],
       ['copy-link', 'item'],
+      ['repeat', 'item'],
       ['save-as-template', 'item'],
       ['add-sub-item', 'place'],
       ['move-to-place', 'place'],
@@ -142,6 +148,7 @@ describe('the item actions', () => {
       'Change due date',
       'Copy ID',
       'Copy link',
+      'Repeat…',
       'Save as a template…',
       'Add sub-item',
       'Move under…',
@@ -203,6 +210,7 @@ describe('the item actions', () => {
     expect(of('move-to-place')?.label).toBe('Move to stage…');
     expect(actions.filter((action) => action.afterClose).map((action) => action.id)).toEqual([
       'change-due',
+      'repeat',
       'save-as-template',
       'add-sub-item',
       'move-to-place',

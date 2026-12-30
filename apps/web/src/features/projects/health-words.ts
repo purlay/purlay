@@ -38,9 +38,9 @@ const asUtcDay = (day: string): number => {
 export const shortDay = (locale: Locale, day: string): string =>
   dayFormat(locale, false).format(asUtcDay(day));
 
-/** A day with its month in full ("December 17", "17 Aralık"), as a sentence names it: a release's day in Fikirden ürüne. */
-export const longDay = (locale: Locale, day: string): string =>
-  dayFormat(locale, false, 'long').format(asUtcDay(day));
+/** A day with its month in full ("December 17", "17 Aralık"), as a sentence names it, with its year where that is asked for. */
+export const longDay = (locale: Locale, day: string, withYear = false): string =>
+  dayFormat(locale, withYear, 'long').format(asUtcDay(day));
 
 /**
  * A day with its year ("Apr 20, 2027", "20 Nis 2027"), as a form's day field shows it: a project's dates are often months

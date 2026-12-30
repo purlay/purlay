@@ -264,6 +264,9 @@ export const keys = {
   /** A project's item templates (D-516): not in the items' family, as no change to an item touches them. */
   projectItemTemplates: (workspaceId: string, projectId: string) =>
     ['project-item-templates', workspaceId, projectId] as const,
+  /** How one item repeats (D-521), for its window: not in the items' family, as a change to an item does not touch the copy it keeps. */
+  itemRepeat: (workspaceId: string, itemId: string) =>
+    ['project-item-repeat', workspaceId, itemId] as const,
   /** A list behind one of the dashboard's numbers. */
   projectDashboardItems: (workspaceId: string, today: string, drill: string) =>
     ['work-items', workspaceId, 'dashboard-items', today, drill] as const,

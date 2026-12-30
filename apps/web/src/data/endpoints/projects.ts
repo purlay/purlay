@@ -49,13 +49,15 @@ import {
 } from '@purlay/types';
 import { Type } from '@sinclair/typebox';
 import type { Http, Made } from '../http';
+import { ItemRead, createItemRepeatsApi, type ItemRepeatsApi } from './projects-item-repeats';
 import { createItemTemplatesApi, type ItemTemplatesApi } from './projects-item-templates';
 import { createManyItemsApi, type ManyItemsApi } from './projects-many';
 import { createSnapshotApi, type SnapshotApi } from './projects-snapshot';
 import { createTrashApi, type TrashApi } from './projects-trash';
 import { at, options } from './request';
 
-export interface ProjectsApi extends TrashApi, ManyItemsApi, SnapshotApi, ItemTemplatesApi {
+export interface ProjectsApi
+  extends TrashApi, ManyItemsApi, SnapshotApi, ItemTemplatesApi, ItemRepeatsApi {
   /** The workspace’s work items, newest first, a page of `query.limit` from `query.before`. */
   readonly workItems: (
     workspaceId: string,
@@ -65,12 +67,12 @@ export interface ProjectsApi extends TrashApi, ManyItemsApi, SnapshotApi, ItemTe
     >,
     signal?: AbortSignal,
   ) => Promise<WorkItemPage>;
-  /** One item of the workspace, by its id. */
+  /** One item of the workspace, by its id, with the repeat it belongs to (`repeatOn`). */
   readonly workItem: (
     workspaceId: string,
     itemId: string,
     signal?: AbortSignal,
-  ) => Promise<WorkItem>;
+  ) => Promise<ItemRead>;
   readonly createWorkItem: (workspaceId: string, input: CreateWorkItemRequest) => Promise<WorkItem>;
   readonly updateWorkItem: (
     workspaceId: string,
@@ -346,6 +348,7 @@ const itemPath = (workspaceId: string, itemId: string): string =>
 export const createProjectsApi = (http: Http): ProjectsApi => ({
   ...createTrashApi(http),
   ...createItemTemplatesApi(http),
+  ...createItemRepeatsApi(http),
   ...createManyItemsApi(http),
   ...createSnapshotApi(http),
   workItems: (workspaceId, { blocked, ...query } = {}, signal) =>
@@ -360,7 +363,7 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       ),
     ),
   workItem: (workspaceId, itemId, signal) =>
-    http.request('GET', itemPath(workspaceId, itemId), WorkItem, options({}, signal)),
+    http.request('GET', itemPath(workspaceId, itemId), ItemRead, options({}, signal)),
   createWorkItem: (workspaceId, input) =>
     http.request(
       'POST',

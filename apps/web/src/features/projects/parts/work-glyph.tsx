@@ -232,6 +232,14 @@ const GLYPHS = {
   waiting: <path d="M12 4a8 8 0 1 1-8 8" />,
   /** "Created"'s tick, one unit long so it can draw itself in (`action-tick`). */
   drawn: <path d="m5 12.5 4.5 4.5L19 7.5" pathLength={1} className="action-tick" />,
+  /** An item that repeats (D-521): two arrows that follow each other round, apart from `refresh`, which tries again. */
+  repeat: (
+    <>
+      <path d="m16.5 3.5 3 3-3 3M19.5 6.5H8A3.5 3.5 0 0 0 4.5 10v1.5" />
+      <path d="m7.5 20.5-3-3 3-3M4.5 17.5H16a3.5 3.5 0 0 0 3.5-3.5v-1.5" />
+    </>
+  ),
+  pause: <path d="M9 6v12M15 6v12" />,
   refresh: (
     <>
       <path d="M20 11a8 8 0 0 0-14.3-4.3L4 9" />

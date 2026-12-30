@@ -210,13 +210,16 @@ test.describe('an item’s context menu', () => {
     // focus defers it), so each step is waited for before the next press: a press made on a stale read of the focus walked past
     // the entry to Delete (#1834).
     const move = menu.getByRole('menuitem', { name: 'Move to stage…' });
-    const walk = [/^Copy ID/, /^Copy link/, /^Save as a template/, /^Add sub-item/].map((name) =>
-      menu.getByRole('menuitem', { name }),
-    );
-    for (const entry of [...walk, move]) {
+    // Whatever stands between the two, by its name.
+    const names = await menu.getByRole('menuitem').allTextContents();
+    const from = names.findIndex((name) => name.startsWith('Change due date'));
+    const to = names.indexOf('Move to stage…');
+    expect(to).toBeGreaterThan(from);
+    for (const name of names.slice(from + 1, to + 1)) {
       await page.keyboard.press('ArrowDown');
-      await expect(entry).toBeFocused();
+      await expect(menu.getByRole('menuitem').filter({ hasText: name })).toBeFocused();
     }
+    await expect(move).toBeFocused();
     await page.keyboard.press('Enter');
     const places = page.getByRole('listbox', { name: 'Move to stage…' });
     await expect(places).toBeVisible();

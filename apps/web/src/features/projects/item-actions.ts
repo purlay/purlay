@@ -22,6 +22,7 @@ export type ItemActionId =
   | 'change-due'
   | 'copy-id'
   | 'copy-link'
+  | 'repeat'
   | 'save-as-template'
   | 'add-sub-item'
   | 'move-to-place'
@@ -61,6 +62,8 @@ export interface ItemRights {
   readonly move: boolean;
   readonly step: boolean;
   readonly delete: boolean;
+  /** Set it to repeat, or change how it does (D-521). */
+  readonly repeat: boolean;
   /** Keep it as a template of its project (D-516). */
   readonly template: boolean;
 }
@@ -90,6 +93,8 @@ export const projectItemRights = (rules: ProjectItemRules): ItemRights => {
     move: rules.edit && governs && !rules.container && rules.inProject,
     step: rules.edit && governs && rules.inProject,
     delete: rules.edit && governs && rules.deletable,
+    // Making a stage is its gatekeeper's, and so is having one made again.
+    repeat: rules.edit && governs && rules.inProject,
     template: rules.edit && rules.containers && rules.inProject,
   };
 };
@@ -101,6 +106,7 @@ export const everyRight = (each: readonly ItemRights[]): ItemRights => ({
   move: each.length > 0 && each.every((rights) => rights.move),
   step: each.length > 0 && each.every((rights) => rights.step),
   delete: each.length > 0 && each.every((rights) => rights.delete),
+  repeat: each.length > 0 && each.every((rights) => rights.repeat),
   template: each.length > 0 && each.every((rights) => rights.template),
 });
 
@@ -183,6 +189,12 @@ export const itemActions = (
     group: 'item',
     label: t(one ? 'projects.list.copyLink' : 'projects.menu.copyLinks'),
     glyph: 'link',
+  });
+  offer('repeat', one && rights.repeat, {
+    group: 'item',
+    label: t('projects.itemRepeats.open'),
+    glyph: 'repeat',
+    afterClose: true,
   });
   offer('save-as-template', one && rights.template, {
     group: 'item',

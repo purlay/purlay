@@ -6,7 +6,7 @@
  * On a database of each test's own (`cloneIntegrationDatabase`): the library commits through its own
  * connection, and atomicity is only shown by a transaction that really rolls back.
  */
-import { afterAll, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import { hashPassword } from 'better-auth/crypto';
 import {
   cloneIntegrationDatabase,
@@ -43,12 +43,15 @@ import {
 type KyselyPlugin = Parameters<Executor['withPlugin']>[0];
 
 const clones: (() => Promise<void>)[] = [];
-afterAll(async () => {
+// Each test’s database goes with it: forty dropped by one hook at the end held each other up for ten seconds (#2328, D-228).
+afterEach(async () => {
   await Promise.all(
-    clones.map(async (drop) => {
+    clones.splice(0).map(async (drop) => {
       await drop();
     }),
   );
+}, DROP_HOOK_MS);
+afterAll(async () => {
   await closeIntegrationDatabase();
 }, DROP_HOOK_MS);
 

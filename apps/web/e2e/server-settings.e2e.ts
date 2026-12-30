@@ -11,7 +11,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, test, type Locator } from '@playwright/test';
 import { skipReleaseNotes } from './support';
 
 interface Manifest {
@@ -170,7 +170,21 @@ test('the administrator replaces GitHub, changes the sign-up policy, and is aske
   await githubCard.getByRole('button', { name: 'Disconnect' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText(/anyone without a password can no longer sign in/)).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Disconnect anyway' })).toBeVisible();
+  const anyway = dialog.getByRole('button', { name: 'Disconnect anyway' });
+  await expect(anyway).toBeVisible();
+  // Its two buttons are wider together than the narrowest window: they stand one over the other, not past the padding.
+  await page.setViewportSize({ width: 320, height: 900 });
+  const edges = async (part: Locator): Promise<{ readonly left: number; readonly right: number }> =>
+    await part.evaluate((element) => {
+      const { left, right } = element.getBoundingClientRect();
+      return { left, right };
+    });
+  const [frame, cancel, last] = [
+    await edges(dialog),
+    await edges(dialog.getByRole('button', { name: 'Cancel' })),
+    await edges(anyway),
+  ];
+  expect(cancel.left - frame.left).toBeGreaterThanOrEqual(frame.right - last.right);
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(githubCard.getByText(`Client ID ${github.clientId}`)).toBeVisible();
 

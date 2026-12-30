@@ -282,8 +282,8 @@ export const WEB_FEATURES_CHANNEL: readonly Mutation[] = [
     id: 'outgoing-webhook-address-not-said',
     why: 'An address that is never kept would be missing with nothing said about it.',
     file: 'apps/web/src/features/chat/channel/new-outgoing-webhook.tsx',
-    find: "keeps: ['name', 'selected', 'urlTyped']",
-    replace: "keeps: ['name', 'selected']",
+    find: 'notKept={begun.notKept.map((field) => t(LABELS[field]))}',
+    replace: 'notKept={[]}',
     tests: ['apps/web/src/features/chat/begun-chat.test.tsx'],
   },
   {

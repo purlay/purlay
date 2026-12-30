@@ -1,10 +1,11 @@
 /**
- * What a form that connects this server or a company to another service keeps of what was typed in it and left (D-520, rule 12).
+ * What a form that connects this server, a company or a channel to another service keeps of what was typed in it and left (D-520, rule 12).
  *
  * Such a form is filled by pasting, and a whole address with a password in it goes into the wrong field as easily as into the
  * right one. So the form says of **every** field what it is, and what may be kept is asked of the value here, in one place: a new
  * field does not compile until it is named, and one that holds anything else than what it is for is not kept but asked for again.
  */
+import { begunDraft, type DraftForm } from '../../data/use-begun-draft';
 import { begunForm, type BegunForm } from '../../data/use-begun-form';
 import { isMailHost } from './smtp-fields';
 
@@ -26,11 +27,25 @@ const MAY_KEEP: Readonly<Record<ConnectionFieldKind, (value: string) => boolean>
   secret: () => false,
 };
 
-export const connectionForm = <Fields extends object>(
-  kinds: Readonly<Record<keyof Fields & string, ConnectionFieldKind>>,
-): BegunForm<Fields> =>
-  begunForm<Fields>(
-    Object.keys(kinds) as (keyof Fields & string)[],
-    {},
-    (name, value) => typeof value !== 'string' || value === '' || MAY_KEEP[kinds[name]](value),
-  );
+type Kinds<Fields> = Readonly<Record<keyof Fields & string, ConnectionFieldKind>>;
+
+const namesOf = <Fields>(kinds: Kinds<Fields>): readonly (keyof Fields & string)[] =>
+  Object.keys(kinds) as (keyof Fields & string)[];
+
+const mayKeepOf =
+  <Fields>(kinds: Kinds<Fields>) =>
+  (name: keyof Fields & string, value: unknown): boolean =>
+    typeof value !== 'string' || value === '' || MAY_KEEP[kinds[name]](value);
+
+export const connectionForm = <Fields extends object>(kinds: Kinds<Fields>): BegunForm<Fields> =>
+  begunForm<Fields>(namesOf<Fields>(kinds), {}, mayKeepOf<Fields>(kinds));
+
+/** The same for a connection that is new: a choice alone is no draft. */
+export const connectionDraft = <Fields extends object>(kinds: Kinds<Fields>): DraftForm<Fields> => {
+  const names = namesOf<Fields>(kinds);
+  return begunDraft<Fields>({
+    keeps: names,
+    choices: names.filter((name) => kinds[name] === 'choice'),
+    mayKeep: mayKeepOf<Fields>(kinds),
+  });
+};

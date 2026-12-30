@@ -17,6 +17,8 @@ type FieldOf<Draft> = keyof Draft & string;
 interface Begun<Draft> {
   readonly id: string;
   readonly fields: Partial<Draft>;
+  /** What had been typed and was not kept, by name alone. */
+  readonly notKept: readonly FieldOf<Draft>[];
 }
 
 /** What is left of a begun draft now that the thing it was sent as is there. */
@@ -27,6 +29,8 @@ export interface DraftForm<Draft> {
   readonly choices: readonly FieldOf<Draft>[];
   readonly typed: (fields: Partial<Draft>) => boolean;
   readonly renewed: (fields: Partial<Draft>) => Partial<Draft>;
+  /** As in `use-begun-form.ts`: whether what a field holds may be kept, and `null` where nothing is said of the rest. */
+  readonly mayKeep: ((name: FieldOf<Draft>, value: unknown) => boolean) | null;
   readonly words: BegunWords<Begun<Draft>>;
   /** The openings on screen: one opened again while the last was being made is told that it is there. */
   readonly open: Set<(rest: Rest<Draft>) => void>;
@@ -47,6 +51,7 @@ export const begunDraft = <Draft extends object>({
         !(typeof value === 'string' && value.trim() === ''),
     ),
   renewed = (fields): Partial<Draft> => fields,
+  mayKeep = null,
 }: {
   readonly keeps: readonly FieldOf<Draft>[];
   /** Fields that are no draft by themselves (a kind, a template): kept beside words, and as they are for the next one. */
@@ -55,11 +60,14 @@ export const begunDraft = <Draft extends object>({
   readonly typed?: (fields: Partial<Draft>) => boolean;
   /** What is left for the next one, where a field has ids of its own that are taken now. */
   readonly renewed?: (fields: Partial<Draft>) => Partial<Draft>;
+  /** For a form in which a secret could be typed into any field: asked of every value. */
+  readonly mayKeep?: DraftForm<Draft>['mayKeep'];
 }): DraftForm<Draft> => ({
   keeps,
   choices,
   typed,
   renewed,
+  mayKeep,
   words: begunOnPage<Begun<Draft>>(),
   open: new Set(),
 });
@@ -74,6 +82,9 @@ const only = <Draft>(
   Object.fromEntries(
     Object.entries(fields).filter(([name, value]) => wanted(name as FieldOf<Draft>, value)),
   ) as Partial<Draft>;
+
+const namesOf = <Draft>(fields: Partial<Draft>): readonly FieldOf<Draft>[] =>
+  Object.keys(fields) as FieldOf<Draft>[];
 
 /** Something new on its way, made from what the form held as it was pressed. */
 export interface MakingDraft<Draft> {
@@ -92,6 +103,8 @@ export interface BegunDraft<Draft> {
   readonly draft: Draft;
   /** Whether this opening brought words back. */
   readonly back: boolean;
+  /** What had been typed before this opening, was not kept and is not typed again yet, where the form says so (`mayKeep`). */
+  readonly notKept: readonly FieldOf<Draft>[];
   readonly change: (patch: Partial<Draft>) => void;
   /** Its making was asked for: from here on that is about what the form holds now. */
   readonly press: () => MakingDraft<Draft>;
@@ -115,9 +128,11 @@ export const useBegunDraft = <Draft extends object>(
     readonly empty: Draft;
   },
 ): BegunDraft<Draft> => {
-  const { words, open, keeps, choices, typed, renewed } = form;
+  const { words, open, keeps, choices, typed, renewed, mayKeep } = form;
   const [left] = useState(() => words.read(userId, about));
-  const [begun, setBegun] = useState<Begun<Draft>>(() => left ?? { id: newId(), fields: {} });
+  const [begun, setBegun] = useState<Begun<Draft>>(
+    () => left ?? { id: newId(), fields: {}, notKept: [] },
+  );
   const [back, setBack] = useState(left !== undefined);
   // What was made here and is still shown, until the form closes: what is written over it is the next one's.
   const [shown, setShown] = useState<Draft | null>(null);
@@ -129,9 +144,19 @@ export const useBegunDraft = <Draft extends object>(
     latest.current = next;
     setBegun(next);
   };
-  const keep = ({ id, fields }: Begun<Draft>): void => {
-    const kept = only(fields, (name) => keeps.includes(name));
-    if (typed(kept)) words.keep(userId, about, { id, fields: kept });
+  const keep = ({ id, fields, notKept }: Begun<Draft>): void => {
+    const lasts = (name: FieldOf<Draft>, value: unknown): boolean =>
+      keeps.includes(name) && (mayKeep?.(name, value) ?? true);
+    const kept = only(fields, lasts);
+    const gone =
+      mayKeep === null
+        ? []
+        : [
+            ...notKept.filter((name) => !(name in fields)),
+            ...namesOf(only(fields, (name, value) => !lasts(name, value))),
+          ];
+    if (typed(kept) || gone.length > 0)
+      words.keep(userId, about, { id, fields: kept, notKept: gone });
     else words.drop(userId, about);
   };
 
@@ -153,10 +178,13 @@ export const useBegunDraft = <Draft extends object>(
     id: begun.id,
     draft: { ...base, ...begun.fields },
     back,
+    notKept: begun.notKept.filter((name) => !(name in begun.fields)),
     change: (patch): void => {
-      const { id, fields } = latest.current;
+      const { id, fields, notKept } = latest.current;
       const next = {
         id,
+        // Typed again and taken out again, it is wanted no more.
+        notKept: notKept.filter((name) => !(name in patch)),
         fields: only<Draft>({ ...fields, ...patch }, (name, value) => !same(value, base[name])),
       };
       show(next);
@@ -176,6 +204,7 @@ export const useBegunDraft = <Draft extends object>(
               ? held
               : {
                   id: nextId,
+                  notKept: [],
                   fields: renewed(
                     only<Draft>(
                       held.fields,
@@ -194,6 +223,7 @@ export const useBegunDraft = <Draft extends object>(
     clear: (): void => {
       const next = {
         id: newId(),
+        notKept: [],
         fields: only<Draft>(latest.current.fields, (name) => choices.includes(name)),
       };
       show(next);

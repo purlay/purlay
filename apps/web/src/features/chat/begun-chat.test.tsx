@@ -681,19 +681,54 @@ describe('what a channel hears from and tells', () => {
     expect(field(again, 'Destination HTTPS URL').value).toBe('');
     expect(field(again, 'Thread resolved').checked).toBe(true);
     expect(
-      again.getByText(`${BACK}. The destination URL was not kept: enter it again`),
+      again.getByText(`${BACK}. Enter again, as secrets are not kept: Destination HTTPS URL`),
     ).toBeDefined();
     write(again, 'Destination HTTPS URL', 'https://hooks.example.com/again');
     expect(again.getByText(BACK)).toBeDefined();
     leave(again);
     const turkish = await show(form, { api, locale: 'tr' });
     expect(
-      turkish.getByText('Kapattığınız taslak geri geldi. Hedef adres saklanmadı, yeniden yazın'),
+      turkish.getByText(
+        'Kapattığınız taslak geri geldi. Yeniden yazın, gizli bilgi saklanmaz: Hedef HTTPS adresi',
+      ),
     ).toBeDefined();
     await press(turkish, 'Temizle');
     leave(turkish);
     const after = await show(form, { api });
     expect(field(after, 'Webhook name').value).toBe('');
+  });
+
+  test('an address pasted into a name or a repository is not kept, for it may hold a token, and is asked for again', async () => {
+    const api: Partial<Api> = {
+      outgoingWebhooks: () => Promise.resolve([]),
+      incomingWebhooks: () => Promise.resolve([]),
+      githubFeeds: () => Promise.resolve([]),
+    };
+    const forms = (
+      <>
+        <OutgoingWebhooks channelId={channel.id} />
+        <IncomingWebhooks channel={channel} />
+        <GitHubFeeds channel={channel} />
+      </>
+    );
+    const labels = ['Webhook name', 'Posts as', 'Repository'];
+    const view = await show(forms, { api });
+    for (const label of labels) write(view, label, 'https://hooks.example.com/T0/s3cret');
+    leave(view);
+    const again = await show(forms, { api });
+    for (const label of labels) {
+      expect(field(again, label).value).toBe('');
+      expect(
+        again.getByText(`${BACK}. Enter again, as secrets are not kept: ${label}`),
+      ).toBeDefined();
+    }
+    // Typed again and taken out again, it is asked for no more.
+    write(again, 'Repository', 'acme/api');
+    write(again, 'Repository', '');
+    leave(again);
+    const last = await show(forms, { api });
+    expect(last.queryByText(/not kept: Repository$/)).toBeNull();
+    expect(last.getByText(/not kept: Posts as$/)).toBeDefined();
   });
 
   test('an incoming webhook’s name and a feed’s repository come back; made, neither does', async () => {

@@ -104,7 +104,7 @@ export const FirstPasswordScreen = ({
     if (failureInPlace(me) || failureInPlace(signIn)) return 'failed';
     return user === undefined || signIn.data === undefined ? 'reading' : 'ready';
   })();
-  const { action, heading } = useCardFocus(kind);
+  const { action, heading } = useCardFocus(kind, token === null);
   const goTo = (route: 'account' | 'signIn'): void => {
     navigate(href(route), { replace: true });
   };

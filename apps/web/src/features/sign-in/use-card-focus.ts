@@ -8,6 +8,8 @@ export type LinkCard = 'reading' | 'ready' | 'failed' | 'gone' | 'done';
 
 export const useCardFocus = (
   card: LinkCard,
+  /** The page opens on a card that is no form, so no other is replaced: its action takes the focus at once. */
+  opensOnAction = false,
 ): {
   readonly action: React.RefObject<HTMLButtonElement | null>;
   readonly heading: React.RefObject<HTMLHeadingElement | null>;
@@ -16,6 +18,9 @@ export const useCardFocus = (
   const heading = useRef<HTMLHeadingElement>(null);
   const shown = useRef(card);
   const retried = useRef(false);
+  useEffect(() => {
+    if (opensOnAction) action.current?.focus();
+  }, [opensOnAction]);
   useEffect(() => {
     if (card === 'failed') retried.current = true;
     if (shown.current === card) return;

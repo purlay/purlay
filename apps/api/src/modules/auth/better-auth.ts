@@ -18,7 +18,7 @@ import { recordInvitationApplicant } from '../workspaces/invitation-delivery';
  * place kept for the one request (`signInRounds`): the library hands its hooks no profile, so the
  * provider's call writes it there and the session hook reads it back (`recordGitHubSignIn`).
  */
-import { readServerPreferences, emailDomainAllowed } from './admission';
+import { addressToWeigh, readServerPreferences, emailDomainAllowed } from './admission';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { hkdfSync } from 'node:crypto';
 import {
@@ -1486,12 +1486,14 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       );
     }
     weighing.attempt = attempt;
+    const sent = body as Readonly<Record<string, unknown>>;
+    if (path === SIGN_IN_WITH_PASSWORD) {
+      return {
+        context: { body: { ...sent, email: await addressToWeigh(deps.database, address) } },
+      };
+    }
     return path === CHANGE_PASSWORD
-      ? {
-          context: {
-            body: { ...(body as Readonly<Record<string, unknown>>), revokeOtherSessions: false },
-          },
-        }
+      ? { context: { body: { ...sent, revokeOtherSessions: false } } }
       : undefined;
   };
 

@@ -741,8 +741,8 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     id: 'password-change-lets-the-library-replace-the-session',
     why: 'the library deletes and replaces the caller’s own session, and the page is thrown out before the new cookie arrives',
     file: BETTER_AUTH,
-    find: 'revokeOtherSessions: false },',
-    replace: 'revokeOtherSessions: true },',
+    find: 'revokeOtherSessions: false }',
+    replace: 'revokeOtherSessions: true }',
     tests: [SESSIONS_TESTS],
   },
   {
@@ -799,6 +799,14 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     file: BETTER_AUTH,
     find: "  '/request-password-reset',\n",
     replace: '',
+    tests: ['apps/api/src/ingress/http/password-sign-in.integration.test.ts'],
+  },
+  {
+    id: 'password-sign-in-answers-apart',
+    why: 'the password sign-in does not answer alike whenever it refuses (D-233)',
+    file: BETTER_AUTH,
+    find: 'email: await addressToWeigh(deps.database, address)',
+    replace: 'email: address',
     tests: ['apps/api/src/ingress/http/password-sign-in.integration.test.ts'],
   },
   {

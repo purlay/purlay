@@ -50,6 +50,23 @@ export const admissionStateOf = (user: unknown): AdmissionState | 'verify-email'
   return 'approved';
 };
 
+/** An address no account has nor may have: the domain is the server's own, for the accounts it erased. */
+const NOBODYS_ADDRESS = 'nobody@erased.invalid';
+
+/**
+ * The address a password sign-in is weighed for: the one sent, or nobody's where its account may have no session (D-233).
+ * The library then does and answers what it does for an address it does not know, so every refusal is one.
+ */
+export const addressToWeigh = async (executor: Executor, email: string): Promise<string> => {
+  const setAside = await executor
+    .selectFrom('users')
+    .select('id')
+    .where('email', '=', email)
+    .where('suspended_at', 'is not', null)
+    .executeTakeFirst();
+  return setAside === undefined ? email : NOBODYS_ADDRESS;
+};
+
 /** The server as it is now, as far as an administrator's link to choose a password goes (D-503). */
 export interface LinkServer {
   /** Whether a password signs in (D-239). */

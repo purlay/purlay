@@ -141,6 +141,45 @@ describe('the shipped templates (design §6.2, D-366)', () => {
   });
 });
 
+describe('the fields the shipped templates carry (D-523)', () => {
+  /** Each field in a language as a project made in it holds it: its name, its kind, its options with their tones. */
+  const fieldsIn = (id: string, language: 'en' | 'tr'): readonly unknown[] => {
+    const rows = rowsFromTemplate(template(id).definition, null, language, counting());
+    return rows.fields.map((field) => [
+      field.name,
+      field.kind,
+      ...rows.options
+        .filter((option) => option.fieldId === field.id)
+        .map((option) => [option.name, option.tone]),
+    ]);
+  };
+
+  test('Software team: the environment a bug is seen in', () => {
+    expect(fieldsIn('software-team', 'en')).toEqual([
+      ['Environment', 'select', ['Production', 'red'], ['Test', 'amber'], ['Development', 'teal']],
+    ]);
+    expect(fieldsIn('software-team', 'tr')).toEqual([
+      ['Ortam', 'select', ['Canlı', 'red'], ['Test', 'amber'], ['Geliştirme', 'teal']],
+    ]);
+  });
+
+  test('Staged delivery: whom waiting work waits for, and where a document is', () => {
+    expect(fieldsIn('staged-delivery', 'en')).toEqual([
+      ['Waiting for', 'text'],
+      ['Document link', 'url'],
+    ]);
+    expect(fieldsIn('staged-delivery', 'tr')).toEqual([
+      ['Kimden bekleniyor', 'text'],
+      ['Belge bağlantısı', 'url'],
+    ]);
+  });
+
+  test('Simple list and Blank carry none: they promise a plain list, and nothing else', () => {
+    for (const id of ['simple-list', 'blank'])
+      expect({ id, fields: fieldsIn(id, 'en') }).toEqual({ id, fields: [] });
+  });
+});
+
 describe('the template a project was made from, by the name it kept', () => {
   test('one template in either language, and nothing for a name no shipped template has', () => {
     expect(shippedTemplateNamed('Staged delivery')).toBe('staged-delivery');

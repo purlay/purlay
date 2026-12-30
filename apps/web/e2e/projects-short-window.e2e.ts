@@ -70,10 +70,13 @@ const aProject = async ({
   api: (persona: 'carol') => ApiClient;
   tenant: Tenant;
 }): Promise<{ readonly path: string; readonly name: string }> => {
-  // Seeded by someone else: the write budget is per person, and the page's writes are dogancan's.
+  // Seeded by someone else: the write budget is per person, and the page's writes are dogancan's. A member, so she leads it:
+  // only a project's lead, an owner or an admin takes the template's fields off.
   const owner = api('carol');
   const name = uniqueName('Kısa pencere');
-  const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+  const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+    leadId: tenant.userIds.carol,
+  });
   // Due this month, the one the Calendar opens on.
   const month = wallClock().toISOString().slice(0, 8);
   for (let at = 1; at <= ITEMS; at += 1)

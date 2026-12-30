@@ -2552,7 +2552,8 @@ lists them due first, a hundred at a time, saying how many of the total it shows
 
 **New project** offers a template (**Staged delivery**, **Software team**, **Simple list** or **Blank**, each said in a line, as
 `new-project-dialog.tsx` draws them), a name, a lead and dates, in one dialog; the key is made from the name, and **Edit
-project** changes the name, key, lead, dates and the list's types and statuses. A template the workspace saved itself is not
+project** changes the name, key, lead, dates and the list's types and statuses. **Software team** brings the field
+Environment, **Staged delivery** Waiting for and Document link, and the other two none (D-523). A template the workspace saved itself is not
 offered yet. An archived project is read, never changed, until restored.
 
 **Buttons and states.** A primary action that takes more than a moment shows its wait after 200 ms, turns green with what it

@@ -772,6 +772,11 @@ describe('what is wrong with a template, each problem by its name (D-366)', () =
       ['field-name', [text('long', 'ş'.repeat(FIELD_NAME_MAX + 1))]],
       ['field-name', [text('english', { en: 'Fine', tr: '' })]],
       ['field-name', [options('Bir', 'x'.repeat(FIELD_NAME_MAX + 1))]],
+      // The API's `name` format: a line feed, a NUL and a bidi override are refused, in either language, on an option too.
+      ['field-name', [text('lines', 'Belge\nbağlantısı')]],
+      ['field-name', [text('nul', 'Ortam\u0000')]],
+      ['field-name', [text('bidi', { en: 'Environment', tr: 'Ortam\u202E' })]],
+      ['field-name', [options('Canlı', 'Te\u2066st')]],
       // The API's folding: İ, I and ı are one letter, and a name's edges are not part of it.
       ['repeated-name', [text('city', 'İZMİR'), text('town', 'izmir ')]],
       [

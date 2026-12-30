@@ -1795,8 +1795,8 @@ describe('integration: the values an item holds (D-457)', () => {
 });
 
 /**
- * A template with fields (D-457 point 14). No shipped template has any, and no template is written yet, so the test gives
- * `createProject` its own: Simple list's shape, one ready-made item, and fields of four kinds.
+ * A template with fields (D-457 point 14). The shipped ones carry a few of their own, which may change (D-523), so the test
+ * gives `createProject` one: Simple list's shape, one ready-made item, and fields of four kinds.
  */
 const WITH_FIELDS: ShippedTemplate = ((): ShippedTemplate => {
   const simple = shippedTemplate('simple-list');

@@ -116,7 +116,11 @@ FormatRegistry.Set('message-content', isMessageContent);
  */
 const VISIBLE = /[^\s\p{Cf}]/u;
 
-FormatRegistry.Set('name', (value) => !FORBIDDEN_IN_NAME.test(value) && VISIBLE.test(value));
+/** Whether the `name` format takes it: for a name no request carries, as a template's field's. */
+export const isName = (value: string): boolean =>
+  !FORBIDDEN_IN_NAME.test(value) && VISIBLE.test(value);
+
+FormatRegistry.Set('name', isName);
 FormatRegistry.Set('plain-text', isPlainText);
 /** Plain text that says something: lines allowed, as `plain-text`, but not only white space and invisible characters (D-450's reasons). */
 FormatRegistry.Set('visible-text', (value) => isPlainText(value) && VISIBLE.test(value));

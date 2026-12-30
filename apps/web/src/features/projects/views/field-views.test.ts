@@ -5,13 +5,19 @@
  */
 import { describe, expect, test } from 'bun:test';
 import {
+  FIELD_KINDS,
   SAVED_VIEW_ASSIGNEES_MAX,
   SavedViewDefinition,
+  groupsByKind,
   type FieldClause,
   type ProjectField,
   type TreeSort,
 } from '@purlay/types';
 import { Value } from '@sinclair/typebox/value';
+import { fieldViewsEn } from '../../../i18n/catalogue/field-views-en';
+import { fieldViewsTr } from '../../../i18n/catalogue/field-views-tr';
+import { fieldsEn } from '../../../i18n/catalogue/fields-en';
+import { fieldsTr } from '../../../i18n/catalogue/fields-tr';
 import { fieldFilterAddress, fieldFilterIn } from './field-filters';
 import { knownFields } from './known-fields';
 import { filterAddress, filterIn } from './more-filters';
@@ -225,6 +231,24 @@ describe('a view read against the project’s fields (known-fields.ts)', () => {
     expect(knownFields(fine, FIELDS)).toBe(fine);
     expect(knownFields({ ...PLAIN_STATE, grouping: `f:${BUDGET}` }, FIELDS).grouping).toBeNull();
     expect(knownFields({ ...PLAIN_STATE, grouping: 'status' }, FIELDS).grouping).toBe('status');
+  });
+
+  test('the Group menu’s note names every kind it leaves out and no other, by the New field menu’s own words', () => {
+    for (const [locale, words] of [
+      ['en', { ...fieldsEn, ...fieldViewsEn }],
+      ['tr', { ...fieldsTr, ...fieldViewsTr }],
+    ] as const) {
+      const note = words['projects.fieldViews.groupNote'].toLocaleLowerCase(locale);
+      // “Çoklu seçim” holds the word of a select, “seçim”, so a select is not asked after.
+      for (const kind of FIELD_KINDS.filter((each) => each !== 'select')) {
+        const word = words[`projects.fields.kind.${kind}`].toLocaleLowerCase(locale);
+        expect({ locale, kind, named: note.includes(word) }).toEqual({
+          locale,
+          kind,
+          named: !groupsByKind(kind),
+        });
+      }
+    }
   });
 
   test('the last clause taken leaves the filter with no fields at all, as the address reads it', () => {

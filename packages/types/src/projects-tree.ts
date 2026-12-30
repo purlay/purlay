@@ -12,6 +12,13 @@ import {
   type WorkItemPriority,
   type WorkItemState,
 } from './projects';
+import {
+  byNullable,
+  byNumber,
+  byText,
+  type ItemCompare as Compare,
+  type SortDirection,
+} from './projects-compare';
 import { addDays, mondayOf } from './projects-dashboard';
 import {
   comparePlaces,
@@ -45,7 +52,7 @@ export type ItemSortKey =
   | 'edited'
   | 'createdBy';
 
-export type SortDirection = 'asc' | 'desc';
+export type { SortDirection };
 
 /** One key of a chain of sorts, and which way it reads. */
 export interface SortLink {
@@ -149,7 +156,7 @@ export type CompareTitles = (a: string, b: string) => number;
 /**
  * What a sort reads beyond the items themselves: titles and names compared in the reader's language, a status's place in the
  * project's order, and a person's name. A status the project does not list sorts last; a person nobody can name (none, or one
- * the workspace no longer lists) sorts with nobody, last.
+ * the workspace no longer lists) sorts with nobody, last; a person field alone keeps one who has left before nobody (`byField`).
  */
 export interface SortContext {
   readonly compareTitles: CompareTitles;
@@ -158,28 +165,6 @@ export interface SortContext {
   /** The project's own fields in its order (D-457), which a sort or a grouping by a field reads; none, and such a key orders nothing. */
   readonly fields?: readonly ProjectField[];
 }
-
-type Compare = (a: SnapshotItem, b: SnapshotItem) => number;
-
-/** A key's own order, one way or the other; a missing value sorts last either way. */
-const byNullable = <Value>(
-  value: (item: SnapshotItem) => Value | null,
-  compare: (a: Value, b: Value) => number,
-  dir: SortDirection = 'asc',
-): Compare => {
-  const way = dir === 'asc' ? 1 : -1;
-  return (a, b) => {
-    const left = value(a);
-    const right = value(b);
-    if (left === null && right === null) return 0;
-    if (left === null) return 1;
-    if (right === null) return -1;
-    return way * compare(left, right);
-  };
-};
-
-const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
-const byNumber = (a: number, b: number): number => a - b;
 
 /** Lowest first, as `WORK_ITEM_PRIORITIES` holds them; none is no priority at all, so it is a missing value. */
 const priorityPlace = new Map<WorkItemPriority, number>(
@@ -203,9 +188,19 @@ export const remainingOf = (item: SnapshotItem): number | null =>
 
 /** A field's comparison in its direction, its reader built once (`fieldSortReader`); a field since deleted orders nothing. */
 const byField = (ref: FieldRef, dir: SortDirection, context: SortContext): Compare => {
-  const reader = fieldSortReader(context.fields ?? [], ref, (id) => context.nameOf?.(id));
+  const reader = fieldSortReader(context.fields ?? [], ref);
   if (reader === null) return () => 0;
   switch (reader.by) {
+    case 'person': {
+      const nameIn = (item: SnapshotItem): string | null => {
+        const id = reader.read(item);
+        return id === null ? null : (context.nameOf?.(id) ?? null);
+      };
+      const named = byNullable(nameIn, context.compareTitles, dir);
+      // Those no name is known of come after the named as their groups do: each by id, nobody last (`groupItems`).
+      const held = byNullable(reader.read, byText);
+      return (a, b) => named(a, b) || held(a, b);
+    }
     case 'text':
       return byNullable(reader.read, context.compareTitles, dir);
     case 'number':

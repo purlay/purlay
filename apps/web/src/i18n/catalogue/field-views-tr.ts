@@ -9,7 +9,7 @@ type Words = { readonly [K in keyof typeof fieldViewsEn]: string };
 export const fieldViewsTr: Words = {
   'projects.fieldViews.heading': 'Alanlar',
   'projects.fieldViews.groupNote':
-    'Çoklu seçim, sayı, tarih ve metin alanlarına göre sıralanır, gruplanmaz.',
+    'Çoklu seçim, sayı, tarih, metin, bağlantı ve e-posta alanlarına göre sıralanır, gruplanmaz.',
   'projects.fieldViews.sortEmptyLast': 'Boş değerler her iki yönde de sonda kalır.',
 
   'projects.fieldViews.filled': 'Dolu',

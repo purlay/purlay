@@ -28,7 +28,13 @@ const uuid = (n: number): string => `00000000-0000-7000-8000-${String(n).padStar
 const ref = (n: number): FieldRef => `f:${uuid(n)}`;
 
 const OPTION = { low: uuid(901), mid: uuid(902), high: uuid(903) };
-const PERSON = { ayse: uuid(801), ilker: uuid(802), irmak: uuid(803), gone: uuid(899) };
+const PERSON = {
+  ayse: uuid(801),
+  ilker: uuid(802),
+  irmak: uuid(803),
+  left: uuid(898),
+  gone: uuid(899),
+};
 
 /** The project's eight fields, one of each kind but `url`, in its order: an item's values are keyed by these places. */
 const FIELDS: readonly ProjectField[] = [
@@ -166,16 +172,53 @@ describe('a sort by a project’s field', () => {
     expect(comparePlaces([0], [0])).toBe(0);
   });
 
-  test('a person by name in Turkish order, one nobody can name with nobody, last', () => {
+  test('a person by name in Turkish order, then each who has left, then nobody, both ways', () => {
     const items = [
-      item(1, { '5': PERSON.ilker }),
-      item(2, { '5': PERSON.gone }),
-      item(3, { '5': PERSON.irmak }),
-      item(4),
-      item(5, { '5': PERSON.ayse }),
+      item(1),
+      item(2, { '5': PERSON.ilker }),
+      item(3, { '5': PERSON.left }),
+      item(4, { '5': PERSON.gone }),
+      item(5, { '5': PERSON.irmak }),
+      item(6, { '5': PERSON.left }),
+      item(7),
+      item(8, { '5': PERSON.ayse }),
     ];
-    expect(sorted(items, [{ key: PERSON_FIELD, dir: 'asc' }])).toEqual([5, 3, 1, 2, 4]);
-    expect(sorted(items, [{ key: PERSON_FIELD, dir: 'desc' }])).toEqual([1, 3, 5, 2, 4]);
+    expect(sorted(items, [{ key: PERSON_FIELD, dir: 'asc' }])).toEqual([8, 5, 2, 3, 6, 4, 1, 7]);
+    expect(sorted(items, [{ key: PERSON_FIELD, dir: 'desc' }])).toEqual([2, 5, 8, 3, 6, 4, 1, 7]);
+  });
+
+  test('a person’s sort and grouping read one who has left alike: the sorted rows run group by group', () => {
+    const items = [
+      item(1),
+      item(2, { '5': PERSON.gone }),
+      item(3, { '5': PERSON.ayse }),
+      item(4, { '5': PERSON.left }),
+      item(5, { '5': PERSON.gone }),
+    ];
+    const sort: TreeSort = [{ key: PERSON_FIELD, dir: 'asc' }];
+    const groups = groupItems(items, PERSON_FIELD, {
+      ...turkish,
+      sort,
+      order: [PERSON.ayse, PERSON.irmak, PERSON.ilker],
+      isStage: () => false,
+      today: '2026-12-30',
+    });
+    expect(groups.map((group) => group.key)).toEqual([PERSON.ayse, PERSON.left, PERSON.gone, null]);
+    expect(sorted(items, sort)).toEqual(groups.flatMap((group) => numbersOf(group.items)));
+  });
+
+  test('a next key orders the items of one who has left among themselves', () => {
+    const items = [
+      item(1, { '1': 5, '5': PERSON.left }),
+      item(2, { '1': 9, '5': PERSON.left }),
+      item(3, { '1': 7 }),
+    ];
+    expect(
+      sorted(items, [
+        { key: PERSON_FIELD, dir: 'asc' },
+        { key: NUMBER, dir: 'desc' },
+      ]),
+    ).toEqual([2, 1, 3]);
   });
 
   test('a checkbox is never empty: unticked before ticked ascending, after it descending', () => {
@@ -200,11 +243,11 @@ describe('a sort by a project’s field', () => {
         ),
       ),
     ).toEqual([1, 2, 3]);
-    expect(fieldSortReader(FIELDS, GONE, () => undefined)).toBeNull();
+    expect(fieldSortReader(FIELDS, GONE)).toBeNull();
   });
 
   test('a multi-select’s places are sorted once an item, not once a comparison', () => {
-    const reader = fieldSortReader(FIELDS, MULTI, () => undefined);
+    const reader = fieldSortReader(FIELDS, MULTI);
     if (reader?.by !== 'places') throw new Error('a multi-select is read by its places');
     const one = item(1, { '4': [2, 0] });
     const first = reader.read(one);

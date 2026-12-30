@@ -211,7 +211,9 @@ export const MEASURES = [
     at: ['editorOpen', 'toFrame', 'p50'],
   },
   {
-    name: 'projects grouping by a field at 4× CPU, to the frame, median',
+    // "Onto": the way back to Status is not in it. Its name was "by a field" while it was, so main's older runs, which mix the
+    // two, are not what it is held to (#2189).
+    name: 'projects grouping onto a field at 4× CPU, to the frame, median',
     file: 'projects-list-fields-cpu4',
     at: ['fieldGrouping', 'toFrame', 'p50'],
   },

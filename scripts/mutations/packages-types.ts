@@ -631,7 +631,7 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
   {
     id: 'projects-tree-descending-puts-the-missing-first',
     why: 'a descending sort turns the missing values too, so the undated and unestimated items lead the List (D-432)',
-    file: 'packages/types/src/projects-tree.ts',
+    file: 'packages/types/src/projects-compare.ts',
     find: '    if (left === null) return 1;\n    if (right === null) return -1;\n    return way * compare(left, right);',
     replace:
       '    if (left === null) return way;\n    if (right === null) return -way;\n    return way * compare(left, right);',

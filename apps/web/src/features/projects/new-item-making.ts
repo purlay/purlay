@@ -31,7 +31,7 @@ export interface Making {
   readonly sent: readonly [SentItem, ...SentItem[]];
 }
 
-export type Course =
+type Course =
   | { readonly at: 'idle' }
   | { readonly at: 'sent'; readonly making: Making }
   | { readonly at: 'unknown'; readonly making: Making };

@@ -1,5 +1,5 @@
 /** A project's New item in a test's page: its button, its menu, its window, and the template chosen there (D-516). */
-import { within } from '@testing-library/react';
+import { act, within } from '@testing-library/react';
 import { person } from '../../../testing/user';
 import { settle, type World } from './project-world';
 
@@ -34,3 +34,13 @@ export const chooseTemplate = async (
 };
 export const newItemTitle = (dialog: HTMLElement): HTMLInputElement =>
   within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Title' });
+
+/** The Overview, reached from its place on the rail as a person would (D-437), its heading drawn (its screen is a lazy one). */
+export const toOverview = async (world: World): Promise<void> => {
+  const rail = await world.view.findByRole('navigation', { name: 'Places' });
+  await person().click(within(rail).getByRole('link', { name: 'Overview' }));
+  await world.view.findByRole('heading', { level: 1, name: 'Overview' });
+  act(() => {
+    (document.activeElement as HTMLElement | null)?.blur();
+  });
+};

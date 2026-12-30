@@ -11,12 +11,17 @@ import { personLeft } from '../../lib/page-person';
 import { installDom } from '../../testing/dom';
 import { expectFocusOn } from '../../testing/focus';
 import { person } from '../../testing/user';
-import { newItemTitle as titleIn, newItemWindow as windowOf } from './testing/new-item-window';
+import {
+  newItemTitle as titleIn,
+  newItemWindow as windowOf,
+  toOverview,
+} from './testing/new-item-window';
 import {
   OTHER_PROJECT_ID,
   PROJECT,
   PROJECT_ID,
   ROW,
+  TODO,
   clearToasts,
   id,
   item,
@@ -51,6 +56,8 @@ interface Server {
   readonly lose: (made: boolean) => Promise<void>;
   /** The oldest is refused, as what its id made is in the trash. */
   readonly inTrash: () => Promise<void>;
+  /** The oldest is refused, as the person may add nothing here by now. */
+  readonly forbid: () => Promise<void>;
   /** Somebody else moves everything made to this project, or out of all. */
   readonly move: (projectId: string | null) => void;
 }
@@ -78,15 +85,16 @@ const server = (): Server => {
         const make = (): WorkItem => {
           const there =
             items.get(under) ??
-            recordOf(
-              item(60 + items.size, {
-                title: input.title,
-                projectId: input.projectId ?? null,
-                number: input.projectId === undefined ? null : 60 + items.size,
-                priority: input.priority ?? 'none',
-                typeId: input.typeId ?? null,
-              } as never),
-            );
+            ({
+              ...recordOf(
+                item(60 + items.size, { title: input.title, priority: input.priority ?? 'none' }),
+              ),
+              projectId: input.projectId ?? null,
+              typeId: input.typeId ?? null,
+              parentId: input.parentId ?? null,
+              // A project gives one where none was chosen.
+              statusId: input.projectId === undefined ? null : (input.statusId ?? TODO),
+            } satisfies WorkItem);
           items.set(under, there);
           return there;
         };
@@ -112,6 +120,10 @@ const server = (): Server => {
     },
     inTrash: async (): Promise<void> => {
       next().answer.reject(new ApiError(409, 'WORK_ITEM_ID_REUSED', 'taken'));
+      await settle();
+    },
+    forbid: async (): Promise<void> => {
+      next().answer.reject(new ApiError(403, 'FORBIDDEN', 'a guest'));
       await settle();
     },
     move: (projectId): void => {
@@ -315,6 +327,47 @@ test('a title taken out before the window closed is not a draft: the next item g
   await press(again, 'Create');
   expect(asked.sent[1]?.id).not.toBe(asked.sent[0]?.id ?? '');
   await asked.make();
+  await leave(world);
+});
+
+test('refused to one who is a guest by now, the window closed: the words are there again', async () => {
+  const asked = server();
+  const world = await open({ over: asked.over });
+  await sentOff(world, 'Boya');
+  await escape(world);
+  await asked.forbid();
+  expect(world.view.getByText(/^The item was not added/)).toBeDefined();
+  expect(titleIn(await windowOf(world)).value).toBe('Boya');
+  await leave(world);
+});
+
+test('of a project deleted since, the words stand in the window and go to another place, made once', async () => {
+  const asked = server();
+  const before = await open({ over: asked.over });
+  await sentOff(before, 'Boya');
+  await escape(before);
+  await asked.lose(false);
+  await leave(before);
+  const world = await open({
+    over: {
+      ...asked.over,
+      project: () => Promise.reject(new ApiError(404, 'PROJECT_NOT_FOUND', 'gone')),
+    },
+  });
+  await toOverview(world);
+  await person().keyboard('c');
+  const dialog = await world.view.findByRole('dialog', { name: 'New item' });
+  await settle();
+  expect(titleIn(dialog).value).toBe('Boya');
+  expect(within(dialog).getByText(/^This project couldn’t be read/)).toBeDefined();
+  await press(dialog, 'Create');
+  expect(asked.sent).toHaveLength(1);
+  await person().click(within(dialog).getByRole('button', { name: /^Project: / }));
+  await person().click(await world.view.findByRole('menuitemradio', { name: 'No project' }));
+  await press(dialog, 'Create');
+  expect(asked.sent[1]?.id).toBe(asked.sent[0]?.id ?? '');
+  await asked.make();
+  expect(await world.view.findByText('“Boya” added to No project')).toBeDefined();
   await leave(world);
 });
 

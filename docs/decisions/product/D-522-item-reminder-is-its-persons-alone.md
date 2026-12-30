@@ -3,7 +3,9 @@
 **Decided (2026-12-30).** A person who wants to come back to an item of work at a moment had nowhere to say so: a due date is
 everybody's, and a message can be reminded of but an item could not (#2279). The projects' design left reminders out while the module
 had no worker (§6.8 and §6.21 of the design); it has had them since D-521. This records what a reminder is, whose it is, when it is
-told and how many there may be. The worker that tells them and the screens come in pull requests of their own, each held to this.
+told and how many there may be. The screens come in pull requests of their own, each held to this.
+
+**Amended (2026-12-30): the worker.** How a reminder is told, below, and that one at a moment is dropped where its item sleeps then.
 
 **What changed.**
 
@@ -41,7 +43,29 @@ told and how many there may be. The worker that tells them and the screens come 
 - **A read never goes over the workspace's reminders**, whatever the statistics know (#2837): a person's rows are read by their key and the
   items by their ids, one table a statement. The two indexes the worker reads by are partial, so that no read of a person's can use them.
 
+**How it is told.**
+
+- **By `deliver:item-reminders`**, a loop of the projects module in the API's process, every minute in every workspace that has projects. No table
+  and no column came with it. Two servers may both run it: each passes over a reminder the other holds, and the notice and the end of the reminder are
+  one transaction, so one cut off has done neither and the next pass does both.
+- **It is judged again as it is told**, by the rule the API answers with (`toldAt`): the item open, not in the trash and in no archived project, the due
+  date as it is now, and its person a member or a guest who gets into projects today and is not suspended. Whoever does not is told nothing.
+- **One at a moment that comes while its item sleeps, or its person does not get in, is dropped** and nobody is told. Told when the item is
+  opened again, it would come weeks after the moment they chose. One before a due date waits for both, since it is of the date and not of a moment.
+- **Late after a stop, and once.** Everything that came due meanwhile is told by the first passes, the oldest first, and at most 5,000 of
+  each kind in a workspace a pass. The inbox keeps one unread line of an item, so several on it are one line, and pushes keep to the bound they
+  have for a person. A time that no longer matters is not left out: the person asked, and the line says when the item is due.
+- **The notice** is `work_item_reminder`, a kind the inbox's dot counts and a device is told of, held for Deep Work and quiet hours as any other; no mail.
+  It names nobody, for nobody did it, and carries the item's title and its due date where it has one. A push has neither. A guest has the inbox alone, as
+  for every push. A web page or an app from before the kind says that Projects has an update.
+- **Nobody else can tell that it was told.** The trail, the project's log, the item and everybody else's sockets have nothing. The server's log names a workspace
+  and a number; the metric counts notices by module and kind, for the whole server.
+- **Only the last date told for is kept.** A date that moves away and, once told for, back again is told for once more.
+
 **Rejected.**
+
+- **Locking the item as it is told.** A write of the item would wait for the notices of up to two hundred reminders, for a judgement that a
+  moment later could be another either way.
 
 - **Counting under the person's membership row.** It was built so first. A write of the item, a change of the person's role and their
   reminder then waited for each other in a circle, and the database ended one of the three with an error, a colleague's as well as theirs.

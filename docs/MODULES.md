@@ -1264,7 +1264,10 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
   `idea_shipped`, to its author, voters and followers the first time its work ships (said by the one who made the work, never told).
   Two are of what repeats (D-521), written by `make:repeats` with no actor: `work_item_repeated`, `pushed` and `needsYou`, to whom an item that was
   made again is given; and `item_repeat_refused`, an inbox line with its reason, to whoever set a repeat that cannot be made, or to the
-  project's lead, once.
+  project's lead, once. One is a person's own reminder on an item (D-522), `work_item_reminder`, `pushed` and `needsYou`, with no actor.
+- **Reminders on items (D-522).** `deliver:item-reminders` looks every minute, in every workspace that has projects, for reminders whose time has come
+  (`item-reminder-due.ts`), and tells them two hundred a transaction (`item-reminder-tell.ts`), each judged again under its lock by the rule the API
+  answers with. Nobody but its person may learn of one: no trail, no line of the project's log, no fact. `DEPLOY.md` says how to look at those that are late.
 - **Items that repeat (D-521).** `make:repeats` looks every minute, in every workspace that has projects, for repeats whose day has begun there,
   and makes each in a transaction of its own (`item-repeat-due.ts`, `item-repeat-make.ts`); two servers may both run it, for a day is made
   once by the key of `project_item_repeat_runs`. `DEPLOY.md` says how to look at those that are late.

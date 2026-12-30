@@ -74,9 +74,23 @@ base would have had:
 The aim was 20%. No step on lines reaches it: 17 of the 60 brought a file or function newly over a limit, or a higher
 complexity, and those have no room by intent. Of the 24 still refused, 14 are features; all were written before there was
 a limit to write them to. The 40% stands and neither of those two rules is loosened: refusing them is what the rule is for,
-and lint says so on the author's machine in 0.4 s, before a push. After 60 more merged pull requests
-the replay is run again and its number put beside the 40% (#2430). It replays the first version each one pushed: what
-merged had passed the lint, so replaying that would refuse nothing.
+and lint says so on the author's machine in 0.4 s, before a push.
+
+**Measured again (2026-12-30, #2430): the steps stay.** The same two gates, lint's and `size:ratchet`'s, were replayed
+on the first version each pull request pushed (what merged had passed them, so it would refuse nothing), against the
+commit it was branched from, for pull requests whose first push already had the list.
+
+| Pull requests, in the order merged | Refused | of them not a feature | by lines / function / complexity / nesting | features among all judged |
+| --- | --- | --- | --- | --- |
+| the first 60 (#2507 to #2651) | **0 (0%)** | 0 | 0 / 0 / 0 / 0 | 7 |
+| all 250 merged by then | 2 (0.8%) | 2 | 0 / 1 / 0 / 0, and one new entry | 46 |
+
+The two: #2643 had a function two lines over its ceiling, and took a list of classes out of it, fitted rather than
+divided; #2804 moved a function still over the limit into a new file with a ceiling of its own, and what merged has
+that file, one list of a project's shape, as a unit within the limits. Apart from the two, 4 of the 250 shrank a file
+past a step and left its ceiling, which `size:ratchet` refuses too and `size:lower` mends. The number is a lower bound:
+what an author mended before the first push is not seen. Beside the 40% of the first replay, whose changes were written
+before there was a limit, it gives no reason to move a limit or a step.
 
 ESLint's own four rules do the counting, inside the one rule; the numbers are the ones `max-lines`,
 `max-lines-per-function`, `complexity` and `max-depth` would report.

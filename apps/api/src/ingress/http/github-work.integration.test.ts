@@ -196,6 +196,7 @@ describe('integration: linking work that exists (D-246 §3)', () => {
       world.github.installations.get(31)!.reachable = false;
       const unreachable = await link(world, 'https://github.com/acme/api/issues/1');
       expect([missing.status, unlisted.status, unreachable.status]).toEqual([400, 400, 400]);
+      expect(missing.json).toMatchObject({ error: { details: { reason: 'unreachable' } } });
       expect(unlisted.json).toEqual(missing.json);
       expect(unreachable.json).toEqual(missing.json);
       expect(await workOf(world)).toEqual([]);
@@ -253,7 +254,7 @@ describe('integration: linking work that exists (D-246 §3)', () => {
     });
   });
 
-  test('a thread points at as much as twenty things, and the twenty-first is refused in words', async () => {
+  test('a thread points at as much as twenty things, and the twenty-first is refused as `thread-full`', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       for (let number = 1; number <= 21; number++) item(world);
@@ -264,7 +265,7 @@ describe('integration: linking work that exists (D-246 §3)', () => {
       }
       const over = await link(world, 'https://github.com/acme/api/issues/21');
       expect(over.status).toBe(400);
-      expect(JSON.stringify(over.json)).toContain('already points at');
+      expect(over.json).toMatchObject({ error: { details: { reason: 'thread-full' } } });
       expect(await workOf(world)).toHaveLength(20);
     });
   });

@@ -133,19 +133,23 @@ describe('a failure', () => {
     expect(isApiError(without) && without.requestId).toBeNull();
   });
 
-  test('a validation failure names its fields', async () => {
-    const { client } = http(() =>
-      answer(400, {
-        error: {
-          code: 'VALIDATION_FAILED',
-          message: 'bad',
-          details: { fields: { name: 'too long' } },
-        },
-      }),
-    );
-    const error = await client.send('POST', '/x', { body: {} }).catch((e: unknown) => e);
-    expect(error).toMatchObject({ code: 'VALIDATION_FAILED', fields: { name: 'too long' } });
-  });
+  test.each([
+    [{ fields: { name: 'too long' } }, null],
+    [{ fields: { name: 'too long' }, reason: 'thread-full' }, 'thread-full'],
+  ])(
+    'a validation failure names its fields, and its reason where it has one: %j',
+    async (details, reason) => {
+      const { client } = http(() =>
+        answer(400, { error: { code: 'VALIDATION_FAILED', message: 'bad', details } }),
+      );
+      const error = await client.send('POST', '/x', { body: {} }).catch((e: unknown) => e);
+      expect(error).toMatchObject({
+        code: 'VALIDATION_FAILED',
+        fields: { name: 'too long' },
+        reason,
+      });
+    },
+  );
 
   test.each([
     ['not JSON', '<html>'],

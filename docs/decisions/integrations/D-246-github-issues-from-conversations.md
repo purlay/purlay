@@ -85,7 +85,8 @@ step says which.*
    shows is the workspace's, the same for everybody, and survives the person — while the person's own access still
    decides whether they may point at it: the repository must be one GitHub lists for them inside the installation, and
    one answer says it does not exist or may not be reached, so a private repository's titles cannot be had by
-   naming it. A thread holds at most twenty. The App's `issues` and `pull_request` events then keep each link's title
+   naming it. A thread holds at most twenty. Which of the two refused is `details.reason`, a word of the
+   contract; the sentence beside it is nobody's to decide by (#3007). The App's `issues` and `pull_request` events then keep each link's title
    and state — open, closed, merged — current:
    - **Deliveries are the feeds' kind** (D-134 §5, D-231 §1): signed by the App's secret, applied once by id and by
      body digest, bounded and read within a deadline.

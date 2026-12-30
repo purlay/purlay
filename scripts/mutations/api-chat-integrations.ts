@@ -185,6 +185,14 @@ export const API_CHAT_INTEGRATIONS: readonly Mutation[] = [
     tests: [GITHUB_ISSUES_TESTS],
   },
   {
+    id: 'github-link-full-without-its-reason',
+    why: 'a full thread is refused with no word of why, and the web says only that something was refused (#3007)',
+    file: GITHUB_ISSUES,
+    find: "        'thread-full',\n",
+    replace: '',
+    tests: [GITHUB_WORK_TESTS],
+  },
+  {
     id: 'github-link-read-as-the-person',
     why: 'what a thread shows of linked work is read with a person’s own token, so it is that person’s view of it (D-246 §1)',
     file: GITHUB_ISSUES,

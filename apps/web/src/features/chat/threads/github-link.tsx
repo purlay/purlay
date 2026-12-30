@@ -5,7 +5,7 @@
  * their own access decides whether they may point at it; asked for here when it is missing. An address begun is there again
  * (D-520); the server answers a second press about the same one as the first.
  */
-import { GitHubLink } from '@purlay/types';
+import { GitHubLink, GitHubLinkRefusal } from '@purlay/types';
 import { useQuery } from '@tanstack/react-query';
 import { Value } from '@sinclair/typebox/value';
 import { useRef, useState } from 'react';
@@ -16,6 +16,7 @@ import { isApiError } from '../../../data/errors';
 import { keys } from '../../../data/keys';
 import { begunDraft, useBegunDraft, type BegunDraft } from '../../../data/use-begun-draft';
 import { useI18n } from '../../../i18n/i18n-provider';
+import type { PlainKey } from '../../../i18n/types';
 import { threadHref } from '../../../router/routes';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
@@ -27,13 +28,18 @@ import { Note } from '../../setup/parts';
 import { useWorkspace } from '../../shell/workspace';
 import { leave } from '../../sign-in/leave';
 
-/** What the server's `400` on `url` says, by the words it chose; any other refusal is said as it is. */
-const wordsOfRefusal = (failure: unknown, t: ReturnType<typeof useI18n>['t']): string | null => {
-  if (!isApiError(failure) || failure.code !== 'VALIDATION_FAILED') return null;
-  return failure.message.includes('already points at')
-    ? t('githubIssue.link.full')
-    : t('githubIssue.link.unreachable');
-};
+const REFUSED = {
+  unreachable: 'githubIssue.link.unreachable',
+  'thread-full': 'githubIssue.link.full',
+} as const satisfies Record<GitHubLinkRefusal, PlainKey>;
+
+/** Why the address was refused, by the reason the server gives; null where it gives none, as a server before it did not. */
+const wordsOfRefusal = (failure: unknown, t: ReturnType<typeof useI18n>['t']): string | null =>
+  isApiError(failure) &&
+  failure.code === 'VALIDATION_FAILED' &&
+  Value.Check(GitHubLinkRefusal, failure.reason)
+    ? t(REFUSED[failure.reason])
+    : null;
 
 /** An address begun and not linked, by the thread's first message; one with a password in it is asked for again. */
 const NEW_LINK = begunDraft<{ readonly url: string }>({ keeps: ['url'], mayKeep: withoutPassword });

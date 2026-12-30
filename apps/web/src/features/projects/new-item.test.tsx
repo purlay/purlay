@@ -5,7 +5,7 @@
  */
 import { groupNameOf } from '../../testing/group-name';
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
-import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 import type { OverviewRow } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
@@ -13,6 +13,7 @@ import { PlainRichSurface } from '../../testing/plain-rich-surface';
 import { IDS } from '../../testing/fixtures';
 import { person } from '../../testing/user';
 import { expectFocusOn } from '../../testing/focus';
+import { toOverview } from './testing/new-item-window';
 import {
   DOING,
   PROJECT,
@@ -109,15 +110,6 @@ describe('New item', () => {
   });
 
   /** The Overview, reached from its place on the rail as a person would (D-437), its heading drawn (its screen is a lazy one). */
-  const toOverview = async (world: World): Promise<void> => {
-    const rail = await world.view.findByRole('navigation', { name: 'Places' });
-    await person().click(within(rail).getByRole('link', { name: 'Overview' }));
-    await world.view.findByRole('heading', { level: 1, name: 'Overview' });
-    act(() => {
-      (document.activeElement as HTMLElement | null)?.blur();
-    });
-  };
-
   test('C on the Overview opens the New item dialog there: Title, Project (No project), Type; Enter makes it in no project', async () => {
     const world = await open();
     await toOverview(world);

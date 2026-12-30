@@ -1270,12 +1270,28 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/make-items.concurrency.integration.test.ts'],
   },
   {
+    id: 'projects-make-id-of-a-later-time',
+    why: 'an item or a project made under an id from the future stands first in every list for good (D-33)',
+    file: 'apps/api/src/features/projects/made-id.ts',
+    find: '> now.getTime() + MESSAGE_ID_SKEW.aheadMs',
+    replace: '> Number.MAX_SAFE_INTEGER',
+    tests: ['apps/api/src/features/projects/made-id.test.ts'],
+  },
+  {
     id: 'projects-make-item-guest-by-now',
     why: 'a maker who is a guest by now is answered with the item they made (#2850)',
     file: 'apps/api/src/features/projects/http/handlers.ts',
     find: `  requireWriter(context);
   const make = async (): Promise<AskedItem>`,
     replace: `  const make = async (): Promise<AskedItem>`,
+    tests: ['apps/api/src/features/projects/http/item-made-once.integration.test.ts'],
+  },
+  {
+    id: 'projects-make-item-id-unasked',
+    why: 'an item is made under whatever id is sent, and one from the future stands first for good (#2850)',
+    file: 'apps/api/src/features/projects/item-make.ts',
+    find: "    requireMadeId(id, clock.now(), 'item');\n",
+    replace: '',
     tests: ['apps/api/src/features/projects/http/item-made-once.integration.test.ts'],
   },
   {

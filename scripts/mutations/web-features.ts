@@ -1490,6 +1490,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/item-templates/template-edit.test.tsx'],
   },
   {
+    id: 'listed-acts-left-behind',
+    why: 'the palette closed, the message goes on drawing its acts out of sight, and the next opening from elsewhere offers them (D-536)',
+    file: 'apps/web/src/features/chat/palette-source.tsx',
+    find: '      askForActs(null);\n',
+    replace: '',
+    tests: ['apps/web/src/features/chat/messages/message-keys.test.tsx'],
+  },
+  {
     id: 'live-line-keeps-the-last-of-one-moment',
     why: 'two changes that come together are drawn as one, and a screen reader never reads the first',
     file: 'apps/web/src/features/projects/use-live-line.ts',

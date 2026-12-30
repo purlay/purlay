@@ -79,6 +79,9 @@ export const useThreads = (): ThreadsApi => {
   return api;
 };
 
+/** The same where there may be no channel around the row (a message shown on an item): null there. */
+export const useThreadsIfAny = (): ThreadsApi | null => useContext(ThreadsContext);
+
 /** The thread open in the panel, and where focus is to go in it. */
 export const useOpenThread = (): ThreadsState => useContext(StateContext);
 

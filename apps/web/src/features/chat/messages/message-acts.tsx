@@ -1,6 +1,6 @@
 /**
- * What can be done with a message, as one list of items (`UX.md` §3, D-150): its More menu draws it, and the menu Shift+F10
- * opens under a focused message (D-536). A new act is written here once.
+ * What can be done with a message, as one list of items (`UX.md` §3, D-150): its More menu draws it, the menu Shift+F10 opens
+ * under a focused message, and ⌘K offers it for the message in focus (`listed-acts.tsx`). A new act is written here once.
  *
  * What asks a person first (Forward, a reminder's own time, Report, Block, Delete) is asked in the row's dialogs, which outlive
  * the menu: the list says which (`ask`).
@@ -24,9 +24,11 @@ import { SaveMenuItem } from '../saved/save-toggle';
 import { useWorkspaceIfAny } from '../../shell/workspace';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { knowledgeInput } from '../threads/knowledge-input';
+import { useThreadsIfAny } from '../threads/thread-context';
 import { useStartEditing } from './editing';
 import { messageUrl, useCopyMessageLink } from './message-link';
 import { ModuleMessageItems } from './module-actions';
+import { ReactItems } from './reactions';
 import { selectedIn } from './selected-words';
 
 /** The acts that ask first, each with a dialog of its row's. */
@@ -250,6 +252,36 @@ export const MessageActs = ({
         <ModuleMessageItems actions={moduleActions} message={message} />
       )}
       <LastActs message={message} meId={meId} mine={mine} ask={ask} />
+    </>
+  );
+};
+
+/** What the bar has a button for, as items, where there is no bar beside the list: Reply, from the thread slice, and React. */
+export const BarActs = ({
+  message,
+  meId,
+}: {
+  readonly message: Message;
+  readonly meId: string;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const threads = useThreadsIfAny();
+  const { shown } = useSingleKeys();
+  return (
+    <>
+      {threads !== null && message.replyAllowed !== false && (
+        <MenuItem
+          glyph="reply"
+          shortcut={shown('R')}
+          onSelect={() => {
+            // A reply has no thread of its own (I-1): its root is answered.
+            threads.open(message.parentId ?? message.id, 'reply');
+          }}
+        >
+          {t('thread.reply')}
+        </MenuItem>
+      )}
+      <ReactItems message={message} meId={meId} />
     </>
   );
 };

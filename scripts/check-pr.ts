@@ -12,7 +12,14 @@
 import { readFileSync } from 'node:fs';
 import { addedRuntimeDependencies, judge, linkedIssues } from './check-pull-request';
 import { run, type Run } from './ci-changes';
-import { numberClashes, numbersAddedBy, openClaims, numbersOf } from './decisions';
+import {
+  numberClashes,
+  numbersAddedBy,
+  numbersOf,
+  openClaims,
+  placeHere,
+  spawnGit,
+} from './decisions';
 import { type PullRequestHere, pullRequestHere } from './pull-request-here';
 import { OWN } from './repository';
 
@@ -132,10 +139,10 @@ for (const issue of linkedIssues(pull.body)) {
 }
 const problems = judge(pull, issueLabels);
 
-// The other pull requests are read only for one that adds a decision: a call for each that is open. One not opened yet
-// comes after them all.
+// The other pull requests are read only for one that adds a decision: a call for each that is open. A branch judged
+// by its text stands where its own open pull request does, and after them all while it has none.
 if (numbers.length > 0) {
-  const place = isOpened ? Number(asked) : Number.POSITIVE_INFINITY;
+  const place = isOpened ? Number(asked) : placeHere(spawnGit, patiently);
   problems.push(...numberClashes(place, numbers, openClaims(patiently)));
 }
 

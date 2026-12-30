@@ -15,6 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Run } from './ci-changes';
 import {
+  type Git,
   CATEGORIES,
   draft,
   fileName,
@@ -28,6 +29,7 @@ import {
   numbersAddedBy,
   openClaims,
   parseDecision,
+  placeHere,
   readRecord,
   RECORD,
   renderIndex,
@@ -247,6 +249,58 @@ describe('a number another open pull request holds', () => {
 
   test('is an error, not "none", when GitHub cannot be read', () => {
     expect(() => openClaims(unreachable)).toThrow('HTTP 502');
+  });
+});
+
+describe('a branch judged before its text is sent', () => {
+  const claims = openClaims(
+    github([], {
+      7: [`${RECORD}/product/${D}5-one.md`],
+      9: [`${RECORD}/data/${D}6-mine.md`],
+      11: [`${RECORD}/data/${D}6-later.md`],
+    }),
+  );
+  const onBranch =
+    (name: string): Git =>
+    () =>
+      name === '' ? undefined : `${name}\n`;
+  /** GitHub asked for the open pull requests of one head: these answer. */
+  const answering =
+    (pulls: string, asked: string[] = []): Run =>
+    (command) => {
+      asked.push(command[3] ?? '');
+      return { exitCode: 0, stdout: pulls, stderr: '' };
+    };
+
+  test('takes no number for its own open pull request’s', () => {
+    const place = placeHere(onBranch('chore/mine'), answering('9\n'));
+    expect(numberClashes(place, [6], claims)).toEqual([]);
+    expect(numberClashes(place, [5], claims)).toEqual([
+      expect.stringContaining('taken by #7') as string,
+    ]);
+  });
+
+  test('comes after every open pull request while it has none of its own', () => {
+    const place = placeHere(onBranch('chore/mine'), answering(''));
+    expect(numberClashes(place, [6], claims)).toEqual([
+      expect.stringContaining('taken by #9, #11') as string,
+    ]);
+  });
+
+  test('asks for the pull request of the branch in this repository alone', () => {
+    const asked: string[] = [];
+    placeHere(onBranch('chore/a#b'), answering('', asked));
+    expect(asked).toEqual(['repos/{owner}/{repo}/pulls?state=open&head={owner}:chore%2Fa%23b']);
+  });
+
+  test('asks nothing where no branch is checked out', () => {
+    const asked: string[] = [];
+    expect(placeHere(onBranch(''), answering('9', asked))).toBe(Number.POSITIVE_INFINITY);
+    expect(asked).toEqual([]);
+  });
+
+  test('is an error, not "none", when GitHub cannot be read', () => {
+    expect(() => placeHere(onBranch('chore/mine'), unreachable)).toThrow('HTTP 502');
   });
 });
 

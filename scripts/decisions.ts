@@ -289,6 +289,22 @@ const numbersOnMain = (spawn: Run): readonly number[] => {
 };
 
 /**
+ * Where the checked-out branch stands among the open pull requests: at its own once it has one, so that what it holds
+ * itself is not read as another's; after all of them until then. `head` names this repository's branch alone.
+ */
+export const placeHere = (git: Git = spawnGit, spawn: Run = run): number => {
+  const branch = git(['symbolic-ref', '--quiet', '--short', 'HEAD'])?.trim();
+  if (branch === undefined) return Number.POSITIVE_INFINITY;
+  const own = askGitHub(
+    spawn,
+    `repos/{owner}/{repo}/pulls?state=open&head={owner}:${encodeURIComponent(branch)}`,
+    '.[].number',
+  );
+  // Two only where one branch is open into two bases: the older stands first.
+  return Math.min(Number.POSITIVE_INFINITY, ...own.map(Number));
+};
+
+/**
  * What is wrong with a pull request's decision numbers beside the other open ones': of two that hold one number, the
  * later one takes another. The merge queue refuses the second anyway (D-423), after a whole run; this says it first.
  */

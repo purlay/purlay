@@ -4,6 +4,7 @@ import {
   nextDayOf,
   type CreateItemRepeatRequest,
   type ItemRepeat,
+  type ItemTemplateNode,
   type UpdateItemRepeatRequest,
 } from '@purlay/types';
 import type {
@@ -14,10 +15,18 @@ import type {
 import { ApiError } from '../../../data/errors';
 import { IDS } from '../../../testing/fixtures';
 import { systemClock } from '../../../system-clock';
-import { ITEMS, PROJECT_ID, TASK, id, item, recordOf } from './project-world';
+import { ITEMS, PROJECT_ID, TASK, id, item, must, recordOf } from './project-world';
 
 /** The item that repeats: Tadilat firması seçimi. */
 export const REPEATED = id(4);
+
+const PLAIN = {
+  typeId: TASK,
+  priority: 'none',
+  body: '',
+  bodyFormat: 'markdown',
+  fieldValues: {},
+} as const satisfies Partial<ItemTemplateNode>;
 
 export const aRepeat = (over: Partial<ItemRepeat> = {}): ItemRepeat => ({
   id: id(1100),
@@ -45,12 +54,8 @@ export const aRepeat = (over: Partial<ItemRepeat> = {}): ItemRepeat => ({
       {
         key: 'n1',
         title: 'Tadilat firması seçimi',
-        typeId: TASK,
-        priority: 'none',
-        body: '',
-        bodyFormat: 'markdown',
+        ...PLAIN,
         labelIds: [],
-        fieldValues: {},
         assigneeId: IDS.me,
         dueOffsetDays: 2,
       },
@@ -59,6 +64,39 @@ export const aRepeat = (over: Partial<ItemRepeat> = {}): ItemRepeat => ({
   ...over,
 });
 
+/** What a repeat keeps of an item, with as many under it as the project has. */
+const copyOf = (
+  itemId: string,
+): Pick<ItemRepeat, 'title' | 'itemsUnder' | 'assigneeId' | 'parentId' | 'definition'> => {
+  const from = must(ITEMS.find((each) => each.id === itemId));
+  return {
+    title: from.title,
+    itemsUnder: ITEMS.filter(({ parentId }) => parentId === itemId).length,
+    assigneeId: from.assigneeId,
+    parentId: from.parentId,
+    definition: {
+      v: 1,
+      contains: false,
+      items: [
+        {
+          ...PLAIN,
+          labelIds: [],
+          key: 'n1',
+          title: from.title,
+          ...(from.assigneeId === null ? {} : { assigneeId: from.assigneeId }),
+        },
+        ...ITEMS.filter(({ parentId }) => parentId === itemId).map((under, at) => ({
+          ...PLAIN,
+          labelIds: [],
+          key: `n${String(at + 2)}`,
+          parentKey: 'n1',
+          title: under.title,
+        })),
+      ],
+    },
+  };
+};
+
 type Call = keyof ItemRepeatsApi | 'workItem';
 
 export interface ItemRepeatsServer {
@@ -66,6 +104,8 @@ export interface ItemRepeatsServer {
     readonly workItem: (workspaceId: string, itemId: string) => Promise<ItemRead>;
   };
   readonly now: () => ItemRepeat | null;
+  /** Any of the project's, by its id. */
+  readonly one: (repeatId: string) => ItemRepeat | undefined;
   /** Somebody else's change, a delete as null. */
   readonly elsewhere: (change: (repeat: ItemRepeat | null) => ItemRepeat | null) => void;
   readonly set: CreateItemRepeatRequest[];
@@ -80,16 +120,20 @@ export const itemRepeatsServer = (
     refuse = (): null => null,
     lose = (): boolean => false,
     of = {},
+    beside = [],
     zone = 'UTC',
   }: {
     readonly refuse?: (call: Call, times: number) => Error | null;
     readonly lose?: (call: Call, times: number) => boolean;
     /** What the item says of the repeat beside where it stands. */
     readonly of?: Partial<RepeatRead>;
+    /** The project's other repeats, whose items this server does not name. */
+    readonly beside?: readonly ItemRepeat[];
     readonly zone?: string;
   } = {},
 ): ItemRepeatsServer => {
   let repeat = first;
+  let others = beside;
   let writes = 0;
   const times = new Map<Call, number>();
   const set: CreateItemRepeatRequest[] = [];
@@ -106,20 +150,26 @@ export const itemRepeatsServer = (
     if (lose(call, time)) throw new ApiError(0, 'NETWORK', 'Lost.');
     return done;
   };
+  const all = (): readonly ItemRepeat[] => [...(repeat === null ? [] : [repeat]), ...others];
   const written = (next: ItemRepeat): ItemRepeat => {
     writes += 1;
-    repeat = { ...next, updatedAt: `2026-12-30T10:00:0${String(writes)}.000Z` };
-    return repeat;
+    const saved = { ...next, updatedAt: `2026-12-30T10:00:0${String(writes)}.000Z` };
+    if (others.some((each) => each.id === saved.id))
+      others = others.map((each) => (each.id === saved.id ? saved : each));
+    else repeat = saved;
+    return saved;
   };
   const held = (repeatId: string): ItemRepeat => {
-    if (repeat?.id !== repeatId) throw new ApiError(404, 'ITEM_REPEAT_NOT_FOUND', 'Gone.');
-    return repeat;
+    const found = all().find((each) => each.id === repeatId);
+    if (found === undefined) throw new ApiError(404, 'ITEM_REPEAT_NOT_FOUND', 'Gone.');
+    return found;
   };
   const never = (): ApiError =>
     new ApiError(400, 'VALIDATION_FAILED', 'Refused.', { endsOn: 'It would not come again.' });
 
   return {
     now: () => repeat,
+    one: (repeatId) => all().find((each) => each.id === repeatId),
     elsewhere: (change): void => {
       const next = change(repeat);
       if (next === null) repeat = null;
@@ -146,6 +196,11 @@ export const itemRepeatsServer = (
                   ...of,
                 },
               }),
+        })),
+      itemRepeats: () =>
+        answer('itemRepeats', () => ({
+          projectId: PROJECT_ID,
+          repeats: [...all()],
         })),
       itemRepeat: (_workspace, _project, repeatId) => answer('itemRepeat', () => held(repeatId)),
       createItemRepeat: (_workspace, _project, input): Promise<ItemRepeat> => {
@@ -196,6 +251,7 @@ export const itemRepeatsServer = (
           if (nextOn === null && input.paused === undefined) throw never();
           return written({
             ...was,
+            ...(input.fromItemId === undefined ? {} : copyOf(input.fromItemId)),
             rule,
             endsOn,
             startsOn,
@@ -209,7 +265,8 @@ export const itemRepeatsServer = (
         deleted.push(repeatId);
         return answer('deleteItemRepeat', () => {
           held(repeatId);
-          repeat = null;
+          others = others.filter((each) => each.id !== repeatId);
+          if (repeat?.id === repeatId) repeat = null;
         });
       },
     },

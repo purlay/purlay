@@ -88,6 +88,16 @@ in a line that opens the same window. Nothing else of the project's screens says
   their rhythm or last day says so, and another press sends it. The rhythm is one field, so nobody's is half of another's.
 - **What was begun is kept** when the window is closed by anything but Cancel (D-520).
 
+**Amended (2026-12-30): all of a project's.** *Repeating items…* in the project's menu lists every repeat of it, for every member. One whose
+item is finished, moved or deleted could be reached from nowhere else, and it goes on.
+
+- **The copy is replaced as a whole, from an item**, and what goes and comes is shown first. The days stay as they are; the place is the
+  new item's. A change of the days that somebody made meanwhile stays and stands in nobody's way; another copy of theirs is shown
+  before it is replaced.
+- **What the server would refuse is not offered**: no menu on a repeat a member did not set, and no item that holds others to who may not
+  make one.
+- **The list has no pages**: a project keeps at most fifty.
+
 **Rejected.**
 
 - **Naming a template.** Deleting or changing one would silently change work that comes back, and a member's repeat would hang on what

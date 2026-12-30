@@ -58,9 +58,10 @@ export const itemRepeatsEn = {
   'projects.itemRepeats.copyNew':
     'Each one is a copy of this item as it is now. Later changes to this item don’t reach the next ones.',
   'projects.itemRepeats.copyKept':
-    'Each one is made from the copy that was kept. Later changes to this item don’t reach the next ones.',
+    'Each one is made from the copy that was kept. Later changes to an item don’t reach the next ones.',
   'projects.itemRepeats.evenIfOpen': 'The next is made even if the last is still open.',
   'projects.itemRepeats.setBy': 'Set by {name}',
+  'projects.itemRepeats.setByFormer': 'Set by a former member',
 
   'projects.itemRepeats.paused': 'Paused since {day}. What falls while it is paused is not made.',
   'projects.itemRepeats.ended':
@@ -117,10 +118,44 @@ export const itemRepeatsEn = {
     'Only the project’s lead, or an owner or an admin, can have this kind of item made.',
   'projects.itemRepeats.failed.tooManyUnder':
     'At most {max} sub-items are made with it, and this item has {count}.',
+  'projects.itemRepeats.failed.itemGone': 'That item is no longer in this project.',
+  'projects.itemRepeats.failed.replaced': 'The copy wasn’t replaced.',
   'projects.itemRepeats.elsewhere.set':
     'Somebody has just set this item to repeat. This is how it does now.',
   'projects.itemRepeats.elsewhere.changed':
     'Somebody changed it since you opened this. Save again to put yours in its place.',
   'projects.itemRepeats.elsewhere.deleted':
     'Somebody has deleted the repeat. You can set it again.',
+
+  'projects.itemRepeats.list.open': 'Repeating items…',
+  'projects.itemRepeats.list.title': 'Repeating items',
+  'projects.itemRepeats.list.about':
+    'Each is made on its day from the copy it keeps, even once the item it was set on is finished or deleted.',
+  'projects.itemRepeats.list.none': 'Nothing repeats yet',
+  'projects.itemRepeats.list.noneHow':
+    'Open an item’s menu and choose Repeat… to have it made again on its days.',
+  'projects.itemRepeats.list.loading': 'Reading the items that repeat',
+  'projects.itemRepeats.list.failed': 'The items that repeat couldn’t be read',
+  'projects.itemRepeats.list.back': 'All repeating items',
+  'projects.itemRepeats.list.whoChanges': 'Who set one, the project’s lead and admins change it',
+  'projects.itemRepeats.list.notMade': {
+    one: '{count} of these couldn’t be made. It says why.',
+    other: '{count} of these couldn’t be made. Each says why.',
+  },
+  'projects.itemRepeats.list.gone': 'Somebody has deleted the repeat of “{title}”.',
+  'projects.itemRepeats.list.changed':
+    'Somebody is changing the repeat of “{title}” right now. Try again.',
+  'projects.itemRepeats.parentLeft':
+    'The item it was set under is finished, moved or deleted, so it is made at the top of the project.',
+
+  'projects.itemRepeats.replacePick': 'Item to make “{title}” from',
+  'projects.itemRepeats.replaceTitle': 'Replace the copy it keeps?',
+  'projects.itemRepeats.replaceAbout':
+    'Its days stay as they are, and so do the items it made. From the next one on, the new copy is made.',
+  'projects.itemRepeats.replaceConfirm': 'Replace copy',
+  'projects.itemRepeats.replaceChanged':
+    'Somebody else changed what it makes meanwhile. What goes is shown above as it is now.',
+  'projects.itemRepeats.madeUnder': 'Under “{title}”',
+  'projects.itemRepeats.atTop': 'At the top of the project',
+  'projects.itemRepeats.done.replaced': '“{title}” is made from {key} from now on',
 } as const;

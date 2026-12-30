@@ -3,7 +3,7 @@
  * is saved or cancelled. A repeat is written over as it was read: changed by somebody else meanwhile, it is read again and shown
  * before anything of theirs is replaced. A set sent again after a lost answer finds the repeat it made, by its id.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { messageId, type ItemRepeat } from '@purlay/types';
 import { begunForm, useBegunForm, type BegunFields } from '../../../data/use-begun-form';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -24,18 +24,27 @@ import {
   type RepeatFields,
   type Saved,
 } from './repeat-form';
-import type { RepeatOfItemQuery, RepeatOfOne } from './repeat-query';
+import type { RepeatReads } from './repeat-query';
 import { dayWords } from './repeat-words';
+import { useRepeatWays } from './use-repeat-ways';
 import { useRepeatWrites, type Refusal, type WriteAnswer } from './use-repeat-writes';
 
-const REPEAT_FORM = begunForm<RepeatFields>(['rhythm', 'endsOn']);
+const FIELDS = ['rhythm', 'endsOn'] as const satisfies readonly (keyof RepeatFields)[];
+const REPEAT_FORM = begunForm<RepeatFields>(FIELDS);
 const FIELD_LABEL = {
   rhythm: 'projects.itemRepeats.howOften',
   endsOn: 'projects.itemRepeats.endsOn',
 } as const satisfies Readonly<Record<keyof RepeatFields, string>>;
 
 /** How an item repeats, or that it does not: what the form is opened on. */
-export type Editable = Exclude<RepeatOfOne, { readonly kind: 'unreadable' }>;
+export type Editable =
+  | { readonly kind: 'none'; readonly item: { readonly id: string } }
+  | {
+      readonly kind: 'one';
+      readonly repeat: ItemRepeat;
+      /** The one it was opened from; none from the project's list, where it may have left none. */
+      readonly item?: { readonly id: string };
+    };
 
 /** Not written; why is said in the window already. */
 class NotWritten extends Error {}
@@ -60,6 +69,8 @@ export interface EditedRepeat {
   readonly savesOverTheirs: boolean;
   /** Each rejects where it was not written, its reason said in the window. */
   readonly save: () => Promise<void>;
+  /** Whether the person wrote on since they pressed Save: the window is not taken from them. */
+  readonly writtenSince: () => boolean;
   readonly setPaused: (paused: boolean) => Promise<void>;
   readonly remove: () => Promise<void>;
 }
@@ -80,11 +91,11 @@ const useHeldRepeat = (
     about: read.kind === 'one' ? read.repeat.id : read.item.id,
     now: saved === null ? first : fieldsOf(saved),
   });
-  const isSet = saved !== null;
+  const setItemId = read.kind === 'one' ? read.item?.id : undefined;
   useEffect(() => {
     // What was begun before it was set is over: it would come back once the repeat is deleted.
-    if (isSet) REPEAT_FORM.words.drop(user.id, read.item.id);
-  }, [isSet, user.id, read.item.id]);
+    if (setItemId !== undefined) REPEAT_FORM.words.drop(user.id, setItemId);
+  }, [setItemId, user.id]);
   const rule = ruleOf(begun.values.rhythm);
   const { endsOn } = begun.values;
   const coming = rule === null ? [] : comingDays({ rule, endsOn }, saved, today);
@@ -120,7 +131,7 @@ export const useEditedRepeat = ({
   readonly projectId: string;
   readonly read: Editable;
   readonly title: string;
-  readonly reads: Pick<RepeatOfItemQuery, 'readAgain' | 'hold' | 'itemChanged'>;
+  readonly reads: RepeatReads;
   /** Said over the form that takes this one's place: what somebody else did. */
   readonly onElsewhere: (words: string) => void;
 }): EditedRepeat => {
@@ -128,12 +139,14 @@ export const useEditedRepeat = ({
   const today = useToday();
   const { show } = useWorkToast();
   const writes = useRepeatWrites(projectId, reads);
+  const ways = useRepeatWays(writes, title);
   const held = useHeldRepeat(read);
   const { begun } = held;
   // One id for as long as the form is open: Set again after a lost answer finds the one it made.
   const [id] = useState(() => messageId(systemClock.now()));
   const [refusal, setRefusal] = useState<Refusal | null>(null);
   const [savesOverTheirs, setSavesOverTheirs] = useState(false);
+  const written = useRef(false);
   const saved = read.kind === 'one' ? read.repeat : null;
 
   const refuse = (why: Refusal): NotWritten => {
@@ -155,16 +168,18 @@ export const useEditedRepeat = ({
     }
   };
 
-  const set = async (): Promise<ItemRepeat> => {
+  const set = async (fromItemId: string): Promise<ItemRepeat> => {
     const rule = ruleOf(begun.values.rhythm);
     if (rule === null) throw new NotWritten('no rhythm');
     const { endsOn } = begun.values;
-    const answer = await writes.set({ id, fromItemId: read.item.id, rule, endsOn });
+    const answer = await writes.set({ id, fromItemId, rule, endsOn });
     if (answer.kind !== 'written') throw notWritten(answer);
     // One an earlier press made, its answer lost: with what the form held then.
     const since = changeOf(begun.values, answer.repeat);
     if (Object.keys(since).length === 0) return answer.repeat;
-    const then = await writes.update(answer.repeat, since, t('projects.itemRepeats.failed.saved'));
+    const then = await writes.update(answer.repeat, since, {
+      lead: t('projects.itemRepeats.failed.saved'),
+    });
     if (then.kind !== 'written') throw notWritten(then);
     return then.repeat;
   };
@@ -175,11 +190,19 @@ export const useEditedRepeat = ({
       const sending = pressed(now);
       const input = changeOf({ ...now, ...sending.changes }, over);
       // As it is saved now: this save's own, its answer lost, or somebody chose the same.
-      if (Object.keys(input).length === 0) return over;
+      if (Object.keys(input).length === 0) {
+        sending.saved(FIELDS, now);
+        return over;
+      }
       if (readAnew && sending.meanwhile.length > 0)
         throw notWritten({ kind: 'changed', now: over });
-      const answer = await writes.update(over, input, t('projects.itemRepeats.failed.saved'));
-      if (answer.kind === 'written') return answer.repeat;
+      const answer = await writes.update(over, input, {
+        lead: t('projects.itemRepeats.failed.saved'),
+      });
+      if (answer.kind === 'written') {
+        sending.saved(FIELDS, fieldsOf(answer.repeat));
+        return answer.repeat;
+      }
       // Changed since: it is written over that where nothing of theirs is replaced.
       if (answer.kind === 'changed' && !readAnew) return await write(answer.now, true);
       throw notWritten(answer);
@@ -192,14 +215,22 @@ export const useEditedRepeat = ({
 
   return {
     ...held,
+    begun: {
+      ...begun,
+      change: (patch): void => {
+        written.current = true;
+        begun.change(patch);
+      },
+    },
     meanwhile: saved === null ? [] : begun.meanwhile.map((field) => t(FIELD_LABEL[field])),
     problems: formProblems(begun.values),
     refusal,
     savesOverTheirs,
     save: async (): Promise<void> => {
       setRefusal(null);
-      const { nextOn } = await (saved === null ? set() : change(saved));
-      begun.done();
+      written.current = false;
+      const { nextOn } = await (read.kind === 'none' ? set(read.item.id) : change(read.repeat));
+      if (read.kind === 'none') begun.done();
       if (nextOn === null) {
         said(t('projects.itemRepeats.done.savedPaused'));
         return;
@@ -211,38 +242,19 @@ export const useEditedRepeat = ({
           : t('projects.itemRepeats.done.saved', { day }),
       );
     },
+    writtenSince: () => written.current,
     setPaused: async (paused): Promise<void> => {
       if (saved === null) return;
       setRefusal(null);
-      const lead = t(
-        paused ? 'projects.itemRepeats.failed.paused' : 'projects.itemRepeats.failed.resumed',
-      );
-      const write = async (over: ItemRepeat, readAnew: boolean): Promise<ItemRepeat> => {
-        if ((over.pausedAt !== null) === paused) return over;
-        const answer = await writes.update(over, { paused }, lead);
-        if (answer.kind === 'written') return answer.repeat;
-        if (answer.kind === 'changed' && !readAnew) return await write(answer.now, true);
-        throw notWritten(answer);
-      };
-      const { nextOn } = await write(saved, false);
-      if (paused) said(t('projects.itemRepeats.done.paused', { title }));
-      else
-        said(
-          nextOn === null
-            ? t('projects.itemRepeats.done.resumedEnded', { title })
-            : t('projects.itemRepeats.done.resumed', {
-                title,
-                day: dayWords(t, locale, nextOn, today),
-              }),
-        );
+      const answer = await ways.setPaused(saved, paused);
+      if (answer !== null) throw notWritten(answer);
     },
     remove: async (): Promise<void> => {
       if (saved === null) return;
       setRefusal(null);
-      const why = await writes.remove(saved);
+      const why = await ways.remove(saved);
       if (why !== null) throw refuse(why);
       begun.done();
-      said(t('projects.itemRepeats.done.deleted', { title }));
     },
   };
 };

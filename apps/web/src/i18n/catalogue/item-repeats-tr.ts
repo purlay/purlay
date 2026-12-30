@@ -62,9 +62,10 @@ export const itemRepeatsTr: Words = {
   'projects.itemRepeats.copyNew':
     'Her biri bu işin şimdiki hâlinin kopyasıdır. Bu işte sonradan yaptığınız değişiklikler yenilere geçmez.',
   'projects.itemRepeats.copyKept':
-    'Her biri saklanan kopyadan açılır. Bu işte sonradan yapılan değişiklikler yenilere geçmez.',
+    'Her biri saklanan kopyadan açılır. Bir işte sonradan yapılan değişiklikler yenilere geçmez.',
   'projects.itemRepeats.evenIfOpen': 'Sonuncusu hâlâ açık olsa da sıradaki açılır.',
   'projects.itemRepeats.setBy': 'Kuran: {name}',
+  'projects.itemRepeats.setByFormer': 'Kuran: eski bir üye',
 
   'projects.itemRepeats.paused': 'Duraklatıldı ({day}). Duraklatılmışken günü gelenler açılmaz.',
   'projects.itemRepeats.ended':
@@ -121,8 +122,42 @@ export const itemRepeatsTr: Words = {
     'Bu türden bir işin açılmasını yalnız projenin sorumlusu, bir sahip ya da yönetici isteyebilir.',
   'projects.itemRepeats.failed.tooManyUnder':
     'Birlikte en çok {max} alt iş açılır, bu işin {count} alt işi var.',
+  'projects.itemRepeats.failed.itemGone': 'O iş artık bu projede değil.',
+  'projects.itemRepeats.failed.replaced': 'Kopya değiştirilemedi.',
   'projects.itemRepeats.elsewhere.set': 'Biri bu işin tekrarını az önce kurdu. Şimdiki hâli bu.',
   'projects.itemRepeats.elsewhere.changed':
     'Siz pencereyi açtıktan sonra biri bunu değiştirdi. Sizinkini yerine koymak için yeniden kaydedin.',
   'projects.itemRepeats.elsewhere.deleted': 'Biri tekrarı sildi. Yeniden kurabilirsiniz.',
+
+  'projects.itemRepeats.list.open': 'Tekrarlayan işler…',
+  'projects.itemRepeats.list.title': 'Tekrarlayan işler',
+  'projects.itemRepeats.list.about':
+    'Her biri gününde, saklanan kopyasından açılır. Kurulduğu iş bitse ya da silinse de sürer.',
+  'projects.itemRepeats.list.none': 'Henüz tekrarlayan iş yok',
+  'projects.itemRepeats.list.noneHow':
+    'Bir işin menüsünden Tekrarla…’yı seçin, iş günü geldikçe yeniden açılsın.',
+  'projects.itemRepeats.list.loading': 'Tekrarlayan işler okunuyor',
+  'projects.itemRepeats.list.failed': 'Tekrarlayan işler okunamadı',
+  'projects.itemRepeats.list.back': 'Tüm tekrarlayan işler',
+  'projects.itemRepeats.list.whoChanges':
+    'Bir tekrarı kuran kişi, proje sorumlusu ve yöneticiler değiştirir',
+  'projects.itemRepeats.list.notMade': {
+    other: 'Bunların {count} tanesi açılamadı. Nedeni altında yazıyor.',
+  },
+  'projects.itemRepeats.list.gone': 'Biri “{title}” tekrarını sildi.',
+  'projects.itemRepeats.list.changed':
+    'Biri şu anda “{title}” tekrarını değiştiriyor. Yeniden deneyin.',
+  'projects.itemRepeats.parentLeft':
+    'Altına kurulduğu iş bitti, taşındı ya da silindi; bu yüzden projenin en üstünde açılır.',
+
+  'projects.itemRepeats.replacePick': '“{title}” hangi işten açılsın',
+  'projects.itemRepeats.replaceTitle': 'Saklanan kopya değiştirilsin mi?',
+  'projects.itemRepeats.replaceAbout':
+    'Günleri ve bugüne kadar açtığı işler olduğu gibi kalır. Sıradakinden başlayarak yeni kopya açılır.',
+  'projects.itemRepeats.replaceConfirm': 'Kopyayı değiştir',
+  'projects.itemRepeats.replaceChanged':
+    'Ne açılacağını bu sırada başka biri değiştirdi. Gidecek olan yukarıda yenilendi.',
+  'projects.itemRepeats.madeUnder': '“{title}” altında',
+  'projects.itemRepeats.atTop': 'Projenin en üstünde',
+  'projects.itemRepeats.done.replaced': '“{title}” artık {key} işinden açılacak',
 };

@@ -178,6 +178,7 @@ const WorkScreen = ({
             screen={screen}
             onEdit={dialogs.edit}
             onTemplates={templates.list}
+            onRepeats={dialogs.listRepeats}
           />
           <ViewsTop views={views} toolbar={toolbar} />
           <ProjectStale projectId={projectId} source={source} />

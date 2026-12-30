@@ -6,7 +6,7 @@
  * A chunk of its own, asked for when it is opened.
  */
 import { useState } from 'react';
-import type { ProjectDetail, SnapshotItem, User } from '@purlay/types';
+import type { ItemRepeat, ProjectDetail, SnapshotItem, User } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { LoadingStatus } from '../../../ui/skeleton';
 import { useSession } from '../../session/session';
@@ -18,8 +18,10 @@ import { SkeletonBar, WorkError } from '../parts/work-states';
 import { useLeadsProject } from '../project-work';
 import { useDescribeWorkFailure } from '../projects-api';
 import { useToday } from '../today';
+import { useWorkspaceDays } from '../workspace-days';
 import { RepeatEdit } from './repeat-edit';
 import { Standing, WhatIsMade } from './repeat-parts';
+import { makesOfCopy, makesOfItem } from './repeat-makes';
 import { useRepeatOfItem, type RepeatOfOne } from './repeat-query';
 import { dayWords, rhythmWords } from './repeat-words';
 
@@ -39,19 +41,14 @@ const useMayChange = (read: RepeatOfOne | undefined, project: ProjectDetail): bo
 
 /** How it repeats, to read: for who may not change it. */
 const AsItIs = ({
-  read,
-  item,
-  has,
+  repeat,
   people,
 }: {
-  readonly read: Extract<RepeatOfOne, { readonly kind: 'one' }>;
-  readonly item: SnapshotItem;
-  readonly has: ProjectItems;
+  readonly repeat: ItemRepeat;
   readonly people: readonly User[];
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
   const today = useToday();
-  const { repeat } = read;
   const setBy = people.find(({ id }) => id === repeat.setBy);
   return (
     <>
@@ -72,7 +69,7 @@ const AsItIs = ({
           : `${t('projects.itemRepeats.setBy', { name: setBy.displayName })}. `}
         {t('projects.itemRepeats.notYours')}
       </p>
-      <WhatIsMade read={read} item={item} has={has} people={people} />
+      <WhatIsMade makes={makesOfCopy(repeat.definition)} left={repeat.left} people={people} />
     </>
   );
 };
@@ -93,8 +90,9 @@ const RepeatDialog = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const describe = useDescribeWorkFailure();
-  const reads = useRepeatOfItem(item.id);
-  const { data: read, error, refetch } = reads.query;
+  const { dayOf } = useWorkspaceDays();
+  const { query, reads } = useRepeatOfItem(item.id);
+  const { data: read, error, refetch } = query;
   const mayChange = useMayChange(read, project);
   const [elsewhere, setElsewhere] = useState<string | null>(null);
 
@@ -107,8 +105,13 @@ const RepeatDialog = ({
         projectId={read.kind === 'one' ? read.of.projectId : project.id}
         read={read}
         reads={reads}
-        item={item}
-        has={has}
+        // The copy's title may be an older one, and what is said is about what the person sees.
+        title={item.title}
+        makes={
+          read.kind === 'one'
+            ? makesOfCopy(read.repeat.definition)
+            : makesOfItem(item, has, dayOf(read.item.createdAt))
+        }
         people={people}
         elsewhere={elsewhere}
         onElsewhere={setElsewhere}
@@ -150,7 +153,7 @@ const RepeatDialog = ({
             />
           )
         ) : read.kind === 'one' ? (
-          <AsItIs read={read} item={item} has={has} people={people} />
+          <AsItIs repeat={read.repeat} people={people} />
         ) : (
           <p className="m-0 mt-3 text-control text-ink">{t('projects.itemRepeats.unreadable')}</p>
         )}

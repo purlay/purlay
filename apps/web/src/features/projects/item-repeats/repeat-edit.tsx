@@ -1,9 +1,8 @@
 /** The Repeat window for who may use it (D-521): an item is set to repeat, or how it does is changed, paused, resumed and deleted. */
 import { useEffect, useId, useRef, useState } from 'react';
-import { ITEM_TEMPLATE_ITEMS_UNDER_MAX, type SnapshotItem, type User } from '@purlay/types';
+import { ITEM_TEMPLATE_ITEMS_UNDER_MAX, type User } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
-import { factsOf, type ProjectItems } from '../item-templates/template-facts';
 import { ActionButton, saveLabels } from '../parts/action-button';
 import { useActionCycle } from '../parts/action-cycle';
 import { WorkButton } from '../parts/work-button';
@@ -11,7 +10,8 @@ import { WorkConfirmDialog, WorkDialogParts } from '../parts/work-dialog';
 import { FieldError, intoSight } from '../parts/work-field';
 import { RepeatFieldset } from './repeat-fields';
 import { Standing, StandingNote, WhatIsMade } from './repeat-parts';
-import type { RepeatOfItemQuery } from './repeat-query';
+import type { Makes } from './repeat-makes';
+import type { RepeatReads } from './repeat-query';
 import { useEditedRepeat, type Editable, type EditedRepeat } from './use-edited-repeat';
 
 /** What is done at once, whatever the form holds, and so stands apart from its Save: it stands still for a while, or goes for good. */
@@ -77,22 +77,27 @@ export const RepeatEdit = ({
   projectId,
   read,
   reads,
-  item,
-  has,
+  title,
+  makes,
   people,
-  elsewhere,
+  elsewhere = null,
   onElsewhere,
+  note,
   onClose,
 }: {
   readonly projectId: string;
   readonly read: Editable;
-  readonly reads: RepeatOfItemQuery;
-  readonly item: SnapshotItem;
-  readonly has: ProjectItems;
+  readonly reads: RepeatReads;
+  /** What it is called where the person came from: an item's own page may have a newer title than the copy. */
+  readonly title: string;
+  /** What is made each time: of the copy, or for a new one of the item as it is. */
+  readonly makes: Makes;
   readonly people: readonly User[];
   /** What somebody else did while the window was open on another form of it. */
-  readonly elsewhere: string | null;
+  readonly elsewhere?: string | null;
   readonly onElsewhere: (words: string) => void;
+  /** The way back to where it was opened from, where that is in the same window. */
+  readonly note?: React.ReactNode;
   readonly onClose: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
@@ -102,12 +107,10 @@ export const RepeatEdit = ({
   const heading = useRef<HTMLHeadingElement>(null);
   const [tried, setTried] = useState(false);
   const repeat = read.kind === 'one' ? read.repeat : null;
-  // As the item says it: the copy's title may be an older one, and the toast is about what the person sees.
-  const title = item.title;
   const edited = useEditedRepeat({ projectId, read, title, reads, onElsewhere });
   const { begun, refusal } = edited;
   // Of one that is set already the copy counts, which was kept.
-  const under = repeat === null ? factsOf(item, has, false).under : 0;
+  const under = repeat === null ? makes.under : 0;
   const tooMany = under > ITEM_TEMPLATE_ITEMS_UNDER_MAX;
   useEffect(() => {
     // What it was read under is gone, and the focus with it. The name is read out; the first field is one Tab on.
@@ -128,7 +131,10 @@ export const RepeatEdit = ({
       });
       return;
     }
-    cycle.press(edited.save, onClose);
+    cycle.press(edited.save, () => {
+      // They have written on since: the form is theirs until the next save.
+      if (!edited.writtenSince()) onClose();
+    });
   };
   const save = t(repeat === null ? 'projects.itemRepeats.set' : 'projects.itemRepeats.save');
 
@@ -138,10 +144,13 @@ export const RepeatEdit = ({
       pinnedFooter="always"
       title={t('projects.itemRepeats.title')}
       description={title}
+      note={note}
       footer={
-        <>
+        // One group: where the foot is too narrow for the way back too, the two keep together.
+        <span className="flex gap-2">
           <WorkButton
             height="primary"
+            phone="touch"
             onClick={() => {
               begun.done();
               onClose();
@@ -153,6 +162,7 @@ export const RepeatEdit = ({
             type="submit"
             form={formId}
             height="primary"
+            phone="touch"
             cycle={cycle}
             disabled={tooMany}
             labels={edited.savesOverTheirs ? { ...saveLabels(t), retry: save } : saveLabels(t)}
@@ -160,7 +170,7 @@ export const RepeatEdit = ({
           >
             {save}
           </ActionButton>
-        </>
+        </span>
       }
     >
       <form
@@ -194,7 +204,7 @@ export const RepeatEdit = ({
             onDeleted={onClose}
           />
         )}
-        <WhatIsMade read={read} item={item} has={has} people={people} />
+        <WhatIsMade makes={makes} left={repeat?.left ?? null} people={people} />
         {tooMany ? (
           <FieldError>
             {t('projects.itemRepeats.failed.tooManyUnder', {

@@ -41,6 +41,19 @@ describe('the endpoints of items that repeat', () => {
     ]);
   });
 
+  test('the project’s are read together, though one keeps a rhythm of a later release', async () => {
+    const { definition, madeOn, ...listed } = repeat;
+    expect([definition.v, madeOn]).toBeDefined();
+    const answer = {
+      projectId: PROJECT,
+      repeats: [listed, { ...listed, id: IDS.api, rule: { unit: 'moon' } }],
+    };
+    const { http, calls } = harness(answer);
+    const read = await createItemRepeatsApi(http).itemRepeats(IDS.workspace, PROJECT);
+    expect(read.repeats.map(({ rule }) => knownRule(rule))).toEqual([repeat.rule, null]);
+    expect(calls).toEqual([[`GET ${AT}`, undefined]]);
+  });
+
   test('an item is read whatever its repeat’s rule, which is known or is not', async () => {
     const [first] = ITEMS;
     if (first === undefined) throw new Error('expected an item');

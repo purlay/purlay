@@ -664,3 +664,28 @@ export const chooseInSubmenu = async (page: Page, name: string | RegExp): Promis
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2, { steps: 40 });
   await item.click();
 };
+
+/**
+ * Counts the presses of Retry on this page, for a read a test fails until Retry is pressed. Data held over a failure is
+ * read again by itself (`src/data/held-read.ts`): a read let through as soon as the test says so may take the button away
+ * before the press reaches it.
+ */
+export const countRetryPresses = async (page: Page): Promise<() => Promise<number>> => {
+  const listen = (): void => {
+    document.addEventListener(
+      'click',
+      ({ target }) => {
+        const button = target instanceof Element ? target.closest('button') : null;
+        if (button?.textContent.trim() !== 'Retry') return;
+        const { dataset } = document.documentElement;
+        dataset['retryPresses'] = String(Number(dataset['retryPresses'] ?? 0) + 1);
+      },
+      // Before the app's own handler sends the read.
+      true,
+    );
+  };
+  await page.addInitScript(listen);
+  await page.evaluate(listen);
+  return async () =>
+    await page.evaluate(() => Number(document.documentElement.dataset['retryPresses'] ?? 0));
+};

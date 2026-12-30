@@ -19,7 +19,7 @@ import {
 } from '@purlay/types';
 import { expect, test, workspaceFor } from './fixtures';
 import { admitGuest } from './guest-fixture';
-import { isNarrow, openSettings, skipReleaseNotes, wallClock } from './support';
+import { countRetryPresses, isNarrow, openSettings, skipReleaseNotes, wallClock } from './support';
 
 const run = promisify(execFile);
 const ROOT = join(import.meta.dirname, '../../..');
@@ -123,11 +123,11 @@ test('an administrator edits a real guest without learning private scope; live r
     });
   }
   await row.getByRole('checkbox', { name: '#supplier-conversation', exact: true }).uncheck();
-  let failRefresh = true;
+  const retryPresses = await countRetryPresses(page);
   let held = Promise.resolve<undefined>(undefined);
   await page.route(`**/api/workspaces/${workspace.id}/guests*`, async (route) => {
     if (route.request().method() === 'GET') await held;
-    if (route.request().method() === 'GET' && failRefresh)
+    if (route.request().method() === 'GET' && (await retryPresses()) === 0)
       await route.fulfill({
         status: 503,
         contentType: 'application/json',
@@ -165,7 +165,6 @@ test('an administrator edits a real guest without learning private scope; live r
   expect(
     (await guestPage.request.get(`/api/channels/${privateChannel.id}/messages`)).status(),
   ).toBe(200);
-  failRefresh = false;
   await main.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(main.getByRole('alert')).toHaveCount(0);
   await row.getByRole('button', { name: /^Manage access for / }).click();

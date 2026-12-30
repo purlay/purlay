@@ -26,6 +26,7 @@ export {
   type LeaseConnection,
   type Transaction,
 } from './client';
+export { anyOf } from './any-of';
 export { rowWriter } from './row-writer';
 export { rowsCounted } from './rows-counted';
 export { updateRows } from './update-rows';

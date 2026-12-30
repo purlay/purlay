@@ -17,6 +17,9 @@ busy, against 15–25 ms quiet.
    three seconds (`POOL_DEFAULTS.connectionTimeoutMs`: what the pool itself waits, so a send is refused no sooner than
    before) and the pool's own statement limit (no `set` on its connections). Not configurable, as issues' is not: a
    constant each, in the module's own `budget.ts`, changed by a decision.
+   **Five of ten since #2763.** The deliveries of chat's frames left its share for their own (D-266 §3), two of ten at most.
+   Beside a chat of seven they held the connection that was left for the others: with chat's table locked in turns, projects'
+   short reads waited up to 778 ms, and never where chat and its deliveries were held to seven together, as they are again.
 3. **A freed slot goes to the oldest request waiting**, not the longest wait (`slots`, ranked by when the request began). A
    send needs a connection several times, once per statement, and first in, first out queued it again behind newer
    requests at each: measured, that cost chat's own sends under its own saturation about five seconds (below).

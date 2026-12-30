@@ -4,7 +4,7 @@
  * session is read and decided as for every other frame of the workspace (`readWorkspaceContentPermits`); where it asks nothing,
  * a company sign-in still has to stand.
  */
-import { sql, type Executor } from '@purlay/db';
+import { anyOf, sql, type Executor } from '@purlay/db';
 import type { Clock } from './clock';
 import { liveCompanySessionProof } from './company-session';
 import { membershipReachesModule } from './membership-access';
@@ -51,7 +51,9 @@ export const readAdmittedSessions = async (
         join
           .onRef('workspace_members.workspace_id', '=', 'workspaces.id')
           .on(
-            sql<boolean>`workspace_members.user_id = any(${[...new Set(sessions.map((one) => one.userId))]}::uuid[])`,
+            'workspace_members.user_id',
+            '=',
+            anyOf([...new Set(sessions.map((one) => one.userId))]),
           )
           .on(membershipReachesModule(input.module)),
       )
@@ -86,7 +88,7 @@ export const readAdmittedSessions = async (
         : await snapshot
             .selectFrom('sessions')
             .select(['sessions.id', 'sessions.user_id'])
-            .where(sql<boolean>`sessions.id = any(${company.map((one) => one.sessionId)}::uuid[])`)
+            .where('sessions.id', '=', anyOf(company.map((one) => one.sessionId)))
             .where('sessions.company_workspace_id', '=', workspaceId)
             .where(sql<boolean>`sessions.expires_at > statement_timestamp()`)
             .where(

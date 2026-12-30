@@ -2,7 +2,7 @@
  * Who may have a live frame that is of no channel: a workspace's, or one that says who is online. Asked for everyone waiting at
  * once; whether a session is admitted is judged by the rule of a single one (`readAdmittedSessions`, D-514).
  */
-import { sql } from '@purlay/db';
+import { anyOf } from '@purlay/db';
 import type { Clock } from '../../../platform/clock';
 import {
   readAdmittedSessions,
@@ -45,7 +45,7 @@ export const readPeers = async (
   const rows = await database
     .selectFrom('workspace_members')
     .select(['workspace_id', 'user_id'])
-    .where(sql<boolean>`user_id = any(${people}::uuid[])`)
+    .where('user_id', '=', anyOf(people))
     .execute();
   const here = new Map<string, Set<string>>();
   const workspacesOf = new Map<string, string[]>();

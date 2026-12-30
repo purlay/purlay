@@ -6083,6 +6083,8 @@ export const en = {
   'admin.grant.blocked.unverified': 'The account’s email address is not verified yet.',
   'admin.grant.blocked.unapproved': 'The account has not been approved yet.',
   'admin.revoke': 'Remove administrator access',
+  'admin.revoke.last':
+    'This is the server’s last active administrator. Make somebody else an administrator first.',
   'admin.endSessions': 'Sign out everywhere',
   'admin.twoFactorOff': 'Turn off two-step verification',
   'admin.confirmGrant':

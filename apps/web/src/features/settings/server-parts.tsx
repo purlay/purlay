@@ -83,6 +83,9 @@ export const ChangeFailure = ({
   if (isSetupFailure(failure) && failure.reason === 'passwords-off') {
     return <Note tone="warn">{t('settings.server.passwordsOffLast')}</Note>;
   }
+  if (isSetupFailure(failure) && failure.reason === 'last-administrator') {
+    return <Note tone="warn">{t('admin.revoke.last')}</Note>;
+  }
   return <FailureNote failure={failure} />;
 };
 

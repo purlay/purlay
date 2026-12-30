@@ -491,6 +491,34 @@ describe('server account operations', () => {
     ]);
     view.unmount();
   });
+  test('the last administrator’s role is not taken, and the dialog says why', async () => {
+    const view = await renderAdministration('users', (call) => {
+      if (call.method === 'GET' && call.path.startsWith('/api/server/users?'))
+        return adminJson({ data: [{ ...account, isServerAdmin: true }], nextCursor: null });
+      if (call.path.endsWith('/admin'))
+        return Response.json(
+          {
+            error: {
+              code: 'FORBIDDEN',
+              message: 'The server must keep at least one active administrator.',
+              details: { reason: 'last-administrator' },
+            },
+          },
+          { status: 403 },
+        );
+      return undefined;
+    });
+    await person().click(await view.findByRole('button', { name: 'Remove administrator access' }));
+    const dialog = within(view.getByRole('dialog'));
+    await person().click(dialog.getByRole('button', { name: 'Remove administrator access' }));
+    expect(
+      await dialog.findByText(
+        'This is the server’s last active administrator. Make somebody else an administrator first.',
+      ),
+    ).toBeDefined();
+    view.unmount();
+  });
+
   test('restoring is immediate; a refused suspension stays open for retry, and cancel takes nothing', async () => {
     let suspended = true;
     let fail = true;

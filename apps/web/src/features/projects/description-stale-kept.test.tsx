@@ -12,7 +12,7 @@ import { keys } from '../../data/keys';
 import { installDom } from '../../testing/dom';
 import { expectFocusOn } from '../../testing/focus';
 import { aSession, aSignedInApi } from '../../testing/fixtures';
-import { PlainRichSurface } from '../../testing/plain-rich-surface';
+import { PlainRichSurface, reachDescription } from '../../testing/plain-rich-surface';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { Toaster } from '../../ui/toast';
@@ -240,11 +240,9 @@ const opened = async (view: Opened['view'], locale: Language = 'en'): Promise<Op
   const panel = await waitFor(() =>
     must(view.container.querySelector<HTMLElement>('[data-item-panel]')),
   );
-  const standIn = panel.querySelector<HTMLElement>('[data-description-stand-in]');
-  if (standIn !== null) fireEvent.focus(standIn);
   const field = (): HTMLTextAreaElement =>
     must(panel.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${names.description}"]`));
-  await waitFor(field);
+  await reachDescription(panel, names.description);
   return {
     view,
     panel,

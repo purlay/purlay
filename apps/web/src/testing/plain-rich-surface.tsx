@@ -4,7 +4,8 @@
  * It answers as the editor does: its handle in `input`, `onReady` once it is there, and every typed text through `onChange`.
  */
 import { itemReferenceMarkdown } from '@purlay/markdown';
-import { useEffect, useRef } from 'react';
+import { fireEvent, waitFor } from '@testing-library/react';
+import { useLayoutEffect, useRef } from 'react';
 import type { RichEditor, RichInput } from '../features/content/editing/rich-editor';
 
 type Props = React.ComponentProps<typeof RichEditor>;
@@ -41,7 +42,13 @@ const handleOver = (
     field.setSelectionRange(start, end);
   },
   format: () => false,
-  insertText: () => undefined,
+  insertText: (words): void => {
+    const start = field.selectionStart;
+    change(
+      field.value.slice(0, start) + words + field.value.slice(field.selectionEnd),
+      start + words.length,
+    );
+  },
   insertLink: () => undefined,
   forSend: () => field.value,
   finishFace: () => undefined,
@@ -73,7 +80,7 @@ export const PlainRichSurface = (props: Props): React.JSX.Element => {
   // Made once, as the real editor's view is, with the props of the draw that made it.
   const made = useRef(props);
   made.current = props;
-  useEffect(() => {
+  useLayoutEffect(() => {
     const { input, onReady } = made.current;
     if (field.current === null) return;
     input.current = handleOver(field.current, (text, caret) => {
@@ -87,6 +94,8 @@ export const PlainRichSurface = (props: Props): React.JSX.Element => {
   return (
     <textarea
       ref={field}
+      // The real editor's mark, which the field for the text itself does not have.
+      data-composer=""
       aria-label={props.label}
       value={props.value}
       onChange={(event) => {
@@ -97,4 +106,20 @@ export const PlainRichSurface = (props: Props): React.JSX.Element => {
       }}
     />
   );
+};
+
+/** Reaches the description in `holder` and gives its editor (this surface), not a field that is there until its code comes. */
+export const reachDescription = async (
+  holder: HTMLElement,
+  label = 'Description',
+): Promise<HTMLTextAreaElement> => {
+  const words = holder.querySelector<HTMLElement>('[data-description-stand-in]');
+  if (words !== null) fireEvent.focus(words);
+  return await waitFor(() => {
+    const editor = holder.querySelector<HTMLTextAreaElement>(
+      `textarea[data-composer][aria-label="${label}"]`,
+    );
+    if (editor === null) throw new Error('the description’s editor has not come');
+    return editor;
+  });
 };

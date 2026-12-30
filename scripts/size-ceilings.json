@@ -1137,8 +1137,8 @@
       "waits": [3]
     },
     "apps/web/src/features/projects/description-editor.tsx": {
-      "functions": [340],
-      "complexity": [43]
+      "functions": [220],
+      "complexity": [26]
     },
     "apps/web/src/features/projects/edit-project-dialog.tsx": {
       "functions": [170]

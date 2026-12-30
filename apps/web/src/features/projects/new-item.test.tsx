@@ -5,11 +5,11 @@
  */
 import { groupNameOf } from '../../testing/group-name';
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
-import { fireEvent, waitFor, within } from '@testing-library/react';
+import { fireEvent, within } from '@testing-library/react';
 import type { OverviewRow } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
-import { PlainRichSurface } from '../../testing/plain-rich-surface';
+import { PlainRichSurface, reachDescription } from '../../testing/plain-rich-surface';
 import { IDS } from '../../testing/fixtures';
 import { person } from '../../testing/user';
 import { expectFocusOn } from '../../testing/focus';
@@ -34,18 +34,6 @@ import { settleHold } from './testing/settle-hold';
 
 installDom();
 tallViewports();
-
-/** The dialog's description once its editor has come (here the plain stand-in the editor's module is replaced with). */
-const descriptionIn = async (dialog: HTMLElement): Promise<HTMLTextAreaElement> => {
-  // Reached, the field makes its editor there.
-  const standIn = dialog.querySelector<HTMLElement>('[data-description-stand-in]');
-  if (standIn !== null) fireEvent.focus(standIn);
-  return await waitFor(() => {
-    const found = dialog.querySelector<HTMLTextAreaElement>('textarea[aria-label="Description"]');
-    if (found === null) throw new Error('the description’s editor has not come');
-    return found;
-  });
-};
 
 /*
  * The description's formatted surface needs a browser's contenteditable input to be typed into: here its text is typed into a
@@ -150,7 +138,7 @@ describe('New item', () => {
     await person().click(await world.view.findByRole('menuitemradio', { name: 'High' }));
     await person().click(await within(dialog).findByRole('button', { name: 'Under: Hazırlık' }));
     await person().click(await world.view.findByRole('option', { name: /Plan/ }));
-    await person().type(await descriptionIn(dialog), 'Üç **teklif**');
+    await person().type(await reachDescription(dialog), 'Üç **teklif**');
     await person().type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Kapı ölçüsü');
     await person().click(within(dialog).getByRole('button', { name: 'Create' }));
     await settle();
@@ -192,7 +180,7 @@ describe('New item', () => {
     await person().click(within(dialog).getByRole('button', { name: 'Project: No project' }));
     await person().click(await world.view.findByRole('menuitemradio', { name: PROJECT.name }));
     await within(dialog).findByRole('button', { name: 'Type: Task' });
-    await person().type(await descriptionIn(dialog), 'Not');
+    await person().type(await reachDescription(dialog), 'Not');
     await person().type(within(dialog).getByRole('textbox', { name: 'Title' }), 'Birinci');
     await person().click(within(dialog).getByRole('button', { name: /^Create and add another/ }));
     await settle();
@@ -207,7 +195,7 @@ describe('New item', () => {
     const title = within(dialog).getByRole<HTMLInputElement>('textbox', { name: 'Title' });
     expect(title.value).toBe('');
     expectFocusOn(title);
-    expect((await descriptionIn(dialog)).value).toBe('');
+    expect((await reachDescription(dialog)).value).toBe('');
     expect(within(dialog).getByRole('button', { name: `Project: ${PROJECT.name}` })).toBeDefined();
     await person().keyboard('{Escape}');
     await settle();

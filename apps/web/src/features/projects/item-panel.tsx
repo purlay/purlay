@@ -123,7 +123,7 @@ const ItemPanel = ({
   const refusal = usePanelRefusal();
   const row = useRowOrMoving(work.project.id, work.items, itemId);
   const full = useQuery({
-    queryKey: [...keys.workItems(workspace.id), 'one', itemId],
+    queryKey: keys.workItem(workspace.id, itemId),
     queryFn: ({ signal }) => api.workItem(workspace.id, itemId, signal),
   });
   const overview = useProjectOverview();

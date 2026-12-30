@@ -62,8 +62,7 @@ export const useDescriptionDraft = ({
     write: ({ text, format }, against, sending) =>
       changes.write(item.id, against, { body: text, bodyFormat: format }, sending),
     read: () => api.workItem(workspace.id, item.id).catch(() => null),
-    reread: () =>
-      client.invalidateQueries({ queryKey: [...keys.workItems(workspace.id), 'one', item.id] }),
+    reread: () => client.invalidateQueries({ queryKey: keys.workItem(workspace.id, item.id) }),
     say,
   };
   const latest = useRef({ tools, readOnly });

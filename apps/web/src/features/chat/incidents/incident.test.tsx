@@ -1014,6 +1014,30 @@ describe('a channel’s incident', () => {
       view.unmountAll();
     });
 
+    test('a runbook’s link with a password in it is not kept, and is asked for again', async () => {
+      const current = fresh();
+      const api: Partial<Api> = { incident: () => Promise.resolve({ incident: current }) };
+      const first = await mount(api);
+      let panel = await openPanel(first);
+      await person().click(within(panel).getByRole('button', { name: 'Link the runbook' }));
+      await person().clear(within(panel).getByRole('textbox', { name: 'Runbook link' }));
+      await person().type(
+        within(panel).getByRole('textbox', { name: 'Runbook link' }),
+        'https://ayse:s3cret@runbooks.example.test',
+      );
+      first.unmountAll();
+      const next = await mount(api);
+      panel = await openPanel(next);
+      await person().click(within(panel).getByRole('button', { name: 'Link the runbook' }));
+      expect(
+        within(panel).getByRole<HTMLInputElement>('textbox', { name: 'Runbook link' }).value,
+      ).toBe('https://');
+      expect(
+        within(panel).getByText(/Enter again, as secrets are not kept: Runbook link$/),
+      ).toBeDefined();
+      next.unmountAll();
+    });
+
     test('a draft is its writer’s alone: another account on the same page finds what is saved (#694, #2668)', async () => {
       const current = fresh({ postmortem: 'kept' });
       const incident: Api['incident'] = () => Promise.resolve({ incident: current });

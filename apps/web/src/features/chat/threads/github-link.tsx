@@ -9,11 +9,12 @@ import { GitHubLink } from '@purlay/types';
 import { useQuery } from '@tanstack/react-query';
 import { Value } from '@sinclair/typebox/value';
 import { useRef, useState } from 'react';
+import { withoutPassword } from '../../../data/address-with-password';
 import { useApi } from '../../../data/api-provider';
 import { codeOf, useDescribeFailure } from '../../../data/failure';
 import { isApiError } from '../../../data/errors';
 import { keys } from '../../../data/keys';
-import { begunDraft, useBegunDraft } from '../../../data/use-begun-draft';
+import { begunDraft, useBegunDraft, type BegunDraft } from '../../../data/use-begun-draft';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { threadHref } from '../../../router/routes';
 import { BegunNotice } from '../../../ui/begun-notice';
@@ -34,9 +35,14 @@ const wordsOfRefusal = (failure: unknown, t: ReturnType<typeof useI18n>['t']): s
     : t('githubIssue.link.unreachable');
 };
 
-/** An address begun and not linked, by the thread's first message. */
-const NEW_LINK = begunDraft<{ readonly url: string }>({ keeps: ['url'] });
-const EMPTY = { url: '' };
+/** An address begun and not linked, by the thread's first message; one with a password in it is asked for again. */
+const NEW_LINK = begunDraft<{ readonly url: string }>({ keeps: ['url'], mayKeep: withoutPassword });
+const useNewLink = (rootId: string): BegunDraft<{ readonly url: string }> =>
+  useBegunDraft(NEW_LINK, {
+    userId: useSession().user.id,
+    about: rootId,
+    empty: { url: '' },
+  });
 
 export const GitHubLinkDialog = ({
   rootId,
@@ -51,11 +57,7 @@ export const GitHubLinkDialog = ({
   const api = useApi();
   const describe = useDescribeFailure();
   const { workspace } = useWorkspace();
-  const begun = useBegunDraft(NEW_LINK, {
-    userId: useSession().user.id,
-    about: rootId,
-    empty: EMPTY,
-  });
+  const begun = useNewLink(rootId);
   const { url } = begun.draft;
   const field = useRef<HTMLInputElement>(null);
   const stillHere = useStillHere();
@@ -177,6 +179,7 @@ export const GitHubLinkDialog = ({
           />
           <BegunNotice
             back={begun.back}
+            notKept={begun.notKept.map(() => t('githubIssue.link.label'))}
             onClear={() => {
               begun.clear();
               setWords('');

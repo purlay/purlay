@@ -68,6 +68,8 @@ a storage key of its own, and three of them lost words in rare cases.
     again** by name, never a part of it: a password, a key, a mail server's user name (some providers put a token there, and no answer
     shows it), an address pasted whole. An address that is not read whole leaves nothing in the fields, or the start of a password with
     a `/` in it would stand as the port. The leave a directory has to create accounts is a right (10).
+    **A form that asks for a link** (a bookmark, a GitHub issue, a runbook, a decision's reference) keeps an ordinary address, and none
+    with a user in it, whichever field it was pasted in (`data/address-with-password.ts`).
 13. **A server's connection is saved whole**, so its words are held with the state they were begun over, as the settings' answer shows
     it: where that is another by then, nothing is tried until Save is pressed again, whichever field it was, also when the form was
     left between. The mail server's own address is named so, though no field shows it. What the person's own save made of it is no news
@@ -88,7 +90,7 @@ and a link to one, a saved search's name, an incident's runbook link, a reposito
 which often carries a token. The last three connect to another service, so each of their fields is declared (12). Where a forward goes is chosen anew, and so is the tick that lets a private
 channel's words out to GitHub (10); a request GitHub has not answered comes back as that request. A form in a dialog that stays on
 the page is a new one at each opening (`ui/per-opening.tsx`), so the answer to an earlier press never closes the one being written
-in. New item comes next.
+in. New item's window comes in a change of its own.
 
 **Rejected.** Asking before a form closes: a question at every Escape, and Back cannot be held. Browser storage for every form: words
 about other people's work would lie on a shared machine with nobody having chosen it. Keeping whole forms: a field the person never

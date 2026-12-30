@@ -3,6 +3,7 @@
  *
  *   bun run modules:suites            every cell
  *   bun run modules:suites -- none    only the cells whose `MODULES` is given (`none`, `chat`, `chat,projects`), to work on one
+ *   bun run modules:suites -- chat 1/2    the first of two parts of a cell, as CI runs it (`legsOf`)
  *
  * For each cell (`moduleCells`: the core alone, each module with what it requires, everything but the last), a database of
  * its own is migrated with only the sets that cell's `MODULES` names and every integration suite that does not need a module the
@@ -121,6 +122,50 @@ export const cellsToRun = (
   cells: readonly ModuleCell[],
 ): readonly ModuleCell[] => cells.filter((cell) => cell.ids.length < carried.length);
 
+/** One of the parts a cell's suites are divided into: the first of two is `{ number: 1, of: 2 }`. */
+export interface Part {
+  readonly number: number;
+  readonly of: number;
+}
+
+/** Whole, a cell with a module took up to 17 minutes of a job's 20, and once all of them (#2851); the core alone takes nine. */
+const PARTS_WITH_A_MODULE = 2;
+
+/** The jobs CI runs of the cells, each as this command is asked for it: `none`, `chat 1/2`, `chat 2/2`. */
+export const legsOf = (cells: readonly Pick<ModuleCell, 'ids' | 'setting'>[]): readonly string[] =>
+  cells.flatMap(({ ids, setting }) => {
+    if (setting === undefined) return [];
+    if (ids.length === 0) return [setting];
+    return Array.from(
+      { length: PARTS_WITH_A_MODULE },
+      (_, index) => `${setting} ${String(index + 1)}/${String(PARTS_WITH_A_MODULE)}`,
+    );
+  });
+
+/**
+ * The suites of one part: every second one of the sorted list for two parts, and so on. A folder's suites are spread over the
+ * parts, and a new suite has its part by where it sorts, so no list is kept and none can be left out.
+ */
+export const suitesOfPart = (suites: readonly string[], part: Part): readonly string[] =>
+  suites.filter((_, index) => index % part.of === part.number - 1);
+
+const PART = /^(\d+)\/(\d+)$/;
+
+/** What the command is asked for: the settings of cells, and the part of each to run where one is named. */
+export const askedFor = (
+  words: readonly string[],
+): { readonly only: readonly string[]; readonly part: Part | undefined } => {
+  const parts = words.filter((word) => word.includes('/'));
+  const only = words.filter((word) => !word.includes('/'));
+  const [word] = parts;
+  if (word === undefined) return { only, part: undefined };
+  const [, number, of] = PART.exec(word) ?? [];
+  const part = { number: Number(number), of: Number(of) };
+  if (parts.length > 1 || !(part.number >= 1 && part.number <= part.of))
+    throw new Error(`modules:suites — not a part of a cell: ${parts.join(' ')}`);
+  return { only, part };
+};
+
 /** What was left out, grouped by what it needs: "27 suites need chat", the way a reader checks it is a rule and not a list. */
 export const leftOutLines = (left: readonly Left[]): readonly string[] => {
   const counts = new Map<string, number>();
@@ -210,9 +255,10 @@ export const main = async (
   environment: Readonly<Record<string, string | undefined>>,
   say: Say = stdio,
   run: typeof runCell = runCell,
-  only: readonly string[] = [],
+  words: readonly string[] = [],
 ): Promise<number> => {
   cohortMode(environment);
+  const { only, part } = askedFor(words);
   const base = environment['DATABASE_URL'] ?? '';
   if (base === '') {
     say.err('modules:suites — DATABASE_URL is not set, so no cell was run.');
@@ -238,9 +284,14 @@ export const main = async (
     return 1;
   }
   for (const cell of chosen) {
-    const { runs, left } = partition(suites, needsOf, cell.ids);
+    const { runs: whole, left } = partition(suites, needsOf, cell.ids);
+    const runs = part === undefined ? whole : suitesOfPart(whole, part);
+    const share =
+      part === undefined
+        ? ''
+        : `, part ${String(part.number)}/${String(part.of)} of ${String(whole.length)}`;
     say.out(
-      `\nmodules:suites — ${cell.label} (MODULES=${cell.setting ?? '(unset)'}): ${String(runs.length)} suites`,
+      `\nmodules:suites — ${cell.label} (MODULES=${cell.setting ?? '(unset)'}): ${String(runs.length)} suites${share}`,
     );
     for (const line of leftOutLines(left)) say.out(`  left out: ${line}`);
     verdicts.push({

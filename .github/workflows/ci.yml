@@ -332,8 +332,8 @@ jobs:
 
   # The integration suites that belong to no module, once per cell of the matrix but the one with every module (which
   # is `schema`'s own run): for each, a database of the cell's own sets with `MODULES` set — the harness reads it — and
-  # the suites that need a module the cell lacks left out (`MODULES.md` §8). One job per cell, so the run takes as long as
-  # the longest cell (chat's, about the length of `schema`) and not the sum; the legs are
+  # the suites that need a module the cell lacks left out (`MODULES.md` §8). One job per cell, and two for a cell with a module,
+  # each with every second suite (`chat 1/2`): whole, chat's took up to 17 minutes of the 20 and once all of them. The legs are
   # `bun run modules:cells`, made from the modules the build carries, and `module-suites.test.ts` holds the workflow to that.
   module-suites:
     needs: [changes, scope]

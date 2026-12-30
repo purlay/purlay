@@ -1701,13 +1701,19 @@ const ALWAYS_RUN = /^(actions\/checkout|oven-sh\/setup-bun)@/;
 describe('the module-suites matrix', () => {
   // The fingerprint leaves `docs/decisions/**` out of this family because no cell runs chat and projects together
   // (`module-new.integration.test.ts` needs both). A cell that did would read the decision record unseen.
-  test('is exactly none, chat and projects: a new cell must be weighed against the fingerprint’s exclusions', () => {
+  test('is exactly none, and chat and projects in two parts each: a new cell must be weighed against the fingerprint’s exclusions', () => {
     const cells = Bun.spawnSync(
       ['bun', '--no-env-file', 'run', 'apps/api/src/testing/module-cells-matrix.ts'],
       { stdout: 'pipe', stderr: 'pipe' },
     );
     expect(cells.exitCode, cells.stderr.toString()).toBe(0);
-    expect(JSON.parse(cells.stdout.toString()) as unknown).toEqual(['none', 'chat', 'projects']);
+    expect(JSON.parse(cells.stdout.toString()) as unknown).toEqual([
+      'none',
+      'chat 1/2',
+      'chat 2/2',
+      'projects 1/2',
+      'projects 2/2',
+    ]);
   });
 });
 

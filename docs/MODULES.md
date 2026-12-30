@@ -742,7 +742,7 @@ API, a package, the dependencies or the workflow changed: for each cell, `db:mig
 value and no migration of its own, and the paths of the manifests asked for. It is the set of cells run, and the only combinations
 promised (D-250 rule 6).
 
-**The suites per cell.** The same matrix runs the product's tests: `bun run modules:suites` (CI's `module-suites` job, one leg per cell, a required part of `verify`) takes every cell but the one with every module — that cell is `bun run test:all`, the whole suite on the whole schema, and the
+**The suites per cell.** The same matrix runs the product's tests: `bun run modules:suites` (CI's `module-suites` job, one leg for the core alone and two for each cell with a module, a required part of `verify`) takes every cell but the one with every module — that cell is `bun run test:all`, the whole suite on the whole schema, and the
 harness unset is what it always was — and for each makes a database, migrates only the sets that cell's `MODULES` names, and runs on it,
 with `MODULES` set, the integration suites (`apps/api` and `packages/db`; unit tests read no `MODULES`, so a second run would repeat the
 first) that need no module the cell lacks. The harness reads the setting twice, as a process does: the migrations (`setsNamedBy`) and the
@@ -757,7 +757,7 @@ without it under a name that says why (`… (needs chat)`). A cell leaves out th
 suite that reaches a module by its routes or tables, and says nothing, fails in the cells without the module, in CI. Not covered: the
 cell with every module is not run twice; a suite that needs *both* modules (the endpoint table, the export and purge catalogues, the
 cross-tenant matrix, the permission table, which each walk every module's rows) runs only in the cell with everything, so what those say
-about one module with the other off is not proven; the Redis suites run in each cell as the others do. The cost is the sum of the cells' runner time (measured at about ten minutes for three cells when it was built, a laptop and a CI leg alike); in CI each cell is a leg of its own job beside `schema`, so a pull request waits for the longest (chat's, about as long as `schema`). `module-suites.test.ts` holds the workflow's legs to the cells the build has.
+about one module with the other off is not proven; the Redis suites run in each cell as the others do. The cost is the sum of the cells' runner time (measured at about ten minutes for three cells when it was built, a laptop and a CI leg alike); in CI each cell is a job of its own beside `schema`, and a cell with a module is two, `chat 1/2` and `chat 2/2`: each has every second suite of the sorted list (`suitesOfPart`), so a new suite has its part by its name. Whole, chat's took up to 17 minutes of the 20 a job has, and once all of them. `module-suites.test.ts` holds the workflow's legs to the cells the build has, and their parts to every suite once.
 
 Scratch databases, their templates and nested fixtures use `packages/db/src/scratch-databases.ts` for their final
 identifier and connection URL. Short names stay unchanged; long names keep a UTF-8-safe prefix and a digest of the
@@ -991,7 +991,7 @@ the removal threshold, the behaviour, the hot path of `HOT_PATHS`, and the web f
 - **Two real processes** for what a cluster does (D-288, D-292): `outbox-two-processes.redis.integration.test.ts` and `entitlement-two-processes.redis.integration.test.ts` start the API's own entry point twice on one database and one Redis, with a preload for what a test changes about a node (`testing/cluster-node.ts`). A module's fact consumer or a grants rule is proved in-process (`outbox-two-nodes.integration.test.ts`); these hold the signals and the boot.
 - **Its suites declare what they need** (§8, *The suites per cell*): a suite under `features/<id>/` needs the module by where it is, a suite or helper that imports its files by the import, and one that reaches the module by its routes or its tables says `// @needs-modules <id>` in its header (or `testNeeding('<id>')(…)` for one test) — or it fails in `modules:suites` in every cell without the module. A suite about the core that uses a module's fixture (`aRoom` makes a channel) needs the module; to keep a core suite in every cell, build its world from the core's tables.
 - **CI's `module-suites` leg**: nothing to edit. The matrix is `bun run modules:cells` (every subset of the modules but the one with
-  all of them), which the `changes` job runs and the matrix reads with `fromJSON`; `module-suites.test.ts` holds the workflow to that.
+  all of them, each with a module in two parts), which the `changes` job runs and the matrix reads with `fromJSON`; `module-suites.test.ts` holds the workflow to that.
 - **The lifecycle seed**: `module-lifecycle.integration.test.ts` seeds a row for each module's data so that erasure, purge
   and export are proven on something; a module with a `features/<id>/testing.ts` exporting `seedLifecycle` is seeded by it, found by the folder
   (`module:new` writes it; `testing/module-seeders.ts`, which the cross-tenant crossing uses for its list check too); chat's and projects' are written out in

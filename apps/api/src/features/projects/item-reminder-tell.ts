@@ -68,6 +68,7 @@ const held = async (
 interface Telling {
   readonly row: Held;
   readonly item: RemindedItem;
+  readonly moment: Date;
 }
 
 /** Ends what was told: deleted, or marked with the date it was told for, a statement for each date there is. */
@@ -102,12 +103,11 @@ const tellBatch = async (
   { workspaceId }: WorkspaceScope,
   batch: readonly DueReminder[],
 ): Promise<void> => {
-  // Deleted, or without projects, since it was listed: nothing is told, and nothing is lost.
+  // Without projects since it was listed: nothing is told, and nothing is lost. In one that was deleted the inbox takes no line.
   const workspace = await transaction
     .selectFrom('workspaces')
     .select('time_zone')
     .where('id', '=', workspaceId)
-    .where('deleted_at', 'is', null)
     .where(entitled.has('workspaces.id'))
     .forKeyShare()
     .executeTakeFirst();
@@ -131,16 +131,12 @@ const tellBatch = async (
     const item = items.get(row.item_id) ?? null;
     const moment = toldAt(row, item, zone);
     if (item !== null && moment !== null && moment <= now && people.has(row.user_id))
-      telling.push({ row, item });
+      telling.push({ row, item, moment });
     else if (row.remind_at !== null && row.remind_at <= now) dropped.push(row);
   }
-  // By person and item, so that two processes that raise the same two lines come to them the same way round.
+  // By their moment, for the inbox lists the last written first. The two of one moment stand in no order of their own.
   const notices = telling
-    .toSorted(
-      (one, other) =>
-        one.row.user_id.localeCompare(other.row.user_id) ||
-        one.item.id.localeCompare(other.item.id),
-    )
+    .toSorted((one, other) => one.moment.getTime() - other.moment.getTime())
     .map(({ row, item }) => reminderNotice(row.user_id, item));
   const written = await seam.notifyMany(notices);
   // A module stopped meanwhile writes nothing: what was not said is not ended either.

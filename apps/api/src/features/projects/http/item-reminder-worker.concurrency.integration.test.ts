@@ -51,6 +51,9 @@ import type { ProjectsTx } from '../schema';
 setDefaultTimeout(60_000);
 
 const DUE = inHours(1);
+/** What the statement that lists those at a moment begins with. */
+const LISTING = 'select "user_id", "id"';
+
 /** Of each of those who write at the same time. */
 const ROUNDS = 25;
 
@@ -281,6 +284,23 @@ describe('integration: the worker of reminders beside another server', () => {
 });
 
 describe('integration: the worker of reminders beside their person', () => {
+  test('one moved to later once it was listed is not told, and is told at its new time', async () => {
+    const scene = await aScene();
+    const { world } = scene;
+    let listed = 0;
+    const db = watchStatements(cloned.db, async (text) => {
+      if (!text.includes(LISTING)) return;
+      listed += 1;
+      expect(await changes(scene)()).toBe('done');
+    });
+    const { failures, lines } = await passAt(db, DUE);
+    expect({ listed, failures, lines }).toEqual({ listed: 1, failures: [], lines: [] });
+    expect(await toldOf(world)).toEqual([]);
+    expect(await kept(cloned.db, world)).toHaveLength(1);
+    await passAt(cloned.db, inHours(48));
+    expect(await toldOf(world)).toHaveLength(1);
+  });
+
   test('a change that waited for the telling finds it told and gone, by the code of one that is not there', async () => {
     const scene = await aScene();
     expect(await workerFirst(changes(scene))).toEqual(['quiet', 'ITEM_REMINDER_NOT_FOUND']);
@@ -348,7 +368,7 @@ describe('integration: the worker of reminders beside everybody else', () => {
       const { world } = await aScene();
       let listed = 0;
       const db = watchStatements(cloned.db, async (text) => {
-        if (!text.includes('select "user_id", "id" from "work_item_reminders"')) return;
+        if (!text.includes(LISTING)) return;
         listed += 1;
         await end(world);
       });

@@ -7,8 +7,8 @@
  * - **Before a due date**: those that would be told as things stand. When is worked out from the date and never kept, so every one of the
  *   workspace is looked at, and one that sleeps costs a lookup of its item and is not listed. `momentBeforeDue` is asked once, for the
  *   last day whose hour has come; the rest is a comparison of days.
- * - **Whatever the statistics know** (D-366): an item is looked up by its key for each reminder, and a project and a person for the few
- *   that are due, never joined.
+ * - **Whatever the statistics know** (D-366): an item is looked up by its key for each reminder that follows a date, and a project and a
+ *   person only for those that are due. That is held by the statement's shape: what is due is a subquery of its own.
  */
 import { addDays, dayInZone, momentBeforeDue, zoneOfDays } from '@purlay/types';
 import { membershipReachesModule } from '../../platform/tenancy';
@@ -31,14 +31,19 @@ const lastDayTold = (zone: string, now: Date): string => {
   return momentBeforeDue(zone, today, 0).getTime() <= now.getTime() ? today : addDays(today, -1);
 };
 
+/** One of the list: when its time came, by which those of both kinds are told in one order. */
+interface Listed extends DueReminder {
+  readonly at: Date;
+}
+
 const dueAtMoment = async (
   executor: ProjectsDb,
   workspaceId: string,
   now: Date,
-): Promise<readonly DueReminder[]> =>
-  await executor
+): Promise<readonly Listed[]> => {
+  const rows = await executor
     .selectFrom('work_item_reminders')
-    .select(['user_id', 'id'])
+    .select(['user_id', 'id', 'remind_at'])
     .where('workspace_id', '=', workspaceId)
     .where('remind_at', 'is not', null)
     .where('remind_at', '<=', now)
@@ -47,38 +52,55 @@ const dueAtMoment = async (
     .orderBy('id')
     .limit(REMINDERS_PER_VISIT_MAX)
     .execute();
+  return rows.flatMap(({ remind_at: at, ...key }) => (at === null ? [] : [{ ...key, at }]));
+};
 
 const dueBeforeDate = async (
   executor: ProjectsDb,
   workspaceId: string,
-  lastDay: string,
-): Promise<readonly DueReminder[]> =>
-  await executor
-    .selectFrom('work_item_reminders as reminder')
-    .innerJoinLateral(
-      (builder) => itemLookedUp(workspaceId, builder.ref('reminder.item_id')).as('item'),
-      (join) => join.onTrue(),
+  zone: string,
+  now: Date,
+): Promise<readonly Listed[]> => {
+  const rows = await executor
+    // What is due, before anything is asked of its project or person: `offset 0` keeps the planner from asking it of every reminder.
+    .selectFrom((from) =>
+      from
+        .selectFrom('work_item_reminders as reminder')
+        .innerJoinLateral(
+          (builder) => itemLookedUp(workspaceId, builder.ref('reminder.item_id')).as('item'),
+          (join) => join.onTrue(),
+        )
+        .select(['reminder.user_id', 'reminder.id', 'item.project_id'])
+        .select((select) =>
+          select
+            .cast<string>(
+              select('item.due_on', '-', select.ref('reminder.days_before').$castTo<Date>()),
+              'text',
+            )
+            .as('day'),
+        )
+        .where('reminder.workspace_id', '=', workspaceId)
+        .where('reminder.days_before', 'is not', null)
+        .where('item.state', '=', 'open')
+        .where('reminder.told_for', 'is distinct from', (where) => where.ref('item.due_on'))
+        .where((where) =>
+          where(
+            where('item.due_on', '-', where.ref('reminder.days_before').$castTo<Date>()),
+            '<=',
+            where.cast<Date>(where.val(lastDayTold(zone, now)), 'date'),
+          ),
+        )
+        .offset(0)
+        .as('due'),
     )
-    .select(['reminder.user_id', 'reminder.id'])
-    .where('reminder.workspace_id', '=', workspaceId)
-    .where('reminder.days_before', 'is not', null)
-    .where('item.state', '=', 'open')
-    .where('reminder.told_for', 'is distinct from', (where) => where.ref('item.due_on'))
-    .where((where) =>
-      where(
-        where('item.due_on', '-', where.ref('reminder.days_before').$castTo<Date>()),
-        '<=',
-        where.cast<Date>(where.val(lastDay), 'date'),
-      ),
-    )
-    // `offset 0` keeps each a lookup by its key, for the few that are left, whatever the planner thinks of the tables.
+    .select(['due.user_id', 'due.id', 'due.day'])
     .where((where) =>
       where.not(
         where.exists(
           where
             .selectFrom('projects')
             .select('projects.id')
-            .whereRef('projects.id', '=', 'item.project_id')
+            .whereRef('projects.id', '=', 'due.project_id')
             .where('projects.archived_at', 'is not', null)
             .offset(0),
         ),
@@ -91,22 +113,22 @@ const dueBeforeDate = async (
           .innerJoin('users', 'users.id', 'workspace_members.user_id')
           .select('users.id')
           .where('workspace_members.workspace_id', '=', workspaceId)
-          .whereRef('workspace_members.user_id', '=', 'reminder.user_id')
+          .whereRef('workspace_members.user_id', '=', 'due.user_id')
           .where('users.deleted_at', 'is', null)
           .where('users.suspended_at', 'is', null)
           .where(membershipReachesModule(PROJECTS_MODULE))
           .offset(0),
       ),
     )
-    .orderBy((order) =>
-      order('item.due_on', '-', order.ref('reminder.days_before').$castTo<Date>()),
-    )
-    .orderBy('reminder.user_id')
-    .orderBy('reminder.id')
+    .orderBy('due.day')
+    .orderBy('due.user_id')
+    .orderBy('due.id')
     .limit(REMINDERS_PER_VISIT_MAX)
     .execute();
+  return rows.map(({ day, ...key }) => ({ ...key, at: momentBeforeDue(zone, day, 0) }));
+};
 
-/** The reminders of the workspace to tell now, or to drop: those at a moment and then those before a date, each the oldest first. */
+/** The reminders of the workspace to tell now, or to drop: of both kinds together, the oldest first. */
 export const dueReminders = async (
   executor: ProjectsDb,
   workspaceId: string,
@@ -142,6 +164,13 @@ export const dueReminders = async (
   const atMoment =
     workspace.at_moment === true ? await dueAtMoment(executor, workspaceId, now) : [];
   if (workspace.before_date !== true) return atMoment;
-  const lastDay = lastDayTold(zoneOfDays(workspace.time_zone), now);
-  return [...atMoment, ...(await dueBeforeDate(executor, workspaceId, lastDay))];
+  const beforeDate = await dueBeforeDate(
+    executor,
+    workspaceId,
+    zoneOfDays(workspace.time_zone),
+    now,
+  );
+  return [...atMoment, ...beforeDate].toSorted(
+    (one, other) => one.at.getTime() - other.at.getTime(),
+  );
 };

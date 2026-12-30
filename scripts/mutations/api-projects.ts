@@ -865,6 +865,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/item-reminders.integration.test.ts'],
   },
   {
+    id: 'projects-item-reminder-away-asked-for-each',
+    why: 'the database is away, and the worker asks it again for every reminder there is, each counted as a failure (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-tell.ts',
+    find: '      if (isAway(error)) throw error;\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/item-reminder-tell.integration.test.ts'],
+  },
+  {
     id: 'projects-item-reminder-both-kinds-asked-for',
     why: 'a request for a moment and for days before the due date at once is answered with one of them (D-522)',
     file: 'apps/api/src/features/projects/item-reminder-changes.ts',
@@ -902,9 +910,17 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-item-reminder-date-by-utc',
     why: 'a reminder before a due date is told on the day of UTC, hours before or after nine in the workspace (D-522, D-375)',
     file: 'apps/api/src/features/projects/item-reminder-due.ts',
-    find: 'const lastDay = lastDayTold(zoneOfDays(workspace.time_zone), now);',
-    replace: "const lastDay = lastDayTold('UTC', now);",
+    find: '    zoneOfDays(workspace.time_zone),\n    now,\n',
+    replace: "    'UTC',\n    now,\n",
     tests: ['apps/api/src/features/projects/http/item-reminder-worker.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-reminder-date-kind-listed-without-end',
+    why: 'a workspace whose every reminder is due at once is listed whole, and the others wait for it (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-due.ts',
+    find: "    .orderBy('due.id')\n    .limit(REMINDERS_PER_VISIT_MAX)\n",
+    replace: "    .orderBy('due.id')\n",
+    tests: ['apps/api/src/features/projects/item-reminder-due.integration.test.ts'],
   },
   {
     id: 'projects-item-reminder-days-already-past',
@@ -923,6 +939,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/item-reminder-worker.integration.test.ts'],
   },
   {
+    id: 'projects-item-reminder-ends-one-of-another-person',
+    why: 'telling a person deletes, or marks as told, the reminder of somebody else that has the same id (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-tell.ts',
+    find: 'where.and({ user_id, id })',
+    replace: "where.and({ id, ...(user_id === '' ? { user_id } : {}) })",
+    tests: ['apps/api/src/features/projects/http/item-reminder-worker.integration.test.ts'],
+  },
+  {
     id: 'projects-item-reminder-erasure-keeps-them',
     why: 'an erased account leaves behind when the person wished to be told of what (D-522)',
     file: 'apps/api/src/features/projects/module.ts',
@@ -937,6 +961,22 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: "    work_item_reminders:\n      'each person’s own reminders on items: in their own export, never the workspace’s (D-522)',\n",
     replace: '',
     tests: ['apps/api/src/modules/export/export.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-reminder-goes-on-past-the-deadline',
+    why: 'a pass cut off at its deadline goes on one reminder at a time, each counted as a failure (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-tell.ts',
+    find: '      signal?.throwIfAborted();\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/item-reminder-tell.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-reminder-goes-on-past-the-end',
+    why: 'the server is stopping, or most of the worker’s time has gone, and the worker begins every batch that is left (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-tell.ts',
+    find: 'from < due.length && !stopping()',
+    replace: 'from < due.length',
+    tests: ['apps/api/src/features/projects/item-reminder-tell.integration.test.ts'],
   },
   {
     id: 'projects-item-reminder-in-the-trash-for-ever',
@@ -971,6 +1011,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/item-reminders.integration.test.ts'],
   },
   {
+    id: 'projects-item-reminder-late-in-any-order',
+    why: 'after a stop a person finds their reminders in the inbox in no order (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-tell.ts',
+    find: 'one.moment.getTime() - other.moment.getTime()',
+    replace: '0 * (one.moment.getTime() - other.moment.getTime())',
+    tests: ['apps/api/src/features/projects/http/item-reminder-worker.integration.test.ts'],
+  },
+  {
     id: 'projects-item-reminder-leaks-on-the-item',
     why: 'the reminders others have on an item, or on the workspace’s, are shown to whoever asks (D-522)',
     file: 'apps/api/src/features/projects/item-reminders.ts',
@@ -987,6 +1035,22 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/item-reminders.integration.test.ts'],
   },
   {
+    id: 'projects-item-reminder-listed-before-nine',
+    why: 'one before a due date is listed and locked every minute from midnight to nine, for nothing (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-due.ts',
+    find: '? today : addDays(today, -1)',
+    replace: '? today : today',
+    tests: ['apps/api/src/features/projects/item-reminder-due.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-reminder-listed-though-nobody-gets-in',
+    why: 'the reminders of somebody suspended are listed and locked every minute, and take the place of others’ (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-due.ts',
+    find: "          .where('users.suspended_at', 'is', null)\n",
+    replace: '',
+    tests: ['apps/api/src/features/projects/item-reminder-due.integration.test.ts'],
+  },
+  {
     id: 'projects-item-reminder-log-names-who-asked',
     why: 'the server’s log says whose reminder could not be told (D-522)',
     file: 'apps/api/src/features/projects/item-reminder-tell.ts',
@@ -994,6 +1058,16 @@ export const API_PROJECTS: readonly Mutation[] = [
     replace:
       '      reminders: failed.length,\n      whose: due.map((reminder) => reminder.user_id),\n',
     tests: ['apps/api/src/features/projects/http/item-reminder-worker.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-reminder-moved-later-told-at-once',
+    why: 'a reminder its person moved to later as it was being listed is told at once, and lost (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-tell.ts',
+    find: 'moment !== null && moment <= now &&',
+    replace: 'moment !== null &&',
+    tests: [
+      'apps/api/src/features/projects/http/item-reminder-worker.concurrency.integration.test.ts',
+    ],
   },
   {
     id: 'projects-item-reminder-of-another-date-not-told',
@@ -1037,9 +1111,9 @@ export const API_PROJECTS: readonly Mutation[] = [
   },
   {
     id: 'projects-item-reminder-over-the-workspaces-end',
-    why: 'a workspace that was deleted, or lost projects, as its reminders were listed is told them (D-522)',
+    why: 'a workspace that lost projects as its reminders were listed is told them all the same (D-522)',
     file: 'apps/api/src/features/projects/item-reminder-tell.ts',
-    find: "    .where('deleted_at', 'is', null)\n    .where(entitled.has('workspaces.id'))\n",
+    find: "    .where(entitled.has('workspaces.id'))\n",
     replace: '',
     tests: [
       'apps/api/src/features/projects/http/item-reminder-worker.concurrency.integration.test.ts',
@@ -1053,6 +1127,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     replace:
       '  requireToCome(when, item, zone, clock.now());\n  const there = sameId ?? onItem.find((row) => isFor(row, when));\n',
     tests: ['apps/api/src/features/projects/http/item-reminders.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-reminder-people-asked-for-each',
+    why: 'every minute the worker looks up the person of each reminder a workspace keeps, due or not (D-522, D-366)',
+    file: 'apps/api/src/features/projects/item-reminder-due.ts',
+    find: "        .offset(0)\n        .as('due'),",
+    replace: "        .as('due'),",
+    tests: ['apps/api/src/features/projects/item-reminder-due.integration.test.ts'],
   },
   {
     id: 'projects-item-reminder-personal-export-names-others',
@@ -1110,6 +1192,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: 'const there = sameId ?? onItem.find((row) => isFor(row, when));',
     replace: 'const there = sameId;',
     tests: ['apps/api/src/features/projects/http/item-reminders.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-reminder-two-kinds-one-after-the-other',
+    why: 'of what waited through a stop, those before a due date are told after every one at a moment, however old (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-due.ts',
+    find: 'one.at.getTime() - other.at.getTime()',
+    replace: '0 * (one.at.getTime() - other.at.getTime())',
+    tests: ['apps/api/src/features/projects/item-reminder-due.integration.test.ts'],
   },
   {
     id: 'projects-item-reminder-waited-for-with-one-in-hand',

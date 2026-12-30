@@ -6,7 +6,7 @@
  *
  * On a database of each test's own (`cloneIntegrationDatabase`), as the setup's other tests are.
  */
-import { afterAll, describe, expect, test } from 'bun:test';
+import { afterAll, afterEach, describe, expect, test } from 'bun:test';
 import {
   cloneIntegrationDatabase,
   closeIntegrationDatabase,
@@ -73,14 +73,15 @@ const blockedOn = async (db: Executor, statement: RegExp): Promise<void> => {
 };
 
 const clones: (() => Promise<void>)[] = [];
-// Every test's database, dropped after its connections have closed: up to 19 of them, which fitted the
-// five seconds a hook is given only on an idle machine (#797, D-228).
-afterAll(async () => {
+// Each test’s database goes with it: forty dropped by one hook at the end held each other up for ten seconds (#2328, D-228).
+afterEach(async () => {
   await Promise.all(
-    clones.map(async (drop) => {
+    clones.splice(0).map(async (drop) => {
       await drop();
     }),
   );
+}, DROP_HOOK_MS);
+afterAll(async () => {
   await closeIntegrationDatabase();
 }, DROP_HOOK_MS);
 

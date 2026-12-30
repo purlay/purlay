@@ -27,7 +27,7 @@ import { NOW } from '../../testing/doubles';
 import { anId } from '../../testing/make-world';
 import { mostRowsReadByANode } from '../../testing/plan';
 import {
-  STATISTICS_STATES,
+  STATES_IN_ONE_TRANSACTION,
   analyzed,
   statisticsSay,
   vacuumed,
@@ -112,16 +112,6 @@ const aCrowd = async (
   return { context: await requireWorkspaceMembership(db, ownerId, workspaceId), itemId, items };
 };
 
-/**
- * The states, those an analysis from outside makes first, and of those the one that touches nothing in the transaction first: once it
- * has written a table's statistics itself, another connection's analysis of that table waits for it to end.
- */
-const OUTSIDE = ['no row counted, the columns known', 'no row counted'] as const;
-const STATES = [
-  ...OUTSIDE,
-  ...STATISTICS_STATES.filter((state) => !OUTSIDE.some((outside) => outside === state)),
-];
-
 describe('integration: what a person’s reminders cost to read (D-522)', () => {
   test('never the workspace’s reminders, nor the items once for each, whatever the statistics say', async () => {
     await withRollback(async (db: Transaction) => {
@@ -130,7 +120,7 @@ describe('integration: what a person’s reminders cost to read (D-522)', () => 
       // One pass over the items at the most, which a planner that has counted them may prefer to a thousand looked up: so no
       // read of them for every reminder. The workspace's reminders are three times as many, so none of those either.
       expect(items).toBeLessThan((PEOPLE * ITEM_REMINDERS_KEPT_MAX) / 3);
-      for (const state of STATES) {
+      for (const state of STATES_IN_ONE_TRANSACTION) {
         for (const table of TABLES) await statisticsSay(db, cloned.db, table, state);
         const overAll = await mostRowsReadByANode(
           db,

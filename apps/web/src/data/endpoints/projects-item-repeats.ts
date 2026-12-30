@@ -1,7 +1,9 @@
-// A project's items that repeat (D-521): one whole, what sets, changes and deletes it, and the repeat an item says it belongs to.
+// A project's items that repeat (D-521): their list, one whole, what sets, changes and deletes it, and the repeat an item says it belongs to.
 import {
   ItemRepeat,
   ItemRepeatRule,
+  ItemRepeatSummary,
+  ItemRepeats,
   RepeatOfItem,
   WorkItem,
   type CreateItemRepeatRequest,
@@ -26,11 +28,30 @@ export const ItemRead = /* @__PURE__ */ Type.Object({
 });
 export type ItemRead = Static<typeof ItemRead>;
 
+/** A repeat as the list says it, whatever its rule: one of a later release never keeps the others from being read. */
+const ListedRepeat = /* @__PURE__ */ Type.Object({
+  ...ItemRepeatSummary.properties,
+  rule: AnyRule,
+});
+export type ListedRepeat = Static<typeof ListedRepeat>;
+
+const ListedRepeats = /* @__PURE__ */ Type.Object({
+  ...ItemRepeats.properties,
+  repeats: /* @__PURE__ */ Type.Array(ListedRepeat),
+});
+export type ListedRepeats = Static<typeof ListedRepeats>;
+
 /** The rule where this release knows it, whole; null for one of a later release. */
 export const knownRule = (rule: RepeatRead['rule']): ItemRepeatRule | null =>
   Value.Check(ItemRepeatRule, rule) ? rule : null;
 
 export interface ItemRepeatsApi {
+  /** The project's, the oldest first, the paused and the ended among them. */
+  readonly itemRepeats: (
+    workspaceId: string,
+    projectId: string,
+    signal?: AbortSignal,
+  ) => Promise<ListedRepeats>;
   /** One whole, as it would be made now. */
   readonly itemRepeat: (
     workspaceId: string,
@@ -66,6 +87,8 @@ const oneAt = (workspaceId: string, projectId: string, repeatId: string): string
   `${listAt(workspaceId, projectId)}/${at(repeatId)}`;
 
 export const createItemRepeatsApi = (http: Http): ItemRepeatsApi => ({
+  itemRepeats: (workspaceId, projectId, signal) =>
+    http.request('GET', listAt(workspaceId, projectId), ListedRepeats, options({}, signal)),
   itemRepeat: (workspaceId, projectId, repeatId, signal) =>
     http.request('GET', oneAt(workspaceId, projectId, repeatId), ItemRepeat, options({}, signal)),
   createItemRepeat: (workspaceId, projectId, input) =>

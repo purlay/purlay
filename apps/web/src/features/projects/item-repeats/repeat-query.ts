@@ -26,20 +26,37 @@ export type RepeatOfOne =
   /** Written by a later release: only that it repeats is known. */
   | { readonly kind: 'unreadable'; readonly item: ItemRead; readonly of: RepeatRead };
 
-export interface RepeatOfItemQuery {
-  readonly query: UseQueryResult<RepeatOfOne>;
-  /** Reads it again now, for a write the server refused because of what somebody did meanwhile. */
-  readonly readAgain: () => Promise<RepeatOfOne>;
+/** What a repeat's writes read again and hold, wherever it was read from: its item, or the project's list. */
+export interface RepeatReads {
+  /** Reads it again now, for a write the server refused because of what somebody did meanwhile; null where it is no more. */
+  readonly readAgain: () => Promise<ItemRepeat | null>;
   /** The repeat as a write answered it. */
   readonly hold: (repeat: ItemRepeat) => Promise<void>;
-  /** The item's page reads it again: its line, and what is said of it. */
-  readonly itemChanged: () => void;
+  /** Deleted by this person: where it was read from lets it go. */
+  readonly gone: () => Promise<void>;
+  /** The items' pages read it again: their line, and what is said of it. */
+  readonly itemsChanged: () => void;
 }
+
+export interface RepeatOfItemQuery {
+  readonly query: UseQueryResult<RepeatOfOne>;
+  readonly reads: RepeatReads;
+}
+
+/** Every item read whole is read again once it is shown: a repeat's items are not told apart, for it has made any number. */
+export const useItemsReadAgain = (): (() => void) => {
+  const client = useQueryClient();
+  const { workspace } = useWorkspace();
+  return () => {
+    void client.invalidateQueries({ queryKey: [...keys.workItems(workspace.id), 'one'] });
+  };
+};
 
 export const useRepeatOfItem = (itemId: string): RepeatOfItemQuery => {
   const api = useProjectsApi();
   const client = useQueryClient();
   const { workspace } = useWorkspace();
+  const itemsChanged = useItemsReadAgain();
   const queryKey = keys.itemRepeat(workspace.id, itemId);
   const read = async (signal?: AbortSignal): Promise<RepeatOfOne> => {
     const item = await api.workItem(workspace.id, itemId, signal);
@@ -68,19 +85,19 @@ export const useRepeatOfItem = (itemId: string): RepeatOfItemQuery => {
       queryFn: ({ signal }) => read(signal),
       gcTime: 0,
     }),
-    readAgain: async (): Promise<RepeatOfOne> => {
-      const answer = await read();
-      await put(answer);
-      return answer;
-    },
-    hold: async (repeat): Promise<void> => {
-      const known = client.getQueryData<RepeatOfOne>(queryKey);
-      if (known?.kind === 'one') await put({ ...known, repeat });
-    },
-    itemChanged: (): void => {
-      void client.invalidateQueries({
-        queryKey: [...keys.workItems(workspace.id), 'one', itemId],
-      });
+    reads: {
+      readAgain: async (): Promise<ItemRepeat | null> => {
+        const answer = await read();
+        await put(answer);
+        return answer.kind === 'one' ? answer.repeat : null;
+      },
+      hold: async (repeat): Promise<void> => {
+        const known = client.getQueryData<RepeatOfOne>(queryKey);
+        if (known?.kind === 'one') await put({ ...known, repeat });
+      },
+      // Its window closes with it, and keeps nothing.
+      gone: () => Promise.resolve(),
+      itemsChanged,
     },
   };
 };

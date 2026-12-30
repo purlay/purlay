@@ -1,5 +1,5 @@
 /**
- * The dialogs over a project's screen: Finish anyway, New item, Repeat and Edit project. Drawn among the page's overlays, outside what
+ * The dialogs over a project's screen: Finish anyway, New item, Repeat, Repeating items and Edit project. Drawn among the page's overlays, outside what
  * scrolls, with what is open kept by the screen.
  */
 import { lazy, Suspense, useMemo, useState } from 'react';
@@ -7,7 +7,7 @@ import { itemKeyOf, type ProjectDetail } from '@purlay/types';
 import { FinishAnywayDialog } from './finish-anyway-dialog';
 import type { TemplateDialogs } from './item-templates/use-template-dialogs';
 import { NO_ITEMS } from './project-source';
-import { knownPeople } from './projects-api';
+import { knownPeople, useCanEditProjects } from './projects-api';
 import type { ProjectItems } from './item-templates/template-facts';
 import type { NewItems } from './use-new-items';
 import type { OpenWork } from './use-project-work';
@@ -18,6 +18,7 @@ const EditProjectDialog = lazy(() => import('./edit-project-dialog'));
 const TemplatesDialog = lazy(() => import('./item-templates/templates-dialog'));
 const SaveTemplateDialog = lazy(() => import('./item-templates/save-template-dialog'));
 const RepeatDialog = lazy(() => import('./item-repeats/repeat-dialog'));
+const RepeatsDialog = lazy(() => import('./item-repeats/repeats-dialog'));
 const NewItemDialog = lazy(() => import('./new-item-dialog'));
 
 /** While the project's items are still read. */
@@ -34,12 +35,16 @@ export interface OpenDialogs {
   readonly editing: boolean;
   /** The item whose repeat is open (D-521). */
   readonly repeatingId: string | null;
+  /** The project's repeats are open, all in one window. */
+  readonly repeatsListed: boolean;
   readonly finishAnyway: WorkActions['finishAnyway'];
   readonly closeFinishAnyway: () => void;
   readonly edit: () => void;
   readonly closeEdit: () => void;
   readonly repeat: (itemId: string) => void;
   readonly closeRepeat: () => void;
+  readonly listRepeats: () => void;
+  readonly closeRepeats: () => void;
 }
 
 /** Which of them are open, and what opens and closes each: the same functions at every drawing. */
@@ -47,6 +52,7 @@ export const useOpenDialogs = (): OpenDialogs => {
   const [refused, setRefused] = useState<RefusedFinish | null>(null);
   const [editing, setEditing] = useState(false);
   const [repeatingId, setRepeatingId] = useState<string | null>(null);
+  const [repeatsListed, setRepeatsListed] = useState(false);
   const ways = useMemo(
     () => ({
       finishAnyway: (itemId: string, refusal: BlockedRefusal): void => {
@@ -67,10 +73,16 @@ export const useOpenDialogs = (): OpenDialogs => {
       closeRepeat: (): void => {
         setRepeatingId(null);
       },
+      listRepeats: (): void => {
+        setRepeatsListed(true);
+      },
+      closeRepeats: (): void => {
+        setRepeatsListed(false);
+      },
     }),
     [],
   );
-  return { refused, editing, repeatingId, ...ways };
+  return { refused, editing, repeatingId, repeatsListed, ...ways };
 };
 
 const FinishAnyway = ({
@@ -119,9 +131,34 @@ const SaveTemplate = ({
       <SaveTemplateDialog
         projectId={work.project.id}
         item={item}
-        has={{ items: work.allItems, labels: work.labels, fields: work.fields }}
+        has={itemsOf(work)}
         onClose={templates.close}
         onOpenTemplates={templates.list}
+      />
+    </Suspense>
+  );
+};
+
+/** The items of the project as its windows name what they hold. */
+const itemsOf = (work: OpenWork | null): ProjectItems =>
+  work === null ? NOTHING_YET : { items: work.allItems, labels: work.labels, fields: work.fields };
+
+const Repeats = ({
+  work,
+  onClose,
+}: {
+  readonly work: OpenWork;
+  readonly onClose: () => void;
+}): React.JSX.Element | null => {
+  // A member made a guest while it stood open: no guest is shown repeats.
+  if (!useCanEditProjects()) return null;
+  return (
+    <Suspense fallback={null}>
+      <RepeatsDialog
+        project={work.project}
+        has={itemsOf(work)}
+        people={knownPeople(work.members, work.project.people) ?? []}
+        onClose={onClose}
       />
     </Suspense>
   );
@@ -143,7 +180,7 @@ const Repeat = ({
       <RepeatDialog
         project={work.project}
         item={item}
-        has={{ items: work.allItems, labels: work.labels, fields: work.fields }}
+        has={itemsOf(work)}
         people={knownPeople(work.members, work.project.people) ?? []}
         onClose={onClose}
       />
@@ -189,11 +226,7 @@ export const ProjectDialogs = ({
       <Suspense fallback={null}>
         <TemplatesDialog
           project={project}
-          has={
-            work === null
-              ? NOTHING_YET
-              : { items: work.allItems, labels: work.labels, fields: work.fields }
-          }
+          has={itemsOf(work)}
           onUse={(templateId) => {
             templates.close();
             newItem.openFrom(templateId);
@@ -208,6 +241,9 @@ export const ProjectDialogs = ({
     )}
     {dialogs.repeatingId !== null && work !== null && (
       <Repeat itemId={dialogs.repeatingId} work={work} onClose={dialogs.closeRepeat} />
+    )}
+    {dialogs.repeatsListed && work !== null && (
+      <Repeats work={work} onClose={dialogs.closeRepeats} />
     )}
     {dialogs.editing && (
       <Suspense fallback={null}>

@@ -1,13 +1,20 @@
 /**
  * An item that repeats, end to end (D-521): it is set from its menu, says so on its page, and is changed, paused and deleted there; by
- * the keyboard alone, over a lost answer, over somebody else's change, in Turkish and in the narrowest window. Every day the window
- * promises is held against the one the server gives.
+ * the keyboard alone, over a lost answer, over somebody else's change, in Turkish and in the narrowest window. All of a project's
+ * stand in one window, where one whose item has gone is changed and given another copy. Every day the window promises is held
+ * against the one the server gives.
  */
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import { messageId, type ItemRepeat, type ItemRepeats, type WorkItem } from '@purlay/types';
-import { expect, test } from './fixtures';
+import {
+  ITEM_REPEATS_PER_PROJECT_MAX,
+  messageId,
+  type ItemRepeat,
+  type ItemRepeats,
+  type WorkItem,
+} from '@purlay/types';
+import { expect, test, workspaceFor } from './fixtures';
 import { addItem, makeProject, snapshotOf, type MadeProject } from './projects-world';
 import { uniqueName, wallClock, type ApiClient, type Tenant } from './support';
 
@@ -20,7 +27,11 @@ interface Kept {
   readonly at: string;
 }
 
-const aReport = async (owner: ApiClient, tenant: Tenant, name: string): Promise<Kept> => {
+const aReport = async (
+  owner: ApiClient,
+  tenant: Pick<Tenant, 'workspaceId' | 'slug'>,
+  name: string,
+): Promise<Kept> => {
   const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
   const item = await addItem(owner, tenant.workspaceId, made.detail.id, REPORT, {
     parentId: made.stages[0]?.id,
@@ -74,6 +85,14 @@ const fromLine = async (page: Page, kept: Kept): Promise<Locator> => {
   const dialog = page.getByRole('dialog', { name: 'Repeat', exact: true });
   await expect(dialog.getByRole('button', { name: 'Save', exact: true })).toBeVisible();
   return dialog;
+};
+
+/** All of a project's, from its own menu. */
+const allOf = async (page: Page, made: MadeProject): Promise<Locator> => {
+  await page.goto(made.path);
+  await page.getByRole('button', { name: 'Project actions' }).click();
+  await page.getByRole('menuitem', { name: 'Repeating items…' }).click();
+  return page.getByRole('dialog', { name: 'Repeating items' });
 };
 
 // One after another: the worker's pass makes what the others of the workspace have due too.
@@ -323,6 +342,131 @@ test.describe('an item that repeats', () => {
       );
     expect(small).toEqual([]);
     await expectNoAxe(dialog);
+  });
+});
+
+test.describe('all of a project’s in one window', () => {
+  test('one whose item is deleted is changed, paused and given another copy, which the worker makes, and deleted @look', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    world,
+    expectNoAxe,
+  }) => {
+    test.setTimeout(90_000);
+    const owner = api('dogancan');
+    const kept = await aReport(owner, tenant, uniqueName('Hepsi'));
+    await setToRepeat(owner, kept);
+    const invoice = await addItem(owner, tenant.workspaceId, kept.made.detail.id, 'Aylık fatura');
+    await owner.del<unknown>(`/api/workspaces/${tenant.workspaceId}/work-items/${kept.item.id}`);
+    await signIn();
+    const list = await allOf(page, kept.made);
+    const more = list.getByRole('button', { name: `Actions for “${REPORT}”` });
+    const act = async (entry: string): Promise<void> => {
+      await more.click();
+      await page.getByRole('menuitem', { name: entry }).click();
+    };
+    const [set] = await repeatsNow(owner, kept);
+    await expect(list.getByText(`Every day, next ${inWords('en', set?.nextOn)}`)).toBeVisible();
+    await expectNoAxe(list);
+
+    await act('Edit');
+    const editing = page.getByRole('dialog', { name: 'Repeat', exact: true });
+    await editing.getByRole('textbox', { name: 'Every how many' }).fill('2');
+    await editing.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(list.getByText(/^Every 2 days, next/)).toBeVisible();
+    await expect(more).toBeFocused();
+
+    await act('Pause');
+    await expect(list.getByText('Every 2 days, paused')).toBeVisible();
+    await act('Resume');
+    await expect(list.getByText(/^Every 2 days, next/)).toBeVisible();
+    const [resumed] = await repeatsNow(owner, kept);
+    await expect(
+      list.getByText(`Every 2 days, next ${inWords('en', resumed?.nextOn)}`),
+    ).toBeVisible();
+
+    await act('Replace with an item…');
+    await page.getByRole('option', { name: 'Aylık fatura' }).click();
+    const replacing = page.getByRole('dialog', { name: 'Replace the copy it keeps?' });
+    await expect(replacing.getByText('1 sub-item')).toBeVisible();
+    await expectNoAxe(replacing);
+    await replacing.getByRole('button', { name: 'Replace copy' }).click();
+    await expect(replacing).toBeHidden();
+    const renamed = list.getByRole('button', { name: 'Actions for “Aylık fatura”' });
+    await expect(renamed).toBeFocused();
+    const [now] = await repeatsNow(owner, kept);
+    expect(now).toMatchObject({ title: invoice.title, itemsUnder: 0, nextOn: resumed?.nextOn });
+
+    passAt(world.database, tenant.workspaceId, `${now?.nextOn ?? ''}T12:00:00.000Z`);
+    const items = await snapshotOf(owner, tenant.workspaceId, kept.made.detail.id);
+    expect(items.filter(({ title }) => title === invoice.title)).toHaveLength(2);
+    expect(items.filter(({ title }) => title === REPORT)).toHaveLength(0);
+
+    await renamed.click();
+    await page.getByRole('menuitem', { name: 'Delete repeat…' }).click();
+    await page
+      .getByRole('dialog', { name: 'Delete this repeat?' })
+      .getByRole('button', { name: 'Delete repeat' })
+      .click();
+    await expect(list.getByText('Nothing repeats yet')).toBeVisible();
+    await expect(list.getByRole('heading', { name: 'Repeating items' })).toBeFocused();
+    expect(await repeatsNow(owner, kept)).toEqual([]);
+  });
+
+  test('as many as a project keeps, in Turkish at 320 pixels: nothing is cut, every control is a finger’s, the last is reached @look', async ({
+    newcomer,
+    expectNoAxe,
+  }) => {
+    test.setTimeout(90_000);
+    // A hundred writes and more: somebody of the test's own, whose write budget nobody waits for.
+    const person = await newcomer('fifty-repeats');
+    const owner = person.api;
+    const { id: workspaceId, slug } = await workspaceFor(person);
+    const kept = await aReport(owner, { workspaceId, slug }, uniqueName('Elli'));
+    await setToRepeat(owner, kept);
+    for (let at = 2; at <= ITEM_REPEATS_PER_PROJECT_MAX; at += 1) {
+      const item = await addItem(
+        owner,
+        workspaceId,
+        kept.made.detail.id,
+        `Şubelerin aylık tüketim sayaçları ${String(at)}`,
+      );
+      await setToRepeat(owner, { ...kept, item });
+    }
+    const page = await person.page();
+    await page.addInitScript(() => {
+      localStorage.setItem('purlay.locale', 'tr');
+    });
+    await page.setViewportSize({ width: 320, height: 640 });
+    await page.goto(kept.made.path);
+    await page.getByRole('button', { name: 'Proje işlemleri' }).click();
+    await page.getByRole('menuitem', { name: 'Tekrarlayan işler…' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Tekrarlayan işler' });
+    const rows = dialog.locator('[data-window-row]');
+    await expect(rows).toHaveCount(ITEM_REPEATS_PER_PROJECT_MAX);
+    await expect
+      .poll(() => dialog.evaluate((element) => element.scrollWidth <= element.clientWidth))
+      .toBe(true);
+    await expectNoAxe(dialog);
+    const last = rows.last().getByRole('button');
+    await last.focus();
+    await expect(last).toBeInViewport({ ratio: 1 });
+    await expect(dialog.getByText('Kapat', { exact: true })).toBeInViewport({ ratio: 1 });
+    await last.click();
+    await page.getByRole('menuitem', { name: 'Düzenle' }).click();
+    const editing = page.getByRole('dialog', { name: 'Tekrarla', exact: true });
+    const [cancel, save] = await Promise.all(
+      ['Vazgeç', 'Kaydet'].map((name) =>
+        editing.getByRole('button', { name, exact: true }).boundingBox(),
+      ),
+    );
+    // The two stand together though the way back takes a line of its own.
+    expect(save?.y).toBe(cancel?.y);
+    await editing.getByRole('button', { name: 'Tüm tekrarlayan işler' }).click();
+    await expect(last).toBeFocused();
+    await expect(last).toBeInViewport({ ratio: 1 });
   });
 });
 

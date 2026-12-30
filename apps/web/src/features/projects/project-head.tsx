@@ -243,6 +243,7 @@ export const ProjectHead = memo(function ProjectHead({
   members,
   onEdit,
   onTemplates,
+  onRepeats,
   itemsNow,
 }: {
   readonly project: ProjectDetail;
@@ -253,6 +254,7 @@ export const ProjectHead = memo(function ProjectHead({
   readonly members: readonly WorkspaceMember[];
   readonly onEdit: () => void;
   readonly onTemplates: () => void;
+  readonly onRepeats: () => void;
   /** The project's items as they are now, for its menu's delete. */
   readonly itemsNow: () => readonly SnapshotItem[];
 }): React.JSX.Element {
@@ -276,6 +278,7 @@ export const ProjectHead = memo(function ProjectHead({
             itemsNow={itemsNow}
             onEdit={onEdit}
             onTemplates={onTemplates}
+            onRepeats={onRepeats}
           />
         </div>
       </div>

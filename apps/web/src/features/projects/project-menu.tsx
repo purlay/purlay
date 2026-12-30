@@ -37,12 +37,14 @@ export const ProjectMenu = ({
   itemsNow,
   onEdit,
   onTemplates,
+  onRepeats,
 }: {
   readonly project: ProjectDetail;
   /** The project's items as they are now, read only when the delete asks what goes with the project. */
   readonly itemsNow: () => readonly SnapshotItem[];
   readonly onEdit: () => void;
   readonly onTemplates: () => void;
+  readonly onRepeats: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -85,6 +87,12 @@ export const ProjectMenu = ({
           <WorkMenuItem glyph="template" onSelect={onTemplates}>
             {t('projects.itemTemplates.open')}
           </WorkMenuItem>
+          {/* In an archived project nothing repeats: there is no way in to them, as on its items (D-521). */}
+          {archived ? null : (
+            <WorkMenuItem glyph="repeat" onSelect={onRepeats}>
+              {t('projects.itemRepeats.list.open')}
+            </WorkMenuItem>
+          )}
           <WorkMenuItem
             glyph="trash"
             onSelect={() => {

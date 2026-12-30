@@ -16,12 +16,14 @@ export const ScreenHead = ({
   screen: { noProject, held, tallies, people },
   onEdit,
   onTemplates,
+  onRepeats,
 }: {
   readonly project: ProjectDetail;
   readonly screen: Pick<ScreenWork, 'noProject' | 'held' | 'tallies' | 'people'>;
   /** The same function at every drawing. */
   readonly onEdit: () => void;
   readonly onTemplates: () => void;
+  readonly onRepeats: () => void;
 }): React.JSX.Element => {
   const { items = NO_ITEMS } = held;
   const latestItems = useRef(items);
@@ -36,6 +38,7 @@ export const ScreenHead = ({
       members={people.asMembers ?? NO_MEMBERS}
       onEdit={onEdit}
       onTemplates={onTemplates}
+      onRepeats={onRepeats}
       itemsNow={itemsNow}
     />
   );

@@ -4,13 +4,14 @@ import {
   ITEM_REPEATS_PER_WORKSPACE_MAX,
   type CreateItemRepeatRequest,
   type ItemRepeat,
+  type ItemRepeatSummary,
   type UpdateItemRepeatRequest,
 } from '@purlay/types';
 import { codeOf } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkspace } from '../../shell/workspace';
 import { useDescribeWorkFailure, useProjectsApi } from '../projects-api';
-import type { RepeatOfItemQuery } from './repeat-query';
+import type { RepeatReads } from './repeat-query';
 
 /** Why something was not written: said by the last day, or beside the buttons. */
 export interface Refusal {
@@ -26,22 +27,31 @@ export type WriteAnswer =
   | { readonly kind: 'elsewhere'; readonly words: string }
   | { readonly kind: 'refused'; readonly refusal: Refusal };
 
+/** The repeat a write is made over, as it was read. */
+type Over = Pick<ItemRepeatSummary, 'id' | 'updatedAt'>;
+
+/** What a refused change says: how it begins, and who may where it is no question of who set it. */
+interface Said {
+  readonly lead: string;
+  readonly forbidden?: string;
+}
+
 export interface RepeatWrites {
   readonly set: (input: CreateItemRepeatRequest) => Promise<WriteAnswer>;
-  /** Writes over the repeat as it was read; `lead` begins what is said where it was not. */
+  /** Writes over the repeat as it was read. */
   readonly update: (
-    over: ItemRepeat,
+    over: Over,
     input: Omit<UpdateItemRepeatRequest, 'expectedUpdatedAt'>,
-    lead: string,
+    said: Said,
   ) => Promise<WriteAnswer>;
   /** What was refused, or null once it is gone. */
-  readonly remove: (repeat: ItemRepeat) => Promise<Refusal | null>;
+  readonly remove: (repeat: Over) => Promise<Refusal | null>;
 }
 
 export const useRepeatWrites = (
   /** The project the repeat is in, or a new one is set in. */
   projectId: string,
-  { readAgain, hold, itemChanged }: Pick<RepeatOfItemQuery, 'readAgain' | 'hold' | 'itemChanged'>,
+  { readAgain, hold, gone, itemsChanged }: RepeatReads,
 ): RepeatWrites => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -54,13 +64,37 @@ export const useRepeatWrites = (
   });
   const elsewhere = async (words: string): Promise<WriteAnswer> => {
     await readAgain();
-    itemChanged();
+    itemsChanged();
     return { kind: 'elsewhere', words };
   };
   const written = async (repeat: ItemRepeat): Promise<WriteAnswer> => {
     await hold(repeat);
-    itemChanged();
+    itemsChanged();
     return { kind: 'written', repeat };
+  };
+
+  /** What became of a change the server refused; where that cannot be read either, the change is said not to be made. */
+  const refusedChange = async (
+    failure: unknown,
+    input: Parameters<RepeatWrites['update']>[1],
+    { lead, forbidden }: Said,
+  ): Promise<WriteAnswer> => {
+    const code = codeOf(failure);
+    if (code === 'ITEM_REPEAT_CHANGED') {
+      const now = await readAgain();
+      return now === null
+        ? { kind: 'elsewhere', words: t('projects.itemRepeats.elsewhere.deleted') }
+        : { kind: 'changed', now };
+    }
+    if (code === 'ITEM_REPEAT_NOT_FOUND')
+      return await elsewhere(t('projects.itemRepeats.elsewhere.deleted'));
+    if (code === 'WORK_ITEM_NOT_FOUND')
+      return refused(`${lead} ${t('projects.itemRepeats.failed.itemGone')}`);
+    if (code === 'FORBIDDEN') return refused(forbidden ?? t('projects.itemRepeats.notYours'));
+    // Of an item it is to be made from, nothing is wrong with its days.
+    if (code === 'VALIDATION_FAILED' && input.fromItemId === undefined)
+      return refused(t('projects.itemRepeats.wrong.neverAgain'), 'endsOn');
+    return refused(`${lead} ${describe(failure)}`);
   };
 
   return {
@@ -82,7 +116,7 @@ export const useRepeatWrites = (
         return refused(`${t('projects.itemRepeats.failed.set')} ${describe(failure)}`);
       }
     },
-    update: async (over, input, lead): Promise<WriteAnswer> => {
+    update: async (over, input, said): Promise<WriteAnswer> => {
       try {
         return await written(
           await api.updateItemRepeat(workspace.id, projectId, over.id, {
@@ -91,19 +125,11 @@ export const useRepeatWrites = (
           }),
         );
       } catch (failure) {
-        const code = codeOf(failure);
-        if (code === 'ITEM_REPEAT_CHANGED') {
-          const now = await readAgain();
-          return now.kind === 'one'
-            ? { kind: 'changed', now: now.repeat }
-            : { kind: 'elsewhere', words: t('projects.itemRepeats.elsewhere.deleted') };
+        try {
+          return await refusedChange(failure, input, said);
+        } catch (unread) {
+          return refused(`${said.lead} ${describe(unread)}`);
         }
-        if (code === 'ITEM_REPEAT_NOT_FOUND')
-          return await elsewhere(t('projects.itemRepeats.elsewhere.deleted'));
-        if (code === 'FORBIDDEN') return refused(t('projects.itemRepeats.notYours'));
-        if (code === 'VALIDATION_FAILED')
-          return refused(t('projects.itemRepeats.wrong.neverAgain'), 'endsOn');
-        return refused(`${lead} ${describe(failure)}`);
       }
     },
     remove: async (repeat): Promise<Refusal | null> => {
@@ -121,7 +147,8 @@ export const useRepeatWrites = (
                 : `${t('projects.itemRepeats.failed.deleted')} ${describe(failure)}`,
           };
       }
-      itemChanged();
+      await gone();
+      itemsChanged();
       return null;
     },
   };

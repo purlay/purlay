@@ -1,14 +1,12 @@
 /** What the window of an item that repeats says beside its form (D-521): where it stands, what is made each time, and whose copy that is. */
-import type { ItemRepeat, SnapshotItem, User } from '@purlay/types';
+import type { ItemRepeatSummary, ItemTemplateLeft, User } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { leftWords } from '../item-templates/template-words';
-import type { ProjectItems } from '../item-templates/template-facts';
 import { Face } from '../parts/face';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import { useToday } from '../today';
 import { useWorkspaceDays } from '../workspace-days';
-import { dueWords, makesOfCopy, makesOfItem, withWords, type Makes } from './repeat-makes';
-import type { RepeatOfOne } from './repeat-query';
+import { dueWords, withWords, type Makes } from './repeat-makes';
 import { namedDay, refusalWords } from './repeat-words';
 
 /** A line that needs the person's eye: a pause, an end, a day it could not be made on. */
@@ -33,7 +31,7 @@ export const Standing = ({
   repeat,
   mayChange,
 }: {
-  readonly repeat: ItemRepeat;
+  readonly repeat: Pick<ItemRepeatSummary, 'refusal' | 'pausedAt' | 'nextOn' | 'endsOn'>;
   /** What to do about an end is said to who may do it. */
   readonly mayChange: boolean;
 }): React.JSX.Element | null => {
@@ -86,25 +84,19 @@ const Line = ({
 
 /** Whom it is given to, when it is due, what comes along, and that it is a copy. */
 export const WhatIsMade = ({
-  read,
-  item,
-  has,
+  makes,
+  left,
   people,
 }: {
-  readonly read: Exclude<RepeatOfOne, { readonly kind: 'unreadable' }>;
-  readonly item: SnapshotItem;
-  readonly has: ProjectItems;
+  readonly makes: Makes;
+  /** What the copy it keeps names that the project no longer has; null for one that keeps none yet. */
+  readonly left: readonly ItemTemplateLeft[] | null;
   readonly people: readonly User[];
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
-  const { dayOf } = useWorkspaceDays();
-  const makes: Makes =
-    read.kind === 'one'
-      ? makesOfCopy(read.repeat.definition)
-      : makesOfItem(item, has, dayOf(read.item.createdAt));
   const assignee = people.find(({ id }) => id === makes.assigneeId);
   const along = withWords(t, locale, makes);
-  const left = read.kind === 'one' ? leftWords(t, locale, read.repeat.left) : null;
+  const gone = left === null ? null : leftWords(t, locale, left);
   const quiet = (glyph: WorkGlyphName): React.JSX.Element => (
     <WorkGlyph name={glyph} size="sm" className="text-ink-tertiary" />
   );
@@ -134,13 +126,11 @@ export const WhatIsMade = ({
         <Line mark={quiet('calendar')}>{dueWords(t, makes)}</Line>
         {along === null ? null : <Line mark={quiet('sub')}>{along}</Line>}
         <Line mark={quiet('copy')}>
-          {t(
-            read.kind === 'one' ? 'projects.itemRepeats.copyKept' : 'projects.itemRepeats.copyNew',
-          )}
+          {t(left === null ? 'projects.itemRepeats.copyNew' : 'projects.itemRepeats.copyKept')}
         </Line>
         <Line mark={quiet('repeat')}>{t('projects.itemRepeats.evenIfOpen')}</Line>
       </ul>
-      {left === null ? null : <p className="m-0 mt-3 text-control text-ink-secondary">{left}</p>}
+      {gone === null ? null : <p className="m-0 mt-3 text-control text-ink-secondary">{gone}</p>}
     </section>
   );
 };

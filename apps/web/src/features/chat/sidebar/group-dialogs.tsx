@@ -2,11 +2,17 @@
 import { useId, useRef, useState } from 'react';
 import { CHANNEL_GROUP_NAME_MAX, type Channel, type ChannelGroup } from '@purlay/types';
 import { codeOf, useDescribeFailure } from '../../../data/failure';
+import { begunDraft, useBegunDraft } from '../../../data/use-begun-draft';
+import { begunForm, useBegunForm } from '../../../data/use-begun-form';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { Dialog } from '../../../ui/dialog';
+import { useStillHere } from '../../../ui/per-opening';
 import { Select } from '../../../ui/select';
 import { TextField } from '../../../ui/text-field';
+import { useSession } from '../../session/session';
+import { useWorkspace } from '../../shell/workspace';
 import { useChannelGroups } from './groups-data';
 import { useGroupActions } from './group-actions';
 
@@ -16,34 +22,43 @@ interface Door {
   readonly returnFocus?: () => HTMLElement | null;
 }
 
-export const ChannelGroupEditor = ({
+/** A group's name begun and not made, by workspace; and one being changed, by the group (D-520). */
+const NEW_GROUP = begunDraft<{ readonly name: string }>({ keeps: ['name'] });
+const EMPTY = { name: '' };
+const RENAMED_GROUP = begunForm<{ readonly name: string }>(['name']);
+
+/** What the two forms differ in: where their words are kept, and what a save of them ends. */
+interface GroupWords {
+  readonly name: string;
+  readonly back: boolean;
+  readonly meanwhile: boolean;
+  readonly change: (name: string) => void;
+  readonly clear: () => void;
+  readonly done: () => void;
+  /** Save was pressed: the id to save under, and what to call once the server took it. */
+  readonly press: () => { readonly id: string; readonly saved: () => void };
+}
+
+const GroupForm = ({
   open,
   onOpenChange,
-  group = null,
   returnFocus,
-}: Door & {
-  readonly group?: ChannelGroup | null;
-}): React.JSX.Element => {
+  renaming,
+  words,
+}: Door & { readonly renaming: boolean; readonly words: GroupWords }): React.JSX.Element => {
   const { t } = useI18n();
   const describe = useDescribeFailure();
   const { save } = useGroupActions();
-  const [name, setName] = useState(group?.name ?? '');
-  const [id, setId] = useState(group?.id ?? crypto.randomUUID());
   const [error, setError] = useState<{
     readonly field: 'name' | 'form';
     readonly message: string;
   } | null>(null);
   const [busy, setBusy] = useState(false);
   const pending = useRef(false);
+  const stillHere = useStillHere();
+  const field = useRef<HTMLInputElement>(null);
   const form = useId();
-  const change = (next: boolean): void => {
-    if (!next) {
-      setName(group?.name ?? '');
-      setId(group?.id ?? crypto.randomUUID());
-      setError(null);
-    }
-    onOpenChange(next);
-  };
+  const { name } = words;
   const submit = async (event: React.SyntheticEvent): Promise<void> => {
     event.preventDefault();
     if (pending.current) return;
@@ -54,9 +69,11 @@ export const ChannelGroupEditor = ({
     pending.current = true;
     setBusy(true);
     setError(null);
+    const saving = words.press();
     try {
-      await save(id, name);
-      change(false);
+      await save(saving.id, name);
+      saving.saved();
+      if (stillHere()) onOpenChange(false);
     } catch (failure) {
       const code = codeOf(failure);
       setError({
@@ -72,8 +89,8 @@ export const ChannelGroupEditor = ({
   return (
     <Dialog
       open={open}
-      onOpenChange={change}
-      title={t(group === null ? 'channelGroups.create' : 'channelGroups.rename')}
+      onOpenChange={onOpenChange}
+      title={t(renaming ? 'channelGroups.rename' : 'channelGroups.create')}
       {...(returnFocus === undefined ? {} : { returnFocus })}
       description={t('channelGroups.description')}
       closeLabel={t('common.close')}
@@ -81,13 +98,14 @@ export const ChannelGroupEditor = ({
         <>
           <Button
             onClick={() => {
-              change(false);
+              words.done();
+              onOpenChange(false);
             }}
           >
             {t('common.cancel')}
           </Button>
           <Button type="submit" form={form} variant="primary" busy={busy}>
-            {t(group === null ? 'channelGroups.createButton' : 'channelGroups.save')}
+            {t(renaming ? 'channelGroups.save' : 'channelGroups.createButton')}
           </Button>
         </>
       }
@@ -100,6 +118,7 @@ export const ChannelGroupEditor = ({
         }}
       >
         <TextField
+          ref={field}
           label={t('channelGroups.name')}
           value={name}
           maxLength={CHANNEL_GROUP_NAME_MAX}
@@ -107,7 +126,16 @@ export const ChannelGroupEditor = ({
           autoComplete="off"
           {...(error?.field === 'name' ? { error: error.message } : {})}
           onChange={(event) => {
-            setName(event.target.value);
+            words.change(event.target.value);
+          }}
+        />
+        <BegunNotice
+          back={words.back}
+          meanwhile={words.meanwhile ? [t('channelGroups.name')] : []}
+          onClear={() => {
+            words.clear();
+            setError(null);
+            field.current?.focus();
           }}
         />
         {error?.field === 'form' && (
@@ -119,6 +147,85 @@ export const ChannelGroupEditor = ({
     </Dialog>
   );
 };
+
+const NewGroup = (door: Door): React.JSX.Element => {
+  const { workspace } = useWorkspace();
+  const begun = useBegunDraft(NEW_GROUP, {
+    userId: useSession().user.id,
+    about: workspace.id,
+    empty: EMPTY,
+  });
+  return (
+    <GroupForm
+      {...door}
+      renaming={false}
+      words={{
+        name: begun.draft.name,
+        back: begun.back,
+        meanwhile: false,
+        change: (name): void => {
+          begun.change({ name });
+        },
+        clear: begun.clear,
+        done: begun.done,
+        press: () => {
+          const making = begun.press();
+          return {
+            id: making.id,
+            saved: (): void => {
+              making.made();
+            },
+          };
+        },
+      }}
+    />
+  );
+};
+
+const RenamedGroup = ({
+  group,
+  ...door
+}: Door & { readonly group: ChannelGroup }): React.JSX.Element => {
+  const now = { name: group.name };
+  const begun = useBegunForm(RENAMED_GROUP, {
+    userId: useSession().user.id,
+    about: group.id,
+    now,
+  });
+  return (
+    <GroupForm
+      {...door}
+      renaming
+      words={{
+        name: begun.values.name,
+        back: begun.back,
+        meanwhile: begun.meanwhile.length > 0,
+        change: (name): void => {
+          begun.change({ name });
+        },
+        clear: begun.clear,
+        done: begun.done,
+        press: () => {
+          const saving = begun.press()(now);
+          return {
+            id: group.id,
+            saved: (): void => {
+              saving.saved(['name'], { name: begun.values.name });
+            },
+          };
+        },
+      }}
+    />
+  );
+};
+
+export const ChannelGroupEditor = ({
+  group = null,
+  ...door
+}: Door & {
+  readonly group?: ChannelGroup | null;
+}): React.JSX.Element =>
+  group === null ? <NewGroup {...door} /> : <RenamedGroup group={group} {...door} />;
 
 export const DeleteChannelGroupDialog = ({
   open,

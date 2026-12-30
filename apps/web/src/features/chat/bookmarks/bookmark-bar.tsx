@@ -10,7 +10,7 @@
  * - **Undo** for a removal: the toast adds the same address and name back.
  * - A chip opens its address in a new tab, without telling the site where it came from.
  */
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { BookmarkList, Channel, ChannelBookmark } from '@purlay/types';
 import { BOOKMARK_TITLE_MAX, BOOKMARKS_MAX } from '@purlay/types';
@@ -20,13 +20,17 @@ import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { captureAccess } from '../../../data/access-revision';
+import { begunDraft, useBegunDraft } from '../../../data/use-begun-draft';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useArrivals, type ArrivalProps } from '../../../ui/arrival';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { cn } from '../../../ui/cn';
 import { Dialog } from '../../../ui/dialog';
+import { perOpening, useStillHere } from '../../../ui/per-opening';
 import { TextField } from '../../../ui/text-field';
 import { useToast } from '../../../ui/toast';
+import { useSession } from '../../session/session';
 import { bookmarkTitle, bookmarkUrl } from './bookmark-input';
 import { EXTERNAL_LINK } from '../../../ui/external-link';
 
@@ -35,7 +39,13 @@ interface Added {
   readonly title: string;
 }
 
-const AddBookmarkDialog = ({
+/** A bookmark begun and not added, by channel (D-520). */
+const NEW_BOOKMARK = begunDraft<{ readonly address: string; readonly title: string }>({
+  keeps: ['address', 'title'],
+});
+const EMPTY = { address: '', title: '' };
+
+const AddBookmarkForm = ({
   channel,
   open,
   onOpenChange,
@@ -49,20 +59,16 @@ const AddBookmarkDialog = ({
   const { t } = useI18n();
   const describe = useDescribeFailure();
   const formId = useId();
-  const [address, setAddress] = useState('');
-  const [title, setTitle] = useState('');
+  const begun = useBegunDraft(NEW_BOOKMARK, {
+    userId: useSession().user.id,
+    about: channel.id,
+    empty: EMPTY,
+  });
+  const { address, title } = begun.draft;
+  const field = useRef<HTMLInputElement>(null);
+  const stillHere = useStillHere();
   const [problem, setProblem] = useState<{ field: 'url' | 'form'; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
-
-  const change = (next: boolean): void => {
-    if (!next) {
-      setAddress('');
-      setTitle('');
-      setProblem(null);
-      setBusy(false);
-    }
-    onOpenChange(next);
-  };
 
   const submit = async (event: React.SyntheticEvent): Promise<void> => {
     event.preventDefault();
@@ -73,9 +79,11 @@ const AddBookmarkDialog = ({
     }
     setBusy(true);
     setProblem(null);
+    const making = begun.press();
     try {
       await onAdd({ url, title: bookmarkTitle(title, url) });
-      change(false);
+      making.made();
+      if (stillHere()) onOpenChange(false);
     } catch (failure) {
       setBusy(false);
       if (isApiError(failure) && failure.code === 'VALIDATION_FAILED') {
@@ -91,7 +99,7 @@ const AddBookmarkDialog = ({
   return (
     <Dialog
       open={open}
-      onOpenChange={change}
+      onOpenChange={onOpenChange}
       title={t('bookmarks.add')}
       description={t('bookmarks.addBody', { channel: channel.name ?? '' })}
       closeLabel={t('common.close')}
@@ -99,7 +107,8 @@ const AddBookmarkDialog = ({
         <>
           <Button
             onClick={() => {
-              change(false);
+              begun.done();
+              onOpenChange(false);
             }}
           >
             {t('common.cancel')}
@@ -119,6 +128,7 @@ const AddBookmarkDialog = ({
         className="flex flex-col gap-4"
       >
         <TextField
+          ref={field}
           label={t('bookmarks.url')}
           type="url"
           inputMode="url"
@@ -129,7 +139,15 @@ const AddBookmarkDialog = ({
           spellCheck={false}
           {...(problem?.field === 'url' ? { error: problem.message } : {})}
           onChange={(event) => {
-            setAddress(event.target.value);
+            begun.change({ address: event.target.value });
+          }}
+        />
+        <BegunNotice
+          back={begun.back}
+          onClear={() => {
+            begun.clear();
+            setProblem(null);
+            field.current?.focus();
           }}
         />
         <TextField
@@ -139,7 +157,7 @@ const AddBookmarkDialog = ({
           maxLength={BOOKMARK_TITLE_MAX}
           autoComplete="off"
           onChange={(event) => {
-            setTitle(event.target.value);
+            begun.change({ title: event.target.value });
           }}
         />
         {problem?.field === 'form' && (
@@ -151,6 +169,8 @@ const AddBookmarkDialog = ({
     </Dialog>
   );
 };
+
+const AddBookmarkDialog = perOpening(AddBookmarkForm);
 
 const Chip = ({
   bookmark,

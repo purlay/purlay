@@ -3786,6 +3786,7 @@ export const tr = {
     'Seçtiğiniz kanal olaylarını HTTPS adresinize gönderin. Teslimatlar tekrarlanabilir; olay kimliğiyle tekrarları ayıklayın.',
   'outHooks.empty': 'Henüz giden webhook yok',
   'outHooks.url': 'Hedef HTTPS adresi',
+  'outHooks.urlNotKept': 'Hedef adres saklanmadı, yeniden yazın',
   'outHooks.events': 'Olaylar',
   'outHooks.disclosure': 'Bu kanaldaki mesaj içerikleri bu harici adrese gönderilecek.',
   'outHooks.make': 'Giden webhook oluştur',

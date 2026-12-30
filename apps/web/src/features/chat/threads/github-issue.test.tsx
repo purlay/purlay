@@ -4,7 +4,8 @@
  * missing, the review shows the destination and the exact text before Create, the request keeps its id while
  * GitHub's answer is not known and gets a new one when the words change, and each outcome is said in words.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { personLeft } from '../../../lib/page-person';
 import { within } from '@testing-library/react';
 import {
   githubIssueMarker,
@@ -27,6 +28,8 @@ import { WorkspaceScopeProvider } from '../../shell/workspace';
 import { GitHubWorkPanel } from './github-issue';
 
 installDom();
+// What a form keeps for its person (D-520) is no other test's.
+afterEach(personLeft);
 
 const INSTALLATION = {
   accountLogin: 'acme',

@@ -7,6 +7,9 @@
  * request id is made once per dialog and kept while GitHub's answer is not known, so Check again is the same
  * request — the server finds the issue by its marker rather than making a second. Whatever is edited after an
  * answer is a new request with a new id. Nothing here resolves the question.
+ *
+ * Closed other than by Cancel, it opens again as it was left (D-520), a request GitHub has not answered with it. The
+ * tick that lets a private channel's words out is never kept: it is asked for again.
  */
 import {
   GITHUB_ISSUE_BODY_MAX,
@@ -17,13 +20,14 @@ import {
   type Message,
 } from '@purlay/types';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
 import { codeOf } from '../../../data/failure';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { threadHref } from '../../../router/routes';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { Checkbox } from '../../../ui/checkbox';
 import { Dialog } from '../../../ui/dialog';
@@ -31,17 +35,11 @@ import { Select } from '../../../ui/select';
 import { TextField } from '../../../ui/text-field';
 import { Note } from '../../setup/parts';
 import { GitHubLinkDialog } from './github-link';
+import { useNewIssue } from './new-issue';
 import { leave } from '../../sign-in/leave';
 import { useWorkspace } from '../../shell/workspace';
 import { EXTERNAL_LINK } from '../../../ui/external-link';
 import { failureInPlace } from '../../../data/held-read';
-
-/** The first line of the question, cut to what a title may be. */
-const titleOf = (content: string): string =>
-  (content.split('\n')[0] ?? '')
-    .replace(/^[#>\s*_-]+/, '')
-    .trim()
-    .slice(0, GITHUB_ISSUE_TITLE_MAX);
 
 export const GitHubWorkPanel = ({
   root,
@@ -135,24 +133,39 @@ export const GitHubWorkPanel = ({
   );
 };
 
-/** What the issue starts as, in the person's own language: the question, its answer and decision, and the way back. */
-const draftOf = (root: Message, address: string, t: ReturnType<typeof useI18n>['t']): string => {
-  const knowledge = root.thread?.knowledge;
-  const parts = [root.content];
-  if (knowledge?.acceptedAnswer != null) {
-    parts.push(`**${t('githubIssue.draft.answer')}**\n${knowledge.acceptedAnswer.content}`);
-  }
-  if (knowledge !== undefined && knowledge.decisionNote !== '') {
-    parts.push(`**${t('githubIssue.draft.decision')}**\n${knowledge.decisionNote}`);
-  }
-  parts.push(`[${t('githubIssue.draft.source')}](${address})`);
-  return parts.join('\n\n').slice(0, GITHUB_ISSUE_BODY_MAX);
+/** The exact words and where they go, before anything is sent. */
+const Review = ({
+  repository,
+  login,
+  title,
+  text,
+}: {
+  readonly repository: string;
+  readonly login: string;
+  readonly title: string;
+  readonly text: string;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <section
+      aria-label={t('githubIssue.review.heading')}
+      className="flex flex-col gap-2 rounded-md border-hairline border-border-subtle bg-surface-050 p-3"
+    >
+      <h3 className="text-label font-semibold text-ink">{t('githubIssue.review.heading')}</h3>
+      <p className="text-caption text-ink-muted">
+        {t('githubIssue.review.destination', {
+          repository,
+          login,
+        })}
+      </p>
+      <p className="break-words text-body font-semibold text-ink">{title}</p>
+      <pre className="max-h-code overflow-auto whitespace-pre-wrap break-words font-mono text-caption text-ink">
+        {text}
+      </pre>
+      <p className="text-caption text-ink-muted">{t('githubIssue.review.marker')}</p>
+    </section>
+  );
 };
-
-type Result =
-  | { readonly kind: 'none' }
-  | { readonly kind: 'outcome'; readonly outcome: GitHubIssueOutcome }
-  | { readonly kind: 'failed'; readonly words: string };
 
 const GitHubIssueDialog = ({
   root,
@@ -170,13 +183,13 @@ const GitHubIssueDialog = ({
   const { workspace } = useWorkspace();
   const field = useId();
   const here = threadHref(workspace.slug, root.channelId, root.id);
-  const [requestId, setRequestId] = useState(() => crypto.randomUUID());
-  const [repositoryId, setRepositoryId] = useState<number | null>(null);
-  const [title, setTitle] = useState(() => titleOf(root.content));
-  const [body, setBody] = useState(() => draftOf(root, `${window.location.origin}${here}`, t));
-  const [copy, setCopy] = useState(false);
+  const { begun, requestId, copy, result, setResult, waiting, edited, press } = useNewIssue(
+    root,
+    here,
+  );
+  const { repositoryId, title, body, copyChosen } = begun.draft;
+  const repositoryField = useRef<HTMLSelectElement>(null);
   const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<Result>({ kind: 'none' });
 
   const status = useQuery({
     queryKey: keys.githubApp(workspace.id),
@@ -195,21 +208,12 @@ const GitHubIssueDialog = ({
   const chosen = choices.find((choice) => choice.id === (repositoryId ?? choices[0]?.id));
 
   // What is waiting on GitHub is not changed: the same words are the same request.
-  const locked =
-    busy ||
-    (result.kind === 'outcome' &&
-      (result.outcome.status === 'pending' || result.outcome.status === 'unknown'));
-  const edited = (change: () => void): void => {
-    change();
-    if (result.kind === 'outcome' && result.outcome.status !== 'created') {
-      setRequestId(crypto.randomUUID());
-    }
-    if (result.kind === 'outcome' || result.kind === 'failed') setResult({ kind: 'none' });
-  };
+  const locked = busy || waiting;
 
   const send = async (): Promise<void> => {
     if (chosen === undefined || busy) return;
     setBusy(true);
+    const asking = press();
     try {
       const outcome = await api.createGitHubIssue(root.id, {
         clientRequestId: requestId,
@@ -218,7 +222,7 @@ const GitHubIssueDialog = ({
         body,
         copyPrivateText: !channelIsPublic && copy,
       });
-      setResult({ kind: 'outcome', outcome });
+      asking.answered(outcome);
     } catch (failure) {
       if (codeOf(failure) === 'GITHUB_AUTHORIZATION_REQUIRED') {
         await client.invalidateQueries({ queryKey: keys.githubApp(workspace.id) });
@@ -259,7 +263,13 @@ const GitHubIssueDialog = ({
       size="wide"
       footer={
         <>
-          <Button disabled={busy} onClick={onClose}>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              begun.done();
+              onClose();
+            }}
+          >
             {created === null ? t('common.cancel') : t('githubIssue.done')}
           </Button>
           {authorization !== null && created === null && (
@@ -271,8 +281,7 @@ const GitHubIssueDialog = ({
                 void send();
               }}
             >
-              {result.kind === 'outcome' &&
-              (result.outcome.status === 'pending' || result.outcome.status === 'unknown')
+              {waiting
                 ? t('githubIssue.state.checkAgain')
                 : result.kind === 'failed'
                   ? t('githubIssue.state.tryAgain')
@@ -324,13 +333,12 @@ const GitHubIssueDialog = ({
           <div className="flex flex-col gap-1 text-label text-ink">
             <label htmlFor={`${field}-repository`}>{t('githubIssue.repository.label')}</label>
             <Select
+              ref={repositoryField}
               id={`${field}-repository`}
               value={String(chosen?.id ?? '')}
               disabled={locked}
               onChange={(event) => {
-                edited(() => {
-                  setRepositoryId(Number(event.target.value));
-                });
+                edited({ repositoryId: Number(event.target.value) });
               }}
             >
               {choices.map((choice) => (
@@ -342,15 +350,22 @@ const GitHubIssueDialog = ({
               ))}
             </Select>
           </div>
+          <BegunNotice
+            back={begun.back && !waiting}
+            again={!channelIsPublic && copyChosen && !copy ? [t('githubIssue.copy.label')] : []}
+            onClear={() => {
+              begun.clear();
+              setResult({ kind: 'none' });
+              repositoryField.current?.focus();
+            }}
+          />
           <TextField
             label={t('githubIssue.title.label')}
             value={title}
             maxLength={GITHUB_ISSUE_TITLE_MAX}
             disabled={locked}
             onChange={(event) => {
-              edited(() => {
-                setTitle(event.target.value);
-              });
+              edited({ title: event.target.value });
             }}
           />
           <div className="flex flex-col gap-1 text-label text-ink">
@@ -363,9 +378,7 @@ const GitHubIssueDialog = ({
               disabled={locked}
               className="w-full resize-y rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-surface-100 px-3 py-2 font-mono text-caption text-ink"
               onChange={(event) => {
-                edited(() => {
-                  setBody(event.target.value);
-                });
+                edited({ body: event.target.value });
               }}
             />
           </div>
@@ -375,31 +388,18 @@ const GitHubIssueDialog = ({
                 checked={copy}
                 disabled={locked}
                 onChange={(event) => {
-                  edited(() => {
-                    setCopy(event.target.checked);
-                  });
+                  edited({ copyChosen: event.target.checked });
                 }}
               />
               {t('githubIssue.copy.label')}
             </label>
           )}
-          <section
-            aria-label={t('githubIssue.review.heading')}
-            className="flex flex-col gap-2 rounded-md border-hairline border-border-subtle bg-surface-050 p-3"
-          >
-            <h3 className="text-label font-semibold text-ink">{t('githubIssue.review.heading')}</h3>
-            <p className="text-caption text-ink-muted">
-              {t('githubIssue.review.destination', {
-                repository: chosen?.fullName ?? '',
-                login: authorization.login,
-              })}
-            </p>
-            <p className="break-words text-body font-semibold text-ink">{title}</p>
-            <pre className="max-h-code overflow-auto whitespace-pre-wrap break-words font-mono text-caption text-ink">
-              {text}
-            </pre>
-            <p className="text-caption text-ink-muted">{t('githubIssue.review.marker')}</p>
-          </section>
+          <Review
+            repository={chosen?.fullName ?? ''}
+            login={authorization.login}
+            title={title}
+            text={text}
+          />
           {result.kind === 'failed' && <Note tone="warn">{result.words}</Note>}
           {result.kind === 'outcome' && <Outcome outcome={result.outcome} />}
         </form>

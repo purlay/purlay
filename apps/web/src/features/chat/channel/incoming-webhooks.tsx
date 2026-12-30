@@ -9,18 +9,18 @@
  */
 import { acceptWebhook } from './webhook-cache';
 import { IntegrationCard } from './integration-card';
+import { NewIncomingWebhook } from './new-incoming-webhook';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { Channel, CreatedIncomingWebhook, IncomingWebhook } from '@purlay/types';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
-import { isApiError, isUnconfirmedMutation } from '../../../data/errors';
+import { isUnconfirmedMutation } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { Button } from '../../../ui/button';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
-import { TextField } from '../../../ui/text-field';
 import { useCopier } from '../../content/content-ports';
 import { nameOf } from '../../../lib/author';
 import { failureInPlace } from '../../../data/held-read';
@@ -279,17 +279,13 @@ const ChannelWebhooks = ({ channel }: { readonly channel: Channel }): React.JSX.
   const api = useApi();
   const client = useQueryClient();
   const describe = useDescribeFailure();
-  const [name, setName] = useState('');
   const [adding, setAdding] = useState(false);
-  const nameInput = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
-  const [problem, setProblem] = useState<{ field: 'name' | 'form'; message: string } | null>(null);
-  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [created, setCreated] = useState<CreatedIncomingWebhook | null>(null);
   useEffect(() => {
-    if (adding) nameInput.current?.focus();
-    else if (created === null && wasEditing.current) addButton.current?.focus();
+    if (!adding && created === null && wasEditing.current) addButton.current?.focus();
     wasEditing.current = adding || created !== null;
   }, [adding, created]);
 
@@ -302,33 +298,6 @@ const ChannelWebhooks = ({ channel }: { readonly channel: Channel }): React.JSX.
     await acceptWebhook(client, keys.incomingWebhooks(channel.id), id, hook);
   };
 
-  const make = async (event: React.SyntheticEvent): Promise<void> => {
-    event.preventDefault();
-    const wanted = name.trim();
-    if (wanted === '') {
-      setProblem({ field: 'name', message: t('hooks.nameRequired') });
-      return;
-    }
-    setBusy(true);
-    setProblem(null);
-    try {
-      const result = await api.createIncomingWebhook(channel.id, { name: wanted });
-      setCreated(result);
-      setAdding(false);
-      setName('');
-      await accepted(result.webhook.id, result.webhook);
-    } catch (failure) {
-      // What the server refused about the name is said on the field (D-142).
-      setProblem(
-        isApiError(failure) && failure.code === 'VALIDATION_FAILED'
-          ? { field: 'name', message: t('hooks.nameInvalid') }
-          : { field: 'form', message: `${t('hooks.makeFailed')} ${describe(failure)}` },
-      );
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const revoke = async (hook: IncomingWebhook): Promise<boolean> => {
     setProblem(null);
     try {
@@ -336,7 +305,7 @@ const ChannelWebhooks = ({ channel }: { readonly channel: Channel }): React.JSX.
       await accepted(hook.id, null);
       return true;
     } catch (failure) {
-      setProblem({ field: 'form', message: `${t('hooks.revokeFailed')} ${describe(failure)}` });
+      setProblem(`${t('hooks.revokeFailed')} ${describe(failure)}`);
       return false;
     }
   };
@@ -379,16 +348,16 @@ const ChannelWebhooks = ({ channel }: { readonly channel: Channel }): React.JSX.
                   setCreated(result);
                   await accepted(result.webhook.id, result.webhook);
                 } catch (error) {
-                  setProblem({ field: 'form', message: describe(error) });
+                  setProblem(describe(error));
                 }
               }}
             />
           ))}
         </ul>
       )}
-      {problem?.field === 'form' && (
+      {problem !== null && (
         <p role="alert" className="text-label text-danger-text">
-          {problem.message}
+          {problem}
         </p>
       )}
       {created === null && (hooks.data?.length ?? 0) > 0 && !adding ? (
@@ -404,40 +373,21 @@ const ChannelWebhooks = ({ channel }: { readonly channel: Channel }): React.JSX.
           </Button>
         </div>
       ) : created === null ? (
-        <form
-          className="flex flex-col gap-4 border-t-hairline border-border-subtle pt-4"
-          onSubmit={(event) => {
-            void make(event);
+        <NewIncomingWebhook
+          channelId={channel.id}
+          adding={adding}
+          onFailure={(message) => {
+            setProblem(message);
           }}
-        >
-          <TextField
-            ref={nameInput}
-            label={t('hooks.name')}
-            placeholder={t('hooks.namePlaceholder')}
-            hint={t('hooks.nameHint')}
-            value={name}
-            autoComplete="off"
-            {...(problem?.field === 'name' ? { error: problem.message } : {})}
-            onChange={(event) => {
-              setName(event.target.value);
-            }}
-          />
-          <div className="flex flex-wrap justify-end gap-2">
-            {adding && (
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  setAdding(false);
-                }}
-              >
-                {t('common.cancel')}
-              </Button>
-            )}
-            <Button type="submit" glyph="add" busy={busy}>
-              {t('hooks.make')}
-            </Button>
-          </div>
-        </form>
+          onCancel={() => {
+            setAdding(false);
+          }}
+          onMade={async (made) => {
+            setCreated(made);
+            setAdding(false);
+            await accepted(made.webhook.id, made.webhook);
+          }}
+        />
       ) : (
         <Setup
           created={created}

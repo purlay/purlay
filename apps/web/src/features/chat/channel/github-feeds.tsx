@@ -9,14 +9,7 @@
  * #884). It stays on the screen until the person says Done.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  GITHUB_FEED_EVENTS,
-  GITHUB_REPOSITORY_PATTERN,
-  type Channel,
-  type CreatedGitHubFeed,
-  type GitHubFeed,
-  type GitHubFeedEventName,
-} from '@purlay/types';
+import type { Channel, CreatedGitHubFeed, GitHubFeed } from '@purlay/types';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
 import { useDescribeFailure } from '../../../data/failure';
@@ -25,14 +18,10 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { Button } from '../../../ui/button';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
-import { TextField } from '../../../ui/text-field';
 import { useCopier } from '../../content/content-ports';
-import { Checkbox } from '../../../ui/checkbox';
 import { IntegrationCard } from './integration-card';
+import { NewGitHubFeed } from './new-github-feed';
 import { failureInPlace } from '../../../data/held-read';
-
-/** `CreateGitHubFeedRequest`'s rule, so the common slip is answered before a round trip. */
-const REPOSITORY = new RegExp(GITHUB_REPOSITORY_PATTERN);
 
 /** The address GitHub posts to: this server's own origin and the path the feed was given. */
 const addressOf = (created: CreatedGitHubFeed): string =>
@@ -218,18 +207,12 @@ const Feed = ({
   );
 };
 
-export const GitHubFeeds = ({ channel }: { readonly channel: Channel }): React.JSX.Element => {
+const ChannelFeeds = ({ channel }: { readonly channel: Channel }): React.JSX.Element => {
   const { t } = useI18n();
   const api = useApi();
   const client = useQueryClient();
   const describe = useDescribeFailure();
-  const formId = useId();
-  const [repository, setRepository] = useState('');
-  const [events, setEvents] = useState<readonly GitHubFeedEventName[]>(['push']);
-  const [problem, setProblem] = useState<{ field: 'repository' | 'form'; message: string } | null>(
-    null,
-  );
-  const [busy, setBusy] = useState(false);
+  const [problem, setProblem] = useState<string | null>(null);
   const [created, setCreated] = useState<{
     readonly feed: CreatedGitHubFeed;
     readonly regenerated: boolean;
@@ -245,33 +228,6 @@ export const GitHubFeeds = ({ channel }: { readonly channel: Channel }): React.J
     await client.invalidateQueries({ queryKey: keys.channels(channel.workspaceId) });
   };
 
-  const connect = async (event: React.SyntheticEvent): Promise<void> => {
-    event.preventDefault();
-    const wanted = repository.trim();
-    if (!REPOSITORY.test(wanted)) {
-      setProblem({ field: 'repository', message: t('feeds.invalidRepository') });
-      return;
-    }
-    if (events.length === 0) {
-      setProblem({ field: 'form', message: t('feeds.noEvents') });
-      return;
-    }
-    setBusy(true);
-    setProblem(null);
-    try {
-      setCreated({
-        feed: await api.connectGitHubFeed(channel.id, { repository: wanted, events: [...events] }),
-        regenerated: false,
-      });
-      setRepository('');
-      await reread();
-    } catch (failure) {
-      setProblem({ field: 'form', message: `${t('feeds.connectFailed')} ${describe(failure)}` });
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const regenerate = async (feed: GitHubFeed): Promise<boolean> => {
     setProblem(null);
     try {
@@ -281,7 +237,7 @@ export const GitHubFeeds = ({ channel }: { readonly channel: Channel }): React.J
       });
       return true;
     } catch (failure) {
-      setProblem({ field: 'form', message: `${t('feeds.regenerateFailed')} ${describe(failure)}` });
+      setProblem(`${t('feeds.regenerateFailed')} ${describe(failure)}`);
       return false;
     }
   };
@@ -293,7 +249,7 @@ export const GitHubFeeds = ({ channel }: { readonly channel: Channel }): React.J
       await reread();
       return true;
     } catch (failure) {
-      setProblem({ field: 'form', message: `${t('feeds.disconnectFailed')} ${describe(failure)}` });
+      setProblem(`${t('feeds.disconnectFailed')} ${describe(failure)}`);
       return false;
     }
   };
@@ -326,56 +282,20 @@ export const GitHubFeeds = ({ channel }: { readonly channel: Channel }): React.J
           ))}
         </ul>
       )}
-      {problem?.field === 'form' && (
+      {problem !== null && (
         <p role="alert" className="text-label text-danger-text">
-          {problem.message}
+          {problem}
         </p>
       )}
       {created === null ? (
-        <form
-          id={formId}
-          className="flex flex-col gap-4 border-t-hairline border-border-subtle pt-4"
-          onSubmit={(event) => {
-            void connect(event);
+        <NewGitHubFeed
+          channelId={channel.id}
+          onFailure={setProblem}
+          onMade={async (feed) => {
+            setCreated({ feed, regenerated: false });
+            await reread();
           }}
-        >
-          <TextField
-            label={t('feeds.repository')}
-            hint={t('feeds.repositoryHint')}
-            value={repository}
-            autoComplete="off"
-            spellCheck={false}
-            {...(problem?.field === 'repository' ? { error: problem.message } : {})}
-            onChange={(event) => {
-              setRepository(event.target.value);
-            }}
-          />
-          <fieldset className="flex flex-wrap gap-x-4 gap-y-1">
-            <legend className="mb-1 text-label text-ink">{t('feeds.events')}</legend>
-            {GITHUB_FEED_EVENTS.map((name) => (
-              <label key={name} className="flex items-start gap-2 text-body text-ink">
-                <Checkbox
-                  checked={events.includes(name)}
-                  onChange={(event) => {
-                    setEvents(
-                      event.target.checked
-                        ? GITHUB_FEED_EVENTS.filter(
-                            (each) => each === name || events.includes(each),
-                          )
-                        : events.filter((each) => each !== name),
-                    );
-                  }}
-                />
-                {t(`feeds.event.${name}`)}
-              </label>
-            ))}
-          </fieldset>
-          <div className="flex justify-end">
-            <Button type="submit" busy={busy}>
-              {t('feeds.connect')}
-            </Button>
-          </div>
-        </form>
+        />
       ) : (
         <Setup
           created={created.feed}
@@ -388,3 +308,8 @@ export const GitHubFeeds = ({ channel }: { readonly channel: Channel }): React.J
     </IntegrationCard>
   );
 };
+
+/** Another channel's feeds are another form, its once-shown secret with it. */
+export const GitHubFeeds = ({ channel }: { readonly channel: Channel }): React.JSX.Element => (
+  <ChannelFeeds key={channel.id} channel={channel} />
+);

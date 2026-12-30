@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { personLeft } from '../../../lib/page-person';
 import { fireEvent, within } from '@testing-library/react';
 import { useState } from 'react';
 import type { SavedSearch, SearchFilters } from '@purlay/types';
@@ -12,6 +13,8 @@ import { AdvancedFilters } from './search-filters';
 import { clearDay, pickDay } from '../../../testing/date';
 
 installDom();
+// What a form keeps for its person (D-520) is no other test's.
+afterEach(personLeft);
 
 describe('advanced search', () => {
   test('filters can be combined, removed and validated without silently accepting a bad repository', async () => {

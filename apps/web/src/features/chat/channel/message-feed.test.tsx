@@ -6,7 +6,8 @@
  * this cannot show — whether a real browser's own scroll anchoring agrees, whether the pill
  * is in view, how a long list *feels* — is stated where a test stops, and is Playwright's.
  */
-import { describe, expect, spyOn, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+import { personLeft } from '../../../lib/page-person';
 import { act, fireEvent } from '@testing-library/react';
 import type { Channel, Message, ReadChannelResponse } from '@purlay/types';
 import { ACK_DEADLINE_MS } from '@purlay/types';
@@ -39,6 +40,8 @@ import { expectNoAxeViolations } from '../../../testing/axe';
 import { expectFocusOn, pressTab, tabOrder } from '../../../testing/focus';
 
 installDom();
+// What a form keeps for its person (D-520) is no other test's.
+afterEach(personLeft);
 
 const read = (id: string | null, unread = 0): ReadChannelResponse => ({
   lastReadMessageId: id,

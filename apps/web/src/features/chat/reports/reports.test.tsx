@@ -2,7 +2,8 @@
  * Reporting, as a person meets it (D-479): from the menu of a message and from a profile, with a reason asked for and the
  * words kept when the server refuses; and the list of whoever decides, in Settings and in the server's administration.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { personLeft } from '../../../lib/page-person';
 import { waitFor, within } from '@testing-library/react';
 import type { ContentReport, Message, ReportOutcome, ReportPage } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
@@ -31,6 +32,8 @@ import { createServerClient } from '../../settings/server-client';
 import { ServerClientProvider } from '../../settings/server-context';
 
 installDom();
+// What a form keeps for its person (D-520) is no other test's.
+afterEach(personLeft);
 
 const receipt = { id: IDS.api, createdAt: WHEN };
 const theirs = aMessage(2, { sender: BOB, content: 'unwelcome words' });

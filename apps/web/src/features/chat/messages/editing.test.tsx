@@ -990,7 +990,7 @@ describe('forwarding (D-217)', () => {
     view.unmountAll();
   });
 
-  test('closed unsent, it sends nothing and opens again with nothing chosen or written', async () => {
+  test('closed unsent, it sends nothing and opens again with its note and with nowhere chosen; Cancel lets the note go', async () => {
     const view = await mountChannel({ messages: page([theirs]), api: asMember });
     open(view);
     await openMenu(view, theirs);
@@ -1014,9 +1014,28 @@ describe('forwarding (D-217)', () => {
     ).toBe('');
     expect(
       again.getByRole<HTMLInputElement>('textbox', { name: 'Add a note (optional)' }).value,
-    ).toBe('');
+    ).toBe('FYI');
+    expect(again.getByText('The draft you closed is back')).toBeDefined();
     expect(again.queryByRole('radio', { checked: true })).toBeNull();
     expect(again.getByRole('button', { name: 'Forward' }).hasAttribute('disabled')).toBe(true);
+
+    await person().click(again.getByRole('button', { name: 'Cancel' }));
+    const opened = async (): Promise<HTMLInputElement> => {
+      await openMenu(view, theirs);
+      await person().click(view.getByRole('menuitem', { name: 'Forward…' }));
+      return within(view.getByRole('dialog', { name: 'Forward message' })).getByRole('textbox', {
+        name: 'Add a note (optional)',
+      });
+    };
+    const note = await opened();
+    expect(note.value).toBe('');
+    fireEvent.change(note, { target: { value: 'Yanlış' } });
+    await person().keyboard('{Escape}');
+    const back = await opened();
+    expect(back.value).toBe('Yanlış');
+    await person().click(view.getByRole('button', { name: 'Clear' }));
+    expect(back.value).toBe('');
+    expectFocusOn(back);
     view.unmountAll();
   });
 });

@@ -3,7 +3,8 @@
  * states (`UX.md` §8) with a real failure; a feed's last delivery and why it last failed; connecting
  * one, which shows what GitHub needs and the secret once; and disconnecting one, which asks first.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { personLeft } from '../../../lib/page-person';
 import { within } from '@testing-library/react';
 import type { CreateGitHubFeedRequest, GitHubFeed, MeResponse } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
@@ -15,6 +16,8 @@ import { IDS, aChannel, aMessage, aSession } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
 
 installDom();
+// What a form keeps for its person (D-520) is no other test's.
+afterEach(personLeft);
 
 const FEED_ID = '0199155c-6200-7b7f-8c11-000000000f01';
 const SECRET = 'a'.repeat(64);

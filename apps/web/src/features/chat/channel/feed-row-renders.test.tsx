@@ -111,6 +111,7 @@ describe('a page of fifty rows', () => {
     forwardDialog.mockClear();
     await moveLastMessageAt(view);
     expect(forwardDialog).not.toHaveBeenCalled();
+    forwardDialog.mockClear();
 
     const row = view.container.querySelector<HTMLElement>(`[data-message-id="${aMessage(2).id}"]`);
     if (row === null) throw new Error('no row for message 2');
@@ -119,7 +120,6 @@ describe('a page of fifty rows', () => {
     expect(view.getByRole('dialog', { name: 'Forward message' })).toBeDefined();
 
     // From then on that row keeps its dialog, and no other row has one.
-    forwardDialog.mockClear();
     await moveLastMessageAt(view, 31);
     const rowsDrawn = new Set(forwardDialog.mock.calls.map(([props]) => props.message.id));
     expect([...rowsDrawn]).toEqual([aMessage(2).id]);

@@ -16,6 +16,7 @@ import type { BookmarkList, Channel, ChannelBookmark } from '@purlay/types';
 import { BOOKMARK_TITLE_MAX, BOOKMARKS_MAX } from '@purlay/types';
 import { Icon } from '../../../components/icon';
 import { useApi } from '../../../data/api-provider';
+import { withoutPassword } from '../../../data/address-with-password';
 import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
@@ -39,10 +40,12 @@ interface Added {
   readonly title: string;
 }
 
-/** A bookmark begun and not added, by channel (D-520). */
+/** A bookmark begun and not added, by channel (D-520); an address with a password in it is asked for again. */
 const NEW_BOOKMARK = begunDraft<{ readonly address: string; readonly title: string }>({
   keeps: ['address', 'title'],
+  mayKeep: withoutPassword,
 });
+const LABELS = { address: 'bookmarks.url', title: 'bookmarks.name' } as const;
 const EMPTY = { address: '', title: '' };
 
 const AddBookmarkForm = ({
@@ -144,6 +147,7 @@ const AddBookmarkForm = ({
         />
         <BegunNotice
           back={begun.back}
+          notKept={begun.notKept.map((name) => t(LABELS[name]))}
           onClear={() => {
             begun.clear();
             setProblem(null);

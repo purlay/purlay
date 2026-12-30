@@ -405,6 +405,32 @@ test('a report keeps its reason beside its note, is about one message or one per
   expectFocusOn(field(again, 'What is wrong?'));
 });
 
+test('a bookmark’s address with a password in it is not kept, in either field, and is asked for again', async () => {
+  const bar = <BookmarkBar channel={aChannel(IDS.api, 'api')} />;
+  const api: Partial<Api> = { bookmarks: () => Promise.resolve([]) };
+  const open = async (at: View): Promise<void> => {
+    await person().click(at.getByRole('button', { name: 'Add a bookmark' }));
+    await settle();
+  };
+  const view = await show(bar, { api });
+  await open(view);
+  write(view, 'Address', 'https://ayse:s3cret@docs.example.com');
+  write(view, /^Name/, 'ayse:s3cret@docs.example.com');
+  await escape();
+  await open(view);
+  expect(field(view, 'Address').value).toBe('');
+  expect(field(view, /^Name/).value).toBe('');
+  expect(
+    view.getByText(`${BACK}. Enter again, as secrets are not kept: Address and Name`),
+  ).toBeDefined();
+  write(view, 'Address', 'https://docs.example.com/@ayse');
+  write(view, /^Name/, 'Belgeler');
+  await escape();
+  await open(view);
+  expect(field(view, 'Address').value).toBe('https://docs.example.com/@ayse');
+  expect(view.getByText(BACK)).toBeDefined();
+});
+
 describe('a channel’s name and topic', () => {
   test('come back with what was changed meanwhile said, and only what the person changed is sent', async () => {
     const sent: UpdateChannelRequest[] = [];
@@ -503,6 +529,19 @@ describe('a thread’s question and decision', () => {
     ]);
     await press(again, 'Edit decision');
     expect(again.queryByText(BACK)).toBeNull();
+  });
+
+  test('a link with a password in it is not kept, and is asked for again', async () => {
+    const view = await show(panel(root()), { api });
+    await press(view, 'Edit decision');
+    write(view, 'Related link', 'https://ayse:s3cret@docs.example.com');
+    leave(view);
+    const again = await show(panel(root()), { api });
+    await press(again, 'Edit decision');
+    expect(field(again, 'Related link').value).toBe('');
+    expect(
+      again.getByText(`${BACK}. Enter again, as secrets are not kept: Related link`),
+    ).toBeDefined();
   });
 
   test('an answer chosen and deleted since is neither shown nor sent; Cancel lets the rest go', async () => {
@@ -662,6 +701,13 @@ describe('GitHub work of a thread', () => {
     await press(view, 'Clear');
     expect(address().value).toBe('');
     expectFocusOn(address());
+    fireEvent.change(address(), {
+      target: { value: 'https://ghp_s3cret@github.com/acme/api/issues/2' },
+    });
+    await escape();
+    await press(view, 'Open it');
+    expect(address().value).toBe('');
+    expect(view.getByText(/^The draft you closed is back\. Enter again, as secrets/)).toBeDefined();
   });
 });
 

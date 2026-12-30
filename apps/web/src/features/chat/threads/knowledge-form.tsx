@@ -6,6 +6,7 @@
 import { useId, useRef, useState } from 'react';
 import type { Message, SetKnowledgeRequest, ThreadKnowledge } from '@purlay/types';
 import { DECISION_NOTE_MAX } from '@purlay/types';
+import { withoutPassword } from '../../../data/address-with-password';
 import { useActions } from '../../../data/actions-provider';
 import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
@@ -22,14 +23,12 @@ import { knowledgeInput } from './knowledge-input';
 
 type Fields = Omit<SetKnowledgeRequest, 'version'>;
 
-/** What was changed and not saved, by the thread's first message. */
-const KNOWLEDGE = begunForm<Fields>([
-  'isQuestion',
-  'assigneeId',
-  'acceptedAnswerId',
-  'decisionNote',
-  'decisionUrl',
-]);
+/** What was changed and not saved, by the thread's first message; an address with a password in it is asked for again. */
+const KNOWLEDGE = begunForm<Fields>(
+  ['isQuestion', 'assigneeId', 'acceptedAnswerId', 'decisionNote', 'decisionUrl'],
+  {},
+  withoutPassword,
+);
 const NAMES = KNOWLEDGE.keeps;
 const LABELS = {
   isQuestion: 'knowledge.question',
@@ -164,8 +163,7 @@ export const KnowledgeForm = ({
   const actions = useActions();
   const describe = useDescribeFailure();
   const { version, ...now } = knowledgeInput(root);
-  const userId = useSession().user.id;
-  const begun = useBegunForm(KNOWLEDGE, { userId, about: root.id, now });
+  const begun = useBegunForm(KNOWLEDGE, { userId: useSession().user.id, about: root.id, now });
   const values = begun.values;
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -225,6 +223,7 @@ export const KnowledgeForm = ({
       </label>
       <BegunNotice
         back={begun.back}
+        notKept={begun.notKept.map((name) => t(LABELS[name]))}
         // A save on its way is painted before its answer: that is no news.
         meanwhile={busy ? [] : begun.meanwhile.map((name) => t(LABELS[name]))}
         onClear={() => {

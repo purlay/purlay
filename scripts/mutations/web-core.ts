@@ -35,6 +35,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/modules/registry.test.tsx'],
   },
   {
+    id: 'begun-address-with-a-password-kept',
+    why: 'A bookmark’s or another link’s address pasted with its password is still on the page after the form was left (#2483).',
+    file: 'apps/web/src/data/address-with-password.ts',
+    find: "typeof value !== 'string' || !holdsPassword(value);",
+    replace: "typeof value !== 'string' || !holdsPassword('');",
+    tests: ['apps/web/src/features/chat/begun-chat.test.tsx'],
+  },
+  {
     id: 'begun-draft-late-words-lost',
     why: 'words written while the thing before them was being made are gone from the next opening (#2483)',
     file: 'apps/web/src/data/use-begun-draft.ts',

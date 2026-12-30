@@ -19,6 +19,7 @@ import { cn } from '../../../ui/cn';
 import { fieldClasses, headingClasses, sectionClasses } from './section';
 import type { IncidentActions } from './use-incident';
 import { EXTERNAL_LINK } from '../../../ui/external-link';
+import { withoutPassword } from '../../../data/address-with-password';
 import { begunOnPage } from '../../../data/begun-words';
 import { begunForm, useBegunForm } from '../../../data/use-begun-form';
 import { useSession } from '../../session/session';
@@ -26,8 +27,8 @@ import { useSession } from '../../session/session';
 /** Postmortem drafts by person and incident, with the version each began at: kept while the page is theirs. */
 const drafts = begunOnPage<{ readonly text: string; readonly from: number }>();
 
-/** A runbook's link being changed and not saved, by incident (D-520). */
-const RUNBOOK = begunForm<{ readonly link: string }>(['link']);
+/** A runbook's link being changed and not saved, by incident (D-520); one with a password in it is asked for again. */
+const RUNBOOK = begunForm<{ readonly link: string }>(['link'], {}, withoutPassword);
 
 const Runbook = ({
   incident,
@@ -101,6 +102,7 @@ const Runbook = ({
           />
           <BegunNotice
             back={begun.back}
+            notKept={begun.notKept.map(() => t('incident.runbookLink'))}
             meanwhile={begun.meanwhile.map(() => t('incident.runbookLink'))}
             onClear={() => {
               begun.clear();

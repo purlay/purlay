@@ -4,7 +4,7 @@
  * somebody else meanwhile, it is read again and shown before anything of theirs is replaced.
  */
 import { useRef, useState } from 'react';
-import type { ItemTemplate } from '@purlay/types';
+import { startsAfter, type ItemTemplate } from '@purlay/types';
 import { useBegunForm, type BegunFields, type BegunSave } from '../../../data/use-begun-form';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useSession } from '../../session/session';
@@ -92,7 +92,7 @@ export const useEditedTemplate = (
   const unanswered = useRef<readonly Unanswered[]>([]);
   const nameSaid = nameReason(t, name, others);
   const titles = [title, ...under.map((each) => each.title)];
-  const daysCross = startAfter !== null && dueAfter !== null && startAfter > dueAfter;
+  const daysCross = startsAfter(startAfter, dueAfter);
   const drawAnew = (): void => {
     setDrawing((was) => was + 1);
   };

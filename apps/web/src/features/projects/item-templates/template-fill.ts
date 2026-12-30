@@ -4,6 +4,7 @@
  */
 import {
   addDays,
+  startsAfter,
   type ItemTemplate,
   type ItemTemplateDefinition,
   type ItemTemplateNode,
@@ -33,6 +34,10 @@ export const itemItself = (definition: ItemTemplateDefinition): ItemTemplateNode
 export const bodyFormatOf = (template: ItemTemplate): WorkItemBodyFormat =>
   itemItself(template.definition).bodyFormat;
 
+/** The day a template's offset names, counted from `today`; null where it gives none. */
+const dayByOffset = (offset: number | undefined, today: string): string | null =>
+  offset === undefined ? null : addDays(today, offset);
+
 /** What a template puts in the window, its days counted from `today`; what it says nothing of stays as the window `opened`. */
 export const filledFrom = (
   template: ItemTemplate,
@@ -45,7 +50,7 @@ export const filledFrom = (
     body: node.body,
     priority: node.priority,
     assigneeId: node.assigneeId ?? opened.assigneeId,
-    dueOn: node.dueOffsetDays === undefined ? opened.dueOn : addDays(today, node.dueOffsetDays),
+    dueOn: dayByOffset(node.dueOffsetDays, today) ?? opened.dueOn,
     typeId: node.typeId,
     statusId: node.statusId ?? opened.statusId,
   };
@@ -60,10 +65,8 @@ export const startPast = (
   dueOn: string | null,
   today: string,
 ): string | null => {
-  const offset = itemItself(template.definition).startOffsetDays;
-  if (offset === undefined || dueOn === null) return null;
-  const start = addDays(today, offset);
-  return dueOn < start ? start : null;
+  const start = dayByOffset(itemItself(template.definition).startOffsetDays, today);
+  return startsAfter(start, dueOn) ? start : null;
 };
 
 /** Each field the person has not changed since it was last `filled` takes the new filling; the rest are theirs. */
@@ -97,7 +100,7 @@ export const choicesOver = (
   firstStatusId: string | undefined,
 ): Omit<UseItemTemplateRequest, 'id' | 'parentId'> => {
   const node = itemItself(template.definition);
-  const due = node.dueOffsetDays === undefined ? null : addDays(today, node.dueOffsetDays);
+  const due = dayByOffset(node.dueOffsetDays, today);
   return {
     ...(now.title === node.title ? {} : { title: now.title }),
     ...(now.body === node.body ? {} : { body: now.body, bodyFormat: 'markdown' as const }),

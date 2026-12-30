@@ -135,6 +135,57 @@ describe('integration: an item asked for under an id of the client’s (#2850)',
     });
   });
 
+  test('the maker’s own item of another workspace is no answer here, whether they are still in that one or not', async () => {
+    await withRollback(async (db) => {
+      const [here, there] = [await aWorld(db), await aWorld(db)];
+      const { userId } = person(here, 'bob');
+      await db
+        .insertInto('workspace_members')
+        .values({ workspace_id: there.workspaceId, user_id: userId, role: 'member' })
+        .execute();
+      const id = anId();
+      const theirs = `/api/workspaces/${there.workspaceId}/work-items`;
+      const made = await here.call('bob', 'POST', theirs, { id, title: 'Gizli iş' });
+      expect(made.status).toBe(201);
+      const before = await written(here);
+
+      const inBoth = await ask(here, asked(here, id));
+      await db
+        .deleteFrom('workspace_members')
+        .where('workspace_id', '=', there.workspaceId)
+        .where('user_id', '=', userId)
+        .execute();
+      const outOfIt = await ask(here, asked(here, id));
+      for (const refused of [inBoth, outOfIt]) {
+        expect(code(refused)).toEqual([409, 'WORK_ITEM_ID_REUSED']);
+        expect(JSON.stringify(refused.body)).not.toContain('Gizli');
+      }
+      expect(await written(here)).toEqual(before);
+    });
+  });
+
+  test('a maker who is a guest by now is refused, and hears nothing of what they made', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const id = anId();
+      await ask(world, asked(world, id));
+      await db
+        .updateTable('workspace_members')
+        .set({
+          access_kind: 'guest',
+          guest_since: new Date(0),
+          guest_expires_at: null,
+          guest_modules: ['projects'],
+        })
+        .where('workspace_id', '=', world.workspaceId)
+        .where('user_id', '=', person(world, 'bob').userId)
+        .execute();
+      const refused = await ask(world, asked(world, id));
+      expect(code(refused)).toEqual([403, 'FORBIDDEN']);
+      expect(words(refused)).toEqual(words(await ask(world, asked(world, anId()))));
+    });
+  });
+
   test('a guest is refused before the id says anything', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

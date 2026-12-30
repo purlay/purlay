@@ -1270,6 +1270,15 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/make-items.concurrency.integration.test.ts'],
   },
   {
+    id: 'projects-make-item-guest-by-now',
+    why: 'a maker who is a guest by now is answered with the item they made (#2850)',
+    file: 'apps/api/src/features/projects/http/handlers.ts',
+    find: `  requireWriter(context);
+  const make = async (): Promise<AskedItem>`,
+    replace: `  const make = async (): Promise<AskedItem>`,
+    tests: ['apps/api/src/features/projects/http/item-made-once.integration.test.ts'],
+  },
+  {
     id: 'projects-make-item-in-a-project-archived-since',
     why: 'an item asked for again after a lost answer is refused, for its project was archived meanwhile (#2850)',
     file: 'apps/api/src/features/projects/http/handlers.ts',
@@ -1282,6 +1291,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     why: 'an item asked for under the id of a colleague’s is answered with theirs as if it had been made for the asker (#2850)',
     file: 'apps/api/src/features/projects/item-make.ts',
     find: ".where('created_by', '=', context.userId)",
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/item-made-once.integration.test.ts'],
+  },
+  {
+    id: 'projects-make-item-of-another-workspace',
+    why: 'a person’s item of another workspace is answered here, to one who is out of that workspace too (#2850)',
+    file: 'apps/api/src/features/projects/item-make.ts',
+    find: ".where('workspace_id', '=', context.workspaceId)",
     replace: '',
     tests: ['apps/api/src/features/projects/http/item-made-once.integration.test.ts'],
   },

@@ -531,6 +531,14 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     tests: ['packages/types/src/projects-item-repeats.test.ts'],
   },
   {
+    id: 'projects-item-repeat-same-days-another-rule',
+    why: 'the same weekdays given in another order are another rhythm, counted anew from today (D-521)',
+    file: 'packages/types/src/projects-item-repeats.ts',
+    find: 'one.weekdays.toSorted().join()',
+    replace: 'one.weekdays.join()',
+    tests: ['packages/types/src/projects-item-repeats.test.ts'],
+  },
+  {
     id: 'projects-item-repeat-standstill-in-this-turn-only',
     why: 'after a standstill the last day missed is looked for in the turn that runs, so one missed on Friday is never made on Monday (D-521)',
     file: 'packages/types/src/projects-item-repeats.ts',

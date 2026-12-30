@@ -3,7 +3,7 @@
  * day; and under it the same in words with the days that come, said as they change.
  */
 import { useId } from 'react';
-import { ITEM_REPEAT_EVERY_MAX } from '@purlay/types';
+import { ITEM_REPEAT_EVERY_MAX, ITEM_REPEAT_MONTH_DAY_MAX } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
@@ -18,7 +18,6 @@ import type { EditedRepeat } from './use-edited-repeat';
 
 const UNITS: readonly RepeatUnit[] = ['day', 'week', 'month'];
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
-const DAY_OF_MONTH_MAX = 31;
 
 /** A number of one to three digits, typed. */
 const NumberField = ({
@@ -250,7 +249,7 @@ export const RepeatFieldset = ({
           />
           {daySaid === null ? null : (
             <FieldError id={daySaid}>
-              {t('projects.itemRepeats.wrong.number', { max: DAY_OF_MONTH_MAX })}
+              {t('projects.itemRepeats.wrong.number', { max: ITEM_REPEAT_MONTH_DAY_MAX })}
             </FieldError>
           )}
         </div>

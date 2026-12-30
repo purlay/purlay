@@ -151,6 +151,15 @@ describe('the window of a project’s repeats', () => {
     await leave(world);
   });
 
+  test('one paused says no more why it could not be made: nobody waits for it', async () => {
+    const refusal = { at: WHEN, reason: 'PROJECT_ITEMS_LIMIT' } as const;
+    const paused = backup({ nextOn: null, pausedAt: WHEN, refusal });
+    const { world, dialog } = await opened(itemRepeatsServer(null, { beside: [paused] }));
+    expect(rows(dialog)[0]?.textContent).toContain('Every day, paused');
+    expect(within(dialog).queryByRole('status')).toBeNull();
+    await leave(world);
+  });
+
   test('two hundred are read, and one far down that could not be made is said over them', async () => {
     const many = Array.from({ length: 200 }, (_, at) =>
       backup({

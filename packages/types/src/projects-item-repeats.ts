@@ -14,6 +14,8 @@ import { daysBetween } from './projects-health';
 
 /** The longest a rhythm waits between two turns: a year of days or of weeks, five years of months. */
 export const ITEM_REPEAT_EVERY_MAX = { day: 365, week: 52, month: 60 } as const;
+/** The last day of a month a rule names; a shorter month has its own last day instead. */
+export const ITEM_REPEAT_MONTH_DAY_MAX = 31;
 
 /** Every so many days. */
 const DailyRule = /* @__PURE__ */ FromClient({
@@ -36,7 +38,7 @@ const WeeklyRule = /* @__PURE__ */ FromClient({
 const MonthlyRule = /* @__PURE__ */ FromClient({
   unit: /* @__PURE__ */ Type.Literal('month'),
   every: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: ITEM_REPEAT_EVERY_MAX.month }),
-  day: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: 31 }),
+  day: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: ITEM_REPEAT_MONTH_DAY_MAX }),
 });
 
 /**
@@ -45,6 +47,25 @@ const MonthlyRule = /* @__PURE__ */ FromClient({
  */
 export const ItemRepeatRule = /* @__PURE__ */ Type.Union([DailyRule, WeeklyRule, MonthlyRule]);
 export type ItemRepeatRule = Static<typeof ItemRepeatRule>;
+
+/** The rule as it is kept: the days of a week in their order, so that the same rhythm is one rule however it was given. */
+export const settledRule = (rule: ItemRepeatRule): ItemRepeatRule =>
+  rule.unit === 'week' ? { ...rule, weekdays: rule.weekdays.toSorted((a, b) => a - b) } : rule;
+
+/** Whether two rules are one rhythm. Another one is counted from the day it is saved: the server's answer, and what the screen says before. */
+export const isSameRule = (one: ItemRepeatRule, other: ItemRepeatRule): boolean => {
+  if (one.every !== other.every) return false;
+  switch (one.unit) {
+    case 'day':
+      return other.unit === 'day';
+    case 'week':
+      return (
+        other.unit === 'week' && one.weekdays.toSorted().join() === other.weekdays.toSorted().join()
+      );
+    case 'month':
+      return other.unit === 'month' && one.day === other.day;
+  }
+};
 
 /** A rule with the day it is counted from, which is its first turn's, and the last day it may fall on, if it ends. */
 export interface ItemRepeatRhythm {

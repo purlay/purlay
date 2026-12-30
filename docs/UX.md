@@ -1046,9 +1046,12 @@ anew meanwhile, the line names it before a save puts the person's in its place, 
 that is found only as Save is pressed, nothing is sent, why comes into sight, and the next Save sends theirs. Only what the person
 changed is kept and sent, and a change to a list is laid on the list as it is saved then. A form that makes something opens again the
 same way; who leads a new project and who sees a new view are chosen again each time, and the line says so where one had been chosen:
-*Choose again: Lead*. Where an earlier press whose answer was lost had made the thing after all, that is said in place of *Created*, and
-what was written since stays. So far: Edit project, New project, New view, New
-idea, an idea's edit, an idea turned into work, a project's field, new or edited, the reason of Finish anyway, and a message's edit (D-520).
+*Choose again: Lead*. A password or a secret is never brought back; one that could be left empty by mistake is asked for in the same
+line: *The client secret was not kept: enter it again*. Where an earlier press whose answer was lost had made the thing after all, that is
+said in place of *Created*, and what was written since stays. So far: Edit project, New project, New view, New
+idea, an idea's edit, an idea turned into work, a project's field, new or edited, the reason of Finish anyway, a
+message's edit, and in Settings and Administration the profile, the name, a workspace's name, the words to forbid, the quiet
+hours, a company's domain, connection and directory, the server's connections and its name (D-520).
 
 Pasting an image uploads immediately and inserts a placeholder; the message can be sent while
 the upload is still in flight, and it goes when the files land **even if the person has moved to another
@@ -1934,7 +1937,8 @@ Each policy group and each connection form holds its controls until its request 
 policy, provider connection/disconnection and workspace-creator changes stay reflected even if refreshing
 the page's data fails; that failure offers **Retry** alongside the last known settings. Only the public
 view of a connection is cached, never its credentials. Cancelling a connection form forgets its secrets
-and unsaved fields; opening a replacement starts from the latest public settings. Each disconnect
+and unsaved fields; opening a replacement then starts from the latest public settings. A form left without Cancel has its
+fields again and never its secrets (D-520). Each disconnect
 question starts afresh, including after a last-channel refusal was cancelled. The workspace-creator
 choices follow refreshed settings until an unsaved edit is made.
 

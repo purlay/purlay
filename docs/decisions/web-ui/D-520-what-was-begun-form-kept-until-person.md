@@ -50,11 +50,19 @@ a storage key of its own, and three of them lost words in rare cases.
     address there is who is given a right, and it is somebody else's.
 11. **A save the server took in part** leaves the words, and what it made is no news. A field's edit is several calls: tried again,
     it sends what is left. An option somebody else removed stays gone, as its values went with it.
+12. **A secret that was typed and may be left empty is asked for again.** Only that there was one is remembered, never a part of it: the
+    client secret of a company's connection and a mail server's password. The leave a directory has to create accounts is a right (10).
+    **A server's connection is saved whole**, so where another administrator changed it meanwhile nothing is tried until Save is
+    pressed again, whichever field it was. A connection and a directory of a company need no reading before a save: the server refuses
+    one made over an older version.
 
 The first forms on it are Edit project, a message's edit and an item template's (D-516). These forms of Projects followed: New
 project, New view, New idea, an idea's note and its edit, an idea turned into work, a field made or edited, and the reason of Finish
 anyway. An edit of an idea opened from its toast offers the toast again when it is left with words, as nothing else leads back to it.
-New item, Settings and Administration come next.
+Settings and Administration came after them: the profile and the name, a workspace's name, the words to forbid, the quiet hours, a
+company's domain, sign-in connection and directory, the server's connections and what the server is called. How long messages are
+kept is one choice that erases and holds no words, so it opens with what is saved; who may join, roles and policies are not kept
+(10). New item and the rest of Chat's forms come next.
 
 **Rejected.** Asking before a form closes: a question at every Escape, and Back cannot be held. Browser storage for every form: words
 about other people's work would lie on a shared machine with nobody having chosen it. Keeping whole forms: a field the person never

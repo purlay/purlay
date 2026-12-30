@@ -265,39 +265,63 @@ const decide = async (
 };
 
 describe('integration: who may reach Fikirler', () => {
-  test('owners, admins and members read and write; a guest is refused every route before its body is read; a stranger finds no workspace', async () => {
+  type Asked = readonly [method: string, path: string, body: unknown];
+  const routesOf = (world: World, idea: Idea): readonly Asked[] => [
+    ['GET', `${world.ideas}?view=awaiting`, undefined],
+    ['GET', `${world.ideas}/summary`, undefined],
+    ['GET', `${world.ideas}/${idea.id}`, undefined],
+    ['GET', `${world.ideas}/${ideaKey(idea.number)}`, undefined],
+    ['PUT', `${world.ideas}/${idea.id}/vote`, undefined],
+    ['DELETE', `${world.ideas}/${idea.id}/vote`, undefined],
+    ['PUT', `${world.ideas}/${idea.id}/follow`, undefined],
+    ['DELETE', `${world.ideas}/${idea.id}/follow`, undefined],
+    ['PUT', `${world.ideas}/${idea.id}/seen`, undefined],
+  ];
+  const ideasKept = async (world: World): Promise<number> => {
+    const { count } = await world.db
+      .selectFrom('ideas')
+      .select((eb) => eb.fn.countAll<string>().as('count'))
+      .where('workspace_id', '=', world.workspace)
+      .executeTakeFirstOrThrow();
+    return Number(count);
+  };
+
+  test.each([
+    ['the owner', 'oz'],
+    ['an admin', 'ada'],
+    ['a member, the idea’s author', 'mel'],
+    ['another member', 'may'],
+  ] as const)('%s reads and writes', async (_who, name) => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
       const idea = await captured(world, 'Koyu tema');
-      const routes: readonly [string, string, unknown][] = [
-        ['GET', `${world.ideas}?view=awaiting`, undefined],
-        ['GET', `${world.ideas}/summary`, undefined],
-        ['GET', `${world.ideas}/${idea.id}`, undefined],
-        ['GET', `${world.ideas}/${ideaKey(idea.number)}`, undefined],
-        ['PUT', `${world.ideas}/${idea.id}/vote`, undefined],
-        ['DELETE', `${world.ideas}/${idea.id}/vote`, undefined],
-        ['PUT', `${world.ideas}/${idea.id}/follow`, undefined],
-        ['DELETE', `${world.ideas}/${idea.id}/follow`, undefined],
-        ['PUT', `${world.ideas}/${idea.id}/seen`, undefined],
-      ];
-      for (const who of [world.oz, world.ada, world.mel, world.may])
-        for (const [method, path, body] of routes)
-          expect([method, path, (await world.call(method, path, who, body)).status < 300]).toEqual([
-            method,
-            path,
-            true,
-          ]);
-      for (const who of [world.oz, world.ada, world.mel]) {
-        await captured(world, 'Herkes yakalar', who);
-        const note = await world.call('POST', `${world.ideas}/${idea.id}/notes`, who, {
-          id: anId(),
-          body: 'Bir not',
-        });
-        expect(note.status).toBe(201);
-      }
-      // A guest: the same refusal for a good body, a broken one, a query that breaks the contract and an id that names nothing.
-      const refusals: readonly [string, string, unknown][] = [
-        ...routes,
+      const who = world[name];
+      for (const [method, path, body] of routesOf(world, idea))
+        expect([method, path, (await world.call(method, path, who, body)).status < 300]).toEqual([
+          method,
+          path,
+          true,
+        ]);
+      await captured(world, 'Herkes yakalar', who);
+      const note = await world.call('POST', `${world.ideas}/${idea.id}/notes`, who, {
+        id: anId(),
+        body: 'Bir not',
+      });
+      expect(note.status).toBe(201);
+      expect(await ideasKept(world)).toBe(2);
+    });
+  });
+
+  test.each([
+    ['a guest is refused every route before its body is read', 'gul', 403, 'FORBIDDEN'],
+    ['a stranger finds no workspace', 'stranger', 404, 'WORKSPACE_NOT_FOUND'],
+  ] as const)('%s', async (_what, name, status, code) => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const idea = await captured(world, 'Koyu tema');
+      // The same refusal for a good body, a broken one, a query that breaks the contract and an id that names nothing.
+      const refusals: readonly Asked[] = [
+        ...routesOf(world, idea),
         ['GET', `${world.ideas}?view=everything`, undefined],
         ['GET', `${world.ideas}/F-0`, undefined],
         ['POST', world.ideas, aCapture('Misafir')],
@@ -306,23 +330,12 @@ describe('integration: who may reach Fikirler', () => {
         ['POST', `${world.ideas}/${idea.id}/notes`, 'not json'],
       ];
       for (const [method, path, body] of refusals)
-        expect([method, path, outcome(await world.call(method, path, world.gul, body))]).toEqual([
+        expect([method, path, outcome(await world.call(method, path, world[name], body))]).toEqual([
           method,
           path,
-          { status: 403, code: 'FORBIDDEN' },
+          { status, code },
         ]);
-      for (const [method, path, body] of refusals)
-        expect([
-          method,
-          path,
-          outcome(await world.call(method, path, world.stranger, body)),
-        ]).toEqual([method, path, { status: 404, code: 'WORKSPACE_NOT_FOUND' }]);
-      const count = await db
-        .selectFrom('ideas')
-        .select((eb) => eb.fn.countAll<string>().as('count'))
-        .where('workspace_id', '=', world.workspace)
-        .executeTakeFirstOrThrow();
-      expect(Number(count.count)).toBe(4);
+      expect(await ideasKept(world)).toBe(1);
     });
   });
 

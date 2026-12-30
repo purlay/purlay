@@ -162,48 +162,44 @@ export const readWorkspaceContentPermits = async (
     readonly lifetime: WorkspaceAccessRead['lifetime'];
   },
 ): Promise<ReadonlyMap<string, WorkspaceContentPermit>> => {
-  const ids = [...new Set(input.sessionIds)];
   const permits = new Map<string, WorkspaceContentPermit>();
-  for (let start = 0; start < ids.length; start += 100) {
-    const page = await readWorkspacePolicyPreviewPage(executor, {
-      ...input,
-      sessionIds: ids.slice(start, start + 100),
-      limit: 100,
-    });
-    for (const row of page.rows) {
-      if (row.sessionId === null) continue;
-      const native = {
-        sessionId: row.sessionId,
+  const page = await readWorkspacePolicyPreviewPage(executor, {
+    ...input,
+    sessionIds: [...new Set(input.sessionIds)],
+  });
+  for (const row of page.rows) {
+    if (row.sessionId === null) continue;
+    const native = {
+      sessionId: row.sessionId,
+      userId: row.userId,
+      workspaceId: input.workspaceId,
+      now: input.now,
+      lifetime: input.lifetime,
+    };
+    const decision = evaluateWorkspaceAccess(
+      { ...native, workspaceIds: [input.workspaceId] },
+      input.workspaceId,
+      row.facts,
+    );
+    const loadedAt = input.now.getTime();
+    permits.set(
+      row.sessionId,
+      Object.freeze({
         userId: row.userId,
-        workspaceId: input.workspaceId,
-        now: input.now,
-        lifetime: input.lifetime,
-      };
-      const decision = evaluateWorkspaceAccess(
-        { ...native, workspaceIds: [input.workspaceId] },
-        input.workspaceId,
-        row.facts,
-      );
-      const loadedAt = input.now.getTime();
-      permits.set(
-        row.sessionId,
-        Object.freeze({
-          userId: row.userId,
-          decision,
-          capture: (now: Date): void => {
-            const scope = currentRequest();
-            if (
-              !Number.isFinite(now.getTime()) ||
-              now.getTime() < loadedAt ||
-              scope?.sessionId !== native.sessionId ||
-              (scope.companySession !== undefined && scope.companySession.userId !== native.userId)
-            )
-              throw workspaceAccessRequired(input.workspaceId);
-            captureWorkspaceSessionAccess({ ...native, now }, row.facts);
-          },
-        }),
-      );
-    }
+        decision,
+        capture: (now: Date): void => {
+          const scope = currentRequest();
+          if (
+            !Number.isFinite(now.getTime()) ||
+            now.getTime() < loadedAt ||
+            scope?.sessionId !== native.sessionId ||
+            (scope.companySession !== undefined && scope.companySession.userId !== native.userId)
+          )
+            throw workspaceAccessRequired(input.workspaceId);
+          captureWorkspaceSessionAccess({ ...native, now }, row.facts);
+        },
+      }),
+    );
   }
   return permits;
 };

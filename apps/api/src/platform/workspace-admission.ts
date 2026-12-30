@@ -5,9 +5,11 @@
  * a company sign-in still has to stand.
  */
 import { sql, type Executor } from '@purlay/db';
+import type { Clock } from './clock';
 import { liveCompanySessionProof } from './company-session';
 import { membershipReachesModule } from './membership-access';
 import { snapshotOn } from './transactions';
+import type { WorkspaceAccessDecision } from './workspace-access';
 import type { WorkspaceAccessLifetime } from './workspace-access-facts';
 import { readWorkspaceContentPermits } from './workspace-content-fence';
 
@@ -18,6 +20,12 @@ export interface AskingSession {
   readonly companyWorkspaceId?: string;
 }
 
+/** An admission whose time ran out while it was read is none: what was read before the clock moved lets nobody in after. */
+const stillStands = (decision: WorkspaceAccessDecision, now: Date): boolean =>
+  decision.allowed &&
+  decision.status.expiresAt !== null &&
+  new Date(decision.status.expiresAt).getTime() > now.getTime();
+
 /** The ids of the sessions among `sessions` that are admitted to `module` of the workspace. */
 export const readAdmittedSessions = async (
   executor: Executor,
@@ -25,7 +33,7 @@ export const readAdmittedSessions = async (
     readonly workspaceId: string;
     readonly module: string;
     readonly sessions: readonly AskingSession[];
-    readonly now: Date;
+    readonly clock: Clock;
     /** Read only where the workspace asks how its people sign in. */
     readonly lifetime: () => WorkspaceAccessLifetime;
   },
@@ -42,7 +50,9 @@ export const readAdmittedSessions = async (
       .leftJoin('workspace_members', (join) =>
         join
           .onRef('workspace_members.workspace_id', '=', 'workspaces.id')
-          .on('workspace_members.user_id', 'in', [...new Set(sessions.map((one) => one.userId))])
+          .on(
+            sql<boolean>`workspace_members.user_id = any(${[...new Set(sessions.map((one) => one.userId))]}::uuid[])`,
+          )
           .on(membershipReachesModule(input.module)),
       )
       .select(['workspaces.access_policy_epoch', 'workspace_members.user_id'])
@@ -56,13 +66,16 @@ export const readAdmittedSessions = async (
       const permits = await readWorkspaceContentPermits(snapshot, {
         workspaceId,
         sessionIds: reaching.map((one) => one.sessionId),
-        now: input.now,
+        now: input.clock.now(),
         lifetime: input.lifetime(),
       });
+      const now = input.clock.now();
       return new Set(
         reaching.flatMap((one) => {
           const permit = permits.get(one.sessionId);
-          return permit?.userId === one.userId && permit.decision.allowed ? [one.sessionId] : [];
+          return permit?.userId === one.userId && stillStands(permit.decision, now)
+            ? [one.sessionId]
+            : [];
         }),
       );
     }
@@ -73,11 +86,7 @@ export const readAdmittedSessions = async (
         : await snapshot
             .selectFrom('sessions')
             .select(['sessions.id', 'sessions.user_id'])
-            .where(
-              'sessions.id',
-              'in',
-              company.map((one) => one.sessionId),
-            )
+            .where(sql<boolean>`sessions.id = any(${company.map((one) => one.sessionId)}::uuid[])`)
             .where('sessions.company_workspace_id', '=', workspaceId)
             .where(sql<boolean>`sessions.expires_at > statement_timestamp()`)
             .where(

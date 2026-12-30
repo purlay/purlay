@@ -89,7 +89,7 @@ describe('an item set to repeat', () => {
       within(dialog).getByRole('button', { name: 'Wednesday' }).getAttribute('aria-pressed'),
     ).toBe('true');
     says(dialog, 'Every Wednesday');
-    says(dialog, 'Next: January 6, January 13, and January 20');
+    says(dialog, 'Next: January\u00a06, January\u00a013, and January\u00a020');
     says(dialog, 'Given to Dogancan');
     says(dialog, 'With 1 sub-item');
     says(dialog, 'copy of this item as it is now');
@@ -124,7 +124,7 @@ describe('an item set to repeat', () => {
     expect(day.value).toBe('30');
     await write(day, '31');
     says(dialog, 'Every month on the 31st, or on the last day of a shorter month');
-    says(dialog, 'Next: December 31, January 31, and February 28');
+    says(dialog, 'Next: December\u00a031, January\u00a031, and February\u00a028');
     within(dialog).getByRole('button', { name: 'Set repeat' }).focus();
     await person().keyboard('{Enter}');
     await settle();
@@ -303,11 +303,11 @@ describe('an item that repeats', () => {
   test('is changed by what is another alone, and a day passed over is said first', async () => {
     const server = itemRepeatsServer(aRepeat());
     const { world, dialog } = await opened(server);
-    says(dialog, 'Next: January 4, January 11, and January 18');
+    says(dialog, 'Next: January\u00a04, January\u00a011, and January\u00a018');
     says(dialog, 'Due 2 days after it is made');
     says(dialog, 'made from the copy that was kept');
     await write(everyIn(dialog), '2');
-    says(dialog, 'counted from today: it comes January 11, and no longer January 4');
+    says(dialog, 'counted from today: it comes January\u00a011, and no longer January\u00a04');
     await expectNoAxeViolations(dialog);
     await press(dialog, 'Save');
     expect(server.changed).toEqual([
@@ -386,10 +386,10 @@ describe('an item that repeats', () => {
     held = true;
     await connectionBack();
     await press(dialog, 'Pause');
-    says(dialog, 'Paused since December 30.');
+    says(dialog, 'Paused since December\u00a030.');
     reading.resolve(undefined);
     await settle();
-    says(dialog, 'Paused since December 30.');
+    says(dialog, 'Paused since December\u00a030.');
     await leave(world);
   });
 
@@ -398,7 +398,7 @@ describe('an item that repeats', () => {
     const { world, dialog } = await opened(
       itemRepeatsServer(aRepeat({ ...behind, madeOn: '2026-12-27' })),
     );
-    says(dialog, 'Next: today, December 31, and January 1');
+    says(dialog, 'Next: today, December\u00a031, and January\u00a01');
     // Another rhythm that has today too passes over nothing.
     await press(dialog, 'week');
     await press(dialog, 'Wednesday');
@@ -415,7 +415,7 @@ describe('an item that repeats', () => {
       endsOn: '2026-04-01',
     });
     const { world, dialog } = await opened(itemRepeatsServer(yearly));
-    says(dialog, 'Every year on March 5');
+    says(dialog, 'Every year on March\u00a05');
     await leave(world);
   });
 
@@ -481,7 +481,7 @@ describe('an item that repeats', () => {
     await write(everyIn(dialog), '3');
     await press(dialog, 'Pause');
     expect(server.changed.at(-1)).toMatchObject({ paused: true });
-    says(dialog, 'Paused since December 30.');
+    says(dialog, 'Paused since December\u00a030.');
     says(dialog, 'What falls while it is paused is not made.');
     expect(everyIn(dialog).value).toBe('3');
     await press(dialog, 'Resume');
@@ -513,10 +513,10 @@ describe('an item that repeats', () => {
       aRepeat({ ...paused, rule: { unit: 'week', every: 1, weekdays: [3] } }),
     );
     const { world, dialog } = await opened(server);
-    says(dialog, 'If it is resumed today: January 6');
+    says(dialog, 'If it is resumed today: January\u00a06');
     await press(dialog, 'Resume');
     expect(server.now()?.nextOn).toBe('2027-01-06');
-    says(dialog, 'Next: January 6, January 13, and January 20');
+    says(dialog, 'Next: January\u00a06, January\u00a013, and January\u00a020');
     await leave(world);
   });
 
@@ -547,18 +547,18 @@ describe('an item that repeats', () => {
       }),
     );
     const one = await opened(failing);
-    says(one.dialog, 'It couldn’t be made on December 28.');
+    says(one.dialog, 'It couldn’t be made on December\u00a028.');
     says(one.dialog, 'move an item out of it, or raise its limit');
     says(one.dialog, 'tried again by itself');
     await leave(one.world);
 
     const over = itemRepeatsServer(aRepeat({ nextOn: null, endsOn: '2026-12-21' }));
     const two = await opened(over);
-    says(two.dialog, 'It has ended: its last day was December 21.');
+    says(two.dialog, 'It has ended: its last day was December\u00a021.');
     expect(within(two.dialog).queryByRole('button', { name: 'Pause' })).toBeNull();
     await person().click(within(two.dialog).getByRole('button', { name: /^Last day/ }));
     await person().click(await two.world.view.findByRole('button', { name: 'None, it goes on' }));
-    says(two.dialog, 'Next: January 4');
+    says(two.dialog, 'Next: January\u00a04');
     await press(two.dialog, 'Save');
     expect(over.changed).toMatchObject([{ endsOn: null }]);
     await leave(two.world);
@@ -596,10 +596,21 @@ describe('who may', () => {
     await leave(world);
   });
 
+  test('who may not change it reads its last day, of a paused one too', async () => {
+    for (const over of [{}, { pausedAt: '2026-12-20T09:00:00.000Z' }]) {
+      const theirs = aRepeat({ setBy: IDS.alice, endsOn: '2027-01-08', ...over });
+      const { world, dialog } = await opened(itemRepeatsServer(theirs), { role: 'member' });
+      says(dialog, 'Last day: January\u00a08');
+      await leave(world);
+    }
+  });
+
   test('one that has ended tells who may not change it no way to go on', async () => {
     const over = aRepeat({ setBy: IDS.alice, nextOn: null, endsOn: '2026-12-21' });
     const { world, dialog } = await opened(itemRepeatsServer(over), { role: 'member' });
-    says(dialog, 'It has ended: its last day was December 21.');
+    says(dialog, 'It has ended: its last day was December\u00a021.');
+    // Said once.
+    expect(dialog.textContent).not.toContain('Last day:');
     expect(dialog.textContent).not.toContain('Choose a later one');
     await leave(world);
   });
@@ -657,7 +668,7 @@ describe('the item’s page', () => {
     const server = itemRepeatsServer(aRepeat());
     const world = await open({ over: server.api, path: `?item=${REPEATED}` });
     const line = await world.view.findByRole('button', {
-      name: 'Every Monday, next January 4',
+      name: 'Every Monday, next January\u00a04',
     });
     await person().click(line);
     const dialog = await world.view.findByRole('dialog', { name: 'Repeat' });
@@ -701,7 +712,9 @@ describe('the item’s page', () => {
     async (_, pressed) => {
       const server = itemRepeatsServer(aRepeat());
       const world = await open({ over: server.api, path: `?item=${REPEATED}` });
-      const line = await world.view.findByRole('button', { name: 'Every Monday, next January 4' });
+      const line = await world.view.findByRole('button', {
+        name: 'Every Monday, next January\u00a04',
+      });
       pressed(line);
       fireEvent.click(line);
       const dialog = await world.view.findByRole('dialog', { name: 'Repeat' });
@@ -753,7 +766,7 @@ describe('in Turkish, and in the workspace’s zone', () => {
         zone: 'Europe/Istanbul',
       });
       says(next.dialog, 'Every Thursday');
-      says(next.dialog, 'Next: January 7');
+      says(next.dialog, 'Next: January\u00a07');
       await leave(next.world);
     } finally {
       if (machine === undefined) delete process.env.TZ;
@@ -767,7 +780,7 @@ describe('in Turkish, and in the workspace’s zone', () => {
     const { world, dialog } = await opened(server, { zone: 'Europe/Istanbul' });
     // The 31st there, a Thursday.
     says(dialog, 'Every Thursday');
-    says(dialog, 'Next: January 7');
+    says(dialog, 'Next: January\u00a07');
     await leave(world);
   });
 });

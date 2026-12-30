@@ -17,7 +17,7 @@ import { useWorkToast } from '../parts/work-toast';
 import type { Place } from '../project-work';
 import { useToday } from '../today';
 import { Standing } from './repeat-parts';
-import { lineWords } from './repeat-words';
+import { listedWords } from './repeat-words';
 import type { ListedReads } from './repeats-query';
 import { useRepeatWays } from './use-repeat-ways';
 import { useRepeatWrites } from './use-repeat-writes';
@@ -55,7 +55,7 @@ const RowFacts = ({
   return (
     <>
       <span className="text-control text-ink-secondary wrap-anywhere">
-        {lineWords(t, locale, { ...repeat, occursOn: repeat.startsOn }, today)}
+        {listedWords(t, locale, repeat, today)}
       </span>
       <span className="text-meta text-ink-tertiary wrap-anywhere">
         {given} · {setBy}

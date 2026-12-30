@@ -1476,8 +1476,8 @@ lies on a plate of its own and its ring is drawn on the plate.
   may not change it reads all of it with who may; a guest and an archived project have no way in. Set pressed again after a lost answer
   makes no second one. Somebody else's change is shown before it is replaced; what is not saved comes back unless it was cancelled (D-520).
 - **A project's Repeating items… window** (D-521), from the project's own menu, lists them all, the oldest first, and needs none of their
-  items: one goes on when its item is finished, moved or deleted. Each says how often and when next, or that it is paused or ended, whom
-  it is given to, who set it, what is left out, and why it could not be made with what to do; one further down than is in sight is
+  items: one goes on when its item is finished, moved or deleted. Each says how often and when next, or that it is paused or ended, its
+  last day where it has one, whom it is given to, who set it, what is left out, and why it could not be made with what to do; one further down than is in sight is
   counted over the list too. Who may change one has a menu on it: Edit, Replace with an item, Pause or Resume, Delete, asked first.
   Edit takes the list's place in the same window, with a way back to the row. A replacement shows what goes and what comes, the place
   too; its days stay. An item that holds others is offered to the lead, an owner and an admin alone. Somebody else's other days

@@ -160,15 +160,34 @@ export const valuesOfTemplate = (
   ),
 });
 
-const datesWords = (t: Translate, days: readonly number[]): readonly string[] => {
+/** What the days of a copy are counted from: a template is used, an item that repeats is made. */
+const DATES_WORDS = {
+  used: {
+    same: 'projects.itemTemplates.days.same',
+    after: 'projects.itemTemplates.days.after',
+    range: 'projects.itemTemplates.days.range',
+  },
+  made: {
+    same: 'projects.itemRepeats.copyDates.same',
+    after: 'projects.itemRepeats.copyDates.after',
+    range: 'projects.itemRepeats.copyDates.range',
+  },
+} as const;
+type CountedFrom = keyof typeof DATES_WORDS;
+
+const datesWords = (
+  t: Translate,
+  days: readonly number[],
+  from: CountedFrom,
+): readonly string[] => {
   if (days.length === 0) return [];
   const first = Math.min(...days);
   const last = Math.max(...days);
-  if (last === 0) return [t('projects.itemTemplates.days.same')];
+  if (last === 0) return [t(DATES_WORDS[from].same)];
   return [
     first === last
-      ? t('projects.itemTemplates.days.after', { count: last })
-      : t('projects.itemTemplates.days.range', { first, count: last }),
+      ? t(DATES_WORDS[from].after, { count: last })
+      : t(DATES_WORDS[from].range, { first, count: last }),
   ];
 };
 
@@ -178,6 +197,7 @@ export const heldWords = (
   locale: string,
   facts: ItemFacts,
   values?: HeldValues,
+  from: CountedFrom = 'used',
 ): readonly string[] => {
   const assignee = t('projects.itemTemplates.keeps.assignee');
   const dates =
@@ -185,7 +205,7 @@ export const heldWords = (
       ? facts.dated
         ? [t('projects.itemTemplates.keeps.dates')]
         : []
-      : datesWords(t, values.days);
+      : datesWords(t, values.days, from);
   return [
     listed(locale, [
       t('projects.itemTemplates.keeps.title'),

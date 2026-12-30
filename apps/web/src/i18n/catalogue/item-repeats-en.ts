@@ -20,9 +20,11 @@ export const itemRepeatsEn = {
   'projects.itemRepeats.next': 'Next: {days}',
   'projects.itemRepeats.nextDays': 'Next: {days}',
   'projects.itemRepeats.nextResumed': 'If it is resumed today: {days}',
+  'projects.itemRepeats.lastDay': 'Last day: {day}',
   'projects.itemRepeats.line.next': '{rhythm}, next {day}',
   'projects.itemRepeats.line.paused': '{rhythm}, paused',
   'projects.itemRepeats.line.ended': '{rhythm}, ended',
+  'projects.itemRepeats.line.until': '{said}, last day {day}',
 
   'projects.itemRepeats.howOften': 'How often',
   'projects.itemRepeats.every': 'Every',
@@ -55,6 +57,15 @@ export const itemRepeatsEn = {
   },
   'projects.itemRepeats.dueSameDay': 'Due on the day it is made',
   'projects.itemRepeats.noDue': 'No due date',
+  'projects.itemRepeats.copyDates.same': 'Dates: the day it is made',
+  'projects.itemRepeats.copyDates.after': {
+    one: 'Dates: {count} day after it is made',
+    other: 'Dates: {count} days after it is made',
+  },
+  'projects.itemRepeats.copyDates.range': {
+    one: 'Dates: {first} to {count} day after it is made',
+    other: 'Dates: {first} to {count} days after it is made',
+  },
   'projects.itemRepeats.copyNew':
     'Each one is a copy of this item as it is now. Later changes to this item don’t reach the next ones.',
   'projects.itemRepeats.copyKept':

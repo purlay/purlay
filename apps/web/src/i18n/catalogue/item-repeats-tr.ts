@@ -28,9 +28,11 @@ export const itemRepeatsTr: Words = {
   'projects.itemRepeats.next': 'Sıradaki: {days}',
   'projects.itemRepeats.nextDays': 'Sıradakiler: {days}',
   'projects.itemRepeats.nextResumed': 'Bugün sürdürülürse: {days}',
+  'projects.itemRepeats.lastDay': 'Son gün: {day}',
   'projects.itemRepeats.line.next': '{rhythm}, sıradaki {day}',
   'projects.itemRepeats.line.paused': '{rhythm}, duraklatıldı',
   'projects.itemRepeats.line.ended': '{rhythm}, bitti',
+  'projects.itemRepeats.line.until': '{said}, son gün {day}',
 
   'projects.itemRepeats.howOften': 'Ne sıklıkta',
   'projects.itemRepeats.every': 'Her',
@@ -59,6 +61,11 @@ export const itemRepeatsTr: Words = {
   'projects.itemRepeats.due': { other: 'Son tarihi açıldıktan {count} gün sonra' },
   'projects.itemRepeats.dueSameDay': 'Son tarihi açıldığı gün',
   'projects.itemRepeats.noDue': 'Son tarihi yok',
+  'projects.itemRepeats.copyDates.same': 'Tarihler: açıldığı gün',
+  'projects.itemRepeats.copyDates.after': { other: 'Tarihler: açıldıktan {count} gün sonra' },
+  'projects.itemRepeats.copyDates.range': {
+    other: 'Tarihler: açıldıktan {first}–{count} gün sonra',
+  },
   'projects.itemRepeats.copyNew':
     'Her biri bu işin şimdiki hâlinin kopyasıdır. Bu işte sonradan yaptığınız değişiklikler yenilere geçmez.',
   'projects.itemRepeats.copyKept':

@@ -32,7 +32,7 @@ import { keys } from '../../data/keys';
 import { useAuthMethods, useMe } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import { href, workspaceAccessHref } from '../../router/routes';
-import { Link, useRoute } from '../../router/router-provider';
+import { useRoute } from '../../router/router-provider';
 import { Disclosure } from '../../ui/disclosure';
 import { cn } from '../../ui/cn';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
@@ -41,6 +41,7 @@ import { browserSchedule } from '../../lib/schedule';
 import { announce, announceForNow } from '../../ui/announcer';
 import { Main } from '../../ui/main';
 import { frontDoorTarget, waitingInThisTab } from '../shell/front-door';
+import { AccountLine } from './account-line';
 import { GitHubButton } from './github-button';
 import { GoogleButton } from './google-button';
 import { OidcButton } from './oidc-button';
@@ -324,17 +325,7 @@ export const SignInScreen = (): React.JSX.Element => {
             </button>
           </p>
         )}
-        {methods.data?.signUp === 'open' && (
-          <p className="text-pretty">
-            {t('signIn.createAccount.prompt')}{' '}
-            <Link to="signUp" className="sign-in-link">
-              {t('signIn.createAccount.action')}
-            </Link>
-          </p>
-        )}
-        {methods.data?.signUp === 'invite-only' && (
-          <p className="text-pretty">{t('signIn.byInvitation')}</p>
-        )}
+        {methods.data !== undefined && <AccountLine methods={methods.data} />}
         {rules !== undefined && <InstanceRules info={rules} />}
       </div>
     </>

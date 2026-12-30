@@ -11,6 +11,7 @@ import { fixedClock } from '../../../platform/clock';
 import { NO_LOG, type EventBus } from '../../../platform/events';
 import { atomicallyOn } from '../../../platform/transactions';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { aMessagesWorld } from '../../../testing/messages-volume';
 import { aRoom, type Room } from '../../../testing/rooms';
 import { sendMessage } from '../messages/messages';
 import { cancelReminder, reminderList, setReminder } from './reminders';
@@ -225,6 +226,33 @@ describe('integration: private durable reminders', () => {
       .execute();
     expect(latest).toHaveLength(1);
     expect(latest[0]?.id).not.toBe(notes[0]?.id);
+  });
+
+  test('one pass delivers all that is due, however many chose the same minute, and begins none once it is to end', async () => {
+    const db = cloned.db;
+    const many = 120;
+    const { workspaceId, ownerId } = await aMessagesWorld(db, { messages: many });
+    const messages = await db
+      .selectFrom('messages')
+      .select(['id as message_id', 'channel_id'])
+      .where('workspace_id', '=', workspaceId)
+      .execute();
+    await db
+      .insertInto('message_reminders')
+      .values(
+        messages.map((message) => ({
+          ...message,
+          user_id: ownerId,
+          workspace_id: workspaceId,
+          remind_at: due.now(),
+        })),
+      )
+      .execute();
+    const { dependencies } = await setup();
+    let asked = 0;
+    const stopping = (): boolean => (asked += 1) > 3;
+    expect(await deliverReminders({ ...dependencies, stopping })).toBe(3);
+    expect(await deliverReminders(dependencies)).toBe(many - 3);
   });
 
   test('deleted messages and revoked access quietly cancel delivery', async () => {

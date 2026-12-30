@@ -15,7 +15,10 @@ import { enqueuePush } from '../../../modules/push/notices';
 import type { PushSender } from '../../../modules/push/sender';
 import { withinDeferredSource, type WorkspaceAccessLifetime } from '../../../platform/tenancy';
 
-/** A reminder is personal attention to an existing message, not a second unread message. */
+/**
+ * A reminder is personal attention to an existing message, not a second unread message. One pass delivers all that is due, each in a
+ * transaction of its own, until none is left or the pass is to end: many people choose the same minute, nine in the morning.
+ */
 export const deliverReminders = async ({
   database,
   clock,
@@ -23,6 +26,7 @@ export const deliverReminders = async ({
   log,
   push,
   sessionLifetime,
+  stopping = (): boolean => false,
 }: {
   readonly database: ChatDb;
   readonly clock: Clock;
@@ -30,10 +34,12 @@ export const deliverReminders = async ({
   readonly log: Logger;
   readonly push?: PushSender;
   readonly sessionLifetime?: () => WorkspaceAccessLifetime;
+  /** Whether to begin no further one (`WorkerContext`). */
+  readonly stopping?: () => boolean;
 }): Promise<number> => {
   let delivered = 0;
   const skipped = new Set<string>();
-  for (let count = 0; count < 100; count += 1) {
+  while (!stopping()) {
     const result = await atomicallyOn(database)(async (tx) => {
       let candidates = tx
         .selectFrom('message_reminders')

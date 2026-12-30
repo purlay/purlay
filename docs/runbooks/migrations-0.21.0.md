@@ -7,8 +7,9 @@ What upgrading a server to the release that first carries `projects/0033_project
 numbers of a rehearsal (2026-12-28). The file name carries the release it was planned for: if it ships in another, rename the
 page and the version in the commands below. A later pull request that adds a migration to this release adds its row here.
 
-**Order: the migration first, then the image.** The image reads the new columns in every read of a work item, so it must not run
-before they exist. The owner applies it.
+**Order: the migration first, then the image.** The image reads the new columns in every read of a work item, so it must not serve
+before they exist. It does not: with `MIGRATE_ON_START=true`, as in both compose files of this repository, the new API applies them
+itself and is not ready until it has. Updating the image is then the whole step ("The order of the update", below).
 
 ## What runs
 
@@ -60,9 +61,37 @@ where it stopped).
    has read or written `work_items` makes `0033` fail and retry, and one of any kind makes `0034` wait. While a build waits, do not
    restart a container: the migrator holds its lock.
 
-## Applying the migration first
+## The order of the update
 
-As in [the v0.19.0 runbook](migrations-0.19.0.md#applying-the-migration-first), with the release's image:
+**Once a file of this release is recorded, the previous release is not ready.** It goes on answering requests, but its
+`/health/ready` answers 503, and a container of it that restarts does not start. So the time between the first file and the new
+container is kept short, or there is none.
+
+**Let the new API apply the files (the short way: the two releases never run together).** Pull the image first, so that the
+download is not part of the time the site is down, then change the image and start it:
+
+- `docker-compose.production.yml`: set `PURLAY_IMAGE`, then `up -d --wait`. Compose stops the old API before it starts the new one.
+  `scripts/deploy.sh` does the same, after its backup.
+- Dockhand: set `PURLAY_IMAGE` in the stack's environment and redeploy the stack. An automatic per-container update also replaces
+  the API, which then applies the files; when it does so is Dockhand's schedule, not yours.
+- `scripts/stage-dockhand-release.sh`, by hand or on its timer: run it as usual, and apply nothing beforehand (below).
+
+A file that fails then leaves no previous release beside it: the new API exits and tries again, and the site is down until it
+succeeds. "Going back" is the way out.
+
+**Applying the files by hand first** shows that they are applied while the old release still answers. Have the image pulled and
+`PURLAY_IMAGE` already changed, and give the two commands in one line, the second as soon as the first has ended:
+
+```bash
+docker run --rm --network <stack>_default --env-file production.env …-api:<release> packages/db/src/cli/migrate.ts \
+  && docker compose -f docker-compose.production.yml --env-file production.env up -d --wait
+```
+
+In Dockhand, redeploy the stack as soon as the first command has ended. **Never apply by hand before
+`stage-dockhand-release.sh`**: it updates only an API and a scheduler that are `healthy`, and refuses with `the existing API and
+scheduler must both be healthy before an update` once the old API has failed its health check.
+
+What the first command prints (`…-api` is the release's image):
 
 ```bash
 docker run --rm --network <stack>_default --env-file production.env \
@@ -79,10 +108,33 @@ docker run --rm --network <stack>_default --env-file production.env \
 **Migrate before anything else of the new image runs.** Its `export:workspace` reads the new columns, and fails on a
 database that has not reached `0033`.
 
-The previous release keeps serving meanwhile: it names its columns and reads none of the new ones. **Once
-`0141_channel_name_key`, the first of the seven, is recorded, a container of the previous release that restarts does not start.**
-Move to the release's image now. **While both releases serve, the
-previous one reads an item in the trash as an item in use, and deletes for good**; do not leave the two side by side.
+**While both releases serve, the previous one reads an item in the trash as an item in use, and deletes for good**; do not leave
+the two side by side.
+
+### What an operator sees between the two commands
+
+| Where | From the first file recorded until the old container is replaced |
+|---|---|
+| The old API, `GET /health/ready` | 503 `{"status":"not ready"}`, about a second after `migrate.ts` began; the log says `not ready` with `corrupted migrations: previously applied migration 0141_channel_name_key is missing` |
+| The old API, `GET /health` and the other requests | still answered |
+| The old container's state | `unhealthy` after three checks ten seconds apart (the image's `HEALTHCHECK`), so about 30 s. Docker does not restart a container for being unhealthy |
+| The production stack's proxy | Caddy asks `/health/ready` every 5 s, so **within seconds it sends the old API nothing**: a request waits up to 30 s for a ready one and then fails |
+| Nginx Proxy Manager (the Dockhand stack) | asks no health check, so requests still reach the old API |
+| The old container, restarted for any reason | with `MIGRATE_ON_START=true` it exits 1 (`migrating on start failed`) and is restarted over and over; without it, it runs and stays not ready |
+
+A monitor or a tool that restarts unhealthy containers therefore takes the old release down for good.
+
+### What each release answers on the other's database
+
+| | `/health/ready` | `/health` |
+|---|---|---|
+| v0.20.2 on this release's database | 503, as above | 200 |
+| This release on v0.20.2's database, `MIGRATE_ON_START` unset | 503, `migrations not applied: 0141_channel_name_key, …`; 200 by itself once they are applied | 200 |
+| This release on v0.20.2's database, `MIGRATE_ON_START=true` | 503 while it applies them, then 200 | 200 |
+
+The API's two tables and the old API's restart were run on 2026-12-30 with the code of the v0.20.2 tag and of `main` at
+`199f8bfd3` on a private, empty PostgreSQL, not with the images and not on a server. The container's state, the proxies and the
+staged script's refusal are read from the `Dockerfile`, `docker/Caddyfile` and the script, not run.
 
 ## After the update
 
@@ -173,7 +225,8 @@ before it has run.
 
 The block with `0037` in it was rehearsed whole on a private PostgreSQL filled at this release's own migrations with 200 workspaces, 2,000
 accounts and 100,000 items (2026-12-30): back, with 100,000 reminders set, in under 0.1 s; and forward again with `migrate.ts`. Every
-row of the accounts and items and the whole schema were then as before. That time v0.20.2 was not started on it. With `0036` and without
+row of the accounts and items and the whole schema were then as before. That time v0.20.2 was not started on it; a later run the
+same day started its code, not its image, on an empty database taken back with the block: `/health/ready` answered 200. With `0036` and without
 `0037` it was rehearsed on one filled at the migrations of v0.20.2 with 2,000 projects and
 100,000 items (2026-12-29): forward; back, with 10,000 repeats made on 110,000 days, in under 0.1 s; and forward again. Every row of the
 accounts, projects and items and the whole schema were then as before the upgrade, and v0.20.2's migrator found nothing to apply. With

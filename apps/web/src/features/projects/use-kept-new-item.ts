@@ -1,31 +1,52 @@
 /**
- * What New item's window keeps (#2483, D-520): what was begun in it however it goes, the words of a press whose answer is not
- * there yet among them, and what was written while the answer was on its way. The answer comes to whichever window is open then,
- * and to what was kept where none is.
+ * New item's window and what is kept of it (#2483, D-520): the words and what became of the ones sent, in the window while one is
+ * open and in the draft while none is. An answer changes them by the rules of `new-item-making.ts`, wherever they are by then.
  */
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { newId } from '../../data/server-time';
 import { whilePersonHere } from '../../lib/page-person';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import type { MadeItem } from './item-templates/made-words';
-import type { ItemWords } from './item-templates/template-fill';
 import type { TemplateFill } from './item-templates/use-template-fill';
-import { draftSince, drafts, type Draft } from './new-item-draft';
-import type { WindowMake } from './window-make';
+import { drafts, type Draft } from './new-item-draft';
+import {
+  cleared,
+  closed,
+  made,
+  pressed,
+  refused,
+  renamed,
+  waitsBehind,
+  written,
+  type SentItem,
+} from './new-item-making';
 
-/** What a press sent, and what its window stood with before anything was written. */
-interface Pressed {
-  readonly sent: ItemWords;
-  readonly bare: ItemWords;
+type Change = (held: Draft) => Draft;
+type Answered = Omit<MadeItem, 'earlier'>;
+
+/** The windows open now, for an answer to a press in one that has gone. */
+const openWindows = new Set<(change: Change) => void>();
+
+/** A press not answered: the id its item goes by, and the item where another press of it was answered. */
+interface OnItsWay {
+  id: string;
+  known: Answered | null;
 }
-
-/** The windows open now, told what an earlier opening's press made. */
-const openWindows = new Set<(made: MadeItem, pressed: Pressed) => void>();
+const onTheirWay = new Set<OnItsWay>();
 
 export interface PressedItem {
+  readonly id: string;
+  /** What each press of this item said, this one last. */
+  readonly sent: readonly SentItem[];
+  /** `taken` is taken for good: the id it goes by from here, the same for each press of it. */
+  readonly renamed: (taken: string) => string;
+  /** What another press of the same item made meanwhile. */
+  readonly known: () => Answered | null;
   /** It is there: whether the window it was pressed in still is. `next` where that one goes on to another item. */
   readonly made: (made: MadeItem, next: boolean) => boolean;
-  readonly refused: () => void;
+  /** Its title where it waits behind one typed since; `null` where its words are in sight. */
+  readonly refused: () => string | null;
 }
 
 export interface KeptNewItem {
@@ -33,21 +54,21 @@ export interface KeptNewItem {
   readonly back: boolean;
   /** Lets the words go; the choices stay. */
   readonly clear: () => void;
-  /** `title` was taken out of its field and sent, with everything else as it stands. */
-  readonly press: (title: string) => PressedItem;
+  /** The title was taken out of its field and is sent, with everything else as it stands. */
+  readonly press: (sent: SentItem, templateId: string | null) => PressedItem;
 }
 
 export const useKeptNewItem = ({
+  begun,
   begunBack,
   now,
   filling,
-  making,
 }: {
+  readonly begun: Draft;
   /** Whether it opened on a draft. */
   readonly begunBack: boolean;
-  readonly now: Omit<Draft, 'making'>;
+  readonly now: Omit<Draft, 'course' | 'behind'>;
   readonly filling: TemplateFill;
-  readonly making: WindowMake;
 }): KeptNewItem => {
   const { user } = useSession();
   const { workspace } = useWorkspace();
@@ -55,44 +76,47 @@ export const useKeptNewItem = ({
   const [opensFor] = useState(whilePersonHere);
   const [back, setBack] = useState(begunBack);
   const here = useRef(true);
-  const onItsWay = useRef<Pressed | null>(null);
-  // Made, and the window only waits for Created to be read; `kept` where what is left of it was kept already.
-  const ended = useRef<Pressed | 'kept' | null>(null);
+  const standing = useRef<Pick<Draft, 'course' | 'behind'>>(begun);
+  // Made, and the window goes now or once Created was read: it is emptied as it goes, not under the person's eyes.
+  const atClose = useRef<Change | null>(null);
 
   const store = (left: Draft | null): void => {
     if (left === null) drafts.drop(user.id, workspace.id);
     else drafts.keep(user.id, workspace.id, left);
   };
-  /** What stands in the window; the title of a press is out of its field, and is there still unless another was typed. */
-  const held = (title = ''): Draft => ({
+  const held = (): Draft => ({
     ...now,
-    title: now.title === '' ? title : now.title,
-    making: making.unanswered(),
+    course: standing.current.course,
+    behind: standing.current.behind,
   });
-  const left = (): Draft | null => {
-    const draft = held(onItsWay.current?.sent.title);
-    return filling.written || draft.making !== null ? draft : null;
+  const changeHere = useEffectEvent((change: Change): void => {
+    const before = held();
+    const after = change(before);
+    if (after === before) return;
+    standing.current = after;
+    if (after.title !== before.title || after.body !== before.body) filling.write(after);
+    if (!written(after)) setBack(false);
+  });
+  /** In the window open now, whichever it is, or in the draft. */
+  const change = (by: Change): void => {
+    for (const tell of openWindows) tell(by);
+    const kept = drafts.read(user.id, workspace.id);
+    if (kept === undefined) return;
+    const after = by(kept);
+    if (after !== kept) store(closed(after));
   };
   const leaves = useEffectEvent((): void => {
     // They have left and their drafts are forgotten: closing puts nothing back.
     if (!opensFor()) return;
-    const pressed = ended.current;
-    if (pressed === 'kept') return;
-    store(pressed === null ? left() : draftSince(held(), pressed.sent, pressed.bare));
+    store(closed(atClose.current?.(held()) ?? held()));
   });
-  const told = useEffectEvent((made: MadeItem, { sent }: Pressed): void => {
-    // Pressed again here meanwhile: that press has an answer of its own, for the same item.
-    if (making.unanswered()?.id !== made.id || onItsWay.current !== null) return;
-    making.over();
-    if (made.earlier) return;
-    if (draftSince(held(), sent, filling.bare) === null) setBack(false);
-    filling.next(sent);
-  });
-  // However it goes: closed, or left for another page by a press on a message's toast or by Back (#2474).
+  // What was kept is the window's while it is open. However it goes: closed, or left for another page by a press on a message's
+  // toast or by Back (#2474).
   useEffect(() => {
     here.current = true;
-    const tell = (made: MadeItem, pressed: Pressed): void => {
-      told(made, pressed);
+    drafts.drop(user.id, workspace.id);
+    const tell = (by: Change): void => {
+      changeHere(by);
     };
     openWindows.add(tell);
     return (): void => {
@@ -100,54 +124,50 @@ export const useKeptNewItem = ({
       openWindows.delete(tell);
       leaves();
     };
-  }, []);
-
-  /** Made though its window has gone: only what was written since stays, in what was kept and in a window opened again. */
-  const madeAfter = (made: MadeItem, pressed: Pressed): void => {
-    if (!opensFor()) return;
-    const kept = drafts.read(user.id, workspace.id);
-    if (kept?.making?.id === made.id)
-      store(
-        made.earlier ? { ...kept, making: null } : draftSince(kept, pressed.sent, pressed.bare),
-      );
-    for (const tell of openWindows) tell(made, pressed);
-  };
-
-  /** What the window holds as its item is there, seen from the answer and not from the press. */
-  const endHere = useEffectEvent((made: MadeItem, pressed: Pressed, next: boolean): void => {
-    setBack(false);
-    if (made.earlier) {
-      // What was changed since that press is not in the item: all of it stays New item's draft.
-      if (opensFor()) store({ ...held(pressed.sent.title), making: null });
-      ended.current = 'kept';
-      return;
-    }
-    drafts.drop(user.id, workspace.id);
-    if (next) filling.next(pressed.sent);
-    else ended.current = pressed;
-  });
+  }, [user.id, workspace.id]);
 
   return {
     back,
     clear: (): void => {
-      making.over();
-      drafts.drop(user.id, workspace.id);
+      changeHere(cleared);
       setBack(false);
-      filling.next({ title: now.title, body: now.body });
     },
-    press: (title): PressedItem => {
-      const pressed: Pressed = { sent: { title, body: now.body }, bare: filling.bare };
-      onItsWay.current = pressed;
-      ended.current = null;
+    press: (sent, templateId): PressedItem => {
+      const { held: after, making } = pressed(held(), sent, templateId, newId());
+      standing.current = after;
+      atClose.current = null;
+      const way: OnItsWay = { id: making.id, known: null };
+      onTheirWay.add(way);
       return {
-        made: (made, next): boolean => {
-          onItsWay.current = null;
-          if (here.current) endHere(made, pressed, next);
-          else madeAfter(made, pressed);
+        id: making.id,
+        sent: making.sent,
+        known: () => way.known,
+        renamed: (taken): string => {
+          if (way.id !== taken) return way.id;
+          const free = newId();
+          change((each) => renamed(each, taken, free));
+          for (const each of onTheirWay) if (each.id === taken) each.id = free;
+          return free;
+        },
+        made: (madeItem, next): boolean => {
+          onTheirWay.delete(way);
+          for (const other of onTheirWay) if (other.id === way.id) other.known = madeItem;
+          const free = newId();
+          const isMade: Change = (each) => made(each, way.id, madeItem.item, free);
+          if (here.current && (!next || madeItem.earlier)) atClose.current = isMade;
+          else change(isMade);
+          if (here.current) setBack(false);
           return here.current;
         },
-        refused: (): void => {
-          onItsWay.current = null;
+        refused: (): string | null => {
+          onTheirWay.delete(way);
+          const left: Draft[] = [];
+          change((each) => {
+            const after = refused(each, way.id);
+            left.push(after);
+            return after;
+          });
+          return left.some((each) => waitsBehind(each, way.id)) ? sent.title : null;
         },
       };
     },

@@ -586,7 +586,7 @@ export const open = async ({
             ...(input.priority === undefined ? {} : { priority: input.priority }),
           });
           snapshot = [...snapshot, made];
-          return Promise.resolve(recordOf(made));
+          return Promise.resolve({ ...recordOf(made), projectId: input.projectId ?? null });
         },
         ...one,
         ...many,

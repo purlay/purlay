@@ -13,8 +13,6 @@ import {
   bodyFormatOf,
   filledFrom,
   refilled,
-  wordsSince,
-  writtenOver,
   type ItemWindowFields,
   type ItemWords,
 } from './template-fill';
@@ -29,15 +27,11 @@ export interface TemplateFill {
   readonly changed: boolean;
   /** The description before the person writes there: the template's own as it holds it, or none, to be written formatted. */
   readonly description: DescriptionText;
-  /** Whether the person has written anything themselves: a title or a description that is not the filling's. */
-  readonly written: boolean;
   readonly choose: (templateId: string | null) => void;
   /** Another project: the template goes with its filling, and nothing of the project left is taken for the person's own choice. */
   readonly leaveProject: () => void;
-  /** The window goes on to the next one, these words made: what was written since the press stays, the rest is filled again. */
-  readonly next: (sent: ItemWords) => void;
-  /** The title and the description it stands with before the person writes. */
-  readonly bare: ItemWords;
+  /** These words in place of the ones that stand there; the choices stay. */
+  readonly write: (words: ItemWords) => void;
 }
 
 export const useTemplateFill = ({
@@ -78,12 +72,9 @@ export const useTemplateFill = ({
     setFilled(filling);
     setTemplate(next);
   });
-  // Read as the answer comes, not as the press was made: what is written while it is on its way is the next one's.
-  const goOn = useEffectEvent((sent: ItemWords): void => {
-    fill({
-      ...now,
-      ...wordsSince(now, sent, filled),
-    });
+  // Read as the answer comes, not as the press was made: a choice changed while it is on its way stays.
+  const write = useEffectEvent(({ title, body }: ItemWords): void => {
+    fill({ ...now, title, body });
   });
   const choose = (templateId: string | null): void => {
     latest.current += 1;
@@ -132,7 +123,6 @@ export const useTemplateFill = ({
     failure,
     changed,
     description,
-    written: writtenOver(now, filled),
     choose,
     leaveProject: (): void => {
       latest.current += 1;
@@ -140,9 +130,8 @@ export const useTemplateFill = ({
       setReading(null);
       take(null, { ...opened, typeId: null, statusId: null });
     },
-    next: (sent): void => {
-      goOn(sent);
+    write: (words): void => {
+      write(words);
     },
-    bare: { title: filled.title, body: filled.body },
   };
 };

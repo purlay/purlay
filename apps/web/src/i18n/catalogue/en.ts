@@ -6281,6 +6281,10 @@ export const en = {
   'channelGroups.save': 'Save group',
   'channelGroups.section': 'Channel group: {name}',
   'projects.newItem.madeEarlier': '“{title}” had been made already',
+  'projects.newItem.madeEarlierElsewhere': '“{title}” had been made already, in {project}',
+  'projects.newItem.failedBehind':
+    '“{title}” was not added. It comes back after the item you are writing.',
+  'projects.newItem.addedElsewhere': '“{title}” added. It is in {project} now.',
   'projects.newItem.addedNoProject': '“{title}” added to No project',
   'projects.items.title.lines':
     'That’s {count} lines, and a title is one. Paste the lines one at a time.',

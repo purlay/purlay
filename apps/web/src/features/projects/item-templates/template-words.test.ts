@@ -61,9 +61,11 @@ describe('what was made', () => {
     earlier: false,
   };
 
+  const HERE = { at: 'here', key: 'IZM' } as const;
+
   test('is the item, with how many under it', () => {
-    expect(madeWords(inEnglish, 'en', made, 'IZM')).toEqual({ message: 'IZM-41 added' });
-    expect(madeWords(inEnglish, 'en', { ...made, under: 6 }, 'IZM')).toEqual({
+    expect(madeWords(inEnglish, 'en', made, HERE)).toEqual({ message: 'IZM-41 added' });
+    expect(madeWords(inEnglish, 'en', { ...made, under: 6 }, HERE)).toEqual({
       message: 'IZM-41 and 6 sub-items added',
     });
   });
@@ -73,7 +75,7 @@ describe('what was made', () => {
       { kind: 'label', count: 2 },
       { kind: 'person', count: 1 },
     ] as const;
-    const words = madeWords(inEnglish, 'en', { ...made, left }, 'IZM');
+    const words = madeWords(inEnglish, 'en', { ...made, left }, HERE);
     expect(words).toMatchObject({
       title: 'IZM-41 added',
       message: 'Left out, as the project no longer has them: 2 labels and 1 person.',
@@ -83,7 +85,30 @@ describe('what was made', () => {
   });
 
   test('in no project is said by its title', () => {
-    expect(madeWords(inEnglish, 'en', made, null).message).toBe('“Sürüm” added to No project');
+    expect(madeWords(inEnglish, 'en', made, { at: 'none' }).message).toBe(
+      '“Sürüm” added to No project',
+    );
+  });
+
+  test('and moved by somebody since is said with the project it is in, by its title alone where that has no name here', () => {
+    const [beta, unnamed] = [
+      { at: 'elsewhere', name: 'Beta' },
+      { at: 'elsewhere', name: undefined },
+    ] as const;
+    const earlier = { ...made, earlier: true };
+    expect(madeWords(inEnglish, 'en', made, beta).message).toBe(
+      '“Sürüm” added. It is in Beta now.',
+    );
+    expect(madeWords(inTurkish, 'tr', made, beta).message).toBe(
+      '“Sürüm” eklendi. Şimdi Beta projesinde.',
+    );
+    expect(madeWords(inEnglish, 'en', made, unnamed).message).toBe('“Sürüm” added');
+    expect(madeWords(inEnglish, 'en', earlier, beta).title).toBe(
+      '“Sürüm” had been made already, in Beta',
+    );
+    expect(madeWords(inEnglish, 'en', earlier, unnamed).title).toBe(
+      '“Sürüm” had been made already',
+    );
   });
 });
 

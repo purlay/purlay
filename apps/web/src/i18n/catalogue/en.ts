@@ -6280,6 +6280,7 @@ export const en = {
   'failure.channelGroupLimit': 'Remove a channel group before adding another.',
   'channelGroups.save': 'Save group',
   'channelGroups.section': 'Channel group: {name}',
+  'projects.newItem.madeEarlier': '“{title}” had been made already',
   'projects.newItem.addedNoProject': '“{title}” added to No project',
   'projects.items.title.lines':
     'That’s {count} lines, and a title is one. Paste the lines one at a time.',

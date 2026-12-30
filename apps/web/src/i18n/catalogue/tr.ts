@@ -6181,6 +6181,7 @@ export const tr = {
   'failure.channelGroupLimit': 'Yeni kanal grubu eklemek için önce birini kaldırın.',
   'channelGroups.save': 'Grubu kaydet',
   'channelGroups.section': 'Kanal grubu: {name}',
+  'projects.newItem.madeEarlier': '“{title}” zaten oluşturulmuştu',
   'projects.newItem.addedNoProject': '“{title}” Projesiz’e eklendi',
   'projects.items.title.lines':
     'Bu {count} satır; bir başlık tek satırdır. Satırları tek tek yapıştırın.',

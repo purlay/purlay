@@ -53,7 +53,13 @@ describe('what a template brings besides the fields in sight', () => {
 });
 
 describe('what was made', () => {
-  const made = { item: recordOf(item(41, { title: 'Sürüm' })), under: 0, left: [], earlier: false };
+  const made = {
+    id: id(41),
+    item: recordOf(item(41, { title: 'Sürüm' })),
+    under: 0,
+    left: [],
+    earlier: false,
+  };
 
   test('is the item, with how many under it', () => {
     expect(madeWords(inEnglish, 'en', made, 'IZM')).toEqual({ message: 'IZM-41 added' });

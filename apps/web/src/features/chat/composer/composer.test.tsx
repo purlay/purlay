@@ -2057,6 +2057,35 @@ describe('attaching files (D-109, #370)', () => {
     });
   };
 
+  test('a picture that has landed is shown small beside its name; a file, or a picture that does not load, keeps its glyph', async () => {
+    const { view, box } = await mount({
+      api: aSignedInApi({
+        upload: (_workspaceId, { id, name, file }) =>
+          Promise.resolve(
+            name.endsWith('.png')
+              ? { ...asAttachment(id, name, file.size), kind: 'image', width: 640, height: 480 }
+              : asAttachment(id, name, file.size),
+          ),
+      }),
+    });
+    paste(box(), [new File(['png'], 'ekran.png'), new File(['pdf'], 'rapor.pdf')]);
+    await settle();
+    const [picture, report] = within(
+      view.getByRole('list', { name: 'Files to send' }),
+    ).getAllByRole('listitem');
+    if (picture === undefined || report === undefined) throw new Error('two files were added');
+    const image = picture.querySelector('img');
+    expect(image?.getAttribute('src')).toMatch(/^\/api\/attachments\/[0-9a-f-]+\/thumbnail$/);
+    // The name beside it says what it is.
+    expect(image?.getAttribute('alt')).toBe('');
+    expect(report.querySelector('img')).toBeNull();
+    await expectNoAxeViolations(view.container);
+    if (image === null) throw new Error('no picture');
+    fireEvent.error(image);
+    expect(picture.querySelector('img')).toBeNull();
+    expect(within(picture).getByText('ekran.png')).toBeDefined();
+  });
+
   test('an explicit enqueue refusal keeps the current words and ready files and lets the person send again', async () => {
     const uploads = held();
     const observed: { engine: Engine | null } = { engine: null };

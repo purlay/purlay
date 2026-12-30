@@ -34,6 +34,12 @@ test.describe('an attachment', () => {
     await expect(files.getByText('diagram.png')).toBeVisible();
     // Landed: the chip says its stored size rather than that it is uploading.
     await expect(files.getByText(/Uploading/)).toHaveCount(0);
+    // And it is seen, small, before it is sent.
+    await expect
+      .poll(() =>
+        files.locator('img').evaluate((element: HTMLImageElement) => element.naturalWidth),
+      )
+      .toBeGreaterThan(0);
 
     await composer.fill('here it is');
     await composer.press('Enter');

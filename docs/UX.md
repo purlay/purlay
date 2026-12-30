@@ -532,7 +532,8 @@ a sentence on the left and its control on the right (stacked below 900px). The p
 applies when it is made; a form of words has **Save** in its card, enabled once something changed, its outcome said beside
 it. On a narrow window the navigation opens as the sidebar does.
 
-- **Profile** — what *Your profile…* held: title, status line, time zone with this device's one press away; and
+- **Profile** — what *Your profile…* held: title, status line, time zone with this device's one press away, saying where none is set
+  that quiet hours stay off (#2967); and
   the **Name**, with its own Save, where it is the person's — an account GitHub made shows GitHub's (D-235).
   During a save, the fields and the device-time-zone shortcut are held. Changing the profile's zone updates
   quiet hours on that clock immediately; a profile refreshed after a change on another device does the same.
@@ -1066,7 +1067,7 @@ toast says where it was not sent, and the words and files wait there with the re
 words from what the server answered: larger than the limit, an image past the side or pixel bound, an
 image that cannot be read, a type not accepted, the workspace's storage full and how much room is left,
 too many files waiting, no connection, the server busy, file storage unavailable, the session ended, no
-longer having access to the workspace (D-164).
+longer having access to the workspace (D-164). A picture that has landed is shown small beside its name, before it is sent.
 Retry is there when trying again can be answered differently; Remove always. Pasting over 12 lines of text is inserted as a fenced block
 on lines of its own, unless the caret is already inside code or the pasted text is already a code block (D-205).
 The fence is longer than any inside the source; indentation and trailing blank lines survive copying.

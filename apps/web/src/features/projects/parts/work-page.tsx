@@ -9,6 +9,7 @@ import { narrowBarClasses } from '../../../ui/page-head';
 import { NavToggle } from '../../shell/nav';
 import { SCROLLING_PAGE } from './show-in-page';
 import { BAND_PRESS } from './work-button';
+import { useUndoKey } from './undo-key';
 import { WorkToaster } from './work-toast';
 
 /**
@@ -31,6 +32,12 @@ const NarrowBar = memo(function NarrowBar({
   );
 });
 const Toasts = memo(WorkToaster);
+
+/** Cmd/Ctrl+Z on the screen, in a part of its own: a page is drawn again for its data, and the key is not heard anew for it. */
+const UndoKey = memo(function UndoKey(): null {
+  useUndoKey();
+  return null;
+});
 
 /**
  * The keys reach into a list that may stand partly under the window's foot, on a page that scrolls (`floored`): the list
@@ -95,6 +102,7 @@ export const WorkPage = forwardRef<
     </div>
     {overlays}
     <Toasts />
+    <UndoKey />
   </div>
 ));
 WorkPage.displayName = 'WorkPage';

@@ -895,7 +895,7 @@
       "complexity": [21]
     },
     "apps/web/src/features/projects/ideas/ideas-actions.ts": {
-      "functions": [270]
+      "functions": [230]
     },
     "apps/web/src/features/projects/ideas/ideas-screen.tsx": {
       "functions": [340]
@@ -937,7 +937,6 @@
       "functions": [300]
     },
     "apps/web/src/features/projects/my-work/my-work-data.ts": {
-      "functions": [175],
       "depth": [4]
     },
     "apps/web/src/features/projects/my-work/my-work-drag.ts": {
@@ -1088,7 +1087,7 @@
     },
     "apps/web/src/features/projects/views/use-view-bar.tsx": {
       "lines": [900],
-      "functions": [775, 165],
+      "functions": [750, 165],
       "complexity": [40, 36]
     },
     "apps/web/src/features/projects/views/view-bar.tsx": {

@@ -17,22 +17,21 @@ import {
 } from '@purlay/types';
 import { useCallback, useMemo } from 'react';
 import { isApiError } from '../../../data/errors';
-import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { isPersonHere } from '../../../data/person-here';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { ideaPath } from '../../../router/project-addresses';
-import { useLocationNow, useRoute } from '../../../router/router-provider';
 import { whilePersonHere } from '../../../lib/page-person';
 import { useAnnounce } from '../../../ui/announcer';
-import { useToast } from '../../../ui/toast';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
-import { ACTION_TOAST_MS, requestDetail, useWorkToast, workToastDrawn } from '../parts/work-toast';
+import { duringChange, type UndoEnd } from '../parts/last-changes';
+import { useUndoable } from '../parts/undoable';
+import { requestDetail, useWorkToast, workToastDrawn } from '../parts/work-toast';
 import { scoreWords } from './idea-marks';
 import { useIdeasApi } from './ideas-api';
 import { decisionOf, scoreValueOf } from './ideas-model';
 import { putIdea } from './ideas-queries';
+import { isRefusedSignIn, useSayOfDecision } from './say-decision';
 
 export interface IdeaActions {
   readonly capture: (input: CaptureIdeaRequest) => Promise<Idea>;
@@ -54,23 +53,15 @@ export interface IdeaActions {
   readonly addNote: (idea: Idea, note: AddIdeaNoteRequest) => Promise<IdeaNote | null>;
 }
 
-/** An act the server refused because it knew of no session: over, or for this request alone. */
-const isRefusedSignIn = (failure: unknown): boolean =>
-  isApiError(failure) && failure.status === 401;
-
 export const useIdeaActions = (): IdeaActions => {
   const api = useIdeasApi();
   const client = useQueryClient();
   const { workspace } = useWorkspace();
   const { t, locale } = useI18n();
   const toast = useWorkToast();
-  const { show: showInShell } = useToast();
-  const { navigate } = useRoute();
-  const describe = useDescribeFailure();
-  const locationNow = useLocationNow();
+  const undoable = useUndoable();
   const userId = useSession().user.id;
   const workspaceId = workspace.id;
-  const { slug, name } = workspace;
 
   /**
    * Whether a refusal is the end of the session. The identity is read again, as after every act refused this way: refused too,
@@ -97,56 +88,7 @@ export const useIdeaActions = (): IdeaActions => {
 
   const announce = useAnnounce();
 
-  /**
-   * A decision's notice, where the person is when it is answered (#2270): the Projects toast while one of this workspace is
-   * drawn, else the shell's. There a notice with no action of its own leads with the idea and gives a way to it, a failure is
-   * worded as the shell words one, its cause after what failed, and from another workspace it names its own (#2367).
-   */
-  const sayOfDecision = useCallback(
-    (
-      idea: Idea,
-      notice: {
-        readonly message: string;
-        readonly glyph?: 'check' | 'info';
-        readonly failure?: unknown;
-        readonly actionLabel?: string;
-        readonly onAction?: () => void;
-        readonly tag?: string;
-      },
-    ): void => {
-      const { failure, glyph, ...said } = notice;
-      const { params } = locationNow().match;
-      const away = 'slug' in params && params.slug !== slug;
-      if (!away && workToastDrawn()) {
-        toast.show({
-          ...said,
-          ...(glyph === undefined ? {} : { glyph }),
-          ...(failure === undefined ? {} : { tone: 'error', ...requestDetail(t, failure) }),
-        });
-        return;
-      }
-      const key = ideaKey(idea.number);
-      showInShell({
-        ...(away ? { title: `${name} · ${key}` } : {}),
-        ...(said.actionLabel === undefined
-          ? {
-              ...(away ? {} : { title: key }),
-              actionLabel: t('projects.ideas.capture.open'),
-              onAction: (): void => {
-                navigate(`/w/${slug}/${ideaPath(idea.id)}`);
-              },
-            }
-          : {}),
-        ...said,
-        // Said of a refusal by a 401 only while the session holds: its cause, that the session ended, would not be true.
-        ...(failure === undefined || isRefusedSignIn(failure)
-          ? {}
-          : { message: `${said.message}. ${describe(failure)}` }),
-        durationMs: ACTION_TOAST_MS,
-      });
-    },
-    [toast, showInShell, navigate, locationNow, slug, name, t, describe],
-  );
+  const sayOfDecision = useSayOfDecision();
 
   const readAgain = useCallback(
     () => client.invalidateQueries({ queryKey: keys.ideas(workspaceId) }),
@@ -165,21 +107,24 @@ export const useIdeaActions = (): IdeaActions => {
   );
 
   const undo = useCallback(
-    async (idea: Idea, eventId: string, onUndone?: (idea: Idea) => void): Promise<void> => {
+    async (idea: Idea, eventId: string, onUndone?: (idea: Idea) => void): Promise<UndoEnd> => {
       const stillHere = whilePersonHere();
       try {
         const back = await api.undoIdea(workspaceId, idea.id, eventId);
-        if (!stillHere()) return;
+        if (!stillHere()) return 'said';
         putIdea(client, workspaceId, back);
         void readAgain();
-        announce('polite', t('projects.ideas.toast.undone'));
+        // On a Projects screen the toast says it, as after every Undo.
+        if (!workToastDrawn()) announce('polite', t('projects.ideas.toast.undone'));
         onUndone?.(back);
+        return 'undone';
       } catch (failure) {
-        if (!stillHere() || (await endedSession(failure)) || !stillHere()) return;
+        if (!stillHere() || (await endedSession(failure)) || !stillHere()) return 'said';
         // Refused this once while the session holds: it was not undone, and it still can be. Over, the sign-in screen says so.
         const said = isRefusedSignIn(failure) ? 'undoRefused' : 'undoFailed';
         sayOfDecision(idea, { message: t(`projects.ideas.toast.${said}`), failure });
         void readAgain();
+        return 'said';
       }
     },
     [api, client, workspaceId, readAgain, t, sayOfDecision, endedSession, announce],
@@ -200,73 +145,77 @@ export const useIdeaActions = (): IdeaActions => {
       },
       decide: async (idea, request, onUndone): Promise<boolean> => {
         const stillHere = whilePersonHere();
-        try {
-          const change = await api.decideIdea(workspaceId, idea.id, request);
-          if (!stillHere()) return true;
-          putIdea(client, workspaceId, change.idea);
-          void readAgain();
-          sayOfDecision(idea, {
-            message: t('projects.ideas.toast.decided', {
-              key: ideaKey(idea.number),
-              decision: t(`projects.ideas.decision.${request.value}`),
-            }),
-            glyph: 'check',
-            actionLabel: t('projects.ideas.toast.undo'),
-            onAction: () => {
-              void undo(change.idea, change.eventId, onUndone);
-            },
-            tag: `idea-decision-${idea.id}`,
-          });
-          return true;
-        } catch (failure) {
-          if (!stillHere() || (await endedSession(failure)) || !stillHere()) return false;
-          if (isApiError(failure) && failure.code === 'IDEA_DECISION_CHANGED') {
-            // Decided meanwhile: that decision is read and shown, and this one is not sent over it. Whose it is is read too:
-            // a person who sent twice is not told of somebody else.
+        return await duringChange(async (underWay) => {
+          try {
+            const change = await api.decideIdea(workspaceId, idea.id, request);
+            if (!stillHere()) return true;
+            putIdea(client, workspaceId, change.idea);
             void readAgain();
-            const own = await api.idea(workspaceId, idea.id).then(
-              (held) => decisionOf(held.idea)?.decidedBy === userId,
-              () => false,
-            );
-            if (!stillHere()) return false;
+            underWay.end(() => {
+              sayOfDecision(idea, {
+                message: t('projects.ideas.toast.decided', {
+                  key: ideaKey(idea.number),
+                  decision: t(`projects.ideas.decision.${request.value}`),
+                }),
+                glyph: 'check',
+                undo: () => undo(change.idea, change.eventId, onUndone),
+                tag: `idea-decision-${idea.id}`,
+              });
+            });
+            return true;
+          } catch (failure) {
+            if (!stillHere() || (await endedSession(failure)) || !stillHere()) return false;
+            if (isApiError(failure) && failure.code === 'IDEA_DECISION_CHANGED') {
+              // Decided meanwhile: that decision is read and shown, and this one is not sent over it. Whose it is is read too:
+              // a person who sent twice is not told of somebody else.
+              void readAgain();
+              const own = await api.idea(workspaceId, idea.id).then(
+                (held) => decisionOf(held.idea)?.decidedBy === userId,
+                () => false,
+              );
+              if (!stillHere()) return false;
+              sayOfDecision(idea, {
+                message: t(
+                  own
+                    ? 'projects.ideas.toast.alreadyDecided'
+                    : 'projects.ideas.toast.changedMeanwhile',
+                ),
+                glyph: 'info',
+              });
+              return false;
+            }
             sayOfDecision(idea, {
-              message: t(
-                own
-                  ? 'projects.ideas.toast.alreadyDecided'
-                  : 'projects.ideas.toast.changedMeanwhile',
-              ),
-              glyph: 'info',
+              message:
+                isApiError(failure) && failure.code === 'IDEA_DECIDERS_ONLY'
+                  ? t('projects.ideas.toast.decidersOnly')
+                  : t('projects.ideas.toast.decideFailed'),
+              failure,
             });
             return false;
           }
-          sayOfDecision(idea, {
-            message:
-              isApiError(failure) && failure.code === 'IDEA_DECIDERS_ONLY'
-                ? t('projects.ideas.toast.decidersOnly')
-                : t('projects.ideas.toast.decideFailed'),
-            failure,
-          });
-          return false;
-        }
+        });
       },
       reconsider: async (idea): Promise<void> => {
-        try {
-          const change = await api.reconsiderIdea(workspaceId, idea.id);
-          putIdea(client, workspaceId, change.idea);
-          void readAgain();
-          toast.show({
-            message: t('projects.ideas.toast.reconsidered', { key: ideaKey(idea.number) }),
-            glyph: 'check',
-            actionLabel: t('projects.ideas.toast.undo'),
-            onAction: () => {
-              void undo(change.idea, change.eventId);
-            },
-            tag: `idea-decision-${idea.id}`,
-          });
-        } catch (failure) {
-          void readAgain();
-          await failed(t('projects.ideas.toast.decideFailed'), failure);
-        }
+        await duringChange(async (underWay) => {
+          try {
+            const change = await api.reconsiderIdea(workspaceId, idea.id);
+            putIdea(client, workspaceId, change.idea);
+            void readAgain();
+            underWay.end(() => {
+              undoable.show(
+                {
+                  message: t('projects.ideas.toast.reconsidered', { key: ideaKey(idea.number) }),
+                  glyph: 'check',
+                  tag: `idea-decision-${idea.id}`,
+                },
+                () => undo(change.idea, change.eventId),
+              );
+            });
+          } catch (failure) {
+            void readAgain();
+            await failed(t('projects.ideas.toast.decideFailed'), failure);
+          }
+        });
       },
       score: async (idea, request): Promise<boolean> => {
         try {

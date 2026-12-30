@@ -5,6 +5,7 @@
 import { useRef } from 'react';
 import { itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { useUndoable } from '../parts/undoable';
 import { useWorkToast } from '../parts/work-toast';
 import { usePutBack } from '../put-back';
 import type { ChangeEnd, ProjectWork, SaidByView, WorkActions } from './project-views';
@@ -22,6 +23,7 @@ export type AssigneeMove = (
 export const useAssigneeMove = (work: ProjectWork, actions: WorkActions): AssigneeMove => {
   const { t } = useI18n();
   const { show } = useWorkToast();
+  const undoable = useUndoable();
   const putBack = usePutBack(work.project, actions);
   // The members as they are when the server has taken it.
   const latest = useRef(work);
@@ -49,20 +51,14 @@ export const useAssigneeMove = (work: ProjectWork, actions: WorkActions): Assign
         });
         return;
       }
-      show({
-        glyph: 'check',
-        message,
-        tag: `assign:${item.id}`,
-        actionLabel: t('projects.board.undo'),
-        onAction: (): void => {
-          const back = { assigneeId: was };
-          putBack({
-            item,
-            left: { assigneeId: to.assigneeId },
-            back: { shown: back, request: back },
-          });
-        },
-      });
+      const back = { assigneeId: was };
+      undoable.show({ glyph: 'check', message, tag: `assign:${item.id}` }, () =>
+        putBack({
+          item,
+          left: { assigneeId: to.assigneeId },
+          back: { shown: back, request: back },
+        }),
+      );
     };
     actions.change(
       item,

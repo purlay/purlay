@@ -3,7 +3,7 @@
  * List cell opens, whose last row goes on to the project's labels for who may manage them. A guest reads them.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { within } from '@testing-library/react';
+import { fireEvent, within } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
 import { ACIL, DEPO, IZMIR, labelsServer } from '../testing/labels-server';
@@ -42,6 +42,28 @@ describe('the panel’s Labels row', () => {
       [id(3), [DEPO.id, IZMIR.id]],
     ]);
     expect(await row(world, /^Labels: Depo, İzmir$/)).toBeDefined();
+    await leave(world);
+  });
+
+  test('Cmd+Z takes back what was saved last, not an older change (D-530)', async () => {
+    const server = labelsServer();
+    const world = await open({ path: `?item=${id(3)}`, over: server.over });
+    const toggle = async (row: RegExp, label: RegExp): Promise<void> => {
+      await person().click(await world.view.findByRole('button', { name: row }));
+      await person().click(await world.view.findByRole('option', { name: label }));
+      await person().click(world.view.getByRole('button', { name: /^Done/ }));
+      await settle();
+    };
+    await toggle(/^Labels: Acil, Depo$/, /İzmir/);
+    await toggle(/^Labels: Acil, Depo, İzmir$/, /Acil/);
+    expect(server.wornBy(id(3))).toEqual([DEPO.id, IZMIR.id]);
+    fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+    await settle();
+    expect(server.wornBy(id(3))).toEqual([ACIL.id, DEPO.id, IZMIR.id]);
+    expect(world.view.getByText(/^Undone: .*IZM-3/)).toBeDefined();
+    fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+    await settle();
+    expect(server.wornBy(id(3))).toEqual([ACIL.id, DEPO.id]);
     await leave(world);
   });
 

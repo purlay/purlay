@@ -143,7 +143,9 @@ export const useWorkActions = ({
         );
       },
       change: (...asked): void => {
-        latest.current.change?.(...asked);
+        // With no project read there is nothing to change; whoever asked is told, or an Undo would wait for good.
+        if (latest.current.change === null) asked[3]?.('refused');
+        else latest.current.change(...asked);
       },
       noteRefused: (...asked): void => {
         latest.current.noteRefused?.(...asked);

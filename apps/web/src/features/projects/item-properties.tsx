@@ -7,6 +7,7 @@ import {
   type WorkItemPriority,
 } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
+import type { Translate } from '../../i18n/types';
 import { cn } from '../../ui/cn';
 import { StatusGlyph } from '../../ui/status-glyph';
 import { VisuallyHidden } from '../../ui/visually-hidden';
@@ -27,9 +28,9 @@ import { BAND_PRESS } from './parts/work-button';
 import { WorkMenu, WorkMenuChoice, WorkMenuGroup } from './parts/work-menu';
 import { statusOfKey } from './project-work';
 import type { knownPeople } from './projects-api';
-import type { ItemEdits } from './use-item-edits';
+import type { ItemEdits, PanelSave } from './use-item-edits';
 import type { ItemPlaces } from './use-item-places';
-import { fieldSave } from './views/cell-saves';
+import { useSaveField } from './use-save-field';
 import type { ProjectWork } from './views/project-views';
 
 /** The item a property is of, and how the panel changes it. */
@@ -145,6 +146,27 @@ export const StatusProperty = ({
   );
 };
 
+/** Whom an item is given to, as the panel's picker saves it. */
+const assigneeSave = (
+  t: Translate,
+  was: string | null,
+  to: string | null,
+  people: People,
+): PanelSave => {
+  const [shown, back] = [{ assigneeId: to }, { assigneeId: was }];
+  const name = people.find((person) => person.id === to)?.displayName;
+  return {
+    shown,
+    back,
+    sent: shown,
+    sentBack: back,
+    said: (key) =>
+      name === undefined
+        ? t('projects.board.unassigned', { key })
+        : t('projects.board.assignedTo', { key, name }),
+  };
+};
+
 export const AssigneeProperty = ({
   work,
   item,
@@ -183,7 +205,8 @@ export const AssigneeProperty = ({
             edits.end('assigneeId');
           }}
           onChange={(assigneeId) => {
-            if (assigneeId !== item.assigneeId) edits.change(item, { assigneeId }, { assigneeId });
+            if (assigneeId !== item.assigneeId)
+              edits.save(item, (now) => assigneeSave(t, now.assigneeId, assigneeId, people));
           }}
           trigger={
             <button type="button" className={propButtonClasses}>
@@ -213,6 +236,7 @@ export const DayProperties = ({
   readonly onRefused: (words: string) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const saveField = useSaveField({ work, item, edits });
   const overdue =
     item.state !== 'done' && item.dueOn !== null && item.dueOn < work.today
       ? daysFrom(item.dueOn, work.today)
@@ -248,7 +272,7 @@ export const DayProperties = ({
               onRefused(t('projects.panel.startAfterDue'));
               return;
             }
-            edits.change(item, { dueOn }, { dueOn });
+            saveField({ column: 'due', day: dueOn });
           }}
         />
         {edits.changedBy('dueOn')}
@@ -275,7 +299,7 @@ export const DayProperties = ({
               onRefused(t('projects.panel.startAfterDue'));
               return;
             }
-            edits.change(item, { startsOn }, { startsOn });
+            saveField({ column: 'start', day: startsOn });
           }}
         />
         {edits.changedBy('startsOn')}
@@ -287,6 +311,7 @@ export const DayProperties = ({
 /** The estimate, and beside it what the sub-items' add to. */
 export const EstimateProperty = ({ work, item, canEdit, edits }: PropertyOf): React.JSX.Element => {
   const { t } = useI18n();
+  const saveField = useSaveField({ work, item, edits });
   const under = work.items.flatMap((each) =>
     each.parentId !== item.id || each.estimateMinutes === null ? [] : [each.estimateMinutes],
   );
@@ -314,7 +339,7 @@ export const EstimateProperty = ({ work, item, canEdit, edits }: PropertyOf): Re
           edits.end('estimateMinutes');
         }}
         onChange={(estimateMinutes) => {
-          edits.change(item, { estimateMinutes }, { estimateMinutes });
+          saveField({ column: 'estimate', minutes: estimateMinutes });
         }}
       />
       {edits.changedBy('estimateMinutes')}
@@ -322,12 +347,9 @@ export const EstimateProperty = ({ work, item, canEdit, edits }: PropertyOf): Re
   );
 };
 
-export const PriorityProperty = ({
-  item,
-  canEdit,
-  edits,
-}: Omit<PropertyOf, 'work'>): React.JSX.Element => {
+export const PriorityProperty = ({ work, item, canEdit, edits }: PropertyOf): React.JSX.Element => {
   const { t } = useI18n();
+  const saveField = useSaveField({ work, item, edits });
   const { priority } = item;
   const mark = (
     <>
@@ -355,7 +377,7 @@ export const PriorityProperty = ({
               key={each}
               checked={priority === each}
               onSelect={() => {
-                if (each !== priority) edits.change(item, { priority: each }, { priority: each });
+                saveField({ column: 'priority', priority: each });
               }}
             >
               {t(`projects.priority.${each}`)}
@@ -372,7 +394,8 @@ export const PriorityProperty = ({
 
 /** The labels the item wears, each its dot and name, in its order (D-528): chosen in the picker its List cell opens. */
 export const LabelsProperty = ({ work, item, canEdit, edits }: PropertyOf): React.JSX.Element => {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
+  const saveField = useSaveField({ work, item, edits });
   const { workspace } = useWorkspace();
   const { editing, open, close, button } = usePropEditor();
   const worn = labelsWorn(item, work.labels);
@@ -415,14 +438,7 @@ export const LabelsProperty = ({ work, item, canEdit, edits }: PropertyOf): Reac
               workspaceId={workspace.id}
               trigger={<span aria-hidden="true" className="pointer-events-none absolute inset-0" />}
               onChoose={(labelIds) => {
-                const save = fieldSave(
-                  t,
-                  locale,
-                  item,
-                  { column: 'labels', labelIds },
-                  work.labels,
-                );
-                if (save !== null) edits.change(item, save.shown, save.sent);
+                saveField({ column: 'labels', labelIds });
               }}
               onEnd={() => {
                 close();

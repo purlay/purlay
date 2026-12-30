@@ -12,6 +12,7 @@ import { deleteOutcomeOf, type DeleteOutcome } from './delete-outcome';
 import { useLeaveItem } from './item-leaving';
 import { isOnItsWay, itemMoveOf, settleItemMove, startItemMove } from './moves-under-way';
 import { focusAfterClosing } from './panel-focus';
+import { duringChange } from './parts/last-changes';
 import { removeFromSnapshot } from './project-store';
 import { branchOf, deleteRefusalWords, linksOf } from './project-work';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
@@ -38,33 +39,38 @@ export const useDeleteItem = (
     const all = work.allItems ?? work.items;
     const branch = branchOf(all, item.id);
     const taken = all.filter((each) => branch.has(each.id));
-    for (const row of taken) startItemMove(client, from, row.id, { state: 'deleting', row });
-    const settle = (): void => {
-      for (const row of taken) settleItemMove(client, from, row.id, null);
-    };
-    const outcome = await deleteOutcomeOf(api, workspace.id, item.id);
-    const sayIt = (): void => {
-      say(
-        outcome,
-        item,
-        (failure) => deleteRefusalWords(t, describe, failure, work.project, item, linksOf(work)),
-        () => {
-          // Only a focus that has nowhere to be: the toast gives it back to where it came from, the row beside (`toast-round.ts`).
-          void focusAfterClosing(focusItem, [item.id], null);
-        },
-      );
-    };
-    if (outcome.state === 'refused' || outcome.state === 'unsure') {
+    return await duringChange(async (change) => {
+      for (const row of taken) startItemMove(client, from, row.id, { state: 'deleting', row });
+      const settle = (): void => {
+        for (const row of taken) settleItemMove(client, from, row.id, null);
+      };
+      const outcome = await deleteOutcomeOf(api, workspace.id, item.id);
+      const sayIt = (): void => {
+        change.end(() => {
+          say(
+            outcome,
+            item,
+            (failure) =>
+              deleteRefusalWords(t, describe, failure, work.project, item, linksOf(work)),
+            () => {
+              // Only a focus that has nowhere to be: the toast gives it back to where it came from, the row beside (`toast-round.ts`).
+              void focusAfterClosing(focusItem, [item.id], null);
+            },
+          );
+        });
+      };
+      if (outcome.state === 'refused' || outcome.state === 'unsure') {
+        settle();
+        sayIt();
+        return outcome.state;
+      }
+      // In one turn, so the screen never draws an address that names an item it no longer holds.
+      for (const id of branch) removeFromSnapshot(client, workspace.id, from, id);
+      leave(taken);
       settle();
       sayIt();
+      await readAgain();
       return outcome.state;
-    }
-    // In one turn, so the screen never draws an address that names an item it no longer holds.
-    for (const id of branch) removeFromSnapshot(client, workspace.id, from, id);
-    leave(taken);
-    settle();
-    sayIt();
-    await readAgain();
-    return outcome.state;
+    });
   };
 };

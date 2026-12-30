@@ -142,6 +142,23 @@ describe('a card moved to another label’s column', () => {
     await leave(world);
   });
 
+  test('Cmd+Z takes back the last move to a column, then the one before it (D-530)', async () => {
+    const server = labelsServer();
+    const world = await open({ path: BY_LABEL, over: server.over });
+    await carry(world, RAF, 1, 2);
+    await carry(world, KIRA, 0, 2);
+    expect(server.sent).toHaveLength(2);
+    fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+    await settle();
+    expect(server.wornBy(id(3))).toEqual([ACIL.id, DEPO.id]);
+    expect(server.wornBy(id(6))).toEqual([IZMIR.id]);
+    expect(world.view.getByText(/^Undone: .*IZM-3/)).toBeDefined();
+    fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+    await settle();
+    expect(server.wornBy(id(6))).toEqual([DEPO.id]);
+    await leave(world);
+  });
+
   test('to a label it wears already, it wears it once; dropped back where it was, nothing is sent', async () => {
     const server = labelsServer();
     const world = await open({ path: BY_LABEL, over: server.over });

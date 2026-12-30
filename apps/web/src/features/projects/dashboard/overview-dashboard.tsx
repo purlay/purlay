@@ -29,7 +29,8 @@ import { knownPeople } from '../projects-api';
 import { revealFocused } from '../reveal';
 import { useToday } from '../today';
 import { shortDay } from '../health-words';
-import { useWorkCopier, useWorkToast } from '../parts/work-toast';
+import { useUndoable } from '../parts/undoable';
+import { useWorkCopier } from '../parts/work-toast';
 import { WorkButton } from '../parts/work-button';
 import { WorkMenu, WorkMenuChoice, WorkMenuGroup, WorkMenuSeparator } from '../parts/work-menu';
 import { Face } from '../parts/face';
@@ -222,7 +223,7 @@ const OverviewDashboard = ({
   const [hidden, setHidden] = useState<ReadonlySet<string>>(
     () => new Set(readStored<string[]>(hiddenKey, [])),
   );
-  const toast = useWorkToast();
+  const undoable = useUndoable();
   const [drill, setDrill] = useState<OpenDrill | null>(null);
   const [spot, setSpot] = useState<string | null>(null);
   const [exporting, setExporting] = useState<ExportFormat | null>(null);
@@ -377,22 +378,25 @@ const OverviewDashboard = ({
       focusTitle();
     },
     hide: (widget, title) => {
-      const was = hidden;
       const next = new Set(hidden).add(widget);
       setHidden(next);
       writeStored(hiddenKey, [...next]);
       // A widget hidden by a slip comes back with one press (spec v1.5: the design's Undo toast).
-      toast.show({
-        message: t('projects.dashboard.widget.hidden', { title }),
-        detail: t('projects.dashboard.widget.hiddenDetail'),
-        glyph: 'eye-off',
-        actionLabel: t('common.undo'),
-        onAction: () => {
-          setHidden(was);
-          writeStored(hiddenKey, [...was]);
+      undoable.show(
+        {
+          message: t('projects.dashboard.widget.hidden', { title }),
+          detail: t('projects.dashboard.widget.hiddenDetail'),
+          glyph: 'eye-off',
+          tag: 'dashboard-hide',
         },
-        tag: 'dashboard-hide',
-      });
+        () => {
+          // From what is kept, not from what is drawn: the dashboard may be left by then.
+          const now = readStored<string[]>(hiddenKey, []).filter((each) => each !== widget);
+          writeStored(hiddenKey, now);
+          setHidden(new Set(now));
+          return Promise.resolve('undone');
+        },
+      );
     },
     copyLink: (widget) => {
       copy(

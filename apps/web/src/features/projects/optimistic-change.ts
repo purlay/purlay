@@ -151,7 +151,7 @@ export interface ItemsServer {
   /** The item as the server has it now, with the labels it wears: read after a guarded change was refused as stale. */
   readonly read: (itemId: string) => Promise<AnsweredItem>;
   /** Every row of the list as the server has it now: read after some of many were refused as stale. */
-  readonly readAll: () => Promise<readonly SnapshotItem[]>;
+  readonly readAll: (signal?: AbortSignal) => Promise<readonly SnapshotItem[]>;
 }
 
 /**
@@ -360,9 +360,9 @@ export type ItemsServerOf = (
 ) => ItemsServer;
 
 /** A project's items: its server takes and answers their changes as they are. */
-const projectServer: ItemsServerOf = (api, workspaceId, projectId) => ({
+export const projectServer: ItemsServerOf = (api, workspaceId, projectId) => ({
   read: (itemId) => api.workItem(workspaceId, itemId),
-  readAll: async () => (await api.projectSnapshot(workspaceId, projectId)).items,
+  readAll: async (signal) => (await api.projectSnapshot(workspaceId, projectId, signal)).items,
 });
 
 /**

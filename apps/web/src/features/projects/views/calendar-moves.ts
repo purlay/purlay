@@ -7,7 +7,7 @@
 import { useCallback, useRef } from 'react';
 import { itemKeyOf, type SnapshotItem, type UpdateWorkItemRequest } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { useWorkToast } from '../parts/work-toast';
+import { useUndoable } from '../parts/undoable';
 import { usePutBack } from '../put-back';
 import { movedWords } from './calendar-words';
 import { dayNumber } from './timeline-model';
@@ -29,7 +29,7 @@ export type Reschedule = (item: SnapshotItem, to: ItemDays) => void;
 
 export const useReschedule = (work: ProjectWork, actions: WorkActions): Reschedule => {
   const { t, locale } = useI18n();
-  const { show } = useWorkToast();
+  const { show } = useUndoable();
   const putBack = usePutBack(work.project, actions);
   const latest = useRef(work);
   latest.current = work;
@@ -42,15 +42,14 @@ export const useReschedule = (work: ProjectWork, actions: WorkActions): Reschedu
       actions.change(item, to, request, (end) => {
         if (end !== 'accepted') return;
         const words = timelineWords(locale, t, dayNumber(latest.current.today));
-        show({
-          glyph: 'check',
-          message: movedWords(words, key, to, dayNumber),
-          tag: `days:${item.id}`,
-          actionLabel: t('projects.board.undo'),
-          onAction: (): void => {
-            putBack({ item, left: to, back: { shown: was, request: was } });
+        show(
+          {
+            glyph: 'check',
+            message: movedWords(words, key, to, dayNumber),
+            tag: `days:${item.id}`,
           },
-        });
+          () => putBack({ item, left: to, back: { shown: was, request: was } }),
+        );
       });
     },
     [actions, locale, putBack, show, t],

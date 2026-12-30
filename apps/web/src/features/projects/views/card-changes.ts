@@ -6,7 +6,7 @@
 import { useRef } from 'react';
 import { itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { useWorkToast } from '../parts/work-toast';
+import { useUndoable } from '../parts/undoable';
 import { usePutBack } from '../put-back';
 import { shortDay } from '../health-words';
 import type { ProjectWork, WorkActions } from './project-views';
@@ -19,8 +19,7 @@ const useUndoableChange = <F extends Field>(
   field: F,
   said: (key: string, to: SnapshotItem[F]) => string,
 ): ((item: SnapshotItem, to: SnapshotItem[F], seen?: SnapshotItem) => void) => {
-  const { t } = useI18n();
-  const { show } = useWorkToast();
+  const { show } = useUndoable();
   const putBack = usePutBack(work.project, actions);
   const latest = useRef(work);
   latest.current = work;
@@ -35,16 +34,10 @@ const useUndoableChange = <F extends Field>(
       change,
       (end) => {
         if (end !== 'accepted') return;
-        show({
-          glyph: 'check',
-          message: said(key, to),
-          tag: `${field}:${item.id}`,
-          actionLabel: t('projects.board.undo'),
-          onAction: (): void => {
-            const back = { [field]: was } as Pick<SnapshotItem, F>;
-            putBack({ item, left: change, back: { shown: back, request: back } });
-          },
-        });
+        const back = { [field]: was } as Pick<SnapshotItem, F>;
+        show({ glyph: 'check', message: said(key, to), tag: `${field}:${item.id}` }, () =>
+          putBack({ item, left: change, back: { shown: back, request: back } }),
+        );
       },
       undefined,
       seen,

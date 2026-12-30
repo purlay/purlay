@@ -40,7 +40,8 @@ import {
   stageType,
   type Place,
 } from '../project-work';
-import { stepItem, stepRefusal, stepTarget, type ListDrag, type Step } from '../views/manual-order';
+import { stepRefusal, stepTarget, type ListDrag, type Step } from '../views/manual-order';
+import { useStepItem } from '../views/reorder';
 import type { ProjectWork, WorkActions } from '../views/project-views';
 import { PlacePicker } from './place-picker';
 import { WorkMenu, WorkMenuItem, WorkMenuNote, WorkMenuSeparator, WorkMenuSub } from './work-menu';
@@ -333,6 +334,7 @@ export const useProjectItemActions = (): ((
   const copyIds = useCopyItemIds();
   const copyBranch = useCopyBranchName();
   const copyMarkdown = useCopyItemMarkdown();
+  const stepItem = useStepItem();
   return ({
     work,
     actions,
@@ -442,10 +444,10 @@ export const useProjectItemActions = (): ((
         },
         'move-to-place': onPlace,
         'move-up': (): void => {
-          stepItem(actions.change, items(), item, 'up');
+          stepItem(work, actions, item, 'up', items());
         },
         'move-down': (): void => {
-          stepItem(actions.change, items(), item, 'down');
+          stepItem(work, actions, item, 'down', items());
         },
         ...(onDelete === undefined ? {} : { delete: onDelete }),
       },

@@ -70,10 +70,10 @@ export const whilePersonHere = (): (() => boolean) => {
 };
 
 /** The id of a toast that was not shown: none has it. */
-const NOT_SHOWN = 0;
+export const NOT_SHOWN = 0;
 
 /** `say` for as long as the person it was taken for is here; what they began and ends later says nothing: `unsaid` is its answer. */
-const useWhileHere = <Said extends readonly unknown[], Answer>(
+export const useWhileHere = <Said extends readonly unknown[], Answer>(
   say: (...said: Said) => Answer,
   unsaid: Answer,
 ): ((...said: Said) => Answer) => {

@@ -156,7 +156,7 @@ export interface SavedViewWrites {
 }
 
 interface HeldDelete {
-  readonly undo: () => void;
+  readonly undo: () => boolean;
   /** The delete, sent once: a second call, or a write that sent it first, waits on the same request and its answer. */
   readonly send: (keepalive?: boolean) => Promise<void>;
 }
@@ -268,12 +268,13 @@ export const useSavedViewWrites = (projectId: string): SavedViewWrites => {
         void client.cancelQueries({ queryKey: key });
         put((was) => withoutView(was, viewId));
         return {
-          undo: (): void => {
-            if (ended || delivery !== null) return;
+          undo: (): boolean => {
+            if (ended || delivery !== null) return false;
             ended = true;
             waiting.delete(viewId);
             release();
             void client.invalidateQueries({ queryKey: key });
+            return true;
           },
           send,
         };

@@ -22,6 +22,8 @@ import { holdsAll } from '../conflict';
 import { withShown } from '../fields/field-values';
 import type { ManyChange, ManyChangeEnd } from '../many-changes';
 import type { Undone } from '../parts/chosen-run';
+import { duringChange, type TakeBack } from '../parts/last-changes';
+import { useUndoable } from '../parts/undoable';
 import { useWorkToast } from '../parts/work-toast';
 import { readAroundSnapshot, useHeldItems } from '../project-store';
 import { isContainer } from '../project-work';
@@ -180,7 +182,7 @@ const useUndo = (
 ): ((
   kept: readonly Kept[],
   tag: string,
-  options?: { readonly sayAll?: boolean; readonly stays?: readonly LeftOut[] },
+  options?: { readonly stays?: readonly LeftOut[] },
 ) => Promise<void>) => {
   const { t } = useI18n();
   const { show, dismiss } = useWorkToast();
@@ -225,11 +227,11 @@ const useUndo = (
     return { asked, notAsked };
   };
 
-  return async (kept, tag, { sayAll = false, stays = [] } = {}) => {
+  return async (kept, tag, { stays = [] } = {}) => {
     const here = whilePersonHere();
     // Somebody may have changed one since; with no screen on the project, nothing has read that.
     await held.readAgain('unwatched');
-    const { end, wasSaid } = await run(
+    const end = await run(
       async (onProgress) => {
         const notBack: LeftOut[] = [...stays];
         const refused: Refused[] = [];
@@ -271,13 +273,8 @@ const useUndo = (
     if (here()) noteEach(actions, refused);
     const words = t('projects.bulk.undone', { count: back });
     const notDone = notBack.length + left.length + unsure.length;
-    if (notDone === 0 && (sayAll || wasSaid)) {
-      show({ tag, glyph: 'check', message: words });
-      return;
-    }
     if (notDone === 0) {
-      // Every row back is to be seen; a screen reader is told.
-      actions.say?.(words);
+      show({ tag, glyph: 'check', message: words });
       return;
     }
     const said = show({
@@ -316,6 +313,7 @@ export const useBulkChange = (
 ) => Promise<BulkEnd>) => {
   const { t } = useI18n();
   const { show, dismiss } = useWorkToast();
+  const undoable = useUndoable();
   const describe = useDescribeRunFailure();
   const held = useHeldItems(work.project.id);
   const send = useSend(work, actions);
@@ -338,99 +336,107 @@ export const useBulkChange = (
   };
 
   return async (items, step, said, { saidWithNext = false } = {}) => {
-    const tag = nextRunTag('bulk');
-    const here = whilePersonHere();
-    const planned = items.map((item) => ({ item, step: step(item) }));
-    const asked = planned.flatMap(({ item, step: to }) =>
-      to.kind === 'change' ? [{ item, from: item, step: to, to }] : [],
-    );
-    const { end } = await run((onProgress) => send(asked, { here, onProgress }), {
-      total: asked.length,
-      tag,
-      doing: 'change',
-    });
-    const isGone = here() && (await placeGone(end.refused));
-    const misplaced = end.refused.filter(
-      ({ failure }) => isGone && refusedFor(failure, 'parentId'),
-    );
-    if (here()) noteEach(actions, end.refused);
-    const left = [...misplaced.map(({ item }) => item), ...end.left];
-    const refused: LeftOut[] = [
-      ...planned.flatMap((each) =>
-        each.step.kind === 'refuse' ? [{ key: keyOf(each.item), reason: each.step.reason }] : [],
-      ),
-      ...end.refused
-        .filter((each) => !misplaced.includes(each))
-        .map(({ item, to, failure }) => ({
-          key: keyOf(item),
-          reason: leftOutReason(t, describe, failure, isContainer(work.project, item), to.request),
-        })),
-    ];
-    const kept = end.kept.map(({ asked: { item, step: to }, updatedAt }) => ({
-      item,
-      step: to,
-      updatedAt,
-    }));
-    const { unsure } = end;
-    const notChanged = refused.length + left.length + unsure.length;
-    const words = kept.length === 0 ? null : said(kept.length);
-
-    const say = (offers = true): void => {
-      // Every chosen item had it already: said, so the press is not taken for one that did nothing (r3 S15).
-      if (words === null && notChanged === 0) {
-        show({ tag, glyph: 'check', message: t('projects.bulk.nothingToChange') });
-        return;
-      }
-      const said = show({
+    return await duringChange(async (change) => {
+      const tag = nextRunTag('bulk');
+      const here = whilePersonHere();
+      const planned = items.map((item) => ({ item, step: step(item) }));
+      const asked = planned.flatMap(({ item, step: to }) =>
+        to.kind === 'change' ? [{ item, from: item, step: to, to }] : [],
+      );
+      const end = await run((onProgress) => send(asked, { here, onProgress }), {
+        total: asked.length,
         tag,
-        ...(words === null ? { tone: 'error' as const } : { glyph: 'check' as const }),
-        ...(offers
-          ? offer(notChanged, end.refused, () => {
-              if (words === null) dismiss(said);
-              else say(false);
-            })
-          : {}),
-        message:
-          words ?? t(noneWords('change', { isUnsure: unsure.length > 0, failure: end.stoppedBy })),
-        ...notDoneWords('change', {
-          refused,
-          left: left.map(keyOf),
-          unsure: unsure.map(keyOf),
-          stopped: isGone ? t('projects.bulk.placeGone') : describe(end.stoppedBy),
-          ...(words === null && { ledBy: end.stoppedBy }),
-        }),
-        ...(words === null
-          ? {}
-          : {
-              actionLabel: t('projects.board.undo'),
-              onAction: (): void => {
-                void undo(kept, tag);
-              },
-            }),
+        doing: 'change',
       });
-    };
-    if (!saidWithNext || notChanged > 0) say();
-    const isKept = new Set(kept.map(({ item }) => item.id));
-    const isSkipped = new Set(
-      planned.flatMap((each) => (each.step.kind === 'skip' ? [each.item.id] : [])),
-    );
-    return {
-      undone: {
-        ids:
-          notChanged === 0
-            ? []
-            : planned.flatMap(({ item: { id } }) =>
-                isKept.has(id) || isSkipped.has(id) ? [] : [id],
-              ),
-        unsure: unsure.length > 0,
-      },
-      tag,
-      words,
-      keys: kept.map(({ item }) => keyOf(item)),
-      say: (): void => {
-        say();
-      },
-      undo: (stays) => undo(kept, tag, { sayAll: true, ...(stays && { stays }) }),
-    };
+      const isGone = here() && (await placeGone(end.refused));
+      const misplaced = end.refused.filter(
+        ({ failure }) => isGone && refusedFor(failure, 'parentId'),
+      );
+      if (here()) noteEach(actions, end.refused);
+      const left = [...misplaced.map(({ item }) => item), ...end.left];
+      const refused: LeftOut[] = [
+        ...planned.flatMap((each) =>
+          each.step.kind === 'refuse' ? [{ key: keyOf(each.item), reason: each.step.reason }] : [],
+        ),
+        ...end.refused
+          .filter((each) => !misplaced.includes(each))
+          .map(({ item, to, failure }) => ({
+            key: keyOf(item),
+            reason: leftOutReason(
+              t,
+              describe,
+              failure,
+              isContainer(work.project, item),
+              to.request,
+            ),
+          })),
+      ];
+      const kept = end.kept.map(({ asked: { item, step: to }, updatedAt }) => ({
+        item,
+        step: to,
+        updatedAt,
+      }));
+      const { unsure } = end;
+      const notChanged = refused.length + left.length + unsure.length;
+      const words = kept.length === 0 ? null : said(kept.length);
+
+      const takeBack: TakeBack = async () => {
+        await undo(kept, tag);
+        return 'said';
+      };
+      const say = (offers = true): void => {
+        // Every chosen item had it already: said, so the press is not taken for one that did nothing (r3 S15).
+        if (words === null && notChanged === 0) {
+          show({ tag, glyph: 'check', message: t('projects.bulk.nothingToChange') });
+          return;
+        }
+        const what = {
+          tag,
+          ...(words === null ? { tone: 'error' as const } : { glyph: 'check' as const }),
+          ...(offers
+            ? offer(notChanged, end.refused, () => {
+                if (words === null) dismiss(shown);
+                else say(false);
+              })
+            : {}),
+          message:
+            words ??
+            t(noneWords('change', { isUnsure: unsure.length > 0, failure: end.stoppedBy })),
+          ...notDoneWords('change', {
+            refused,
+            left: left.map(keyOf),
+            unsure: unsure.map(keyOf),
+            stopped: isGone ? t('projects.bulk.placeGone') : describe(end.stoppedBy),
+            ...(words === null && { ledBy: end.stoppedBy }),
+          }),
+        };
+        const shown = words === null ? show(what) : undoable.show(what, takeBack);
+      };
+      change.end(() => {
+        if (!saidWithNext || notChanged > 0) say();
+      });
+      const isKept = new Set(kept.map(({ item }) => item.id));
+      const isSkipped = new Set(
+        planned.flatMap((each) => (each.step.kind === 'skip' ? [each.item.id] : [])),
+      );
+      return {
+        undone: {
+          ids:
+            notChanged === 0
+              ? []
+              : planned.flatMap(({ item: { id } }) =>
+                  isKept.has(id) || isSkipped.has(id) ? [] : [id],
+                ),
+          unsure: unsure.length > 0,
+        },
+        tag,
+        words,
+        keys: kept.map(({ item }) => keyOf(item)),
+        say: (): void => {
+          say();
+        },
+        undo: (stays) => undo(kept, tag, stays && { stays }),
+      };
+    });
   };
 };

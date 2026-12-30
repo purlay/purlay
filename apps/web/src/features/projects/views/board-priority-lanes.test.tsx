@@ -238,6 +238,19 @@ describe('a card carried between the priorities’ columns', () => {
     await leave(world);
   });
 
+  test('Cmd+Z takes back the last move to a column, then the one before it (D-530)', async () => {
+    const world = await open({ path: BY_PRIORITY });
+    await carry(world, /Raf montajı/, 4, 2);
+    await carry(world, /Kira sözleşmesi/, 1, 0);
+    fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+    await settle();
+    expect(prioritiesSent(world).slice(2)).toEqual([[id(3), 'high']]);
+    fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+    await settle();
+    expect(prioritiesSent(world).slice(3)).toEqual([[id(6), 'none']]);
+    await leave(world);
+  });
+
   test('dropped back where it was, nothing is sent; to No priority it takes none', async () => {
     const world = await open({ path: BY_PRIORITY });
     await carry(world, /Kira sözleşmesi/, 1, 1);

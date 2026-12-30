@@ -4,8 +4,7 @@
  * assignee is. A refusal, and a conflict with someone's change since, are the screen's to say, as for those.
  */
 import { itemKeyOf, type SnapshotItem } from '@purlay/types';
-import { useI18n } from '../../../i18n/i18n-provider';
-import { useWorkToast } from '../parts/work-toast';
+import { useUndoable } from '../parts/undoable';
 import { usePutBack } from '../put-back';
 import type { FieldSave } from './cell-saves';
 import type { ChangeEnd, ProjectWork, WorkActions } from './project-views';
@@ -20,8 +19,7 @@ export type SaidSave = (
 ) => void;
 
 export const useSaidSave = (work: ProjectWork, actions: WorkActions): SaidSave => {
-  const { t } = useI18n();
-  const { show } = useWorkToast();
+  const undoable = useUndoable();
   const putBack = usePutBack(work.project, actions);
   return (item, save, what, then) => {
     // Nothing to send: the card settles back.
@@ -33,19 +31,13 @@ export const useSaidSave = (work: ProjectWork, actions: WorkActions): SaidSave =
     actions.change(item, save.shown, save.sent, (end) => {
       then?.(end);
       if (end !== 'accepted') return;
-      show({
-        glyph: 'check',
-        message: save.said(key),
-        tag: `${what}:${item.id}`,
-        actionLabel: t('projects.board.undo'),
-        onAction: (): void => {
-          putBack({
-            item,
-            left: save.shown,
-            back: { shown: save.back, request: save.sentBack },
-          });
-        },
-      });
+      undoable.show({ glyph: 'check', message: save.said(key), tag: `${what}:${item.id}` }, () =>
+        putBack({
+          item,
+          left: save.shown,
+          back: { shown: save.back, request: save.sentBack },
+        }),
+      );
     });
   };
 };

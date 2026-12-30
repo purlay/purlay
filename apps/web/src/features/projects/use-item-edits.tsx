@@ -4,7 +4,7 @@
  */
 import { useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { SnapshotItem, UpdateWorkItemRequest } from '@purlay/types';
+import { itemKeyOf, type SnapshotItem, type UpdateWorkItemRequest } from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { codeOf, failureKey } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -16,12 +16,16 @@ import type { ValuesPatch } from './fields/field-values';
 import { CONFLICT_TOAST_MS } from './use-description-toasts';
 import { ChangedChip } from './item-fields';
 import type { ChangeGuard, ChangeOutcome } from './optimistic-change';
+import { asChange } from './parts/last-changes';
+import { useUndoable } from './parts/undoable';
 import { useWorkToast } from './parts/work-toast';
 import { outdateAroundSnapshot } from './project-store';
 import { linksOf, refusalWords, type useUnlinkRights } from './project-work';
 import { useDescribeWorkFailure, type knownPeople } from './projects-api';
+import { usePutBack } from './put-back';
 import type { PanelRefusal } from './use-panel-refusal';
-import type { ProjectWork } from './views/project-views';
+import type { FieldSave } from './views/cell-saves';
+import type { ProjectWork, WorkActions } from './views/project-views';
 
 /** What a change made in the panel shows on the item's row before its answer. */
 type Shown = Partial<
@@ -60,7 +64,17 @@ interface ChangeExtras {
   readonly refused?: ((failure: unknown, against: SnapshotItem) => boolean) | undefined;
   /** The item to guard by, where the edit's own beginning is already spent. */
   readonly seen?: SnapshotItem | undefined;
+  /** The change as made of an item, for its way back (D-530); sent again over another's write, it is made of what they left. */
+  readonly madeOf?: ((now: SnapshotItem) => PanelSave | null) | undefined;
 }
+
+/** One field's save: what it shows and sends, what puts it back, and its words, which are said only as it is taken back. */
+export type PanelSave = Pick<FieldSave, 'said'> & {
+  readonly shown: Shown;
+  readonly back: Shown;
+  readonly sent: UpdateWorkItemRequest;
+  readonly sentBack: UpdateWorkItemRequest;
+};
 
 export interface ItemEdits {
   /** The person began a field's edit: a field focused, a menu or picker opened. */
@@ -73,6 +87,14 @@ export interface ItemEdits {
     request: UpdateWorkItemRequest,
     extras?: ChangeExtras,
   ) => void;
+  /**
+   * A field saved, which its place shows and nothing else says; Cmd/Ctrl+Z puts it back. `null`, it holds that value already.
+   */
+  readonly save: (
+    item: SnapshotItem,
+    madeOf: (now: SnapshotItem) => PanelSave | null,
+    extras?: Pick<ChangeExtras, 'refused' | 'seen'>,
+  ) => void;
   /** "Changed by …", on a field changed meanwhile. */
   readonly changedBy: (field: ConflictField) => React.JSX.Element | null;
   readonly forgetConflict: () => void;
@@ -82,6 +104,7 @@ export const useItemEdits = ({
   itemId,
   row,
   work,
+  actions,
   people,
   unlink,
   refusal,
@@ -90,6 +113,7 @@ export const useItemEdits = ({
   /** The item's row; `undefined` until the project holds it. */
   readonly row: SnapshotItem | undefined;
   readonly work: ProjectWork;
+  readonly actions: Pick<WorkActions, 'change'>;
   readonly people: NonNullable<ReturnType<typeof knownPeople>>;
   readonly unlink: ReturnType<typeof useUnlinkRights>;
   readonly refusal: PanelRefusal;
@@ -100,6 +124,8 @@ export const useItemEdits = ({
   const client = useQueryClient();
   const describe = useDescribeWorkFailure();
   const { show } = useWorkToast();
+  const { keep } = useUndoable();
+  const putBack = usePutBack(work.project, actions);
   const [conflict, setConflict] = useState<Conflict | null>(null);
 
   // The item as the person saw it when they began each field's edit (a field focused, a menu or picker opened): its change is
@@ -133,9 +159,24 @@ export const useItemEdits = ({
     const seen = extras.seen ?? begunAs;
     const guard: ChangeGuard = seen === undefined ? 'now' : { seen };
     // Sent again against the item as it then is: the guard of the first sending is not carried.
-    const again: ChangeExtras = { accepted: extras.accepted, refused: extras.refused };
-    void work.changes.change(item.id, shown, request, guard).then((outcome: ChangeOutcome) => {
-      if (outcome.kind === 'settled') extras.accepted?.();
+    const { refused, madeOf } = extras;
+    const again: ChangeExtras = { accepted: extras.accepted, refused, madeOf };
+    const accepted = (): void => {
+      extras.accepted?.();
+      const made = madeOf?.(item) ?? null;
+      if (made === null) return;
+      const key = itemKeyOf(work.project.key, item.number);
+      keep(made.said(key), () =>
+        putBack({
+          item,
+          left: made.shown,
+          back: { shown: made.back, request: made.sentBack },
+        }),
+      );
+    };
+    const sent = work.changes.change(item.id, shown, request, guard);
+    void asChange(sent, (outcome: ChangeOutcome) => {
+      if (outcome.kind === 'settled') accepted();
       if (outcome.kind === 'refused' && extras.refused?.(outcome.failure, seen ?? item) !== true) {
         const { failure } = outcome;
         refusal.refuse({
@@ -153,7 +194,7 @@ export const useItemEdits = ({
         const { current } = outcome;
         const found = conflictOf(outcome.shown, current, request, shown);
         const course = courseOf(current, shown, found.both);
-        if (course === 'held') extras.accepted?.();
+        if (course === 'held') accepted();
         else if (course === 'resend') change(current, shown, request, again);
         const named = fieldsToName(course, found);
         if (named.length > 0)
@@ -215,6 +256,10 @@ export const useItemEdits = ({
       begun.current.delete(field);
     },
     change,
+    save: (item, madeOf, extras = {}): void => {
+      const made = madeOf(item);
+      if (made !== null) change(item, made.shown, made.sent, { ...extras, madeOf });
+    },
     changedBy: (field) =>
       conflict?.itemId === itemId && conflict.fields.includes(field) ? (
         <ChangedChip by={conflict.by} />

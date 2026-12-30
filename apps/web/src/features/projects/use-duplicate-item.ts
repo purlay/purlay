@@ -17,8 +17,11 @@ import { systemClock } from '../../system-clock';
 import { useWorkspace } from '../shell/workspace';
 import { leftWords } from './item-templates/template-words';
 import type { MadeItem, SaidOfMade } from './made-item';
+import { duringChange } from './parts/last-changes';
+import { useUndoable } from './parts/undoable';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { useProjectsApi } from './projects-api';
+import { useUnmake } from './unmake-item';
 import type { WorkActions } from './views/project-views';
 
 /** How long what was left out stays said: a sentence to read, not a word to see. */
@@ -39,6 +42,8 @@ export const useDuplicateItem = (
   const api = useProjectsApi();
   const describe = useDescribeFailure();
   const { show } = useWorkToast();
+  const { keep } = useUndoable();
+  const unmake = useUnmake(project);
   const asked = useRef(new Map<string, Asked>());
 
   const saidOf = (from: SnapshotItem, { items, left }: MadeFromItemTemplate): SaidOfMade => {
@@ -65,21 +70,32 @@ export const useDuplicateItem = (
     if (before?.waits === true) return;
     const ask: Asked = { id: before?.id ?? messageId(systemClock.now()), waits: true };
     asked.current.set(press, ask);
-    let made: MadeFromItemTemplate;
-    try {
-      made = await api.duplicateWorkItem(workspace.id, item.id, { id: ask.id, subItems });
-    } catch (failure) {
-      ask.waits = false;
-      show({
-        tone: 'error',
-        message: `${t('projects.menu.duplicateFailed')} ${describe(failure)}`,
-        ...requestDetail(t, failure),
+    await duringChange(async (change) => {
+      let made: MadeFromItemTemplate;
+      try {
+        made = await api.duplicateWorkItem(workspace.id, item.id, { id: ask.id, subItems });
+      } catch (failure) {
+        ask.waits = false;
+        change.end();
+        show({
+          tone: 'error',
+          message: `${t('projects.menu.duplicateFailed')} ${describe(failure)}`,
+          ...requestDetail(t, failure),
+        });
+        return;
+      }
+      asked.current.delete(press);
+      const [copy] = made.items;
+      if (copy === undefined) {
+        change.end();
+        return;
+      }
+      const said = saidOf(item, made);
+      await onMade(copy, said);
+      change.end(() => {
+        keep(said.title ?? said.message, () => unmake(copy, made.items));
       });
-      return;
-    }
-    asked.current.delete(press);
-    const [copy] = made.items;
-    if (copy !== undefined) await onMade(copy, saidOf(item, made));
+    });
   };
 
   // One function while the screen shows the project, as every action of it: the rows are memoised over them (D-369).

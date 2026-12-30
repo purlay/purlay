@@ -8,6 +8,8 @@ import type { SnapshotItem } from '@purlay/types';
 import { isUnconfirmedMutation } from '../../../data/errors';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { holdsAll } from '../conflict';
+import { asUndo, duringChange, type UndoEnd } from '../parts/last-changes';
+import { useUndoable } from '../parts/undoable';
 import { useWorkToast } from '../parts/work-toast';
 import { useHeldItems } from '../project-store';
 import { isContainer, stageType } from '../project-work';
@@ -16,7 +18,7 @@ import { moveStep, statusStep } from './bulk-steps';
 import type { CloseStageDialog } from './close-stage-dialog';
 import { inManualOrder } from './manual-order';
 import { leftOutReason, noneWords, useDescribeRunFailure, useKeyOf, useNotDone } from './many-said';
-import type { ProjectWork, WorkActions } from './project-views';
+import type { ChangeEnd, ProjectWork, WorkActions } from './project-views';
 import type { StageActions } from './stage-cell';
 import type { ListFolds } from './use-list-folds';
 import type { ListLines } from './use-list-lines';
@@ -75,14 +77,14 @@ interface StageSet {
 const useStageUndo = (
   work: ProjectWork,
   actions: WorkActions,
-): ((set: StageSet) => Promise<void>) => {
+): ((set: StageSet) => Promise<UndoEnd>) => {
   const { t } = useI18n();
   const { show } = useWorkToast();
   const held = useHeldItems(work.project.id);
   const keyOf = useKeyOf(work.project);
   const describe = useDescribeRunFailure();
   const notDoneWords = useNotDone();
-  const undo = async (set: StageSet): Promise<void> => {
+  const undo = async (set: StageSet): Promise<UndoEnd> => {
     const { stage, from, back, rest } = set;
     const key = keyOf(stage);
     // Somebody may have changed it since; with no screen on the project, nothing has read that.
@@ -106,16 +108,34 @@ const useStageUndo = (
             stopped: '',
           }),
         });
-      return;
+      return 'said';
     }
     const request = { status: back.id };
-    actions.change(now, { statusId: back.id, state: back.category }, request, (undone, failure) => {
-      // A stage alone is refused beside its heading, whose own button is there to press again.
-      if (rest === undefined || rest.keys.length === 0) return;
-      if (undone === 'accepted') {
-        void rest.undo();
-        return;
-      }
+    const shown = { statusId: back.id, state: back.category };
+    const { undone, failure } = await new Promise<{ undone: ChangeEnd; failure: unknown }>(
+      (resolve) => {
+        asUndo(() => {
+          actions.change(now, shown, request, (end, why) => {
+            resolve({ undone: end, failure: why });
+          });
+        });
+      },
+    );
+    if (rest === undefined || rest.keys.length === 0) {
+      // A stage alone is refused beside its heading too, whose own button is there to press again.
+      if (undone === 'accepted') return 'undone';
+      show({
+        tone: 'error',
+        tag: `undo:${stage.id}`,
+        message: t('projects.work.notPutBack', {
+          item: key,
+          reason: failure === undefined ? t('projects.bulk.changedSince') : describe(failure),
+        }),
+      });
+      return 'said';
+    }
+    if (undone === 'accepted') await rest.undo();
+    else {
       const isUnsure = isUnconfirmedMutation(failure);
       show({
         tag: rest.tag,
@@ -132,7 +152,8 @@ const useStageUndo = (
         actionLabel: t('common.retry'),
         onAction: () => void undo(set),
       });
-    });
+    }
+    return 'said';
   };
   return undo;
 };
@@ -155,6 +176,7 @@ const useStageChanges = ({
 } => {
   const { t } = useI18n();
   const { show } = useWorkToast();
+  const undoable = useUndoable();
   const bulk = useBulkChange(work, actions);
   const undo = useStageUndo(work, actions);
   const doneStatus = work.project.statuses.find((status) => status.category === 'done');
@@ -179,22 +201,16 @@ const useStageChanges = ({
         rest?.say();
         return;
       }
-      show({
+      const said = {
         glyph: to === 'done' ? 'check' : 'refresh',
         message: t(to === 'done' ? 'projects.list.stageClosed' : 'projects.list.stageReopened', {
           stage: stage.title,
         }),
         ...(rest === undefined ? {} : { tag: rest.tag }),
         ...(rest?.words == null ? {} : { detail: rest.words }),
-        ...(back === undefined
-          ? {}
-          : {
-              actionLabel: t('projects.board.undo'),
-              onAction: (): void => {
-                void undo({ stage, from: status, back, rest });
-              },
-            }),
-      });
+      } as const;
+      if (back === undefined) show(said);
+      else undoable.show(said, () => undo({ stage, from: status, back, rest }));
     });
   };
   /**
@@ -206,8 +222,13 @@ const useStageChanges = ({
     ...rest: readonly [...Parameters<typeof bulk>]
   ): Promise<void> => {
     const [items, step, said] = rest;
-    const end = await bulk(items, step, said, { saidWithNext: true });
-    if (end.undone.ids.length === 0) setStage(stage, 'done', end);
+    // One change to take back, from the first of the rest to the stage itself.
+    await duringChange(async (change) => {
+      const end = await change.part(() => bulk(items, step, said, { saidWithNext: true }));
+      change.end(() => {
+        if (end.undone.ids.length === 0) setStage(stage, 'done', end);
+      });
+    });
   };
   const openUnderStage = (stage: SnapshotItem): SnapshotItem[] =>
     openUnder(work.allItems ?? work.items, stage);

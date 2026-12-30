@@ -136,6 +136,7 @@ export const projects = defineModule({
       [k.shift, '↓'],
     ]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.all', (k) => [[k.mod, 'A']]),
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.undo', (k) => [[k.mod, 'Z']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.status', () => [['1…9']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.assignMe', () => [['I']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.due', () => [['D']]),

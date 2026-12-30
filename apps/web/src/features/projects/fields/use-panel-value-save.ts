@@ -28,8 +28,6 @@ export const usePanelValueSave = ({
   const save = (field: ProjectField, value: FieldValueInput, seen?: SnapshotItem): void => {
     if (row === undefined) return;
     const column = fieldColumnOf(field);
-    const made = valueSave(t, locale, row, { column, value }, work.fields, people);
-    if (made === null) return;
     const refused = (failure: unknown, against: SnapshotItem): boolean => {
       if (!claimsGoneOption(field, value, failure)) return false;
       void recover(field, value, failure, {
@@ -47,7 +45,10 @@ export const usePanelValueSave = ({
       });
       return true;
     };
-    edits.change(row, made.shown, made.sent, { refused, seen });
+    edits.save(row, (now) => valueSave(t, locale, now, { column, value }, work.fields, people), {
+      refused,
+      seen,
+    });
   };
   const latest = useRef(save);
   latest.current = save;

@@ -23,7 +23,6 @@ import {
   type MyWorkPlacement,
   type ProjectDetail,
   type ProjectStatus,
-  type UpdateWorkItemRequest,
   type WorkItem,
 } from '@purlay/types';
 import { codeOf, useDescribeFailure } from '../../../data/failure';
@@ -36,7 +35,8 @@ import { keepAcrossDayTurn } from '../today';
 import { useWorkspaceDays } from '../workspace-days';
 import { projectQuery } from '../project-work';
 import { useProjectsApi } from '../projects-api';
-import { requestDetail, useWorkToast } from '../parts/work-toast';
+import { withdrawUndo } from '../parts/last-changes';
+import { requestDetail } from '../parts/work-toast';
 import {
   MY_WORK_PAGE_SIZE,
   applyMove,
@@ -48,17 +48,8 @@ import {
   type MyWorkData,
   type SectionKey,
 } from './model';
-
-/**
- * The Projects toast's `show`, one function for the life of the component: the store's own is made on every draw, and a
- * write's callbacks that held it would make every row draw again on each change.
- */
-const useStableToast = (): ReturnType<typeof useWorkToast>['show'] => {
-  const { show } = useWorkToast();
-  const latest = useRef(show);
-  latest.current = show;
-  return useCallback((input) => latest.current(input), []);
-};
+import { useOfferBack } from './move-back';
+import { useStableToast } from './stable-toast';
 
 /** The read: the open work, and whether the person was ever given any (an empty list is then all done, not a first use). */
 export interface MyWorkRead extends MyWorkData {
@@ -207,7 +198,7 @@ interface ManyMove {
 }
 
 /** What a move of many did: the items the server took, and those a refused request named, with its failure. */
-interface ManyMoved {
+export interface ManyMoved {
   readonly moved: readonly string[];
   readonly failed: readonly { readonly itemId: string; readonly failure: unknown }[];
 }
@@ -224,6 +215,9 @@ const asMove = ({ itemId, section }: ManyMove): Move =>
     ? { kind: 'unplace', itemId }
     : { kind: 'place', itemId, request: { section } };
 
+/** A move's turn is over, however it ended. */
+const turnOver = (): void => undefined;
+
 /** Moves the person's items between and within their sections (D-386), in turns, each drawn at once. */
 export const useMyWorkMoves = (words: MoveWords): MyWorkMoves => {
   const api = useProjectsApi();
@@ -239,6 +233,7 @@ export const useMyWorkMoves = (words: MoveWords): MyWorkMoves => {
   const inFlight = useRef(0);
   const latestWords = useRef(words);
   latestWords.current = words;
+  const offerBack = useOfferBack(latestWords);
 
   const send = useCallback(
     async (move: Move): Promise<MyWorkPlacement | null> => {
@@ -252,11 +247,11 @@ export const useMyWorkMoves = (words: MoveWords): MyWorkMoves => {
   );
 
   const run = useCallback(
-    (move: Move, undo: boolean): void => {
+    (move: Move, undo: boolean): Promise<boolean> => {
       const before = client.getQueryData<MyWorkRead>(key);
-      if (before === undefined) return;
+      if (before === undefined) return Promise.resolve(false);
       const shown = applyMove(before, move);
-      if (shown === before) return;
+      if (shown === before) return Promise.resolve(true);
       const from = sectionOf(before, move.itemId);
       const to = sectionOf(shown, move.itemId);
       const was = before.placements[move.itemId] ?? null;
@@ -266,9 +261,13 @@ export const useMyWorkMoves = (words: MoveWords): MyWorkMoves => {
       client.setQueryData<MyWorkRead>(key, shown);
       latestWords.current.announce(move.itemId);
       const itemId = move.itemId;
+      // Offered before the answer: an Undo is sent after the move, in its turn.
+      const takeBack = undo
+        ? null
+        : offerBack({ itemId, from, to, was, above }, (back) => latestRun.current(back, true));
       waiting.current.set(itemId, (waiting.current.get(itemId) ?? 0) + 1);
       inFlight.current += 1;
-      chain.current = chain.current.then(async () => {
+      const taken = chain.current.then(async (): Promise<boolean> => {
         try {
           const placed = await send(move);
           const left = (waiting.current.get(itemId) ?? 1) - 1;
@@ -279,6 +278,7 @@ export const useMyWorkMoves = (words: MoveWords): MyWorkMoves => {
                 ? data
                 : { ...data, placements: { ...data.placements, [itemId]: placed } },
             );
+          return true;
         } catch (failure: unknown) {
           waiting.current.set(itemId, (waiting.current.get(itemId) ?? 1) - 1);
           const gone =
@@ -291,46 +291,20 @@ export const useMyWorkMoves = (words: MoveWords): MyWorkMoves => {
             tag: `place:${itemId}`,
             ...requestDetail(t, failure),
           });
+          if (takeBack !== null) withdrawUndo(takeBack);
+          return false;
         } finally {
           inFlight.current -= 1;
           if (inFlight.current === 0) await client.invalidateQueries({ queryKey: key });
         }
       });
-      // A reorder within a section says nothing; a move to another section says where, with its Undo.
-      if (undo || from === to) return;
-      show({
-        glyph: 'check',
-        message: t('projects.mine.moved', {
-          key: latestWords.current.name(itemId),
-          section: latestWords.current.section(to),
-        }),
-        tag: `place:${itemId}`,
-        actionLabel: t('projects.board.undo'),
-        onAction: (): void => {
-          const now = client.getQueryData<MyWorkRead>(key);
-          // Moved on since: this Undo no longer says where the item is.
-          if (now === undefined || sectionOf(now, itemId) !== to) return;
-          if (was === null) {
-            run({ kind: 'unplace', itemId }, true);
-            return;
-          }
-          const stillThere = above !== null && sectionOf(now, above) === was.section;
-          run(
-            {
-              kind: 'place',
-              itemId,
-              request: {
-                section: was.section,
-                ...(stillThere || above === null ? { after: above } : {}),
-              },
-            },
-            true,
-          );
-        },
-      });
+      chain.current = taken.then(turnOver, turnOver);
+      return taken;
     },
-    [client, key, send, show, t, describe],
+    [client, key, send, show, offerBack, t, describe],
   );
+  const latestRun = useRef(run);
+  latestRun.current = run;
 
   const moveMany = useCallback(
     (moves: readonly ManyMove[]): Promise<ManyMoved> => {
@@ -389,10 +363,7 @@ export const useMyWorkMoves = (words: MoveWords): MyWorkMoves => {
         return { moved, failed };
       });
       // The next turn waits for this one however it ended.
-      chain.current = done.then(
-        () => undefined,
-        () => undefined,
-      );
+      chain.current = done.then(turnOver, turnOver);
       return done;
     },
     [api, client, key, workspace.id],
@@ -400,132 +371,11 @@ export const useMyWorkMoves = (words: MoveWords): MyWorkMoves => {
 
   const move = useCallback(
     (one: Move): void => {
-      run(one, false);
+      void run(one, false);
     },
     [run],
   );
   return useMemo(() => ({ move, moveMany }), [move, moveMany]);
-};
-
-/** A change of one item from My work: its finish or its due date, shown at once and taken back if refused. */
-export interface ItemChanges {
-  readonly markDone: (item: WorkItem, project: RowProject | undefined) => void;
-  readonly setDue: (item: WorkItem, day: string | null) => void;
-}
-
-export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemChanges => {
-  const names = useRef(naming);
-  names.current = naming;
-  const name = useCallback((item: WorkItem): string => names.current(item), []);
-  const api = useProjectsApi();
-  const client = useQueryClient();
-  const { workspace } = useWorkspace();
-  const { t } = useI18n();
-  const describe = useDescribeFailure();
-  const show = useStableToast();
-  const key = useMemo(() => keys.myWork(workspace.id), [workspace.id]);
-
-  const patchItem = useCallback(
-    (itemId: string, patch: (item: WorkItem) => WorkItem | null): void => {
-      client.setQueryData<MyWorkRead>(key, (data) => {
-        if (data === undefined) return data;
-        const items = data.items.flatMap((each) => {
-          if (each.id !== itemId) return [each];
-          const next = patch(each);
-          return next === null ? [] : [next];
-        });
-        return { ...data, items };
-      });
-    },
-    [client, key],
-  );
-
-  const change = useCallback(
-    async (
-      item: WorkItem,
-      request: UpdateWorkItemRequest,
-      failed: string,
-      // An item in a project is changed only as it was read; one in no project, last write wins here: a change here carries no
-      // words, and is carried on by nothing that a later write is guarded with. An Undo is always guarded: it takes back what
-      // was done here, never what somebody did since.
-      guard: 'as-read' | 'last-write' = item.projectId === null ? 'last-write' : 'as-read',
-    ): Promise<WorkItem | null> => {
-      const guarded =
-        guard === 'last-write' ? request : { ...request, expectedUpdatedAt: item.updatedAt };
-      try {
-        return await api.updateWorkItem(workspace.id, item.id, guarded);
-      } catch (failure: unknown) {
-        show({
-          tone: 'error',
-          message: `${failed} ${describe(failure)}`,
-          tag: `change:${item.id}`,
-          ...requestDetail(t, failure),
-        });
-        return null;
-      } finally {
-        // The sidebar's count, the project's own screen, and this list from the server.
-        void client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-      }
-    },
-    [api, client, workspace.id, show, describe, t],
-  );
-
-  const markDone = useCallback(
-    (item: WorkItem, project: RowProject | undefined): void => {
-      const done = project?.done;
-      const request: UpdateWorkItemRequest =
-        item.projectId === null || done === undefined ? { state: 'done' } : { status: done.id };
-      const was: UpdateWorkItemRequest =
-        item.projectId === null || item.statusId === null
-          ? { state: 'open' }
-          : { status: item.statusId };
-      void client.cancelQueries({ queryKey: key });
-      patchItem(item.id, (each) => ({
-        ...each,
-        state: 'done',
-        ...(done === undefined ? {} : { statusId: done.id }),
-      }));
-      void change(item, request, t('projects.mine.doneFailed', { key: name(item) })).then(
-        (answer) => {
-          if (answer === null) {
-            patchItem(item.id, () => item);
-            return;
-          }
-          patchItem(item.id, () => null);
-          show({
-            glyph: 'check',
-            message: t('projects.board.movedTo', {
-              key: name(item),
-              status: done?.name ?? t('projects.none.status.done'),
-            }),
-            tag: `change:${item.id}`,
-            actionLabel: t('projects.board.undo'),
-            onAction: (): void => {
-              const failed = t('projects.mine.undoFailed', { key: name(item) });
-              void change(answer, was, failed, 'as-read');
-            },
-          });
-        },
-      );
-    },
-    [client, key, patchItem, change, show, t, name],
-  );
-
-  const setDue = useCallback(
-    (item: WorkItem, day: string | null): void => {
-      if (item.dueOn === day) return;
-      void client.cancelQueries({ queryKey: key });
-      patchItem(item.id, (each) => ({ ...each, dueOn: day }));
-      void change(item, { dueOn: day }, t('projects.mine.dueFailed', { key: name(item) })).then(
-        (answer) => {
-          patchItem(item.id, () => answer ?? item);
-        },
-      );
-    },
-    [client, key, patchItem, change, t, name],
-  );
-
-  return useMemo(() => ({ markDone, setDue }), [markDone, setDue]);
 };
 
 /**

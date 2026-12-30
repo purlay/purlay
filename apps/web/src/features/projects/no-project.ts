@@ -179,5 +179,5 @@ export const noProjectServer: ItemsServerOf = (api, workspaceId) => ({
   shape: noProjectRequest,
   draw: asHere,
   read: async (itemId) => asHere(await api.workItem(workspaceId, itemId)),
-  readAll: () => noProjectItems(api, workspaceId),
+  readAll: (signal) => noProjectItems(api, workspaceId, signal),
 });

@@ -11,6 +11,7 @@ import type { FieldColumns } from '../fields/field-cell';
 import { fieldColumnOf } from '../fields/field-text';
 import { placeKey } from '../fields/field-values';
 import { claimsGoneOption, stayedAt, useRecoverGoneOption } from '../fields/gone-option';
+import { useUndoable } from '../parts/undoable';
 import { useWorkToast } from '../parts/work-toast';
 import { usePutBack } from '../put-back';
 import { useAssigneeMove } from './assignee-move';
@@ -109,6 +110,7 @@ const useCellSave = ({
 }): SaveCell => {
   const { t, locale } = useI18n();
   const { show } = useWorkToast();
+  const undoable = useUndoable();
   const putBack = usePutBack(work.project, actions);
   const moveAssignee = useAssigneeMove(work, actions);
   const recoverGone = useRecoverGoneOption(work.project.id, work.fields);
@@ -154,18 +156,13 @@ const useCellSave = ({
       (end, failure) => {
         if (end === 'accepted') {
           fadeWhenTaken(now.id, save.column)(end);
-          show({
-            glyph: 'check',
-            message: field.said(key),
-            actionLabel: t('projects.board.undo'),
-            onAction: (): void => {
-              putBack({
-                item: now,
-                left: field.shown,
-                back: { shown: field.back, request: field.sentBack },
-              });
-            },
-          });
+          undoable.show({ glyph: 'check', message: field.said(key) }, () =>
+            putBack({
+              item: now,
+              left: field.shown,
+              back: { shown: field.back, request: field.sentBack },
+            }),
+          );
           return;
         }
         if (choice?.field !== undefined && optionGone(failure)) {

@@ -276,14 +276,75 @@ test.describe('a channel on a phone', () => {
     const bar = row.getByRole('group', { name: 'Message actions' });
     await expect(bar.getByRole('button')).toHaveCount(3);
     await bar.getByRole('button', { name: 'More' }).tap();
-    await expect(page.getByRole('menuitem', { name: 'Pin', exact: true })).toBeVisible();
-    await page.getByRole('menuitem', { name: 'Save for later' }).tap();
+    // The list is a sheet at the window's foot (D-539), every row and reaction of it a finger's target.
+    const sheet = page.getByRole('dialog', { name: /^Message from / });
+    await expect(sheet.getByRole('button', { name: 'Pin', exact: true })).toBeVisible();
+    const foot = await sheet.evaluate(
+      (element) => window.innerHeight - element.getBoundingClientRect().bottom,
+    );
+    expect(Math.abs(foot)).toBeLessThanOrEqual(1);
+    const small = await sheet.getByRole('button').evaluateAll((all) =>
+      all.flatMap((each) => {
+        const { width, height } = each.getBoundingClientRect();
+        return width < 43.5 || height < 43.5 ? [each.textContent] : [];
+      }),
+    );
+    expect(small).toEqual([]);
+    // Over everything, the message's own bar too: what is drawn at each row's middle is the sheet's.
+    const covered = await sheet.getByRole('button').evaluateAll((all) =>
+      all.flatMap((each) => {
+        const { left, top, width, height } = each.getBoundingClientRect();
+        const under = Array.from({ length: 9 }, (_, at) =>
+          document.elementFromPoint(left + (width * (at + 0.5)) / 9, top + height / 2),
+        );
+        return under.every((drawn) => each.contains(drawn)) ? [] : [each.textContent];
+      }),
+    );
+    expect(covered).toEqual([]);
+    await sheet.getByRole('button', { name: 'Save for later' }).tap();
+    await expect(sheet).toHaveCount(0);
     await expect
       .poll(
         async () =>
           await place.alice.get<unknown[]>(`/api/workspaces/${place.workspaceId}/saved/ids`),
       )
       .toEqual([expect.objectContaining({ messageId: said.id })]);
+  });
+
+  test('a message’s sheet reacts, turns to a page and back, and hands the focus to what it opens', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    const place = await aPlace(tenant, 'genel');
+    await place.bob.say(place.channelId, 'Is the store review done?');
+    await signIn('alice');
+    await open(page, `${place.path}/c/${place.channelId}`);
+    const row = rowWith(page, 'Is the store review done?');
+    const sheet = page.getByRole('dialog', { name: /^Message from / });
+    const openSheet = async (): Promise<void> => {
+      await row.getByText('Is the store review done?').tap();
+      await row.getByRole('button', { name: 'More' }).tap();
+      await expect(sheet).toBeVisible();
+    };
+    await openSheet();
+    await sheet.getByRole('button', { name: 'Thumbs up' }).tap();
+    await expect(row.getByRole('button', { name: /👍/ })).toBeVisible();
+
+    await openSheet();
+    await sheet.getByRole('button', { name: 'Remind me…' }).tap();
+    const reminder = page.getByRole('dialog', { name: 'Remind me…' });
+    await expect(reminder.getByRole('button', { name: /Tomorrow/ })).toBeVisible();
+    await reminder.getByRole('button', { name: 'Back' }).tap();
+    await sheet.getByRole('button', { name: 'Quote reply' }).tap();
+    await expect(sheet).toHaveCount(0);
+    await expect(page.getByRole('textbox', { name: /^Message / })).toBeFocused();
+
+    await openSheet();
+    await sheet.getByRole('button', { name: 'Forward…' }).tap();
+    const forward = page.getByRole('dialog', { name: /Forward/ });
+    await expect(sheet).toHaveCount(0);
+    await expect(forward.locator(':focus')).toHaveCount(1);
   });
 
   test('everything pressed in a phone’s head takes 44 by 44, in a channel and a direct message', async ({

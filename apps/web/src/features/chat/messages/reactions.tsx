@@ -28,6 +28,7 @@ import { keys } from '../../../data/keys';
 import { useActions } from '../../../data/actions-provider';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { MessageKey } from '../../../i18n/types';
+import { useSheet } from '../../../ui/action-sheet';
 import { useArrivals, type ArrivalProps } from '../../../ui/arrival';
 import { IconButton } from '../../../ui/icon-button';
 import { Menu, MenuItem, MenuSub, MenuTile, MenuTiles } from '../../../ui/menu';
@@ -222,6 +223,45 @@ export const ReactItems = ({
         </MenuItem>
       ))}
     </MenuSub>
+  );
+};
+
+/** The quick set as one row at the head of a message's sheet, each a finger's target; one already yours is pressed. */
+export const ReactRow = ({
+  message,
+  meId,
+}: {
+  readonly message: Message;
+  readonly meId: string;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const toggle = useToggle(message, meId);
+  const { choose } = useSheet();
+  return (
+    <div
+      role="group"
+      aria-label={t('message.addReaction')}
+      className="mb-1 flex shrink-0 justify-between border-b-hairline border-border-subtle pb-2"
+    >
+      {QUICK_REACTIONS.map(({ emoji, name }) => (
+        <button
+          key={emoji}
+          type="button"
+          aria-label={t(name)}
+          aria-pressed={message.reactions.some(
+            (r) => r.emoji === emoji && r.userIds.includes(meId),
+          )}
+          onClick={() => {
+            choose(() => {
+              toggle(emoji);
+            });
+          }}
+          className="chosen-forced inline-flex size-touch items-center justify-center rounded-row text-title active:bg-surface-200 aria-pressed:bg-accent-subtle"
+        >
+          <span aria-hidden="true">{emoji}</span>
+        </button>
+      ))}
+    </div>
   );
 };
 

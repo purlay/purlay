@@ -355,6 +355,17 @@ describe('a reminder set on an item', () => {
     expect(time.getAttribute('aria-invalid')).not.toBe('true');
     await leave(world);
   });
+
+  test('the item gone under the open window, the window does not open by itself as it comes back', async () => {
+    const { world } = await opened(itemRemindersServer([aReminder()]));
+    const item = must(ITEMS.find((each) => each.id === REMINDED));
+    await world.elsewhere((all) => all.filter((each) => each.id !== REMINDED));
+    expect(world.view.queryByRole('dialog')).toBeNull();
+    await world.elsewhere((all) => [...all, item]);
+    expect(rowOf(world, TITLE)).toBeDefined();
+    expect(world.view.queryByRole('dialog')).toBeNull();
+    await leave(world);
+  });
 });
 
 describe('the reminders there are', () => {

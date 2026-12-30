@@ -115,6 +115,17 @@ describe('an item set to repeat', () => {
     await leave(world);
   });
 
+  test('the item gone under the open window, the window does not open by itself as it comes back', async () => {
+    const { world } = await opened(itemRepeatsServer(null));
+    const gone = must(ITEMS.find((each) => each.id === REPEATED));
+    await world.elsewhere((all) => all.filter((each) => each.id !== REPEATED));
+    expect(world.view.queryByRole('dialog')).toBeNull();
+    await world.elsewhere((all) => [...all, gone]);
+    expect(rowOf(world, TITLE)).toBeDefined();
+    expect(world.view.queryByRole('dialog')).toBeNull();
+    await leave(world);
+  });
+
   test('by the month says what becomes of a short one, by keyboard alone', async () => {
     const server = itemRepeatsServer(null);
     const { world, dialog } = await opened(server);

@@ -2,7 +2,7 @@
  * The dialogs over a project's screen: Finish anyway, New item, Repeat, Repeating items, Remind me and Edit project. Drawn among the
  * page's overlays, outside what scrolls, with what is open kept by the screen.
  */
-import { lazy, Suspense, useMemo, useState } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import { itemKeyOf, type ProjectDetail } from '@purlay/types';
 import { FinishAnywayDialog } from './finish-anyway-dialog';
 import type { TemplateDialogs } from './item-templates/use-template-dialogs';
@@ -128,6 +128,20 @@ const FinishAnyway = ({
   );
 };
 
+/** The item a window is of. Gone from the project the window is closed, so it does not open by itself as the item comes back. */
+const useOpenItem = (
+  work: OpenWork,
+  itemId: string,
+  close: () => void,
+): OpenWork['allItems'][number] | undefined => {
+  const item = work.allItems.find((each) => each.id === itemId);
+  const gone = item === undefined;
+  useEffect(() => {
+    if (gone) close();
+  }, [gone, close]);
+  return item;
+};
+
 const SaveTemplate = ({
   itemId,
   work,
@@ -137,7 +151,7 @@ const SaveTemplate = ({
   readonly work: OpenWork;
   readonly templates: TemplateDialogs;
 }): React.JSX.Element | null => {
-  const item = work.allItems.find((each) => each.id === itemId);
+  const item = useOpenItem(work, itemId, templates.close);
   if (item === undefined) return null;
   return (
     <Suspense fallback={null}>
@@ -186,7 +200,7 @@ const Repeat = ({
   readonly work: OpenWork;
   readonly onClose: () => void;
 }): React.JSX.Element | null => {
-  const item = work.allItems.find((each) => each.id === itemId);
+  const item = useOpenItem(work, itemId, onClose);
   if (item === undefined) return null;
   return (
     <Suspense fallback={null}>
@@ -210,7 +224,7 @@ const Remind = ({
   readonly work: OpenWork;
   readonly onClose: () => void;
 }): React.JSX.Element | null => {
-  const item = work.allItems.find((each) => each.id === itemId);
+  const item = useOpenItem(work, itemId, onClose);
   if (item === undefined) return null;
   return (
     <Suspense fallback={null}>

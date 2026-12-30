@@ -11,11 +11,10 @@
  */
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useEffect, useEffectEvent, useId, useMemo, useRef, useState } from 'react';
+import { useId, useMemo, useRef, useState } from 'react';
 import {
   WORK_ITEM_BODY_MAX,
   type CreateWorkItemRequest,
-  type ItemTemplate,
   type WorkspaceMember,
   type SnapshotItem,
 } from '@purlay/types';
@@ -25,6 +24,7 @@ import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
+import { BegunNotice } from '../../ui/begun-notice';
 import { cn } from '../../ui/cn';
 import { currentPlatformIsMac, formatShortcut } from '../../ui/keys';
 import { roomOverFoot } from '../../ui/room-over-foot';
@@ -55,7 +55,6 @@ import { WorkGlyph } from './parts/work-glyph';
 import { TemplateChoice } from './item-templates/template-choice';
 import { TemplateNote } from './item-templates/template-note';
 import { useTemplateFill } from './item-templates/use-template-fill';
-import { useTemplateMake } from './item-templates/use-template-make';
 import { startPast, type ItemWindowFields } from './item-templates/template-fill';
 import { madeWords, type MadeItem } from './item-templates/made-words';
 import { requestDetail, useWorkToast } from './parts/work-toast';
@@ -71,12 +70,12 @@ import {
   useWorkRights,
 } from './project-work';
 import { knownPeople, useProjectsApi } from './projects-api';
-import { useMakeItem } from './make-item';
 import { bodyProblem, characters, titleProblem } from './work-item-text';
-import { CURRENT_STAGE, EMPTY, drafts, openingOf, type Draft } from './new-item-draft';
+import { CURRENT_STAGE, EMPTY, drafts, openingOf } from './new-item-draft';
+import { useKeptNewItem, type PressedItem } from './use-kept-new-item';
 import { useOpener } from './use-opener';
 import { useToday } from './today';
-import { whilePersonHere } from '../../lib/page-person';
+import { useWindowMake } from './window-make';
 
 const NO_MEMBERS: readonly WorkspaceMember[] = [];
 
@@ -125,18 +124,12 @@ const NewItemDialog = ({
   const backTo = useOpener();
   const input = useRef<HTMLInputElement>(null);
   const { user } = useSession();
-  // Whose dialog it is, from its opening: it may close because they left.
-  const [opensFor] = useState(whilePersonHere);
+  const [draft] = useState(() => drafts.read(user.id, workspace.id));
   const [begun] = useState(() =>
-    openingOf(drafts.read(user.id, workspace.id), {
-      projectId: askedProject,
-      typeId: askedType,
-      assigneeId: askedAssignee,
-    }),
+    openingOf(draft, { projectId: askedProject, typeId: askedType, assigneeId: askedAssignee }),
   );
   const title = useNewTitle(t, begun.title);
   const { createBy } = useCreateItem(title);
-  const makeItem = useMakeItem();
   const rows = useProjectOverview().data?.rows ?? [];
   const members = useMembers(workspace.id).data ?? NO_MEMBERS;
   const [projectId, setProjectId] = useState(begun.projectId);
@@ -151,7 +144,6 @@ const NewItemDialog = ({
   });
   const items: readonly SnapshotItem[] = snapshot.data?.items ?? [];
   const cycle = useActionCycle();
-  const made = useRef(false);
   const rights = useWorkRights(project);
   const types = project === undefined ? [] : typesToAdd(project, rights);
   const [chosenType, setChosenType] = useState(begun.typeId);
@@ -195,7 +187,13 @@ const NewItemDialog = ({
     },
   });
   const { template } = filling;
-  const making = useTemplateMake(projectId, begun.making);
+  const making = useWindowMake(projectId, begun.making);
+  const kept = useKeptNewItem({
+    begunBack: draft !== undefined,
+    now: { ...fieldsNow, projectId, place, template },
+    filling,
+    making,
+  });
   // A project's first type of work unless another was chosen; No project has none.
   const type =
     types.find((each) => each.id === chosenType) ??
@@ -246,41 +244,6 @@ const NewItemDialog = ({
       ? t('projects.panel.parent.none')
       : noContainerWords(t, locale, containerType);
 
-  /** What stands in the window, as a draft; `sentTitle` is the title of a press, taken out of its field, unless another is there. */
-  const draftNow = (sentTitle = ''): Draft => ({
-    title: title.title === '' ? sentTitle : title.title,
-    projectId,
-    typeId: chosenType,
-    statusId,
-    assigneeId,
-    dueOn,
-    priority,
-    place,
-    body,
-    template,
-    making: making.unanswered(),
-  });
-  const keepOver = useEffectEvent((sentTitle: string): void => {
-    if (opensFor()) drafts.keep(user.id, workspace.id, draftNow(sentTitle));
-  });
-  /** What was begun is kept with its choices; with nothing written, nothing is. */
-  const keep = useEffectEvent((): void => {
-    // Made, and only waiting for Created to be read: nothing is left to keep as a draft.
-    if (made.current) return;
-    // They have left and their drafts are forgotten: closing puts nothing back.
-    if (!opensFor()) return;
-    if (filling.written || making.unanswered() !== null)
-      drafts.keep(user.id, workspace.id, draftNow());
-    else drafts.drop(user.id, workspace.id);
-  });
-  // However it goes: closed, or left for another page by a press on a message's toast or by Back (#2474).
-  useEffect(
-    () => (): void => {
-      keep();
-    },
-    [],
-  );
-
   /** What is sent: the title and the project's place, then only what the person chose. */
   const requestOf = (asked: string): CreateWorkItemRequest => {
     const chosen: CreateWorkItemRequest = {
@@ -300,28 +263,20 @@ const NewItemDialog = ({
     };
   };
 
-  /** Its items from the template, of the type and the status the window shows. */
-  const makeFrom = (from: ItemTemplate, asked: string): Promise<MadeItem> =>
+  /** The item, or a template's items, of the type and the status the window shows. */
+  const makeOf = (asked: string): Promise<MadeItem> =>
     making.make(
-      from,
+      inProject ? template : null,
       {
         ...fieldsNow,
         title: asked,
+        projectId: inProject ? project.id : null,
         typeId: type?.id ?? null,
         statusId: status?.id ?? null,
         parentId: type?.contains === true ? null : (parentId ?? null),
       },
-      { today, firstStatusId: firstOpen?.id },
+      { today, firstStatusId: firstOpen?.id, plain: requestOf(asked) },
     );
-
-  /** One an earlier press had made: it is opened, and what was written since is New item's draft. */
-  const openEarlier = ({ item }: MadeItem, sentTitle: string): void => {
-    keepOver(sentTitle);
-    if (made.current) return;
-    made.current = true;
-    onClose();
-    navigate(href('workItem', { slug: workspace.slug, itemId: item.id }));
-  };
 
   // What is said of one item goes by one tag, so its being made takes the place of an earlier press's refusal.
   const madeSoFar = useRef(0);
@@ -331,21 +286,15 @@ const NewItemDialog = ({
   const make = async (keepOpen: boolean): Promise<void> => {
     await new Promise<void>((resolve, reject) => {
       // Set inside `create` as it sends: an object, as the type checker cannot see a callback write a plain local.
-      const sent = { title: '' };
+      const sent: { item: PressedItem | null } = { item: null };
       createBy(
         async (asked): Promise<MadeItem> => {
-          sent.title = asked;
-          return template !== null && inProject
-            ? await makeFrom(template, asked)
-            : {
-                item: await makeItem(requestOf(asked)),
-                under: 0,
-                left: [],
-                earlier: false,
-              };
+          sent.item = kept.press(asked);
+          return await makeOf(asked);
         },
         {
           failed: (failure) => {
+            sent.item?.refused();
             reject(failure instanceof Error ? failure : new Error('refused'));
             return {
               tone: 'error',
@@ -357,19 +306,24 @@ const NewItemDialog = ({
           made: async (madeNow) => {
             resolve();
             // Closed once Created has shown (the press's `afterDone`): a refusal gives the title back to the field, which is
-            // still there. Made, it is no draft.
-            if (madeNow.earlier) openEarlier(madeNow, sent.title);
-            else {
-              drafts.drop(user.id, workspace.id);
-              made.current = !keepOpen;
-              if (keepOpen) filling.next(body);
+            // still there. One an earlier press had made is opened at once, unless the person has left the window meanwhile.
+            const opened = sent.item?.made(madeNow, keepOpen) === true && madeNow.earlier;
+            if (opened) {
+              onClose();
+              navigate(href('workItem', { slug: workspace.slug, itemId: madeNow.item.id }));
             }
             await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
             show({
               glyph: 'check',
               tag: saidTag(),
-              ...madeWords(t, locale, madeNow, inProject ? project.key : null),
-              ...(madeNow.earlier
+              ...madeWords(
+                t,
+                locale,
+                madeNow,
+                // One made earlier may be in the project chosen then.
+                inProject && madeNow.item.projectId === project.id ? project.key : null,
+              ),
+              ...(opened
                 ? {}
                 : {
                     actionLabel: t('projects.newProject.open'),
@@ -382,7 +336,7 @@ const NewItemDialog = ({
           },
         },
       );
-      if (sent.title === '') reject(new Error('no title'));
+      if (sent.item === null) reject(new Error('no title'));
     });
     if (keepOpen) input.current?.focus();
   };
@@ -477,6 +431,13 @@ const NewItemDialog = ({
                     <FieldError id={reasonId}>{title.reason}</FieldError>
                   )}
                 </label>
+                <BegunNotice
+                  back={kept.back}
+                  onClear={() => {
+                    kept.clear();
+                    input.current?.focus();
+                  }}
+                />
                 <div className="flex flex-col">
                   <DescriptionEditor
                     heading={

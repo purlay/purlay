@@ -7,6 +7,8 @@ import { leftWords } from './template-words';
 const LEFT_OUT_MS = 12_000;
 
 export interface MadeItem {
+  /** What it was asked for under. */
+  readonly id: string;
   readonly item: WorkItem;
   readonly under: number;
   readonly left: readonly ItemTemplateLeft[];
@@ -31,11 +33,14 @@ export const madeWords = (
   made: MadeItem,
   projectKey: string | null,
 ): { readonly title?: string; readonly message: string; readonly durationMs?: number } => {
-  if (made.earlier && projectKey !== null && made.item.number !== null)
+  if (made.earlier)
     return {
-      title: t('projects.itemTemplates.madeEarlier', {
-        item: itemKeyOf(projectKey, made.item.number),
-      }),
+      title:
+        projectKey === null || made.item.number === null
+          ? t('projects.newItem.madeEarlier', { title: made.item.title })
+          : t('projects.itemTemplates.madeEarlier', {
+              item: itemKeyOf(projectKey, made.item.number),
+            }),
       message: t('projects.itemTemplates.madeEarlierKept'),
       durationMs: LEFT_OUT_MS,
     };

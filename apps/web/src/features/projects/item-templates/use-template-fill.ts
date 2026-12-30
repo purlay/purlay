@@ -13,8 +13,10 @@ import {
   bodyFormatOf,
   filledFrom,
   refilled,
+  wordsSince,
   writtenOver,
   type ItemWindowFields,
+  type ItemWords,
 } from './template-fill';
 
 export interface TemplateFill {
@@ -32,8 +34,10 @@ export interface TemplateFill {
   readonly choose: (templateId: string | null) => void;
   /** Another project: the template goes with its filling, and nothing of the project left is taken for the person's own choice. */
   readonly leaveProject: () => void;
-  /** The window goes on to the next one, `sentBody` made: what was written since the press stays, the rest is filled again. */
-  readonly next: (sentBody: string) => void;
+  /** The window goes on to the next one, these words made: what was written since the press stays, the rest is filled again. */
+  readonly next: (sent: ItemWords) => void;
+  /** The title and the description it stands with before the person writes. */
+  readonly bare: ItemWords;
 }
 
 export const useTemplateFill = ({
@@ -75,11 +79,10 @@ export const useTemplateFill = ({
     setTemplate(next);
   });
   // Read as the answer comes, not as the press was made: what is written while it is on its way is the next one's.
-  const goOn = useEffectEvent((sentBody: string): void => {
+  const goOn = useEffectEvent((sent: ItemWords): void => {
     fill({
       ...now,
-      title: now.title === '' ? filled.title : now.title,
-      body: now.body === sentBody ? filled.body : now.body,
+      ...wordsSince(now, sent, filled),
     });
   });
   const choose = (templateId: string | null): void => {
@@ -137,8 +140,9 @@ export const useTemplateFill = ({
       setReading(null);
       take(null, { ...opened, typeId: null, statusId: null });
     },
-    next: (sentBody): void => {
-      goOn(sentBody);
+    next: (sent): void => {
+      goOn(sent);
     },
+    bare: { title: filled.title, body: filled.body },
   };
 };

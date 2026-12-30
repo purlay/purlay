@@ -1,8 +1,9 @@
 /** What New item was closed with, unmade, and what it opens on next (r5 R7). */
 import type { ItemTemplate, WorkItemPriority } from '@purlay/types';
 import { begunOnPage } from '../../data/begun-words';
-import type { Making } from './item-templates/use-template-make';
+import { wordsSince, type ItemWords } from './item-templates/template-fill';
 import { NO_PROJECT } from './parts/item-pickers';
+import type { Making } from './window-make';
 
 /** Where its work goes in a project: the current stage until the person chooses a parent, or the top (`null`). */
 export type Placing = 'current-stage' | { readonly parentId: string | null };
@@ -63,10 +64,20 @@ export const openingOf = (kept: Draft | undefined, asked: Asked): Draft => {
       projectId: asked.projectId ?? NO_PROJECT,
       typeId,
       assigneeId,
+      // The same item still, wherever it is to go: asked for again, it is not made twice. A template's stay in its project.
+      making: kept?.making?.templateId === null ? kept.making : null,
     };
   return {
     ...kept,
     typeId: kept.template === null ? (typeId ?? kept.typeId) : kept.typeId,
     assigneeId: kept.assigneeId ?? assigneeId,
   };
+};
+
+/** What is left of a draft once `sent` was made: the words written since the press, with their choices, or nothing. */
+export const draftSince = (held: Draft, sent: ItemWords, bare: ItemWords): Draft | null => {
+  const words = wordsSince(held, sent, bare);
+  return words.title === bare.title && words.body === bare.body
+    ? null
+    : { ...held, ...words, making: null };
 };

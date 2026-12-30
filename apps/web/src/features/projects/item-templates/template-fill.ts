@@ -24,6 +24,9 @@ export interface ItemWindowFields {
   readonly statusId: string | null;
 }
 
+/** What a person writes of an item. */
+export type ItemWords = Pick<ItemWindowFields, 'title' | 'body'>;
+
 /** The item itself: the first of a definition, which has at least one. */
 export const itemItself = (definition: ItemTemplateDefinition): ItemTemplateNode => {
   const [first] = definition.items;
@@ -82,6 +85,13 @@ export const refilled = (
   dueOn: now.dueOn === filled.dueOn ? next.dueOn : now.dueOn,
   typeId: now.typeId === filled.typeId ? next.typeId : now.typeId,
   statusId: now.statusId === filled.statusId ? next.statusId : now.statusId,
+});
+
+/** The words of the next one once `sent` was made: what was written since the press, and the `bare` ones where nothing was. */
+export const wordsSince = (now: ItemWords, sent: ItemWords, bare: ItemWords): ItemWords => ({
+  // The press took the title out of its field.
+  title: now.title === '' || now.title === sent.title ? bare.title : now.title,
+  body: now.body === sent.body ? bare.body : now.body,
 });
 
 /** Whether a title or a description stands that the filling did not put there: what a closed window keeps. */

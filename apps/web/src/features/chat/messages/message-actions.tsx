@@ -321,7 +321,7 @@ const MoreMenu = ({
         />
       )}
       {listed && (
-        <ListedActs subject={subject}>
+        <ListedActs rowKey={rowKey} subject={subject}>
           <BarActs message={message} meId={meId} />
           {acts(toComposer)}
         </ListedActs>

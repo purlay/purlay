@@ -11,8 +11,8 @@
  * pointed to sign-in; the invitation stays in the tab and the front door brings them back to it. Where
  * nothing here makes an account, since the server's administrator adds each person (D-503), the card says
  * whom to ask and to come back by the same link: the account may be made on another day, in another tab.
- * A guest's invitation opens only for an address that was confirmed, which such a server cannot do; what
- * kind this one is the server does not say to somebody signed out, so the card says what a guest does.
+ * What kind of invitation this one is the server does not say to somebody signed out, and a guest's opens only
+ * for a confirmed address, which such a server cannot do: so the card names whoever invited them as well.
  *
  * The token was moved out of the address as the page loaded (`pending.ts`); this reads it from the
  * tab. A link that does not open — the server's one refusal for unknown, expired, revoked or a
@@ -50,6 +50,30 @@ import { failureInPlace } from '../../data/held-read';
 const doesNotOpen = (failure: unknown): boolean =>
   isApiError(failure) && failure.code === 'INVITATION_NOT_FOUND';
 
+/** A link that does not open: said in one sentence with the way home, and forgotten. */
+const GoneInvitation = (): React.JSX.Element => {
+  const { t } = useI18n();
+  const { navigate } = useRoute();
+  forgetInvitation(browserInvitationPorts());
+  return (
+    <DoorNotice
+      glyph="warning"
+      title={t('invite.gone.title')}
+      body={t('invite.gone.body')}
+      action={
+        <Button
+          variant="primary"
+          onClick={() => {
+            navigate(href('home'), { replace: true });
+          }}
+        >
+          {t('invite.home')}
+        </Button>
+      }
+    />
+  );
+};
+
 const JoinInvitation = (): React.JSX.Element => {
   const { t, format } = useI18n();
   const api = useApi();
@@ -69,28 +93,8 @@ const JoinInvitation = (): React.JSX.Element => {
     retry: false,
   });
 
-  const home = (
-    <Button
-      variant="primary"
-      onClick={() => {
-        navigate(href('home'), { replace: true });
-      }}
-    >
-      {t('invite.home')}
-    </Button>
-  );
-  const goneFor = token === null || doesNotOpen(preview.error) || doesNotOpen(failed);
-  if (goneFor) {
-    forgetInvitation(ports);
-    return (
-      <DoorNotice
-        glyph="warning"
-        title={t('invite.gone.title')}
-        body={t('invite.gone.body')}
-        action={home}
-      />
-    );
-  }
+  if (token === null || doesNotOpen(preview.error) || doesNotOpen(failed))
+    return <GoneInvitation />;
 
   if (failureInPlace(preview)) {
     return (
@@ -195,7 +199,6 @@ const wayToAnAccount = (methods: AuthMethods | undefined): PlainKey =>
 const SignedOutInvitation = (): React.JSX.Element => {
   const { t } = useI18n();
   const api = useApi();
-  const { navigate } = useRoute();
   const describe = useDescribeFailure();
   const methods = useAuthMethods();
   const ports = useMemo(browserInvitationPorts, []);
@@ -203,26 +206,7 @@ const SignedOutInvitation = (): React.JSX.Element => {
   const [gone, setGone] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
 
-  if (token === null || gone) {
-    forgetInvitation(ports);
-    return (
-      <DoorNotice
-        glyph="warning"
-        title={t('invite.gone.title')}
-        body={t('invite.gone.body')}
-        action={
-          <Button
-            variant="primary"
-            onClick={() => {
-              navigate(href('home'), { replace: true });
-            }}
-          >
-            {t('invite.home')}
-          </Button>
-        }
-      />
-    );
-  }
+  if (token === null || gone) return <GoneInvitation />;
 
   /** The passport, then whether to go on: a refusal is said here, in words, and nothing else happens. */
   const askPassport = async (email?: string): Promise<boolean> => {

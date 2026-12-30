@@ -2037,10 +2037,10 @@ to check their email.
 
 **Where the administrator alone makes accounts** (D-503) — a password signs in, no provider is connected and no mail is
 sent — the sign-in card says *No account yet? Ask this server's administrator to add you* in place of *Accounts are created
-by invitation* or the link to sign up, and an invitation opened by somebody signed out says that they need an account, whom
-to ask for one, and to open the invitation again then. The page does not know whether the invitation is a guest's, whose
-address has to be confirmed, so it adds that somebody invited as a guest asks the person who invited them instead. Neither promises a link, since the server may let in only some
-domains, and neither names the administrator, since anybody can open these pages. A server too old to say whether it
+by invitation* or the link to sign up, and an invitation opened by somebody signed out says that they need an account, to ask
+whoever invited them or the server's administrator for one, and to open the invitation again then. Both are named, since the page
+does not know whether the invitation is a guest's, whose address has to be confirmed, which only the person who invited them can
+settle. Neither card promises a link, since the server may let in only some domains, and neither names the administrator, since anybody can open these pages. A server too old to say whether it
 resets passwords by mail keeps its earlier words.
 
 **Motion.** A step enters from the right and the screen under it rises into place; a finished step's

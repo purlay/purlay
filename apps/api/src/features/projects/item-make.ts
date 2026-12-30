@@ -5,14 +5,15 @@
  * The id of any other item is refused on the key, in the same words whatever holds it: another person's, one in the trash or one of
  * another workspace, whose row is never read (`itemIdReused`). An item deleted for good leaves its id free.
  */
-import { isMessageIdShape, type CreateWorkItemRequest } from '@purlay/types';
+import type { CreateWorkItemRequest } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { NotificationSink } from '../../platform/ports/notification-sink';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import { ITEM_COLUMNS, invalid, toWorkItem } from './item-row';
+import { ITEM_COLUMNS, toWorkItem } from './item-row';
 import { liveItems } from './live-items';
 import { lockWorkspace } from './lock-order';
+import { requireMadeId } from './made-id';
 import type { ProjectsTx } from './schema';
 import { createWorkItem, type WorkItemWrite } from './work-items';
 
@@ -48,12 +49,11 @@ export const makeWorkItem = async (
 ): Promise<AskedItem> => {
   const { id } = input;
   if (id !== undefined) {
-    // Lists of items are read in the order of their ids.
-    if (!isMessageIdShape(id)) throw invalid('id', 'Give the item a UUIDv7 as its id.');
     // As every make takes it: of one request sent twice at once the second waits here, and finds what the first made.
     await lockWorkspace(transaction, context);
     const meanwhile = await itemMadeBefore(transaction, context, id);
     if (meanwhile !== null) return meanwhile;
+    requireMadeId(id, clock.now(), 'item');
   }
   const written = await createWorkItem(transaction, clock, context, permissions, input, inbox);
   return { ...written, made: true };

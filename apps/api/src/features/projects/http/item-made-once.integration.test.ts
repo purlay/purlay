@@ -6,7 +6,13 @@
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, sql, withRollback } from '@purlay/db';
-import { WORK_ITEMS_PER_PROJECT_MAX, type WorkItem } from '@purlay/types';
+import {
+  MESSAGE_ID_SKEW,
+  WORK_ITEMS_PER_PROJECT_MAX,
+  messageId,
+  type WorkItem,
+} from '@purlay/types';
+import { NOW } from '../../../testing/doubles';
 import { aMakeWorld, anId } from '../../../testing/make-world';
 import {
   aWorld,
@@ -197,6 +203,34 @@ describe('integration: an item asked for under an id of the client’s (#2850)',
       ];
       expect(known.status).toBe(403);
       expect(words(known)).toEqual(words(unknown));
+    });
+  });
+
+  test('an id of a later time is refused, as it would stand first for good; one of long ago is taken', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const idAt = (offset: number): string => messageId(new Date(NOW.getTime() + offset));
+      const { aheadMs } = MESSAGE_ID_SKEW;
+      for (const id of [idAt(aheadMs + 60_000), 'ffffffff-ffff-7fff-bfff-ffffffffffff'])
+        expect(words(await ask(world, asked(world, id)))).toMatchObject({
+          status: 400,
+          code: 'VALIDATION_FAILED',
+          details: { fields: { id: expect.any(String) as string } },
+        });
+      for (const id of [idAt(aheadMs), idAt(-90 * 24 * 60 * 60 * 1000)])
+        expect((await ask(world, asked(world, id))).status).toBe(201);
+    });
+  });
+
+  test('an id that is there already for its maker is answered whatever its time', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const id = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
+      const { userId } = person(world, 'bob');
+      await sql`
+        insert into work_items (id, workspace_id, title, created_by)
+        values (${id}, ${world.workspaceId}, 'Eski iş', ${userId})`.execute(db);
+      expect((await ask(world, { id, title: 'Eski iş' })).status).toBe(200);
     });
   });
 

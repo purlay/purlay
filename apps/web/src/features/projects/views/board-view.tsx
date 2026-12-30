@@ -1125,7 +1125,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     moveToLane(item, to, (end) => {
       const fromKeys = keyed.current === item.id;
       if (fromKeys) keyed.current = null;
-      if (end === 'accepted') return;
+      if (end !== 'refused') return;
       // Refused: the card is back where it was. One moved from the keys, whose focus went with it and has not gone elsewhere
       // since, takes it back there, so the keys carry on from it (a card drawn anew leaves the focus on the page); any other
       // keeps the focus where the person has it.

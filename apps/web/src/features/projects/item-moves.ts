@@ -7,6 +7,7 @@
  */
 import { itemKeyOf, type SnapshotItem, type UpdateWorkItemRequest } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
+import type { Taken } from './conflict';
 import { useUndoable } from './parts/undoable';
 import { isContainer, noContainerWords, stageType } from './project-work';
 import { usePutBack } from './put-back';
@@ -18,7 +19,7 @@ export type ParentChange = (
   item: SnapshotItem,
   shown: Parameters<ItemChange>[1],
   request: UpdateWorkItemRequest,
-  accepted: () => void,
+  accepted: (taken: Taken) => void,
 ) => void;
 
 /** The screen's own way: a refusal is said beside the item's row. */
@@ -26,7 +27,7 @@ export const screenParentChange =
   (actions: WorkActions): ParentChange =>
   (item, shown, request, accepted) => {
     actions.change(item, shown, request, (end) => {
-      if (end === 'accepted') accepted();
+      if (end !== 'refused') accepted(end);
     });
   };
 
@@ -50,7 +51,7 @@ export const useMoveUnder = (
   change: ParentChange,
 ): ((item: SnapshotItem, parent: SnapshotItem | null) => void) => {
   const { t, locale } = useI18n();
-  const { show } = useUndoable();
+  const { showTaken } = useUndoable();
   const container = stageType(work.project);
   const putBack = usePutBack(work.project, actions);
   return (item, parent) => {
@@ -58,7 +59,7 @@ export const useMoveUnder = (
     const was = item.parentId;
     const to = parent?.id ?? null;
     const before = siblingBefore(work.allItems ?? work.items, item);
-    change(item, { parentId: to }, { parentId: to }, () => {
+    change(item, { parentId: to }, { parentId: to }, (taken) => {
       actions.revealItem?.current?.(item.id);
       followWithFocus(actions, item.id);
       const said = {
@@ -80,7 +81,7 @@ export const useMoveUnder = (
         // One toast an item: a later move takes the earlier one's place, so no Undo says one move and takes back two.
         tag: `move:${item.id}`,
       } as const;
-      show(said, () =>
+      showTaken(taken, said, () =>
         putBack({
           item,
           left: { parentId: to },

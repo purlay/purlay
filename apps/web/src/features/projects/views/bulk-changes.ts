@@ -53,10 +53,18 @@ export interface BulkEnd {
   /** Says it on its own after all, with its Undo: what was to come next did not. */
   readonly say: () => void;
   /**
-   * Puts back what was kept, and says how many came back: the caller's own change is undone in the same press. What of that
-   * stays as it is (`stays`) is named with what could not be put back.
+   * Puts back what was kept, and says what was taken back, by `said` where the caller's own change is undone in the same press.
+   * What of that stays as it is (`stays`) is named with what could not be put back.
    */
-  readonly undo: (stays?: readonly LeftOut[]) => Promise<void>;
+  readonly undo: (options?: {
+    readonly stays?: readonly LeftOut[];
+    readonly said?: UndoWords['said'];
+  }) => Promise<void>;
+}
+
+interface UndoWords {
+  /** What was done to so many items, as it was said: what was taken back is said in the same words. */
+  readonly said: (count: number) => string;
 }
 
 /** Changes the chosen items given, in their order, each by its own step, and says it once. */
@@ -182,7 +190,7 @@ const useUndo = (
 ): ((
   kept: readonly Kept[],
   tag: string,
-  options?: { readonly stays?: readonly LeftOut[] },
+  options: UndoWords & { readonly stays?: readonly LeftOut[] },
 ) => Promise<void>) => {
   const { t } = useI18n();
   const { show, dismiss } = useWorkToast();
@@ -214,6 +222,7 @@ const useUndo = (
       const from =
         now.length === 0 ? { ...withShown(item, step.shown), updatedAt } : then.get(item.id);
       if (from === undefined) left(item, t('projects.bulk.gone'));
+      else if (step.stays !== undefined) left(item, step.stays);
       else if (!holdsAll(from, step.shown)) left(item, t('projects.bulk.changedSince'));
       else {
         const to = typeof step.back === 'function' ? step.back([...then.values()]) : step.back;
@@ -227,7 +236,7 @@ const useUndo = (
     return { asked, notAsked };
   };
 
-  return async (kept, tag, { stays = [] } = {}) => {
+  return async (kept, tag, { said: saidOf, stays = [] }) => {
     const here = whilePersonHere();
     // Somebody may have changed one since; with no screen on the project, nothing has read that.
     await held.readAgain('unwatched');
@@ -271,7 +280,7 @@ const useUndo = (
     );
     const { back, notBack, refused, left, unsure, stoppedBy } = end;
     if (here()) noteEach(actions, refused);
-    const words = t('projects.bulk.undone', { count: back });
+    const words = t('projects.undone', { what: saidOf(back) });
     const notDone = notBack.length + left.length + unsure.length;
     if (notDone === 0) {
       show({ tag, glyph: 'check', message: words });
@@ -381,7 +390,7 @@ export const useBulkChange = (
       const words = kept.length === 0 ? null : said(kept.length);
 
       const takeBack: TakeBack = async () => {
-        await undo(kept, tag);
+        await undo(kept, tag, { said });
         return 'said';
       };
       const say = (offers = true): void => {
@@ -410,7 +419,17 @@ export const useBulkChange = (
             ...(words === null && { ledBy: end.stoppedBy }),
           }),
         };
-        const shown = words === null ? show(what) : undoable.show(what, takeBack);
+        // With nothing Undo could put back there is none, and why is said.
+        const [first] = kept;
+        const stays = kept.every((each) => each.step.stays !== undefined)
+          ? first?.step.stays
+          : undefined;
+        const shown =
+          words === null
+            ? show(what)
+            : stays === undefined
+              ? undoable.show(what, takeBack)
+              : show({ ...what, detail: what.detail ?? t('projects.board.noUndoFormer') });
       };
       change.end(() => {
         if (!saidWithNext || notChanged > 0) say();
@@ -435,7 +454,7 @@ export const useBulkChange = (
         say: (): void => {
           say();
         },
-        undo: (stays) => undo(kept, tag, stays && { stays }),
+        undo: (options) => undo(kept, tag, { said, ...options }),
       };
     });
   };

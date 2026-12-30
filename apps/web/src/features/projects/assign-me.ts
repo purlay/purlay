@@ -7,8 +7,7 @@
 import { useRef } from 'react';
 import { itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
-import { useUndoable } from './parts/undoable';
-import { usePutBack } from './put-back';
+import { useSaidAssigned } from './said-assigned';
 import type { ProjectWork, WorkActions } from './views/project-views';
 
 export const useAssignMe = (
@@ -17,26 +16,15 @@ export const useAssignMe = (
   me: string,
 ): ((item: SnapshotItem) => void) => {
   const { t } = useI18n();
-  const { show } = useUndoable();
-  const putBack = usePutBack(work?.project, actions);
+  const saidAssigned = useSaidAssigned(work, actions);
   const latest = useRef(work);
   latest.current = work;
   return (item) => {
     const now = latest.current;
     if (now === null || item.assigneeId === me) return;
-    const was = item.assigneeId;
     const key = itemKeyOf(now.project.key, item.number);
     actions.change(item, { assigneeId: me }, { assigneeId: me }, (end) => {
-      if (end !== 'accepted') return;
-      const back = { assigneeId: was };
-      show(
-        {
-          glyph: 'check',
-          message: t('projects.work.assignedToYou', { key }),
-          tag: `assign:${item.id}`,
-        },
-        () => putBack({ item, left: { assigneeId: me }, back: { shown: back, request: back } }),
-      );
+      if (end !== 'refused') saidAssigned(end, item, me, t('projects.work.assignedToYou', { key }));
     });
   };
 };

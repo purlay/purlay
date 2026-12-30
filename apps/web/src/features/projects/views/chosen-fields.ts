@@ -13,6 +13,7 @@ import {
 } from '@purlay/types';
 import type { Locale, Translate } from '../../../i18n/types';
 import { shortDay } from '../health-words';
+import type { ProjectWork } from './project-views';
 import type { ChangeChosen } from './bulk-changes';
 import {
   assigneeStep,
@@ -57,28 +58,34 @@ export const assignChosenToMe = (
   change: ChangeChosen,
   items: readonly SnapshotItem[],
   me: string,
+  members: ProjectWork['members'],
 ): void => {
-  void change(items, assigneeStep(me), (count) => t('projects.bulk.assignedToYou', { count }));
+  void change(items, assigneeStep(t, me, members), (count) =>
+    t('projects.bulk.assignedToYou', { count }),
+  );
 };
 
 export const chosenSets = ({
   t,
   locale,
   items,
-  labels,
+  work,
   change,
 }: {
   readonly t: Translate;
   readonly locale: Locale;
   readonly items: readonly SnapshotItem[];
-  /** The project's labels as they are when the change is made, which the items' own are read against. */
-  readonly labels: () => readonly ProjectLabel[];
+  /**
+   * The project as it is when the change is made: its labels, which the items' own are read against, and its members, whom an
+   * item can be given back to.
+   */
+  readonly work: () => Pick<ProjectWork, 'labels' | 'members'>;
   readonly change: ChangeChosen;
 }): ChosenSets => {
   const labelStep =
     (label: ProjectLabel, on: boolean) =>
     (item: SnapshotItem): BulkStep => {
-      const now = labels();
+      const now = work().labels;
       const worn = labelsWorn(item, now);
       if (worn.some(({ id }) => id === label.id) === on) return { kind: 'skip' };
       if (on && worn.length >= LABELS_PER_ITEM_MAX)
@@ -103,7 +110,7 @@ export const chosenSets = ({
       );
     },
     setAssignee: (to): void => {
-      void change(items, assigneeStep(to?.id ?? null), (count) =>
+      void change(items, assigneeStep(t, to?.id ?? null, work().members), (count) =>
         to === null
           ? t('projects.bulk.unassigned', { count })
           : t('projects.bulk.assigned', { count, name: to.displayName }),

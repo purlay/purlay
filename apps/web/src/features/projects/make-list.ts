@@ -14,7 +14,8 @@ import { newIdOf } from '../../data/server-time';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkspace } from '../shell/workspace';
 import { underFree } from './make-item';
-import { duringChange } from './parts/last-changes';
+import { followOwnWrites, timesMade } from './own-writes';
+import { duringChange, type TakeBack } from './parts/last-changes';
 import { useUndoable } from './parts/undoable';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
@@ -103,13 +104,20 @@ export const useMakeList = (): ((
           void client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
         return false;
       }
-      await made(items);
-      change.end(() => {
-        undoable.show(
-          { glyph: 'check', tag, message: t('projects.lines.made', { count: items.length }) },
-          () => unmake(items),
-        );
-      });
+      try {
+        await made(items);
+      } finally {
+        // They are made, whatever came of what follows on it: said, with their Undo.
+        change.end(() => {
+          const times = timesMade(items);
+          const takeBack: TakeBack = () => unmake(items, times);
+          undoable.show(
+            { glyph: 'check', tag, message: t('projects.lines.made', { count: items.length }) },
+            takeBack,
+          );
+          followOwnWrites(times, takeBack);
+        });
+      }
       return true;
     });
   };

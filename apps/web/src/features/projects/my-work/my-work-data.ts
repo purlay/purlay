@@ -49,33 +49,14 @@ import {
   type SectionKey,
 } from './model';
 import { useOfferBack } from './move-back';
+import { myWorkRead, type MyWorkRead } from './my-work-read';
 import { useStableToast } from './stable-toast';
-
-/** The read: the open work, and whether the person was ever given any (an empty list is then all done, not a first use). */
-export interface MyWorkRead extends MyWorkData {
-  readonly hadWork: boolean;
-}
 
 /** `enabled` only while the assigned work is the list shown (D-532): the others read their own. */
 export const useMyWork = (enabled = true): UseQueryResult<MyWorkRead> => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
-  const read = useQuery({
-    queryKey: keys.myWork(workspace.id),
-    enabled,
-    queryFn: async ({ signal }): Promise<MyWorkRead> => {
-      const data = await readMyWork((after) =>
-        api.myWork(
-          workspace.id,
-          { state: 'open', limit: MY_WORK_PAGE_SIZE, ...(after === undefined ? {} : { after }) },
-          signal,
-        ),
-      );
-      if (data.items.length > 0) return { ...data, hadWork: true };
-      const any = await api.myWork(workspace.id, { limit: 1 }, signal);
-      return { ...data, hadWork: any.data.length > 0 };
-    },
-  });
+  const read = useQuery({ ...myWorkRead(api, workspace.id), enabled });
   useRefetchOnWindowFocus(read.refetch, enabled);
   return read;
 };

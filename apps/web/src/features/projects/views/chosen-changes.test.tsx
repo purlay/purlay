@@ -274,7 +274,7 @@ describe('what is said', () => {
     await person().click(await world.view.findByRole('button', { name: 'Undo' }));
     expect(await world.view.findByText('Putting back 500 of 501 items…')).toBeDefined();
     held.send();
-    const end = await world.view.findByText('Put back 501 items');
+    const end = await world.view.findByText('Undone: Moved 501 items to In progress');
     expect(end.closest('[data-work-toasts]')).not.toBeNull();
     expect(world.view.queryByText(/^Putting back/)).toBeNull();
     await leave(world);

@@ -7,13 +7,20 @@
  * lives in this browser (`i18n/locale.ts`) and the server would otherwise copy a template's words in its own guess.
  */
 import { useCallback } from 'react';
-import type { ProjectDetail, User, WorkspaceMember } from '@purlay/types';
+import type {
+  ChangedWorkItem,
+  ChangedWorkItems,
+  ProjectDetail,
+  User,
+  WorkspaceMember,
+} from '@purlay/types';
 import { codeOf, useDescribeFailure } from '../../data/failure';
 import { createProjectsApi, type ProjectsApi } from '../../data/endpoints/projects';
 import { useApiSource } from '../../data/api-provider';
 import type { Http } from '../../data/http';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Locale } from '../../i18n/types';
+import { wroteOwn } from './own-writes';
 import type { FieldPerson } from './fields/field-text';
 import { useWorkspace } from '../shell/workspace';
 
@@ -30,6 +37,26 @@ const clientOf = (http: Http): ProjectsApi => {
 
 const inLanguages = new WeakMap<ProjectsApi, Map<Locale, ProjectsApi>>();
 
+/**
+ * The writes of items, each heard of once the server has taken it (`own-writes.ts`): here, where every one of them passes,
+ * whichever screen sent it.
+ */
+const heard = (client: ProjectsApi): Pick<ProjectsApi, 'updateWorkItem' | 'changeWorkItems'> => ({
+  updateWorkItem: async (workspaceId, itemId, input): Promise<ChangedWorkItem> => {
+    const answer = await client.updateWorkItem(workspaceId, itemId, input);
+    wroteOwn(itemId, input.expectedUpdatedAt, answer.updatedAt);
+    return answer;
+  },
+  changeWorkItems: async (workspaceId, input): Promise<ChangedWorkItems> => {
+    const answer = await client.changeWorkItems(workspaceId, input);
+    const guards = new Map(input.changes.map((each) => [each.itemId, each.expectedUpdatedAt]));
+    for (const result of answer.results)
+      if (result.outcome === 'changed')
+        wroteOwn(result.itemId, guards.get(result.itemId), result.updatedAt);
+    return answer;
+  },
+});
+
 /** The client with every project it makes named in `locale`, unless the caller named one: one per client and language. */
 const inLanguage = (client: ProjectsApi, locale: Locale): ProjectsApi => {
   const byLocale = inLanguages.get(client) ?? new Map<Locale, ProjectsApi>();
@@ -38,6 +65,7 @@ const inLanguage = (client: ProjectsApi, locale: Locale): ProjectsApi => {
   if (known !== undefined) return known;
   const made: ProjectsApi = {
     ...client,
+    ...heard(client),
     createProject: (workspaceId, input) => client.createProject(workspaceId, { locale, ...input }),
   };
   byLocale.set(locale, made);

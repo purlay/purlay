@@ -107,6 +107,14 @@ test.describe('an item’s context menu', () => {
     await expect(page.locator('[data-item-id]').filter({ hasText: 'Çatı ölçüsü al' })).toHaveCount(
       2,
     );
+
+    // Taken back, what offered to open the copy goes with it.
+    await toasts(page).getByRole('button', { name: 'Undo' }).last().click();
+    await expect(toasts(page).getByText(/^Undone: copy /)).toBeVisible();
+    await expect(toasts(page).getByRole('button', { name: 'Open' })).toHaveCount(0);
+    await expect(page.locator('[data-item-id]').filter({ hasText: 'Çatı ölçüsü al' })).toHaveCount(
+      1,
+    );
   });
 
   test('at the window’s corner it stays inside the window; a card and a Timeline bar open the same menu', async ({

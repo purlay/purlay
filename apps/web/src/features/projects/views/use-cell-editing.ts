@@ -154,9 +154,9 @@ const useCellSave = ({
       field.shown,
       field.sent,
       (end, failure) => {
-        if (end === 'accepted') {
-          fadeWhenTaken(now.id, save.column)(end);
-          undoable.show({ glyph: 'check', message: field.said(key) }, () =>
+        fadeWhenTaken(now.id, save.column)(end);
+        if (end !== 'refused') {
+          undoable.showTaken(end, { glyph: 'check', message: field.said(key) }, () =>
             putBack({
               item: now,
               left: field.shown,
@@ -310,7 +310,7 @@ export const useCellEditing = ({
   const fadeWhenTaken = useCallback<FadeWhenTaken>(
     (itemId, column) =>
       (end): void => {
-        if (end === 'accepted')
+        if (end !== 'refused')
           fadeSaved(inner.current.get(itemId)?.querySelector(`[${CELL_ATTRIBUTE}="${column}"]`));
       },
     [],

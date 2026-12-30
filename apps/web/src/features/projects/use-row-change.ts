@@ -12,7 +12,7 @@ import type { Translate } from '../../i18n/types';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import { fieldWord, type ItemField } from './changed-fields';
-import { conflictOf, courseOf, fieldsAsked, fieldsToName } from './conflict';
+import { conflictOf, courseOf, endOfHeld, fieldsAsked, fieldsToName } from './conflict';
 import type { ValueField } from './fields/field-values';
 import type { ChangeGuard, ChangeOutcome, OptimisticChanges } from './optimistic-change';
 import { asChange } from './parts/last-changes';
@@ -145,7 +145,7 @@ const rowChange = ({
       const again = byView === undefined ? undefined : { ...byView, reread: false };
       send(current, shown, request, then, again, current);
     };
-    if (course === 'held') then?.('accepted');
+    if (course === 'held') then?.(endOfHeld(current, viewerId));
     // Sent again, its end is the second send's; kept as theirs, it was not taken.
     else if (course === 'resend') useMine();
     else then?.('refused');
@@ -197,7 +197,8 @@ const rowChange = ({
     const options = byView?.reread === true ? { reread: true } : undefined;
     const asked: Asked = { item, shown, request, then, byView };
     void asChange(changes.change(item.id, shown, request, guard, options), (outcome) => {
-      if (outcome.kind === 'settled') then?.('accepted');
+      if (outcome.kind === 'settled')
+        then?.(outcome.found === true ? endOfHeld(outcome.item, viewerId) : 'accepted');
       // The server's key differs from the one shown when it renumbered the siblings to make room: they are read again.
       if (
         request.after !== undefined &&

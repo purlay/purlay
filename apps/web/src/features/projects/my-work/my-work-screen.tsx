@@ -67,9 +67,9 @@ import {
   useMyWork,
   useMyWorkMoves,
   useMyWorkProjects,
-  type MyWorkRead,
   type RowProject,
 } from './my-work-data';
+import type { MyWorkRead } from './my-work-read';
 import { useMyWorkItemChanges } from './item-changes';
 import { useMyWorkDrag, type DropTarget } from './my-work-drag';
 import { useKeyColumn } from './key-probe';

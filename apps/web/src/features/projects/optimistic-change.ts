@@ -63,6 +63,8 @@ export type ChangeOutcome =
       readonly item: ChangedWorkItem;
       readonly changedElsewhere: readonly (ItemField | ValueField)[];
       readonly changedBy: string | null;
+      /** The item, read again before it was sent, held it already: nothing was sent now. */
+      readonly found?: true;
     }
   | { readonly kind: 'refused'; readonly failure: unknown; readonly restored: SnapshotItem }
   /**
@@ -234,6 +236,7 @@ export const optimisticChanges = ({
               item: answerOfRead(stored),
               changedElsewhere: [],
               changedBy: null,
+              found: true,
             };
           }
         }

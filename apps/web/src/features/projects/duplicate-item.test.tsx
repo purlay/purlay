@@ -1,5 +1,5 @@
 /** An item duplicated from its menu (D-526): what is asked for and said, for whom it is there, and once however often it is sent. */
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import type {
   DuplicateWorkItemRequest,
   MadeFromItemTemplate,
@@ -8,6 +8,8 @@ import type {
 } from '@purlay/types';
 import { fireEvent, waitFor, within } from '@testing-library/react';
 import { ApiError } from '../../data/errors';
+import { serverTime } from '../../data/server-time';
+import { systemClock } from '../../system-clock';
 import { IDS, WHEN } from '../../testing/fixtures';
 import { installDom } from '../../testing/dom';
 import { person } from '../../testing/user';
@@ -18,6 +20,7 @@ import {
   id,
   item,
   leave,
+  must,
   open,
   rowOf,
   settle,
@@ -172,6 +175,47 @@ describe('Duplicate', () => {
     expect(asked).toHaveLength(3);
     expect(asked[2]?.[1].id).not.toBe(asked[0]?.[1].id ?? '');
     await leave(world);
+  });
+
+  test('an id taken by a copy that is in the trash by now is let go: another is made, with one press', async () => {
+    const { asked, over } = server((ask) =>
+      ask === 3
+        ? Promise.resolve()
+        : Promise.reject(
+            ask === 1
+              ? new ApiError(0, 'NETWORK', 'lost')
+              : new ApiError(409, 'WORK_ITEM_ID_REUSED', 'reused'),
+          ),
+    );
+    const world = await open({ over });
+    await press(world, SOURCE, ALONE);
+    await press(world, SOURCE, ALONE);
+    const ids = asked.map(([, { id: asId }]) => asId);
+    expect(ids).toHaveLength(3);
+    expect(ids[1]).toBe(must(ids[0]));
+    expect(ids[2]).not.toBe(must(ids[0]));
+    expect(world.view.getByText(/-41 made from/u)).toBeDefined();
+    await leave(world);
+  });
+
+  test('is asked for by the server’s time, not by a computer’s clock that is ahead', async () => {
+    const ahead = 6 * 60_000;
+    const real = systemClock.now();
+    const now = spyOn(systemClock, 'now').mockImplementation(
+      () => new Date(real.getTime() + ahead),
+    );
+    try {
+      serverTime.answered(systemClock.now(), real.toUTCString());
+      const { asked, over } = server();
+      const world = await open({ over });
+      await press(world, SOURCE, ALONE);
+      const made = Number.parseInt(must(asked[0])[1].id.replaceAll('-', '').slice(0, 12), 16);
+      expect(made).toBeLessThanOrEqual(real.getTime() + 1_000);
+      await leave(world);
+    } finally {
+      now.mockRestore();
+      serverTime.answered(systemClock.now(), systemClock.now().toUTCString());
+    }
   });
 
   test('is there for a member, but not on a stage unless they lead the project, nor for a guest', async () => {

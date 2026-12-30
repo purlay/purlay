@@ -7,7 +7,7 @@ again, or kept as a template first, which is its lead's to do and stays in the p
 
 - **Two item actions**, *Duplicate* and, where something is under the item, *Duplicate with sub-items*, in the one list every item menu of
   a project and ⌘K draw from (D-417, D-420). No window asks anything: the copy is made, shown where it landed and said, "KMY-31 made from
-  KMY-7", with Open.
+  KMY-7", with Undo and Open.
 - **The server makes it** (`POST …/work-items/:itemId/duplicate`), in one transaction, all of it or none, through the make every item
   goes through (D-516's): numbers, limits, trail, followers and notices are a make's.
 - **It goes right after the item**, under the same parent, not last as a new item does: the person is looking at the original.

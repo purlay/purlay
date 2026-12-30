@@ -4,7 +4,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, createEvent, fireEvent, waitFor, within } from '@testing-library/react';
-import type { MadeFromItemTemplate, SnapshotItem } from '@purlay/types';
+import type { ChangedWorkItem, MadeFromItemTemplate, SnapshotItem } from '@purlay/types';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
 import { personLeft } from '../../lib/page-person';
@@ -232,9 +232,100 @@ describe('Cmd/Ctrl+Z on a project', () => {
     await setStatus(world, TASK_ROW, '2');
     await pressed(document.body);
     expect(answers).toBe(2);
-    expect(world.view.getByText(/^IZM-6 was not put back: /)).toBeDefined();
+    expect(world.view.getByText('Not undone: Moved IZM-6 to In progress')).toBeDefined();
     expect(world.view.queryByText(/^Undone/) === null).toBe(true);
     await leave(world);
+  });
+
+  test('an Undo whose connection dropped is offered again, and pressed again it is sent once more', async () => {
+    let isOffline = false;
+    const world = await open({
+      refuse: () => isOffline && new ApiError(0, 'NETWORK', 'lost'),
+    });
+    await setStatus(world, TASK_ROW, '2');
+    isOffline = true;
+    await pressed();
+    expect(world.view.getByText('Not undone: Moved IZM-6 to In progress')).toBeDefined();
+    isOffline = false;
+    await pressed(document.body);
+    expect(statuses(world)).toEqual([DOING, TODO, TODO]);
+    expect(taskOf(world).statusId).toBe(TODO);
+    expect(world.view.getByText('Undone: Moved IZM-6 to In progress')).toBeDefined();
+    await leave(world);
+  });
+
+  test('an Undo whose answer alone was lost is found done when it is pressed again', async () => {
+    let isLost = false;
+    const world = await open({ refuse: () => isLost && new ApiError(0, 'NETWORK', 'lost') });
+    await setStatus(world, TASK_ROW, '2');
+    isLost = true;
+    await pressed();
+    await world.elsewhere((items) =>
+      items.map((each) => (each.id === TASK_ID ? { ...each, statusId: TODO } : each)),
+    );
+    await pressed(document.body);
+    expect(statuses(world)).toEqual([DOING, TODO]);
+    expect(world.view.getByText('Undone: Moved IZM-6 to In progress')).toBeDefined();
+    await leave(world);
+  });
+
+  describe('what the item was found to hold already', () => {
+    /** The first change is refused as stale: the item is by then as asked, last written by `by`. */
+    const already = (
+      now: Partial<SnapshotItem>,
+      by: string,
+    ): { sent: object[]; over: Partial<Api> } => {
+      const sent: object[] = [];
+      const row = {
+        ...must(ITEMS.find((each) => each.id === TASK_ID)),
+        ...now,
+        updatedAt: '2026-12-09T09:00:00.000Z',
+        updatedBy: by,
+      };
+      return {
+        sent,
+        over: {
+          updateWorkItem: (_workspace, _item, request): Promise<ChangedWorkItem> => {
+            sent.push(request);
+            return sent.length === 1
+              ? Promise.reject(new ApiError(409, 'WORK_ITEM_CHANGED', 'stale'))
+              : Promise.resolve({ ...recordOf(row), ...back, previousUpdatedBy: by });
+          },
+          workItem: () => Promise.resolve({ ...recordOf(row), labelIds: [], fieldValues: {} }),
+        },
+      };
+    };
+    const back = { statusId: TODO, priority: 'none' } as const;
+
+    test.each([
+      ['somebody else has given it is not taken back', IDS.alice, 1],
+      ['one gave it oneself, the answer lost, is taken back', IDS.me, 2],
+    ])('from a row: what %s', async (_what, by, requests) => {
+      const { sent, over } = already({ statusId: DOING }, by);
+      const world = await open({ over });
+      await setStatus(world, TASK_ROW, '2');
+      expect(world.view.queryAllByRole('button', { name: 'Undo' })).toHaveLength(requests - 1);
+      await pressed(document.body);
+      expect(sent).toHaveLength(requests);
+      await leave(world);
+    });
+
+    test.each([
+      ['somebody else has given it is not taken back', IDS.alice, 1],
+      ['one gave it oneself, the answer lost, is taken back', IDS.me, 2],
+    ])('from the panel: what %s', async (_what, by, requests) => {
+      const { sent, over } = already({ priority: 'high' }, by);
+      const world = await open({ path: `?item=${TASK_ID}`, over });
+      const panel = await waitFor(() =>
+        must(world.view.container.querySelector<HTMLElement>('[data-item-panel]')),
+      );
+      await person().click(within(panel).getByRole('button', { name: 'No priority' }));
+      await person().click(await world.view.findByRole('menuitemradio', { name: /High/ }));
+      await settle();
+      await pressed(document.body);
+      expect(sent).toHaveLength(requests);
+      await leave(world);
+    });
   });
 
   test('a field saved in the panel, which no toast says, is put back too', async () => {
@@ -312,6 +403,8 @@ const statusDone = {
   state: 'done',
 } as const;
 
+const toasts = (): HTMLElement => must(document.querySelector<HTMLElement>('[data-work-toasts]'));
+
 describe('Cmd/Ctrl+Z after Duplicate', () => {
   const copy = item(41, {
     title: TASK_ROW,
@@ -325,6 +418,14 @@ describe('Cmd/Ctrl+Z after Duplicate', () => {
     expect(world.deleted).toEqual([]);
     await leave(world);
   });
+
+  /** The copy's row, whose title is its original's. */
+  const copyRow = (world: World): HTMLElement =>
+    must(
+      [...world.main().querySelectorAll<HTMLElement>('[data-item-row]')].find((row) =>
+        row.textContent.includes('IZM-41'),
+      ),
+    );
 
   const duplicated = async (over: Partial<Api> = {}): Promise<World> => {
     const world = await open({
@@ -342,11 +443,33 @@ describe('Cmd/Ctrl+Z after Duplicate', () => {
     return world;
   };
 
-  test('puts the copy in the trash', async () => {
+  test.each([
+    ['the key', false],
+    ['its toast', true],
+  ])('puts the copy in the trash by %s: its toast goes, with its Open', async (_way, isToast) => {
     const world = await duplicated();
-    await pressed(document.body);
+    expect(within(toasts()).getByRole('button', { name: 'Open' })).toBeDefined();
+    if (isToast) {
+      await person().click(world.view.getByRole('button', { name: 'Undo' }));
+      await settle();
+    } else await pressed(document.body);
     expect(world.deleted).toEqual([copy.id]);
-    expect(world.view.getByText(/^Undone: IZM-41 made from IZM-6/)).toBeDefined();
+    expect(world.view.getByText('Undone: copy IZM-41')).toBeDefined();
+    await waitFor(() => {
+      expect(world.view.queryAllByText(/made from IZM-6/).length).toBe(0);
+    });
+    expect(within(toasts()).queryAllByRole('button', { name: 'Open' }).length).toBe(0);
+    await leave(world);
+  });
+
+  test('Open in its toast shows the copy, and leaves its Undo there', async () => {
+    const world = await duplicated();
+    await person().click(within(toasts()).getByRole('button', { name: 'Open' }));
+    await settle();
+    expect(world.view.container.querySelector('[data-item-panel]')?.textContent).toContain(
+      'IZM-41',
+    );
+    expect(within(toasts()).getByRole('button', { name: 'Undo' })).toBeDefined();
     await leave(world);
   });
 
@@ -422,6 +545,35 @@ describe('Cmd/Ctrl+Z after Duplicate', () => {
     expect(world.deleted).toEqual([]);
     expect(world.view.getByText('IZM-41 was not put back: it changed meanwhile')).toBeDefined();
     await leave(world);
+  });
+
+  test('a copy the person has gone on to change goes to the trash; one somebody wrote in between stays', async () => {
+    for (const isBetween of [false, true]) {
+      const world = await duplicated();
+      if (isBetween)
+        await world.elsewhere((items) =>
+          items.map((each) =>
+            each.id === copy.id
+              ? {
+                  ...each,
+                  estimateMinutes: 60,
+                  updatedAt: '2026-11-30T09:00:00.000Z',
+                  updatedBy: IDS.alice,
+                }
+              : each,
+          ),
+        );
+      act(() => {
+        copyRow(world).focus();
+      });
+      await person().keyboard('2');
+      await settle();
+      await pressed(document.body);
+      await pressed(document.body);
+      expect(world.deleted).toEqual(isBetween ? [] : [copy.id]);
+      await leave(world);
+      personLeft();
+    }
   });
 
   test('a copy that is not there any more is said to be gone, and nothing is deleted', async () => {

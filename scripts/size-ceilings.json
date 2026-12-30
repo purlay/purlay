@@ -930,7 +930,7 @@
       "functions": [180]
     },
     "apps/web/src/features/projects/my-work/my-work-bulk.ts": {
-      "functions": [300]
+      "functions": [260]
     },
     "apps/web/src/features/projects/my-work/my-work-data.ts": {
       "depth": [4]

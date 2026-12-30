@@ -234,7 +234,7 @@ export const useCarryMany = (
       return;
     }
     const { assigneeId, name } = to;
-    void bulk(cards, assigneeStep(assigneeId), (count) =>
+    void bulk(cards, assigneeStep(t, assigneeId, work.members), (count) =>
       assigneeId === null
         ? t('projects.bulk.unassigned', { count })
         : t('projects.bulk.assigned', { count, name }),

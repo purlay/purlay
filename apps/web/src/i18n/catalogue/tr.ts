@@ -3207,10 +3207,6 @@ export const tr = {
   'projects.bulk.more': '{count} tane daha',
   'projects.bulk.noneChanged': 'Hiçbir şey değişmedi',
   'projects.bulk.nothingToChange': 'Değişecek bir şey yok: seçili işlerde bu zaten var',
-  'projects.bulk.undone': {
-    one: '{count} iş geri alındı',
-    other: '{count} iş geri alındı',
-  },
   'projects.bulk.changing': { other: '{count} iş değiştiriliyor…' },
   'projects.bulk.deleting': { other: '{count} iş siliniyor…' },
   'projects.bulk.failedLeft': { other: '{count} iş değiştirilemedi' },
@@ -3231,6 +3227,7 @@ export const tr = {
   'projects.bulk.tooDeep': 'orada fazla derine iner',
   'projects.bulk.changedSince': 'bu arada değişti',
   'projects.bulk.gone': 'artık yok',
+  'projects.bulk.formerMember': 'eski bir üyeye verilmişti',
   'projects.bulk.openUnder': 'altında açık iş var',
   'projects.bulk.parentDone': 'bağlı olduğu iş bitmiş',
   'projects.bulk.full': 'durumun iş sınırı dolu',
@@ -3262,6 +3259,9 @@ export const tr = {
   'projects.menu.duplicated': '{from} çoğaltıldı: {item}',
   'projects.menu.duplicatedUnder': { other: '{from} çoğaltıldı: {item} ve {count} alt iş' },
   'projects.menu.duplicatedTitled': '“{title}” çoğaltıldı',
+  'projects.menu.copy': '{item} kopyası',
+  'projects.menu.copyUnder': { other: '{item} kopyası ve {count} alt iş' },
+  'projects.menu.copyTitled': '“{title}” kopyası',
   'projects.menu.duplicateFailed': 'Çoğaltılamadı.',
   'projects.menu.idsCopied': {
     one: '{count} kimlik kopyalandı',

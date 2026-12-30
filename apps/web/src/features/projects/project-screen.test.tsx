@@ -1060,7 +1060,7 @@ describe('a closed stage, and closing one (G0 M1)', () => {
       [id(4), DOING],
       [id(5), TODO],
     ]);
-    expect(world.view.getByText('Put back 2 items')).toBeDefined();
+    expect(world.view.getByText('Undone: Closed Plan')).toBeDefined();
     await leave(world);
   });
 
@@ -1091,7 +1091,7 @@ describe('a closed stage, and closing one (G0 M1)', () => {
     expect(
       within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
     ).toBeDefined();
-    const said = must((await world.view.findByText('Put back 1 item')).closest('div'));
+    const said = must((await world.view.findByText('Undone: Closed Plan')).closest('div'));
     expect(said.textContent).toContain('Not put back: IZM-5 (it changed meanwhile)');
     await leave(world);
   });

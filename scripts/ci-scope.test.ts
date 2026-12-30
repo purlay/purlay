@@ -447,6 +447,19 @@ describe('the merge queue’s commit (D-410)', () => {
       );
     });
 
+    test('takes the light suite for passed by every one of its shards, which GitHub names apart', () => {
+      const shards = (second: string): string =>
+        light.replace(
+          'light-suite\tsuccess',
+          `light-suite (1)\tsuccess\nlight-suite (2)\t${second}`,
+        );
+      const queued = (jobs: string): boolean =>
+        reuses('o/r', 'Q', github({ ...proved(jobs, 'B'), 'git/commits/Q': 'B' }));
+
+      expect(queued(shards('success'))).toBe(true);
+      expect(queued(shards('failure'))).toBe(false);
+    });
+
     test('is not reused when the light run’s parent was not proved, or the run was not a passing light one', () => {
       const unproved = {
         ...proved(light, 'B'),

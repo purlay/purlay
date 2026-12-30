@@ -139,10 +139,27 @@ describe('the light suite (D-332)', () => {
   test('runs for a light change and only then, and cannot skip a step or ignore a failure', () => {
     expect(job?.needs).toBe('scope');
     expect(job?.if).toBe("needs.scope.outputs.light == 'true'");
-    const runs = job?.steps.filter((step) => step.run === 'bun run test:light') ?? [];
+    const runs = job?.steps.filter((step) => step.run?.startsWith('bun run test:light')) ?? [];
     expect(runs).toHaveLength(1);
     expect(runs[0]?.if).toBeUndefined();
     expect(runs[0]?.['continue-on-error']).not.toBe(true);
+  });
+
+  test('is dealt to shards that together are every file, and a failed one hides none of the others', () => {
+    const strategy = (
+      job as
+        | (Job & { strategy?: { 'fail-fast'?: boolean; matrix?: Record<string, unknown> } })
+        | undefined
+    )?.strategy;
+    const shards = (strategy?.matrix?.['shard'] ?? []) as number[];
+    expect(shards.length).toBeGreaterThan(1);
+    // Numbered from one to their count, and the count is the runner's own: no file falls between two of them.
+    expect(shards).toEqual(shards.map((_, index) => index + 1));
+    expect(Object.keys(strategy?.matrix ?? {})).toEqual(['shard']);
+    expect(strategy?.['fail-fast']).toBe(false);
+    expect(job?.steps.map((step) => step.run)).toContain(
+      'bun run test:light --shard=${{ matrix.shard }}/${{ strategy.job-total }}',
+    );
   });
 
   test('runs every test of every root that needs no database, so every test that can read a document or the version', () => {

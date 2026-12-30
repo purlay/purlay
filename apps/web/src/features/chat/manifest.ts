@@ -81,6 +81,7 @@ export const chat = defineModule({
     shortcut('shortcuts.group.messages', 'shortcuts.thread', () => [['T']]),
     shortcut('shortcuts.group.messages', 'shortcuts.reply', () => [['R']]),
     shortcut('shortcuts.group.messages', 'shortcuts.edit', () => [['E']]),
+    shortcut('shortcuts.group.messages', 'shortcuts.messageMenu', (k) => [[k.shift, 'F10']]),
     shortcut('shortcuts.group.messages', 'shortcuts.resolve', (k) => [[k.mod, k.shift, 'R']]),
     shortcut('shortcuts.group.composer', 'shortcuts.send', (k) => [[k.enter]]),
     shortcut('shortcuts.group.composer', 'shortcuts.newline', (k) => [[k.shift, k.enter]]),

@@ -50,6 +50,7 @@ import { ReminderMark } from '../reminders/reminder-menu';
 import { useActiveRow } from './active-row';
 import { MessageActions } from './message-actions';
 import { ModuleMessageNote } from './module-actions';
+import { useRowMenu } from './row-menu-at';
 import { useRowStops } from './row-stops';
 import { useFeedSettle } from '../channel/feed-motion';
 import { useWorkspaceIfAny } from '../../shell/workspace';
@@ -96,6 +97,46 @@ export interface MessageRowProps {
   /** Below the content and the reactions: a thread's summary line and its replies. */
   readonly children?: React.ReactNode;
 }
+
+/** A thread's root from before the reader could read the channel: that it is there, and nothing of it. */
+const HiddenHistoryRow = ({
+  message,
+  self,
+  rowKey,
+  threadOpen,
+  landed,
+  tabIndex,
+  actions,
+  children,
+}: Pick<
+  MessageRowProps,
+  'message' | 'threadOpen' | 'landed' | 'tabIndex' | 'actions' | 'children'
+> & {
+  readonly self: React.RefObject<HTMLElement | null>;
+  readonly rowKey: string;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <article
+      ref={self}
+      data-message-row=""
+      data-message-id={message.id}
+      data-row-key={rowKey}
+      data-thread-open={threadOpen ? '' : undefined}
+      data-landed={landed ? '' : undefined}
+      tabIndex={tabIndex}
+      aria-label={t('thread.historyHidden')}
+      className="relative flex gap-3 rounded-row px-2 py-3 text-ink-muted"
+    >
+      <div className="min-w-0 flex-1">
+        <p className="text-label font-medium">{t('thread.historyHidden')}</p>
+        <p className="text-body">{t('thread.historyBoundary')}</p>
+        {children}
+      </div>
+      {message.replyAllowed !== false && actions}
+    </article>
+  );
+};
 
 const MessageRowView = ({
   message,
@@ -162,27 +203,22 @@ const MessageRowView = ({
   useFeedSettle(self, message.editedAt ?? '', '[data-body]');
 
   const own = isMine(message, meId);
+  const hasMenu = delivery === 'sent' && !wordless && !editing;
+  const { onKeyDown, ...menu } = useRowMenu(hasMenu);
 
   if (message.historyHidden === true) {
     return (
-      <article
-        ref={self}
-        data-message-row=""
-        data-message-id={message.id}
-        data-row-key={rowKey}
-        data-thread-open={threadOpen ? '' : undefined}
-        data-landed={landed ? '' : undefined}
+      <HiddenHistoryRow
+        message={message}
+        self={self}
+        rowKey={rowKey}
+        threadOpen={threadOpen}
+        landed={landed}
         tabIndex={tabIndex}
-        aria-label={t('thread.historyHidden')}
-        className="relative flex gap-3 rounded-row px-2 py-3 text-ink-muted"
+        actions={actions}
       >
-        <div className="min-w-0 flex-1">
-          <p className="text-label font-medium">{t('thread.historyHidden')}</p>
-          <p className="text-body">{t('thread.historyBoundary')}</p>
-          {children}
-        </div>
-        {message.replyAllowed !== false && actions}
-      </article>
+        {children}
+      </HiddenHistoryRow>
     );
   }
 
@@ -216,6 +252,7 @@ const MessageRowView = ({
       data-row-key={rowKey}
       tabIndex={tabIndex}
       aria-label={t('feed.row', { name: author.displayName, when: absolute })}
+      onKeyDown={onKeyDown}
       className={cn(
         'relative flex gap-3 rounded-row px-2 transition-colors duration-hover ease-standard hover:bg-surface-050',
         grouped ? 'pt-1' : 'pt-3',
@@ -330,7 +367,7 @@ const MessageRowView = ({
         {children !== undefined && <div className="self-stretch">{children}</div>}
       </div>
       {/* None of them applies while the message is being edited, and they were drawn over the editor (#653). */}
-      {delivery === 'sent' && !wordless && !editing && (
+      {hasMenu && (
         <MessageActions
           message={message}
           meId={meId}
@@ -338,6 +375,7 @@ const MessageRowView = ({
           rowKey={rowKey}
           shown={on}
           actions={actions}
+          {...menu}
         />
       )}
     </article>

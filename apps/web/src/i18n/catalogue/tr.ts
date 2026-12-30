@@ -3686,6 +3686,7 @@ export const tr = {
   'message.deleteBodyModerated':
     'Yerine silindiğini söyleyen bir not gelir ve silmeniz denetim kaydına geçer. Yanıtları kalır.',
   'message.more': 'Daha fazla',
+  'message.actsOf': 'Mesaj: {name}',
   'message.copyLink': 'Bağlantıyı kopyala',
   'message.linkCopied': 'Bağlantı kopyalandı',
   'message.actions': 'Mesaj işlemleri',
@@ -5142,6 +5143,7 @@ export const tr = {
   'shortcuts.edit': 'Kendi mesajınızı düzenle',
   'shortcuts.resolve': 'Odaktaki konuyu çöz ya da yeniden aç',
   'shortcuts.channels': 'Önceki ya da sonraki okunmamış kanal',
+  'shortcuts.messageMenu': 'Üzerinde olduğunuz mesajın menüsü',
   'shortcuts.rowMenu': 'Kenar çubuğunda üzerinde olduğunuz satırın menüsü',
   'shortcuts.send': 'Mesajı gönder',
   'shortcuts.newline': 'Mesaja satır ekle',

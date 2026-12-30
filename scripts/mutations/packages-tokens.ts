@@ -109,6 +109,14 @@ export const PACKAGES_TOKENS: readonly Mutation[] = [
     tests: ['packages/tokens/src/tokens.test.ts'],
   },
   {
+    id: 'debt-judged-by-main-as-it-is-now',
+    why: 'a pull request is refused for a debt main dropped while its run went, though it touches no token (#2933)',
+    file: 'packages/tokens/src/ratchet-cli.ts',
+    find: "  const left = git('merge-base', 'HEAD', named);",
+    replace: "  const left = git('rev-parse', named);",
+    tests: ['packages/tokens/src/ratchet.test.ts'],
+  },
+  {
     id: 'debt-keeps-a-stale-entry',
     why: 'a token moved onto the scale stays on the debt list, so the list never has to shrink (D-387)',
     file: 'packages/tokens/src/scale.ts',

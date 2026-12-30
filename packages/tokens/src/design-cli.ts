@@ -3,10 +3,11 @@
  *
  * - `bun run design:check`: the hard gate. Prints `scanned N, not understood M` and every hard finding no named
  *   exception covers, and fails on one. The same judgement `packages/tokens/src/application.test.ts` makes in the test run.
- * - `bun run design:report [--base <ref>] [--summary <file>]`: the measured report, per screen: an off-scale token's
+ * - `bun run design:report [--base [<ref>]] [--summary <file>]`: the measured report, per screen: an off-scale token's
  *   use, a token of another family, a negative, a nudge, role misuse, the edge grammar, proportion, and the contrast
  *   floors and ceilings that are taste. It never fails on a finding; it fails only when it cannot run. With `--base`,
- *   the base's sources are read too (judged with this tree's tokens) and what is new since the base is listed first.
+ *   the base's sources are read too (judged with this tree's tokens) and what is new since the base is listed first;
+ *   a `--base` that names none, as CI's, is the commit this tree was built on.
  *   `--summary` appends the same in Markdown to a file: CI's run summary.
  */
 import { spawnSync } from 'node:child_process';
@@ -16,7 +17,7 @@ import { join } from 'node:path';
 import { pairReport } from './audit';
 import { decisionReader, parseExceptions } from './exceptions';
 import { auditApplication, judgeApplication, type ReportFinding } from './provenance';
-import { ensure } from './ratchet-cli';
+import { baseCommit } from './ratchet-cli';
 import { readModel } from './scale-audit';
 
 /** The repository judged: this one, or another copy (`--root <dir>`, as the tests run it). */
@@ -47,7 +48,6 @@ const check = async (): Promise<number> => {
 
 /** The base's sources, checked out beside this tree for as long as `read` takes, then removed. */
 const atBase = async <T>(base: string, read: (root: string) => Promise<T>): Promise<T> => {
-  ensure(base);
   const root = mkdtempSync(join(tmpdir(), 'design-base-'));
   const added = spawnSync('git', ['worktree', 'add', '--detach', '--quiet', root, base], {
     encoding: 'utf8',
@@ -83,9 +83,10 @@ const counted = (findings: readonly { readonly rule: string }[]): string =>
 const report = async (args: readonly string[]): Promise<number> => {
   const option = (name: string): string | undefined => {
     const at = args.indexOf(name);
-    return at === -1 ? undefined : args[at + 1];
+    const value = at === -1 ? undefined : args[at + 1];
+    return value?.startsWith('--') === true ? undefined : value;
   };
-  const base = option('--base');
+  const base = args.includes('--base') ? baseCommit(option('--base')) : undefined;
   const summaryFile = option('--summary');
   const head = await auditApplication(source(repository));
   const contrast = pairReport(readModel()).map((site): ReportFinding => ({
@@ -144,7 +145,7 @@ const main = async (args: readonly string[]): Promise<number> => {
   if (command === 'check') return await check();
   if (command === 'report') return await report(rest);
   process.stderr.write(
-    'usage: bun run design:check | bun run design:report [--base <ref>] [--summary <file>]\n',
+    'usage: bun run design:check | bun run design:report [--base [<ref>]] [--summary <file>]\n',
   );
   return 2;
 };

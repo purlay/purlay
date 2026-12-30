@@ -306,9 +306,13 @@ const IndependentProfilePage = (): React.JSX.Element => {
           <SettingsTextRow
             readOnly={busy}
             label={t('profile.zoneLabel')}
-            hint={t('profile.zoneHint')}
+            hint={
+              values.timeZone.trim() === ''
+                ? `${t('profile.zoneHint')} ${t('profile.zoneNone')}`
+                : t('profile.zoneHint')
+            }
             value={values.timeZone}
-            placeholder={deviceZone}
+            placeholder={t('settings.timeZone.unset')}
             list={zonesId}
             autoComplete="off"
             spellCheck={false}

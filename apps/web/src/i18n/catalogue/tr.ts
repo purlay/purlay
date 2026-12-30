@@ -1862,6 +1862,7 @@ export const tr = {
   'profile.clear.week': 'Bu hafta',
   'profile.zoneLabel': 'Saat dilimi',
   'profile.zoneHint': 'Başkalarına yerel saatiniz olarak gösterilir.',
+  'profile.zoneNone': 'Ayarlanmadıkça sessiz saatler kapalı kalır.',
   'profile.zoneHere': 'Bu cihazın saat dilimini kullan',
   'profile.zoneInvalid': 'Bu bildiğimiz bir saat dilimi değil.',
   'profile.wordsInvalid': 'Bu, yazıldığı gibi gösterilemez.',

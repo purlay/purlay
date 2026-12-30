@@ -1846,6 +1846,7 @@ export const en = {
   'profile.clear.week': 'This week',
   'profile.zoneLabel': 'Time zone',
   'profile.zoneHint': 'Shown to others as your local time.',
+  'profile.zoneNone': 'While none is set, quiet hours stay off.',
   'profile.zoneHere': 'Use this device’s time zone',
   'profile.zoneInvalid': 'That is not a time zone we know.',
   'profile.wordsInvalid': 'That cannot be shown as written.',

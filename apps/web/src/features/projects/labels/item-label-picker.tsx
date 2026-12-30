@@ -7,10 +7,10 @@
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
-import { labelsWorn, messageId, savedViewNameKey, type SnapshotItem } from '@purlay/types';
+import { labelsWorn, savedViewNameKey, type SnapshotItem } from '@purlay/types';
 import { codeOf, failureKey } from '../../../data/failure';
+import { newId } from '../../../data/server-time';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { systemClock } from '../../../system-clock';
 import { LabelPicker, type MakeFailure, type MakeLabel } from '../parts/label-picker';
 import { addLabelToSnapshot, projectSnapshotKey } from '../project-store';
 import { useProjectsApi } from '../projects-api';
@@ -34,7 +34,7 @@ const useMakeLabel = (workspaceId: string, projectId: string): MakeLabel => {
   const asked = useRef(new Map<string, string>());
   return async (name) => {
     const key = savedViewNameKey(name);
-    const id = asked.current.get(key) ?? messageId(systemClock.now());
+    const id = asked.current.get(key) ?? newId();
     asked.current.set(key, id);
     try {
       const made = await api.createLabel(workspaceId, projectId, { id, name });

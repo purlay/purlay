@@ -316,7 +316,8 @@ describe('removing one (D-507)', () => {
     await type(dialog(), YOUR_PASSWORD, PASSWORD);
     // The form's own button, though it stands in the footer: Enter in the field presses it.
     const submit = dialog().getByRole<HTMLButtonElement>('button', { name: 'Remove GitHub' });
-    expect([submit.type, submit.form]).toEqual(['submit', field(dialog(), YOUR_PASSWORD).form]);
+    expect(submit.type).toBe('submit');
+    expect(submit.form === field(dialog(), YOUR_PASSWORD).form).toBe(true);
     await press(dialog(), 'Remove GitHub');
     expect(sent).toEqual([{ provider: 'github', password: PASSWORD }]);
     view.unmount();

@@ -111,21 +111,21 @@ describe('GitHub cards', () => {
 
   test('no card from the server, or a request that failed: nothing is drawn, the words stand', async () => {
     const none = await show(`see ${PR}`, () => Promise.resolve(null));
-    expect(cards(none)).toEqual([]);
+    expect(cards(none)).toHaveLength(0);
     // Nothing failed on the way to drawing nothing: no boundary caught a card made of no answer.
     expect(none.queryByText(/stopped working/)).toBeNull();
     expect(none.queryByRole('alert')).toBeNull();
     const failed = await show(`see ${PR}`, () =>
       Promise.reject(new ApiError(0, 'NETWORK', 'down')),
     );
-    expect(cards(failed)).toEqual([]);
+    expect(cards(failed)).toHaveLength(0);
   });
 
   test('words that link to no pull request or issue ask nothing', async () => {
     const view = await show('see https://github.com/purlay/purlay and https://example.test', () => {
       throw new Error('asked');
     });
-    expect(cards(view)).toEqual([]);
+    expect(cards(view)).toHaveLength(0);
   });
 
   test('the state is said in Turkish when the interface is', async () => {

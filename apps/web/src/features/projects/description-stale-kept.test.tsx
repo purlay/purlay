@@ -313,7 +313,7 @@ describe('a description refused as stale every time it is sent (#2490)', () => {
     expect(server.sent).toHaveLength(3);
     expect(first.field().value).toBe(STORED + MINE);
     const [toast, ...more] = toastsSaying(KEPT);
-    expect(more).toEqual([]);
+    expect(more).toHaveLength(0);
     expect(copiedFrom(must(toast))).toEqual([STORED + MINE]);
     await leave({ view: first.view });
 
@@ -426,7 +426,7 @@ describe('a description whose save is out (#2490)', () => {
     await server.answer();
     await settle();
     const [toast, ...more] = toastsSaying(KEPT);
-    expect(more).toEqual([]);
+    expect(more).toHaveLength(0);
     expect(copiedFrom(must(toast))).toEqual([`${STORED}${MINE} ve sonrası`]);
     await done(server, opened);
   });
@@ -553,7 +553,7 @@ describe('a kept description is for the person who wrote it (#2490)', () => {
 
       const next = await signedInAs(first, server, 'mehmet', id(6));
       expect(next.field().value).toBe(STORED);
-      expect(toastsSaying(KEPT)).toEqual([]);
+      expect(toastsSaying(KEPT)).toHaveLength(0);
       await person().click(next.field());
       await next.moveOn();
       await done(server, next);
@@ -624,7 +624,7 @@ describe('a kept description is for the person who wrote it (#2490)', () => {
     server.mood = 'stale';
     await server.answer();
     expect(server.sent).toHaveLength(1);
-    expect(toastsSaying(KEPT)).toEqual([]);
+    expect(toastsSaying(KEPT)).toHaveLength(0);
     expect(next.field().value).toBe(STORED);
     await done(server, next);
   });
@@ -1175,7 +1175,7 @@ describe('what a description’s toasts say and hold (#2490)', () => {
     await settle();
     expect(server.bodyOf(id(6))).toBe(`${STORED} sonra`);
     const [toast, ...more] = toastsSaying(/You can’t change this description any more/);
-    expect(more).toEqual([]);
+    expect(more).toHaveLength(0);
     expect(copiedFrom(must(toast))).toEqual([STORED + MINE]);
     await done(server, first);
   });
@@ -1295,7 +1295,7 @@ describe('what a description’s toasts say and hold (#2490)', () => {
     first.view.world.client.removeQueries({ queryKey: keys.me });
     await signedInAs(first, server, 'ayse', id(6));
     const [toast, ...more] = toastsSaying(/You can’t change this description any more/);
-    expect(more).toEqual([]);
+    expect(more).toHaveLength(0);
     expect(copiedFrom(must(toast))).toEqual([STORED + MINE]);
   });
 
@@ -1391,7 +1391,7 @@ describe('what a description’s toasts say and hold (#2490)', () => {
     expect(first.field().value).toBe(THEIRS);
     const refused = /You can’t change this description any more/;
     const [toast, ...more] = toastsSaying(refused);
-    expect(more).toEqual([]);
+    expect(more).toHaveLength(0);
     expect(must(toast).textContent).toContain(`“${STORED}${MINE}”`);
     expect(copiedFrom(must(toast))).toEqual([STORED + MINE]);
     await settle();

@@ -248,10 +248,7 @@ describe('as an admin or a member', () => {
         { role },
       );
       const dialog = await openDetails(view);
-      expect({ role, section: within(dialog).queryByRole('region', { name: 'History' }) }).toEqual({
-        role,
-        section: null,
-      });
+      expect(within(dialog).queryByRole('region', { name: 'History' }), role).toBeNull();
       expect(asked).toBe(0);
       view.unmountAll();
     }

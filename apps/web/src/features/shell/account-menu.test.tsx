@@ -85,7 +85,7 @@ describe('the account menu', () => {
       'Sign out',
     ]);
     // Signing out everywhere and erasing the account are Sessions & account's; the menu holds no radio until a submenu opens.
-    expect(view.queryAllByRole('menuitemradio')).toEqual([]);
+    expect(view.queryAllByRole('menuitemradio')).toHaveLength(0);
     // Deep Work's four whiles are one item that opens them, not four that outnumber the rest.
     await person().click(view.getByRole('menuitem', { name: 'Deep Work' }));
     const submenu = view.getAllByRole('menu').at(-1);

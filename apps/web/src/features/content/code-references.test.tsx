@@ -88,7 +88,7 @@ describe('a channel with one feed repository', () => {
 describe('a channel with no repository — no feed, or several', () => {
   test('links nothing the words did not link, and draws the same words', async () => {
     const view = await inChannel(null);
-    expect(references(view)).toEqual([]);
+    expect(references(view)).toHaveLength(0);
     const body = view.container.querySelector('[data-message-body]');
     expect(
       within(body as HTMLElement).getByText(/Retries fail at src\/retry\.ts:14/),

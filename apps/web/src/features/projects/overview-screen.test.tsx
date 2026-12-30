@@ -18,6 +18,7 @@ import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { healthIn } from './overview-filter';
 import { shortDay } from './health-words';
+import { expectElements } from '../../testing/expect-elements';
 
 installDom();
 
@@ -708,7 +709,10 @@ describe('from the keyboard', () => {
   test('one row is in the Tab order; the arrows, Home and End walk the rows, and a click opens its project', async () => {
     const view = await visit();
     const rows = rowsOf(view);
-    expect(rows.filter((row) => row.tabIndex === 0)).toEqual([nth(rows, 0)]);
+    expectElements(
+      rows.filter((row) => row.tabIndex === 0),
+      [nth(rows, 0)],
+    );
     act(() => {
       rows[0]?.focus();
     });
@@ -1092,7 +1096,10 @@ describe('the Table’s overdue filter, clear and remembered columns', () => {
     act(() => {
       nth(rows, 2).focus();
     });
-    expect(rows.filter((row) => row.tabIndex === 0)).toEqual([nth(rows, 2)]);
+    expectElements(
+      rows.filter((row) => row.tabIndex === 0),
+      [nth(rows, 2)],
+    );
   });
 
   test('a phone’s group heading folds its cards and opens them again', async () => {

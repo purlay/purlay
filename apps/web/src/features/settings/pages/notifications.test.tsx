@@ -177,7 +177,7 @@ describe('notifications', () => {
       },
     });
     const card = within(view.getByRole('region', { name: 'Channels' }));
-    expect(card.queryAllByRole('combobox')).toEqual([]);
+    expect(card.queryAllByRole('combobox')).toHaveLength(0);
     const retry = card.getByRole('button', { name: 'Retry' });
     expect(retry.previousElementSibling?.textContent).not.toBe('');
     await person().click(retry);

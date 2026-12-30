@@ -7,6 +7,7 @@ import { readFileSync } from 'node:fs';
 import { relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import tseslint from 'typescript-eslint';
+import { elementByValue } from './scripts/element-by-value.mjs';
 import { featureFences, featureIds } from './scripts/feature-fences.mjs';
 import { liveItemsRule } from './scripts/live-items.mjs';
 import { reachPatterns } from './scripts/module-reach.mjs';
@@ -298,6 +299,7 @@ const purlay = {
   rules: {
     'size-ceiling': sizeCeiling(readList()),
     'clock-wait': clockWait(readList()),
+    'element-by-value': elementByValue,
     'live-items': liveItemsRule((filename) =>
       relative(import.meta.dirname, filename)
         .split(sep)
@@ -829,6 +831,7 @@ export default defineConfig([
     files: [
       'eslint.config.mjs',
       'scripts/clock-waits.mjs',
+      'scripts/element-by-value.mjs',
       'scripts/feature-fences.mjs',
       'scripts/live-items.mjs',
       'scripts/module-reach.mjs',
@@ -1053,6 +1056,7 @@ export default defineConfig([
             'Assert focus with `expectFocusOn(element)` from apps/web/src/testing/focus.ts: `toBe` on two rendered elements can pass for the wrong one (#518).',
         },
       ],
+      'purlay/element-by-value': 'error',
     },
   },
 

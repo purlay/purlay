@@ -805,7 +805,7 @@ describe('change password', () => {
     // Its provider signs it in, and asks for no code of ours.
     expect(card.getByText(en['settings.account.twoFactor.otherWays'])).toBeDefined();
     // Nothing here that the server would refuse.
-    expect(card.queryAllByRole('button')).toEqual([]);
+    expect(card.queryAllByRole('button')).toHaveLength(0);
     expect(view.queryByRole('region', { name: 'Set a password' })).toBeNull();
     await expectNoAxeViolations(view.container);
   });

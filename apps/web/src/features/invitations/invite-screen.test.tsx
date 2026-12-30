@@ -503,7 +503,7 @@ describe('an invitation, opened by somebody who is not signed in', () => {
       {},
     ]) {
       const view = await asSignedOut({}, methods);
-      expect([methods, view.queryByText(/administrator/)]).toEqual([methods, null]);
+      expect(view.queryByText(/administrator/), JSON.stringify(methods)).toBeNull();
       expect(view.getByText(/Sign in or make an account to join/)).toBeDefined();
       view.unmount();
     }

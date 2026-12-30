@@ -302,7 +302,7 @@ describe('More filters… beyond its first choices', () => {
     // A capsule is a pill with words in it; the bars' own ends are round and hold none.
     expect(
       [...section.querySelectorAll('.rounded-pill')].filter((each) => each.textContent !== ''),
-    ).toEqual([]);
+    ).toHaveLength(0);
     await leave(world);
   });
 

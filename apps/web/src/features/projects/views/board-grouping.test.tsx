@@ -234,7 +234,7 @@ describe('the Board’s Group and Sort (views gap V1)', () => {
     expect(world.updated).toMatchObject([{ itemId: id(8), request: { assigneeId: IDS.me } }]);
     await world.view.findByText(/^Assigned IZM-8 to Dogancan$/);
     expect(world.view.getByText('It can’t go back to a former member.')).toBeDefined();
-    expect(world.view.queryAllByRole('button', { name: 'Undo' })).toEqual([]);
+    expect(world.view.queryAllByRole('button', { name: 'Undo' })).toHaveLength(0);
     await leave(world);
   });
 

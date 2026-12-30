@@ -313,6 +313,27 @@ export const refreshInterval = async (page: Page): Promise<number> => {
 };
 
 /**
+ * How many elements the browser styled anew while `act` ran, from its own trace: the same count on a slow machine as on a fast
+ * one, so a line on it holds on a shared runner too, where a time does not (D-49).
+ */
+export const restyledWhile = async (page: Page, act: () => Promise<void>): Promise<number> => {
+  const browser = page.context().browser();
+  if (browser === null) throw new Error('a persistent context has no browser to trace');
+  await browser.startTracing(page, { categories: ['devtools.timeline'] });
+  await act();
+  const trace = JSON.parse((await browser.stopTracing()).toString('utf8')) as {
+    readonly traceEvents: readonly {
+      readonly name: string;
+      readonly args?: { readonly elementCount?: number };
+    }[];
+  };
+  const passes = trace.traceEvents.filter((event) => event.name === 'UpdateLayoutTree');
+  // A trace that lost its events would pass any line.
+  expect(passes.length, 'the trace holds the style passes').toBeGreaterThan(0);
+  return passes.reduce((sum, event) => sum + (event.args?.elementCount ?? 0), 0);
+};
+
+/**
  * Scrolls an element down at `SCROLL_PX_PER_SECOND` for `SCROLL_SECONDS_EACH_WAY` and back up as fast, each frame placing it
  * where the time says, so a slow frame scrolls further and the speed is the same whatever the frames are. Answers the
  * distance it went each way.

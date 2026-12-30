@@ -66,6 +66,7 @@ export const ListGrid = ({
   return (
     <div
       ref={listBox}
+      // Keeps its own pointer while a modal menu takes the page's, a sheet over it taking the presses (`index.css`, #2182).
       data-list-frame=""
       data-choosing={choice.choosing ? '' : undefined}
       // On a phone a tap is then the row's, on a status pill too (D-415, `row-parts.tsx`).

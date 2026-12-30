@@ -53,7 +53,11 @@ review S18) asks for both groupings, one look for every head, folds a person kee
    is grouped by already is off, with why.
 
 **Budgets** (`projects-performance.e2e.ts`, `budget:browser`): at 5 000 items and 4× CPU a grouping change is held to 150 ms to
-its frame, a fold to 100 ms, and the grouped List's scroll to the D-369 frame line.
+its frame, a fold to 100 ms, and the grouped List's scroll to the D-369 frame line. A List of eight fields is held to the same
+150 ms (#2182): a modal menu's closing changed inherited values on the body, so every cell was styled again, twice, inside the
+grouping's time; the root and the List's frame now keep their own (`index.css`). On a shared runner, where no time is asserted,
+the test counts the elements styled as the Group menu closes, fewer than the List holds. Rejected: a Group menu that is not
+modal, whose press outside would act on the row under it.
 
 **Left out.** The Group menu's relabelled descriptions (spec §4.4: "The plan", "Stage") stay as they were; the phone's heads and
 totals are plan PR 10's.

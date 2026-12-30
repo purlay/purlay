@@ -1981,6 +1981,28 @@
   animation: fade-in var(--duration-step) var(--easing-enter) var(--duration-morph-delay) both;
 }
 /*
+ * A modal menu or dialog changes the page's body as it opens and again as it closes: no pointer outside it, and the width of the
+ * scrollbar it took away. Both are inherited, so every element of the page was styled anew each time, twice on the way out: a third
+ * of the time a List of eight fields took to be grouped from its Group menu (#2182). The changes stop here instead.
+ *
+ * - The scrollbar's width: nothing under the root reads it, so the root holds none, whatever the body holds.
+ * - The pointer: the List's frame, which holds most of the page's elements, keeps its own, and while the body takes none a sheet
+ *   over the frame takes every press, so nothing under an open menu can be pressed, as before. It stands over the rows alone: the
+ *   item's panel and the bar for chosen rows have higher layers.
+ */
+#root {
+  --removed-body-scroll-bar-size: initial;
+}
+[data-list-frame] {
+  pointer-events: auto;
+}
+body[style*='pointer-events: none'] [data-list-frame]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: var(--z-raised);
+}
+/*
  * The toasts' layer: over everything, but under a menu or a picker opened where they stand (`OVER_TOASTS`, D-502), which they
  * would cover until they went, and under any other menu of Projects (`covers-toasts`, #2749). The menu keeps the page's own
  * layer, under every dialog and the palette, and comes after them.

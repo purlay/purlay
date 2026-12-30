@@ -90,7 +90,7 @@ const SaveTemplateDialog = ({
   const cycle = useActionCycle();
   // The item as its panel reads it: its row does not say whether it has a description, named here once that is known.
   const whole = useQuery({
-    queryKey: [...keys.workItems(workspace.id), 'one', item.id],
+    queryKey: keys.workItem(workspace.id, item.id),
     queryFn: ({ signal }) => api.workItem(workspace.id, item.id, signal),
   });
   const facts = factsOf(item, has, (whole.data?.body.trim() ?? '') !== '');

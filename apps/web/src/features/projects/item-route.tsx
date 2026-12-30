@@ -41,7 +41,7 @@ const ItemRoute = ({
   const { navigate } = useRoute();
   const describe = useDescribeFailure();
   const item = useQuery({
-    queryKey: [...keys.workItems(workspace.id), 'one', params.itemId],
+    queryKey: keys.workItem(workspace.id, params.itemId),
     queryFn: ({ signal }) => api.workItem(workspace.id, params.itemId, signal),
   });
   const found = item.data;

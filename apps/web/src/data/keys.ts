@@ -193,6 +193,9 @@ export const keys = {
   reminders: (workspaceId: string) => ['reminders', workspaceId] as const,
   /** A workspace's work items, every page of every list (D-364). */
   workItems: (workspaceId: string) => ['work-items', workspaceId] as const,
+  /** One item read whole, as its panel reads it: in the items' family. */
+  workItem: (workspaceId: string, itemId: string) =>
+    ['work-items', workspaceId, 'one', itemId] as const,
   /** One project's items in the compact shape, with its fields (D-366): in the items' family, as the project itself. */
   projectSnapshot: (workspaceId: string, projectId: string) =>
     ['work-items', workspaceId, 'snapshot', projectId] as const,

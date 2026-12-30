@@ -98,6 +98,8 @@ const PreferencesForm = ({
       setDirty(false);
       setSaved(true);
       await queries.invalidateQueries({ queryKey: ['instance'] });
+      // The list of domains decides whether people can be added by a link, which the question before a disconnect says.
+      await queries.invalidateQueries({ queryKey: keys.serverSettings });
       await queries.invalidateQueries({ queryKey: keys.serverAudit });
     } catch (error) {
       setFailure(error);

@@ -71,6 +71,7 @@ const isAnswer = (value: unknown): value is ServerSettingsAnswer =>
   typeof value['channels']['email'] === 'boolean' &&
   typeof value['channels']['oidc'] === 'boolean' &&
   typeof value['channels']['google'] === 'boolean' &&
+  typeof value['linksWithoutMail'] === 'boolean' &&
   typeof value['adminEmail'] === 'string';
 
 export const createServerClient = (fetchFn: SetupFetch): ServerClient => {

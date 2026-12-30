@@ -35,6 +35,7 @@ const ANSWER = {
   googleCallbackUrl: 'https://purlay.test/auth/callback/google',
   githubApp: { callbackUrl: 'https://purlay.test/cb', webhookUrl: 'https://purlay.test/hook' },
   channels: { github: true, email: false, oidc: false, google: false },
+  linksWithoutMail: true,
   adminEmail: 'admin@example.test',
 };
 
@@ -63,6 +64,7 @@ describe('reading the settings', () => {
     for (const broken of [
       { ...ANSWER, adminEmail: 3 },
       { ...ANSWER, channels: { github: true } },
+      { ...ANSWER, linksWithoutMail: undefined },
       { ...ANSWER, channels: { github: true, email: false, oidc: false } },
       { ...ANSWER, googleCallbackUrl: undefined },
       { ...ANSWER, needsReentry: 'x' },

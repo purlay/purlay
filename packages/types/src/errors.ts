@@ -788,7 +788,7 @@ export type SettingsChangeFailedDetails = Static<typeof SettingsChangeFailedDeta
 
 /**
  * Why Administration → Server refused a change (`409 SERVER_CHANGE_REFUSED`): `last-channel` — it would
- * leave the administrator's password as the only way in, and `confirmLastChannel` was not said;
+ * leave a password as the only way in, and `confirmLastChannel` was not said;
  * `not-connected` — there is nothing of that kind to disconnect; `setup-unfinished` — the setup in the
  * browser is still open, and its steps are the way to change settings until it is finished;
  * `no-provider` — password sign-in cannot be turned off while neither GitHub nor single sign-on is connected;

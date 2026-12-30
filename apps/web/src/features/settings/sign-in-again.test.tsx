@@ -58,6 +58,7 @@ const CONNECTED: ServerSettingsAnswer = {
     },
   },
   channels: { github: true, email: true, oidc: true, google: true },
+  linksWithoutMail: true,
 };
 
 const OTHER: ServerUser = {

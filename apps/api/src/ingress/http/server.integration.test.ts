@@ -449,6 +449,7 @@ describe('integration: Administration → Server', () => {
         webhookUrl: `${ORIGIN}${GITHUB_APP_WEBHOOK}`,
       },
       channels: { github: false, email: false, oidc: false, google: false },
+      linksWithoutMail: true,
       adminEmail: server.admin.email,
     });
     const relay = await aRelay();
@@ -633,6 +634,26 @@ describe('integration: Administration → Server', () => {
       oidc: false,
       google: false,
     });
+  });
+
+  test('the last way in is asked about also where new people can be added by a link, and the page is told whether they can', async () => {
+    const server = await aServer();
+    const as = { cookie: server.admin.cookie };
+    await call(server, 'POST', '/api/server/github', { ...as, body: GITHUB_OK });
+
+    // Passwords on, every domain let in: whoever GitHub made still loses their way in, and is given no link (`other-sign-in`).
+    expect((await viewOf(server)).linksWithoutMail).toBe(true);
+    const asked = await call(server, 'DELETE', '/api/server/github', as);
+    expect(asked.status).toBe(409);
+    expect(await asked.json()).toMatchObject({ error: { details: { reason: 'last-channel' } } });
+    expect((await readSettings(server.db, cipher)).github).toBeDefined();
+
+    await server.db
+      .updateTable('server_settings')
+      .set({ allowed_email_domains: ['example.test'] })
+      .where('id', '=', true)
+      .execute();
+    expect((await viewOf(server)).linksWithoutMail).toBe(false);
   });
 
   test('a GitHub secret the key cannot open can be disconnected, under the same last-way-in rule', async () => {

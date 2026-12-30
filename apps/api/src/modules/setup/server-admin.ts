@@ -43,6 +43,7 @@ import {
 import { AppError } from '../../platform/errors';
 import { atomicallyOn } from '../../platform/transactions';
 import { lockServerAdministrator } from '../administration/changes';
+import { copiedLinksAdmit, linkServer } from '../administration/password-link-rules';
 import { requireRecentAdministrator } from '../administration/recent-sign-in';
 import type { Clock } from '../../platform/clock';
 import { smtpTransport, type MailMessage, type SmtpTransportFactory } from '../../platform/mail';
@@ -224,6 +225,9 @@ export const serverSettingsOf = async (
       oidc: current.auth.oidc !== undefined,
       google: current.auth.google,
     },
+    linksWithoutMail: copiedLinksAdmit(
+      await linkServer(database, current.auth.signInPolicy.passwordSignIn),
+    ),
     adminEmail: (await addressOf(database, admin)).email,
   };
 };
@@ -375,7 +379,9 @@ const testLetter = (to: string, appUrl: string, locale: SignInLocale): MailMessa
 
 /**
  * One of the four ways in disconnected. Refused when it is not connected, and — unless
- * `confirmLastChannel` — when it was the last way in for other people.
+ * `confirmLastChannel` — when it was the last one connected. Also where new people can still be added by a
+ * link (`copiedLinksAdmit`): that is another question than who loses their way in here, and somebody a
+ * provider made has no password and is given no link to choose one.
  */
 export const disconnect = async (
   dependencies: ServerAdminDependencies,

@@ -230,6 +230,11 @@ export interface ServerSettingsAnswer {
     readonly oidc: boolean;
     readonly google: boolean;
   };
+  /**
+   * Whether the administrator can add people by a link they pass on wherever the server sends no mail (D-503 §13): what
+   * the page says of new people before the last of `channels` is disconnected.
+   */
+  readonly linksWithoutMail: boolean;
   /** The caller's own address: where the relay's test letter goes. */
   readonly adminEmail: string;
 }

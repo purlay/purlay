@@ -215,7 +215,15 @@ const OpenDisconnectDialog = ({
         {lastProvider ? (
           <Note tone="warn">{t('settings.server.passwordsOffLast')}</Note>
         ) : (
-          last && <Note tone="warn">{t('settings.server.lastWay')}</Note>
+          last && (
+            <Note tone="warn">
+              {t(
+                view.linksWithoutMail
+                  ? 'settings.server.lastWayButLinks'
+                  : 'settings.server.lastWay',
+              )}
+            </Note>
+          )
         )}
         {!lastProvider && openedTo === 'old' && <SignInAgainFirst />}
         {failure !== null && <ChangeFailure failure={failure} />}

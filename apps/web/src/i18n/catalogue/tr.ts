@@ -5523,7 +5523,9 @@ export const tr = {
   'settings.server.disconnect': 'Bağlantıyı kes',
   'settings.server.disconnectAnyway': 'Yine de bağlantıyı kes',
   'settings.server.lastWay':
-    'Bu, başkalarının oturum açabileceği son yol. Sonrasında yalnızca sizin parolanız oturum açar; başka kimse oturum açamaz ya da davet kabul edemez.',
+    'Bu, parola dışında oturum açmanın son yolu. Sonrasında parolası olmayanlar artık oturum açamaz; başka bir yol bağlayana kadar yeni kimse de eklenemez.',
+  'settings.server.lastWayButLinks':
+    'Bu, parola dışında oturum açmanın son yolu. Sonrasında parolası olmayanlar artık oturum açamaz. Yeni kişileri, onlara vereceğiniz bir bağlantıyla yine ekleyebilirsiniz: Kullanıcılar ve yöneticiler → Kişi ekle.',
   'settings.server.github.title': 'GitHub ile oturum açma',
   'settings.server.github.description':
     'İnsanlar, sizin sahip olduğunuz bir OAuth uygulaması üzerinden GitHub hesabıyla oturum açar.',

@@ -128,6 +128,8 @@ export type RepeatOfItem = Static<typeof RepeatOfItem>;
 export const WorkItemRead = /* @__PURE__ */ Type.Object({
   ...LabelledWorkItem.properties,
   repeat: /* @__PURE__ */ Type.Optional(RepeatOfItem),
+  /** A repeat made it on its day and nobody did, whoever `createdBy` gives it to (D-521); absent otherwise, and for a guest. */
+  madeByRepeat: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Literal(true)),
 });
 export type WorkItemRead = Static<typeof WorkItemRead>;
 

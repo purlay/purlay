@@ -223,7 +223,7 @@ const aComment = (n: number, over: Partial<WorkItemComment> = {}): WorkItemComme
 /** The comments of an item, with the endpoints a test answers; any it does not refuses by name. */
 const drawComments = async (
   over: Partial<Api> = {},
-  created: { readonly by: string | null; readonly at: string } | null = null,
+  created: Parameters<typeof ItemComments>[0]['created'] = null,
   archived = false,
   kept: ClientStorage | null = storage,
 ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
@@ -317,7 +317,7 @@ describe('the comments', () => {
             ]),
           ),
       },
-      { by: DOGANCAN.id, at: '2026-11-19T09:00:00.000Z' },
+      { by: DOGANCAN.id, isByRepeat: false, at: '2026-11-19T09:00:00.000Z' },
     );
     const list = within(view.getByRole('list', { name: 'Comments' }));
     const rows = list.getAllByRole('listitem');
@@ -330,6 +330,15 @@ describe('the comments', () => {
     expect(list.getAllByText('a former member')).toHaveLength(1);
     expect(list.getByText('@a former member')).toBeDefined();
     expect(list.getByText('A deleted account')).toBeDefined();
+  });
+
+  test('one a repeat made names nobody, though it is its setter’s', async () => {
+    const view = await drawComments(
+      { itemComments: () => Promise.resolve(page([])) },
+      { by: DOGANCAN.id, isByRepeat: true, at: '2026-11-19T09:00:00.000Z' },
+    );
+    expect(view.getByText('Created by a repeat · Nov 19')).toBeDefined();
+    expect(view.queryByText(/created this item/)).toBeNull();
   });
 
   test('a page at a time: Show more reads the next', async () => {

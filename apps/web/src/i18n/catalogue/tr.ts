@@ -3488,6 +3488,7 @@ export const tr = {
   'projects.panel.overdueDays': { other: '{count} gün gecikti' },
   'projects.panel.activity': 'Etkinlik',
   'projects.panel.created': '{name} bu işi oluşturdu · {date}',
+  'projects.panel.createdByRepeat': 'Bu iş, tekrarı gelince kendiliğinden açıldı · {date}',
   'projects.panel.changedBy': '{name} değiştirdi',
   'projects.panel.changedMeanwhile': 'Bu arada değişti',
   'projects.panel.conflict':

@@ -938,7 +938,7 @@
       "waits": [1]
     },
     "apps/web/src/features/projects/item-comments.tsx": {
-      "lines": [775],
+      "lines": [750],
       "functions": [280],
       "complexity": [23]
     },
@@ -954,7 +954,7 @@
     },
     "apps/web/src/features/projects/item-panel.tsx": {
       "functions": [330],
-      "complexity": [35]
+      "complexity": [34]
     },
     "apps/web/src/features/projects/item-sub-items.tsx": {
       "functions": [185]

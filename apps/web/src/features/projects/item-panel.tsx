@@ -81,6 +81,7 @@ import { usePanelValueSave } from './fields/use-panel-value-save';
 import { STATUS_PILL } from './views/done-moment';
 import type { ListDrag } from './views/manual-order';
 import type { PanelAsk, ProjectWork, WorkActions } from './views/project-views';
+import { makingOf } from './item-created';
 import { RefusalActions } from './views/row-parts';
 
 const ItemComments = lazy(() => import('./item-comments'));
@@ -345,11 +346,7 @@ const ItemPanel = ({
               archived={work.project.archivedAt !== null}
               members={work.members}
               people={people}
-              created={
-                full.data === undefined
-                  ? null
-                  : { by: full.data.createdBy, at: full.data.createdAt }
-              }
+              created={makingOf(full.data)}
             />
           </Suspense>
         </section>

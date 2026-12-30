@@ -570,6 +570,24 @@ reason, tried again after five minutes, then after twice as long each time up to
 3. **With none, and many of them**, the worker does not come round. `purlay_worker_failures_total{worker="make:repeats"}` rising and the log's line for it say why; a workspace that lost Projects, or a
    process whose `MODULES` leaves it out, makes none.
 
+### Reminders on items are late
+
+Projects tells them itself, in the API's process (`deliver:item-reminders`, D-522), every minute. Nothing has to be set up or scheduled. A server that was down tells
+what came due meanwhile as soon as it is back, one line in the inbox for each item.
+
+1. **How many wait?** By workspace, and never whose or on what: a reminder is its person's alone.
+
+   ```bash
+   docker exec <stack>-postgres-1 psql -U purlay -c "select workspace_id, count(*), min(remind_at) as oldest from work_item_reminders
+     where remind_at < now() - interval '5 minutes' group by workspace_id order by oldest limit 50;"
+   ```
+
+   Those before a due date have no moment of their own and are not in it; they wait for the same worker.
+2. **In one workspace**, the log has `reminders on items could not be told; they are tried again` with its id, how many and the first error: a defect. The others of that workspace are
+   told all the same. A workspace that is deleted or has lost Projects keeps its reminders and is told none.
+3. **In many**, the worker does not come round: `purlay_worker_failures_total{worker="deliver:item-reminders"}` rising and the log's line for it say why. A process whose
+   `MODULES` leaves Projects out tells none.
+
 ### A search source keeps being skipped
 
 `PurlaySearchSourceSkipped`. The workspace find answers without that source and says so in its `skipped` list, so people still get the other groups, but not this one.

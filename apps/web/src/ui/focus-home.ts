@@ -8,7 +8,7 @@
  *
  * **A window that closes never leaves the focus on the page's body.** What opened it may have gone with what it was part of (a
  * picker the command palette took the focus from, a context menu): then it is what had the focus in the layer under it, or
- * what holds that, and with all of it gone the page itself (#2543).
+ * what holds that, or that layer's name, and with all of it gone the page itself (#2543).
  */
 import { forgetWaiting, giveToWaiting } from './ask-for-focus';
 import { MAIN_ID, pageKeepsFocus } from './main';
@@ -34,11 +34,17 @@ const CLOSING_LAYER = ':is([role="menu"], [role="dialog"])[data-state="closed"]'
 /** What is a layer of its own over the page: a picker, a menu, a window, a panel, a stack of toasts. */
 const LAYER = `[data-radix-popper-content-wrapper], [role="menu"], [role="dialog"], [aria-modal="true"], [data-item-panel], [data-idea-panel], ${TOAST_STACK}`;
 
-/** Where the focus last was in one layer: that element, then those round it that take the focus, up to the layer's own. */
+/** Where the focus last was in one layer: that element, those round it that take the focus, up to the layer's own, then its name. */
 interface Place {
   readonly layer: Element;
   readonly homes: readonly HTMLElement[];
 }
+
+/** A layer's name where that takes the focus (a panel's heading): it stays whatever becomes of what is in the layer. */
+const nameOf = (layer: Element): readonly HTMLElement[] => {
+  const name = document.getElementById(layer.getAttribute('aria-labelledby') ?? '');
+  return name?.hasAttribute('tabindex') === true ? [name] : [];
+};
 
 const placeOf = (target: HTMLElement): Place => {
   const layer = target.closest(LAYER) ?? document.body;
@@ -48,7 +54,7 @@ const placeOf = (target: HTMLElement): Place => {
     homes.push(at);
     at = at.parentElement?.closest<HTMLElement>('[tabindex]') ?? null;
   }
-  return { layer, homes };
+  return { layer, homes: [...homes, ...nameOf(layer)] };
 };
 
 /**

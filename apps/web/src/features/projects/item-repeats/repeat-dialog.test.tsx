@@ -682,6 +682,41 @@ describe('the item’s page', () => {
     expect(must(document.querySelector('[data-item-panel]')).textContent).not.toContain('Repeats');
     await leave(plain);
   });
+
+  test.each([
+    [
+      'has the focus',
+      (line: HTMLElement): void => {
+        line.focus();
+      },
+    ],
+    [
+      'was given none by the press, as in Safari',
+      (): void => {
+        document.getElementById('main')?.focus();
+      },
+    ],
+  ])(
+    'keeps the focus where the line went before the window did; the line %s',
+    async (_, pressed) => {
+      const server = itemRepeatsServer(aRepeat());
+      const world = await open({ over: server.api, path: `?item=${REPEATED}` });
+      const line = await world.view.findByRole('button', { name: 'Every Monday, next January 4' });
+      pressed(line);
+      fireEvent.click(line);
+      const dialog = await world.view.findByRole('dialog', { name: 'Repeat' });
+      await settle();
+      // Deleted by somebody else: the page reads it, and its line goes, while the window still stands.
+      server.elsewhere(() => null);
+      await write(everyIn(dialog), '2');
+      await press(dialog, 'Save');
+      expect(line.isConnected).toBe(false);
+      await press(dialog, 'Cancel');
+      expect(world.view.queryByRole('dialog')).toBeNull();
+      expectFocusOn(document.getElementById(`panel-${REPEATED}`));
+      await leave(world);
+    },
+  );
 });
 
 describe('in Turkish, and in the workspace’s zone', () => {

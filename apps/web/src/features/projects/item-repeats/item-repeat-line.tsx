@@ -35,7 +35,11 @@ const Line = ({
         ref={button}
         type="button"
         aria-haspopup="dialog"
-        onClick={onOpen}
+        onClick={({ currentTarget }) => {
+          // Safari gives a pressed button no focus: the window would give it back to the page, not to the line that opened it.
+          currentTarget.focus();
+          onOpen();
+        }}
         className={propButtonClasses}
       >
         <span className="min-w-0 wrap-anywhere">{lineWords(t, locale, repeat, today)}</span>

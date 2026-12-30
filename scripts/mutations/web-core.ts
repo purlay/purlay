@@ -382,6 +382,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/realtime/engine.test.ts'],
   },
   {
+    id: 'focus-leaves-a-panel-with-the-opener',
+    why: 'a window opened from a panel’s line that has gone meanwhile gives the focus to the page, not to the panel (D-521)',
+    file: 'apps/web/src/ui/focus-home.ts',
+    find: '[...homes, ...nameOf(layer)]',
+    replace: 'homes',
+    tests: ['apps/web/src/ui/focus-home.test.ts'],
+  },
+  {
     id: 'focus-left-on-the-box-a-trap-put-it-on',
     why: 'a window closed over the phone’s sidebar leaves the focus on the sidebar itself, not on its control (#2602)',
     file: 'apps/web/src/ui/focus-home.ts',

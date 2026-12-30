@@ -97,6 +97,24 @@ describe('focusHome', () => {
     expectFocusOn(byId('next'));
   });
 
+  test('is the name of the panel the opener has gone from, before what is under the panel; one that takes no focus is passed over', () => {
+    const panel = (name: string): string => `
+      <button id="under"></button>
+      <aside data-item-panel aria-labelledby="name"><h2 id="name"${name}></h2><button id="line"></button></aside>`;
+    for (const [name, home] of [
+      [' tabindex="-1"', 'name'],
+      ['', 'under'],
+    ] as const) {
+      document.body.innerHTML = panel(name);
+      byId('under').focus();
+      byId('line').focus();
+      const goHome = focusHome(byId('line'));
+      byId('line').remove();
+      expect(goHome()).toBe(true);
+      expectFocusOn(byId(home));
+    }
+  });
+
   test('takes it back from a layer’s own box, where the layer’s trap put it as what had it was removed (#2602)', () => {
     // A phone's drawer with a group in it: the group's menu button opened a dialog, and both have since lost the group.
     document.body.innerHTML = `

@@ -26,6 +26,7 @@ import { hiddenOf, stateOfDefinition } from './view-state';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
 import type { ChangeEnd, ProjectViewProps, ProjectWork, WorkActions } from './project-views';
+import { askedOf } from '../testing/asked-item';
 
 installDom();
 
@@ -510,7 +511,7 @@ describe('the board', () => {
       {},
       {
         createWorkItem: (_workspace, input) => {
-          made.push(input.title);
+          made.push(askedOf(input).title);
           parents.push(input.parentId);
           return new Promise((resolve) =>
             answers.push(() => {

@@ -33,6 +33,7 @@ import { ApiError } from '../../../data/errors';
 import { IDS, NO_PROFILE, WHEN, aSession, aSignedInApi, aUser } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { manyServer } from './many-server';
+import { askedOf } from './asked-item';
 
 /**
  * The List and the Board draw their rows in windows: jsdom lays nothing out, so every viewport is given a tall height while the
@@ -568,7 +569,7 @@ export const open = async ({
           }),
         projects: () => Promise.resolve({ data: [], nextCursor: null }),
         createWorkItem: (_workspace, input) => {
-          created.push(input);
+          created.push(askedOf(input));
           const made = item(40 + created.length, {
             title: input.title,
             typeId: input.typeId ?? TASK,

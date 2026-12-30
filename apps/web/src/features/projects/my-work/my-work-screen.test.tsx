@@ -52,6 +52,7 @@ import { barRoom } from '../testing/bar-room';
 import { manyChangesServer } from '../testing/many-server';
 import { applyMove, type MyWorkData } from './model';
 import { paletteGroups, publishedNow, type ActionGroup } from '../palette-actions';
+import { askedOf } from '../testing/asked-item';
 
 installDom();
 tallViewports();
@@ -272,7 +273,7 @@ const visit = async ({
         onRequest: (count) => sent.manyRequests.push(count),
       }),
       createWorkItem: (_workspace, input) => {
-        sent.created.push(input);
+        sent.created.push(askedOf(input));
         const made = record(50 + sent.created.length, {
           title: input.title,
           projectId: input.projectId ?? null,

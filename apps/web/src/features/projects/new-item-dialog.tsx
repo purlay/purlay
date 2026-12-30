@@ -70,6 +70,7 @@ import {
   useWorkRights,
 } from './project-work';
 import { knownPeople, useProjectsApi } from './projects-api';
+import { useMakeItem } from './make-item';
 import { bodyProblem, characters, titleProblem } from './work-item-text';
 import { CURRENT_STAGE, EMPTY, drafts, openingOf, type Draft } from './new-item-draft';
 import { useOpener } from './use-opener';
@@ -135,6 +136,7 @@ const NewItemDialog = ({
   );
   const title = useNewTitle(t, begun.title);
   const { createBy } = useCreateItem(title);
+  const makeItem = useMakeItem();
   const rows = useProjectOverview().data?.rows ?? [];
   const members = useMembers(workspace.id).data ?? NO_MEMBERS;
   const [projectId, setProjectId] = useState(begun.projectId);
@@ -334,7 +336,7 @@ const NewItemDialog = ({
           return template !== null && inProject
             ? await makeFrom(template, asked)
             : {
-                item: await api.createWorkItem(workspace.id, requestOf(asked)),
+                item: await makeItem(requestOf(asked)),
                 under: 0,
                 left: [],
                 earlier: false,

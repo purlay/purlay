@@ -29,6 +29,7 @@ import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { Toaster } from '../../ui/toast';
 import { inTrash, OTHER_PROJECT_ID, PROJECT, ROW, TASK, TODO } from './testing/project-world';
+import { askedOf } from './testing/asked-item';
 
 installDom();
 
@@ -181,7 +182,7 @@ const world = (
       workItem: (_workspace, itemId) =>
         Promise.resolve(items.find((each) => each.id === itemId) ?? anItem(99)),
       createWorkItem: (_workspace, input): Promise<WorkItem> => {
-        created.push(input);
+        created.push(askedOf(input));
         const made = anItem(50 + created.length, { title: input.title });
         items = [made, ...items];
         return Promise.resolve(made);

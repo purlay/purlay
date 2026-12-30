@@ -21,6 +21,7 @@ import { WorkToaster } from '../parts/work-toast';
 import CalendarView from './calendar-view';
 import { calendarPrefsKey } from './calendar-prefs';
 import type { ChangeEnd, ProjectViewProps, ProjectWork, WorkActions } from './project-views';
+import { askedOf } from '../testing/asked-item';
 
 installDom();
 
@@ -741,7 +742,7 @@ describe('a quick add on a day', () => {
       {},
       {
         createWorkItem: (_workspace, input) => {
-          made.push(input);
+          made.push(askedOf(input));
           return Promise.resolve({ title: input.title } as Awaited<
             ReturnType<Api['createWorkItem']>
           >);
@@ -766,7 +767,7 @@ describe('a quick add on a day', () => {
       {},
       {
         createWorkItem: (_w, input) => {
-          made.push(input);
+          made.push(askedOf(input));
           return Promise.reject(new Error('no'));
         },
       },
@@ -794,7 +795,7 @@ describe('a quick add on a day', () => {
       },
       {
         createWorkItem: (_w, input) => {
-          made.push(input);
+          made.push(askedOf(input));
           return Promise.resolve({} as Awaited<ReturnType<Api['createWorkItem']>>);
         },
       },

@@ -5,15 +5,15 @@
  * CI runs it on every pull request with the number from the event. It refuses
  * rather than passes when it cannot read the pull request: a check that could
  * not look reports nothing about the change (`CONTRIBUTING.md` §6.4).
+ *
+ * `bun run check:pr --text <file> [<base>]` judges the branch checked out, with the text in that file, before it is opened:
+ * a text CI refuses turns the run red, and mending it starts no other.
  */
-import {
-  addedRuntimeDependencies,
-  judge,
-  type ChangedFile,
-  linkedIssues,
-} from './check-pull-request';
+import { readFileSync } from 'node:fs';
+import { addedRuntimeDependencies, judge, linkedIssues } from './check-pull-request';
 import { run, type Run } from './ci-changes';
 import { numberClashes, numbersAddedBy, openClaims, numbersOf } from './decisions';
+import { type PullRequestHere, pullRequestHere } from './pull-request-here';
 import { OWN } from './repository';
 
 /**
@@ -35,26 +35,90 @@ const patiently: Run = (command) => {
 const gh = (args: readonly string[]): unknown =>
   JSON.parse(patiently(['gh', ...args]).stdout) as unknown;
 
-const number = process.argv[2];
-if (number === undefined || !/^\d+$/.test(number)) {
-  console.error('usage: bun run check:pr <pull request number>');
+/** Each line `gh api` answers to `--jq`, over every page. */
+const lines = (path: string, jq: string): string[] =>
+  patiently(['gh', 'api', '--paginate', path, '--jq', jq])
+    .stdout.split('\n')
+    .filter((line) => line !== '');
+
+/** An opened pull request, as GitHub has it. */
+const opened = (number: string): PullRequestHere => {
+  const pull = gh([
+    'pr',
+    'view',
+    number,
+    '--json',
+    'body,author,labels,files,baseRefOid,headRefOid',
+  ]) as {
+    baseRefOid: string;
+    headRefOid: string;
+    body: string;
+    author: { login: string };
+    labels: { name: string }[];
+    files: { path: string; additions: number; deletions: number }[];
+  };
+  const files = pull.files.map(({ path, additions, deletions }) => ({
+    path,
+    additions,
+    deletions,
+  }));
+
+  /** The manifests are read only for a change that touches one, at the head and where the branch left the base. */
+  const addedDependencies = (): string[] => {
+    if (!files.some(({ path }) => /(^|\/)package\.json$/.test(path))) return [];
+    const [left] = lines(
+      `repos/${OWN}/compare/${pull.baseRefOid}...${pull.headRefOid}`,
+      '.merge_base_commit.sha',
+    );
+    const at = (path: string, commit: string): string =>
+      patiently([
+        'gh',
+        'api',
+        '-H',
+        'Accept: application/vnd.github.raw+json',
+        `repos/${OWN}/contents/${path}?ref=${commit}`,
+      ]).stdout;
+    return lines(
+      `repos/${OWN}/pulls/${number}/files`,
+      '.[] | [.filename, .status, .previous_filename // .filename] | @tsv',
+    ).flatMap((line) => {
+      const [path = '', status = '', from = ''] = line.split('\t');
+      if (status === 'removed' || !/(^|\/)package\.json$/.test(path)) return [];
+      const before = status === 'added' ? undefined : at(from, left ?? pull.baseRefOid);
+      return addedRuntimeDependencies(before, at(path, pull.headRefOid));
+    });
+  };
+
+  return {
+    pull: {
+      body: pull.body,
+      author: pull.author.login,
+      labels: pull.labels.map((label) => label.name),
+      files,
+      subjects: lines(
+        `repos/${OWN}/pulls/${number}/commits`,
+        '.[].commit.message | split("\\n")[0]',
+      ),
+      addedDependencies: [...new Set(addedDependencies())],
+    },
+    // Asked of GitHub only for one that touches a decision.
+    numbers:
+      numbersOf(files.map((file) => file.path)).length > 0
+        ? numbersAddedBy(Number(number), patiently)
+        : [],
+  };
+};
+
+const [asked = '', text, base] = process.argv.slice(2);
+const isOpened = /^\d+$/.test(asked);
+if (!isOpened && (asked !== '--text' || text === undefined)) {
+  console.error('usage: bun run check:pr <pull request number> | --text <file> [<base>]');
   process.exit(1);
 }
-
-const pull = gh([
-  'pr',
-  'view',
-  number,
-  '--json',
-  'body,author,labels,files,baseRefOid,headRefOid',
-]) as {
-  baseRefOid: string;
-  headRefOid: string;
-  body: string;
-  author: { login: string };
-  labels: { name: string }[];
-  files: { path: string; additions: number; deletions: number }[];
-};
+const name = isOpened ? `#${asked}` : 'This branch, opened with that text,';
+const { pull, numbers } = isOpened
+  ? opened(asked)
+  : pullRequestHere(readFileSync(text ?? '', 'utf8'), base);
 
 const issueLabels = new Map<number, string[]>();
 for (const issue of linkedIssues(pull.body)) {
@@ -66,73 +130,19 @@ for (const issue of linkedIssues(pull.body)) {
     found.labels.map((label) => label.name),
   );
 }
+const problems = judge(pull, issueLabels);
 
-const files: ChangedFile[] = pull.files.map((file) => ({
-  path: file.path,
-  additions: file.additions,
-  deletions: file.deletions,
-}));
-/** Each line `gh api` answers to `--jq`, over every page. */
-const lines = (path: string, jq: string): string[] =>
-  patiently(['gh', 'api', '--paginate', path, '--jq', jq])
-    .stdout.split('\n')
-    .filter((line) => line !== '');
-
-const subjects = lines(
-  `repos/${OWN}/pulls/${number}/commits`,
-  '.[].commit.message | split("\\n")[0]',
-);
-
-/** The manifests are read only for a change that touches one, at the head and where the branch left the base. */
-const addedDependencies = (): string[] => {
-  if (!files.some(({ path }) => /(^|\/)package\.json$/.test(path))) return [];
-  const [left] = lines(
-    `repos/${OWN}/compare/${pull.baseRefOid}...${pull.headRefOid}`,
-    '.merge_base_commit.sha',
-  );
-  const at = (path: string, commit: string): string =>
-    patiently([
-      'gh',
-      'api',
-      '-H',
-      'Accept: application/vnd.github.raw+json',
-      `repos/${OWN}/contents/${path}?ref=${commit}`,
-    ]).stdout;
-  return lines(
-    `repos/${OWN}/pulls/${number}/files`,
-    '.[] | [.filename, .status, .previous_filename // .filename] | @tsv',
-  ).flatMap((line) => {
-    const [path = '', status = '', from = ''] = line.split('\t');
-    if (status === 'removed' || !/(^|\/)package\.json$/.test(path)) return [];
-    const before = status === 'added' ? undefined : at(from, left ?? pull.baseRefOid);
-    return addedRuntimeDependencies(before, at(path, pull.headRefOid));
-  });
-};
-
-const problems = judge(
-  {
-    body: pull.body,
-    author: pull.author.login,
-    labels: pull.labels.map((label) => label.name),
-    files,
-    subjects,
-    addedDependencies: [...new Set(addedDependencies())],
-  },
-  issueLabels,
-);
-
-// The other pull requests are read only for one that touches a decision: a call for each that is open.
-if (numbersOf(files.map((file) => file.path)).length > 0) {
-  const pullNumber = Number(number);
-  problems.push(
-    ...numberClashes(pullNumber, numbersAddedBy(pullNumber, patiently), openClaims(patiently)),
-  );
+// The other pull requests are read only for one that adds a decision: a call for each that is open. One not opened yet
+// comes after them all.
+if (numbers.length > 0) {
+  const place = isOpened ? Number(asked) : Number.POSITIVE_INFINITY;
+  problems.push(...numberClashes(place, numbers, openClaims(patiently)));
 }
 
 if (problems.length > 0) {
-  console.error(`#${number} does not pass:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
+  console.error(`${name} does not pass:\n${problems.map((p) => `  - ${p}`).join('\n')}`);
   process.exit(1);
 }
 console.log(
-  `#${number} names ${String(issueLabels.size)} issue(s) and passes the pull request's rules`,
+  `${name} names ${String(issueLabels.size)} issue(s) and passes the pull request's rules`,
 );

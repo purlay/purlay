@@ -1,5 +1,5 @@
 /** Copy branch name and Copy as Markdown (D-524), from an item's menu: what reaches the clipboard, and what is said when nothing does. */
-import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { afterEach, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
 import { fireEvent, within } from '@testing-library/react';
 import type { WorkItem } from '@purlay/types';
 import { ApiError } from '../../data/errors';
@@ -24,6 +24,11 @@ tallViewports();
 
 const RAF = 'Raf montajı';
 const REFERRED = id(5);
+
+// What writes a plain description as Markdown is a chunk of its own: read first, so a cold run does not outlast `settle`'s turns.
+beforeAll(async () => {
+  await import('../content/editing/plain-text');
+});
 
 let copied: string[] = [];
 let refuses = false;

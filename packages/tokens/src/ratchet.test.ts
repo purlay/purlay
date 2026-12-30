@@ -143,25 +143,63 @@ describe('bun run scale:ratchet, run for real in a repository it may change', ()
     );
   });
 
-  test('fetches a remote base the checkout has not got, as CI’s shallow one has not', () => {
+  /** CI's checkout of a pull request: the merge GitHub made of it on main, one commit deep. Main moves on afterwards. */
+  const mergedCheckout = (owed: string): { root: string; upstream: string } => {
     const upstream = repository(true);
+    git(upstream, 'switch', '-q', '-c', 'topic');
+    writeFileSync(join(upstream, 'README'), 'y');
+    write(upstream, owed);
+    git(upstream, 'commit', '-q', '-a', '-m', 'the change');
+    git(upstream, 'switch', '-q', '--detach', 'main');
+    git(upstream, 'merge', '-q', '--no-ff', '-m', 'merge', 'topic');
+    git(upstream, 'branch', 'merged');
+    git(upstream, 'switch', '-q', 'main');
+    write(upstream, debt({}));
+    git(upstream, 'commit', '-q', '-a', '-m', 'main drops its debt');
     const root = mkdtempSync(join(tmpdir(), 'scale-ratchet-'));
     made.push(root);
-    git(root, 'init', '-q', '-b', 'topic');
-    git(root, 'remote', 'add', 'origin', upstream);
-    write(root, before);
-    expect(run(root, 'origin/main')).toEqual({
-      status: 0,
-      out: 'scale: the debt list held, shrank or moved toward the scale against origin/main\n',
-    });
+    git(root, 'clone', '-q', '--depth=1', '--branch', 'merged', `file://${upstream}`, '.');
+    return { root, upstream };
+  };
+  const JUDGED = /^scale: the debt list held, .* against [0-9a-f]{9}, which this was built on,\n$/;
+
+  test('named no base, judges by the main it was merged into: what main dropped since is no new debt', () => {
+    const { root } = mergedCheckout(before);
+    expect(run(root)).toEqual({ status: 0, out: expect.stringMatching(JUDGED) as string });
   });
 
-  test('fails on a base that is no commit, and without one says how it is run', () => {
+  test('and so where the branch it was to merge into is gone, as a stacked one is', () => {
+    const { root, upstream } = mergedCheckout(before);
+    git(upstream, 'switch', '-q', 'merged');
+    git(upstream, 'branch', '-q', '-D', 'main');
+    expect(run(root).status).toBe(0);
+  });
+
+  test('and still refuses what the change itself adds', () => {
+    const { root } = mergedCheckout(debt({ 'space-2-5': '10px', 'space-1-5': '6px' }));
+    const { status, out } = run(root);
+    expect(status).toBe(1);
+    expect(out).toContain('lists/debt.json: a new debt, space-1-5 (6px)');
+  });
+
+  test('a branch named is read as this one left it, not as it is now', () => {
+    const root = repository(true);
+    git(root, 'switch', '-q', '-c', 'topic');
+    git(root, 'switch', '-q', 'main');
+    write(root, debt({}));
+    git(root, 'commit', '-q', '-a', '-m', 'main drops its debt');
+    git(root, 'switch', '-q', 'topic');
+    expect(run(root, 'main').status).toBe(0);
+  });
+
+  test('fails on a base that is no commit, on a first commit, which has none, and on an empty name', () => {
     const root = repository(true);
     expect(run(root, 'no-such-branch').status).toBe(1);
-    expect(run(root, 'origin/no-such-branch').out).toContain(
-      'fetching origin/no-such-branch failed',
-    );
-    expect(run(root)).toEqual({ status: 2, out: 'usage: bun run scale:ratchet <base commit>\n' });
+    expect(run(root).out).toContain('HEAD has no parent to judge it against');
+    expect(run(root).status).toBe(1);
+    expect(run(root, '')).toEqual({
+      status: 2,
+      out: 'usage: bun run scale:ratchet [<base commit>]\n',
+    });
   });
 });

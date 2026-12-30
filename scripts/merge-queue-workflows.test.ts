@@ -144,19 +144,35 @@ describe('what a queue entry judges against', () => {
     return found;
   };
 
-  test('the scale ratchet and the design report run on a queue entry, against the merge group base branch', () => {
+  test('the scale ratchet and the design report run on a queue entry, against the commit the tree was built on', () => {
     const queueOrPullRequest =
       "github.event_name == 'pull_request' || github.event_name == 'merge_group'";
-    const judgements: [RegExp, string][] = [
-      [/debt list only shrinks/, queueOrPullRequest],
-      [/design report/, "github.event_name != 'push'"],
+    const judgements: [RegExp, string, string][] = [
+      [/debt list only shrinks/, queueOrPullRequest, 'bun run scale:ratchet'],
+      [
+        /design report/,
+        "github.event_name != 'push'",
+        'bun run design:report --base --summary "$GITHUB_STEP_SUMMARY"',
+      ],
     ];
-    for (const [name, condition] of judgements) {
+    for (const [name, condition, command] of judgements) {
       const judged = step('static', name);
       expect(judged.if).toBe(condition);
-      expect(judged.env?.['BASE']).toContain('github.event.merge_group.base_ref');
-      expect(judged.run).toContain('${BASE#refs/heads/}');
+      // Named nothing, the command reads HEAD's first parent; a branch named here would be read as it is by then.
+      expect(judged.run).toBe(command);
+      expect(judged.env).toBeUndefined();
     }
+  });
+
+  test('no step reads the base branch, which moves while a run goes: what it is judged against is a commit', () => {
+    const readers = workflows.flatMap((file) =>
+      Object.entries(load(file).jobs).flatMap(([job, { steps }]) =>
+        steps
+          .filter((one) => /\bbase_ref\b/.test(JSON.stringify(one)))
+          .map((one) => `${file} ${job}: ${one.name ?? one.run ?? ''}`),
+      ),
+    );
+    expect(readers).toEqual([]);
   });
 
   test('WebKit, which no required check reads, is the one job a queue entry leaves out', () => {

@@ -4,7 +4,7 @@
  * and fails when it cannot run.
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -78,6 +78,36 @@ describe('design:report', () => {
     expect(out).toContain('hard findings 1');
     // An off-scale token's use (`rounded-primary`, 9px) is reported, and the run still passes.
     expect(out).toContain('off-scale radius 9px rounded-primary in A');
+  });
+
+  test('lists first what is new since the commit it was built on, where a base is asked for and none is named', () => {
+    const root = repository([]);
+    const git = (...args: readonly string[]): void => {
+      const done = Bun.spawnSync(
+        ['git', '-c', 'user.name=t', '-c', 'user.email=t@example.com', ...args],
+        { cwd: root, stderr: 'pipe' },
+      );
+      if (done.exitCode !== 0) throw new Error(done.stderr.toString());
+    };
+    git('init', '-q');
+    git('add', '-A');
+    git('commit', '-q', '-m', 'base');
+    writeFileSync(
+      join(root, 'apps/web/src/b.tsx'),
+      'export const B = () => <div className="rounded-primary" />;\n',
+    );
+    git('add', '-A');
+    git('commit', '-q', '-m', 'the change');
+    const summary = join(root, 'summary.md');
+    const done = Bun.spawnSync(
+      ['bun', '--no-env-file', cli, 'report', '--root', root, '--base', '--summary', summary],
+      { cwd: root, stdout: 'pipe', stderr: 'pipe' },
+    );
+    expect(done.stderr.toString()).toBe('');
+    const said = readFileSync(summary, 'utf8');
+    expect(said).toMatch(/^## New since [0-9a-f]{40}: 1 \(gone: 0\)$/m);
+    expect(said).toContain('off-scale radius 9px rounded-primary in B');
+    expect(said).not.toContain('rounded-primary in A');
   });
 
   test('fails when it cannot run: a base that is no commit', () => {

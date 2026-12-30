@@ -16,12 +16,7 @@
  *   then what any make holds. A change of the repeat takes the project's row first too, so it is before the day or after it. What was
  *   listed is compared under the repeat's lock, and one that somebody changed since is left to the next pass.
  */
-import {
-  DatabaseUnavailableError,
-  isDeadlock,
-  isLockTimeout,
-  isStatementCanceled,
-} from '@purlay/db';
+import { isLockTimeout, isStatementCanceled } from '@purlay/db';
 import { dayInZone, dueTurn, messageId, zoneOfDays } from '@purlay/types';
 import type { WorkerContext } from '../../modules/workers/module-workers';
 import type { Clock } from '../../platform/clock';
@@ -45,6 +40,7 @@ import { lockWorkspace } from './lock-order';
 import { createWorkItems } from './make-items';
 import { gathered } from './many/notices';
 import type { ProjectsTx } from './schema';
+import { gaveWay, isAway } from './worker-failures';
 
 /** The rows it needed were held too long by somebody else: kept as a refusal so that it waits its turn, and said to nobody. */
 const BUSY = 'BUSY';
@@ -65,15 +61,6 @@ const FORESEEN: ReadonlySet<string> = new Set([
 
 /** Lines a visit writes about repeats that failed as nobody foresaw; the rest are counted alone. */
 const FAILED_LINES_MAX = 5;
-
-/** The database, or the module's share of it, is not to be had: no other repeat would fare better. */
-const isAway = (error: unknown): boolean =>
-  error instanceof DatabaseUnavailableError ||
-  (error instanceof AppError && error.body.code === 'DATABASE_UNAVAILABLE');
-
-/** Two writers crossed, and this one gave way: the next pass tries it again, and nothing is written. */
-const gaveWay = (error: unknown): boolean =>
-  isDeadlock(error) || (error instanceof AppError && error.body.code === 'REFERENCED_ITEM_BUSY');
 
 const refusalOf = (error: unknown): string => {
   if (isLockTimeout(error) || isStatementCanceled(error)) return BUSY;

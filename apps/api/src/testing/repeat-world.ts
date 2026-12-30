@@ -8,7 +8,8 @@ import { startWorkers } from '../modules/workers/module-workers';
 import { fixedClock } from '../platform/clock';
 import { withoutRequest } from '../platform/logging';
 import { NOW, testDependencies } from './doubles';
-import { makeRepeats, startedWith } from './repeat-pass';
+import { startedWith } from './projects-pass';
+import { makeRepeats } from './repeat-pass';
 import { anItem, code, person, type Answer, type World } from './trash-world';
 
 const DAILY: ItemRepeatRule = { unit: 'day', every: 1 };

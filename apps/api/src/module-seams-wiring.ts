@@ -28,7 +28,7 @@ interface SeamInputs {
   readonly outboxPendingMax: number;
   /** What a workspace with no override may queue for delivery in a minute; `null`, not limited (#1306). */
   readonly deliveriesPerMinuteMax: number | null;
-  readonly push?: PushSender;
+  readonly push?: Pick<PushSender, 'capture' | 'toldInbox'>;
 }
 
 /** Who consumes what over the whole build, and which of it this process runs: what a publish writes a row for (D-288). */

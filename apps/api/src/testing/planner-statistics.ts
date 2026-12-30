@@ -41,6 +41,18 @@ export const STATISTICS_STATES = [
 ] as const;
 export type StatisticsState = (typeof STATISTICS_STATES)[number];
 
+const OUTSIDE = ['no row counted, the columns known', 'no row counted'] as const;
+
+/**
+ * The states for one transaction that is put through each: those an analysis from outside makes first, and of those the one that
+ * touches nothing in the transaction first. Once it has written a table's statistics itself, another connection's analysis of that
+ * table waits for it to end.
+ */
+export const STATES_IN_ONE_TRANSACTION: readonly StatisticsState[] = [
+  ...OUTSIDE,
+  ...STATISTICS_STATES.filter((state) => !OUTSIDE.some((outside) => outside === state)),
+];
+
 /** Keeps autovacuum off `tables` of a clone, so what the statistics say of them is what the test last said and nothing else. */
 export const withoutAutovacuum = async (
   clone: Executor,

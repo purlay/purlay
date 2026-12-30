@@ -7,7 +7,6 @@ import {
   ITEM_TEMPLATE_ITEMS_UNDER_MAX,
   itemKeyOf,
   type ItemTemplate,
-  type SnapshotItem,
   type User,
 } from '@purlay/types';
 import { useMembers } from '../../../data/queries';
@@ -28,10 +27,10 @@ import {
   heldWords,
   valuesOfItem,
   valuesOfTemplate,
-  type ProjectItems,
 } from './template-facts';
 import { HeldSide } from './held-side';
 import { itemItself } from './template-fill';
+import type { ItemToKeep } from './use-item-to-keep';
 import type { ChangeAnswer, TemplateChanges } from './use-template-changes';
 
 const refusedWords = (
@@ -51,20 +50,15 @@ const refusedWords = (
 export const ReplaceTemplateDialog = ({
   projectKey,
   template,
-  item,
-  described,
-  madeAt,
-  has,
+  by: { item, has, described, madeAt },
   told,
   changes,
   onClose,
 }: {
   readonly projectKey: string;
   readonly template: ItemTemplate;
-  readonly item: SnapshotItem;
-  readonly described: boolean;
-  readonly madeAt: string;
-  readonly has: ProjectItems;
+  /** The item that comes, as it was read when it was chosen. */
+  readonly by: ItemToKeep;
   /** The people the project names, beside the workspace's members. */
   readonly told: readonly User[] | undefined;
   readonly changes: TemplateChanges;

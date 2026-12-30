@@ -4,20 +4,15 @@ import type { ItemTemplate, ItemTemplateSummary, SnapshotItem } from '@purlay/ty
 import { codeOf, useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useSession } from '../../session/session';
-import { useWorkspace } from '../../shell/workspace';
 import { requestDetail, useWorkToast } from '../parts/work-toast';
-import { useProjectsApi } from '../projects-api';
 import { useItemTemplateList, useReadItemTemplate } from './item-templates-query';
 import { EDIT_TEMPLATE } from './template-fields';
+import { useItemToKeep, type ItemToKeep } from './use-item-to-keep';
 
 /** One to be replaced, and the item to replace it with. */
 interface Replacing {
   readonly template: ItemTemplate;
-  readonly by: SnapshotItem;
-  /** Whether the item has a description, which its row does not say. */
-  readonly described: boolean;
-  /** When the item was made, which its days are counted from where it has no start. */
-  readonly madeAt: string;
+  readonly by: ItemToKeep;
 }
 
 export interface TemplateOpening {
@@ -34,8 +29,7 @@ export const useTemplateOpening = (
   edit: (template: ItemTemplate) => void,
 ): TemplateOpening => {
   const { t } = useI18n();
-  const { workspace } = useWorkspace();
-  const api = useProjectsApi();
+  const itemToKeep = useItemToKeep(projectId);
   const describe = useDescribeFailure();
   const { show } = useWorkToast();
   const { user } = useSession();
@@ -63,9 +57,8 @@ export const useTemplateOpening = (
         if (!superseded()) edit(template);
         return;
       }
-      const [template, item] = await Promise.all([readOne(id), api.workItem(workspace.id, by.id)]);
-      if (superseded()) return;
-      setReplacing({ template, by, described: item.body.trim() !== '', madeAt: item.createdAt });
+      const [template, comes] = await Promise.all([readOne(id), itemToKeep(by.id)]);
+      if (!superseded()) setReplacing({ template, by: comes });
     } catch (failure) {
       if (superseded()) return;
       const gone = codeOf(failure) === 'ITEM_TEMPLATE_NOT_FOUND';

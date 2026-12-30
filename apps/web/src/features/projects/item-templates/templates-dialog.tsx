@@ -201,10 +201,7 @@ const TemplatesDialog = ({
         <ReplaceTemplateDialog
           projectKey={project.key}
           template={replacing.template}
-          item={replacing.by}
-          described={replacing.described}
-          madeAt={replacing.madeAt}
-          has={has}
+          by={replacing.by}
           told={project.people}
           changes={changes}
           onClose={notReplaced}

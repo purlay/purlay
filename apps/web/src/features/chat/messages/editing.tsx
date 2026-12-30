@@ -34,7 +34,8 @@ import {
   typedWrap,
   type Selection,
 } from '../composer/composer-text';
-import { ComposerPortsContext, isTouchOnly } from '../composer/composer-ports';
+import { isTouchOnly } from '../../../ui/touch-only';
+import { ComposerPortsContext } from '../composer/composer-ports';
 import { duringComposition, useComposition } from '../../../ui/ime-composition';
 import { isMacPlatform, keyLabels } from '../../shortcuts/platform';
 import { isMine } from '../../../lib/author';

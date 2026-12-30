@@ -21,8 +21,8 @@
 
 /*
  * A device that is only touch: its pointer is a finger and nothing on it hovers — a phone, a tablet
- * with nothing attached. The same line `isTouchOnly` draws for the composer's Enter (D-188), so a key
- * is not offered where Enter has stopped sending; `composer-ports.test.tsx` holds the two to one query.
+ * with nothing attached. The same line `isTouchOnly` draws (the composer's Enter, D-188, and a menu's
+ * keys), so a key is not offered where it cannot be pressed; `ui/touch-only.test.ts` holds the two to one query.
  */
 @custom-variant touch-only (@media (pointer: coarse) and (hover: none));
 /*

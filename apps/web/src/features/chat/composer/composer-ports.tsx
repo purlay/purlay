@@ -6,6 +6,7 @@
  * (D-50), and `localStorage` may be missing or throw even where there is one.
  */
 import { createContext } from 'react';
+import { isTouchOnly } from '../../../ui/touch-only';
 import type { Schedule } from '../../../lib/schedule';
 import { browserSchedule } from '../../../lib/schedule';
 import type { DraftStorage } from './drafts';
@@ -17,17 +18,6 @@ export interface ComposerPorts {
   /** Whether the device is only touch — no pointer that hovers — so Enter is a line break (`enterAction`). */
   readonly touchOnly?: () => boolean;
 }
-
-/**
- * A phone, or a tablet with nothing attached: the primary pointer is coarse and cannot hover. The
- * stylesheet's `touch-only:` variant is this query, so a key is hidden where Enter stops sending.
- */
-export const TOUCH_ONLY_QUERY = '(pointer: coarse) and (hover: none)';
-
-export const isTouchOnly = (): boolean =>
-  typeof window !== 'undefined' &&
-  typeof window.matchMedia === 'function' &&
-  window.matchMedia(TOUCH_ONLY_QUERY).matches;
 
 export const ComposerPortsContext = createContext<ComposerPorts | null>(null);
 

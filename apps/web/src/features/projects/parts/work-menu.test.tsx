@@ -3,13 +3,14 @@
  * gives (the arrows wrap, Tab leaves), an item's second line and a disabled item's reason, a submenu, a note, and the room a long
  * menu scrolls in. Overlays render into a portal, so queries run on the whole document and the audit on the menu itself.
  */
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { waitFor } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { expectFocusOn } from '../../../testing/focus';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
+import { TOUCH_ONLY_QUERY } from '../../../ui/touch-only';
 import {
   WorkMenu,
   WorkMenuChoice,
@@ -311,5 +312,72 @@ describe('a List cell’s menu (D-458, #2025)', () => {
       null,
     ]);
     expect(choices.map(keyOf)).toEqual(['1', null, '3']);
+  });
+});
+
+describe('the keys a menu draws', () => {
+  /** A media query answered for one device: only touch (a phone), or not (a desk, an iPad with a keyboard). */
+  const onADevice = (touchOnly: boolean): (() => void) => {
+    const spy = spyOn(window, 'matchMedia').mockImplementation(((query: string) => ({
+      matches: touchOnly && query === TOUCH_ONLY_QUERY,
+      addEventListener: (): void => undefined,
+      removeEventListener: (): void => undefined,
+    })) as unknown as typeof window.matchMedia);
+    return (): void => {
+      spy.mockRestore();
+    };
+  };
+
+  const keyed = (inCell: boolean): React.JSX.Element => (
+    <WorkMenu label="Options" inCell={inCell} trigger={<button type="button">Options</button>}>
+      <WorkMenuItem onSelect={nothing} shortcut="F2">
+        Rename
+      </WorkMenuItem>
+      <WorkMenuChoice checked={false} onSelect={nothing} shortcut="7">
+        Blocked
+      </WorkMenuChoice>
+    </WorkMenu>
+  );
+
+  for (const inCell of [false, true]) {
+    const where = inCell ? 'a List cell’s menu' : 'a menu';
+
+    test(`${where} draws none on a device that is only touch, where there is no key to press`, async () => {
+      const restore = onADevice(true);
+      try {
+        const view = await renderApp(keyed(inCell));
+        await openByKeyboard(view);
+        const menu = view.getByRole('menu');
+        expect(menu.textContent).not.toContain('F2');
+        expect(menu.textContent).not.toContain('7');
+      } finally {
+        restore();
+      }
+    });
+
+    test(`${where} draws them where a keyboard may be`, async () => {
+      const restore = onADevice(false);
+      try {
+        const view = await renderApp(keyed(inCell));
+        await openByKeyboard(view);
+        const menu = view.getByRole('menu');
+        expect(menu.textContent).toContain('F2');
+        expect(menu.textContent).toContain('7');
+      } finally {
+        restore();
+      }
+    });
+  }
+
+  test('a List cell’s choice still says its key to a screen reader on a device that is only touch', async () => {
+    const restore = onADevice(true);
+    try {
+      const view = await renderApp(keyed(true));
+      await openByKeyboard(view);
+      const choice = view.getByRole('menuitemradio', { name: 'Blocked' });
+      expect(choice.getAttribute('aria-keyshortcuts')).toBe('7');
+    } finally {
+      restore();
+    }
   });
 });

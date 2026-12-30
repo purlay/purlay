@@ -19,6 +19,7 @@ import { MenuTrigger } from '../../../ui/menu-trigger';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
 import { OVER_TOASTS } from '../../../ui/over-toasts';
 import { InWorkDialog } from './work-button';
+import { CellKey, MenuKey } from './work-menu-keys';
 import { ONE_LINE, useWords, type ItemWords } from './work-menu-words';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
@@ -82,32 +83,11 @@ export const workMenuItemClasses = cn(ITEM, ONE_LINE, REACHED, 'reached-forced')
 export const workMenuSearchClasses =
   'mb-1 h-control w-full rounded-md bg-transparent px-3 text-control text-ink outline-none placeholder:text-ink-tertiary coarse:h-touch';
 
-/** A key at the end of an item, as the design draws its kbd, on the kbd's 20px (`size-kbd`, D-387 step 5): a well, 11px words. */
-// Out of the item's name: an item named by its content (one with a second line) is its words, not its key too.
-const MenuKey = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => (
-  <span
-    aria-hidden="true"
-    className="ml-auto inline-grid h-kbd min-w-kbd place-items-center rounded-check bg-surface-well px-1 text-door text-ink-tertiary"
-  >
-    {children}
-  </span>
-);
-
 /**
  * A List cell's menu (D-458, #2025): named by its column, opened on the choice the item has, and each choice's key kept beside
  * its check as a keycap, said to a screen reader as the item's `aria-keyshortcuts`. Every other menu draws its keys as it did.
  */
 const InCell = createContext(false);
-
-/** A List cell's key: a keycap, its hairline edge on the card and no fill, the edge forced colours keep (D-458). */
-const CellKey = ({ children }: { readonly children: string }): React.JSX.Element => (
-  <span
-    aria-hidden="true"
-    className="inline-grid h-kbd min-w-kbd place-items-center rounded-check border-hairline border-table-divider px-1 text-door text-ink-tertiary"
-  >
-    {children}
-  </span>
-);
 
 interface WorkMenuContentProps {
   readonly label?: string;

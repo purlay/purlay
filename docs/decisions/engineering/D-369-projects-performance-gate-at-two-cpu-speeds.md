@@ -26,6 +26,33 @@ The first opening of the item panel and of the Board took 0.3–0.5 s even at fu
   item panel's when it is idle, and a component whose chunk is already here is drawn without `lazy`, so React does not hold
   its content behind a fallback for up to 300 ms (`features/projects/parts/preloadable.tsx`).
 
+**The List's lines added since** (D-432 to D-457; `design/list-table.md`). Each is a row of `bun run budget:browser`, judged
+on CI against main; the line is what the test asserts off CI, and the figure is the pull request's own, on a local Mac, p95
+unless said. A dash is a line or a figure none was written for.
+
+| Measured, 5 000 items | CPU | Line | Then | Pull request |
+| --- | --- | --- | --- | --- |
+| Sort by three keys, to the frame | 4× | 150 ms | 78.5 ms | #1869 |
+| Sideways scroll, every column at its widest, frame | 1× | 16.7 ms | 16.7 ms | #1876 |
+| Column resize, frame | 1× | 16.7 ms | 16.8 ms | #1918 |
+| Grouping change, to the frame | 4× | 150 ms | 129.2 ms | #1941 |
+| Group fold, to the frame | 4× | 100 ms | 63.9 ms | #1941 |
+| Grouped scroll, frame | 4× | 33.4 ms | 16.7 ms | #1941 |
+| Row step, to the frame, p50 of two runs | 4× | – | 12.3 and 16.4 ms | #1962 |
+| Cell step, to the frame, p50 of two runs | 4× | – | 19.6 and 24.7 ms | #1962 |
+| Cell editor opened, to the frame | 4× | 100 ms | 27.4 ms | #1979 |
+| Cell saved, to the document | 4× | 16 ms | 23.0 ms, over (D-448) | #1979 |
+| Cell menu opened, to the frame | 4× | 100 ms | 34–35 ms | #1999 |
+| Cell choice, to the document | 4× | 16 ms | 29–35 ms, over (D-448) | #1999 |
+| Cell conflict dialog, to the frame | 4× | 100 ms | – | – |
+| Scroll with Labels, frame mean | 4× | – | 19.6 ms | #2037 |
+| Labels editor, to the frame | 4× | 100 ms | 85.6 ms | #2037 |
+| Grouping by label, p50 | 4× | 1.25 × by priority | 165.4 ms, by priority 164.5 ms | #2037 |
+| Eight fields shown: scroll, frame | 4× | 33.4 ms | 33.4 ms | #2176 |
+| Eight fields: a field's editor, to the frame | 4× | 100 ms | – | – |
+| Eight fields: a field saved, to the document | 4× | 16 ms | 12.2–13.6 ms | #2176 |
+| Eight fields: grouping by a field, p50 | 4× | 1.1 × by priority | 0.96–0.995 × | #2190 |
+
 **Rejected.** Keeping one profile at 4× with 16.7 ms for scrolling: a 4× slowdown is a far slower machine than the
 "mid-range laptop" §6.23 names, and the line could not be met or failed by 0.1 ms on vsync jitter. Asserting the absolute
 lines on CI: it contradicts D-49 and would fail on the runner's speed, not the code's. Counting frames over a threshold

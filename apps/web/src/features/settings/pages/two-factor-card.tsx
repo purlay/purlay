@@ -427,7 +427,10 @@ export const TwoFactorCard = ({
             )}
           </>
         ) : (
+          // Its own key: React would else keep this element and make it the next step's submit within the press, and the
+          // browser, which reads the type after it, would send the empty form.
           <Button
+            key="start"
             variant="primary"
             onClick={() => {
               open('start');

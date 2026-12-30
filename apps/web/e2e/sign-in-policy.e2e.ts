@@ -79,8 +79,17 @@ test('the administrator requires two-step verification, is held back until it is
   // Turned on here: the password, the key, a right code, the backup codes once.
   const card = page.getByRole('region', { name: 'Two-step verification' });
   await expect(card.getByRole('button', { name: 'Turn off…' })).toHaveCount(0);
+  let asked = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('/two-factor/enable')) asked += 1;
+  });
   await card.getByRole('button', { name: 'Turn on…' }).click();
-  await card.getByLabel('Your password').fill(PASSWORD);
+  // Opening the step sends nothing: an empty password would be counted as a wrong one.
+  const password = card.getByLabel('Your password');
+  await expect(password).toBeFocused();
+  await expect(password).not.toHaveAttribute('aria-invalid', 'true');
+  await password.fill(PASSWORD);
+  expect(asked).toBe(0);
   await card.getByRole('button', { name: 'Continue' }).click();
   const link = await card
     .getByRole('link', { name: 'Open in an authenticator app on this device' })

@@ -98,6 +98,16 @@ describe('two-step verification', () => {
     await expectNoAxeViolations(view.container);
   });
 
+  test('opening the step does not turn the pressed button into the one that sends it', async () => {
+    const view = await open({ mySignIn: () => Promise.resolve(signIn()) });
+    const here = card(view);
+    const pressed = here.getByRole('button', { name: 'Turn on…' });
+    await press(here, 'Turn on…');
+    // A browser reads a button's type after the press: the same element, now a submit, would send the empty form.
+    expect(here.getByRole('button', { name: 'Continue' })).not.toBe(pressed);
+    expect(pressed.isConnected).toBe(false);
+  });
+
   test('turning it on: the password, the key three ways, a right code, then the backup codes once, copied', async () => {
     let enabled = false;
     let reads = 0;

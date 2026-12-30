@@ -23,7 +23,9 @@ test.describe('the page that authorises the native application', () => {
     await signIn();
     const secret = verifier();
     const asked = state();
-    await page.goto(`/sign-in/native?challenge=${challengeOf(secret)}&state=${asked}`);
+    await page.goto(
+      `/sign-in/native?challenge=${challengeOf(secret)}&state=${asked}&platform=macos`,
+    );
 
     // The question is the page's, and the address it was opened with is gone from the bar and the history.
     await expect(

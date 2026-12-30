@@ -504,12 +504,13 @@ describe('what the screen offers is what the server has connected', () => {
 });
 
 describe('signing in for the native application (D-191)', () => {
-  const hold = (age = 0): void => {
+  const hold = (age = 0, platform: string | null = 'macos'): void => {
     window.sessionStorage.setItem(
       'purlay.native',
       JSON.stringify({
         challenge: 'a'.repeat(43),
         state: 'b'.repeat(22),
+        ...(platform === null ? {} : { platform }),
         at: systemClock.now().getTime() - age,
       }),
     );
@@ -542,11 +543,24 @@ describe('signing in for the native application (D-191)', () => {
     }
   });
 
+  test.each([
+    ['windows', 'en', 'Sign in to continue to Purlay for Windows.'],
+    [null, 'en', 'Sign in to continue to the Purlay app.'],
+    [null, 'tr', 'Purlay uygulamasına devam etmek için oturum açın.'],
+  ] as const)('names the application that asked (%p, %s)', async (platform, locale, words) => {
+    hold(0, platform);
+    try {
+      expect((await visit(locale)).getByText(words)).toBeDefined();
+    } finally {
+      window.sessionStorage.clear();
+    }
+  });
+
   test('says nothing of the kind where the tab holds no question, or one gone stale', async () => {
-    expect((await visit('en')).queryByText(/Purlay for Mac/)).toBeNull();
+    expect((await visit('en')).queryByText(/Sign in to continue to/)).toBeNull();
     hold(11 * 60_000);
     try {
-      expect((await visit('en')).queryByText(/Purlay for Mac/)).toBeNull();
+      expect((await visit('en')).queryByText(/Sign in to continue to/)).toBeNull();
     } finally {
       window.sessionStorage.clear();
     }

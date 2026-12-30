@@ -43,9 +43,6 @@ export type NativeQuestion = NativeSignInHandoff & { readonly prompt?: NativeSig
 const CHALLENGE = new RegExp(NATIVE_CHALLENGE_PATTERN);
 const STATE = new RegExp(NATIVE_STATE_PATTERN);
 
-export const nativeAppName = (platform: NativeSignInPlatform | undefined): string =>
-  platform === 'ios' ? 'Purlay for iOS' : 'Purlay for Mac';
-
 /** What this needs of the browser; the caller hands in the real ones, a test its own. */
 export interface NativePorts {
   readonly storage: Pick<Storage, 'getItem' | 'setItem' | 'removeItem'> | null;
@@ -60,7 +57,7 @@ const shaped = (pair: { challenge: unknown; state: unknown }): pair is NativeSig
   CHALLENGE.test(pair.challenge) &&
   STATE.test(pair.state);
 
-/** A URL may name one supported platform. Unknown and repeated values use the old wording. */
+/** A URL may name one supported platform. An unknown or repeated value names none. */
 export const nativePlatformIn = (params: URLSearchParams): NativeSignInPlatform | undefined => {
   const [platform, ...extra] = params.getAll('platform');
   return extra.length === 0 && isNativeSignInPlatform(platform) ? platform : undefined;

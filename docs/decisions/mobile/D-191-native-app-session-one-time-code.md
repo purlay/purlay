@@ -45,11 +45,13 @@ application a session of its own:
    operating system's registration of `purlay://` and not through the session that was waiting; the application
    accepts it only while an attempt is pending and only with that attempt's `state`.
 
-**Apple platforms (D-338).** The native opening URL may say `platform=macos` or `platform=ios`.
-The tab remembers it with the question for display. An emailed link carries this display hint in
-its query and preserves the fragment format so older web clients can still read it. Missing or
-unknown platform information uses the existing Mac wording. Authorization still uses the same
-challenge and state. The platform cannot prove which application opened the page.
+**The platform hint (D-338; amended 2026-12-30, #1735).** The native opening URL may say
+`platform=macos`, `platform=ios` or `platform=windows`. The tab remembers it with the question for
+display. An emailed link carries this display hint in its query and preserves the fragment format so
+older web clients can still read it. Missing or unknown platform information names *the Purlay app*,
+where it used to name the Mac: Windows builds older than 2026-12-15 send nothing, and were told they
+were opening a Mac application. No word of the name comes from the address. Authorization still uses
+the same challenge and state. The platform cannot prove which application opened the page.
 
 **Limits, stated** (found in a review of the change, written here so they are not discovered again):
 

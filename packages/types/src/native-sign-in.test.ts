@@ -1,10 +1,10 @@
-/** Which application a native sign-in may name in the browser (`api.ts`): the two there are, and nothing a page was handed. */
+/** Which application a native sign-in may name in the browser (`api.ts`): the three there are, and nothing a page was handed. */
 import { describe, expect, test } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
 import { isNativeSignInPlatform, NativeSignInPlatform } from './api';
 
 describe('the platform of a native sign-in', () => {
-  test.each(['macos', 'ios'])('%s is one', (platform) => {
+  test.each(['macos', 'ios', 'windows'])('%s is one', (platform) => {
     expect(isNativeSignInPlatform(platform)).toBe(true);
     expect(Value.Check(NativeSignInPlatform, platform)).toBe(true);
   });

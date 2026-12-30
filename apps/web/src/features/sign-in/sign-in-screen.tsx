@@ -36,7 +36,8 @@ import { useRoute } from '../../router/router-provider';
 import { Disclosure } from '../../ui/disclosure';
 import { cn } from '../../ui/cn';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
-import { browserNativePorts, nativeAppName, pendingNativeHandoff } from '../native/pending';
+import { browserNativePorts, pendingNativeHandoff } from '../native/pending';
+import { nativeWords } from '../native/words';
 import { browserSchedule } from '../../lib/schedule';
 import { announce, announceForNow } from '../../ui/announcer';
 import { Main } from '../../ui/main';
@@ -377,7 +378,7 @@ export const SignInScreen = (): React.JSX.Element => {
             lead={
               native !== null && (
                 <p className="mt-1 text-pretty text-body text-ink-muted">
-                  {t('signIn.native', { app: nativeAppName(native.platform) })}
+                  {nativeWords(t, native.platform).say('signIn.native')}
                 </p>
               )
             }

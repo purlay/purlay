@@ -1,6 +1,6 @@
 /**
  * Every fact a company's proof rests on, broken alone while all the others hold, is enough to refuse the session (D-309): asked
- * alone, with the session's directory already read, and for several sessions together.
+ * alone, and with the session's directory already read.
  *
  * Some of these states the database refuses to store, by a key, a check or a trigger. The proof names them all the same, so they
  * are made here with those off: a rule that rests on another being kept is not one.
@@ -18,7 +18,6 @@ import {
 } from '@purlay/db';
 import { systemClock } from '../../../platform/clock';
 import {
-  buildCompanyProofBatch,
   capturedCompanySessionProof,
   liveCompanySessionProof,
 } from '../../../platform/company-session';
@@ -95,7 +94,7 @@ afterAll(async () => {
 const answers = async (
   db: Transaction,
   { session, workspace, person, connection }: Required<Omit<Asked, 'connection'>> & Asked,
-): Promise<Record<'alone' | 'captured' | 'together', boolean>> => {
+): Promise<Record<'alone' | 'captured', boolean>> => {
   const live = (): RawBuilder<boolean> =>
     liveCompanySessionProof(session, workspace, person, connection);
   const origin = await db
@@ -109,19 +108,12 @@ const answers = async (
       capturedCompanySessionProof(session, workspace, person, origin?.directory_id).as('captured'),
     ])
     .executeTakeFirstOrThrow();
-  const batch = buildCompanyProofBatch([session], () => [sql<boolean>`(select ${live()})`]);
-  const [query] = batch.queries;
-  if (query === undefined) throw new Error('the batch asks nothing');
-  const { together } = await db
-    .with(batch.name, () => batch.source)
-    .selectNoFrom(query.as('together'))
-    .executeTakeFirstOrThrow();
   // The captured form names no connection: where one is asked for, it has nothing to say.
-  return { alone, captured: connection === undefined ? captured : alone, together };
+  return { alone, captured: connection === undefined ? captured : alone };
 };
 
-const REFUSED = { alone: false, captured: false, together: false };
-const STANDS = { alone: true, captured: true, together: true };
+const REFUSED = { alone: false, captured: false };
+const STANDS = { alone: true, captured: true };
 
 /** The answers once `changes` are made, of the session asked about; nothing of it is kept. */
 const answeredAfter = async (

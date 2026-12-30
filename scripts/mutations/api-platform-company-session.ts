@@ -49,22 +49,6 @@ export const API_PLATFORM_COMPANY_SESSION: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/ws/workspace-access.integration.test.ts'],
   },
   {
-    id: 'company-proof-batch-empties-requested-proofs',
-    why: 'A personal-only batch may omit unused proof construction, but a mixed company batch must retain its current native source proof.',
-    file: COMPANY_SESSION,
-    find: '  if (context.calls === 0)',
-    replace: '  if (context.calls >= 0)',
-    tests: ['apps/api/src/modules/workspaces/security/company-proof-batch.integration.test.ts'],
-  },
-  {
-    id: 'company-proof-batch-source-id-ignored',
-    why: 'A revoked or unknown native source must not borrow another live proof in the same final statement.',
-    file: COMPANY_SESSION,
-    find: '    where ready_company_proof.session_id = ${sessionId}\n',
-    replace: '    where true\n',
-    tests: ['apps/api/src/modules/workspaces/security/company-proof-batch.integration.test.ts'],
-  },
-  {
     id: 'company-proof-one-way-in-asked',
     why: 'A session whose directory nobody read is asked for a directory it does not have, and is refused.',
     file: COMPANY_SESSION,
@@ -632,7 +616,7 @@ export const API_PLATFORM_COMPANY_SESSION: readonly Mutation[] = [
     replace: '',
     tests: [
       'apps/api/src/ingress/ws/company-delivery.integration.test.ts',
-      'apps/api/src/modules/workspaces/security/company-proof-batch.integration.test.ts',
+      'apps/api/src/modules/workspaces/security/company-proof-sources.integration.test.ts',
     ],
   },
   {

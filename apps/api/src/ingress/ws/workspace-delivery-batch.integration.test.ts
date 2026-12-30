@@ -15,16 +15,12 @@ import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { cohortMode, cohortReceiptPath } from '../../testing/workspace-delivery-measurements';
 import { aSession, aTestAuth, TEST_AUTH_SECRET } from '../../testing/signed-in';
+import { admittedIds } from '../../testing/admitted';
 import { aRoom } from '../../testing/rooms';
 import { aMovableClock } from '../../testing/doubles';
 import { SESSION_COOKIE } from '../../platform/cookies';
 import { NO_LOG } from '../../platform/events';
-import { withinRequest } from '../../platform/logging';
-import {
-  activeWorkspaceMembership,
-  requireWorkspaceSecurityMembership,
-} from '../../platform/tenancy';
-import { readWorkspaceContentPermits } from '../../platform/workspace-content-fence';
+import { requireWorkspaceSecurityMembership } from '../../platform/tenancy';
 import { credentialCipher } from '../../platform/crypto';
 import { DEFAULT_DEADLINE_MS } from '../../platform/request-deadline';
 import { BUDGETS } from '../../cli/budget-latency-verdict';
@@ -308,37 +304,29 @@ describe('integration: workspace delivery cohort bounds', () => {
             reads = 0;
             completedSelects = 0;
             roots.clear();
-            const permits = await readWorkspaceContentPermits(counted, {
+            const cohort = sessions.slice(0, size).map((session) => session.sessionId);
+            const admitted = await admittedIds(counted, {
               workspaceId: room.workspaceId,
-              sessionIds: sessions.slice(0, size).map((session) => session.sessionId),
-              now: clock.now(),
+              sessionIds: cohort,
+              clock,
               lifetime: NO_SESSION_LIFETIME,
             });
             counts.push(completedSelects);
-            expect(permits.size).toBe(size);
-            expect([...permits.values()].every((permit) => permit.decision.allowed)).toBe(true);
+            expect([...admitted].sort()).toEqual([...cohort].sort());
           }
           const twelve = counts[0] ?? Infinity;
           const hundredTwenty = counts[1] ?? Infinity;
           expect(twelve).toBeLessThanOrEqual(8);
           expect(hundredTwenty).toBe(twelve);
-          const permit = (
-            await readWorkspaceContentPermits(counted, {
-              workspaceId: room.workspaceId,
-              sessionIds: [first.sessionId],
-              now: clock.now(),
-              lifetime: NO_SESSION_LIFETIME,
-            })
-          ).get(first.sessionId);
-          if (permit === undefined) throw new Error('Missing actual source permit');
-          expect(() => {
-            permit.capture(clock.now());
-          }).toThrow('Verify workspace access');
-          const scope = { requestId: 'cohort-source', startedAt: 0, sessionId: first.sessionId };
-          await withinRequest(scope, () => {
-            permit.capture(clock.now());
-            return Promise.resolve();
-          });
+          const isAdmitted = async (): Promise<boolean> =>
+            (
+              await admittedIds(db, {
+                workspaceId: room.workspaceId,
+                sessionIds: [first.sessionId],
+                clock,
+                lifetime: NO_SESSION_LIFETIME,
+              })
+            ).has(first.sessionId);
 
           try {
             reads = 0;
@@ -404,27 +392,12 @@ describe('integration: workspace delivery cohort bounds', () => {
           } finally {
             await close();
           }
-          await withinRequest(scope, async () => {
-            permit.capture(clock.now());
-            const rows = async (): Promise<number> =>
-              (
-                await counted
-                  .selectFrom('workspaces')
-                  .innerJoin('workspace_members', 'workspace_members.workspace_id', 'workspaces.id')
-                  .select('workspaces.id')
-                  .where('workspaces.id', '=', room.workspaceId)
-                  .where('workspace_members.user_id', '=', person.userId)
-                  .where(activeWorkspaceMembership())
-                  .execute()
-              ).length;
-            expect(await rows()).toBe(1);
-            await db
-              .updateTable('workspaces')
-              .set({ access_policy_epoch: '2' })
-              .where('id', '=', room.workspaceId)
-              .execute();
-            expect(await rows()).toBe(0);
-          });
+          await db
+            .updateTable('workspaces')
+            .set({ access_policy_epoch: '2' })
+            .where('id', '=', room.workspaceId)
+            .execute();
+          expect(await isAdmitted()).toBe(false);
           const revision = crypto.randomUUID();
           await db
             .updateTable('workspace_access_policies')
@@ -456,23 +429,9 @@ describe('integration: workspace delivery cohort bounds', () => {
             .where('workspace_id', '=', room.workspaceId)
             .where('session_id', '=', first.sessionId)
             .execute();
-          const fresh = (
-            await readWorkspaceContentPermits(db, {
-              workspaceId: room.workspaceId,
-              sessionIds: [first.sessionId],
-              now: clock.now(),
-              lifetime: NO_SESSION_LIFETIME,
-            })
-          ).get(first.sessionId);
-          if (fresh === undefined) throw new Error('Missing captured MFA source');
-          expect(fresh.decision.allowed).toBe(true);
+          expect(await isAdmitted()).toBe(true);
           clock.advance(5_001);
-          await withinRequest(scope, () => {
-            expect(() => {
-              fresh.capture(clock.now());
-            }).toThrow('Verify workspace access');
-            return Promise.resolve();
-          });
+          expect(await isAdmitted()).toBe(false);
           await writeFile(
             receiptPath,
             JSON.stringify({ ...cohortReceipt, complete: true }, null, 2),

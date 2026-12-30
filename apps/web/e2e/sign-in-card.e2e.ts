@@ -194,6 +194,29 @@ test.describe('the sign-in card', () => {
     }
   });
 
+  test('on sign-up, the link back to Sign in takes a finger and moves nothing', async ({
+    page,
+  }) => {
+    await page.route('**/api/auth/methods', (route) => route.fulfill({ json: METHODS }));
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/sign-up');
+    const link = page.getByRole('link', { name: 'Sign in', exact: true });
+    await expect(link).toBeVisible();
+    // The band of its middle a press finds it in, and the line it stands in, which is no taller for it.
+    const { rows, line } = await link.evaluate((target) => {
+      target.scrollIntoView({ block: 'center' });
+      const box = target.getBoundingClientRect();
+      let found = 0;
+      for (let y = Math.floor(box.top) - 40; y < box.bottom + 40; y++) {
+        const at = document.elementFromPoint(box.left + box.width / 2, y + 0.5);
+        if (at !== null && target.contains(at)) found++;
+      }
+      return { rows: found, line: target.parentElement?.getBoundingClientRect().height ?? 0 };
+    });
+    expect(rows).toBeGreaterThanOrEqual(44);
+    expect(line).toBeLessThan(24);
+  });
+
   test('the other ways in are read at the size of Sign in @look', async ({ page }) => {
     await arrive(page);
     const size = (target: Locator): Promise<string> =>

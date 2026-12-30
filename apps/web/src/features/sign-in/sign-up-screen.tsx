@@ -39,7 +39,11 @@ export const SignUpScreen = (): React.JSX.Element => {
   const signIn = (
     <p className="text-balance text-label text-ink-muted">
       {t('signUp.haveAccount')}{' '}
-      <Link to="signIn" className="text-accent-text underline">
+      {/* A finger's height on a phone, taken back from the line so nothing moves. */}
+      <Link
+        to="signIn"
+        className="text-accent-text underline max-narrow:-my-3-5 max-narrow:inline-block max-narrow:py-3-5"
+      >
         {t('signUp.signIn')}
       </Link>
     </p>

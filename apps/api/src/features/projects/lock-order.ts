@@ -98,6 +98,13 @@
  * ends a membership or an account needs no such row either: it has the workspace's gate alone (level 0), so it comes after the
  * reminder, which it then takes away, or before it, and the reminder is refused.
  *
+ * The worker that tells reminders (`item-reminder-tell.ts`, D-522) has the workspace's gate with the others and its row for key share
+ * (level 0), then the people by id, their memberships and accounts for key share (level 1), and then their reminders (level 4), which it never
+ * waits for (SKIP LOCKED): one somebody else holds is the next pass's. The items are read and not held, for the judgement stands with what was
+ * committed as it was made. So it holds no reminder while it waits for a person: a change of a role holds the workspace's row and asks for a membership,
+ * a write of an item holds a membership and asks for the workspace's row, and whoever changes a reminder holds the item. The lines in the
+ * inbox come last, by person and item, so two servers' meet in one order.
+ *
  * A person's My work placements (`my-work.ts`, D-386) are written under the person's own My work lock first, a
  * transaction-level advisory lock of its own key that no other writer takes, so it never waits on anything a writer of the
  * levels above holds; then the items placed, for share, deepest first and by id (level 3), so a change that gives an item away

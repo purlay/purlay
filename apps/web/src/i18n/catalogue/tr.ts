@@ -2385,6 +2385,9 @@ export const tr = {
     'Takip ettiğiniz bir işin önünde engel kalmadı: sonuncusunu {name} kaldırdı',
   'projects.items.notice.unblockedTitled':
     '“{title}” işinin önünde engel kalmadı: sonuncusunu {name} kaldırdı',
+  'projects.items.notice.reminder': 'Bir iş için hatırlatma istemiştiniz',
+  'projects.items.notice.reminderTitled': 'Hatırlatma: “{title}”',
+  'projects.items.notice.reminderDated': 'Hatırlatma: “{title}”, son tarih {date}',
   'projects.items.notice.repeated': 'Tekrarlanan bir iş günü gelince açıldı, sizde',
   'projects.items.notice.repeatedTitled': '“{title}” günü gelince açıldı, sizde',
   'projects.items.notice.repeatRefused':

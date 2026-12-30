@@ -12,7 +12,7 @@ import type { RailGlyphName } from '../components/drawn-glyphs';
 import type { GlyphName } from '../components/icon';
 import type { PaletteItem } from '../features/palette/rank';
 import type { KeyLabels } from '../features/shortcuts/platform';
-import type { CountKey, NamedKey, PlainKey, TitleKey, TitledKey } from '../i18n/types';
+import type { CountKey, DatedKey, NamedKey, PlainKey, TitleKey, TitledKey } from '../i18n/types';
 import type { NavDeclaration, NavSource } from './navigation';
 
 /** A route of a module is inside a workspace, so the shell around it is `Shell` and its params carry the slug. */
@@ -185,11 +185,17 @@ export type ModuleNotice = NoticeSentences & {
 
 /**
  * What a notice says: words that take who did it, or, `unsigned`, words that name nobody, drawn with no face beside them (a
- * reminder of the reader's own act, D-450 §14; an item that repeats, D-521).
+ * reminder of the reader's own act, D-450 §14; an item that repeats, D-521). `dated` is said in place of `titled` where the notice
+ * carries the subject's due date too (`params.dueOn`, D-522).
  */
 export type NoticeSentences =
   | { readonly words: NamedKey; readonly titled?: TitledKey; readonly unsigned?: never }
-  | { readonly unsigned: true; readonly words: PlainKey; readonly titled?: TitleKey };
+  | {
+      readonly unsigned: true;
+      readonly words: PlainKey;
+      readonly titled?: TitleKey;
+      readonly dated?: DatedKey;
+    };
 
 export interface ModuleManifest {
   /** The id the server lists in `MODULES` (D-250). */

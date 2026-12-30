@@ -385,6 +385,14 @@ export const projects = defineModule({
         },
       },
     },
+    // D-522: the person's own reminder on an item, at the time they asked for.
+    work_item_reminder: {
+      unsigned: true,
+      words: 'projects.items.notice.reminder',
+      titled: 'projects.items.notice.reminderTitled',
+      dated: 'projects.items.notice.reminderDated',
+      path: itemPath,
+    },
   },
   // D-450 §11.5, D-460: a chat message becomes an idea in two taps; the item, its lookup and its toast are a chunk of their own.
   messageAction: {

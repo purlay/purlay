@@ -25,6 +25,7 @@ import { keys } from '../../data/keys';
 import { useMembers } from '../../data/queries';
 import { Icon } from '../../components/icon';
 import { useI18n } from '../../i18n/i18n-provider';
+import type { Formatters } from '../../i18n/format';
 import type { Translate } from '../../i18n/types';
 import type { ModuleNotice, NoticeSentences } from '../../modules/manifest';
 import { noticesOf } from '../../modules/registry';
@@ -138,9 +139,39 @@ export const UpdatesReadAll = (): React.JSX.Element | null => {
   );
 };
 
+/** The due date a notice carries, as the calendar day it names in the reader's own zone; an older or later server may send none. */
+const dueOf = (format: Formatters, { params }: InboxEntry): string | undefined => {
+  const { dueOn } = params;
+  return typeof dueOn === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(dueOn)
+    ? format.date(format.dayStart(dueOn))
+    : undefined;
+};
+
+/** The sentence of a notice whose kind this build knows, naming its subject and its due date as far as the notice carries them. */
+const sentenceOf = (
+  t: Translate,
+  said: NoticeSentences,
+  {
+    name,
+    title,
+    due,
+  }: {
+    readonly name: string;
+    readonly title: string | undefined;
+    readonly due: string | undefined;
+  },
+): string => {
+  if (title === undefined) return said.unsigned === true ? t(said.words) : t(said.words, { name });
+  if (said.unsigned !== true)
+    return said.titled === undefined ? t(said.words, { name }) : t(said.titled, { name, title });
+  if (said.dated !== undefined && due !== undefined) return t(said.dated, { title, date: due });
+  return said.titled === undefined ? t(said.words) : t(said.titled, { title });
+};
+
 /** What a notice says, how many more items it is about, and whether it names nobody: one that does so is drawn with no face. */
 const saidOf = (
   t: Translate,
+  format: Formatters,
   declared: ModuleNotice | undefined,
   entry: InboxEntry,
   name: string,
@@ -153,17 +184,14 @@ const saidOf = (
       ? undefined
       : ((typeof value === 'string' ? by?.values[value] : undefined) ?? declared);
   const title = entry.params['title'];
-  const named = typeof title === 'string' && title !== '' ? title : undefined;
   const sentence =
     said === undefined
       ? t('inbox.updates.unknown', { name: entry.module })
-      : said.unsigned === true
-        ? said.titled !== undefined && named !== undefined
-          ? t(said.titled, { title: named })
-          : t(said.words)
-        : said.titled !== undefined && named !== undefined
-          ? t(said.titled, { name, title: named })
-          : t(said.words, { name });
+      : sentenceOf(t, said, {
+          name,
+          title: typeof title === 'string' && title !== '' ? title : undefined,
+          due: dueOf(format, entry),
+        });
   // One notice of a write of many items names the first and says how many more there are (`many/notices.ts`).
   const { others } = entry.params;
   return {
@@ -188,7 +216,7 @@ const UpdateRow = ({ entry }: { readonly entry: InboxEntry }): React.JSX.Element
   const name = actor?.displayName ?? t('user.erased');
   const declared = noticesOf(modules)[entry.kind];
   const unread = entry.readAt === null;
-  const { line, more, unsigned } = saidOf(t, declared, entry, name);
+  const { line, more, unsigned } = saidOf(t, format, declared, entry, name);
   // One line at a desk; on a phone two, so the item the sentence names is still read before the time.
   const sentence = (
     <span

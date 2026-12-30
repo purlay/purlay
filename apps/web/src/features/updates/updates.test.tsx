@@ -562,6 +562,57 @@ describe('a notice that says one of two things', () => {
     expect(main.textContent).not.toContain('Erased');
   });
 
+  const REMINDED = [
+    {
+      locale: 'en',
+      heading: 'Updates',
+      lines: [
+        'Reminder: “Sunum”, due Jan 8, 2027',
+        'Reminder: “Fatura”',
+        'Reminder: “Bozuk”',
+        'You asked to be reminded of an item',
+      ],
+    },
+    {
+      locale: 'tr',
+      heading: 'Güncellemeler',
+      lines: [
+        'Hatırlatma: “Sunum”, son tarih 8 Oca 2027',
+        'Hatırlatma: “Fatura”',
+        'Hatırlatma: “Bozuk”',
+        'Bir iş için hatırlatma istemiştiniz',
+      ],
+    },
+  ] as const;
+  for (const said of REMINDED)
+    test(`a reminder on an item is nobody’s doing, and says when the item is due where it is (${said.locale})`, async () => {
+      const params = [
+        { title: 'Sunum', dueOn: '2027-01-08' },
+        { title: 'Fatura' },
+        { title: 'Bozuk', dueOn: 'yarın' },
+        {},
+      ];
+      const view = await visit(
+        {
+          inbox: () =>
+            Promise.resolve(
+              page(
+                params.map((each, at) =>
+                  entry(at + 1, { kind: 'work_item_reminder', actorId: null, params: each }),
+                ),
+              ),
+            ),
+        },
+        '/w/acme/updates',
+        ['projects'],
+        said.locale,
+      );
+      expect(await view.findByRole('heading', { level: 1, name: said.heading })).toBeDefined();
+      const main = view.getByRole('main');
+      for (const line of said.lines) expect(within(main).getByText(line)).toBeDefined();
+      expect(main.querySelector('[data-avatar]')).toBeNull();
+    });
+
   // The reason is the named one's; the others may have been refused for another, so theirs is not said.
   const REFUSED = [
     {

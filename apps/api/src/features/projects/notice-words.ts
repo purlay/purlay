@@ -28,11 +28,18 @@ const REPEATED = {
   tr: 'Tekrarlanan bir iş günü gelince açıldı, sizde',
 } as const;
 
-/** The kinds a device is told of (`pushed`): an assignment, a mention (D-366, design §6.21) and an item that repeats. */
+/** Of a reminder the person asked for, which nobody else knows of: it names no one (D-522). */
+const REMINDED = {
+  en: 'You asked to be reminded of an item',
+  tr: 'Bir iş için hatırlatma istemiştiniz',
+} as const;
+
+/** The kinds a device is told of (`pushed`): an assignment, a mention (D-366, design §6.21), an item that repeats and a reminder. */
 const PUSHED: Readonly<Record<string, Readonly<Record<PushLocale, string>>>> = {
   work_item_assigned: ASSIGNED,
   work_item_mentioned: MENTIONED,
   work_item_repeated: REPEATED,
+  work_item_reminder: REMINDED,
 };
 
 export const projectsNoticeWords: NoticeWords = (kind, locale, actor, subjectId, others) => {

@@ -7,7 +7,7 @@ import { invalid } from './item-row';
 import type { ProjectsDb, ProjectsTx } from './schema';
 
 /** This module's id, as a guest's access names the modules it lets them into. */
-const PROJECTS_MODULE = 'projects';
+export const PROJECTS_MODULE = 'projects';
 
 /**
  * Whether the person may be given an item of the workspace now: a member whose account is not erased, or a guest whose access is
@@ -86,6 +86,17 @@ export const assignableAmong = async (
     .execute();
   return await whoMayBeGiven(transaction, workspaceId, userIds, true, suspended);
 };
+
+/**
+ * Those of these people who get into projects now and may sign in, their memberships and accounts held for key share: who may be told
+ * of something of their own, as a reminder (D-522). Without the assignment lock, which is for what gives them something.
+ */
+export const whoGetsIn = async (
+  transaction: ProjectsTx,
+  workspaceId: string,
+  userIds: readonly string[],
+): Promise<ReadonlySet<string>> =>
+  await whoMayBeGiven(transaction, workspaceId, userIds, true, 'not suspended');
 
 /**
  * Those of these people who may be given an item as this is read, with no lock: for what names somebody and gives them nothing

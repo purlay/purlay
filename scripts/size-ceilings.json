@@ -1026,7 +1026,7 @@
       "waits": [8]
     },
     "apps/web/src/features/projects/project-work.ts": {
-      "lines": [675],
+      "lines": [650],
       "complexity": [25]
     },
     "apps/web/src/features/projects/projects-sidebar.tsx": {

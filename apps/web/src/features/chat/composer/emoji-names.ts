@@ -6,7 +6,7 @@
  * Names are folded as the mention list folds them (`fold`): no case, no Turkish marks.
  */
 import { QUERY_MIN, type ShortcodeEntry, type ShortcodeQuery } from './emoji-shortcodes';
-import { fold } from './mention-suggest';
+import { searchFold } from '@purlay/types';
 
 /** The most emoji the list shows: past this a person types another letter, they do not scroll. */
 export const SHORTCODES_MAX = 8;
@@ -204,7 +204,7 @@ export const EMOJI_SHORTCODES: readonly ShortcodeEntry[] = [
 ];
 
 const FOLDED: readonly { readonly entry: ShortcodeEntry; readonly folded: string }[] =
-  EMOJI_SHORTCODES.map((entry) => ({ entry, folded: fold(entry.name) }));
+  EMOJI_SHORTCODES.map((entry) => ({ entry, folded: searchFold(entry.name) }));
 
 /**
  * The emoji whose name matches, best first: the name typed out, then names that start with the query,
@@ -215,7 +215,7 @@ const FOLDED: readonly { readonly entry: ShortcodeEntry; readonly folded: string
  * and a list would take the Enter that sends the message.
  */
 export const suggestShortcodes = (query: string): readonly ShortcodeEntry[] => {
-  const q = fold(query);
+  const q = searchFold(query);
   if (q.length < QUERY_MIN) return [];
   const ranked: { readonly entry: ShortcodeEntry; readonly tier: number }[] = [];
   for (const { entry, folded } of FOLDED) {
@@ -239,7 +239,7 @@ export const suggestShortcodes = (query: string): readonly ShortcodeEntry[] => {
 
 /** The emoji a name stands for exactly, or undefined: what the closing colon of `:tada:` turns into. */
 export const shortcodeNamed = (name: string): string | undefined => {
-  const q = fold(name);
+  const q = searchFold(name);
   return FOLDED.find((item) => item.folded === q)?.entry.emoji;
 };
 

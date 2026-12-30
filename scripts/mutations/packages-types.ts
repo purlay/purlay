@@ -752,6 +752,25 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     tests: ['packages/types/src/formats.test.ts'],
   },
   {
+    id: 'search-fold-drops-every-mark',
+    why: 'the page drops the vowels of a Hindi word, and a list finds other names than the database does',
+    file: 'packages/types/src/letters.ts',
+    find: 'const MARKS = /[\\u0300-\\u036f]/gu;',
+    replace: 'const MARKS = /\\p{M}/gu;',
+    tests: [
+      'packages/types/src/letters.test.ts',
+      'apps/api/src/features/projects/search-letters.integration.test.ts',
+    ],
+  },
+  {
+    id: 'search-found-leaves-a-letters-mark',
+    why: 'a mark written after its letter is cut from the marked word and drawn alone after it',
+    file: 'packages/types/src/letters.ts',
+    find: 'end: from[next] ?? text.length',
+    replace: 'end: (from[next - 1] ?? 0) + 1',
+    tests: ['packages/types/src/letters.test.ts'],
+  },
+  {
     id: 'search-words-may-hold-a-nul',
     why: 'a NUL in q reaches ILIKE, which PostgreSQL refuses: a 500 and an error report for a malformed search',
     file: 'packages/types/src/api.ts',

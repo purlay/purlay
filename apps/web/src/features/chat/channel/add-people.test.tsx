@@ -130,6 +130,17 @@ describe('the list', () => {
     view.unmountAll();
   });
 
+  test('a name is found typed without its letters', async () => {
+    const isik = { ...ALICE, username: 'x-1', displayName: 'Işık Çelik' };
+    const view = await mountChannel({ messages: page([]), members: people(ME, isik, BOB) });
+    const dialog = await openPeople(view);
+    await settle();
+    await person().type(within(dialog).getByLabelText('Find a person'), 'isik celik');
+    expect(within(dialog).getByText(/@x-1/)).toBeDefined();
+    expect(within(dialog).queryByText(new RegExp(`@${BOB.username}`))).toBeNull();
+    view.unmountAll();
+  });
+
   test('somebody already in the channel is a member, not somebody to add, and listed after', async () => {
     // Found by an audit: every member of the channel had an Add of their own, which did nothing.
     const view = await mountChannel({

@@ -31,7 +31,7 @@ import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { useToast } from '../../../ui/toast';
 import { Icon } from '../../../components/icon';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
-import { fold } from '../../chat/composer/mention-suggest';
+import { searchFold } from '@purlay/types';
 import { useRuns, useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { SaveOutcome, SettingsCard, SettingsPage, cardBodyClasses, cardRowClasses } from '../page';
@@ -206,14 +206,14 @@ export const MembersPage = (): React.JSX.Element => {
   const all = (members.data ?? []).filter(
     (member) => !hasChat || !nativeAdmin || member.accessKind !== 'guest',
   );
-  const wanted = fold(query.trim());
+  const wanted = searchFold(query.trim());
   const shown = all
     .filter((member) => role === ALL || member.role === role)
     .filter(
       (member) =>
         wanted === '' ||
-        fold(member.user.displayName).includes(wanted) ||
-        fold(member.user.username).includes(wanted),
+        searchFold(member.user.displayName).includes(wanted) ||
+        searchFold(member.user.username).includes(wanted),
     )
     .sort(
       (a, b) =>

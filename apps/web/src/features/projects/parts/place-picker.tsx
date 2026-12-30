@@ -10,7 +10,7 @@
  */
 import * as Popover from '@radix-ui/react-popover';
 import { useId, useMemo, useRef, useState } from 'react';
-import { itemKeyOf } from '@purlay/types';
+import { itemKeyOf, searchFold } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { pointerMoved } from '../../../ui/pointer-moved';
@@ -21,10 +21,6 @@ import { useWorkMenuContentClasses, workMenuItemClasses, workMenuSearchClasses }
 
 /** How far a place is set in, by its level: a top place's 10, then 24 and 36. */
 const INDENT: Readonly<Record<Place['level'], string>> = { 1: '', 2: 'pl-6', 3: 'pl-9' };
-
-/** Words as a search compares them: no case, no marks, Turkish dotless and dotted i alike. */
-const fold = (words: string): string =>
-  words.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i');
 
 type Choice = { readonly kind: 'out' } | { readonly kind: 'place'; readonly place: Place };
 
@@ -55,16 +51,18 @@ const PlaceChoices = ({
   const [typed, setTyped] = useState('');
 
   const choices = useMemo((): readonly Choice[] => {
-    const query = fold(typed.trim());
+    const query = searchFold(typed.trim());
     const all: Choice[] = places.map((place) => ({ kind: 'place', place }));
     if (query === '') return outLabel === null ? all : [{ kind: 'out' }, ...all];
     return [
-      ...(outLabel !== null && fold(outLabel).includes(query) ? [{ kind: 'out' } as const] : []),
+      ...(outLabel !== null && searchFold(outLabel).includes(query)
+        ? [{ kind: 'out' } as const]
+        : []),
       ...all.filter(
         (choice) =>
           choice.kind === 'place' &&
-          (fold(choice.place.item.title).includes(query) ||
-            fold(itemKeyOf(projectKey, choice.place.item.number)).startsWith(query)),
+          (searchFold(choice.place.item.title).includes(query) ||
+            searchFold(itemKeyOf(projectKey, choice.place.item.number)).startsWith(query)),
       ),
     ];
   }, [places, typed, outLabel, projectKey]);

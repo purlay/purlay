@@ -2,7 +2,6 @@ import { describe, expect, test } from 'bun:test';
 import type { User } from '@purlay/types';
 import {
   SUGGESTIONS_MAX,
-  fold,
   insertMention,
   mentionQuery,
   offerable,
@@ -70,13 +69,6 @@ describe('mentionQuery', () => {
   });
 });
 
-describe('fold', () => {
-  test('drops case and the Turkish marks, and makes ı an i', () => {
-    expect(fold('ĞğIıİiŞşÇçÖöÜü')).toBe('ggiiiissccoouu');
-    expect(fold('Doğancan')).toBe('dogancan');
-  });
-});
-
 describe('suggest', () => {
   const people = [BOB, DOGANCAN, ISIL, SUKRU, ALI, ALICE];
 
@@ -92,6 +84,26 @@ describe('suggest', () => {
     expect(suggest(people, 'ışıl').map((p) => p.username)).toEqual(['isil-k']);
     expect(suggest(people, 'şükr').map((p) => p.username)).toEqual(['sukru']);
     expect(suggest(people, 'celik').map((p) => p.username)).toEqual(['sukru']);
+  });
+
+  test('of those who match alike, whoever is written with the very letters typed comes first', () => {
+    const clarke = person('clarke', 'Clarke Adams');
+    const cinar = person('cnr', 'Çınar Zor');
+    const cemil = person('cemil', 'Cemil Er');
+    const names = (typed: string): string[] =>
+      suggest([clarke, cemil, cinar], typed).map((each) => each.displayName);
+    expect(names('ç')).toEqual(['Çınar Zor', 'Cemil Er', 'Clarke Adams']);
+    expect(names('Ç')[0]).toBe('Çınar Zor');
+    // Typed apart from its mark, as a Mac's file names are, it is still ç.
+    expect(names('ç'.normalize('NFD'))[0]).toBe('Çınar Zor');
+    expect(names('cin')).toEqual(['Çınar Zor']);
+    // I, ı, İ and i are one letter, so none of them is another letter than the one typed.
+    const isa = person('x1', 'İsa Ak');
+    const irmak = person('x2', 'Irmak Can');
+    expect(suggest([isa, irmak], 'i').map((each) => each.displayName)).toEqual([
+      'Irmak Can',
+      'İsa Ak',
+    ]);
   });
 
   test('puts a start before a word before the middle', () => {

@@ -8,6 +8,7 @@
  * alone; until they arrive, or if they cannot be read, everybody is offered Add — the server answers
  * an add of a member as it answers any other, so the list is never wrong, only less helpful.
  */
+import { searchFold } from '@purlay/types';
 import { useState } from 'react';
 import type { Channel } from '@purlay/types';
 import { useApi } from '../../../data/api-provider';
@@ -54,15 +55,15 @@ export const AddPeopleDialog = ({
     );
   };
 
-  const wanted = filter.trim().toLowerCase();
+  const wanted = searchFold(filter.trim());
   const people = (members.data ?? [])
     .map((member) => member.user)
     .filter((person) => person.id !== user.id)
     .filter(
       (person) =>
         wanted === '' ||
-        person.username.toLowerCase().includes(wanted) ||
-        person.displayName.toLowerCase().includes(wanted),
+        searchFold(person.username).includes(wanted) ||
+        searchFold(person.displayName).includes(wanted),
     )
     // Who can be added first; the channel's members after, as they cannot be.
     .sort((a, b) => Number(already.has(a.id)) - Number(already.has(b.id)));

@@ -6,6 +6,7 @@ import {
   PAGE_LIMIT,
   type WorkspaceGuest,
   type UpdateGuestAccessRequest,
+  searchFold,
 } from '@purlay/types';
 import { useChannels } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -50,7 +51,7 @@ const GuestAccessForm = ({
   readonly onCancel: () => void;
   readonly onReload: () => void;
 }): React.JSX.Element => {
-  const { t, locale } = useI18n();
+  const { t } = useI18n();
   const { workspace } = useWorkspace();
   const channels = useChannels(workspace.id);
   const id = useId();
@@ -70,10 +71,8 @@ const GuestAccessForm = ({
   const changedChannels =
     JSON.stringify([...selected].sort()) !== JSON.stringify([...base.channelIds].sort());
   const choices = (channels.data ?? []).filter((channel) => channel.type !== 'direct_message');
-  const wanted = query.trim().toLocaleLowerCase(locale);
-  const filtered = choices.filter((channel) =>
-    (channel.name ?? '').toLocaleLowerCase(locale).includes(wanted),
-  );
+  const wanted = searchFold(query.trim());
+  const filtered = choices.filter((channel) => searchFold(channel.name ?? '').includes(wanted));
   useEffect(() => {
     form.current?.querySelector<HTMLSelectElement>('select')?.focus();
   }, []);

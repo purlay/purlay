@@ -25,19 +25,6 @@
     ]
   },
   {
-    "reason": "asks for `fold`, which compares names without case and marks and is chat’s by ownership: moving it to `lib/` left the lazy side importing only that and moved 1.9 KB of mention list into chat’s chunk, over its bound (D-277)",
-    "imports": [
-      {
-        "from": "features/palette/match.ts",
-        "to": "features/chat/composer/mention-suggest.ts"
-      },
-      {
-        "from": "features/settings/pages/members.tsx",
-        "to": "features/chat/composer/mention-suggest.ts"
-      }
-    ]
-  },
-  {
     "reason": "the palette reads the search operators typed into it, the way the search screen does",
     "imports": [
       {

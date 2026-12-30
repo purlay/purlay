@@ -48,6 +48,9 @@ eleven of chat's files by hand to say which must stay out of the shell.
    `mention-suggest` as a chunk of its own and folded its 1.9 KB into chat's chunk, 47.8 KB to 50.16 KB, over the bound.
    The bytes are chat's. The palette's matching and the members page import `fold` from the composer, listed with this reason.
    If chat crosses its bound later, the fix is to shrink chat, not to raise the bound.
+   *Amended 2026-12-30:* the comparison is no longer chat's: it is `searchFold` in `@purlay/types`, one rule for every module
+   (D-105, amended the same day), and the two entries are gone from the list. Measured on the day: the first page grows from
+   319.80 KB to 320.03 KB gzipped and chat's entry chunk from 59.78 KB to 60.21 KB.
 
 **Rejected.** *A second lazy chunk for the sidebar's lists and the providers*: measured, see 4. *Moving `sidebar/` and the
 providers out of chat into the core to empty the list*: they are chat's lists and chat's uploads, and the core would then name

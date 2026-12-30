@@ -59,6 +59,7 @@ export * from './projects-item-templates';
 export * from './projects-keys';
 export * from './projects-many';
 export * from './projects-my-work';
+export * from './letters';
 export * from './projects-names';
 export * from './projects-rank';
 export * from './projects-trash';

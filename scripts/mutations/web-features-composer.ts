@@ -271,6 +271,14 @@ export const WEB_FEATURES_COMPOSER: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/composer/composer-text.test.ts'],
   },
   {
+    id: 'mention-offers-other-letters-first',
+    why: 'typing @ç offers Cemil above Çınar, who is written with the letter typed',
+    file: 'apps/web/src/features/chat/composer/mention-suggest.ts',
+    find: '      a.otherLetters - b.otherLetters ||\n',
+    replace: '',
+    tests: ['apps/web/src/features/chat/composer/mention-suggest.test.ts'],
+  },
+  {
     id: 'offer-accept-past-the-file-limit',
     why: 'Send as file takes the words out of the box when the message has no room for another file, and the file is refused',
     file: 'apps/web/src/features/chat/composer/file-offer.tsx',

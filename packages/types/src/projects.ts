@@ -121,6 +121,8 @@ export const PROJECTS_NOTIFICATION_KINDS = [
   { type: 'work_item_repeated', needsYou: true, pushed: true, mailed: false },
   // D-521: one that could not be made is a line for whoever set it, or for the project's lead.
   { type: 'item_repeat_refused', needsYou: false, pushed: false, mailed: false },
+  // D-522: a person's own reminder on an item, at the time they asked for; nobody else is told, and nobody is named.
+  { type: 'work_item_reminder', needsYou: true, pushed: true, mailed: false },
 ] as const;
 
 /** Open or done: what every derived rule reads. A status in a project has one of the two as its category. */

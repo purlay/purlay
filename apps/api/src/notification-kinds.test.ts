@@ -29,7 +29,7 @@ const databaseKinds = (): string[] => {
 };
 
 /** The pushed kinds of what nobody did: an item that repeats, made on its day (D-521). */
-const NAMES_NOBODY: ReadonlySet<string> = new Set(['work_item_repeated']);
+const NAMES_NOBODY: ReadonlySet<string> = new Set(['work_item_repeated', 'work_item_reminder']);
 
 describe('the kinds of notification', () => {
   test('of chat are the wire’s and the database’s, each declared once, and no other module’s is one of them', () => {

@@ -179,6 +179,20 @@ export const repeatRefusedNotice = (
   },
 });
 
+/**
+ * The reminder a person asked for on an item, told by nobody (D-522): its title, and its due date where it has one, for one that moved so near
+ * that the moment before it is past says by itself when it is due.
+ */
+export const reminderNotice = (
+  recipientId: string,
+  { id, title, dueOn }: Pick<ItemRow, 'id' | 'title'> & { readonly dueOn: string | null },
+): ModuleNotice => ({
+  kind: 'work_item_reminder',
+  recipientId,
+  subject: { type: 'work_item', id },
+  params: { title, ...(dueOn === null ? {} : { dueOn }) },
+});
+
 /** The notice of an item finished or reopened: a client says which of the two it was, not both. */
 export const stateNotice = (
   item: Pick<ItemRow, 'id' | 'title' | 'state'>,

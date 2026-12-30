@@ -12,6 +12,8 @@ describe('the words of a push about an item', () => {
     ['work_item_mentioned', 'tr', 'Ada bir işte sizden bahsetti'],
     ['work_item_repeated', 'en', 'An item that repeats was made, and it is yours'],
     ['work_item_repeated', 'tr', 'Tekrarlanan bir iş günü gelince açıldı, sizde'],
+    ['work_item_reminder', 'en', 'You asked to be reminded of an item'],
+    ['work_item_reminder', 'tr', 'Bir iş için hatırlatma istemiştiniz'],
   ] as const)('%s in %s says who and why, and opens the item', (kind, locale, body) => {
     expect(projectsNoticeWords(kind, locale, 'Ada', ITEM)).toEqual({
       body,

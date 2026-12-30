@@ -873,6 +873,16 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/item-reminders.integration.test.ts'],
   },
   {
+    id: 'projects-item-reminder-changed-as-it-was-told-is-a-500',
+    why: 'a person changes a reminder at the moment it is told and is answered 500, not that it is no longer there (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-changes.ts',
+    find: '(`item-reminder-tell.ts`).\n  if (row === undefined) throw reminderNotFound();',
+    replace: "(`item-reminder-tell.ts`).\n  if (row === undefined) throw new Error('no row');",
+    tests: [
+      'apps/api/src/features/projects/http/item-reminder-worker.concurrency.integration.test.ts',
+    ],
+  },
+  {
     id: 'projects-item-reminder-changed-keeps-what-it-was-told-for',
     why: 'a reminder told five days before and changed to one day before is never told again (D-522)',
     file: 'apps/api/src/features/projects/item-reminder-changes.ts',
@@ -889,12 +899,28 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/item-reminders.concurrency.integration.test.ts'],
   },
   {
+    id: 'projects-item-reminder-date-by-utc',
+    why: 'a reminder before a due date is told on the day of UTC, hours before or after nine in the workspace (D-522, D-375)',
+    file: 'apps/api/src/features/projects/item-reminder-due.ts',
+    find: 'const lastDay = lastDayTold(zoneOfDays(workspace.time_zone), now);',
+    replace: "const lastDay = lastDayTold('UTC', now);",
+    tests: ['apps/api/src/features/projects/http/item-reminder-worker.integration.test.ts'],
+  },
+  {
     id: 'projects-item-reminder-days-already-past',
     why: 'a reminder three days before tomorrow is told within the minute, as if by itself (D-522)',
     file: 'apps/api/src/features/projects/item-reminder-changes.ts',
     find: '  if (momentBeforeDue(zone, item.dueOn, when.days).getTime() <= now.getTime())\n',
     replace: '  if (when.days < 0)\n',
     tests: ['apps/api/src/features/projects/http/item-reminders.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-reminder-ended-though-nothing-was-said',
+    why: 'the module is stopped as a reminder is told: no line is written, and the reminder is gone all the same (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-tell.ts',
+    find: '    telling.filter(({ row }) => told.has(row.user_id)),',
+    replace: '    telling.filter(({ row }) => told.size >= 0 && row !== undefined),',
+    tests: ['apps/api/src/features/projects/http/item-reminder-worker.integration.test.ts'],
   },
   {
     id: 'projects-item-reminder-erasure-keeps-them',
@@ -929,6 +955,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/item-reminders.concurrency.integration.test.ts'],
   },
   {
+    id: 'projects-item-reminder-kept-for-later-though-its-item-sleeps',
+    why: 'a reminder whose moment came while its item was finished surprises its person weeks later, as the item is opened again (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-tell.ts',
+    find: '    else if (row.remind_at !== null && row.remind_at <= now) dropped.push(row);\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/item-reminder-worker.integration.test.ts'],
+  },
+  {
     id: 'projects-item-reminder-kept-without-end',
     why: 'a person who finishes what they are reminded of keeps more rows each month, and their read has no bound (D-522)',
     file: 'apps/api/src/features/projects/item-reminder-changes.ts',
@@ -953,6 +987,23 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/item-reminders.integration.test.ts'],
   },
   {
+    id: 'projects-item-reminder-log-names-who-asked',
+    why: 'the server’s log says whose reminder could not be told (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-tell.ts',
+    find: '      reminders: failed.length,\n',
+    replace:
+      '      reminders: failed.length,\n      whose: due.map((reminder) => reminder.user_id),\n',
+    tests: ['apps/api/src/features/projects/http/item-reminder-worker.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-reminder-of-another-date-not-told',
+    why: 'a due date that moved after its reminder was told is never told for (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-due.ts',
+    find: "    .where('reminder.told_for', 'is distinct from', (where) => where.ref('item.due_on'))\n",
+    replace: "    .where('reminder.told_for', 'is', null)\n",
+    tests: ['apps/api/src/features/projects/http/item-reminder-worker.integration.test.ts'],
+  },
+  {
     id: 'projects-item-reminder-on-a-finished-item-told',
     why: 'a reminder on an item that is done still says when it is told (D-522)',
     file: 'apps/api/src/features/projects/item-reminders.ts',
@@ -975,6 +1026,24 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: '.length >= ITEM_REMINDERS_PER_WORKSPACE_MAX)',
     replace: '.length > ITEM_REMINDERS_PER_WORKSPACE_MAX)',
     tests: ['apps/api/src/features/projects/http/item-reminders.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-reminder-one-that-fails-stops-the-rest',
+    why: 'one reminder that cannot be told keeps every other of its workspace waiting (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-tell.ts',
+    find: '      if (batch.length > 1) for (const reminder of batch) await tell([reminder]);\n      else if (!gaveWay(error)) {',
+    replace: '      if (!gaveWay(error)) {',
+    tests: ['apps/api/src/features/projects/http/item-reminder-worker.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-reminder-over-the-workspaces-end',
+    why: 'a workspace that was deleted, or lost projects, as its reminders were listed is told them (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-tell.ts',
+    find: "    .where('deleted_at', 'is', null)\n    .where(entitled.has('workspaces.id'))\n",
+    replace: '',
+    tests: [
+      'apps/api/src/features/projects/http/item-reminder-worker.concurrency.integration.test.ts',
+    ],
   },
   {
     id: 'projects-item-reminder-past-moment-hides-the-answer',
@@ -1011,6 +1080,22 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/member-left.integration.test.ts'],
   },
   {
+    id: 'projects-item-reminder-tells-who-does-not-get-in',
+    why: 'a guest whose time is over, or somebody suspended, loses their reminder as if they had been told (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-tell.ts',
+    find: ' && people.has(row.user_id))',
+    replace: '&& people.size >= 0)',
+    tests: ['apps/api/src/features/projects/http/item-reminder-worker.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-reminder-told-each-minute',
+    why: 'one before a due date is told again every minute of its day (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-tell.ts',
+    find: '      .set({ told_for: dueOn })\n',
+    replace: '      .set({ told_for: null })\n',
+    tests: ['apps/api/src/features/projects/http/item-reminder-worker.integration.test.ts'],
+  },
+  {
     id: 'projects-item-reminder-told-twice-for-a-date',
     why: 'a reminder told for a due date says that it is told for it again (D-522)',
     file: 'apps/api/src/features/projects/item-reminders.ts',
@@ -1025,6 +1110,27 @@ export const API_PROJECTS: readonly Mutation[] = [
     find: 'const there = sameId ?? onItem.find((row) => isFor(row, when));',
     replace: 'const there = sameId;',
     tests: ['apps/api/src/features/projects/http/item-reminders.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-reminder-waited-for-with-one-in-hand',
+    why: 'the worker holds reminders while it waits for a person whose role changes, and the two and a write of the item wait in a circle (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-tell.ts',
+    find: '    ...new Set(batch.map((reminder) => reminder.user_id)),\n  ]);\n  const rows = await held(transaction, workspaceId, batch);',
+    replace:
+      '    ...new Set((await held(transaction, workspaceId, batch)).map((reminder) => reminder.user_id)),\n  ]);\n  const rows = await held(transaction, workspaceId, batch);',
+    tests: [
+      'apps/api/src/features/projects/http/item-reminder-worker.concurrency.integration.test.ts',
+    ],
+  },
+  {
+    id: 'projects-item-reminder-waits-for-another-server',
+    why: 'two servers wait for each other’s reminders in place of passing them over (D-522)',
+    file: 'apps/api/src/features/projects/item-reminder-tell.ts',
+    find: '    .skipLocked()\n',
+    replace: '',
+    tests: [
+      'apps/api/src/features/projects/http/item-reminder-worker.concurrency.integration.test.ts',
+    ],
   },
   {
     id: 'projects-item-reminder-waits-in-a-circle',

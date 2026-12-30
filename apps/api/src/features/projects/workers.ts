@@ -1,6 +1,6 @@
 /**
  * The background loops projects runs inside the API process (`MODULES.md` §9): the daily date check (`events.ts`, D-375),
- * the items that repeat (`item-repeat-make.ts`, D-521), Sonra's return of ideas on their day (`ideas/idea-return.ts`, D-450 §7) and the sweep of the attempts to open a GitHub issue
+ * the items that repeat (`item-repeat-make.ts`, D-521), people's reminders on items (`item-reminder-tell.ts`, D-522), Sonra's return of ideas on their day (`ideas/idea-return.ts`, D-450 §7) and the sweep of the attempts to open a GitHub issue
  * past their thirty days (`work-item-github.ts`, D-454). A loop is added here as
  * `{ name, intervalMs, work }`; it runs in the module's share and is cut off at its `workerDeadline`.
  *
@@ -23,6 +23,7 @@
  */
 import { perWorkspaceWorker, type ModuleWorker } from '../../modules/workers/module-workers';
 import { checkDates } from './events';
+import { tellDueReminders } from './item-reminder-tell';
 import { makeDueRepeats } from './item-repeat-make';
 import { RETURN_BATCH_MAX, returnLaterIdeas } from './ideas/idea-return';
 import { GITHUB_OPERATIONS_SWEEP_BATCH, sweepGitHubOperations } from './work-item-github';
@@ -51,6 +52,12 @@ const GITHUB_OPERATIONS_SWEEP_INTERVAL_MS = 60 * 60_000;
  */
 const MAKE_REPEATS_INTERVAL_MS = 60_000;
 
+/**
+ * How often reminders on items are looked at (D-522): a person chose the minute. A loop beside `make:repeats` and not in it, so that a midnight
+ * with much to make holds back nobody's reminder.
+ */
+const DELIVER_REMINDERS_INTERVAL_MS = 60_000;
+
 export const projectsWorkers: readonly ModuleWorker[] = [
   {
     name: 'check:dates',
@@ -65,6 +72,11 @@ export const projectsWorkers: readonly ModuleWorker[] = [
     name: 'make:repeats',
     intervalMs: MAKE_REPEATS_INTERVAL_MS,
     work: perWorkspaceWorker(makeDueRepeats),
+  },
+  {
+    name: 'deliver:item-reminders',
+    intervalMs: DELIVER_REMINDERS_INTERVAL_MS,
+    work: perWorkspaceWorker(tellDueReminders),
   },
   {
     name: 'return:later',

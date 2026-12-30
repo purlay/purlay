@@ -608,7 +608,7 @@ describe('the workers of the modules a process runs', () => {
   const namesOf = (running: readonly BundledModule[]): string[] =>
     compose(running, carried).workers.map(({ module, name }) => `${module}/${name}`);
 
-  test('are chat’s Shared index and delivery loops where chat runs, projects’ date check (D-375), Sonra’s return (D-450), the sweep of its GitHub attempts (D-454), the end of its trash (D-508) and delivery of the facts it consumes where it runs (D-355), and nothing where a module is carried and off or not carried at all', () => {
+  test('are chat’s Shared index and delivery loops where chat runs, projects’ date check (D-375), its reminders (D-522), Sonra’s return (D-450), the sweep of its GitHub attempts (D-454), the end of its trash (D-508) and delivery of the facts it consumes where it runs (D-355), and nothing where a module is carried and off or not carried at all', () => {
     expect(namesOf([chatModule])).toEqual([
       'chat/index:shared-links',
       'chat/deliver:scheduled',
@@ -622,6 +622,7 @@ describe('the workers of the modules a process runs', () => {
       'chat/deliver:urgent-repeats',
       'projects/check:dates',
       'projects/make:repeats',
+      'projects/deliver:item-reminders',
       'projects/return:later',
       'projects/sweep:github-operations',
       'projects/outbox:consume',
@@ -629,6 +630,7 @@ describe('the workers of the modules a process runs', () => {
     expect(namesOf([projectsModule])).toEqual([
       'projects/check:dates',
       'projects/make:repeats',
+      'projects/deliver:item-reminders',
       'projects/return:later',
       'projects/sweep:github-operations',
       'projects/outbox:consume',
@@ -921,6 +923,7 @@ describe('what a process that does not run a module offers of it', () => {
       'idea_shipped',
       'work_item_repeated',
       'item_repeat_refused',
+      'work_item_reminder',
     ]);
     expect(compositionFor('chat').notificationKinds.map((kind) => kind.type)).not.toContain(
       'work_item_assigned',
@@ -932,6 +935,7 @@ describe('what a process that does not run a module offers of it', () => {
       'work_item_assigned',
       'work_item_mentioned',
       'work_item_repeated',
+      'work_item_reminder',
     ]);
     const item = '0199155c-8100-7b7f-8c11-2a4d3f9e1b80';
     // Who and why, never the title; and the push lands on that item, not on a list it may not be in.

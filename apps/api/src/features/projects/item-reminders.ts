@@ -76,9 +76,9 @@ const archivedAmong = async (
 };
 
 /** The items of the workspace in use among these, by id. `held` for a write: for key share, so none is deleted for good meanwhile. */
-const itemsNamed = async (
+export const itemsNamed = async (
   executor: ProjectsDb,
-  context: WorkspaceContext,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
   itemIds: readonly string[],
   held: boolean,
 ): Promise<ReadonlyMap<string, RemindedItem>> => {
@@ -123,7 +123,7 @@ export const remindedItem = async (
 };
 
 /** When the reminder is told as the item stands, or null while it sleeps (`ItemReminder.tellsAt`). */
-const toldAt = (row: ReminderRow, item: RemindedItem | null, zone: string): Date | null => {
+export const toldAt = (row: ReminderRow, item: RemindedItem | null, zone: string): Date | null => {
   if (item?.awake !== true) return null;
   if (row.days_before === null) return row.remind_at;
   if (item.dueOn === null || dayOf(row.told_for) === item.dueOn) return null;

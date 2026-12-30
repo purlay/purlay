@@ -15,7 +15,7 @@ import {
 import { MySignIn, SERVER_CHANGE_SIGN_IN_MINUTES, type ServerSmtpRequest } from '@purlay/types';
 import { Value } from '@sinclair/typebox/value';
 import { createWorkspace } from '../../modules/workspaces/workspaces';
-import { ACTS_ASKING_RECENT_SIGN_IN } from '../../modules/administration/recent-sign-in';
+import { ACTS_ASKING_RECENT_SIGN_IN } from '../../modules/auth/administrator-recent-sign-in';
 import { deriveAuthSecret } from '../../modules/auth/better-auth';
 import {
   runtimeServicesFrom,

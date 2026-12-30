@@ -23,7 +23,7 @@ import { aBrowser, KEYS } from '../../testing/push-service';
 import { aWorld, subscribe, words, type World } from '../../testing/push-world';
 import { aRoom } from '../../testing/rooms';
 import { aSession, aSignedInUser, aTestAuth } from '../../testing/signed-in';
-import { requireServerAdmin } from '../setup/setup';
+import { requireServerAdmin } from '../auth/server-administrator';
 import { noPushNotices, type PushNotices } from './notices';
 import { createApnsProvider } from './apns';
 import { registerApnsDevice } from './apns-subscriptions';

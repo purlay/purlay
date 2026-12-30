@@ -48,7 +48,10 @@ import {
   ServerChangeRefused,
   type ServerAdminDependencies,
 } from '../../modules/setup/server-admin';
-import { requireServerAdmin, type ServerAdminSession } from '../../modules/setup/setup';
+import {
+  requireServerAdmin,
+  type ServerAdminSession,
+} from '../../modules/auth/server-administrator';
 import { AppError } from '../../platform/errors';
 import { githubAppKeyProblem } from '../../platform/github-app-key';
 import {

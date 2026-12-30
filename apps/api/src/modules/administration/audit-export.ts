@@ -7,7 +7,7 @@ import {
 import type { Clock } from '../../platform/clock';
 import type { Logger } from '../../platform/logging';
 import { atomicallyAsCaller } from '../auth/sessions';
-import type { ServerAdminSession } from '../setup/setup';
+import type { ServerAdminSession } from '../auth/server-administrator';
 import type { TrailDownload } from '../audit/audit-export';
 import { csvCell } from '../audit/csv';
 import { recordServerAudit } from '../audit/server-audit';

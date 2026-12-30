@@ -22,6 +22,11 @@ export const RESET_LINK_PREFIX = 'purlay-password-reset:';
 /** What an administrator's link is kept under in `verifications`, before the token's digest (D-503). */
 export const ADMINISTRATOR_LINK_PREFIX = 'purlay-password-link:';
 
+/** The counters of links made: by an administrator, and for an address. An erasure deletes both of the person's. */
+export const linksMadeByKey = (userId: string): string => `purlay:password-link:maker:${userId}`;
+export const linksForAddressKey = async (email: string): Promise<string> =>
+  `purlay:password-link:address:${await tokenDigest(email.toLowerCase())}`;
+
 /** Where a token is kept: the prefix of its kind and its SHA-256, base64url without padding. */
 export const storedUnder = async (prefix: string, token: string): Promise<string> =>
   `${prefix}${Buffer.from(await tokenDigest(token), 'hex').toString('base64url')}`;

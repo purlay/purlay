@@ -14,8 +14,8 @@ import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import { effectiveModules } from '../../platform/module-kit/entitlement';
 import { readSuspended } from '../../platform/suspended-modules';
-import { serializeServerAdministrators } from '../administration/changes';
 import { recordServerAudit } from '../audit/server-audit';
+import { serializeServerAdministrators } from '../auth/server-administrator';
 import type { EntitlementCatalogue } from '../entitlements/apply';
 
 export interface SuspensionChange {

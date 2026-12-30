@@ -11,12 +11,8 @@ import {
   type ServerPreferences,
   type OwnAdmission,
 } from '@purlay/types';
-import {
-  changeServerPreferences,
-  readServerPreferences,
-  decideAdmission,
-  admissionStateOf,
-} from '../../modules/administration/admission';
+import { changeServerPreferences, decideAdmission } from '../../modules/administration/admission';
+import { admissionStateOf, readServerPreferences } from '../../modules/auth/admission';
 import { sessionFromHeaders } from '../../modules/auth/sessions';
 import {
   ServerAdminRequest,
@@ -46,7 +42,10 @@ import {
   type ServerOverview,
   type ServerMailStatus,
 } from '@purlay/types';
-import { requireServerAdmin } from '../../modules/setup/setup';
+import {
+  lockServerAdministrator,
+  requireServerAdmin,
+} from '../../modules/auth/server-administrator';
 import {
   listServerAudit,
   listServerUsers,
@@ -57,7 +56,6 @@ import {
   changeServerAdministrator,
   changeServerQuota,
   changeWorkspaceModule,
-  lockServerAdministrator,
   revokeServerUserSessions,
   turnOffServerUserTwoFactor,
 } from '../../modules/administration/changes';

@@ -13,7 +13,7 @@ erasing an account (D-139 §5) and choosing a first password (D-481) ask: a sign
    lifting it), because it must not wait; and the settings that open no way in and reach nobody's account. Of the sign-in
    policy only the value that lets passwords in asks, and only where it changes something: turning them off, and the policy's
    other rules, open nothing.
-3. **One list.** `ACTS_ASKING_RECENT_SIGN_IN` (`modules/administration/recent-sign-in.ts`) names the acts. A test goes over every route
+3. **One list.** `ACTS_ASKING_RECENT_SIGN_IN` (`modules/auth/administrator-recent-sign-in.ts`) names the acts. A test goes over every route
    of the administrator and holds for each that it asks, or the reason it does not. **A new route is put in that table in the change
    that adds it**; one that decides how people are reached or let in, or who decides it, asks.
 4. **Asked twice.** Before a letter or a call goes out, and again in the transaction that saves, where the session is held in the order

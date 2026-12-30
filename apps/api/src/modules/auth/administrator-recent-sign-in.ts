@@ -6,8 +6,8 @@
 import type { Executor } from '@purlay/db';
 import { SERVER_CHANGE_SIGN_IN_MINUTES } from '@purlay/types';
 import { AppError, routeNotFound } from '../../platform/errors';
-import { requireRecentSignIn } from '../auth/recent-sign-in';
-import type { ServerAdminSession } from '../setup/setup';
+import { requireRecentSignIn } from './recent-sign-in';
+import type { ServerAdminSession } from './server-administrator';
 
 /** Each act, and what its refusal calls it. */
 export const ACTS_ASKING_RECENT_SIGN_IN = {
@@ -25,7 +25,7 @@ export type ActAskingRecentSignIn = keyof typeof ACTS_ASKING_RECENT_SIGN_IN;
 
 /**
  * Refuses the act unless the administrator's session was signed in within `SERVER_CHANGE_SIGN_IN_MINUTES`. Holds the
- * session's row, so inside a transaction it belongs where sessions are held (`auth/person-locks.ts`):
+ * session's row, so inside a transaction it belongs where sessions are held (`person-locks.ts`):
  * `lockServerAdministratorFor` does it there. A session that has ended is no administrator's, as on every route here.
  */
 export const requireRecentAdministrator = async (

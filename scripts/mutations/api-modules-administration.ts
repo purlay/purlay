@@ -3,36 +3,12 @@ import type { Mutation } from '../mutate';
 
 export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
   {
-    id: 'account-with-an-address-of-the-servers',
-    why: 'an address of the server’s own is somebody’s account (D-139 §5)',
-    file: 'apps/api/src/modules/administration/admission.ts',
-    find: '  !isOwnAddress(email) &&\n',
-    replace: '',
-    tests: ['apps/api/src/ingress/http/own-addresses.integration.test.ts'],
-  },
-  {
     id: 'administrator-granted-from-an-older-sign-in',
     why: 'somebody is made an administrator without the recent sign-in it asks for (D-517)',
     file: 'apps/api/src/modules/administration/changes.ts',
     find: "  if (granted) await lockServerAdministratorFor(tx, admin, clock, 'grantAdministrator');\n",
     replace: '  if (granted) await lockServerAdministrator(tx, admin);\n',
     tests: ['apps/api/src/ingress/http/server-recent-sign-in.integration.test.ts'],
-  },
-  {
-    id: 'administrator-held-before-the-sessions-they-end',
-    why: 'an administrator who ends their own sessions holds their account first, and crosses a password reset (#2600)',
-    file: 'apps/api/src/modules/administration/changes.ts',
-    find: '  if (ending !== undefined) await holdSessionsOf(tx, ending);\n',
-    replace: '',
-    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
-  },
-  {
-    id: 'administrator-held-before-their-session',
-    why: 'the trail names a session that a password reset has just ended, and the change answers 500 (#2600)',
-    file: 'apps/api/src/modules/administration/changes.ts',
-    find: '    sessionId === undefined ||\n',
-    replace: '    sessionId === undefined ||\n    tx.isTransaction ||\n',
-    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {
     id: 'last-seen-finer-than-the-hour',
@@ -362,22 +338,6 @@ export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
     find: "admission_state: 'approved'",
     replace: "admission_state: 'pending'",
     tests: ['apps/api/src/ingress/http/person-links.integration.test.ts'],
-  },
-  {
-    id: 'setup-finish-counts-links-nobody-can-use',
-    why: 'the setup finishes where only some domains are let in and no mail is sent: nobody can be added (D-503 §13)',
-    file: 'apps/api/src/modules/administration/password-link-rules.ts',
-    find: '  server.passwordsOn && !limitsDomains(server);\n',
-    replace: '  server.passwordsOn;\n',
-    tests: ['apps/api/src/ingress/http/setup.integration.test.ts'],
-  },
-  {
-    id: 'setup-finish-counts-links-with-passwords-off',
-    why: 'the setup finishes on links to choose a password that signs nobody in (D-503 §13)',
-    file: 'apps/api/src/modules/administration/password-link-rules.ts',
-    find: '  server.passwordsOn && !limitsDomains(server);\n',
-    replace: '  !limitsDomains(server);\n',
-    tests: ['apps/api/src/ingress/http/setup.integration.test.ts'],
   },
   {
     id: 'sole-ownership-ignores-a-suspension',

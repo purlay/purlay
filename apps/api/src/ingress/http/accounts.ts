@@ -5,7 +5,7 @@
 import type { Executor } from '@purlay/db';
 import { ServerAccountsQuery, type ServerAccountList } from '@purlay/types';
 import type { Auth } from '../../modules/auth/better-auth';
-import { requireServerAdmin } from '../../modules/setup/setup';
+import { requireServerAdmin } from '../../modules/auth/server-administrator';
 import { restoreAccount, serverAccounts, suspendAccount } from '../../modules/users/suspension';
 import type { Clock } from '../../platform/clock';
 import {

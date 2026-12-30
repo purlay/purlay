@@ -1,30 +1,12 @@
 // Area api-modules-setup-setup: ids ascending; areas.ts says what belongs here.
 import type { Mutation } from '../mutate';
-import { SERVER_TESTS, SETUP_UNIT_TESTS } from './shared';
+import { SETUP_UNIT_TESTS } from './shared';
 
 const SETUP = 'apps/api/src/modules/setup/setup.ts';
 
 const SETUP_TESTS = 'apps/api/src/modules/setup/setup.integration.test.ts';
 
 export const API_MODULES_SETUP_SETUP: readonly Mutation[] = [
-  // ── Administration → Server and the recovery command (D-179 §4.8) ──
-  {
-    id: 'server-guard-ignores-whose-page-it-is',
-    why: 'a change to the server left in one tab is made as whichever administrator signed in in another since (#2668)',
-    file: 'apps/api/src/modules/setup/setup.ts',
-    find: '    !isAsPerson(owner, headers.get(PERSON_HEADER)) ||\n',
-    replace: '',
-    tests: ['apps/api/src/ingress/http/session.integration.test.ts'],
-  },
-  {
-    id: 'server-guard-says-forbidden',
-    why: 'the refusal tells a stranger that the server has an administration page',
-    file: 'apps/api/src/modules/setup/setup.ts',
-    find: "    throw new AppError({ code: 'ROUTE_NOT_FOUND', message: 'No such route.' });\n  }\n  // The administrator too",
-    replace:
-      "    throw new AppError({ code: 'FORBIDDEN', message: 'No such route.' });\n  }\n  // The administrator too",
-    tests: [SERVER_TESTS],
-  },
   {
     id: 'setup-active-claim-taken-over',
     why: 'a fresh code from a crash or a deploy takes the setup from the operator working on it (R39)',
@@ -398,13 +380,5 @@ export const API_MODULES_SETUP_SETUP: readonly Mutation[] = [
     find: "          .set((eb) => ({ failed_attempts: eb('failed_attempts', '+', 1) }))\n",
     replace: "          .set((eb) => ({ failed_attempts: eb('failed_attempts', '+', 0) }))\n",
     tests: [SETUP_TESTS],
-  },
-  {
-    id: 'two-factor-hold-skips-administration',
-    why: "the server's administrator changes the server's settings with a password alone while the server requires more (D-239)",
-    file: 'apps/api/src/modules/setup/setup.ts',
-    find: '  if (await auth.owesTwoFactor(owner.userId)) throw twoFactorRequired();\n',
-    replace: '',
-    tests: ['apps/api/src/ingress/http/sign-in-policy.integration.test.ts'],
   },
 ];

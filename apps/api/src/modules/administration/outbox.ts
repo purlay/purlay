@@ -22,8 +22,7 @@ import {
 } from '../../platform/outbox-operate';
 import type { OutboxView } from '../../platform/outbox-report';
 import { recordServerAudit } from '../audit/server-audit';
-import type { ServerAdminSession } from '../setup/setup';
-import { lockServerAdministrator } from './changes';
+import { lockServerAdministrator, type ServerAdminSession } from '../auth/server-administrator';
 
 export const listServerOutbox = async (
   database: Executor,

@@ -4,7 +4,7 @@ import type { Clock } from '../../platform/clock';
 import type { Logger } from '../../platform/logging';
 import { atomicallyOn } from '../../platform/transactions';
 import { AppError } from '../../platform/errors';
-import type { ServerAdminSession } from '../setup/setup';
+import type { ServerAdminSession } from '../auth/server-administrator';
 import { decideAdmission } from './admission';
 
 /** Each confirmed target is independent, and its current pending state is checked under the account lock. */

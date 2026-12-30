@@ -1,66 +1,17 @@
 /** Admission is independent of workspace roles. Old accounts are grandfathered; invitation is not an exemption. */
-import { setupStatus } from '../setup/setup';
 import type { Executor, Transaction } from '@purlay/db';
-import {
-  isOwnAddress,
-  type AdmissionState,
-  type InstanceInfo,
-  type ServerPreferences,
-  type ServerPreferencesRequest,
-} from '@purlay/types';
+import type { InstanceInfo, ServerPreferencesRequest } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import { recordServerAudit } from '../audit/server-audit';
+import { readServerPreferences } from '../auth/admission';
+import { lockServerAdministrator, type ServerAdminSession } from '../auth/server-administrator';
 import { revokeAllSessions } from '../auth/sessions';
-import type { ServerAdminSession } from '../setup/setup';
-import { lockServerAdministrator } from './changes';
+import { setupStatus } from '../setup/setup';
 
-export const readServerPreferences = async (db: Executor): Promise<ServerPreferences> => {
-  const row = await db
-    .selectFrom('server_settings')
-    .select([
-      'allowed_email_domains',
-      'require_account_approval',
-      'display_name',
-      'support_url',
-      'privacy_url',
-      'terms_url',
-    ])
-    .where('id', '=', true)
-    .executeTakeFirst();
-  return {
-    allowedEmailDomains: row?.allowed_email_domains ?? [],
-    requireAccountApproval: row?.require_account_approval ?? false,
-    displayName: row?.display_name ?? 'Purlay',
-    supportUrl: row?.support_url ?? null,
-    privacyUrl: row?.privacy_url ?? null,
-    termsUrl: row?.terms_url ?? null,
-  };
-};
 /** Intentionally public: server identity and joining requirements. */
 export const instanceInfo = async (db: Executor): Promise<InstanceInfo> =>
   await readServerPreferences(db);
-/** Whether an account may be made with the address: never one of the server's own, and one of the domains where some are named. */
-export const emailDomainAllowed = (email: string, allowed: readonly string[]): boolean =>
-  !isOwnAddress(email) &&
-  (allowed.length === 0 || allowed.includes(email.slice(email.lastIndexOf('@') + 1).toLowerCase()));
-
-/** The library's user includes our non-input columns. Missing fields occur in pre-upgrade test doubles. */
-export const admissionStateOf = (user: unknown): AdmissionState | 'verify-email' => {
-  if (typeof user !== 'object' || user === null) return 'approved';
-  if (
-    'admissionState' in user &&
-    (user.admissionState === 'pending' || user.admissionState === 'denied')
-  )
-    return user.admissionState;
-  if (
-    'admissionRequiresVerifiedEmail' in user &&
-    user.admissionRequiresVerifiedEmail === true &&
-    (!('emailVerified' in user) || user.emailVerified !== true)
-  )
-    return 'verify-email';
-  return 'approved';
-};
 
 const optionalAddress = (value: string | null | undefined): string | null => {
   const trimmed = value?.trim() ?? '';

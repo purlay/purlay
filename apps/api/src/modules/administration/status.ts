@@ -1,6 +1,6 @@
 import { sql, type Executor } from '@purlay/db';
 import type { ServerMailStatus, ServerOperations, ServerOverview } from '@purlay/types';
-import type { ServerAdminSession } from '../setup/setup';
+import type { ServerAdminSession } from '../auth/server-administrator';
 import { jobStatus, STALE_AFTER_MS } from '../jobs/report';
 import { SERVER_VERSION } from '../../platform/server-version';
 import type { Config } from '../../platform/config';

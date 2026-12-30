@@ -7,7 +7,7 @@ import { hashPassword } from 'better-auth/crypto';
 import { sql, type Executor } from '@purlay/db';
 import type { ServerFrame, Topic } from '@purlay/types';
 import { createApp, type HttpApplication } from '../ingress/http/app';
-import { serializeServerAdministrators } from '../modules/administration/changes';
+import { serializeServerAdministrators } from '../modules/auth/server-administrator';
 import { systemClock } from '../platform/clock';
 import { SESSION_COOKIE } from '../platform/cookies';
 import type { MailMessage } from '../platform/mail';

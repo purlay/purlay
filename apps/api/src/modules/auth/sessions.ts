@@ -20,7 +20,7 @@
  * opens a connection of its own (D-46).
  */
 import { PERSON_HEADER } from '@purlay/types';
-import { admissionStateOf } from '../administration/admission';
+import { admissionStateOf } from './admission';
 import { makeSignature } from 'better-auth/crypto';
 import { isAPIError } from 'better-auth/api';
 import { sessionTokenDigest, type Executor, type Transaction } from '@purlay/db';

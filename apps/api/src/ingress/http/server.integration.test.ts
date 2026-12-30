@@ -1,7 +1,7 @@
 import { signInWithOidc } from '../../testing/oidc-sign-in';
 import * as administrationInventory from '../../modules/administration/inventory';
 import * as admissionChanges from '../../modules/administration/admission';
-import * as setupAuthority from '../../modules/setup/setup';
+import * as setupAuthority from '../../modules/auth/server-administrator';
 import { signInWithGoogle } from '../../testing/google-sign-in';
 import { startGitHubSignIn, returnFromGitHub } from '../../testing/github-sign-in';
 import type {

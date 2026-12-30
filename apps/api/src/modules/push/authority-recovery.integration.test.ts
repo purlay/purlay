@@ -17,7 +17,7 @@ import { TEST_PUSH_POLICY } from '../../testing/push-config';
 import { aBrowser, aPushService, KEYS } from '../../testing/push-service';
 import { aWorld, subscribe, words } from '../../testing/push-world';
 import { aSignedInUser, aTestAuth } from '../../testing/signed-in';
-import { requireServerAdmin } from '../setup/setup';
+import { requireServerAdmin } from '../auth/server-administrator';
 import { currentPushDevice, currentPushSource } from './authority';
 import { claimPush } from './queue';
 import { createPushSender, type PushSenderDependencies } from './sender';

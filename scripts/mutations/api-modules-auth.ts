@@ -1,6 +1,12 @@
 // Area api-modules-auth: ids ascending; areas.ts says what belongs here.
 import type { Mutation } from '../mutate';
-import { AUTH_TESTS, GOOGLE_SIGN_IN_TESTS, OIDC_TESTS, SESSIONS_TESTS } from './shared';
+import {
+  AUTH_TESTS,
+  GOOGLE_SIGN_IN_TESTS,
+  OIDC_TESTS,
+  SERVER_TESTS,
+  SESSIONS_TESTS,
+} from './shared';
 
 const SESSIONS = 'apps/api/src/modules/auth/sessions.ts';
 
@@ -20,7 +26,35 @@ const FIRST_LINK_TESTS = 'apps/api/src/ingress/http/first-link.integration.test.
 
 const GOOGLE_TESTS = 'apps/api/src/modules/auth/google.test.ts';
 
+const ADMISSION = 'apps/api/src/modules/auth/admission.ts';
+
+const SERVER_ADMINISTRATOR = 'apps/api/src/modules/auth/server-administrator.ts';
+
 export const API_MODULES_AUTH: readonly Mutation[] = [
+  {
+    id: 'account-with-an-address-of-the-servers',
+    why: 'an address of the server’s own is somebody’s account (D-139 §5)',
+    file: ADMISSION,
+    find: '  !isOwnAddress(email) &&\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/own-addresses.integration.test.ts'],
+  },
+  {
+    id: 'administrator-held-before-the-sessions-they-end',
+    why: 'an administrator who ends their own sessions holds their account first, and crosses a password reset (#2600)',
+    file: SERVER_ADMINISTRATOR,
+    find: '  if (ending !== undefined) await holdSessionsOf(tx, ending);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
+    id: 'administrator-held-before-their-session',
+    why: 'the trail names a session that a password reset has just ended, and the change answers 500 (#2600)',
+    file: SERVER_ADMINISTRATOR,
+    find: '    sessionId === undefined ||\n',
+    replace: '    sessionId === undefined ||\n    tx.isTransaction ||\n',
+    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
   {
     id: 'administrator-link-of-another-account-stays',
     why: 'two links are open for one address, once it went to another account (D-503)',
@@ -1592,6 +1626,23 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/second-step.integration.test.ts'],
   },
   {
+    id: 'server-guard-ignores-whose-page-it-is',
+    why: 'a change to the server left in one tab is made as whichever administrator signed in in another since (#2668)',
+    file: SERVER_ADMINISTRATOR,
+    find: '    !isAsPerson(owner, headers.get(PERSON_HEADER)) ||\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/session.integration.test.ts'],
+  },
+  {
+    id: 'server-guard-says-forbidden',
+    why: 'the refusal tells a stranger that the server has an administration page',
+    file: SERVER_ADMINISTRATOR,
+    find: "    throw new AppError({ code: 'ROUTE_NOT_FOUND', message: 'No such route.' });\n  }\n  // The administrator too",
+    replace:
+      "    throw new AppError({ code: 'FORBIDDEN', message: 'No such route.' });\n  }\n  // The administrator too",
+    tests: [SERVER_TESTS],
+  },
+  {
     id: 'session-auth-accepts-a-copy',
     why: 'a copy of a handle that sessionAuthOf did not make is read as the Better Auth instance, so a module can hand the session readers an object of its own (the red-team review, D-250 rule 10)',
     file: 'apps/api/src/modules/auth/sessions.ts',
@@ -1679,6 +1730,22 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     find: '  return await endSessionsOf(executor, userId);\n',
     replace: '  await Promise.resolve([executor, userId, endSessionsOf]);\n  return [];\n',
     tests: ['apps/api/src/ingress/http/session.integration.test.ts'],
+  },
+  {
+    id: 'setup-finish-counts-links-nobody-can-use',
+    why: 'the setup finishes where only some domains are let in and no mail is sent: nobody can be added (D-503 §13)',
+    file: ADMISSION,
+    find: '  server.passwordsOn && !limitsDomains(server);\n',
+    replace: '  server.passwordsOn;\n',
+    tests: ['apps/api/src/ingress/http/setup.integration.test.ts'],
+  },
+  {
+    id: 'setup-finish-counts-links-with-passwords-off',
+    why: 'the setup finishes on links to choose a password that signs nobody in (D-503 §13)',
+    file: ADMISSION,
+    find: '  server.passwordsOn && !limitsDomains(server);\n',
+    replace: '  !limitsDomains(server);\n',
+    tests: ['apps/api/src/ingress/http/setup.integration.test.ts'],
   },
   {
     id: 'sign-in-ceiling-counted-before-the-client',
@@ -1846,6 +1913,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     file: 'apps/api/src/modules/auth/sessions.ts',
     find: "  if (reach === 'everything' && (await auth.owesTwoFactor(owner.userId))) {",
     replace: '  if (false) {',
+    tests: ['apps/api/src/ingress/http/sign-in-policy.integration.test.ts'],
+  },
+  {
+    id: 'two-factor-hold-skips-administration',
+    why: "the server's administrator changes the server's settings with a password alone while the server requires more (D-239)",
+    file: SERVER_ADMINISTRATOR,
+    find: '  if (await auth.owesTwoFactor(owner.userId)) throw twoFactorRequired();\n',
+    replace: '',
     tests: ['apps/api/src/ingress/http/sign-in-policy.integration.test.ts'],
   },
   {

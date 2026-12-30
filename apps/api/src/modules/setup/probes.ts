@@ -60,8 +60,9 @@ import {
   GitHubUnavailable,
   type GitHubAppApi,
 } from '../../platform/github-app-api';
+import type { ServerAdminSession } from '../auth/server-administrator';
 import type { GitHubAppSettings, SmtpSettings } from './settings';
-import type { ServerAdminSession, SetupSession } from './setup';
+import type { SetupSession } from './setup';
 
 /**
  * Who may run a probe (Ruling R48): the browser holding the setup's claim, or — with Administration →

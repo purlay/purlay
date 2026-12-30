@@ -18,8 +18,6 @@
  * everywhere does (D-11), and runs what the hooks asked to be done once the rows are gone: a call to a provider
  * that must not hold the transaction open, and whose failure must not undo the erasure (`AfterErasure`).
  */
-import { serializeServerAdministrators } from '../administration/changes';
-import { linksForAddressKey, linksMadeByKey } from '../administration/password-link-rules';
 import { sql, type Database, type SelectQueryBuilder, type Transaction } from '@purlay/db';
 import {
   ERASED_USERNAME_PREFIX,
@@ -45,7 +43,13 @@ import { addressAttemptsPrefix } from '../auth/password-attempts';
 import { holdSessionsOf, holdWorkspacesAlone } from '../auth/person-locks';
 import { revokeAllSessions } from '../auth/sessions';
 import { requireRecentSignIn } from '../auth/recent-sign-in';
-import { forgetAdministratorLinks, forgetLinksMadeBy } from '../auth/chosen-password';
+import { serializeServerAdministrators } from '../auth/server-administrator';
+import {
+  forgetAdministratorLinks,
+  forgetLinksMadeBy,
+  linksForAddressKey,
+  linksMadeByKey,
+} from '../auth/chosen-password';
 import { firstPasswordKey } from '../auth/first-password';
 import { secondStepAttemptsKey } from '../auth/second-step-code';
 import { eraseDirectoryUser } from '../workspaces/directory/erasure';

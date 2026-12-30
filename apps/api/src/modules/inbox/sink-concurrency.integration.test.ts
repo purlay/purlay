@@ -17,7 +17,7 @@ import { NOW } from '../../testing/doubles';
 import { aSession } from '../../testing/signed-in';
 import { aUniqueSlug, aUserRow } from '../../testing/users';
 import { eraseAccount } from '../users/erasure';
-import { notificationSink } from './sink';
+import { notificationSink, UNREAD_PER_MODULE_MAX } from './sink';
 
 // This race writes a notice inside its caller transaction; announcements are covered by the sink suite.
 const idleBus: EventBus = {
@@ -44,6 +44,67 @@ describe('integration: notification and account erasure lock ordering', () => {
     await clone?.drop();
     await closeIntegrationDatabase();
   }, DROP_HOOK_MS);
+
+  test('two batches that raise the same lines, each in an order of its own, both finish, and each line keeps its place', async () => {
+    const database = clone?.db;
+    if (database === undefined) throw new Error('the private database was not created');
+    const { context, reader } = await database.transaction().execute(async (tx) => {
+      const [actor, reader] = [
+        await aUserRow(tx, 'batch-actor'),
+        await aUserRow(tx, 'batch-reader'),
+      ];
+      const workspace = await tx
+        .insertInto('workspaces')
+        .values({ name: 'Batches', slug: aUniqueSlug('inbox-batches') })
+        .returning('id')
+        .executeTakeFirstOrThrow();
+      await tx
+        .insertInto('workspace_members')
+        .values([
+          { workspace_id: workspace.id, user_id: actor.userId, role: 'owner' },
+          { workspace_id: workspace.id, user_id: reader.userId, role: 'member' },
+        ])
+        .execute();
+      return { reader, context: await requireWorkspaceMembership(tx, actor.userId, workspace.id) };
+    });
+    const subjects = Array.from({ length: UNREAD_PER_MODULE_MAX }, () => crypto.randomUUID());
+    let tick = 0;
+    const raise = async (order: readonly string[]): Promise<readonly string[]> => {
+      const sink = notificationSink({
+        module: 'things',
+        clock: fixedClock(new Date(NOW.getTime() + (tick += 10))),
+        bus: idleBus,
+        log: NO_LOG,
+        written: serverMetrics().inboxEntries,
+        collapsed: serverMetrics().inboxCollapsed,
+        kinds: new Map([['thing_assigned', 'things']]),
+        pushedKinds: new Set(),
+      });
+      await database.transaction().execute(async (tx) => {
+        await sink.notifyMany(
+          tx,
+          context,
+          order.map((id) => ({
+            kind: 'thing_assigned',
+            recipientId: reader.userId,
+            subject: { type: 'thing', id },
+            params: {},
+          })),
+        );
+      });
+      return order;
+    };
+    for (let round = 0; round < 10; round += 1)
+      await Promise.all([raise(subjects), raise(subjects.toReversed())]);
+    await raise(subjects);
+    const listed = await database
+      .selectFrom('inbox_entries')
+      .select('subject_id')
+      .where('user_id', '=', reader.userId)
+      .orderBy('id')
+      .execute();
+    expect(listed.map((row) => row.subject_id)).toEqual(subjects);
+  });
 
   test('a notice and a real erasure both finish when erasure waits on the notice’s recipient lock', async () => {
     const database = clone?.db;

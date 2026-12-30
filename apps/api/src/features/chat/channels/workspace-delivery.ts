@@ -1,5 +1,5 @@
 /** What each socket is written of a live frame. Whatever has to be asked for it is asked for every socket waiting at once (D-266). */
-import { sql } from '@purlay/db';
+import { anyOf } from '@purlay/db';
 import type { ServerFrame } from '@purlay/types';
 import { askedTogether, type DeliveryLimits } from '../../../platform/asked-together';
 import type { Clock } from '../../../platform/clock';
@@ -41,7 +41,7 @@ export const workspaceFrameProjector = (
       const rows = await database
         .selectFrom('channels')
         .select(['id', 'workspace_id'])
-        .where(sql<boolean>`id = any(${[...new Set(questions.flat())]}::uuid[])`)
+        .where('id', '=', anyOf([...new Set(questions.flat())]))
         .execute();
       const known = new Map(rows.map((row) => [row.id, row.workspace_id]));
       return questions.map(() => known);
@@ -61,7 +61,7 @@ export const workspaceFrameProjector = (
       .selectFrom('workspace_members')
       .select('user_id')
       .where('workspace_id', '=', workspaceId)
-      .where(sql<boolean>`user_id = any(${[...new Set(userIds)]}::uuid[])`)
+      .where('user_id', '=', anyOf([...new Set(userIds)]))
       .execute();
     const members = new Set(rows.map((row) => row.user_id));
     return userIds.map((userId) => members.has(userId));

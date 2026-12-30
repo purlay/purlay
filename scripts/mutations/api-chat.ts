@@ -248,10 +248,18 @@ export const API_CHAT: readonly Mutation[] = [
     tests: ['apps/api/src/module-emissions.test.ts'],
   },
   {
+    id: 'chat-share-forgets-the-deliveries',
+    why: 'a busy chat and the deliveries of its frames hold every connection the modules share, and projects waits as long as chat does (D-269)',
+    file: 'apps/api/src/features/chat/budget.ts',
+    find: ' - frameDeliveries(poolMax)',
+    replace: '',
+    tests: ['apps/api/src/composition.test.ts'],
+  },
+  {
     id: 'chat-share-is-the-whole-pool',
     why: 'chat may take every connection of the pool, so a busy chat queues the core’s reads and leaves projects none (D-269)',
     file: 'apps/api/src/features/chat/budget.ts',
-    find: 'Math.max(1, poolMax - coreReserve(poolMax) - 1)',
+    find: 'Math.max(1, modulesPool(poolMax) - frameDeliveries(poolMax) - 1)',
     replace: 'poolMax',
     tests: [
       'apps/api/src/composition.test.ts',

@@ -1,5 +1,5 @@
 /** Keyset pages of actual native proof candidates; proposals consume the shared access evaluator. */
-import { sql, type Executor, type RawBuilder } from '@purlay/db';
+import { anyOf, sql, type Executor } from '@purlay/db';
 import { liveJoinedCompanySessionProof } from './company-session';
 import { snapshotOn } from './transactions';
 import type { WorkspaceAccessFacts, WorkspaceAccessLifetime } from './workspace-access-facts';
@@ -31,9 +31,6 @@ export interface WorkspacePolicyPreviewFactPage {
   readonly next: WorkspacePolicyPreviewCursor | null;
 }
 const PREVIEW_PAGE_MAX = 100;
-/** One parameter however many ids there are: a cohort is not held to what a statement may bind. */
-const oneOf = (column: string, ids: readonly string[]): RawBuilder<boolean> =>
-  sql<boolean>`${sql.ref(column)} = any(${ids}::uuid[])`;
 const pageLimitOf = ({ limit, sessionIds }: WorkspacePolicyPreviewRead): number => {
   const rows = limit ?? sessionIds?.length ?? PREVIEW_PAGE_MAX;
   const max = sessionIds === undefined ? PREVIEW_PAGE_MAX : Infinity;
@@ -100,7 +97,7 @@ export const readWorkspacePolicyPreviewPage = async (
         sql<boolean>`(users.id,coalesce(sessions.id,${ZERO}::uuid)) > (${input.after.userId}::uuid,${input.after.sessionId ?? ZERO}::uuid)`,
       );
     if (input.sessionIds !== undefined)
-      anchors = anchors.where(oneOf('sessions.id', input.sessionIds));
+      anchors = anchors.where('sessions.id', '=', anyOf(input.sessionIds));
     const found = await anchors.execute();
     const page = found.slice(0, limit);
     const ids = page.flatMap((row) => (row.sessionId === null ? [] : [row.sessionId]));
@@ -117,7 +114,7 @@ export const readWorkspacePolicyPreviewPage = async (
             .selectFrom('sessions')
             .innerJoin('users', 'users.id', 'sessions.user_id')
             .selectAll('sessions')
-            .where(oneOf('sessions.id', ids))
+            .where('sessions.id', '=', anyOf(ids))
             .where(accountMaySignIn())
             .execute(),
       ids.length === 0
@@ -125,7 +122,7 @@ export const readWorkspacePolicyPreviewPage = async (
         : transaction
             .selectFrom('session_authentication_evidence')
             .selectAll()
-            .where(oneOf('session_id', ids))
+            .where('session_id', '=', anyOf(ids))
             .execute(),
       ids.length === 0
         ? Promise.resolve([])
@@ -133,7 +130,7 @@ export const readWorkspacePolicyPreviewPage = async (
             .selectFrom('workspace_session_assurances')
             .selectAll()
             .where('workspace_id', '=', input.workspaceId)
-            .where(oneOf('session_id', ids))
+            .where('session_id', '=', anyOf(ids))
             .execute(),
       users.length === 0
         ? Promise.resolve([])
@@ -141,7 +138,7 @@ export const readWorkspacePolicyPreviewPage = async (
             .selectFrom('workspace_mfa_factors')
             .select(['user_id', 'id', 'revision', 'verified_at'])
             .where('workspace_id', '=', input.workspaceId)
-            .where(oneOf('user_id', users))
+            .where('user_id', '=', anyOf(users))
             .where('state', '=', 'verified')
             .where('revoked_at', 'is', null)
             .execute(),
@@ -162,7 +159,7 @@ export const readWorkspacePolicyPreviewPage = async (
         : transaction
             .selectFrom('two_factors')
             .select(['user_id', 'id', 'assurance_revision', 'last_assurance_counter'])
-            .where(oneOf('user_id', independentUsers))
+            .where('user_id', '=', anyOf(independentUsers))
             .where('verified', '=', true)
             .execute(),
       companyIds.length === 0
@@ -187,7 +184,7 @@ export const readWorkspacePolicyPreviewPage = async (
               ).as('live'),
             ])
             .where('company_proof.workspace_id', '=', input.workspaceId)
-            .where(oneOf('company_proof.session_id', companyIds))
+            .where('company_proof.session_id', '=', anyOf(companyIds))
             .execute(),
     ]);
     const bySession = new Map(sessions.map((row) => [row.id, row]));

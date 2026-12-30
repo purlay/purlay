@@ -129,9 +129,12 @@ export const asFrameDelivery = async <Result>(
   return await Promise.race([withinRequest(scope, work), overran]);
 };
 
+/** How many connections the deliveries of frames may hold at once, inside what the modules may take together. */
+export const frameDeliveries = (poolMax: number): number => Math.max(1, coreReserve(poolMax));
+
 const frameDeliveryShare = (poolMax: number): Share => {
   const limits = {
-    maxConcurrent: Math.max(1, coreReserve(poolMax)),
+    maxConcurrent: frameDeliveries(poolMax),
     queueTimeoutMs: FRAME_DELIVERY_MS,
     statementTimeoutMs: FRAME_DELIVERY_MS,
   };

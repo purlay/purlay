@@ -25,7 +25,7 @@ import { noPushNotices, type PushNotices } from './modules/push/notices';
 import { noWorkspaceChannels } from './modules/workspaces/channels-port';
 import { attachmentNotFound, AppError } from './platform/errors';
 import { CORE_EVENTS, CORE_FRAMES, CORE_JOBS } from './platform/module-kit/core-claims';
-import { coreReserve } from './platform/module-budget';
+import { coreReserve, frameDeliveries, modulesPool } from './platform/module-budget';
 import { aDatabaseThatMustNotBeTouched, aTransactionThatMustNotBeTouched } from './testing/doubles';
 import { inStartOrder, moduleCells } from './testing/module-cells';
 import { concretePath } from './testing/module-smoke';
@@ -690,7 +690,7 @@ describe('the workers of the modules a process runs', () => {
 });
 
 describe('the share of the database each module declares (D-250 rule 7, D-266)', () => {
-  test('projects has a third of the pool and chat what the modules may take together less one', () => {
+  test('projects has a third of the pool and chat what the modules may take together less the deliveries of frames and one more', () => {
     const { budget } = projectsModule.manifest;
     expect('poolShare' in budget && budget.poolShare(30)).toEqual({
       maxConcurrent: 10,
@@ -699,7 +699,7 @@ describe('the share of the database each module declares (D-250 rule 7, D-266)',
     });
     const chat = chatModule.manifest.budget;
     expect('poolShare' in chat && chat.poolShare(10)).toEqual({
-      maxConcurrent: 7,
+      maxConcurrent: 5,
       queueTimeoutMs: 3_000,
       statementTimeoutMs: 30_000,
     });
@@ -713,6 +713,16 @@ describe('the share of the database each module declares (D-250 rule 7, D-266)',
         const { maxConcurrent } = manifest.budget.poolShare(poolMax);
         // One left for the next module, in every pool that has a second connection to give.
         expect(maxConcurrent).toBeLessThan(Math.max(2, together));
+      }
+    }
+  });
+
+  test('a module and the deliveries of frames leave the next module a connection, in every pool that has three to share', () => {
+    for (const poolMax of [4, 6, 10, 30, 100]) {
+      for (const { manifest } of bundledModules) {
+        if (!('poolShare' in manifest.budget)) continue;
+        const { maxConcurrent } = manifest.budget.poolShare(poolMax);
+        expect(maxConcurrent + frameDeliveries(poolMax)).toBeLessThan(modulesPool(poolMax));
       }
     }
   });

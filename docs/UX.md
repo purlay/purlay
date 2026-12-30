@@ -1046,8 +1046,8 @@ anew meanwhile, the line names it before a save puts the person's in its place, 
 that is found only as Save is pressed, nothing is sent, why comes into sight, and the next Save sends theirs. Only what the person
 changed is kept and sent, and a change to a list is laid on the list as it is saved then. A form that makes something opens again the
 same way; who leads a new project and who sees a new view are chosen again each time, and the line says so where one had been chosen:
-*Choose again: Lead*. A password or a secret is never brought back; one that could be left empty by mistake is asked for in the same
-line: *The client secret was not kept: enter it again*. Where an earlier press whose answer was lost had made the thing after all, that is
+*Choose again: Lead*. A password, a secret, or an address with one in it is never brought back; it is asked for in the same
+line: *Enter again, as secrets are not kept: SMTP password*. Where an earlier press whose answer was lost had made the thing after all, that is
 said in place of *Created*, and what was written since stays. So far: Edit project, New project, New view, New
 idea, an idea's edit, an idea turned into work, a project's field, new or edited, the reason of Finish anyway, a
 message's edit, and in Settings and Administration the profile, the name, a workspace's name, the words to forbid, the quiet

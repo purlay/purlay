@@ -86,6 +86,14 @@ export const WEB_CORE: readonly Mutation[] = [
     ],
   },
   {
+    id: 'begun-form-put-back-over-a-save-is-lost',
+    why: 'a field put back to what was saved while a save of it is on its way is taken for untouched, and what the save made stays',
+    file: 'apps/web/src/data/use-begun-form.ts',
+    find: 'was[name]?.asked !== true &&',
+    replace: '',
+    tests: ['apps/web/src/data/use-begun-form.test.tsx'],
+  },
+  {
     id: 'begun-notice-not-read-out',
     why: 'that words were brought back, or changed meanwhile, is drawn and never read out (#2483)',
     file: 'apps/web/src/ui/begun-notice.tsx',

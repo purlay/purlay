@@ -97,7 +97,6 @@ export const itemRepeatsTr: Words = {
   'projects.itemRepeats.save': 'Kaydet',
   'projects.itemRepeats.pause': 'Duraklat',
   'projects.itemRepeats.resume': 'Sürdür',
-  'projects.itemRepeats.delete': 'Tekrarı sil…',
   'projects.itemRepeats.deleteTitle': 'Tekrar silinsin mi?',
   'projects.itemRepeats.deleteAbout':
     '“{title}” bir daha açılmaz. Bugüne kadar açılan işler kalır.',

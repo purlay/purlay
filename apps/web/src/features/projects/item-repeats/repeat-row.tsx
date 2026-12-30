@@ -241,7 +241,7 @@ export const RepeatRow = ({
                   setDeleting(true);
                 }}
               >
-                {t('projects.itemRepeats.delete')}
+                {t('projects.itemRepeats.deleteNow')}
               </WorkMenuItem>
             </ItemActionMenu>
           }

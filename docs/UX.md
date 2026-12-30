@@ -1471,7 +1471,7 @@ lies on a plate of its own and its ring is drawn on the plate.
   a sentence: every so many days, weeks or months, on which weekdays or which day of the month, and the last day. Under it the same in
   words with the next three days ("Every month on the 31st, or on the last day of a shorter month"), said politely as it changes; a new
   rhythm that passes over a day names it. Then what is made: whom it is given to, when it is due, what comes along, that it is a copy
-  kept as it was, and that the next is made though the last is open. Pause, Resume and *Delete repeat…*, asked first, are done at once and
+  kept as it was, and that the next is made though the last is open. Pause, Resume and *Delete repeat*, asked first, are done at once and
   leave what is typed as it is. Paused, ended, or not made the last time with the reason and what to do, is said at the top. A member who
   may not change it reads all of it with who may; a guest and an archived project have no way in. Set pressed again after a lost answer
   makes no second one. Somebody else's change is shown before it is replaced; what is not saved comes back unless it was cancelled (D-520).

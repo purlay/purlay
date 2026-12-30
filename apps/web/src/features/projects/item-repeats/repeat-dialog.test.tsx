@@ -187,7 +187,7 @@ describe('an item set to repeat', () => {
     await press(dialog, 'Set repeat');
     says(dialog, 'Somebody has just set this item to repeat.');
     says(dialog, 'Every Monday');
-    expect(within(dialog).getByRole('button', { name: 'Delete repeat…' })).toBeDefined();
+    expect(within(dialog).getByRole('button', { name: 'Delete repeat' })).toBeDefined();
     await leave(world);
   });
 
@@ -466,7 +466,7 @@ describe('an item that repeats', () => {
         call === 'deleteItemRepeat' ? refused(404, 'ITEM_REPEAT_NOT_FOUND') : null,
     });
     const { world, dialog } = await opened(server);
-    await press(dialog, 'Delete repeat…');
+    await press(dialog, 'Delete repeat');
     const asks = await world.view.findByRole('dialog', { name: 'Delete this repeat?' });
     says(asks, 'The items it made so far stay.');
     expect(server.deleted).toEqual([]);
@@ -500,7 +500,7 @@ describe('an item that repeats', () => {
     const { world, dialog } = await opened(server);
     await press(dialog, 'Pause');
     says(dialog, 'It wasn’t paused.');
-    await press(dialog, 'Delete repeat…');
+    await press(dialog, 'Delete repeat');
     await press(
       await world.view.findByRole('dialog', { name: 'Delete this repeat?' }),
       'Delete repeat',
@@ -640,7 +640,7 @@ describe('the item’s page', () => {
     await person().click(paused);
     const again = await world.view.findByRole('dialog', { name: 'Repeat' });
     await settle();
-    await press(again, 'Delete repeat…');
+    await press(again, 'Delete repeat');
     await press(
       await world.view.findByRole('dialog', { name: 'Delete this repeat?' }),
       'Delete repeat',
@@ -664,7 +664,7 @@ describe('in Turkish, and in the workspace’s zone', () => {
     await settle();
     says(dialog, 'Her ayın 31’inde, kısa aylarda son günü');
     says(dialog, 'Atanan: Dogancan');
-    expect(within(dialog).getByRole('button', { name: 'Tekrarı sil…' })).toBeDefined();
+    expect(within(dialog).getByRole('button', { name: 'Tekrarı sil' })).toBeDefined();
     expect(within(dialog).getByRole('button', { name: 'Duraklat' })).toBeDefined();
     await leave(world);
   });

@@ -94,7 +94,6 @@ export const itemRepeatsEn = {
   'projects.itemRepeats.save': 'Save',
   'projects.itemRepeats.pause': 'Pause',
   'projects.itemRepeats.resume': 'Resume',
-  'projects.itemRepeats.delete': 'Delete repeat…',
   'projects.itemRepeats.deleteTitle': 'Delete this repeat?',
   'projects.itemRepeats.deleteAbout': '“{title}” is not made again. The items it made so far stay.',
   'projects.itemRepeats.deleteNow': 'Delete repeat',

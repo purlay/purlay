@@ -188,7 +188,7 @@ describe('the window of a project’s repeats', () => {
     expect(dialog.textContent).toContain('Repeats, next December 31');
     await person().click(menuOf(world, BACKUP));
     const entries = (await world.view.findAllByRole('menuitem')).map((each) => each.textContent);
-    expect(entries).toEqual(['Delete repeat…']);
+    expect(entries).toEqual(['Delete repeat']);
     await leave(world);
   });
 
@@ -331,7 +331,7 @@ describe('from its row', () => {
   test('deleted once it is asked again, its row goes and the focus is on the window’s name', async () => {
     const server = itemRepeatsServer(aRepeat(), { beside: [backup()] });
     const { world, dialog } = await opened(server);
-    await act(world, BACKUP, 'Delete repeat…');
+    await act(world, BACKUP, 'Delete repeat');
     expect(server.deleted).toEqual([]);
     await confirmDelete(world);
     expect(server.deleted).toEqual([id(1200)]);
@@ -349,7 +349,7 @@ describe('from its row', () => {
       await server.api.deleteItemRepeat(...asked);
     };
     const { world } = await opened({ ...server, api: { ...server.api, deleteItemRepeat } });
-    await act(world, BACKUP, 'Delete repeat…');
+    await act(world, BACKUP, 'Delete repeat');
     await confirmDelete(world);
     menuOf(world, TITLE).focus();
     answer.resolve(undefined);
@@ -370,7 +370,7 @@ describe('from its row', () => {
     const { world, dialog } = await opened(server);
     await act(world, BACKUP, 'Pause');
     expect(world.view.getByText(/^It wasn’t paused\./)).toBeDefined();
-    await act(world, BACKUP, 'Delete repeat…');
+    await act(world, BACKUP, 'Delete repeat');
     await confirmDelete(world);
     expect(world.view.getByText(/^The repeat wasn’t deleted\./)).toBeDefined();
     expect(rows(dialog)).toHaveLength(1);
@@ -482,7 +482,7 @@ describe('changed in the same window', () => {
   test('deleted there, the list comes back without it, the focus on its name', async () => {
     const server = itemRepeatsServer(aRepeat(), { beside: [backup()] });
     const { world } = await opened(server);
-    await press(await edit(world, BACKUP), 'Delete repeat…');
+    await press(await edit(world, BACKUP), 'Delete repeat');
     await confirmDelete(world);
     const list = await listAgain(world);
     expect(rows(list)).toHaveLength(1);

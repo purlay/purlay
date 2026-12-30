@@ -51,7 +51,7 @@ test('is set up, left and come back to, and takes in a person by a link', async 
   await first.getByRole('button', { name: 'Skip for now' }).click();
   await expect(first.getByRole('heading', { name: 'Connect email' })).toBeVisible();
   await first.getByRole('button', { name: 'Skip for now' }).click();
-  await first.getByLabel('Name', { exact: true }).fill('Kokil Metal');
+  await first.getByLabel('Name', { exact: true }).fill('Acme Metal');
   await first.getByRole('button', { name: 'Create workspace' }).click();
   await first.getByRole('button', { name: 'Make an invitation link' }).click();
   const shown = first.getByText(`${origin}/invite#`, { exact: false });
@@ -67,7 +67,7 @@ test('is set up, left and come back to, and takes in a person by a link', async 
   await expect(page.getByText('A link you give each person')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Back to email' })).toHaveCount(0);
   await page.getByRole('button', { name: 'Finish setup' }).click();
-  await expect(page).toHaveURL(/\/w\/kokil-metal/);
+  await expect(page).toHaveURL(/\/w\/acme-metal/);
 
   // Invited, with no account and no way to make one: whom to ask, on the invitation and on the sign-in card.
   const theirs = await browser.newContext(options);
@@ -99,9 +99,9 @@ test('is set up, left and come back to, and takes in a person by a link', async 
   await guest.getByLabel('Password', { exact: true }).fill(PASSWORD);
   await guest.getByRole('button', { name: 'Sign in', exact: true }).click();
   // The invitation is still held by the tab: signed in, they are on it at once.
-  await expect(guest.getByRole('heading', { name: 'Join Kokil Metal' })).toBeVisible();
+  await expect(guest.getByRole('heading', { name: 'Join Acme Metal' })).toBeVisible();
   await guest.getByRole('button', { name: 'Join' }).click();
-  await expect(guest).toHaveURL(/\/w\/kokil-metal\/welcome/);
+  await expect(guest).toHaveURL(/\/w\/acme-metal\/welcome/);
   await theirs.close();
   await context.close();
 });

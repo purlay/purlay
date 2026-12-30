@@ -99,7 +99,7 @@ test('a sender with a name, the letter again, and an invited person by email @lo
   await reader.close();
 
   await page.getByRole('button', { name: 'Continue' }).click();
-  await page.getByLabel('Name', { exact: true }).fill('Kokil Metal');
+  await page.getByLabel('Name', { exact: true }).fill('Acme Metal');
   await page.getByRole('button', { name: 'Create workspace' }).click();
 
   // The invitation by email, the way a team is started.
@@ -112,7 +112,7 @@ test('a sender with a name, the letter again, and an invited person by email @lo
   ).toBeVisible();
   await page.getByRole('button', { name: 'Continue' }).click();
   await page.getByRole('button', { name: 'Finish setup' }).click();
-  await expect(page).toHaveURL(/\/w\/kokil-metal/);
+  await expect(page).toHaveURL(/\/w\/acme-metal/);
 
   // The invited person, in a browser that holds nothing, on a server that makes accounts by invitation.
   const invitation = await letterWith(mailbox, /You have been invited/);
@@ -132,13 +132,13 @@ test('a sender with a name, the letter again, and an invited person by email @lo
   await guest.goto(signIn);
   await expect(guest.getByText('You are signing in as ayse@example.test.')).toBeVisible();
   await guest.getByRole('button', { name: 'Sign in', exact: true }).click();
-  await expect(guest.getByRole('heading', { name: 'Join Kokil Metal' })).toBeVisible();
+  await expect(guest.getByRole('heading', { name: 'Join Acme Metal' })).toBeVisible();
   await guest.getByRole('button', { name: 'Join' }).click();
-  await expect(guest).toHaveURL(/\/w\/kokil-metal\/welcome/);
+  await expect(guest).toHaveURL(/\/w\/acme-metal\/welcome/);
   await invitee.close();
 
   // And the administrator sees the new member.
-  await page.goto('/w/kokil-metal/settings/members');
+  await page.goto('/w/acme-metal/settings/members');
   await expect(page.getByText('@ayse')).toBeVisible();
   await context.close();
 });

@@ -92,7 +92,7 @@ test('turned on in Notifications, one letter about a direct message, and its lin
     /\/setup\/verify#[0-9a-f]{64}/,
   );
   await asAda('/setup/verify', { token: verify.split('#')[1] });
-  await asAda('/setup/workspace', { name: 'Kokil Metal', slug: 'kokil-metal' });
+  await asAda('/setup/workspace', { name: 'Acme Metal', slug: 'acme-metal' });
   await asAda('/setup/invite');
   await asAda('/setup/finish');
   const me = (await (await ada.request.get('/api/me')).json()) as {
@@ -120,7 +120,7 @@ test('turned on in Notifications, one letter about a direct message, and its lin
 
   // Ada turns it on, where the page offers it because this server has a relay.
   const page = await ada.newPage();
-  await page.goto('/w/kokil-metal/settings/notifications');
+  await page.goto('/w/acme-metal/settings/notifications');
   const card = page.getByRole('region', { name: 'Email' });
   const box = card.getByRole('checkbox', { name: EMAIL_SETTING });
   await expect(box).not.toBeChecked();
@@ -164,9 +164,9 @@ test('turned on in Notifications, one letter about a direct message, and its lin
   const letter = await letterWith(mailbox, /Messages are waiting for you on Purlay/);
   expect(letter.to).toEqual(['ada@example.test']);
   // A direct message is named by who wrote it: her name made from her address, as nobody has set one.
-  expect(letter.text).toContain('Kokil Metal\n\nayse — 1 message');
+  expect(letter.text).toContain('Acme Metal\n\nayse — 1 message');
   expect(letter.text).toContain('ayse: “Merhaba Ada, deploy kırmızı — bakar mısın?”');
-  const link = linkIn(letter, new RegExp(`/w/kokil-metal/c/${dm.id}\\?message=${sentId}`));
+  const link = linkIn(letter, new RegExp(`/w/acme-metal/c/${dm.id}\\?message=${sentId}`));
   await page.goto(link);
   await expect(page.getByText('Merhaba Ada, deploy')).toBeVisible();
 
@@ -189,7 +189,7 @@ test('turned on in Notifications, one letter about a direct message, and its lin
   ).toBeVisible();
   await stranger.close();
 
-  await page.goto('/w/kokil-metal/settings/notifications');
+  await page.goto('/w/acme-metal/settings/notifications');
   await expect(
     page.getByRole('region', { name: 'Email' }).getByRole('checkbox', { name: EMAIL_SETTING }),
   ).not.toBeChecked();

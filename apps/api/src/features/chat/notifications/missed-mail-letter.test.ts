@@ -12,8 +12,8 @@ const head = (overrides: Partial<MissedLetterHead> = {}): MissedLetterHead => ({
   stopToken: 'a'.repeat(64),
   workspaces: [
     {
-      name: 'Kokil Metal',
-      slug: 'kokil',
+      name: 'Acme Metal',
+      slug: 'acme-metal',
       conversations: [
         {
           channelId: 'c1',
@@ -34,9 +34,9 @@ describe('the missed-mail letter', () => {
   test('a conversation without a name is named by who wrote; an author nobody knows is "Someone"; a message without words is its author alone', () => {
     const { text, to } = missedLetter(head());
     expect(to).toBe('ada@example.test');
-    expect(text).toContain('Kokil Metal\n\nAyşe, Bora, Someone — 3 messages');
-    expect(text).toContain('  Ayşe: “selam”\n  https://purlay.test/w/kokil/c/c1?message=m1');
-    expect(text).toContain('  Bora\n  https://purlay.test/w/kokil/c/c1?message=m2');
+    expect(text).toContain('Acme Metal\n\nAyşe, Bora, Someone — 3 messages');
+    expect(text).toContain('  Ayşe: “selam”\n  https://purlay.test/w/acme-metal/c/c1?message=m1');
+    expect(text).toContain('  Bora\n  https://purlay.test/w/acme-metal/c/c1?message=m2');
     expect(text).toContain('  Someone: “code and bold”');
     expect(text).toContain('Open Purlay:\nhttps://purlay.test\n');
     expect(text).not.toContain('more');

@@ -77,6 +77,17 @@ no way to get an account at all.
     instant.
 13. **A server without mail or a provider can be set up**: with passwords on and no list of domains, password sign-in counts as the way in
     that was tried, and the setup says that others are added by a link.
+14. **On a server without mail, a person who was added may be made a server administrator** (*added 2026-12-30, the owner; #3010*).
+    The role asks for a verified address, and such a server verifies none, so it stayed with the one administrator of the setup. There it
+    is now given also to an account whose address is not verified, once its person has chosen a password by the link and while nothing
+    but that password signs it in: not one of a company's provider or directory. A suspended account, one not approved, and one
+    held until its address is proved are refused as before, and so is one whose link was not used. A server that sends mail keeps its rule.
+    The rest is as it was: a recent sign-in of who gives it (D-517), the second step where it is required (D-239), and the trail's row.
+    The address stays unverified. `ServerUser.mayAdministrate` tells the console, by the same rule as the act.
+
+    **What is accepted by it.** On such a server the address is only the administrator's word: nobody has shown that it is the
+    person's. Whoever used the link is who gets the role, so an administrator gives it to somebody they know has the account. A
+    server that sends mail later takes the role from nobody.
 
 **What it does to earlier decisions.** D-179 §3: a server administrator's link is the one exception to "nobody makes a password account over
 HTTP"; `/auth/sign-up/email` stays closed. D-179 §5: an ordinary invitation, which names nobody, may be accepted by an account whose

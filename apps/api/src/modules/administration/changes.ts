@@ -10,6 +10,7 @@ import {
   type ServerAdminSession,
 } from '../auth/server-administrator';
 import { revokeAllSessions } from '../auth/sessions';
+import { administratorCandidates } from './administrator-candidate';
 import { operateQuota } from '../attachments/quota';
 import {
   applyEntitlements,
@@ -23,13 +24,14 @@ export const changeServerAdministrator = async (
   admin: ServerAdminSession,
   userId: string,
   granted: boolean,
+  sendsMail: boolean,
 ): Promise<void> => {
   // Taking the role back asks nothing: it is what one does when an account is no longer to be trusted.
   if (granted) await lockServerAdministratorFor(tx, admin, clock, 'grantAdministrator');
   else await lockServerAdministrator(tx, admin);
   const user = await tx
     .selectFrom('users')
-    .select(['id', 'email', 'is_server_admin', 'suspended_at', 'email_verified', 'admission_state'])
+    .select(['id', 'email', 'is_server_admin'])
     .where('id', '=', userId)
     .where('deleted_at', 'is', null)
     .forUpdate()
@@ -37,10 +39,7 @@ export const changeServerAdministrator = async (
   if (user === undefined)
     throw new AppError({ code: 'USER_NOT_FOUND', message: 'No such account.' });
   if (user.is_server_admin === granted) return;
-  if (
-    granted &&
-    (user.suspended_at !== null || !user.email_verified || user.admission_state !== 'approved')
-  ) {
+  if (granted && !(await administratorCandidates(tx, [userId], sendsMail)).has(userId)) {
     throw new AppError({
       code: 'FORBIDDEN',
       message: 'Only an active account with a verified email can administer the server.',

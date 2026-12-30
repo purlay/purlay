@@ -174,6 +174,11 @@ export const ServerUser = Type.Object({
   emailVerified: Type.Boolean(),
   admissionState: AdmissionState,
   isServerAdmin: Type.Boolean(),
+  /**
+   * Whether the account could be made a server administrator as it is now, whoever it is one already included (D-503 §14).
+   * Absent on a server older than that, which asks for a verified address everywhere.
+   */
+  mayAdministrate: Type.Optional(Type.Boolean()),
   /** Whether two-step verification is on, so an administrator can turn it off for somebody who lost both (D-504). */
   twoFactor: Type.Boolean(),
   suspendedAt: Type.Union([Timestamp, Type.Null()]),

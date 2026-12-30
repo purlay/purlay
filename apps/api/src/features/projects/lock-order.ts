@@ -103,7 +103,7 @@
  * waits for (SKIP LOCKED): one somebody else holds is the next pass's. The items are read and not held, for the judgement stands with what was
  * committed as it was made. So it holds no reminder while it waits for a person: a change of a role holds the workspace's row and asks for a membership,
  * a write of an item holds a membership and asks for the workspace's row, and whoever changes a reminder holds the item. The lines in the
- * inbox come last, by person and item, so two servers' meet in one order.
+ * inbox come last, and the inbox writes them by person and item whatever order they are given in, so two servers' meet in one order.
  *
  * A person's My work placements (`my-work.ts`, D-386) are written under the person's own My work lock first, a
  * transaction-level advisory lock of its own key that no other writer takes, so it never waits on anything a writer of the

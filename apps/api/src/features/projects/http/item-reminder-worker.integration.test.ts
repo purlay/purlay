@@ -157,6 +157,23 @@ describe('integration: a reminder at a moment', () => {
     expect(await kept(cloned.db, world)).toEqual([{ of: 'bob', toldFor: null }]);
   });
 
+  test('after a stop the inbox has them by their moment, the latest on top, whatever their kind and however they were set', async () => {
+    const world = await aWorld(cloned.db);
+    for (const hours of [3, 6, 1, 5, 2])
+      await remind(world, await anItem(world, `Saat ${String(hours)}`), {
+        remindAt: inHours(hours),
+      });
+    // Nine of the day after: between the sixth hour and the thirtieth.
+    await remind(world, await anItem(world, 'Saat 21', { dueOn: '2026-09-10' }), { daysBefore: 0 });
+    await remind(world, await anItem(world, 'Saat 30'), { remindAt: inHours(30) });
+    await pass(inHours(100));
+    const { body } = await world.call('bob', 'GET', '/inbox');
+    const { data } = body as { readonly data: readonly { readonly params: { title: string } }[] };
+    expect(data.map(({ params }) => params.title)).toEqual(
+      [30, 21, 6, 5, 3, 2, 1].map((hours) => `Saat ${String(hours)}`),
+    );
+  });
+
   test('whose item is finished, in the trash or in an archived project as its moment comes is dropped, and never told later', async () => {
     type Away = (world: World, id: string) => Promise<string>;
     type Back = (world: World, id: string, deletionId: string) => Promise<void>;
@@ -298,6 +315,34 @@ describe('integration: a reminder before the due date', () => {
     await archive(world, false);
     await pass('2026-09-11T09:03:00.000Z');
     expect(await toldOf(world)).toHaveLength(1);
+  });
+
+  test('of one id, as two people may have it, each is its own: the one told ends no other’s', async () => {
+    const world = await aWorld(cloned.db);
+    const item = await anItem(world, 'Rapor', { dueOn: '2026-09-10' });
+    for (const [first, second] of [
+      [{ remindAt: inHours(1) }, { remindAt: inHours(48) }],
+      [{ daysBefore: 0 }, { daysBefore: 0 }],
+    ] as const) {
+      const { id } = await remind(world, item, first);
+      const same = await world.call('mel', 'POST', `/work-items/${item.id}/reminders`, {
+        id,
+        ...second,
+      });
+      expect(same.status).toBe(201);
+    }
+    await pass(inHours(1));
+    expect((await kept(cloned.db, world)).filter(({ of }) => of === 'mel')).toHaveLength(2);
+    // Mel's own is told in its time; a mark on Bob's says nothing of hers, whom somebody suspended keeps waiting.
+    await suspended(world, 'mel', new Date(inHours(2)));
+    await pass('2026-09-10T09:00:00.000Z');
+    const left = await kept(cloned.db, world);
+    expect(left).toContainEqual({ of: 'bob', toldFor: '2026-09-10' });
+    expect(left).toContainEqual({ of: 'mel', toldFor: null });
+    await suspended(world, 'mel', null);
+    await pass('2026-09-11T12:00:00.000Z');
+    expect((await toldOf(world)).filter(({ to }) => to === 'mel')).toHaveLength(1);
+    expect(await kept(cloned.db, world)).toHaveLength(2);
   });
 
   test('beside one at the same moment it is one line, and both are done with', async () => {

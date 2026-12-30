@@ -17,7 +17,8 @@ import {
   type Executor,
   type Transaction,
 } from '@purlay/db';
-import { mostRowsReadByANode } from '../../testing/plan';
+import { momentBeforeDue } from '@purlay/types';
+import { mostRowsReadByANode, tablesReadBy } from '../../testing/plan';
 import {
   STATES_IN_ONE_TRANSACTION,
   analyzed,
@@ -30,7 +31,13 @@ import { remindedOfEach } from '../../testing/reminder-world';
 import { watchStatements } from '../../testing/statement-counter';
 import { REMINDERS_PER_VISIT_MAX, dueReminders } from './item-reminder-due';
 
-const TABLES = ['work_items', 'projects', 'work_item_reminders'] as const;
+const TABLES = [
+  'work_items',
+  'projects',
+  'work_item_reminders',
+  'workspace_members',
+  'users',
+] as const;
 /** Long before any due date of the world, and any moment asked for in it. */
 const BEFORE_ALL = new Date('2025-01-01T12:00:00Z');
 /** Long after all of them. */
@@ -113,37 +120,105 @@ describe('integration: what the worker of reminders reads (D-522)', () => {
         const elsewhere = await read(small.workspaceId, AFTER_ALL);
         const idle = await read(large.workspaceId, BEFORE_ALL);
         const all = await read(large.workspaceId, AFTER_ALL);
+        // Nobody is looked up for one that is not due: there are as many of those each minute as the workspace keeps.
+        const asked = await tablesReadBy(
+          db,
+          async (watched) => await dueReminders(watched, large.workspaceId, BEFORE_ALL),
+        );
         expect({
           state,
+          people: asked.has('workspace_members') || asked.has('users'),
           elsewhere: elsewhere <= 10 || elsewhere,
           idle: idle <= large.reminders || idle,
           all: all <= large.reminders || all,
-        }).toEqual({ state, elsewhere: true, idle: true, all: true });
+        }).toEqual({ state, people: false, elsewhere: true, idle: true, all: true });
       }
     }, cloned.db);
   });
 
-  test('the oldest first, and of each kind no more than a visit tells', async () => {
+  test('the oldest first, of both kinds together, and of each no more than a visit tells', async () => {
     await withRollback(async (db: Transaction) => {
-      const { workspaceId, items } = await aWorkspace(db, 6);
-      const each = items * 3;
-      expect(each).toBeGreaterThan(REMINDERS_PER_VISIT_MAX);
+      const { workspaceId } = await aWorkspace(db, 10);
       const listed = await dueReminders(db, workspaceId, AFTER_ALL);
       const rows = await db
         .selectFrom('work_item_reminders')
-        .select(['id', 'remind_at'])
-        .where('workspace_id', '=', workspaceId)
+        .innerJoin('work_items', 'work_items.id', 'work_item_reminders.item_id')
+        .select(['work_item_reminders.id', 'remind_at', 'days_before', 'state'])
+        .select((select) => select.cast<string | null>('due_on', 'text').as('due_on'))
+        .where('work_item_reminders.workspace_id', '=', workspaceId)
         .execute();
-      const momentOf = new Map(rows.map(({ id, remind_at }) => [id, remind_at?.getTime() ?? null]));
-      const moments = listed.map(({ id }) => momentOf.get(id) ?? null);
-      const atMoment = moments.filter((moment) => moment !== null);
-      expect(atMoment).toHaveLength(REMINDERS_PER_VISIT_MAX);
-      expect(moments.slice(0, REMINDERS_PER_VISIT_MAX)).toEqual(
-        atMoment.toSorted((one, other) => one - other),
+      /** By the rule the person is answered with, not by the list's own. */
+      const momentOf = new Map(
+        rows.flatMap(({ id, remind_at, due_on, days_before, state }) => {
+          if (remind_at !== null) return [[id, remind_at.getTime()] as const];
+          // On a finished item and without a due date it sleeps.
+          if (state !== 'open' || due_on === null) return [];
+          return [[id, momentBeforeDue('UTC', due_on, days_before ?? 0).getTime()] as const];
+        }),
       );
-      const newest = Math.max(...rows.map(({ remind_at }) => remind_at?.getTime() ?? 0));
-      expect(atMoment.filter((moment) => moment === newest).length).toBeLessThan(items);
-      expect(listed.length).toBeLessThanOrEqual(2 * REMINDERS_PER_VISIT_MAX);
+      const fixed = new Set(rows.filter((row) => row.remind_at !== null).map(({ id }) => id));
+      const inOrder = (ids: readonly string[]): readonly number[] =>
+        ids
+          .map((id) => momentOf.get(id) ?? Number.NaN)
+          .toSorted((one, other) => one - other)
+          .slice(0, REMINDERS_PER_VISIT_MAX);
+      const ids = listed.map(({ id }) => id);
+      const all = [...momentOf.keys()];
+      const soonest = [
+        ...inOrder(all.filter((id) => fixed.has(id))),
+        ...inOrder(all.filter((id) => !fixed.has(id))),
+      ];
+      // As many as a visit tells, of the one kind and of the other: there were more of each.
+      expect(fixed.size).toBeGreaterThan(REMINDERS_PER_VISIT_MAX);
+      expect(momentOf.size - fixed.size).toBeGreaterThan(REMINDERS_PER_VISIT_MAX);
+      expect(ids.map((id) => momentOf.get(id))).toEqual(
+        soonest.toSorted((one, other) => one - other),
+      );
+    }, cloned.db);
+  });
+
+  test('before a due date: nobody is listed before nine of the day, nor whoever does not get in, who would be looked at every minute', async () => {
+    await withRollback(async (db: Transaction) => {
+      const { workspaceId, ownerId } = await aProjectWorld(db, {
+        stages: 1,
+        tasks: 1,
+        subTasks: 1,
+      });
+      const [item] = await db
+        .selectFrom('work_items')
+        .select('id')
+        .where('workspace_id', '=', workspaceId)
+        .where('state', '=', 'open')
+        .limit(1)
+        .execute();
+      if (item === undefined) throw new Error('the world has no open item');
+      await db
+        .updateTable('work_items')
+        .set({ due_on: '2027-03-05' })
+        .where('id', '=', item.id)
+        .execute();
+      await db
+        .insertInto('work_item_reminders')
+        .values({
+          id: crypto.randomUUID(),
+          workspace_id: workspaceId,
+          user_id: ownerId,
+          item_id: item.id,
+          days_before: 1,
+        })
+        .execute();
+      const listedAt = async (moment: string): Promise<number> =>
+        (await dueReminders(db, workspaceId, new Date(moment))).length;
+      expect(await listedAt('2027-03-04T08:59:59Z')).toBe(0);
+      expect(await listedAt('2027-03-04T09:00:00Z')).toBe(1);
+      const suspend = async (at: Date | null): Promise<void> => {
+        await db.updateTable('users').set({ suspended_at: at }).where('id', '=', ownerId).execute();
+      };
+      await suspend(AFTER_ALL);
+      expect(await listedAt('2027-03-04T09:00:00Z')).toBe(0);
+      await suspend(null);
+      await db.deleteFrom('workspace_members').where('user_id', '=', ownerId).execute();
+      expect(await listedAt('2027-03-04T09:00:00Z')).toBe(0);
     }, cloned.db);
   });
 });

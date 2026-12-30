@@ -149,6 +149,14 @@ import {
   ProjectDashboard,
 } from './projects-dashboard';
 import {
+  ChangeItemReminderRequest,
+  ItemReminder,
+  ItemReminders,
+  MyItemReminders,
+  MyItemRemindersQuery,
+  SetItemReminderRequest,
+} from './projects-item-reminders';
+import {
   CreateItemRepeatRequest,
   ItemRepeat,
   ItemRepeats,
@@ -1259,6 +1267,44 @@ export const ENDPOINTS = [
     path: '/api/workspaces/:workspaceId/work-items/:itemId',
     auth: 'session',
     responses: { 200: DeletedWorkItem },
+  }),
+  read({
+    id: 'listItemReminders',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/work-items/:itemId/reminders',
+    auth: 'session',
+    responses: { 200: ItemReminders },
+  }),
+  read({
+    id: 'setItemReminder',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/work-items/:itemId/reminders',
+    auth: 'session',
+    body: SetItemReminderRequest,
+    responses: { 201: ItemReminder, 200: ItemReminder },
+  }),
+  read({
+    id: 'changeItemReminder',
+    method: 'PATCH',
+    path: '/api/workspaces/:workspaceId/work-items/:itemId/reminders/:reminderId',
+    auth: 'session',
+    body: ChangeItemReminderRequest,
+    responses: { 200: ItemReminder },
+  }),
+  read({
+    id: 'removeItemReminder',
+    method: 'DELETE',
+    path: '/api/workspaces/:workspaceId/work-items/:itemId/reminders/:reminderId',
+    auth: 'session',
+    responses: { 204: null },
+  }),
+  read({
+    id: 'listMyItemReminders',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/item-reminders',
+    auth: 'session',
+    query: MyItemRemindersQuery,
+    responses: { 200: MyItemReminders },
   }),
   read({
     id: 'listItemRepeats',

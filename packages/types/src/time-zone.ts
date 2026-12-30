@@ -39,6 +39,48 @@ export const dayInZone = (zone: string, instant: Date | string | number): string
   return format.format(instant instanceof Date ? instant : new Date(instant));
 };
 
+/** One formatter of the whole wall clock a zone, made once, as above. */
+const CLOCK_FORMATS = new Map<string, Intl.DateTimeFormat>();
+
+/** What the clock on the wall says in `zone` at a moment, read back as if it were UTC, in milliseconds. */
+const wallClock = (zone: string, moment: number): number => {
+  let format = CLOCK_FORMATS.get(zone);
+  if (format === undefined) {
+    format = new Intl.DateTimeFormat('en-CA', {
+      timeZone: zone,
+      hourCycle: 'h23',
+      year: 'numeric',
+      month: 'numeric',
+      day: 'numeric',
+      hour: 'numeric',
+      minute: 'numeric',
+      second: 'numeric',
+    });
+    CLOCK_FORMATS.set(zone, format);
+  }
+  const parts = new Map(format.formatToParts(moment).map(({ type, value }) => [type, value]));
+  const part = (type: Intl.DateTimeFormatPartTypes): number => Number(parts.get(type));
+  // `Date.UTC` reads a year under 100 as 19xx.
+  return new Date(
+    Date.UTC(2000, 0, 1, part('hour'), part('minute'), part('second')),
+  ).setUTCFullYear(part('year'), part('month') - 1, part('day'));
+};
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * The moment it is `hour` o'clock on `day` (`YYYY-MM-DD`) in `zone`, a zone the runtime knows (`zoneOfDays`). Where the clocks
+ * change, an hour the day has twice is the first, and one it skips is the moment as long after the change as it was to be after it.
+ */
+export const instantInZone = (zone: string, day: string, hour: number): Date => {
+  const wanted = new Date(`${day}T00:00:00.000Z`).getTime() + hour * 60 * 60 * 1000;
+  // What the zone is ahead of UTC a day before and a day after: the same but across a change, where the hour is read with each.
+  const [first = wanted, second = wanted] = [wanted - DAY_MS, wanted + DAY_MS]
+    .map((near) => wanted - (wallClock(zone, near) - near))
+    .sort((a, b) => a - b);
+  return new Date(wallClock(zone, first) === wanted ? first : second);
+};
+
 /** Whether this runtime can put a moment on a day in `zone`: a zone checked when it was saved may be unknown to a later one. */
 const isKnown = (zone: string): boolean => {
   try {

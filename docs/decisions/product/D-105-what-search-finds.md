@@ -28,6 +28,15 @@ narrowed in the query, never filtered afterwards. `channelId` narrows to one of 
 cannot see — another workspace's, or a private channel they are not in — is `404 CHANNEL_NOT_FOUND`,
 not an empty page that confirms it exists.
 
+*Amended 2026-12-30 (#2242):* the visible set still narrows the query before anything is read. What a
+person may not read *inside* those channels (a guest's history, what they deleted for themselves, who
+they block, a membership that ended a moment ago) is left out of the newest 5,000 messages after those
+are bound, in the same statement, and nothing leaves the database unchecked. Asked before the bound, the
+planner expected so few messages to be left that every search read and sorted the whole workspace. The
+look further back starts below the oldest message looked through, whether the person may read it or not,
+so a message left out never hides an older match. Rejected: *an index for the newest messages of a
+workspace* (one more to write for every message; the primary key does it).
+
 **5 · Newest first, `before` and `limit`, no `after`.** A result list is read from the top; there is
 no live tail of a search to follow forwards.
 

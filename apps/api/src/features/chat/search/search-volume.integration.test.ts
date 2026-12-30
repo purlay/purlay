@@ -10,12 +10,20 @@ import {
   cloneIntegrationDatabase,
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
+  sql,
+  withRollback,
   type ClonedDatabase,
   type Executor,
 } from '@purlay/db';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../../platform/tenancy';
 import { aMessagesWorld } from '../../../testing/messages-volume';
-import { expectPlan, stepIsBounded, type IndexRead } from '../../../testing/plan';
+import {
+  expectPlan,
+  mostRowsReadByANode,
+  stepIsBounded,
+  type IndexRead,
+} from '../../../testing/plan';
+import { withoutAutovacuum } from '../../../testing/planner-statistics';
 import { visibleChannelIds } from '../channels/guard';
 import { searchIn } from './search';
 import { chatMessagesSource } from './source';
@@ -129,4 +137,75 @@ describe('integration: a search at volume', () => {
       { indexRead: WORDS_IN_THE_INDEX, used: false, maxRowsRemoved: MAX_ROWS_REMOVED },
     );
   });
+});
+
+/**
+ * Three tenants of many channels: the planner multiplies the share of all messages the workspace has by the share its channels
+ * have, and once more by the authority asked for each message, and expects a twentieth of what is there. Asked before the newest
+ * were bound, that had every search read and sort its whole workspace (#2242).
+ */
+describe('integration: a search on a server of many channels', () => {
+  /** The 5,000 newest of the workspace lie among as many of each neighbour's. */
+  const NEWEST_AMONG_NEIGHBOURS = 15_000;
+  const PLANNED_ON = [
+    'messages',
+    'channels',
+    'channel_members',
+    'workspaces',
+    'workspace_members',
+  ] as const;
+  const SEARCHES = [
+    ['a common word', 'toplantı', {}],
+    ['a rare word', RARE, {}],
+    ['a word nobody wrote', 'zzqx', {}],
+    ['a common word in open threads', 'toplantı', { status: 'open' }],
+  ] as const;
+
+  let many: ClonedDatabase;
+  let reader: WorkspaceContext;
+  let seen: readonly string[];
+
+  beforeAll(async () => {
+    many = await cloneIntegrationDatabase();
+    await withoutAutovacuum(many.db, PLANNED_ON);
+    const world = await aMessagesWorld(many.db, {
+      messages: MESSAGES,
+      neighbours: 2,
+      channels: 100,
+      terms: [{ word: RARE, every: RARE_EVERY }],
+    });
+    for (const table of PLANNED_ON) await sql`vacuum analyze ${sql.table(table)}`.execute(many.db);
+    reader = await requireWorkspaceMembership(many.db, world.ownerId, world.workspaceId);
+    seen = await visibleChannelIds(many.db, reader);
+  }, CLONE_HOOK_MS);
+
+  afterAll(async () => {
+    await many.drop();
+  }, DROP_HOOK_MS);
+
+  const mostRowsRead = async (db: Executor, q: string, filters: object): Promise<number> =>
+    await mostRowsReadByANode(db, (watched) => searchIn(watched, reader, seen, { q, ...filters }));
+
+  test.each(SEARCHES.slice(0, 3))(
+    '%s: the newest are read and not the whole workspace',
+    async (_, q, filters) => {
+      expect(await mostRowsRead(many.db, q, filters)).toBeLessThanOrEqual(NEWEST_AMONG_NEIGHBOURS);
+    },
+  );
+
+  // Nothing tells the planner that there is more than a page of messages, as after a restore: it may read the workspace, once.
+  test.each(SEARCHES)(
+    '%s, the statistics empty: no message is read once for every other',
+    async (_, q, filters) => {
+      await withRollback(async (db) => {
+        for (const table of PLANNED_ON) {
+          await sql`select pg_clear_relation_stats('public', ${table})`.execute(db);
+          await sql`
+            select pg_clear_attribute_stats('public', ${table}, attname, false) from pg_attribute
+            where attrelid = ${table}::regclass and attnum > 0 and not attisdropped`.execute(db);
+        }
+        expect(await mostRowsRead(db, q, filters)).toBeLessThanOrEqual(MESSAGES);
+      }, many.db);
+    },
+  );
 });

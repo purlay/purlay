@@ -481,7 +481,6 @@ export const en = {
     'The HTTPS issuer address from your provider’s OpenID Connect configuration.',
   'company.connection.clientId': 'Client ID',
   'company.connection.secret': 'Client secret',
-  'company.connection.secretNotKept': 'The client secret was not kept: enter it again',
   'company.connection.secretHint':
     'Stored securely and never shown again. Leave blank when editing to keep the saved secret.',
   'company.connection.callback': 'Authorized redirect URI',
@@ -639,6 +638,7 @@ export const en = {
   'begun.clear': 'Clear',
   'begun.meanwhile': 'Changed meanwhile: {fields}. Saving puts yours in its place.',
   'begun.joined': 'Changed meanwhile: {fields}. Saving adds your changes to it.',
+  'begun.notKept': 'Enter again, as secrets are not kept: {fields}',
   'begun.notSaved': 'Not saved yet: it changed meanwhile. Look it over, then save again.',
   'common.copy': 'Copy',
   'common.copied': 'Copied',
@@ -6162,7 +6162,6 @@ export const en = {
   'admin.smtp.security': 'Connection security',
   'admin.smtp.username': 'SMTP username',
   'admin.smtp.password': 'SMTP password',
-  'admin.smtp.passwordNotKept': 'The SMTP password was not kept: enter it again',
   'admin.smtp.optional': 'Leave blank for a relay without authentication.',
   'admin.smtp.fields': 'Use separate fields',
   'admin.smtp.url': 'Use an SMTP URL',

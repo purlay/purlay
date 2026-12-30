@@ -11,6 +11,7 @@ import type { CompanyIdentityConnection } from '@purlay/types/workspace-identity
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
+import { en } from '../../i18n/catalogue/en';
 import { personLeft } from '../../lib/page-person';
 import { expectNoAxeViolations } from '../../testing/axe';
 import {
@@ -129,12 +130,12 @@ describe('company sign-in', () => {
     expect(secret(back).value).toBe('');
     expect(
       back.getByText(
-        'The draft you closed is back. The client secret was not kept: enter it again',
+        'The draft you closed is back. Enter again, as secrets are not kept: Client secret',
       ),
     ).toBeDefined();
     await expectNoAxeViolations(again.getByRole('main'));
     await person().type(secret(back), 'x');
-    expect(back.queryByText(/was not kept/)).toBeNull();
+    expect(back.queryByText(/are not kept/)).toBeNull();
     await person().click(back.getByRole('button', { name: 'Cancel' }));
     expect(box(await editor(again, 'Add provider'), 'Provider name').value).toBe('');
   });
@@ -178,7 +179,7 @@ describe('company sign-in', () => {
     expect(box(back, 'Provider name').value).toBe('Office Türkiye');
     expect(box(back, 'Client ID').value).toBe('their-client');
     expect(back.getByText(/Changed meanwhile: Provider name\./)).toBeDefined();
-    expect(back.queryByText(/was not kept/)).toBeNull();
+    expect(back.queryByText(/are not kept/)).toBeNull();
     await person().click(back.getByRole('button', { name: 'Save connection' }));
     await settle();
     expect(sent).toEqual([
@@ -190,6 +191,35 @@ describe('company sign-in', () => {
         revision: IDS.incidents,
       },
     ]);
+  });
+
+  test('an issuer with a password in it is not kept', async () => {
+    const first = await openCompany([]);
+    const typing = await editor(first, 'Add provider');
+    await person().type(box(typing, 'Provider name'), 'Şube');
+    await person().type(box(typing, 'Issuer URL'), `https://me:${SECRET}@branch.example`);
+    closed(first);
+    const back = await editor(await openCompany([]), 'Add provider');
+    expect(box(back, 'Provider name').value).toBe('Şube');
+    expect(box(back, 'Issuer URL').value).toBe('');
+    expect(back.getByText(/Enter again, as secrets are not kept: Issuer URL$/)).toBeDefined();
+  });
+
+  test('one somebody else saved is loaded in place of what was written, which does not come back', async () => {
+    let connection = COMPANY_CONNECTION;
+    const view = await openCompany([], {
+      companyConnections: () => Promise.resolve({ data: [connection], nextCursor: null }),
+    });
+    await person().type(box(await editor(view, 'Edit provider'), 'Provider name'), '!');
+    connection = { ...COMPANY_CONNECTION, revision: IDS.incidents, name: 'Theirs' };
+    await act(async () => {
+      await view.world.client.invalidateQueries();
+    });
+    await settle();
+    await person().click(view.getByRole('button', { name: en['company.connection.reload'] }));
+    const loaded = within(view.getByRole('region', { name: 'Edit provider' }));
+    expect(box(loaded, 'Provider name').value).toBe('Theirs');
+    expect(loaded.queryByText(BACK)).toBeNull();
   });
 
   test('Clear puts back what is saved, and the focus in the first field', async () => {

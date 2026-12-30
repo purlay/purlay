@@ -25,14 +25,13 @@ import {
   type ConnectionFields,
 } from './company-connection-form';
 
-/** Each field as its own label says it; that a secret was typed is no field of the screen. */
+/** Each field as its own label says it. */
 const LABELS = {
   name: 'company.connection.name',
   issuer: 'company.connection.issuer',
   domainId: 'company.connection.verifiedDomain',
   clientId: 'company.connection.clientId',
   clientSecret: 'company.connection.secret',
-  secretTyped: 'company.connection.secret',
 } as const satisfies Readonly<Record<keyof ConnectionFields, string>>;
 
 export const CompanyConnectionEditor = ({
@@ -69,7 +68,7 @@ export const CompanyConnectionEditor = ({
     workspaceId: workspace.id,
     firstDomain: verified[0]?.id ?? '',
   });
-  const { name, issuer, domainId, clientId, clientSecret: secret, secretTyped } = begun.values;
+  const { name, issuer, domainId, clientId, clientSecret: secret } = begun.values;
   const stale = initial !== null && current?.revision !== initial.revision;
   const validDomain = verified.some((domain) => domain.id === domainId);
   const changed =
@@ -168,7 +167,7 @@ export const CompanyConnectionEditor = ({
           />
           <BegunNotice
             back={begun.back}
-            notKept={secretTyped && secret === '' ? t('company.connection.secretNotKept') : null}
+            notKept={begun.notKept.map((field) => t(LABELS[field]))}
             meanwhile={initial === null ? [] : begun.meanwhile.map((field) => t(LABELS[field]))}
             onClear={() => {
               begun.clear();
@@ -220,8 +219,7 @@ export const CompanyConnectionEditor = ({
             maxLength={OIDC_CLIENT_SECRET_MAX}
             disabled={busy}
             onChange={(event) => {
-              const typed = event.currentTarget.value;
-              begun.change({ clientSecret: typed, secretTyped: typed !== '' });
+              begun.change({ clientSecret: event.currentTarget.value });
             }}
           />
         </div>

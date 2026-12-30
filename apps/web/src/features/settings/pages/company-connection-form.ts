@@ -4,8 +4,9 @@
  * notice can ask for it.
  */
 import type { CompanyIdentityConnection } from '@purlay/types/workspace-identity';
-import { begunForm, useBegunForm, type BegunFields } from '../../../data/use-begun-form';
+import { useBegunForm, type BegunFields } from '../../../data/use-begun-form';
 import { useSession } from '../../session/session';
+import { connectionForm } from '../connection-keeping';
 
 export interface ConnectionFields {
   readonly name: string;
@@ -13,7 +14,6 @@ export interface ConnectionFields {
   readonly domainId: string;
   readonly clientId: string;
   readonly clientSecret: string;
-  readonly secretTyped: boolean;
 }
 
 export const CONNECTION_FIELDS = [
@@ -22,16 +22,15 @@ export const CONNECTION_FIELDS = [
   'domainId',
   'clientId',
   'clientSecret',
-  'secretTyped',
 ] as const satisfies readonly (keyof ConnectionFields)[];
 
-const COMPANY_CONNECTION = begunForm<ConnectionFields>([
-  'name',
-  'issuer',
-  'domainId',
-  'clientId',
-  'secretTyped',
-]);
+const COMPANY_CONNECTION = connectionForm<ConnectionFields>({
+  name: 'text',
+  issuer: 'address',
+  domainId: 'choice',
+  clientId: 'text',
+  clientSecret: 'secret',
+});
 
 export const useCompanyConnectionForm = (
   initial: CompanyIdentityConnection | null,
@@ -44,7 +43,6 @@ export const useCompanyConnectionForm = (
     domainId: initial?.domainId ?? firstDomain,
     clientId: initial?.clientId ?? '',
     clientSecret: '',
-    secretTyped: false,
   };
   const begun = useBegunForm(COMPANY_CONNECTION, {
     userId: user.id,

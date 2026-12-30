@@ -13,18 +13,17 @@ import {
   type ServerSettingsAnswer,
 } from '@purlay/types';
 import { useId, useRef } from 'react';
-import { begunForm } from '../../../data/use-begun-form';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { Dialog } from '../../../ui/dialog';
 import { TextField } from '../../../ui/text-field';
 import { reasonWords } from '../../setup/errors';
 import { CopyField, Note, ProbeFailure } from '../../setup/parts';
 import { SaveOutcome, SettingsCard, SettingsRow } from '../page';
+import { ConnectionNotice } from '../connection-form';
 import { useServerClient } from '../server-context';
 import { ChangeFailure, Inset, Reveal, useRefresh } from '../server-parts';
-import { useConnection } from '../use-connection';
+import { serverConnection, useConnection } from '../use-connection';
 
 const EMPTY = {
   appId: '',
@@ -34,7 +33,14 @@ const EMPTY = {
   privateKey: '',
   webhookSecret: '',
 };
-const GITHUB_APP = begunForm<typeof EMPTY>(['appId', 'slug', 'clientId']);
+const GITHUB_APP = serverConnection<typeof EMPTY>({
+  appId: 'text',
+  slug: 'text',
+  clientId: 'text',
+  clientSecret: 'secret',
+  privateKey: 'secret',
+  webhookSecret: 'secret',
+});
 const LABELS = {
   appId: 'settings.server.githubApp.appIdLabel',
   slug: 'settings.server.githubApp.slugLabel',
@@ -188,9 +194,9 @@ export const GitHubAppCard = ({
                 invalid={field === 'appId'}
                 onChange={change('appId')}
               />
-              <BegunNotice
-                back={begun.back}
-                meanwhile={begun.meanwhile.map((name) => t(LABELS[name]))}
+              <ConnectionNotice
+                begun={begun}
+                labels={LABELS}
                 onClear={() => {
                   connection.clear();
                   first.current?.focus();

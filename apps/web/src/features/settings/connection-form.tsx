@@ -4,7 +4,10 @@
  * under the fields, and ends in the button that saves.
  */
 import type { ProbeResult } from '@purlay/types';
+import type { BegunFields } from '../../data/use-begun-form';
+import type { PlainKey } from '../../i18n/types';
 import { useI18n } from '../../i18n/i18n-provider';
+import { BegunNotice } from '../../ui/begun-notice';
 import { Button } from '../../ui/button';
 import { ProbeFailure } from '../setup/parts';
 import { ChangeFailure, Reveal } from './server-parts';
@@ -76,5 +79,30 @@ export const ConnectionForm = ({
         </form>
       </Reveal>
     </AsksRecentSignIn>
+  );
+};
+
+/** What a connection's form says of the words it brought back, each field by its own label. It stands under the first field. */
+export const ConnectionNotice = <Fields extends object>({
+  begun,
+  labels,
+  moved = [],
+  onClear,
+}: {
+  readonly begun: Pick<BegunFields<Fields>, 'back' | 'meanwhile' | 'notKept'>;
+  readonly labels: Readonly<Record<keyof Fields & string, PlainKey>>;
+  /** What changed meanwhile that no field of the form shows. */
+  readonly moved?: readonly PlainKey[];
+  readonly onClear: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const said = (label: PlainKey): string => t(label);
+  return (
+    <BegunNotice
+      back={begun.back}
+      notKept={begun.notKept.map((name) => said(labels[name]))}
+      meanwhile={[...moved.map(said), ...begun.meanwhile.map((name) => said(labels[name]))]}
+      onClear={onClear}
+    />
   );
 };

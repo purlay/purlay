@@ -20,37 +20,43 @@ export const NO_RELAY: RelayFields = {
   username: '',
   password: '',
 };
-export const relayAddress = (fields: RelayFields): string | null => {
-  const host = fields.host.trim();
-  const port = Number(fields.port);
-  if (
-    host === '' ||
-    /[\s/?#@\\]/.test(host) ||
-    !/^\d{1,5}$/.test(fields.port) ||
-    port < 1 ||
-    port > 65535
-  )
-    return null;
+const addressOf = (host: string, tls: boolean): URL | null => {
+  if (host === '' || /[\s/?#@\\]/.test(host)) return null;
   try {
-    const address = new URL(`${fields.tls ? 'smtps' : 'smtp'}://${host}`);
-    if (
-      address.hostname === '' ||
-      address.port !== '' ||
-      address.username !== '' ||
-      address.password !== ''
-    )
-      return null;
-    address.port = String(port);
-    address.username = fields.username;
-    address.password = fields.password;
-    return address.toString();
+    const address = new URL(`${tls ? 'smtps' : 'smtp'}://${host}`);
+    return address.hostname === '' || address.port !== '' ? null : address;
   } catch {
     return null;
   }
 };
+/** The server of an address, as an answer names it: neither its user nor its password. Empty where it is no address. */
+export const serverOf = (smtpUrl: string): string => {
+  try {
+    const { protocol, host } = new URL(smtpUrl);
+    return `${protocol}//${host}`;
+  } catch {
+    return '';
+  }
+};
+/** Whether it is a host and nothing more: no scheme, no port, no user, no path. */
+export const isMailHost = (host: string): boolean => addressOf(host, false) !== null;
+
+export const relayAddress = (fields: RelayFields): string | null => {
+  const port = Number(fields.port);
+  if (!/^\d{1,5}$/.test(fields.port) || port < 1 || port > 65535) return null;
+  const address = addressOf(fields.host.trim(), fields.tls);
+  if (address === null) return null;
+  address.port = String(port);
+  address.username = fields.username;
+  address.password = fields.password;
+  return address.toString();
+};
+/** An address in its fields; one that is not read whole (a `/` in its password) leaves nothing in them, or a part of the password would stand as the port. */
 const split = (value: string): RelayFields => {
   try {
     const address = new URL(value);
+    if (!/^\/?$/.test(address.pathname) || address.search !== '' || address.hash !== '')
+      return NO_RELAY;
     return {
       host: address.hostname,
       port: address.port || (address.protocol === 'smtps:' ? '465' : '587'),
@@ -89,7 +95,16 @@ export const SmtpFields = ({
   return (
     <div className="flex flex-col gap-4">
       {pasted !== null ? (
-        <MailServerField value={pasted} onChange={onPasted} readOnly={readOnly} invalid={invalid} />
+        <>
+          <MailServerField
+            ref={first}
+            value={pasted}
+            onChange={onPasted}
+            readOnly={readOnly}
+            invalid={invalid}
+          />
+          {notice}
+        </>
       ) : (
         <>
           <TextField

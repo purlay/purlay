@@ -219,12 +219,14 @@ export const CopyField = ({
  * shoulder or a recording does not show it.
  */
 export const MailServerField = ({
+  ref,
   value,
   invalid,
   readOnly = false,
   error,
   onChange,
 }: {
+  readonly ref?: React.Ref<HTMLInputElement> | undefined;
   readonly value: string;
   readonly invalid: boolean;
   readonly readOnly?: boolean;
@@ -238,6 +240,7 @@ export const MailServerField = ({
     <div className="flex items-start gap-2">
       <div className="min-w-0 flex-1">
         <TextField
+          ref={ref}
           label={t('setup.email.url')}
           hint={t('setup.email.urlHint')}
           type={reveal ? 'text' : 'password'}

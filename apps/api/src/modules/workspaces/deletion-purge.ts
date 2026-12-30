@@ -24,16 +24,23 @@
  */
 import { absentTables, type Database, type Executor, type Transaction } from '@purlay/db';
 import { WORKSPACE_DELETION_GRACE_DAYS } from '@purlay/types';
-import { DAY_MS } from '../../platform/clock';
+import { DAY_MS, type Clock } from '../../platform/clock';
+import type { Logger } from '../../platform/logging';
 import { purgeWorkspaceFacts } from '../../platform/outbox';
+import { retirePushIntents } from '../../platform/push-retire';
 import type { ObjectStore } from '../../platform/storage';
 import { atomicallyOn } from '../../platform/transactions';
 import { drainObjectDeletions, enqueueObjectDeletions } from '../attachments/deletions';
 import { recordServerAudit } from '../audit/server-audit';
 import { holdWorkspacesAlone } from '../auth/person-locks';
-import type { JobDependencies } from '../jobs/jobs';
-import { retirePushIntents } from '../push/retire';
 import { purgeWorkspaceDirectoryState } from './directory/erasure';
+
+interface PurgeDependencies {
+  readonly database: Executor;
+  readonly clock: Clock;
+  readonly log: Logger;
+  readonly storage: ObjectStore;
+}
 
 /** Messages or uploads one transaction takes. Chat's steps are batched by it too. */
 export const WORKSPACE_PURGE_BATCH = 500;
@@ -200,7 +207,7 @@ export interface PurgedWorkspace {
  * marks it purged and writes the server's line, and does neither if another run already has.
  */
 export const purgeWorkspaceContent = async (
-  dependencies: JobDependencies & { readonly storage: ObjectStore },
+  dependencies: PurgeDependencies,
   workspaceId: string,
   purge: WorkspacePurge,
 ): Promise<PurgedWorkspace> => {
@@ -288,7 +295,7 @@ const claimDue = async (database: Executor, now: Date): Promise<void> => {
  * them, naming each, and fails too when a file the store would not delete was left behind.
  */
 export const purgeWorkspaces = async (
-  dependencies: JobDependencies & { readonly storage: ObjectStore },
+  dependencies: PurgeDependencies,
   purge: WorkspacePurge,
 ): Promise<{ workspaces: number; messages: number; files: number; leftBehind: number }> => {
   const { database, clock } = dependencies;

@@ -1,9 +1,9 @@
 /** Expiry and diagnostic receipts are bounded indexed batches, including when all product modules are off. */
 import type { Executor } from '@purlay/db';
 import type { Logger } from '../../platform/logging';
+import { retirePushIntents } from '../../platform/push-retire';
 import { atomicallyOn } from '../../platform/transactions';
 import type { FailureCount } from './failures';
-import { retirePushIntents } from './retire';
 
 const SWEEP_BATCH_MAX = 500;
 

@@ -144,6 +144,7 @@ const LabelDialog = ({
           usage={usage}
           words={wordsOf(t)}
           most={LABELS_PER_PROJECT_MAX}
+          leads
           onChange={(next) => {
             form.change({ labels: next });
           }}

@@ -58,6 +58,8 @@ export interface ItemAction {
   readonly glyph: WorkGlyphName;
   /** The key that does it where the item has the focus, as the menu prints it at the item's end. */
   readonly shortcut: string | null;
+  /** Other words ⌘K finds it by. */
+  readonly keywords?: readonly string[];
   readonly state: ItemActionState;
   /**
    * It opens something with a field (a picker, the panel at a field): run once the menu that offered it has gone, so the menu's
@@ -282,6 +284,7 @@ export const itemActions = (
     label: t('projects.menu.changeDue'),
     glyph: 'calendar',
     shortcut: 'D',
+    keywords: t('projects.menu.dueWords').split(', '),
     afterClose: true,
   });
   offerFields(offer, facts, t);

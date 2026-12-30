@@ -15,6 +15,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
 import { systemClock } from '../../../system-clock';
 import { cn } from '../../../ui/cn';
+import { keysInWords } from '../../../ui/keys';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { LabelDot } from '../parts/label-chip';
 import { hueOfTone } from '../parts/pill';
@@ -86,7 +87,10 @@ const ToneMenu = ({
       trigger={
         <button
           type="button"
-          aria-label={t('projects.fields.option.colour', { tone: t(TONE_WORD[chosen]) })}
+          aria-label={t('projects.fields.option.colour', {
+            name: of,
+            tone: t(TONE_WORD[chosen]),
+          })}
           className="press-icon inline-grid size-control shrink-0 place-items-center rounded-md transition-colors duration-hover ease-standard hover:bg-button-hover aria-expanded:bg-button-press max-phone:size-touch"
         >
           <LabelDot hue={hueOfTone(chosen)} className="size-2-5" />
@@ -119,6 +123,7 @@ const OptionLine = ({
   usedBy,
   asking,
   dropOn,
+  leads,
   onChange,
   onRemove,
   onAsk,
@@ -139,6 +144,8 @@ const OptionLine = ({
   readonly usedBy: number;
   readonly asking: boolean;
   readonly dropOn: boolean;
+  /** Its name is the dialog's first field: the focus goes there as it opens, not to the colour before it. */
+  readonly leads: boolean;
   readonly onChange: (next: DraftOption) => void;
   readonly onRemove: () => void;
   readonly onAsk: () => void;
@@ -213,6 +220,7 @@ const OptionLine = ({
           value={option.name}
           maxLength={FIELD_NAME_MAX}
           data-option-input={option.id}
+          data-first-focus={leads ? '' : undefined}
           placeholder={words.nameless(at + 1)}
           aria-label={words.row(at + 1, count)}
           aria-invalid={problem === null ? undefined : true}
@@ -259,6 +267,7 @@ export const FieldOptions = ({
   usage,
   words,
   most = FIELD_OPTIONS_MAX,
+  leads = false,
   onChange,
   onEdited,
 }: {
@@ -272,6 +281,8 @@ export const FieldOptions = ({
   readonly words: OptionWords;
   /** How many there may be. */
   readonly most?: number;
+  /** Whether nothing stands before them in their dialog: it opens on the first one's name. */
+  readonly leads?: boolean;
   readonly onChange: (options: readonly DraftOption[]) => void;
   /** One was renamed or recoloured: what the last save was refused for may be put right. */
   readonly onEdited: () => void;
@@ -346,6 +357,7 @@ export const FieldOptions = ({
               usedBy={usage[option.id] ?? 0}
               asking={asking === option.id}
               dropOn={dropOn === option.id}
+              leads={leads && at === 0}
               onMove={(by) => {
                 moveOption(at, by);
               }}
@@ -395,7 +407,7 @@ export const FieldOptions = ({
       >
         {words.add}
       </WorkButton>
-      <p className="mt-2 mb-0 text-meta text-ink-tertiary">{words.hint}</p>
+      <p className="mt-2 mb-0 text-meta text-ink-tertiary">{keysInWords(words.hint)}</p>
       <VisuallyHidden role="status">{said}</VisuallyHidden>
     </>
   );

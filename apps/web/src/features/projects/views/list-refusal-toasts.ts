@@ -5,11 +5,10 @@
  * mine, only where the row is not drawn (folded, filtered out, scrolled away), as nothing else would.
  */
 import { useEffect, useRef } from 'react';
-import { itemKeyOf } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkToast } from '../parts/work-toast';
 import type { ProjectWork, WorkActions } from './project-views';
-import { refusalToastAction } from './row-parts';
+import { refusalOfItem, refusalToastAction } from './row-parts';
 import type { InnerBoxes } from './use-row-motion';
 
 export const useListRefusalToasts = (
@@ -32,20 +31,9 @@ export const useListRefusalToasts = (
       told.current.add(itemId);
       // A conflict on a drawn row is said by its line, and counts as told: scrolled away later, it is not said again.
       if (conflict !== undefined && inner.current.has(itemId)) continue;
-      // Away from its row, a conflict's words name the item they are about.
-      const about =
-        conflict === undefined
-          ? undefined
-          : (work.allItems ?? work.items).find((each) => each.id === itemId);
       show({
         tone: 'error',
-        message:
-          about === undefined
-            ? note.words
-            : t('projects.list.conflict.ofItem', {
-                key: itemKeyOf(work.project.key, about.number),
-                words: note.words,
-              }),
+        message: refusalOfItem(t, work, itemId, note.words),
         ...(note.more === undefined ? {} : { detail: note.more }),
         ...(conflict === undefined
           ? refusalToastAction(t, note, itemId, actions)

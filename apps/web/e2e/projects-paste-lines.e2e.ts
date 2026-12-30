@@ -208,7 +208,14 @@ test.describe('a list pasted into an add line', () => {
     await seenWhole(page, '3 lines pasted. Make 3 sub-items?');
 
     await page.goto(`/w/${tenant.slug}/projects/mine`);
-    await page.getByRole('main').locator('[data-line="add"] button').first().click();
+    const addHere = page.getByRole('main').locator('[data-line="add"] button').first();
+    await expect(addHere).toBeVisible();
+    // A window that ends where the line does: the list has to be scrolled for the question under it.
+    const line = await addHere.boundingBox();
+    const desk = page.viewportSize();
+    if (!isNarrow(page) && line !== null && desk !== null)
+      await page.setViewportSize({ ...desk, height: Math.ceil(line.y + line.height) + 1 });
+    await addHere.click();
     await pasteHere(page, LIST);
     await seenWhole(page);
   });

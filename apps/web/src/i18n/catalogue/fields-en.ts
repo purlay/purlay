@@ -82,7 +82,7 @@ export const fieldsEn = {
   'projects.fields.options.hint':
     'Drag to reorder, or press Alt+↑ ↓ on an option. This order is used in grouping and sorting.',
   'projects.fields.option.label': 'Option {at} of {count}',
-  'projects.fields.option.colour': 'Colour: {tone}',
+  'projects.fields.option.colour': 'Colour of {name}: {tone}',
   'projects.fields.option.colourMenu': 'Colour of {name}',
   'projects.fields.option.remove': 'Remove {name}',
   'projects.fields.option.moved': '{name} moved to position {place}',

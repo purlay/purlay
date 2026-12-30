@@ -8,6 +8,7 @@ import {
   formatShortcut,
   isMacPlatform,
   keyCap,
+  keysInWords,
   printsAsMac,
   shortcutKeys,
 } from './keys';
@@ -28,6 +29,13 @@ describe('ariaKeyShortcuts', () => {
     ['Space', false, 'Space'],
   ] as const)('%s on a Mac %p is %s', (shortcut, mac, said) => {
     expect(ariaKeyShortcuts(shortcut, mac)).toBe(said);
+  });
+});
+
+describe('keysInWords', () => {
+  test('spells Alt in a sentence as a Mac prints it, and leaves it elsewhere', () => {
+    expect(keysInWords('Drag, or press Alt+↑ ↓.', true)).toBe('Drag, or press ⌥↑ ↓.');
+    expect(keysInWords('Drag, or press Alt+↑ ↓.', false)).toBe('Drag, or press Alt+↑ ↓.');
   });
 });
 

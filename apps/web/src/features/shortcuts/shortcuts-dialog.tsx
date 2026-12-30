@@ -18,6 +18,7 @@ import { moduleOf, type Match } from '../../router/routes';
 import { cn } from '../../ui/cn';
 import { Dialog } from '../../ui/dialog';
 import { Kbd } from '../../ui/kbd';
+import { keysInWords } from '../../ui/keys';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { keyLabels, type KeyLabels } from './platform';
 import { isSingleKeySequence } from './single-keys';
@@ -86,8 +87,8 @@ const allGroupsFor = (modules: readonly string[]): readonly Group[] =>
 
 /**
  * The groups as read where the reference is opened (`here`, the screen's route): the core's first as always, then the groups
- * of the module whose screen it is, then the rest; in each, the rows of that very place first (Fikirler's own keys, in
- * Fikirler). With no place, or a core one, the order is the manifests'.
+ * of the module whose screen it is, the one with that very place's keys before its others (Fikirler's, in Fikirler), then the
+ * rest; in each, the rows of that place first. With no place, or a core one, the order is the manifests'.
  */
 const groupsFor = (modules: readonly string[], here?: Match['name']): readonly Group[] => {
   const groups = allGroupsFor(modules);
@@ -97,12 +98,11 @@ const groupsFor = (modules: readonly string[], here?: Match['name']): readonly G
   const homeGroups = new Set(
     MODULES.find((module) => module.id === home)?.shortcuts.map((row) => row.group),
   );
-  const rank = (group: Group): number =>
-    CORE_GROUPS.some((core) => core.title === group.title)
-      ? 0
-      : homeGroups.has(group.title)
-        ? 1
-        : 2;
+  const rank = (group: Group): number => {
+    if (CORE_GROUPS.some((core) => core.title === group.title)) return 0;
+    if (!homeGroups.has(group.title)) return 3;
+    return group.rows.some((row) => row.place === here) ? 1 : 2;
+  };
   return groups
     .map((group) => ({
       ...group,
@@ -156,7 +156,9 @@ export const ShortcutList = ({
                       {t(row.label)}
                     </span>
                     {row.scope === undefined ? null : (
-                      <span className="text-caption text-ink-muted">{t(row.scope)}</span>
+                      <span className="text-caption text-ink-muted">
+                        {keysInWords(t(row.scope), mac)}
+                      </span>
                     )}
                   </span>
                   <span className="ml-auto flex flex-wrap items-center justify-end gap-2">

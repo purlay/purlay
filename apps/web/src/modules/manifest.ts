@@ -37,7 +37,7 @@ interface ModuleLink {
   readonly route: string;
   readonly glyph: GlyphName;
   readonly label: PlainKey;
-  /** Offered to full members alone: a guest is not shown the place (Fikirler, D-450). */
+  /** Offered to full members alone: a guest is not shown the place (Fikirler, D-450; New project, which only they may make). */
   readonly fullMembers?: true;
 }
 

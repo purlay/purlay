@@ -90,7 +90,7 @@ test('a card moves by a digit on a Board by label; the labels change together fr
   await dialog.getByRole('button', { name: 'Delete “Saha işi”' }).click();
   await expect(dialog.getByRole('alert')).toContainText('is on 1 item.');
   await dialog.getByRole('button', { name: 'Delete label' }).click();
-  await dialog.getByRole('button', { name: 'Colour: Red' }).click();
+  await dialog.getByRole('button', { name: /^Colour of .*: Red$/ }).click();
   await page.getByRole('menuitemradio', { name: 'Pink' }).click();
   await dialog.getByRole('button', { name: 'Save' }).click();
   await expect(dialog).toBeHidden();

@@ -22,7 +22,6 @@ import CalendarView from './calendar-view';
 import { calendarPrefsKey } from './calendar-prefs';
 import type { ChangeEnd, ProjectViewProps, ProjectWork, WorkActions } from './project-views';
 import { askedOf } from '../testing/asked-item';
-
 installDom();
 
 afterEach(() => {
@@ -723,7 +722,8 @@ describe('moving an item to another day', () => {
       ]),
       movingBack: new Set([id(4)]),
     });
-    expect(drawn.view.getByText('The start is on or before the due date.')).toBeTruthy();
+    // Away from its chip it names the item it is about.
+    expect(drawn.view.getByText('WEB-4: The start is on or before the due date.')).toBeTruthy();
     expect(drawn.moved).toEqual([id(4)]);
     drawn.view.unmount();
   });

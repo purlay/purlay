@@ -164,12 +164,17 @@ describe('the platform', () => {
     const { getByRole } = await renderApp(
       <ShortcutsDialog open mac={false} modules={['projects']} onOpenChange={() => undefined} />,
     );
-    const group = getByRole('region', { name: en['shortcuts.group.projects'] });
-    const rows = [...group.querySelectorAll('li')].map((row) => [
-      row.querySelector('[data-shortcut-label]')?.textContent,
-      capsIn(row),
-    ]);
-    expect(rows).toEqual([
+    const rowsOf = (
+      name:
+        | 'shortcuts.group.projects'
+        | 'shortcuts.group.projectItems'
+        | 'shortcuts.group.projectIdeas',
+    ): unknown[] =>
+      [...getByRole('region', { name: en[name] }).querySelectorAll('li')].map((row) => [
+        row.querySelector('[data-shortcut-label]')?.textContent,
+        capsIn(row),
+      ]);
+    expect(rowsOf('shortcuts.group.projects')).toEqual([
       [en['shortcuts.projects.walk'], ['↑', '↓']],
       [en['shortcuts.projects.branch'], ['←', '→']],
       [en['shortcuts.projects.cells'], ['→', '←', 'Home', 'End']],
@@ -178,7 +183,14 @@ describe('the platform', () => {
       [en['shortcuts.projects.choose'], ['Space']],
       [en['shortcuts.projects.range'], ['Shift', 'Space', 'Shift', '↑', 'Shift', '↓']],
       [en['shortcuts.projects.all'], ['Ctrl', 'A']],
-      [en['shortcuts.projects.undo'], ['Ctrl', 'Z']],
+      [en['shortcuts.projects.step'], ['J', 'K']],
+      [en['shortcuts.projects.sort'], ['Enter', 'Space']],
+      [en['shortcuts.projects.sortAdd'], ['Shift', 'Enter', 'Shift', 'Space']],
+      [en['shortcuts.projects.columnMenu'], ['Shift', 'F10', 'Alt', '↓']],
+      [en['shortcuts.projects.columnWidth'], ['←', '→', 'Shift', '←', 'Shift', '→']],
+      [en['shortcuts.projects.close'], ['Esc']],
+    ]);
+    expect(rowsOf('shortcuts.group.projectItems')).toEqual([
       [en['shortcuts.projects.status'], ['1…9']],
       [en['shortcuts.projects.assignMe'], ['I']],
       [en['shortcuts.projects.due'], ['D']],
@@ -189,7 +201,11 @@ describe('the platform', () => {
       [en['shortcuts.projects.setLabels'], ['L']],
       [en['shortcuts.projects.setEstimate'], ['G']],
       [en['shortcuts.projects.newItem'], ['C']],
-      [en['shortcuts.projects.step'], ['J', 'K']],
+      [en['shortcuts.projects.undo'], ['Ctrl', 'Z']],
+      [en['shortcuts.projects.reorder'], ['Alt', '↑', 'Alt', '↓']],
+      [en['shortcuts.projects.moveTo'], ['M']],
+    ]);
+    expect(rowsOf('shortcuts.group.projectIdeas')).toEqual([
       // Fikirler's own (D-452).
       [en['shortcuts.projects.newIdea'], ['C']],
       [en['shortcuts.projects.score'], ['1…9']],
@@ -203,14 +219,30 @@ describe('the platform', () => {
       [en['shortcuts.projects.reviewEnd'], ['Esc']],
       // A chat message's open menu: Turn into idea (D-460).
       [en['shortcuts.projects.messageIdea'], ['F']],
-      [en['shortcuts.projects.reorder'], ['Alt', '↑', 'Alt', '↓']],
-      [en['shortcuts.projects.sort'], ['Enter', 'Space']],
-      [en['shortcuts.projects.sortAdd'], ['Shift', 'Enter', 'Shift', 'Space']],
-      [en['shortcuts.projects.columnMenu'], ['Shift', 'F10', 'Alt', '↓']],
-      [en['shortcuts.projects.columnWidth'], ['←', '→', 'Shift', '←', 'Shift', '→']],
-      [en['shortcuts.projects.moveTo'], ['M']],
-      [en['shortcuts.projects.close'], ['Esc']],
     ]);
+    // The keys silent in My work say where they work; Space, that it works there and on the Board too.
+    const scopeOf = (label: string): string | null | undefined =>
+      [...document.querySelectorAll('li')]
+        .find((row) => row.querySelector('[data-shortcut-label]')?.textContent === label)
+        ?.querySelector('.text-caption')?.textContent;
+    for (const key of ['status', 'assignMe', 'due', 'setStatus', 'setLabels'] as const)
+      expect(scopeOf(en[`shortcuts.projects.${key}`])).toBe('On a project’s screens');
+    expect(scopeOf(en['shortcuts.projects.choose'])).toBe(
+      'In the List, on the Board and in My work',
+    );
+  });
+
+  test('a chord within a row’s words is spelled as its caps are', async () => {
+    const words = async (mac: boolean): Promise<string> => {
+      const view = await renderApp(
+        <ShortcutsDialog open mac={mac} modules={['chat']} onOpenChange={() => undefined} />,
+      );
+      const said = view.getByRole('dialog').textContent;
+      view.unmount();
+      return said;
+    };
+    expect(await words(true)).toContain('on a List column head, ⌥↓ opens its menu');
+    expect(await words(false)).toContain('on a List column head, Alt+↓ opens its menu');
   });
 
   test('on a Mac the jumps to a List’s ends list ⌘↑ ⌘↓ beside ⌘Home ⌘End (D-446)', async () => {
@@ -240,6 +272,9 @@ describe('the platform', () => {
 });
 
 describe('where it is opened', () => {
+  const WALK = en['shortcuts.group.projects'];
+  const CHANGE = en['shortcuts.group.projectItems'];
+  const IDEAS = en['shortcuts.group.projectIdeas'];
   const groupsAt = async (
     here?: RouteName,
   ): Promise<{
@@ -257,7 +292,9 @@ describe('where it is opened', () => {
     );
     const groups = view.getAllByRole('heading', { level: 3 }).map((h) => h.textContent);
     const projects = [
-      ...view.getByRole('region', { name: en['shortcuts.group.projects'] }).querySelectorAll('li'),
+      ...view
+        .getAllByRole('region', { name: /^Projects: / })
+        .flatMap((region) => [...region.querySelectorAll('li')]),
     ].map((row) => row.querySelector('[data-shortcut-label]')?.textContent);
     view.unmount();
     return { groups, projects };
@@ -265,22 +302,21 @@ describe('where it is opened', () => {
 
   test('in Fikirler, after Navigation, Projects leads, and Fikirler’s own keys lead Projects', async () => {
     const { groups, projects } = await groupsAt('projectsIdeas');
-    expect(groups).toEqual(['Navigation', 'Projects', 'Messages', 'Composer']);
+    expect(groups).toEqual(['Navigation', IDEAS, WALK, CHANGE, 'Messages', 'Composer']);
     expect(projects.slice(0, 3)).toEqual([
       en['shortcuts.projects.newIdea'],
       en['shortcuts.projects.score'],
       en['shortcuts.projects.decide'],
     ]);
-    expect(projects[3]).toBe(en['shortcuts.projects.walk']);
   });
 
   test('on a project, Projects leads in its own order; in chat, and with no place, the order is as it was', async () => {
     const onProject = await groupsAt('project');
-    expect(onProject.groups).toEqual(['Navigation', 'Projects', 'Messages', 'Composer']);
+    expect(onProject.groups).toEqual(['Navigation', WALK, CHANGE, IDEAS, 'Messages', 'Composer']);
     expect(onProject.projects[0]).toBe(en['shortcuts.projects.walk']);
     for (const here of ['channel', 'settingsHome', undefined] as const) {
       const { groups, projects } = await groupsAt(here);
-      expect(groups).toEqual(['Navigation', 'Messages', 'Composer', 'Projects']);
+      expect(groups).toEqual(['Navigation', 'Messages', 'Composer', WALK, CHANGE, IDEAS]);
       expect(projects[0]).toBe(en['shortcuts.projects.walk']);
     }
   });

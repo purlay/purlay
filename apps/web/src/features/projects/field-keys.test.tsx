@@ -7,6 +7,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { act, waitFor, within } from '@testing-library/react';
 import type { SnapshotItem } from '@purlay/types';
 import { ApiError } from '../../data/errors';
+import { en } from '../../i18n/catalogue/en';
 import { installDom } from '../../testing/dom';
 import { IDS } from '../../testing/fixtures';
 import { expectFocusOn } from '../../testing/focus';
@@ -107,6 +108,32 @@ describe('a field’s key on one item', () => {
       }
   });
 
+  test('the field waits until the panel has come in, and a digit typed meanwhile chooses nothing', async () => {
+    const real = Object.getOwnPropertyDescriptor(Element.prototype, 'getAnimations');
+    const entrance = Promise.withResolvers<Animation>();
+    Element.prototype.getAnimations = function (): Animation[] {
+      return this.matches('[data-item-panel]')
+        ? [{ finished: entrance.promise } as unknown as Animation]
+        : [];
+    };
+    try {
+      const world = await open({ path: '?view=board' });
+      focus(cardOf(world, id(6)));
+      await press('w');
+      expect(world.here()).toContain(`item=${id(6)}`);
+      expect(world.view.queryByRole('menu')).toBeNull();
+      await press('2');
+      expect(world.updated).toEqual([]);
+      entrance.resolve({} as Animation);
+      await settle();
+      expect(world.view.getByRole('menuitemradio', { name: 'In progress' })).toBeDefined();
+      await leave(world);
+    } finally {
+      if (real === undefined) Reflect.deleteProperty(Element.prototype, 'getAnimations');
+      else Object.defineProperty(Element.prototype, 'getAnimations', real);
+    }
+  });
+
   test('in the open panel each key opens its field there, once for each press', async () => {
     const world = await open({ over: labelsServer().over, path: `?item=${id(6)}` });
     const panel = must(document.querySelector<HTMLElement>('[data-item-panel]'));
@@ -116,7 +143,7 @@ describe('a field’s key on one item', () => {
       [...panel.querySelectorAll('button[aria-keyshortcuts]')].map((each) =>
         each.getAttribute('aria-keyshortcuts'),
       ),
-    ).toEqual(['W', 'A', 'G', 'P', 'L']);
+    ).toEqual(['W', 'A', 'D', 'G', 'P', 'L']);
     for (const [key, opened] of [
       [
         'w',
@@ -177,6 +204,15 @@ describe('the keys with several chosen', () => {
   test('a field’s key opens ⌘K on its choices for them all: how many it says, the change once, the choice kept', async () => {
     const world = await open();
     await choose(world, RAF, KIRA);
+    // Said to a screen reader on the bar's buttons too.
+    expect(
+      ['Status', 'Priority', 'Assignee', 'Due date'].map((name) =>
+        within(world.view.getByRole('toolbar', { name: 'Selected items' }))
+          .getByRole('button', { name })
+          .getAttribute('aria-keyshortcuts'),
+      ),
+    ).toEqual(['W', 'P', 'A', 'D']);
+    focus(rowOf(world, KIRA));
     await press('p');
     const field = await stepField(world, 'Priority…');
     const palette = must(field.closest<HTMLElement>('[role="dialog"]'));
@@ -246,6 +282,8 @@ describe('the keys with several chosen', () => {
     await choose(world, RAF, KIRA);
     await press('l');
     expect(world.view.getByText('This project has no labels yet')).toBeDefined();
+    // And where the first is made.
+    expect(world.view.getByText(en['projects.menu.makeLabelFirst'])).toBeDefined();
     expect(isThere(world.view.queryByRole('combobox'))).toBe(false);
     await leave(world);
   });

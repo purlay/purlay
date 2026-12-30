@@ -2258,7 +2258,7 @@ export const tr = {
   },
   'projects.overview.reason.projectDueToday': { other: 'Proje bugün bitmeli, {count} iş açık' },
   'projects.overview.reason.noItems': 'Projenin nasıl gittiğini görmek için ilk işi ekleyin',
-  'projects.overview.reason.noTasks': 'Projenin nasıl gittiğini görmek için ilk görevi ekleyin',
+  'projects.overview.reason.noTasks': 'Projenin nasıl gittiğini görmek için ilk işi ekleyin',
   'projects.overview.lead.none': 'Sorumlu yok',
   'projects.overview.lead.former': 'Eski üye',
   'projects.overview.overdue': { other: '{count} iş gecikti' },
@@ -2278,12 +2278,12 @@ export const tr = {
   'projects.overview.reason.openDue': { other: '{count} iş açık, son tarih {date}' },
   'projects.overview.reason.openNoDate': { other: '{count} iş açık, son tarih yok' },
   'projects.overview.reason.finishedEarly': {
-    other: '{items} işin hepsi bitti, bitiş tarihinden {count} gün önce',
+    other: '{items} işin hepsi bitti, son tarihten {count} gün önce',
   },
   'projects.overview.reason.finishedLate': {
-    other: '{items} işin hepsi bitti, bitiş tarihinden {count} gün sonra',
+    other: '{items} işin hepsi bitti, son tarihten {count} gün sonra',
   },
-  'projects.overview.reason.finishedOnTime': '{items} işin hepsi bitti, tam bitiş gününde',
+  'projects.overview.reason.finishedOnTime': '{items} işin hepsi bitti, tam son tarihinde',
   'projects.overview.reason.finished': '{items} işin hepsi bitti',
   'projects.overview.health.finished': '{date} tarihinde bitti',
   'projects.overview.health.itemsOverdue': { other: '{count} iş gecikmiş' },
@@ -2333,7 +2333,7 @@ export const tr = {
   'projects.health.done': 'Bitti',
   'projects.health.empty': 'Henüz iş yok',
   'projects.overview.group.noWork': 'Henüz iş yok',
-  'projects.health.noTasks': 'Henüz görev yok',
+  'projects.health.noTasks': 'Henüz iş yok',
   'projects.sidebar.archived': 'Arşivlenenler',
   'projects.sidebar.archivedEmpty': 'Arşivlenmiş proje yok',
   'projects.sidebar.error': 'Projeler yüklenemedi.',
@@ -2831,7 +2831,7 @@ export const tr = {
   'projects.labels.done': 'Tamam',
   'projects.labels.full': 'Bir işte en çok {count} etiket olur',
   'projects.labels.making': '“{name}” oluşturuluyor…',
-  'projects.labels.made': '“{name}” etiketi oluşturuldu ve seçildi',
+  'projects.labels.made': '“{name}” etiketi oluşturuldu; eklemek için Tamam',
   'projects.labels.taken': '“{name}” adında bir etiket zaten var',
   'projects.labels.projectFull': 'Bu projede {count} etiket var, daha fazlası eklenemez',
   'projects.labels.tooLong': 'Etiket adı en çok {count} karakter olur',
@@ -5092,6 +5092,8 @@ export const tr = {
   'palette.step': {
     other: '{title}: {count} seçenek',
   },
+  'palette.stepDescription':
+    '{subject}, {title}: seçenekleri daraltmak için yazın, seçmek için Enter’a basın. Esc geri götürür.',
   'palette.stepEmpty': '“{query}” ile eşleşen seçenek yok',
 
   // ── Hakkında ve sürüm notları (D-248) ────────────────────────────────────
@@ -5169,8 +5171,12 @@ export const tr = {
   // ── Kurulum sihirbazı (D-179 §4, UX §11) ────────────────────────────────
   'shortcuts.channelsScope':
     'Liste satırı odakta değilken; liste sütun başlığında Alt+↓ başlığın menüsünü açar',
+  'shortcuts.projects.chooseScope': 'Listede, panoda ve İşlerim’de',
+  'shortcuts.projects.itemScope': 'Bir projenin ekranlarında',
   'shortcuts.projects.reorderScope': 'Odaktaki liste ya da İşlerim satırında',
-  'shortcuts.group.projects': 'Projeler',
+  'shortcuts.group.projects': 'Projeler: gez ve seç',
+  'shortcuts.group.projectItems': 'Projeler: işi değiştir',
+  'shortcuts.group.projectIdeas': 'Projeler: fikirler',
   'shortcuts.projects.walk': 'Listenin satırları ya da panonun kartları arasında gez',
   'shortcuts.projects.branch': 'Listede bir dalı kapat ya da aç, ya da üstüne git',
   'shortcuts.projects.cells':
@@ -5182,7 +5188,7 @@ export const tr = {
   'shortcuts.projects.columnMenu': 'Odaktaki sütun başlığının menüsü',
   'shortcuts.projects.columnWidth':
     'Genişlik… sonrası: sütunu daralt ya da genişlet, Shift ile daha büyük adımlarla',
-  'shortcuts.projects.choose': 'Alttaki çubuk için satırı seç (liste ve İşlerim)',
+  'shortcuts.projects.choose': 'Alttaki çubuk için satırı ya da kartı seç',
   'shortcuts.projects.range': 'Son seçilenden bu satıra kadar her satırı seç',
   'shortcuts.projects.all':
     'Listenin her satırını ya da İşlerim’de odaktaki bölümün satırlarını seç',

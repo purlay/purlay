@@ -26,9 +26,16 @@ interface Two {
 const twoItems = async (
   owner: ApiClient,
   tenant: { readonly workspaceId: string; readonly slug: string },
+  /** Who makes it, where that is a plain member: only its lead may set a project up. */
+  leadId?: string,
 ): Promise<Two> => {
   const name = uniqueName('Alan tuşları');
-  const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+  const made = await makeProject(
+    owner,
+    { id: tenant.workspaceId, slug: tenant.slug },
+    name,
+    leadId === undefined ? {} : { leadId },
+  );
   const first = await addItem(owner, tenant.workspaceId, made.detail.id, FIRST);
   const second = await addItem(owner, tenant.workspaceId, made.detail.id, SECOND);
   const ids = [first.id, second.id] as const;
@@ -124,6 +131,119 @@ test.describe('an item’s fields by their keys', () => {
     }
   });
 
+  test('a field opened with the panel is drawn in its place from the first, never off the window (#2963)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const two = await twoItems(api('dogancan'), tenant);
+    await signIn();
+    await page.goto(`${two.path}?view=board`);
+    await page.locator(`[data-board-card][data-item-id="${two.ids[0]}"]`).focus();
+    // Every place the menu is drawn at, frame by frame, until it has stood in one for half a second.
+    const drawn = page.evaluate(
+      () =>
+        new Promise<{ readonly places: readonly number[]; readonly window: number }>((resolve) => {
+          const places: number[] = [];
+          let since = 0;
+          const look = (now: number): void => {
+            const menu = document.querySelector<HTMLElement>('[role="menu"]');
+            // By its right edge: it is scaled about its corner as it opens.
+            const right = menu?.parentElement?.getBoundingClientRect().right;
+            if (right !== undefined && places.at(-1) !== Math.round(right)) {
+              places.push(Math.round(right));
+              since = now;
+            }
+            if (places.length > 0 && now - since > 500)
+              resolve({ places, window: document.documentElement.clientWidth });
+            else requestAnimationFrame(look);
+          };
+          requestAnimationFrame(look);
+        }),
+    );
+    await page.keyboard.press('p');
+    const { places, window } = await drawn;
+    expect(places).toHaveLength(1);
+    expect(places[0]).toBeLessThanOrEqual(window);
+  });
+
+  test('a digit sets the status of a Timeline bar and a Calendar chip (#2963)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    // Made by a colleague: the one at the keys has their writes to spend.
+    const owner = api('alice');
+    const two = await twoItems(owner, tenant, tenant.userIds.alice);
+    await signIn();
+    // The day both views open on.
+    const dueOn = '2026-11-18';
+    await page.clock.setFixedTime(new Date(`${dueOn}T09:00:00Z`));
+    await owner.patch(`/api/workspaces/${tenant.workspaceId}/work-items/${two.ids[0]}`, { dueOn });
+    for (const [view, digit] of [
+      ['timeline', 2],
+      ['calendar', 1],
+    ] as const) {
+      await page.goto(`${two.path}?view=${view}`);
+      await page.getByRole('main').locator(`[data-item-id="${two.ids[0]}"]`).first().focus();
+      await page.keyboard.press(String(digit));
+      await expect
+        .poll(async () => (await two.held())[0]?.statusId, { message: view })
+        .toBe(two.statuses[digit - 1]);
+    }
+  });
+
+  test('the row and the card in focus are never under the toasts or the bar (#2963)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(90_000);
+    // Made by a colleague: so many writes would leave the one at the keys none to spend.
+    const owner = api('alice');
+    const name = uniqueName('Altta kalmaz');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      templateId: 'blank',
+    });
+    for (let count = 1; count <= 14; count += 1)
+      await addItem(owner, tenant.workspaceId, made.detail.id, `Kalem ${String(count)}`);
+    await signIn();
+    await page.setViewportSize({ width: 1440, height: 800 });
+    /** How far the row in focus reaches under the highest of them, in px. */
+    const under = (): Promise<number> =>
+      page.evaluate(() => {
+        const row = document.activeElement?.closest('[data-item-id]')?.getBoundingClientRect();
+        const over = [...document.querySelectorAll('[data-toast], [role="toolbar"][aria-label]')]
+          .filter((each) => each.matches('[data-toast], [aria-label="Selected items"]'))
+          .map((each) => each.getBoundingClientRect().top);
+        if (row === undefined || over.length === 0) throw new Error('nothing to measure');
+        return Math.max(0, Math.round(row.bottom - Math.min(...over)));
+      });
+    for (const [view, rows] of [
+      ['list', '[data-item-row]'],
+      ['board', '[data-board-card]'],
+    ] as const) {
+      await page.goto(`${made.path}?view=${view}`);
+      await page.getByRole('main').locator(rows).first().focus();
+      await page.keyboard.press('Space');
+      await expect(page.getByRole('toolbar', { name: 'Selected items' })).toBeVisible();
+      // On the List a toast too, over the bar; the Board's cards meet the bar alone.
+      if (view === 'list') {
+        await page.keyboard.press('i');
+        await expect(page.locator('[data-toast]').first()).toBeVisible();
+      }
+      for (let step = 1; step < 14; step += 1) {
+        await page.keyboard.press('ArrowDown');
+        await expect.poll(under, { message: `${view}, step ${String(step)}` }).toBe(0);
+      }
+    }
+  });
+
   test('with two rows chosen P opens ⌘K on the priorities for both; Escape goes straight back to the row', async ({
     page,
     signIn,
@@ -141,7 +261,7 @@ test.describe('an item’s fields by their keys', () => {
 
     await page.keyboard.press('p');
     await expect(palette.getByRole('combobox', { name: 'Priority…' })).toBeFocused();
-    await expect(palette.getByText('2 selected')).toBeVisible();
+    await expect(palette.getByText('2 selected', { exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(palette).toBeHidden();
     await expect(row).toBeFocused();

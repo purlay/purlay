@@ -178,7 +178,7 @@ describe('making a label', () => {
     });
     expect(asked).toEqual(['Şantiye']);
     expect(within(document.body).getByRole('status').textContent).toBe(
-      'Label “Şantiye” created and chosen',
+      'Label “Şantiye” created; press Done to add it',
     );
     expect(within(document.body).getByRole('combobox')).toHaveProperty('value', '');
     await person().keyboard('{Control>}{Enter}{/Control}');

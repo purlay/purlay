@@ -14,6 +14,7 @@ import {
 import { ApiError } from '../../../data/errors';
 import { IDS } from '../../../testing/fixtures';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import { ACIL, DEPO, IZMIR, labelsServer } from '../testing/labels-server';
 import {
@@ -92,9 +93,12 @@ describe('the labels changed together', () => {
     const world = await open({ path: BOARD, over: server.over });
     const dialog = await manage(world);
     expect(names(dialog).map((field) => field.value)).toEqual(['Acil', 'Depo', 'İzmir']);
+    // It opens on the first name, its caret at the end, not on the colour before it.
+    expectFocusOn(must(names(dialog)[0]));
+    expect(names(dialog)[0]?.selectionStart).toBe('Acil'.length);
     await person().clear(must(names(dialog)[0]));
     await person().type(must(names(dialog)[0]), 'Çok acil');
-    await person().click(must(within(dialog).getAllByRole('button', { name: /^Colour:/ })[0]));
+    await person().click(within(dialog).getByRole('button', { name: /^Colour of “Çok acil”: / }));
     await person().click(await world.view.findByRole('menuitemradio', { name: 'Amber' }));
     // İzmir is worn by nothing: it goes at once.
     await person().click(within(dialog).getByRole('button', { name: 'Delete “İzmir”' }));

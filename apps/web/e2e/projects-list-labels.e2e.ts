@@ -198,7 +198,9 @@ test.describe('an item’s labels in the List (D-439)', () => {
     await page.keyboard.type('İzmir');
     await expect(picker.getByRole('option', { name: 'Create label “İzmir”' })).toBeVisible();
     await page.keyboard.press('Enter');
-    await expect(picker.getByRole('status')).toHaveText('Label “İzmir” created and chosen');
+    await expect(picker.getByRole('status')).toHaveText(
+      'Label “İzmir” created; press Done to add it',
+    );
     // The name as names are compared: "IZMIR" is İzmir, never a second one.
     await page.keyboard.type('IZMIR');
     await expect(picker.getByRole('option')).toHaveCount(1);

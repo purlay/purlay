@@ -6,6 +6,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
 import { IDS } from '../../testing/fixtures';
 import { installDom } from '../../testing/dom';
+import { holdDay } from '../../testing/hold-day';
 import { person } from '../../testing/user';
 import {
   DOING,
@@ -13,6 +14,7 @@ import {
   clearToasts,
   id,
   leave,
+  must,
   open,
   rowOf,
   settle,
@@ -22,6 +24,10 @@ import {
 
 installDom();
 tallViewports();
+
+/** The day the Timeline and the Calendar open on. */
+const TODAY = '2026-11-18';
+holdDay(TODAY);
 
 afterEach(async () => {
   await clearToasts();
@@ -103,6 +109,49 @@ describe('a single key on a project’s screen', () => {
     await settle();
     expect(world.updated.at(-1)?.itemId).toBe(id(6));
     expect(world.updated.at(-1)?.request.status).not.toBe(DOING);
+    await leave(world);
+  });
+
+  const placed = (world: World, itemId: string): HTMLElement =>
+    must(world.main().querySelector<HTMLElement>(`[data-item-id="${itemId}"]`));
+
+  test('a number sets the status of a Timeline row and of a Calendar chip, as on a List row', async () => {
+    for (const view of ['timeline', 'calendar']) {
+      const world = await open({
+        path: `?view=${view}`,
+        items: ITEMS.map((each) =>
+          each.id === id(6) ? { ...each, startsOn: null, dueOn: TODAY } : each,
+        ),
+      });
+      act(() => {
+        placed(world, id(6)).focus();
+      });
+      await person().keyboard('2');
+      await settle();
+      expect([view, world.updated.length]).toEqual([view, 1]);
+      expect(world.updated[0]).toMatchObject({ itemId: id(6), request: { status: DOING } });
+      const undo = await world.view.findByRole('button', { name: 'Undo' });
+      expect(undo.parentElement?.textContent).toContain('Moved IZM-6 to In progress');
+      // The status it has already is not sent again.
+      act(() => {
+        placed(world, id(6)).focus();
+      });
+      await person().keyboard('2');
+      await settle();
+      expect(world.updated).toHaveLength(1);
+      await clearToasts();
+      await leave(world);
+    }
+  });
+
+  test('a stage’s Timeline row takes no number, as its heading in the List takes none', async () => {
+    const world = await open({ path: '?view=timeline' });
+    act(() => {
+      placed(world, id(1)).focus();
+    });
+    await person().keyboard('2');
+    await settle();
+    expect(world.updated).toEqual([]);
     await leave(world);
   });
 

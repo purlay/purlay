@@ -198,11 +198,14 @@ export const DayField = ({
   range,
   refusal,
   asked,
+  shortcut,
   onBegin,
   onEnd,
 }: {
   readonly label: string;
   readonly day: string | null;
+  /** The key that opens it, said to a screen reader; none for the start, or where single keys are off. */
+  readonly shortcut?: string | undefined;
   readonly readOnly: boolean;
   readonly late: boolean;
   readonly after: React.ReactNode;
@@ -249,6 +252,7 @@ export const DayField = ({
         <button
           type="button"
           aria-label={`${label}: ${words}`}
+          aria-keyshortcuts={shortcut}
           className={cn(propButtonClasses, 'group', late && 'font-medium text-pill-red-ink')}
         >
           <span className={cn('tabular-nums', day === null && 'text-ink-tertiary')}>{words}</span>

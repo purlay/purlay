@@ -64,6 +64,7 @@ import {
   PanelBodyWaiting,
   fieldRoomOf,
 } from './parts/panel-waiting';
+import { useOnceEntered } from './parts/use-entered';
 import { tabRound } from '../../ui/toast-round';
 import { WorkGlyph } from './parts/work-glyph';
 import { ancestorsOf, isContainer, useUnlinkRights } from './project-work';
@@ -102,7 +103,7 @@ const ItemPanel = ({
   actions,
   onClose,
   order,
-  ask = null,
+  ask: asked = null,
   slideIn = true,
 }: {
   readonly itemId: string;
@@ -127,6 +128,8 @@ const ItemPanel = ({
   const { user } = useSession();
   const heading = useRef<HTMLDivElement>(null);
   const panel = useRef<HTMLElement>(null);
+  // What it was asked to open on waits until it stands in its place; the focus is on its heading meanwhile.
+  const ask = useOnceEntered(panel, asked);
   const neighbours = useNeighbours(itemId, work.items, actions.stepItem);
   const [leaving, setLeaving] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);

@@ -171,7 +171,9 @@ describe('what a change says (design §6.34)', () => {
       if (found === null) throw new Error('no toast');
       return found;
     });
-    const words = toast.textContent.slice(0, 20);
+    // Away from its row it names the item first; the rest is the row's own words.
+    expect(toast.textContent).toMatch(/^IZM-\d+: /);
+    const words = toast.textContent.replace(/^IZM-\d+: /, '').slice(0, 20);
     expect(words.length).toBeGreaterThan(0);
     expect(rowOf(world, 'Tadilat firması seçimi').textContent).toContain(words);
     await leave(world);

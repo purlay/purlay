@@ -7,6 +7,7 @@
 import { useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { ItemActionMenu, ItemMenuOpener } from './item-menu';
 import { workButtonClasses, WorkButton, WorkIconButton } from './work-button';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
@@ -46,6 +47,8 @@ export type BarAction = {
   readonly id: string;
   readonly label: string;
   readonly glyph: WorkGlyphName;
+  /** The key that does it from a chosen row, said to a screen reader on its button; none where that key does nothing. */
+  readonly shortcut?: string;
   /** The last to go into "⋯": what a person chooses rows for most. */
   readonly keeps?: boolean;
   /** Drawn on a phone's sheet, a share of its second line; the others are in "⋯" there. */
@@ -114,6 +117,7 @@ export const OnBar = ({
   readonly action: BarAction;
   readonly waiting: boolean;
 }): React.ReactNode => {
+  const { shown } = useSingleKeys();
   const opens = action.kind !== 'press';
   const onClick = (event: React.MouseEvent): void => {
     // Prevented, a picker's button does not open it either.
@@ -125,6 +129,7 @@ export const OnBar = ({
       tier={tierOf(action)}
       glyph={action.glyph}
       data-bar-action={action.id}
+      aria-keyshortcuts={action.shortcut === undefined ? undefined : shown(action.shortcut)}
       aria-disabled={waiting ? true : undefined}
       {...(action.onPhone === true ? { phone: 'touch' as const } : {})}
       onClick={onClick}

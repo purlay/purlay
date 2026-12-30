@@ -137,7 +137,9 @@ export const WorkDialogFrame = ({
                 const content = event.currentTarget;
                 if (!(content instanceof HTMLElement)) return;
                 if (goHome.current !== null) rememberHome(content, goHome.current);
-                const first = firstControl(content);
+                // The field the dialog says it opens on (`data-first-focus`), where the first control is not one to type in.
+                const named = content.querySelector('[data-first-focus]');
+                const first = named ?? firstControl(content);
                 if (
                   (first instanceof HTMLInputElement || first instanceof HTMLTextAreaElement) &&
                   first.value !== '' &&
@@ -149,9 +151,9 @@ export const WorkDialogFrame = ({
                   first.setSelectionRange(first.value.length, first.value.length);
                 } else if (
                   first instanceof HTMLElement &&
-                  content.querySelector('[data-begun-notice]') !== null
+                  (named !== null || content.querySelector('[data-begun-notice]') !== null)
                 ) {
-                  // Radix would take the line's Clear where it stands first.
+                  // Radix would take the first control, or the line's Clear where it stands first.
                   event.preventDefault();
                   first.focus({ preventScroll: true });
                 }

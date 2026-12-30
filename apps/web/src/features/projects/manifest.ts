@@ -4,8 +4,34 @@
  * places in the palette. Data only — the screens are behind `load`, the sidebar behind its own, and nothing else imports them.
  */
 import { PROJECTS_AUDIT_ACTIONS, PROJECTS_HISTORICAL_AUDIT_ACTIONS } from '@purlay/types';
-import { defineModule, shortcut, type ModuleScreens } from '../../modules/manifest';
+import type { PlainKey } from '../../i18n/types';
+import {
+  defineModule,
+  shortcut,
+  type ModuleScreens,
+  type ModuleShortcut,
+} from '../../modules/manifest';
 import { ideaPath, itemPath, projectPath } from '../../router/project-addresses';
+
+/** A single key on an item, silent in My work: its row says where it works. */
+const itemKey = (label: PlainKey, key: string): ModuleShortcut =>
+  shortcut(
+    'shortcuts.group.projectItems',
+    label,
+    () => [[key]],
+    undefined,
+    'shortcuts.projects.itemScope',
+  );
+
+const ideaKeys = (
+  label: PlainKey,
+  keys: ModuleShortcut['keys'],
+  scope: PlainKey,
+  place?: string,
+): ModuleShortcut => shortcut('shortcuts.group.projectIdeas', label, keys, undefined, scope, place);
+
+const IN_IDEAS = ['shortcuts.projects.inIdeas', 'projectsIdeas'] as const;
+const IN_REVIEW = 'shortcuts.projects.inReview';
 
 const routes = {
   projectsOverview: '/w/:slug/projects',
@@ -92,7 +118,7 @@ export const projects = defineModule({
   },
   palette: [
     { route: 'projectsOverview', glyph: 'table', label: 'projects.overview.title' },
-    { route: 'projectsNew', glyph: 'add', label: 'projects.newProject.title' },
+    { route: 'projectsNew', glyph: 'add', label: 'projects.newProject.title', fullMembers: true },
     { route: 'projectsMine', glyph: 'person', label: 'projects.mine.title' },
     { route: 'projectsNone', glyph: 'task-list', label: 'projects.none.title' },
     { route: 'projectsIdeas', glyph: 'idea', label: 'projects.ideas.title', fullMembers: true },
@@ -106,7 +132,8 @@ export const projects = defineModule({
   },
   // Each project by its name and New item on a project's screen: rows from the module's own data, in a chunk of their own.
   paletteSource: { load: () => import('./palette-source') },
-  // The keys a project's List, Board and item panel answer, in a group of their own (Task 3.17).
+  // The keys a project's List, Board and item panel answer, in groups of their own (Task 3.17): going round and choosing,
+  // changing an item, and Fikirler.
   shortcuts: [
     shortcut('shortcuts.group.projects', 'shortcuts.projects.walk', () => [['↑'], ['↓']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.branch', () => [['←'], ['→']]),
@@ -129,105 +156,48 @@ export const projects = defineModule({
         : []),
     ]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.open', (k) => [[k.enter], ['F2']]),
-    shortcut('shortcuts.group.projects', 'shortcuts.projects.choose', () => [['Space']]),
+    shortcut(
+      'shortcuts.group.projects',
+      'shortcuts.projects.choose',
+      () => [['Space']],
+      undefined,
+      'shortcuts.projects.chooseScope',
+    ),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.range', (k) => [
       [k.shift, 'Space'],
       [k.shift, '↑'],
       [k.shift, '↓'],
     ]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.all', (k) => [[k.mod, 'A']]),
-    shortcut('shortcuts.group.projects', 'shortcuts.projects.undo', (k) => [[k.mod, 'Z']]),
-    shortcut('shortcuts.group.projects', 'shortcuts.projects.status', () => [['1…9']]),
-    shortcut('shortcuts.group.projects', 'shortcuts.projects.assignMe', () => [['I']]),
-    shortcut('shortcuts.group.projects', 'shortcuts.projects.due', () => [['D']]),
     // An item's fields (D-531), as `keys.ts` has their letters.
-    shortcut('shortcuts.group.projects', 'shortcuts.projects.setStatus', () => [['W']]),
-    shortcut('shortcuts.group.projects', 'shortcuts.projects.setPriority', () => [['P']]),
-    shortcut('shortcuts.group.projects', 'shortcuts.projects.setAssignee', () => [['A']]),
-    shortcut('shortcuts.group.projects', 'shortcuts.projects.setLabels', () => [['L']]),
-    shortcut('shortcuts.group.projects', 'shortcuts.projects.setEstimate', () => [['G']]),
-    shortcut('shortcuts.group.projects', 'shortcuts.projects.newItem', () => [['C']]),
+    itemKey('shortcuts.projects.status', '1…9'),
+    itemKey('shortcuts.projects.assignMe', 'I'),
+    itemKey('shortcuts.projects.due', 'D'),
+    itemKey('shortcuts.projects.setStatus', 'W'),
+    itemKey('shortcuts.projects.setPriority', 'P'),
+    itemKey('shortcuts.projects.setAssignee', 'A'),
+    itemKey('shortcuts.projects.setLabels', 'L'),
+    itemKey('shortcuts.projects.setEstimate', 'G'),
+    shortcut('shortcuts.group.projectItems', 'shortcuts.projects.newItem', () => [['C']]),
+    shortcut('shortcuts.group.projectItems', 'shortcuts.projects.undo', (k) => [[k.mod, 'Z']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.step', () => [['J'], ['K']]),
     // Fikirler's keys follow the place (D-452): C captures an idea there, a digit is a score step on an idea's row. Opened in
     // Fikirler, the reference lists them first.
-    shortcut(
-      'shortcuts.group.projects',
-      'shortcuts.projects.newIdea',
-      () => [['C']],
-      undefined,
-      'shortcuts.projects.inIdeas',
-      'projectsIdeas',
-    ),
-    shortcut(
-      'shortcuts.group.projects',
-      'shortcuts.projects.score',
-      () => [['1…9']],
-      undefined,
-      'shortcuts.projects.inIdeas',
-      'projectsIdeas',
-    ),
-    shortcut(
-      'shortcuts.group.projects',
-      'shortcuts.projects.decide',
-      () => [['Y'], ['S'], ['H']],
-      undefined,
-      'shortcuts.projects.inIdeas',
-      'projectsIdeas',
-    ),
+    ideaKeys('shortcuts.projects.newIdea', () => [['C']], ...IN_IDEAS),
+    ideaKeys('shortcuts.projects.score', () => [['1…9']], ...IN_IDEAS),
+    ideaKeys('shortcuts.projects.decide', () => [['Y'], ['S'], ['H']], ...IN_IDEAS),
     // The review session's card takes its own keys (D-452); its letters and digits are single keys D-453 turns off, the
     // arrows and Enter are not.
-    shortcut(
-      'shortcuts.group.projects',
-      'shortcuts.projects.reviewScore',
-      () => [['1…9']],
-      undefined,
-      'shortcuts.projects.inReview',
-    ),
-    shortcut(
-      'shortcuts.group.projects',
-      'shortcuts.projects.reviewDecide',
-      () => [['Y'], ['S'], ['H']],
-      undefined,
-      'shortcuts.projects.inReview',
-    ),
-    shortcut(
-      'shortcuts.group.projects',
-      'shortcuts.projects.reviewSave',
-      (k) => [[k.enter]],
-      undefined,
-      'shortcuts.projects.inReview',
-    ),
-    shortcut(
-      'shortcuts.group.projects',
-      'shortcuts.projects.reviewSkip',
-      () => [['J'], ['→']],
-      undefined,
-      'shortcuts.projects.inReview',
-    ),
-    shortcut(
-      'shortcuts.group.projects',
-      'shortcuts.projects.reviewBack',
-      () => [['K'], ['←']],
-      undefined,
-      'shortcuts.projects.inReview',
-    ),
-    shortcut(
-      'shortcuts.group.projects',
-      'shortcuts.projects.reviewEnd',
-      (k) => [[k.escape]],
-      undefined,
-      'shortcuts.projects.inReview',
-    ),
+    ideaKeys('shortcuts.projects.reviewScore', () => [['1…9']], IN_REVIEW),
+    ideaKeys('shortcuts.projects.reviewDecide', () => [['Y'], ['S'], ['H']], IN_REVIEW),
+    ideaKeys('shortcuts.projects.reviewSave', (k) => [[k.enter]], IN_REVIEW),
+    ideaKeys('shortcuts.projects.reviewSkip', () => [['J'], ['→']], IN_REVIEW),
+    ideaKeys('shortcuts.projects.reviewBack', () => [['K'], ['←']], IN_REVIEW),
+    ideaKeys('shortcuts.projects.reviewEnd', (k) => [[k.escape]], IN_REVIEW),
     // Fikre dönüştür's F (D-460), in a chat message's open menu: Projects' key, so in its group, a single key D-453 turns off.
+    ideaKeys('shortcuts.projects.messageIdea', () => [['F']], 'shortcuts.projects.inMessageMenu'),
     shortcut(
-      'shortcuts.group.projects',
-      'shortcuts.projects.messageIdea',
-      () => [['F']],
-      undefined,
-      'shortcuts.projects.inMessageMenu',
-    ),
-    shortcut(
-      'shortcuts.group.projects',
+      'shortcuts.group.projectItems',
       'shortcuts.projects.reorder',
       (k) => [
         [k.alt, '↑'],
@@ -255,7 +225,7 @@ export const projects = defineModule({
       [k.shift, '→'],
     ]),
     // My work's Move to (D-386): a row's section, the person's own.
-    shortcut('shortcuts.group.projects', 'shortcuts.projects.moveTo', () => [['M']]),
+    shortcut('shortcuts.group.projectItems', 'shortcuts.projects.moveTo', () => [['M']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.close', (k) => [[k.escape]]),
   ],
   settings: [],

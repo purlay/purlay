@@ -21,6 +21,7 @@ import { createApp, type HttpApplication } from '../ingress/http/app';
 import { testConfig, testDependencies } from '../testing/doubles';
 import { fixedClock } from '../platform/clock';
 import { aSignedInUser } from '../testing/signed-in';
+import { untilOpen } from '../testing/socket-open';
 
 const clock = fixedClock(new Date('2026-09-09T12:00:00.000Z'));
 const origin = 'https://purlay.test';
@@ -106,15 +107,8 @@ describe('integration: the socket upgrade, for a client that is not a browser', 
     const socket = new WebSocket(`ws://127.0.0.1:${String(port)}/ws`, {
       headers: { cookie, origin, 'x-purlay-client': 'macos/1.0.0 contract/1' },
     } as unknown as string[]);
-    const opened = await new Promise<boolean>((resolve) => {
-      socket.addEventListener('open', () => {
-        resolve(true);
-      });
-      socket.addEventListener('error', () => {
-        resolve(false);
-      });
-    });
-    expect(opened).toBe(true);
+    await untilOpen(socket);
+    expect(socket.readyState).toBe(WebSocket.OPEN);
     socket.close();
   });
 

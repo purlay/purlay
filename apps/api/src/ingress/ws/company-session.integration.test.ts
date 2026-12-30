@@ -13,6 +13,7 @@ import { systemClock } from '../../platform/clock';
 import { testDependencies } from '../../testing/doubles';
 import { signInCompanyNative } from '../../testing/company-native-auth';
 import { aRoom } from '../../testing/rooms';
+import { untilOpen } from '../../testing/socket-open';
 
 describe('integration: company-session', () => {
   let clone: ClonedDatabase;
@@ -35,27 +36,7 @@ describe('integration: company-session', () => {
     const socket = new WebSocket(url, {
       headers: { cookie, origin: 'https://purlay.test' },
     } as unknown as string[]);
-    await new Promise<void>((resolve, reject) => {
-      const timeout = setTimeout(() => {
-        reject(new Error('Company socket did not open'));
-      }, 2_000);
-      socket.addEventListener(
-        'open',
-        () => {
-          clearTimeout(timeout);
-          resolve();
-        },
-        { once: true },
-      );
-      socket.addEventListener(
-        'error',
-        () => {
-          clearTimeout(timeout);
-          reject(new Error('Company socket upgrade failed'));
-        },
-        { once: true },
-      );
-    });
+    await untilOpen(socket, { withinMs: 2_000 });
     return {
       socket,
       ask: async (frame): Promise<ServerFrame> =>

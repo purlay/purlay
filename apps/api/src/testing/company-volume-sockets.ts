@@ -13,6 +13,7 @@ import {
   roundtripCompanyNative,
   type signInCompanyNative,
 } from './company-native-auth';
+import { untilOpen } from './socket-open';
 
 type World = Awaited<ReturnType<typeof signInCompanyNative>>;
 
@@ -76,26 +77,7 @@ const connect = async (url: string, cookie: string): Promise<WebSocket> => {
     headers: { cookie, origin: 'https://purlay.test' },
   } as unknown as string[]);
   try {
-    await new Promise<void>((resolve, reject) => {
-      const finish = (error?: Error): void => {
-        clearTimeout(timer);
-        socket.removeEventListener('open', opened);
-        socket.removeEventListener('error', failed);
-        if (error === undefined) resolve();
-        else reject(error);
-      };
-      const opened = (): void => {
-        finish();
-      };
-      const failed = (): void => {
-        finish(new Error('Company measurement socket upgrade failed'));
-      };
-      const timer = setTimeout(() => {
-        finish(new Error('Company measurement socket did not open'));
-      }, 10_000);
-      socket.addEventListener('open', opened);
-      socket.addEventListener('error', failed);
-    });
+    await untilOpen(socket, { withinMs: 10_000 });
     return socket;
   } catch (error) {
     socket.close();

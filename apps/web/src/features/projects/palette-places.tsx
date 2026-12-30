@@ -5,6 +5,7 @@
  * Each builds its actions as its own menus do (`useProjectItemActions`, `useChosenActions`, `useMineActions`), from the runs it
  * already holds, so the palette and the menus do one thing one way.
  */
+import { useRef } from 'react';
 import { itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useAssignMe } from './assign-me';
@@ -18,17 +19,15 @@ import {
   viewSubject,
   type ActionGroup,
 } from './palette-actions';
-import {
-  moveLabelOf,
-  outLabelOf,
-  placesFor,
-  useCopyItemAddresses,
-  useProjectItemActions,
-} from './parts/item-menu';
+import { chosenFieldActions, useItemFieldActions } from './palette-fields';
+import { useCopyItemAddresses, useProjectItemActions } from './parts/item-menu';
+import { moveLabelOf, outLabelOf, placesFor } from './parts/move-places';
 import type { ChosenChanges } from './views/chosen-changes';
+import { chosenSets } from './views/chosen-fields';
 import { useChosenActions } from './views/chosen-menu';
 import type { ListDrag } from './views/manual-order';
 import type { ProjectWork, WorkActions } from './views/project-views';
+import type { DoneMomentPlace } from './views/use-done-moment';
 
 /** The attribute a List row, a Board card and a Timeline row or bar carry with their item's id. */
 const ITEM_ATTRIBUTE = 'data-item-id';
@@ -52,11 +51,20 @@ interface ProjectViewInput {
   readonly onDelete?: (item: SnapshotItem) => void;
   /** What is done to the items chosen, as the view's bar does it; absent where the view chooses none. */
   readonly changes?: ChosenChanges;
+  /** Where an item is drawn, for the moment that marks work done there; none plays without it. */
+  readonly placeOf?: DoneMomentPlace;
 }
 
-/** One project item's actions under its heading, as its menu offers them, Move to… going on to its choices. */
-const useOneItemGroup = (): ((
-  input: Omit<ProjectViewInput, 'chosen' | 'changes' | 'place'> & {
+/**
+ * One project item's actions under its heading, as its menu offers them, Move to… going on to its choices, and its fields, which
+ * no menu has (D-531).
+ */
+const useOneItemGroup = (
+  work: ProjectWork,
+  actions: WorkActions,
+  placeOf: DoneMomentPlace | undefined,
+): ((
+  input: Omit<ProjectViewInput, 'chosen' | 'changes' | 'place' | 'placeOf' | 'work' | 'actions'> & {
     readonly place: 'row' | 'card' | 'panel';
     readonly onAssignMe: (item: SnapshotItem) => void;
   },
@@ -67,8 +75,10 @@ const useOneItemGroup = (): ((
   const { t, locale } = useI18n();
   const actionsOf = useProjectItemActions();
   const copyLinks = useCopyItemAddresses();
+  const fieldsOf = useItemFieldActions(work, actions, placeOf);
   return (input, item, weight, found) => {
-    const { work, onDelete, moveUnder } = input;
+    const { onDelete, moveUnder } = input;
+    const fields = fieldsOf({ item, me: input.me, all: input.all });
     const moveLabel = moveLabelOf(work, t, locale);
     const key = itemKeyOf(work.project.key, item.number);
     return {
@@ -79,7 +89,7 @@ const useOneItemGroup = (): ((
       itemIds: [item.id],
       actions: actionsOf({
         work,
-        actions: input.actions,
+        actions,
         item,
         place: input.place,
         me: input.me,
@@ -98,8 +108,10 @@ const useOneItemGroup = (): ((
             : (): void => {
                 onDelete(item);
               },
+        fields: fields.runs,
       }),
       steps: {
+        ...fields.steps,
         'move-to-place': placeStep({
           item,
           projectKey: work.project.key,
@@ -119,9 +131,11 @@ const useOneItemGroup = (): ((
 
 /** A List's, a Board's or a Timeline's: the item held or the items chosen, and an item named by its key. */
 export const useProjectViewActions = (input: ProjectViewInput): void => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const onAssignMe = useAssignMe(input.work, input.actions, input.me);
-  const oneGroup = useOneItemGroup();
+  const oneGroup = useOneItemGroup(input.work, input.actions, input.placeOf);
+  const latest = useRef(input.work);
+  latest.current = input.work;
   const chosenActions = useChosenActions();
   usePaletteActions((ask) => {
     const { work, chosen, changes } = input;
@@ -144,9 +158,24 @@ export const useProjectViewActions = (input: ProjectViewInput): void => {
       return groups;
     }
     if (items.length < 2 || changes === undefined) return groups;
+    const heading = headingOf(t, items.map(keyOf));
+    const fields = chosenFieldActions({
+      t,
+      work,
+      me: input.me,
+      items,
+      subject: heading,
+      sets: chosenSets({
+        t,
+        locale,
+        items,
+        labels: () => latest.current.labels,
+        change: changes.change,
+      }),
+    });
     groups.push({
       id: 'chosen',
-      heading: headingOf(t, items.map(keyOf)),
+      heading,
       weight: subject.weight,
       found: false,
       itemIds: items.map((item) => item.id),
@@ -157,8 +186,9 @@ export const useProjectViewActions = (input: ProjectViewInput): void => {
         keyOf,
         bulk: changes.change,
         onDelete: changes.remove,
+        fields: fields.runs,
       }),
-      steps: {},
+      steps: fields.steps,
     });
     return groups;
   });
@@ -174,12 +204,14 @@ interface PanelInput {
   readonly order: ListDrag;
   readonly moveUnder: (item: SnapshotItem, parent: SnapshotItem | null) => void;
   readonly onDelete: () => void;
+  /** The panel's own status, for the moment that marks work done there. */
+  readonly placeOf: DoneMomentPlace;
 }
 
 /** The panel's: its open item, surest where the focus was in the panel, else the subject when nothing surer is. */
 export const usePanelActions = (input: PanelInput): void => {
   const onAssignMe = useAssignMe(input.work, input.actions, input.me);
-  const oneGroup = useOneItemGroup();
+  const oneGroup = useOneItemGroup(input.work, input.actions, input.placeOf);
   usePaletteActions((ask) => {
     const { item } = input;
     if (item === undefined) return [];

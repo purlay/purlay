@@ -159,9 +159,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     measure,
     openStageLine: adds.openStage,
   });
-  const moveStatus = useStatusMove(work, actions, actions.change, (itemId) =>
-    inner.current.get(itemId),
-  );
+  const rowOf = (itemId: string): HTMLElement | undefined => inner.current.get(itemId);
+  const moveStatus = useStatusMove(work, actions, actions.change, rowOf);
   // The List's own box: its rows, measured and dragged, and the tab stop a gone conflict hands the focus to.
   const listBox = useRef<HTMLDivElement>(null);
   const focusBack = useFocusBack(list.index, handle);
@@ -238,6 +237,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     moveUnder: rowContext.moveUnder,
     onDelete: rowContext.deleteItem,
     changes: chosenChanges,
+    placeOf: rowOf,
   });
 
   useMeasuredFrame(listBox, phone, listColumns.setFrame);

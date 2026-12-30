@@ -1,5 +1,8 @@
 # D-420. The palette offers the item in focus its menu's actions, and an item found by its key
 
+**Amended 2026-12-30 by D-531**: the palette offers an item's fields as well (Status…, Priority…, Assignee…, Labels…, Estimate…), which the menus do
+not; they are in the one list all the same.
+
 **Decided (2026-12-16: the builder's choice, within the owner's standing "work without asking"; the "strong controls" roadmap
 item, part 2 of 3, issue #1815).** ⌘K jumped to places, people and views and found things in the workspace, but could do nothing
 to an item: with a row focused, the palette offered the same list as anywhere else, and acting on the item meant closing it and

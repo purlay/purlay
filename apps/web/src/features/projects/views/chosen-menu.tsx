@@ -6,7 +6,14 @@
  */
 import type { SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { everyRight, itemActions, projectItemRights, type ItemAction } from '../item-actions';
+import {
+  everyRight,
+  itemActions,
+  projectItemRights,
+  type FieldActionId,
+  type ItemAction,
+  type ItemActionRuns,
+} from '../item-actions';
 import { useCanDelete } from '../item-change';
 import { isContainer } from '../project-work';
 import { ContextAnchor, contextTrigger, type ContextTarget } from '../parts/item-context-menu';
@@ -90,7 +97,10 @@ export const ChosenMenu = ({
 type ChosenEntriesProps = Pick<
   ChosenMenuProps,
   'work' | 'items' | 'me' | 'keyOf' | 'bulk' | 'onDelete'
->;
+> & {
+  /** What changes their fields, which ⌘K alone offers (D-531). */
+  readonly fields?: Pick<ItemActionRuns, FieldActionId>;
+};
 
 /** What can be done to the items chosen, as their menu and the palette offer it (D-417, D-420), worked out when asked. */
 export const useChosenActions = (): ((input: ChosenEntriesProps) => readonly ItemAction[]) => {
@@ -98,7 +108,7 @@ export const useChosenActions = (): ((input: ChosenEntriesProps) => readonly Ite
   const canDelete = useCanDelete();
   const copyIds = useCopyItemIds();
   const copyLinks = useCopyItemAddresses();
-  return ({ work, items, me, keyOf, bulk, onDelete }) => {
+  return ({ work, items, me, keyOf, bulk, onDelete, fields }) => {
     const rights = everyRight(
       items.map((item) =>
         projectItemRights({
@@ -114,13 +124,19 @@ export const useChosenActions = (): ((input: ChosenEntriesProps) => readonly Ite
       ),
     );
     return itemActions(
-      { count: items.length, rights, mine: items.every((item) => item.assigneeId === me) },
+      {
+        count: items.length,
+        rights,
+        mine: items.every((item) => item.assigneeId === me),
+        noLabels: work.labels.length === 0,
+      },
       {
         'assign-me': (): void => {
           void bulk(items, assigneeStep(me), (count) =>
             t('projects.bulk.assignedToYou', { count }),
           );
         },
+        ...fields,
         'copy-id': (): void => {
           copyIds(items.map(keyOf));
         },

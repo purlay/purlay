@@ -64,9 +64,15 @@ const choose = async (row: HTMLElement): Promise<void> => {
   await settle();
 };
 
+/** What ⌘K alone has: the menus leave an item's fields to their own pickers (D-531). */
+const FIELDS = ['Status…', 'Priority…', 'Assignee…', 'Labels…', 'Estimate…'];
+/** Those of the rows chosen: an estimate is given to one item at a time (D-511). */
+const CHOSEN_FIELDS = FIELDS.filter((label) => label !== 'Estimate…');
+
 const SHARED = [
   'Assign to me',
   'Change due date',
+  ...FIELDS,
   'Copy ID',
   'Copy link',
   'Copy branch name',
@@ -141,7 +147,13 @@ describe('the List', () => {
     const [chosen] = ask(rowOf(world, 'Raf montajı'));
     expect(chosen?.heading).toBe('2 selected');
     expect(chosen?.weight).toBe(3);
-    expect(labels(chosen)).toEqual(['Assign to me', 'Copy IDs', 'Copy links', 'Delete']);
+    expect(labels(chosen)).toEqual([
+      'Assign to me',
+      ...CHOSEN_FIELDS,
+      'Copy IDs',
+      'Copy links',
+      'Delete',
+    ]);
     // Nothing in focus, two chosen: them, less surely than a row in focus.
     expect(ask(null)[0]).toMatchObject({ heading: '2 selected', weight: 2 });
     // A row outside the choice: that row alone, the choice left as it is.

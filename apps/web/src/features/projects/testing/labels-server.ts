@@ -11,7 +11,12 @@ import type {
   UpdateWorkItemRequest,
 } from '@purlay/types';
 import type { Api } from '../../../data/api';
+import { IDS } from '../../../testing/fixtures';
+import { manyChangesServer } from './many-server';
 import { ITEMS, PROJECT_ID, id, must, recordOf } from './project-world';
+
+/** When every change of an item here is made. */
+const CHANGED_AT = '2026-12-01T09:00:00.000Z';
 
 export const ACIL: ProjectLabel = { id: id(901), name: 'Acil', tone: 'red' };
 export const DEPO: ProjectLabel = { id: id(902), name: 'Depo', tone: 'teal' };
@@ -50,11 +55,30 @@ export const labelsServer = ({
     const failure = refuse?.(name);
     if (failure !== undefined) throw failure;
   };
+  const changedAt = new Map<string, string>();
+  const timedRowOf = (itemId: string): SnapshotItem => {
+    const was = must(ITEMS.find((each) => each.id === itemId));
+    return { ...was, updatedAt: changedAt.get(itemId) ?? was.updatedAt };
+  };
   const rowOf = (item: SnapshotItem): SnapshotItem => {
     const refs = (worn.get(item.id) ?? [])
       .map((labelId) => labels.findIndex((label) => label.id === labelId))
       .filter((place) => place >= 0);
     return refs.length === 0 ? item : { ...item, labelRefs: refs };
+  };
+  const updateWorkItem = (
+    _workspace: string,
+    itemId: string,
+    request: UpdateWorkItemRequest,
+  ): Promise<ChangedWorkItem> => {
+    sent.push({ itemId, request });
+    if (request.labelIds !== undefined) worn.set(itemId, request.labelIds);
+    changedAt.set(itemId, CHANGED_AT);
+    return Promise.resolve<ChangedWorkItem>({
+      ...recordOf(timedRowOf(itemId)),
+      labelIds: [...(worn.get(itemId) ?? [])],
+      previousUpdatedBy: null,
+    });
   };
   return {
     sent,
@@ -73,16 +97,14 @@ export const labelsServer = ({
           linkedItems: [],
           labels: [...labels],
         }),
-      updateWorkItem: (_workspace, itemId, request): Promise<ChangedWorkItem> => {
-        sent.push({ itemId, request });
-        if (request.labelIds !== undefined) worn.set(itemId, request.labelIds);
-        const was = must(ITEMS.find((each) => each.id === itemId));
-        return Promise.resolve<ChangedWorkItem>({
-          ...recordOf({ ...was, updatedAt: '2026-12-01T09:00:00.000Z' }),
-          labelIds: [...(worn.get(itemId) ?? [])],
-          previousUpdatedBy: null,
-        });
-      },
+      updateWorkItem,
+      // Many at once are guarded by the times this server answered, not by those of the world's own items.
+      changeWorkItems: manyChangesServer({
+        rowOf: timedRowOf,
+        update: (itemId, request) => updateWorkItem(IDS.workspace, itemId, request),
+        keep: () => () => undefined,
+        onRequest: () => undefined,
+      }),
       createLabel: async (_workspace, _project, input): Promise<ProjectLabel> => {
         await Promise.resolve();
         write('POST', { name: input.name, tone: input.tone });

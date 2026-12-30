@@ -9,17 +9,24 @@
  *   reason where it has one (Assign to me on what is theirs already; Move up while the view hides the manual order).
  * - **One item or the rows chosen**: with several, what concerns one item only (Open, Change due date, a place, a step) is
  *   absent, and the rest act on them all.
+ * - **A field's own picker is not in the menus** (Status…, Priority…, Assignee…, Labels…, Estimate…, D-531): the bar, the card, the
+ *   cell and the panel have it. ⌘K alone hands their runs, so a menu does not grow by them.
  * - **The order is fixed**: what concerns the item, then where it is, then what cannot be taken back.
  */
 import { ITEM_TEMPLATE_ITEMS_UNDER_MAX, WORK_ITEM_DEPTH_MAX } from '@purlay/types';
 import type { Translate } from '../../i18n/types';
 import type { WorkGlyphName } from './parts/work-glyph';
 
+/** What changes one of an item's fields, offered to ⌘K alone (D-531). */
+export type FieldActionId =
+  'set-status' | 'set-priority' | 'set-assignee' | 'set-labels' | 'set-estimate';
+
 export type ItemActionId =
   | 'open'
   | 'mark-done'
   | 'assign-me'
   | 'change-due'
+  | FieldActionId
   | 'copy-id'
   | 'copy-link'
   | 'copy-branch'
@@ -138,6 +145,8 @@ export interface ItemActionFacts {
   readonly done?: boolean;
   /** How many items are under it, on every level: Duplicate with sub-items is there where there are some. */
   readonly under?: number;
+  /** Its project has no label to choose: Labels… is off, and says so. */
+  readonly noLabels?: boolean;
   /** Where Move up and Move down can go, and why neither can while the view hides its manual order. */
   readonly step?: { readonly up: boolean; readonly down: boolean; readonly refusal: string | null };
   /** What Move to… says: a project's stage type (Move to stage…), or Move under… where it has none. */
@@ -182,6 +191,41 @@ const offerDuplicates = (
       under <= ITEM_TEMPLATE_ITEMS_UNDER_MAX,
       t('projects.menu.duplicateTooMany', { max: ITEM_TEMPLATE_ITEMS_UNDER_MAX }),
     ),
+  });
+};
+
+/** The fields ⌘K changes (D-531), for one item or the rows chosen; an estimate is given to one item at a time (D-511). */
+const offerFields = (
+  offer: Offer,
+  { count, rights, noLabels }: ItemActionFacts,
+  t: Translate,
+): void => {
+  offer('set-status', rights.edit, {
+    group: 'item',
+    label: t('projects.menu.setStatus'),
+    glyph: 'task',
+  });
+  offer('set-priority', rights.edit, {
+    group: 'item',
+    label: t('projects.menu.setPriority'),
+    glyph: 'signal',
+  });
+  offer('set-assignee', rights.edit, {
+    group: 'item',
+    label: t('projects.menu.setAssignee'),
+    glyph: 'user',
+  });
+  offer('set-labels', rights.edit, {
+    group: 'item',
+    label: t('projects.menu.setLabels'),
+    glyph: 'tag',
+    state: stateOf(noLabels !== true, t('projects.menu.noLabelsYet')),
+  });
+  offer('set-estimate', count === 1 && rights.edit, {
+    group: 'item',
+    label: t('projects.menu.setEstimate'),
+    glyph: 'clock',
+    afterClose: true,
   });
 };
 
@@ -235,6 +279,7 @@ export const itemActions = (
     shortcut: 'D',
     afterClose: true,
   });
+  offerFields(offer, facts, t);
   offer('copy-id', true, {
     group: 'item',
     label: t(one ? 'projects.menu.copyId' : 'projects.menu.copyIds'),

@@ -1,7 +1,7 @@
-# Runbook: the migrations of v0.21.0 (the trash of work items, item templates, items that repeat)
+# Runbook: the migrations of v0.21.0 (the trash of work items, item templates, items that repeat, reminders)
 
 What upgrading a server to the release that first carries `projects/0033_projects_trash`, `projects/0034_projects_trash_indexes`,
-`projects/0035_projects_item_templates` and `projects/0036_projects_item_repeats` does to its database, what to do before it, how to see that it worked, and how to go back. The general procedure stays in
+`projects/0035_projects_item_templates`, `projects/0036_projects_item_repeats` and `projects/0037_projects_item_reminders` does to its database, what to do before it, how to see that it worked, and how to go back. The general procedure stays in
 [ARCHITECTURE.md](../ARCHITECTURE.md#11-deployment) ("Upgrading and rolling back") and, for a Dockhand server, in
 [DEPLOY.md](../DEPLOY.md#on-a-server-managed-with-dockhand); this page adds what is particular to these migrations, with the
 numbers of a rehearsal (2026-12-28). The file name carries the release it was planned for: if it ships in another, rename the
@@ -12,8 +12,8 @@ before they exist. The owner applies it.
 
 ## What runs
 
-Two new migrations of the trash, both outside the migrator's transaction, both safe to run again, and two that make new tables, of
-item templates and of items that repeat, in the migrator's transaction. No row is changed.
+Two new migrations of the trash, both outside the migrator's transaction, both safe to run again, and three that make new tables, of
+item templates, of items that repeat and of reminders, in the migrator's transaction. No row is changed.
 
 The release carries `0141_channel_name_key` (D-509) as well, which runs before them, in the migrator's transaction: it holds
 `channels` under one lock, for well under a second on 100,000 of them, as its header says. Its time is not measured on this page.
@@ -26,9 +26,10 @@ The release carries `0141_channel_name_key` (D-509) as well, which runs before t
 | `projects/0034_projects_trash_indexes` (D-508) | `CREATE INDEX CONCURRENTLY` of `idx_work_items_trash` and `idx_work_items_deleted_by`, partial, empty when built | `SHARE UPDATE EXCLUSIVE` on `work_items`: reads and writes go on |
 | `projects/0035_projects_item_templates` (D-516) | makes `project_item_templates`, empty, with its keys and indexes; no existing table changes | `SHARE ROW EXCLUSIVE` on `projects` and `users`, for the keys that point at them: reads go on, writes wait for milliseconds |
 | `projects/0036_projects_item_repeats` (D-521) | makes `project_item_repeats` and `project_item_repeat_runs`, empty, with their keys and indexes; no existing table changes | `SHARE ROW EXCLUSIVE` on `projects`, `users` and `work_items`, for the keys that point at them: reads go on, writes wait for milliseconds |
+| `projects/0037_projects_item_reminders` (D-522) | makes `work_item_reminders`, empty, with its keys and indexes; no existing table changes | `SHARE ROW EXCLUSIVE` on `users` and `work_items`, for the keys that point at them: reads go on, writes wait for milliseconds |
 
 `0033` sets a 10 s `lock_timeout`; while it waits for its lock, every later read and write of `work_items` waits behind it, ten
-seconds at most. `0035` and `0036` set the same, and what waits behind them are writes of `projects` and `users`, and of `work_items` behind `0036`. `0034` sets none, as `chat/0024` did: each build waits for every transaction that began before it, readers too, and
+seconds at most. `0035`, `0036` and `0037` set the same, and what waits behind them are writes of `users`, of `projects` behind the first two, and of `work_items` behind the last two. `0034` sets none, as `chat/0024` did: each build waits for every transaction that began before it, readers too, and
 waiting blocks nobody. The API applies the files as it starts (`MIGRATE_ON_START=true` in the Dockhand stack).
 
 ## Measured
@@ -43,6 +44,7 @@ filled with 200 workspaces, 2,000 accounts and 100,000 work items (73 MB with th
 | `0033` run a second time | 7 ms, nothing changed |
 | `0034`, its two builds | 88 ms |
 | `0036`, its two tables and their indexes | 7 ms |
+| `0037`, its table and its indexes | 5 ms |
 
 The apply step below was run with this tree's `migrate.ts` on a database at the schema of `main`, not from the image. Not
 rehearsed: the stacks' server, a database of production size, and a long transaction holding
@@ -71,13 +73,14 @@ docker run --rm --network <stack>_default --env-file production.env \
 # … applied projects/0034_projects_trash_indexes
 # … applied projects/0035_projects_item_templates
 # … applied projects/0036_projects_item_repeats
+# … applied projects/0037_projects_item_reminders
 ```
 
 **Migrate before anything else of the new image runs.** Its `export:workspace` reads the new columns, and fails on a
 database that has not reached `0033`.
 
 The previous release keeps serving meanwhile: it names its columns and reads none of the new ones. **Once
-`0141_channel_name_key`, the first of the six, is recorded, a container of the previous release that restarts does not start.**
+`0141_channel_name_key`, the first of the seven, is recorded, a container of the previous release that restarts does not start.**
 Move to the release's image now. **While both releases serve, the
 previous one reads an item in the trash as an item in use, and deletes for good**; do not leave the two side by side.
 
@@ -89,7 +92,8 @@ docker exec <stack>-postgres-1 psql -U purlay -Atc "select count(*) from work_it
   select indexrelid::regclass, indisvalid from pg_index
     where indexrelid in ('idx_work_items_trash'::regclass, 'idx_work_items_deleted_by'::regclass) order by 1;
   select count(*) from project_item_templates;
-  select count(*) from project_item_repeats;"
+  select count(*) from project_item_repeats;
+  select count(*) from work_item_reminders;"
 # 0
 # work_items_deleted_by_fkey|t
 # work_items_trash_shape|t
@@ -97,9 +101,10 @@ docker exec <stack>-postgres-1 psql -U purlay -Atc "select count(*) from work_it
 # idx_work_items_deleted_by|t
 # 0
 # 0
+# 0
 ```
 
-The two last numbers count the item templates and the repeats that people have made since. The items of a repeat are made on its days by the release's
+The three last numbers count the item templates, the repeats and the reminders that people have made since. The items of a repeat are made on its days by the release's
 own worker: `DEPLOY.md`, "Items that repeat are late", says how to look at those that were not.
 
 An index that says `f` was cut off in its build: `0034` was not recorded then, and the next start drops it and builds it again.
@@ -107,7 +112,7 @@ An index that says `f` was cut off in its build: `0034` was not recorded then, a
 ## Going back
 
 v0.20.2 does not start on the migrated database: `corrupted migrations: previously applied migration 0141_channel_name_key is
-missing` (ARCHITECTURE §11 step 5). It names the first file it does not have; the later five are missing to it as well. There
+missing` (ARCHITECTURE §11 step 5). It names the first file it does not have; the later six are missing to it as well. There
 are two ways back, and the first is the one to take.
 
 **A. Restore the dump (the rule, D-86, ARCHITECTURE §11 step 6)**, as in
@@ -115,10 +120,10 @@ are two ways back, and the first is the one to take.
 **Everything written after the dump is lost.**
 
 **B. Take the change back (only with the owner's agreement: an exception to D-86).** For going back to v0.20.2, whose migrations end
-before these six; if the release carries another one by then, this block is not enough. **The previous release has no trash, so
+before these seven; if the release carries another one by then, this block is not enough. **The previous release has no trash, so
 every item in it is an item in use again: open, in the lists and counts, at the top of its project.** Two channels whose names differ
 only in the case of a letter outside ASCII (`Özet`, `özet`) can be made again. Every item
-template and every repeat is deleted; the items made by one stay. Look first at what is there:
+template, every repeat and every reminder is deleted; the items stay. Look first at what is there:
 
 ```bash
 docker exec <stack>-postgres-1 psql -U purlay -c "select w.slug, p.name as project, count(*) as items, min(i.deleted_at) as oldest
@@ -147,11 +152,13 @@ docker exec <stack>-postgres-1 psql -U purlay -v ON_ERROR_STOP=1 -c "begin;
     where type <> 'direct_message' and deleted_at is null;
   alter table channels drop column kept_name;
   drop function purlay_channel_name_key(text);
+  drop table if exists work_item_reminders;
   drop table if exists project_item_repeat_runs;
   drop table if exists project_item_repeats;
   drop table if exists project_item_templates;
   alter table users drop column if exists password_link_used_at, drop column if exists password_link_seen_at;
-  delete from kysely_migration where name in ('projects/0036_projects_item_repeats', 'projects/0035_projects_item_templates', 'projects/0034_projects_trash_indexes',
+  delete from kysely_migration where name in ('projects/0037_projects_item_reminders', 'projects/0036_projects_item_repeats',
+    'projects/0035_projects_item_templates', 'projects/0034_projects_trash_indexes',
     'projects/0033_projects_trash',
     '0142_password_link_notice', '0141_channel_name_key');
   commit;"
@@ -164,7 +171,10 @@ before it has run.
 `0035`'s and `0036`'s tables lean on the projects' key that `0029` made, as `0031`'s do: undoing `0029` needs `0036`, `0035` and
 `0031` undone first.
 
-The block was rehearsed whole, `0036` in it, on a private PostgreSQL filled at the migrations of v0.20.2 with 2,000 projects and
+The block with `0037` in it was rehearsed whole on a private PostgreSQL filled at this release's own migrations with 200 workspaces, 2,000
+accounts and 100,000 items (2026-12-30): back, with 100,000 reminders set, in under 0.1 s; and forward again with `migrate.ts`. Every
+row of the accounts and items and the whole schema were then as before. That time v0.20.2 was not started on it. With `0036` and without
+`0037` it was rehearsed on one filled at the migrations of v0.20.2 with 2,000 projects and
 100,000 items (2026-12-29): forward; back, with 10,000 repeats made on 110,000 days, in under 0.1 s; and forward again. Every row of the
 accounts, projects and items and the whole schema were then as before the upgrade, and v0.20.2's migrator found nothing to apply. With
 `0035` and without `0036` it was rehearsed with 160,001 projects. Before `0035` it was rehearsed on a private PostgreSQL with the code of v0.20.2, not its image and not on a server, both with the delete and without it:

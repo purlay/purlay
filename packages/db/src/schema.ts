@@ -1423,6 +1423,17 @@ export interface WorkItemReferences {
   workspace_id: string;
 }
 
+export interface WorkItemReminders {
+  created_at: Generated<Timestamp>;
+  days_before: number | null;
+  id: string;
+  item_id: string;
+  remind_at: Timestamp | null;
+  told_for: Timestamp | null;
+  user_id: string;
+  workspace_id: string;
+}
+
 export interface WorkItems {
   assignee_id: string | null;
   body: Generated<string>;
@@ -2082,6 +2093,7 @@ export interface DB {
   work_item_labels: WorkItemLabels;
   work_item_links: WorkItemLinks;
   work_item_references: WorkItemReferences;
+  work_item_reminders: WorkItemReminders;
   work_items: WorkItems;
   workspace_access_group_members: WorkspaceAccessGroupMembers;
   workspace_access_groups: WorkspaceAccessGroups;

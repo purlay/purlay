@@ -5006,6 +5006,197 @@ describe('integration: items that repeat (projects/0036, D-521)', () => {
   );
 });
 
+describe('integration: reminders on an item (projects/0037, D-522)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b371';
+  const OTHER_WORKSPACE = '00000000-0000-7000-8000-00000000b372';
+  const AYSE = '00000000-0000-7000-8000-00000000a371';
+  const BORA = '00000000-0000-7000-8000-00000000a372';
+  const REPORT = '00000000-0000-7000-8000-00000000d371';
+  const BACKUP = '00000000-0000-7000-8000-00000000d372';
+  const THEIRS = '00000000-0000-7000-8000-00000000d373';
+  const ONE = '00000000-0000-7000-8000-00000000e371';
+  const MOMENT = '2027-01-04T06:00:00Z';
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** The projects set as the items that repeat left it: its files up to `0036`, under the set's own id. */
+  const atRepeats = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0036-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00([0-2]\d|3[0-6])_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+
+  const fileText = (): string =>
+    readFileSync(
+      join(import.meta.dir, '../migrations/projects', '0037_projects_item_reminders.sql'),
+      'utf8',
+    );
+
+  /** The header's way back, as written in the file: the statements indented under its "Undone by" paragraph. */
+  const downOf = (text: string): string =>
+    text
+      .slice(text.indexOf('Undone by'))
+      .split('\n')
+      .filter((line) => /^-- {3}/.test(line))
+      .map((line) => line.replace(/^-- {3}/, ''))
+      .join('\n');
+
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  /** Every row of what the new table points at, whole. */
+  const rowsBefore = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select to_jsonb(u)::text as line from users u
+        union all select to_jsonb(i)::text from work_items i order by 1`.execute(db)
+    ).rows.map((row) => row.line);
+
+  const isThere = async (db: Kysely<unknown>): Promise<boolean> =>
+    (
+      await sql<{ there: boolean }>`
+        select to_regclass('work_item_reminders') is not null as there`.execute(db)
+    ).rows[0]?.there ?? false;
+
+  interface Reminder {
+    readonly id?: string;
+    readonly workspace?: string;
+    readonly user?: string;
+    readonly item?: string;
+    readonly at?: string | null;
+    readonly before?: number | null;
+    readonly toldFor?: string | null;
+  }
+
+  const remind = (db: Kysely<unknown>, row: Reminder): Promise<unknown> =>
+    sql`insert into work_item_reminders (id, workspace_id, user_id, item_id, remind_at, days_before, told_for)
+        values (${row.id ?? crypto.randomUUID()}, ${row.workspace ?? WORKSPACE}, ${row.user ?? AYSE},
+                ${row.item ?? REPORT}, ${row.at ?? null}, ${row.before ?? null}, ${row.toldFor ?? null})`.execute(
+      db,
+    );
+
+  /** Whose reminders are there, of which item. */
+  const reminders = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select user_id::text || ' ' || item_id::text as line from work_item_reminders order by 1`.execute(
+        db,
+      )
+    ).rows.map((row) => row.line);
+
+  test(
+    'nothing there before changes; a reminder is of one kind, once, of an item of its workspace; an id is its person’s alone; it goes with its item and its person; and the way back rehearses',
+    async () => {
+      const db = await withChat();
+      try {
+        await migrated(db, [...setsNamedBy('chat'), atRepeats()]);
+        await sql`insert into users (id, email, username, display_name) values
+            (${AYSE}, 'ayse-0037@example.test', 'ayse0037', 'Ayşe Yılmaz'),
+            (${BORA}, 'bora-0037@example.test', 'bora0037', 'Bora Işık')`.execute(db);
+        await sql`insert into workspaces (id, name, slug) values
+            (${WORKSPACE}, 'Acme', 'acme-0037'), (${OTHER_WORKSPACE}, 'Başka', 'baska-0037')`.execute(
+          db,
+        );
+        await sql`insert into work_items (id, workspace_id, title, created_by) values
+            (${REPORT}, ${WORKSPACE}, 'Haftalık rapor', ${AYSE}),
+            (${BACKUP}, ${WORKSPACE}, 'Yedek', ${AYSE}),
+            (${THEIRS}, ${OTHER_WORKSPACE}, 'Başkasının işi', ${BORA})`.execute(db);
+        const before = await rowsBefore(db);
+        expect(before).toHaveLength(5);
+
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await rowsBefore(db)).toEqual(before);
+        expect(await isThere(db)).toBe(true);
+        expect(await reminders(db)).toEqual([]);
+
+        // At a moment or before the due date: one of the two, and never both.
+        await remind(db, { id: ONE, at: MOMENT });
+        await remind(db, { before: 0 });
+        expect(await refusal(remind(db, {}))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(remind(db, { item: BACKUP, at: MOMENT, before: 1 }))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+        for (const [days, answer] of [
+          [-1, CHECK_VIOLATION_CODE],
+          [30, 'none'],
+          [31, CHECK_VIOLATION_CODE],
+        ] as const)
+          expect({ days, answer: await refusal(remind(db, { before: days })) }).toEqual({
+            days,
+            answer,
+          });
+        // Only what follows a due date was told for one.
+        expect(await refusal(remind(db, { item: BACKUP, at: MOMENT, toldFor: '2027-01-04' }))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+        expect(await refusal(remind(db, { item: BACKUP, before: 2, toldFor: '2027-01-04' }))).toBe(
+          'none',
+        );
+
+        // One person has one of an item for one moment, and for one count of days; somebody else has their own.
+        expect(await refusal(remind(db, { at: MOMENT }))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(await refusal(remind(db, { before: 0 }))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(await refusal(remind(db, { user: BORA, at: MOMENT }))).toBe('none');
+        // An id somebody has is free to everybody else, so nobody is told that it is taken.
+        expect(await refusal(remind(db, { id: ONE, before: 3 }))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(await refusal(remind(db, { id: ONE, user: BORA, before: 3 }))).toBe('none');
+
+        // An item is of the reminder's workspace.
+        expect(await refusal(remind(db, { item: THEIRS, before: 1 }))).toBe(
+          FOREIGN_KEY_VIOLATION_CODE,
+        );
+        // What the worker reads a workspace by; a read of one person's can use neither.
+        const index = await sql<{ line: string }>`
+          select substring(indexdef from 'INDEX (.*)$') as line from pg_indexes
+          where indexname in ('idx_work_item_reminders_due', 'idx_work_item_reminders_before') order by 1`.execute(
+          db,
+        );
+        expect(index.rows.map((row) => row.line)).toEqual([
+          'idx_work_item_reminders_before ON public.work_item_reminders USING btree (workspace_id) WHERE (days_before IS NOT NULL)',
+          'idx_work_item_reminders_due ON public.work_item_reminders USING btree (workspace_id, remind_at) WHERE (remind_at IS NOT NULL)',
+        ]);
+
+        // The way back the header gives, with reminders there: the table goes, and nothing else.
+        for (const statement of splitStatements(downOf(fileText())))
+          await sql.raw(statement).execute(db);
+        expect(await isThere(db)).toBe(false);
+        expect(await rowsBefore(db)).toEqual(before);
+        // And forward again, in a transaction as the migrator runs it.
+        await db.transaction().execute(async (transaction) => {
+          for (const statement of splitStatements(fileText()))
+            await sql.raw(statement).execute(transaction);
+        });
+        expect(await rowsBefore(db)).toEqual(before);
+        expect(await reminders(db)).toEqual([]);
+
+        // A reminder goes with its item and with its person, and nobody else's does.
+        await remind(db, { at: MOMENT });
+        await remind(db, { item: BACKUP, before: 1 });
+        await remind(db, { user: BORA, before: 1 });
+        await remind(db, { user: BORA, item: BACKUP, before: 1 });
+        await sql`delete from work_items where id = ${BACKUP}`.execute(db);
+        expect(await reminders(db)).toEqual([`${AYSE} ${REPORT}`, `${BORA} ${REPORT}`]);
+        await sql`delete from users where id = ${AYSE}`.execute(db);
+        expect(await reminders(db)).toEqual([`${BORA} ${REPORT}`]);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
 /** What projects/0033 adds to every item, empty: left out where a test asks that an earlier file changes none. */
 const TRASH_COLUMNS = sql`'{deleted_at,deleted_by,deletion_id,deleted_from_parent_id}'::text[]`;
 const CHECK_VIOLATION_CODE = '23514';

@@ -1,6 +1,6 @@
 /** What the form of an item that repeats holds, is told wrong and shows before it is saved (D-521): the days the server will give. */
 import { describe, expect, test } from 'bun:test';
-import type { ItemRepeatRule } from '@purlay/types';
+import { settledRule, type ItemRepeatRule } from '@purlay/types';
 import {
   changeOf,
   comingDays,
@@ -8,7 +8,6 @@ import {
   firstFields,
   formProblems,
   ruleOf,
-  sameRule,
   type RepeatFields,
 } from './repeat-form';
 
@@ -31,7 +30,7 @@ describe('the form’s fields', () => {
   test('come from a rule and go back to it', () => {
     for (const rule of [{ unit: 'day', every: 10 } as const, weekly([5, 1], 2), monthly(31, 12)]) {
       const { rhythm } = fieldsOf({ rule, startsOn: '2026-12-01', endsOn: null });
-      expect(sameRule(ruleOf(rhythm), rule)).toBe(true);
+      expect(ruleOf(rhythm)).toEqual(settledRule(rule));
     }
   });
 

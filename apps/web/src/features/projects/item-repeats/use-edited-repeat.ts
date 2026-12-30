@@ -18,7 +18,6 @@ import {
   firstFields,
   formProblems,
   ruleOf,
-  sameRule,
   standingOf,
   type RepeatField,
   type RepeatFields,
@@ -116,9 +115,7 @@ const useHeldRepeat = (
     skips:
       saved === null || was === null || soonest === undefined || soonest <= was
         ? null
-        : sameRule(rule, saved.rule)
-          ? null
-          : { was, now: soonest },
+        : { was, now: soonest },
   };
 };
 

@@ -5,9 +5,12 @@
  */
 import {
   ITEM_REPEAT_EVERY_MAX,
+  ITEM_REPEAT_MONTH_DAY_MAX,
   daysBetween,
   daysToCome,
+  isSameRule,
   mondayOf,
+  settledRule,
   type ItemRepeatRule,
   type ItemRepeatStanding,
   type UpdateItemRepeatRequest,
@@ -45,7 +48,6 @@ export interface Saved extends Asked {
   readonly madeOn: string | null;
 }
 
-const DAY_OF_MONTH_MAX = 31;
 /** How many of the days that come are said: enough to see the rhythm. */
 const DAYS_SAID = 3;
 
@@ -91,9 +93,9 @@ export const ruleOf = ({ unit, every, weekdays, day }: RhythmFields): ItemRepeat
     case 'week':
       return weekdays.length === 0
         ? null
-        : { unit, every: times, weekdays: weekdays.toSorted((a, b) => a - b) };
+        : settledRule({ unit, every: times, weekdays: [...weekdays] });
     case 'month': {
-      const date = wholeNumber(day, DAY_OF_MONTH_MAX);
+      const date = wholeNumber(day, ITEM_REPEAT_MONTH_DAY_MAX);
       return date === null ? null : { unit, every: times, day: date };
     }
   }
@@ -105,19 +107,10 @@ export const formProblems = ({
 }: RepeatFields): readonly RepeatField[] => [
   ...(wholeNumber(every, ITEM_REPEAT_EVERY_MAX[unit]) === null ? (['every'] as const) : []),
   ...(unit === 'week' && weekdays.length === 0 ? (['weekdays'] as const) : []),
-  ...(unit === 'month' && wholeNumber(day, DAY_OF_MONTH_MAX) === null ? (['day'] as const) : []),
+  ...(unit === 'month' && wholeNumber(day, ITEM_REPEAT_MONTH_DAY_MAX) === null
+    ? (['day'] as const)
+    : []),
 ];
-
-const settled = (rule: ItemRepeatRule): ItemRepeatRule =>
-  rule.unit === 'week' ? { ...rule, weekdays: rule.weekdays.toSorted((a, b) => a - b) } : rule;
-
-export const sameRule = (one: ItemRepeatRule | null, other: ItemRepeatRule | null): boolean => {
-  if (one === null || other === null) return one === other;
-  const [a, b] = [settled(one), settled(other)];
-  if (a.unit !== b.unit || a.every !== b.every) return false;
-  if (a.unit === 'week' && b.unit === 'week') return a.weekdays.join() === b.weekdays.join();
-  return a.unit !== 'month' || b.unit !== 'month' || a.day === b.day;
-};
 
 /** What a save sends: only what is another than what is saved. A rhythm that is none is not sent; the form says it first. */
 export const changeOf = (
@@ -126,7 +119,7 @@ export const changeOf = (
 ): Pick<UpdateItemRepeatRequest, 'rule' | 'endsOn'> => {
   const rule = ruleOf(fields.rhythm);
   return {
-    ...(rule === null || sameRule(rule, saved.rule) ? {} : { rule }),
+    ...(rule === null || isSameRule(rule, saved.rule) ? {} : { rule }),
     ...(fields.endsOn === saved.endsOn ? {} : { endsOn: fields.endsOn }),
   };
 };
@@ -140,7 +133,7 @@ export const standingOf = (
   // One set today has the item itself as today's.
   if (saved === null)
     return { rhythm: { rule, startsOn: today, endsOn }, dueOn: null, madeOn: today, today };
-  const another = !sameRule(rule, saved.rule);
+  const another = !isSameRule(rule, saved.rule);
   return {
     rhythm: { rule, startsOn: another ? today : saved.startsOn, endsOn },
     dueOn: another ? null : saved.nextOn,

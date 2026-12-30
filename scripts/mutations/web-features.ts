@@ -3143,6 +3143,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/shell/rail.test.tsx'],
   },
   {
+    id: 'projects-repeat-paused-asks-for-the-old-refusal',
+    why: 'a paused repeat still says in the list why it could not be made, though nobody waits for it (D-521)',
+    file: 'apps/web/src/features/projects/item-repeats/repeat-row.tsx',
+    find: 'repeat.refusal === null || repeat.pausedAt !== null',
+    replace: 'repeat.refusal === null',
+    tests: ['apps/web/src/features/projects/item-repeats/repeats-dialog.test.tsx'],
+  },
+  {
     id: 'projects-saved-chain-with-manual-drawn-whole',
     why: 'a saved chain holding manual order, which the web never writes, is drawn past it as if whole, so the view is saved over and its stored chain lost (D-432)',
     file: 'apps/web/src/features/projects/views/sort-chain.ts',

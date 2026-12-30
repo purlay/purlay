@@ -19,12 +19,13 @@ import {
   ITEM_REPEATS_PER_PROJECT_MAX,
   ITEM_REPEATS_PER_WORKSPACE_MAX,
   Uuid,
+  isSameRule,
   nextDayOf,
+  settledRule,
   type CreateItemRepeatRequest,
   type ItemRepeat,
   type ItemRepeatAct,
   type ItemRepeatRhythm,
-  type ItemRepeatRule,
   type UpdateItemRepeatRequest,
 } from '@purlay/types';
 import { recordAudit } from '../../modules/audit/audit';
@@ -90,10 +91,6 @@ const record = async (
     metadata: { repeat, act },
   });
 };
-
-/** The rule as it is kept: the days of a week in their order, so the same rhythm is one rule however it was given. */
-const settled = (rule: ItemRepeatRule): ItemRepeatRule =>
-  rule.unit === 'week' ? { ...rule, weekdays: rule.weekdays.toSorted((a, b) => a - b) } : rule;
 
 /** The item a repeat is set on or read from, of this project and in use, held so that nobody deletes it for good meanwhile. */
 const itemHere = async (
@@ -200,7 +197,7 @@ export const createItemRepeat = async (
     requireGatekeeper(context, permissions, project.lead_id, MAKE_CONTAINER_REFUSAL);
   const now = clock.now();
   const today = await workspaceDay(transaction, context, now);
-  const rule = settled(given);
+  const rule = settledRule(given);
   const endsOn = wantedEnd ?? null;
   // The item it is set on is today's.
   const rhythm = { rule, startsOn: today, endsOn };
@@ -281,11 +278,11 @@ const rhythmWanted = (
   today: string,
 ): Wanted => {
   const stored = ruleIn(before);
-  const rule = given === undefined ? stored : settled(given);
+  const rule = given === undefined ? stored : settledRule(given);
   if (rule === null) throw repeatUnreadable();
   const endedOn = dayOf(before.ends_on);
   const endsOn = wantedEnd === undefined ? endedOn : wantedEnd;
-  const anotherRule = !Value.Equal(rule, stored);
+  const anotherRule = stored === null || !isSameRule(rule, stored);
   const anotherEnd = endsOn !== endedOn;
   if (anotherEnd && endsOn !== null && endsOn < today) throw invalid('endsOn', NEVER_AGAIN);
   const startsOn = anotherRule ? today : dayIn(before.starts_on);

@@ -46,10 +46,7 @@ export const useRepeatWays = (writes: RepeatWrites, title: string): RepeatWays =
         over: Paused,
         readAnew: boolean,
       ): ReturnType<RepeatWays['setPaused']> => {
-        if ((over.pausedAt !== null) === paused) {
-          sayPaused(paused, over.nextOn);
-          return null;
-        }
+        // Done by somebody else already, it stays as they left it: the server changes nothing.
         const answer = await writes.update(over, { paused }, { lead });
         if (answer.kind === 'written') {
           sayPaused(paused, answer.repeat.nextOn);

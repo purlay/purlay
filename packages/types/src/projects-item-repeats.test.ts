@@ -5,11 +5,43 @@ import {
   dayOnOrAfter,
   dayOnOrBefore,
   daysToCome,
+  isSameRule,
   ItemRepeatRule,
   nextDayOf,
+  settledRule,
   type ItemRepeatRhythm,
 } from './projects-item-repeats';
 import { dayInZone } from './time-zone';
+
+describe('a rule', () => {
+  test('is kept with the days of its week in their order', () => {
+    expect(settledRule({ unit: 'week', every: 2, weekdays: [5, 1, 3] })).toEqual({
+      unit: 'week',
+      every: 2,
+      weekdays: [1, 3, 5],
+    });
+    const monthly: ItemRepeatRule = { unit: 'month', every: 1, day: 31 };
+    expect(settledRule(monthly)).toEqual(monthly);
+  });
+
+  test('is the same rhythm however its days were given, and another by any one part', () => {
+    const weekly: ItemRepeatRule = { unit: 'week', every: 1, weekdays: [1, 5] };
+    const monthly: ItemRepeatRule = { unit: 'month', every: 1, day: 31 };
+    const backwards: ItemRepeatRule = { ...weekly, weekdays: [5, 1] };
+    expect(isSameRule(weekly, backwards)).toBe(true);
+    expect(isSameRule(backwards, weekly)).toBe(true);
+    expect(isSameRule(monthly, { ...monthly })).toBe(true);
+    expect(isSameRule({ unit: 'day', every: 1 }, { unit: 'day', every: 1 })).toBe(true);
+    for (const other of [
+      { ...weekly, weekdays: [1] },
+      { ...weekly, every: 2 },
+      { unit: 'day', every: 1 },
+      monthly,
+    ] as const satisfies readonly ItemRepeatRule[])
+      expect(isSameRule(weekly, other)).toBe(false);
+    expect(isSameRule(monthly, { ...monthly, day: 30 })).toBe(false);
+  });
+});
 
 const rhythm = (
   rule: ItemRepeatRule,

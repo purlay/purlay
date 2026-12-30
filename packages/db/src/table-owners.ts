@@ -190,6 +190,7 @@ export const TABLE_OWNERS = {
   // Items that repeat, and the days they were made on (D-521, `projects/0036`).
   project_item_repeats: 'projects',
   project_item_repeat_runs: 'projects',
+  work_item_reminders: 'projects',
   // Each person's own My work sections (D-386, `projects/0026`).
   my_work_placements: 'projects',
   // Fikirler: ideas and bugs, their decisions, votes, notes, history and the work they became (`projects/0030`).

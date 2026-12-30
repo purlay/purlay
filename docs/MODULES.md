@@ -1205,12 +1205,12 @@ The work a workspace tracks (D-364): it absorbed issues, the second module (D-25
 keeps every seam issues exercised. **Requires** nothing, **optional** nothing, **provides** `projects.records` and
 `projects.ideas`, as its row says.
 
-- **Migration set.** `migrations/projects/0001_projects.sql` to `0036_projects_item_repeats.sql`, thirty-three tables owned
+- **Migration set.** `migrations/projects/0001_projects.sql` to `0037_projects_item_reminders.sql`, thirty-four tables owned
   by `projects` in the ownership list (`work_items`, `projects`, `project_types`, `project_statuses`, `project_templates`,
   `work_item_comments`, `work_item_followers`, `project_events`, `project_events_since`, `project_saved_views`,
   `project_view_prefs`, `work_item_links`, `work_item_references`, `project_labels`, `work_item_labels`, `project_fields`,
   `project_field_options`, `work_item_field_values`, `work_item_field_choices`, `my_work_placements`, `idea_counters`, `ideas`, `idea_votes`, `idea_followers`, `idea_views`, `idea_notes`, `idea_events`,
-  `idea_work_items`, `work_item_github_links`, `work_item_github_operations`, `project_item_templates`, `project_item_repeats`, `project_item_repeat_runs`), with `SCHEMA.md` §7.12 and `DATA.md`; the workspace's time zone is the core's
+  `idea_work_items`, `work_item_github_links`, `work_item_github_operations`, `project_item_templates`, `project_item_repeats`, `project_item_repeat_runs`, `work_item_reminders`), with `SCHEMA.md` §7.12 and `DATA.md`; the workspace's time zone is the core's
   (`0139_workspace_time_zone`, a nullable column on `workspaces`). On a database that ran the retired issues set the
   first renames `issues` to `work_items` in place (its type, column, indexes and constraints with it), losing no row; on any
   other it makes the table in the same shape. Every later file adds, backfills, constrains or retires what the first made and is held

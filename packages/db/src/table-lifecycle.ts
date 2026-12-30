@@ -301,6 +301,8 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   work_item_comments: decided('anonymised', 'with-parent'),
   // A follow is a person's live wish to be told: it goes with them, and with the item.
   work_item_followers: decided('deleted', 'with-parent'),
+  // When a person asked to be reminded of an item: theirs alone, so it goes with them, and with the item (D-522).
+  work_item_reminders: decided('deleted', 'until-removed'),
   // A project's recorded week names who made a change; it stays under the anonymised account, as the trail does, and goes with
   // its project. It holds no free text: a deleted item is named by its number alone, never a title (projects/0022, D-375).
   project_events: decided('anonymised', 'with-parent'),

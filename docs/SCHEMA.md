@@ -2873,7 +2873,7 @@ CREATE INDEX idx_message_record_references_record
 ### 7.5. `saved_messages`
 
 A person's saved messages (#484, D-128): a message kept to come back to, in progress, archived or
-completed. No reminder: reminders are a permanent non-goal (`PRD.md` §6).
+completed. It has no reminder of its own: one on a message is `message_reminders` (§7.10).
 
 ```sql
 CREATE TYPE saved_state AS ENUM ('in_progress', 'archived', 'completed');
@@ -4104,6 +4104,27 @@ CREATE TABLE project_item_repeat_runs (
 );
 CREATE UNIQUE INDEX idx_project_item_repeat_runs_item ON project_item_repeat_runs (item_id) WHERE item_id IS NOT NULL;  -- one repeat's
 CREATE INDEX idx_project_item_repeat_runs_workspace ON project_item_repeat_runs (workspace_id);  -- the export, the purge
+
+-- projects/0037 (D-522): a person's reminders on items, theirs alone. An id is one person's in one workspace, so no refusal says that
+-- somebody else has it. When `days_before` comes to is worked out from the item's due date and the workspace's zone, never stored.
+CREATE TABLE work_item_reminders (
+    id           UUID NOT NULL,                         -- UUIDv7 made by the client: a repeated set names it
+    workspace_id UUID NOT NULL,
+    user_id      UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    item_id      UUID NOT NULL,
+    remind_at    TIMESTAMPTZ,
+    days_before  SMALLINT CHECK (days_before BETWEEN 0 AND 30),
+    told_for     DATE,
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (user_id, workspace_id, id),
+    CONSTRAINT work_item_reminders_one_kind CHECK (num_nonnulls(remind_at, days_before) = 1),
+    CONSTRAINT work_item_reminders_told_for_a_date CHECK (told_for IS NULL OR days_before IS NOT NULL),
+    CONSTRAINT work_item_reminders_item_fkey
+        FOREIGN KEY (item_id, workspace_id) REFERENCES work_items(id, workspace_id) ON DELETE CASCADE,
+    CONSTRAINT work_item_reminders_once UNIQUE NULLS NOT DISTINCT (item_id, user_id, days_before, remind_at)
+);
+CREATE INDEX idx_work_item_reminders_due ON work_item_reminders(workspace_id, remind_at) WHERE remind_at IS NOT NULL;
+CREATE INDEX idx_work_item_reminders_before ON work_item_reminders(workspace_id) WHERE days_before IS NOT NULL;
 ```
 
 ## 8. GitHub Integration
@@ -5714,6 +5735,7 @@ projects/0033_projects_trash.sql           the four nullable columns of the tras
 projects/0034_projects_trash_indexes.sql   idx_work_items_trash and idx_work_items_deleted_by, partial, over the rows in the trash; CONCURRENTLY; nothing is lost by undoing it  (D-508)
 projects/0035_projects_item_templates.sql  project_item_templates, its keys and indexes; a new table, no existing table changed, no backfill; the way back (which deletes every template) in its header and docs/runbooks/migrations-0.21.0.md  (D-516)
 projects/0036_projects_item_repeats.sql    project_item_repeats and project_item_repeat_runs, their keys (the repeat and its day the runs' primary key) and indexes; new tables, no existing table changed, no backfill; the way back (which deletes every repeat) in its header and docs/runbooks/migrations-0.21.0.md  (D-521)
+projects/0037_projects_item_reminders.sql  work_item_reminders, its keys (the person, the workspace and the id the primary one) and two partial indexes; a new table, no existing table changed, no backfill; the way back (which deletes every reminder) in its header and docs/runbooks/migrations-0.21.0.md  (D-522)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

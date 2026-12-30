@@ -54,7 +54,7 @@ import { aGitHubAppStub, GITHUB_APP_STUB } from '../../testing/github-app-stub';
 import { describeNeeding, testNeeding } from '../../testing/needs';
 import { aRoom } from '../../testing/rooms';
 import { aSession, aTestAuth, TEST_AUTH_SECRET } from '../../testing/signed-in';
-import { codeAt, keyOf } from '../../testing/totp';
+import { codeAt, keyOf, withDistinctCodes } from '../../testing/totp';
 import { aUniqueSlug, aUserRow, type TestUser } from '../../testing/users';
 import { createApp, type HttpApplication } from './app';
 
@@ -314,9 +314,11 @@ const signIn = async ({ email }: Person): Promise<Response> =>
 /** The second step turned on from another device; the codes of the app that come after. */
 const withSecondStep = async (person: Person): Promise<(period: number) => string> => {
   const { cookie } = person.other;
-  const begun = await post('/auth/two-factor/enable', { password: PASSWORD }, cookie);
-  const key = keyOf(((await begun.json()) as { totpURI: string }).totpURI);
   const now = systemClock.now().getTime();
+  const { key } = await withDistinctCodes(async () => {
+    const begun = await post('/auth/two-factor/enable', { password: PASSWORD }, cookie);
+    return (await begun.json()) as { totpURI: string };
+  }, now);
   const code = codeAt(key, now);
   expect((await post('/auth/two-factor/verify-totp', { code }, cookie)).status).toBe(200);
   return (period) => codeAt(key, now, period);

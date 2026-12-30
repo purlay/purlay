@@ -29,7 +29,7 @@ import {
   testDependencies,
 } from '../../testing/doubles';
 import { aSession, aTestAuth } from '../../testing/signed-in';
-import { aWrongCode, codeAt, keyOf } from '../../testing/totp';
+import { aWrongCode, codeAt, keyOf, withDistinctCodes } from '../../testing/totp';
 import { aUserRow, type TestUser } from '../../testing/users';
 import { createApp, type HttpApplication } from './app';
 
@@ -173,15 +173,12 @@ const signedInByPassword = async (server: Server, user: TestUser): Promise<strin
 const begun = async (
   server: Server,
   cookie: string,
-): Promise<Pick<Enrolled, 'key' | 'backupCodes'>> => {
-  const started = await post(server, ENABLE, { password: PASSWORD }, cookie);
-  expect(started.status).toBe(200);
-  const { totpURI, backupCodes } = (await started.json()) as {
-    totpURI: string;
-    backupCodes: string[];
-  };
-  return { key: keyOf(totpURI), backupCodes };
-};
+): Promise<Pick<Enrolled, 'key' | 'backupCodes'>> =>
+  await withDistinctCodes(async () => {
+    const started = await post(server, ENABLE, { password: PASSWORD }, cookie);
+    expect(started.status).toBe(200);
+    return (await started.json()) as { totpURI: string; backupCodes: string[] };
+  }, now());
 
 /** Waits until another connection waits for a lock this one holds. */
 const waitedFor = async (holder: number): Promise<void> => {

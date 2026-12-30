@@ -10,7 +10,7 @@ import {
 import { signInCompanyNative, companyNativeHeaders } from '../../testing/company-native-auth';
 import { aRecordingOutbox } from '../../testing/doubles';
 import { aTestAuth } from '../../testing/signed-in';
-import { codeAt, keyOf } from '../../testing/totp';
+import { codeAt, withDistinctCodes } from '../../testing/totp';
 import { systemClock } from '../../platform/clock';
 import { COMPANY_SESSION_COOKIE, SESSION_COOKIE, TWO_FACTOR_COOKIE } from '../../platform/cookies';
 import { sessionFromHeaders } from './sessions';
@@ -118,19 +118,13 @@ describe('integration: company-reauth', () => {
           body: JSON.stringify(body),
         }),
       );
-    const started = await post('/two-factor/enable', companyNativeHeaders(world.memberCookie), {
-      password: PASSWORD,
-    });
-    expect(started.status).toBe(200);
-    const data: unknown = await started.json();
-    if (
-      typeof data !== 'object' ||
-      data === null ||
-      !('totpURI' in data) ||
-      typeof data.totpURI !== 'string'
-    )
-      throw new Error('No authenticator enrollment');
-    const key = keyOf(data.totpURI);
+    const { key } = await withDistinctCodes(async () => {
+      const started = await post('/two-factor/enable', companyNativeHeaders(world.memberCookie), {
+        password: PASSWORD,
+      });
+      expect(started.status).toBe(200);
+      return (await started.json()) as { totpURI: string };
+    }, systemClock.now().getTime());
     expect(
       (
         await post('/two-factor/verify-totp', companyNativeHeaders(world.memberCookie), {

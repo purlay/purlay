@@ -2,7 +2,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback } from '@purlay/db';
 import { attempt } from '../../../testing/attempt';
-import { codeAt, keyOf } from '../../../testing/totp';
+import { codeAt, withDistinctCodes } from '../../../testing/totp';
 import { companyWorkspaceMfaActor, securityOutcome } from './mfa.testing';
 import { startWorkspaceMfaChallenge, startWorkspaceMfaEnrollment, verifyWorkspaceMfa } from './mfa';
 import {
@@ -30,11 +30,14 @@ describe('integration: policy test source fences', () => {
         policy: settings,
       });
       expect(pending.status.state).toBe('mfa_enrollment_required');
-      const setup = await startWorkspaceMfaEnrollment(f.dependencies, f.actor, {
-        policyRevision: null,
-        factorRevision: null,
-      });
-      const key = keyOf(setup.totpURI);
+      const { key, ...setup } = await withDistinctCodes(
+        async () =>
+          await startWorkspaceMfaEnrollment(f.dependencies, f.actor, {
+            policyRevision: null,
+            factorRevision: null,
+          }),
+        f.dependencies.clock.now().getTime(),
+      );
       await verifyWorkspaceMfa(f.dependencies, f.actor, {
         challengeId: setup.challenge.challengeId,
         code: codeAt(key, f.dependencies.clock.now().getTime()),

@@ -36,7 +36,7 @@ import {
   type LinkPerson,
   type LinkTestServer,
 } from '../../testing/password-link-server';
-import { codeAt, keyOf } from '../../testing/totp';
+import { codeAt, withDistinctCodes } from '../../testing/totp';
 
 setDefaultTimeout(60_000);
 
@@ -128,11 +128,13 @@ const sessionsOf = async ({ person }: Scene): Promise<number> =>
 /** Turns the second step on, and says what the person's app shows next. */
 const withSecondStep = async ({ server, person }: Scene): Promise<() => string> => {
   const { cookie } = person;
-  const begun = await call(server, 'POST', '/auth/two-factor/enable', {
-    body: { password: OLD },
-    cookie,
-  });
-  const key = keyOf(((await begun.json()) as { totpURI: string }).totpURI);
+  const { key } = await withDistinctCodes(async () => {
+    const begun = await call(server, 'POST', '/auth/two-factor/enable', {
+      body: { password: OLD },
+      cookie,
+    });
+    return (await begun.json()) as { totpURI: string };
+  }, Date.now());
   const code = codeAt(key, Date.now());
   const on = await call(server, 'POST', '/auth/two-factor/verify-totp', { body: { code }, cookie });
   expect(on.status).toBe(200);

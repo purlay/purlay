@@ -32,9 +32,29 @@ export const codeAt = (key: Buffer, at: number, steps = 0): string => {
   return String(value % 10 ** DIGITS).padStart(DIGITS, '0');
 };
 
-/** A code that is none of those an app would accept now (the period before, this one, the next). */
+/** The periods a test may come to around its enrolment: two minutes before it, four after. */
+const PERIODS_OF_A_TEST = Array.from({ length: 13 }, (_, step) => step - 4);
+
+/**
+ * An enrolment whose key shows other digits in every period of the test. Once in a million a key shows the same six in two
+ * periods, and used in one they are used in the other as well (D-504): a test that spends a code to turn the step on and then
+ * sends the next one as unused would be refused it (#2852). Beginning again replaces a key that is not confirmed.
+ */
+export const withDistinctCodes = async <Begun extends { readonly totpURI: string }>(
+  begin: () => Promise<Begun>,
+  at: number,
+): Promise<Begun & { readonly key: Buffer }> => {
+  for (;;) {
+    const begun = await begin();
+    const key = keyOf(begun.totpURI);
+    const codes = new Set(PERIODS_OF_A_TEST.map((steps) => codeAt(key, at, steps)));
+    if (codes.size === PERIODS_OF_A_TEST.length) return { ...begun, key };
+  }
+};
+
+/** A code that is none an app would accept now, nor once the period has turned before the code is weighed. */
 export const aWrongCode = (key: Buffer, at: number): string => {
-  const accepted = new Set([-1, 0, 1].map((steps) => codeAt(key, at, steps)));
+  const accepted = new Set([-1, 0, 1, 2].map((steps) => codeAt(key, at, steps)));
   for (let candidate = 0; ; candidate += 1) {
     const code = String(candidate).padStart(DIGITS, '0');
     if (!accepted.has(code)) return code;

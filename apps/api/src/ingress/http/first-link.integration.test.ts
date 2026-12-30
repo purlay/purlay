@@ -46,7 +46,7 @@ import { aGoogleStub, signInWithGoogle } from '../../testing/google-sign-in';
 import { returnFromOidc, startOidcSignIn } from '../../testing/oidc-sign-in';
 import { anOidcStub, OIDC_STUB_CREDENTIALS, type OidcStub } from '../../testing/oidc-stub';
 import { aSignedInUser, aTestAuth, TEST_AUTH_SECRET } from '../../testing/signed-in';
-import { aWrongCode, codeAt, keyOf } from '../../testing/totp';
+import { aWrongCode, codeAt, withDistinctCodes } from '../../testing/totp';
 import { aUniqueSlug, aUserRow, type TestUser } from '../../testing/users';
 import { createApp, type HttpApplication } from './app';
 
@@ -229,12 +229,10 @@ const aWorld = async (
     password: PASSWORD,
   });
   const cookie = cookieOf(signedIn, SESSION_COOKIE) ?? '';
-  const begun = await post(server, '/auth/two-factor/enable', { password: PASSWORD }, cookie);
-  const { totpURI, backupCodes } = (await begun.json()) as {
-    totpURI: string;
-    backupCodes: string[];
-  };
-  const key = keyOf(totpURI);
+  const { key, backupCodes } = await withDistinctCodes(async () => {
+    const begun = await post(server, '/auth/two-factor/enable', { password: PASSWORD }, cookie);
+    return (await begun.json()) as { totpURI: string; backupCodes: string[] };
+  }, now());
   expect((await post(server, VERIFY_APP, { code: codeAt(key, now()) }, cookie)).status).toBe(200);
   return { server, providers, user, cookie, key, backupCodes };
 };

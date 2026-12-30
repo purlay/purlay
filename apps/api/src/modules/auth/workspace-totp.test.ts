@@ -1,6 +1,7 @@
 /** Authenticator interoperability is checked against RFC vectors and our independent test app. */
-import { expect, test } from 'bun:test';
-import { aWrongCode, codeAt, keyOf } from '../../testing/totp';
+import { createOTP } from '@better-auth/utils/otp';
+import { describe, expect, test } from 'bun:test';
+import { aWrongCode, codeAt, keyOf, withDistinctCodes } from '../../testing/totp';
 import { createWorkspaceTotp, matchingWorkspaceTotpCounter } from './workspace-totp';
 
 const RFC_SECRET = new TextEncoder().encode('12345678901234567890');
@@ -55,6 +56,32 @@ test('accepts only this period and one adjacent period, returning the exact coun
     ).toBeNull();
   }
   expect(await matchingWorkspaceTotpCounter(key, aWrongCode(key, now.getTime()), now)).toBeNull();
+});
+
+describe('a key that shows the same six digits in two periods running', () => {
+  const now = new Date('2026-11-12T12:00:00.000Z');
+  const twin = Buffer.from(`${'k'.repeat(24)}00221666`);
+  const uriOf = (secret: Uint8Array): { readonly totpURI: string } => ({
+    totpURI: createOTP(secret).url('Purlay', 'twin'),
+  });
+
+  test('the digits count as the later period’s, so used in one they are used in the other', async () => {
+    const [code, next] = [codeAt(twin, now.getTime()), codeAt(twin, now.getTime(), 1)];
+    expect(next).toBe(code);
+    const counter = Math.floor(now.getTime() / 30_000);
+    expect(await matchingWorkspaceTotpCounter(twin, code, now)).toBe(counter + 1);
+  });
+
+  test('is begun again by a test that needs a code not used yet (#2852)', async () => {
+    const begun = [uriOf(twin), uriOf(RFC_SECRET)];
+    const { key } = await withDistinctCodes(() => {
+      const next = begun.shift();
+      return next === undefined
+        ? Promise.reject(new Error('begun a third time'))
+        : Promise.resolve(next);
+    }, now.getTime());
+    expect(key).toEqual(Buffer.from(RFC_SECRET));
+  });
 });
 
 test.each(['', '28708', '2870820', ' 287082', '287082\n', '２８７０８２', '28x082'])(

@@ -8,7 +8,7 @@ import {
   type WorkspaceMfaVerified,
   type WorkspaceMfaChallenge,
 } from '@purlay/types/workspace-security';
-import { aWrongCode, codeAt, keyOf } from '../../../testing/totp';
+import { aWrongCode, codeAt, keyOf, withDistinctCodes } from '../../../testing/totp';
 import { attempt } from '../../../testing/attempt';
 import { requireWorkspaceSecurityMembership } from '../../../platform/tenancy';
 import { recordPrimaryAuthentication } from '../../auth/authentication-evidence';
@@ -34,15 +34,19 @@ const enroll = async (
   f: WorkspaceMfaFixture,
   policyRevision: string | null = null,
 ): Promise<{ setup: WorkspaceMfaEnrollment; verified: WorkspaceMfaVerified; key: Buffer }> => {
-  const setup = await startWorkspaceMfaEnrollment(f.dependencies, f.actor, {
-    policyRevision,
-    factorRevision: null,
-  });
+  const { key, ...setup } = await withDistinctCodes(
+    async () =>
+      await startWorkspaceMfaEnrollment(f.dependencies, f.actor, {
+        policyRevision,
+        factorRevision: null,
+      }),
+    f.dependencies.clock.now().getTime(),
+  );
   const verified = await verifyWorkspaceMfa(f.dependencies, f.actor, {
     challengeId: setup.challenge.challengeId,
-    code: codeAt(keyOf(setup.totpURI), f.dependencies.clock.now().getTime()),
+    code: codeAt(key, f.dependencies.clock.now().getTime()),
   });
-  return { setup, verified, key: keyOf(setup.totpURI) };
+  return { setup, verified, key };
 };
 
 const challenge = async (

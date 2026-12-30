@@ -26,7 +26,7 @@ import {
 import { WORKFLOW_CROSS_TENANT } from '../../testing/cross-tenant';
 import { aMovableClock, testConfig, testDependencies } from '../../testing/doubles';
 import { aTestAuth } from '../../testing/signed-in';
-import { codeAt, keyOf } from '../../testing/totp';
+import { codeAt, keyOf, withDistinctCodes } from '../../testing/totp';
 import { aUniqueSlug, aUserRow, type TestUser } from '../../testing/users';
 import { SESSION_COOKIE } from '../../platform/cookies';
 import { withoutRequest } from '../../platform/logging';
@@ -192,8 +192,8 @@ const enrollment = async (f: World): Promise<WorkspaceMfaEnrollment> =>
 const enrolled = async (
   f: World,
 ): Promise<{ readonly key: Buffer; readonly verified: WorkspaceMfaVerified }> => {
-  const start = await enrollment(f);
-  const key = keyOf(start.totpURI);
+  const start = await withDistinctCodes(async () => await enrollment(f), f.clock.now().getTime());
+  const { key } = start;
   const verified = await checked(
     WorkspaceMfaVerified,
     await f.own('POST', '/mfa/verify', {

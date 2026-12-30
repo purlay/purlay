@@ -133,11 +133,11 @@ describe('the list', () => {
     view.unmount();
   });
 
-  test('a Mac that sent no name is called Purlay for Mac', async () => {
+  test('an application that sent no name is called Purlay app, never a Mac', async () => {
     const { view, card } = await open({
       mySessions: () => Promise.resolve({ data: [HERE, { ...MAC, name: null }] }),
     });
-    expect(await card.findByText('Purlay for Mac')).toBeDefined();
+    expect(await card.findByText('Purlay app')).toBeDefined();
     view.unmount();
   });
 

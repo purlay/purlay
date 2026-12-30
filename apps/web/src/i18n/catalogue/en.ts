@@ -4992,7 +4992,7 @@ export const en = {
     'Each browser and Mac signed in to your account, the one used last first. Sign out any you do not use or do not recognise.',
   'settings.devices.list': 'Signed-in devices',
   'settings.devices.browser': 'Web browser',
-  'settings.devices.native': 'Purlay for Mac',
+  'settings.devices.native': 'Purlay app',
   'settings.devices.current': 'This device',
   'settings.devices.signedIn': 'Signed in {when}',
   'settings.devices.lastUsed': 'Last active {when}',

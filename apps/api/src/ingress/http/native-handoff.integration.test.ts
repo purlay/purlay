@@ -587,23 +587,45 @@ describe('integration: POST /api/native/token', () => {
       .selectFrom('sessions')
       .select('user_agent')
       .where('user_id', '=', person.userId)
-      .where('user_agent', 'like', 'Purlay for macOS%')
+      .where('device_name', 'is not', null)
       .executeTakeFirstOrThrow();
-    expect(row.user_agent).toBe('Purlay for macOS/unknown (Mac)');
+    expect(row.user_agent).toBe('Purlay app/unknown (Mac)');
   });
 
-  test('says "unknown" for a version nobody gave, and never copies a header it did not parse', async () => {
-    const person = await aSignedInUser(db, clock, 'unversioned');
+  test.each([
+    ['nothing was said', undefined],
+    ['the header is not the shape', 'macos/1.2.3 contract/x; <script>'],
+    ['the platform has no name here', 'android/2.0.0 contract/1'],
+    ['the platform is a word every object has', 'constructor/2.0.0 contract/1'],
+  ])('calls it the Purlay app, never a Mac, and copies nothing, where %s', async (_, header) => {
+    const person = await aSignedInUser(db, clock, 'unnamed');
     const { verifier, challenge, state } = aVerifier();
     const { code } = await authorize(person, { challenge, state });
-    await token({ code, verifier }, { 'x-purlay-client': 'macos/1.2.3 contract/x; <script>' });
+    await token({ code, verifier }, header === undefined ? {} : { 'x-purlay-client': header });
     const row = await db
       .selectFrom('sessions')
       .select('user_agent')
       .where('user_id', '=', person.userId)
-      .where('user_agent', 'like', 'Purlay for macOS%')
+      .where('device_name', 'is not', null)
       .executeTakeFirstOrThrow();
-    expect(row.user_agent).toBe('Purlay for macOS/unknown (Doğancan’s MacBook Pro)');
+    expect(row.user_agent).toBe('Purlay app/unknown (Doğancan’s MacBook Pro)');
+  });
+
+  test('names a Windows application as one, with its version', async () => {
+    const person = await aSignedInUser(db, clock, 'windows-label');
+    const { verifier, challenge, state } = aVerifier();
+    const { code } = await authorize(person, { challenge, state });
+    await token(
+      { code, verifier, device: { name: 'DESKTOP-1' } },
+      { 'x-purlay-client': 'windows/0.1.0-beta.1 contract/1' },
+    );
+    const row = await db
+      .selectFrom('sessions')
+      .select('user_agent')
+      .where('user_id', '=', person.userId)
+      .where('device_name', 'is not', null)
+      .executeTakeFirstOrThrow();
+    expect(row.user_agent).toBe('Purlay for Windows/0.1.0-beta.1 (DESKTOP-1)');
   });
 
   test('names an iOS application as one, with its version', async () => {
@@ -622,20 +644,6 @@ describe('integration: POST /api/native/token', () => {
       .where('user_agent', 'like', 'Purlay for iOS%')
       .executeTakeFirstOrThrow();
     expect(row).toEqual({ user_agent: 'Purlay for iOS/0.1.0 (iPhone)', device_name: 'iPhone' });
-  });
-
-  test('never takes the name of a platform it does not know from the header', async () => {
-    const person = await aSignedInUser(db, clock, 'other-platform');
-    const { verifier, challenge, state } = aVerifier();
-    const { code } = await authorize(person, { challenge, state });
-    await token({ code, verifier }, { 'x-purlay-client': 'android/2.0.0 contract/1' });
-    const row = await db
-      .selectFrom('sessions')
-      .select('user_agent')
-      .where('user_id', '=', person.userId)
-      .where('user_agent', 'like', 'Purlay for %')
-      .executeTakeFirstOrThrow();
-    expect(row.user_agent).toBe('Purlay for macOS/unknown (Doğancan’s MacBook Pro)');
   });
 
   test('five at once with one code: one session, four refusals', async () => {

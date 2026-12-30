@@ -19,6 +19,19 @@ in English.
 - A person held back until their second step is on (D-239) is not asked for it, since every other change is refused them until
   then: a letter sent meanwhile is in the language the server had.
 
+**What else reads the language.** Everything the server words for a person follows it, for the same person at last right:
+
+- **Letters and notifications:** the password's, the second step's, the sign-in links an administrator makes, missed messages,
+  reports, and what a push says.
+- **A new project's words** (its stages, types and statuses, copied once from the template): only where the request names no
+  `locale`. The web client has always named its page's, so a project made on the web is as it was; one made through the API by a
+  person whose pages are Turkish, with no `locale` said, is in Turkish now and was in English.
+- **The Overview** sorts names by the language's alphabet, so Ç, Ğ, İ, Ö, Ş and Ü stand where a Turkish reader looks for them.
+- **An idea made into work** has the headings of its description, and of the GitHub issue opened for it, in the language of the
+  person who decided or sent it.
+
+What was written before stays as it was written.
+
 **Rejected.**
 
 - **Reading `Accept-Language` on each request:** it is the browser's list and not what the person chose here, and it makes every

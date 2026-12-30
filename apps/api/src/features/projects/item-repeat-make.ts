@@ -4,7 +4,7 @@
  * - **Once.** A day is claimed by its row in `project_item_repeat_runs`, whose key is the repeat and the day, in the transaction that
  *   makes the items and moves the repeat to its next day: all of a day or none of it, whatever is cut off, run twice or run in
  *   two processes at once.
- * - **The newest day that has come**, once, however many were missed (`dayOnOrBefore`); its days are counted from that day.
+ * - **The newest day that has come**, once, however many were missed (`dueTurn`); its days are counted from that day.
  * - **As the project stands now** (`item-template-fit.ts`): what is gone is left out, and with it whoever is suspended or has left. Under its
  *   item while one can be made there, else at the top. The items are its setter's while they are a full member (`item-maker.ts`).
  * - **One transaction for each**, so that one that cannot be made takes no other with it, and the people of the workspace have their
@@ -22,14 +22,7 @@ import {
   isLockTimeout,
   isStatementCanceled,
 } from '@purlay/db';
-import {
-  addDays,
-  dayInZone,
-  dayOnOrAfter,
-  dayOnOrBefore,
-  messageId,
-  zoneOfDays,
-} from '@purlay/types';
+import { dayInZone, dueTurn, messageId, zoneOfDays } from '@purlay/types';
 import type { WorkerContext } from '../../modules/workers/module-workers';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
@@ -183,7 +176,7 @@ const makeDay = async (
   const fitted = await fittedUnderLocks(transaction, maker, row.project_id, read.stored, {});
   if (!(await holdAsListed(transaction, listed))) return;
   const rhythm = { rule: read.rule, startsOn: dayIn(row.starts_on), endsOn: dayOf(row.ends_on) };
-  const day = dayOnOrBefore(rhythm, today);
+  const { day, nextOn: after } = dueTurn(rhythm, today);
   if (day !== null && (await claimDay(transaction, workspaceId, row.id, day, now))) {
     const parentId = (await parentsNow(transaction, row.project_id, [read], true)).get(row.id);
     const { items } = await createWorkItems(
@@ -207,7 +200,7 @@ const makeDay = async (
   }
   await transaction
     .updateTable('project_item_repeats')
-    .set({ next_on: dayOnOrAfter(rhythm, addDays(today, 1)), refused_at: null, refusal: null })
+    .set({ next_on: after, refused_at: null, refusal: null })
     .where('id', '=', row.id)
     .execute();
 };

@@ -223,7 +223,8 @@ describe('integration: an item set to repeat (D-521)', () => {
 
       const list = await world.call('mel', 'GET', repeatsOf(world));
       expect(Value.Check(ItemRepeats, list.body)).toBe(true);
-      const { definition, ...summary } = repeat;
+      const { definition, madeOn: lastDay, ...summary } = repeat;
+      expect(lastDay).toBe('2026-09-09');
       expect(definition.items).toHaveLength(2);
       expect(list.body).toEqual({ projectId: world.project.id, repeats: [summary] });
       const whole = await world.call('mel', 'GET', `${repeatsOf(world)}/${repeat.id}`);
@@ -533,6 +534,8 @@ describe('integration: an item that repeats, changed (D-521)', () => {
       const friday = await changed(world, every3, { rule: fridays }, '2026-09-11');
       expect(friday).toMatchObject({ startsOn: '2026-09-11', nextOn: '2026-09-11' });
       await madeOn(world, repeat.id, '2026-09-11', '2026-09-25');
+      const read = await world.call('mel', 'GET', `${repeatsOf(world)}/${repeat.id}`);
+      expect(read.body).toMatchObject({ madeOn: '2026-09-11' });
       const again = await changed(world, friday, { rule: DAILY }, '2026-09-11');
       expect(again).toMatchObject({ startsOn: '2026-09-11', nextOn: '2026-09-12' });
     });

@@ -31,6 +31,7 @@ import { rowValuesOf, underFields, withRowValues } from './fields/field-values';
 import { useWorkspace } from '../shell/workspace';
 import type { ProjectsApi } from '../../data/endpoints/projects';
 import { useProjectsApi } from './projects-api';
+import { tookAway } from './taken-away';
 
 export const projectSnapshotKey = keys.projectSnapshot;
 
@@ -608,12 +609,15 @@ export const patchSnapshot = (
   for (const told of readersOf(client, workspaceId, projectId)) told();
 };
 
-/** One row taken out: the item was deleted, or moved to another project or out of every one. */
+/** One row taken out by the person's own act: the item was deleted, or moved to another project or out of every one. */
 export const removeFromSnapshot = (
   client: QueryClient,
   workspaceId: string,
   projectId: string,
   itemId: string,
 ): void => {
+  const held = client.getQueryData<ProjectSnapshot>(projectSnapshotKey(workspaceId, projectId));
+  const row = held?.items.find((item) => item.id === itemId);
+  if (row !== undefined) tookAway(itemId, row.updatedAt);
   change(client, workspaceId, projectId, (items) => items.filter((item) => item.id !== itemId));
 };

@@ -21,6 +21,7 @@ import type { Http } from '../../data/http';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Locale } from '../../i18n/types';
 import { wroteOwn } from './own-writes';
+import { broughtBack, tookAway } from './taken-away';
 import type { FieldPerson } from './fields/field-text';
 import { useWorkspace } from '../shell/workspace';
 
@@ -37,15 +38,29 @@ const clientOf = (http: Http): ProjectsApi => {
 
 const inLanguages = new WeakMap<ProjectsApi, Map<Locale, ProjectsApi>>();
 
+/** The refusal of a write of an item that is no more: every screen says it. */
+const GONE = 'WORK_ITEM_NOT_FOUND';
+
 /**
- * The writes of items, each heard of once the server has taken it (`own-writes.ts`): here, where every one of them passes,
- * whichever screen sent it.
+ * The writes of items, each heard of once the server has taken it (`own-writes.ts`) or refused it because the item is gone
+ * (`taken-away.ts`), and those of the trash that bring items back: here, where every one of them passes, whichever screen
+ * sent it.
  */
-const heard = (client: ProjectsApi): Pick<ProjectsApi, 'updateWorkItem' | 'changeWorkItems'> => ({
+const heard = (
+  client: ProjectsApi,
+): Pick<
+  ProjectsApi,
+  'updateWorkItem' | 'changeWorkItems' | 'restoreFromTrash' | 'restoreWorkItems'
+> => ({
   updateWorkItem: async (workspaceId, itemId, input): Promise<ChangedWorkItem> => {
-    const answer = await client.updateWorkItem(workspaceId, itemId, input);
-    wroteOwn(itemId, input.expectedUpdatedAt, answer.updatedAt);
-    return answer;
+    try {
+      const answer = await client.updateWorkItem(workspaceId, itemId, input);
+      wroteOwn(itemId, input.expectedUpdatedAt, answer.updatedAt);
+      return answer;
+    } catch (failure) {
+      if (codeOf(failure) === GONE) tookAway(itemId, input.expectedUpdatedAt);
+      throw failure;
+    }
   },
   changeWorkItems: async (workspaceId, input): Promise<ChangedWorkItems> => {
     const answer = await client.changeWorkItems(workspaceId, input);
@@ -53,6 +68,18 @@ const heard = (client: ProjectsApi): Pick<ProjectsApi, 'updateWorkItem' | 'chang
     for (const result of answer.results)
       if (result.outcome === 'changed')
         wroteOwn(result.itemId, guards.get(result.itemId), result.updatedAt);
+      else if (result.outcome === 'refused' && result.error.code === GONE)
+        tookAway(result.itemId, guards.get(result.itemId));
+    return answer;
+  },
+  restoreFromTrash: async (...asked): ReturnType<ProjectsApi['restoreFromTrash']> => {
+    const answer = await client.restoreFromTrash(...asked);
+    broughtBack();
+    return answer;
+  },
+  restoreWorkItems: async (...asked): ReturnType<ProjectsApi['restoreWorkItems']> => {
+    const answer = await client.restoreWorkItems(...asked);
+    broughtBack();
     return answer;
   },
 });

@@ -500,6 +500,55 @@ test.describe('an item’s context menu', () => {
     await expect(itemRow(page, 'Işık planı çiz')).toBeFocused();
   });
 
+  test('the row in focus, no menu open, someone else deletes is said by its key; the person’s own delete is not said again (#1861) @look', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    test.setTimeout(60_000);
+    // The person signed in leads the project, so may delete there; the second makes the item, so may delete that.
+    const owner = api('dogancan');
+    const other = api('alice');
+    const name = uniqueName('Odaktaki iş');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('no stages');
+    const under = { parentId: plan.id };
+    const theirs = await addItem(
+      other,
+      tenant.workspaceId,
+      made.detail.id,
+      'Çatı ölçüsü al',
+      under,
+    );
+    const own = await addItem(owner, tenant.workspaceId, made.detail.id, 'Işık planı çiz', under);
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Zemin seç', under);
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const said = (key: string): Locator =>
+      page.getByRole('main').locator('[role="status"]', { hasText: `${key} was removed` });
+
+    await itemRow(page, 'Çatı ölçüsü al').focus();
+    await other.del(`/api/workspaces/${tenant.workspaceId}/work-items/${theirs.id}`);
+    await page.evaluate(() => {
+      window.dispatchEvent(new Event('focus'));
+    });
+    await expect(itemRow(page, 'Çatı ölçüsü al')).toHaveCount(0);
+    await expect(itemRow(page, 'Işık planı çiz')).toBeFocused();
+    await expect(said(keyOf(made.detail, theirs))).toHaveCount(1);
+    await expectNoAxe();
+
+    await page.keyboard.press('Shift+F10');
+    await page.getByRole('menuitem', { name: 'Delete' }).click();
+    await expect(itemRow(page, 'Işık planı çiz')).toHaveCount(0);
+    await expect(itemRow(page, 'Zemin seç')).toBeFocused();
+    await expect(toasts(page)).toContainText('Moved to the trash');
+    await expect(said(keyOf(made.detail, own))).toHaveCount(0);
+  });
+
   test('a Board card someone else deletes while its menu is open: the focus goes to the card left in its column (#1812)', async ({
     page,
     signIn,

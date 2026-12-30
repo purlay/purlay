@@ -2548,7 +2548,9 @@ and moves up until it is seen whole; where no window holds it, its edge says the
 gives the focus back to the item. An item that leaves the view while its menu, a picker that menu opened, its sheet or the bar's
 menu for it is open (deleted by someone else, filtered out) closes it, and the focus goes to the next item still drawn, else the
 one before (a card's own column first), else the page's heading, never the page, said politely as "That item was removed"; what
-the person chose themselves is not said as removed, but keeps the same place; a dialog left open over it gives the focus there once it closes. A field, a link and a stage's heading keep the browser's own menu, and a long press on a touch
+the person chose themselves is not said as removed, but keeps the same place; a dialog left open over it gives the focus there once it closes. With no menu open,
+the row or card in focus that somebody else takes away is said once by its key, as the focus moves: "IZM-3 was removed", "IZM-3 no longer matches the filters",
+"IZM-3 is no longer in this view", in My work "IZM-3 is no longer among your open items". A field, a link and a stage's heading keep the browser's own menu, and a long press on a touch
 screen keeps what it does (on a phone the List chooses the row, D-415). The entries are one list (`item-actions.ts`) that every
 item menu draws from. **⌘K on an item** (D-420): with a row, card or bar focused, items chosen or an item open in the panel, the
 palette's first group is "Actions for KMY-7" (or the bar's "2 selected"), the same list: an action that is off stays, dimmed,

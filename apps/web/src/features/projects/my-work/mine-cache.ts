@@ -7,6 +7,7 @@ import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import type { WorkItem, WorkItemPage } from '@purlay/types';
 import { keys } from '../../../data/keys';
 import { useWorkspace } from '../../shell/workspace';
+import { tookAway } from '../taken-away';
 import type { MyWorkRead } from './my-work-read';
 
 /** What becomes of an item where it is drawn: the item as it is now, or `null`, off the list. */
@@ -22,7 +23,9 @@ const patched = (items: readonly WorkItem[], patches: ReadonlyMap<string, ItemPa
   items.flatMap((each) => {
     const patch = patches.get(each.id);
     const next = patch === undefined ? each : patch(each);
-    return next === null ? [] : [next];
+    if (next !== null) return [next];
+    tookAway(each.id, each.updatedAt);
+    return [];
   });
 
 export const useMineCache = (): MineCache => {

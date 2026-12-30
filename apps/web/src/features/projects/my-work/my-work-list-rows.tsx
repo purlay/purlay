@@ -16,6 +16,7 @@ import { blockerWords, type BlockedEntry } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
 import { useItemContextMenu } from '../parts/item-context-menu';
 import { useKeptPlace } from '../parts/kept-place';
+import { useLeftWords } from '../parts/left-words';
 import { chosenShown, useRowChoice } from '../parts/row-choice';
 import { SHEET_HEIGHT, barRoomPixels } from '../parts/selection-bar';
 import { TABLE_FRAME } from '../parts/table-frame';
@@ -139,7 +140,12 @@ interface ListFocus {
 }
 
 /** The rows chosen, and the focus as they change: a range grown, the bar gone from under it, an item gone with its menu. */
-const useListFocus = (items: readonly WorkItem[], dismissMenu: () => void): ListFocus => {
+const useListFocus = (
+  items: readonly WorkItem[],
+  nameOf: Names['nameOf'],
+  dismissMenu: () => void,
+): ListFocus => {
+  const { t } = useI18n();
   const handle = useRef<WindowedRowsHandle>(null);
   const [said, setSaid] = useState('');
   const [follow, setFollow] = useState<string | null>(null);
@@ -165,7 +171,11 @@ const useListFocus = (items: readonly WorkItem[], dismissMenu: () => void): List
     setSaid((was) => (was === words ? `${words}\u00a0` : words));
   }, []);
   const drawn = useMemo(() => [order], [order]);
-  useKeptPlace({ drawn, chosen, focusItem: setFollow, say, onGone: dismissMenu });
+  // Whether an item was deleted, changed state or left the person's sight, the pages read do not say.
+  const leftWords = useLeftWords(items, (item) =>
+    t('projects.mine.leftList', { key: nameOf(item) }),
+  );
+  useKeptPlace({ drawn, chosen, focusItem: setFollow, say, onGone: dismissMenu, leftWords });
   return {
     handle,
     choice,
@@ -319,7 +329,7 @@ export const MineListRows = ({
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const itemOf = (itemId: string): WorkItem | undefined => byId.get(itemId);
 
-  const focus = useListFocus(items, menu.dismiss);
+  const focus = useListFocus(items, nameOf, menu.dismiss);
   const { chosen, choice } = focus;
   const actions = useListActions(names, useMyWorkItemChanges(nameOf), {
     remind: reminders.remind,

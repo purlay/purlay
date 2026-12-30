@@ -3273,6 +3273,10 @@ export const tr = {
   },
   'projects.menu.forChosen': { one: '{count} iş için işlemler', other: '{count} iş için işlemler' },
   'projects.menu.itemGone': { one: 'O iş kaldırıldı', other: '{count} iş kaldırıldı' },
+  'projects.menu.leftGone': '{key} kaldırıldı',
+  'projects.menu.leftSight': '{key} artık bu görünümde değil',
+  'projects.mine.leftOpen': '{key} artık açık işleriniz arasında değil',
+  'projects.mine.leftList': '{key} artık bu listede değil',
   'projects.bulk.assignedToYou': {
     one: '{count} iş size atandı',
     other: '{count} iş size atandı',

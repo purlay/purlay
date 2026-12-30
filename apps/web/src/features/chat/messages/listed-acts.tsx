@@ -139,9 +139,11 @@ const readActs = (box: Element, book: ReadonlyMap<string, Entry>): readonly List
 
 /** The row's side: draws the items out of sight and writes them down, again whenever one of them changes. */
 export const ListedActs = ({
+  rowKey,
   subject,
   children,
 }: {
+  readonly rowKey: string;
   readonly subject: string;
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
@@ -163,6 +165,13 @@ export const ListedActs = ({
       },
     };
   }, []);
+  // The message went while the palette is open: what is no longer there is not offered. Another row's acts are not touched.
+  useLayoutEffect(
+    () => (): void => {
+      listed.setState((was) => (was.rowKey === rowKey ? { ...NOTHING, rowKey } : was));
+    },
+    [rowKey],
+  );
   // The items as they were given: writing them down draws this again, and must not draw them again, or it would never end.
   const drawn = useRef(children);
   useLayoutEffect(() => {

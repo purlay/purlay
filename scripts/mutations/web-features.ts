@@ -1490,6 +1490,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/item-templates/template-edit.test.tsx'],
   },
   {
+    id: 'listed-acts-kept-of-a-gone-message',
+    why: 'a message deleted by somebody while the palette is open over it goes on being offered its acts, which do nothing or act on what is gone (D-536)',
+    file: 'apps/web/src/features/chat/messages/listed-acts.tsx',
+    find: '(was.rowKey === rowKey ? { ...NOTHING, rowKey } : was)',
+    replace: 'was',
+    tests: ['apps/web/src/features/chat/messages/message-keys.test.tsx'],
+  },
+  {
     id: 'listed-acts-left-behind',
     why: 'the palette closed, the message goes on drawing its acts out of sight, and the next opening from elsewhere offers them (D-536)',
     file: 'apps/web/src/features/chat/palette-source.tsx',

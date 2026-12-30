@@ -37,8 +37,13 @@ afterEach(() => {
   for (const view of mounted.splice(0)) view.unmount();
 });
 
-const Screen = ({ messages }: { readonly messages: readonly Message[] }): React.JSX.Element => {
+/** What somebody else does to the messages while the screen is open. */
+let arrive: (messages: readonly Message[]) => void = () => undefined;
+
+const Screen = (given: { readonly messages: readonly Message[] }): React.JSX.Element => {
   const [open, setOpen] = useState(false);
+  const [messages, setMessages] = useState(given.messages);
+  arrive = setMessages;
   return (
     <>
       <Toaster dismissLabel="Close" />
@@ -218,6 +223,26 @@ describe('the message in focus, in the palette', () => {
     await person().click(await view.findByRole('option', { name: /^Edit/ }));
     expect(await view.findByRole('textbox', { name: 'Edit your message' })).toBeDefined();
   });
+
+  test.each([
+    ['its row goes', []],
+    ['somebody deletes it', [aMessage(1, { sender: ALICE, content: '', deletedAt: WHEN })]],
+  ])(
+    'when %s while the palette is open, its acts go and the ordinary list stays',
+    async (_, left) => {
+      const view = await mount([aMessage(1, { sender: ALICE })]);
+      await openPalette(view, onRow(view));
+      await view.findByText('Message from Alice');
+      act(() => {
+        arrive(left);
+      });
+      await waitFor(() => {
+        expect(view.queryByText('Message from Alice')).toBeNull();
+      });
+      expect(view.queryByRole('option', { name: /Copy text/ })).toBeNull();
+      expect(view.getAllByRole('option').length).toBeGreaterThan(0);
+    },
+  );
 
   test('opened from anywhere else it offers none, and closed it leaves nothing drawn in the row', async () => {
     const view = await mount([aMessage(1, { sender: ALICE })]);

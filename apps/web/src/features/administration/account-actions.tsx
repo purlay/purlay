@@ -1,13 +1,14 @@
 /**
- * What an administrator may do to one account, as the buttons of its row (`users.tsx`): the state's own decision
- * (approve, deny) first. A grant the account cannot take yet is disabled, and the reason is said under the buttons and
- * tied to the button — a pointer that never hovers, a finger, never sees a tip — on a line of its own, so it does not
- * sit between two buttons as if it were one.
+ * What an administrator may do to one account, at the foot of its row (`users.tsx`): what is used most as buttons (the
+ * account's details; approval and, while it is asked, denial, which are one decision), the rest in one menu named for the
+ * person. A grant the account cannot take yet is off, and says why under its words — a finger never sees a tip.
+ * The menu's button is never disabled: it is where focus comes back to while the change it asked for is still being made.
  */
-import { useId } from 'react';
 import type { ServerUser } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Button } from '../../ui/button';
+import { IconButton } from '../../ui/icon-button';
+import { Menu, MenuItem } from '../../ui/menu';
 
 export type AccountAction =
   'grant' | 'revoke' | 'endSessions' | 'twoFactorOff' | 'suspend' | 'approve' | 'deny';
@@ -47,103 +48,69 @@ export const AccountActions = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const blocked = grantBlocked(user);
-  const reasonId = useId();
+  const waits = user.admissionState !== 'approved';
+  const ask = (action: AccountAction) => (): void => {
+    onAsk(action);
+  };
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap gap-2">
-        {user.admissionState !== 'approved' && (
-          <Button
-            disabled={busy}
-            onClick={() => {
-              onAsk('approve');
-            }}
-          >
-            {t('admin.approve')}
-          </Button>
-        )}
-        <Button disabled={busy} onClick={onDetails}>
-          {t('admin.details')}
+    <div className="flex flex-wrap gap-2">
+      <Button disabled={busy} onClick={waits ? ask('approve') : onDetails}>
+        {t(waits ? 'admin.approve' : 'admin.details')}
+      </Button>
+      {user.admissionState === 'pending' && (
+        <Button variant="dangerQuiet" disabled={busy} onClick={ask('deny')}>
+          {t('admin.deny')}
         </Button>
+      )}
+      <Menu
+        trigger={<IconButton glyph="more" label={t('admin.more', { name: user.displayName })} />}
+      >
+        {waits && (
+          <MenuItem disabled={busy} onSelect={onDetails}>
+            {t('admin.details')}
+          </MenuItem>
+        )}
         {/* Not for an administrator, nor an account that cannot sign in: the server makes none for them (D-503). */}
-        {user.admissionState === 'approved' && !user.isServerAdmin && user.suspendedAt === null && (
-          <Button disabled={busy} onClick={onPasswordLink}>
+        {!waits && !user.isServerAdmin && user.suspendedAt === null && (
+          <MenuItem disabled={busy} onSelect={onPasswordLink}>
             {t('admin.passwordLink')}
-          </Button>
+          </MenuItem>
         )}
         {user.isServerAdmin ? (
-          <Button
-            disabled={busy}
-            onClick={() => {
-              onAsk('revoke');
-            }}
-          >
+          <MenuItem disabled={busy} onSelect={ask('revoke')}>
             {t('admin.revoke')}
-          </Button>
+          </MenuItem>
         ) : (
-          <Button
+          <MenuItem
             disabled={busy || blocked !== null}
-            onClick={() => {
-              onAsk('grant');
-            }}
-            {...(blocked === null ? {} : { 'aria-describedby': reasonId })}
+            reason={blocked === null ? undefined : t(blocked)}
+            onSelect={ask('grant')}
           >
             {t('admin.grant')}
-          </Button>
+          </MenuItem>
         )}
-        <Button
-          disabled={busy}
-          onClick={() => {
-            onAsk('endSessions');
-          }}
-        >
+        <MenuItem disabled={busy} onSelect={ask('endSessions')}>
           {t('admin.endSessions')}
-        </Button>
+        </MenuItem>
         {/* Not one's own: that asks for one's password and a code, on Sessions & account. */}
         {user.twoFactor && !self && (
-          <Button
-            disabled={busy}
-            onClick={() => {
-              onAsk('twoFactorOff');
-            }}
-          >
+          <MenuItem disabled={busy} onSelect={ask('twoFactorOff')}>
             {t('admin.twoFactorOff')}
-          </Button>
+          </MenuItem>
         )}
-        {user.admissionState === 'approved' &&
+        {!waits &&
           !user.isServerAdmin &&
           !self &&
           (user.suspendedAt === null ? (
-            <Button
-              variant="dangerQuiet"
-              disabled={busy}
-              onClick={() => {
-                onAsk('suspend');
-              }}
-            >
+            <MenuItem tone="danger" disabled={busy} onSelect={ask('suspend')}>
               {t('settings.server.accounts.suspend')}
-            </Button>
+            </MenuItem>
           ) : (
-            <Button disabled={busy} onClick={onRestore}>
+            <MenuItem disabled={busy} onSelect={onRestore}>
               {t('settings.server.accounts.lift')}
-            </Button>
+            </MenuItem>
           ))}
-        {user.admissionState === 'pending' && (
-          <Button
-            variant="dangerQuiet"
-            disabled={busy}
-            onClick={() => {
-              onAsk('deny');
-            }}
-          >
-            {t('admin.deny')}
-          </Button>
-        )}
-      </div>
-      {blocked !== null && !user.isServerAdmin && (
-        <p id={reasonId} className="text-caption text-ink-muted">
-          {t(blocked)}
-        </p>
-      )}
+      </Menu>
     </div>
   );
 };

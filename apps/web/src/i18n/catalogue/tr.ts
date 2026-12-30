@@ -5998,6 +5998,7 @@ export const tr = {
   'admin.previous': 'Önceki sayfa',
   'admin.empty': 'Eşleşen kayıt yok',
   'admin.details': 'Hesap ayrıntısı',
+  'admin.more': '{name} için diğer işlemler',
   'admin.addPerson': 'Kişi ekle',
   'admin.addPerson.body':
     'Kişi, parolasını bir bağlantıyla kendisi belirler; siz görmezsiniz. Hesabı, bağlantıyı kullandığında açılır.',

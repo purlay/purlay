@@ -10,6 +10,7 @@ import {
   ADMIN_SETTINGS,
   ADMIN_USER,
   adminJson,
+  chooseAct,
   renderAdministration,
   type AdministrationCall,
 } from '../../testing/administration';
@@ -292,7 +293,7 @@ describe('letting passwords sign in where they did not', () => {
 
 describe('the question before an account is changed', () => {
   const ask = async (view: View, action: string): Promise<Scope> => {
-    await person().click(await view.findByRole('button', { name: action }));
+    await chooseAct(view, action);
     return within(await view.findByRole('dialog'));
   };
 

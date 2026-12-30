@@ -110,7 +110,11 @@ const readActs = (box: Element, book: ReadonlyMap<string, Entry>): readonly List
     .flatMap((mark): readonly ListedAct[] => {
       const id = mark.getAttribute(ACT) ?? '';
       const entry = book.get(id);
-      if (entry === undefined || (entry.kind === 'item' && entry.props.disabled === true))
+      if (
+        entry === undefined ||
+        (entry.kind === 'item' &&
+          (entry.props.disabled === true || entry.props.reason !== undefined))
+      )
         return [];
       const about = { id, glyph: entry.props.glyph ?? 'more' } as const;
       if (entry.kind === 'sub') {

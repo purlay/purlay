@@ -2584,8 +2584,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'password-link-offered-for-an-administrator',
     why: 'the row of an administrator offers a link the server always refuses (D-503)',
     file: 'apps/web/src/features/administration/account-actions.tsx',
-    find: "user.admissionState === 'approved' && !user.isServerAdmin && user.suspendedAt === null && (",
-    replace: "user.admissionState === 'approved' && user.suspendedAt === null && (",
+    find: '!waits && !user.isServerAdmin && user.suspendedAt === null && (',
+    replace: '!waits && user.suspendedAt === null && (',
     tests: ['apps/web/src/features/administration/password-links.test.tsx'],
   },
   {

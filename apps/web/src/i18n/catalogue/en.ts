@@ -6107,6 +6107,7 @@ export const en = {
   'admin.previous': 'Previous page',
   'admin.empty': 'No matching records',
   'admin.details': 'Account details',
+  'admin.more': 'More for {name}',
   'admin.addPerson': 'Add a person',
   'admin.addPerson.body':
     'They choose their own password through a link; you never see it. Their account is made when they use the link.',

@@ -3,6 +3,7 @@ import { act, waitFor, within, type BoundFunctions, type queries } from '@testin
 import type { ServerUser, ServerUserDetail } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
+import { expectFocusOn } from '../../testing/focus';
 import { aSession } from '../../testing/fixtures';
 import { person } from '../../testing/user';
 import {
@@ -11,6 +12,7 @@ import {
   ADMIN_WORKSPACE,
   adminError,
   adminJson,
+  chooseAct,
   renderAdministration,
 } from '../../testing/administration';
 installDom();
@@ -22,6 +24,65 @@ const settle = async (): Promise<void> => {
 };
 
 describe('server account operations', () => {
+  test('a row draws one act and the rest are in a menu named for the person', async () => {
+    const view = await renderAdministration('users', (call) =>
+      call.method === 'GET' && call.path.startsWith('/api/server/users?')
+        ? adminJson({
+            data: [
+              { ...account, emailVerified: false },
+              {
+                ...account,
+                id: crypto.randomUUID(),
+                displayName: 'Waiting Person',
+                admissionState: 'pending',
+              },
+            ],
+            nextCursor: null,
+          })
+        : undefined,
+    );
+    const row = async (name: string): Promise<BoundFunctions<typeof queries>> =>
+      within((await view.findByRole('heading', { name })).closest('li') ?? document.body);
+    const drawn = (of: BoundFunctions<typeof queries>): string[] =>
+      of.getAllByRole('button').map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    const approved = await row(account.displayName);
+    expect(drawn(approved)).toEqual(['Account details', `More for ${account.displayName}`]);
+    const waiting = await row('Waiting Person');
+    expect(drawn(waiting)).toEqual([
+      'Approve account',
+      'Deny admission',
+      'More for Waiting Person',
+    ]);
+    const items = (): string[] => view.getAllByRole('menuitem').map((item) => item.textContent);
+    await person().click(approved.getByRole('button', { name: /^More for/ }));
+    expect(items()).toEqual([
+      'Password link',
+      'Grant administrator accessThe account’s email address is not verified yet.',
+      'Sign out everywhere',
+      'Suspend',
+    ]);
+    await person().keyboard('{Escape}');
+    // By the keyboard the arrows reach the item that is off, its reason is its description, and choosing it does nothing.
+    approved.getByRole('button', { name: /^More for/ }).focus();
+    await person().keyboard('{Enter}{ArrowDown}');
+    const grant = view.getByRole('menuitem', { name: 'Grant administrator access' });
+    expectFocusOn(grant);
+    expect(grant.getAttribute('aria-disabled')).toBe('true');
+    expect(document.getElementById(grant.getAttribute('aria-describedby') ?? '')?.textContent).toBe(
+      'The account’s email address is not verified yet.',
+    );
+    await person().keyboard('{Enter}');
+    expect(view.getByRole('menu')).toBeDefined();
+    expect(view.queryByRole('dialog')).toBeNull();
+    await person().keyboard('{Escape}');
+    await person().click(waiting.getByRole('button', { name: /^More for/ }));
+    expect(items()).toEqual([
+      'Account details',
+      'Grant administrator accessThe account has not been approved yet.',
+      'Sign out everywhere',
+    ]);
+    view.unmount();
+  });
   test('the selection bound holds across pages and Escape cancels an idle confirmation', async () => {
     const users = Array.from({ length: 50 }, (_, index) => ({
       ...account,
@@ -265,9 +326,7 @@ describe('server account operations', () => {
       return undefined;
     });
     // One's own is not offered here: it asks for one's password and a code, on Sessions & account.
-    await person().click(
-      await view.findByRole('button', { name: 'Turn off two-step verification' }),
-    );
+    await chooseAct(view, 'Turn off two-step verification');
     const dialog = within(view.getByRole('dialog'));
     expect(
       dialog.getByText(
@@ -281,7 +340,8 @@ describe('server account operations', () => {
       method: 'POST',
       path: `/api/server/users/${account.id}/two-factor/off`,
     });
-    expect(view.queryByRole('button', { name: 'Turn off two-step verification' })).toBeNull();
+    await person().click(view.getAllByRole('button', { name: /^More for / })[0] ?? document.body);
+    expect(view.queryByRole('menuitem', { name: 'Turn off two-step verification' })).toBeNull();
     view.unmount();
   });
   test.each(['grant', 'revoke', 'endSessions', 'suspend', 'approve', 'deny'] as const)(
@@ -306,7 +366,7 @@ describe('server account operations', () => {
         approve: 'Approve account',
         deny: 'Deny admission',
       }[action];
-      await person().click(await view.findByRole('button', { name: label }));
+      await chooseAct(view, label);
       expect(view.calls.some((call) => call.method !== 'GET')).toBe(false);
       // The question and its button name the act; red is for what takes something away.
       const dialog = within(
@@ -341,7 +401,7 @@ describe('server account operations', () => {
         ? adminJson({ data: [account], nextCursor: null })
         : undefined,
     );
-    await person().click(await view.findByRole('button', { name: 'Sign out everywhere' }));
+    await chooseAct(view, 'Sign out everywhere');
     expect(view.getByRole('dialog', { name: 'Sign out everywhere' })).toBeDefined();
     await person().keyboard('{Escape}');
     expect(view.queryByRole('dialog')).toBeNull();
@@ -370,7 +430,7 @@ describe('server account operations', () => {
         soleOwnerships,
       } satisfies ServerUserDetail);
     const ask = async (): Promise<BoundFunctions<typeof queries>> => {
-      await person().click(await view.findByRole('button', { name: 'Suspend' }));
+      await chooseAct(view, 'Suspend');
       return within(view.getByRole('dialog'));
     };
     const confirm = (dialog: BoundFunctions<typeof queries>): HTMLElement =>
@@ -434,7 +494,7 @@ describe('server account operations', () => {
           });
         return undefined;
       });
-      await person().click(await view.findByRole('button', { name: 'Suspend' }));
+      await chooseAct(view, 'Suspend');
       const dialog = within(view.getByRole('dialog'));
       const confirm = dialog.getByRole('button', { name: 'Suspend' });
       expect(confirm.hasAttribute('disabled')).toBe(true);
@@ -468,7 +528,7 @@ describe('server account operations', () => {
         },
       },
     );
-    await person().click(await view.findByRole('button', { name: 'Sign out everywhere' }));
+    await chooseAct(view, 'Sign out everywhere');
     const dialog = within(view.getByRole('dialog'));
     expect(
       dialog.getByText(
@@ -508,7 +568,7 @@ describe('server account operations', () => {
         );
       return undefined;
     });
-    await person().click(await view.findByRole('button', { name: 'Remove administrator access' }));
+    await chooseAct(view, 'Remove administrator access');
     const dialog = within(view.getByRole('dialog'));
     await person().click(dialog.getByRole('button', { name: 'Remove administrator access' }));
     expect(
@@ -548,23 +608,27 @@ describe('server account operations', () => {
       }
       return undefined;
     });
-    await person().click(await view.findByRole('button', { name: 'Lift suspension' }));
+    await chooseAct(view, 'Lift suspension');
     expect(await view.findByText('Change saved')).toBeDefined();
-    const grant = view.getByRole('button', { name: 'Grant administrator access' });
-    expect(grant.hasAttribute('disabled')).toBe(true);
-    // A dead button says why, on a line of its own that the button is described by.
-    const reason = document.getElementById(grant.getAttribute('aria-describedby') ?? '');
-    expect(reason?.tagName).toBe('P');
-    expect(reason?.textContent).not.toBe('');
-    await person().click(view.getByRole('button', { name: 'Suspend' }));
+    await person().click(view.getByRole('button', { name: /^More for / }));
+    const grant = view.getByRole('menuitem', { name: 'Grant administrator access' });
+    // A dead item says why, under it.
+    expect(grant.getAttribute('aria-disabled')).toBe('true');
+    expect(grant.getAttribute('aria-describedby')).not.toBeNull();
+    await person().keyboard('{Escape}');
+    await chooseAct(view, 'Suspend');
     await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     expect(view.queryByRole('dialog')).toBeNull();
-    await person().click(view.getByRole('button', { name: 'Suspend' }));
+    await chooseAct(view, 'Suspend');
     await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Suspend' }));
     expect(await within(view.getByRole('dialog')).findByRole('alert')).toBeDefined();
     fail = false;
     await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Suspend' }));
-    expect(await view.findByRole('button', { name: 'Lift suspension' })).toBeDefined();
+    await waitFor(() => {
+      expect(view.queryByRole('dialog')).toBeNull();
+    });
+    await person().click(view.getByRole('button', { name: /^More for / }));
+    expect(view.getByRole('menuitem', { name: 'Lift suspension' })).toBeDefined();
     view.unmount();
   });
   test('account details read last activity, active sessions and paginated memberships, and return focus when closed', async () => {

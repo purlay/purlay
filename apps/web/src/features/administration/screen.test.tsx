@@ -12,6 +12,7 @@ import {
   ADMIN_OVERVIEW,
   ADMIN_PREFERENCES,
   adminJson,
+  chooseAct,
   renderAdministration,
 } from '../../testing/administration';
 import { createAdministrationClient } from './client';
@@ -215,7 +216,7 @@ describe('server administration outside a workspace', () => {
     await settle();
     expect(calls.at(-1)).toContain('q=Ada');
     expect(calls.at(-1)).not.toContain('after=');
-    await person().click(view.getByRole('button', { name: 'Grant administrator access' }));
+    await chooseAct(view, 'Grant administrator access');
     expect(granted).toBe(false);
     const dialog = within(view.getByRole('dialog'));
     await person().click(dialog.getByRole('button', { name: 'Grant administrator access' }));

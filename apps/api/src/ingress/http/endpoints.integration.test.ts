@@ -146,7 +146,24 @@ interface Context {
   ideaId: string;
   otherIdeaId: string;
   ideaEventId: string;
+  /** The project of the steps that keep their own labels, templates, fields and views, and what they made in it. */
+  kept: {
+    projectId: string;
+    itemId: string;
+    labelId: string;
+    fieldId: string;
+    firstOptionId: string;
+    optionId: string;
+    templateId: string;
+    templateUpdatedAt: string;
+    viewId: string;
+  };
 }
+
+const keptProject = (c: Context): { workspaceId: string; projectId: string } => ({
+  workspaceId: c.workspaceId,
+  projectId: c.kept.projectId,
+});
 
 const ids = new Set<string>();
 const verifier = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
@@ -642,6 +659,237 @@ const STEPS: readonly Step[] = [
     spec: (c) => ({
       params: { workspaceId: c.workspaceId, projectId: c.projectId, repeatId: c.repeatId },
     }),
+    status: 204,
+  },
+  // A project of their own for its labels, item templates, fields and saved views: a template's use makes items, and the
+  // steps below need the first project empty.
+  {
+    id: 'createProject',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      json: { templateId: 'simple-list', name: 'A kept project', startsOn: '2026-12-01' },
+    }),
+    status: 201,
+    then: (c, body): void => {
+      c.kept.projectId = String(asRecord(body)['id']);
+    },
+  },
+  {
+    id: 'createWorkItem',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      json: { title: 'An item a template is made from', projectId: c.kept.projectId },
+    }),
+    status: 201,
+    then: (c, body): void => {
+      c.kept.itemId = String(asRecord(body)['id']);
+    },
+  },
+  // Labels (D-439): made, renamed, put in order, deleted.
+  {
+    id: 'createProjectLabel',
+    spec: (c) => ({ params: keptProject(c), json: { id: anId(), name: 'Acil', tone: 'violet' } }),
+    status: 201,
+    then: (c, body): void => {
+      c.kept.labelId = String(asRecord(body)['id']);
+    },
+  },
+  {
+    id: 'updateProjectLabel',
+    spec: (c) => ({
+      params: { ...keptProject(c), labelId: c.kept.labelId },
+      json: { name: 'Çok acil' },
+    }),
+    status: 200,
+  },
+  {
+    id: 'reorderProjectLabels',
+    spec: (c) => ({ params: keptProject(c), json: { ids: [c.kept.labelId] } }),
+    status: 200,
+  },
+  {
+    id: 'deleteProjectLabel',
+    spec: (c) => ({ params: { ...keptProject(c), labelId: c.kept.labelId } }),
+    status: 204,
+  },
+  // A project's own fields and a choice field's options (D-457).
+  {
+    id: 'createProjectField',
+    spec: (c) => ({
+      params: keptProject(c),
+      json: {
+        id: anId(),
+        name: 'Ortam',
+        kind: 'select',
+        options: [{ id: anId(), name: 'Test', tone: 'blue' }],
+      },
+    }),
+    status: 201,
+    then: (c, body): void => {
+      c.kept.fieldId = String(asRecord(body)['id']);
+      const [first] = asRecord(body)['options'] as readonly { readonly id: string }[];
+      c.kept.firstOptionId = first?.id ?? '';
+    },
+  },
+  {
+    id: 'createFieldOption',
+    spec: (c) => ({
+      params: { ...keptProject(c), fieldId: c.kept.fieldId },
+      json: { id: anId(), name: 'Üretim' },
+    }),
+    status: 201,
+    then: (c, body): void => {
+      c.kept.optionId = String(asRecord(body)['id']);
+    },
+  },
+  {
+    id: 'updateFieldOption',
+    spec: (c) => ({
+      params: { ...keptProject(c), fieldId: c.kept.fieldId, optionId: c.kept.optionId },
+      json: { tone: 'violet' },
+    }),
+    status: 200,
+  },
+  {
+    id: 'reorderFieldOptions',
+    spec: (c) => ({
+      params: { ...keptProject(c), fieldId: c.kept.fieldId },
+      json: { ids: [c.kept.optionId, c.kept.firstOptionId] },
+    }),
+    status: 200,
+  },
+  {
+    id: 'updateProjectField',
+    spec: (c) => ({
+      params: { ...keptProject(c), fieldId: c.kept.fieldId },
+      json: { name: 'Çalışma ortamı' },
+    }),
+    status: 200,
+  },
+  {
+    id: 'reorderProjectFields',
+    spec: (c) => ({ params: keptProject(c), json: { ids: [c.kept.fieldId] } }),
+    status: 200,
+  },
+  { id: 'listProjectFields', spec: (c) => ({ params: keptProject(c) }), status: 200 },
+  {
+    id: 'deleteFieldOption',
+    spec: (c) => ({
+      params: { ...keptProject(c), fieldId: c.kept.fieldId, optionId: c.kept.optionId },
+    }),
+    status: 204,
+  },
+  {
+    id: 'deleteProjectField',
+    spec: (c) => ({ params: { ...keptProject(c), fieldId: c.kept.fieldId } }),
+    status: 204,
+  },
+  // Item templates (D-516): made from an item, read, renamed, put in order, used and deleted.
+  {
+    id: 'createItemTemplate',
+    spec: (c) => ({
+      params: keptProject(c),
+      json: { id: anId(), name: 'Sürüm hazırlığı', fromItemId: c.kept.itemId },
+    }),
+    status: 201,
+    then: (c, body): void => {
+      c.kept.templateId = String(asRecord(body)['id']);
+      c.kept.templateUpdatedAt = String(asRecord(body)['updatedAt']);
+    },
+  },
+  { id: 'listItemTemplates', spec: (c) => ({ params: keptProject(c) }), status: 200 },
+  {
+    id: 'getItemTemplate',
+    spec: (c) => ({ params: { ...keptProject(c), templateId: c.kept.templateId } }),
+    status: 200,
+  },
+  {
+    id: 'updateItemTemplate',
+    spec: (c) => ({
+      params: { ...keptProject(c), templateId: c.kept.templateId },
+      json: { expectedUpdatedAt: c.kept.templateUpdatedAt, name: 'Yayın hazırlığı' },
+    }),
+    status: 200,
+  },
+  {
+    id: 'reorderItemTemplates',
+    spec: (c) => ({ params: keptProject(c), json: { ids: [c.kept.templateId] } }),
+    status: 200,
+  },
+  {
+    id: 'useItemTemplate',
+    spec: (c) => ({
+      params: { ...keptProject(c), templateId: c.kept.templateId },
+      json: { id: anId(), title: 'Ekim sürümü' },
+    }),
+    status: 201,
+  },
+  {
+    id: 'deleteItemTemplate',
+    spec: (c) => ({ params: { ...keptProject(c), templateId: c.kept.templateId } }),
+    status: 204,
+  },
+  // Saved views (D-377): made, saved again, shared, ordered, made the default, copied, made personal and deleted.
+  {
+    id: 'createSavedView',
+    spec: (c) => ({
+      params: keptProject(c),
+      json: {
+        id: anId(),
+        name: 'Bu hafta',
+        kind: 'list',
+        visibility: 'personal',
+        definition: { v: 1, only: 'mine' },
+      },
+    }),
+    status: 201,
+    then: (c, body): void => {
+      c.kept.viewId = String(asRecord(body)['id']);
+    },
+  },
+  {
+    id: 'updateSavedView',
+    spec: (c) => ({
+      params: { ...keptProject(c), viewId: c.kept.viewId },
+      json: { definition: { v: 1, group: 'status', sorts: [{ key: 'due', dir: 'asc' }] } },
+    }),
+    status: 200,
+  },
+  {
+    id: 'shareSavedView',
+    spec: (c) => ({ params: { ...keptProject(c), viewId: c.kept.viewId } }),
+    status: 200,
+  },
+  {
+    id: 'reorderSavedViews',
+    spec: (c) => ({
+      params: keptProject(c),
+      json: { visibility: 'shared', ids: [c.kept.viewId] },
+    }),
+    status: 200,
+  },
+  {
+    id: 'putViewDefault',
+    spec: (c) => ({ params: keptProject(c), json: { scope: 'project', viewId: c.kept.viewId } }),
+    status: 200,
+  },
+  { id: 'listProjectViews', spec: (c) => ({ params: keptProject(c) }), status: 200 },
+  {
+    id: 'duplicateSavedView',
+    spec: (c) => ({
+      params: { ...keptProject(c), viewId: c.kept.viewId },
+      json: { id: anId(), name: 'Bu hafta, kopya' },
+    }),
+    status: 201,
+  },
+  {
+    id: 'unshareSavedView',
+    spec: (c) => ({ params: { ...keptProject(c), viewId: c.kept.viewId } }),
+    status: 200,
+  },
+  {
+    id: 'deleteSavedView',
+    spec: (c) => ({ params: { ...keptProject(c), viewId: c.kept.viewId } }),
     status: 204,
   },
   // The work deleted for good, for one in the trash still has its type: so the project's types and statuses below are changed on a project with no items.
@@ -1308,6 +1556,17 @@ const world = async (): Promise<Context> => {
     ideaId: '',
     otherIdeaId: '',
     ideaEventId: '',
+    kept: {
+      projectId: '',
+      itemId: '',
+      labelId: '',
+      fieldId: '',
+      firstOptionId: '',
+      optionId: '',
+      templateId: '',
+      templateUpdatedAt: '',
+      viewId: '',
+    },
   };
 };
 

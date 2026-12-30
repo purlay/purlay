@@ -636,6 +636,14 @@ export const API_ROOT: readonly Mutation[] = [
     tests: ['apps/api/src/docs-sync.test.ts'],
   },
   {
+    id: 'endpoint-check-tells-nothing',
+    why: 'the check of served routes against the table passes whatever is served, so the next route missing from it is found by the client that needed it',
+    file: 'apps/api/src/testing/endpoints-left-out.ts',
+    find: '      !tabled.has(route) &&',
+    replace: '      false &&',
+    tests: ['apps/api/src/ingress/http/endpoints.test.ts'],
+  },
+  {
     id: 'export-excluded-of-modules-not-read',
     why: 'the tables the modules leave out of an export are not read off the build’s modules, so the check that every table of the database is decided fails for them, or a new module’s are never counted (D-250)',
     file: 'apps/api/src/export-catalogue.ts',

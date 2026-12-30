@@ -1,9 +1,9 @@
 /**
  * Administration → Server's rules about people: who may make an account, how they sign in, how long a session
- * lasts, and who may make a workspace (D-179 §4.7, D-155, D-169, D-239, D-244). The sign-up, sign-in and session
- * policies apply as they are chosen; the
- * creators are saved with their button, since a list is typed. Each says in one sentence what it means, and
- * each is read by the server on the next request, so nothing needs a restart.
+ * lasts, and who may make a workspace (D-179 §4.7, D-155, D-169, D-239, D-244). Each touches everybody, and an arrow
+ * key moves a choice, so nothing is sent until Save; a choice left unsaved is let go with the page, as it decides who
+ * gets in (D-520). Each says in one sentence what it means, and is read by the server on the next request, so nothing
+ * needs a restart.
  */
 import {
   SESSION_IDLE_TIMEOUT_HOURS,
@@ -12,15 +12,23 @@ import {
   type SessionIdleTimeoutHours,
   type SessionMaxAgeDays,
 } from '@purlay/types';
-import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
-import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Button } from '../../../ui/button';
 import { Select } from '../../../ui/select';
 import { isSetupFailure } from '../../setup/client';
+import { Note } from '../../setup/parts';
 import { Choices } from '../choices';
 import { SaveOutcome, SettingsCard, SettingsRow, SettingsTextRow } from '../page';
+import {
+  PolicyFooter,
+  PolicyNotes,
+  usePolicySave,
+  useWaitingChoice,
+  type Outcome,
+  type PolicyStep,
+  type WaitingChoice,
+} from '../policy-choice';
 import { useServerClient, type CreatorsChoice } from '../server-context';
 import { ChangeFailure, useRefresh } from '../server-parts';
 import {
@@ -30,47 +38,35 @@ import {
   useSignInAge,
 } from '../sign-in-again';
 
-type Outcome = { readonly ok: boolean; readonly words: string } | null;
-
 export const PolicyCard = ({
   view,
 }: {
   readonly view: ServerSettingsAnswer;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const client = useServerClient();
-  const refresh = useRefresh();
-  const [chosen, setChosen] = useState<'invite-only' | 'open' | null>(null);
-  const [failure, setFailure] = useState<unknown>(null);
-  const [outcome, setOutcome] = useState<Outcome>(null);
-
-  const change = async (signUp: 'invite-only' | 'open'): Promise<void> => {
-    if (chosen !== null) return;
-    setChosen(signUp);
-    setFailure(null);
-    setOutcome(null);
-    try {
-      await client.policy({ signUp });
-      await refresh({ signUp });
-      setOutcome({ ok: true, words: t('settings.server.policy.saved') });
-    } catch (caught) {
-      setFailure(caught);
-    } finally {
-      setChosen(null);
-    }
-  };
+  const signUp = useWaitingChoice(view.settings.signUp);
+  const { busy, failure, outcome, edited, save } = usePolicySave(t('settings.server.policy.saved'));
 
   return (
     <SettingsCard
       title={t('settings.server.policy.title')}
       description={t('settings.server.policy.description')}
-      footer={failure === null && outcome !== null ? <SaveOutcome outcome={outcome} /> : undefined}
+      footer={
+        <PolicyFooter
+          waits={signUp.waits}
+          busy={busy}
+          outcome={outcome}
+          onSave={() => {
+            void save([{ change: { signUp: signUp.value }, settle: signUp.settle }]);
+          }}
+        />
+      }
     >
       <SettingsRow label={t('settings.server.policy.label')} wide>
         <Choices
           label={t('settings.server.policy.label')}
-          disabled={chosen !== null}
-          value={chosen ?? view.settings.signUp}
+          disabled={busy}
+          value={signUp.value}
           choices={[
             {
               value: 'invite-only',
@@ -84,26 +80,69 @@ export const PolicyCard = ({
             },
           ]}
           onChange={(value) => {
-            void change(value);
+            edited();
+            signUp.choose(value);
           }}
         />
       </SettingsRow>
-      {failure !== null && (
-        <div className="px-6 pb-5 max-narrow:px-4">
-          <ChangeFailure failure={failure} />
-        </div>
-      )}
+      <PolicyNotes>
+        {signUp.waits && (
+          <Note tone={signUp.value === 'open' ? 'warn' : 'info'}>
+            {t(`settings.server.policy.${signUp.value}.effect`)}
+          </Note>
+        )}
+        {failure !== null && <ChangeFailure failure={failure} />}
+      </PolicyNotes>
     </SettingsCard>
   );
 };
 
-type SignInRule = 'requireTwoFactor' | 'passwordSignIn';
+interface SignInChoices {
+  readonly twoFactor: WaitingChoice<boolean>;
+  readonly passwords: WaitingChoice<boolean>;
+}
+
+/** The step that may hold the administrator back goes last: after it, the server would refuse the other. */
+const signInSteps = ({ twoFactor, passwords }: SignInChoices): readonly PolicyStep[] => {
+  const passwordStep: PolicyStep[] = passwords.waits
+    ? [{ change: { passwordSignIn: passwords.value }, settle: passwords.settle }]
+    : [];
+  const twoFactorStep: PolicyStep[] = twoFactor.waits
+    ? [{ change: { requireTwoFactor: twoFactor.value }, settle: twoFactor.settle }]
+    : [];
+  return twoFactor.value
+    ? [...passwordStep, ...twoFactorStep]
+    : [...twoFactorStep, ...passwordStep];
+};
+
+/** Whom the waiting choices touch, and what happens to those signed in now. */
+const SignInEffects = ({ twoFactor, passwords }: SignInChoices): React.JSX.Element => {
+  const { t } = useI18n();
+  /** Whoever has a password and no second step is held back once this is saved. */
+  const holdsBack = (twoFactor.waits || passwords.waits) && twoFactor.value && passwords.value;
+  return (
+    <>
+      {twoFactor.waits && !twoFactor.value && (
+        <Note>{t('settings.server.signIn.twoFactor.off.effect')}</Note>
+      )}
+      {twoFactor.waits && twoFactor.value && !passwords.value && (
+        <Note>{t('settings.server.signIn.twoFactor.on.idle')}</Note>
+      )}
+      {passwords.waits && (
+        <Note tone={passwords.value ? 'info' : 'warn'}>
+          {t(`settings.server.signIn.passwords.${passwords.value ? 'on' : 'off'}.effect`)}
+        </Note>
+      )}
+      {holdsBack && <Note tone="warn">{t('settings.server.signIn.twoFactor.on.effect')}</Note>}
+    </>
+  );
+};
 
 /**
  * How people sign in (D-239): whether an account with a password must turn on two-step verification, and
- * whether a password signs in at all. Each applies as it is chosen, on its own. Passwords can be turned off
- * only while GitHub, Google or single sign-on serves, and the server refuses it otherwise — said here in its words, as
- * is a refusal because somebody else changed the page in between. Requiring the second step may hold the
+ * whether a password signs in at all. A choice waits for Save, and says before it whom it touches. Passwords can be
+ * turned off only while GitHub, Google or single sign-on serves, and the server refuses it otherwise — said here in its
+ * words, as is a refusal because somebody else changed the page in between. Requiring the second step may hold the
  * administrator back too: the identity is read again, and the session gate says what to do. Letting passwords sign in
  * opens a way in, so it asks for a recent sign-in (D-517): said as it is chosen, and nothing is sent.
  */
@@ -113,60 +152,40 @@ export const SignInPolicyCard = ({
   readonly view: ServerSettingsAnswer;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const client = useServerClient();
-  const refresh = useRefresh();
-  const queries = useQueryClient();
-  const [pending, setPending] = useState<{
-    readonly rule: SignInRule;
-    readonly on: boolean;
-  } | null>(null);
-  const [failure, setFailure] = useState<unknown>(null);
-  const [outcome, setOutcome] = useState<Outcome>(null);
+  const twoFactor = useWaitingChoice(view.settings.requireTwoFactor);
+  const passwords = useWaitingChoice(view.settings.passwordSignIn);
+  const { busy, failure, outcome, edited, save } = usePolicySave(t('settings.server.signIn.saved'));
   const signInAge = useSignInAge();
   const [signInFirst, setSignInFirst] = useState(false);
   const providers = view.channels.github || view.channels.oidc || view.channels.google;
+  const waits = twoFactor.waits || passwords.waits;
 
-  const change = async (rule: SignInRule, on: boolean): Promise<void> => {
-    if (pending !== null) return;
-    setFailure(null);
-    setOutcome(null);
-    const asksFirst = rule === 'passwordSignIn' && on && signInAge() === 'old';
+  const submit = (): void => {
+    const asksFirst = passwords.waits && passwords.value && signInAge() === 'old';
     setSignInFirst(asksFirst);
     if (asksFirst) return;
-    setPending({ rule, on });
-    try {
-      await client.policy(
-        rule === 'requireTwoFactor' ? { requireTwoFactor: on } : { passwordSignIn: on },
-      );
-      await refresh(
-        rule === 'requireTwoFactor' ? { requireTwoFactor: on } : { passwordSignIn: on },
-      );
-      // Whether the administrator is held back may have changed with it.
-      await queries.invalidateQueries({ queryKey: keys.me });
-      setOutcome({ ok: true, words: t('settings.server.signIn.saved') });
-    } catch (caught) {
-      setFailure(caught);
-    } finally {
-      setPending(null);
-    }
-  };
-
-  const valueOf = (rule: SignInRule): 'on' | 'off' => {
-    const on = pending?.rule === rule ? pending.on : view.settings[rule];
-    return on ? 'on' : 'off';
+    void save(signInSteps({ twoFactor, passwords }));
   };
 
   return (
     <SettingsCard
       title={t('settings.server.signIn.title')}
       description={t('settings.server.signIn.description')}
-      footer={failure === null && outcome !== null ? <SaveOutcome outcome={outcome} /> : undefined}
+      footer={
+        <PolicyFooter
+          waits={waits}
+          blocked={signInFirst}
+          busy={busy}
+          outcome={outcome}
+          onSave={submit}
+        />
+      }
     >
       <SettingsRow label={t('settings.server.signIn.twoFactor')} wide>
         <Choices
           label={t('settings.server.signIn.twoFactor')}
-          disabled={pending !== null}
-          value={valueOf('requireTwoFactor')}
+          disabled={busy}
+          value={twoFactor.value ? 'on' : 'off'}
           choices={[
             {
               value: 'off',
@@ -180,7 +199,8 @@ export const SignInPolicyCard = ({
             },
           ]}
           onChange={(value) => {
-            void change('requireTwoFactor', value === 'on');
+            edited();
+            twoFactor.choose(value === 'on');
           }}
         />
       </SettingsRow>
@@ -193,8 +213,8 @@ export const SignInPolicyCard = ({
       >
         <Choices
           label={t('settings.server.signIn.passwords')}
-          disabled={pending !== null}
-          value={valueOf('passwordSignIn')}
+          disabled={busy}
+          value={passwords.value ? 'on' : 'off'}
           choices={[
             {
               value: 'on',
@@ -208,25 +228,27 @@ export const SignInPolicyCard = ({
             },
           ]}
           onChange={(value) => {
-            void change('passwordSignIn', value === 'on');
+            edited();
+            passwords.choose(value === 'on');
+            setSignInFirst(
+              value === 'on' && !view.settings.passwordSignIn && signInAge() === 'old',
+            );
           }}
         />
       </SettingsRow>
-      {signInFirst && (
-        <div className="px-6 pb-5 max-narrow:px-4">
+      <PolicyNotes>
+        <SignInEffects twoFactor={twoFactor} passwords={passwords} />
+        {signInFirst && (
           <SignInAgainPanel
             onCancel={() => {
               setSignInFirst(false);
+              passwords.settle();
             }}
           />
-        </div>
-      )}
-      {failure !== null && (
-        <div className="flex flex-col items-start gap-3 px-6 pb-5 max-narrow:px-4">
-          <ChangeFailure failure={failure} />
-          {isSignInTooOld(failure) && <SignInAgainButton />}
-        </div>
-      )}
+        )}
+        {failure !== null && <ChangeFailure failure={failure} />}
+        {isSignInTooOld(failure) && <SignInAgainButton />}
+      </PolicyNotes>
     </SettingsCard>
   );
 };
@@ -234,14 +256,14 @@ export const SignInPolicyCard = ({
 /** What a select says for a rule that is off: no number is a duration. */
 const OFF = 'off';
 
-type LifetimeChange =
-  | { readonly sessionIdleTimeoutHours: SessionIdleTimeoutHours | null }
-  | { readonly sessionMaxAgeDays: SessionMaxAgeDays | null };
+/** Whether `next` ends sessions sooner than `held`: a rule that is off ends none. */
+const sooner = (next: number | null, held: number | null): boolean =>
+  next !== null && (held === null || next < held);
 
 /**
  * How long a session lasts (D-244): signed out after so long unused, and signed in again after so long whatever
- * is done. Each a select of the durations the server takes (`@purlay/types`), applied as it is chosen, on its
- * own. Sessions already open follow from their next request, the native application's too.
+ * is done. Each a select of the durations the server takes (`@purlay/types`); a choice waits for Save. Sessions already
+ * open follow from their next request, the native application's too.
  */
 export const SessionLifetimeCard = ({
   view,
@@ -249,28 +271,27 @@ export const SessionLifetimeCard = ({
   readonly view: ServerSettingsAnswer;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const client = useServerClient();
-  const refresh = useRefresh();
   const idleId = useId();
   const maxAgeId = useId();
-  const [pending, setPending] = useState<LifetimeChange | null>(null);
-  const [failure, setFailure] = useState<unknown>(null);
-  const [outcome, setOutcome] = useState<Outcome>(null);
+  const held = view.settings;
+  const idle = useWaitingChoice<SessionIdleTimeoutHours | null>(held.sessionIdleTimeoutHours);
+  const maxAge = useWaitingChoice<SessionMaxAgeDays | null>(held.sessionMaxAgeDays);
+  const { busy, failure, outcome, edited, save } = usePolicySave(t('settings.server.signIn.saved'));
+  const waits = idle.waits || maxAge.waits;
+  const shortens =
+    sooner(idle.value, held.sessionIdleTimeoutHours) ||
+    sooner(maxAge.value, held.sessionMaxAgeDays);
 
-  const change = async (next: LifetimeChange): Promise<void> => {
-    if (pending !== null) return;
-    setPending(next);
-    setFailure(null);
-    setOutcome(null);
-    try {
-      await client.policy(next);
-      await refresh(next);
-      setOutcome({ ok: true, words: t('settings.server.signIn.saved') });
-    } catch (caught) {
-      setFailure(caught);
-    } finally {
-      setPending(null);
-    }
+  const submit = (): void => {
+    // The longest a session may last goes last: it may end this one, and the time without use does not.
+    void save([
+      ...(idle.waits
+        ? [{ change: { sessionIdleTimeoutHours: idle.value }, settle: idle.settle }]
+        : []),
+      ...(maxAge.waits
+        ? [{ change: { sessionMaxAgeDays: maxAge.value }, settle: maxAge.settle }]
+        : []),
+    ]);
   };
 
   /** A duration in the words a person uses: weeks, days or hours, whichever divides it. */
@@ -281,20 +302,11 @@ export const SessionLifetimeCard = ({
         ? t('settings.server.lifetime.days', { count: hours / 24 })
         : t('settings.server.lifetime.hours', { count: hours });
 
-  const idle =
-    pending !== null && 'sessionIdleTimeoutHours' in pending
-      ? pending.sessionIdleTimeoutHours
-      : view.settings.sessionIdleTimeoutHours;
-  const maxAge =
-    pending !== null && 'sessionMaxAgeDays' in pending
-      ? pending.sessionMaxAgeDays
-      : view.settings.sessionMaxAgeDays;
-
   return (
     <SettingsCard
       title={t('settings.server.lifetime.title')}
       description={t('settings.server.lifetime.description')}
-      footer={failure === null && outcome !== null ? <SaveOutcome outcome={outcome} /> : undefined}
+      footer={<PolicyFooter waits={waits} busy={busy} outcome={outcome} onSave={submit} />}
     >
       <SettingsRow
         label={t('settings.server.lifetime.idle')}
@@ -304,14 +316,15 @@ export const SessionLifetimeCard = ({
       >
         <Select
           id={idleId}
-          disabled={pending !== null}
+          disabled={busy}
           className="w-full"
-          value={idle === null ? OFF : String(idle)}
+          value={idle.value === null ? OFF : String(idle.value)}
           onChange={(event) => {
             const chosen = SESSION_IDLE_TIMEOUT_HOURS.find(
               (hours) => String(hours) === event.target.value,
             );
-            void change({ sessionIdleTimeoutHours: chosen ?? null });
+            edited();
+            idle.choose(chosen ?? null);
           }}
         >
           <option value={OFF}>{t('settings.server.lifetime.idle.off')}</option>
@@ -330,12 +343,13 @@ export const SessionLifetimeCard = ({
       >
         <Select
           id={maxAgeId}
-          disabled={pending !== null}
+          disabled={busy}
           className="w-full"
-          value={maxAge === null ? OFF : String(maxAge)}
+          value={maxAge.value === null ? OFF : String(maxAge.value)}
           onChange={(event) => {
             const chosen = SESSION_MAX_AGE_DAYS.find((days) => String(days) === event.target.value);
-            void change({ sessionMaxAgeDays: chosen ?? null });
+            edited();
+            maxAge.choose(chosen ?? null);
           }}
         >
           <option value={OFF}>{t('settings.server.lifetime.maxAge.off')}</option>
@@ -346,11 +360,14 @@ export const SessionLifetimeCard = ({
           ))}
         </Select>
       </SettingsRow>
-      {failure !== null && (
-        <div className="px-6 pb-5 max-narrow:px-4">
-          <ChangeFailure failure={failure} />
-        </div>
-      )}
+      <PolicyNotes>
+        {waits && (
+          <Note tone={shortens ? 'warn' : 'info'}>
+            {t(`settings.server.lifetime.${shortens ? 'shorter' : 'longer'}.effect`)}
+          </Note>
+        )}
+        {failure !== null && <ChangeFailure failure={failure} />}
+      </PolicyNotes>
     </SettingsCard>
   );
 };

@@ -524,6 +524,22 @@ export const WEB_FEATURES_SETTINGS: readonly Mutation[] = [
     ],
   },
   {
+    id: 'server-policy-second-step-before-passwords',
+    why: 'two-step verification is required first, the administrator is held back, and the change of password sign-in saved with it is refused',
+    file: 'apps/web/src/features/settings/pages/server-policies.tsx',
+    find: '    ? [...passwordStep, ...twoFactorStep]',
+    replace: '    ? [...twoFactorStep, ...passwordStep]',
+    tests: ['apps/web/src/features/settings/pages/server.test.tsx'],
+  },
+  {
+    id: 'server-policy-sent-as-chosen',
+    why: 'an arrow key over the sign-up policy changes it for everybody, before anybody pressed Save',
+    file: 'apps/web/src/features/settings/pages/server-policies.tsx',
+    find: '            signUp.choose(value);',
+    replace: '            void save([{ change: { signUp: value }, settle: signUp.settle }]);',
+    tests: ['apps/web/src/features/settings/pages/server.test.tsx'],
+  },
+  {
     id: 'server-reentry-not-said',
     why: 'a secret the key could not open is not said on its card, so nobody knows to enter it again',
     file: 'apps/web/src/features/settings/pages/server-channels.tsx',

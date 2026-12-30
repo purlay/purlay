@@ -253,11 +253,12 @@ describe('letting passwords sign in where they did not', () => {
     expect(await scope.findByText(TITLE)).toBeDefined();
     expect(scope.getByText(WAY_BACK)).toBeDefined();
     expect(scope.getByRole('button', { name: 'Sign in again' })).toBeDefined();
-    expect(on(scope)).toHaveProperty('checked', false);
+    expect(scope.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
     expect(changes(view)).toHaveLength(0);
     await expectNoAxeViolations(view.getByRole('main'));
     await person().click(scope.getByRole('button', { name: 'Cancel' }));
     expect(scope.queryByText(TITLE)).toBeNull();
+    expect(on(scope)).toHaveProperty('checked', false);
     view.unmount();
   });
 
@@ -268,9 +269,10 @@ describe('letting passwords sign in where they did not', () => {
     });
     const scope = await card(view, 'How people sign in');
     await person().click(on(scope));
+    await person().click(scope.getByRole('button', { name: 'Save' }));
     expect(await scope.findByText(REFUSED)).toBeDefined();
     expect(scope.getAllByRole('button', { name: 'Sign in again' })).toHaveLength(1);
-    expect(on(scope)).toHaveProperty('checked', false);
+    expect(scope.getByText('Not saved yet.')).toBeDefined();
     view.unmount();
   });
 
@@ -281,6 +283,7 @@ describe('letting passwords sign in where they did not', () => {
     const view = await open('security', () => Promise.resolve(signIn(0)), { settings });
     const scope = await card(view, 'How people sign in');
     await person().click(scope.getByRole('radio', { name: choice }));
+    await person().click(scope.getByRole('button', { name: 'Save' }));
     expect(changes(view).map((call) => call.body)).toEqual([sent]);
     expect(scope.queryByText(TITLE)).toBeNull();
     view.unmount();

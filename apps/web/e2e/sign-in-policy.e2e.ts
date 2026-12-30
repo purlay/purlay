@@ -63,6 +63,10 @@ test('the administrator requires two-step verification, is held back until it is
   await page.goto('/server/security');
   const policy = page.getByRole('region', { name: 'How people sign in' });
   await policy.getByRole('radio', { name: /Required/ }).check();
+  // Chosen and not saved: nobody is held back yet.
+  await expect(policy.getByText('Not saved yet.')).toBeVisible();
+  expect((await page.request.get('/api/workspaces')).status()).toBe(200);
+  await policy.getByRole('button', { name: 'Save' }).click();
   const heading = page.getByRole('heading', { level: 1, name: 'Turn on two-step verification' });
   await expect(heading).toBeVisible();
   const held = await page.request.get('/api/workspaces');
@@ -112,6 +116,7 @@ test('the administrator requires two-step verification, is held back until it is
   // Passwords off, while GitHub serves.
   await page.goto('/server/security');
   await policy.getByRole('radio', { name: /^Off/ }).check();
+  await policy.getByRole('button', { name: 'Save' }).click();
   await expect(policy.getByText('Saved. It applies from the next request.')).toBeVisible();
   const methods = (await (await page.request.get('/api/auth/methods')).json()) as {
     password: boolean;

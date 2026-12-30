@@ -148,12 +148,22 @@ test('the administrator replaces GitHub, changes the sign-up policy, and is aske
     githubCard.getByText('Saved. GitHub sign-in uses this app from now on.'),
   ).toBeVisible();
 
-  // The policy applies as it is chosen, and the sign-in screens are told at once.
-  await page
-    .getByRole('region', { name: 'Who can create an account' })
-    .getByRole('radio', { name: /Anyone/ })
-    .check();
+  // By keyboard alone: the arrow moves the choice and sends nothing, Save applies it, and the sign-in screens are told at once.
+  const signUp = page.getByRole('region', { name: 'Who can create an account' });
+  const policySent: string[] = [];
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname === '/api/server/policy') policySent.push(request.method());
+  });
+  await signUp.getByRole('radio', { name: /Only people who are invited/ }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(signUp.getByRole('radio', { name: /Anyone/ })).toBeChecked();
+  await expect(signUp.getByText('Not saved yet.')).toBeVisible();
+  expect(policySent).toEqual([]);
+  await page.keyboard.press('Tab');
+  await expect(signUp.getByRole('button', { name: 'Save' })).toBeFocused();
+  await page.keyboard.press('Enter');
   await expect(page.getByText('Saved. This applies from the next sign-up.')).toBeVisible();
+  expect(policySent).toEqual(['POST']);
   const methods = await page.request.get('/api/auth/methods');
   expect(await methods.json()).toEqual({
     github: true,

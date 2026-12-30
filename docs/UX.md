@@ -2013,14 +2013,17 @@ choices follow refreshed settings until an unsaved edit is made.
   ⟨your address⟩* — a plain letter, no link; **Send a test message and save** is the one button, and the
   failure is the wizard's, with the same reasons.
 - **Who can create an account** — *Only people who are invited* or *Anyone*, each with its one sentence,
-  applied as it is chosen (*Saved. This applies from the next sign-up.*).
+  which waits for **Save** (*Saved. This applies from the next sign-up.*). So do the two cards after it: an arrow key
+  moves a choice, and each of these rules touches everybody, so choosing sends nothing. The card says *Not saved yet.*,
+  whom the choice touches and what happens to those signed in now, the administrator included; going back to what is
+  held leaves nothing to save, and leaving the page lets the choice go.
 - **How people sign in** (D-239) — *Two-step verification*: *Optional* or *Required* (anyone with a password
   must turn it on before anything else, the administrator included); *Password sign-in*: *On* or *Off* (only
-  GitHub, Google or single sign-on; *admin:reset-password* turns it back on). Each applies as it is chosen (*Saved.
-  It applies from the next request.*). With none of GitHub, Google and single sign-on connected, the row says to
+  GitHub, Google or single sign-on; *admin:reset-password* turns it back on). A choice waits for **Save** (*Saved.
+  It applies from the next request.*); the two saved at once are sent one after the other. With none of GitHub, Google and single sign-on connected, the row says to
   connect one first, and the server's refusal says the same. Disconnecting the last of them while passwords are off is
   not offered: the dialog says why, and has no **Disconnect**.
-- **How long a session lasts** (D-244) — two selects, each applied as it is chosen (*Saved. It applies from the
+- **How long a session lasts** (D-244) — two selects, whose choices wait for **Save** (*Saved. It applies from the
   next request.*): *Sign out when unused for* — *Never*, *1 hour*, *8 hours*, *1 day*, *1 week* (using Purlay in
   an open window counts; a window left open does not) — and *Sign in again after* — *Only the server's own
   lifetime*, *1 day*, *1 week*, *30 days*, *90 days* (however much it is used; `SESSION_TTL_DAYS` still ends it

@@ -6,7 +6,14 @@ import type { ListDragState } from './list-drag';
 import { GroupRow, StageRow } from './list-heading-rows';
 import { ItemRow } from './list-item-row';
 import type { ListRowParts, RowAttributes } from './list-row-parts';
-import { AddRow, AddStageRow, NoteRow, QuickAddRow, RefusalRow } from './list-spanning-rows';
+import {
+  AddRow,
+  AddStageRow,
+  EmptyRow,
+  NoteRow,
+  QuickAddRow,
+  RefusalRow,
+} from './list-spanning-rows';
 import type { ProjectWork } from './project-views';
 import { headingAt } from './sticky-group';
 import type { Line } from './tree-lines';
@@ -44,6 +51,7 @@ export const drawRow = (
     return <RefusalRow line={line} attributes={attributes} parts={parts} />;
   if (line.kind === 'add-stage')
     return <AddStageRow line={line} attributes={attributes} parts={parts} />;
+  if (line.kind === 'empty') return <EmptyRow line={line} attributes={attributes} parts={parts} />;
   if (line.kind === 'add')
     return line.depth === undefined ? (
       <AddRow line={line} attributes={attributes} parts={parts} />

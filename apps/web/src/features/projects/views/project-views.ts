@@ -292,6 +292,8 @@ export interface WorkActions {
   readonly keepNotes: (itemIds: ReadonlySet<string>) => void;
   /** Opens the add row at the project's top for its stage (the design's Add stage); absent where the viewer may not add one. */
   readonly addContainer?: () => void;
+  /** Opens New item's window, on the kind it makes; absent where the viewer may make no item. */
+  readonly newItem?: () => void;
   /** Where the view puts focus on an item's row or card when the panel closes; set by the view once it is drawn. */
   readonly focusItem: { current: ((itemId: string) => void) | null };
   /**

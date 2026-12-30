@@ -1580,7 +1580,9 @@ lies on a plate of its own and its ring is drawn on the plate.
   ← → fold and open it (→ on an open one goes to its first item, ← on an item at its top goes back up; a heading has no cells,
   so this → stays, not the tree grid's, D-446); the folds are this
   device's, per person, project and grouping, and **Fold every group / Open every group** in the Group menu fold them all (the
-  plan's stages and its loose items too). Grouping is said politely with its count of groups; a fold too. While a group's rows
+  plan's stages and its loose items too). A project that holds its stages alone has no group to draw: one line stands in the
+  rows' place, *No items to group yet.* and New item (a guest reads the words alone), its heads and totals kept (#1984).
+  Grouping is said politely with its count of groups; a fold too. While a group's rows
   scroll under the column heads, a copy of its heading is held there (hidden from a screen reader, out of the tab order, its
   chevron folding by pointer); the real heading row stays in its place for the keys. Under the rows, sticky at the frame's foot,
   a row of **totals** of the work shown, folded or not, in the cells' voice (13/400, the secondary ink; D-458): items shown,

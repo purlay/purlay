@@ -3115,6 +3115,7 @@ export const tr = {
   'projects.list.due.later': 'Daha sonra',
   'projects.list.due.earlier': 'Daha önce',
   'projects.list.due.none': 'Son tarihi yok',
+  'projects.list.nothingToGroup': 'Henüz gruplanacak iş yok.',
   'projects.list.footShown': { other: '{count} iş gösteriliyor' },
   'projects.list.footPeople': { other: '{count} kişi' },
   'projects.list.footLabel': 'Toplamlar',

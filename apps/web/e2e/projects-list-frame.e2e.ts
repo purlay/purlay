@@ -97,7 +97,7 @@ test.describe('the table’s frame follows its content (D-449)', () => {
     ).toBeInViewport();
   });
 
-  test('a List with no item to show is its head and its totals, not a box to the page’s foot', async ({
+  test('a List with no item to show is its head, one line and its totals, not a box to the page’s foot', async ({
     page,
     signIn,
     api,
@@ -113,9 +113,13 @@ test.describe('the table’s frame follows its content (D-449)', () => {
     await expect(page.getByRole('main').getByRole('heading', { level: 1, name })).toBeVisible();
     await expect(listGrid(page).getByRole('row', { name: 'Totals' })).toBeVisible();
     expectFitted(await measure(listGrid(page)));
-    // A phone's List has no head and no totals: with no line, no bare edge of a frame is drawn.
+    const nothing = listGrid(page).getByText('No items to group yet.');
+    await expect(nothing).toBeVisible();
+    // A phone's List has no head and no totals: the line alone is what its frame holds (#1984).
     await page.setViewportSize({ width: 390, height: 844 });
-    await expect(listGrid(page)).toBeHidden();
+    await expect(listGrid(page).getByRole('row', { name: 'Totals' })).toBeHidden();
+    await expect(nothing).toBeVisible();
+    expectFitted(await measure(listGrid(page)));
   });
 
   test('a chosen row’s bar opens its own room in a short List and lies over none of its rows', async ({

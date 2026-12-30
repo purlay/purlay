@@ -58,6 +58,8 @@ export type Line =
       readonly depth?: number;
     }
   | { readonly kind: 'add-stage'; readonly key: string }
+  /** A grouping with no item to show: why there is no group, in the rows' place (#1984). */
+  | { readonly kind: 'empty'; readonly key: string }
   | RefusalLine
   | NoteLine;
 
@@ -639,6 +641,7 @@ export const groupedLines = (
   folded: ReadonlySet<string>,
   work: Pick<ProjectWork, 'notes'>,
 ): Line[] => {
+  if (groups.length === 0) return [{ kind: 'empty', key: 'empty' }];
   const lines: Line[] = [];
   for (const group of groups) {
     const open = !folded.has(group.line.fold);

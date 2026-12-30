@@ -4,6 +4,7 @@ import type { ProjectDetail } from '@purlay/types';
 import { RevealCreatedItem, type MadeItem } from './made-item';
 import { EmptyProject, NothingFound } from './project-empty';
 import { ProjectError, ViewSkeleton } from './project-states';
+import { isWork } from './project-work';
 import type { NewItems } from './use-new-items';
 import type { OpenWork } from './use-project-work';
 import type { ScreenWork } from './use-screen-work';
@@ -57,7 +58,12 @@ export const ProjectView = ({
   if (work.allItems.length === 0 && newItems.row.typeId === null)
     return <NoItems work={work} newItems={newItems} />;
   const { items } = work;
-  if (items.length === 0 && (query.trim() !== '' || filterCountOf(state) > 0))
+  // By its groups a List draws no stage, so a search that finds a stage's title alone leaves it nothing either (#1984).
+  const drawsNone =
+    kind === 'list' && shown.grouping !== null
+      ? !items.some((each) => isWork(project, each))
+      : items.length === 0;
+  if (drawsNone && (query.trim() !== '' || filterCountOf(state) > 0))
     return (
       <NothingFound
         query={query}

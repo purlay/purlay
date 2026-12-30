@@ -24,7 +24,13 @@ const CITED = [3, 5, 250, 255].map((number) => `${DECISION}${String(number)}`).j
 
 const FILES: Readonly<Record<string, string>> = {
   'README.md': '# Fixture\n',
-  'docs/OVERVIEW.md': '# Overview\n\n## Read in this order\n\nThe schema, then the modules.\n',
+  // It names every document of `docs/`, which the check asks of it.
+  'docs/OVERVIEW.md': `# Overview
+
+## Read in this order
+
+PRD.md, ARCHITECTURE.md, SCHEMA.md, API.md, UX.md, CONFIG.md, MODULES.md, MODULES-HISTORY.md and DECISIONS.md.
+`,
   'docs/PRD.md': `# Product\n\nDecided in ${CITED}.\n`,
   'docs/API.md': '# API\n',
   'docs/UX.md': '# Screens\n',

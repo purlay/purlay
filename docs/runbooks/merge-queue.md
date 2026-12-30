@@ -1,22 +1,22 @@
 # Runbook: the merge queue
 
 Status: **enabled on `main` (2026-12-10)** by the ruleset `main merge queue`: rebase method, build concurrency 4, merge
-at most 1 entry at a time, wait 5 minutes, status check timeout 90 minutes (#1713). Build concurrency was 3 until 2026-12-23:
+at most 1 entry at a time, every entry of a group green, wait 5 minutes, status check timeout 90 minutes (#1713). Build concurrency was 3 until 2026-12-23:
 an entry waited up to 48 minutes for its first build (20 or more in one of ten) while a job waited at most 0.3 minutes for a
 runner. Set it back to 3 if jobs then wait minutes for a runner, since every entry is slower for it. The workflows answer a queue entry
 (the `merge_group` event). To turn it off, first set the repository variable `CI_PROOF_REUSE` to `off` (a pull
-request's own job proofs are safe only while the queue proves what lands, D-399), then delete that ruleset.
+request's own job proofs are safe only while the queue proves what lands, D-399), then delete that ruleset;
+the workflows need no other change.
 
-## What the queue replaces
+## What the queue does
 
-Today `main` requires every check to pass on a head that is up to date with `main`, so each merge sends every open
-pull request back through a 25–45 minute run. With a queue, GitHub builds a temporary branch
-(`gh-readonly-queue/main/pr-<number>-<sha>`) of `main` plus the queued pull requests, runs the required checks on it,
-and merges it only if they pass. Strict semantics stay: what lands on `main` is what was tested.
+GitHub builds a temporary branch (`gh-readonly-queue/main/pr-<number>-<sha>`) of `main` plus the queued pull
+requests, runs the required checks on it, and merges it only if they pass: what lands on `main` is what was
+tested, and a merge does not send the other open pull requests back to run again.
 
 ## The required checks
 
-The queue waits for the same check names branch protection requires today. None was renamed for it:
+The queue waits for the same check names branch protection requires:
 
 | Check | Workflow |
 |---|---|
@@ -67,28 +67,6 @@ request's run and the weekly run are its signal. A workflow that is not listed (
 - A cancelled job is a refusal in the `verify` gate, exactly as before. Concurrency never cancels a queue entry:
   each has a ref of its own, and `cancel-in-progress` is for pull requests only.
 - `deploy` reacts only to a `push` run on `main`; a queue run is not one. `release-image` is started by `deploy` when it published a release.
-
-## Turning it on (owner)
-
-Needs repository admin. Do it when no pull request is in the middle of a run you care about.
-
-1. **Settings, Rules, Rulesets** (or **Settings, Branches**, the rule for `main` if branch protection is used).
-2. Keep the existing rule: no direct pushes, linear history, the eight required checks above.
-3. Enable **Require merge queue**. Suggested starting values, all the owner's call:
-   - Merge method: **Squash and merge** (the repository requires linear history; a merge commit is refused).
-   - Build concurrency: 4 (each entry runs the full suite, so this is also the runner cost).
-   - Group size: minimum 1, maximum 3; wait time 5 minutes. Use maximum 1 first to see one entry through.
-   - Status check timeout: 90 minutes (`verify` takes 35 minutes or more, plus the wait for a runner).
-   - Only merge non-failing pull requests: on.
-4. **Require branches to be up to date** may stay on; the queue makes it unnecessary, since it rebuilds on the
-   current `main` itself.
-5. Check that the required checks above are **selected by name** in the rule, with no app restriction that the
-   `merge_group` run could not satisfy.
-6. Try it with a small documents pull request: **Merge when ready** puts it in the queue; watch the
-   `gh-readonly-queue/...` run of `ci`, then `main`.
-
-To turn it off, set the repository variable `CI_PROOF_REUSE` to `off` first (D-399), then clear **Require merge
-queue**; the workflows need no other change.
 
 ## Caveats
 

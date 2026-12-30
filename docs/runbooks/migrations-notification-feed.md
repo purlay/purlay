@@ -43,7 +43,7 @@ nothing is recorded and the next start builds the index again.
 
 ## Before the update
 
-1. **Take a dump that rotation will not delete**, as in [the v0.10.2 runbook](migrations-0.10.2.md#before-the-release-is-published)
+1. **Take a dump that rotation will not delete**, as in [the v0.10.2 runbook](../changelog/migrations-0.10.2.md#before-the-release-is-published)
    step 1, named `pre-notification-feed-<time>.dump`.
 2. **Count the rows and look for long transactions**; the first sizes the build (about half a second a million rows on the
    laptop, idle), the second is what stretches it, since the build waits for every transaction older than itself:
@@ -121,7 +121,7 @@ docker logs <stack>-api-1 2>&1 | grep 'migrations are current'
 
 An older image does not start on the migrated database, as for every release (ARCHITECTURE §11 step 5). Two ways.
 
-**A. Restore the dump (the rule, D-86)**, as in [the v0.10.2 runbook](migrations-0.10.2.md#going-back-to-v0101), with the
+**A. Restore the dump (the rule, D-86)**, as in [the v0.10.2 runbook](../changelog/migrations-0.10.2.md#going-back-to-v0101), with the
 `pre-notification-feed` dump. **Everything written after the dump is lost.**
 
 **B. Take the index away (only with the owner's agreement: an exception to D-86 for this file).** It only adds an index, so

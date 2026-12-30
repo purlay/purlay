@@ -443,6 +443,22 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/check-docs-base-numbers.test.ts'],
   },
   {
+    id: 'check-docs-lets-architecture-name-code-that-moved',
+    why: 'a file moves and ARCHITECTURE.md goes on sending its reader to where it was',
+    file: 'scripts/check-docs.py',
+    find: '        _there = named in _ends',
+    replace: '        _there = True',
+    tests: ['scripts/check-docs.test.ts'],
+  },
+  {
+    id: 'check-docs-lets-overview-leave-a-document-out',
+    why: 'a new document of docs/ is one no reader of OVERVIEW.md is sent to',
+    file: 'scripts/check-docs.py',
+    find: "        problems['OVERVIEW.md does not name a document'].append(f)",
+    replace: '        pass',
+    tests: ['scripts/check-docs.test.ts'],
+  },
+  {
     id: 'check-docs-needs-an-entry-waiting',
     why: 'a release deletes every entry, git drops the empty directory, and every document naming it fails the check (D-424)',
     file: 'scripts/check-docs.py',

@@ -231,7 +231,7 @@ for figure, homes in sorted(figure_homes.items()):
 # paths below are named on purpose as what is not there (a build output, a rejected directory, the file a decision removed,
 # a directory that is there only while it holds something).
 PATH_HISTORY_PREFIXES = ('docs/changelog/', 'docs/spikes/', 'docs/specs/', 'docs/plans/', '.')
-PATH_ABSENT_ON_PURPOSE = {'.github/dependabot.yml', 'apps/macos', 'apps/desktop', 'apps/web/dist',
+PATH_ABSENT_ON_PURPOSE = {'.github/dependabot.yml', 'apps/macos', 'apps/web/dist',
                           # removed by D-401, named by D-387 and D-401 as what was there
                           'apps/web/scale-allowlist.json', 'apps/web/src/scale.test.ts',
                           # the entries waiting for a release (D-424): a release deletes them all, and git keeps no empty directory
@@ -243,6 +243,33 @@ for f, s in docs.items():
     for named in sorted({m.rstrip('/.') for m in path_re.findall(s)} - PATH_ABSENT_ON_PURPOSE):
         if '*' not in named and not pathlib.Path(named).exists():
             problems['a document names a path that does not exist'].append(f"{f}: {named}")
+
+# `ARCHITECTURE.md` also names code from inside the tree (`platform/events.ts`, `realtime/*.integration.test.ts`), which the
+# rule above does not see: each such name is the end of a path that is there, so a file that moved is found. A name is read as
+# a path when it ends as a source file does, or when it starts with the name of a directory (`modules/messages`).
+_ends, _directories = set(), set()
+for _p in FILES:
+    _parts = _p.parts
+    _directories.update(_parts[:-1])
+    _ends.update('/'.join(_parts[a:b]) for b in range(1, len(_parts) + 1) for a in range(b))
+_inner_re = re.compile(r'`([\w.*@-]+(?:/[\w.*@-]+)*)/?(?::\d+)?`')
+_code_file_re = re.compile(r'\.(?:ts|tsx|mjs|sh|py|yml|json|toml|sql)$')
+for named in sorted(set(_inner_re.findall(docs['docs/ARCHITECTURE.md'])) - PATH_ABSENT_ON_PURPOSE):
+    if not (_code_file_re.search(named) or ('/' in named and named.split('/')[0] in _directories)):
+        continue
+    if '*' in named:
+        _glob = re.compile(re.escape(named).replace(r'\*', '[^/]*'))
+        _there = any(_glob.fullmatch(end) for end in _ends)
+    else:
+        _there = named in _ends
+    if not _there:
+        problems['ARCHITECTURE.md names code that is not there'].append(named)
+
+# `OVERVIEW.md` is where a reader starts, so a document of `docs/` it does not name is one nobody is sent to.
+for f in sorted(docs):
+    name = pathlib.PurePosixPath(f).name
+    if f == f'docs/{name}' and name != 'OVERVIEW.md' and not re.search(rf'(?<![\w-]){re.escape(name)}', docs['docs/OVERVIEW.md']):
+        problems['OVERVIEW.md does not name a document'].append(f)
 
 for f, s in docs.items():
     for i, line in enumerate(s.split('\n'), 1):
@@ -431,6 +458,12 @@ RETIRED_CLAIMS = [
      'the README'"'"'s decision count is held by `check:docs`; the changelog entry is the only one a reviewer reads (MODULES.md §9 item 7)'),
     (r'isolation by budget is intent|no process takes it|nothing outside its tests imports it', set(),
      'the module budget is wired for projects, and `budget:latency` holds chat against starvation (D-255 §9)'),
+    (r'No Redis and no message broker', {'docs/DECISIONS.md'},
+     'several nodes share one Redis, chosen by `REDIS_URL` (D-201)'),
+    (r'Phase 3[’\']s move to Redis|the Phase 3 swap|[Ii]n-process is the only\s+implementation', {'docs/DECISIONS.md'},
+     'the Redis adapters of the bus, presence and the limiters are built (D-201)'),
+    (r'Turning it on \(owner\)|Require merge queue', set(),
+     'the merge queue is on; its runbook says how it is set and how to turn it off'),
 ]
 for _f, _body in docs.items():
     if is_changelog(_f):

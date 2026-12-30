@@ -459,6 +459,22 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/idea-shipped.integration.test.ts'],
   },
   {
+    id: 'projects-item-reminder-after-the-due-date',
+    why: 'a reminder two days before the due date is told two days after it (D-522)',
+    file: 'packages/types/src/projects-item-reminders.ts',
+    find: 'addDays(dueOn, -daysBefore)',
+    replace: 'addDays(dueOn, daysBefore)',
+    tests: ['packages/types/src/projects-item-reminders.test.ts'],
+  },
+  {
+    id: 'projects-item-reminder-an-hour-off-after-the-clocks',
+    why: 'on the day the clocks change a reminder is told at eight or at ten (D-522)',
+    file: 'packages/types/src/time-zone.ts',
+    find: 'wallClock(zone, first) === wanted ? first : second',
+    replace: 'first',
+    tests: ['packages/types/src/time-zone.test.ts'],
+  },
+  {
     id: 'projects-item-repeat-ends-a-day-late',
     why: 'an item that repeats is made after the last day it may fall on (D-521)',
     file: 'packages/types/src/projects-item-repeats.ts',

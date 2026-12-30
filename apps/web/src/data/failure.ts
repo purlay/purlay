@@ -111,8 +111,8 @@ export const UNREACHED: ReadonlySet<FailureCode> = new Set<FailureCode>(['NETWOR
 export const codeOf = (error: unknown): FailureCode => (isApiError(error) ? error.code : 'UNKNOWN');
 
 /**
- * What a project refuses of its own parts: its labels (D-439), its fields (D-457), its item templates (D-516) and its items that
- * repeat (D-521). The screens that change them say each in words of its own; anywhere else it is one refusal.
+ * What a project refuses of its own parts: its labels (D-439), its fields (D-457), its item templates (D-516), its items that repeat
+ * (D-521) and a person's reminders on its items (D-522). The screens that change them say each in words of its own; anywhere else it is one refusal.
  */
 const PROJECT_PART_REFUSALS = [
   'LABELS_LIMIT',
@@ -132,6 +132,7 @@ const PROJECT_PART_REFUSALS = [
   'ITEM_REPEAT_CHANGED',
   'ITEM_REPEAT_UNREADABLE',
   'ITEM_HAS_REPEAT',
+  'ITEM_REMINDERS_LIMIT',
 ] as const satisfies readonly FailureCode[];
 type ProjectPartRefusal = (typeof PROJECT_PART_REFUSALS)[number];
 
@@ -215,6 +216,7 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'FIELD_OPTION_NOT_FOUND':
     case 'ITEM_TEMPLATE_NOT_FOUND':
     case 'ITEM_REPEAT_NOT_FOUND':
+    case 'ITEM_REMINDER_NOT_FOUND':
     case 'IDEA_NOT_FOUND':
     case 'PROJECT_NOT_FOUND':
     case 'TEMPLATE_NOT_FOUND':

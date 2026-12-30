@@ -373,6 +373,7 @@ const uploadRefusal = (
     case 'FIELD_OPTION_NOT_FOUND':
     case 'ITEM_TEMPLATE_NOT_FOUND':
     case 'ITEM_REPEAT_NOT_FOUND':
+    case 'ITEM_REMINDER_NOT_FOUND':
     case 'IDEA_NOT_FOUND':
     case 'WORK_ITEM_ID_REUSED':
     case 'IDEA_ID_REUSED':

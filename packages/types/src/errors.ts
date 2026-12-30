@@ -241,6 +241,10 @@ export const ErrorCode = Type.Union([
   Type.Literal('ITEM_REPEAT_UNREADABLE'),
   /** The item to repeat belongs to a repeat already: an item belongs to one at the most (D-521). */
   Type.Literal('ITEM_HAS_REPEAT'),
+  /** A reminder on an item that is not there, not of this item, or somebody else's: the same answer for each (D-522). */
+  Type.Literal('ITEM_REMINDER_NOT_FOUND'),
+  /** The caller has as many reminders as they may on the item, or in the workspace (D-522). */
+  Type.Literal('ITEM_REMINDERS_LIMIT'),
   /** An idea that is not there, not of this workspace, or named by an id or a key that names none (D-450). */
   Type.Literal('IDEA_NOT_FOUND'),
   /**
@@ -634,6 +638,8 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   ITEM_REPEAT_CHANGED: 409,
   ITEM_REPEAT_UNREADABLE: 409,
   ITEM_HAS_REPEAT: 409,
+  ITEM_REMINDER_NOT_FOUND: 404,
+  ITEM_REMINDERS_LIMIT: 409,
   IDEA_NOT_FOUND: 404,
   WORK_ITEM_ID_REUSED: 409,
   IDEA_ID_REUSED: 409,
@@ -917,6 +923,16 @@ export const WipLimitReachedDetails = Type.Object({
 });
 export type WipLimitReachedDetails = Static<typeof WipLimitReachedDetails>;
 
+/**
+ * Which limit on the caller's own reminders is reached, and what it is (`409 ITEM_REMINDERS_LIMIT`, D-522): on the item; on the open
+ * items of the workspace; or on all they keep there, those of finished items too, which `GET …/item-reminders?items=finished` lists.
+ */
+export const ItemRemindersLimitDetails = Type.Object({
+  scope: Type.Union([Type.Literal('item'), Type.Literal('open'), Type.Literal('kept')]),
+  limit: Type.Integer({ minimum: 1 }),
+});
+export type ItemRemindersLimitDetails = Static<typeof ItemRemindersLimitDetails>;
+
 /** Whether the done parent an item was put under, or reopened under, is a container or a task (`409 CONTAINER_DONE`, D-366). */
 export const ContainerDoneDetails = Type.Object({
   container: Type.Boolean(),
@@ -1083,6 +1099,11 @@ export const AppErrorBody = Type.Union([
     details: WipLimitReachedDetails,
   }),
   Type.Object({
+    code: Type.Literal('ITEM_REMINDERS_LIMIT'),
+    message: Type.String(),
+    details: ItemRemindersLimitDetails,
+  }),
+  Type.Object({
     code: Type.Literal('LINK_EXISTS'),
     message: Type.String(),
     details: LinkExistsDetails,
@@ -1130,6 +1151,7 @@ export const AppErrorBody = Type.Union([
         Type.Literal('DEPTH_LIMIT'),
         Type.Literal('CONTAINER_DONE'),
         Type.Literal('WIP_LIMIT_REACHED'),
+        Type.Literal('ITEM_REMINDERS_LIMIT'),
         Type.Literal('LINK_EXISTS'),
         Type.Literal('LINK_CYCLE'),
         Type.Literal('BLOCKED_BY_OPEN_ITEM'),

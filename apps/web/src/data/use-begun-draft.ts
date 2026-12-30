@@ -8,6 +8,7 @@
  * the server would answer with what is there, and the words would be gone.
  */
 import { useEffect, useRef, useState } from 'react';
+import { same } from '../lib/same';
 import { begunOnPage, type BegunWords } from './begun-words';
 import { newId } from './server-time';
 
@@ -71,9 +72,6 @@ export const begunDraft = <Draft extends object>({
   words: begunOnPage<Begun<Draft>>(),
   open: new Set(),
 });
-
-const same = (one: unknown, other: unknown): boolean =>
-  JSON.stringify(one) === JSON.stringify(other);
 
 const only = <Draft>(
   fields: Partial<Draft>,

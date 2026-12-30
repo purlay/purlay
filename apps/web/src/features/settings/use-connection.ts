@@ -12,6 +12,7 @@ import { useRef, useState } from 'react';
 import type { ProbeResult, ServerSettingsAnswer, ServerSettingsView } from '@purlay/types';
 import { useBegunForm, type BegunFields, type BegunForm } from '../../data/use-begun-form';
 import { useI18n } from '../../i18n/i18n-provider';
+import { same } from '../../lib/same';
 import { useSession } from '../session/session';
 import { connectionForm, type ConnectionFieldKind } from './connection-keeping';
 import { SERVER_SETTINGS_KEY, useServerClient } from './server-context';
@@ -70,9 +71,6 @@ interface Connection<Fields, Name extends Channel> {
   readonly run: (work: () => Promise<void>) => Promise<void>;
   readonly disconnected: (words: string) => void;
 }
-
-const same = (one: unknown, other: unknown): boolean =>
-  JSON.stringify(one) === JSON.stringify(other);
 
 /** What was begun in the form, held with the state it was begun over. */
 const useBegunOver = <Fields extends object, Name extends Channel>(

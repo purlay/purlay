@@ -611,7 +611,7 @@
     },
     "apps/web/src/data/endpoints/projects.ts": {
       "lines": [600],
-      "functions": [310]
+      "functions": [300]
     },
     "apps/web/src/data/failure.ts": {
       "functions": [250]
@@ -1007,7 +1007,7 @@
       "waits": [1]
     },
     "apps/web/src/features/projects/views/board-column-head.tsx": {
-      "functions": [230],
+      "functions": [210],
       "complexity": [22]
     },
     "apps/web/src/features/projects/views/board-view.tsx": {
@@ -1036,9 +1036,9 @@
       "functions": [170]
     },
     "apps/web/src/features/projects/views/column-head.tsx": {
-      "lines": [750],
-      "functions": [450, 165],
-      "complexity": [22, 22]
+      "lines": [700],
+      "functions": [450],
+      "complexity": [22]
     },
     "apps/web/src/features/projects/views/field-filter-sections.tsx": {
       "functions": [195, 170]

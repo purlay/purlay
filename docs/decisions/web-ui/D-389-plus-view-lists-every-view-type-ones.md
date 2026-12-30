@@ -1,4 +1,5 @@
 # D-389. Plus View lists every view type, the ones not built disabled with their release — amends D-377
+*Amended by D-528: the Board groups by label too.*
 *Amended by D-527: on a Board grouped by priority or a field, a card's Move to and the digits are its columns, not the statuses.*
 *Amended by D-397: Timeline and Calendar are stored when the API is asked for them (`BUILT_PROJECT_VIEW_KINDS`); they stay disabled in the menu and out of the bar until the web ships them (`SHIPPED_VIEW_KINDS`).*
 

@@ -9,6 +9,7 @@
  * - **At most `LABELS_PER_ITEM_MAX`**: past it the boxes not ticked are off, and the card says why.
  * - **Create label "…"**: where nothing has the typed name. It is made at once (a label is the project's, not the item's), then
  *   ticked; the item's labels are saved with the rest.
+ * - **Manage labels…**, last while nothing is typed, for whoever may (D-528): what is ticked is saved, then their dialog opens.
  * - **Keys**: the field holds the focus; the arrows walk the list, Enter ticks or makes one, Mod+Enter and Done save, Tab saves
  *   and walks on, Escape leaves the item as it was. A press outside saves. A combobox over a multi-select listbox.
  */
@@ -38,10 +39,11 @@ import { WorkButton } from './work-button';
 import { WorkGlyph } from './work-glyph';
 import { useWorkMenuContentClasses, workMenuItemClasses, workMenuSearchClasses } from './work-menu';
 
-/** One row of the list: a label of the project's, or the typed name to make one of. */
+/** One row of the list: a label of the project's, the typed name to make one of, or the way to all of them. */
 type Choice =
   | { readonly kind: 'label'; readonly label: ProjectLabel }
-  | { readonly kind: 'create'; readonly name: string };
+  | { readonly kind: 'create'; readonly name: string }
+  | { readonly kind: 'manage' };
 
 /** What making a label came to, said under the list. */
 export type MakeFailure = 'taken' | 'projectFull' | 'unsent' | 'refused';
@@ -61,6 +63,8 @@ interface LabelPickerProps {
   readonly worn: readonly string[];
   /** Makes a label; none where this person may not. */
   readonly make?: MakeLabel;
+  /** Opens the project's labels, offered last while nothing is typed (D-528); none where this person may not manage them. */
+  readonly onManage?: () => void;
   /** The picker closed: the labels ticked, in order, unless Escape left them as they were (`escape`), and how it ended. */
   readonly onEnd: (chosen: readonly string[], how: EditEnd) => void;
   /**
@@ -89,12 +93,49 @@ const Tick = ({ ticked }: { readonly ticked: boolean }): React.JSX.Element => (
   </span>
 );
 
+/** What a row of the list shows: a label's box, dot and name; else what Enter does there. */
+const ChoiceWords = ({
+  choice,
+  ticked,
+  isFirst,
+}: {
+  readonly choice: Choice;
+  readonly ticked: boolean;
+  /** The label the item stands under in the List's groups, said where it wears others too. */
+  readonly isFirst: boolean;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  if (choice.kind === 'label')
+    return (
+      <>
+        <Tick ticked={ticked} />
+        <LabelDot hue={hueOfTone(choice.label.tone)} />
+        <span className="min-w-0 flex-1 truncate">{choice.label.name}</span>
+        {isFirst ? (
+          <span className="shrink-0 text-pill-small text-ink-tertiary">
+            {t('projects.labels.first')}
+          </span>
+        ) : null}
+      </>
+    );
+  const makes = choice.kind === 'create';
+  return (
+    <>
+      <WorkGlyph name={makes ? 'plus' : 'edit'} className="text-ink-tertiary" />
+      <span className="min-w-0 flex-1 truncate">
+        {makes ? t('projects.labels.create', { name: choice.name }) : t('projects.labels.manage')}
+      </span>
+    </>
+  );
+};
+
 export const LabelPicker = ({
   label,
   trigger,
   labels,
   worn,
   make,
+  onManage,
   onEnd,
   choices: picks,
 }: LabelPickerProps): React.JSX.Element => {
@@ -117,6 +158,7 @@ export const LabelPicker = ({
   );
   // How it ended, told once it has closed: a press outside unless a key or Done said otherwise.
   const ended = useRef<EditEnd>('away');
+  const thenManage = useRef(false);
   const chosenNow = useRef(chosen);
   chosenNow.current = chosen;
   const onEndNow = useRef(onEnd);
@@ -141,22 +183,22 @@ export const LabelPicker = ({
 
   const name = savedViewName(typed);
   const key = savedViewNameKey(name);
+  const manages = onManage !== undefined;
   const choices = useMemo((): readonly Choice[] => {
     const found = labels
       .filter((each) => key === '' || savedViewNameKey(each.name).includes(key))
       .map((each) => ({ kind: 'label', label: each }) as const);
     const named = key !== '' && labels.some((each) => savedViewNameKey(each.name) === key);
-    return make === undefined || name === '' || named
-      ? found
-      : [...found, { kind: 'create', name }];
-  }, [labels, key, name, make]);
+    if (name === '') return manages ? [...found, { kind: 'manage' }] : found;
+    return make === undefined || named ? found : [...found, { kind: 'create', name }];
+  }, [labels, key, name, make, manages]);
   const optionId = (at: number): string => `${listId}-${String(at)}`;
   const { active, activeId, setActive, watchField, walk } = useActiveOption({
     count: choices.length,
     idOf: optionId,
     keyOf: (at) => {
       const choice = choices[at];
-      return choice?.kind === 'label' ? choice.label.id : 'create';
+      return choice?.kind === 'label' ? choice.label.id : (choice?.kind ?? '');
     },
   });
   // A field's options say how many the words leave, as the searched select does (#2179).
@@ -170,6 +212,7 @@ export const LabelPicker = ({
         ? t('projects.labels.full', { count: most })
         : null;
     }
+    if (choice.kind === 'manage') return null;
     if (making !== null) return t('projects.labels.making', { name: making });
     if (choice.name.length > LABEL_NAME_MAX)
       return t('projects.labels.tooLong', { count: LABEL_NAME_MAX });
@@ -224,7 +267,12 @@ export const LabelPicker = ({
   const take = (choice: Choice): void => {
     if (offWhy(choice) !== null) return;
     if (choice.kind === 'label') tick(choice.label.id);
-    else void create(choice.name);
+    else if (choice.kind === 'create') void create(choice.name);
+    else {
+      // What is ticked is given first, as by Done; the dialog takes the focus once the picker has handed it back.
+      thenManage.current = true;
+      close('enter');
+    }
   };
 
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
@@ -240,7 +288,9 @@ export const LabelPicker = ({
     event.preventDefault();
   };
   useEffect(() => {
-    if (!open) tell(ended.current);
+    if (open) return;
+    tell(ended.current);
+    if (thenManage.current) onManage?.();
   }, [open]);
 
   const firstId = chosen[0];
@@ -315,7 +365,7 @@ export const LabelPicker = ({
               const ticked = choice.kind === 'label' && chosen.includes(choice.label.id);
               return (
                 <li
-                  key={choice.kind === 'label' ? choice.label.id : 'create'}
+                  key={choice.kind === 'label' ? choice.label.id : choice.kind}
                   id={optionId(at)}
                   role="option"
                   aria-selected={choice.kind === 'label' ? ticked : undefined}
@@ -335,25 +385,16 @@ export const LabelPicker = ({
                   }}
                   className={cn(workMenuItemClasses, why === null && 'text-ink')}
                 >
-                  {choice.kind === 'label' ? (
-                    <>
-                      <Tick ticked={ticked} />
-                      <LabelDot hue={hueOfTone(choice.label.tone)} />
-                      <span className="min-w-0 flex-1 truncate">{choice.label.name}</span>
-                      {picks === undefined && choice.label.id === firstId && chosen.length > 1 ? (
-                        <span className="shrink-0 text-pill-small text-ink-tertiary">
-                          {t('projects.labels.first')}
-                        </span>
-                      ) : null}
-                    </>
-                  ) : (
-                    <>
-                      <WorkGlyph name="plus" className="text-ink-tertiary" />
-                      <span className="min-w-0 flex-1 truncate">
-                        {t('projects.labels.create', { name: choice.name })}
-                      </span>
-                    </>
-                  )}
+                  <ChoiceWords
+                    choice={choice}
+                    ticked={ticked}
+                    isFirst={
+                      picks === undefined &&
+                      choice.kind === 'label' &&
+                      choice.label.id === firstId &&
+                      chosen.length > 1
+                    }
+                  />
                 </li>
               );
             })}

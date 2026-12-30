@@ -45,6 +45,7 @@ import {
   AssigneeProperty,
   DayProperties,
   EstimateProperty,
+  LabelsProperty,
   PriorityProperty,
   StageProperty,
   StatusProperty,
@@ -265,6 +266,7 @@ const ItemPanel = ({
           />
           <EstimateProperty {...property} />
           <PriorityProperty {...property} />
+          <LabelsProperty {...property} />
           <StageProperty
             {...property}
             stage={stage}

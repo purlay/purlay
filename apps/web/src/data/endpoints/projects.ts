@@ -7,7 +7,6 @@ import {
   ProjectDetail,
   ProjectField,
   ProjectFieldOption,
-  ProjectLabel,
   ProjectOverview,
   ProjectPage,
   ProjectViewsReceived,
@@ -23,7 +22,6 @@ import {
   PlacedMyWorkBulk,
   type CreateFieldOptionRequest,
   type CreateProjectFieldRequest,
-  type CreateProjectLabelRequest,
   type ReorderFieldOptionsRequest,
   type UpdateFieldOptionRequest,
   type UpdateProjectFieldRequest,
@@ -51,6 +49,7 @@ import { createItemMakeApi, type ItemMakeApi } from './projects-item-make';
 import { createItemRemindersApi, type ItemRemindersApi } from './projects-item-reminders';
 import { ItemRead, createItemRepeatsApi, type ItemRepeatsApi } from './projects-item-repeats';
 import { createItemTemplatesApi, type ItemTemplatesApi } from './projects-item-templates';
+import { createLabelsApi, type ProjectLabelsApi } from './projects-labels';
 import { createManyItemsApi, type ManyItemsApi } from './projects-many';
 import { createSnapshotApi, type SnapshotApi } from './projects-snapshot';
 import { createTrashApi, type TrashApi } from './projects-trash';
@@ -60,6 +59,7 @@ export interface ProjectsApi
   extends
     TrashApi,
     ManyItemsApi,
+    ProjectLabelsApi,
     SnapshotApi,
     ItemTemplatesApi,
     ItemRepeatsApi,
@@ -158,15 +158,6 @@ export interface ProjectsApi
     projectId: string,
     signal?: AbortSignal,
   ) => Promise<ProjectViewsReceived>;
-  /**
-   * A new label of the project, last in its order (D-439); the same id again answers the label it made, so a make sent twice
-   * makes one.
-   */
-  readonly createLabel: (
-    workspaceId: string,
-    projectId: string,
-    input: CreateProjectLabelRequest,
-  ) => Promise<ProjectLabel>;
   /**
    * A new field of the project, last in its order (D-457), by its lead, an owner or an admin; the same id again answers the
    * field it made, so a make sent twice makes one, and says which it was.
@@ -358,6 +349,7 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
   ...createItemRepeatsApi(http),
   ...createItemRemindersApi(http),
   ...createManyItemsApi(http),
+  ...createLabelsApi(http),
   ...createSnapshotApi(http),
   workItems: (workspaceId, { blocked, ...query } = {}, signal) =>
     http.request(
@@ -458,13 +450,6 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
       viewsPath(workspaceId, projectId),
       ProjectViewsReceived,
       options({}, signal),
-    ),
-  createLabel: (workspaceId, projectId, input) =>
-    http.request(
-      'POST',
-      `${projectPath(workspaceId, projectId)}/labels`,
-      ProjectLabel,
-      options({ body: input }),
     ),
   createField: (workspaceId, projectId, input) =>
     http.requestMade(fieldsPath(workspaceId, projectId), ProjectField, options({ body: input })),

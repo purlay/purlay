@@ -23,6 +23,7 @@ import type { BoardLane } from './board-lanes';
 import type { ChangeChosen } from './bulk-changes';
 import { assigneeStep, priorityStep, statusStep } from './bulk-steps';
 import { fieldStep } from './field-move';
+import { labelStep } from './label-move';
 import { knownPeople } from '../projects-api';
 import type { ProjectWork } from './project-views';
 import { useRowHold, type RowHold } from './row-hold';
@@ -189,7 +190,7 @@ export const CardChooseBox = ({
 
 /**
  * Chosen cards carried to a column together: each to its status, given to its person (nobody for Nobody's column), given its
- * priority or its field's option, as one change of many, sent at the server's pace and said once with one Undo, as the bar's Status and Assignee are (`bulk-changes.ts`).
+ * priority, its label or its field's option, as one change of many, sent at the server's pace and said once with one Undo, as the bar's Status and Assignee are (`bulk-changes.ts`).
  */
 export const useCarryMany = (
   work: ProjectWork,
@@ -210,6 +211,15 @@ export const useCarryMany = (
         priority === 'none'
           ? t('projects.bulk.unprioritized', { count })
           : t('projects.bulk.prioritized', { count, priority: to.name }),
+      );
+      return;
+    }
+    if (to.kind === 'label') {
+      const { label } = to;
+      void bulk(cards, labelStep(t, locale, label, work.labels), (count) =>
+        label === null
+          ? t('projects.bulk.unlabelled', { count })
+          : t('projects.bulk.labelled', { count, label: label.name }),
       );
       return;
     }

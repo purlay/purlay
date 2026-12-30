@@ -22,6 +22,7 @@ import { fieldCellsTr } from './field-cells-tr';
 import { fieldViewsTr } from './field-views-tr';
 import { fieldCalcsTr } from './field-calcs-tr';
 import { fieldBoardTr } from './field-board-tr';
+import { labelsTr } from './labels-tr';
 import { myWorkTr } from './my-work-tr';
 import { itemRemindersTr } from './item-reminders-tr';
 import { itemRepeatsTr } from './item-repeats-tr';
@@ -6309,4 +6310,5 @@ export const tr = {
   ...fieldViewsTr,
   ...fieldCalcsTr,
   ...fieldBoardTr,
+  ...labelsTr,
 } as const satisfies Catalogue;

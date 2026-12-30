@@ -37,7 +37,7 @@ import {
 } from './field-currency';
 import { useEditedField, useNewField, type FieldForm, type FieldSaving } from './field-form';
 import { KIND, glyphOfNumber } from './field-kinds';
-import { FieldOptions } from './field-options';
+import { FieldOptions, fieldOptionWords } from './field-options';
 import { nameProblemOf, optionProblemsOf, type NameProblem } from './field-rules';
 
 /** What the dialog is opened for: a new field of a kind, or one that is there. */
@@ -467,6 +467,7 @@ const FieldFormDialog = ({
             problems={optionProblems}
             tried={tried}
             usage={usage}
+            words={fieldOptionWords(t)}
             onChange={(options) => {
               form.change({ options });
             }}

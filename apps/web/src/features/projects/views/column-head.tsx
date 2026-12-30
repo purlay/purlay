@@ -24,6 +24,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { isMenuKey } from '../../../ui/menu';
 import type { HeadCellAttributes } from '../../../ui/windowed-rows';
+import { ManageLabelsItem } from '../labels/manage-labels-item';
 import { ContextAnchor, contextTrigger, useItemContextMenu } from '../parts/item-context-menu';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenu, WorkMenuItem, WorkMenuSeparator } from '../parts/work-menu';
@@ -49,7 +50,8 @@ import {
   type ListColumnsState,
   type OwnWidths,
 } from './list-columns';
-import { SORT_KEY_OF_COLUMN, headSort, placeInChain } from './sort-chain';
+import { ColumnSortItems } from './column-sort-items';
+import { SORT_KEY_OF_COLUMN } from './sort-chain';
 import { HeadSlot, SortHead } from './sort-head';
 import { PINNED_ITEM } from './row-look';
 import { useHeadGrip } from './use-head-grip';
@@ -115,6 +117,12 @@ interface WidthMode {
   readonly key: string;
   readonly from: number;
   readonly width: number;
+}
+
+/** Where the focus goes once the menu has gone, and what begins there. */
+interface AfterMenu {
+  readonly key: string;
+  readonly then?: (key: string) => void;
 }
 
 export interface ColumnHeadsProps {
@@ -183,8 +191,8 @@ export const ColumnHeads = ({
   widthModeNow.current = widthMode;
   // The click that ends a drag (of a head or a grip) is no sort.
   const swallowClick = useRef(false);
-  // What the menu leaves the focus on once it has gone, and whether Width… begins there.
-  const afterMenu = useRef<{ readonly key: string; readonly widthMode: boolean } | null>(null);
+  // What the menu leaves the focus on once it has gone, and what begins there: Width…, the labels' dialog.
+  const afterMenu = useRef<AfterMenu | null>(null);
   // The listeners of a drag under way, taken away if the List goes before the pointer lets go.
   const stopDrag = useRef<(() => void) | null>(null);
   // The view's columns as last given. A change made earlier in the same event (a blur keeping Width…) is in it before the
@@ -585,12 +593,12 @@ export const ColumnHeads = ({
             }}
             onCloseAutoFocus={(event) => {
               event.preventDefault();
-              const after = afterMenu.current ?? { key: target.subject, widthMode: false };
+              const after: AfterMenu = afterMenu.current ?? { key: target.subject };
               afterMenu.current = null;
               menu.closed(target.n, () => {
                 const head = headOf(after.key) ?? headOf(ITEM_COLUMN);
                 head?.focus();
-                if (after.widthMode && head !== null) startWidthMode(after.key);
+                if (head !== null) after.then?.(after.key);
               });
             }}
             onSort={(next) => {
@@ -614,7 +622,6 @@ export const ColumnHeads = ({
               // The focus goes to the head that takes its place, else the one before it.
               afterMenu.current = {
                 key: shown[at + 1] ?? shown[at - 1] ?? ITEM_COLUMN,
-                widthMode: false,
               };
               change(
                 { hidden: [...hidden, key].toSorted() },
@@ -630,7 +637,10 @@ export const ColumnHeads = ({
               keepWidth(key, from, snapWidth(key, from + by) ?? from);
             }}
             onWidth={() => {
-              afterMenu.current = { key: target.subject, widthMode: true };
+              afterMenu.current = { key: target.subject, then: startWidthMode };
+            }}
+            onManageLabels={(openLabels) => {
+              afterMenu.current = { key: target.subject, then: openLabels };
             }}
           />
         </ContextAnchor>
@@ -659,6 +669,8 @@ interface ColumnMenuProps {
   /** Narrower or Wider: the width changed by `by`, on the step, within the column's bounds. */
   readonly onStep: (by: number) => void;
   readonly onWidth: () => void;
+  /** The project's labels, in the Labels column's menu, for whoever may manage them (D-528). */
+  readonly onManageLabels: (openLabels: () => void) => void;
 }
 
 /**
@@ -683,48 +695,17 @@ const ColumnMenu = ({
   onResetWidth,
   onStep,
   onWidth,
+  onManageLabels,
 }: ColumnMenuProps): React.JSX.Element | null => {
   const { t } = useI18n();
   const field = columnOf(column);
   if (field === undefined) return null;
   const name = t('projects.list.headMenu', { name: t(field.label) });
   const sortKey = sortBy === undefined ? undefined : SORT_KEY_OF_COLUMN.get(column);
-  const place = placeInChain(chain, sortKey);
   const at = shown.indexOf(column);
   const sorts =
     sortKey === undefined ? null : (
-      <>
-        <WorkMenuItem
-          glyph="arrow-up"
-          onSelect={() => {
-            onSort([{ key: sortKey, dir: 'asc' }]);
-          }}
-        >
-          {t('projects.list.headMenuSortAsc')}
-        </WorkMenuItem>
-        <WorkMenuItem
-          glyph="arrow-down"
-          onSelect={() => {
-            onSort([{ key: sortKey, dir: 'desc' }]);
-          }}
-        >
-          {t('projects.list.headMenuSortDesc')}
-        </WorkMenuItem>
-        {/* A chain of others: this column joins it, or turns where it stands in it. Alone, the two above say it all. */}
-        {chain.length === 0 || (chain.length === 1 && place !== null) ? null : (
-          <SortAdd chain={chain} sortKey={sortKey} onSort={onSort} />
-        )}
-        {place === null ? null : (
-          <WorkMenuItem
-            glyph="close"
-            onSelect={() => {
-              onSort(chain.filter((link) => link.key !== sortKey));
-            }}
-          >
-            {t('projects.list.headMenuSortRemove')}
-          </WorkMenuItem>
-        )}
-      </>
+      <ColumnSortItems chain={chain} sortKey={sortKey} onSort={onSort} />
     );
   // Group by this column (D-445): off with its reason where the List is grouped by it already.
   const groupingOf = groupBy === undefined ? undefined : GROUPING_OF_COLUMN.get(column);
@@ -825,35 +806,9 @@ const ColumnMenu = ({
     >
       {sorts}
       {groups}
+      <ManageLabelsItem offered={column === LABELS_COLUMN} onSelect={onManageLabels} />
       {(sorts !== null || groups !== null) && layout !== null ? <WorkMenuSeparator /> : null}
       {layout}
     </WorkMenu>
-  );
-};
-
-/** Add to the sort, or Flip in it: a chain of three takes no fourth, and says why. */
-const SortAdd = ({
-  chain,
-  sortKey,
-  onSort,
-}: {
-  readonly chain: TreeSort;
-  readonly sortKey: SortKey;
-  readonly onSort: (chain: TreeSort) => void;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  const asked = headSort(chain, sortKey, true);
-  const inChain = placeInChain(chain, sortKey) !== null;
-  return (
-    <WorkMenuItem
-      glyph={inChain ? 'sort' : 'plus'}
-      disabled={'full' in asked}
-      {...('full' in asked ? { description: t('projects.list.sortFull') } : {})}
-      onSelect={() => {
-        if ('chain' in asked) onSort(asked.chain);
-      }}
-    >
-      {t(inChain ? 'projects.list.headMenuSortFlip' : 'projects.list.headMenuSortAdd')}
-    </WorkMenuItem>
   );
 };

@@ -630,6 +630,12 @@ export const ItemBody = /* @__PURE__ */ Type.String({
   format: 'plain-text',
 });
 
+/** An item's labels as a request gives them (D-439): whole and in order, each once. */
+const GivenLabelIds = /* @__PURE__ */ Type.Array(Uuid, {
+  maxItems: LABELS_PER_ITEM_MAX,
+  uniqueItems: true,
+});
+
 /**
  * `POST /api/workspaces/:workspaceId/work-items` — a new item; the body defaults to empty, the assignee to nobody, the due day to
  * none, the priority to `none`. In no project it is open. In a project its type defaults to the project's first that holds no others, its status to the
@@ -661,6 +667,8 @@ export const CreateWorkItemRequest = /* @__PURE__ */ FromClient({
   ),
   /** The values it starts with in its project's fields, by the rules of a change's (`UpdateWorkItemRequest`); none in no project. */
   fieldValues: /* @__PURE__ */ Type.Optional(GivenFieldValues),
+  /** The labels it starts with, in order, by the rules of a change's (`UpdateWorkItemRequest`); none in no project. */
+  labelIds: /* @__PURE__ */ Type.Optional(GivenLabelIds),
 });
 export type CreateWorkItemRequest = Static<typeof CreateWorkItemRequest>;
 
@@ -714,9 +722,7 @@ export const UpdateWorkItemRequest = /* @__PURE__ */ FromClient(
      * item's project, the one it is moved to when given with `projectId`, else `400` on `labelIds`; an item in no project wears
      * none. A change of them is a change of the item: it moves `updatedAt` and `updatedBy` as any other does.
      */
-    labelIds: /* @__PURE__ */ Type.Optional(
-      /* @__PURE__ */ Type.Array(Uuid, { maxItems: LABELS_PER_ITEM_MAX, uniqueItems: true }),
-    ),
+    labelIds: /* @__PURE__ */ Type.Optional(GivenLabelIds),
     /**
      * Values of the item's project's fields, by field id, only the fields named (D-457): a value as its field's kind takes it
      * (`fieldValueFits`), and `null` clears any field (`false` a checkbox, `[]` a multi-select). Each a field of the project the

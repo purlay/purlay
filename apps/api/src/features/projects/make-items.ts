@@ -61,8 +61,7 @@ import { cardComesTo, holdHardLimits, type HardLimits } from './wip-limit';
 /** One item of a make: what it is sent, with what only a make of the product's own gives, and the id it is made under. */
 export interface ItemToMake {
   readonly id: string;
-  readonly input: CreateWorkItemRequest &
-    Pick<UpdateWorkItemRequest, 'estimateMinutes' | 'labelIds'>;
+  readonly input: CreateWorkItemRequest & Pick<UpdateWorkItemRequest, 'estimateMinutes'>;
   /** What the words it is copied from refer to: one of these that is gone stays in its words, and is no reference (D-516). */
   readonly copied?: ReadonlySet<string>;
   /** Its key among its siblings, where it is not to go last: one the caller worked out holding the project's row. */

@@ -118,9 +118,11 @@ test.describe('an item’s labels in the List (D-439)', () => {
     tenant,
   }) => {
     const world = await aProject({ signIn, api, tenant });
-    const { made, name, bare, owner } = world;
+    const { made, name, bare } = world;
+    // A member's: the write budget is a person's, and dogancan's is what the pages of the other tests spend (`support.ts`).
+    const member = api('carol');
     for (let at = 10; at < 40; at++)
-      await makeLabel(owner, tenant.workspaceId, made.detail.id, `Raf ${String(at)}`);
+      await makeLabel(member, tenant.workspaceId, made.detail.id, `Raf ${String(at)}`);
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto(`${made.path}?cols=labels`);
     await projectReady(page, name);

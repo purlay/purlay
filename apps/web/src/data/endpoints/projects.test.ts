@@ -854,6 +854,25 @@ describe('a project’s labels and fields (D-457)', () => {
     expect(make.calls).toEqual([{ method: 'POST', url: `${projectPath}/labels`, body: label }]);
   });
 
+  test('a label is changed with PATCH and deleted with DELETE at its own path, and ordered with PUT', async () => {
+    const label = { id: OPTION, name: 'İç', tone: 'teal' } as const;
+    const path = `${projectPath}/labels/${OPTION}`;
+    const change = harness(label);
+    expect(await change.api.updateLabel(ID, ITEM, OPTION, { tone: 'teal' })).toEqual(label);
+    expect(change.calls).toEqual([{ method: 'PATCH', url: path, body: { tone: 'teal' } }]);
+    const remove = harness(null, 204);
+    await remove.api.deleteLabel(ID, ITEM, OPTION);
+    expect(remove.calls).toEqual([{ method: 'DELETE', url: path, body: undefined }]);
+    const order = harness({ projectId: ITEM, labels: [label] });
+    expect(await order.api.reorderLabels(ID, ITEM, { ids: [OPTION] })).toEqual({
+      projectId: ITEM,
+      labels: [label],
+    });
+    expect(order.calls).toEqual([
+      { method: 'PUT', url: `${projectPath}/labels/order`, body: { ids: [OPTION] } },
+    ]);
+  });
+
   test('a field is made with POST, changed with PATCH and deleted with DELETE at its own path', async () => {
     const input: CreateProjectFieldRequest = {
       id: FIELD,

@@ -1260,7 +1260,7 @@ reads it through the one gate there, `useSingleKeys().allowed`. Off, a sheet row
 | `D` | A focused row or card, the open panel | Open the item in the panel with its due date's field open; on a List row or cell at a desk, for whoever may edit, the due date's day picker in its cell (D-448) |
 | `C` | In Fikirler | New idea: the capture dialog (D-452) |
 | `C` | Anywhere else in Projects | New item: the current stage's add line on a project's screen, No project's own there, and the **New item dialog** over the Overview anywhere else (Title, Project — No project to begin with —, Type, Create; ⌘/Ctrl Enter makes it and keeps the dialog open; a title closed unmade is back, with its project and type, when the dialog opens again; an item made in no project is said so in its toast). A pasted text of more than one line is refused with a reason under the field; one item per line is bulk create's (G8b) |
-| `1`…`9` | A focused row or card of a project | Set the status at that place in the project's order, said with Undo; on a Board grouped by priority or a field, move the card to the column at that place, a hidden one counted (D-527) |
+| `1`…`9` | A focused row or card of a project | Set the status at that place in the project's order, said with Undo; on a Board grouped by priority, label or a field, move the card to the column at that place, a hidden one counted (D-527) |
 | `1`…`9` | A focused idea's row, the review card in Fikirler | A score step: `1`–`3` Impact, `4`–`6` Effort, `7`–`9` Confidence (D-452) |
 | `Y` `S` `H` | An idea's panel awaiting a decision or being changed, the review card in Fikirler | Yap, Sonra, Hayır; the reason's field opens (D-452) |
 | `J` `K` | The open panel | The next / previous item in the view's order |
@@ -1668,6 +1668,13 @@ lies on a plate of its own and its ring is drawn on the plate.
   label, the project's order, No label last. More filters lists the labels (six, then "N more labels"); an item is kept if it
   wears any chosen (`label=`). A view saved before Labels keeps it hidden. A phone's second line shows the first label while
   the view shows Labels.
+- **Labels managed** (D-528). **Manage labels…**, the picker's last row while nothing is typed, in the Labels column's menu and in
+  a label's column on the Board, opens the **Labels** dialog for the project's lead, an owner or an admin; nobody else is
+  offered it. A line a label: its grip (or Alt+↑ ↓), its colour of the eight, its name, and ✕, which asks first where items
+  wear it, with how many; Add label under them. One Save sends it all, and nothing before; closed any way but Cancel, the
+  dialog opens again as it was left. A name another label has is said under its line, a refusal above the buttons, and what
+  somebody else changed meanwhile before anything is sent. **The item panel's Labels row**, after Priority, at the desk and on
+  a phone, shows the labels in the item's order ("No labels") and opens the same picker; a guest reads it.
 - The List's tree and the Overview's table sit in one soft frame (`table-border`, a card's corners) on the page's ground. The
   List's frame and My work's are as tall as what they hold, never taller than the room under the toolbar (D-449): a few rows,
   or none to show, end the frame under the totals; only a longer list fills the room and scrolls inside it. In a short List the
@@ -2477,10 +2484,13 @@ priority in the List's group order, each head the List's priority group pill (Ur
 their hue), **No priority** last; a card does not repeat its priority there; a card (or every chosen card) carried to a column
 takes that priority through the one change a status drag uses, said with Undo (one already at it is skipped, a guest carries
 none); a column's Add makes an item of its priority; hidden columns are kept by the priority's key (`urgent`, `high`,
-`medium`, `low`, `none`). Then the project's single-select fields: a column
+`medium`, `low`, `none`). Then **Label** (D-528): a column per label of the project in its order and tone, **No label** last, a
+card once, under its first label. A card moved to a column takes that label in place of its first and keeps the others (No
+label's takes them all off), said with Undo; a column's Add makes an item that wears it; and its menu has **Manage labels…** for
+who may manage them. Then the project's single-select fields: a column
 per option in its order and tone, **Empty** last; the field is not repeated on the cards; a card carried to a column takes its
-option (Empty's clears it), said with Undo, and a column's Add makes an item that holds its option (Empty's, none). By priority and by
-a field, a card's **Move to** and the digits are the Board's columns, a hidden one too, and the focus goes with the card; by person
+option (Empty's clears it), said with Undo, and a column's Add makes an item that holds its option (Empty's, none). By priority, by
+label and by a field, a card's **Move to** and the digits are the Board's columns, a hidden one too, and the focus goes with the card; by person
 they stay the statuses (D-527).
 Choosing rows opens the **bulk bar** (status, assignee or Nobody, due date, priority, move, delete), which says what it changed
 and what it refused, with one Undo. A change made to all of them leaves them chosen for the next; one that some were left out of,

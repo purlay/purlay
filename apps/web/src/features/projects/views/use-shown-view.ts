@@ -70,11 +70,12 @@ export const useHiddenLanes = (
   const items = work?.items;
   const members = work?.members;
   const fields = work?.fields;
+  const labels = work?.labels;
   return useMemo(() => {
     if (kind !== 'board' || hiddenKeys === undefined) return 0;
     if (project === undefined || items === undefined || members === undefined) return 0;
     const drawn = boardLanes({
-      grouping: boardGroupingOf(grouping, fields ?? []),
+      grouping: boardGroupingOf(grouping, fields ?? [], labels ?? []),
       statuses: project.statuses,
       cards: items.filter((item) => !isContainer(project, item)),
       members,
@@ -85,10 +86,11 @@ export const useHiddenLanes = (
         nobody: '',
         former: '',
         empty: '',
+        noLabel: '',
         priority: { urgent: '', high: '', medium: '', low: '', none: '' },
       },
     });
     const keys = new Set(hiddenKeys);
     return drawn.filter((lane) => keys.has(lane.id)).length;
-  }, [kind, hiddenKeys, project, items, members, grouping, fields]);
+  }, [kind, hiddenKeys, project, items, members, grouping, fields, labels]);
 };

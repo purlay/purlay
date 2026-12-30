@@ -1,5 +1,7 @@
 # D-527. A Board's digits and its cards' Move to are its columns — amends D-389, D-452, D-457
 
+*Amended by D-528: grouped by label too, they are the Board's columns.*
+
 **Decided (2026-12-30, under the owner's authority for the Board's open points, #2203).** A Board grouped by priority or by a
 single-select field took a card to another column by a drag alone. The card's menu and the digits `1`…`9` still meant the
 statuses, which that Board does not show, so nobody without a pointer could move a card across what they saw: not from the

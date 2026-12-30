@@ -151,7 +151,7 @@ export const createWorkItem = async (
     transaction,
     clock,
     personMaking(context, permissions, inbox),
-    [{ id: newId(clock.now()), input }],
+    [{ id: input.id ?? newId(clock.now()), input }],
   );
   return { item: items[0], told };
 };

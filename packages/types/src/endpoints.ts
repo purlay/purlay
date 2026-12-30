@@ -1236,7 +1236,7 @@ export const ENDPOINTS = [
     path: '/api/workspaces/:workspaceId/work-items',
     auth: 'session',
     body: CreateWorkItemRequest,
-    responses: { 201: WorkItem },
+    responses: { 200: WorkItem, 201: WorkItem },
   }),
   read({
     id: 'getWorkItem',

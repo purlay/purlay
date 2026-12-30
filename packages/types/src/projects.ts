@@ -625,8 +625,12 @@ export const ItemBody = /* @__PURE__ */ Type.String({
  * `POST /api/workspaces/:workspaceId/work-items` — a new item; the body defaults to empty, the assignee to nobody, the due day to
  * none, the priority to `none`. In no project it is open. In a project its type defaults to the project's first that holds no others, its status to the
  * first open one, and its state is its status's category; a type, a status or a parent is only given with the project.
+ *
+ * `id` is a UUIDv7 the client made: the same person asking again under it is answered the item it made, as it stands (`200`), so a
+ * try again after a lost answer makes one. Without it the server gives one, and two requests make two items.
  */
 export const CreateWorkItemRequest = /* @__PURE__ */ FromClient({
+  id: /* @__PURE__ */ Type.Optional(Uuid),
   title: ItemTitle,
   body: /* @__PURE__ */ Type.Optional(ItemBody),
   /** How the body is written; `plain` when not given. */

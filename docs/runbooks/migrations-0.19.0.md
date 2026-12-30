@@ -50,7 +50,7 @@ lock timeout, records nothing, and the next start applies it).
 
 ## Before the update
 
-1. **Take a dump that rotation will not delete**, as in [the v0.10.2 runbook](migrations-0.10.2.md#before-the-release-is-published)
+1. **Take a dump that rotation will not delete**, as in [the v0.10.2 runbook](../changelog/migrations-0.10.2.md#before-the-release-is-published)
    step 1, named `pre-<release>-<time>.dump`.
 2. **Note the running image**, so going back can pin it: `docker inspect <stack>-api-1 --format '{{.Config.Image}}'`.
 3. **Look for long transactions.** One older than 10 s that has written `workspaces`, `projects`, `users` or `work_items` makes the start
@@ -115,7 +115,7 @@ The previous release does not start on the migrated database (`corrupted migrati
 chat/0024_notification_feed_index is missing`, as for every release, ARCHITECTURE §11 step 5). There are two ways back.
 
 **A. Restore the dump (the rule, D-86, ARCHITECTURE §11 step 6)**, exactly as in
-[the v0.10.2 runbook](migrations-0.10.2.md#going-back-to-v0101), with the dump taken before and the previous image pinned.
+[the v0.10.2 runbook](../changelog/migrations-0.10.2.md#going-back-to-v0101), with the dump taken before and the previous image pinned.
 **Everything written after the dump is lost.**
 
 **B. Take the change back (only with the owner's agreement: an exception to D-86).** Possible because every file only adds.

@@ -24,6 +24,7 @@ a growth-stage SaaS. (`DECISIONS.md` D-1, D-24, D-43)
 | 5 | **`UX.md`** | How it behaves: layout, thread interaction, keyboard, states | Interaction |
 | 6 | **`API.md`** | The HTTP endpoint contract, per phase | Interface |
 | 7 | **`CONFIG.md`** | Every environment variable, validated at boot | Deployment |
+| — | **`DEPLOY.md`** | How a server is installed, upgraded, backed up and operated | Operations |
 | — | **[`GLOSSARY.md`](GLOSSARY.md)** | The words the product uses for its own things, in English and Turkish, for every client (D-359) | Interface wording |
 | — | **`DATA.md`** | What personal data an instance holds, why and for how long; the retention and erasure runbooks | An operator's own records (D-28) |
 | 8 | **GitHub Issues & board** | The ordered task list, one issue per task, milestone per version | Execution |
@@ -138,13 +139,13 @@ an admission that drift is expected.
 React + Vite     ──HTTP──▶  Bun + ElysiaJS  ──▶  PostgreSQL
        │           ──WS───▶        │              (everything durable)
        │                           ▼
-  TanStack Query (server state)   EventBus (in-process)  ──▶  S3-compatible storage
+  TanStack Query (server state)   EventBus (D-7, D-201)  ──▶  S3-compatible storage
   Zustand (socket + optimistic)                                (attachments)
 ```
 
-One process, one database, one bucket. **No Redis and no message broker** — a single node
-serving 30 people does not need one. The cloud's several nodes share one Redis, chosen by `REDIS_URL`
-alone; unset, nothing connects anywhere. (`DECISIONS.md` D-7, D-201)
+One process, one database, one bucket, and **no message broker**. A single node serving 30 people
+needs no Redis either; several nodes share one, chosen by `REDIS_URL` alone, and unset, nothing connects
+to it. (`DECISIONS.md` D-7, D-201)
 
 ---
 

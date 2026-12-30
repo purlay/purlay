@@ -92,13 +92,13 @@ will. The cloud runs several nodes and swaps in the shared adapters behind the t
              │ history, search, upload  │ typing, presence, ACK
              ▼                          ▼
 ┌──────────────────────────────────────────────────────────┐
-│  apps/api — Bun + ElysiaJS, single process               │
+│  apps/api — Bun + ElysiaJS, one process or several       │
 │                                                          │
 │  ingress/http ──┐                                        │
 │                 ├──▶ modules/*  (all business rules)     │
 │  realtime/   ───┘         │                              │
 │                           ▼                              │
-│                     EventBus (in-process, D-7)           │
+│                     EventBus (D-7; Redis, D-201)         │
 │                           │                              │
 │                     realtime/hub ──▶ sockets             │
 └────────────┬─────────────────────────────┬───────────────┘
@@ -131,7 +131,7 @@ purlay/
 │   │       │   └── ws/          the socket's lifecycle — admit, open, frame, close — wired to
 │   │       │                  `/ws` by the composition root in `http/app.ts`
 │   │       ├── realtime/        the socket door: frame router, hub (connection lifecycle,
-│   │       │                  backpressure), the in-process EventBus, the rate limiter
+│   │       │                  backpressure), the EventBus and the rate limiter, in-process or Redis
 │   │       ├── features/        the modules of the product (D-250, `MODULES.md`): one folder each, below the
 │   │       │                  doors like `modules/`, importing no other feature and no `modules/` code the
 │   │       │                  other way round
@@ -209,7 +209,7 @@ that each can be read, tested and changed with what is below it alone. The order
 listed beside it, and the list only shrinks. What two modules need of each other goes to the one that owns the rule, or is
 handed in as a required parameter.
 
-*(`apps/desktop` arrives in Phase 3. It is absent from Phase 0–2 on purpose — D-14.)*
+*(No desktop or mobile client is in this tree: the native apps are in `purlay/purlay-apple`; D-186 amends D-14.)*
 
 ---
 
@@ -431,9 +431,9 @@ about none, so one added later cannot slip past (#412).
   connection before any handler runs. Attachments never traverse the socket — they go over HTTP and
   the message carries their ids. (D-66)
 - Per-connection token bucket, behind the `RateLimiter` seam (§6.2). Over budget, the frame is
-  refused with `RATE_LIMITED` and its id; the connection stays open. In-process is the only
-  implementation in Phase 0–2; the seam exists because an in-process limiter on N nodes grants
-  N times the quota (D-25). **The number is decided (D-198, closing O-4)** — 10 frames/second with a
+  refused with `RATE_LIMITED` and its id; the connection stays open. The buckets are in process, or in
+  Redis when `REDIS_URL` is set (`realtime/redis-limiter.ts`): an in-process limiter on N nodes grants
+  N times the quota (D-25, D-201). **The number is decided (D-198, closing O-4)** — 10 frames/second with a
   burst of 60, measured against what a page sends (`bun run measure:frames`).
   **The budget is also the user's:** `MESSAGE_SEND` is charged to a per-user bucket shared with HTTP's
   writes, and a user (20) and a node (`SOCKET_MAX_CONNECTIONS`, 2,000 unless set) may hold only so many sockets, refused at the
@@ -461,8 +461,8 @@ about none, so one added later cannot slip past (#412).
 
 ## 6. The Event Bus
 
-Every fan-out goes through one interface, so Phase 3's move to Redis is an adapter swap rather
-than a refactor. (D-7)
+Every fan-out goes through one interface, so sharing it between nodes took an adapter, not a
+refactor. (D-7, D-201)
 
 The interface and the topic names are `apps/api/src/platform/events.ts`; `Topic` itself is part of
 the wire contract in `@purlay/types`. Not restated here: the copy that was here had already lost a
@@ -470,7 +470,7 @@ method and a topic. The interface sits in the bottom layer because both sides of
 services publish, the hub subscribes — and a service that publishes must not import the layer that
 imports it.
 
-**One send path.** `send` in `modules/messages` owns the order D-35 fixes — one transaction, publish
+**One send path.** `send` in `features/chat/messages` owns the order D-35 fixes — one transaction, publish
 after the commit, acknowledge after the publish — and both doors call it, so HTTP is a fallback
 with the same guarantees rather than a second implementation. Its boundary is `atomicallyOn`
 (`platform/transactions.ts`): a new transaction, or the caller's when there is one.
@@ -479,7 +479,7 @@ with the same guarantees rather than a second implementation. Its boundary is `a
 channel, and sign-in's account, membership and session, either write everything or nothing, and
 the type refuses the pool (D-77).
 
-- **Phase 0–2:** `InProcessEventBus` — a `Map<Topic, Set<socketId>>`. No network, no
+- **One process:** `inProcessEventBus` — a `Map<Topic, Set<socketId>>`. No network, no
   serialization, no broker to operate.
 - **Several nodes:** each node's bus is a view onto a `Backplane` (`realtime/bus.ts`): it holds only
   its own sockets' subscriptions, and a publish from any node reaches every node's subscribers.
@@ -506,7 +506,7 @@ receive it; the publisher is not told. A closed socket is `forget`-ed from the b
 hub, and a test asserts all three sizes return to zero.
 
 Services publish; they never touch a socket. The socket hub subscribes; it never touches the
-database. That separation is what makes the Phase 3 swap a one-file change.
+database. That separation is what let Redis come without a change to a service.
 
 ### 6.1. `PresenceRegistry`
 
@@ -525,11 +525,11 @@ export interface PresenceRegistry {
 
 The interface grows with its features (D-114): typing (`realtime/presence.ts`), and who is online
 (`realtime/online.ts`, D-136) — told by the hub's own count of each person's sockets, offline only a
-grace after their last closes, every change at a version that only grows; its reads are async. Phase
-0–2: in memory, one node. Phase 3: the same interfaces over the shared bus — for typing, a person on
-two nodes is announced once by each, a frame too many and never a wrong answer; **for online, one node
-alone is wrong on two** (a person online on one is offline to the other), so the shared adapter comes
-before a second node does (D-25, D-136 §5).
+grace after their last closes, every change at a version that only grows; its reads are async. One process
+keeps both in memory; with `REDIS_URL` the same interfaces are kept in Redis (`realtime/redis-presence.ts`,
+D-201). For typing, a person on two nodes is announced once by each, a frame too many and never a wrong
+answer; **for online, one node alone is wrong on two** (a person online on one is offline to the other),
+so several nodes need the shared adapter (D-25, D-136 §5).
 
 Online has a second half, **away** (D-257): online and either idle for `AWAY_AFTER_MS` (five minutes
 without an `ACTIVE` word from any of the person's pages) or away by their own choice (`users.away_chosen`).
@@ -556,7 +556,8 @@ export interface RateLimiter {
 }
 ```
 
-Phase 0–2: an in-process token bucket that resets on restart, which is acknowledged in O-4.
+In one process a token bucket that resets on restart, which is acknowledged in O-4; with `REDIS_URL` the bucket is
+in Redis, and a node answers from its own while Redis does not (D-201).
 `forget` exists because the key is a connection: without it every reconnect leaves a bucket behind.
 
 ### 6.3. Why these three and nothing else
@@ -651,7 +652,7 @@ connection closes. Losing a channel — removed from a workspace or a private ch
 channel being deleted — publishes `ACCESS_REVOKED` on `user:{id}` or `channel:{id}`: the hub
 unsubscribes the socket from those channels and the connection stays open. No visibility query runs
 per delivered frame. A subscription is made before its channels are authorised so a revocation
-cannot slip between the two. Phase 1's endpoints must publish these after they commit; the
+cannot slip between the two. An endpoint that takes visibility away publishes these after it commits; the
 functions are in `platform/events.ts` and D-85 lists which endpoint calls which.
 
 `revocation-contract.test.ts` fails the build if a production write that removes visibility has no
@@ -763,10 +764,8 @@ to be refused (another workspace, private and not yours, soft-deleted, never exi
 cannot drift into telling them apart. Every scoped endpoint declares where it sits on this axis,
 and one that names a channel cannot declare itself outside it (D-64).
 
-**The rule is written whole, though Phase 0 creates only public channels.** A guard that is correct
-only for the case that exists today stops being one the day the next case arrives, and here that
-means showing somebody a conversation they were not in. The private cases are seeded directly and
-tested now.
+**The rule is written whole.** A guard correct only for public channels would show somebody a
+conversation they were not in, so private channels and direct messages are crossed by the same tests.
 
 Two entry points, one rule: a caller holding a `WorkspaceContext` names a channel inside it, and a
 route that names a channel and nothing else derives the workspace from the resource and verifies
@@ -969,19 +968,19 @@ layering rule. (D-46)
 | **Tenant isolation** | **Every workspace-scoped endpoint returns 404 across tenants — mandatory, no exceptions** | `testing/cross-tenant*`, from `API.md` (D-63) |
 | **Channel visibility** | **A workspace member who is not in the channel returns 404 — every channel-scoped endpoint, plus search, open questions and the inbox (D-34)** | `ingress/http/channel-visibility*` (D-64) |
 | Message id | Non-v7, skewed and colliding ids are rejected; a same-sender retry is idempotent (D-33) | `message-id.test.ts`, `messages.integration.test.ts` |
-| **Content safety** | **Every construct the product does not render is the characters that were typed; a link goes only where D-101 §2 allows; the engine never recognises what it is configured not to; no body reaches an engine failure, and one past the bounds is shown as typed (D-101)** | `packages/markdown/src/*.test.ts`; the rendering half with #43 |
-| Permission | Every role-gated action, per role, and every role-gated endpoint in the table | `testing/permissions*`, `ingress/http/permissions*` (#74) |
+| **Content safety** | **Every construct the product does not render is the characters that were typed; a link goes only where D-101 §2 allows; the engine never recognises what it is configured not to; no body reaches an engine failure, and one past the bounds is shown as typed (D-101)** | `packages/markdown/src/*.test.ts`; the rendering half `features/content/render-content.test.tsx` |
+| Permission | Every role-gated action, per role, and every role-gated endpoint in the table | `testing/permissions*`, `ingress/http/permissions*` |
 | Realtime | Two sockets, ordering, ACK, reconnect replay, duplicate-send idempotency | `realtime/*.integration.test.ts` |
 | Generated types | Regenerating `packages/db/src/schema.ts` from the applied migrations produces no diff (D-45) | `bun run db:check` |
-| Architecture fitness | No module imports from `ingress`; every endpoint in `API.md` has a cross-tenant test; `OFFSET` never appears in a `messages` query; every cross-document reference resolves (D-47) | Lint and `scripts/`; the rest is #130 |
-| Audit | Every administrative action writes exactly one `audit_log` row; no service issues `UPDATE` or `DELETE` against it (I-9) | With the audit log (#69) |
-| Retention | The purge deletes nothing when `retention_days IS NULL` and never a message inside the window — its channel's, the longer of the workspace's and the channel's own (I-10, D-225); what a purged message added is taken back, its files' bytes once under two runs at once, and a reply racing it is `404` (D-139 §2); a channel's setting changed mid-run is the rule from the next batch, and a batch that fails writes nothing; erasure never removes a message (I-11) | `modules/retention/purge*.integration.test.ts`, `ingress/http/retention-race*`, `ingress/http/channel-retention*`, `modules/users/*erasure.integration.test.ts`, `ingress/http/erasure-race*` |
+| Architecture fitness | No module imports from `ingress`; every endpoint in `API.md` has a cross-tenant test; `OFFSET` never appears in a `messages` query; every cross-document reference resolves (D-47) | Lint, `scripts/enforcement.test.ts`, `testing/cross-tenant.test.ts`, `check:docs` |
+| Audit | Every administrative action writes exactly one `audit_log` row; no service issues `UPDATE` or `DELETE` against it (I-9) | `modules/audit/append-only.test.ts`, `audit-emissions.test.ts` |
+| Retention | The purge deletes nothing when `retention_days IS NULL` and never a message inside the window — its channel's, the longer of the workspace's and the channel's own (I-10, D-225); what a purged message added is taken back, its files' bytes once under two runs at once, and a reply racing it is `404` (D-139 §2); a channel's setting changed mid-run is the rule from the next batch, and a batch that fails writes nothing; erasure never removes a message (I-11) | `features/chat/messages/retention-purge.integration.test.ts`, `ingress/http/retention-race*`, `ingress/http/channel-retention*`, `modules/users/*erasure.integration.test.ts`, `ingress/http/erasure-race*` |
 | Export | An export holds exactly its workspace's rows — not one id of another's — every person they name and nobody else, a former member without their address, no secret, and one consistent snapshot; every table and column of the catalogue is decided on (D-140) | `modules/export/*.integration.test.ts`, `ingress/http/exports.integration.test.ts` (an owner's: once, the channels they can see, no address) |
-| **Accessibility** | **`axe` clean on every component and every screen. A violation is fixed, never waived (D-52)** | Before the first screen (#139) |
-| **Keyboard path** | **Every action reachable by mouse is reached by key, per screen (`UX.md` §7)** | With the screens (#139) |
-| **Screen states** | **Loading, error and empty each render, per view. A missing state is missing specified behaviour (`UX.md` §8, D-53)** | With the screens (#139) |
-| Visual regression | A snapshot per component and screen, in every theme that exists (D-52) | #139 |
-| Budget | Bundle and idle RSS against `PRD.md` §5 block; latency budgets block on a regression against the previous commit (D-49) | #140 |
+| **Accessibility** | **`axe` clean on every component and every screen. A violation is fixed, never waived (D-52)** | `testing/axe.ts` in component tests, `e2e/a11y.e2e.ts`, `e2e/settings-a11y.e2e.ts` |
+| **Keyboard path** | **Every action reachable by mouse is reached by key, per screen (`UX.md` §7)** | `e2e/*keyboard*.e2e.ts` and the screens' own browser tests |
+| **Screen states** | **Loading, error and empty each render, per view. A missing state is missing specified behaviour (`UX.md` §8, D-53)** | `e2e/states.e2e.ts` |
+| Visual regression | A snapshot per component and screen, in every theme that exists (D-52) | `e2e/visual*.e2e.ts` |
+| Budget | Idle RSS against `PRD.md` §5 blocks, latency blocks on a regression against the previous commit (D-49); web sizes are reported, not judged (D-370) | `budget:api`, `budget:latency`, `budget:browser`, `budget:web` |
 
 The gate is `bun run verify`, which CI runs too: typecheck with both compilers, lint, format, every
 test through `test:all` held to the per-file coverage floor in `bunfig.toml`, the enforcement

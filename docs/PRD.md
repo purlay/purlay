@@ -296,13 +296,11 @@ service level; that is the operator's own business.
 20 messages/second peak, one API process. The multi-node ceiling and the numeric triggers that
 open Phase 3 live in `DECISIONS.md` D-25, which owns that fact.
 
-**How the budgets are enforced (D-49).** The two that are deterministic — **initial JS bundle**
-and **API idle RSS** — are measured on every pull request and **block the merge**. The five that
-depend on a running system are recorded per commit and block on a **regression**, not on an
-absolute threshold: a p95 measured on a shared runner moves by tens of percent between identical
-runs, and a check people learn to re-run stops being a check at all. The bundle budget is the
-urgent one, because it is the constraint that decides the markdown renderer, the highlighter and
-the i18n approach — all still unchosen.
+**How the budgets are enforced (D-49).** The one that is deterministic, **API idle RSS**, is measured
+on every pull request and **blocks the merge**. Those that depend on a running system are recorded per
+commit and block on a **regression**, not on an absolute threshold: a p95 measured on a shared runner
+moves by tens of percent between identical runs, and a check people learn to re-run stops being a check
+at all. The bundle's size is reported and not limited (D-370).
 
 **Accessibility:** full keyboard navigation, visible focus, WCAG AA contrast, screen-reader
 labels on interactive controls. A tool this keyboard-driven has no excuse. **Verified in CI** by

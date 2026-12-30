@@ -53,7 +53,7 @@ where it stopped).
 
 ## Before the update
 
-1. **Take a dump that rotation will not delete**, as in [the v0.10.2 runbook](migrations-0.10.2.md#before-the-release-is-published)
+1. **Take a dump that rotation will not delete**, as in [the v0.10.2 runbook](../changelog/migrations-0.10.2.md#before-the-release-is-published)
    step 1, named `pre-<release>-<time>.dump`. It is the way back: see below for what the previous release would make of the trash.
 2. **Note the running image**, so going back can pin it: `docker inspect <stack>-api-1 --format '{{.Config.Image}}'`.
 3. **Look for long transactions**, as in [the v0.19.0 runbook](migrations-0.19.0.md#before-the-update) step 3: one older than 10 s that
@@ -116,7 +116,7 @@ missing` (ARCHITECTURE §11 step 5). It names the first file it does not have; t
 are two ways back, and the first is the one to take.
 
 **A. Restore the dump (the rule, D-86, ARCHITECTURE §11 step 6)**, as in
-[the v0.10.2 runbook](migrations-0.10.2.md#going-back-to-v0101), with the dump taken before and the previous image pinned.
+[the v0.10.2 runbook](../changelog/migrations-0.10.2.md#going-back-to-v0101), with the dump taken before and the previous image pinned.
 **Everything written after the dump is lost.**
 
 **B. Take the change back (only with the owner's agreement: an exception to D-86).** For going back to v0.20.2, whose migrations end

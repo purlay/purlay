@@ -45,7 +45,7 @@ needs.
 **Across a deploy.** The migration only adds: two columns with constant defaults and a wider check, no row rewritten. A tab
 opened before this release reads a status with a limit as it always did (the fields are extra) but cannot read a project with
 a teal or pink status, nor a `WIP_LIMIT_REACHED` refusal (it says the answer was not understood), until it is reloaded. Going
-back is in `docs/runbooks/migrations-0.10.3.md`.
+back is in `docs/changelog/migrations-0.10.3.md` (moved beside the changelog, #2323).
 
 **Rejected.** The limit on a saved view: a hard limit is a rule of the project's work, not of one person's way of looking at
 it, and the server could not hold a view's. A client-side check of the drag before the server: two sources of one rule, and a

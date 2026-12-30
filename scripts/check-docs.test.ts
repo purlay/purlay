@@ -242,6 +242,12 @@ describe('the document check', () => {
       ['nothing outside its tests imports it, so no process takes it', 'docs/MODULES.md'],
       ['rows below are not built until the step named', 'docs/MODULES.md'],
       ['Nothing holds either, and neither is worth a guard', 'docs/MODULES.md'],
+      ['**No Redis and no message broker** for a team this size', 'docs/OVERVIEW.md'],
+      ['so Phase 3’s move to Redis is an adapter swap', 'docs/ARCHITECTURE.md'],
+      ['that is what makes the Phase 3 swap a one-file change', 'docs/ARCHITECTURE.md'],
+      ['In-process is the only implementation of the limiter', 'docs/ARCHITECTURE.md'],
+      ['## Turning it on (owner)', 'docs/MODULES.md'],
+      ['Enable **Require merge queue** in the rule', 'docs/CONFIG.md'],
     ])('fails on %s', (sentence, file) => {
       expect(expectRed(planted(file, sentence), 'a retired claim is back')).toContain(file);
     });
@@ -258,6 +264,35 @@ describe('the document check', () => {
     test('does not read the changelog, which is history', () => {
       expect(run(planted('docs/changelog/changes.md', 'A node refuses to serve.'))).toEqual(OK);
     });
+  });
+
+  describe('the paths ARCHITECTURE.md names from inside the tree', () => {
+    test.each([
+      '`filler/moved-away.ts`',
+      '`src/filler/moved-*.ts`',
+      '`moved-away.test.ts`',
+      '`src/moved`',
+    ])('fails on %s, which is not there', (named) => {
+      const output = expectRed(
+        planted('docs/ARCHITECTURE.md', `The rule is ${named}.`),
+        'ARCHITECTURE.md names code that is not there',
+      );
+      expect(output).toContain(named.replaceAll('`', ''));
+    });
+
+    test('passes a name that is the end of a path, a pattern that matches one, and what is no path', () => {
+      const named =
+        '`composition.ts`, `filler/source-1.ts`, `src/filler/source-*.ts`, `api/src/`, `/api/me` and `@scope/name`';
+      expect(run(planted('docs/ARCHITECTURE.md', named))).toEqual(OK);
+    });
+  });
+
+  test('fails on a document of docs/ that OVERVIEW.md does not name', () => {
+    const root = aTree();
+    write(root, 'docs/HISTORY.md', '# A history\n');
+    // `MODULES-HISTORY.md` is named there, and is another document than this one.
+    const output = expectRed(root, 'OVERVIEW.md does not name a document');
+    expect(output).toContain('docs/HISTORY.md');
   });
 
   describe('citations in source code', () => {

@@ -130,7 +130,8 @@ test('a sender with a name, the letter again, and an invited person by email @lo
     /\/sign-in\/email#[0-9A-Za-z_-]+/,
   );
   await guest.goto(signIn);
-  await expect(guest.getByText('You are signing in as ayse@example.test.')).toBeVisible();
+  // The link makes their account, and the page says so.
+  await expect(guest.getByText('Signing in makes an account for ayse@example.test.')).toBeVisible();
   await guest.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(guest.getByRole('heading', { name: 'Join Acme Metal' })).toBeVisible();
   await guest.getByRole('button', { name: 'Join' }).click();

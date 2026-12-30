@@ -233,3 +233,30 @@ describe('a password beside the link that makes the account', () => {
     expect(view.getByRole('button', { name: 'Parolayı belirle ve oturum aç' })).toBeDefined();
   });
 });
+
+describe('a link that makes the account says so', () => {
+  test.each([
+    ['en', 'Create your account', 'Signing in makes an account for ada@example.test.'],
+    [
+      'tr',
+      'Hesabınızı oluşturun',
+      'Oturum açtığınızda ada@example.test için bir hesap oluşturulur.',
+    ],
+  ] as const)('where the preview says it does (%s)', async (locale, title, words) => {
+    const { view } = await opened({}, true, locale);
+    expect(await view.findByRole('heading', { level: 1, name: title })).toBeDefined();
+    expect(view.getByText(words)).toBeDefined();
+    view.unmount();
+  });
+
+  test('and says nothing of an account where the preview does not', async () => {
+    for (const mayChoosePassword of [false, 'unsaid'] as const) {
+      const { view } = await opened({}, mayChoosePassword);
+      expect(
+        await view.findByRole('heading', { level: 1, name: 'Sign in to Purlay' }),
+      ).toBeDefined();
+      expect(view.queryByText(/makes an account/)).toBeNull();
+      view.unmount();
+    }
+  });
+});

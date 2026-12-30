@@ -2294,7 +2294,10 @@ has nothing to connect.
 where the server sends mail, an email field and **Email me a sign-in link** — the first link spent makes
 the account — and *Already have an account? **Sign in***. There is **no password** and no name
 field here: the library's password sign-up is closed (D-179 §3), and the name comes from GitHub or is made
-(D-138 §5). A password is a choice on the page the letter opens (D-540 §9): under **Sign in**, which signs in with
+(D-138 §5). The sentence under the heading names only the ways this server offers; where there is none and only the administrator
+makes accounts, it is the sign-in card’s *Ask this server’s administrator to add you*. Where the server says a password may be
+chosen, the letter’s page is headed *Create your account* and says that signing in makes one for the address; where it does not,
+the page says nothing of an account. A password is a choice on the page the letter opens (D-540 §9): under **Sign in**, which signs in with
 the link alone as ever, a quiet **Choose a password too**, only where the link makes the account, passwords are on and
 new accounts wait for nobody's approval. It opens the form of §5's links — *For {address}. You can also do this later in
 your settings.* — with **Set password and sign in** and, under it, **Back**, which spends nothing. The

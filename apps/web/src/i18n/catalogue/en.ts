@@ -723,6 +723,7 @@ export const en = {
   'signIn.email.unavailable': 'This server does not sign in by email.',
   'signIn.email.failed': 'The link could not be asked for.',
   'signIn.link.as': 'You are signing in as {email}.',
+  'signIn.link.making': 'Signing in makes an account for {email}.',
   'signIn.link.replaces':
     'You are signed in on this page as {current}; this link signs you in instead.',
   'signIn.link.submit': 'Sign in',

@@ -40,7 +40,7 @@ import { inProcessBackplane, type Backplane } from '../../realtime/bus';
 import { testConfig, testDependencies } from '../../testing/doubles';
 import { aTestAuth } from '../../testing/signed-in';
 import { systemClock } from '../../platform/clock';
-import { aWrongCode, codeAt, keyOf } from '../../testing/totp';
+import { aWrongCode, codeAt, keyOf, withDistinctCodes } from '../../testing/totp';
 import { aUserRow, type TestUser } from '../../testing/users';
 import { PASSWORD_FAILURES_PER_ADDRESS_AND_CLIENT } from '../../modules/auth/password-attempts';
 
@@ -193,13 +193,12 @@ interface Enrolled {
 const anEnrolledAccount = async (server: Server, name: string): Promise<Enrolled> => {
   const user = await aPasswordAccount(name);
   const cookie = await signedIn(server, user);
-  const started = await post(server, '/auth/two-factor/enable', { password: PASSWORD }, { cookie });
-  expect(started.status).toBe(200);
-  const { totpURI, backupCodes } = (await started.json()) as {
-    totpURI: string;
-    backupCodes: string[];
-  };
-  const key = keyOf(totpURI);
+  const { key, backupCodes } = await withDistinctCodes(async () => {
+    const body = { password: PASSWORD };
+    const started = await post(server, '/auth/two-factor/enable', body, { cookie });
+    expect(started.status).toBe(200);
+    return (await started.json()) as { totpURI: string; backupCodes: string[] };
+  }, now());
   const spent = codeAt(key, now());
   const confirmed = await post(server, '/auth/two-factor/verify-totp', { code: spent }, { cookie });
   expect(confirmed.status).toBe(200);

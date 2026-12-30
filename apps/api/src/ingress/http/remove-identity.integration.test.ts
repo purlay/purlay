@@ -54,7 +54,7 @@ import { GITHUB_STUB_CREDENTIALS } from '../../testing/github-stub';
 import { aGoogleStub, returnFromGoogle, startGoogleSignIn } from '../../testing/google-sign-in';
 import { OIDC_STUB_CREDENTIALS, type OidcStub } from '../../testing/oidc-stub';
 import { aSession, aTestAuth, TEST_AUTH_SECRET } from '../../testing/signed-in';
-import { aWrongCode, codeAt, keyOf } from '../../testing/totp';
+import { aWrongCode, codeAt, withDistinctCodes } from '../../testing/totp';
 import { aUserRow } from '../../testing/users';
 import { createApp, type HttpApplication } from './app';
 
@@ -307,15 +307,13 @@ interface Stepped extends World {
 /** The same account with its second step turned on, on the session it holds. */
 const withStep = async (world: World): Promise<Stepped> => {
   const { server, cookie } = world;
-  const begun = await call(server, 'POST', '/auth/two-factor/enable', {
-    cookie,
-    body: { password: PASSWORD },
-  });
-  const { totpURI, backupCodes } = (await begun.json()) as {
-    totpURI: string;
-    backupCodes: string[];
-  };
-  const key = keyOf(totpURI);
+  const { key, backupCodes } = await withDistinctCodes(async () => {
+    const begun = await call(server, 'POST', '/auth/two-factor/enable', {
+      cookie,
+      body: { password: PASSWORD },
+    });
+    return (await begun.json()) as { totpURI: string; backupCodes: string[] };
+  }, now());
   const confirmed = await call(server, 'POST', '/auth/two-factor/verify-totp', {
     cookie,
     body: { code: codeAt(key, now()) },

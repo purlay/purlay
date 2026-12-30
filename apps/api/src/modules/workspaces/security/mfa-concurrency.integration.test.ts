@@ -8,7 +8,7 @@ import {
   type ClonedDatabase,
 } from '@purlay/db';
 import { requireWorkspaceSecurityMembership } from '../../../platform/tenancy';
-import { aWrongCode, codeAt, keyOf } from '../../../testing/totp';
+import { aWrongCode, codeAt, withDistinctCodes } from '../../../testing/totp';
 import { copyAuthenticationEvidence } from '../../auth/authentication-evidence';
 import { securityOutcome, workspaceMfaFixture } from './mfa.testing';
 import { startWorkspaceMfaChallenge, startWorkspaceMfaEnrollment, verifyWorkspaceMfa } from './mfa';
@@ -26,11 +26,14 @@ describe('integration: committed workspace MFA proof consumption', () => {
   test('a production transaction commits wrong-attempt counters before returning the error', async () => {
     if (owned === undefined) throw new Error('Missing MFA test database');
     const f = await workspaceMfaFixture(owned.db);
-    const setup = await startWorkspaceMfaEnrollment(f.dependencies, f.actor, {
-      policyRevision: null,
-      factorRevision: null,
-    });
-    const key = keyOf(setup.totpURI);
+    const { key, ...setup } = await withDistinctCodes(
+      async () =>
+        await startWorkspaceMfaEnrollment(f.dependencies, f.actor, {
+          policyRevision: null,
+          factorRevision: null,
+        }),
+      f.dependencies.clock.now().getTime(),
+    );
     await verifyWorkspaceMfa(f.dependencies, f.actor, {
       challengeId: setup.challenge.challengeId,
       code: codeAt(key, f.dependencies.clock.now().getTime()),
@@ -71,11 +74,14 @@ describe('integration: committed workspace MFA proof consumption', () => {
   test('two real native sessions competing for the same timestep grant exactly one new proof', async () => {
     if (owned === undefined) throw new Error('Missing MFA test database');
     const f = await workspaceMfaFixture(owned.db);
-    const setup = await startWorkspaceMfaEnrollment(f.dependencies, f.actor, {
-      policyRevision: null,
-      factorRevision: null,
-    });
-    const key = keyOf(setup.totpURI);
+    const { key, ...setup } = await withDistinctCodes(
+      async () =>
+        await startWorkspaceMfaEnrollment(f.dependencies, f.actor, {
+          policyRevision: null,
+          factorRevision: null,
+        }),
+      f.dependencies.clock.now().getTime(),
+    );
     await verifyWorkspaceMfa(f.dependencies, f.actor, {
       challengeId: setup.challenge.challengeId,
       code: codeAt(key, f.dependencies.clock.now().getTime()),

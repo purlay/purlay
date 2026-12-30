@@ -3,7 +3,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback } from '@purlay/db';
 import { attempt } from '../../../testing/attempt';
 import { countStatements } from '../../../testing/statement-counter';
-import { codeAt, keyOf } from '../../../testing/totp';
+import { codeAt, withDistinctCodes } from '../../../testing/totp';
 import { companyWorkspaceMfaActor } from './mfa.testing';
 import { startWorkspaceMfaChallenge, startWorkspaceMfaEnrollment, verifyWorkspaceMfa } from './mfa';
 import {
@@ -76,11 +76,14 @@ describe('integration: policy state edges', () => {
     await withRollback(async (db) => {
       const f = await workspacePolicyFixture(db);
       await createWorkspacePolicyRecovery(f.dependencies, f.actor, { policyRevision: null });
-      const setup = await startWorkspaceMfaEnrollment(f.dependencies, f.actor, {
-        policyRevision: null,
-        factorRevision: null,
-      });
-      const key = keyOf(setup.totpURI);
+      const { key, ...setup } = await withDistinctCodes(
+        async () =>
+          await startWorkspaceMfaEnrollment(f.dependencies, f.actor, {
+            policyRevision: null,
+            factorRevision: null,
+          }),
+        f.dependencies.clock.now().getTime(),
+      );
       await verifyWorkspaceMfa(f.dependencies, f.actor, {
         challengeId: setup.challenge.challengeId,
         code: codeAt(key, f.dependencies.clock.now().getTime()),

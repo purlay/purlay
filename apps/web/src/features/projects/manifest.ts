@@ -391,6 +391,7 @@ export const projects = defineModule({
       words: 'projects.items.notice.reminder',
       titled: 'projects.items.notice.reminderTitled',
       dated: 'projects.items.notice.reminderDated',
+      glyph: 'reminder',
       path: itemPath,
     },
   },

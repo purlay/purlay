@@ -166,6 +166,8 @@ describe('the list', () => {
       const [row] = view.getAllByRole('button', { name: /words 6/ });
       if (row === undefined) throw new Error('no row for the reminder');
       expect(row.textContent).toContain(words);
+      // The clock of every reminder, in the inbox too.
+      expect(row.querySelector('.lucide-alarm-clock')).not.toBeNull();
       expect(row.textContent).toContain('words 6');
       await person().click(row);
       expect(view.world.history.stack.at(-1)).toBe(

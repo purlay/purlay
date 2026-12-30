@@ -22,7 +22,7 @@ import { whyOf } from '../../../lib/notification-why';
 const glyphOf = (type: Notification['type']): GlyphName => {
   switch (type) {
     case 'reminder':
-      return 'notifications';
+      return 'reminder';
     // The Mentions tab's own mark, so a row and the category it is filed under agree.
     case 'mention':
       return 'mention';

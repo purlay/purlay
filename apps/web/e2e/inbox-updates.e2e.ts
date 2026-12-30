@@ -93,8 +93,18 @@ const drawn = (words: string): boolean => {
   return false;
 };
 
-test.describe('a notice about many items with a long title', () => {
-  test('keeps how many more there are in sight, on a phone and at a desk (#2749)', async ({
+const LONG = 'The lease and the deposit of the İzmir Alsancak branch, '.repeat(3);
+const BESIDE = [
+  { kind: 'work_item_assigned', params: { title: LONG, others: 39 }, words: 'and 39 more items' },
+  {
+    kind: 'work_item_reminder',
+    params: { title: LONG, dueOn: '2027-01-08' },
+    words: 'due Jan 8, 2027',
+  },
+] as const;
+
+for (const { kind, params, words } of BESIDE)
+  test(`a notice with a long title keeps “${words}” in sight, on a phone and at a desk`, async ({
     page,
     signIn,
     tenant,
@@ -106,13 +116,10 @@ test.describe('a notice about many items with a long title', () => {
             {
               id: '00000000-0000-4000-8000-000000000001',
               module: 'projects',
-              kind: 'work_item_assigned',
+              kind,
               actorId: null,
               subject: { type: 'work_item', id: '00000000-0000-4000-8000-000000000101' },
-              params: {
-                title: 'The lease and the deposit of the İzmir Alsancak branch, '.repeat(3),
-                others: 39,
-              },
+              params,
               readAt: null,
               createdAt: '2026-12-20T09:00:00.000Z',
             },
@@ -124,9 +131,8 @@ test.describe('a notice about many items with a long title', () => {
     );
     await signIn();
     await page.goto(`/w/${tenant.slug}/updates`);
-    for (const width of [390, 1440]) {
+    for (const width of [320, 390, 1440]) {
       await page.setViewportSize({ width, height: 844 });
-      await expect.poll(() => page.evaluate(drawn, 'and 39 more items')).toBe(true);
+      await expect.poll(() => page.evaluate(drawn, words)).toBe(true);
     }
   });
-});

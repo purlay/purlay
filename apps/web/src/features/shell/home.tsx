@@ -16,6 +16,7 @@ import { useRoute } from '../../router/router-provider';
 import { Button } from '../../ui/button';
 import { LogoMark } from '../../ui/notice';
 import { PasswordLinkNotice } from './password-link-notice';
+import { useSignOut } from './sign-out';
 import { ScheduledDeletions } from './scheduled-deletions';
 import { useSession } from '../session/session';
 import { frontDoorTarget, waitingInThisTab } from './front-door';
@@ -27,6 +28,7 @@ export const Home = (): React.JSX.Element | null => {
   const { t } = useI18n();
   const { memberships, mayCreateWorkspace, isServerAdmin } = useSession();
   const { navigate } = useRoute();
+  const signOut = useSignOut();
   // Read once: what waits is taken up by the screen it leads to, and must not change the way there meanwhile.
   const [waiting] = useState(waitingInThisTab);
   const target = frontDoorTarget(waiting, memberships);
@@ -67,6 +69,24 @@ export const Home = (): React.JSX.Element | null => {
             <p className="text-body text-ink-muted">{t('workspace.closed.body')}</p>
           </section>
         )}
+        {/* No workspace, no shell: the account and the way out are here or nowhere (D-534). */}
+        <div className="flex flex-wrap gap-2 border-t-hairline border-border-subtle pt-6">
+          <Button
+            onClick={() => {
+              navigate(href('account'));
+            }}
+          >
+            {t('settings.account.title')}
+          </Button>
+          <Button
+            glyph="sign-out"
+            onClick={() => {
+              signOut('here');
+            }}
+          >
+            {t('user.signOut')}
+          </Button>
+        </div>
       </div>
     </StandaloneScreen>
   );

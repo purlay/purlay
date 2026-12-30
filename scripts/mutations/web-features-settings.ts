@@ -5,7 +5,7 @@ export const WEB_FEATURES_SETTINGS: readonly Mutation[] = [
   {
     id: 'account-step-unsaid-without-a-password',
     why: 'a person without a password is not told that their second step is on, nor whom to ask (D-504)',
-    file: 'apps/web/src/features/settings/pages/account.tsx',
+    file: 'apps/web/src/features/settings/pages/account-cards.tsx',
     find: '{twoFactor && <TwoFactorWithoutPassword />}',
     replace: '{false && <TwoFactorWithoutPassword />}',
     tests: ['apps/web/src/features/settings/pages/account.test.tsx'],

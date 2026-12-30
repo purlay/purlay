@@ -1128,9 +1128,6 @@
       "lines": [625],
       "functions": [250, 230]
     },
-    "apps/web/src/features/settings/pages/account.tsx": {
-      "functions": [165]
-    },
     "apps/web/src/features/settings/pages/audit.tsx": {
       "lines": [725],
       "functions": [650, 400],

@@ -1,5 +1,7 @@
 # D-146. Settings are a place: a page with its own navigation, not a menu of dialogs
 
+*Amended by D-534: Sessions & account is also a page of its own, for somebody in no workspace.*
+
 **Context.** D-124 rejected *a Settings page* ("five choices fit in a menu"). By 2026-10-19 the
 workspace menu held nine items, each a 480px dialog — members, invitations, the GitHub token, the
 audit log, the workspace's name, retention, export — and the account menu sixteen: profile, four

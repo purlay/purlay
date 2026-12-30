@@ -32,7 +32,11 @@ import { Skeleton, LoadingStatus } from '../ui/skeleton';
 import { Main } from '../ui/main';
 import { ModuleRoute, Waiting, warmModule } from './module-route';
 import { LazyNativeSignInScreen } from '../features/native/load';
-import { LazyAdministration, LazySettingsScreen } from '../features/settings/load';
+import {
+  LazyAccountScreen,
+  LazyAdministration,
+  LazySettingsScreen,
+} from '../features/settings/load';
 import { LazySetupScreen, LazyVerifyScreen } from '../features/setup/load';
 import { FIRST_SECTION } from '../features/settings/sections';
 
@@ -178,6 +182,12 @@ const draw = (match: Match, gallery: ComponentType | null): Drawn => {
       return bare(
         <SessionGate>
           <Home />
+        </SessionGate>,
+      );
+    case 'account':
+      return bare(
+        <SessionGate>
+          <LazyAccountScreen />
         </SessionGate>,
       );
     case 'serverHome':

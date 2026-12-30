@@ -39,6 +39,8 @@ export const CORE_ROUTES = {
   setup: '/setup',
   setupVerify: '/setup/verify',
   home: '/',
+  // Sessions & account for somebody who is in no workspace, whose settings would have it (D-534).
+  account: '/account',
   serverHome: '/server',
   serverSection: '/server/:section',
   workspaceAccess: '/workspace-access',

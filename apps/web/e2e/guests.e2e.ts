@@ -197,6 +197,14 @@ test('an administrator edits a real guest without learning private scope; live r
   await expect(
     guestPage.getByRole('heading', { name: 'You are not in a workspace yet', exact: true }),
   ).toBeVisible();
+  // In no workspace, the account is still theirs to reach and to leave (D-534).
+  await guestPage.getByRole('button', { name: 'Sessions & account', exact: true }).click();
+  await expect(guestPage).toHaveURL(/\/account$/);
+  await expect(guestPage.getByRole('region', { name: 'Danger zone' })).toBeVisible();
+  await expectNoAxe(guestPage.getByRole('main'));
+  await guestPage.getByRole('link', { name: 'Back to Purlay', exact: true }).click();
+  await guestPage.getByRole('button', { name: 'Sign out', exact: true }).click();
+  await expect(guestPage).toHaveURL(/\/sign-in/);
   expect(pageErrors).toEqual([]);
 });
 

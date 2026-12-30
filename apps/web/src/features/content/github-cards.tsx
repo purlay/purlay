@@ -10,6 +10,7 @@
  *   none — no token, nothing at that address, GitHub not answering, the request failing — nothing is
  *   drawn and the link stays a link. Nothing is said about it: the server has already written down
  *   why, and a missing card costs the reader nothing they cannot click.
+ * - **A guest sees the link as a link** (D-300): the card is a full member's, so none is asked for or drawn.
  * - **No avatar.** GitHub's avatar is an image on another host, and drawing it would hand every
  *   reader's address to GitHub; external images wait for the proxy (#110). The login is shown.
  * - One request per link and workspace, shared by every message and screen that shows it, and kept
@@ -98,9 +99,10 @@ const Card = ({
 
 const Cards = ({ links }: { readonly links: readonly string[] }): React.JSX.Element | null => {
   const api = useApi();
-  const { workspace } = useWorkspace();
+  const { workspace, access } = useWorkspace();
+  const asked = access.kind === 'guest' ? [] : links;
   const answers = useQueries({
-    queries: links.map((url) => ({
+    queries: asked.map((url) => ({
       queryKey: keys.unfurl(workspace.id, url),
       queryFn: async ({ signal }: { signal: AbortSignal }): Promise<UnfurlResponse> =>
         await api.unfurl(workspace.id, url, signal),
@@ -109,7 +111,7 @@ const Cards = ({ links }: { readonly links: readonly string[] }): React.JSX.Elem
       retry: false,
     })),
   });
-  const drawn = links.flatMap((url, index) => {
+  const drawn = asked.flatMap((url, index) => {
     const card = answers[index]?.data;
     return card === undefined || card === null ? [] : [{ url, card }];
   });

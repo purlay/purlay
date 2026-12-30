@@ -2,6 +2,11 @@
 
 *Amended by D-454: Projects opens issues too, for its work items, from its own tables and only after a Yap decision; the issue-creation core moves from chat to the platform with chat's behaviour unchanged.*
 
+*Amended 2026-12-30: `GET …/github-app` says `usable`, whether GitHub work can be made here now: there is an installation
+and it is not suspended. A guest is told that and not the installation itself (`installation: null`), and in their
+channels still creates and links issues with their own authorization (§8, §9). An app older than the field shows a
+guest the linked work without the two buttons.*
+
 **Context.** `PRD.md` §4 Phase 2 proposed creating and following GitHub issues from a thread and asked for the
 distinction from D-11 to be recorded before any code. D-11 and D-23 say what is true of sign-in and of the
 workspace's credential: a card is drawn with **one credential per workspace, never a member's**, since whether it

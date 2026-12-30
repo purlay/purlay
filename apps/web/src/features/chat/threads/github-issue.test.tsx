@@ -132,6 +132,29 @@ describe('a thread’s GitHub work', () => {
     reader.unmount();
   });
 
+  test('a guest in the channel is offered both, by what the server says can be used, and one who is not is offered neither', async () => {
+    const forGuest: GitHubAppStatus = {
+      available: true,
+      usable: true,
+      installation: null,
+      authorization: null,
+    };
+    const inChannel = await mount({ status: forGuest });
+    const panel = within(inChannel.getByRole('region', { name: 'GitHub' }));
+    expect(panel.getByRole('button', { name: 'Create GitHub issue…' })).toBeDefined();
+    expect(panel.getByRole('button', { name: 'Link an issue or pull request…' })).toBeDefined();
+    // The panel names no account of the workspace's.
+    expect(inChannel.container.textContent).not.toContain('acme');
+    inChannel.unmount();
+    const outside = await mount({ status: forGuest, member: false });
+    expect(outside.queryByRole('region', { name: 'GitHub' })).toBeNull();
+    outside.unmount();
+    // What the server says now is taken over what the installation itself reads as.
+    const closed = await mount({ status: { ...READY, usable: false } });
+    expect(closed.queryByRole('region', { name: 'GitHub' })).toBeNull();
+    closed.unmount();
+  });
+
   test('lists what the root points at, as links built from their parts, with their state — even with no installation', async () => {
     const view = await mount({
       status: { available: false, installation: null, authorization: null },

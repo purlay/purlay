@@ -1,5 +1,8 @@
 # D-112. The unfurl cache is the workspace's, and a GitHub outage is held off for a minute
 
+*Amended 2026-12-30: a card is for the workspace's full members, a kept one too. A guest (D-300) sees a GitHub link as a
+link. The card still does not depend on anybody's own GitHub access (D-23, D-246).*
+
 D-23 moved the unfurl cache into `link_previews`, keyed by the URL's hash, and `SCHEMA.md` §8.2 said
 the endpoint would keep private repositories' cards to the workspace whose token fetched them.
 Keyed by the URL alone, nothing in the table could: a card fetched with workspace A's token for a

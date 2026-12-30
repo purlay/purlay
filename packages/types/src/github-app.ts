@@ -57,10 +57,13 @@ export interface GitHubAppAddresses {
 
 /**
  * `GET /api/workspaces/:workspaceId/github-app` — any member: whether the server has an App at all (without one
- * nothing of this is offered), the workspace's installation, and the caller's own authorization.
+ * nothing of this is offered), whether GitHub work can be made here now, the workspace's installation, and the
+ * caller's own authorization. A guest's `installation` is always `null` (D-246 §1): `usable` is what they read.
  */
 export const GitHubAppStatus = Type.Object({
   available: Type.Boolean(),
+  /** Whether there is an installation and GitHub has not suspended it. Absent from an older server. */
+  usable: Type.Optional(Type.Boolean()),
   installation: Type.Union([
     Type.Object({
       accountLogin: Type.String({ minLength: 1, maxLength: 39 }),

@@ -92,6 +92,50 @@ describe('integration: unfurling over HTTP', () => {
     });
   });
 
+  test('a card is a full member’s: a guest is refused, one already kept included, and nothing is fetched', async () => {
+    await withRollback(async (db) => {
+      asked.length = 0;
+      const owner = await aSignedInUser(db, clock, 'uf-owner3');
+      const guest = await aSignedInUser(db, clock, 'uf-guest');
+      const slug = aUniqueSlug('uf3');
+      const created = await call(db, 'POST', '/api/workspaces', owner, { name: slug, slug });
+      const workspaceId = ((await created.json()) as { id: string }).id;
+      await call(db, 'PUT', `/api/workspaces/${workspaceId}/integrations/github`, owner, {
+        token: 'ghp_http',
+      });
+      await db
+        .insertInto('workspace_members')
+        .values({
+          workspace_id: workspaceId,
+          user_id: guest.userId,
+          role: 'member',
+          joined_at: NOW,
+          access_kind: 'guest',
+          guest_since: NOW,
+          guest_modules: ['chat'],
+        })
+        .execute();
+      const kept = 'https://github.com/acme/api/pull/9';
+      expect(
+        (
+          await call(db, 'POST', '/api/integrations/github/unfurl', owner, {
+            workspaceId,
+            url: kept,
+          })
+        ).status,
+      ).toBe(200);
+      for (const url of [kept, 'https://github.com/acme/api/pull/10', 'not an address']) {
+        const refused = await call(db, 'POST', '/api/integrations/github/unfurl', guest, {
+          workspaceId,
+          url,
+        });
+        expect({ url, status: refused.status }).toEqual({ url, status: 403 });
+        expect(await refused.json()).toMatchObject({ error: { code: 'FORBIDDEN' } });
+      }
+      expect(asked).toEqual(['acme/api/pull/9']);
+    });
+  });
+
   test('anything but a GitHub pull request or issue is refused by name, and nothing is fetched', async () => {
     await withRollback(async (db) => {
       asked.length = 0;

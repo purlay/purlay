@@ -44,6 +44,10 @@ export interface World {
   readonly owner: Person;
   readonly member: Person;
   readonly outsider: Person;
+  /** The person's own authorization on GitHub, kept as if they had come back from its screen. */
+  readonly authorize: (who: Person) => Promise<void>;
+  /** The person made a guest of the workspace's chat, in the channels they are already in. */
+  readonly asGuest: (who: Person) => Promise<void>;
 }
 
 export interface Person {
@@ -121,15 +125,39 @@ export const aWorld = async (
       })
       .execute();
   }
-  if (options.authorized !== false) {
+  const authorize: World['authorize'] = async (who) => {
     await keepAuthorization(
       db,
       { clock: { now: () => time.now }, cipher },
-      owner.userId,
+      who.userId,
       PERSON,
       github.grantUser(),
     );
-  }
+  };
+  if (options.authorized !== false) await authorize(owner);
+  const asGuest: World['asGuest'] = async (who) => {
+    // A person who is in no workspace yet is let in; one who is in it already keeps their channels.
+    await db
+      .insertInto('workspace_members')
+      .values({
+        workspace_id: room.workspaceId,
+        user_id: who.userId,
+        role: 'member',
+        joined_at: NOW,
+        access_kind: 'guest',
+        guest_since: NOW,
+        guest_modules: ['chat'],
+      })
+      .onConflict((conflict) =>
+        conflict.columns(['workspace_id', 'user_id']).doUpdateSet({
+          role: 'member',
+          access_kind: 'guest',
+          guest_since: NOW,
+          guest_modules: ['chat'],
+        }),
+      )
+      .execute();
+  };
   const call: World['call'] = async (method, path, who, body) =>
     await app.handle(
       new Request(`https://purlay.test${path}`, {
@@ -161,6 +189,8 @@ export const aWorld = async (
     owner,
     member,
     outsider,
+    authorize,
+    asGuest,
   };
 };
 

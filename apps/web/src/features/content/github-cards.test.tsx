@@ -5,12 +5,13 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { act } from '@testing-library/react';
-import type { GitHubCardMetadata } from '@purlay/types';
+import type { GitHubCardMetadata, MeResponse } from '@purlay/types';
 import { GITHUB_LINKS_PER_MESSAGE_MAX } from '@purlay/types';
 import { ApiError } from '../../data/errors';
+import { keys } from '../../data/keys';
 import { expectNoAxeViolations } from '../../testing/axe';
 import { installDom } from '../../testing/dom';
-import { IDS, aSignedInApi } from '../../testing/fixtures';
+import { IDS, WHEN, aSession, aSignedInApi } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
 import type { Api } from '../../data/api';
 import { SessionGate } from '../session/session';
@@ -57,6 +58,18 @@ const show = async (
   return view;
 };
 
+const aGuestSession = (): MeResponse => {
+  const session = aSession();
+  return {
+    ...session,
+    memberships: session.memberships.map((membership) => ({
+      ...membership,
+      role: 'member' as const,
+      access: { kind: 'guest' as const, historySince: WHEN, expiresAt: null },
+    })),
+  };
+};
+
 const cards = (view: Awaited<ReturnType<typeof renderApp>>): HTMLElement[] =>
   Array.from(view.container.querySelectorAll<HTMLElement>('[data-github-card]'));
 
@@ -94,6 +107,33 @@ describe('GitHub cards', () => {
     expect(asked).toEqual([ISSUE, PR]);
     expect(cards(view).map((c) => c.textContent.includes('#7'))).toEqual([true, false]);
     expect(cards(view)[0]?.textContent).toContain('Issue by octocat');
+  });
+
+  test('a guest’s link stays a link: no card is asked for, and one held from before is not drawn', async () => {
+    let asked = 0;
+    const view = await renderApp(
+      <SessionGate>
+        <WorkspaceScopeProvider slug="acme" notFound={null}>
+          <GitHubCards content={`see ${PR}`} />
+        </WorkspaceScopeProvider>
+      </SessionGate>,
+      {
+        api: aSignedInApi({
+          me: () => Promise.resolve(aGuestSession()),
+          unfurl: () => {
+            asked += 1;
+            return Promise.resolve(card());
+          },
+        }),
+      },
+    );
+    await settle();
+    await act(async () => {
+      view.world.client.setQueryData(keys.unfurl(IDS.workspace, PR), card());
+      await Promise.resolve();
+    });
+    expect(asked).toBe(0);
+    expect(cards(view)).toHaveLength(0);
   });
 
   test('no more links are asked about than a message records', async () => {

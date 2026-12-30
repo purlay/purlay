@@ -94,12 +94,16 @@ const callbackUrl = (appUrl: string): string => `${appUrl}${GITHUB_APP_CALLBACK}
 
 const base64 = (bytes: Uint8Array): string => Buffer.from(bytes).toString('base64');
 
-/** `GET /api/workspaces/:workspaceId/github-app` — what any member is shown. */
+/**
+ * `GET /api/workspaces/:workspaceId/github-app` — what any member is shown. A guest is told whether GitHub work can be
+ * made here, and not which account the workspace connected.
+ */
 export const gitHubAppStatus = async (
   { database, app }: Pick<GitHubAppDependencies, 'database' | 'app'>,
   context: WorkspaceContext,
 ): Promise<GitHubAppStatus> => {
-  if (app === undefined) return { available: false, installation: null, authorization: null };
+  if (app === undefined)
+    return { available: false, usable: false, installation: null, authorization: null };
   const installation = await database
     .selectFrom('github_app_installations')
     .select(['account_login', 'account_type', 'suspended_at', 'connected_at'])
@@ -112,8 +116,10 @@ export const gitHubAppStatus = async (
     .executeTakeFirst();
   return {
     available: true,
+    // No installation leaves `undefined` here, which is not `null` either.
+    usable: installation?.suspended_at === null,
     installation:
-      installation === undefined
+      installation === undefined || context.guest !== undefined
         ? null
         : {
             accountLogin: installation.account_login,

@@ -14,7 +14,7 @@ import {
   DROP_HOOK_MS,
   type ClonedDatabase,
 } from '@purlay/db';
-import { GitHubRepositoryList, githubIssueMarker, messageId } from '@purlay/types';
+import { GitHubAppStatus, GitHubRepositoryList, githubIssueMarker, messageId } from '@purlay/types';
 import { meetingAt } from '../../../testing/github-hold';
 import {
   aWorld,
@@ -29,6 +29,7 @@ import {
   request,
   rootOf,
   WEB,
+  type Person,
   type World,
 } from '../../../testing/github-world';
 
@@ -526,6 +527,93 @@ describe('integration: who may make it, checked as it is sent (D-246 §2)', () =
       expect(
         outcomeOf((await create(world, request({ title: 'x'.repeat(256), body: '' }))).json).status,
       ).toBe('created');
+    });
+  });
+});
+
+describe('integration: a guest and GitHub work (D-246, D-300)', () => {
+  const statusOf = async (world: World, who: Person): Promise<unknown> => {
+    const response = await world.call(
+      'GET',
+      `/api/workspaces/${world.workspaceId}/github-app`,
+      who,
+    );
+    expect(response.status).toBe(200);
+    const status: unknown = await response.json();
+    if (!Value.Check(GitHubAppStatus, status)) throw new Error('not a GitHubAppStatus');
+    return status;
+  };
+
+  test('a guest is told whether GitHub can be used here, and a full member also which account it is', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      await world.asGuest(world.member);
+      expect(await statusOf(world, world.member)).toEqual({
+        available: true,
+        usable: true,
+        installation: null,
+        authorization: null,
+      });
+      expect(await statusOf(world, world.owner)).toMatchObject({
+        usable: true,
+        installation: { accountLogin: 'acme' },
+      });
+    });
+  });
+
+  test('a suspended installation, and none at all, cannot be used, for a guest and a member alike', async () => {
+    await withRollback(async (db) => {
+      const suspended = await aWorld(db);
+      await suspended.asGuest(suspended.member);
+      await db
+        .updateTable('github_app_installations')
+        .set({ suspended_at: NOW })
+        .where('workspace_id', '=', suspended.workspaceId)
+        .execute();
+      const bare = await aWorld(db, { installed: false, authorized: false });
+      await bare.asGuest(bare.member);
+      for (const world of [suspended, bare]) {
+        for (const who of [world.member, world.owner]) {
+          expect(await statusOf(world, who)).toMatchObject({ available: true, usable: false });
+        }
+      }
+    });
+  });
+
+  test('a guest of the channel makes an issue and points at one, with their own authorization', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db, { authorized: false });
+      await world.asGuest(world.member);
+      await world.authorize(world.member);
+      const made = await create(world, request(), world.member);
+      expect([made.status, outcomeOf(made.json).status]).toEqual([201, 'created']);
+      const linked = await world.call(
+        'POST',
+        `/api/messages/${world.rootId}/github-link`,
+        world.member,
+        { url: 'https://github.com/acme/api/issues/1' },
+      );
+      expect(linked.status).toBe(200);
+    });
+  });
+
+  test('a guest who is not in the channel is told the message is not there, and nothing is asked of GitHub', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db, { authorized: false });
+      await world.asGuest(world.outsider);
+      await world.authorize(world.outsider);
+      const callsBefore = world.github.calls.length;
+      const made = await create(world, request(), world.outsider);
+      expect([made.status, codeOf(made.json)]).toEqual([404, 'MESSAGE_NOT_FOUND']);
+      const linked = await world.call(
+        'POST',
+        `/api/messages/${world.rootId}/github-link`,
+        world.outsider,
+        { url: 'https://github.com/acme/api/issues/1' },
+      );
+      expect([linked.status, codeOf(await linked.json())]).toEqual([404, 'MESSAGE_NOT_FOUND']);
+      expect(world.github.calls).toHaveLength(callsBefore);
+      expect(world.github.items).toHaveLength(0);
     });
   });
 });

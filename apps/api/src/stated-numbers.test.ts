@@ -12,6 +12,7 @@ import { CORE_COLUMNS_FOR_A_MODULE, TABLE_LIFECYCLE } from '@purlay/db';
 import {
   MAX_FRAME_BYTES,
   PAGE_LIMIT,
+  WORK_ITEM_BATCH_BODY_MAX_BYTES,
   WORK_ITEM_CHANGES_BODY_MAX_BYTES,
   WORK_ITEMS_PER_WRITE,
 } from '@purlay/types';
@@ -357,6 +358,12 @@ const CLAIMS: readonly Claim[] = [
   },
   {
     doc: 'config',
+    pattern: /for several made at once, (\d+) 000 bytes/,
+    expected: [WORK_ITEM_BATCH_BODY_MAX_BYTES / 1000],
+    what: 'CONFIG.md: the body of a make of several work items',
+  },
+  {
+    doc: 'config',
     pattern: /costs one write for each (\d+) (?:> )?it names/,
     expected: [WORK_ITEMS_PER_WRITE],
     what: 'CONFIG.md: what a write of many work items costs',
@@ -366,6 +373,12 @@ const CLAIMS: readonly Claim[] = [
     pattern: /a change of many work items, (\d+) 000 bytes/,
     expected: [WORK_ITEM_CHANGES_BODY_MAX_BYTES / 1000],
     what: 'API.md 413: the body of a change of many work items',
+  },
+  {
+    doc: 'api',
+    pattern: /several work items made at once, (\d+) 000 bytes/,
+    expected: [WORK_ITEM_BATCH_BODY_MAX_BYTES / 1000],
+    what: 'API.md 413: the body of a make of several work items',
   },
   {
     doc: 'api',

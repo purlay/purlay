@@ -406,8 +406,8 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     id: 'edge-takes-a-long-body-on-every-route',
     why: 'any route takes a body as long as a change of many work items, so a message is no longer held to a frame (D-511, D-67)',
     file: 'apps/api/src/ingress/http/edge.ts',
-    find: "request.method === 'POST' && ITEM_CHANGES_PATH.test(new URL(request.url).pathname)",
-    replace: "request.method !== 'GET'",
+    find: 'MANY_ITEMS_BODY_MAX_BYTES.get(many) ?? JSON_BODY_MAX_BYTES',
+    replace: 'MANY_ITEMS_BODY_MAX_BYTES.get(many) ?? WORK_ITEM_CHANGES_BODY_MAX_BYTES',
     tests: ['apps/api/src/ingress/http/edge.test.ts'],
   },
   {

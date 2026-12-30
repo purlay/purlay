@@ -51,6 +51,23 @@ export const invalid = (field: string, says: string): AppError =>
     details: { fields: { [field]: says } },
   });
 
+/**
+ * Runs what judges one item of several that were asked for: what it refuses of the item's own fields names the item too, as the
+ * request does (`items/3/title`). Without a `named` the item was asked for alone, and its fields are the request's.
+ */
+export const naming = <Judged>(named: string | undefined, judge: () => Judged): Judged => {
+  if (named === undefined) return judge();
+  try {
+    return judge();
+  } catch (error) {
+    if (!(error instanceof AppError) || error.body.code !== 'VALIDATION_FAILED') throw error;
+    const fields = Object.entries(error.body.details.fields).map(
+      ([field, says]) => [`${named}/${field}`, says] as const,
+    );
+    throw new AppError({ ...error.body, details: { fields: Object.fromEntries(fields) } });
+  }
+};
+
 export const ITEM_COLUMNS = [
   'id',
   'title',

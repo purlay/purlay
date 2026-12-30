@@ -831,6 +831,14 @@ const STEPS: readonly Step[] = [
     status: 201,
   },
   {
+    id: 'createWorkItems',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      json: { items: [{ id: anId(), title: 'Yapıştırılan satır' }] },
+    }),
+    status: 201,
+  },
+  {
     id: 'duplicateWorkItem',
     spec: (c) => ({
       params: { workspaceId: c.workspaceId, itemId: c.kept.itemId },

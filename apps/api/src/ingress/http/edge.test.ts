@@ -6,7 +6,11 @@
  * refused *before* anything that could cost something ran (#234).
  */
 import { describe, expect, test } from 'bun:test';
-import { MAX_FRAME_BYTES, WORK_ITEM_CHANGES_BODY_MAX_BYTES } from '@purlay/types';
+import {
+  MAX_FRAME_BYTES,
+  WORK_ITEM_BATCH_BODY_MAX_BYTES,
+  WORK_ITEM_CHANGES_BODY_MAX_BYTES,
+} from '@purlay/types';
 import { createApp } from './app';
 import { JSON_BODY_MAX_BYTES, inboundRequestId } from './edge';
 import { testConfig, testDependencies } from '../../testing/doubles';
@@ -93,7 +97,7 @@ describe('the body limit', () => {
   });
 });
 
-describe('the body of a change of many work items', () => {
+describe('the body of a change, and of a make, of many work items', () => {
   test('may be longer than a message, to its contract’s bound; nothing else is, its neighbours included', async () => {
     const server = app();
     const port = server.listen(0);
@@ -111,6 +115,10 @@ describe('the body of a change of many work items', () => {
       // Refused for having no session, by the route it reached.
       expect(await statusOf('w/work-items/changes', most)).toBe(401);
       expect(await statusOf('w/work-items/changes', most + 100)).toBe(413);
+      const list = WORK_ITEM_BATCH_BODY_MAX_BYTES - 100;
+      expect(await statusOf('w/work-items/batch', list)).toBe(401);
+      expect(await statusOf('w/work-items/batch', list + 100)).toBe(413);
+      expect(await statusOf('w/work-items', MAX_FRAME_BYTES)).toBe(413);
       expect(await statusOf('w/work-items/deletions', MAX_FRAME_BYTES)).toBe(413);
       expect(await statusOf('w/trash/restorations', MAX_FRAME_BYTES)).toBe(413);
       expect(await statusOf('w/work-items/changes', most, 'PATCH')).toBe(413);

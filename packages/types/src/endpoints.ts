@@ -160,6 +160,7 @@ import {
   UpdateFieldOptionRequest,
   UpdateProjectFieldRequest,
 } from './projects-fields';
+import { CreateWorkItemsRequest, CreatedWorkItems } from './projects-item-batch';
 import { DuplicateWorkItemRequest } from './projects-item-copy';
 import {
   CreateItemTemplateRequest,
@@ -1305,6 +1306,14 @@ export const ENDPOINTS = [
     path: '/api/workspaces/:workspaceId/work-items/:itemId',
     auth: 'session',
     responses: { 200: DeletedWorkItem },
+  }),
+  read({
+    id: 'createWorkItems',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/work-items/batch',
+    auth: 'session',
+    body: CreateWorkItemsRequest,
+    responses: { 201: CreatedWorkItems, 200: CreatedWorkItems },
   }),
   read({
     id: 'duplicateWorkItem',

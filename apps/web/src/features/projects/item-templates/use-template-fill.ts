@@ -9,13 +9,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import type { DescriptionText } from '../description-editor';
 import { useToday } from '../today';
 import { useReadItemTemplate } from './item-templates-query';
-import {
-  bodyFormatOf,
-  filledFrom,
-  refilled,
-  type ItemWindowFields,
-  type ItemWords,
-} from './template-fill';
+import { bodyFormatOf, filledFrom, refilled, type ItemWindowFields } from './template-fill';
 
 export interface TemplateFill {
   readonly template: ItemTemplate | null;
@@ -30,8 +24,8 @@ export interface TemplateFill {
   readonly choose: (templateId: string | null) => void;
   /** Another project: the template goes with its filling, and nothing of the project left is taken for the person's own choice. */
   readonly leaveProject: () => void;
-  /** These words in place of the ones that stand there; the choices stay. */
-  readonly write: (words: ItemWords) => void;
+  /** All of a window that was before, with the template it was begun from. */
+  readonly stand: (fields: ItemWindowFields, from: ItemTemplate | null) => void;
 }
 
 export const useTemplateFill = ({
@@ -72,9 +66,14 @@ export const useTemplateFill = ({
     setFilled(filling);
     setTemplate(next);
   });
-  // Read as the answer comes, not as the press was made: a choice changed while it is on its way stays.
-  const write = useEffectEvent(({ title, body }: ItemWords): void => {
-    fill({ ...now, title, body });
+  const stand = useEffectEvent((fields: ItemWindowFields, from: ItemTemplate | null): void => {
+    fill(fields);
+    if (from === template) return;
+    latest.current += 1;
+    setReading(null);
+    setFailure(null);
+    setFilled(from === null ? opened : filledFrom(from, opened, today));
+    setTemplate(from);
   });
   const choose = (templateId: string | null): void => {
     latest.current += 1;
@@ -130,8 +129,8 @@ export const useTemplateFill = ({
       setReading(null);
       take(null, { ...opened, typeId: null, statusId: null });
     },
-    write: (words): void => {
-      write(words);
+    stand: (fields, from): void => {
+      stand(fields, from);
     },
   };
 };

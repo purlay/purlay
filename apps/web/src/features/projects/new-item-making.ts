@@ -11,8 +11,9 @@
  * - **known**: made, so it is idle again, and only what is not in the item stays.
  *
  * The id goes where the outcome is known (made; or taken by one in the trash, and the words go on under another), or where the
- * person lets those words go: emptied and closed, cleared, or another template's. What was refused while the next title was
- * being written waits `behind` it, and comes back once that one is made.
+ * person lets those words go: emptied and closed, or cleared. Another project or another template lets nothing go: the next press
+ * asks first what became of it. What was refused while the next title was being written waits `behind` it, and comes back with
+ * all that was chosen for it once that one is made.
  */
 import type { ItemTemplate, WorkItem } from '@purlay/types';
 import { bareWords, type ItemWindowFields, type ItemWords } from './item-templates/template-fill';
@@ -23,22 +24,32 @@ export interface SentItem extends ItemWindowFields {
   readonly parentId: string | null;
 }
 
-/** One item asked for: the id it is under, what each press said of it, and its template (`null` for a plain item). */
+/** Where its work goes in a project: the current stage until the person chooses a parent, or the top (`null`). */
+export type Placing = 'current-stage' | { readonly parentId: string | null };
+
+/** All a person writes and chooses in the window; `null` in a type or a status is the project's default. */
+export interface Shown extends ItemWindowFields {
+  readonly projectId: string;
+  readonly place: Placing;
+  readonly template: ItemTemplate | null;
+}
+
+/** One item asked for: the id it is under, what each press said of it, and the window as it stood at the last. */
 export interface Making {
   readonly id: string;
-  readonly templateId: string | null;
   /** The first press first; there is always one. */
   readonly sent: readonly [SentItem, ...SentItem[]];
+  readonly shown: Shown;
 }
 
 type Course =
   | { readonly at: 'idle' }
   | { readonly at: 'sent'; readonly making: Making }
-  | { readonly at: 'unknown'; readonly making: Making };
+  /** `returned`: it waited behind another, and that one is made. */
+  | { readonly at: 'unknown'; readonly making: Making; readonly returned?: true };
 
-/** The words of a window, open or closed, and what became of the ones sent. */
-export interface Held extends ItemWords {
-  readonly template: ItemTemplate | null;
+/** What stands in a window, open or closed, and what became of what was sent. */
+export interface Held extends Shown {
   readonly course: Course;
   /** Not made, and another title was being written: the oldest first. */
   readonly behind: readonly Making[];
@@ -61,45 +72,56 @@ const FIELDS = [
   'projectId',
 ] as const satisfies readonly (keyof SentItem)[];
 
-const lastOf = ({ sent }: Making): SentItem => sent.at(-1) ?? sent[0];
+/** Whether the person has written anything themselves: a title or a description that is not the template's. */
+export const written = (shown: Shown): boolean => {
+  const bare = bareWords(shown.template);
+  return (
+    (shown.title.trim() !== '' && shown.title !== bare.title) ||
+    (shown.body.trim() !== '' && shown.body !== bare.body)
+  );
+};
+
+/** What was pressed, whatever id it is under by now. */
+export type AsPressed = Pick<Making, 'sent' | 'shown'>;
+
+const lastOf = ({ sent }: AsPressed): SentItem => sent.at(-1) ?? sent[0];
 
 const said = (item: Pick<SentItem, (typeof FIELDS)[number]>, field: keyof SentItem): unknown =>
   field === 'body' ? item.body.trim() : item[field];
 
-/** Whether `item` is what an earlier press made: something written between that press and the last is not in it. */
-export const madeEarlier = (item: WorkItem, sent: readonly SentItem[]): boolean => {
-  const last = sent.at(-1);
-  if (last === undefined) return false;
-  return sent.some((earlier) =>
-    FIELDS.some(
-      (field) =>
-        said(earlier, field) !== said(last, field) && said(item, field) !== said(last, field),
-    ),
-  );
-};
+/** What was changed between an earlier press, which made the item, and the last, and so is not in it. */
+export type NotInIt = 'words' | 'choices';
 
-/** Whether the person has written anything themselves: a title or a description that is not the template's. */
-export const written = (held: Held): boolean => {
-  const bare = bareWords(held.template);
-  return (
-    (held.title.trim() !== '' && held.title !== bare.title) ||
-    (held.body.trim() !== '' && held.body !== bare.body)
+/**
+ * Whether `item` is what an earlier press made, by what of the last is not in it; `null` where all of it is. The person's
+ * words are a draft of another item; a choice alone is not, nor another template: those are made on the item, which is opened.
+ */
+export const madeEarlier = (item: WorkItem, making: AsPressed): NotInIt | null => {
+  const last = lastOf(making);
+  const missing = FIELDS.filter(
+    (field) =>
+      said(item, field) !== said(last, field) &&
+      making.sent.some((earlier) => said(earlier, field) !== said(last, field)),
   );
+  if (missing.length === 0) return null;
+  return (missing.includes('title') || missing.includes('body')) && written(making.shown)
+    ? 'words'
+    : 'choices';
 };
 
 /** Whether a title was typed since Create took the one before it out of the field. */
 const nextTyped = (held: Held): boolean =>
   held.title !== '' && held.title !== bareWords(held.template).title;
 
-/** The words of a press in the fields again, each where nothing was written since. */
-const putBack = <T extends Held>(held: T, sent: ItemWords): T => ({
+/** What was sent in the fields again, with all that was chosen for it; a description written since stays. */
+const putBack = (held: Held, { shown }: Making): Held => ({
   ...held,
-  title: nextTyped(held) ? held.title : sent.title,
-  body: held.body === bareWords(held.template).body ? sent.body : held.body,
+  ...shown,
+  body: held.body === bareWords(held.template).body ? shown.body : held.body,
 });
 
 /** The next one's words: the description of the item sent goes with it. */
-const nextWords = <T extends Held>(held: T, sent: ItemWords): T => {
+const nextWords = (held: Held, sent: ItemWords): Held => {
   const bare = bareWords(held.template);
   return {
     ...held,
@@ -109,11 +131,10 @@ const nextWords = <T extends Held>(held: T, sent: ItemWords): T => {
 };
 
 /** With nothing written, what waited behind it is what the window is on. */
-const broughtBack = <T extends Held>(held: T): T => {
+const broughtBack = (held: Held): Held => {
   const [first, ...behind] = held.behind;
   if (first === undefined || held.course.at !== 'idle' || written(held)) return held;
-  const { title, body } = lastOf(first);
-  return { ...held, title, body, course: { at: 'unknown', making: first }, behind };
+  return { ...first.shown, course: { at: 'unknown', making: first, returned: true }, behind };
 };
 
 const makingsOf = ({ course, behind }: Held): readonly Making[] =>
@@ -122,20 +143,22 @@ const makingsOf = ({ course, behind }: Held): readonly Making[] =>
 const isUnder = (held: Held, id: string): boolean =>
   held.course.at !== 'idle' && held.course.making.id === id;
 
+/** The title of the one in sight, where it was refused and waited behind another; `null` for any other. */
+export const returnedTitle = ({ course }: Held): string | null =>
+  course.at === 'unknown' && course.returned === true ? course.making.shown.title : null;
+
 /** Create: the title out of its field, sent under `freeId` unless the words are those of an item asked for before. */
-export const pressed = <T extends Held>(
-  held: T,
+export const pressed = (
+  held: Held,
   sent: SentItem,
-  templateId: string | null,
   freeId: string,
-): { readonly held: T; readonly making: Making } => {
-  const { course } = held;
-  const again =
-    course.at === 'unknown' && course.making.templateId === templateId ? course.making : null;
+): { readonly held: Held; readonly making: Making } => {
+  const { course, behind, ...fields } = held;
+  const shown: Shown = { ...fields, title: sent.title };
   const making: Making =
-    again === null
-      ? { id: freeId, templateId, sent: [sent] }
-      : { ...again, sent: [...again.sent, sent] };
+    course.at === 'unknown'
+      ? { ...course.making, sent: [...course.making.sent, sent], shown }
+      : { id: freeId, sent: [sent], shown };
   return {
     making,
     held: {
@@ -143,13 +166,13 @@ export const pressed = <T extends Held>(
       title: '',
       course: { at: 'sent', making },
       // Its own answer is still to come.
-      behind: course.at === 'sent' ? [...held.behind, course.making] : held.behind,
+      behind: course.at === 'sent' ? [...behind, course.making] : behind,
     },
   };
 };
 
 /** The id is taken for good, by one in the trash: the item goes on under `freeId`. */
-export const renamed = <T extends Held>(held: T, id: string, freeId: string): T => {
+export const renamed = (held: Held, id: string, freeId: string): Held => {
   if (!makingsOf(held).some((each) => each.id === id)) return held;
   const under = (making: Making): Making => (making.id === id ? { ...making, id: freeId } : making);
   return {
@@ -163,9 +186,11 @@ export const renamed = <T extends Held>(held: T, id: string, freeId: string): T 
 };
 
 /** Made: only what the item does not have stays. Words of its last press that are not in it go under `freeId`. */
-export const made = <T extends Held>(held: T, id: string, item: WorkItem, freeId: string): T => {
+export const made = (held: Held, id: string, item: WorkItem, freeId: string): Held => {
   const left = (making: Making): readonly Making[] =>
-    madeEarlier(item, making.sent) ? [{ ...making, id: freeId, sent: [lastOf(making)] }] : [];
+    madeEarlier(item, making) === 'words'
+      ? [{ ...making, id: freeId, sent: [lastOf(making)] }]
+      : [];
   if (held.course.at === 'idle' || held.course.making.id !== id) {
     if (!held.behind.some((each) => each.id === id)) return held;
     return broughtBack({
@@ -181,7 +206,7 @@ export const made = <T extends Held>(held: T, id: string, item: WorkItem, freeId
     if (at === 'unknown') return idle;
     return nextTyped(held)
       ? { ...nextWords(idle, last), behind: [...held.behind, unmade] }
-      : putBack(idle, last);
+      : putBack(idle, making);
   }
   return broughtBack(
     nextWords(at === 'unknown' && held.title === last.title ? { ...idle, title: '' } : idle, last),
@@ -189,7 +214,7 @@ export const made = <T extends Held>(held: T, id: string, item: WorkItem, freeId
 };
 
 /** Not made, or not known to be: its words are in the fields again, or wait behind the title typed since. */
-export const refused = <T extends Held>(held: T, id: string): T => {
+export const refused = (held: Held, id: string): Held => {
   if (held.course.at !== 'sent' || !isUnder(held, id)) return held;
   const { making } = held.course;
   return nextTyped(held)
@@ -198,7 +223,7 @@ export const refused = <T extends Held>(held: T, id: string): T => {
         course: NOTHING_SENT.course,
         behind: [...held.behind, making],
       }
-    : { ...putBack(held, lastOf(making)), course: { at: 'unknown', making } };
+    : { ...putBack(held, making), course: { at: 'unknown', making } };
 };
 
 /** Whether the item asked for under `id` waits behind another. */
@@ -206,21 +231,21 @@ export const waitsBehind = (held: Held, id: string): boolean =>
   held.behind.some((each) => each.id === id);
 
 /** Clear lets go of the words in sight. An item on its way is not among them: its answer is still to come. */
-export const cleared = <T extends Held>(held: T): T => ({
+export const cleared = (held: Held): Held => ({
   ...held,
   ...bareWords(held.template),
   course: held.course.at === 'sent' ? held.course : NOTHING_SENT.course,
 });
 
 /** What a window leaves for the next one as it closes, or `null`. */
-export const closed = <T extends Held>(held: T): T | null => {
+export const closed = (held: Held): Held | null => {
   const { course } = held;
   const stands = (sent: ItemWords): boolean =>
     held.title.trim() !== '' && (written(held) || held.title === sent.title);
   let left = held;
   if (course.at === 'sent' && !nextTyped(held))
     left = {
-      ...putBack(held, lastOf(course.making)),
+      ...putBack(held, course.making),
       course: { at: 'unknown', making: course.making },
     };
   else if (course.at === 'unknown' && !stands(lastOf(course.making)))

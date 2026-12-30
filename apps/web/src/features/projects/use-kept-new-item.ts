@@ -4,11 +4,11 @@
  */
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { newId } from '../../data/server-time';
+import { useI18n } from '../../i18n/i18n-provider';
 import { whilePersonHere } from '../../lib/page-person';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import type { MadeItem } from './item-templates/made-words';
-import type { TemplateFill } from './item-templates/use-template-fill';
 import { drafts, type Draft } from './new-item-draft';
 import {
   cleared,
@@ -17,10 +17,26 @@ import {
   pressed,
   refused,
   renamed,
+  returnedTitle,
   waitsBehind,
   written,
+  type AsPressed,
   type SentItem,
+  type Shown,
 } from './new-item-making';
+
+const SHOWN = [
+  'title',
+  'body',
+  'priority',
+  'assigneeId',
+  'dueOn',
+  'typeId',
+  'statusId',
+  'projectId',
+  'place',
+  'template',
+] as const satisfies readonly (keyof Shown)[];
 
 type Change = (held: Draft) => Draft;
 type Answered = Omit<MadeItem, 'earlier'>;
@@ -38,43 +54,49 @@ const onTheirWay = new Set<OnItsWay>();
 export interface PressedItem {
   readonly id: string;
   /** What each press of this item said, this one last. */
-  readonly sent: readonly SentItem[];
+  readonly asked: AsPressed;
   /** `taken` is taken for good: the id it goes by from here, the same for each press of it. */
   readonly renamed: (taken: string) => string;
   /** What another press of the same item made meanwhile. */
   readonly known: () => Answered | null;
-  /** It is there: whether the window it was pressed in still is. `next` where that one goes on to another item. */
-  readonly made: (made: MadeItem, next: boolean) => boolean;
+  /**
+   * It is there. `next` where its window goes on to another item. Whether that window has gone, is there still, or is on one now
+   * that was refused before and has `returned`.
+   */
+  readonly made: (made: MadeItem, next: boolean) => 'gone' | 'here' | 'returned';
   /** Its title where it waits behind one typed since; `null` where its words are in sight. */
   readonly refused: () => string | null;
 }
 
 export interface KeptNewItem {
-  /** Whether the window opened with words begun before. */
-  readonly back: boolean;
+  /** Whether the words are back from before, and what is said of one that was not added and has come back after the next. */
+  readonly notice: { readonly back: boolean; readonly said?: string };
   /** Lets the words go; the choices stay. */
   readonly clear: () => void;
   /** The title was taken out of its field and is sent, with everything else as it stands. */
-  readonly press: (sent: SentItem, templateId: string | null) => PressedItem;
+  readonly press: (sent: SentItem) => PressedItem;
 }
 
 export const useKeptNewItem = ({
   begun,
   begunBack,
   now,
-  filling,
+  stand,
 }: {
   readonly begun: Draft;
   /** Whether it opened on a draft. */
   readonly begunBack: boolean;
-  readonly now: Omit<Draft, 'course' | 'behind'>;
-  readonly filling: TemplateFill;
+  readonly now: Shown;
+  /** Puts all of it in the window's fields. */
+  readonly stand: (shown: Shown) => void;
 }): KeptNewItem => {
+  const { t } = useI18n();
   const { user } = useSession();
   const { workspace } = useWorkspace();
   // Whose window it is, from its opening: it may close because they left.
   const [opensFor] = useState(whilePersonHere);
   const [back, setBack] = useState(begunBack);
+  const [returned, setReturned] = useState(() => returnedTitle(begun));
   const here = useRef(true);
   const standing = useRef<Pick<Draft, 'course' | 'behind'>>(begun);
   // Made, and the window goes now or once Created was read: it is emptied as it goes, not under the person's eyes.
@@ -94,7 +116,8 @@ export const useKeptNewItem = ({
     const after = change(before);
     if (after === before) return;
     standing.current = after;
-    if (after.title !== before.title || after.body !== before.body) filling.write(after);
+    if (SHOWN.some((name) => after[name] !== before[name])) stand(after);
+    setReturned(returnedTitle(after));
     if (!written(after)) setBack(false);
   });
   /** In the window open now, whichever it is, or in the draft. */
@@ -127,20 +150,24 @@ export const useKeptNewItem = ({
   }, [user.id, workspace.id]);
 
   return {
-    back,
+    notice:
+      returned === null
+        ? { back }
+        : { back: true, said: t('projects.newItem.returned', { title: returned }) },
     clear: (): void => {
       changeHere(cleared);
       setBack(false);
     },
-    press: (sent, templateId): PressedItem => {
-      const { held: after, making } = pressed(held(), sent, templateId, newId());
+    press: (sent): PressedItem => {
+      const { held: after, making } = pressed(held(), sent, newId());
       standing.current = after;
+      setReturned(null);
       atClose.current = null;
       const way: OnItsWay = { id: making.id, known: null };
       onTheirWay.add(way);
       return {
         id: making.id,
-        sent: making.sent,
+        asked: making,
         known: () => way.known,
         renamed: (taken): string => {
           if (way.id !== taken) return way.id;
@@ -149,15 +176,16 @@ export const useKeptNewItem = ({
           for (const each of onTheirWay) if (each.id === taken) each.id = free;
           return free;
         },
-        made: (madeItem, next): boolean => {
+        made: (madeItem, next): 'gone' | 'here' | 'returned' => {
           onTheirWay.delete(way);
           for (const other of onTheirWay) if (other.id === way.id) other.known = madeItem;
           const free = newId();
           const isMade: Change = (each) => made(each, way.id, madeItem.item, free);
-          if (here.current && (!next || madeItem.earlier)) atClose.current = isMade;
+          if (here.current && (!next || madeItem.earlier !== null)) atClose.current = isMade;
           else change(isMade);
-          if (here.current) setBack(false);
-          return here.current;
+          if (!here.current) return 'gone';
+          setBack(false);
+          return returnedTitle(held()) === null ? 'here' : 'returned';
         },
         refused: (): string | null => {
           onTheirWay.delete(way);

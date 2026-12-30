@@ -1,7 +1,12 @@
 /** New item from a template (D-516): nothing a person sees or writes there is lost, whatever the answer and whichever the project. */
 import { afterAll, afterEach, describe, expect, mock, test } from 'bun:test';
 import { fireEvent, waitFor, within } from '@testing-library/react';
-import type { MadeFromItemTemplate, UseItemTemplateRequest } from '@purlay/types';
+import type {
+  CreateWorkItemRequest,
+  MadeFromItemTemplate,
+  UseItemTemplateRequest,
+  WorkItem,
+} from '@purlay/types';
 import type { ItemTemplatesApi } from '../../../data/endpoints/projects-item-templates';
 import { personLeft } from '../../../lib/page-person';
 import { installDom } from '../../../testing/dom';
@@ -248,7 +253,7 @@ describe('what is written while an answer is on its way', () => {
     await leave(world);
   });
 
-  test('closed after a lost answer and opened again, it is still made once; from another template it is another', async () => {
+  test('closed after a lost answer and opened again, it is still made once, by another template too', async () => {
     const server = itemTemplatesServer([RELEASE, BUG], (call, times) =>
       call === 'makeFromItemTemplate' && times < 3 ? new TypeError('Failed to fetch') : null,
     );
@@ -263,9 +268,95 @@ describe('what is written while an answer is on its way', () => {
     await press(again, 'Create');
     const [first, second, third] = server.used.map(({ input }) => input.id);
     expect(second).toBe(first ?? '');
-    expect(third).not.toBe(first ?? '');
+    expect(third).toBe(first ?? '');
     await leave(world);
   });
+});
+
+describe('a template’s item whose answer was lost, asked for in another project', () => {
+  for (const [how, elsewhere] of [
+    [
+      'chosen in the window',
+      async (
+        world: Awaited<ReturnType<typeof open>>,
+        dialog: HTMLElement,
+      ): Promise<HTMLElement> => {
+        await pick(world, dialog, /^Project: /, 'No project');
+        return dialog;
+      },
+    ],
+    [
+      'the window opened there',
+      async (world: Awaited<ReturnType<typeof open>>): Promise<HTMLElement> => {
+        await person().keyboard('{Escape}');
+        return await windowOf(world);
+      },
+    ],
+  ] as const)
+    test(`${how}, is the same item still`, async () => {
+      const server = itemTemplatesServer([RELEASE]);
+      const { api, asked } = answering(server.api, lost);
+      const plain: CreateWorkItemRequest[] = [];
+      const world = await open({
+        over: {
+          ...api,
+          createWorkItem: (_workspace, input): Promise<WorkItem> => {
+            plain.push(input);
+            return Promise.resolve(recordOf(item(60, { title: input.title })));
+          },
+        },
+      });
+      const dialog = await windowOf(world);
+      await choose(world, dialog, 'Sürüm');
+      await person().type(titleIn(dialog), ' 2');
+      await press(dialog, 'Create');
+      const again = await elsewhere(world, dialog);
+      expect(titleIn(again).value).toBe('Sürüm çıkar 2');
+      await press(again, 'Create');
+      const ids = [...asked, ...plain].map(({ id: under }) => under);
+      expect(ids).toHaveLength(2);
+      expect(ids[1]).toBe(ids[0] ?? '');
+      await leave(world);
+    });
+});
+
+test('a template’s item refused while a plain one was written comes back with its template and what it filled', async () => {
+  const server = itemTemplatesServer([RELEASE]);
+  let isLost = (): void => undefined;
+  const { api, asked } = answering(
+    server.api,
+    () =>
+      new Promise((_resolve, reject) => {
+        isLost = (): void => {
+          reject(new TypeError('Failed to fetch'));
+        };
+      }),
+  );
+  const world = await open({
+    over: {
+      ...api,
+      createWorkItem: (_workspace, input): Promise<WorkItem> =>
+        Promise.resolve(recordOf(item(60, { title: input.title }))),
+    },
+  });
+  const dialog = await windowOf(world);
+  await choose(world, dialog, 'Sürüm');
+  await person().type(titleIn(dialog), ' 2');
+  await press(dialog, 'Create');
+  await choose(world, dialog, 'No template');
+  await person().type(titleIn(dialog), 'Fırça');
+  isLost();
+  await settle();
+  await settleHold();
+  await person().keyboard('{Control>}{Enter}{/Control}');
+  await settle();
+  expect(titleIn(dialog).value).toBe('Sürüm çıkar 2');
+  expect(within(dialog).getByRole('button', { name: 'Template: Sürüm' })).toBeDefined();
+  expect(within(dialog).getByRole('button', { name: 'Priority: High' })).toBeDefined();
+  await press(dialog, 'Create');
+  expect(asked).toHaveLength(2);
+  expect(asked[1]?.id).toBe(asked[0]?.id ?? '');
+  await leave(world);
 });
 
 describe('New item closed', () => {

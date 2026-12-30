@@ -6182,9 +6182,14 @@ export const tr = {
   'channelGroups.save': 'Grubu kaydet',
   'channelGroups.section': 'Kanal grubu: {name}',
   'projects.newItem.madeEarlier': '“{title}” zaten oluşturulmuştu',
-  'projects.newItem.madeEarlierElsewhere': '“{title}” zaten oluşturulmuştu, {project} projesinde',
+  'projects.newItem.madeEarlierElsewhere':
+    '{project} projesinde, ilk istediğiniz haliyle duruyor. Sonradan değiştirdikleriniz Yeni iş’te saklanıyor.',
+  'projects.newItem.madeEarlierAsFirst': 'İlk istediğiniz haliyle duruyor.',
+  'projects.newItem.madeEarlierAsFirstElsewhere':
+    '{project} projesinde, ilk istediğiniz haliyle duruyor.',
+  'projects.newItem.returned': '“{title}” eklenemedi',
   'projects.newItem.failedBehind': '“{title}” eklenemedi. Yazdığınız işten sonra geri gelir.',
-  'projects.newItem.addedElsewhere': '“{title}” eklendi. Şimdi {project} projesinde.',
+  'projects.newItem.addedElsewhere': 'Şimdi {project} projesinde.',
   'projects.newItem.addedNoProject': '“{title}” Projesiz’e eklendi',
   'projects.items.title.lines':
     'Bu {count} satır; bir başlık tek satırdır. Satırları tek tek yapıştırın.',

@@ -61,9 +61,9 @@ class Desk {
   }
   /** Create; what comes back is how its answer is let come. */
   press(): { readonly comes: () => void; readonly isLost: (made: boolean) => void } {
-    const { title, body, projectId, template: from } = this.now();
+    const { title, body, projectId } = this.now();
     const sent: SentItem = { ...this.now(), title, body, projectId, parentId: null };
-    const press = pressed(this.now(), sent, from?.id ?? null, this.freeId());
+    const press = pressed(this.now(), sent, this.freeId());
     this.held = press.held;
     let { id } = press.making;
     const serve = (): WorkItem => {

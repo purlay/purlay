@@ -419,11 +419,12 @@ export const open = async ({
   await clearToasts();
   // The module's screens, the views and the sidebar (its rows and its head's New item, the manifest's `sidebar` chunk) are
   // chunks of their own: read before the screen draws, so a cold run (CI's, every file a fresh transpile) does not find the
-  // screen or the List still a skeleton, or the sidebar without New item, after the turns `settle` waits (#1707, #1799). What a
-  // test asserts is the screen, not the chunk's load.
+  // screen or the List still a skeleton, the sidebar without New item, or an item's address without its panel, after the turns
+  // `settle` waits (#1707, #1799). What a test asserts is the screen, not the chunk's load.
   await Promise.all([
     import('../no-project-screen'),
     import('../project-screen'),
+    import('../item-panel'),
     import('../projects-sidebar'),
     import('../views/tree-view'),
     import('../views/board-view'),

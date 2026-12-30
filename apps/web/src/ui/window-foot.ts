@@ -238,6 +238,32 @@ export const coversFoot = standsAtFoot('cover');
 /** The `ref` of the shell's toasts, for another stack to stand above them. */
 export const toastsAtFoot = standsAtFoot('toasts');
 
+/**
+ * How far down the window what stands over a page's foot begins: its bars and every toast, by their own places, not where they
+ * are drawn as they rise in. `null` with none there.
+ */
+export const topOfFoot = (): number | null => {
+  const tops = [
+    ...[...standing.getState().values()].flatMap(({ layer, top }) =>
+      layer === 'bar' ? [top] : [],
+    ),
+    ...[...document.querySelectorAll<HTMLElement>('[data-toast]')].map(topAboveFoot),
+  ].filter((top) => top > 0);
+  return tops.length === 0 ? null : document.documentElement.clientHeight - Math.max(...tops);
+};
+
+/** Calls `then` as a bar comes or goes, not as one is moved by a scroll. */
+export const onBarsChange = (then: () => void): (() => void) => {
+  const count = (): number =>
+    [...standing.getState().values()].filter(({ layer }) => layer === 'bar').length;
+  let was = count();
+  return standing.subscribe(() => {
+    if (count() === was) return;
+    was = count();
+    then();
+  });
+};
+
 /** The top of the highest of these layers. For a stack that minds sheets, a bar or a composer under a dialog is not there. */
 const useHighest = (layers: readonly Layer[]): number =>
   useStore(standing, (state) => {

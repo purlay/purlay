@@ -25,6 +25,7 @@ import { cn } from '../../../ui/cn';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
 import { movementClass } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
+import { SCROLLS_ROWS } from '../../../ui/rows-clear';
 import { useWorkToast, requestDetail } from '../parts/work-toast';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WINDOW_ALL_BELOW, WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
@@ -1824,6 +1825,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     <>
       <div
         ref={boardRef}
+        {...SCROLLS_ROWS}
         role="region"
         aria-label={label}
         data-board-dragging={drag === null ? undefined : ''}

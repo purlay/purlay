@@ -1302,6 +1302,22 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/data/cache.test.ts'],
   },
   {
+    id: 'rows-clear-gives-no-room',
+    why: 'the last row of a list stays under the toasts: there is nothing left to scroll it by (WCAG 2.4.11, #2963)',
+    file: 'apps/web/src/ui/rows-clear.ts',
+    find: '  giveRoom(scroller, to);\n',
+    replace: '',
+    tests: ['apps/web/src/ui/rows-clear.test.tsx'],
+  },
+  {
+    id: 'rows-clear-undoes-the-persons-scroll',
+    why: 'a toast brings the list back to a row the person has scrolled away from (#2963)',
+    file: 'apps/web/src/ui/rows-clear.ts',
+    find: '  if (!moved && (box.bottom <= frame.top || box.top >= frame.bottom)) return;\n',
+    replace: '',
+    tests: ['apps/web/src/ui/rows-clear.test.tsx'],
+  },
+  {
     id: 'screenshot-step-at-playwrights-default',
     why: 'a projects picture counts a pixel only past a colour distance of 0.2, so a ground recoloured by a token step (the dark Board well, D-421) passes against a stale baseline (#1830)',
     file: 'apps/web/screenshot-tolerance.ts',

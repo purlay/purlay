@@ -6,6 +6,7 @@
 import { forwardRef, memo } from 'react';
 import { cn } from '../../../ui/cn';
 import { narrowBarClasses } from '../../../ui/page-head';
+import { SCROLLS_ROWS } from '../../../ui/rows-clear';
 import { NavToggle } from '../../shell/nav';
 import { SCROLLING_PAGE } from './show-in-page';
 import { BAND_PRESS } from './work-button';
@@ -81,6 +82,8 @@ export const WorkPage = forwardRef<
     <NarrowBar title={title} />
     <div
       ref={scroller}
+      // One that fills is laid out by the height left to it: its views scroll their rows themselves.
+      {...(fill === false ? SCROLLS_ROWS : {})}
       onFocus={fill === 'floored' ? showFocusedScroller : undefined}
       {...(fill === 'floored' ? SCROLLING_PAGE : {})}
       className={cn(

@@ -509,7 +509,7 @@ record that allows it and names it.
 - `raw-value collisionPadding={8} in Menu`
 - `raw-value sideOffset={4} in AnchoredMenu`
 - `raw-value collisionPadding={8} in AnchoredMenu`
-- `raw-value sideOffset={look === 'slip' ? (side === 'right' ? 8 : 6) : 4} in Tooltip`
+- `raw-value sideOffset={within + (look === 'slip' ? (side === 'right' ? 8 : 6) : 4)} in Tooltip`
 - `raw-value collisionPadding={8} in Tooltip`
 - `raw-value sideOffset={4} in FieldsPopover`
 - `raw-value collisionPadding={8} in FieldsPopover`

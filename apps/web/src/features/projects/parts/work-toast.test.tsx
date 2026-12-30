@@ -5,8 +5,11 @@
 import { afterEach, describe, expect, jest, mock, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import { keys } from '../../../data/keys';
+import { en } from '../../../i18n/catalogue/en';
+import { I18nProvider, type I18nPorts } from '../../../i18n/i18n-provider';
 import { settle } from '../../../testing/channel-harness';
 import { installDom } from '../../../testing/dom';
+import { memoryStorage } from '../../../testing/fakes';
 import { aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { expectFocusOn } from '../../../testing/focus';
@@ -19,23 +22,38 @@ import { useWorkToast, WorkToaster, type WorkToast } from './work-toast';
 
 installDom();
 
-const mount = (
+const ports: I18nPorts = {
+  storage: memoryStorage(),
+  languages: ['en'],
+  load: () => Promise.resolve(en),
+  target: { setAttribute: () => undefined },
+};
+const English = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => (
+  <I18nProvider ports={ports}>
+    <TooltipProvider>{children}</TooltipProvider>
+  </I18nProvider>
+);
+/** Lets the words arrive, before which nothing is drawn. */
+const worded = (): Promise<void> => act(() => Promise.resolve());
+
+const mount = async (
   hoverHoldMs?: number,
-): { readonly container: HTMLElement; readonly toast: () => WorkToast } => {
+): Promise<{ readonly container: HTMLElement; readonly toast: () => WorkToast }> => {
   let toast: WorkToast | null = null;
   const Grab = (): null => {
     toast = useWorkToast();
     return null;
   };
   const { container } = render(
-    <TooltipProvider>
+    <English>
       <ToastProvider>
         <Grab />
         <Toaster dismissLabel="Dismiss" />
         <WorkToaster {...(hoverHoldMs === undefined ? {} : { hoverHoldMs })} />
       </ToastProvider>
-    </TooltipProvider>,
+    </English>,
   );
+  await worded();
   return {
     container,
     toast: (): WorkToast => {
@@ -50,12 +68,12 @@ const stack = (container: HTMLElement): Element[] => [
 ];
 
 describe('the Projects toast', () => {
-  test('a low narrow window keeps the one that is drawn; an Undo waits unsaid, is not gone, and an error is said at once', () => {
+  test('a low narrow window keeps the one that is drawn; an Undo waits unsaid, is not gone, and an error is said at once', async () => {
     const root = document.documentElement;
     Object.defineProperty(root, 'clientWidth', { configurable: true, value: 360 });
     Object.defineProperty(root, 'clientHeight', { configurable: true, value: 150 });
     try {
-      const { container, toast } = mount();
+      const { container, toast } = await mount();
       const gone = mock(() => undefined);
       const ids: number[] = [];
       act(() => {
@@ -96,8 +114,8 @@ describe('the Projects toast', () => {
     }
   });
 
-  test('an error said again is new words in the same toast, so it is heard again, and keeps the focus on it', () => {
-    const { container, toast } = mount();
+  test('an error said again is new words in the same toast, so it is heard again, and keeps the focus on it', async () => {
+    const { container, toast } = await mount();
     const offline = { message: 'Check your connection.', tone: 'error' } as const;
     act(() => {
       toast().show(offline);
@@ -123,8 +141,8 @@ describe('the Projects toast', () => {
     });
   });
 
-  test('the line of items left out never breaks inside an item’s key (#2749)', () => {
-    const { container, toast } = mount();
+  test('the line of items left out never breaks inside an item’s key (#2749)', async () => {
+    const { container, toast } = await mount();
     let id = 0;
     act(() => {
       id = toast().show({ message: 'Nothing changed', detail: 'Not changed: IAS-27 and ŞUBE-3.' });
@@ -139,8 +157,30 @@ describe('the Projects toast', () => {
     });
   });
 
-  test('stands apart from chat’s: a face, its words, a quieter line and one action', () => {
-    const { container, toast } = mount();
+  test('names Ctrl+Z on the Undo of the newest change alone, and not on another action', async () => {
+    const { container, toast } = await mount();
+    const ids: number[] = [];
+    const keysSaid = (): (string | null)[] =>
+      [...container.querySelectorAll('button')].map((each) =>
+        each.getAttribute('aria-keyshortcuts'),
+      );
+    const says = (message: string, actionLabel: string): void => {
+      act(() => {
+        ids.push(toast().show({ message, actionLabel, onAction: () => undefined }));
+      });
+    };
+    says('Moved', 'Undo');
+    expect(keysSaid()).toEqual(['Control+Z']);
+    says('Assigned', 'Undo');
+    says('Made', 'Open');
+    expect(keysSaid()).toEqual([null, 'Control+Z', null]);
+    act(() => {
+      for (const id of ids) toast().dismiss(id);
+    });
+  });
+
+  test('stands apart from chat’s: a face, its words, a quieter line and one action', async () => {
+    const { container, toast } = await mount();
     const useMine = mock(() => undefined);
     act(() => {
       toast().show({
@@ -161,8 +201,8 @@ describe('the Projects toast', () => {
     expect(useMine).toHaveBeenCalledTimes(1);
   });
 
-  test('whenGone is called once the toast has gone, after its action, and at once for one already gone (G9.6 V2)', () => {
-    const { container, toast } = mount();
+  test('whenGone is called once the toast has gone, after its action, and at once for one already gone (G9.6 V2)', async () => {
+    const { container, toast } = await mount();
     const order: string[] = [];
     let id = 0;
     act(() => {
@@ -187,7 +227,7 @@ describe('the Projects toast', () => {
   });
 
   test('an error is said at once; a fourth takes the oldest away, which sinks before it is gone', async () => {
-    const { container, toast } = mount();
+    const { container, toast } = await mount();
     act(() => {
       toast().show({ tone: 'error', message: 'Couldn’t save the status.' });
     });
@@ -208,7 +248,7 @@ describe('the Projects toast', () => {
   });
 
   test('a toast dismissed and another shown at once: the first still sinks away and goes', async () => {
-    const { container, toast } = mount();
+    const { container, toast } = await mount();
     let first = 0;
     act(() => {
       first = toast().show({ message: 'First' });
@@ -229,7 +269,7 @@ describe('the Projects toast', () => {
   });
 
   test('stays while the pointer or the focus is on it, goes once both have left, and Escape closes it', async () => {
-    const { container, toast } = mount();
+    const { container, toast } = await mount();
     const wait = async (ms: number): Promise<void> => {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, ms));
@@ -278,7 +318,7 @@ describe('the Projects toast', () => {
   });
 
   test('a pointer resting on it holds it a while, never for ever: a toast over the next control goes by itself (r3 M2)', async () => {
-    const { container, toast } = mount(200);
+    const { container, toast } = await mount(200);
     const wait = async (ms: number): Promise<void> => {
       await act(async () => {
         await new Promise((resolve) => setTimeout(resolve, ms));
@@ -317,7 +357,7 @@ describe('the Projects toast', () => {
 
     test('a toast that offers an action outlasts a plain one, long enough to reach Undo, then goes by itself', async () => {
       jest.useFakeTimers();
-      const { container, toast } = mount();
+      const { container, toast } = await mount();
       act(() => {
         toast().show({ message: 'Moved', actionLabel: 'Undo', onAction: () => undefined });
         toast().show({ message: 'Said' });
@@ -331,7 +371,7 @@ describe('the Projects toast', () => {
 
     test('under a menu that covers it a toast waits, and has its full time once the menu has gone (#2520)', async () => {
       jest.useFakeTimers();
-      const { container, toast } = mount();
+      const { container, toast } = await mount();
       act(() => {
         toast().show({ message: 'Moved', actionLabel: 'Undo', onAction: () => undefined });
       });
@@ -353,7 +393,7 @@ describe('the Projects toast', () => {
 
     test('under a row’s menu a toast waits too, and for no longer than a menu is read (#2749)', async () => {
       jest.useFakeTimers();
-      const { container, toast } = mount();
+      const { container, toast } = await mount();
       act(() => {
         toast().show({ message: 'Moved', actionLabel: 'Undo', onAction: () => undefined });
       });
@@ -373,7 +413,7 @@ describe('the Projects toast', () => {
 
     test('a toast with an action given a time of its own keeps it', async () => {
       jest.useFakeTimers();
-      const { container, toast } = mount();
+      const { container, toast } = await mount();
       act(() => {
         toast().show({
           message: 'Brief',
@@ -388,7 +428,7 @@ describe('the Projects toast', () => {
 
     test('one that waits stays until it is closed: no time, no focus come and gone and no later toast takes it away', async () => {
       jest.useFakeTimers();
-      const { container, toast } = mount();
+      const { container, toast } = await mount();
       act(() => {
         toast().show({
           message: 'Theirs',
@@ -421,8 +461,8 @@ describe('the Projects toast', () => {
       expect(waiting()).toBeUndefined();
     });
 
-    test('at a desk it is no one of the three, stands under them, and its Close gives the focus back to where it came from', () => {
-      const { container, toast } = mount();
+    test('at a desk it is no one of the three, stands under them, and its Close gives the focus back to where it came from', async () => {
+      const { container, toast } = await mount();
       const field = document.createElement('button');
       document.body.append(field);
       act(() => {
@@ -450,7 +490,7 @@ describe('the Projects toast', () => {
 
     test('the keyboard focus in an action toast holds it past its time, and it runs again from the full time once focus leaves', async () => {
       jest.useFakeTimers();
-      const { container, toast } = mount();
+      const { container, toast } = await mount();
       act(() => {
         toast().show({ message: 'Moved', actionLabel: 'Undo', onAction: () => undefined });
       });
@@ -472,26 +512,24 @@ describe('the Projects toast', () => {
     });
   });
 
-  test('is the same toast on every render, so what a screen memoises on it is not made again for an item’s change (D-369)', () => {
+  test('is the same toast on every render, so what a screen memoises on it is not made again for an item’s change (D-369)', async () => {
     const seen: WorkToast[] = [];
     const Grab = ({ count }: { readonly count: number }): React.JSX.Element => {
       seen.push(useWorkToast());
       return <span>{count}</span>;
     };
-    const { container, rerender } = render(
-      <ToastProvider>
-        <Grab count={1} />
-        <Toaster dismissLabel="Dismiss" />
-        <WorkToaster />
-      </ToastProvider>,
+    const page = (count: number): React.JSX.Element => (
+      <English>
+        <ToastProvider>
+          <Grab count={count} />
+          <Toaster dismissLabel="Dismiss" />
+          <WorkToaster />
+        </ToastProvider>
+      </English>
     );
-    rerender(
-      <ToastProvider>
-        <Grab count={2} />
-        <Toaster dismissLabel="Dismiss" />
-        <WorkToaster />
-      </ToastProvider>,
-    );
+    const { container, rerender } = render(page(1));
+    await worded();
+    rerender(page(2));
     expect(seen.length).toBe(2);
     expect(seen[1]).toBe(seen[0]);
     // The same object still says things and takes them away: a toast going is drawn going out.
@@ -623,8 +661,8 @@ describe('the one being read when a fourth comes (#2499)', () => {
     });
   };
 
-  test('the focus on the oldest keeps it, the next oldest goes, and its Undo still works', () => {
-    const { container, toast } = mount();
+  test('the focus on the oldest keeps it, the next oldest goes, and its Undo still works', async () => {
+    const { container, toast } = await mount();
     const undo = mock(() => undefined);
     three(toast, undo);
     const read = buttonOf(container, 0);
@@ -640,16 +678,16 @@ describe('the one being read when a fourth comes (#2499)', () => {
     expect(undo).toHaveBeenCalledTimes(1);
   });
 
-  test('a pointer on the oldest keeps it too', () => {
-    const { container, toast } = mount();
+  test('a pointer on the oldest keeps it too', async () => {
+    const { container, toast } = await mount();
     three(toast, () => undefined);
     fireEvent.pointerEnter(live(container)[0] ?? container);
     fourth(toast);
     expect(words(container)).toEqual(['OneUndo', 'ThreeUndo', 'Four']);
   });
 
-  test('the focus and the pointer on two keep both, and the third goes', () => {
-    const { container, toast } = mount();
+  test('the focus and the pointer on two keep both, and the third goes', async () => {
+    const { container, toast } = await mount();
     three(toast, () => undefined);
     act(() => {
       buttonOf(container, 0).focus();
@@ -659,8 +697,8 @@ describe('the one being read when a fourth comes (#2499)', () => {
     expect(words(container)).toEqual(['OneUndo', 'TwoUndo', 'Four']);
   });
 
-  test('one with the focus that is taken away once its act is done gives the focus back, never to the page', () => {
-    const { container, toast } = mount();
+  test('one with the focus that is taken away once its act is done gives the focus back, never to the page', async () => {
+    const { container, toast } = await mount();
     const from = document.body.appendChild(document.createElement('button'));
     try {
       let id = 0;

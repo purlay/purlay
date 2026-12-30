@@ -1239,7 +1239,7 @@ describe('a guest', () => {
     expect(panel.getByText('Zeynep Kaya')).toBeDefined();
     await person().click(panel.getByRole('button', { name: 'More' }));
     expect(view.queryByRole('menuitem', { name: 'Delete' })).toBeNull();
-    expect(view.getByRole('menuitem', { name: 'Copy link' })).toBeDefined();
+    expect(view.getByRole('menuitem', { name: 'Copy' })).toBeDefined();
   });
 });
 
@@ -2032,7 +2032,7 @@ describe('what More does', () => {
     const finished = { ...STAGE, state: 'done' as const, statusId: DONE };
     const { view } = await draw({ items: [finished, ROW] });
     await person().click(within(panelOf(view)).getByRole('button', { name: 'More' }));
-    expect(await view.findByRole('menuitem', { name: 'Copy link' })).toBeDefined();
+    expect(await view.findByRole('menuitem', { name: 'Copy' })).toBeDefined();
     expect(view.queryByRole('menuitem', { name: 'Move under…' })).toBeNull();
   });
 

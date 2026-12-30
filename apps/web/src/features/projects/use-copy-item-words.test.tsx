@@ -17,6 +17,7 @@ import {
   tallViewports,
   type World,
 } from './testing/project-world';
+import { openCopies } from './testing/open-copies';
 
 installDom();
 tallViewports();
@@ -52,7 +53,7 @@ const reads = (over: Partial<WorkItem>) => (): Promise<WorkItem> =>
 const press = async (world: World, entry: string): Promise<void> => {
   fireEvent.contextMenu(rowOf(world, RAF), { clientX: 120, clientY: 80, button: 2 });
   const menu = await world.view.findByRole('menu', { name: 'More for IZM-6' });
-  fireEvent.click(within(menu).getByRole('menuitem', { name: entry }));
+  fireEvent.click(within(await openCopies(menu)).getByRole('menuitem', { name: entry }));
   await settle();
 };
 

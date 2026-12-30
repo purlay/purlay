@@ -17,12 +17,15 @@
  * - What a place adds of its own goes after the shared entries (`children`): the card's statuses, how touch moves a card; the
  *   panel's Move under… and Move to project…. Delete comes after them, last in every menu.
  */
-import { Fragment, createContext, use, useMemo, useRef, useState } from 'react';
+import { Fragment, createContext, use, useContext, useMemo, useRef, useState } from 'react';
+import { cn } from '../../../ui/cn';
 import { currentPlatformIsMac, formatShortcut } from '../../../ui/keys';
+import { ScrollCues, WORK_GROUND } from '../../../ui/scroll-cues';
 import { itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { projectItemHref } from '../../../router/project-addresses';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
+import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { useWorkspace } from '../../shell/workspace';
 import { useAssignMe } from '../assign-me';
 import { itemActions, projectItemRights, type ItemAction } from '../item-actions';
@@ -40,7 +43,7 @@ import {
 import { stepItem, stepRefusal, stepTarget, type ListDrag, type Step } from '../views/manual-order';
 import type { ProjectWork, WorkActions } from '../views/project-views';
 import { PlacePicker } from './place-picker';
-import { WorkMenu, WorkMenuItem, WorkMenuNote, WorkMenuSeparator } from './work-menu';
+import { WorkMenu, WorkMenuItem, WorkMenuNote, WorkMenuSeparator, WorkMenuSub } from './work-menu';
 import { useWorkCopier } from './work-toast';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 
@@ -128,10 +131,14 @@ export const useCopyItemIds = (): ((keys: readonly string[]) => void) => {
   };
 };
 
+/** As many copies as a menu lists one by one: more are held under one entry (D-529). */
+const COPIES_LISTED_MAX = 2;
+
 /**
  * The entries of a list of item actions (`item-actions.ts`), as every item menu draws them: a line between the groups, what a
  * place adds of its own (`children`) before the last group, an action that opens something run once the menu has gone. An
- * action off for a reason says it under its words; two or more off for the same reason say it once, in a note under them.
+ * action off for a reason says it under its words; two or more off for the same reason say it once, in a note under them. An
+ * item's four copies stand under one entry, Copy, except on a phone, where a menu inside a menu has no room beside it (D-529).
  */
 export const ItemActionEntries = ({
   actions,
@@ -140,7 +147,11 @@ export const ItemActionEntries = ({
   readonly actions: readonly ItemAction[];
   readonly children?: React.ReactNode;
 }): React.JSX.Element => {
+  const { t } = useI18n();
   const { shown } = useSingleKeys();
+  const phone = usePhone(useContext(NarrowPortContext));
+  const copies = actions.filter((action) => action.copy);
+  const holdsCopies = !phone && copies.length > COPIES_LISTED_MAX;
   const reasonOf = (action: ItemAction | undefined): string | null =>
     action === undefined || action.state.on ? null : action.state.reason;
   const out: React.ReactNode[] = [];
@@ -151,6 +162,19 @@ export const ItemActionEntries = ({
     if (at === ownAt) out.push(<Fragment key="own">{children}</Fragment>);
     if (before !== undefined && before.group !== action.group)
       out.push(<WorkMenuSeparator key={`line-${action.id}`} />);
+    if (holdsCopies && action.copy) {
+      if (action !== copies[0]) return;
+      out.push(
+        <WorkMenuSub key="copies" glyph="copy" label={t('common.copy')}>
+          {copies.map(({ id, glyph, label, run }) => (
+            <WorkMenuItem key={id} glyph={glyph} onSelect={run}>
+              {label}
+            </WorkMenuItem>
+          ))}
+        </WorkMenuSub>,
+      );
+      return;
+    }
     const reason = reasonOf(action);
     const shared =
       reason !== null && (reasonOf(before) === reason || reasonOf(actions[at + 1]) === reason);
@@ -216,7 +240,11 @@ const focusedElsewhere = (): boolean => {
   );
 };
 
-/** An item menu: the Projects menu, whose entries that open something (`ItemMenuOpener`) open once it has gone. */
+/**
+ * An item menu: the Projects menu, whose entries that open something (`ItemMenuOpener`) open once it has gone. It is seen whole
+ * wherever the window has the height for it; where it has not (a card's with many columns, a phone), each edge with more past it
+ * says so, and an entry the keys reach is scrolled clear of that sign (`scroll-py-9`, its height).
+ */
 export const ItemActionMenu = ({
   label,
   trigger,
@@ -242,12 +270,13 @@ export const ItemActionMenu = ({
     <WorkMenu
       align={align}
       side={side}
-      className={className}
+      className={cn('scroll-py-9', className)}
       label={label}
       trigger={trigger}
       {...(open === undefined ? {} : { open })}
       {...(onOpenChange === undefined ? {} : { onOpenChange })}
       modal={modal}
+      besideWhereLong
       onCloseAutoFocus={(event) => {
         const next = opensNext.current;
         if (next !== null) {
@@ -263,7 +292,9 @@ export const ItemActionMenu = ({
         onClosed();
       }}
     >
-      <AfterClose value={later}>{children}</AfterClose>
+      <AfterClose value={later}>
+        <ScrollCues ground={WORK_GROUND}>{children}</ScrollCues>
+      </AfterClose>
     </WorkMenu>
   );
 };

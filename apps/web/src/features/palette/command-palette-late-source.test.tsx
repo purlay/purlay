@@ -66,6 +66,7 @@ const open: ItemAction = {
   state: { on: true },
   afterClose: false,
   danger: false,
+  copy: false,
   run: () => undefined,
 };
 

@@ -18,7 +18,7 @@ import {
   snapshotOf,
   pinToday,
 } from './projects-world';
-import { isNarrow, uniqueName } from './support';
+import { chooseInSubmenu, isNarrow, uniqueName } from './support';
 
 const toasts = (page: Page): Locator => page.locator('[data-work-toasts]');
 
@@ -72,15 +72,16 @@ test.describe('an item’s context menu', () => {
     // Below the pointer, or above it where the window has no room below.
     const gap = Math.min(Math.abs(menuBox.y - at.y), Math.abs(at.y - (menuBox.y + menuBox.height)));
     expect(gap).toBeLessThan(8);
-    await expect(menu.getByRole('menuitem', { name: 'Copy ID' })).toBeVisible();
-    await menu.getByRole('menuitem', { name: 'Copy ID' }).click();
+    await menu.getByRole('menuitem', { name: 'Copy', exact: true }).click();
+    await chooseInSubmenu(page, 'Copy ID');
     await expect(toasts(page).getByText(`Copied ${key}`)).toBeVisible();
     if (chromium)
       expect(await page.evaluate(async () => await navigator.clipboard.readText())).toBe(key);
 
     // A real browser takes the words as a promise, given before the item is read (D-524).
     await page.mouse.click(at.x, at.y, { button: 'right' });
-    await menu.getByRole('menuitem', { name: 'Copy as Markdown' }).click();
+    await menu.getByRole('menuitem', { name: 'Copy', exact: true }).click();
+    await chooseInSubmenu(page, 'Copy as Markdown');
     await expect(toasts(page).getByText(`Copied ${key} as Markdown`)).toBeVisible();
     if (chromium)
       expect(await page.evaluate(async () => await navigator.clipboard.readText())).toBe(
@@ -178,9 +179,62 @@ test.describe('an item’s context menu', () => {
     await expect(bar).toBeVisible();
     await bar.click({ button: 'right' });
     const barMenu = page.getByRole('menu', { name: `More for ${key}` });
-    await expect(barMenu.getByRole('menuitem', { name: 'Copy ID' })).toBeVisible();
+    await expect(barMenu.getByRole('menuitem', { name: 'Copy', exact: true })).toBeVisible();
     await expect(barMenu.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0);
     await page.keyboard.press('Escape');
+  });
+
+  test('opened at the middle of a window it is seen whole: at the pointer, by the keys, from a row’s More and on a card (D-529)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    // Low enough that no side of a row or a card has the room.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    const owner = api('dogancan');
+    const name = uniqueName('Uzun menü');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    const parentId = made.stages[0]?.id;
+    const task = await addItem(owner, tenant.workspaceId, made.detail.id, 'Işık ölçüsü', {
+      parentId,
+    });
+    await addItem(owner, tenant.workspaceId, made.detail.id, 'Vida', { parentId: task.id });
+    const key = keyOf(made.detail, task);
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const menu = page.getByRole('menu', { name: `More for ${key}` });
+    const seenWhole = async (opened: string): Promise<void> => {
+      await expect(menu, opened).toBeVisible();
+      const hidden = await menu.evaluate((node) => node.scrollHeight - node.clientHeight);
+      expect(hidden, `${opened}: nothing of it is scrolled out of sight`).toBe(0);
+      await expect(menu.getByRole('menuitem', { name: 'Open' }), opened).toBeInViewport({
+        ratio: 1,
+      });
+      await expect(menu.getByRole('menuitem', { name: 'Delete' }), opened).toBeInViewport({
+        ratio: 1,
+      });
+      // The press that opened it ended on none of its entries.
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('menu')).toHaveCount(0);
+    };
+    const row = itemRow(page, 'Işık ölçüsü');
+    const box = await boxOf(row);
+    await page.mouse.click(box.x + 300, box.y + box.height / 2, { button: 'right' });
+    await seenWhole('at the pointer');
+    await row.focus();
+    await page.keyboard.press('Shift+F10');
+    await seenWhole('by the keys');
+    await row.hover();
+    await row.getByRole('button', { name: 'More' }).click();
+    await seenWhole('from More');
+    await page.goto(`${made.path}?view=board`);
+    await page.locator('[data-board-card]', { hasText: 'Işık ölçüsü' }).click({ button: 'right' });
+    await seenWhole('on a card');
   });
 
   test('the keyboard: Shift+F10 on a row opens it, the arrows walk it, Escape gives the row back its focus', async ({
@@ -207,12 +261,11 @@ test.describe('an item’s context menu', () => {
     await page.keyboard.press('Shift+F10');
     const menu = page.getByRole('menu', { name: `More for ${key}` });
     await expect(menu).toBeVisible();
-    // From the row it was asked from: under it, or over it where the window has no room below.
+    // By the row it was asked from: under it, above it, or over its start where neither has the room (D-529).
     const rowBox = await boxOf(row);
     const menuBox = await boxOf(menu);
-    expect(
-      menuBox.y >= rowBox.y + rowBox.height - 1 || menuBox.y + menuBox.height <= rowBox.y + 1,
-    ).toBe(true);
+    expect(menuBox.y).toBeLessThanOrEqual(rowBox.y + rowBox.height + 5);
+    expect(menuBox.y + menuBox.height).toBeGreaterThanOrEqual(rowBox.y - 5);
     expect(Math.abs(menuBox.x - rowBox.x)).toBeLessThan(2);
     await page.keyboard.press('Escape');
     await expect(menu).toBeHidden();
@@ -378,7 +431,7 @@ test.describe('an item’s context menu', () => {
     expect(told.after).toBeGreaterThan(0);
     await expect(menu).toBeVisible();
     await page.keyboard.press('ArrowDown');
-    await expect(menu.getByRole('menuitem', { name: /^Copy ID/ })).toBeVisible();
+    await expect(menu.getByRole('menuitem', { name: 'Copy', exact: true })).toBeVisible();
 
     await row.evaluate((element) => {
       element.scrollIntoView({ block: 'center' });

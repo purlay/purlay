@@ -4,7 +4,7 @@
  * over the stages in the plan's order, said with the stage's words and Undo; a card's Delete asking first.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { act, waitFor, within } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { IDS } from '../../../testing/fixtures';
@@ -24,6 +24,8 @@ import {
   tallViewports,
   type World,
 } from '../testing/project-world';
+
+import { onPhone } from '../testing/idea-screen-world';
 
 installDom();
 tallViewports();
@@ -57,10 +59,7 @@ const panelOf = (world: World): Promise<HTMLElement> =>
 const SHARED = [
   'Assign to me',
   'Change due date',
-  'Copy ID',
-  'Copy link',
-  'Copy branch name',
-  'Copy as Markdown',
+  'Copy',
   'Duplicate',
   'Repeat…',
   'Remind me…',
@@ -119,15 +118,39 @@ describe('one item menu', () => {
   test('a guest is offered Open, the copies and Remind me alone', async () => {
     const world = await open({ guest: true });
     await person().click(rowMore(world, 'Raf montajı'));
-    expect(await entries(world)).toEqual([
-      'Open',
-      'Copy ID',
-      'Copy link',
-      'Copy branch name',
-      'Copy as Markdown',
-      'Remind me…',
-    ]);
+    expect(await entries(world)).toEqual(['Open', 'Copy', 'Remind me…']);
     await leave(world);
+  });
+
+  test('Copy holds the four copies by the words ⌘K lists them by, → opens it and ← closes it back; a phone lists them', async () => {
+    const world = await open();
+    const copies = ['Copy ID', 'Copy link', 'Copy branch name', 'Copy as Markdown'];
+    const wordsOf = (menu: HTMLElement): string[] =>
+      [...menu.querySelectorAll('[role^="menuitem"]')].map(spokenWords);
+    await person().click(rowMore(world, 'Raf montajı'));
+    const menu = await world.view.findByRole('menu');
+    const holder = within(menu).getByRole('menuitem', { name: 'Copy' });
+    expect(holder.getAttribute('aria-haspopup')).toBe('menu');
+    act(() => {
+      holder.focus();
+    });
+    await person().keyboard('{ArrowRight}');
+    expect(wordsOf(await world.view.findByRole('menu', { name: 'Copy' }))).toEqual(copies);
+    await person().keyboard('{ArrowLeft}');
+    await waitFor(() => {
+      expect(world.view.getAllByRole('menu')).toHaveLength(1);
+    });
+    expectFocusOn(holder);
+    await leave(world);
+
+    await onPhone(async () => {
+      const phone = await open({ path: `?item=${id(6)}` });
+      await person().click(within(await panelOf(phone)).getByRole('button', { name: 'More' }));
+      const words = await entries(phone);
+      expect(copies.filter((copy) => !words.includes(copy))).toEqual([]);
+      expect(words).not.toContain('Copy');
+      await leave(phone);
+    });
   });
 
   test('in a sorted List Move up and Move down are off, and why is said once under the pair', async () => {

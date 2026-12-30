@@ -57,6 +57,8 @@ export interface ItemAction {
    */
   readonly afterClose: boolean;
   readonly danger: boolean;
+  /** One of the copies: a menu with room beside it holds them under one entry, Copy (D-529); ⌘K lists each. */
+  readonly copy: boolean;
   readonly run: () => void;
 }
 
@@ -156,8 +158,8 @@ const stateOf = (on: boolean, reason: string | null = null): ItemActionState =>
 type Offer = (
   id: ItemActionId,
   offered: boolean,
-  look: Omit<ItemAction, 'id' | 'run' | 'state' | 'afterClose' | 'danger' | 'shortcut'> &
-    Partial<Pick<ItemAction, 'state' | 'afterClose' | 'danger' | 'shortcut'>>,
+  look: Omit<ItemAction, 'id' | 'run' | 'state' | 'afterClose' | 'danger' | 'copy' | 'shortcut'> &
+    Partial<Pick<ItemAction, 'state' | 'afterClose' | 'danger' | 'copy' | 'shortcut'>>,
 ) => void;
 
 /** Duplicate, and with sub-items where there are some: off past as many as one request makes, which refuses more (D-526). */
@@ -195,7 +197,16 @@ export const itemActions = (
   const offer: Offer = (id, offered, look) => {
     const run = runs[id];
     if (run === undefined || !offered) return;
-    out.push({ id, run, state: ON, afterClose: false, danger: false, shortcut: null, ...look });
+    out.push({
+      id,
+      run,
+      state: ON,
+      afterClose: false,
+      danger: false,
+      copy: false,
+      shortcut: null,
+      ...look,
+    });
   };
   offer('open', one, {
     group: 'item',
@@ -228,22 +239,26 @@ export const itemActions = (
     group: 'item',
     label: t(one ? 'projects.menu.copyId' : 'projects.menu.copyIds'),
     glyph: 'hash',
+    copy: true,
   });
   offer('copy-link', true, {
     group: 'item',
     label: t(one ? 'projects.list.copyLink' : 'projects.menu.copyLinks'),
     glyph: 'link',
+    copy: true,
   });
   // A branch is of one item, and several descriptions would be as many reads (D-524).
   offer('copy-branch', one, {
     group: 'item',
     label: t('projects.menu.copyBranch'),
     glyph: 'branch',
+    copy: true,
   });
   offer('copy-markdown', one, {
     group: 'item',
     label: t('projects.menu.copyMarkdown'),
     glyph: 'copy',
+    copy: true,
   });
   offerDuplicates(offer, facts, t);
   offer('repeat', one && rights.repeat, {

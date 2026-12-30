@@ -21,6 +21,7 @@ import TimelineView from './timeline-view';
 import { timelinePrefsKey } from './timeline-prefs';
 import { perDayOf } from './timeline-model';
 import type { ProjectViewProps, ProjectWork, WorkActions } from './project-views';
+import { openCopies } from '../testing/open-copies';
 
 installDom();
 
@@ -1202,10 +1203,7 @@ describe('the Timeline’s context menu (D-417)', () => {
       'Open',
       'Assign to me',
       'Change due date',
-      'Copy ID',
-      'Copy link',
-      'Copy branch name',
-      'Copy as Markdown',
+      'Copy',
       'Add sub-item',
       'Move to stage…',
       'Move up',
@@ -1259,7 +1257,7 @@ describe('the Timeline’s context menu (D-417)', () => {
     const drawn = await draw();
     fireEvent.contextMenu(rowNamed(drawn, /^WEB-4 /), { clientX: 30, clientY: 40 });
     const menu = await drawn.view.findByRole('menu', { name: 'More for WEB-4' });
-    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Copy link' }));
+    fireEvent.click(within(await openCopies(menu)).getByRole('menuitem', { name: 'Copy link' }));
     await settle();
     expect(copied.at(-1)).toContain(`item=${id(4)}`);
 
@@ -1278,10 +1276,7 @@ describe('the Timeline’s context menu (D-417)', () => {
     fireEvent.contextMenu(rowNamed(drawn, /^WEB-4 /), { clientX: 30, clientY: 40 });
     expect(entriesOf(await drawn.view.findByRole('menu', { name: 'More for WEB-4' }))).toEqual([
       'Open',
-      'Copy ID',
-      'Copy link',
-      'Copy branch name',
-      'Copy as Markdown',
+      'Copy',
     ]);
     drawn.view.unmount();
   });

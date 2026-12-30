@@ -16,6 +16,7 @@ import {
 import { asGrants } from '../../platform/grants';
 import { effectiveModules } from '../../platform/module-kit/entitlement';
 import type { EntitlementCatalogue } from '../entitlements/apply';
+import { administratorCandidates } from './administrator-candidate';
 import type { ServerAdminSession } from '../auth/server-administrator';
 import { literalPattern } from '../../platform/like-pattern';
 import { AppError } from '../../platform/errors';
@@ -38,7 +39,7 @@ const userColumns = [
   'created_at',
 ] as const;
 const iso = (value: Date | null): string | null => (value === null ? null : value.toISOString());
-const userView = (row: {
+interface UserRow {
   id: string;
   username: string;
   display_name: string;
@@ -49,7 +50,8 @@ const userView = (row: {
   two_factor_enabled: boolean;
   suspended_at: Date | null;
   created_at: Date;
-}): ServerUser => ({
+}
+const userView = (row: UserRow, mayAdministrate: boolean): ServerUser => ({
   id: row.id,
   username: row.username,
   displayName: row.display_name,
@@ -60,6 +62,7 @@ const userView = (row: {
       ? row.admission_state
       : 'approved',
   isServerAdmin: row.is_server_admin,
+  mayAdministrate,
   twoFactor: row.two_factor_enabled,
   suspendedAt: iso(row.suspended_at),
   createdAt: row.created_at.toISOString(),
@@ -69,6 +72,7 @@ export const listServerUsers = async (
   db: Executor,
   _admin: ServerAdminSession,
   query: ServerUsersQuery,
+  sendsMail: boolean,
 ): Promise<ServerUserPage> => {
   const limit = query.limit ?? 50;
   let statement = db
@@ -95,7 +99,13 @@ export const listServerUsers = async (
     );
   }
   const rows = await statement.execute();
-  const data = rows.slice(0, limit).map(userView);
+  const shown = rows.slice(0, limit);
+  const candidates = await administratorCandidates(
+    db,
+    shown.map(({ id }) => id),
+    sendsMail,
+  );
+  const data = shown.map((row) => userView(row, candidates.has(row.id)));
   return { data, nextCursor: rows.length > limit ? (data.at(-1)?.id ?? null) : null };
 };
 
@@ -145,6 +155,7 @@ export const serverUserDetail = async (
   after: string | undefined,
   now: Date,
   lifetime: SessionLifetime,
+  sendsMail: boolean,
 ): Promise<ServerUserDetail> => {
   const user = await db
     .selectFrom('users')
@@ -177,8 +188,9 @@ export const serverUserDetail = async (
   if (usedBy !== undefined) live = live.where('last_used_at', '>', usedBy);
   if (createdBy !== undefined) live = live.where('created_at', '>', createdBy);
   const sessions = await live.executeTakeFirstOrThrow();
+  const candidates = await administratorCandidates(db, [userId], sendsMail);
   return {
-    user: userView(user),
+    user: userView(user, candidates.has(userId)),
     memberships: rows.slice(0, 50).map((row) => ({
       workspaceId: row.id,
       workspaceName: row.name,

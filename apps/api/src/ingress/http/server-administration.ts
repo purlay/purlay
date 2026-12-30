@@ -107,13 +107,16 @@ const guard = async (
 ): ReturnType<typeof requireServerAdmin> =>
   await requireServerAdmin(deps.auth, deps.database, request.headers);
 
+/** Whether this server can send a letter, by which alone an address is proved. */
+const sendsMail = ({ auth }: AccountDependencies): boolean => auth.passwordReset !== undefined;
+
 export const readAdministrationUsers = async (
   deps: AccountDependencies,
   request: Request,
 ): Promise<ServerUserPage> => {
   const admin = await guard(deps, request);
   const query = validated(ServerUsersQuery, queryOf(new URL(request.url), { numbers: ['limit'] }));
-  return await listServerUsers(deps.database, admin, query);
+  return await listServerUsers(deps.database, admin, query, sendsMail(deps));
 };
 export const readAdministrationUser = async (
   deps: AccountDependencies,
@@ -129,6 +132,7 @@ export const readAdministrationUser = async (
     query.after,
     deps.clock.now(),
     deps.auth.sessionLifetime,
+    sendsMail(deps),
   );
 };
 /** What a grant needs to know of the build: the modules it carries and the server's mode (D-289). */
@@ -311,7 +315,14 @@ export const writeAdministrationRole = async (
   const id = validated(Uuid, userId);
   const input = validated(ServerAdminRequest, body);
   await atomicallyOn(deps.database)(async (tx) => {
-    await changeServerAdministrator(tx, deps.clock, admin, id, input.isServerAdmin);
+    await changeServerAdministrator(
+      tx,
+      deps.clock,
+      admin,
+      id,
+      input.isServerAdmin,
+      sendsMail(deps),
+    );
   });
 };
 export const writeAdministrationQuota = async (

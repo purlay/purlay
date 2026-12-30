@@ -3166,6 +3166,7 @@ export const en = {
   'projects.list.due.later': 'Later',
   'projects.list.due.earlier': 'Earlier',
   'projects.list.due.none': 'No due date',
+  'projects.list.nothingToGroup': 'No items to group yet.',
   'projects.list.footShown': { one: '{count} item shown', other: '{count} items shown' },
   'projects.list.footPeople': { one: '{count} person', other: '{count} people' },
   'projects.list.footLabel': 'Totals',

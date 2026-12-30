@@ -86,7 +86,7 @@ export const useWorkActions = ({
   saveAsTemplate,
   repeat,
   remind,
-  newItems: { container, row },
+  newItems: { kind, container, row, dialog },
 }: {
   readonly screen: Pick<
     ScreenWork,
@@ -114,10 +114,20 @@ export const useWorkActions = ({
   const { navigate } = useRoute();
   const go = useGo();
   const viewActions = useViewActions(views, fields, say);
-  const latest = useRef({ change, noteRefused, container, go, navigate, slug: workspace.slug });
-  latest.current = { change, noteRefused, container, go, navigate, slug: workspace.slug };
+  const latest = useRef({
+    change,
+    noteRefused,
+    kind,
+    container,
+    go,
+    navigate,
+    slug: workspace.slug,
+  });
+  latest.current = { change, noteRefused, kind, container, go, navigate, slug: workspace.slug };
   const addsContainer = container !== undefined;
   const openRow = row.open;
+  const makesItem = kind !== undefined;
+  const openDialog = dialog.open;
   return useMemo(
     () => ({
       ...viewActions,
@@ -154,6 +164,14 @@ export const useWorkActions = ({
             },
           }
         : {}),
+      ...(makesItem
+        ? {
+            newItem: (): void => {
+              const type = latest.current.kind;
+              if (type !== undefined) openDialog(type.id);
+            },
+          }
+        : {}),
     }),
     [
       viewActions,
@@ -170,6 +188,8 @@ export const useWorkActions = ({
       movedBack,
       addsContainer,
       openRow,
+      makesItem,
+      openDialog,
     ],
   );
 };

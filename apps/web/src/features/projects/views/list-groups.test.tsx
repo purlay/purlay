@@ -10,7 +10,9 @@ import { expectFocusOn } from '../../../testing/focus';
 import { IDS } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
 import {
+  ITEMS,
   PROJECT_ID,
+  STAGE,
   clearToasts,
   leave,
   must,
@@ -276,6 +278,63 @@ describe('the heading held under the column heads', () => {
     await person().click(within(held(world)).getByRole('button', { hidden: true }));
     await settle();
     expect(stageExpanded(world, 'Plan')).toBe('false');
+    await leave(world);
+  });
+});
+
+describe('a grouping of a project whose stages hold no item yet (#1984)', () => {
+  const stagesAlone = ITEMS.filter((item) => item.typeId === STAGE);
+  const emptyRow = (world: World): HTMLElement =>
+    must(world.main().querySelector<HTMLElement>('[data-empty-row]')?.closest('[role="row"]'));
+
+  test('says there is nothing to group between the heads and the totals, and its New item opens the window', async () => {
+    const world = await open({ path: '?group=priority', items: stagesAlone });
+    const row = emptyRow(world);
+    expect(row.textContent).toContain('No items to group yet.');
+    expect(world.main().querySelector('[data-list-totals]')?.textContent).toContain(
+      '0 items shown',
+    );
+    await person().click(within(row).getByRole('button', { name: 'New item' }));
+    expect(await world.view.findByRole('dialog', { name: /^New item/ })).toBeDefined();
+    await leave(world);
+  });
+
+  test('Enter on the line opens it too', async () => {
+    const world = await open({ path: '?group=status', items: stagesAlone });
+    focusOn(emptyRow(world));
+    await person().keyboard('{Enter}');
+    expect(await world.view.findByRole('dialog', { name: /^New item/ })).toBeDefined();
+    await leave(world);
+  });
+
+  test('a guest reads the same words and is offered nothing', async () => {
+    const world = await open({ path: '?group=priority', items: stagesAlone, guest: true });
+    expect(emptyRow(world).textContent).toBe('No items to group yet.');
+    focusOn(emptyRow(world));
+    await person().keyboard('{Enter}');
+    expect(world.view.queryByRole('dialog')).toBeNull();
+    await leave(world);
+  });
+
+  test('by its stages the same project draws its stages, and no such line', async () => {
+    const world = await open({ items: stagesAlone });
+    expect(world.main().querySelectorAll('[data-stage-row]')).toHaveLength(2);
+    expect(world.main().querySelector('[data-empty-row]')).toBeNull();
+    await leave(world);
+  });
+
+  test('a search that finds a stage alone says nothing matches, and Clear search brings the groups back', async () => {
+    const world = await open({ path: '?group=status' });
+    fireEvent.change(within(world.main()).getByRole('searchbox', { name: 'Search items' }), {
+      target: { value: 'Hazırlık' },
+    });
+    await waitFor(() => {
+      expect(world.main().textContent).toContain('Clear search');
+    });
+    expect(world.main().querySelector('[data-empty-row]')).toBeNull();
+    await person().click(within(world.main()).getByRole('button', { name: 'Clear search' }));
+    await settle();
+    expect(headings(world)).toEqual(['true', 'true', 'true']);
     await leave(world);
   });
 });

@@ -1,6 +1,6 @@
 /**
  * The List's lines that hold one cell across every column: a note or a conflict under its row, a refusal under its heading, and
- * the lines that add an item or a stage in place.
+ * the lines that add an item or a stage in place, and the line a grouping with no item to show has for its rows.
  */
 import { startTransition } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -31,7 +31,7 @@ const SpanningRow = ({
   onFocus = attributes.onFocus,
   onKeyDown,
   children,
-}: SpanningProps<'note' | 'refusal' | 'add' | 'add-stage'> & {
+}: SpanningProps<'note' | 'refusal' | 'add' | 'add-stage' | 'empty'> & {
   readonly cellClass?: string;
   readonly onFocus?: React.FocusEventHandler<HTMLElement>;
   readonly onKeyDown?: React.KeyboardEventHandler<HTMLElement>;
@@ -194,6 +194,43 @@ export const AddStageRow = ({
         <WorkGlyph name="flag" />
         {container === undefined ? '' : addContainerWords(t, locale, container)}
       </button>
+    </SpanningRow>
+  );
+};
+
+/** A grouped List of a project that holds its stages alone (#1984): that there is nothing to group, and New item for who may add. */
+export const EmptyRow = ({
+  line,
+  attributes,
+  parts,
+}: SpanningProps<'empty', 'actions'>): React.JSX.Element => {
+  const { t } = useI18n();
+  const { newItem } = parts.actions;
+  return (
+    <SpanningRow
+      line={line}
+      attributes={attributes}
+      parts={parts}
+      cellClass="h-full"
+      {...(newItem === undefined ? {} : { onKeyDown: onRowEnter(newItem) })}
+    >
+      <div
+        data-empty-row=""
+        className="flex h-full items-center gap-2 pl-9 text-control text-ink-secondary max-phone:pl-4"
+      >
+        {/* Past the box's column, at the words of Item's head and of the totals. */}
+        <span className="pl-8 max-phone:pl-0">{t('projects.list.nothingToGroup')}</span>
+        {newItem === undefined ? null : (
+          <button
+            type="button"
+            tabIndex={-1}
+            onClick={newItem}
+            className="font-medium text-accent-text hover:underline max-phone:min-h-touch"
+          >
+            {t('projects.toolbar.newItem')}
+          </button>
+        )}
+      </div>
     </SpanningRow>
   );
 };

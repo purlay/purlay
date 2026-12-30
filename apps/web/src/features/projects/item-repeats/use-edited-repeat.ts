@@ -240,6 +240,10 @@ export const useEditedRepeat = ({
         written.current = true;
         begun.change(patch);
       },
+      clear: (): void => {
+        setRefusal(null);
+        begun.clear();
+      },
     },
     meanwhile: saved === null ? [] : begun.meanwhile.map((field) => t(FIELD_LABEL[field])),
     problems: formProblems(begun.values),

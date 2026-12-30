@@ -290,6 +290,24 @@ describe('writing an idea down', () => {
     await leave({ view });
   });
 
+  test('Clear lets go why it was not saved too', async () => {
+    const { view } = await openIdeas(
+      [anIdea()],
+      { captureIdea: () => Promise.reject(new ApiError(0, 'NETWORK', 'Lost.')) },
+      '?new=idea',
+    );
+    write(titleOf(dialogOf(view, 'New idea')), 'Yarım kalan fikir');
+    fireEvent.keyDown(titleOf(dialogOf(view, 'New idea')), { key: 'Escape' });
+    await settle();
+    await press('c');
+    const again = dialogOf(view, 'New idea');
+    await enter(titleOf(again));
+    expect(within(again).getByRole('alert')).toBeTruthy();
+    await click(within(again).getByRole('button', { name: 'Clear' }));
+    expect(within(again).queryAllByRole('alert').length).toBe(0);
+    await leave({ view });
+  });
+
   test('what is written while it saves is the next idea’s, under an id of its own', async () => {
     const asked: CaptureIdeaRequest[] = [];
     let answer: () => void = () => undefined;

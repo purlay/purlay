@@ -351,6 +351,20 @@ describe('what was typed and not saved (#2483)', () => {
     },
   );
 
+  test('Clear lets go why it was not saved too', async () => {
+    const first = await draw();
+    await person().type(nameIn(first.dialog), ' 2');
+    first.view.unmount();
+    const { dialog } = await draw({
+      updateProject: () => Promise.reject(new ApiError(0, 'NETWORK', 'Lost.')),
+    });
+    await person().click(within(dialog).getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(within(dialog).getByText(/^The project was not saved\./)).toBeDefined();
+    await person().click(within(dialog).getByRole('button', { name: 'Clear' }));
+    expect(within(dialog).queryAllByText(/^The project was not saved\./).length).toBe(0);
+  });
+
   test('is let go by Cancel, and by a save', async () => {
     for (const way of ['Cancel', 'Save']) {
       const first = await draw();

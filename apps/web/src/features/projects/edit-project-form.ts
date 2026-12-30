@@ -203,7 +203,13 @@ export const useEditedProject = (opened: ProjectDetail): EditedProject => {
   return {
     saved,
     mayLead,
-    begun,
+    begun: {
+      ...begun,
+      clear: (): void => {
+        setRefusals({});
+        begun.clear();
+      },
+    },
     meanwhile: {
       fields: begun.meanwhile
         .filter((field) => !isShape(field))

@@ -19,7 +19,10 @@ a storage key of its own, and three of them lost words in rare cases.
    with a later save, over what somebody else wrote since.
 4. **Brought back, the form says so** with New idea's line and its Clear (`ui/begun-notice.tsx`). A field whose saved value is another
    one since is named before a save puts the person's in its place, and is read out. What the person's own save made of a field is no
-   news to them, on its way or answered.
+   news to them, on its way or answered. The line stands under the first field that keeps anything, or before the form where what
+   comes first is a choice that would push it off a phone's screen. **A window never opens with the focus on its Clear**, where the
+   first Enter would let go what has just come back. Clear takes with the words what was said of them, a refusal too. The line is
+   read out as it comes and as something new is in it, not as the person enters what it asked for.
 5. **A form no frame keeps fresh reads what it edits anew as it opens, and again as Save is pressed, before anything is sent.** A save
    of a project tells no other page. Where a field the person changed is another one since, that is said, nothing is sent, and the next
    Save sends theirs. A reading that fails is said as a refused save is. **A list that is saved whole is laid on the one saved now**

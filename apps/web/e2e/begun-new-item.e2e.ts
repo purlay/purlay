@@ -8,6 +8,28 @@ import { expect, test, workspaceFor } from './fixtures';
 import { addItem, makeProject, projectReady, snapshotOf } from './projects-world';
 import { shellReady, wallClock } from './support';
 
+test('in Turkish, whose words are the longer, New item’s three buttons stand on one line', async ({
+  newcomer,
+}) => {
+  const maker = await newcomer('begun-foot');
+  const workspace = await workspaceFor(maker);
+  const page = await maker.page();
+  await page.addInitScript(() => {
+    localStorage.setItem('purlay.locale', 'tr');
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(`/w/${workspace.slug}/projects`);
+  await page.getByRole('button', { name: 'Yeni iş', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Yeni iş' });
+  const topOf = async (name: string | RegExp): Promise<number | undefined> =>
+    (await dialog.getByRole('button', { name, exact: true }).boundingBox())?.y;
+  await expect(dialog.getByRole('button', { name: 'Oluştur', exact: true })).toBeVisible();
+  const create = await topOf('Oluştur');
+  expect(create).toBeDefined();
+  expect(await topOf('Vazgeç')).toBe(create);
+  expect(await topOf(/^Oluştur ve /)).toBe(create);
+});
+
 test('New item closed while Create waits keeps what was written since, and makes the first once @look', async ({
   newcomer,
   expectNoAxe,

@@ -36,10 +36,13 @@ const SaveSearchForm = ({
   criteria,
   busy,
   run,
+  onCleared,
 }: {
   readonly criteria: SearchCriteria;
   readonly busy: boolean;
   readonly run: (action: () => Promise<unknown>) => Promise<void>;
+  /** The words went: what was said of them goes too. */
+  readonly onCleared: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -89,6 +92,7 @@ const SaveSearchForm = ({
         className="w-full"
         onClear={() => {
           begun.clear();
+          onCleared();
           field.current?.focus();
         }}
       />
@@ -149,7 +153,16 @@ export const SavedSearches = ({
       </button>
       {open && (
         <>
-          {active && <SaveSearchForm criteria={criteria} busy={busy} run={run} />}
+          {active && (
+            <SaveSearchForm
+              criteria={criteria}
+              busy={busy}
+              run={run}
+              onCleared={() => {
+                setError('');
+              }}
+            />
+          )}
           {error !== '' && (
             <p role="alert" className="text-label text-danger-text">
               {error}

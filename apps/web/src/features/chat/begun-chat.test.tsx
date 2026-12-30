@@ -1202,6 +1202,7 @@ test('a search’s name comes back; saved again after a lost answer it is the sa
   const same = await open('retry');
   expect(field(same, 'Search name').value).toBe('Retries');
   await press(same, 'Save this search');
+  expect(same.getByRole('alert')).toBeDefined();
   leave(same);
   const other = await open('quota');
   await press(other, 'Save this search');
@@ -1219,4 +1220,22 @@ test('a search’s name comes back; saved again after a lost answer it is the sa
   await press(last, 'Clear');
   expect(field(last, 'Search name').value).toBe('');
   expectFocusOn(field(last, 'Search name'));
+});
+
+test('Clear lets go why a search was not saved too', async () => {
+  const api: Partial<Api> = {
+    savedSearches: () => Promise.resolve({ data: [], nextCursor: null }),
+    saveSearch: () => Promise.reject(LOST),
+  };
+  const searches = <SavedSearches criteria={{ q: 'retry' }} active />;
+  const first = await show(searches, { api });
+  await press(first, 'Saved searches');
+  write(first, 'Search name', 'Retries');
+  leave(first);
+  const again = await show(searches, { api });
+  await press(again, 'Saved searches');
+  await press(again, 'Save this search');
+  expect(again.getByRole('alert')).toBeDefined();
+  await press(again, 'Clear');
+  expect(again.queryAllByRole('alert').length).toBe(0);
 });

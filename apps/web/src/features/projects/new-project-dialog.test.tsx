@@ -156,6 +156,27 @@ describe('the New project dialog, left with something typed in it (#2483)', () =
     again.unmount();
   });
 
+  test('the line that it is back stands before the templates, and Clear lets go what was said of the words too', async () => {
+    const first = await open();
+    await fill(first);
+    first.unmount();
+
+    const again = await open();
+    const dialog = within(dialogOf(again));
+    const line = dialog.getByText('The draft you closed is back');
+    const templates = dialog.getByRole('radiogroup', { name: 'Template' });
+    expectFocusOn(dialog.getByRole('radio', { name: /Staged delivery/ }));
+    // On a phone what stands under the four templates is under the window's edge.
+    expect(line.compareDocumentPosition(templates)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    await person().click(dialog.getByRole('button', { name: 'Create project' }));
+    await settle();
+    expect(dialog.getByText(/^The project was not made\./)).toBeDefined();
+    await person().click(dialog.getByRole('button', { name: 'Clear' }));
+    expect(dialog.queryAllByText(/^The project was not made\./).length).toBe(0);
+    expect(field(again, 'Name').getAttribute('aria-invalid')).toBeNull();
+    again.unmount();
+  });
+
   test('holds nothing after Cancel, nor once the project is made', async () => {
     const cancelled = await open();
     await fill(cancelled);

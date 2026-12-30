@@ -165,13 +165,6 @@ const ForwardForm = ({
           setFind(event.target.value);
         }}
       />
-      <BegunNotice
-        back={begun.back}
-        onClear={() => {
-          begun.clear();
-          noteField.current?.focus();
-        }}
-      />
       <div
         role="radiogroup"
         aria-label={t('forward.to')}
@@ -198,6 +191,14 @@ const ForwardForm = ({
         value={note}
         onChange={(event) => {
           begun.change({ note: event.target.value });
+        }}
+      />
+      {/* Under the note, the one thing kept: above it, it would part the search from what it found. */}
+      <BegunNotice
+        back={begun.back}
+        onClear={() => {
+          begun.clear();
+          noteField.current?.focus();
         }}
       />
       {tooLong && <p className="text-label text-danger-text">{t('forward.tooLong')}</p>}

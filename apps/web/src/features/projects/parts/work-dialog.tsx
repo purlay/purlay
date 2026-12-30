@@ -147,6 +147,13 @@ export const WorkDialogFrame = ({
                   event.preventDefault();
                   first.focus();
                   first.setSelectionRange(first.value.length, first.value.length);
+                } else if (
+                  first instanceof HTMLElement &&
+                  content.querySelector('[data-begun-notice]') !== null
+                ) {
+                  // Radix would take the line's Clear where it stands first.
+                  event.preventDefault();
+                  first.focus({ preventScroll: true });
                 }
               }}
               // A tip open over the dialog (its Close's, or one the keyboard left) is the newest layer, so Radix gives it the

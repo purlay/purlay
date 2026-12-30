@@ -46,7 +46,8 @@ export const snapshotOf = async (
  * A project made from a template through the API, with its stages read back. The fields its template carries (D-523) are taken
  * off unless `templateFields` asks for them: a test that means fields makes its own, and every other looks at the List's own
  * columns. Taking them off is the lead's, an owner's or an admin's, so a member who makes one here leads it. What a project
- * starts with on the web is `projects-template-fields.e2e.ts`'s.
+ * starts with on the web is `projects-template-fields.e2e.ts`'s. Its stages and statuses are in English unless `locale` says
+ * otherwise: the server would copy them in the maker's own language, which is the one the last page they opened showed (D-533).
  */
 export const makeProject = async (
   client: ApiClient,
@@ -61,9 +62,19 @@ export const makeProject = async (
     readonly templateFields?: boolean;
   } = {},
 ): Promise<MadeProject> => {
-  const { templateId = 'staged-delivery', templateFields = false, ...rest } = options;
+  const {
+    templateId = 'staged-delivery',
+    templateFields = false,
+    locale = 'en',
+    ...rest
+  } = options;
   const projects = `/api/workspaces/${workspace.id}/projects`;
-  const detail = await client.post<ProjectDetail>(projects, { templateId, name, ...rest });
+  const detail = await client.post<ProjectDetail>(projects, {
+    templateId,
+    name,
+    locale,
+    ...rest,
+  });
   const { items: made, fields = [] } = await client.get<ProjectSnapshot>(
     `${projects}/${detail.id}/items`,
   );

@@ -14,6 +14,7 @@ const FINGER =
 
 export const BegunNotice = ({
   back,
+  said,
   again = [],
   notKept = [],
   meanwhile = [],
@@ -22,6 +23,8 @@ export const BegunNotice = ({
   className,
 }: {
   readonly back: boolean;
+  /** What the form says of the words that came back, in place of the usual line. */
+  readonly said?: string;
   /** What had been chosen and did not come back, for it gives somebody a right: to be chosen again. */
   readonly again?: readonly string[];
   /** What had been typed and is never kept, for it is a secret or may hold one: to be entered again. */
@@ -40,7 +43,7 @@ export const BegunNotice = ({
     ...(joined.length === 0 ? [] : [t('begun.joined', { fields: format.list(joined) })]),
   ].join(' ');
   const words = [
-    back ? t('begun.back') : '',
+    back ? (said ?? t('begun.back')) : '',
     back && again.length > 0 ? t('begun.again', { fields: format.list(again) }) : '',
     back && notKept.length > 0 ? t('begun.notKept', { fields: format.list(notKept) }) : '',
     changed,

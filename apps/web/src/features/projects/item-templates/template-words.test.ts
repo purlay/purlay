@@ -58,7 +58,7 @@ describe('what was made', () => {
     item: recordOf(item(41, { title: 'Sürüm' })),
     under: 0,
     left: [],
-    earlier: false,
+    earlier: null,
   };
 
   const HERE = { at: 'here', key: 'IZM' } as const;
@@ -95,19 +95,35 @@ describe('what was made', () => {
       { at: 'elsewhere', name: 'Beta' },
       { at: 'elsewhere', name: undefined },
     ] as const;
-    const earlier = { ...made, earlier: true };
-    expect(madeWords(inEnglish, 'en', made, beta).message).toBe(
-      '“Sürüm” added. It is in Beta now.',
-    );
-    expect(madeWords(inTurkish, 'tr', made, beta).message).toBe(
-      '“Sürüm” eklendi. Şimdi Beta projesinde.',
-    );
+    expect(madeWords(inEnglish, 'en', made, beta)).toMatchObject({
+      title: '“Sürüm” added',
+      message: 'It is in Beta now.',
+    });
+    expect(madeWords(inTurkish, 'tr', made, beta)).toMatchObject({
+      title: '“Sürüm” eklendi',
+      message: 'Şimdi Beta projesinde.',
+    });
     expect(madeWords(inEnglish, 'en', made, unnamed).message).toBe('“Sürüm” added');
-    expect(madeWords(inEnglish, 'en', earlier, beta).title).toBe(
-      '“Sürüm” had been made already, in Beta',
+  });
+
+  test('by an earlier press says so under its title: that it is as first asked, where it is, and what is kept of the last', () => {
+    const says = (
+      earlier: 'words' | 'choices',
+      place: Parameters<typeof madeWords>[3],
+    ): ReturnType<typeof madeWords> => madeWords(inEnglish, 'en', { ...made, earlier }, place);
+    expect(says('choices', HERE)).toMatchObject({
+      title: 'IZM-41 had been made already',
+      message: 'It is as you first asked.',
+    });
+    expect(says('choices', { at: 'elsewhere', name: 'Beta' })).toMatchObject({
+      title: '“Sürüm” had been made already',
+      message: 'It is as you first asked, in Beta.',
+    });
+    expect(says('words', { at: 'elsewhere', name: 'Beta' }).message).toBe(
+      'It is as you first asked, in Beta. What you changed since is kept in New item.',
     );
-    expect(madeWords(inEnglish, 'en', earlier, unnamed).title).toBe(
-      '“Sürüm” had been made already',
+    expect(says('words', { at: 'elsewhere', name: undefined }).message).toBe(
+      says('words', { at: 'none' }).message,
     );
   });
 });

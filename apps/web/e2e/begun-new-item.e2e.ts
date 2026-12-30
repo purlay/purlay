@@ -173,7 +173,7 @@ test('a template’s item somebody moved after a lost answer is made once, and s
   await menu.getByRole('button').first().click();
   await expect(title).toHaveValue('Sürüm 2');
   await title.press('Enter');
-  await expect(page.getByText('“Sürüm 2” added. It is in Depo now.')).toBeVisible();
+  await expect(page.getByText('It is in Depo now.')).toBeVisible();
   await expect(dialog).toHaveCount(0);
   for (const [project, count] of [
     [here, 0],
@@ -182,6 +182,61 @@ test('a template’s item somebody moved after a lost answer is made once, and s
     expect(
       (await snapshotOf(maker.api, workspace.id, project.detail.id)).filter(
         (item) => item.title === 'Sürüm 2',
+      ),
+    ).toHaveLength(count);
+});
+
+test('a template’s item whose answer was lost, asked for again in another project, is made once', async ({
+  newcomer,
+}) => {
+  test.setTimeout(60_000);
+  const maker = await newcomer('begun-other');
+  const workspace = await workspaceFor(maker);
+  const [here, there] = [
+    await makeProject(maker.api, workspace, 'Vitrin'),
+    await makeProject(maker.api, workspace, 'Depo'),
+  ];
+  const model = await addItem(maker.api, workspace.id, here.detail.id, 'Sürüm çıkar');
+  await maker.api.post<ItemTemplate>(
+    `/api/workspaces/${workspace.id}/projects/${here.detail.id}/item-templates`,
+    { id: messageId(wallClock()), name: 'Sürüm', fromItemId: model.id },
+  );
+  const page = await maker.page();
+  await page.goto(here.path);
+  await projectReady(page, 'Vitrin');
+  await page.route(
+    '**/item-templates/*/items',
+    async (route) => {
+      await route.fetch();
+      await route.abort('connectionreset');
+    },
+    { times: 1 },
+  );
+  const menu = page.getByRole('main').getByRole('group', { name: 'New item' });
+  await menu.getByRole('button').last().click();
+  await page.getByRole('menuitem', { name: 'Sürüm' }).click();
+  const dialog = page.getByRole('dialog', { name: 'New item' });
+  const title = dialog.getByRole('textbox', { name: 'Title' });
+  await expect(title).toHaveValue('Sürüm çıkar');
+  await title.fill('Sürüm 3');
+  await title.press('Enter');
+  await expect(page.getByText(/^The item was not added/)).toBeVisible();
+
+  await dialog.getByRole('button', { name: /^Project: / }).click();
+  await page.getByRole('menuitemradio', { name: 'Depo' }).click();
+  await expect(dialog.getByRole('button', { name: 'Project: Depo' })).toBeVisible();
+  await expect(title).toHaveValue('Sürüm 3');
+  await title.press('Enter');
+  await expect(page.getByText('“Sürüm 3” had been made already')).toBeVisible();
+  await expect(page.getByText('It is as you first asked, in Vitrin.')).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  for (const [project, count] of [
+    [here, 1],
+    [there, 0],
+  ] as const)
+    expect(
+      (await snapshotOf(maker.api, workspace.id, project.detail.id)).filter(
+        (item) => item.title === 'Sürüm 3',
       ),
     ).toHaveLength(count);
 });

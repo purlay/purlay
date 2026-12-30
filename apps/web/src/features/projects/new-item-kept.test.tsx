@@ -66,7 +66,9 @@ const server = (): Server => {
   const sent: CreateWorkItemRequest[] = [];
   const opened: string[] = [];
   const items = new Map<string, WorkItem>();
+  const trash = new Set<string>();
   const waiting: {
+    readonly under: string;
     readonly make: () => WorkItem;
     answer: ReturnType<typeof Promise.withResolvers<WorkItem>>;
   }[] = [];
@@ -99,10 +101,12 @@ const server = (): Server => {
           return there;
         };
         const answer = Promise.withResolvers<WorkItem>();
-        waiting.push({ make, answer });
+        waiting.push({ under, make, answer });
         return await answer.promise;
       },
       workItem: (_workspace, itemId): Promise<WorkItem> => {
+        if (trash.has(itemId))
+          return Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'in the trash'));
         opened.push(itemId);
         return Promise.resolve(recordOf(item(60)));
       },
@@ -119,7 +123,9 @@ const server = (): Server => {
       await settle();
     },
     inTrash: async (): Promise<void> => {
-      next().answer.reject(new ApiError(409, 'WORK_ITEM_ID_REUSED', 'taken'));
+      const { under, answer } = next();
+      trash.add(under);
+      answer.reject(new ApiError(409, 'WORK_ITEM_ID_REUSED', 'taken'));
       await settle();
     },
     forbid: async (): Promise<void> => {
@@ -130,6 +136,15 @@ const server = (): Server => {
       for (const [under, there] of items) items.set(under, { ...there, projectId });
     },
   };
+};
+
+const choosePriority = async (
+  world: Awaited<ReturnType<typeof open>>,
+  dialog: HTMLElement,
+  name: string,
+): Promise<void> => {
+  await person().click(within(dialog).getByRole('button', { name: /^Priority: / }));
+  await person().click(await world.view.findByRole('menuitemradio', { name }));
 };
 
 const press = async (dialog: HTMLElement, name: string | RegExp): Promise<void> => {
@@ -262,14 +277,22 @@ describe('a window closed while Create waits', () => {
     expect(world.view.getByText(/^“Boya” was not added/)).toBeDefined();
     const again = await windowOf(world);
     expect(titleIn(again).value).toBe('Fırça');
+    await choosePriority(world, again, 'Low');
     await press(again, /^Create and add another/);
+    expect(asked.sent[1]).toMatchObject({ title: 'Fırça', priority: 'low' });
     expect(asked.sent[1]?.id).not.toBe(asked.sent[0]?.id ?? '');
     await asked.make();
     expect(titleIn(again).value).toBe('Boya');
-    await settleHold();
+    expect(within(again).getByRole('button', { name: 'Priority: No priority' })).toBeDefined();
+    expect(within(again).getByText('“Boya” was not added')).toBeDefined();
+    // The one made is said in its toast: the button is of the one in the window.
+    expect(within(again).queryByRole('button', { name: 'Created' })).toBeNull();
+    expect(within(again).getByRole('button', { name: 'Create' })).toBeDefined();
     await press(again, 'Create');
-    expect(asked.sent[2]?.id).toBe(asked.sent[0]?.id ?? '');
+    expect(asked.sent[2]).toEqual(asked.sent[0] ?? { title: '' });
     await asked.make();
+    await settleHold();
+    expect(titleIn(await windowOf(world)).value).toBe('');
     await leave(world);
   });
 
@@ -373,7 +396,7 @@ test('of a project deleted since, the words stand in the window and go to anothe
 
 test('one somebody moved before it was asked for again is said where it is', async () => {
   for (const [projectId, said] of [
-    [OTHER_PROJECT_ID, '“Boya” added. It is in Beta now.'],
+    [OTHER_PROJECT_ID, 'It is in Beta now.'],
     [null, '“Boya” added to No project'],
   ] as const) {
     const asked = server();
@@ -460,23 +483,41 @@ describe('changed after a lost answer and sent again', () => {
     await escape(world);
     const left = world.here();
     await asked.make();
-    const said = await world.view.findByText(`“Boya” had been made already, in ${PROJECT.name}`);
+    const said = await world.view.findByText(`It is as you first asked, in ${PROJECT.name}.`);
+    expect(world.view.getByText('“Boya” had been made already')).toBeDefined();
     expect(world.here()).toBe(left);
     expect(asked.opened).toEqual([]);
     const toasts = said.closest<HTMLElement>('[data-work-toasts]');
     if (toasts === null) throw new Error('no toasts');
     expect(within(toasts).getByRole('button', { name: 'Open' })).toBeDefined();
+    // Only its project was another: that is chosen on the item, and no second one waits to be made.
+    expect(titleIn(await windowOf(world)).value).toBe('');
     await leave(world);
   });
+});
+
+test('changed, its first answer come and the item binned before the second, it is not made beside the words kept of it', async () => {
+  const asked = server();
+  const world = await open({ over: asked.over });
+  await sentOff(world, 'Boya');
+  await escape(world);
+  const dialog = await windowOf(world);
+  await person().type(titleIn(dialog), ' 2');
+  await press(dialog, 'Create');
+  await asked.make();
+  await asked.inTrash();
+  expect(asked.sent.map(({ title }) => title)).toEqual(['Boya', 'Boya 2']);
+  await settleHold();
+  expect(titleIn(await windowOf(world)).value).toBe('Boya 2');
+  await leave(world);
 });
 
 test('Clear empties the words, leaves the choices and the person in Title, and what is made next is another item', async () => {
   const asked = server();
   const world = await open({ over: asked.over });
   const dialog = await sentOff(world, 'Boya');
-  await person().click(within(dialog).getByRole('button', { name: 'Priority: No priority' }));
-  await person().click(await world.view.findByRole('menuitemradio', { name: 'High' }));
   await asked.lose(true);
+  await choosePriority(world, dialog, 'High');
   await escape(world);
   const again = await windowOf(world);
   await press(again, 'Clear');

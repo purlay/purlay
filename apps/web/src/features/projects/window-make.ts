@@ -47,14 +47,17 @@ export const useWindowMake = (projectId: string): WindowMake => {
       return { item, under: under.length, left };
     };
     /**
-     * A template's request finds only what is still in its project, and refuses the id of an item moved out of it as it does one in
-     * the trash. The item says which: read, it is there, and no other is made. Not known, nothing is made either.
+     * An id that is taken is not only one in the trash: a template's request refuses that of an item made otherwise, or moved out of
+     * its project. The item says which: read, it is there, and no other is made. Not known, nothing is made either. One another
+     * press was told of meanwhile is known, whatever became of it since.
      */
     const sendOrFind = async (id: string): Promise<Omit<MadeItem, 'earlier'>> => {
       try {
         return await send(id);
       } catch (failure) {
-        if (from === null || codeOf(failure) !== 'WORK_ITEM_ID_REUSED') throw failure;
+        if (codeOf(failure) !== 'WORK_ITEM_ID_REUSED') throw failure;
+        const known = press.known();
+        if (known !== null) return known;
         const item = await api.workItem(workspace.id, id).catch((unread: unknown) => {
           throw codeOf(unread) === 'WORK_ITEM_NOT_FOUND' ? failure : unread;
         });
@@ -69,6 +72,6 @@ export const useWindowMake = (projectId: string): WindowMake => {
         return known;
       },
     );
-    return { ...answered, earlier: madeEarlier(answered.item, press.sent) };
+    return { ...answered, earlier: madeEarlier(answered.item, press.asked) };
   };
 };

@@ -34,7 +34,10 @@ export const ACTION_TIMING = {
  * - `pending`: the waiting look (a turning ring and "Adding…").
  */
 type ActionPhase = 'idle' | 'waiting' | 'pending' | 'done' | 'failed';
-type Outcome = 'done' | 'failed';
+type Outcome = 'done' | 'failed' | 'idle';
+
+/** What work resolves with where its form is on something else by then, of which nothing is done: the button is at rest at once. */
+export const AT_REST = Symbol('at rest');
 
 export interface CycleState {
   readonly phase: ActionPhase;
@@ -161,8 +164,8 @@ export const useActionCycle = (): ActionCycle => {
       if (mounted.current) dispatch({ type: 'answer', run, outcome });
     };
     work().then(
-      () => {
-        answer('done');
+      (made) => {
+        answer(made === AT_REST ? 'idle' : 'done');
       },
       () => {
         answer('failed');

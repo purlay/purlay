@@ -35,7 +35,7 @@ import { DescriptionEditor } from './description-editor';
 import { useCreateItem, useNewTitle } from './item-change';
 import { useProjectOverview } from './overview-query';
 import { ActionButton, createLabels } from './parts/action-button';
-import { useActionCycle } from './parts/action-cycle';
+import { AT_REST, useActionCycle } from './parts/action-cycle';
 import { NewItemDue } from './new-item-due';
 import {
   AssigneeField,
@@ -56,7 +56,7 @@ import { TemplateChoice } from './item-templates/template-choice';
 import { TemplateNote } from './item-templates/template-note';
 import { useTemplateFill } from './item-templates/use-template-fill';
 import { startPast, type ItemWindowFields } from './item-templates/template-fill';
-import { madeWords, placeOf, type MadeItem } from './item-templates/made-words';
+import { failedWords, madeWords, placeOf, type MadeItem } from './item-templates/made-words';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { projectSnapshotQuery } from './project-store';
 import {
@@ -192,7 +192,11 @@ const NewItemDialog = ({
     begun,
     begunBack: draft !== undefined,
     now: { ...fieldsNow, projectId, place, template },
-    filling,
+    stand: (shown) => {
+      filling.stand(shown, shown.template);
+      setProjectId(shown.projectId);
+      setPlace(shown.place);
+    },
   });
   const send = useWindowMake(projectId);
   // A project's first type of work unless another was chosen; No project has none.
@@ -279,14 +283,14 @@ const NewItemDialog = ({
   const saidTag = (): string => `${titleId}.${String(madeSoFar.current)}`;
 
   /** Makes the item. Settles when the server has answered, made or refused (each said in a toast), for Create to show. */
-  const make = async (keepOpen: boolean): Promise<void> => {
-    await new Promise<void>((resolve, reject) => {
+  const make = async (keepOpen: boolean): Promise<symbol | null> => {
+    const after = await new Promise<symbol | null>((resolve, reject) => {
       // Set inside `create` as it sends: an object, as the type checker cannot see a callback write a plain local.
       const sent: { item: PressedItem | null } = { item: null };
       createBy(
         async (asked): Promise<MadeItem> => {
           const [from, shown] = [inProject ? template : null, shownWith(asked)];
-          sent.item = kept.press(shown, from?.id ?? null);
+          sent.item = kept.press(shown);
           return await send(sent.item, from, shown, {
             today,
             firstStatusId: firstOpen?.id,
@@ -295,11 +299,7 @@ const NewItemDialog = ({
         },
         {
           failed: (failure) => {
-            const waiting = sent.item?.refused() ?? null;
-            const said =
-              waiting === null
-                ? t('projects.items.new.failed')
-                : t('projects.newItem.failedBehind', { title: waiting });
+            const said = failedWords(t, sent.item?.refused() ?? null);
             reject(failure instanceof Error ? failure : new Error('refused'));
             return {
               tone: 'error',
@@ -309,10 +309,11 @@ const NewItemDialog = ({
             };
           },
           made: async (madeNow) => {
-            resolve();
             // Closed once Created has shown (the press's `afterDone`): a refusal gives the title back to the field, which is
             // still there. One an earlier press had made is opened at once, unless the person has left the window meanwhile.
-            const opened = sent.item?.made(madeNow, keepOpen) === true && madeNow.earlier;
+            const window = sent.item?.made(madeNow, keepOpen);
+            resolve(window === 'returned' ? AT_REST : null);
+            const opened = window !== 'gone' && madeNow.earlier !== null;
             if (opened) {
               onClose();
               navigate(href('workItem', { slug: workspace.slug, itemId: madeNow.item.id }));
@@ -338,6 +339,7 @@ const NewItemDialog = ({
       if (sent.item === null) reject(new Error('no title'));
     });
     if (keepOpen) input.current?.focus();
+    return after;
   };
 
   const submit = (keepOpen: boolean): void => {
@@ -431,7 +433,7 @@ const NewItemDialog = ({
                   )}
                 </label>
                 <BegunNotice
-                  back={kept.back}
+                  {...kept.notice}
                   onClear={() => {
                     kept.clear();
                     input.current?.focus();

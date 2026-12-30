@@ -1,23 +1,13 @@
 /** What New item was closed with, unmade, and what it opens on next (r5 R7). */
-import type { WorkItemPriority } from '@purlay/types';
 import { begunOnPage } from '../../data/begun-words';
-import { NOTHING_SENT, type Held } from './new-item-making';
+import { NOTHING_SENT, type Held, type Placing } from './new-item-making';
 import { NO_PROJECT } from './parts/item-pickers';
 
-/** Where its work goes in a project: the current stage until the person chooses a parent, or the top (`null`). */
-export type Placing = 'current-stage' | { readonly parentId: string | null };
+/** Where its work goes until the person chooses a parent. */
 export const CURRENT_STAGE: Placing = 'current-stage';
 
 /** What the dialog held when it closed with a title not made, and what it opens on. */
-export interface Draft extends Held {
-  readonly projectId: string;
-  readonly typeId: string | null;
-  readonly statusId: string | null;
-  readonly assigneeId: string | null;
-  readonly dueOn: string | null;
-  readonly priority: WorkItemPriority;
-  readonly place: Placing;
-}
+export type Draft = Held;
 
 export const EMPTY: Omit<Draft, 'title' | 'projectId' | 'typeId'> = {
   statusId: null,
@@ -58,7 +48,10 @@ export const openingOf = (kept: Draft | undefined, asked: Asked): Draft => {
       projectId: asked.projectId ?? NO_PROJECT,
       typeId,
       assigneeId,
-      // The same item still, wherever it is to go: asked for again, it is not made twice.
+      ...(kept === undefined || kept.course.at === 'idle'
+        ? {}
+        : { priority: kept.priority, dueOn: kept.dueOn, assigneeId: kept.assigneeId }),
+      // The same item still, with what a project does not decide, wherever it is to go: asked for again, it is not made twice.
       course: kept?.course ?? EMPTY.course,
       behind: kept?.behind ?? EMPTY.behind,
     };

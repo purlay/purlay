@@ -3772,6 +3772,7 @@ export const en = {
   'message.deleteBodyModerated':
     'It is replaced by a note that it was deleted, and your deleting it is on the audit trail. Its replies stay.',
   'message.more': 'More',
+  'message.actsOf': 'Message from {name}',
   'message.copyLink': 'Copy link',
   'message.linkCopied': 'Link copied',
   'message.actions': 'Message actions',
@@ -5255,6 +5256,7 @@ export const en = {
   'shortcuts.edit': 'Edit your own message',
   'shortcuts.resolve': 'Resolve or reopen the focused thread',
   'shortcuts.channels': 'Previous or next unread channel',
+  'shortcuts.messageMenu': 'The menu of the message you are on',
   'shortcuts.rowMenu': 'The menu of the sidebar row you are on',
   'shortcuts.send': 'Send the message',
   'shortcuts.newline': 'Add a line to the message',

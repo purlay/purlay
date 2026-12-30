@@ -392,8 +392,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'delete-without-asking',
     why: 'choosing Delete deletes at once, and a slip of the pointer loses a message',
     file: 'apps/web/src/features/chat/messages/message-actions.tsx',
-    find: '              setAsking(true);',
-    replace: '            confirm();',
+    find: '    delete: setAsking,\n',
+    replace: '    delete: () => { confirm(); },\n',
     tests: ['apps/web/src/features/chat/messages/editing.test.tsx'],
   },
   {
@@ -1593,6 +1593,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: "      else if (!holdsAll(from, step.shown)) left(item, t('projects.bulk.changedSince'));\n",
     replace: '',
     tests: ['apps/web/src/features/projects/views/bulk-bar.test.tsx'],
+  },
+  {
+    id: 'message-menu-key-does-nothing',
+    why: 'Shift+F10 on a message opens nothing, and the only way to its acts is Tab through all it holds (D-536)',
+    file: 'apps/web/src/features/chat/messages/row-menu-at.ts',
+    find: '      setMenuAt({ anchor: boxInView(row), row });\n',
+    replace: '',
+    tests: ['apps/web/src/features/chat/messages/message-keys.test.tsx'],
+  },
+  {
+    id: 'message-menu-key-takes-a-links-menu',
+    why: 'Shift+F10 on a link in a message opens the message’s menu, and the link’s own (copy its address) is out of reach (D-536)',
+    file: 'apps/web/src/features/chat/messages/row-menu-at.ts',
+    find: '      if (event.target !== row && event.target.closest(BAR)?.closest(ROW) !== row) return;\n',
+    replace: '',
+    tests: ['apps/web/src/features/chat/messages/message-keys.test.tsx'],
   },
   {
     id: 'module-stop-sent-before-it-is-meant',

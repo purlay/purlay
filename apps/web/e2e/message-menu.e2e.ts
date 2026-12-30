@@ -4,12 +4,15 @@
  * phone's, the menu stays in the window and Delete, its last item, can be seen. Where the window is too
  * short for all of it, the menu scrolls inside and says there is more below.
  *
+ * And from the keyboard (D-536): Shift+F10 opens the menu under the message in focus, and what asks a question
+ * from it has the focus, which goes back to the message.
+ *
  * Geometry, not a picture: the audit's failure was a menu of 325 px holding 369 px of items, which no
  * screenshot threshold would have named.
  */
 import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
-import { history, shellReady, writeInParallel } from './support';
+import { history, rowWith, shellReady, writeInParallel } from './support';
 
 /** Enough messages that the feed scrolls at either width, so a row can sit at its top, middle or end. */
 const MESSAGES = 40;
@@ -112,4 +115,43 @@ test.describe('a message’s More menu', () => {
       });
     }
   }
+});
+
+test.describe('a message’s acts from the keyboard (D-536)', () => {
+  test('Shift+F10 opens the menu of the message in focus, and gives it the focus back', async ({
+    page,
+    signIn,
+    room,
+  }) => {
+    const made = await room({
+      messages: [{ by: 'alice', text: 'the release waits for a review' }],
+    });
+    await signIn();
+    await page.goto(made.path);
+    await shellReady(page);
+    const hers = rowWith(page, 'the release waits for a review');
+    const menu = page.getByRole('menu', { name: /^Message from / });
+
+    await hers.focus();
+    await page.keyboard.press('Shift+F10');
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect(hers).toBeFocused();
+
+    // An act that asks: its dialog has the focus once the menu has gone, and the message after it.
+    await page.keyboard.press('Shift+F10');
+    await menu.getByRole('menuitem', { name: 'Forward' }).press('Enter');
+    const forward = page.getByRole('dialog', { name: /Forward/ });
+    await expect(menu).toHaveCount(0);
+    await expect(forward.locator(':focus')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await expect(forward).toHaveCount(0);
+    await expect(hers).toBeFocused();
+
+    // Quote reply goes on in the composer.
+    await page.keyboard.press('Shift+F10');
+    await menu.getByRole('menuitem', { name: 'Quote reply' }).press('Enter');
+    await expect(page.getByRole('textbox', { name: `Message ${made.name}` })).toBeFocused();
+  });
 });

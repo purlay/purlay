@@ -800,7 +800,7 @@ page of the same name.
   set as one row of tiles, the name of the one reached under it and yours marked as chosen, opening
   upward and kept inside the feed so it never covers the composer. More opens upward too but is placed against the window,
   flipping down where there is no room above (D-466); a menu longer than its room scrolls inside and says so with a fade and a
-  chevron at the edge that has more.
+  chevron at the edge that has more. Shift+F10 or the ContextMenu key on the message opens the same menu under it (D-536).
 - **A message that mentions you** tints your own `@name` in the text (a pale accent wash with the accent's text, D-321), and says so to a screen reader;
   the message has no edge (D-119 §5, amended). A **quotation** is a recessed block with a quote glyph,
   never an edge, so the two cannot be mistaken for each other.
@@ -1240,6 +1240,7 @@ Apple's order, and Ctrl, Shift, Alt, Enter elsewhere, a cap per key (D-344). The
 | `Cmd/Ctrl+Shift+R` | Resolve / reopen the focused thread — on its root, or anywhere in its panel |
 | `Alt+↑` `Alt+↓` | Previous / next unread channel; not while a window or a panel covers the page, where the key stays the field's |
 | `Shift+F10` · `ContextMenu` | On a sidebar row: its context menu, under the row (D-165) |
+| `Shift+F10` · `ContextMenu` | On a message: its More menu, under it; closed, the message has the focus back (D-536) |
 | `Shift+F10` · `ContextMenu` | On a focused List row, Board card, Timeline row or My work row (at a desk): the item's menu, under it; a right click opens the same menu at the pointer (D-417) |
 | `Backspace` · `Esc` | In the palette's second step (Move to stage…, Move to, a field's choices): back to the item's actions, the query as it was; Esc again closes, and the focus goes back to where ⌘K was pressed (D-420) |
 | `Cmd/Ctrl+Shift+D` | Toggle Deep Work — on for an hour; another while is the account menu's or the palette's |

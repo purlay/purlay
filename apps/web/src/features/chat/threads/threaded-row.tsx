@@ -39,7 +39,14 @@ const ThreadedMessageRowView = (row: ThreadedMessageRowProps): React.JSX.Element
   const actions = useMemo(
     () =>
       threaded && message.replyAllowed !== false ? (
-        <IconButton size="bar" label={label} glyph="reply" shortcut={replyKey} onClick={reply} />
+        <IconButton
+          size="bar"
+          label={label}
+          glyph="reply"
+          shortcut={replyKey}
+          aria-keyshortcuts={replyKey}
+          onClick={reply}
+        />
       ) : undefined,
     [threaded, message.replyAllowed, label, reply, replyKey],
   );

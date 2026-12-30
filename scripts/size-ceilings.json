@@ -691,13 +691,9 @@
       "functions": [190],
       "complexity": [28]
     },
-    "apps/web/src/features/chat/messages/message-actions.tsx": {
-      "functions": [250],
-      "complexity": [49]
-    },
     "apps/web/src/features/chat/messages/message-row.tsx": {
       "functions": [230],
-      "complexity": [66]
+      "complexity": [63]
     },
     "apps/web/src/features/chat/messages/pdf-preview.tsx": {
       "functions": [300],

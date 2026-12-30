@@ -35,7 +35,7 @@ import { PANEL_BODY, PANEL_FRAME, PANEL_HEAD } from '../parts/panel-waiting';
 import { tabRound } from '../../../ui/toast-round';
 import { pillLook } from '../parts/pill';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
-import { fieldClasses } from '../parts/work-field';
+import { areaClasses } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkError, WorkState } from '../parts/work-states';
 import { convertRefusal } from './convert-model';
@@ -634,7 +634,7 @@ const IdeaNotes = ({
             event.preventDefault();
             void add();
           }}
-          className={cn(fieldClasses, 'field-sizing-content h-auto min-h-20 resize-none py-2')}
+          className={cn(areaClasses, 'py-2')}
         />
         <div className="mt-2 flex justify-end">
           <WorkButton type="submit" aria-disabled={busy || text.trim() === '' || undefined}>

@@ -147,7 +147,6 @@ export const TemplateEdit = ({
         <WorkInput
           ref={nameField}
           id={`${ids}-name`}
-          className="max-phone:h-touch"
           value={begun.values.name}
           autoComplete="off"
           invalid={nameSaid !== null}

@@ -25,7 +25,7 @@ import { segmentLook } from '../parts/density-switch';
 import { SegmentTrack } from '../parts/segment-track';
 import { WorkButton } from '../parts/work-button';
 import { WorkDialog } from '../parts/work-dialog';
-import { FieldError, fieldClasses, fieldLabelClasses, WorkInput } from '../parts/work-field';
+import { FieldError, areaClasses, fieldLabelClasses, WorkInput } from '../parts/work-field';
 import { SEVERITY_CHOICES } from './idea-marks';
 import { useEditedIdea, useNewIdea, type IdeaForm, type SavedNotice } from './idea-form';
 import { draftProblem, stepsProblem, titleProblem, type CaptureDraft } from './ideas-model';
@@ -320,7 +320,7 @@ const IdeaDialog = ({
           onChange={(event) => {
             edit({ note: event.target.value });
           }}
-          className={cn(fieldClasses, 'field-sizing-content h-auto min-h-20 resize-none py-2')}
+          className={cn(areaClasses, 'py-2')}
         />
         {bug ? (
           <BugFields
@@ -424,7 +424,7 @@ const BugFields = ({
             onChange={(event) => {
               onSteps(event.target.value);
             }}
-            className={cn(fieldClasses, 'field-sizing-content h-auto min-h-20 resize-none py-2')}
+            className={cn(areaClasses, 'py-2')}
           />
           {stepsTrouble === null ? (
             <p id={`${fieldId}-steps-hint`} className="m-0 mt-1 text-meta text-ink-tertiary">

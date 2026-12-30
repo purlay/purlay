@@ -27,7 +27,7 @@ import { Face } from '../parts/face';
 import { PILL_HUE, pillLook, type Hue } from '../parts/pill';
 import { SegmentTrack } from '../parts/segment-track';
 import { WorkButton } from '../parts/work-button';
-import { FieldError, fieldClasses } from '../parts/work-field';
+import { FieldError, areaClasses } from '../parts/work-field';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import { characters } from '../work-item-text';
 import { useWorkspaceDays } from '../workspace-days';
@@ -411,7 +411,7 @@ export const DecisionBar = ({
               setReason(event.target.value);
               follow({ reason: event.target.value, revisitIn });
             }}
-            className={cn(fieldClasses, 'field-sizing-content h-auto min-h-20 resize-none py-2')}
+            className={cn(areaClasses, 'py-2')}
           />
           {problem === null ? null : (
             <FieldError id={`${fieldId}-error`}>

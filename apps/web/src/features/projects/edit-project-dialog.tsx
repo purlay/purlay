@@ -23,7 +23,7 @@ import { keepCaret } from './parts/keep-caret';
 import {
   FieldError,
   WorkInput,
-  fieldClasses,
+  areaClasses,
   fieldLabelClasses,
   intoSight,
 } from './parts/work-field';
@@ -148,10 +148,7 @@ const EditProjectDialog = ({
           onChange={(event) => {
             begun.change({ description: event.target.value });
           }}
-          className={cn(
-            fieldClasses,
-            'field-sizing-content h-auto min-h-20 resize-none py-3 text-prose',
-          )}
+          className={cn(areaClasses, 'py-3 text-prose')}
         />
         <div className="grid grid-cols-2 gap-x-4 max-phone:grid-cols-1">
           <div>
@@ -170,7 +167,7 @@ const EditProjectDialog = ({
             ) : (
               <p
                 aria-labelledby={leadId}
-                className="m-0 flex h-input items-center gap-2 text-row text-ink"
+                className="m-0 flex h-input items-center gap-2 text-row text-ink max-phone:h-touch"
               >
                 <WorkGlyph name="lock" size="sm" className="text-ink-tertiary" />
                 {leadName}

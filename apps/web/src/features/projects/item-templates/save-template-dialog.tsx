@@ -176,7 +176,6 @@ const SaveTemplateDialog = ({
         </label>
         <WorkInput
           id={nameId}
-          className="max-phone:h-touch"
           ref={field}
           value={name}
           autoComplete="off"

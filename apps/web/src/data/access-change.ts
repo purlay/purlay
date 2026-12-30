@@ -20,6 +20,7 @@ const WORKSPACE_CONTENT = new Set<string>([
   keys.workItems('')[0],
   keys.sent('', '')[0],
   keys.unfurl('', '')[0],
+  keys.githubApp('')[0],
 ]);
 const CHANNEL_CONTENT = new Set<string>([
   families.messages[0],

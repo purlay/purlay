@@ -1,6 +1,6 @@
 /**
- * `POST /api/integrations/github/unfurl` — a GitHub link's card, for a member of the workspace that
- * names it (D-23, #66). The workspace is in the body, asked of the guard before the link is read, so
+ * `POST /api/integrations/github/unfurl` — a GitHub link's card, for a full member of the workspace
+ * that names it (D-23, D-300, #66). The workspace is in the body, asked of the guard before the link is read, so
  * a stranger is told the workspace does not exist whatever else they sent (D-34).
  */
 import { Elysia, type AnyElysia } from 'elysia';
@@ -12,7 +12,7 @@ import { UnfurlRequest, type UnfurlResponse } from '@purlay/types';
 import type { Clock } from '../../../platform/clock';
 import type { CredentialCipher } from '../../../platform/crypto';
 import type { Logger } from '../../../platform/logging';
-import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { requireFullMembership, requireWorkspaceMembership } from '../../../platform/tenancy';
 import { unfurl, type GitHubApi, type GitHubPauses } from '../integrations/unfurl';
 import { requireSession } from '../../../ingress/http/session';
 import { validated } from '../../../ingress/http/validate';
@@ -43,6 +43,7 @@ const unfurlLink = async (
       ? body.workspaceId
       : validated(UnfurlRequest, body).workspaceId;
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  requireFullMembership(context, 'A GitHub link’s card is for full members of the workspace.');
   const { url } = validated(UnfurlRequest, body);
   return await unfurl(
     {

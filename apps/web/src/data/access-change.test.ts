@@ -98,6 +98,27 @@ describe('cached access ownership', () => {
     client.clear();
   });
 
+  test('what the workspace’s GitHub answered is let go with the access it was answered under', () => {
+    const client = new QueryClient();
+    const url = 'https://github.com/acme/api/pull/9';
+    const under = (workspace: string): readonly (readonly string[])[] => [
+      keys.githubApp(workspace),
+      keys.unfurl(workspace, url),
+    ];
+    for (const key of [...under(IDS.workspace), ...under('other')])
+      client.setQueryData(key, 'As it was answered');
+    workspaceAccessChanged(client, IDS.workspace);
+    expect(under(IDS.workspace).map((key) => client.getQueryData(key))).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(under('other').map((key) => client.getQueryData(key))).toEqual([
+      'As it was answered',
+      'As it was answered',
+    ]);
+    client.clear();
+  });
+
   test('personal settings and an empty revocation keep their data', () => {
     const client = new QueryClient();
     const personal = [keys.me, keys.quietHours, keys.missedMail, keys.channelGroups(IDS.workspace)];

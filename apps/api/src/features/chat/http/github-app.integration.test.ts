@@ -141,6 +141,7 @@ describe('integration: a GitHub App installation, connected by an owner (D-246 Â
       const world = await aWorld(db, { app: false });
       expect(await statusOf(world, world.member.cookie)).toEqual({
         available: false,
+        usable: false,
         installation: null,
         authorization: null,
       });
@@ -163,6 +164,7 @@ describe('integration: a GitHub App installation, connected by an owner (D-246 Â
       expect(await install(world)).toBe(`/w/${world.slug}/settings/integrations?github=connected`);
       expect(await statusOf(world, world.owner.cookie)).toEqual({
         available: true,
+        usable: true,
         installation: {
           accountLogin: 'acme',
           accountType: 'Organization',

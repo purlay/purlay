@@ -253,6 +253,7 @@ describe('integration: an application with no module is the core alone', () => {
       expect(status.status).toBe(200);
       expect(await status.json()).toEqual({
         available: true,
+        usable: false,
         installation: null,
         authorization: null,
       });
@@ -271,7 +272,7 @@ describe('integration: an application with no module is the core alone', () => {
       const noApp = createApp(testDependencies({ database: db, clock, composition: compose([]) }));
       expect(
         await (await ask(noApp, 'GET', `/api/workspaces/${workspaceId}/github-app`)).json(),
-      ).toEqual({ available: false, installation: null, authorization: null });
+      ).toEqual({ available: false, usable: false, installation: null, authorization: null });
       const refused = await ask(
         noApp,
         'POST',

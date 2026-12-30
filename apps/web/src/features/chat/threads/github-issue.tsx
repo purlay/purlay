@@ -15,6 +15,7 @@ import {
   GITHUB_ISSUE_BODY_MAX,
   GITHUB_ISSUE_TITLE_MAX,
   githubIssueMarker,
+  type GitHubAppStatus,
   type GitHubIssueOutcome,
   type GitHubRepository,
   type Message,
@@ -41,6 +42,10 @@ import { useWorkspace } from '../../shell/workspace';
 import { EXTERNAL_LINK } from '../../../ui/external-link';
 import { failureInPlace } from '../../../data/held-read';
 
+/** Whether GitHub work can be made here: as the server says it, or by the installation where it is older and does not. */
+const canUse = ({ available, usable, installation }: GitHubAppStatus): boolean =>
+  available && (usable ?? (installation !== null && !installation.suspended));
+
 export const GitHubWorkPanel = ({
   root,
   member,
@@ -60,11 +65,8 @@ export const GitHubWorkPanel = ({
     queryFn: async ({ signal }) => await api.githubApp(workspace.id, signal),
   });
   const work = root.thread?.githubWork ?? [];
-  const installed =
-    status.data?.available === true &&
-    status.data.installation !== null &&
-    !status.data.installation.suspended;
-  const mayCreate = installed && member && root.deletedAt === null;
+  const mayCreate =
+    status.data !== undefined && canUse(status.data) && member && root.deletedAt === null;
   if (work.length === 0 && !mayCreate) return null;
   return (
     <section

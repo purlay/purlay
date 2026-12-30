@@ -858,7 +858,7 @@ contract values, never rendered HTML. The original message link and fragment rem
 images go through the existing checked proxy. Only visible messages request metadata. Hidden, deleted and
 revoked content cancels and removes its client cache; socket reconnects do not refetch decorative metadata.
 
-GitHub pull requests and issues retain their integration-aware cards:
+GitHub pull requests and issues retain their integration-aware cards, for full members; a guest sees the link:
 
 ```
 Client detects a GitHub URL

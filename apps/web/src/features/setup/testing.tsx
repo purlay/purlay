@@ -31,7 +31,7 @@ export const aState = (over: Partial<SetupState> = {}): SetupState => ({
     setupCompletedAt: null,
   },
   needsReentry: [],
-  channels: { github: false, email: false },
+  channels: { github: false, email: false, links: false },
   admin: null,
   workspace: null,
   canFinish: false,

@@ -5357,7 +5357,10 @@ export const tr = {
   'setup.finish.problem.out-of-order': 'Önceki bir adım henüz bitmedi.',
   'setup.finish.problem.no-workspace': 'İlk çalışma alanı henüz oluşturulmadı.',
   'setup.finish.problem.no-channel':
-    'Başka kimse oturum açamaz. Şimdi bitirirseniz yalnızca siz, parolanızla oturum açabilirsiniz; davet ettikleriniz oturum açamaz.',
+    'Başkalarının oturum açabilmesi için önce GitHub’ı ya da e-postayı bağlayın.',
+  'setup.finish.link': 'Her kişiye vereceğiniz bağlantı',
+  'setup.finish.linkNote':
+    'Kişileri siz eklersiniz. Kurulum bitince Sunucu yönetimi → Kullanıcılar ve yöneticiler sayfasını açıp Kişi ekle’yi seçin. Kişiye iki bağlantı verin: orada çıkan parola bağlantısı ve çalışma alanınızın davet bağlantısı.',
   'setup.finish.toGithub': 'GitHub’a dön',
   'setup.finish.toEmail': 'E-postaya dön',
   'setup.finish.submit': 'Kurulumu bitir',

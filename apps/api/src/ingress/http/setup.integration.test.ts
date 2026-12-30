@@ -40,6 +40,7 @@ import {
 } from '../../modules/setup/settings';
 import { issueSetupCode, SETUP_CODE_LINE, SETUP_TAKEOVER_IDLE_MS } from '../../modules/setup/setup';
 import {
+  applySettings,
   runtimeServicesFrom,
   runtimeServicesHolder,
   type RuntimeHolder,
@@ -105,6 +106,8 @@ interface Wizard {
   readonly db: DatabasePool;
   readonly holder: RuntimeHolder;
   readonly clock: ReturnType<typeof movable>;
+  /** What saves a setting and serves it at once, for one the wizard has no step for. */
+  readonly change: SettingsChange;
   /** Every line the application and the services wrote. */
   readonly lines: string[];
   readonly github: GitHubStub;
@@ -162,6 +165,7 @@ const aWizard = async (
     GITHUB_URL: served.url,
     GITHUB_API_URL: served.url,
   });
+  const change: SettingsChange = { holder, cipher, clock, log, build };
   const app = createApp(
     testDependencies({
       database: cloned.db,
@@ -170,7 +174,7 @@ const aWizard = async (
       log,
       auth: holder.auth,
       services: holder,
-      settingsChange: { holder, cipher, clock, log, build },
+      settingsChange: change,
       rateBudgets:
         options.limits === 'real'
           ? {
@@ -192,7 +196,7 @@ const aWizard = async (
     if (typeof said?.setupCode !== 'string') throw new Error('the start wrote no setup code');
     return said.setupCode;
   };
-  return { app, db: cloned.db, holder, clock, lines, github, person, start };
+  return { app, db: cloned.db, holder, clock, change, lines, github, person, start };
 };
 
 interface Call {
@@ -309,6 +313,22 @@ const passedTo = async (
     expect([step, response.status]).toEqual([step, step === 'workspace' ? 201 : 200]);
     if (step === last) return;
   }
+};
+
+/** The relay tried with the steps before it passed, and kept. */
+const kept = async (wizard: Wizard, cookie: string, relay: ScriptedRelay): Promise<void> => {
+  await passedTo(wizard, cookie, 'github');
+  const response = await call(wizard, 'POST', '/setup/smtp', {
+    cookie,
+    body: {
+      smtpUrl: smtpOf(relay),
+      from: 'purlay@example.test',
+      allowPlaintext: false,
+      locale: 'en',
+      save: true,
+    },
+  });
+  expect(await response.json()).toEqual({ ok: true });
 };
 
 /** The routes only the claim's holder may use, each with a body it would accept. */
@@ -446,7 +466,7 @@ describe('integration: the setup over HTTP, start to finish', () => {
       });
       let state = await stateOf(wizard, cookie);
       expect(state.admin).toEqual({ name: ADMIN.name, email: ADMIN.email, emailVerified: false });
-      expect(state.channels).toEqual({ github: true, email: true });
+      expect(state.channels).toEqual({ github: true, email: true, links: false });
       expect(state.settings.smtp?.address).toEqual({
         set: true,
         host: `smtp://127.0.0.1:${String(relay.port)}`,
@@ -928,7 +948,7 @@ describe('integration: a try that fails saves nothing', () => {
     expect((await readSettings(wizard.db, cipher)).github).toBeUndefined();
     const state = await stateOf(wizard, cookie);
     expect(state.steps).toEqual(['claim', 'admin', 'address', 'policy']);
-    expect(state.channels).toEqual({ github: false, email: false });
+    expect(state.channels).toEqual({ github: false, email: false, links: true });
     expect((await call(wizard, 'GET', '/auth/github')).status).toBe(404);
   });
 
@@ -1076,21 +1096,6 @@ describe('integration: the letter again (D-179 §4.3)', () => {
   const RESEND = { resend: true, locale: 'en' } as const;
 
   /** Through GitHub skipped, then the relay kept, with the first letter in its mailbox. */
-  const kept = async (wizard: Wizard, cookie: string, relay: ScriptedRelay): Promise<void> => {
-    await passedTo(wizard, cookie, 'github');
-    const response = await call(wizard, 'POST', '/setup/smtp', {
-      cookie,
-      body: {
-        smtpUrl: smtpOf(relay),
-        from: 'purlay@example.test',
-        allowPlaintext: false,
-        locale: 'en',
-        save: true,
-      },
-    });
-    expect(await response.json()).toEqual({ ok: true });
-  };
-
   test('sends another letter through the relay that was kept: a new link, the old one no longer opens, nothing is saved again', async () => {
     const wizard = await aWizard();
     const relay = await aRelay();
@@ -1323,20 +1328,72 @@ describe('integration: the letter again (D-179 §4.3)', () => {
 });
 
 describe('integration: the finish rule', () => {
-  test('refused while no way for other people to sign in is connected and tried; a GitHub app only in the settings does not count', async () => {
+  /** The domains whose addresses alone are let in, written as the console writes them. */
+  const letInOnly = async (wizard: Wizard, domains: string[]): Promise<void> => {
+    const row = { allowed_email_domains: domains, updated_at: new Date() };
+    await wizard.db
+      .insertInto('server_settings')
+      .values({ id: true, ...row })
+      .onConflict((conflict) => conflict.column('id').doUpdateSet(row))
+      .execute();
+  };
+  const finishAnswer = async (wizard: Wizard, cookie: string): Promise<unknown> => {
+    const response = await call(wizard, 'POST', '/setup/finish', { cookie });
+    if (response.status !== 409) return response.status;
+    const { error } = (await response.json()) as { error: { details: { reason: string } } };
+    return error.details.reason;
+  };
+
+  test('with neither mail nor a provider it finishes, since people are added by a link; not before its steps are passed', async () => {
+    const wizard = await aWizard();
+    const cookie = await claimed(wizard);
+    await passedTo(wizard, cookie, 'workspace');
+    expect(await finishAnswer(wizard, cookie)).toBe('out-of-order');
+    await passedTo(wizard, cookie, 'invite');
+    const state = await stateOf(wizard, cookie);
+    expect(state.channels).toEqual({ github: false, email: false, links: true });
+    expect([state.canFinish, state.finishProblems]).toEqual([true, []]);
+    expect(await finishAnswer(wizard, cookie)).toBe(204);
+    expect(await (await call(wizard, 'GET', '/setup/status')).json()).toMatchObject({
+      open: false,
+    });
+  });
+
+  test('refused without mail where only some domains are let in, since nobody could be added; mail connected, it finishes', async () => {
+    const wizard = await aWizard();
+    const relay = await aRelay();
+    const cookie = await claimed(wizard);
+    await passedTo(wizard, cookie, 'invite');
+    await letInOnly(wizard, ['example.test']);
+    const state = await stateOf(wizard, cookie);
+    expect(state.channels).toEqual({ github: false, email: false, links: false });
+    expect([state.canFinish, state.finishProblems]).toEqual([false, ['no-channel']]);
+    expect(await finishAnswer(wizard, cookie)).toBe('no-channel');
+
+    await kept(wizard, cookie, relay);
+    expect((await stateOf(wizard, cookie)).channels).toEqual({
+      github: false,
+      email: true,
+      links: false,
+    });
+    expect(await finishAnswer(wizard, cookie)).toBe(204);
+  });
+
+  test('refused while passwords are off and the GitHub app is only in the settings, which does not count', async () => {
     // Seeded and serving, never tried: the setup does not count it.
     const wizard = await aWizard({ seededGitHub: true });
+    const cookie = await claimed(wizard);
+    await passedTo(wizard, cookie, 'invite');
+    await applySettings(wizard.db, { passwordSignIn: false }, wizard.change);
     expect(await (await call(wizard, 'GET', '/api/auth/methods')).json()).toEqual({
       github: true,
       email: false,
       google: false,
       oidc: null,
       signUp: 'invite-only',
-      password: true,
+      password: false,
       passwordReset: false,
     });
-    const cookie = await claimed(wizard);
-    await passedTo(wizard, cookie, 'invite');
     const refused = await call(wizard, 'POST', '/setup/finish', { cookie });
     expect([refused.status, await refused.json()]).toEqual([
       409,
@@ -1351,7 +1408,7 @@ describe('integration: the finish rule', () => {
     const state = await stateOf(wizard, cookie);
     expect([state.canFinish, state.finishProblems]).toEqual([false, ['no-channel']]);
     expect(state.settings.github?.clientSecret).toEqual({ set: true });
-    expect(state.channels).toEqual({ github: false, email: false });
+    expect(state.channels).toEqual({ github: false, email: false, links: false });
     expect(await (await call(wizard, 'GET', '/setup/status')).json()).toEqual({
       open: true,
       appUrl: ORIGIN,
@@ -1367,7 +1424,18 @@ describe('integration: the finish rule', () => {
     expect((await call(wizard, 'POST', '/setup/finish', { cookie })).status).toBe(204);
   });
 
-  test('a relay only in the settings does not count either', async () => {
+  test('a GitHub app only in the settings is not counted beside the links either', async () => {
+    const wizard = await aWizard({ seededGitHub: true });
+    const cookie = await claimed(wizard);
+    await passedTo(wizard, cookie, 'invite');
+    expect((await stateOf(wizard, cookie)).channels).toEqual({
+      github: false,
+      email: false,
+      links: true,
+    });
+  });
+
+  test('a relay only in the settings does not count either, nor do links, which it would mail untried', async () => {
     const relay = await aRelay();
     const wizard = await aWizard({
       seededRelay: { smtpUrl: smtpOf(relay), from: 'purlay@example.test', allowPlaintext: false },
@@ -1388,7 +1456,11 @@ describe('integration: the finish rule', () => {
     expect(
       ((await refused.json()) as { error: { details: { reason: string } } }).error.details.reason,
     ).toBe('no-channel');
-    expect((await stateOf(wizard, cookie)).channels).toEqual({ github: false, email: false });
+    expect((await stateOf(wizard, cookie)).channels).toEqual({
+      github: false,
+      email: false,
+      links: false,
+    });
   });
 
   test('refused when the first workspace is gone', async () => {

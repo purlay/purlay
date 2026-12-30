@@ -5465,7 +5465,10 @@ export const en = {
   'setup.finish.problem.out-of-order': 'An earlier step is not finished yet.',
   'setup.finish.problem.no-workspace': 'The first workspace is not made yet.',
   'setup.finish.problem.no-channel':
-    'Nobody else could sign in. If you finished now, only you could, with your password; nobody you invited could get in.',
+    'Connect GitHub or email first, so that other people can sign in.',
+  'setup.finish.link': 'A link you give each person',
+  'setup.finish.linkNote':
+    'You add people yourself. Once setup is finished, open Server administration → Users and administrators and choose Add a person. Give them two links: the one you get there, to choose their password, and your workspace’s invitation link.',
   'setup.finish.toGithub': 'Back to GitHub',
   'setup.finish.toEmail': 'Back to email',
   'setup.finish.submit': 'Finish setup',

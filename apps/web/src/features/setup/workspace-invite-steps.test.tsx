@@ -207,7 +207,10 @@ describe('the invitations', () => {
     const without = await open({}, atInvite());
     expect(without.queryByLabelText('Email addresses')).toBeNull();
     without.unmount();
-    const withMail = await open({}, atInvite({ channels: { github: false, email: true } }));
+    const withMail = await open(
+      {},
+      atInvite({ channels: { github: false, email: true, links: false } }),
+    );
     expect(withMail.getByLabelText('Email addresses')).toBeDefined();
     expect(
       (withMail.getByRole('button', { name: 'Send invitations' }) as HTMLButtonElement).disabled,
@@ -228,7 +231,7 @@ describe('the invitations', () => {
           );
         },
       },
-      atInvite({ channels: { github: false, email: true } }),
+      atInvite({ channels: { github: false, email: true, links: false } }),
     );
     const field = view.getByLabelText('Email addresses');
     await person().type(field, 'ada@example.test, grace@example.test,');

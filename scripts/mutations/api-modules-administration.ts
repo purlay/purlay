@@ -364,6 +364,22 @@ export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/person-links.integration.test.ts'],
   },
   {
+    id: 'setup-finish-counts-links-nobody-can-use',
+    why: 'the setup finishes where only some domains are let in and no mail is sent: nobody can be added (D-503 §13)',
+    file: 'apps/api/src/modules/administration/password-link-rules.ts',
+    find: '  server.passwordsOn && !limitsDomains(server);\n',
+    replace: '  server.passwordsOn;\n',
+    tests: ['apps/api/src/ingress/http/setup.integration.test.ts'],
+  },
+  {
+    id: 'setup-finish-counts-links-with-passwords-off',
+    why: 'the setup finishes on links to choose a password that signs nobody in (D-503 §13)',
+    file: 'apps/api/src/modules/administration/password-link-rules.ts',
+    find: '  server.passwordsOn && !limitsDomains(server);\n',
+    replace: '  !limitsDomains(server);\n',
+    tests: ['apps/api/src/ingress/http/setup.integration.test.ts'],
+  },
+  {
     id: 'sole-ownership-ignores-a-suspension',
     why: 'the confirmation of a suspension names no workspace where the only other owner is suspended already (#2527)',
     file: 'apps/api/src/modules/administration/inventory.ts',

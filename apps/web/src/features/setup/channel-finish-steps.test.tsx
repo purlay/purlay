@@ -199,7 +199,7 @@ describe('GitHub', () => {
   test('when connected, says so without the secret, and can be done again or gone on from', async () => {
     let state = atGithub({
       settings: { ...aState().settings, github: CONNECTED_GITHUB },
-      channels: { github: true, email: false },
+      channels: { github: true, email: false, links: true },
     });
     const view = await openSetup(aClient({ state: () => Promise.resolve(state) }));
     expect(view.getByText(en['setup.github.connected'])).toBeDefined();
@@ -270,7 +270,7 @@ describe('GitHub', () => {
           Promise.resolve(
             atEmail({
               settings: { ...aState().settings, github: CONNECTED_GITHUB },
-              channels: { github: true, email: false },
+              channels: { github: true, email: false, links: true },
             }),
           ),
       }),
@@ -487,7 +487,7 @@ describe('email', () => {
             atEmail({
               steps: ['claim', 'admin', 'address', 'policy', 'github', 'email'],
               settings: { ...aState().settings, smtp: CONNECTED_SMTP },
-              channels: { github: false, email: true },
+              channels: { github: false, email: true, links: false },
             }),
           ),
       }),
@@ -676,7 +676,7 @@ describe('email: the letter again', () => {
   const KEPT = atEmail({
     steps: ['claim', 'admin', 'address', 'policy', 'github', 'email'],
     settings: { ...aState().settings, smtp: CONNECTED_SMTP },
-    channels: { github: false, email: true },
+    channels: { github: false, email: true, links: false },
   });
   const AGAIN = en['setup.email.resend'];
 
@@ -973,6 +973,64 @@ describe('finishing', () => {
     expect(view.getByText(en['setup.finish.problem.no-channel'])).toBeDefined();
     await press(view, 'Back to email');
     expect(view.getByRole('heading', { name: 'Connect email' })).toBeDefined();
+  });
+
+  for (const [locale, words, link, note] of [
+    [
+      'en',
+      en,
+      'A link you give each person',
+      /open Server administration → Users and administrators and choose Add a person/,
+    ],
+    [
+      'tr',
+      tr,
+      'Her kişiye vereceğiniz bağlantı',
+      /Sunucu yönetimi → Kullanıcılar ve yöneticiler sayfasını açıp Kişi ekle’yi seçin/,
+    ],
+  ] as const) {
+    test(`without mail or a provider, says that people are added by a link and where, and can finish, in ${locale}`, async () => {
+      const view = await openSetup(
+        aClient({
+          state: () =>
+            Promise.resolve(
+              atFinish({
+                canFinish: true,
+                finishProblems: [],
+                channels: { github: false, email: false, links: true },
+              }),
+            ),
+        }),
+        { locale },
+      );
+      expect(view.getByText(link)).toBeDefined();
+      expect(view.getByText(note)).toBeDefined();
+      expect(view.queryByText(words['setup.finish.problem.no-channel'])).toBeNull();
+      expect(view.queryByRole('button', { name: words['setup.finish.toEmail'] })).toBeNull();
+      const finish = view.getByRole('button', { name: words['setup.finish.submit'] });
+      expect((finish as HTMLButtonElement).disabled).toBe(false);
+      // The page named in the note is called there what it is called here.
+      for (const name of [words['admin.title'], words['admin.users'], words['admin.addPerson']])
+        expect(view.getByText(note).textContent).toContain(name);
+      view.unmount();
+    });
+  }
+
+  test('says nothing of links where GitHub lets people in, or where none may be made', async () => {
+    for (const channels of [
+      { github: true, email: false, links: true },
+      { github: false, email: false, links: false },
+    ]) {
+      const view = await openSetup(
+        aClient({
+          state: () =>
+            Promise.resolve(atFinish({ channels, canFinish: false, finishProblems: [] })),
+        }),
+      );
+      expect(view.queryByText(en['setup.finish.link'])).toBeNull();
+      expect(view.queryByText(en['setup.finish.linkNote'])).toBeNull();
+      view.unmount();
+    }
   });
 
   test('finishes into the home screen when there is no workspace to go to', async () => {

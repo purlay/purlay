@@ -268,6 +268,7 @@ export const swapping = (
 const servingOf = (current: RuntimeServices): Serving => ({
   github: current.auth.github,
   email: current.mail !== undefined,
+  passwords: current.auth.signInPolicy.passwordSignIn,
 });
 
 const wizardOf = (dependencies: SetupDependencies): WizardDependencies => ({

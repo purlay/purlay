@@ -1,8 +1,9 @@
 /**
- * Step 8: finish (UX §11, D-179 §4.5). **Finish setup** is disabled until at least one way for other
- * people to sign in is connected and was tried; the administrator always has the password. The reasons
- * are the server's (`finishProblems`, every one that holds) and each is said; the server refuses the
- * finish too, so this screen explains a rule, it does not enforce one.
+ * Step 8: finish (UX §11, D-179 §4.5). **Finish setup** is disabled until there is a way for other
+ * people to sign in; the administrator always has the password. The reasons are the server's
+ * (`finishProblems`, every one that holds) and each is said; the server refuses the finish too, so this
+ * screen explains a rule, it does not enforce one. Where the only way in is a link the administrator
+ * passes on (D-503 §13), it says where they make one: whoever does the setup runs the server.
  */
 import { FINISH_PROBLEMS, type FinishProblem } from '@purlay/types';
 import { useQueryClient } from '@tanstack/react-query';
@@ -73,6 +74,8 @@ export const FinishStep = ({ state, onBack, goTo }: StepProps): React.JSX.Elemen
   };
 
   const problems = FINISH_PROBLEMS.filter((one) => state.finishProblems.includes(one));
+  const { github, email, links } = state.channels;
+  const byLinkAlone = links && !github && !email;
   const connect = (ok: boolean): string =>
     ok ? t('setup.finish.connected') : t('setup.finish.skipped');
 
@@ -83,25 +86,16 @@ export const FinishStep = ({ state, onBack, goTo }: StepProps): React.JSX.Elemen
         <ul className="flex flex-col gap-2">
           <Row ok={state.admin !== null} label={t('setup.finish.admin')} />
           <Row ok={state.workspace !== null} label={t('setup.finish.workspace')} />
-          <Row
-            ok={state.channels.github || state.channels.email}
-            label={t('setup.finish.channel')}
-          />
+          <Row ok={github || email || links} label={t('setup.finish.channel')} />
           <li>
             <ul className="flex flex-col gap-1 pl-6">
-              <Row
-                ok={state.channels.github}
-                label={t('setup.finish.github')}
-                value={connect(state.channels.github)}
-              />
-              <Row
-                ok={state.channels.email}
-                label={t('setup.finish.email')}
-                value={connect(state.channels.email)}
-              />
+              <Row ok={github} label={t('setup.finish.github')} value={connect(github)} />
+              <Row ok={email} label={t('setup.finish.email')} value={connect(email)} />
+              {byLinkAlone && <Row ok label={t('setup.finish.link')} />}
             </ul>
           </li>
         </ul>
+        {byLinkAlone && <Note>{t('setup.finish.linkNote')}</Note>}
         {problems.map((one) => (
           <Note key={one} tone="warn">
             {t(PROBLEMS[one])}

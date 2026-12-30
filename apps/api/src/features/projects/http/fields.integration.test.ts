@@ -19,6 +19,7 @@ import {
   FIELDS_PER_PROJECT_MAX,
   messageId,
   type ChangedWorkItem,
+  type ChangedWorkItems,
   type ItemFieldValues,
   type LabelledWorkItem,
   type ProjectDetail,
@@ -72,8 +73,9 @@ interface Answer {
   readonly etag: string | null;
 }
 
+/** Requests against the application: each on a later instant, or every one at `clock`'s. */
 const caller =
-  (db: Executor) =>
+  (db: Executor, clock?: ReturnType<typeof fixedClock>) =>
   async (
     method: string,
     path: string,
@@ -81,7 +83,9 @@ const caller =
     body?: unknown,
     headers: Record<string, string> = {},
   ): Promise<Answer> => {
-    const app = createApp(testDependencies({ database: db, clock: nextClock(), composition }));
+    const app = createApp(
+      testDependencies({ database: db, clock: clock ?? nextClock(), composition }),
+    );
     const sent: Record<string, string> = { cookie: who.cookie, ...headers };
     if (body !== undefined) sent['content-type'] = 'application/json';
     const response = await app.handle(
@@ -888,6 +892,46 @@ describe('integration: a project’s fields (D-457)', () => {
           code: 'PROJECT_ARCHIVED',
         });
       expect(names(await snapshotOf(world))).toEqual(['Benim', 'Metin']);
+    });
+  });
+
+  test('a currency is one that exists: another is refused where it is written; a code stored before is read and kept', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const amount = (currency: string, decimals = 2): Record<string, unknown> => ({
+        style: 'currency',
+        currency,
+        decimals,
+      });
+      const refused = async (method: string, path: string, body: unknown): Promise<void> => {
+        const answer = await world.call(method, path, world.lea, body);
+        expect([outcome(answer), fieldOf(answer)]).toEqual([
+          { status: 400, code: 'VALIDATION_FAILED' },
+          'number',
+        ]);
+      };
+      await refused('POST', world.fields, {
+        id: anId(),
+        name: 'Uydurma',
+        kind: 'number',
+        number: amount('QQQ'),
+      });
+      const field = await made(world, { name: 'Tutar', kind: 'number', number: amount('TRY') });
+      const path = `${world.fields}/${field.id}`;
+      await refused('PATCH', path, { number: amount('QQQ') });
+
+      // As a field made before this rule may stand.
+      await db
+        .updateTable('project_fields')
+        .set({ currency: 'QQQ' })
+        .where('id', '=', field.id)
+        .execute();
+      expect((await snapshotOf(world)).fields).toMatchObject([{ number: amount('QQQ') }]);
+      for (const body of [{ name: 'Bedel' }, { number: amount('QQQ', 0) }])
+        expect(outcome(await world.call('PATCH', path, world.lea, body)).status).toBe(200);
+      await refused('PATCH', path, { number: amount('ZZQ') });
+      const moved = await world.call('PATCH', path, world.lea, { number: amount('EUR', 0) });
+      expect(moved.body).toMatchObject({ name: 'Bedel', number: amount('EUR', 0) });
     });
   });
 
@@ -1725,7 +1769,85 @@ describe('integration: the values an item holds (D-457)', () => {
     });
   });
 
-  test('two changes of one item’s values by one person stamped the same instant are two changes to the validator: a reader of the first is answered 200', async () => {
+  for (const clock of ['a clock that moves', 'one instant for every request'] as const)
+    test(`two people writing one field’s value at once, on ${clock}: from one reading the second is refused; unguarded, both land and one stays`, async () => {
+      await committed(async (db) => {
+        const world = await aWorld(db);
+        const text = await made(world, { name: 'Metin', kind: 'text' });
+        const call =
+          clock === 'a clock that moves'
+            ? world.call
+            : caller(db, fixedClock(new Date(NOW.getTime() + (tick += 5))));
+        const write = async (
+          who: SignedInUser,
+          item: WorkItem,
+          value: string,
+          guard: { expectedUpdatedAt?: string },
+        ): Promise<Answer> =>
+          await call('PATCH', itemPath(world, item.id), who, {
+            fieldValues: { [text.id]: value },
+            ...guard,
+          });
+        const anItemRead = async (): Promise<WorkItem> =>
+          (
+            await call('POST', `/api/workspaces/${world.workspace}/work-items`, world.mel, {
+              title: 'Bir',
+              projectId: world.project.id,
+            })
+          ).body as WorkItem;
+        const valueOf = async (item: WorkItem): Promise<unknown> =>
+          (await snapshotOf(world)).items.find((each) => each.id === item.id)?.values?.['0'];
+
+        const guarded = await anItemRead();
+        const reading = { expectedUpdatedAt: guarded.updatedAt };
+        const answers = await Promise.all([
+          write(world.mel, guarded, 'Mel', reading),
+          write(world.lea, guarded, 'Lea', reading),
+        ]);
+        expect(answers.map(outcome).toSorted((a, b) => a.status - b.status)).toEqual([
+          { status: 200, code: undefined },
+          { status: 409, code: 'WORK_ITEM_CHANGED' },
+        ]);
+        expect(await valueOf(guarded)).toBe(answers[0].status === 200 ? 'Mel' : 'Lea');
+
+        // The same through a request of many, which stamps and judges by its own code.
+        const inMany = await anItemRead();
+        const many = async (who: SignedInUser, value: string): Promise<ChangedWorkItems> =>
+          (
+            await call('POST', `/api/workspaces/${world.workspace}/work-items/changes`, who, {
+              changes: [
+                {
+                  itemId: inMany.id,
+                  expectedUpdatedAt: inMany.updatedAt,
+                  set: { fieldValues: { [text.id]: value } },
+                },
+              ],
+            })
+          ).body as ChangedWorkItems;
+        const first = await many(world.mel, 'Mel');
+        const second = await many(world.lea, 'Lea');
+        expect([first.results[0]?.outcome, second.results[0]?.outcome]).toEqual([
+          'changed',
+          'refused',
+        ]);
+        expect(first.results[0]).toMatchObject({
+          updatedAt: await call('GET', itemPath(world, inMany.id), world.mel).then(
+            (answer) => (answer.body as WorkItem).updatedAt,
+          ),
+        });
+        expect(await valueOf(inMany)).toBe('Mel');
+
+        const open = await anItemRead();
+        const both = await Promise.all([
+          write(world.mel, open, 'Mel', {}),
+          write(world.lea, open, 'Lea', {}),
+        ]);
+        expect(both.map((answer) => answer.status)).toEqual([200, 200]);
+        expect(['Mel', 'Lea'] as unknown[]).toContain(await valueOf(open));
+      });
+    }, 60_000);
+
+  test('two changes of one item’s values by one person at the same instant are two changes, to the item and to the validator: the second is stamped a millisecond later, and a reader of the first is answered 200', async () => {
     await committed(async (db) => {
       const world = await aWorld(db);
       const text = await made(world, { name: 'Metin', kind: 'text' });
@@ -1748,7 +1870,8 @@ describe('integration: the values an item holds (D-457)', () => {
       const once = await patch('x');
       const { etag } = await world.call('GET', snapshotPath, world.mel);
       const twice = await patch('y');
-      expect([once.status, twice.status, twice.updatedAt]).toEqual([200, 200, once.updatedAt]);
+      const aMillisecondLater = new Date(Date.parse(String(once.updatedAt)) + 1).toISOString();
+      expect([once.status, twice.status, twice.updatedAt]).toEqual([200, 200, aMillisecondLater]);
       const after = await world.call('GET', snapshotPath, world.mel, undefined, {
         'if-none-match': etag ?? '',
       });

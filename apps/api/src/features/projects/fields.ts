@@ -28,7 +28,6 @@ import {
   type CreateFieldOptionRequest,
   type CreateProjectFieldRequest,
   type FieldKind,
-  type FieldNumberFormat,
   type ProjectField,
   type ProjectFieldOption,
   type ProjectFields,
@@ -43,6 +42,7 @@ import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
+import { numberColumns, numberFormatOf, requireCurrency } from './field-look';
 import { invalid } from './item-row';
 import type { ProjectsTx } from './schema';
 import { holdProjectToSteer } from './steering';
@@ -100,14 +100,6 @@ const toOption = (row: OptionRow): ProjectFieldOption => ({
   tone: row.tone as StatusTone,
 });
 
-/** A number field's look as its three columns hold it; a currency only with its code (`project_fields_currency`). */
-const numberFormatOf = (row: FieldRow): FieldNumberFormat => {
-  const decimals = row.decimals ?? 0;
-  if (row.number_format === 'currency')
-    return { style: 'currency', currency: row.currency ?? '', decimals };
-  return { style: row.number_format === 'percent' ? 'percent' : 'plain', decimals };
-};
-
 /** A field as the contract says it: a number with its look, a select or multi-select with its options in their order. */
 export const toField = (row: FieldRow, options: readonly OptionRow[]): ProjectField => {
   const kind = kindOf(row);
@@ -116,18 +108,6 @@ export const toField = (row: FieldRow, options: readonly OptionRow[]): ProjectFi
     return { id: row.id, name: row.name, kind, options: options.map(toOption) };
   return { id: row.id, name: row.name, kind };
 };
-
-/** The three columns a number's look is kept in; none for any other kind. A project made from a template writes them too. */
-export const numberColumns = (
-  format: FieldNumberFormat | undefined,
-): { number_format: string | null; currency: string | null; decimals: number | null } =>
-  format === undefined
-    ? { number_format: null, currency: null, decimals: null }
-    : {
-        number_format: format.style,
-        currency: format.style === 'currency' ? format.currency : null,
-        decimals: format.decimals,
-      };
 
 /** A field of the project, locked for its change; one of another project, or none, is not there. */
 const fieldOf = async (
@@ -419,6 +399,7 @@ export const createField = async (
   await holdProjectToSteer(transaction, context, permissions, projectId, forbidden);
   const before = await fieldMadeBefore(transaction, context, projectId, input.id);
   if (before !== null) return before;
+  if ('number' in input) requireCurrency(input.number, null);
   const { name, key } = nameOf(input.name);
   const options = firstOptionsOf(input);
   await requireFieldNameFree(transaction, projectId, key);
@@ -501,6 +482,7 @@ export const updateField = async (
   const field = await fieldOf(transaction, projectId, fieldId);
   if (input.number !== undefined && kindOf(field) !== 'number')
     throw invalid('number', 'Only a number field has a format.');
+  requireCurrency(input.number, field.currency);
   const renamed = input.name === undefined ? null : nameOf(input.name);
   if (renamed !== null) await requireFieldNameFree(transaction, projectId, renamed.key, field.id);
   const name = renamed?.name ?? field.name;

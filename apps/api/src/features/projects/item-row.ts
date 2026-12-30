@@ -117,6 +117,14 @@ export const placeColumns = (place: Place): Place & { readonly parent_depth: num
   state: place.state,
 });
 
+/**
+ * The time a change of an item's content is stamped with: the clock's, or a millisecond past the item's own where the clock
+ * has not passed it. `expectedUpdatedAt` tells one reading from another by this time alone, to the millisecond the wire
+ * carries, so two changes never share one.
+ */
+export const changeStamp = (previous: Date, now: Date): Date =>
+  new Date(Math.max(now.getTime(), previous.getTime() + 1));
+
 export interface ItemRow extends Place {
   readonly id: string;
   readonly number: number | null;
@@ -131,6 +139,7 @@ export interface ItemRow extends Place {
   readonly created_by: string | null;
   readonly created_at: Date;
   readonly updated_at: Date;
+
   readonly updated_by: string | null;
   readonly starts_on: Date | null;
   readonly due_on: Date | null;

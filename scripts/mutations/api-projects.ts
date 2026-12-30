@@ -396,8 +396,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-change-keeps-the-last-changer',
     why: 'a change answers and stores the item under whoever changed it before, so "changed by" names the wrong person (D-366, design §6.25)',
     file: 'apps/api/src/features/projects/work-items.ts',
-    find: '      updated_at: now,\n      updated_by: context.userId,\n    })\n    // By id alone',
-    replace: '      updated_at: now,\n    })\n    // By id alone',
+    find: '      updated_at: changeStamp(before.updated_at, now),\n      updated_by: context.userId,\n    })\n    // By id alone',
+    replace: '      updated_at: changeStamp(before.updated_at, now),\n    })\n    // By id alone',
     tests: ['apps/api/src/features/projects/http/work-items.integration.test.ts'],
   },
   {

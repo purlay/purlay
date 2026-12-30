@@ -7,7 +7,7 @@ import type { ChangeWorkItemsRequest, ChangedWorkItems } from '@purlay/types';
 import type { PermissionTable } from '../../../platform/module-kit/permissions';
 import type { WrittenNotice } from '../../../platform/ports/notification-sink';
 import type { WorkspaceContext } from '../../../platform/tenancy';
-import { invalid } from '../item-row';
+import { changeStamp, invalid } from '../item-row';
 import { linkCycle, namedItems } from '../links';
 import type { ProjectsTx } from '../schema';
 import { holdAll } from './hold';
@@ -65,7 +65,10 @@ export const changeWorkItems = async (
       itemId,
       outcome: outcome.kind,
       // An item only put elsewhere among its siblings keeps its time of change, as after a single reorder.
-      updatedAt: (content && written !== undefined ? written.at : held.updated_at).toISOString(),
+      updatedAt: (content && written !== undefined
+        ? changeStamp(held.updated_at, written.at)
+        : held.updated_at
+      ).toISOString(),
     };
   });
   return { answer: { results }, told: written?.told ?? [] };

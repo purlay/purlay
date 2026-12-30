@@ -293,6 +293,7 @@ export const eraseAccount = async (
       throw new AppError({
         code: 'FORBIDDEN',
         message: 'Hand server administration to another active account before erasing yours.',
+        details: { reason: 'last-administrator' },
       });
   }
   // Read first, locking nothing: the checks refuse before anything is held.

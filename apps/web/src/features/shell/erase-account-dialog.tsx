@@ -2,7 +2,8 @@
  * Erasing one's own account (D-27 §2, D-139 §5): what goes, what stays for the team, and that it cannot
  * be undone — then the username, typed, before the button does anything. Each refusal is said where it
  * belongs: a username that is not theirs under the field; a session too old, with the way to a fresh
- * one; the workspaces they are the last live owner of, by name, to hand over first (§6). Whose workspace is being
+ * one; the workspaces they are the last live owner of, by name, to hand over first (§6), and the server when they are its last
+ * administrator (D-278). Whose workspace is being
  * deleted is told beforehand that they can no longer stop that.
  *
  * Done, the page forgets them as signing out does, and the sign-in screen says the account is gone.
@@ -79,6 +80,8 @@ export const EraseAccountDialog = ({
           kind: 'form',
           message: t('erase.lastOwner', { workspaces: names.join(', ') }),
         });
+      } else if (isApiError(failure) && failure.reason === 'last-administrator') {
+        setProblem({ kind: 'form', message: t('erase.lastAdministrator') });
       } else {
         setProblem({ kind: 'form', message: `${t('erase.failed')} ${describe(failure)}` });
       }

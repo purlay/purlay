@@ -293,6 +293,31 @@ describe('erasing the account (D-139 §5)', () => {
     );
   });
 
+  test('the server’s last administrator is told to hand that over first', async () => {
+    const { dialog } = await erasing({
+      eraseAccount: () =>
+        Promise.reject(
+          new ApiError(
+            403,
+            'FORBIDDEN',
+            'hand over',
+            {},
+            undefined,
+            [],
+            null,
+            null,
+            'last-administrator',
+          ),
+        ),
+    });
+    await person().type(field(dialog), 'dogancan');
+    await person().click(within(dialog).getByRole('button', { name: 'Delete my account' }));
+    await settle();
+    expect(within(dialog).getByRole('alert').textContent).toBe(
+      'You are this server’s last active administrator. Make somebody else an administrator first.',
+    );
+  });
+
   test('a username the server does not take is said under the field; any other failure above it', async () => {
     const failures = [
       new ApiError(400, 'VALIDATION_FAILED', 'no', { confirm: 'is not' }),

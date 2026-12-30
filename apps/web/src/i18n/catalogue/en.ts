@@ -1873,6 +1873,8 @@ export const en = {
   'erase.signOut': 'Sign out to sign in again',
   'erase.lastOwner':
     'No other owner can sign in to: {workspaces}. For each, first make somebody else an owner, remove the other members, or delete the workspace.',
+  'erase.lastAdministrator':
+    'You are this server’s last active administrator. Make somebody else an administrator first.',
   'erase.failed': 'Your account was not deleted.',
   'deleteWorkspace.title': 'Delete {workspace}',
   'deleteWorkspace.entry': 'Delete workspace…',

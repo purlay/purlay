@@ -33,7 +33,10 @@ export class ApiError extends Error {
   readonly remainingBytes: number | null;
   /** Canonical member workspace named by a policy refusal; absent for unscoped errors. */
   readonly workspaceId: string | null;
-  /** What `PASSWORD_REJECTED` says is wrong with a chosen password (`PasswordProblem`, D-363 §6); else null. */
+  /**
+   * What `PASSWORD_REJECTED` says is wrong with a chosen password (`PasswordProblem`, D-363 §6), or why a `FORBIDDEN` that says it
+   * refused (`AdministratorRoleDetails`, D-278); else null.
+   */
   readonly reason: string | null;
   /** `Retry-After` in seconds on a refusal that carried one (a `429`); else null. */
   readonly retryAfter: number | null;

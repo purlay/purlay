@@ -1,5 +1,5 @@
 /** Keyset pages of actual native proof candidates; proposals consume the shared access evaluator. */
-import { sql, type Executor } from '@purlay/db';
+import { sql, type Executor, type RawBuilder } from '@purlay/db';
 import { liveJoinedCompanySessionProof } from './company-session';
 import { snapshotOn } from './transactions';
 import type { WorkspaceAccessFacts, WorkspaceAccessLifetime } from './workspace-access-facts';
@@ -12,7 +12,8 @@ export interface WorkspacePolicyPreviewCursor {
 export interface WorkspacePolicyPreviewRead {
   readonly workspaceId: string;
   readonly after?: WorkspacePolicyPreviewCursor;
-  readonly limit: number;
+  /** How many of an administrative preview; a delivery cohort is read whole, as many as `sessionIds` names. */
+  readonly limit?: number;
   readonly now: Date;
   readonly lifetime: WorkspaceAccessLifetime;
   /** Exact durable native candidates for a delivery cohort; absent for administrative previews. */
@@ -29,6 +30,17 @@ export interface WorkspacePolicyPreviewFactPage {
   readonly rows: readonly WorkspacePolicyPreviewFactRow[];
   readonly next: WorkspacePolicyPreviewCursor | null;
 }
+const PREVIEW_PAGE_MAX = 100;
+/** One parameter however many ids there are: a cohort is not held to what a statement may bind. */
+const oneOf = (column: string, ids: readonly string[]): RawBuilder<boolean> =>
+  sql<boolean>`${sql.ref(column)} = any(${ids}::uuid[])`;
+const pageLimitOf = ({ limit, sessionIds }: WorkspacePolicyPreviewRead): number => {
+  const rows = limit ?? sessionIds?.length ?? PREVIEW_PAGE_MAX;
+  const max = sessionIds === undefined ? PREVIEW_PAGE_MAX : Infinity;
+  if (!Number.isInteger(rows) || rows < 1 || rows > max)
+    throw new Error('Workspace preview page limit must be between 1 and 100');
+  return rows;
+};
 const ZERO = '00000000-0000-0000-0000-000000000000';
 
 /** The administrative caller owns authorization; this read primitive mints no content capability. */
@@ -36,9 +48,8 @@ export const readWorkspacePolicyPreviewPage = async (
   executor: Executor,
   input: WorkspacePolicyPreviewRead,
 ): Promise<WorkspacePolicyPreviewFactPage> => {
-  if (!Number.isInteger(input.limit) || input.limit < 1 || input.limit > 100)
-    throw new Error('Workspace preview page limit must be between 1 and 100');
   if (input.sessionIds?.length === 0) return { rows: [], next: null };
+  const limit = pageLimitOf(input);
   return await snapshotOn(executor)(async (transaction) => {
     let anchors = transaction
       .selectFrom('workspace_members')
@@ -83,15 +94,15 @@ export const readWorkspacePolicyPreviewPage = async (
       )
       .orderBy('users.id')
       .orderBy('sessions.id')
-      .limit(input.limit + 1);
+      .limit(limit + 1);
     if (input.after !== undefined)
       anchors = anchors.where(
         sql<boolean>`(users.id,coalesce(sessions.id,${ZERO}::uuid)) > (${input.after.userId}::uuid,${input.after.sessionId ?? ZERO}::uuid)`,
       );
     if (input.sessionIds !== undefined)
-      anchors = anchors.where('sessions.id', 'in', input.sessionIds);
+      anchors = anchors.where(oneOf('sessions.id', input.sessionIds));
     const found = await anchors.execute();
-    const page = found.slice(0, input.limit);
+    const page = found.slice(0, limit);
     const ids = page.flatMap((row) => (row.sessionId === null ? [] : [row.sessionId]));
     const users = [...new Set(page.map((row) => row.userId))];
     const [policy, sessions, evidence, assurances, factors] = await Promise.all([
@@ -106,7 +117,7 @@ export const readWorkspacePolicyPreviewPage = async (
             .selectFrom('sessions')
             .innerJoin('users', 'users.id', 'sessions.user_id')
             .selectAll('sessions')
-            .where('sessions.id', 'in', ids)
+            .where(oneOf('sessions.id', ids))
             .where(accountMaySignIn())
             .execute(),
       ids.length === 0
@@ -114,7 +125,7 @@ export const readWorkspacePolicyPreviewPage = async (
         : transaction
             .selectFrom('session_authentication_evidence')
             .selectAll()
-            .where('session_id', 'in', ids)
+            .where(oneOf('session_id', ids))
             .execute(),
       ids.length === 0
         ? Promise.resolve([])
@@ -122,7 +133,7 @@ export const readWorkspacePolicyPreviewPage = async (
             .selectFrom('workspace_session_assurances')
             .selectAll()
             .where('workspace_id', '=', input.workspaceId)
-            .where('session_id', 'in', ids)
+            .where(oneOf('session_id', ids))
             .execute(),
       users.length === 0
         ? Promise.resolve([])
@@ -130,7 +141,7 @@ export const readWorkspacePolicyPreviewPage = async (
             .selectFrom('workspace_mfa_factors')
             .select(['user_id', 'id', 'revision', 'verified_at'])
             .where('workspace_id', '=', input.workspaceId)
-            .where('user_id', 'in', users)
+            .where(oneOf('user_id', users))
             .where('state', '=', 'verified')
             .where('revoked_at', 'is', null)
             .execute(),
@@ -151,7 +162,7 @@ export const readWorkspacePolicyPreviewPage = async (
         : transaction
             .selectFrom('two_factors')
             .select(['user_id', 'id', 'assurance_revision', 'last_assurance_counter'])
-            .where('user_id', 'in', independentUsers)
+            .where(oneOf('user_id', independentUsers))
             .where('verified', '=', true)
             .execute(),
       companyIds.length === 0
@@ -176,7 +187,7 @@ export const readWorkspacePolicyPreviewPage = async (
               ).as('live'),
             ])
             .where('company_proof.workspace_id', '=', input.workspaceId)
-            .where('company_proof.session_id', 'in', companyIds)
+            .where(oneOf('company_proof.session_id', companyIds))
             .execute(),
     ]);
     const bySession = new Map(sessions.map((row) => [row.id, row]));
@@ -215,7 +226,7 @@ export const readWorkspacePolicyPreviewPage = async (
     return {
       rows,
       next:
-        found.length > input.limit && last !== undefined
+        found.length > limit && last !== undefined
           ? { userId: last.userId, sessionId: last.sessionId }
           : null,
     };

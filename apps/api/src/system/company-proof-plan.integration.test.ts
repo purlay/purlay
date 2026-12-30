@@ -232,7 +232,7 @@ const OF_MANY: Readonly<Record<string, Read>> = {
       workspaceId: workspace,
       module: 'chat',
       sessions: asking.map((one) => ({ ...one, companyWorkspaceId: workspace })),
-      now: systemClock.now(),
+      clock: systemClock,
       lifetime: () => NO_SESSION_LIFETIME,
     });
     expect(admitted.size).toBe(TOGETHER);

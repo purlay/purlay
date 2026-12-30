@@ -88,7 +88,7 @@ const sessionAudience = (
           workspaceId,
           module,
           sessions: [...asked.values()],
-          now: clock.now(),
+          clock,
           lifetime,
         }),
       AbortSignal.timeout(limits.readMs),

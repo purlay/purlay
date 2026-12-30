@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import { spyOn } from 'bun:test';
-import type { InvitationPreview, Membership } from '@purlay/types';
+import type { AuthMethods, InvitationPreview, Membership } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import { ApiError } from '../../data/errors';
 import { expectNoAxeViolations } from '../../testing/axe';
@@ -228,7 +228,7 @@ describe('coming back from signing in with an invitation', () => {
 describe('an invitation, opened by somebody who is not signed in', () => {
   const asSignedOut = async (
     api: Partial<Api>,
-    methods: { github: boolean; email: boolean } = { github: true, email: true },
+    methods: Partial<AuthMethods> = { github: true, email: true },
     locale: 'en' | 'tr' = 'en',
   ): Promise<Awaited<ReturnType<typeof renderApp>>> => {
     window.sessionStorage.setItem(KEY, TOKEN);
@@ -239,11 +239,13 @@ describe('an invitation, opened by somebody who is not signed in', () => {
         me: () => Promise.reject(new ApiError(401, 'UNAUTHENTICATED', 'no')),
         authMethods: () =>
           Promise.resolve({
-            ...methods,
+            github: false,
+            email: false,
             oidc: null,
             google: false,
             signUp: 'invite-only',
             password: true,
+            ...methods,
           }),
         ...api,
       }),
@@ -466,6 +468,37 @@ describe('an invitation, opened by somebody who is not signed in', () => {
     await settle();
     expect(asked).toBe(0);
     expect(view.getByRole('alert').textContent).toContain('Try again in a while');
+  });
+
+  for (const [locale, words] of [
+    ['en', /ask the server’s administrator to add you, then open this invitation again/],
+    ['tr', /sunucunun yöneticisinden sizi eklemesini isteyin, sonra bu daveti yeniden açın/],
+  ] as const) {
+    test(`where only the administrator adds people, says whom to ask and what to do then, in ${locale}`, async () => {
+      const view = await asSignedOut({}, { passwordReset: false }, locale);
+      expect(view.getByText(words)).toBeDefined();
+      expect(view.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+        '/sign-in',
+      ]);
+      expect(window.sessionStorage.getItem(KEY)).toBe(TOKEN);
+      view.unmount();
+    });
+  }
+
+  test('nobody is sent to the administrator where there is another way, or where the server does not say', async () => {
+    for (const methods of [
+      { github: true, passwordReset: false },
+      { google: true, passwordReset: false },
+      { oidc: { name: 'Acme' }, passwordReset: false },
+      { email: true, passwordReset: true },
+      { password: false, passwordReset: false },
+      {},
+    ]) {
+      const view = await asSignedOut({}, methods);
+      expect([methods, view.queryByText(/administrator/)]).toEqual([methods, null]);
+      expect(view.getByText(/Sign in or make an account to join/)).toBeDefined();
+      view.unmount();
+    }
   });
 
   test('without mail there is no form; somebody with an account is pointed to sign-in, in Turkish too', async () => {

@@ -881,6 +881,7 @@ export const en = {
   'signIn.createAccount.prompt': 'No account yet?',
   'signIn.createAccount.action': 'Create an account',
   'signIn.byInvitation': 'Accounts are created by invitation.',
+  'signIn.byAdministrator': 'No account yet? Ask this server’s administrator to add you.',
   'signUp.title': 'Create your account',
   'signUp.lede':
     'Continue with GitHub, or have a sign-in link sent to your email. The first link you open makes your account.',
@@ -997,6 +998,8 @@ export const en = {
   'invite.home': 'Go home',
   'invite.signedOut.title': 'You have been invited',
   'invite.signedOut.body': 'Sign in or make an account to join. The invitation stays with you.',
+  'invite.signedOut.byAdministrator':
+    'You need an account on this server to join. If you have none, ask the server’s administrator to add you, then open this invitation again.',
   'invite.signedOut.haveAccount': 'Already have an account?',
   'invite.signedOut.signIn': 'Sign in with your password',
   'invite.passport.tooMany':

@@ -335,6 +335,44 @@ describe('what the screen offers is what the server has connected', () => {
     });
   }
 
+  for (const [locale, sentence, others] of [
+    [
+      'en',
+      'No account yet? Ask this server’s administrator to add you.',
+      /created by invitation|Create an account/,
+    ],
+    [
+      'tr',
+      'Hesabınız yok mu? Sunucunun yöneticisinden sizi eklemesini isteyin.',
+      /davetle açılır|Hesap oluştur/,
+    ],
+  ] as const) {
+    test(`where only the administrator adds people, says to ask them and offers no way that makes no account, in ${locale}`, async () => {
+      for (const signUp of ['invite-only', 'open'] as const) {
+        const view = await open(
+          anApi({
+            me: () => Promise.reject(new ApiError(401, 'UNAUTHENTICATED', 'no')),
+            authMethods: () =>
+              Promise.resolve({
+                github: false,
+                email: false,
+                oidc: null,
+                google: false,
+                signUp,
+                password: true,
+                passwordReset: false,
+                company: { callbackUrl: 'https://purlay.test/auth/company/callback' },
+              }),
+          }),
+          locale,
+        );
+        expect(view.queryByText(sentence)).not.toBeNull();
+        expect(view.queryByText(others)).toBeNull();
+        view.unmount();
+      }
+    });
+  }
+
   for (const [locale, title, body, action] of [
     [
       'en',

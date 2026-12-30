@@ -8,13 +8,16 @@
  * R51) — the answer sets the cookie GitHub's callback will present, or records the address a link may
  * make an account for — and only when it is given does anything else happen. Whatever the server
  * refuses is said here in words and nothing else is done. A person who already has an account is
- * pointed to sign-in; the invitation stays in the tab and the front door brings them back to it.
+ * pointed to sign-in; the invitation stays in the tab and the front door brings them back to it. Where
+ * nothing here makes an account, since the server's administrator adds each person (D-503), the card says
+ * whom to ask and to come back by the same link: the account may be made on another day, in another tab.
  *
  * The token was moved out of the address as the page loaded (`pending.ts`); this reads it from the
  * tab. A link that does not open — the server's one refusal for unknown, expired, revoked or a
  * deleted workspace — is said in one sentence with the way home, and forgotten. Any other failure
  * keeps the token and offers Retry, because the link may well open a moment later.
  */
+import type { AuthMethods } from '@purlay/types';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { AppSkeleton } from '../../app/skeleton';
@@ -25,12 +28,14 @@ import { useDescribeFailure } from '../../data/failure';
 import { keys } from '../../data/keys';
 import { useAuthMethods, useMe } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
+import type { PlainKey } from '../../i18n/types';
 import { href } from '../../router/routes';
 import { Link, useRoute } from '../../router/router-provider';
 import { Button } from '../../ui/button';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { SessionGate } from '../session/session';
 import { LogoMark } from '../../ui/notice';
+import { administratorAdds } from '../sign-in/administrator-adds';
 import { DoorCard, DoorNotice } from '../sign-in/door-card';
 import { EmailSignInForm } from '../sign-in/email-sign-in-form';
 import { GitHubButton } from '../sign-in/github-button';
@@ -180,6 +185,10 @@ const JoinInvitation = (): React.JSX.Element => {
   );
 };
 
+/** What somebody with no account is told to do. */
+const wayToAnAccount = (methods: AuthMethods | undefined): PlainKey =>
+  administratorAdds(methods) ? 'invite.signedOut.byAdministrator' : 'invite.signedOut.body';
+
 /** The card for a person who is not signed in: GitHub, or a link by email, each after the passport. */
 const SignedOutInvitation = (): React.JSX.Element => {
   const { t } = useI18n();
@@ -239,7 +248,7 @@ const SignedOutInvitation = (): React.JSX.Element => {
       <LogoMark />
       <div className="flex flex-col items-center gap-2">
         <h1 className="text-balance text-display">{t('invite.signedOut.title')}</h1>
-        <p className="text-balance text-body text-ink-muted">{t('invite.signedOut.body')}</p>
+        <p className="text-balance text-body text-ink-muted">{t(wayToAnAccount(methods.data))}</p>
       </div>
       {methods.data === undefined && !methods.isError ? (
         <LoadingStatus label={t('common.loading')} className="flex w-full flex-col gap-3">

@@ -889,6 +889,7 @@ export const tr = {
   'signIn.createAccount.prompt': 'Hesabınız yok mu?',
   'signIn.createAccount.action': 'Hesap oluştur',
   'signIn.byInvitation': 'Hesaplar davetle açılır.',
+  'signIn.byAdministrator': 'Hesabınız yok mu? Sunucunun yöneticisinden sizi eklemesini isteyin.',
   'signUp.title': 'Hesabınızı oluşturun',
   'signUp.lede':
     'GitHub ile devam edin ya da e-postanıza oturum açma bağlantısı gönderilsin. Açtığınız ilk bağlantı hesabınızı oluşturur.',
@@ -1002,6 +1003,8 @@ export const tr = {
   'invite.home': 'Ana sayfaya dön',
   'invite.signedOut.title': 'Davet edildiniz',
   'invite.signedOut.body': 'Katılmak için oturum açın ya da hesap oluşturun. Davet sizde kalır.',
+  'invite.signedOut.byAdministrator':
+    'Katılmak için bu sunucuda bir hesabınız olmalı. Hesabınız yoksa sunucunun yöneticisinden sizi eklemesini isteyin, sonra bu daveti yeniden açın.',
   'invite.signedOut.haveAccount': 'Zaten hesabınız var mı?',
   'invite.signedOut.signIn': 'Parolanızla oturum aç',
   'invite.passport.tooMany': 'Bu davet şu an çok sık açılıyor. Biraz sonra yeniden deneyin.',

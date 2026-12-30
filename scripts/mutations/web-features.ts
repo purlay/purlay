@@ -3,6 +3,14 @@ import type { Mutation } from '../mutate';
 
 export const WEB_FEATURES: readonly Mutation[] = [
   {
+    id: 'administrator-adds-said-of-an-older-server',
+    why: 'somebody on a server too old to make an administrator’s link is told to ask for one (D-503)',
+    file: 'apps/web/src/features/sign-in/administrator-adds.ts',
+    find: 'methods?.passwordReset === false &&\n  methods.password &&',
+    replace: 'methods?.passwordReset !== true &&\n  methods?.password === true &&',
+    tests: ['apps/web/src/features/invitations/invite-screen.test.tsx'],
+  },
+  {
     id: 'alert-account-ownership-ignored',
     why: 'A stale tab may claim an alert after the browser changes accounts.',
     file: 'apps/web/src/features/alerts/coordination.ts',

@@ -18,6 +18,8 @@ interface Written<Value> {
   readonly over: Value;
   /** Every saved value that is no news to them: the one they began over, and each their own saves made. */
   readonly known: readonly Value[];
+  /** A save made from it was asked for: written back to what is saved, it is still theirs, for that save may be taken yet. */
+  readonly asked?: true;
 }
 
 type Changed<Fields> = {
@@ -75,6 +77,11 @@ const without = <Fields>(
 ): Changed<Fields> =>
   Object.fromEntries(
     Object.entries(changed).filter(([name]) => !gone(name as FieldOf<Fields>)),
+  ) as Changed<Fields>;
+
+const asked = <Fields>(changed: Changed<Fields>): Changed<Fields> =>
+  Object.fromEntries(
+    Object.entries(changed).map(([name, field]) => [name, { ...(field as object), asked: true }]),
   ) as Changed<Fields>;
 
 /** What the person changed, seen against what is saved. */
@@ -234,6 +241,8 @@ export const useBegunForm = <Fields extends object>(
     notKept: notKept.filter((name) => blank(written[name]?.mine)),
     press: () => {
       const pressed = latest.current;
+      show(asked(pressed));
+      keep(asked(form.words.read(userId, about) ?? {}));
       return (fresh) => {
         const sending = changesOver(form, pressed, fresh);
         const save = { pressed, sent: sending.changes };
@@ -266,7 +275,7 @@ export const useBegunForm = <Fields extends object>(
             ? [saved]
             : // Saved as they last wrote it: their own save, on its way or answered.
               [...field.known, ...(same(field.mine, saved) ? [saved] : [])];
-        next[name] = { mine: patch[name], over: saved, known };
+        next[name] = { ...field, mine: patch[name], over: saved, known };
       }
       // Written back to what is saved, a field is no change of theirs, unless a save on its way may still be taken back.
       const changed = without(
@@ -274,6 +283,7 @@ export const useBegunForm = <Fields extends object>(
         (name) =>
           name in patch &&
           same(patch[name], now[name]) &&
+          was[name]?.asked !== true &&
           (was[name]?.known ?? []).every((value) => same(value, now[name])),
       );
       show(changed);

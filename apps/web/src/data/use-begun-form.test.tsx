@@ -259,6 +259,32 @@ describe('a save the server took', () => {
     expect(openAdds(TAKEN).at().changes).toEqual({ days: [1, 2, 7, 9, 10] });
   });
 
+  test('leaves a field put back to what was saved before it, in the form and in one opened since', () => {
+    for (const reopened of [false, true]) {
+      const first = open();
+      change(first, { name: 'Depo 2', note: 'Yeni' });
+      const sending = first.at().press()(SAVED);
+      if (reopened) first.close();
+      const form = reopened ? open() : first;
+      change(form, { name: 'Depo' });
+      const taken: Hook = { ...SAVED, name: 'Depo 2', note: 'Yeni' };
+      act(() => {
+        sending.saved(['name', 'note'], taken);
+      });
+      form.nowIs(taken);
+      if (!reopened) expect(form.at().changes).toEqual({ name: 'Depo' });
+      form.close();
+
+      const next = open(taken);
+      expect(next.at().changes).toEqual({ name: 'Depo' });
+      expect(next.at().meanwhile).toEqual([]);
+      act(() => {
+        next.at().clear();
+      });
+      next.close();
+    }
+  });
+
   test('refused, it leaves everything', () => {
     const form = openAdds();
     change(form, { name: 'Depo 2', days: [1, 2, 9] });

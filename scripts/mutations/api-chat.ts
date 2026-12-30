@@ -176,6 +176,14 @@ export const API_CHAT: readonly Mutation[] = [
     tests: ['apps/api/src/audit-emissions.test.ts'],
   },
   {
+    id: 'chat-reminders-a-hundred-a-pass',
+    why: 'of five thousand reminders set for nine in the morning the last is told twelve minutes late (D-315)',
+    file: 'apps/api/src/features/chat/reminders/delivery.ts',
+    find: '  while (!stopping()) {\n',
+    replace: '  for (let count = 0; count < 100; count += 1) {\n',
+    tests: ['apps/api/src/features/chat/reminders/reminders.integration.test.ts'],
+  },
+  {
     id: 'chat-routes-leave-out-a-resource',
     why: 'a resource whose routes moved into chat’s folder is not used by chat’s plugin, so its paths are the 404 of an unknown one (D-280)',
     file: 'apps/api/src/features/chat/http/routes.ts',

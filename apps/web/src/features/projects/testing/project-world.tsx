@@ -30,6 +30,7 @@ import type { Api } from '../../../data/api';
 import { systemClock } from '../../../system-clock';
 import { branchOf } from '../project-work';
 import { ApiError } from '../../../data/errors';
+import type { Locale } from '../../../i18n/types';
 import { IDS, NO_PROFILE, WHEN, aSession, aSignedInApi, aUser } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { manyServer } from './many-server';
@@ -387,6 +388,8 @@ export const open = async ({
   links = [],
   linkedItems = [],
   onCommit,
+  locale,
+  zone,
 }: {
   readonly path?: string;
   readonly project?: ProjectDetail;
@@ -405,6 +408,9 @@ export const open = async ({
   readonly linkedItems?: readonly LinkedItem[];
   /** Hears every commit of the screen (a React `Profiler`): what a test that counts drawing reads (D-440). */
   readonly onCommit?: ProfilerOnRenderCallback;
+  readonly locale?: Locale;
+  /** The workspace's zone, whose days its projects are read in; the viewer's own is the machine's. */
+  readonly zone?: string;
 } = {}): Promise<World> => {
   await clearToasts();
   // The module's screens, the views and the sidebar (its rows and its head's New item, the manifest's `sidebar` chunk) are
@@ -430,6 +436,7 @@ export const open = async ({
     memberships: session.memberships.map((membership) => ({
       ...membership,
       role: guest ? 'member' : role,
+      ...(zone === undefined ? {} : { effectiveTimeZone: zone }),
       ...(guest ? { access: { kind: 'guest' as const, historySince: WHEN, expiresAt: null } } : {}),
     })),
   };
@@ -542,6 +549,7 @@ export const open = async ({
     ),
     {
       path: `/w/acme/projects/p/${PROJECT_ID}${path}`,
+      ...(locale === undefined ? {} : { locale }),
       api: aSignedInApi({
         me: () => Promise.resolve(me),
         members: () => Promise.resolve([...MEMBERS]),

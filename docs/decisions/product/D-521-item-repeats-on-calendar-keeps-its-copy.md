@@ -71,6 +71,23 @@ not the day the last one was finished; and the table is made in this release.
   A person may still give one to them. The list of repeats says it before (`left`), and the trail of the item afterwards.
 - **The trail** has `work_item.created` with no actor, and `repeat`, `day` and, where something was left out, `left`: the kinds of it.
 
+**Amended (2026-12-30): the window.** An item is set to repeat from its own menu (*Repeat…*), and one that repeats says so on its page,
+in a line that opens the same window. Nothing else of the project's screens says it yet.
+
+- **The form is a sentence, and is read back as one**: how often, on which days and until when, then the same in words with the next
+  three days. A day of the month that some months lack is said with what becomes of it.
+- **What is said before a save is what the save gives.** `nextDayOf` works out the next day for the server and for the window, and
+  `dueTurn` what a day that has come gives, for the worker and for the window: of several that were missed the newest alone is promised.
+  The window is told the last day it was made on (`madeOn`), so a day that was made already is never promised again. The days are the
+  workspace's, wherever the browser is.
+- **What a person might not expect is said where they decide**: that another rhythm is counted from today and may pass over a day, that
+  the copy is kept as it was, whom it is given to, and that the next is made though the last is open. Why it was not made comes with
+  what to do about it.
+- **Pause, resume and delete are done at once** and leave what is typed as it is. The rhythm and the last day are saved together.
+- **Somebody else's change is shown before it is replaced.** A save that touches nothing of theirs goes through; one that would replace
+  their rhythm or last day says so, and another press sends it. The rhythm is one field, so nobody's is half of another's.
+- **What was begun is kept** when the window is closed by anything but Cancel (D-520).
+
 **Rejected.**
 
 - **Naming a template.** Deleting or changing one would silently change work that comes back, and a member's repeat would hang on what

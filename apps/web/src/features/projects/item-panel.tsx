@@ -36,6 +36,7 @@ import { Description } from './item-description';
 import { TitleField } from './item-fields';
 import { ItemLinks } from './item-links';
 import { ItemMentions } from './item-mentions';
+import { ItemRepeatLine } from './item-repeats/item-repeat-line';
 import { useMoveToProject } from './item-move-to-project';
 import { useRowOrMoving } from './moves-under-way';
 import { useMoveUnder } from './item-moves';
@@ -272,6 +273,7 @@ const ItemPanel = ({
             places={places}
             onMove={moveUnder}
           />
+          <ItemRepeatLine item={full.data} canEdit={canEdit} onOpen={actions.repeat} />
           {/* The idea it came from (#2192): a guest never sees Fikirler, so is not asked. */}
           {access.kind === 'guest' ? null : (
             <Suspense fallback={null}>

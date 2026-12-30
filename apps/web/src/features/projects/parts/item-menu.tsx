@@ -357,6 +357,13 @@ export const useProjectItemActions = (): ((
           copyIds([itemKeyOf(work.project.key, item.number)]);
         },
         'copy-link': onCopyLink,
+        ...(actions.repeat === undefined
+          ? {}
+          : {
+              repeat: (): void => {
+                actions.repeat?.(item.id);
+              },
+            }),
         ...(actions.saveAsTemplate === undefined
           ? {}
           : {

@@ -1467,6 +1467,14 @@ lies on a plate of its own and its ring is drawn on the plate.
   stands in its place, it is shown as words and not saved. A save whose answer was lost is not somebody else's change. While they
   write on, the answer to a save does not put the list over the form; the way back goes to the template's row. A template that has
   a start day shows it beside the due day.
+- **An item's Repeat window** (D-521), from *Repeat…* in its menu or, on one that repeats, from the *Repeats* line of its page. The form is
+  a sentence: every so many days, weeks or months, on which weekdays or which day of the month, and the last day. Under it the same in
+  words with the next three days ("Every month on the 31st, or on the last day of a shorter month"), said politely as it changes; a new
+  rhythm that passes over a day names it. Then what is made: whom it is given to, when it is due, what comes along, that it is a copy
+  kept as it was, and that the next is made though the last is open. Pause, Resume and *Delete repeat…*, asked first, are done at once and
+  leave what is typed as it is. Paused, ended, or not made the last time with the reason and what to do, is said at the top. A member who
+  may not change it reads all of it with who may; a guest and an archived project have no way in. Set pressed again after a lost answer
+  makes no second one. Somebody else's change is shown before it is replaced; what is not saved comes back unless it was cancelled (D-520).
 - **A dialog whose buttons stay at its foot** keeps what the keyboard reaches clear of them, by the foot's own height. A
   pointer's press moves nothing.
 - **A button whose menu is open stays pressed** (filter, group, sort, a view's chevron, the more button): the pressed grey,
@@ -2436,7 +2444,7 @@ rows chosen), Status, Assignee and Mark done last of all, Clear never, and the t
 With an item's panel open it stands in the middle of what the panel leaves of the list, and goes there only once the mouse that opened the panel has moved. The command palette or the
 shortcuts opened over a Projects menu close it. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
 opens the item's menu at the pointer, and Shift+F10 or the menu key under the focused one — the ⋯'s entries (Open, Assign to me,
-Change due date, **Copy ID**, Copy link, Save as a template… (D-516), Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the
+Change due date, **Copy ID**, Copy link, Repeat… (D-521), Save as a template… (D-516), Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the
 Timeline has no Delete), each offered only to who may, a reader having Open, Copy ID and Copy link. Copy ID copies the item's
 key ("Copied OT-1"). On a List row or a Board card among several chosen it acts on them all: Assign to me, Copy IDs, Copy links, Delete; on one
 outside the choice, or chosen alone, it acts on that one and the choice stays. Escape

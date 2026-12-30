@@ -278,6 +278,8 @@ export interface WorkActions {
   readonly finishAnyway: (itemId: string, refusal: BlockedRefusal) => void;
   /** Opens Save as a template for an item (D-516); offered by the item's menu to who may. */
   readonly saveAsTemplate?: (itemId: string) => void;
+  /** Opens how an item repeats, or sets one to (D-521); offered by the item's menu to who may, and by its panel where it does. */
+  readonly repeat?: (itemId: string) => void;
   readonly change: ItemChange;
   /** Puts beside an item why a run of many left it out, as a single change's refusal is put there; the run's toast says it. */
   readonly noteRefused: NoteRefused;

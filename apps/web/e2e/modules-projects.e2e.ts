@@ -173,7 +173,9 @@ test.describe('a server with projects alone', () => {
     await expect(main.getByRole('heading', { level: 1, name: 'Overview' })).toBeVisible();
     await page.keyboard.press('ControlOrMeta+k');
     const palette = page.getByRole('dialog', { name: 'Command palette' });
+    await expect(palette.getByRole('combobox')).toBeFocused();
     await page.keyboard.type(late.slice(0, 12));
+    await expect(palette.getByRole('combobox')).toHaveValue(late.slice(0, 12));
     await expect(palette.getByRole('option', { name: new RegExp(`^${late}`) })).toBeVisible();
     await palette.getByRole('option', { name: new RegExp(`^${late}`) }).click();
     // The palette opens the project itself; the Overview is a step back, and its Table (the Dashboard is its first view)

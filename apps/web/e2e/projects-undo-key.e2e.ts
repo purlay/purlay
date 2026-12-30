@@ -47,6 +47,7 @@ test.describe('the last change taken back by the key', () => {
     // Typed in a field, the letters go back and the change stays.
     await page.keyboard.press('ControlOrMeta+k');
     const palette = page.getByRole('combobox');
+    await expect(palette).toBeFocused();
     await page.keyboard.type('raf');
     await expect(palette).toHaveValue('raf');
     await page.keyboard.press(UNDO);

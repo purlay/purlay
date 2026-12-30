@@ -6,34 +6,32 @@
 import type { MySignIn } from '@purlay/types';
 import type { Page } from '@playwright/test';
 import { expect, test } from './fixtures';
+import type { ApiClient } from './support';
 
 const TOKEN = 'a'.repeat(64);
 const PASSWORD = 'uzun bir parola cümlesi 7';
 
-/** The suite's server sends no mail, so it offers nobody a letter: what it would say of an account GitHub made is stood in for. */
-const madeByGitHub = async (page: Page, now: Partial<MySignIn> = {}): Promise<void> => {
-  await page.route('**/api/me/sign-in', async (route) => {
-    const response = await route.fetch();
-    const said = (await response.json()) as MySignIn;
-    await route.fulfill({
-      response,
-      json: {
-        ...said,
-        hasPassword: false,
-        canSetPassword: false,
-        passwordAfterLetter: true,
-        emailLinks: false,
-        github: { login: 'deniz-kaya' },
-        ...now,
-      },
-    });
-  });
+/**
+ * The suite's server sends no mail, so it offers nobody a letter: what it would say of an account GitHub made is stood in for.
+ * The server is asked once, before the page is: an answer fetched inside the route is thrown away with the page that asked for
+ * it, and a read under way as the page goes elsewhere then fails the test.
+ */
+const madeByGitHub = async (page: Page, api: ApiClient): Promise<void> => {
+  const said: MySignIn = {
+    ...(await api.get<MySignIn>('/api/me/sign-in')),
+    hasPassword: false,
+    canSetPassword: false,
+    passwordAfterLetter: true,
+    emailLinks: false,
+    github: { login: 'deniz-kaya' },
+  };
+  await page.route('**/api/me/sign-in', (route) => route.fulfill({ json: said }));
 };
 
 test('the card asks for the letter, and its link takes the password', async ({ newcomer }) => {
   const person = await newcomer('first-password');
   const page = await person.page();
-  await madeByGitHub(page);
+  await madeByGitHub(page, person.api);
   let letters = 0;
   await page.route('**/api/me/password/letter', async (route) => {
     letters += 1;

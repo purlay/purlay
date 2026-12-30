@@ -647,7 +647,7 @@ it. On a narrow window the navigation opens as the sidebar does.
   or expired step says to start over, and a lock says for how long. The card says that GitHub, Google and single sign-on
   ask for a code only once, to be linked (D-506).
   Next, *Where you are signed in* (D-193): each live session, the one used last first — a Mac by the name it
-  sent (*Purlay for Mac* without one), any browser as *Web browser*, each with when it was signed in and, but
+  sent (*Purlay app* without one), any browser as *Web browser*, each with when it was signed in and, but
   for this one, when it was last active. This one is marked *This device* and has no button; every other has
   **Sign out**, which asks nothing, takes the row off at once and says it was signed out, or puts it back and
   says why when refused; one already ended elsewhere stays gone, unsaid.

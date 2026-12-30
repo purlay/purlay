@@ -2,9 +2,11 @@
 
 *Amended by D-356: the application may ask for `prompt=login`, a sign-in the browser made within `NATIVE_FRESH_SIGN_IN_MINUTES`.*
 
-**Amended 2026-11-25.** The session's label names the application by the platform `X-Purlay-Client` says: `ios` is
-`Purlay for iOS/<version> (<device>)`, `macos` and any header that is not the shape stay `Purlay for macOS/…`. Only a
-platform this server has a name for is read from the header; nothing else of it is copied (D-190).
+**Amended 2026-11-25 and 2026-12-30 (#2892).** The session's label names the application by the platform
+`X-Purlay-Client` says: `Purlay for macOS/<version> (<device>)`, `Purlay for iOS/…` or `Purlay for Windows/…`. A
+missing header, one that is not the shape, or a platform this server has no name for is `Purlay app/unknown (…)`,
+where it used to be a Mac's. Only a platform this server has a name for is read from the header; nothing else of it
+is copied (D-190). Sessions already kept keep their label: nothing reads it back.
 
 **Context.** A browser session is a cookie; an application is not a browser, and cannot take one. D-179 gave
 identity one owner — GitHub, an emailed link, a password, the setup — and a form of the application's own would be
@@ -25,7 +27,7 @@ application a session of its own:
    person; a sixth makes the oldest room, so a retry never locks anyone out.
 3. The application — which has no session yet — calls the public **`POST /api/native/token`** with the code, the
    verifier and a device name. A session is minted for the person who authorised, **a session of its own**, labelled
-   `Purlay for macOS/<version> (<device>)`, answered as the usual cookie, which the application keeps and sends as
+   `Purlay for <platform>/<version> (<device>)`, answered as the usual cookie, which the application keeps and sends as
    an explicit `Cookie` header; it also sends `Origin: <appUrl>` on the socket upgrade, since D-39's check is an
    equality an installed client must meet itself. The session lasts `SESSION_TTL_DAYS` and is never slid
    forward, as every session (`ARCHITECTURE.md` §7.1).

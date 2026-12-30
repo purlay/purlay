@@ -4886,7 +4886,7 @@ export const tr = {
     'Hesabınızda oturumu açık her tarayıcı ve Mac; en son kullanılan en üstte. Kullanmadığınız ya da tanımadığınız birinin oturumunu kapatın.',
   'settings.devices.list': 'Oturumu açık cihazlar',
   'settings.devices.browser': 'Web tarayıcısı',
-  'settings.devices.native': 'Purlay for Mac',
+  'settings.devices.native': 'Purlay uygulaması',
   'settings.devices.current': 'Bu cihaz',
   'settings.devices.signedIn': 'Oturum açılışı: {when}',
   'settings.devices.lastUsed': 'Son etkinlik: {when}',

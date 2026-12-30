@@ -9,10 +9,12 @@
  */
 import type { Executor } from '@purlay/db';
 import {
+  isNativeSignInPlatform,
   NATIVE_REDIRECT,
   NativeAuthorizeRequest,
   NativeTokenRequest,
   type NativeAuthorizeResponse,
+  type NativeSignInPlatform,
 } from '@purlay/types';
 import type { Auth } from '../../modules/auth/better-auth';
 import { deriveAuthSecret } from '../../modules/auth/better-auth';
@@ -61,17 +63,25 @@ export const authorizeNativeClient = async (
 
 /**
  * What a session made this way says about itself, for whoever reads the sessions: the application and its
- * version — read from the header it says it in, and only if that is the shape — and the device's name,
- * trimmed. A header that is not the shape is "unknown", never copied.
+ * version — read from the header it says it in, and only if that is the shape and names a platform this
+ * server knows — and the device's name, trimmed. Anything else is the Purlay app of an unknown version,
+ * never a guess and never copied. Nothing reads the text back, so rows keep the label they were given.
+ * The Mac stays "macOS" here, as the rows already kept say it.
  */
-const NATIVE_APPLICATIONS = { macos: 'Purlay for macOS', ios: 'Purlay for iOS' } as const;
+const NATIVE_APPLICATIONS: Readonly<Record<NativeSignInPlatform, string>> = {
+  macos: 'Purlay for macOS',
+  ios: 'Purlay for iOS',
+  windows: 'Purlay for Windows',
+};
+const UNNAMED_APPLICATION = 'Purlay app';
 
 const sessionLabel = (clientHeader: string | null, deviceName: string): string => {
   const client = parseClientHeader(clientHeader);
-  // A platform that is not one of ours is not copied: it is the macOS application with no version, as a missing header is.
-  const platform = client?.platform === 'ios' ? 'ios' : 'macos';
-  const version = client?.platform === platform ? client.version : 'unknown';
-  return `${NATIVE_APPLICATIONS[platform]}/${version} (${deviceName})`;
+  const [application, version] =
+    client !== null && isNativeSignInPlatform(client.platform)
+      ? [NATIVE_APPLICATIONS[client.platform], client.version]
+      : [UNNAMED_APPLICATION, 'unknown'];
+  return `${application}/${version} (${deviceName})`;
 };
 
 /**

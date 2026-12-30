@@ -158,6 +158,7 @@ const draw = async (
   viewId?: string,
   /** The page's storage, for what a person kept (single keys off, D-453). */
   storage?: ClientStorage,
+  locale?: 'tr',
 ): Promise<Drawn> => {
   const opened: string[] = [];
   const moved: string[] = [];
@@ -226,7 +227,11 @@ const draw = async (
         <WorkToaster />
       </WorkspaceScopeProvider>
     </SessionGate>,
-    { api: aSignedInApi(api), ...(storage === undefined ? {} : { storage }) },
+    {
+      api: aSignedInApi(api),
+      ...(storage === undefined ? {} : { storage }),
+      ...(locale === undefined ? {} : { locale }),
+    },
   );
   await settle();
   return { view, opened, changes, ends, actions, moved };
@@ -304,6 +309,19 @@ describe('the Calendar’s month', () => {
     expect(today.getAttribute('aria-current')).toBe('date');
     drawn.view.unmount();
   });
+
+  test.each([
+    { locale: undefined, shown: 'Dec 1', said: 'Tue, Dec 1, 2026' },
+    { locale: 'tr' as const, shown: '1 Ara', said: '1 Ara 2026' },
+  ])(
+    'names the month on its first day in the language’s own order ($shown), as the day’s name says it',
+    async ({ locale, shown, said }) => {
+      const drawn = await draw({}, {}, undefined, undefined, locale);
+      const first = cell(drawn.view, '2026-12-01');
+      expect(within(first).getByText(shown)).toBeTruthy();
+      expect(first.getAttribute('aria-label')).toContain(said);
+    },
+  );
 
   test('draws a chip with its key and title, a span across its days and a due day alone on that day', async () => {
     const drawn = await draw();

@@ -4,14 +4,14 @@
  * an `updatedAt` the item no longer has is refused, one naming none lands whatever was written since.
  */
 import { afterAll, describe, expect, mock, test } from 'bun:test';
-import { fireEvent, waitFor, within } from '@testing-library/react';
+import { within } from '@testing-library/react';
 import type { ChangedWorkItem, MeResponse, UpdateWorkItemRequest, WorkItem } from '@purlay/types';
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
 import { installDom } from '../../testing/dom';
 import { aSession, aSignedInApi } from '../../testing/fixtures';
-import { PlainRichSurface } from '../../testing/plain-rich-surface';
+import { PlainRichSurface, reachDescription } from '../../testing/plain-rich-surface';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
 import { Toaster } from '../../ui/toast';
@@ -136,13 +136,7 @@ const run = async (inProject: boolean): Promise<string> => {
   await person().click(within(panel).getByRole('button', { name: /No priority/ }));
   await person().click(await view.findByRole('menuitemradio', { name: 'High' }));
   await settle();
-  const standIn = panel.querySelector<HTMLElement>('[data-description-stand-in]');
-  if (standIn !== null) fireEvent.focus(standIn);
-  const field = await waitFor(() => {
-    const found = panel.querySelector<HTMLTextAreaElement>('textarea[aria-label="Description"]');
-    if (found === null) throw new Error('the description’s editor has not come');
-    return found;
-  });
+  const field = await reachDescription(panel);
   await person().type(field, ' benim');
   server.theirs('onların sözü');
   await person().click(within(panel).getByRole('textbox', { name: 'Title' }));

@@ -8,7 +8,7 @@ import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { IDS } from '../../../testing/fixtures';
 import { expectFocusOn } from '../../../testing/focus';
-import { PlainRichSurface } from '../../../testing/plain-rich-surface';
+import { PlainRichSurface, reachDescription } from '../../../testing/plain-rich-surface';
 import { person } from '../../../testing/user';
 import { itemTemplatesServer, template } from '../testing/item-templates-server';
 import {
@@ -128,13 +128,7 @@ describe('a template changed', () => {
     const title = within(dialog).getByRole('textbox', { name: 'Title' });
     await person().type(title, ' {{x}');
     // Reached, the field makes its editor there.
-    const standIn = dialog.querySelector<HTMLElement>('[data-description-stand-in]');
-    if (standIn !== null) fireEvent.focus(standIn);
-    const body = await waitFor(() => {
-      const found = dialog.querySelector<HTMLTextAreaElement>('textarea[aria-label="Description"]');
-      if (found === null) throw new Error('no description');
-      return found;
-    });
+    const body = await reachDescription(dialog);
     await person().click(body);
     fireEvent.change(body, { target: { value: 'x'.repeat(WORK_ITEM_BODY_MAX + 1) } });
     await settle();
@@ -331,23 +325,17 @@ describe('its days', () => {
 });
 
 describe('its description', () => {
-  const bodyOf = async (dialog: HTMLElement): Promise<HTMLTextAreaElement> => {
-    const standIn = dialog.querySelector<HTMLElement>('[data-description-stand-in]');
-    if (standIn !== null) fireEvent.focus(standIn);
-    return await waitFor(() => {
-      const found = dialog.querySelector<HTMLTextAreaElement>('textarea[aria-label="Description"]');
-      if (found === null) throw new Error('no description');
-      return found;
-    });
-  };
-
   test('written as plain words stays plain where the editor cannot hold them', async () => {
     const words = 'Adımlar:\n    1_kes_2 *değil*\n# kural';
     const plain = template(5, 'Düz', [{ body: words, bodyFormat: 'plain' }]);
     const server = itemTemplatesServer([plain]);
     const { world } = await opened(server);
     const dialog = await editOf(world, 'Düz');
-    fireEvent.change(await bodyOf(dialog), { target: { value: `${words} x` } });
+    fireEvent.focus(within(dialog).getByRole('textbox', { name: 'Description' }));
+    // A field for the text itself, which no editor takes the place of.
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Description' }), {
+      target: { value: `${words} x` },
+    });
     await settle();
     await save(dialog);
     expect(server.changed[0]?.definition?.items[0]).toMatchObject({
@@ -361,17 +349,17 @@ describe('its description', () => {
     const server = itemTemplatesServer(ALL);
     const { world } = await opened(server);
     const dialog = await editOf(world, 'Sürüm');
-    const first = await bodyOf(dialog);
+    const first = await reachDescription(dialog);
     fireEvent.change(first, { target: { value: 'Benim' } });
     await settle();
     await person().click(within(dialog).queryByRole('button', { name: 'Clear' }) ?? first);
     await person().click(within(dialog).getByRole('button', { name: 'All templates' }));
     const again = await editOf(world, 'Sürüm');
-    const back = await bodyOf(again);
+    const back = await reachDescription(again);
     expect(back.value).toBe('Benim');
     await person().click(within(again).getByRole('button', { name: 'Clear' }));
     expect(back.isConnected).toBe(false);
-    const cleared = await bodyOf(again);
+    const cleared = await reachDescription(again);
     expect(cleared.value).toBe('');
 
     server.elsewhere((templates) =>
@@ -384,7 +372,7 @@ describe('its description', () => {
     await person().type(nameIn(again), ' 2');
     await save(again);
     expect(cleared.isConnected).toBe(false);
-    const theirs = await bodyOf(again);
+    const theirs = await reachDescription(again);
     expect(theirs.value).toBe('Onların');
 
     fireEvent.change(theirs, { target: { value: 'Onların ve benim' } });

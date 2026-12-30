@@ -397,6 +397,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/messages/editing.test.tsx'],
   },
   {
+    id: 'description-composition-cut',
+    why: 'the editor coming in the middle of a composition ends it, and the letters composed are lost (#3026)',
+    file: 'apps/web/src/features/projects/use-description-field.ts',
+    find: '      ready || composing || module === null',
+    replace: '      ready || module === null',
+    tests: ['apps/web/src/features/projects/description-first-words.test.tsx'],
+  },
+  {
+    id: 'description-first-words-lost',
+    why: 'what is typed in a description before its editor’s code has come goes nowhere (#3026)',
+    file: 'apps/web/src/features/projects/use-description-field.ts',
+    find: '      if (!take()) setBegun(written);\n',
+    replace: '      take();\n',
+    tests: ['apps/web/src/features/projects/description-first-words.test.tsx'],
+  },
+  {
     id: 'description-held-save-dropped',
     why: 'what is typed while a description save is on its way is never sent, and is lost when the panel closes',
     file: 'apps/web/src/features/projects/description-writer.ts',
@@ -443,6 +459,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '(sameDescription(each.written, stored) && (each.landed || isLatest)) ||',
     replace: '',
     tests: ['apps/web/src/features/projects/description-stale-kept.test.tsx'],
+  },
+  {
+    id: 'description-last-blank-lost',
+    why: 'the space typed last before the editor came sets every mark before it down as letters (#3026)',
+    file: 'apps/web/src/features/projects/description-opening.ts',
+    find: '  const words = text.trimEnd();\n',
+    replace: '  const words = text;\n',
+    tests: ['apps/web/src/features/projects/description-opening.test.ts'],
   },
   {
     id: 'description-lost-answer-forgotten',
@@ -540,6 +564,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '    theirs: isShown ? theirs : null,',
     replace: '    theirs,',
     tests: ['apps/web/src/features/projects/description-writer.test.ts'],
+  },
+  {
+    id: 'description-press-caret-at-end',
+    why: 'a press in the middle of a description writes at its end (#3026)',
+    file: 'apps/web/src/features/projects/description-press.ts',
+    find: 'letters: before.toString().length',
+    replace: 'letters: null',
+    tests: ['apps/web/src/features/projects/description-first-words.test.tsx'],
   },
   {
     id: 'description-refused-counted-as-offered',

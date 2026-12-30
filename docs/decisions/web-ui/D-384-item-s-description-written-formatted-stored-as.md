@@ -77,9 +77,12 @@ in the editor's Markdown: the audit of 2026-12-08 measured both, against the rul
    | Set aside by Use mine, even after Save was pressed over it | stays | stays | into the field | goes | goes, once no other text is still to be saved over it |
    | Refused for good (403, 404) | stays | stays | Copy only | goes | goes; the same words refused again are one notice |
 7. **Made when it is needed.** The editor is made when the person reaches the field (its module fetched once the page is
-   idle), so opening the panel or the New item dialog costs what it did. The field keeps the focus until the editor made
-   under it takes it. If the editor's code cannot be fetched, the text is written in a field for it, in its own format, and
-   the field says the formatting tools did not load.
+   idle), so opening the panel or the New item dialog costs what it did. The words keep the focus until the editor made
+   under them takes it, in one commit. Reached before the code has come, the text is written at once in a field for it, in its
+   own format; when the code comes, the editor opens with those words, the caret and the focus, once no composition is under
+   way (#3026). What Markdown would read otherwise is put in as it was typed. Until then the field shows Markdown's own marks. If
+   the code cannot be fetched, that field stays, and says the formatting tools did not load. A press puts the caret where it was;
+   Tab puts it at the end.
 8. **The no-project list's edit form** edits the stored text and sends it back with its format, so a Markdown description
    stays Markdown.
 

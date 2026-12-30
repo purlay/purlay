@@ -26,7 +26,7 @@ import type { ClientStorage } from '../../data/browser-storage';
 import { ApiError } from '../../data/errors';
 import { personLeft } from '../../lib/page-person';
 import { installDom } from '../../testing/dom';
-import { PlainRichSurface } from '../../testing/plain-rich-surface';
+import { PlainRichSurface, reachDescription } from '../../testing/plain-rich-surface';
 import { expectFocusOn } from '../../testing/focus';
 import { IDS, NO_PROFILE, WHEN, aSession, aSignedInApi, aUser } from '../../testing/fixtures';
 import { memoryStorage } from '../../testing/fakes';
@@ -402,13 +402,7 @@ const descriptionOf = async (
 ): Promise<HTMLTextAreaElement> => {
   const panel = panelOf(view);
   // Reached, the field makes its editor there.
-  const standIn = panel.querySelector<HTMLElement>('[data-description-stand-in]');
-  if (standIn !== null) fireEvent.focus(standIn);
-  const field = await waitFor(() => {
-    const found = panel.querySelector<HTMLTextAreaElement>('textarea[aria-label="Description"]');
-    if (found === null) throw new Error('the description’s editor has not come');
-    return found;
-  });
+  const field = await reachDescription(panel);
   return field;
 };
 
@@ -1626,7 +1620,9 @@ describe('the description while a save is on its way (audit F3)', () => {
     await person().type(field, ' iki');
     hold.answer(asked[0] ?? {}, '2026-11-30T10:00:00.000Z');
     await settle();
-    expect((await descriptionOf(view)).value).toBe(' bir iki');
+    expect(panel.getByRole<HTMLTextAreaElement>('textbox', { name: 'Description' }).value).toBe(
+      ' bir iki',
+    );
     expect(panel.getByRole('button', { name: 'Save' })).toBeDefined();
     expect(view.queryByText(/changed the description/)).toBeNull();
   });

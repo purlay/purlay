@@ -3,6 +3,46 @@ import type { Mutation } from '../mutate';
 
 export const SCRIPTS: readonly Mutation[] = [
   {
+    id: 'api-count-lets-a-door-publish',
+    why: 'a door tells the sockets itself and lint says nothing, so another door of the same service tells nobody (D-538)',
+    file: 'scripts/api-counts.mjs',
+    find: 'if (isPublish(context, node) && !isWithin(node, holds))',
+    replace: 'if (false)',
+    tests: ['scripts/api-counts.test.ts'],
+  },
+  {
+    id: 'api-count-lets-a-door-query',
+    why: 'a door reads a table itself and lint says nothing (D-538)',
+    file: 'scripts/api-counts.mjs',
+    find: 'isRunTemplate(node) || (starts && !isGivenTo(node))',
+    replace: 'isRunTemplate(node)',
+    tests: ['scripts/api-counts.test.ts'],
+  },
+  {
+    id: 'api-count-lets-a-role-be-compared-by-a-list',
+    why: 'a role is compared by a list of names, which is the same copy of the policy, and lint counts none (D-538)',
+    file: 'scripts/api-counts.mjs',
+    find: 'isRoleList(context, callee.object) &&',
+    replace: 'false &&',
+    tests: ['scripts/api-counts.test.ts'],
+  },
+  {
+    id: 'api-count-loses-a-renamed-transaction',
+    why: 'a door opens a transaction by an import it renamed and lint counts none (D-538)',
+    file: 'scripts/lint-names.mjs',
+    find: 'definition.node.imported?.name',
+    replace: 'callee.name',
+    tests: ['scripts/api-counts.test.ts'],
+  },
+  {
+    id: 'api-count-takes-access-kinds-for-roles',
+    why: 'a guest told from a member is refused as a role check, and the rule is gone round (D-538)',
+    file: 'scripts/api-counts.mjs',
+    find: 'if (isRole(context, one) && !isAccessKind(context, other))',
+    replace: 'if (isRole(context, one))',
+    tests: ['scripts/api-counts.test.ts'],
+  },
+  {
     id: 'api-memory-budget-lets-the-line-through',
     why: 'an API at exactly its memory budget passes, and the budget is a line nobody is held to',
     file: 'scripts/budget-api.ts',

@@ -11,6 +11,7 @@ import { type Git, spawnGit } from './decisions';
 import {
   ceilingOf,
   LIST,
+  type Measure,
   MEASURE_NAMES,
   readList,
   sizeCeiling,
@@ -22,7 +23,11 @@ import { lowered, main, raised, sizesIn } from './size-ratchet';
 const eslint = new ESLint();
 await eslint.calculateConfigForFile('eslint.config.mjs');
 
-const LIMITS = { lines: 12, functions: 5, complexity: 3, depth: 1, waits: 0, bounds: 0 } as const;
+const COUNTS = { roles: 0, transactions: 0, publishes: 0, queries: 0, uncontracted: 0 } as const;
+const LIMITS = {
+  ...{ lines: 12, functions: 5, complexity: 3, depth: 1, waits: 0, bounds: 0 },
+  ...COUNTS,
+} as const;
 const list = (
   ceilings: SizeList['ceilings'] = {},
   exemptFromLines: SizeList['exemptFromLines'] = {},
@@ -603,13 +608,28 @@ describe('the repository’s own list and wiring', () => {
     return config.rules[`purlay/${name}`];
   };
 
-  test('holds every file it names: what ships to its sizes, a test to its waits', async () => {
+  /** The rule that holds each measure. */
+  const HELD_BY: Readonly<Record<Measure, string>> = {
+    lines: 'size-ceiling',
+    functions: 'size-ceiling',
+    complexity: 'size-ceiling',
+    depth: 'size-ceiling',
+    waits: 'clock-wait',
+    bounds: 'clock-wait',
+    roles: 'api-roles',
+    transactions: 'api-doors',
+    publishes: 'api-doors',
+    queries: 'api-doors',
+    uncontracted: 'api-contracts',
+  };
+
+  test('holds every file it names to each measure it gives: sizes, waits, and what the API does out of place', async () => {
     const own = readList();
     const paths = [...Object.keys(own.ceilings), ...Object.keys(own.exemptFromLines)];
     for (const path of paths) {
-      const { waits, bounds } = own.ceilings[path] ?? {};
-      const name = (waits ?? bounds) === undefined ? 'size-ceiling' : 'clock-wait';
-      expect({ path, rule: await ruleOn(path, name) }).toEqual({ path, rule: [2] });
+      const measures = Object.keys(own.ceilings[path] ?? { lines: [] }) as Measure[];
+      for (const name of new Set(measures.map((measure) => HELD_BY[measure])))
+        expect({ path, name, rule: await ruleOn(path, name) }).toEqual({ path, name, rule: [2] });
     }
   });
 

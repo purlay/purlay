@@ -639,8 +639,8 @@ export const API_ROOT: readonly Mutation[] = [
     id: 'endpoint-check-tells-nothing',
     why: 'the check of served routes against the table passes whatever is served, so the next route missing from it is found by the client that needed it',
     file: 'apps/api/src/testing/endpoints-left-out.ts',
-    find: '      !tabled.has(route) &&',
-    replace: '      false &&',
+    find: '!tabled.has(route) && !named.has(route)',
+    replace: 'false',
     tests: ['apps/api/src/ingress/http/endpoints.test.ts'],
   },
   {

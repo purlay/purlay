@@ -12,20 +12,14 @@ import { readFileSync } from 'node:fs';
 import { Kind, type TSchema } from '@sinclair/typebox';
 import * as types from '@purlay/types';
 import { ENDPOINTS, type EndpointSpec } from '@purlay/types';
-import { LEFT_OUT, LEFT_OUT_PREFIXES, unaccountedRoutes } from '../../testing/endpoints-left-out';
-import { routeSource } from '../../testing/route-sources';
+import { ceilings } from '../../../../../scripts/size-ceilings.json' with { type: 'json' };
+import { LEFT_OUT, unaccountedRoutes } from '../../testing/endpoints-left-out';
+import { servedRoutes } from '../../testing/route-sources';
 
-/** The application's, and each module's own folder's (D-280). */
-const appSource = routeSource();
-
-/** `METHOD /path` for every route the application registers, as a link of its chain (or the first, on the line of `new Elysia()`). */
-const served = new Set(
-  [
-    ...appSource.matchAll(
-      /(?:^[ \t]*|\bnew Elysia\(\))\.(get|post|put|patch|delete)\(\s*'([^']+)'/gm,
-    ),
-  ].map((match) => `${(match[1] ?? '').toUpperCase()} ${match[2] ?? ''}`),
-);
+/** What the application registers, and each module's own folder (D-280). */
+const registered = servedRoutes();
+/** `METHOD /path` for each of it. */
+const served = new Set(registered.routes.map(({ route }) => route));
 
 /** `METHOD /path` for every row of `API.md`, as the document spells it. */
 const documented = new Set(
@@ -60,6 +54,10 @@ describe('the endpoint table', () => {
     expect(named.size).toBeGreaterThan(100);
   });
 
+  test('no route is registered in a way that is not read: by a path written elsewhere, or for any method', () => {
+    expect(registered.unread).toEqual([]);
+  });
+
   test('every entry is a route the application registers, spelled as it spells it', () => {
     const missing = ENDPOINTS.map((e) => `${e.method} ${e.path}`).filter(
       (route) => !served.has(route),
@@ -75,18 +73,25 @@ describe('the endpoint table', () => {
   });
 
   const tabled = new Set(ENDPOINTS.map((e) => `${e.method} ${e.path}`));
-  const pathOf = (route: string): string => route.slice(route.indexOf(' ') + 1);
 
   test('every route the application registers is in the table, or left out with a reason', () => {
-    expect(unaccountedRoutes(served, tabled)).toEqual([]);
+    expect(unaccountedRoutes(registered.routes, tabled)).toEqual([]);
   });
 
-  test('a served route that is in neither is told, beside others left out too', () => {
+  test('a served route that is in neither is told with its place, beside others left out too', () => {
     const added = [
-      'POST /api/workspaces/:workspaceId/projects/:projectId/labels/merge',
-      'GET /api/server/something-new',
+      { route: 'POST /setup/something-new', at: 'apps/api/src/a.ts:7' },
+      { route: 'GET /api/server/something-new', at: 'apps/api/src/b.ts:9' },
     ];
-    expect(unaccountedRoutes([...served, ...added], tabled)).toEqual(added);
+    const told = unaccountedRoutes([...registered.routes, ...added], tabled);
+    expect(told).toHaveLength(2);
+    expect(told[0]).toStartWith('apps/api/src/a.ts:7: POST /setup/something-new has no contract.');
+    expect(told[1]).toContain('ENDPOINTS (packages/types/src/endpoints.ts)');
+  });
+
+  test('the routes left out are no more than the number lint holds the list to, wherever they are written (D-538)', () => {
+    const [ceiling = 0] = ceilings['apps/api/src/testing/endpoints-left-out.ts'].uncontracted;
+    expect(LEFT_OUT.flatMap((group) => group.routes).length).toBeLessThanOrEqual(ceiling);
   });
 
   test('what is left out is served, is not in the table, is named once and says why', () => {
@@ -94,15 +99,7 @@ describe('the endpoint table', () => {
     expect(named.filter((route) => !served.has(route))).toEqual([]);
     expect(named.filter((route) => tabled.has(route))).toEqual([]);
     expect(named.filter((route, at) => named.indexOf(route) !== at)).toEqual([]);
-    expect([...LEFT_OUT, ...LEFT_OUT_PREFIXES].filter(({ why }) => why.trim() === '')).toEqual([]);
-  });
-
-  test('a prefix left out has served routes under it and none of the table’s, and repeats no name', () => {
-    for (const { prefix } of LEFT_OUT_PREFIXES) {
-      const under = (route: string): boolean => pathOf(route).startsWith(prefix);
-      expect({ prefix, served: [...served].some(under) }).toEqual({ prefix, served: true });
-      expect([...tabled, ...LEFT_OUT.flatMap((group) => group.routes)].filter(under)).toEqual([]);
-    }
+    expect(LEFT_OUT.filter(({ why }) => why.trim() === '')).toEqual([]);
   });
 
   test('every id is one word in lower camel case, and each is used once', () => {

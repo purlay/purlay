@@ -907,8 +907,9 @@ the removal threshold, the behaviour, the hot path of `HOT_PATHS`, and the web f
   (`ingress/http/session`, `validate`), the lint says no more of it; a module's tests of its routes live there and drive
   `createApp`. `route-ownership.test.ts` fails if the module has `routes` in its manifest and no plugin in its slot, if a path
   the plugin registers is not the manifest's, and if `app.ts` or one of the core's route groups (`ingress/http/routes/`) registers one of the module's paths. The module's services do
-  not import HTTP types. A service that writes atomically takes `atomicallyOn(database)`
-  (`platform/transactions.ts`), and what a person's request does in a handler opens with `atomicallyAs`
+  not import HTTP types. A handler opens no transaction and publishes nothing: it calls one service (D-538; what older handlers do
+  is counted, and only gets fewer). A service that writes atomically takes `atomicallyOn(database)`
+  (`platform/transactions.ts`), and what a person's request does opens with `atomicallyAs`
   (`modules/auth/sessions.ts`), which takes their session first: a test that finds a row of the trail written otherwise fails
   (D-139). What it does in a workspace opens with `atomicallyIn`, which goes through the workspace's gate, so that a write
   that names somebody and the end of their place there take turns, and asks again whether the caller is still a member; a job

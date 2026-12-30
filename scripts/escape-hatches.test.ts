@@ -84,6 +84,19 @@ describe('a disable must account for itself', () => {
     );
   });
 
+  test.each(['api-roles', 'api-doors', 'api-contracts'])(
+    'one for a count of the API’s places is refused too: %s (D-538)',
+    async (rule) => {
+      const [result] = await eslint.lintText(
+        `// eslint-disable-next-line purlay/${rule} -- it has to be here (#136)\nexport const a = 1;\n`,
+        { filePath: 'eslint.config.mjs' },
+      );
+      expect(result?.messages.map((message) => message.message).join()).toContain(
+        'What the API does out of its place has no exception',
+      );
+    },
+  );
+
   test('one that suppresses nothing fails', async () => {
     expect(
       await verdict(
@@ -210,6 +223,7 @@ describe('no comment turns the rules off from inside', () => {
     ['one for the judge of disables', line(' eslint-disable-line a, purlay/accountable-disable')],
     ['its names on lines of their own', block(' eslint-disable\n  a,\n  purlay/size-ceiling\n')],
     ['one for a test that waits', block(' eslint-disable purlay/clock-wait ')],
+    ['one for a door', block(' eslint-disable purlay/api-doors ')],
     ['a rule configured', block(' eslint purlay/size-ceiling: "off" ')],
     ['a rule configured on the next line', block('\n  eslint a: 0 ')],
     [

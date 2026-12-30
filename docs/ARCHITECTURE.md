@@ -206,8 +206,12 @@ serializes: sign-in, the `/me` read and the fan-out that ends a session's socket
 **The core's modules have an order, held by a test:** a folder of `modules/` imports only those before it, types included, so
 that each can be read, tested and changed with what is below it alone. The order, from `auth` at the bottom to
 `administration` at the top, is `CORE_MODULE_ORDER` in `scripts/core-module-order.ts`; the imports against it that are left are
-listed beside it, and the list only shrinks. What two modules need of each other goes to the one that owns the rule, or is
+listed beside it, and the list only shrinks (D-538). What two modules need of each other goes to the one that owns the rule, or is
 handed in as a required parameter.
+
+**What the API does out of its place is counted, and each count only goes down** (D-538): a workspace role compared by its name
+instead of asked of the policy, and a transaction opened, a publish made or a query run in a door. A route whose answer is
+checked against no contract is counted too, so a new one goes into `ENDPOINTS`. Lint refuses one more, with what to do instead.
 
 *(No desktop or mobile client is in this tree: the native apps are in `purlay/purlay-apple`; D-186 amends D-14.)*
 

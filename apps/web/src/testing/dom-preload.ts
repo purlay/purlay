@@ -21,6 +21,9 @@
 import { readFileSync } from 'node:fs';
 import { GlobalRegistrator } from '@happy-dom/global-registrator';
 import { TEST_DOM_OPTIONS, asksForDom } from './dom-first';
+import { sayNodesInWords } from './element-words';
 
-if (/\.test\.tsx?$/u.test(Bun.main) && asksForDom(readFileSync(Bun.main, 'utf8')))
+if (/\.test\.tsx?$/u.test(Bun.main) && asksForDom(readFileSync(Bun.main, 'utf8'))) {
   GlobalRegistrator.register(TEST_DOM_OPTIONS);
+  sayNodesInWords();
+}

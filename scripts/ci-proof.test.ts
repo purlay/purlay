@@ -660,7 +660,7 @@ describe('what the cohort’s job loads (D-505)', () => {
     const excepted = FAMILIES['cohort-measurements'].flatMap((rule) =>
       'except' in rule ? [...new Bun.Glob(rule.except ?? '').scanSync(root)] : [],
     );
-    expect(excepted).toHaveLength(9);
+    expect(excepted).toHaveLength(10);
     expect(excepted.filter((path) => !COHORT.loaded.has(path))).toEqual([]);
   });
 });

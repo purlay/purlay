@@ -8,7 +8,15 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { acceptable, mutate, report, runMutations, type Mutation, type Verdict } from './mutate';
+import {
+  acceptable,
+  endsAtFirstFall,
+  mutate,
+  report,
+  runMutations,
+  type Mutation,
+  type Verdict,
+} from './mutate';
 
 const roots: string[] = [];
 
@@ -163,6 +171,54 @@ describe('the mutation runner', () => {
     expect(report(verdicts)).toContain(
       '2 mutations: 1 caught, 1 survived, 0 timed out, 0 stale, 0 equivalent',
     );
+  });
+
+  /** Adds a test file beside `clamp` whose tests say in `ran` that they ran: one the mutation fails, one it does not. */
+  const telling = (
+    root: string,
+    name: string,
+  ): { readonly said: () => string[]; readonly tests: readonly string[] } => {
+    const ran = join(root, 'ran.txt');
+    writeFileSync(ran, '');
+    writeFileSync(
+      join(root, 'src', name),
+      `import { afterAll, expect, test } from 'bun:test';
+import { appendFileSync } from 'node:fs';
+import { clamp } from './clamp';
+const say = (word: string): void => { appendFileSync(${JSON.stringify(ran)}, word + '\\n'); };
+afterAll(() => { say('cleaned'); });
+test('first', () => { say('first'); expect(clamp(99)).toBe(10); });
+test('second', () => { say('second'); });
+`,
+    );
+    return {
+      said: () => readFileSync(ran, 'utf8').trim().split('\n'),
+      tests: [`src/${name}`],
+    };
+  };
+  const UNMUTATED = ['first', 'second', 'cleaned'];
+
+  test('a mutation’s run stops at its first failed test, which is all that caught means', () => {
+    const root = aRepository();
+    const { said, tests } = telling(root, 'telling.test.ts');
+    const verdicts = runMutations({ root, mutations: [{ ...killed, tests }] });
+    expect(verdicts.map((v) => v.outcome)).toEqual(['caught']);
+    expect(said()).toEqual([...UNMUTATED, 'first']);
+  });
+
+  test('one with a test that holds a database runs to its end: only its afterAll drops what it made', () => {
+    const root = aRepository();
+    const { said, tests } = telling(root, 'telling.integration.test.ts');
+    const verdicts = runMutations({ root, mutations: [{ ...killed, tests }] });
+    expect(verdicts.map((v) => v.outcome)).toEqual(['caught']);
+    expect(said()).toEqual([...UNMUTATED, ...UNMUTATED]);
+  });
+
+  test('one such file among others, or a directory that may hold one, is enough for that', () => {
+    expect(endsAtFirstFall(['a/one.test.ts', 'a/two.test.tsx'])).toBe(true);
+    expect(endsAtFirstFall(['a/one.test.ts', 'a/two.integration.test.ts'])).toBe(false);
+    expect(endsAtFirstFall(['a/two.solo.integration.test.ts'])).toBe(false);
+    expect(endsAtFirstFall(['packages/db/src'])).toBe(false);
   });
 
   test('never touches the repository it was pointed at', () => {

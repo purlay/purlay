@@ -132,6 +132,9 @@ describe('the local verify runs everything CI runs', () => {
 
   // Steps that set the machine up rather than check the code.
   const setup = /bun install|actions\/|uses:|^docker compose exec -T postgres createdb\b/;
+  /** When a measuring leg has to end, for its later steps (D-537): this line and no other that writes to the environment. */
+  const setsTheEnd =
+    /^echo "MEASURING_ENDS=\$\(\( \$\(date \+%s\) \+ \d+ \* 60 \)\)" >> "\$GITHUB_ENV"$/;
   const controlFlow = /^(?:if .+; then|else|fi)$/;
   // A line that only says something checks nothing: no substitution, redirect or second command can be in it.
   const saysOnly = /^echo "[^"$`\\]*"$/;
@@ -145,7 +148,7 @@ describe('the local verify runs everything CI runs', () => {
     .flatMap((step) => (step.run ?? '').split('\n'))
     .map((line) => line.trim())
     .filter((command) => command !== '' && !setup.test(command) && !controlFlow.test(command))
-    .filter((command) => !saysOnly.test(command));
+    .filter((command) => !saysOnly.test(command) && !setsTheEnd.test(command));
 
   test('CI actually runs something', () => {
     expect(ciCommands.length).toBeGreaterThan(3);

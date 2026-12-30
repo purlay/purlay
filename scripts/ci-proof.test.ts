@@ -144,6 +144,7 @@ describe('the fingerprint of what a job reads', () => {
       file('apps/api/src/cli/budget-browser.ts'),
       file('apps/api/src/cli/budget-browser-machine.ts'),
       file('apps/api/src/cli/budget-browser-servers.ts'),
+      file('apps/api/src/cli/budget-browser-time.ts'),
       file('apps/api/src/cli/budget-browser-trials.ts'),
       file('apps/api/src/cli/budget-in-turn.ts'),
       file('README.md'),

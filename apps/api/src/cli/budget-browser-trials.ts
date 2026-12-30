@@ -12,7 +12,8 @@ import {
   type MeasuringRun,
   type Servers,
 } from './budget-browser-servers';
-import { inTurn, judgeTrials, type Side, type Taken, type Trial } from './budget-in-turn';
+import { inTurn, judgeTrials, type Side, type Trial, type Trials } from './budget-in-turn';
+import { middleOf } from './budget-latency-verdict';
 
 /** A full title as Playwright's `--grep` takes it: whole, so it is not found as the end of a longer one. */
 export const grepOf = (title: string): string =>
@@ -80,13 +81,15 @@ export const forget = async (
 /** What the trials are taken with; a test gives its own. */
 export interface Bench {
   readonly start: (sources: Readonly<Record<Side, string>>, run: MeasuringRun) => Promise<Servers>;
-  readonly runTest: (trial: TrialOfTest) => Promise<number>;
+  /** Ends the test when `timeIsUp`. */
+  readonly runTest: (trial: TrialOfTest, timeIsUp?: AbortSignal) => Promise<number>;
 }
 
 /** The real servers and tests, ended when the command is told to stop. */
 export const benchOf = (stopping?: AbortSignal): Bench => ({
   start: (sources, run) => startServers(sources, run, stopping),
-  runTest: (trial) => runTest(trial, stopping),
+  runTest: (trial, timeIsUp) =>
+    runTest(trial, AbortSignal.any([stopping, timeIsUp].filter((signal) => signal !== undefined))),
 });
 
 export interface Asked {
@@ -102,30 +105,64 @@ export interface Asked {
   readonly unused: boolean;
   /** Every trial is written here, for whoever reads a run that failed. */
   readonly trialsFile: string;
+  /** What the change measured on this machine before the trials, and what each of main's kept runs did on its own. */
+  readonly first?: Trial;
+  readonly kept?: readonly Trial[] | null;
+  /** When the job has no time for more: the verdict is then given on the rounds there are (D-537). */
+  readonly timeIsUp?: AbortSignal | undefined;
 }
 
-/** Every number's trials, one test at a time, or why they ended: a test that failed on a side. */
+const isUp = (time: AbortSignal | undefined): boolean => time?.aborted === true;
+
+/** Every number's trials, one test at a time, and why they ended early if they did: a test that failed on a side. */
 const measureAll = async (
-  { titles, run, sources, folders, files, read, unused }: Asked,
+  { titles, run, sources, folders, files, read, unused, timeIsUp }: Asked,
   bench: Bench,
-): Promise<{ readonly trials: ReadonlyMap<string, Taken>; readonly failed?: string }> => {
-  const trials = new Map<string, Taken>();
+): Promise<{ readonly trials: Trials; readonly failed?: string }> => {
   let failed: string | undefined;
-  for (const title of new Set(titles.values())) {
-    const names = [...titles].filter(([, its]) => its === title).map(([name]) => name);
-    const measure = async (side: Side): Promise<Trial> => {
-      if (failed !== undefined) return {};
-      await forget(folders[side], run.project, files);
-      const exit = await bench.runTest({ side, source: sources[side], run, title });
-      if (exit === 0) return await read(side);
-      failed = `measuring ${side} again failed (exit ${String(exit)})`;
-      return {};
-    };
-    if (unused) for (const side of ['main', 'change'] as const) await measure(side);
-    for (const [name, taken] of await inTurn(names, measure)) trials.set(name, taken);
-    if (failed !== undefined) return { trials, failed };
-  }
-  return { trials };
+  const measure = async (side: Side, title: string): Promise<Trial | undefined> => {
+    if (failed !== undefined || isUp(timeIsUp)) return undefined;
+    await forget(folders[side], run.project, files);
+    const exit = await bench.runTest({ side, source: sources[side], run, title }, timeIsUp);
+    if (exit === 0) return await read(side);
+    // A test the time ended has not failed: its round is not there.
+    if (!isUp(timeIsUp)) failed = `measuring ${side} again failed (exit ${String(exit)})`;
+    return undefined;
+  };
+  const asked = [...new Set(titles.values())];
+  if (unused)
+    for (const title of asked)
+      for (const side of ['main', 'change'] as const) await measure(side, title);
+  const groups = asked.map((title) =>
+    [...titles.keys()].filter((name) => titles.get(name) === title),
+  );
+  const trials = await inTurn(groups, (side, [name = '']) => measure(side, titles.get(name) ?? ''));
+  return failed === undefined ? { trials } : { trials, failed };
+};
+
+/** Past this many times main's kept runs, main's own code says that the runner is slow. */
+const SLOW_RUNNER = 1.5;
+
+/**
+ * How many times as slow as in main's kept runs each side is here. Main's own code is the measure of the runner: what slows it
+ * as much as the change is the machine. It is said, and decides nothing: every number is judged against main's on this runner.
+ */
+const runnerSaid = (trials: Trials, kept: Asked['kept']): readonly string[] => {
+  const timesKept = (side: Side): readonly number[] =>
+    [...trials].flatMap(([name, taken]) => {
+      const values = taken[side].filter((value) => value !== null);
+      const before = (kept ?? []).flatMap((run) => run[name] ?? []);
+      return before.length === 0 || values.length === 0
+        ? []
+        : [middleOf(values) / middleOf(before)];
+    });
+  const [main, change] = [timesKept('main'), timesKept('change')];
+  if (main.length === 0 || change.length === 0) return [];
+  const [runner, its] = [middleOf(main), middleOf(change)];
+  const what = runner > SLOW_RUNNER ? 'a slow runner: ' : '';
+  return [
+    `${what}main’s own code takes ${runner.toFixed(2)} times its kept runs here, the change ${its.toFixed(2)} times (the middle of ${String(main.length)} numbers)`,
+  ];
 };
 
 /**
@@ -146,9 +183,12 @@ export const takeTrials = async (
     const { trials, failed } = await measureAll(asked, bench);
     await Bun.write(asked.trialsFile, `${JSON.stringify(Object.fromEntries(trials), null, 2)}\n`);
     if (failed !== undefined) return { lines: [failed], code: 1 };
-    const { regressed, lines } = judgeTrials(trials);
+    const { regressed, lines } = judgeTrials(trials, Infinity, asked.first);
     const what = 'the middle of the trials, main and the change measured in turn on this runner:';
-    return { lines: [what, ...lines], code: regressed ? 1 : 0 };
+    return {
+      lines: [...runnerSaid(trials, asked.kept), what, ...lines],
+      code: regressed ? 1 : 0,
+    };
   } finally {
     await servers.stop();
   }

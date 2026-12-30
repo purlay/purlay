@@ -140,6 +140,100 @@ describe('the trials', () => {
   });
 });
 
+describe('the runner that was ten times as slow (#2987)', () => {
+  const recorded = JSON.parse(
+    readFileSync(join(import.meta.dir, 'budget-browser-slow-runner.json'), 'utf8'),
+  ) as {
+    readonly titles: Readonly<Record<string, string>>;
+    readonly kept: Trial;
+    readonly first: Trial;
+    readonly rounds: Readonly<Record<string, Readonly<Record<Side, readonly Trial[]>>>>;
+  };
+  /** The trials on that runner, the change `slower` in `only`, ended by the time after so many passes. */
+  const onIt = async (
+    passes: number,
+    slower = 1,
+    only = 'Timeline scroll',
+  ): Promise<Awaited<ReturnType<typeof takeTrials>>> => {
+    const time = new AbortController();
+    const made = (side: Side, trial: Trial): Trial =>
+      Object.fromEntries(
+        Object.entries(trial).map(([name, value]) => [
+          name,
+          side === 'change' && name === only ? value * slower : value,
+        ]),
+      );
+    const rounds = new Map<string, number>();
+    let last: { readonly side: Side; readonly title: string } | undefined;
+    let taken = 0;
+    const folder = mkdtempSync(join(tmpdir(), 'purlay-budget-slow-'));
+    try {
+      return await takeTrials(
+        {
+          titles: new Map(Object.entries(recorded.titles)),
+          run: { project: 'dark', shard: 3 },
+          sources: { main: 'main-source', change: '.' },
+          folders: { main: folder, change: folder },
+          files: [],
+          read: (side) => {
+            const key = `${side} ${last?.title ?? ''}`;
+            const round = rounds.get(key) ?? 0;
+            rounds.set(key, round + 1);
+            return Promise.resolve(
+              made(side, recorded.rounds[last?.title ?? '']?.[side][round] ?? {}),
+            );
+          },
+          unused: false,
+          trialsFile: join(folder, 'trials.json'),
+          first: made('change', recorded.first),
+          kept: [recorded.kept],
+          timeIsUp: time.signal,
+        },
+        {
+          start: () => Promise.resolve({ stop: () => Promise.resolve() }),
+          runTest: ({ side, title }) => {
+            last = { side, title };
+            taken += 1;
+            // The pass the time falls in is ended, as the real one is.
+            if (taken > passes) time.abort();
+            return Promise.resolve(taken > passes ? 143 : 0);
+          },
+        },
+      );
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+  };
+  /** A round of each of its four tests is eight passes; the job was cut after sixteen. */
+  const ONE_ROUND = 8;
+
+  test('is said by main’s own code, and the change that did nothing to it passes on the passes there were', async () => {
+    const { code, lines } = await onIt(ONE_ROUND);
+    expect(lines[0]).toStartWith('a slow runner: main’s own code takes ');
+    expect(
+      lines.filter((line) => line.includes('NOT JUDGED') || line.includes('REGRESSED')),
+    ).toEqual([]);
+    expect(code).toBe(0);
+  });
+
+  test('refuses a real regression on it, after one round and after two', async () => {
+    for (const passes of [ONE_ROUND, ONE_ROUND + 4]) {
+      const { code, lines } = await onIt(passes, 1.5);
+      expect(code).toBe(1);
+      expect(lines[0]).toStartWith('a slow runner: ');
+      const refused = lines.filter((line) => /NOT JUDGED|REGRESSED/.test(line));
+      expect(refused).toHaveLength(1);
+      expect(refused[0]).toStartWith('Timeline scroll: ');
+    }
+  });
+
+  test('refuses what it had no time for: a time that is up says nothing good of a number', async () => {
+    const { code, lines } = await onIt(3);
+    expect(code).toBe(1);
+    expect(lines).toContain('Timeline scroll: NOT JUDGED: the time was up before a round of it');
+  });
+});
+
 describe('the real servers and tests', () => {
   test('are of the checkouts named: one that is not there starts nothing and runs nothing', async () => {
     const bench = benchOf();

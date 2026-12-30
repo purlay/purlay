@@ -169,7 +169,7 @@ export const API_CLI: readonly Mutation[] = [
     id: 'browser-remeasure-reads-the-first-run-again',
     why: 'a trial that wrote nothing is judged on the numbers of the look before it, which it was meant to replace (D-497)',
     file: 'apps/api/src/cli/budget-browser-trials.ts',
-    find: '      await forget(folders[side], run.project, files);\n',
+    find: '    await forget(folders[side], run.project, files);\n',
     replace: '',
     tests: ['apps/api/src/cli/budget-browser.test.ts'],
   },
@@ -201,8 +201,8 @@ export const API_CLI: readonly Mutation[] = [
     id: 'browser-trials-charge-main-for-the-first-start',
     why: 'main’s first trial is the first use of the browser on the machine, and a slower change is near it (D-505)',
     file: 'apps/api/src/cli/budget-browser-trials.ts',
-    find: "    if (unused) for (const side of ['main', 'change'] as const) await measure(side);\n",
-    replace: '',
+    find: '  if (unused)\n',
+    replace: '  if (false)\n',
     tests: ['apps/api/src/cli/budget-browser-trials.test.ts'],
   },
   {
@@ -254,6 +254,14 @@ export const API_CLI: readonly Mutation[] = [
     tests: ['apps/api/src/cli/budget-in-turn.test.ts'],
   },
   {
+    id: 'budget-in-turn-clears-by-one-round-alone',
+    why: 'one pass a side clears a change that was slower than main on this machine before the trials (D-537)',
+    file: 'apps/api/src/cli/budget-in-turn.ts',
+    find: '  first !== undefined &&\n  [value, first].every(',
+    replace: '  [value].every(',
+    tests: ['apps/api/src/cli/budget-in-turn.test.ts'],
+  },
+  {
     id: 'budget-in-turn-clears-every-regression',
     why: 'main measured beside the change clears a number that is slower than main there too, so a real slowdown merges (D-505)',
     file: 'apps/api/src/cli/budget-in-turn.ts',
@@ -267,6 +275,15 @@ export const API_CLI: readonly Mutation[] = [
     file: 'apps/api/src/cli/budget-in-turn.ts',
     find: 'if (value.length === 1 && first <= NEAR * mainFirst) return false;',
     replace: 'if (first <= NEAR * mainFirst) return false;',
+    tests: ['apps/api/src/cli/budget-in-turn.test.ts'],
+  },
+  {
+    id: 'budget-in-turn-clears-what-it-had-no-time-for',
+    why: 'a number the job had no time to measure beside main passes, and a real slowdown on a slow runner with it (D-537)',
+    file: 'apps/api/src/cli/budget-in-turn.ts',
+    find: '    return { worse: true, line: `${name}: NOT JUDGED: the time was up before a round of it` };',
+    replace:
+      '    return { worse: false, line: `${name}: NOT JUDGED: the time was up before a round of it` };',
     tests: ['apps/api/src/cli/budget-in-turn.test.ts'],
   },
   {

@@ -607,6 +607,7 @@ describe('numbers that jumped, judged against main measured in turn on this runn
       readonly change: readonly (number | null)[];
     },
     exit = 0,
+    more: readonly string[] = [],
   ): Promise<{
     readonly result: Awaited<ReturnType<typeof main>>;
     readonly asked: readonly Asked[];
@@ -631,6 +632,7 @@ describe('numbers that jumped, judged against main measured in turn on this runn
           keep,
           '--main-source',
           mainSource,
+          ...more,
         ],
         benchWith(({ side, source, run, title }) => {
           expect(run).toEqual({ project: 'chromium-dark', shard: undefined });
@@ -694,6 +696,27 @@ describe('numbers that jumped, judged against main measured in turn on this runn
       `${SWITCH}: 297.5 ms (300.0, 290.0, 310.0, 295.0), main 152.5 ms (150.0, 160.0, 155.0, 150.0) — REGRESSED: 1.95 times main`,
     );
     expect(kept).toBe(false);
+  });
+
+  test('are judged on the passes there are once --until has come, and refused where there are none', async () => {
+    const { result, asked } = await verdict({ main: [290], change: [300] }, 0, ['--until', '1']);
+    expect(asked).toEqual([]);
+    expect(result.code).toBe(1);
+    expect(result.lines.at(-1)).toBe(`${SWITCH}: NOT JUDGED: the time was up before a round of it`);
+    const later = String(Math.ceil(Date.now() / 1000) + 3600);
+    const inTime = await verdict({ main: [290], change: [300] }, 0, ['--until', later]);
+    expect(inTime.result.code).toBe(0);
+    // Main keeps 140 and takes 290 here: the runner, by main's own code.
+    expect(inTime.result.lines).toContain(
+      'a slow runner: main’s own code takes 2.07 times its kept runs here, the change 2.14 times (the middle of 1 numbers)',
+    );
+    for (const bad of [['--until'], ['--until', ''], ['--until', 'soon']])
+      expect(
+        await verdict({ main: [], change: [] }, 0, bad).then(
+          () => 'none',
+          (error: unknown) => String(error),
+        ),
+      ).toContain('--until');
   });
 
   test('fail when a side did not measure the number: nothing it wrote before is read as a trial', async () => {

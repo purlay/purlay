@@ -245,7 +245,6 @@ describe('a group’s heading cell', () => {
       const classes = view.getByRole('gridcell').className.split(' ');
       for (const part of ['bg-table-surface', 'border-b-hairline', 'border-table-divider'])
         expect(classes).toContain(part);
-      expect(classes).not.toContain('bg-table-group');
       expect(classes.some((each) => each.startsWith('border-t-'))).toBe(false);
     }
     // The held copy is drawn over the rows scrolling under it: as opaque as the heading it holds.

@@ -19,9 +19,6 @@
   --color-table-selected: var(--table-selected);
   --color-table-border: var(--table-border);
   --color-table-divider: var(--table-divider);
-  --color-table-danger-text: var(--table-danger-text);
-  --color-table-warning-text: var(--table-warning-text);
-  --color-table-success-text: var(--table-success-text);
   --color-code-bg: var(--code-bg);
   --color-border-subtle: var(--border-subtle);
   --color-border-strong: var(--border-strong);
@@ -141,9 +138,6 @@
   --color-disabled-bg: var(--disabled-bg);
   --color-disabled-ink: var(--disabled-ink);
   --color-tint-hover: var(--tint-hover);
-  --color-field-ring: var(--field-ring);
-  --color-input-ring: var(--input-ring);
-  --color-comment-ring: var(--comment-ring);
   --color-drop-edge: var(--drop-edge);
   --color-template-art-on: var(--template-art-on);
   --color-refusal-hover: var(--refusal-hover);
@@ -266,7 +260,6 @@
   --spacing-12: var(--space-12);
   --spacing-13: var(--space-13);
   --spacing-14: var(--space-14);
-  --spacing-15: var(--space-15);
   --spacing-16: var(--space-16);
   --spacing-20: var(--space-20);
   --spacing-22: var(--space-22);
@@ -305,9 +298,7 @@
   --container-palette: var(--size-palette);
   --height-palette-list: var(--size-palette-list);
   --container-switcher: var(--size-switcher);
-  --container-dialog-small: var(--size-dialog-small);
   --container-filter-panel: var(--size-filter-panel);
-  --height-switcher-option: var(--size-switcher-option);
   --height-inbox-panel-list: var(--size-inbox-panel-list);
   --height-attachment-preview: var(--size-attachment-preview);
   --container-toast: var(--size-toast);
@@ -330,7 +321,6 @@
   --height-row-overview: var(--size-row-overview);
   --height-row-phone: var(--size-row-phone);
   --height-row-medium: var(--size-row-medium);
-  --height-row-card-phone: var(--size-row-card-phone);
   --height-row-overview-compact: var(--size-row-overview-compact);
   --height-primary: var(--size-primary);
   --height-input: var(--size-input);
@@ -383,11 +373,9 @@
   --container-list-item: var(--size-list-item);
   --container-list-estimate: var(--size-list-estimate);
   --container-list-labels: var(--size-list-labels);
-  --height-list-head: var(--size-list-head);
   --container-list-grip: var(--size-list-grip);
   --container-list-grip-coarse: var(--size-list-grip-coarse);
   --height-stage-head: var(--size-stage-head);
-  --height-stage-head-comfortable: var(--size-stage-head-comfortable);
   --height-stage-head-phone: var(--size-stage-head-phone);
   --height-refusal: var(--size-refusal);
   --height-composer-field: var(--size-composer-field);
@@ -1099,11 +1087,6 @@
 @utility size-glyph-sm {
   width: var(--size-glyph-sm);
   height: var(--size-glyph-sm);
-}
-
-@utility size-bullet {
-  width: var(--size-bullet);
-  height: var(--size-bullet);
 }
 
 @utility size-check {

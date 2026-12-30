@@ -170,7 +170,7 @@ A role is re-valued by pointing it at another primitive; nothing is renumbered.
 
 ## Off the scale
 
-34 tokens, each listed at its value in `packages/tokens/scale-debt.json`, a list that only shrinks or
+33 tokens, each listed at its value in `packages/tokens/scale-debt.json`, a list that only shrinks or
 moves toward the scale. A use of one is reported by `bun run design:report`, not refused (D-401).
 
 | Token | Family | Value |
@@ -199,7 +199,6 @@ moves toward the scale. A use of one is reported by `bun run design:report`, not
 | `space-11` | spacing | 44px |
 | `space-13` | spacing | 52px |
 | `space-14` | spacing | 56px |
-| `space-15` | spacing | 60px |
 | `space-22` | spacing | 88px |
 | `space-28` | spacing | 112px |
 | `space-30` | spacing | 120px |

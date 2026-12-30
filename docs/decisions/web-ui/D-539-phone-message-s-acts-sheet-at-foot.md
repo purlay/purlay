@@ -12,8 +12,15 @@ room (D-466), with the reactions behind a button of their own.
    same sheet, no wider than a dialog.
 2. **It is the one list** (D-536): the menu, the palette and the sheet draw the same items (`message-acts.tsx` through
    `ui/menu-surface.ts`). What a submenu holds (Remind me…) is a page of the sheet with Back.
-3. **What is chosen is done once the sheet has gone**, so a question, a composer or an editor it opens has the focus.
+3. **What is chosen is done once the sheet has gone**, so a question or a composer it opens has the focus.
+   **Copy text, Copy link and Edit are done within the tap** (`withinPress` on the item), the sheet closing after: Safari
+   writes to the clipboard, and iOS raises the keyboard for a field, only inside the person's own press. No other item needs it: the
+   rest ask the server, open a dialog or move within the app.
 4. The bar stays as D-500 has it: a tap on the message shows React, Reply and More.
+
+**Limits.** Not seen on a real iPhone, nor Safari's refusal in WebKit here: the browser test holds that the copy is asked for, and the
+editor focused, while the tap is being answered. Quote reply gives its composer the focus after closing, as the menu did, so iOS may
+leave the keyboard down there until the field is tapped.
 
 **Rejected.**
 

@@ -347,6 +347,59 @@ test.describe('a channel on a phone', () => {
     await expect(forward.locator(':focus')).toHaveCount(1);
   });
 
+  test('a message’s sheet copies and edits within the tap, all that a phone’s browser allows', async ({
+    page,
+    signIn,
+    tenant,
+  }) => {
+    const place = await aPlace(tenant, 'genel');
+    await place.alice.say(place.channelId, 'the words to copy');
+    // Whether the tap is still being answered as the page writes to the clipboard, and as the field takes the focus.
+    await page.addInitScript(() => {
+      const asked: string[] = [];
+      let tapping = false;
+      document.addEventListener(
+        'click',
+        () => {
+          tapping = true;
+          setTimeout(() => {
+            tapping = false;
+          });
+        },
+        true,
+      );
+      const say = (what: string): void => {
+        asked.push(`${what} ${tapping ? 'within the tap' : 'after it'}`);
+      };
+      Object.defineProperty(navigator, 'clipboard', {
+        value: {
+          writeText: (text: string) => {
+            say(text);
+            return Promise.resolve();
+          },
+        },
+      });
+      document.addEventListener('focusin', ({ target }) => {
+        if (target instanceof HTMLTextAreaElement) say(target.getAttribute('aria-label') ?? '');
+      });
+      Object.assign(window, { asked });
+    });
+    await signIn('alice');
+    await open(page, `${place.path}/c/${place.channelId}`);
+    const row = rowWith(page, 'the words to copy');
+    const sheet = page.getByRole('dialog', { name: /^Message from / });
+    for (const act of ['Copy text', 'Edit']) {
+      await row.getByText('the words to copy').tap();
+      await row.getByRole('button', { name: 'More' }).tap();
+      await sheet.getByRole('button', { name: act, exact: true }).tap();
+      await expect(sheet).toHaveCount(0);
+    }
+    await expect(page.getByRole('textbox', { name: 'Edit your message' })).toBeFocused();
+    const asked = await page.evaluate(() => (window as unknown as { asked: string[] }).asked);
+    expect(asked).toContain('the words to copy within the tap');
+    expect(asked).toContain('Edit your message within the tap');
+  });
+
   test('everything pressed in a phone’s head takes 44 by 44, in a channel and a direct message', async ({
     page,
     signIn,

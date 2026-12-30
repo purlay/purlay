@@ -35,7 +35,8 @@ export const RowMenu = ({
   const closed = (): void => {
     onAt(null);
     if (quoted.current) toComposer();
-    else focusRow(at.row);
+    // The editor opened in the message keeps the focus it has taken.
+    else if (!at.row.contains(document.activeElement)) focusRow(at.row);
   };
   // The sheet does what was chosen once it has closed, so a quote's focus is the last thing it moves.
   return touch ? (

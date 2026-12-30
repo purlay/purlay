@@ -257,6 +257,11 @@ export interface MenuItemProps {
    * key that is off, D-453) no letter chooses it.
    */
   readonly chosenByKey?: true;
+  /**
+   * It has to be done inside the press itself, not once its surface has closed: a phone's browser writes to the clipboard, and
+   * raises the keyboard for a field, only within the person's own tap. A menu does every act so; a sheet waits with the others.
+   */
+  readonly withinPress?: true;
   readonly tone?: keyof typeof toneClasses;
   readonly disabled?: boolean;
   /** What it opens is open now. */

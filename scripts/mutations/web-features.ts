@@ -4142,6 +4142,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/about/release-notes-once.test.tsx'],
   },
   {
+    id: 'row-menu-takes-the-editors-focus',
+    why: 'Edit chosen in a phone’s sheet opens the editor, and the sheet, gone, takes the focus back to the message: the keyboard falls (D-539)',
+    file: 'apps/web/src/features/chat/messages/row-menu.tsx',
+    find: 'else if (!at.row.contains(document.activeElement)) focusRow(at.row);',
+    replace: 'else focusRow(at.row);',
+    tests: ['apps/web/src/features/chat/messages/message-sheet.test.tsx'],
+  },
+  {
     id: 'row-stops-hear-themselves',
     why: 'a row let in and taken out again before its observer ran reads its own -1 as its author’s, and its controls never come back to Tab (D-168)',
     file: 'apps/web/src/features/chat/messages/row-stops.ts',

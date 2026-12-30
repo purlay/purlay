@@ -1,7 +1,8 @@
 /**
  * A menu's items as a sheet along a phone's foot, under the thumb (D-539): the same list a menu draws, through `ui/menu-surface.ts`,
  * with rows 44px high, its glyphs and its words. What a submenu holds is a page of the sheet with Back. A row chosen closes the
- * sheet first and does its act after, so a dialog, a composer or an editor it opens takes the focus from a page with no sheet on it.
+ * sheet first and does its act after, so a dialog or a composer it opens takes the focus from a page with no sheet on it; one that
+ * the browser allows only inside the tap is done at once (`withinPress`).
  *
  * The keys of a menu's items are not drawn: it is for a finger alone (`isTouchOnly`).
  */
@@ -33,6 +34,8 @@ export const useSheet = (): Sheet => {
   return sheet;
 };
 
+const nothing = (): void => undefined;
+
 const rowClasses =
   'flex h-touch w-full shrink-0 items-center gap-3 rounded-row px-2 text-left text-body active:bg-surface-200 disabled:text-ink-muted';
 
@@ -42,6 +45,7 @@ const Row = ({
   tone = 'default',
   disabled = false,
   current = false,
+  withinPress,
   children,
 }: MenuItemProps): React.JSX.Element => {
   const { choose } = useSheet();
@@ -51,7 +55,8 @@ const Row = ({
       disabled={disabled}
       aria-current={current ? 'true' : undefined}
       onClick={() => {
-        choose(onSelect);
+        if (withinPress === true) onSelect();
+        choose(withinPress === true ? nothing : onSelect);
       }}
       className={cn(rowClasses, tone === 'danger' ? 'text-danger-text' : 'text-ink')}
     >

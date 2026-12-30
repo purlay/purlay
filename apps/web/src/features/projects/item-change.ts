@@ -11,7 +11,7 @@ import { useSession } from '../session/session';
 import { useWorkspaceRole } from '../settings/role';
 import { useWorkspace } from '../shell/workspace';
 import { useWorkToast } from './parts/work-toast';
-import { useProjectsApi } from './projects-api';
+import { useMakeItem } from './make-item';
 import { SAID_WHILE_TYPING, characters, titleProblem, type TitleProblem } from './work-item-text';
 
 /**
@@ -164,7 +164,7 @@ export const useCreateItem = (
     },
   ) => void;
 } => {
-  const api = useProjectsApi();
+  const makeItem = useMakeItem();
   const client = useQueryClient();
   const { workspace } = useWorkspace();
   const { show } = useWorkToast();
@@ -193,7 +193,7 @@ export const useCreateItem = (
     saving,
     createBy,
     create: (requestOf, said): void => {
-      createBy(async (asked) => await api.createWorkItem(workspace.id, requestOf(asked)), {
+      createBy(async (asked) => await makeItem(requestOf(asked)), {
         failed: said.failed,
         made:
           said.made ??

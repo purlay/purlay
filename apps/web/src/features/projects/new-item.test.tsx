@@ -524,6 +524,32 @@ describe('New item', () => {
     await leave(world);
   });
 
+  test('Create pressed again after a lost answer asks under the same id, so it is made once (#2850)', async () => {
+    const ids: (string | undefined)[] = [];
+    const world = await open({
+      over: {
+        createWorkItem: (_workspace, input) => {
+          ids.push(input.id);
+          return ids.length === 1
+            ? Promise.reject(new ApiError(0, 'NETWORK', 'offline'))
+            : Promise.resolve(recordOf(item(60, { title: input.title })));
+        },
+      },
+    });
+    const dialog = await toDialog(world);
+    await person().keyboard('Tabela ölçüleri{Enter}');
+    await settle();
+    await person().click(within(dialog).getByRole('textbox', { name: 'Title' }));
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(ids).toHaveLength(2);
+    expect(ids[0]).toBeDefined();
+    expect(ids[1]).toBe(ids[0]);
+    await settleHold();
+    expect(world.view.queryByRole('dialog', { name: 'New item' })).toBeNull();
+    await leave(world);
+  });
+
   test('an item the server gives no number is said by its title', async () => {
     const world = await open({
       over: {

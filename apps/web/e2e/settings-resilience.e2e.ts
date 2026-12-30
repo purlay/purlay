@@ -1,6 +1,6 @@
 /** Settings under narrow screens, delayed responses and failed reads. */
 import { expect, test } from './fixtures';
-import { openNavigation, openSettings } from './support';
+import { countRetryPresses, openNavigation, openSettings } from './support';
 
 test('accepted member removal keeps its corrected list after a failed refresh and Retry recovers @look', async ({
   page,
@@ -11,14 +11,14 @@ test('accepted member removal keeps its corrected list after a failed refresh an
   await page.setViewportSize({ width: 320, height: 1000 });
   await signIn();
   let removed = false;
-  let fail = true;
+  const retryPresses = await countRetryPresses(page);
   const initial = (await (
     await page.request.get(`/api/workspaces/${tenant.workspaceId}/members`)
   ).json()) as { user: { id: string; displayName: string } }[];
   const target = initial.find((member) => member.user.id === tenant.userIds.bob);
   if (target === undefined) throw new Error('Bob must be in this workspace');
   await page.route('**/api/workspaces/*/members', async (route) => {
-    if (removed && fail) await route.abort('failed');
+    if (removed && (await retryPresses()) === 0) await route.abort('failed');
     else
       await route.fulfill({
         json: initial.filter((member) => !removed || member.user.id !== target.user.id),
@@ -45,7 +45,6 @@ test('accepted member removal keeps its corrected list after a failed refresh an
   );
   await expectNoAxe();
   await main.screenshot({ path: info.outputPath('accepted-member-refresh-failure-320.png') });
-  fail = false;
   await main.getByRole('button', { name: 'Retry' }).click();
   await expect(main.getByRole('button', { name: 'Retry' })).toHaveCount(0);
 });
@@ -59,7 +58,7 @@ test('a connection receipt stays connected after a failed status read without ex
   await page.setViewportSize({ width: 320, height: 1000 });
   await signIn();
   let saved = false;
-  let fail = true;
+  const retryPresses = await countRetryPresses(page);
   const receipt = {
     configured: true,
     updatedAt: '2026-11-01T12:00:00.000Z',
@@ -70,7 +69,7 @@ test('a connection receipt stays connected after a failed status read without ex
     if (route.request().method() === 'PUT') {
       saved = true;
       await route.fulfill({ json: receipt });
-    } else if (saved && fail) await route.abort('failed');
+    } else if (saved && (await retryPresses()) === 0) await route.abort('failed');
     else
       await route.fulfill({
         json: saved ? receipt : { ...receipt, configured: false, updatedAt: null },
@@ -86,7 +85,6 @@ test('a connection receipt stays connected after a failed status read without ex
   expect(await main.textContent()).not.toContain('github_pat_e2e_dummy_secret');
   await expectNoAxe();
   await main.screenshot({ path: info.outputPath('accepted-github-refresh-failure-320.png') });
-  fail = false;
   await main.getByRole('button', { name: 'Retry' }).click();
   await expect(main.getByRole('button', { name: 'Retry' })).toHaveCount(0);
 });

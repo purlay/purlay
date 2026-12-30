@@ -14,7 +14,7 @@ import {
 } from '@purlay/types';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { invalid } from './item-row';
-import { fitTemplate, type FittedDefinition } from './item-template-fit';
+import { fitTemplate, noTypeOfKind, type FittedDefinition } from './item-template-fit';
 import { groundOf, partsOf } from './item-template-ground';
 import { templateOfItem } from './item-template-source';
 import { descriptionReferences, requireFewReferences } from './references';
@@ -58,13 +58,7 @@ export const keptDefinition = async (
     await groundOf(transaction, context, projectId, wanted, parts),
   );
   if (fitted.misfit) throw invalid(field, 'A value is not one its field takes.');
-  if (fitted.untyped)
-    throw invalid(
-      field,
-      wanted.contains
-        ? 'This project has no type that holds other items.'
-        : 'This project has no type for an item that holds none.',
-    );
+  if (fitted.untyped) throw invalid(field, noTypeOfKind(wanted.contains));
   // What no read would take is never written: a request's is the contract's already, an item's is held to the same limits.
   if (!fitsInCharacters(ItemTemplateDefinition, fitted.definition))
     throw new Error(`a definition of project ${projectId} would not be read back`);

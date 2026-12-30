@@ -216,7 +216,7 @@ const ran = (jobs: ReadonlyMap<string, Job>, name: string): boolean => {
 
 /** Whether a run was a light one that passed its suite: only then does it skip the coverage run and run the light suite. */
 const wasLight = (jobs: ReadonlyMap<string, Job>): boolean =>
-  jobs.get('light-suite')?.conclusion === 'success' && jobs.get('schema')?.conclusion === 'skipped';
+  ran(jobs, 'light-suite') && jobs.get('schema')?.conclusion === 'skipped';
 
 /**
  * The newest `ci` run of `event` on `head`, or '' when there is none. A pull request's must be finished. The queue's need

@@ -1274,12 +1274,19 @@ jobs:
   # A light change — documents, or a version bump — has no code for a test to have a different answer about: every
   # test that needs no database runs, which is every test that can read a document or the version, in place of the
   # coverage run of all of them (D-332). `scripts/ci-scope.ts` says what is light, and `verify` requires this job
-  # for exactly those changes.
+  # for exactly those changes. The files are dealt to three runners by Bun's `--shard`, each still two at a time
+  # (D-228): on one runner they took 14 minutes, a shard takes about five, and four workers on one took 11 and drew
+  # tests near their five seconds (#2916).
   light-suite:
     needs: scope
     if: needs.scope.outputs.light == 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
+    strategy:
+      # Every shard says what it found: a failed one must not hide the failures of the others.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
     steps:
       - *checkout
       - *checkout-token
@@ -1289,7 +1296,7 @@ jobs:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
       - name: every test that needs no database
-        run: bun run test:light
+        run: bun run test:light --shard=${{ matrix.shard }}/${{ strategy.job-total }}
 
   # A light pull request skips this and the other heavy jobs (D-409); the merge queue's run of the very commit is not light, and runs them.
   # Measure on a fresh runner and database, independently of the complete coverage suite.

@@ -1,7 +1,6 @@
 /**
- * Who may have a project's frame is asked for everyone at once (D-514). The rule is the one every other frame of a workspace is
- * written by, asked person by person in `workspace-delivery.ts`: the two are compared here over every kind of person, so that
- * neither can move without the other.
+ * Who may have a project's frame, asked for everyone at once (D-514), over every kind of person. Beside every other kind of frame
+ * they are in `live-receivers.integration.test.ts`; here a guest's modules and the workspace's own end are told apart.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
@@ -17,7 +16,6 @@ import { systemClock } from '../../../platform/clock';
 import type { WorkspaceFrameProjector } from '../../../platform/ports/channel-delivery';
 import { aSignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
-import { projectFrames } from './workspace-audience';
 import { workspaceFrameProjector } from './workspace-delivery';
 
 let cloned: ClonedDatabase;
@@ -131,12 +129,10 @@ const given = async (
 };
 
 describe('integration: who may have a project’s frame', () => {
-  test('asked at once is who is given it person by person, while the workspace stands and after', async () => {
+  test('is who projects are open to, while the workspace stands and nobody after', async () => {
     const { workspaceId, ids } = await aWorld();
-    const oneByOne = workspaceFrameProjector(db, systemClock, noLifetime);
-    const atOnce = projectFrames(db, systemClock, noLifetime, oneByOne);
-    const standing = await given(atOnce, ids, aFrame(workspaceId));
-    expect(standing).toEqual(await given(oneByOne, ids, aFrame(workspaceId)));
+    const projector = workspaceFrameProjector(db, systemClock, noLifetime);
+    const standing = await given(projector, ids, aFrame(workspaceId));
     expect(KINDS.filter((kind) => standing[kind] === true)).toEqual([
       'owner',
       'admin',
@@ -152,8 +148,7 @@ describe('integration: who may have a project’s frame', () => {
       .set({ deleted_at: systemClock.now() })
       .where('id', '=', workspaceId)
       .execute();
-    const gone = await given(atOnce, ids, aFrame(workspaceId));
-    expect(gone).toEqual(await given(oneByOne, ids, aFrame(workspaceId)));
+    const gone = await given(projector, ids, aFrame(workspaceId));
     expect(Object.values(gone)).not.toContain(true);
   });
 });

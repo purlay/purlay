@@ -9,6 +9,12 @@ import { anAuthThatMustNotBeTouched } from '../testing/doubles';
 import { fixedClock } from '../platform/clock';
 import { DEFAULT_DEADLINE_MS } from '../platform/request-deadline';
 import { createLogger } from '../platform/logging';
+import type {
+  ChannelDeliveryScope,
+  WorkspaceFrameProjector,
+} from '../platform/ports/channel-delivery';
+import { SESSION_COOKIE } from '../platform/cookies';
+import { socketSessions } from '../testing/socket-sessions';
 import {
   after,
   createSocketHub,
@@ -46,6 +52,25 @@ const recordedTimers = (): Timers & {
 const DAY = 24 * 60 * 60 * 1000;
 
 describe('restricted live channel delivery', () => {
+  type Verdict = boolean | 'revoked' | 'changed';
+  type Judge = (frame: ServerFrame, signal: AbortSignal) => Promise<Verdict>;
+  /** What the projector is to say of a subscription: the frame, nothing, or the subscription's end. */
+  const judges = new WeakMap<ChannelDeliveryScope, Judge>();
+  const restrict = (
+    hub: ReturnType<typeof createSocketHub>,
+    id: string,
+    { accepts, ...scope }: ChannelDeliveryScope & { readonly accepts: Judge },
+  ): void => {
+    judges.set(scope, accepts);
+    hub.restrictChannel?.('guest', id, scope);
+  };
+  const workspaceFrame: WorkspaceFrameProjector = async (_who, _channels, frame, signal, scope) => {
+    if (frame.event === 'WORKSPACE_UPDATED' && frame.data.accessChanged === true)
+      return { restart: frame };
+    const verdict = scope === undefined ? true : await judges.get(scope)?.(frame, signal);
+    if (typeof verdict === 'string') return { subscription: verdict };
+    return { frame: verdict === true ? frame : undefined };
+  };
   const channelId = '11111111-1111-4111-8111-111111111111';
   const revision = (id: string, content = 'private words'): ServerFrame => ({
     event: 'MESSAGE_REVISED',
@@ -72,11 +97,12 @@ describe('restricted live channel delivery', () => {
     const closes: number[] = [];
     const timers = recordedTimers();
     const clock = { now: (): Date => new Date('2026-11-10T00:00:00Z') };
-    const hub = createSocketHub(anAuthThatMustNotBeTouched(), clock, {
+    const hub = createSocketHub(socketSessions(undefined).auth, clock, {
       log: createLogger({ level: 'silent' }),
       leave: () => undefined,
       listen: () => undefined,
       timers,
+      workspaceFrame,
     });
     await hub.opened(
       'guest',
@@ -90,18 +116,17 @@ describe('restricted live channel delivery', () => {
           closes.push(code);
         },
       },
-      new Request('https://purlay.test/ws'),
+      new Request('https://purlay.test/ws', { headers: { cookie: `${SESSION_COOKIE}=a-token` } }),
     );
-    // Identity admission is covered by the socket tests; this fixture exercises transport projection only.
-    closes.length = 0;
     return { hub, sent, closes, timers, clock };
   };
 
   test('an access expansion bypasses held replay and cancels the old guest expiry before resync', async () => {
     const { hub, sent, closes, timers, clock } = await rig();
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'old-guest',
       expiresAt: clock.now().getTime() + 1000,
+      expiry: { workspaceId: channelId, recheck: () => Promise.resolve(true) },
       accepts: () => Promise.resolve(true),
     });
     const expiry = timers.pending.at(-1);
@@ -114,6 +139,7 @@ describe('restricted live channel delivery', () => {
       ts: 1,
     };
     hub.deliver('guest', hint);
+    await hub.settled();
     expect(sent).toEqual([hint]);
     expect(closes).toEqual([CLOSE_CODES.RESYNC]);
     expect(timers.cleared.length).toBeGreaterThan(0);
@@ -123,9 +149,7 @@ describe('restricted live channel delivery', () => {
   test('personal updates and PONG keep their causal order behind a pending channel projection', async () => {
     const { hub, sent, closes } = await rig();
     const allowed = Promise.withResolvers<boolean>();
-    if (hub.restrictChannel === undefined)
-      throw new Error('Canonical hub is missing its delivery gate');
-    hub.restrictChannel('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'current-channel',
       expiresAt: null,
       accepts: () => allowed.promise,
@@ -151,23 +175,23 @@ describe('restricted live channel delivery', () => {
   });
 
   test.each(['session', 'policy'] as const)(
-    '%s end bypasses a pending projection and retires the ordered tail',
+    '%s end leaves a pending projection unwritten and retires the ordered tail',
     async (kind) => {
       const { hub, sent, closes } = await rig();
       const allowed = Promise.withResolvers<boolean>();
-      if (hub.restrictChannel === undefined)
-        throw new Error('Canonical hub is missing its delivery gate');
-      hub.restrictChannel('guest', channelId, {
+      restrict(hub, channelId, {
         key: 'old-policy',
         expiresAt: null,
+        expiry: { workspaceId: channelId, recheck: () => Promise.resolve(true) },
         accepts: () => allowed.promise,
       });
       hub.deliver('guest', revision('obsolete-projection'));
-      hub.deliver('guest', {
+      const personal: ServerFrame = {
         event: 'NOTIFICATIONS_UPDATED',
         data: { workspaceId: channelId },
         ts: 1,
-      });
+      };
+      hub.deliver('guest', personal);
       const terminal: ServerFrame =
         kind === 'session'
           ? { event: 'SESSION_ENDED', data: { reason: 'signed-out' }, ts: 2 }
@@ -178,26 +202,26 @@ describe('restricted live channel delivery', () => {
             };
       hub.deliver('guest', terminal);
       try {
-        expect(sent).toEqual([terminal]);
-        expect(closes).toEqual([
-          kind === 'session' ? CLOSE_CODES.SESSION_ENDED : CLOSE_CODES.RESYNC,
-        ]);
+        // The end of a session waits for nothing; a changed access keeps its place behind what was sent before it.
+        expect(sent).toEqual(kind === 'session' ? [terminal] : []);
       } finally {
         allowed.resolve(true);
         await hub.settled();
       }
-      expect(sent).toEqual([terminal]);
+      expect(sent).toEqual(kind === 'session' ? [terminal] : [personal, terminal]);
+      expect(closes).toEqual([kind === 'session' ? CLOSE_CODES.SESSION_ENDED : CLOSE_CODES.RESYNC]);
     },
   );
 
   test('an ordinary workspace update does not interrupt a restricted connection', async () => {
     const { hub, sent, closes, clock } = await rig();
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'old-guest',
       expiresAt: clock.now().getTime() + 1000,
       accepts: () => Promise.resolve(true),
     });
     hub.deliver('guest', { event: 'WORKSPACE_UPDATED', data: { workspaceId: channelId }, ts: 1 });
+    await hub.settled();
     expect(sent).toHaveLength(1);
     expect(closes).toEqual([]);
   });
@@ -205,7 +229,7 @@ describe('restricted live channel delivery', () => {
     const { hub, sent } = await rig();
     hub.hold('guest');
     hub.deliver('guest', revision('earlier'));
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'grant',
       expiresAt: null,
       accepts: (frame) =>
@@ -221,7 +245,7 @@ describe('restricted live channel delivery', () => {
   test('expiry refuses a frame even when the expiry timer has not fired', async () => {
     const { hub, sent, clock } = await rig();
     let attempted = 0;
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'expiring',
       expiresAt: clock.now().getTime() + 1,
       accepts: () => {
@@ -250,7 +274,7 @@ describe('restricted live channel delivery', () => {
     };
     const other = '11111111-1111-4111-8111-111111111113';
     for (const id of [channelId, other])
-      hub.restrictChannel?.('guest', id, {
+      restrict(hub, id, {
         key: id,
         expiresAt: clock.now().getTime() + 1,
         expiry,
@@ -259,7 +283,8 @@ describe('restricted live channel delivery', () => {
           return Promise.resolve(true);
         },
       });
-    const oldTimers = [...timers.pending];
+    // The first is the session's own end.
+    const oldTimers = timers.pending.slice(1);
     clock.now = (): Date => new Date('2026-11-10T00:00:01Z');
     hub.hold('guest');
     hub.deliver('guest', revision('deadline'));
@@ -294,7 +319,7 @@ describe('restricted live channel delivery', () => {
     let checks = 0;
     const other = '11111111-1111-4111-8111-111111111113';
     for (const id of [channelId, other])
-      hub.restrictChannel?.('guest', id, {
+      restrict(hub, id, {
         key: id,
         expiresAt: clock.now().getTime() + 1,
         expiry: {
@@ -315,6 +340,7 @@ describe('restricted live channel delivery', () => {
     await hub.settled();
     expect(sent.length).toBe(0);
     hub.reply('guest', []);
+    await hub.settled();
     expect(sent).toEqual([
       {
         event: 'ACCESS_REVOKED',
@@ -329,7 +355,7 @@ describe('restricted live channel delivery', () => {
   test('an early guest timer rearms until the absolute deadline instead of losing the expiry', async () => {
     const { hub, sent, clock, timers } = await rig();
     let checks = 0;
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'absolute-deadline',
       expiresAt: clock.now().getTime() + 1000,
       expiry: {
@@ -368,7 +394,7 @@ describe('restricted live channel delivery', () => {
       [future, clock.now().getTime() + 60_000],
       [unlimited, null],
     ] as const)
-      hub.restrictChannel?.('guest', id, {
+      restrict(hub, id, {
         key: id,
         expiresAt,
         expiry: { workspaceId, recheck: () => answer.promise },
@@ -377,7 +403,7 @@ describe('restricted live channel delivery', () => {
           return Promise.resolve(true);
         },
       });
-    hub.restrictChannel?.('guest', elsewhere, {
+    restrict(hub, elsewhere, {
       key: 'elsewhere',
       expiresAt: null,
       expiry: { workspaceId: elsewhere, recheck: () => Promise.resolve(true) },
@@ -416,7 +442,7 @@ describe('restricted live channel delivery', () => {
     async (change) => {
       const { hub, sent, closes, clock } = await rig();
       const answer = Promise.withResolvers<boolean>();
-      hub.restrictChannel?.('guest', channelId, {
+      restrict(hub, channelId, {
         key: 'former',
         expiresAt: clock.now().getTime() + 1,
         expiry: {
@@ -429,7 +455,7 @@ describe('restricted live channel delivery', () => {
       hub.deliver('guest', revision('not-delivered'));
       if (change === 'disconnected') hub.closed('guest');
       else
-        hub.restrictChannel?.('guest', channelId, {
+        restrict(hub, channelId, {
           key: 'replacement',
           expiresAt: null,
           accepts: () => Promise.resolve(true),
@@ -451,7 +477,7 @@ describe('restricted live channel delivery', () => {
     const answer = Promise.withResolvers<boolean>();
     const other = '11111111-1111-4111-8111-111111111113';
     for (const id of [channelId, other])
-      hub.restrictChannel?.('guest', id, {
+      restrict(hub, id, {
         key: id,
         expiresAt: clock.now().getTime() + 1,
         expiry: {
@@ -462,7 +488,7 @@ describe('restricted live channel delivery', () => {
       });
     clock.now = (): Date => new Date('2026-11-10T00:00:01Z');
     hub.deliver('guest', revision('old'));
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'replacement',
       expiresAt: null,
       accepts: () => Promise.resolve(true),
@@ -479,7 +505,7 @@ describe('restricted live channel delivery', () => {
 
   test('a failed expiry lookup resyncs without treating an unavailable database as revocation', async () => {
     const { hub, sent, closes, clock } = await rig();
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'unavailable',
       expiresAt: clock.now().getTime() + 1,
       expiry: {
@@ -498,7 +524,7 @@ describe('restricted live channel delivery', () => {
   test('a completed check cannot send an old workspace hint to a replacement connection', async () => {
     const { hub, sent, clock } = await rig();
     const answer = Promise.withResolvers<boolean>();
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'former-connection',
       expiresAt: clock.now().getTime() + 1,
       expiry: {
@@ -539,7 +565,7 @@ describe('restricted live channel delivery', () => {
     let checks = 0;
     const ids = Array.from({ length: 501 }, () => crypto.randomUUID());
     for (const id of ids)
-      hub.restrictChannel?.('guest', id, {
+      restrict(hub, id, {
         key: id,
         expiresAt: clock.now().getTime() + 1,
         expiry: {
@@ -567,7 +593,7 @@ describe('restricted live channel delivery', () => {
   test('a stalled expiry check is aborted at the unchanged request deadline and resyncs', async () => {
     const { hub, sent, closes, clock } = await rig();
     let seen: AbortSignal | undefined;
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'stalled',
       expiresAt: clock.now().getTime() + 1,
       expiry: {
@@ -604,7 +630,7 @@ describe('restricted live channel delivery', () => {
     const pending = new Promise<boolean>((resolve) => {
       finish = resolve;
     });
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'grant',
       expiresAt: null,
       accepts: async () => await pending,
@@ -617,12 +643,12 @@ describe('restricted live channel delivery', () => {
     expect(sent.map((frame) => frame.event)).toEqual(['ACCESS_REVOKED']);
   });
 
-  test.each(['revoked', 'resync'] as const)(
+  test.each(['revoked', 'changed'] as const)(
     'a current %s verdict sends only its control action, never the original words',
     async (verdict) => {
       const { hub, sent, closes } = await rig();
       const workspaceId = '11111111-1111-4111-8111-111111111112';
-      hub.restrictChannel?.('guest', channelId, {
+      restrict(hub, channelId, {
         key: 'grant',
         expiresAt: null,
         expiry: { workspaceId, recheck: () => Promise.resolve(true) },
@@ -633,16 +659,16 @@ describe('restricted live channel delivery', () => {
       expect(sent.map((frame) => frame.event)).toEqual([
         verdict === 'revoked' ? 'ACCESS_REVOKED' : 'WORKSPACE_UPDATED',
       ]);
-      expect(closes).toEqual(verdict === 'resync' ? [CLOSE_CODES.RESYNC] : []);
+      expect(closes).toEqual(verdict === 'changed' ? [CLOSE_CODES.RESYNC] : []);
     },
   );
 
   test('a changed policy without workspace metadata still closes rather than exposing words', async () => {
     const { hub, sent, closes } = await rig();
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'grant',
       expiresAt: null,
-      accepts: () => Promise.resolve('resync'),
+      accepts: () => Promise.resolve('changed'),
     });
     hub.deliver('guest', revision('never these words'));
     await hub.settled();
@@ -652,7 +678,7 @@ describe('restricted live channel delivery', () => {
 
   test('a failed policy closes to resynchronize without exposing the frame', async () => {
     const { hub, sent, closes } = await rig();
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'grant',
       expiresAt: null,
       accepts: () => Promise.reject(new Error('Metadata read unavailable')),
@@ -671,14 +697,14 @@ describe('restricted live channel delivery', () => {
     const pending = new Promise<boolean>((resolve) => {
       finish = resolve;
     });
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'same-grant',
       expiresAt: null,
       accepts: async () => await pending,
     });
     hub.deliver('guest', revision('first'));
     await Promise.resolve();
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'same-grant',
       expiresAt: null,
       accepts: () => Promise.resolve(true),
@@ -699,7 +725,7 @@ describe('restricted live channel delivery', () => {
     const pending = new Promise<boolean>((resolve) => {
       finish = resolve;
     });
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'expires',
       expiresAt: clock.now().getTime() + 1_000,
       accepts: async () => await pending,
@@ -711,20 +737,21 @@ describe('restricted live channel delivery', () => {
     await hub.settled();
     expect(sent.map((frame) => frame.event)).toEqual(['ACCESS_REVOKED']);
     expect(timers.cleared).toHaveLength(1);
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'later-grant',
       expiresAt: clock.now().getTime() + 1_000,
       accepts: () => Promise.resolve(true),
     });
     hub.closed('guest');
-    expect(timers.cleared).toHaveLength(2);
+    // Both of the channel's, and the session's own.
+    expect(timers.cleared).toHaveLength(3);
     timers.pending.at(-1)?.fire();
     expect(sent.map((frame) => frame.event)).toEqual(['ACCESS_REVOKED']);
   });
 
   test('pending projections share the transport byte budget', async () => {
     const { hub, sent, closes } = await rig();
-    hub.restrictChannel?.('guest', channelId, {
+    restrict(hub, channelId, {
       key: 'grant',
       expiresAt: null,
       accepts: () => Promise.resolve(true),

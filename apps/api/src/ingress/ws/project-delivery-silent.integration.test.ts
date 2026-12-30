@@ -12,7 +12,6 @@ import {
   type ClonedDatabase,
   type Executor,
 } from '@purlay/db';
-import { projectFrames } from '../../features/chat/channels/workspace-audience';
 import { workspaceFrameProjector } from '../../features/chat/channels/workspace-delivery';
 import { systemClock } from '../../platform/clock';
 import { moduleConnections } from '../../platform/module-budget';
@@ -121,15 +120,10 @@ describe('integration: a silent connection under a frame’s delivery', () => {
       onPoolError: (): void => undefined,
     });
     const leased = leasingExecutor(pool, moduleConnections([], 10));
-    const atOnce = projectFrames(
-      leased,
-      systemClock,
-      noLifetime,
-      workspaceFrameProjector(leased, systemClock, noLifetime),
-    );
+    const projector = workspaceFrameProjector(leased, systemClock, noLifetime);
     const ask = async (): Promise<string> =>
       await Promise.resolve(
-        atOnce(
+        projector(
           { sessionId: crypto.randomUUID(), userId },
           [],
           {

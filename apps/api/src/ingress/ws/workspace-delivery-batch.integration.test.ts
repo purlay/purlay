@@ -321,7 +321,7 @@ describe('integration: workspace delivery cohort bounds', () => {
           const twelve = counts[0] ?? Infinity;
           const hundredTwenty = counts[1] ?? Infinity;
           expect(twelve).toBeLessThanOrEqual(8);
-          expect(hundredTwenty).toBe(twelve * 2);
+          expect(hundredTwenty).toBe(twelve);
           const permit = (
             await readWorkspaceContentPermits(counted, {
               workspaceId: room.workspaceId,

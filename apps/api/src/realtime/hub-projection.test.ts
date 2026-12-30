@@ -6,8 +6,6 @@
  */
 import { describe, expect, jest, test } from 'bun:test';
 import { CLOSE_CODES, type ServerFrame } from '@purlay/types';
-import type { Auth } from '../modules/auth/better-auth';
-import { SESSION_CLOCK } from '../modules/auth/sessions';
 import { fixedClock } from '../platform/clock';
 import { COMPANY_SESSION_COOKIE, SESSION_COOKIE } from '../platform/cookies';
 import { AppError } from '../platform/errors';
@@ -18,6 +16,12 @@ import type {
   WorkspaceFrameProjector,
 } from '../platform/ports/channel-delivery';
 import {
+  SESSION_LASTS_MS,
+  SOCKET_SESSION as SESSION,
+  SOCKET_USER as USER,
+  socketSessions,
+} from '../testing/socket-sessions';
+import {
   createSocketHub,
   HELD_FRAMES_MAX,
   OUTBOUND_HIGH_WATER_MARK,
@@ -27,8 +31,6 @@ import {
 
 const clock = fixedClock(new Date('2026-11-10T00:00:00Z'));
 const ts = clock.now().getTime();
-const USER = '11111111-1111-4111-8111-1111111111a1';
-const SESSION = '11111111-1111-4111-8111-1111111111b1';
 const COMPANY = '11111111-1111-4111-8111-1111111111c1';
 const ELSEWHERE = '11111111-1111-4111-8111-1111111111c2';
 const CHANNEL = '11111111-1111-4111-8111-1111111111d1';
@@ -60,45 +62,6 @@ const accessRequired = (): AppError =>
     details: { workspaceId: COMPANY },
   });
 
-const SESSION_LASTS_MS = 60_000;
-
-/** Sessions as the hub asks for them: one person's, of a company's workspace or of none, until `end`. */
-const sessions = (
-  companyWorkspaceId: string | undefined,
-): { readonly auth: Auth; readonly end: () => void } => {
-  let live = true;
-  // By the clock sessions are judged by: a session just used is not written to when it is read.
-  const at = SESSION_CLOCK.now();
-  const auth: Pick<Auth, 'sessionHeaders' | 'sessionAuthority' | 'sessionLifetime'> & {
-    readonly api: { readonly getSession: () => Promise<unknown> };
-  } = {
-    sessionHeaders: (headers) => Promise.resolve(headers),
-    sessionAuthority: (): ReturnType<Auth['sessionAuthority']> =>
-      Promise.resolve(
-        live ? (companyWorkspaceId === undefined ? {} : { companyWorkspaceId }) : undefined,
-      ),
-    sessionLifetime: { sessionIdleTimeoutHours: null, sessionMaxAgeDays: null },
-    api: {
-      getSession: () =>
-        Promise.resolve({
-          session: {
-            id: SESSION,
-            createdAt: at,
-            updatedAt: at,
-            expiresAt: new Date(at.getTime() + SESSION_LASTS_MS),
-          },
-          user: { id: USER, deletedAt: null, suspendedAt: null, admissionState: 'approved' },
-        }),
-    },
-  };
-  return {
-    auth: auth as unknown as Auth,
-    end: (): void => {
-      live = false;
-    },
-  };
-};
-
 interface Open {
   readonly hub: SocketHub;
   readonly sent: ServerFrame[];
@@ -118,7 +81,7 @@ const connected = async (
   const closes: number[] = [];
   const left: string[] = [];
   const timers: Open['timers'] = [];
-  const { auth, end } = sessions(company);
+  const { auth, end } = socketSessions(company);
   const hub = createSocketHub(auth, clock, {
     ...projectors,
     log: createLogger({ level: 'silent' }),
@@ -165,14 +128,12 @@ describe('a check that never answers', () => {
 
   test.each([
     [
-      'the channel’s own',
+      'the projector, for a subscribed channel’s frame,',
       async (ask: (signal: AbortSignal) => Promise<never>): Promise<Open> => {
-        const open = await connected({});
-        open.hub.restrictChannel?.('s', CHANNEL, {
-          key: 'channel',
-          expiresAt: null,
-          accepts: (_frame, signal) => ask(signal),
+        const open = await connected({
+          workspaceFrame: (_identity, _channels, _frame, signal) => ask(signal),
         });
+        open.hub.restrictChannel?.('s', CHANNEL, { key: 'channel', expiresAt: null });
         return open;
       },
     ],
@@ -214,7 +175,6 @@ describe('a frame asked of the workspace’s projector', () => {
       key: channelId,
       expiresAt: null,
       expiry: { workspaceId, recheck: () => Promise.resolve(true) },
-      accepts: () => Promise.resolve(true),
     });
   };
 
@@ -296,8 +256,10 @@ describe('a frame asked of the workspace’s projector', () => {
 
   test('an access that changed is a hint to subscribe again, not a refusal', async () => {
     const { hub, sent, closes, left } = await connected({
-      workspaceFrame: () =>
-        Promise.resolve({ workspaceId: COMPANY, channelIds: [CHANNEL], changed: true }),
+      workspaceFrame: (_identity, _channels, frame) =>
+        Promise.resolve(
+          frame.event === 'WORKSPACE_UPDATED' ? { frame } : { subscription: 'changed' },
+        ),
     });
     inWorkspace(hub, CHANNEL, COMPANY);
     hub.deliver('s', revision(CHANNEL, 'under the old access'));
@@ -326,6 +288,14 @@ describe('a frame asked of the workspace’s projector', () => {
     expect({ left, closes }).toEqual({ left: [CHANNEL], closes: [] });
   });
 
+  test('a subscribed channel’s frame is not written where nobody can say whether the subscription stands', async () => {
+    const { hub, sent, closes } = await connected({});
+    inWorkspace(hub, CHANNEL, COMPANY);
+    hub.deliver('s', revision(CHANNEL, 'unchecked'));
+    await hub.settled();
+    expect({ sent, closes }).toEqual({ sent: [], closes: [CLOSE_CODES.RESYNC] });
+  });
+
   test('a projector that fails closes the connection to resync, and nothing is written', async () => {
     const { hub, sent, closes } = await connected({
       workspaceFrame: () => Promise.reject(new Error('the database went away')),
@@ -350,7 +320,7 @@ describe('a frame asked of the workspace’s projector', () => {
     const moving = { now: (): Date => now };
     const sent: ServerFrame[] = [];
     const closes: number[] = [];
-    const hub = createSocketHub(sessions(undefined).auth, moving, {
+    const hub = createSocketHub(socketSessions(undefined).auth, moving, {
       log: createLogger({ level: 'silent' }),
       leave: () => undefined,
       listen: () => undefined,
@@ -374,7 +344,6 @@ describe('a frame asked of the workspace’s projector', () => {
       key: 'guest',
       expiresAt: ts + 1,
       expiry: { workspaceId: COMPANY, recheck: () => Promise.reject(accessRequired()) },
-      accepts: () => Promise.resolve(true),
     });
     now = new Date(ts + 1_000);
     hub.deliver('s', revision(CHANNEL, 'too late'));
@@ -445,7 +414,6 @@ describe('a frame for a session of a company', () => {
     hub.restrictChannel?.('s', CHANNEL, {
       key: 'channel',
       expiresAt: null,
-      accepts: () => Promise.resolve(true),
     });
     hub.deliver('s', revision(CHANNEL, 'not yet'));
     await hub.settled();

@@ -1,4 +1,4 @@
-/** Canonical current live authority, publication batches and late recipients use real SQL. */
+/** What a subscription to a channel is worth when a frame is written: read then, for everybody at once, and never from before. */
 import { afterAll, describe, expect, test } from 'bun:test';
 import {
   closeIntegrationDatabase,
@@ -8,27 +8,15 @@ import {
   type Executor,
 } from '@purlay/db';
 import { messageId, type ServerFrame } from '@purlay/types';
+import { liveVerdicts } from '../../../testing/live-verdicts';
 import { aRoom } from '../../../testing/rooms';
 import { countStatements } from '../../../testing/statement-counter';
 import { liveChannelScope } from './live-history';
-import { liveAudienceReader } from './live-audience';
 import { readBuilt } from '../messages/reader';
-import {
-  LIVE_AUDIENCE_BATCH_MAX,
-  readLiveChannelAudience,
-  requireChannelById,
-  type ChannelContext,
-} from './guard';
+import { requireChannelById, type ChannelContext } from './guard';
 
 afterAll(closeIntegrationDatabase);
 
-const failureOf = async (pending: Promise<unknown>): Promise<unknown> =>
-  await pending.then(
-    () => undefined,
-    (error: unknown) => error,
-  );
-
-const signal = (): AbortSignal => new AbortController().signal;
 const publication = (context: ChannelContext): ServerFrame => ({
   event: 'TYPING',
   data: { channelId: context.channelId, userId: context.userId, ttlMs: 5_000 },
@@ -75,9 +63,9 @@ describe('integration: current live guest audience', () => {
       await withRollback(async (db) => {
         const context = await fixture(db);
         const scope = liveChannelScope()(db, context);
-
+        const judge = liveVerdicts(db);
         const frame = publication(context);
-        expect(await scope.accepts(frame, signal())).toBe(true);
+        expect(await judge(context, scope, frame)).toBe('told');
         switch (kind) {
           case 'channel-grant':
             await db
@@ -139,7 +127,7 @@ describe('integration: current live guest audience', () => {
             break;
         }
         // Same object, after completion: a previous answer is never reusable authority.
-        expect(await scope.accepts(frame, signal())).toBe('revoked');
+        expect(await judge(context, scope, frame)).toBe('revoked');
       });
     },
   );
@@ -202,7 +190,7 @@ describe('integration: current live guest audience', () => {
               .execute();
             break;
         }
-        expect(await scope.accepts(publication(context), signal())).toBe('resync');
+        expect(await liveVerdicts(db)(context, scope, publication(context))).toBe('changed');
       });
     },
   );
@@ -246,23 +234,21 @@ describe('integration: current live guest audience', () => {
           },
         ])
         .execute();
+      const judge = liveVerdicts(db);
       const built = await readBuilt(db, current);
       if (built === undefined) throw new Error('Missing message');
       for (const [id, allowed] of [
-        [old, false],
-        [current, true],
-        [foreignId, false],
-        [messageId(new Date()), false],
+        [old, 'nothing'],
+        [current, 'told'],
+        [foreignId, 'nothing'],
+        [messageId(new Date()), 'nothing'],
       ] as const) {
         expect(
-          await scope.accepts(
-            {
-              event: 'MESSAGE_CREATED',
-              data: { ...built, id, createdAt: new Date().toISOString() },
-              ts: Date.now(),
-            },
-            signal(),
-          ),
+          await judge(context, scope, {
+            event: 'MESSAGE_CREATED',
+            data: { ...built, id, createdAt: new Date().toISOString() },
+            ts: Date.now(),
+          }),
         ).toBe(allowed);
       }
       await db
@@ -271,66 +257,17 @@ describe('integration: current live guest audience', () => {
         .where('id', '=', current)
         .execute();
       expect(
-        await scope.accepts(
-          {
-            event: 'MESSAGE_HIDDEN',
-            data: {
-              workspaceId: context.workspaceId,
-              channelId: context.channelId,
-              messageId: current,
-              hiddenAt: new Date().toISOString(),
-            },
-            ts: Date.now(),
+        await judge(context, scope, {
+          event: 'MESSAGE_HIDDEN',
+          data: {
+            workspaceId: context.workspaceId,
+            channelId: context.channelId,
+            messageId: current,
+            hiddenAt: new Date().toISOString(),
           },
-          signal(),
-        ),
-      ).toBe(true);
-      const read = liveAudienceReader();
-      const frame = publication(context);
-      const [here, elsewhere] = await Promise.all([
-        read(db, context, frame, current, signal()),
-        read(db, foreign, frame, current, signal()),
-      ]);
-      expect(here?.messageCreatedAt?.getTime()).toBe(floor + 1_000);
-      expect(elsewhere?.userId).toBe(foreign.userId);
-      expect(elsewhere?.messageCreatedAt === null).toBe(true);
-    });
-  });
-
-  test('a mixed full-member and guest batch retains trusted message time for both recipients', async () => {
-    await withRollback(async (db) => {
-      const guest = await fixture(db);
-      if (guest.guest === undefined) throw new Error('Missing guest scope');
-      const owner = await db
-        .selectFrom('workspace_members')
-        .select('user_id')
-        .where('workspace_id', '=', guest.workspaceId)
-        .where('access_kind', '=', 'member')
-        .executeTakeFirstOrThrow();
-      const member = await requireChannelById(db, owner.user_id, guest.channelId);
-      const createdAt = new Date(new Date(guest.guest.historySince).getTime() + 1_000);
-      const id = messageId(createdAt);
-      await db
-        .insertInto('messages')
-        .values({
-          id,
-          workspace_id: guest.workspaceId,
-          channel_id: guest.channelId,
-          sender_id: owner.user_id,
-          content: 'A shared live publication',
-          created_at: createdAt,
-        })
-        .execute();
-      const read = liveAudienceReader();
-      const frame = publication(member);
-      const [full, restricted] = await Promise.all([
-        read(db, member, frame, id, signal()),
-        read(db, guest, frame, id, signal()),
-      ]);
-      expect(full?.accessKind).toBe('member');
-      expect(restricted?.accessKind).toBe('guest');
-      expect(full?.messageCreatedAt?.getTime()).toBe(createdAt.getTime());
-      expect(restricted?.messageCreatedAt?.getTime()).toBe(createdAt.getTime());
+          ts: Date.now(),
+        }),
+      ).toBe('told');
     });
   });
 
@@ -369,7 +306,8 @@ describe('integration: current live guest audience', () => {
         version: 1,
         ts: Date.now(),
       };
-      expect(await scope.accepts(frame, signal())).toBe(true);
+      const judge = liveVerdicts(db);
+      expect(await judge(context, scope, frame)).toBe('told');
       await db
         .updateTable('workspace_members')
         .set({
@@ -380,9 +318,10 @@ describe('integration: current live guest audience', () => {
         .where('workspace_id', '=', context.workspaceId)
         .where('user_id', '=', userId)
         .execute();
-      expect(await scope.accepts(frame, signal())).toBe('resync');
-      const current = projector(db, await requireChannelById(db, userId, room.channelId));
-      expect(await current.accepts(frame, signal())).toBe(false);
+      expect(await judge(context, scope, frame)).toBe('changed');
+      const asGuest = await requireChannelById(db, userId, room.channelId);
+      const current = projector(db, asGuest);
+      expect(await judge(asGuest, current, frame)).toBe('nothing');
       const fresh = messageId(new Date());
       await db
         .insertInto('messages')
@@ -396,27 +335,8 @@ describe('integration: current live guest audience', () => {
         })
         .execute();
       expect(
-        await current.accepts({ ...frame, data: { ...frame.data, messageId: fresh } }, signal()),
-      ).toBe(true);
-    });
-  });
-
-  test('zero recipients do not query and an oversized direct batch is refused', async () => {
-    await withRollback(async (db) => {
-      const context = await fixture(db);
-      const { db: counted, count: reads } = countStatements(db);
-      expect(await readLiveChannelAudience(counted, context, [], undefined)).toEqual([]);
-      expect(
-        await failureOf(
-          readLiveChannelAudience(
-            counted,
-            context,
-            Array.from({ length: LIVE_AUDIENCE_BATCH_MAX + 1 }, () => context.userId),
-            undefined,
-          ),
-        ),
-      ).toBeInstanceOf(RangeError);
-      expect(reads()).toBe(0);
+        await judge(asGuest, current, { ...frame, data: { ...frame.data, messageId: fresh } }),
+      ).toBe('told');
     });
   });
 
@@ -439,19 +359,20 @@ describe('integration: current live guest audience', () => {
       const second = await requireChannelById(db, first.userId, channel.id);
       expect(first.guest?.historySince === second.guest?.historySince).toBe(false);
       const { db: counted, count: reads } = countStatements(db);
-      const project = liveChannelScope();
+      const scope = liveChannelScope();
+      const judge = liveVerdicts(counted);
       expect(
         await Promise.all(
           [first, second].map((context) =>
-            project(counted, context).accepts(counterPublication(context), signal()),
+            judge(context, scope(counted, context), counterPublication(context)),
           ),
         ),
-      ).toEqual([true, true]);
+      ).toEqual(['told', 'told']);
       expect(reads()).toBe(2);
     });
   });
 
-  test('shared publications and distinct recipient counters use bounded batches with user-specific answers', async () => {
+  test('a frame for everybody, and a counter of each one’s own, take one statement for however many, and answer each for themselves', async () => {
     await withRollback(async (db) => {
       const context = await fixture(db);
       const suffix = crypto.randomUUID().slice(0, 8);
@@ -504,151 +425,71 @@ describe('integration: current live guest audience', () => {
         .where('user_id', '=', refused.userId)
         .execute();
       const { db: counted, count: reads } = countStatements(db);
-      const read = liveAudienceReader();
+      const judge = liveVerdicts(counted);
       const frame = publication(context);
       const projector = liveChannelScope();
       const scopes = contexts.map((recipient) => projector(counted, recipient));
       expect(contexts.some((recipient) => recipient.guest === undefined)).toBe(true);
       expect(contexts.some((recipient) => recipient.guest !== undefined)).toBe(true);
-      for (const size of [1, 10, 100, 500, 501, 1_001]) {
-        let before = reads();
-        const rows = await Promise.all(
-          contexts
-            .slice(0, size)
-            .map(async (recipient) => await read(counted, recipient, frame, undefined, signal())),
-        );
-        expect(reads() - before).toBe(Math.ceil(size / LIVE_AUDIENCE_BATCH_MAX));
-        expect(rows.map((row) => row?.userId)).toEqual(
-          contexts
-            .slice(0, size)
-            .map((recipient) =>
-              recipient.userId === refused.userId ? undefined : recipient.userId,
-            ),
-        );
-        before = reads();
-        const accepted = await Promise.all(
-          scopes.slice(0, size).map((scope) => scope.accepts(frame, signal())),
-        );
-        expect(reads() - before).toBe(Math.ceil(size / LIVE_AUDIENCE_BATCH_MAX));
-        expect(accepted).toEqual(
-          contexts
-            .slice(0, size)
-            .map((recipient) => (recipient.userId === refused.userId ? 'revoked' : true)),
-        );
-        before = reads();
-        const counters = await Promise.all(
-          scopes
-            .slice(0, size)
-            .map((scope) => scope.accepts(counterPublication(context), signal())),
-        );
-        expect(reads() - before).toBe(Math.ceil(size / LIVE_AUDIENCE_BATCH_MAX));
-        expect(counters).toEqual(accepted);
-      }
+      for (const size of [1, 10, 200, 1_001])
+        for (const frameOf of [(): ServerFrame => frame, counterPublication]) {
+          const before = reads();
+          const asked = contexts.slice(0, size);
+          const verdicts = await Promise.all(
+            asked.map(async (recipient, at) => {
+              const scope = scopes[at];
+              if (scope === undefined) throw new Error('Missing scope');
+              return await judge(recipient, scope, frameOf(recipient));
+            }),
+          );
+          expect(reads() - before).toBe(1);
+          expect(verdicts).toEqual(
+            asked.map((recipient) => (recipient.userId === refused.userId ? 'revoked' : 'told')),
+          );
+        }
     });
   }, 30_000);
 
   test.each(['publication', 'counter'] as const)(
-    '%s aborts and query failures never become allowed or cached, and executors stay separate',
-    async (kind) => {
-      await withRollback(async (db) => {
-        const context = await fixture(db);
-        const { db: counted, count: reads } = countStatements(db);
-        const failure = new Error('Controlled unavailable authority');
-        const unavailable = db.withPlugin({
-          transformQuery: (args) => args.node,
-          transformResult: () => Promise.reject(failure),
-        });
-        const read = liveAudienceReader();
-        const frame = kind === 'counter' ? counterPublication(context) : publication(context);
-        const aborted = new AbortController();
-        aborted.abort(failure);
-        expect(await failureOf(read(counted, context, frame, undefined, aborted.signal))).toBe(
-          failure,
-        );
-        expect(reads()).toBe(0);
-        const results = await Promise.all([
-          read(counted, context, frame, undefined, signal()),
-          read(unavailable, context, frame, undefined, signal()).catch((error: unknown) => error),
-        ]);
-        expect(results[0]).toMatchObject({ userId: context.userId });
-        expect(results[1]).toBe(failure);
-        expect(reads()).toBe(1);
-        const cancelled = new AbortController();
-        const afterRead = db.withPlugin({
-          transformQuery: (args) => args.node,
-          transformResult: (args) => {
-            cancelled.abort(failure);
-            return Promise.resolve(args.result);
-          },
-        });
-        expect(await failureOf(read(afterRead, context, frame, undefined, cancelled.signal))).toBe(
-          failure,
-        );
-        expect(await failureOf(read(unavailable, context, frame, undefined, signal()))).toBe(
-          failure,
-        );
-      });
-    },
-  );
-
-  test.each(['publication', 'counter'] as const)(
-    'a %s recipient arriving after dispatch cannot join an old snapshot held across an independent revocation',
+    'a %s sent after a right was taken never takes the answer of a question that began before it',
     async (kind) => {
       const cloned = await cloneIntegrationDatabase();
       try {
         const context = await fixture(cloned.db);
-        const materialized = Promise.withResolvers<undefined>();
+        const answered = Promise.withResolvers<undefined>();
         const release = Promise.withResolvers<undefined>();
         let reads = 0;
-        let constructions = 0;
+        /** The first question's answer has left the database, and is held on its way. */
         const held = cloned.db.withPlugin({
-          transformQuery: (args) => {
-            constructions++;
-            return args.node;
-          },
+          transformQuery: (args) => args.node,
           transformResult: async (args) => {
-            reads++;
+            reads += 1;
             if (reads === 1) {
-              materialized.resolve(undefined);
+              answered.resolve(undefined);
               await release.promise;
             }
             return args.result;
           },
         });
-        const read = liveAudienceReader();
+        const judge = liveVerdicts(held);
+        const scope = liveChannelScope()(held, context);
         const frame = kind === 'counter' ? counterPublication(context) : publication(context);
-        const earlier = read(held, context, frame, undefined, signal());
-        try {
-          await materialized.promise;
-          await cloned.db
-            .deleteFrom('channel_members')
-            .where('channel_id', '=', context.channelId)
-            .where('user_id', '=', context.userId)
-            .execute();
-          const beforeLate = constructions;
-          const pending = read(
-            held,
-            context,
-            kind === 'counter' ? counterPublication(context) : frame,
-            undefined,
-            signal(),
-          );
-          // The next microtask dispatches a fresh batch. Construction is only a dispatch witness;
-          // `reads` below separately counts real materialized SQL results.
-          await new Promise<void>((resolve) => {
-            queueMicrotask(resolve);
-          });
-          expect(constructions > beforeLate).toBe(true);
-          const later = await pending;
-          expect(later === undefined).toBe(true);
-          expect(reads).toBe(2);
-        } finally {
-          release.resolve(undefined);
-          await earlier;
-        }
-        expect(await earlier).toMatchObject({ userId: context.userId });
-        expect((await read(held, context, frame, undefined, signal())) === undefined).toBe(true);
-        expect(reads).toBe(3);
+        const earlier = judge(context, scope, frame);
+        await answered.promise;
+        await cloned.db
+          .deleteFrom('channel_members')
+          .where('channel_id', '=', context.channelId)
+          .where('user_id', '=', context.userId)
+          .execute();
+        const later = judge(
+          context,
+          scope,
+          kind === 'counter' ? counterPublication(context) : frame,
+        );
+        release.resolve(undefined);
+        expect(await earlier).toBe('told');
+        expect(await later).toBe('revoked');
+        expect(reads).toBe(2);
       } finally {
         await cloned.drop();
       }

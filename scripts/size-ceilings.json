@@ -54,28 +54,17 @@
     "apps/api/src/features/chat/channels/access-projection.ts": {
       "functions": [165]
     },
-    "apps/api/src/features/chat/channels/guard.ts": {
-      "lines": [525]
-    },
     "apps/api/src/features/chat/channels/guest-expiry.integration.test.ts": {
       "waits": [1]
     },
     "apps/api/src/features/chat/channels/guest-expiry.ts": {
       "functions": [195]
     },
-    "apps/api/src/features/chat/channels/live-audience.ts": {
-      "depth": [4]
-    },
     "apps/api/src/features/chat/channels/read-state.ts": {
       "complexity": [22]
     },
     "apps/api/src/features/chat/channels/settings.ts": {
       "lines": [550]
-    },
-    "apps/api/src/features/chat/channels/workspace-delivery.ts": {
-      "lines": [625],
-      "functions": [600, 155],
-      "complexity": [26]
     },
     "apps/api/src/features/chat/http/outgoing-webhooks.ts": {
       "functions": [160]
@@ -482,8 +471,7 @@
     },
     "apps/api/src/realtime/hub.ts": {
       "lines": [850],
-      "functions": [700],
-      "complexity": [26]
+      "functions": [700]
     },
     "apps/api/src/realtime/modules-off-presence.integration.test.ts": {
       "waits": [1]

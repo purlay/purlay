@@ -4,9 +4,6 @@ import type { Executor } from '@purlay/db';
 import type { Clock } from '../clock';
 import type { readonlyWorkspaceAccess } from '../tenancy';
 
-/** Hidden content, current authority denial and a changed active policy have different cache/draft effects. */
-export type ChannelDeliveryVerdict = boolean | 'revoked' | 'resync';
-
 export interface ChannelDeliveryScope {
   /** Stable for the same server-authorized grant; an unchanged resubscription keeps pending frames. */
   readonly key: string;
@@ -16,8 +13,6 @@ export interface ChannelDeliveryScope {
     readonly workspaceId: string;
     readonly recheck: (signal: AbortSignal) => Promise<boolean>;
   };
-  /** False drops an out-of-scope frame; failure resynchronizes instead of silently losing a change. */
-  readonly accepts: (frame: ServerFrame, signal: AbortSignal) => Promise<ChannelDeliveryVerdict>;
 }
 
 /** Optional on older transports; guarded channel subscriptions are refused when this gate is absent. */
@@ -43,7 +38,11 @@ export type CompanyFrameProjector = (
   signal: AbortSignal,
 ) => Promise<ServerFrame | undefined>;
 
-/** The final native source check never changes a workspace's proof or activity. */
+/**
+ * What a socket is written of a frame. `channelScope` is what it subscribed to the frame's channel under: whether that still
+ * stands is part of the answer. The check never changes a workspace's proof or activity, and a failure of it is not an answer:
+ * the socket is closed to read again.
+ */
 export type WorkspaceFrameProjector = (
   identity: {
     readonly sessionId: string;
@@ -57,10 +56,11 @@ export type WorkspaceFrameProjector = (
 ) => Promise<
   | { readonly frame: ServerFrame | undefined }
   | { readonly restart: ServerFrame }
+  /** The channel is no longer theirs, or is under another access than the one they subscribed with. */
+  | { readonly subscription: 'revoked' | 'changed' }
   | {
       readonly workspaceId: string;
       readonly channelIds: readonly string[];
-      readonly changed?: true;
     }
 >;
 

@@ -306,6 +306,12 @@ export const ItemFieldValues = /* @__PURE__ */ Type.Record(FieldIdKey, FieldValu
 });
 export type ItemFieldValues = Static<typeof ItemFieldValues>;
 
+/** Values given to an item, by field id, only the fields named: made with it, or set by a change; `null` is none (D-457). */
+const GivenFieldValues = /* @__PURE__ */ Type.Record(FieldIdKey, FieldValueInput, {
+  additionalProperties: false,
+  description: `At most ${String(FIELDS_PER_PROJECT_MAX)} fields; more is 400 VALIDATION_FAILED on fieldValues.`,
+});
+
 /**
  * `PATCH …/work-items/:itemId`'s answer: the item as it is now, and who had last changed it before this change
  * (`previousUpdatedBy`, `null` for nobody known). A change's own `updatedBy` is the caller, so it alone cannot say whose write
@@ -653,6 +659,8 @@ export const CreateWorkItemRequest = /* @__PURE__ */ FromClient({
   dueOn: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Union([Day, /* @__PURE__ */ Type.Null()]),
   ),
+  /** The values it starts with in its project's fields, by the rules of a change's (`UpdateWorkItemRequest`); none in no project. */
+  fieldValues: /* @__PURE__ */ Type.Optional(GivenFieldValues),
 });
 export type CreateWorkItemRequest = Static<typeof CreateWorkItemRequest>;
 
@@ -715,12 +723,7 @@ export const UpdateWorkItemRequest = /* @__PURE__ */ FromClient(
      * item is in after the change, and each value one of its kind, else `400` on `fieldValues`; an item in no project holds none.
      * A change of a value is a change of the item; a value given as it is changes nothing.
      */
-    fieldValues: /* @__PURE__ */ Type.Optional(
-      /* @__PURE__ */ Type.Record(FieldIdKey, FieldValueInput, {
-        additionalProperties: false,
-        description: `At most ${String(FIELDS_PER_PROJECT_MAX)} fields; more is 400 VALIDATION_FAILED on fieldValues.`,
-      }),
-    ),
+    fieldValues: /* @__PURE__ */ Type.Optional(GivenFieldValues),
     /**
      * The item's `updatedAt` as the caller read it: when it was changed since, the change is `409 WORK_ITEM_CHANGED` and lands
      * nowhere, and the caller reads the item again (design §6.25). Without it the last write wins.

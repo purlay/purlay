@@ -5,7 +5,12 @@
     "complexity": 20,
     "depth": 3,
     "waits": 0,
-    "bounds": 0
+    "bounds": 0,
+    "roles": 0,
+    "transactions": 0,
+    "publishes": 0,
+    "queries": 0,
+    "uncontracted": 0
   },
   "exemptFromLines": {
     "apps/web/src/i18n/catalogue/dashboard-en.ts": "A catalogue: every text a feature shows adds a line, until it is split by area (#2334).",
@@ -51,6 +56,9 @@
     "apps/api/src/features/chat/blocks/blocks.concurrency.integration.test.ts": {
       "waits": [1]
     },
+    "apps/api/src/features/chat/channels/access-grants.ts": {
+      "roles": [2]
+    },
     "apps/api/src/features/chat/channels/access-projection.ts": {
       "functions": [165]
     },
@@ -60,20 +68,121 @@
     "apps/api/src/features/chat/channels/guest-expiry.ts": {
       "functions": [195]
     },
+    "apps/api/src/features/chat/channels/guest-grants.ts": {
+      "roles": [1]
+    },
+    "apps/api/src/features/chat/channels/guest-scope.ts": {
+      "roles": [1]
+    },
     "apps/api/src/features/chat/channels/read-state.ts": {
       "complexity": [22]
     },
+    "apps/api/src/features/chat/channels/retention.ts": {
+      "roles": [1]
+    },
     "apps/api/src/features/chat/channels/settings.ts": {
-      "lines": [550]
+      "lines": [550],
+      "roles": [11]
+    },
+    "apps/api/src/features/chat/http/blocks.ts": {
+      "transactions": [2],
+      "publishes": [1]
+    },
+    "apps/api/src/features/chat/http/bookmarks.ts": {
+      "transactions": [2],
+      "publishes": [1]
+    },
+    "apps/api/src/features/chat/http/channel-archive.ts": {
+      "transactions": [2],
+      "publishes": [2]
+    },
+    "apps/api/src/features/chat/http/channel-groups.ts": {
+      "transactions": [4],
+      "publishes": [1]
+    },
+    "apps/api/src/features/chat/http/channel-retention.ts": {
+      "transactions": [1]
+    },
+    "apps/api/src/features/chat/http/channels.ts": {
+      "transactions": [12],
+      "publishes": [12]
+    },
+    "apps/api/src/features/chat/http/feeds.ts": {
+      "transactions": [3]
+    },
+    "apps/api/src/features/chat/http/github-integration.ts": {
+      "transactions": [1],
+      "queries": [1]
+    },
+    "apps/api/src/features/chat/http/hidden.ts": {
+      "transactions": [1],
+      "publishes": [1]
+    },
+    "apps/api/src/features/chat/http/incidents.ts": {
+      "transactions": [4],
+      "publishes": [1]
+    },
+    "apps/api/src/features/chat/http/incoming-webhooks.ts": {
+      "transactions": [2]
+    },
+    "apps/api/src/features/chat/http/knowledge.ts": {
+      "transactions": [2]
+    },
+    "apps/api/src/features/chat/http/message-idea.ts": {
+      "transactions": [1]
+    },
+    "apps/api/src/features/chat/http/notifications.ts": {
+      "transactions": [2],
+      "publishes": [1]
     },
     "apps/api/src/features/chat/http/outgoing-webhooks.ts": {
-      "functions": [160]
+      "functions": [160],
+      "transactions": [1]
+    },
+    "apps/api/src/features/chat/http/pins.ts": {
+      "transactions": [2],
+      "publishes": [1]
+    },
+    "apps/api/src/features/chat/http/reminders.ts": {
+      "transactions": [2],
+      "publishes": [1]
+    },
+    "apps/api/src/features/chat/http/reports.ts": {
+      "transactions": [2],
+      "publishes": [1]
+    },
+    "apps/api/src/features/chat/http/saved.ts": {
+      "transactions": [1],
+      "publishes": [1]
+    },
+    "apps/api/src/features/chat/http/scheduled.ts": {
+      "transactions": [2]
+    },
+    "apps/api/src/features/chat/http/star.ts": {
+      "transactions": [1],
+      "publishes": [1]
+    },
+    "apps/api/src/features/chat/http/versions.ts": {
+      "transactions": [1],
+      "publishes": [1]
     },
     "apps/api/src/features/chat/incidents/incidents.ts": {
       "lines": [550]
     },
+    "apps/api/src/features/chat/integrations/feeds.ts": {
+      "roles": [3]
+    },
+    "apps/api/src/features/chat/integrations/github.ts": {
+      "roles": [1]
+    },
+    "apps/api/src/features/chat/integrations/incoming-webhooks.ts": {
+      "roles": [3]
+    },
     "apps/api/src/features/chat/integrations/outgoing-webhooks.concurrency.integration.test.ts": {
       "bounds": [1]
+    },
+    "apps/api/src/features/chat/integrations/outgoing-webhooks.ts": {
+      "roles": [1]
     },
     "apps/api/src/features/chat/integrations/unfurl.ts": {
       "complexity": [22]
@@ -94,6 +203,9 @@
     "apps/api/src/features/chat/messages/concurrency.integration.test.ts": {
       "waits": [9]
     },
+    "apps/api/src/features/chat/messages/delete.ts": {
+      "roles": [1]
+    },
     "apps/api/src/features/chat/messages/edit.ts": {
       "functions": [155]
     },
@@ -103,7 +215,8 @@
     "apps/api/src/features/chat/messages/messages.ts": {
       "lines": [650],
       "functions": [220],
-      "complexity": [37]
+      "complexity": [37],
+      "roles": [1]
     },
     "apps/api/src/features/chat/messages/retention-purge.ts": {
       "depth": [4]
@@ -137,11 +250,27 @@
     "apps/api/src/features/projects/http/cap.concurrency.integration.test.ts": {
       "waits": [4]
     },
+    "apps/api/src/features/projects/http/comments.ts": {
+      "transactions": [6]
+    },
+    "apps/api/src/features/projects/http/dashboard.ts": {
+      "transactions": [2]
+    },
     "apps/api/src/features/projects/http/events.concurrency.integration.test.ts": {
       "waits": [3]
     },
+    "apps/api/src/features/projects/http/events.ts": {
+      "transactions": [1]
+    },
     "apps/api/src/features/projects/http/fields.concurrency.integration.test.ts": {
       "waits": [2]
+    },
+    "apps/api/src/features/projects/http/fields.ts": {
+      "transactions": [1],
+      "publishes": [1]
+    },
+    "apps/api/src/features/projects/http/handlers.ts": {
+      "transactions": [6]
     },
     "apps/api/src/features/projects/http/ideas-convert.concurrency.integration.test.ts": {
       "waits": [1]
@@ -155,8 +284,26 @@
     "apps/api/src/features/projects/http/ideas.concurrency.integration.test.ts": {
       "waits": [3]
     },
+    "apps/api/src/features/projects/http/ideas.ts": {
+      "transactions": [4]
+    },
+    "apps/api/src/features/projects/http/item-batch.ts": {
+      "transactions": [1]
+    },
+    "apps/api/src/features/projects/http/item-copy.ts": {
+      "transactions": [2]
+    },
+    "apps/api/src/features/projects/http/item-reminders.ts": {
+      "transactions": [2]
+    },
+    "apps/api/src/features/projects/http/item-templates.ts": {
+      "transactions": [2]
+    },
     "apps/api/src/features/projects/http/labels.concurrency.integration.test.ts": {
       "waits": [2]
+    },
+    "apps/api/src/features/projects/http/labels.ts": {
+      "transactions": [1]
     },
     "apps/api/src/features/projects/http/lead-say.concurrency.integration.test.ts": {
       "waits": [1]
@@ -164,11 +311,29 @@
     "apps/api/src/features/projects/http/links.concurrency.integration.test.ts": {
       "waits": [1]
     },
+    "apps/api/src/features/projects/http/links.ts": {
+      "transactions": [3]
+    },
+    "apps/api/src/features/projects/http/many.ts": {
+      "transactions": [1]
+    },
+    "apps/api/src/features/projects/http/members-only.ts": {
+      "transactions": [2]
+    },
     "apps/api/src/features/projects/http/my-work.concurrency.integration.test.ts": {
       "waits": [3]
     },
+    "apps/api/src/features/projects/http/my-work.ts": {
+      "transactions": [3]
+    },
+    "apps/api/src/features/projects/http/overview.ts": {
+      "transactions": [1]
+    },
     "apps/api/src/features/projects/http/project-delete.concurrency.integration.test.ts": {
       "waits": [1]
+    },
+    "apps/api/src/features/projects/http/projects.ts": {
+      "transactions": [7]
     },
     "apps/api/src/features/projects/http/references.concurrency.integration.test.ts": {
       "bounds": [1]
@@ -180,11 +345,23 @@
     "apps/api/src/features/projects/http/saved-views.concurrency.integration.test.ts": {
       "waits": [1]
     },
+    "apps/api/src/features/projects/http/saved-views.ts": {
+      "transactions": [2]
+    },
+    "apps/api/src/features/projects/http/snapshot.ts": {
+      "transactions": [1]
+    },
+    "apps/api/src/features/projects/http/trash.ts": {
+      "transactions": [4]
+    },
     "apps/api/src/features/projects/http/volume.integration.test.ts": {
       "bounds": [1]
     },
     "apps/api/src/features/projects/http/wip-limits.concurrency.integration.test.ts": {
       "waits": [4]
+    },
+    "apps/api/src/features/projects/http/work-item-github.ts": {
+      "transactions": [1]
     },
     "apps/api/src/features/projects/ideas/idea-read.ts": {
       "lines": [675]
@@ -213,20 +390,58 @@
       "functions": [250],
       "complexity": [72, 21]
     },
+    "apps/api/src/ingress/http/accounts.ts": {
+      "transactions": [2],
+      "publishes": [1]
+    },
     "apps/api/src/ingress/http/app.ts": {
       "functions": [300]
+    },
+    "apps/api/src/ingress/http/auth.ts": {
+      "transactions": [1],
+      "publishes": [1]
     },
     "apps/api/src/ingress/http/deadline.integration.test.ts": {
       "bounds": [2]
     },
+    "apps/api/src/ingress/http/devices.ts": {
+      "publishes": [1]
+    },
+    "apps/api/src/ingress/http/exports.ts": {
+      "transactions": [4],
+      "queries": [1]
+    },
     "apps/api/src/ingress/http/github-erasure.integration.test.ts": {
       "bounds": [1]
+    },
+    "apps/api/src/ingress/http/guests.ts": {
+      "transactions": [2],
+      "publishes": [2]
+    },
+    "apps/api/src/ingress/http/inbox.ts": {
+      "transactions": [2],
+      "publishes": [1]
     },
     "apps/api/src/ingress/http/invitation-mail.integration.test.ts": {
       "bounds": [1]
     },
+    "apps/api/src/ingress/http/invitations.ts": {
+      "transactions": [7],
+      "publishes": [1]
+    },
     "apps/api/src/ingress/http/magic-link-race.integration.test.ts": {
       "waits": [2]
+    },
+    "apps/api/src/ingress/http/password-links.ts": {
+      "transactions": [1],
+      "publishes": [1]
+    },
+    "apps/api/src/ingress/http/profile.ts": {
+      "transactions": [1],
+      "publishes": [1]
+    },
+    "apps/api/src/ingress/http/push.ts": {
+      "transactions": [3]
     },
     "apps/api/src/ingress/http/rate-limit.ts": {
       "complexity": [36]
@@ -247,7 +462,13 @@
       "functions": [260]
     },
     "apps/api/src/ingress/http/routes/workspace-security-routes.ts": {
-      "functions": [175]
+      "functions": [175],
+      "queries": [1]
+    },
+    "apps/api/src/ingress/http/server-administration.ts": {
+      "transactions": [10],
+      "publishes": [3],
+      "queries": [1]
     },
     "apps/api/src/ingress/http/server.integration.test.ts": {
       "waits": [1]
@@ -259,13 +480,16 @@
       "waits": [1]
     },
     "apps/api/src/ingress/http/workspaces.ts": {
-      "lines": [550]
+      "lines": [550],
+      "transactions": [11],
+      "publishes": [9]
     },
     "apps/api/src/ingress/ws/socket-limits.integration.test.ts": {
       "waits": [1]
     },
     "apps/api/src/ingress/ws/socket.ts": {
-      "functions": [240]
+      "functions": [240],
+      "transactions": [1]
     },
     "apps/api/src/ingress/ws/sockets.integration.test.ts": {
       "waits": [4]
@@ -278,6 +502,12 @@
     },
     "apps/api/src/modules/administration/batch-approval.ts": {
       "depth": [4]
+    },
+    "apps/api/src/modules/attachments/quota.ts": {
+      "roles": [1]
+    },
+    "apps/api/src/modules/audit/audit.ts": {
+      "roles": [1]
     },
     "apps/api/src/modules/audit/server-audit.ts": {
       "complexity": [21]
@@ -307,13 +537,18 @@
       "depth": [4]
     },
     "apps/api/src/modules/export/download-handoff.ts": {
-      "functions": [250, 195, 180]
+      "functions": [250, 195, 180],
+      "roles": [1]
     },
     "apps/api/src/modules/export/requests.ts": {
-      "lines": [525]
+      "lines": [525],
+      "roles": [6]
     },
     "apps/api/src/modules/find/find.integration.test.ts": {
       "bounds": [2]
+    },
+    "apps/api/src/modules/github/app.ts": {
+      "roles": [2]
     },
     "apps/api/src/modules/images/fetch-external.integration.test.ts": {
       "bounds": [1]
@@ -361,10 +596,14 @@
       "waits": [1]
     },
     "apps/api/src/modules/users/erasure.ts": {
-      "functions": [190]
+      "functions": [190],
+      "roles": [1]
     },
     "apps/api/src/modules/workers/module-workers.integration.test.ts": {
       "bounds": [1]
+    },
+    "apps/api/src/modules/workspaces/deletion.ts": {
+      "roles": [1]
     },
     "apps/api/src/modules/workspaces/directory/native-auth.ts": {
       "functions": [380],
@@ -376,8 +615,14 @@
     "apps/api/src/modules/workspaces/directory/scim-schema.ts": {
       "functions": [260]
     },
+    "apps/api/src/modules/workspaces/forbidden-words.ts": {
+      "roles": [3]
+    },
     "apps/api/src/modules/workspaces/guest-access.ts": {
       "complexity": [29]
+    },
+    "apps/api/src/modules/workspaces/identity/authority.ts": {
+      "roles": [1]
     },
     "apps/api/src/modules/workspaces/identity/native-auth.ts": {
       "lines": [575],
@@ -390,9 +635,19 @@
       "functions": [155],
       "complexity": [21]
     },
+    "apps/api/src/modules/workspaces/invitation-manager.ts": {
+      "roles": [1]
+    },
     "apps/api/src/modules/workspaces/invitations.ts": {
       "lines": [525],
-      "complexity": [23]
+      "complexity": [23],
+      "roles": [1]
+    },
+    "apps/api/src/modules/workspaces/members.ts": {
+      "roles": [13]
+    },
+    "apps/api/src/modules/workspaces/provisioning/authority.ts": {
+      "roles": [4]
     },
     "apps/api/src/modules/workspaces/provisioning/directory-sources.ts": {
       "complexity": [21]
@@ -401,20 +656,41 @@
       "complexity": [23]
     },
     "apps/api/src/modules/workspaces/provisioning/projection.ts": {
-      "functions": [170]
+      "functions": [170],
+      "roles": [4]
     },
     "apps/api/src/modules/workspaces/provisioning/read-access.ts": {
-      "complexity": [23]
+      "complexity": [23],
+      "roles": [2]
+    },
+    "apps/api/src/modules/workspaces/provisioning/source-offboarding.ts": {
+      "roles": [10]
+    },
+    "apps/api/src/modules/workspaces/retention.ts": {
+      "roles": [3]
     },
     "apps/api/src/modules/workspaces/security/access.ts": {
       "complexity": [36, 25]
     },
+    "apps/api/src/modules/workspaces/security/authority.ts": {
+      "roles": [3]
+    },
     "apps/api/src/modules/workspaces/security/mfa-verification.ts": {
       "functions": [165, 155],
-      "complexity": [33]
+      "complexity": [33],
+      "roles": [1]
     },
     "apps/api/src/modules/workspaces/security/policy-tests.ts": {
       "complexity": [30]
+    },
+    "apps/api/src/modules/workspaces/time-zone.ts": {
+      "roles": [2]
+    },
+    "apps/api/src/modules/workspaces/urgent-messages.ts": {
+      "roles": [2]
+    },
+    "apps/api/src/modules/workspaces/workspaces.ts": {
+      "roles": [2]
     },
     "apps/api/src/platform/backup-evidence.ts": {
       "complexity": [21]
@@ -456,6 +732,9 @@
     "apps/api/src/platform/suspended-modules.test.ts": {
       "waits": [1]
     },
+    "apps/api/src/platform/tenancy.ts": {
+      "roles": [4]
+    },
     "apps/api/src/platform/tracing.test.ts": {
       "waits": [1],
       "bounds": [1]
@@ -473,6 +752,9 @@
       "lines": [850],
       "functions": [700]
     },
+    "apps/api/src/realtime/liveness.ts": {
+      "queries": [1]
+    },
     "apps/api/src/realtime/modules-off-presence.integration.test.ts": {
       "waits": [1]
     },
@@ -489,7 +771,8 @@
       "waits": [1]
     },
     "apps/api/src/realtime/router.ts": {
-      "complexity": [24]
+      "complexity": [24],
+      "queries": [1]
     },
     "apps/api/src/realtime/shared-nodes.redis.integration.test.ts": {
       "waits": [7]
@@ -523,6 +806,9 @@
     },
     "apps/api/src/testing/company-volume-sockets.ts": {
       "waits": [1]
+    },
+    "apps/api/src/testing/endpoints-left-out.ts": {
+      "uncontracted": [235]
     },
     "apps/api/src/testing/fresh-server.ts": {
       "waits": [1]

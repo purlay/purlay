@@ -1,9 +1,23 @@
 import type { Rule } from 'eslint';
 
-export type Measure = 'lines' | 'functions' | 'complexity' | 'depth' | 'waits' | 'bounds';
+export type Measure =
+  | 'lines'
+  | 'functions'
+  | 'complexity'
+  | 'depth'
+  | 'waits'
+  | 'bounds'
+  | 'roles'
+  | 'transactions'
+  | 'publishes'
+  | 'queries'
+  | 'uncontracted';
 
-/** What a measure is taken of: what ships, or tests and what only tests use. */
-export type Kind = 'source' | 'tests';
+/** The places the API is counted in (D-538): all of it, its doors, and the list of routes without a contract. */
+export type ApiKind = 'roles' | 'doors' | 'contracts';
+
+/** What a measure is taken of: what ships, tests and what only tests use, or a place of the API. */
+export type Kind = 'source' | 'tests' | ApiKind;
 
 /** A file's sizes over the limits, or their ceilings, largest first; a measure with none is left out. */
 export type Sizes = Readonly<Partial<Record<Measure, readonly number[]>>>;
@@ -23,6 +37,7 @@ export interface Reading {
 
 export const LIST: string;
 export const TESTS: { readonly files: string[]; readonly ignores: string[] };
+export const PLACES: Readonly<Record<Kind, typeof TESTS>>;
 export const MEASURE_NAMES: readonly Measure[];
 export function readList(): SizeList;
 export function ceilingOf(name: Measure, size: number): number;
@@ -38,3 +53,4 @@ export function measuring(
 ): Rule.RuleModule;
 export function sizeCeiling(list: SizeList, root?: string): Rule.RuleModule;
 export function clockWait(list: SizeList, root?: string): Rule.RuleModule;
+export function apiCount(of: ApiKind, list: SizeList, root?: string): Rule.RuleModule;

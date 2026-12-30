@@ -11,33 +11,10 @@
  * Not seen: what another file does (a wait imported from it, a duration it measured), a duration a function of this file hands
  * back, and a comparison no matcher makes. A deadline that rejects is no wait: nothing is spent on it when the test passes.
  */
+import { constantOf, definitionOf, importedAs, variableOf } from './lint-names.mjs';
 
 /** A shorter pause gives a turn to something else, as a loop that asks again does; it is not what a test waits by. */
 const SHORTEST_WAIT_MS = 50;
-
-const variableOf = (context, name) => {
-  for (let scope = context.sourceCode.getScope(name); scope !== null; scope = scope.upper) {
-    const found = scope.set.get(name.name);
-    if (found !== undefined) return found;
-  }
-  return undefined;
-};
-
-/** The one place a name is defined; undefined for anything else, and for what the language or the machine gives. */
-const definitionOf = (context, node) => {
-  const definitions = node?.type === 'Identifier' ? variableOf(context, node)?.defs : undefined;
-  return definitions?.length === 1 ? definitions[0] : undefined;
-};
-
-/** What a `const` of this file was given, by its name. */
-const constantOf = (context, node) => {
-  const definition = definitionOf(context, node);
-  return definition?.type === 'Variable' &&
-    definition.parent.kind === 'const' &&
-    definition.node.id.type === 'Identifier'
-    ? definition.node.init
-    : undefined;
-};
 
 const ARITHMETIC = {
   '+': (a, b) => a + b,
@@ -114,13 +91,8 @@ const isTimer = (context, callee) =>
 
 /** Whether a call is of one of `names` as a module of `from` gives it, whatever the file calls it. */
 const isImported = (context, callee, from, ...names) => {
-  const isPart = callee.type === 'MemberExpression';
-  const definition = definitionOf(context, isPart ? callee.object : callee);
-  return (
-    definition?.type === 'ImportBinding' &&
-    from.test(definition.parent.source.value) &&
-    names.includes(isPart ? callee.property.name : definition.node.imported?.name)
-  );
+  const imported = importedAs(context, callee);
+  return imported !== undefined && from.test(imported.from) && names.includes(imported.name);
 };
 
 /** What a timer waits when it is told nothing. */

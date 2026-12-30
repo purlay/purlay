@@ -13,8 +13,8 @@
  * that only warns: two changes that are each right can together leave a ceiling high, and neither author can answer for it.
  * The next change to that file is asked.
  *
- * `bun run size:lower` writes the ceilings of the files that shrank past a step, and of the tests that wait on the clock less
- * often (D-498). It never raises one and never adds a file.
+ * `bun run size:lower` writes the ceilings of the files that shrank past a step, and the lower counts: of the tests that wait on
+ * the clock (D-498) and of what the API does out of its place (D-538). It never raises one and never adds a file.
  */
 import { Linter } from 'eslint';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -28,12 +28,12 @@ import {
   fits,
   type Kind,
   LIST,
+  PLACES,
   MEASURE_NAMES,
   measuring,
   type Measure,
   type SizeList,
   type Sizes,
-  TESTS,
 } from './size-ceilings.mjs';
 
 /** A list as an earlier commit had it: a measure introduced since is not in its limits. */
@@ -142,31 +142,31 @@ export const lowered = (list: SizeList, sizesOf: (path: string) => Sizes): SizeL
 /** What a source text has over the limits, counted as lint counts it, without the types. */
 export const sizesIn = (source: string, path: string, limits: SizeList['limits']): Sizes => {
   let sizes: Sizes | undefined;
+  // A rule of its own for each kind: a file may be of several, and ESLint keeps the last block's setting of a rule.
   const measure = (of: Kind): Linter.Config => ({
+    ...PLACES[of],
     languageOptions: { parser: tseslint.parser },
     plugins: {
-      size: {
+      [of]: {
         rules: {
-          measure: measuring(of, limits, (_context, found) => {
-            sizes = Object.fromEntries(
-              Object.entries(found).flatMap(([name, { sizes: over }]) =>
-                over.length > 0 ? [[name, over]] : [],
+          [of]: measuring(of, limits, (_context, found) => {
+            sizes = {
+              ...sizes,
+              ...Object.fromEntries(
+                Object.entries(found).flatMap(([name, { sizes: over }]) =>
+                  over.length > 0 ? [[name, over]] : [],
+                ),
               ),
-            );
+            };
           }),
         },
       },
     },
-    rules: { 'size/measure': 'error' },
+    rules: { [`${of}/${of}`]: 'error' },
   });
-  const messages = new Linter().verify(
-    source,
-    [
-      { ...measure('source'), files: ['**/*.ts', '**/*.tsx'], ignores: TESTS.files },
-      { ...measure('tests'), ...TESTS },
-    ],
-    { filename: path },
-  );
+  const messages = new Linter().verify(source, (Object.keys(PLACES) as Kind[]).map(measure), {
+    filename: path,
+  });
   // A disable names rules this linter does not have, so only a file that was not measured is a failure.
   if (sizes === undefined)
     throw new Error(
@@ -317,9 +317,9 @@ export const main = async (
   if (problems.length > 0) {
     console.error(
       [
-        `A size ceiling only goes down (D-475), and so does what waits on the clock (D-498). In ${LIST}:`,
+        `A size ceiling only goes down (D-475), and so do the counts of what waits on the clock (D-498) and of what the API does out of its place (D-538). In ${LIST}:`,
         ...problems.map((line) => `  - ${line}`),
-        'Put the ceiling back and make the code smaller: move out at least as much as this change adds past it. A test waits for the event, or moves a fake clock.',
+        'Put the ceiling back and make the code smaller: move out at least as much as this change adds past it. A test waits for the event, or moves a fake clock. A door calls one service, a role is asked by what it may do, and a new route has a contract.',
         restored === undefined
           ? 'If this is a revert: the history that would show it could not be fetched. Run the job again.'
           : 'If this is a revert: a file may grow back only when it and its entry are both exactly as one commit of main had them. One changed since is not; keep it within its ceiling.',
@@ -339,13 +339,13 @@ export const main = async (
   }
   if (event === 'merge_group') {
     console.log(
-      `::warning file=${LIST}::Left a step or more too high, for the next change to each file to lower (D-475, D-498): ${high.join(', ')}`,
+      `::warning file=${LIST}::Left a step or more too high, for the next change to each file to lower (D-475, D-498, D-538): ${high.join(', ')}`,
     );
     return 0;
   }
   console.error(
     [
-      'This change touches files that are a step or more under their size ceiling (D-475), or wait on the clock less often than the list allows (D-498):',
+      'This change touches files that are a step or more under their size ceiling (D-475), or do less often than the list allows what is counted there (D-498, D-538):',
       ...high.map((path) => `  - ${path}`),
       `Run \`bun run size:lower\` and commit ${LIST}, so that they cannot grow back.`,
     ].join('\n'),

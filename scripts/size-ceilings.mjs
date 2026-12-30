@@ -1,6 +1,6 @@
 /**
- * How large a source file or function may be, how often a test file may wait on the clock, and what is over that today,
- * frozen (D-475, D-498).
+ * How large a source file or function may be, how often a test file may wait on the clock, how often the API does in one place
+ * what belongs in another, and what is over that today, frozen (D-475, D-498, D-538).
  *
  * `size-ceilings.json` holds the limits and, for each file over one, a ceiling for each of its sizes: the size rounded up
  * to its step, so that a small fix fits. The lint rules made here hold every file to that: over a limit with no ceiling, or
@@ -8,12 +8,20 @@
  * file the change made a step smaller has its ceiling lowered.
  *
  * ESLint's own four rules do the counting of sizes. They run inside this one, given the limits, and their reports are read as
- * measurements: a second counter would drift from the one everybody knows. What waits on the clock is `clock-waits.mjs`'s.
+ * measurements: a second counter would drift from the one everybody knows. What waits on the clock is `clock-waits.mjs`'s,
+ * and what the API's places are counted for `api-counts.mjs`'s.
  */
 import { readFileSync } from 'node:fs';
 import { relative, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { builtinRules } from 'eslint/use-at-your-own-risk';
+import {
+  doorPublishes,
+  doorQueries,
+  doorTransactions,
+  leftOutRoutes,
+  roleChecks,
+} from './api-counts.mjs';
 import { clockWaits, timeBounds } from './clock-waits.mjs';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
@@ -38,6 +46,26 @@ export const TESTS = {
   ignores: [...Object.values(measuringFiles.shards).flat(), ...measuringFiles.helpers].map((glob) =>
     glob.replace('**/', 'apps/web/e2e/**/'),
   ),
+};
+
+/** The files each kind of measure is taken of. `source` is what a source text is measured as; lint names the folders. */
+export const PLACES = {
+  source: { files: ['**/*.ts', '**/*.tsx'], ignores: TESTS.files },
+  tests: TESTS,
+  // The one place that may name a role to compare: what a role may do is declared and answered there.
+  roles: {
+    files: ['apps/api/src/**/*.ts'],
+    ignores: [...TESTS.files, 'apps/api/src/platform/module-kit/permissions.ts'],
+  },
+  doors: {
+    files: [
+      'apps/api/src/ingress/**/*.ts',
+      'apps/api/src/realtime/**/*.ts',
+      'apps/api/src/features/*/http/**/*.ts',
+    ],
+    ignores: TESTS.files,
+  },
+  contracts: { files: ['apps/api/src/testing/endpoints-left-out.ts'], ignores: [] },
 };
 
 const MEASURES = {
@@ -73,10 +101,11 @@ const MEASURES = {
     unit: 'levels of nesting',
     remedy: 'Return early, or extract the inner block',
   },
-  // The two below count sites: a file has one number of each, and no site has a size.
+  // The ones below count sites: a file has one number of each, and no site has a size.
   waits: {
     of: 'tests',
     counted: true,
+    decision: 'D-498',
     rule: clockWaits,
     what: 'This waits on the clock',
     remedy:
@@ -85,10 +114,55 @@ const MEASURES = {
   bounds: {
     of: 'tests',
     counted: true,
+    decision: 'D-498',
     rule: timeBounds,
     what: 'This fails when the machine is slow',
     remedy:
       'Assert what happened and in which order, not how long it took: give the code its clock or its deadline, and look at which came first. A time that is itself the subject is measured in a measuring file (`apps/web/e2e/measuring-files.json`) or by a budget command',
+  },
+  roles: {
+    of: 'roles',
+    counted: true,
+    decision: 'D-538',
+    rule: roleChecks,
+    what: 'This compares a workspace role by its name',
+    remedy:
+      'Ask what the person may do: a permission of the core or the module by `holds()` (`platform/module-kit/permissions.ts`), or the function that already answers it. A question nobody answers yet gets its function there',
+  },
+  transactions: {
+    of: 'doors',
+    counted: true,
+    decision: 'D-538',
+    rule: doorTransactions,
+    what: 'This opens a transaction in a door',
+    remedy:
+      'Hand the service the database and let it open the transaction (`atomicallyIn`, `atomicallyAs`), which joins a caller’s. A door validates, calls one service and answers',
+  },
+  publishes: {
+    of: 'doors',
+    counted: true,
+    decision: 'D-538',
+    rule: doorPublishes,
+    what: 'This publishes from a door',
+    remedy:
+      'Hand the service the bus and let it publish after its own commit (`publishAfterCommit`), so that every door that calls it tells the same people',
+  },
+  queries: {
+    of: 'doors',
+    counted: true,
+    decision: 'D-538',
+    rule: doorQueries,
+    what: 'This queries the database from a door',
+    remedy: 'Move the query to the module that owns the table, and call it from here',
+  },
+  uncontracted: {
+    of: 'contracts',
+    counted: true,
+    decision: 'D-538',
+    rule: leftOutRoutes,
+    what: 'This route’s answer is checked against no contract',
+    remedy:
+      'Give the new route its entry in `ENDPOINTS` (`packages/types/src/endpoints.ts`) and its step in `endpoints.integration.test.ts`, and take it off here',
   },
 };
 
@@ -172,17 +246,25 @@ export const measuring = (of, limits, done) => ({
 
 const NO_NEW_ENTRY = `${LIST} takes no new entry; a file that moved brings its own, under its new path.`;
 
+/** How many lines a message names; a file with more says how many there are. */
+const LINES_NAMED = 20;
+
+const linesOf = (over) =>
+  over.length > LINES_NAMED ? '' : `, on lines ${over.map(({ loc }) => loc.start.line).join(', ')}`;
+
 /** What is wrong with one count of a file: each site when the list does not name it, or all of them when it has one too many. */
 const judgeCount = (name, ceilings, { over, sizes }) => {
-  const { what, remedy } = MEASURES[name];
+  const { what, remedy, decision } = MEASURES[name];
   if (fits(sizes, ceilings)) return [];
   if (ceilings.length === 0)
-    return over.map(({ loc }) => ({ loc, message: `${what}. ${remedy}. ${NO_NEW_ENTRY} (D-498)` }));
-  const at = over.map(({ loc }) => loc.start.line).join(', ');
+    return over.map(({ loc }) => ({
+      loc,
+      message: `${what}. ${remedy}. ${NO_NEW_ENTRY} (${decision})`,
+    }));
   return [
     {
       loc: over[0].loc,
-      message: `${what}, and so do others of this file: it may have ${ceilings[0]} such places and has ${over.length}, on lines ${at}. ${remedy}. The number is never raised. (D-498)`,
+      message: `${what}, and so do others of this file: it may have ${ceilings[0]} such places and has ${over.length}${linesOf(over)}. ${remedy}. The number is never raised. (${decision})`,
     },
   ];
 };
@@ -222,3 +304,6 @@ export const sizeCeiling = (list, root = ROOT) => holding('source', list, root);
 
 /** The lint rule on tests: a file waits on the clock, and bounds a time, no more often than the list says. */
 export const clockWait = (list, root = ROOT) => holding('tests', list, root);
+
+/** The lint rules on the API's places (D-538): `of` is `roles`, `doors` or `contracts`. */
+export const apiCount = (of, list, root = ROOT) => holding(of, list, root);

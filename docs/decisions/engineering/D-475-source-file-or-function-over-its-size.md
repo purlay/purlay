@@ -2,6 +2,7 @@
 
 *Amended by D-498: the list also counts what in a test waits on the clock. The change that introduces a measure brings that
 measure's entries once, its sizes compared as in any other change, and no limit may be taken off the list.*
+*Amended by D-538: the list also counts what the API does out of its place, and the routes without a contract.*
 
 **Decided (the owner, 2026-12-22)**: the limits, that what is over them is frozen, and that a ceiling only goes down.
 The shape below was chosen while building it (2026-12-23, #2324). Nothing stopped a file from growing. `tree-view.tsx`

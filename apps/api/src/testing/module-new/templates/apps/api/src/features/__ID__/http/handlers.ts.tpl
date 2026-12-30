@@ -1,8 +1,6 @@
 /** __PASCAL__ through HTTP: the list and the create. Nothing here tells a socket. */
 import { Create__PASCAL__ItemRequest, type __PASCAL__Item } from '@purlay/types';
-import { requireLiveSession } from '../../../modules/auth/sessions';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
-import { atomicallyOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
 import type { __PASCAL__Db } from '../schema';
 import { requireSession } from '../../../ingress/http/session';
@@ -33,8 +31,5 @@ export const post__PASCAL__ = async (
   const { userId, sessionId } = await requireSession(auth, request);
   const input = validated(Create__PASCAL__ItemRequest, body);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
-  return await atomicallyOn(database)(async (transaction) => {
-    await requireLiveSession(transaction, clock, sessionId);
-    return await create__PASCAL__Item(transaction, clock, context, input);
-  });
+  return await create__PASCAL__Item(database, clock, sessionId, context, input);
 };

@@ -11,7 +11,14 @@ import { elementByValue } from './scripts/element-by-value.mjs';
 import { featureFences, featureIds } from './scripts/feature-fences.mjs';
 import { liveItemsRule } from './scripts/live-items.mjs';
 import { reachPatterns } from './scripts/module-reach.mjs';
-import { clockWait, readList, sizeCeiling, TESTS } from './scripts/size-ceilings.mjs';
+import {
+  apiCount,
+  clockWait,
+  PLACES,
+  readList,
+  sizeCeiling,
+  TESTS,
+} from './scripts/size-ceilings.mjs';
 import { CORE_IMPORTS_OF_MODULES, webFences, webModuleIds } from './scripts/web-fences.mjs';
 
 // The layering rule two configurations below both need. ESLint replaces a rule
@@ -300,6 +307,9 @@ const purlay = {
     'size-ceiling': sizeCeiling(readList()),
     'clock-wait': clockWait(readList()),
     'element-by-value': elementByValue,
+    'api-roles': apiCount('roles', readList()),
+    'api-doors': apiCount('doors', readList()),
+    'api-contracts': apiCount('contracts', readList()),
     'live-items': liveItemsRule((filename) =>
       relative(import.meta.dirname, filename)
         .split(sep)
@@ -326,9 +336,11 @@ const purlay = {
                       ? 'A size ceiling has no exception: what is over a limit is in scripts/size-ceilings.json, which only shrinks. Make the code smaller. (D-475)'
                       : rules.includes('purlay/clock-wait')
                         ? 'A test that waits on the clock has no exception: what waits today is in scripts/size-ceilings.json, which only shrinks. Wait for the event, or move a fake clock. (D-498)'
-                        : !ISSUE_LINK.test(description)
-                          ? 'A disable explains itself after " -- " and links the issue that will remove it, so it can be counted (CONTRIBUTING.md §1.13).'
-                          : undefined;
+                        : /purlay\/api-(?:roles|doors|contracts)/.test(rules)
+                          ? 'What the API does out of its place has no exception: what does today is in scripts/size-ceilings.json, which only shrinks. The rule’s message says where it belongs. (D-538)'
+                          : !ISSUE_LINK.test(description)
+                            ? 'A disable explains itself after " -- " and links the issue that will remove it, so it can be counted (CONTRIBUTING.md §1.13).'
+                            : undefined;
               if (problem !== undefined) context.report({ loc: comment.loc, message: problem });
             }
           },
@@ -830,9 +842,11 @@ export default defineConfig([
   {
     files: [
       'eslint.config.mjs',
+      'scripts/api-counts.mjs',
       'scripts/clock-waits.mjs',
       'scripts/element-by-value.mjs',
       'scripts/feature-fences.mjs',
+      'scripts/lint-names.mjs',
       'scripts/live-items.mjs',
       'scripts/module-reach.mjs',
       'scripts/size-ceilings.mjs',
@@ -966,6 +980,11 @@ export default defineConfig([
   // A test waits for an event or moves a fake clock; it does not wait on the machine's clock, nor fail by it (D-498). What did
   // when the rule came is in the same list, and its number only goes down. The files that measure the browser are left out.
   { ...TESTS, rules: { 'purlay/clock-wait': 'error' } },
+  // A role is asked by what it may do, a door calls one service and neither opens a transaction, publishes nor queries, and a
+  // route's answer is checked against its contract (D-538). What did otherwise when the rules came is counted in the same list.
+  { ...PLACES.roles, rules: { 'purlay/api-roles': 'error' } },
+  { ...PLACES.doors, rules: { 'purlay/api-doors': 'error' } },
+  { ...PLACES.contracts, rules: { 'purlay/api-contracts': 'error' } },
 
   // A raw visual value in a component is a lint error (D-52, D-97). Tests assert on
   // values and the harness builds a DOM, so neither is a component.

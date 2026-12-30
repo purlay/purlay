@@ -804,6 +804,42 @@ const VIOLATIONS: readonly Violation[] = [
     source: 'await Bun.sleep(5);\n\nexport {};\n',
     allowed: true,
   },
+  // A role is asked by what it may do, and a door calls one service. (D-538)
+  ...(
+    [
+      [
+        'a role may not be compared by its name',
+        'api-roles',
+        'apps/api/src/modules/workspaces/__enforcement__.ts',
+        "export const may = (role: string): boolean => role === 'owner';",
+      ],
+      [
+        'a door may not open a transaction',
+        'api-doors',
+        'apps/api/src/ingress/http/__enforcement__.ts',
+        "import { atomicallyOn } from '../../platform/transactions';\n\nexport const open = (database: Parameters<typeof atomicallyOn>[0]): unknown => atomicallyOn(database);",
+      ],
+      [
+        'a module’s door may not query the database',
+        'api-doors',
+        'apps/api/src/features/chat/http/__enforcement__.ts',
+        "declare const database: { selectFrom: (table: string) => unknown };\n\nexport const rows = database.selectFrom('users');",
+      ],
+    ] as const
+  ).map(([what, rule, path, source]) => ({
+    rule: `${what} (D-538)`,
+    ruleId: `purlay/${rule}`,
+    path,
+    source: `${source}\n`,
+  })),
+  {
+    rule: 'a door may hand a service the database (D-538)',
+    ruleId: 'purlay/api-doors',
+    path: 'apps/api/src/ingress/http/__enforcement__.ts',
+    source:
+      'export const answer = (save: (database: unknown) => string, database: unknown): string => save(database);\n',
+    allowed: true,
+  },
   {
     rule: 'a screen may not import test-only code, which has no size limit (D-475)',
     ruleId: 'purlay/no-test-code-import',

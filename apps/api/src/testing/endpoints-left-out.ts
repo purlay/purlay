@@ -3,14 +3,10 @@
  * one of the two: `ingress/http/endpoints.test.ts` fails on a route that is in neither, so a new one is a decision made when it
  * is written and not a method a native client turns out to be missing (#2818).
  *
- * A prefix is used only where nothing under it is ever a client's; everywhere else a route is named, so that a route added beside
- * others left out is still asked about.
+ * **The list only gets shorter** (D-538): the answer of a route in the table is checked against its contract, and of one here
+ * against nothing. Lint counts the routes named here (`purlay/api-contracts`), so a new route goes into the table.
  */
-
-export interface LeftOutPrefix {
-  readonly prefix: string;
-  readonly why: string;
-}
+import type { ServedRoute } from './route-sources';
 
 export interface LeftOutRoutes {
   readonly why: string;
@@ -18,19 +14,43 @@ export interface LeftOutRoutes {
   readonly routes: readonly string[];
 }
 
-export const LEFT_OUT_PREFIXES: readonly LeftOutPrefix[] = [
-  {
-    prefix: '/setup/',
-    why: 'The first run of a new server, done in a browser with its setup code.',
-  },
-  { prefix: '/auth/scim/', why: 'Called by a company’s directory, not by a person’s client.' },
-  {
-    prefix: '/api/webhooks/',
-    why: 'Called by another machine with a secret, not by a person’s client.',
-  },
-];
-
 export const LEFT_OUT: readonly LeftOutRoutes[] = [
+  {
+    why: 'The first run of a new server, done in a browser with its setup code.',
+    routes: [
+      'GET /setup/state',
+      'GET /setup/status',
+      'POST /setup/address',
+      'POST /setup/admin',
+      'POST /setup/claim',
+      'POST /setup/finish',
+      'POST /setup/github',
+      'POST /setup/invite',
+      'POST /setup/policy',
+      'POST /setup/smtp',
+      'POST /setup/verify',
+      'POST /setup/workspace',
+    ],
+  },
+  {
+    why: 'Called by a company’s directory, not by a person’s client.',
+    routes: [
+      'PUT /auth/scim/v2/Users/:resourceId',
+      'PATCH /auth/scim/v2/Users/:resourceId',
+      'DELETE /auth/scim/v2/Users/:resourceId',
+      'PUT /auth/scim/v2/Groups/:resourceId',
+      'PATCH /auth/scim/v2/Groups/:resourceId',
+      'DELETE /auth/scim/v2/Groups/:resourceId',
+    ],
+  },
+  {
+    why: 'Called by another machine with a secret, not by a person’s client.',
+    routes: [
+      'POST /api/webhooks/github-app',
+      'POST /api/webhooks/github/:feedId',
+      'POST /api/webhooks/incoming/:webhookId/:secret',
+    ],
+  },
   {
     why: 'The web application’s own files.',
     routes: ['GET *'],
@@ -281,18 +301,16 @@ export const LEFT_OUT: readonly LeftOutRoutes[] = [
   },
 ];
 
-/** `METHOD /path` of the served routes that are neither in the table nor left out. */
+/** What to do about each served route that is neither in the table nor left out, with the place that registers it. */
 export const unaccountedRoutes = (
-  served: Iterable<string>,
+  served: Iterable<ServedRoute>,
   tabled: ReadonlySet<string>,
 ): string[] => {
   const named = new Set(LEFT_OUT.flatMap((group) => group.routes));
-  return [...served].filter(
-    (route) =>
-      !tabled.has(route) &&
-      !named.has(route) &&
-      !LEFT_OUT_PREFIXES.some(({ prefix }) =>
-        route.slice(route.indexOf(' ') + 1).startsWith(prefix),
-      ),
-  );
+  return [...served]
+    .filter(({ route }) => !tabled.has(route) && !named.has(route))
+    .map(
+      ({ route, at }) =>
+        `${at}: ${route} has no contract. Give it an entry in ENDPOINTS (packages/types/src/endpoints.ts) and a step in endpoints.integration.test.ts`,
+    );
 };

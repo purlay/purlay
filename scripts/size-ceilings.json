@@ -744,8 +744,8 @@
       "waits": [2]
     },
     "apps/web/src/features/chat/threads/github-issue.tsx": {
-      "functions": [240],
-      "complexity": [36]
+      "functions": [220],
+      "complexity": [28]
     },
     "apps/web/src/features/chat/threads/thread-context.tsx": {
       "complexity": [26]

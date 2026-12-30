@@ -21,14 +21,16 @@
  * - **The finish rule** (§4.5): every step before it passed, the first workspace there, and at least
  *   one way for other people to sign in connected after a try that worked **and serving now** — a
  *   GitHub app the probe accepted, or a relay that took the letter. A GitHub app or relay that is only
- *   in the settings — seeded from the environment, never tried — does not count. Then `completeSetup`,
- *   in the same transaction.
+ *   in the settings — seeded from the environment, never tried — does not count. On a server that sends
+ *   no mail the administrator's own links count too (D-503 §13), where such a link lets a person in. Then
+ *   `completeSetup`, in the same transaction.
  */
 import type { Executor, Transaction } from '@purlay/db';
-import type { FinishProblem, ProbeResult, SetupStep, Workspace } from '@purlay/types';
+import type { FinishProblem, ProbeResult, SetupState, SetupStep, Workspace } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { smtpTransport, type MailMessage, type SmtpTransportFactory } from '../../platform/mail';
 import { atomicallyOn } from '../../platform/transactions';
+import { copiedLinksAdmit, linkServer } from '../administration/password-link-rules';
 import type { SignInLocale } from '../auth/sign-in-letters';
 import {
   createWorkspace,
@@ -74,10 +76,11 @@ export class FinishRefused extends Error {
   }
 }
 
-/** Which ways in the serving instance has now: GitHub's provider, and a relay to mail through. */
+/** What the serving instance has now: GitHub's provider, a relay to mail through, and whether a password signs in. */
 export interface Serving {
   readonly github: boolean;
   readonly email: boolean;
+  readonly passwords: boolean;
 }
 
 /** What a step that changes the settings needs: the pool — a change commits on its own — and the swap. */
@@ -128,25 +131,32 @@ const firstWorkspace = async (
     : { id: row.id, name: row.name, slug: row.slug, avatarUrl: row.avatar_url };
 };
 
-/** The ways in the setup saved after a try that worked and that serve now: what the finish counts. */
-const channelsOf = (state: HeldRow, serving: Serving): Serving => ({
+/**
+ * The ways in the finish counts: those the setup saved after a try that worked and that serve now, and the links the
+ * administrator passes on. A relay that serves takes the place of those, tried or not: the server mails its links through it.
+ */
+const channelsOf = async (
+  executor: Executor,
+  state: HeldRow,
+  serving: Serving,
+): Promise<SetupState['channels']> => ({
   github: state.github_tried_at !== null && serving.github,
   email: state.email_tried_at !== null && serving.email,
+  links: !serving.email && copiedLinksAdmit(await linkServer(executor, serving.passwords)),
 });
 
 /** Every reason the finish would be refused now, in the order the wizard meets them. */
 const finishProblemsOf = async (
   executor: Executor,
   state: HeldRow,
-  serving: Serving,
+  channels: SetupState['channels'],
 ): Promise<FinishProblem[]> => {
   const problems: FinishProblem[] = [];
   if (state.step_reached !== 'invite') problems.push('out-of-order');
   if ((await firstWorkspace(executor, state.admin_user_id)) === undefined) {
     problems.push('no-workspace');
   }
-  const { github, email } = channelsOf(state, serving);
-  if (!github && !email) problems.push('no-channel');
+  if (!Object.values(channels).includes(true)) problems.push('no-channel');
   return problems;
 };
 
@@ -159,8 +169,8 @@ export interface SetupProgress {
     readonly emailVerified: boolean;
   } | null;
   readonly workspace: Workspace | null;
-  /** Connected after a try that worked, and serving now: what the finish rule counts. */
-  readonly channels: Serving;
+  /** What the finish rule counts. */
+  readonly channels: SetupState['channels'];
   readonly finishProblems: readonly FinishProblem[];
 }
 
@@ -173,6 +183,7 @@ export const setupProgress = async (
   await atomicallyOn(executor)(async (transaction) => {
     const steps = await stepsOf(transaction, session, clock);
     const state = await held(transaction, session);
+    const channels = await channelsOf(transaction, state, serving);
     const admin =
       state.admin_user_id === null
         ? undefined
@@ -189,8 +200,8 @@ export const setupProgress = async (
           ? null
           : { name: admin.display_name, email: admin.email, emailVerified: admin.email_verified },
       workspace: (await firstWorkspace(transaction, state.admin_user_id)) ?? null,
-      channels: channelsOf(state, serving),
-      finishProblems: await finishProblemsOf(transaction, state, serving),
+      channels,
+      finishProblems: await finishProblemsOf(transaction, state, channels),
     };
   });
 
@@ -468,7 +479,8 @@ export const finishSetup = async (
 ): Promise<void> => {
   await atomicallyOn(executor)(async (transaction) => {
     const state = await held(transaction, session);
-    const problems = await finishProblemsOf(transaction, state, serving);
+    const channels = await channelsOf(transaction, state, serving);
+    const problems = await finishProblemsOf(transaction, state, channels);
     if (problems.length > 0) throw new FinishRefused(problems);
     await completeSetup(transaction, session, clock);
   });

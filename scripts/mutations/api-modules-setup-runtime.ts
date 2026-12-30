@@ -179,6 +179,14 @@ export const API_MODULES_SETUP_RUNTIME: readonly Mutation[] = [
     tests: [SETUP_HTTP_TESTS],
   },
   {
+    id: 'setup-finish-counts-links-an-untried-relay-would-mail',
+    why: 'the setup finishes on links that the server would send through a relay nobody tried (D-503 §13)',
+    file: SETUP_WIZARD,
+    find: '  links: !serving.email && copiedLinksAdmit(',
+    replace: '  links: copiedLinksAdmit(',
+    tests: [SETUP_HTTP_TESTS],
+  },
+  {
     id: 'setup-finish-rule-ignored',
     why: 'the finish rule is asked and not obeyed',
     file: SETUP_WIZARD,
@@ -190,7 +198,7 @@ export const API_MODULES_SETUP_RUNTIME: readonly Mutation[] = [
     id: 'setup-finish-without-a-channel',
     why: 'the setup finishes with no way for anybody else to sign in (D-179 §4.5)',
     file: SETUP_WIZARD,
-    find: "  if (!github && !email) problems.push('no-channel');\n",
+    find: "  if (!Object.values(channels).includes(true)) problems.push('no-channel');\n",
     replace: '',
     tests: [SETUP_HTTP_TESTS],
   },

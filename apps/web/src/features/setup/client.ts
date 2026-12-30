@@ -114,6 +114,7 @@ const isSetupState = (value: unknown): value is SetupState =>
   isRecord(value['channels']) &&
   typeof value['channels']['github'] === 'boolean' &&
   typeof value['channels']['email'] === 'boolean' &&
+  typeof value['channels']['links'] === 'boolean' &&
   (value['admin'] === null || isRecord(value['admin'])) &&
   (value['workspace'] === null || isRecord(value['workspace'])) &&
   typeof value['canFinish'] === 'boolean' &&

@@ -443,7 +443,7 @@ describe('finishing', () => {
     const finish = view.getByRole('button', { name: 'Finish setup' }) as HTMLButtonElement;
     expect(finish.disabled).toBe(true);
     expect(
-      view.getByText(/Nobody else could sign in\. If you finished now, only you could/),
+      view.getByText('Connect GitHub or email first, so that other people can sign in.'),
     ).toBeDefined();
     expect(view.getByRole('button', { name: 'Back to GitHub' })).toBeDefined();
     expect(view.getByRole('button', { name: 'Back to email' })).toBeDefined();
@@ -470,7 +470,7 @@ describe('finishing', () => {
             atFinish({
               canFinish: true,
               finishProblems: [],
-              channels: { github: true, email: false },
+              channels: { github: true, email: false, links: true },
             }),
           ),
         finish: () => {

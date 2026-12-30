@@ -29,7 +29,7 @@ export const SETUP_STEPS = [
   'workspace',
   /** The first invitations, or a link to copy. */
   'invite',
-  /** Finishing: refused until a way for other people to sign in is connected and was tried (§4.5). */
+  /** Finishing: refused until there is a way for other people to sign in (§4.5, D-503 §13). */
   'finish',
 ] as const;
 
@@ -89,9 +89,9 @@ export type ProbeResult =
  * - `out-of-order` — a step before the finish is not passed yet (the invitations, skipped or not, are
  *   the last);
  * - `no-workspace` — the first workspace is not there;
- * - `no-channel` — no way for other people to sign in is connected and was tried: neither a GitHub app
- *   that GitHub accepted when it was saved, nor a relay that took the test letter when it was saved,
- *   is serving now (Ruling R47).
+ * - `no-channel` — other people have no way in (`SetupState.channels`): neither a GitHub app that GitHub
+ *   accepted when it was saved, nor a relay that took the test letter when it was saved, is serving now
+ *   (Ruling R47), and the administrator cannot let them in by a link either (D-503 §13).
  */
 export const FINISH_PROBLEMS = ['out-of-order', 'no-workspace', 'no-channel'] as const;
 
@@ -174,10 +174,16 @@ export interface SetupState {
   /** The secrets a rotated `ENCRYPTION_KEY` left unreadable: read as unset until entered again. */
   readonly needsReentry: readonly SealedSettingName[];
   /**
-   * The ways for other people to sign in that are connected and were tried when saved, and serve now:
-   * what the finish rule counts (D-179 §4.5).
+   * The ways for other people to sign in that the finish rule counts (D-179 §4.5): `github` and `email`
+   * where they are connected, were tried when saved, and serve now; `links` where the server sends no mail
+   * and the administrator adds people by a link they pass on themselves (D-503 §13), which needs password
+   * sign-in and no list of allowed domains.
    */
-  readonly channels: { readonly github: boolean; readonly email: boolean };
+  readonly channels: {
+    readonly github: boolean;
+    readonly email: boolean;
+    readonly links: boolean;
+  };
   /** The administrator, once made: the address is theirs, so the holder may see it. */
   readonly admin: {
     readonly name: string;

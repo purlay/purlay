@@ -142,6 +142,13 @@ export const linkServer = async (
 
 const limitsDomains = (server: LinkServer): boolean => server.allowedEmailDomains.length > 0;
 
+/**
+ * Whether a link the administrator passes on themselves lets a person in: what a server that sends no mail can be run with
+ * (D-503 §13). Not where only some domains are let in, since only a letter proves an address.
+ */
+export const copiedLinksAdmit = (server: LinkServer): boolean =>
+  server.passwordsOn && !limitsDomains(server);
+
 /** Why no such link may be made for the account, or used for it; `undefined` where it may. */
 export const refusalOf = (
   account: LinkAccount,

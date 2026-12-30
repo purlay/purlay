@@ -20,6 +20,8 @@ import { isOnItsWay, itemMoveOf, settleItemMove, startItemMove } from '../moves-
 import { useProjectsApi } from '../projects-api';
 import { branchOf, deleteRefusalWords, linksOf } from '../project-work';
 import type { Undone } from '../parts/chosen-run';
+import { duringChange } from '../parts/last-changes';
+import { useUndoable } from '../parts/undoable';
 import { useWorkToast } from '../parts/work-toast';
 import { useReadItemsAgain } from '../trash-acts';
 import { useDeleteItem } from '../use-delete-item';
@@ -117,7 +119,7 @@ const useRestoreMany = (
   const run = useRunOfMany();
   return async (gone, tag) => {
     const here = whilePersonHere();
-    const { end: ends } = await run(
+    const ends = await run(
       (onProgress) =>
         sendMany(gone, {
           here,
@@ -174,6 +176,7 @@ export const useBulkDelete = (
   const readAgain = useReadItemsAgain();
   const describe = useDescribeRunFailure();
   const { show } = useWorkToast();
+  const undoable = useUndoable();
   const listed = useListed();
   const run = useRunOfMany();
   const deleteOne = useDeleteItem(work, focusItem);
@@ -208,63 +211,65 @@ export const useBulkDelete = (
     }
     const tag = nextRunTag('trash');
     const here = whilePersonHere();
-    const going = under(items);
-    for (const row of going) startItemMove(client, from, row.id, { state: 'deleting', row });
-    const { end: ends } = await run(
-      (onProgress) =>
-        sendMany(items, {
-          here,
-          onProgress,
-          send: (part) =>
-            api.deleteWorkItems(workspace.id, { itemIds: part.map((item) => item.id) }),
-        }),
-      { total: items.length, tag, doing: 'delete' },
-    );
-    const { gone, already, unsure, left } = endedAs(items, ends);
-    const notMoved = left.map(({ item, failure }) => ({
-      key: keyOf(item),
-      reason: deleteRefusalWords(t, describe, failure, work.project, item, linksOf(work)),
-    }));
-    const subItems = gone.reduce((sum, each) => sum + each.subItems, 0);
-    show({
-      tag,
-      ...(gone.length + already.length === 0
-        ? { tone: 'error' as const }
-        : { glyph: 'trash' as const }),
-      message: headline(
-        gone.length,
-        already.length,
-        noneWords('delete', { isUnsure: unsure.length > 0, failure: unsureBy(ends) }),
-      ),
-      ...inOneLine([
-        subItems === 0 ? null : t('projects.trash.movedManyUnder', { count: subItems }),
-        unsure.length === 0
-          ? null
-          : t('projects.bulk.unknown', { items: listed(unsure.map(keyOf)) }),
-        already.length === 0 || gone.length === 0
-          ? null
-          : t('projects.trash.alreadyMany', { count: already.length }),
-        ...[...byReason(notMoved)].map(([reason, keys]) =>
-          t('projects.trash.notMoved', { items: listed(keys), reason }),
-        ),
-      ]),
-      ...(gone.length === 0
-        ? {}
-        : {
-            actionLabel: t('projects.board.undo'),
-            onAction: (): void => {
-              void restoreMany(gone, tag);
-            },
+    return await duringChange(async (change) => {
+      const going = under(items);
+      for (const row of going) startItemMove(client, from, row.id, { state: 'deleting', row });
+      const ends = await run(
+        (onProgress) =>
+          sendMany(items, {
+            here,
+            onProgress,
+            send: (part) =>
+              api.deleteWorkItems(workspace.id, { itemIds: part.map((item) => item.id) }),
           }),
+        { total: items.length, tag, doing: 'delete' },
+      );
+      const { gone, already, unsure, left } = endedAs(items, ends);
+      const notMoved = left.map(({ item, failure }) => ({
+        key: keyOf(item),
+        reason: deleteRefusalWords(t, describe, failure, work.project, item, linksOf(work)),
+      }));
+      const subItems = gone.reduce((sum, each) => sum + each.subItems, 0);
+      const said = {
+        tag,
+        ...(gone.length + already.length === 0
+          ? { tone: 'error' as const }
+          : { glyph: 'trash' as const }),
+        message: headline(
+          gone.length,
+          already.length,
+          noneWords('delete', { isUnsure: unsure.length > 0, failure: unsureBy(ends) }),
+        ),
+        ...inOneLine([
+          subItems === 0 ? null : t('projects.trash.movedManyUnder', { count: subItems }),
+          unsure.length === 0
+            ? null
+            : t('projects.bulk.unknown', { items: listed(unsure.map(keyOf)) }),
+          already.length === 0 || gone.length === 0
+            ? null
+            : t('projects.trash.alreadyMany', { count: already.length }),
+          ...[...byReason(notMoved)].map(([reason, keys]) =>
+            t('projects.trash.notMoved', { items: listed(keys), reason }),
+          ),
+        ]),
+      };
+      change.end(() => {
+        if (gone.length === 0) show(said);
+        else
+          undoable.show(said, async () => {
+            await restoreMany(gone, tag);
+            return 'said';
+          });
+      });
+      if (here()) {
+        leave(under([...gone.map((each) => each.item), ...already]));
+        await readAgain();
+      }
+      for (const row of going) settleItemMove(client, from, row.id, null);
+      return {
+        ids: [...left.map(({ item }) => item.id), ...unsure.map((item) => item.id)],
+        unsure: unsure.length > 0,
+      };
     });
-    if (here()) {
-      leave(under([...gone.map((each) => each.item), ...already]));
-      await readAgain();
-    }
-    for (const row of going) settleItemMove(client, from, row.id, null);
-    return {
-      ids: [...left.map(({ item }) => item.id), ...unsure.map((item) => item.id)],
-      unsure: unsure.length > 0,
-    };
   };
 };

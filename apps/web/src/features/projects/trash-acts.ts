@@ -10,6 +10,7 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { NO_PROJECT_ID, projectItemHref } from '../../router/project-addresses';
 import { useRoute } from '../../router/router-provider';
 import { useWorkspace } from '../shell/workspace';
+import { useUndoable } from './parts/undoable';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import type { DeleteOutcome } from './delete-outcome';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
@@ -110,6 +111,7 @@ export const useSayDeleteOutcome = (): ((
 ) => void) => {
   const { t } = useI18n();
   const { show } = useWorkToast();
+  const undoable = useUndoable();
   const restore = useRestoreDeletion();
   return (outcome, { id, title }, refusal, onBack) => {
     const about = { title, tag: `delete:${id}` };
@@ -132,20 +134,20 @@ export const useSayDeleteOutcome = (): ((
     }
     const { deleted } = outcome;
     if (deleted === null) return;
-    show({
-      ...about,
-      glyph: 'trash',
-      message:
-        deleted.subItems === 0
-          ? t('projects.trash.moved')
-          : t('projects.trash.movedUnder', { count: deleted.subItems }),
-      actionLabel: t('projects.board.undo'),
-      onAction: () => {
-        void restore({ ...deleted, itemId: id, title }).then((back) => {
-          if (back) onBack?.();
-        });
+    undoable.show(
+      {
+        ...about,
+        glyph: 'trash',
+        message:
+          deleted.subItems === 0
+            ? t('projects.trash.moved')
+            : t('projects.trash.movedUnder', { count: deleted.subItems }),
       },
-    });
+      async () => {
+        if (await restore({ ...deleted, itemId: id, title })) onBack?.();
+        return 'said';
+      },
+    );
   };
 };
 

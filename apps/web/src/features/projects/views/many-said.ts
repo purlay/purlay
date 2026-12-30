@@ -230,7 +230,7 @@ export const nextRunTag = (kind: 'bulk' | 'trash'): string => {
 
 /**
  * Runs what sends many items, with the page guarded against being left and how far it is said in the run's own toast. The end
- * takes that toast's place; `wasSaid` tells a run that would end without a word that how far it was is on the screen.
+ * takes that toast's place.
  */
 export const useRunOfMany = (): (<T>(
   run: (onProgress: (done: number) => void) => Promise<T>,
@@ -239,22 +239,14 @@ export const useRunOfMany = (): (<T>(
     readonly tag: string;
     readonly doing: keyof typeof PROGRESS;
   },
-) => Promise<{ readonly end: T; readonly wasSaid: boolean }>) => {
+) => Promise<T>) => {
   const { t } = useI18n();
   const { show } = useWorkToast();
   return async (run, { total, tag, doing }) => {
-    const said: number[] = [];
-    const end = await whileSending(() =>
+    return await whileSending(() =>
       run((done) => {
-        said.push(
-          show({
-            message: t(PROGRESS[doing], { done, total }),
-            tag,
-            durationMs: PROGRESS_SHOWN_MS,
-          }),
-        );
+        show({ message: t(PROGRESS[doing], { done, total }), tag, durationMs: PROGRESS_SHOWN_MS });
       }),
     );
-    return { end, wasSaid: said.length > 0 };
   };
 };

@@ -1,10 +1,12 @@
 /**
  * The Undo of one item's change, wherever it was made: a toast may be pressed long after, so it asks first whether the item still
  * holds what the change left. Where it does, it is put back, guarded by the item as it was asked of; where it changed
- * since, or it is gone, it is left as it is and the toast says so by the item's name. A field nobody touched since is
- * no hindrance: only what the change set is asked of.
+ * since, or it is gone, it is left as it is and the toast says so by the item's name, as it does where the server refuses it: the
+ * row whose note says why may be far out of sight. A field nobody touched since is no hindrance: only what the change set is
+ * asked of.
  */
 import { useCallback, useRef } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import {
   itemKeyOf,
   type ProjectDetail,
@@ -12,11 +14,14 @@ import {
   type UpdateWorkItemRequest,
 } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
+import { useWorkspace } from '../shell/workspace';
 import { holdsAll } from './conflict';
 import { withShown } from './fields/field-values';
+import type { UndoEnd } from './parts/last-changes';
 import { useWorkToast } from './parts/work-toast';
-import { useHeldItems } from './project-store';
-import type { ItemChange, WorkActions } from './views/project-views';
+import { heldItems } from './project-store';
+import { useDescribeWorkFailure } from './projects-api';
+import type { ChangeEnd, ItemChange, WorkActions } from './views/project-views';
 
 type Shown = Parameters<ItemChange>[1];
 
@@ -26,54 +31,90 @@ interface Back {
   readonly request: UpdateWorkItemRequest;
 }
 
-export type PutBack = (undo: {
+interface Undoing {
   /** The item as it was before the change. */
   readonly item: SnapshotItem;
   /** What the change left it with. */
   readonly left: Shown;
-  /** As it was, or worked out from the project's items as they are when Undo is pressed. */
-  readonly back: Back | ((items: readonly SnapshotItem[]) => Back);
-  /** Sends it where the screen's own way is not the asking place's, guarded by `now`, the item as it was asked of. */
-  readonly send?: (now: SnapshotItem, back: Back) => void;
-}) => void;
+  /** As it was, or worked out from the project's items as they are when Undo is pressed: `null`, its place is gone. */
+  readonly back: Back | ((items: readonly SnapshotItem[]) => Back | null);
+  /** Once it is back. */
+  readonly onBack?: () => void;
+}
+
+export type PutBack = (undo: Undoing) => Promise<UndoEnd>;
+
+/** Where an item is put back: its project, and the screen's way of changing it. */
+interface PutBackPlace {
+  readonly project: ProjectDetail | undefined;
+  readonly actions: Pick<WorkActions, 'change'>;
+}
+
+/** Sends what puts an item back, guarded by `now`, the item as it was asked of, and waits for its end. */
+const sendBack = (
+  { change }: PutBackPlace['actions'],
+  now: SnapshotItem,
+  { shown, request }: Back,
+): Promise<{ readonly end: ChangeEnd; readonly failure: unknown }> =>
+  new Promise((resolve) => {
+    change(
+      now,
+      shown,
+      request,
+      (end, failure) => {
+        resolve({ end, failure });
+      },
+      undefined,
+      now,
+    );
+  });
+
+export const usePutBackIn = (): ((place: PutBackPlace, undo: Undoing) => Promise<UndoEnd>) => {
+  const { t } = useI18n();
+  const { workspace } = useWorkspace();
+  const client = useQueryClient();
+  const { show } = useWorkToast();
+  const describe = useDescribeWorkFailure();
+  return useCallback(
+    async ({ project, actions }, { item, left, back, onBack }) => {
+      const notBack = (reason: string): UndoEnd => {
+        const key = itemKeyOf(project?.key ?? '', item.number);
+        show({
+          tone: 'error',
+          tag: `undo:${item.id}`,
+          // An item in no project has no key.
+          message: t('projects.work.notPutBack', { item: key === '' ? item.title : key, reason }),
+        });
+        return 'said';
+      };
+      // The project's items as the cache holds them: a menu that made the change is closed by now, and its own copy is from before.
+      const held = heldItems(client, workspace.id, project?.id ?? '');
+      const items = held.now();
+      // The project let go of since, it is measured from what the change left; the guard decides.
+      const now = held.isHeld() ? items.find((each) => each.id === item.id) : withShown(item, left);
+      if (now === undefined) return notBack(t('projects.bulk.gone'));
+      const to = typeof back === 'function' ? back(items) : back;
+      // Put back by somebody already: there is nothing to send.
+      if (to !== null && !holdsAll(now, left) && holdsAll(now, to.shown)) return 'undone';
+      if (!holdsAll(now, left)) return notBack(t('projects.bulk.changedSince'));
+      if (to === null) return notBack(t('projects.bulk.placeWasGone'));
+      const { end, failure } = await sendBack(actions, now, to);
+      if (end === 'accepted') {
+        onBack?.();
+        return 'undone';
+      }
+      return notBack(failure === undefined ? t('projects.bulk.changedSince') : describe(failure));
+    },
+    [client, workspace.id, show, t, describe],
+  );
+};
 
 export const usePutBack = (
   project: ProjectDetail | undefined,
-  { change }: Pick<WorkActions, 'change'>,
+  actions: PutBackPlace['actions'],
 ): PutBack => {
-  const { t } = useI18n();
-  const { show } = useWorkToast();
-  // The project's items as the cache holds them: a menu that made the change is closed by now, and its own copy is from before.
-  const held = useHeldItems(project?.id ?? '');
-  const latest = useRef({ project, held, change });
-  latest.current = { project, held, change };
-  return useCallback(
-    ({ item, left, back, send }) => {
-      const items = latest.current.held.now();
-      // The project let go of since, it is measured from what the change left; the guard decides.
-      const now = latest.current.held.isHeld()
-        ? items.find((each) => each.id === item.id)
-        : withShown(item, left);
-      const to = typeof back === 'function' ? back(items) : back;
-      if (now !== undefined && holdsAll(now, left)) {
-        if (send === undefined)
-          latest.current.change(now, to.shown, to.request, undefined, undefined, now);
-        else send(now, to);
-        return;
-      }
-      // Put back by somebody already: there is nothing to do, and nothing to say.
-      if (now !== undefined && holdsAll(now, to.shown)) return;
-      const key = itemKeyOf(latest.current.project?.key ?? '', item.number);
-      show({
-        tone: 'error',
-        tag: `undo:${item.id}`,
-        message: t('projects.work.notPutBack', {
-          // An item in no project has no key.
-          item: key === '' ? item.title : key,
-          reason: t(now === undefined ? 'projects.bulk.gone' : 'projects.bulk.changedSince'),
-        }),
-      });
-    },
-    [show, t],
-  );
+  const putBackIn = usePutBackIn();
+  const latest = useRef({ project, actions });
+  latest.current = { project, actions };
+  return useCallback((undo) => putBackIn(latest.current, undo), [putBackIn]);
 };

@@ -40,6 +40,8 @@ import { StatusGlyph } from '../../ui/status-glyph';
 import { useActiveOption } from './parts/active-option';
 import { WorkButton, WorkIconButton } from './parts/work-button';
 import { workMenuContentClasses } from './parts/work-menu';
+import { duringChange } from './parts/last-changes';
+import { useUndoable } from './parts/undoable';
 import { useWorkToast } from './parts/work-toast';
 import { SkeletonBar } from './parts/work-states';
 import type { ProjectWork, WorkActions } from './views/project-views';
@@ -119,6 +121,7 @@ export const ItemLinks = ({
   const client = useQueryClient();
   const describe = useDescribeFailure();
   const { show } = useWorkToast();
+  const undoable = useUndoable();
   const headingId = useId();
   const overview = useProjectOverview().data;
   const links = useQuery({
@@ -186,24 +189,11 @@ export const ItemLinks = ({
         return next;
       });
     };
-    api.removeLink(workspace.id, entry.linkId).then(
-      async () => {
-        await reread();
-        back();
-        show({
-          message: t('projects.links.removed'),
-          glyph: 'link',
-          actionLabel: t('projects.links.undo'),
-          onAction: () => {
-            void api
-              .createLink(workspace.id, item.id, { kind: KIND_OF[group], otherId: entry.item.id })
-              .then(reread, (failure: unknown) => {
-                show({ tone: 'error', message: describe(failure) });
-              });
-          },
-        });
-      },
-      (failure: unknown) => {
+    void duringChange(async (change) => {
+      try {
+        await api.removeLink(workspace.id, entry.linkId);
+      } catch (failure) {
+        change.end();
         back();
         show(
           isApiError(failure) && failure.status === 403
@@ -214,8 +204,26 @@ export const ItemLinks = ({
               }
             : { tone: 'error', message: describe(failure) },
         );
-      },
-    );
+        return;
+      }
+      await reread();
+      back();
+      change.end(() => {
+        undoable.show({ message: t('projects.links.removed'), glyph: 'link' }, async () => {
+          try {
+            await api.createLink(workspace.id, item.id, {
+              kind: KIND_OF[group],
+              otherId: entry.item.id,
+            });
+          } catch (failure) {
+            show({ tone: 'error', message: describe(failure) });
+            return 'said';
+          }
+          await reread();
+          return 'undone';
+        });
+      });
+    });
   };
 
   const data = links.data;

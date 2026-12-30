@@ -329,11 +329,16 @@ describe('Fikirler, when the server answers otherwise', () => {
 
     /** A Hayır with its reason sent, then the person gone to another screen before the server answers. */
     const sentThenGone = async (): Promise<{
+      undone: readonly string[];
       view: Awaited<ReturnType<typeof open>>['view'];
       answer: ReturnType<typeof Promise.withResolvers<IdeaChange>>;
     }> => {
       const answer = Promise.withResolvers<IdeaChange>();
-      const { view } = await open([idea], { decideIdea: () => answer.promise }, `?idea=${idea.id}`);
+      const { view, sent } = await open(
+        [idea],
+        { decideIdea: () => answer.promise },
+        `?idea=${idea.id}`,
+      );
       await press('h');
       fireEvent.change(reasonOf(), { target: { value: 'Sohbette zaten var' } });
       fireEvent.keyDown(reasonOf(), { key: 'Enter', metaKey: true });
@@ -346,7 +351,7 @@ describe('Fikirler, when the server answers otherwise', () => {
         await Promise.resolve();
       });
       await settle();
-      return { view, answer };
+      return { view, answer, undone: sent.undone };
     };
 
     test('says a failure where they are, names the idea, and keeps the reason', async () => {
@@ -362,6 +367,39 @@ describe('Fikirler, when the server answers otherwise', () => {
       await settle();
       await press('h');
       expect(reasonOf().value).toBe('Sohbette zaten var');
+      view.unmount();
+    });
+
+    test('its Undo there, and Cmd+Z once they are back in Projects, are the one Undo (D-530)', async () => {
+      const decided: IdeaChange = {
+        idea: { ...idea, state: { status: 'decided', decision: aDecision('no') } },
+        eventId: '0190a000-0000-7000-8000-00000000e005',
+      };
+      const pressed = await sentThenGone();
+      pressed.answer.resolve(decided);
+      await settle();
+      fireEvent.click(pressed.view.getByRole('button', { name: 'Undo' }));
+      await settle();
+      expect(pressed.undone).toEqual([decided.eventId]);
+      pressed.view.unmount();
+
+      const { view, answer, undone } = await sentThenGone();
+      answer.resolve(decided);
+      await settle();
+      act(() => {
+        view.world.history.push(`/w/acme/projects/ideas`);
+        view.world.history.push('/w/acme/elsewhere');
+        view.world.history.back();
+      });
+      await settle();
+      fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+      await settle();
+      expect(undone).toEqual([decided.eventId]);
+      // The toast that offered it goes with it.
+      expect(view.queryByText(`Decision on ${ideaKey(idea.number)}: No`) === null).toBe(true);
+      fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+      await settle();
+      expect(undone).toHaveLength(1);
       view.unmount();
     });
 

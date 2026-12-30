@@ -178,6 +178,7 @@ describe('the platform', () => {
       [en['shortcuts.projects.choose'], ['Space']],
       [en['shortcuts.projects.range'], ['Shift', 'Space', 'Shift', '↑', 'Shift', '↓']],
       [en['shortcuts.projects.all'], ['Ctrl', 'A']],
+      [en['shortcuts.projects.undo'], ['Ctrl', 'Z']],
       [en['shortcuts.projects.status'], ['1…9']],
       [en['shortcuts.projects.assignMe'], ['I']],
       [en['shortcuts.projects.due'], ['D']],

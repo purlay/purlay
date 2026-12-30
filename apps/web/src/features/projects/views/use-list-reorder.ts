@@ -7,6 +7,7 @@ import { itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { pressOf } from '../keys';
+import { useUndoable } from '../parts/undoable';
 import { useWorkToast } from '../parts/work-toast';
 import { isContainer } from '../project-work';
 import { useListDrag, type ListDragState } from './list-drag';
@@ -14,11 +15,11 @@ import {
   placeAfter,
   reorderKeyFrom,
   siblingBefore,
-  stepItem,
   stepRefusal,
   type ListDrag,
 } from './manual-order';
 import type { ProjectWork, WorkActions } from './project-views';
+import { useReorderBack, useStepItem } from './reorder';
 import { carriedLines, type Line } from './tree-lines';
 import { usePlaceFade, type RowMotion } from './use-row-motion';
 
@@ -60,7 +61,8 @@ export const useListCarry = ({
   readonly reduced: boolean;
 }): ListCarry => {
   const { t } = useI18n();
-  const { show } = useWorkToast();
+  const { show } = useUndoable();
+  const reorderBack = useReorderBack();
   const drag = useListDrag({
     enabled,
     box: listBox,
@@ -80,23 +82,15 @@ export const useListCarry = ({
       const place = placeAfter(all, item.id, item.parentId, after);
       actions.change(item, place.rank === null ? {} : { rank: place.rank }, { after }, (end) => {
         if (end !== 'accepted') return;
-        show({
-          glyph: 'check',
-          message: t('projects.list.reordered', { key: itemKeyOf(work.project.key, item.number) }),
-          actionLabel: t('projects.board.undo'),
-          onAction: (): void => {
-            const now = itemsNow();
-            const moved = now.find((each) => each.id === item.id);
-            if (moved === undefined) return;
-            const back = placeAfter(now, item.id, item.parentId, before);
-            // The sibling it followed has left: there is no place to put it back to, and "first" would be a new move.
-            if (back.after === undefined) return;
-            measure();
-            actions.change(moved, back.rank === null ? {} : { rank: back.rank }, {
-              after: back.after,
-            });
+        show(
+          {
+            glyph: 'check',
+            message: t('projects.list.reordered', {
+              key: itemKeyOf(work.project.key, item.number),
+            }),
           },
-        });
+          reorderBack(work, actions, item, before, measure),
+        );
       });
       // With a key known the row is shown in its new place at once; without one the server places it and the rows go back.
       return place.rank === null ? 'asked' : 'at-once';
@@ -151,6 +145,7 @@ export const useReorderByKey = (
 ): ReorderByKey => {
   const { t } = useI18n();
   const { show } = useWorkToast();
+  const stepItem = useStepItem();
   return (event, item, governs): boolean => {
     const step = reorderKeyFrom(pressOf(event), 'row');
     if (step === null) return false;
@@ -166,7 +161,7 @@ export const useReorderByKey = (
     }
     // The two rows trade places by the List's FLIP, as a drag's do; at the edge nothing moves, and nothing is kept measured.
     measure();
-    if (!stepItem(actions.change, work.allItems ?? work.items, item, step)) forget();
+    if (!stepItem(work, actions, item, step)) forget();
     return true;
   };
 };

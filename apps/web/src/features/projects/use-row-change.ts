@@ -15,6 +15,7 @@ import { fieldWord, type ItemField } from './changed-fields';
 import { conflictOf, courseOf, fieldsAsked, fieldsToName } from './conflict';
 import type { ValueField } from './fields/field-values';
 import type { ChangeGuard, ChangeOutcome, OptimisticChanges } from './optimistic-change';
+import { asChange } from './parts/last-changes';
 import type { ProjectHeld } from './project-source';
 import { NO_ITEMS } from './project-source';
 import { outdateAroundSnapshot, reloadSnapshot } from './project-store';
@@ -195,7 +196,7 @@ const rowChange = ({
     const guard: ChangeGuard = reorder ? 'none' : seen === undefined ? 'now' : { seen };
     const options = byView?.reread === true ? { reread: true } : undefined;
     const asked: Asked = { item, shown, request, then, byView };
-    void changes.change(item.id, shown, request, guard, options).then((outcome) => {
+    void asChange(changes.change(item.id, shown, request, guard, options), (outcome) => {
       if (outcome.kind === 'settled') then?.('accepted');
       // The server's key differs from the one shown when it renumbered the siblings to make room: they are read again.
       if (

@@ -120,6 +120,13 @@ export const requestDetail = (t: Translate, failure: unknown): { readonly detail
   return id === null ? {} : { detail: t('projects.requestId', { id: shortRequestId(id) }) };
 };
 
+/** Takes away the toast `id` while `action` is still what it offers: one said since under its tag is another's. */
+export const dismissOffering = (id: number, action: () => void): void => {
+  const { toasts, waiting, dismiss } = workStore.getState();
+  const toast = [...toasts, ...waiting].find((each) => each.id === id);
+  if (toast?.action?.run === action) dismiss(id);
+};
+
 const workToast: WorkToast = {
   dismiss: (id): void => {
     workStore.getState().dismiss(id);

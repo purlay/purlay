@@ -411,7 +411,7 @@ describe('the bar, round 3', () => {
     await leave(many);
   });
 
-  test('48 items are one request, and one for their Undo, which a screen reader is told of', async () => {
+  test('48 items are one request, and one for their Undo, which is said', async () => {
     const world = await chosenOf(48);
     await inProgress(world);
     expect(world.view.getByText('Moved 48 items to In progress')).toBeDefined();
@@ -421,8 +421,10 @@ describe('the bar, round 3', () => {
     await undo(world);
     expect(world.manyRequests).toEqual([48, 48]);
     expect(world.updated.slice(48).every((each) => each.request.status === TODO)).toBe(true);
-    // No toast for what every row shows; the live line says it.
-    expect(world.view.getByText('Put back 48 items').closest('[data-work-toasts]')).toBeNull();
+    // The rows put back may be out of sight, as the key is pressed anywhere (D-530).
+    expect(world.view.getByText('Put back 48 items').closest('[data-work-toasts]') !== null).toBe(
+      true,
+    );
     await leave(world);
   });
 

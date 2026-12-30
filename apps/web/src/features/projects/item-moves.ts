@@ -7,7 +7,7 @@
  */
 import { itemKeyOf, type SnapshotItem, type UpdateWorkItemRequest } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
-import { useWorkToast } from './parts/work-toast';
+import { useUndoable } from './parts/undoable';
 import { isContainer, noContainerWords, stageType } from './project-work';
 import { usePutBack } from './put-back';
 import { placeAfter, siblingBefore } from './views/manual-order';
@@ -19,24 +19,15 @@ export type ParentChange = (
   shown: Parameters<ItemChange>[1],
   request: UpdateWorkItemRequest,
   accepted: () => void,
-  /** The item an Undo was asked of, which its change is guarded against. */
-  seen?: SnapshotItem,
 ) => void;
 
 /** The screen's own way: a refusal is said beside the item's row. */
 export const screenParentChange =
   (actions: WorkActions): ParentChange =>
-  (item, shown, request, accepted, seen) => {
-    actions.change(
-      item,
-      shown,
-      request,
-      (end) => {
-        if (end === 'accepted') accepted();
-      },
-      undefined,
-      seen,
-    );
+  (item, shown, request, accepted) => {
+    actions.change(item, shown, request, (end) => {
+      if (end === 'accepted') accepted();
+    });
   };
 
 /**
@@ -59,7 +50,7 @@ export const useMoveUnder = (
   change: ParentChange,
 ): ((item: SnapshotItem, parent: SnapshotItem | null) => void) => {
   const { t, locale } = useI18n();
-  const { show } = useWorkToast();
+  const { show } = useUndoable();
   const container = stageType(work.project);
   const putBack = usePutBack(work.project, actions);
   return (item, parent) => {
@@ -70,7 +61,7 @@ export const useMoveUnder = (
     change(item, { parentId: to }, { parentId: to }, () => {
       actions.revealItem?.current?.(item.id);
       followWithFocus(actions, item.id);
-      show({
+      const said = {
         glyph: 'check',
         message:
           parent === null
@@ -88,35 +79,26 @@ export const useMoveUnder = (
                 }),
         // One toast an item: a later move takes the earlier one's place, so no Undo says one move and takes back two.
         tag: `move:${item.id}`,
-        actionLabel: t('projects.board.undo'),
-        onAction: (): void => {
-          putBack({
-            item,
-            left: { parentId: to },
-            back: (items) => {
-              const place = placeAfter(items, item.id, was, before);
-              return {
-                shown: { parentId: was, ...(place.rank === null ? {} : { rank: place.rank }) },
-                request: {
-                  parentId: was,
-                  ...(place.after === undefined ? {} : { after: place.after }),
-                },
-              };
-            },
-            send: (now, { shown, request }) => {
-              change(
-                now,
-                shown,
-                request,
-                () => {
-                  actions.revealItem?.current?.(item.id);
-                },
-                now,
-              );
-            },
-          });
-        },
-      });
+      } as const;
+      show(said, () =>
+        putBack({
+          item,
+          left: { parentId: to },
+          back: (items) => {
+            const place = placeAfter(items, item.id, was, before);
+            return {
+              shown: { parentId: was, ...(place.rank === null ? {} : { rank: place.rank }) },
+              request: {
+                parentId: was,
+                ...(place.after === undefined ? {} : { after: place.after }),
+              },
+            };
+          },
+          onBack: () => {
+            actions.revealItem?.current?.(item.id);
+          },
+        }),
+      );
     });
   };
 };

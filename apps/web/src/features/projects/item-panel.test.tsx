@@ -229,7 +229,12 @@ const Harness = ({
     open: onOpen,
     openLinked: () => undefined,
     finishAnyway: () => undefined,
-    change: () => undefined,
+    // As the screen's own way sends it (`use-row-change.ts`), without the words it says beside a row.
+    change: (item, shown, request, then, _byView, seen) => {
+      void changes
+        .change(item.id, shown, request, seen === undefined ? 'now' : { seen })
+        .then((end) => then?.(end.kind === 'settled' ? 'accepted' : 'refused'));
+    },
     movedBack: () => undefined,
     noteRefused: () => undefined,
     dismissNote: () => undefined,

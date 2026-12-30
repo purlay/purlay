@@ -7,6 +7,7 @@
 import { useRef } from 'react';
 import { itemKeyOf, type ProjectStatus, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
+import { useUndoable } from './parts/undoable';
 import { useWorkToast } from './parts/work-toast';
 import { usePutBack } from './put-back';
 import { useDoneMoment, type DoneMomentPlace } from './views/use-done-moment';
@@ -41,6 +42,7 @@ export const useStatusMove = (
 ): StatusMove => {
   const { t } = useI18n();
   const { show } = useWorkToast();
+  const undoable = useUndoable();
   const putBack = usePutBack(work.project, actions);
   const latest = useRef(work);
   latest.current = work;
@@ -55,26 +57,22 @@ export const useStatusMove = (
         done.forget(item.id);
         return;
       }
-      show({
+      const moved = {
         glyph: 'check',
         message: t('projects.board.movedTo', { key, status: to.name }),
         tag: `move:${item.id}`,
-        ...(was === undefined
-          ? {}
-          : {
-              actionLabel: t('projects.board.undo'),
-              onAction: (): void => {
-                putBack({
-                  item,
-                  left: { statusId: to.id },
-                  back: {
-                    shown: { statusId: was.id, state: was.category },
-                    request: { status: was.id },
-                  },
-                });
-              },
-            }),
-      });
+      } as const;
+      if (was === undefined) {
+        show(moved);
+        return;
+      }
+      undoable.show(moved, () =>
+        putBack({
+          item,
+          left: { statusId: to.id },
+          back: { shown: { statusId: was.id, state: was.category }, request: { status: was.id } },
+        }),
+      );
     };
     done.ask(item, to);
     change(item, { statusId: to.id, state: to.category }, { status: to.id }, said, byView, seen);

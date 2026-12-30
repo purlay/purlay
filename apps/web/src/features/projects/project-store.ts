@@ -440,10 +440,12 @@ export interface HeldItems {
  * A project's held items, for what outlives the screen that asked for it: a run of many changes and its Undo (#2411), which go on
  * when the person leaves the List, and would read the items as they were on leaving from the screen's own copy.
  */
-export const useHeldItems = (projectId: string): HeldItems => {
-  const client = useQueryClient();
-  const { workspace } = useWorkspace();
-  const queryKey = projectSnapshotKey(workspace.id, projectId);
+export const heldItems = (
+  client: QueryClient,
+  workspaceId: string,
+  projectId: string,
+): HeldItems => {
+  const queryKey = projectSnapshotKey(workspaceId, projectId);
   return {
     now: () => client.getQueryData<ProjectSnapshot>(queryKey)?.items ?? [],
     isHeld: () => client.getQueryData<ProjectSnapshot>(queryKey) !== undefined,
@@ -455,6 +457,9 @@ export const useHeldItems = (projectId: string): HeldItems => {
       }),
   };
 };
+
+export const useHeldItems = (projectId: string): HeldItems =>
+  heldItems(useQueryClient(), useWorkspace().workspace.id, projectId);
 
 /** A list's rows in the cache, as a change shown at once reads and draws them. */
 export interface HeldRows {

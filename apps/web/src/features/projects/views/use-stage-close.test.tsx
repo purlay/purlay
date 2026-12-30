@@ -500,6 +500,27 @@ describe('Undo of a stage somebody has changed since', () => {
     await leave(world);
   });
 
+  test('a stage closed alone that the server will not open again is said to stay closed', async () => {
+    let shut = false;
+    const world = await open({
+      items: FIVE.filter((each) => each.parentId !== PLAN || each.state === 'done'),
+      refuse: (itemId) => shut && itemId === PLAN && new ApiError(403, 'FORBIDDEN', 'No.'),
+    });
+    await person().click(
+      within(stageOf(world, 'Plan')).getByRole('button', { name: 'Close stage' }),
+    );
+    await person().click(
+      within(await world.view.findByRole('dialog')).getByRole('button', { name: 'Close stage' }),
+    );
+    await settle();
+    shut = true;
+    await undo(world);
+    expect(statusesOf(world, PLAN)).toHaveLength(2);
+    expect(world.view.getByText(/^IZM-1 was not put back: /)).toBeDefined();
+    expect(world.view.queryByText(/^Undone/)).toBeNull();
+    await leave(world);
+  });
+
   test('says of a stage deleted since that it is no longer there', async () => {
     const world = await open({ items: FIVE });
     await moveRestAndClose(world);

@@ -24,6 +24,7 @@ import {
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
+import { keys } from '../../../data/keys';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { expectFocusOn } from '../../../testing/focus';
 import { typeDay } from '../../../testing/date';
@@ -52,6 +53,7 @@ import {
 import { barRoom } from '../testing/bar-room';
 import { manyChangesServer } from '../testing/many-server';
 import { applyMove, type MyWorkData } from './model';
+import type { MyWorkRead } from './my-work-data';
 import { paletteGroups, publishedNow, type ActionGroup } from '../palette-actions';
 import { askedOf } from '../testing/asked-item';
 import { openCopies } from '../testing/open-copies';
@@ -918,6 +920,46 @@ describe('My work', () => {
     expect(main(view).textContent).toContain('Gelecek hafta yap');
     expect(main(view).textContent).toContain('Sonra yap');
     expect(main(view).textContent).toContain('Gecikti');
+    view.unmount();
+  });
+
+  test('Cmd+Z takes back a due date set from its row, which no toast says (D-530)', async () => {
+    const { view, sent } = await visit();
+    fireEvent.click(within(rowOf(view, 'Sözleşme')).getByRole('button', { name: 'Due date' }));
+    await settle();
+    const picker = await view.findByRole('dialog', { name: 'Due date' });
+    fireEvent.click(within(picker).getByRole('button', { name: /Tomorrow/ }));
+    await settle();
+    const [asked] = sent.updated;
+    fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+    await settle();
+    expect(sent.updated).toHaveLength(2);
+    expect(sent.updated[1]?.request.dueOn).not.toBe(must(asked).request.dueOn);
+    expect(await view.findByText(/^Undone: .*IZM-1/)).toBeDefined();
+    view.unmount();
+  });
+
+  test('Cmd+Z leaves an item that has been moved on in another tab since, and says so (D-530)', async () => {
+    const { view, sent } = await visit();
+    fireEvent.keyDown(rowOf(view, 'Taşıma'), { key: 'm' });
+    await settle();
+    fireEvent.click(
+      within(await view.findByRole('menu')).getByRole('menuitemradio', { name: /Do next week/ }),
+    );
+    await settle();
+    const { placed } = sent;
+    const before = placed.length;
+    act(() => {
+      view.world.client.setQueryData<MyWorkRead>(keys.myWork(IDS.workspace), (read) =>
+        read === undefined
+          ? read
+          : applyMove(read, { kind: 'place', itemId: id(3), request: { section: 'later' } }),
+      );
+    });
+    fireEvent.keyDown(document.body, { key: 'z', ctrlKey: true });
+    await settle();
+    expect(placed).toHaveLength(before);
+    expect(await view.findByText('IZM-3 was not put back: it changed meanwhile')).toBeDefined();
     view.unmount();
   });
 

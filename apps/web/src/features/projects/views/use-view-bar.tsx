@@ -47,6 +47,7 @@ import {
   type ViewRights,
 } from './saved-views';
 import { useProjectViews, useSavedViewWrites } from './saved-views-query';
+import { useDeleteView } from './use-delete-view';
 import {
   MenuOwner,
   type AddMode,
@@ -602,11 +603,7 @@ export const useViewBar = ({
     [partIds, reorder],
   );
 
-  /**
-   * A view deleted from its menu (G9.6 V2): out of the bar at once, its delete held while its Undo is offered, so an Undo finds
-   * the view on the server as it was, with its maker, its place and every default that named it. The delete is sent when the
-   * toast goes without an Undo, or as the page is left; refused then, the view comes back and the refusal is said.
-   */
+  const deleteView = useDeleteView(writes, failed);
   const remove = useCallback(
     (view: BarView): void => {
       // The tab beside it takes the focus, which its menu would hand back to a tab that is gone (D-389).
@@ -614,33 +611,9 @@ export const useViewBar = ({
       const at = order.indexOf(view.id);
       focusAfterDelete(order[at - 1] ?? order[at + 1] ?? null);
       if (view.id === currentId) navigate(addressWith(pathname, '', {}), { replace: true });
-      const toast = show({
-        glyph: 'trash',
-        message: t('projects.views.deleted', { name: view.name }),
-        actionLabel: t('common.undo'),
-        onAction: (): void => {
-          window.removeEventListener('pagehide', leaving);
-          held.undo();
-        },
-      });
-      // Another write of the project sends the delete first: its Undo is then over, and so is its toast.
-      const held = writes.removeLater(view.id, () => {
-        dismiss(toast);
-      });
-      const leaving = (): void => {
-        window.removeEventListener('pagehide', leaving);
-        // The page is going: nothing is left to say a refusal on, and the view, still on the server, is there on the way back.
-        held.send(true).catch(() => undefined);
-      };
-      window.addEventListener('pagehide', leaving);
-      whenGone(toast, () => {
-        window.removeEventListener('pagehide', leaving);
-        held.send().catch((failure: unknown) => {
-          failed(failure);
-        });
-      });
+      deleteView(view);
     },
-    [writes, failed, currentId, navigate, pathname, show, dismiss, whenGone, t],
+    [deleteView, currentId, navigate, pathname],
   );
 
   const tabs = useMemo(

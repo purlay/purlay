@@ -389,6 +389,24 @@ describe('a card carried between a field’s columns', () => {
     await leave(world);
   });
 
+  test('Cmd+Z takes back the last move to a column, then the one before it (D-530)', async () => {
+    const server = serving();
+    const world = await byField(server);
+    await carry(world, /Raf montajı/, 1, 0);
+    await carry(world, /Raf montajı/, 0, 2);
+    fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+    await settle();
+    expect(fieldsSent(server).at(-1)).toEqual([id(6), { [SEGMENT.id]: id(951) }]);
+    fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+    await settle();
+    expect(fieldsSent(server).slice(2)).toEqual([
+      [id(6), { [SEGMENT.id]: id(951) }],
+      [id(6), { [SEGMENT.id]: id(952) }],
+    ]);
+    expect(titlesIn(columnOf(world, 1))).toEqual(['IZM-6 Raf montajı']);
+    await leave(world);
+  });
+
   test('to Empty clears its value; dropped back where it was, nothing is sent', async () => {
     const server = serving();
     const world = await byField(server);

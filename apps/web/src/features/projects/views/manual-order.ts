@@ -14,7 +14,6 @@ import {
   type TreeSort,
 } from '@purlay/types';
 import type { KeyPlace, KeyPress } from '../keys';
-import type { ItemChange } from './project-views';
 import { blockOf, inListStageOrder, type Line } from './tree-lines';
 
 /** Which way an item moves among its siblings. */
@@ -54,22 +53,6 @@ export const reorderKeyFrom = (press: KeyPress, place: KeyPlace): Step | null =>
   if (press.key === 'ArrowDown') return 'down';
   if (press.key === 'ArrowUp') return 'up';
   return null;
-};
-
-/**
- * Moves an item one place up or down among its siblings, shown at once with its new key where one is known, through the view's
- * one way of changing an item. `false` at the edge, where nothing is sent.
- */
-export const stepItem = (
-  change: ItemChange,
-  items: readonly SnapshotItem[],
-  item: SnapshotItem,
-  step: Step,
-): boolean => {
-  const target = stepTarget(items, item, step);
-  if (target === null) return false;
-  change(item, target.rank === null ? {} : { rank: target.rank }, { after: target.after });
-  return true;
 };
 
 /**

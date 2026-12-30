@@ -65,12 +65,12 @@ import {
   useCreateInSection,
   useDoneLately,
   useMyWork,
-  useMyWorkItemChanges,
   useMyWorkMoves,
   useMyWorkProjects,
   type MyWorkRead,
   type RowProject,
 } from './my-work-data';
+import { useMyWorkItemChanges } from './item-changes';
 import { useMyWorkDrag, type DropTarget } from './my-work-drag';
 import { useKeyColumn } from './key-probe';
 import { MINE_COL, MyWorkRow, RowKey, itemName, rowKeyOf, type RowActions } from './my-work-row';

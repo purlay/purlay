@@ -79,6 +79,7 @@ import { useItemEdits } from './use-item-edits';
 import { useItemPlaces } from './use-item-places';
 import { usePanelRefusal } from './use-panel-refusal';
 import { usePanelValueSave } from './fields/use-panel-value-save';
+import { fieldSave } from './views/cell-saves';
 import { STATUS_PILL } from './views/done-moment';
 import type { ListDrag } from './views/manual-order';
 import type { PanelAsk, ProjectWork, WorkActions } from './views/project-views';
@@ -108,7 +109,7 @@ const ItemPanel = ({
   /** Slides in as it opens; `false` for one that came with the address, its waiting shape already in its place. */
   readonly slideIn?: boolean;
 }): React.JSX.Element => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { workspace, access } = useWorkspace();
   const api = useProjectsApi();
   const describe = useDescribeWorkFailure();
@@ -135,7 +136,7 @@ const ItemPanel = ({
     () => knownPeople(work.members, work.project.people) ?? [],
     [work.members, work.project.people],
   );
-  const edits = useItemEdits({ itemId, row, work, people, unlink, refusal });
+  const edits = useItemEdits({ itemId, row, work, actions, people, unlink, refusal });
   const saveValue = usePanelValueSave({ row, work, people, edits });
   useEffect(() => {
     // A List field holds it when the panel's code came after the person went on to type there: a cell's field a double-click's
@@ -181,8 +182,8 @@ const ItemPanel = ({
     () => panel.current?.querySelector<HTMLElement>(STATUS_PILL),
   );
   /** A move under another item (or out of every stage, `null`), said as every move is; a refusal is said here. */
-  const moveUnder = useMoveUnder(work, actions, (item, shown, request, accepted, seen) => {
-    edits.change(item, shown, request, { accepted, seen });
+  const moveUnder = useMoveUnder(work, actions, (item, shown, request, accepted) => {
+    edits.change(item, shown, request, { accepted });
   });
   const copyLink = useCopyItemLink(work.project.id);
   const link = (): void => {
@@ -232,7 +233,9 @@ const ItemPanel = ({
               edits.end('title');
             }}
             onChange={(title) => {
-              edits.change(row, { title }, { title });
+              edits.save(row, (now) =>
+                fieldSave(t, locale, now, { column: 'title', title }, work.labels),
+              );
             }}
           />
         ) : (

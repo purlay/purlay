@@ -2883,6 +2883,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/item-actions.test.ts'],
   },
   {
+    id: 'projects-item-menu-over-its-button',
+    why: 'a long menu is put over the button that opened it, where the press let go chooses an entry unasked (D-529)',
+    file: 'apps/web/src/features/projects/parts/menu-beside.ts',
+    find: 'if (width >= menu.width) return',
+    replace: 'if (width > 0) return',
+    tests: ['apps/web/src/features/projects/parts/menu-beside.test.ts'],
+  },
+  {
     id: 'projects-item-menu-shared-reason-said-twice',
     why: 'Move up and Move down each repeat why they are off, where one note under them says it once (D-417)',
     file: 'apps/web/src/features/projects/parts/item-menu.tsx',

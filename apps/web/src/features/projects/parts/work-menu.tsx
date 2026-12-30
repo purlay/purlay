@@ -10,7 +10,6 @@
  * the WAI-ARIA menu button's: the arrows wrap round the ends, and Tab leaves — the menu closes and the focus is back on its
  * button, never kept inside (D-388). Chat keeps `ui/menu`.
  */
-import { lengthPx } from '@purlay/tokens';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { createContext, use, useContext, useEffect, useId, useRef, useState } from 'react';
 import { cn } from '../../../ui/cn';
@@ -19,14 +18,11 @@ import { useSubMenu } from '../../../ui/menu';
 import { MenuTrigger } from '../../../ui/menu-trigger';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
 import { OVER_TOASTS } from '../../../ui/over-toasts';
+import { MENU_EDGE_PX, MENU_GAP_PX, useMenuBeside } from './menu-beside';
 import { InWorkDialog } from './work-button';
 import { CellKey, MenuKey } from './work-menu-keys';
 import { ONE_LINE, useWords, type ItemWords } from './work-menu-words';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
-
-/** How far a menu opens from its button, and how far it stays from the window's edge. */
-export const MENU_GAP_PX = lengthPx['space-1'];
-export const MENU_EDGE_PX = lengthPx['space-2'];
 
 // Forced colours drop the shadow that sets it apart: its edge is drawn there instead, and nowhere else (#1981).
 const MENU_CARD =
@@ -113,6 +109,8 @@ interface WorkMenuContentProps {
    * menu hangs under its List cell (D-458). The card is drawn only while open, so a closed menu (a row's) measures nothing.
    */
   readonly placeOnOpen?: () => MenuOffsets | null;
+  /** Too long for the room above and below its button, it goes beside it, seen whole (D-529). */
+  readonly besideWhereLong?: boolean;
   readonly children: React.ReactNode;
 }
 
@@ -151,11 +149,13 @@ export const WorkMenuContent = ({
   cellEditor = false,
   inCell = false,
   placeOnOpen,
+  besideWhereLong = false,
   children,
 }: WorkMenuContentProps): React.JSX.Element => {
   const card = useRef<HTMLDivElement>(null);
   // Read before the card is first placed, as the page stands then: no second draw to move it (D-369's budget).
   const [placed] = useState(() => placeOnOpen?.() ?? null);
+  const beside = useMenuBeside(card, align, besideWhereLong);
   return (
     <RadixMenu.Content
       ref={card}
@@ -165,6 +165,7 @@ export const WorkMenuContent = ({
       side={side}
       alignOffset={placed?.align ?? alignOffset}
       sideOffset={placed?.side ?? sideOffset}
+      {...(beside === null ? {} : { ...beside, align: 'start' })}
       collisionPadding={MENU_EDGE_PX}
       loop
       {...(label === undefined ? {} : { 'aria-label': label })}
@@ -228,6 +229,8 @@ interface WorkMenuProps {
   readonly inCell?: boolean;
   /** Where it opens from, measured as it opens, when that is not its button's edge: see `WorkMenuContent`'s. */
   readonly placeOnOpen?: () => MenuOffsets | null;
+  /** Too long for the room above and below its button, it goes beside it: see `WorkMenuContent`'s. */
+  readonly besideWhereLong?: boolean;
   readonly className?: string | undefined;
 }
 
@@ -247,6 +250,7 @@ export const WorkMenu = ({
   cellEditor = false,
   inCell = false,
   placeOnOpen,
+  besideWhereLong = false,
   className,
 }: WorkMenuProps): React.JSX.Element => {
   // Its own state unless its owner keeps it, so that Tab can close it either way.
@@ -279,6 +283,7 @@ export const WorkMenu = ({
           {...(className === undefined ? {} : { className })}
           cellEditor={cellEditor}
           inCell={inCell}
+          besideWhereLong={besideWhereLong}
         >
           {children}
         </WorkMenuContent>

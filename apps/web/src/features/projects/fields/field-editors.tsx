@@ -28,9 +28,8 @@ import { LabelPicker } from '../parts/label-picker';
 import { PersonPicker } from '../parts/person-picker';
 import { hueOfTone } from '../parts/pill';
 import { popoverFieldClasses } from '../parts/work-field';
+import { MENU_EDGE_PX, MENU_GAP_PX } from '../parts/menu-beside';
 import {
-  MENU_EDGE_PX,
-  MENU_GAP_PX,
   WorkMenu,
   WorkMenuChoice,
   WorkMenuItem,

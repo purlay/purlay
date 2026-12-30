@@ -199,7 +199,7 @@ test.describe('choosing Board cards at a desk', () => {
     await cardOf(page, 'Raf montajı').click({ button: 'right' });
     const one = page.getByRole('menu', { name: /^More for / });
     await expect(one).toBeVisible();
-    await expect(one.getByRole('menuitem', { name: 'Copy ID' })).toBeVisible();
+    await expect(one.getByRole('menuitem', { name: 'Copy', exact: true })).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(one).toBeHidden();
     await expect(cardOf(page, 'Raf montajı')).toBeFocused();

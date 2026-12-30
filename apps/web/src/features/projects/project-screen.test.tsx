@@ -38,6 +38,7 @@ import {
   tallViewports,
   type World,
 } from './testing/project-world';
+import { openCopies } from './testing/open-copies';
 
 installDom();
 
@@ -444,7 +445,11 @@ describe('the List', () => {
         within(rowOf(world, 'Raf montajı')).getByRole('group', { name: 'Quick actions' }),
       ).getByRole('button', { name: /^More for / }),
     );
-    await person().click(await world.view.findByRole('menuitem', { name: 'Copy link' }));
+    await person().click(
+      within(await openCopies(await world.view.findByRole('menu'))).getByRole('menuitem', {
+        name: 'Copy link',
+      }),
+    );
     await person().click(
       within(
         within(rowOf(world, 'Raf montajı')).getByRole('group', { name: 'Quick actions' }),
@@ -2596,7 +2601,11 @@ describe('the Board, further', () => {
   test('a card’s menu opens it and copies its link; a click opens it, a drag let go where it began does not move it', async () => {
     const world = await open({ path: '?view=board' });
     await person().click(within(world.main()).getByRole('button', { name: 'More for IZM-6' }));
-    await person().click(await world.view.findByRole('menuitem', { name: 'Copy link' }));
+    await person().click(
+      within(await openCopies(await world.view.findByRole('menu'))).getByRole('menuitem', {
+        name: 'Copy link',
+      }),
+    );
     await settle();
     await person().click(within(world.main()).getByRole('button', { name: 'More for IZM-6' }));
     await person().click(await world.view.findByRole('menuitem', { name: /^Open/ }));

@@ -54,6 +54,7 @@ import { manyChangesServer } from '../testing/many-server';
 import { applyMove, type MyWorkData } from './model';
 import { paletteGroups, publishedNow, type ActionGroup } from '../palette-actions';
 import { askedOf } from '../testing/asked-item';
+import { openCopies } from '../testing/open-copies';
 
 installDom();
 tallViewports();
@@ -2518,17 +2519,8 @@ describe('My work’s context menu (D-417)', () => {
       fireEvent.contextMenu(rowOf(view, 'release notes'), { clientX: 200, clientY: 100 }),
     ).toBe(false);
     const menu = await view.findByRole('menu', { name: 'More for IZM-2' });
-    expect(entriesOf(menu)).toEqual([
-      'Open',
-      'Mark done',
-      'Copy ID',
-      'Copy link',
-      'Copy branch name',
-      'Copy as Markdown',
-      'Remind me…',
-      'Move to',
-    ]);
-    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Copy ID' }));
+    expect(entriesOf(menu)).toEqual(['Open', 'Mark done', 'Copy', 'Remind me…', 'Move to']);
+    fireEvent.click(within(await openCopies(menu)).getByRole('menuitem', { name: 'Copy ID' }));
     await settle();
     expect(copied).toEqual(['IZM-2']);
     for (const [entry, words] of [
@@ -2537,7 +2529,9 @@ describe('My work’s context menu (D-417)', () => {
     ] as const) {
       fireEvent.contextMenu(rowOf(view, 'release notes'), { clientX: 200, clientY: 100 });
       fireEvent.click(
-        within(await view.findByRole('menu', { name: 'More for IZM-2' })).getByRole('menuitem', {
+        within(
+          await openCopies(await view.findByRole('menu', { name: 'More for IZM-2' })),
+        ).getByRole('menuitem', {
           name: entry,
         }),
       );
@@ -2547,9 +2541,12 @@ describe('My work’s context menu (D-417)', () => {
 
     fireEvent.contextMenu(rowOf(view, 'release notes'), { clientX: 200, clientY: 100 });
     fireEvent.click(
-      within(await view.findByRole('menu', { name: 'More for IZM-2' })).getByRole('menuitem', {
-        name: 'Copy link',
-      }),
+      within(await openCopies(await view.findByRole('menu', { name: 'More for IZM-2' }))).getByRole(
+        'menuitem',
+        {
+          name: 'Copy link',
+        },
+      ),
     );
     await settle();
     expect(copied.at(-1)).toContain(`item=${id(2)}`);
@@ -2600,10 +2597,7 @@ describe('My work’s context menu (D-417)', () => {
     fireEvent.contextMenu(rowOf(guest.view, 'Sözleşme'), { clientX: 200, clientY: 100 });
     expect(entriesOf(await guest.view.findByRole('menu', { name: 'More for IZM-1' }))).toEqual([
       'Open',
-      'Copy ID',
-      'Copy link',
-      'Copy branch name',
-      'Copy as Markdown',
+      'Copy',
       'Remind me…',
       'Move to',
     ]);

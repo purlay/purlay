@@ -22,6 +22,7 @@ import {
   type World,
 } from '../testing/project-world';
 import { isMenuKey } from '../../../ui/menu';
+import { openCopies } from '../testing/open-copies';
 
 installDom();
 tallViewports();
@@ -89,10 +90,7 @@ describe('a List row’s context menu', () => {
       'Open',
       'Assign to me',
       'Change due date',
-      'Copy ID',
-      'Copy link',
-      'Copy branch name',
-      'Copy as Markdown',
+      'Copy',
       'Duplicate',
       'Repeat…',
       'Remind me…',
@@ -109,14 +107,16 @@ describe('a List row’s context menu', () => {
     expect(anchor().style.left).toBe('140px');
     expect(anchor().style.top).toBe('90px');
     // A press, not a person's click: the user-event library puts its own clipboard in the page.
-    fireEvent.click(within(menu).getByRole('menuitem', { name: 'Copy ID' }));
+    fireEvent.click(within(await openCopies(menu)).getByRole('menuitem', { name: 'Copy ID' }));
     await settle();
     expect(copied).toEqual(['IZM-6']);
     expect(world.view.getAllByText('Copied IZM-6').length).toBeGreaterThan(0);
 
     rightClick(rowOf(world, RAF));
     fireEvent.click(
-      within(await menuOf(world, 'More for IZM-6')).getByRole('menuitem', { name: 'Copy link' }),
+      within(await openCopies(await menuOf(world, 'More for IZM-6'))).getByRole('menuitem', {
+        name: 'Copy link',
+      }),
     );
     await settle();
     expect(copied.at(-1)).toContain(`item=${id(6)}`);
@@ -195,7 +195,7 @@ describe('a List row’s context menu', () => {
     rowOf(world, KIRA).focus();
     await person().keyboard('{Shift>}{F10}{/Shift}');
     const menu = await menuOf(world, 'More for IZM-3');
-    expect(entries(menu)).toContain('Copy ID');
+    expect(entries(menu)).toContain('Copy');
     await person().keyboard('{Escape}');
     await settle();
     expectFocusOn(rowOf(world, KIRA));
@@ -231,14 +231,7 @@ describe('a List row’s context menu', () => {
   test('a guest is offered Open, the copies and Remind me alone', async () => {
     const world = await open({ guest: true });
     rightClick(rowOf(world, RAF));
-    expect(entries(await menuOf(world, 'More for IZM-6'))).toEqual([
-      'Open',
-      'Copy ID',
-      'Copy link',
-      'Copy branch name',
-      'Copy as Markdown',
-      'Remind me…',
-    ]);
+    expect(entries(await menuOf(world, 'More for IZM-6'))).toEqual(['Open', 'Copy', 'Remind me…']);
     await leave(world);
   });
 
@@ -306,7 +299,7 @@ describe('a List row’s context menu', () => {
     rightClick(row);
     const menu = await menuOf(world, 'More for IZM-6');
     // Drawn on the page's body, yet React hands its right click to the row: it is not the row's.
-    expect(rightClick(within(menu).getByRole('menuitem', { name: 'Copy ID' }))).toBe(true);
+    expect(rightClick(within(menu).getByRole('menuitem', { name: 'Copy' }))).toBe(true);
     await person().keyboard('{Escape}');
     await settle();
 
@@ -334,7 +327,7 @@ describe('a Board card’s context menu', () => {
     const card = world.view.getByRole('listitem', { name: /Raf montajı/ });
     expect(rightClick(card)).toBe(false);
     const menu = await menuOf(world, 'More for IZM-6');
-    expect(entries(menu)).toContain('Copy ID');
+    expect(entries(menu)).toContain('Copy');
     expect(entries(menu)).toContain('In progress');
     expect(card.hasAttribute('data-menu-for')).toBe(true);
     await person().click(within(menu).getByRole('menuitemradio', { name: /In progress/ }));

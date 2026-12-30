@@ -23,7 +23,7 @@ document or an assistant copied the title and the description apart (#2382).
 
 **Rejected.**
 
-- **A submenu "Copy ▸".** It would put the key and the link, copied every day, a level deeper, and change a menu people know.
+- **A submenu "Copy ▸"** (taken after all by D-529, once the menu no longer fitted a window). It would put the key and the link, copied every day, a level deeper, and change a menu people know.
 - **The person's name before the key**, or a pattern a workspace sets. Teams differ, and nobody asked; a pattern can be added later.
 - **The key in capitals.** The rest is in small letters, and two branches that differ in case alone are one on a Mac's disk.
 - **Several items at once.** A branch is of one item, and each description is a read of its own.

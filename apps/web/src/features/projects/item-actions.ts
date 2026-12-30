@@ -5,7 +5,7 @@
  * hands it (`ItemActionRuns`), so it reads no store, sends no request and draws nothing.
  *
  * - **An action the place does not offer, or the person may not take, is absent**, never shown refused: a reader (a guest, an
- *   archived project) has Open, Copy ID and Copy link alone. One that is theirs but cannot run now is there, off, with its
+ *   archived project) has Open, Copy ID and Copy link alone, a guest Remind me too, which changes nothing of the item. One that is theirs but cannot run now is there, off, with its
  *   reason where it has one (Assign to me on what is theirs already; Move up while the view hides the manual order).
  * - **One item or the rows chosen**: with several, what concerns one item only (Open, Change due date, a place, a step) is
  *   absent, and the rest act on them all.
@@ -23,6 +23,7 @@ export type ItemActionId =
   | 'copy-id'
   | 'copy-link'
   | 'repeat'
+  | 'remind'
   | 'save-as-template'
   | 'add-sub-item'
   | 'move-to-place'
@@ -64,6 +65,8 @@ export interface ItemRights {
   readonly delete: boolean;
   /** Set it to repeat, or change how it does (D-521). */
   readonly repeat: boolean;
+  /** Be reminded of it oneself (D-522). */
+  readonly remind: boolean;
   /** Keep it as a template of its project (D-516). */
   readonly template: boolean;
 }
@@ -74,6 +77,8 @@ export interface ProjectItemRules {
   readonly edit: boolean;
   /** The person leads the project or administers the workspace: a stage is theirs to move and delete. */
   readonly containers: boolean;
+  /** Its project is archived: nothing on it is told. */
+  readonly archived: boolean;
   /** The item belongs to a project: nothing sits under an item in no project, which has no manual order either. */
   readonly inProject: boolean;
   readonly container: boolean;
@@ -95,6 +100,8 @@ export const projectItemRights = (rules: ProjectItemRules): ItemRights => {
     delete: rules.edit && governs && rules.deletable,
     // Making a stage is its gatekeeper's, and so is having one made again.
     repeat: rules.edit && governs && rules.inProject,
+    // Changes nothing of the item: a reader's too.
+    remind: rules.open && !rules.archived,
     template: rules.edit && rules.containers && rules.inProject,
   };
 };
@@ -107,6 +114,7 @@ export const everyRight = (each: readonly ItemRights[]): ItemRights => ({
   step: each.length > 0 && each.every((rights) => rights.step),
   delete: each.length > 0 && each.every((rights) => rights.delete),
   repeat: each.length > 0 && each.every((rights) => rights.repeat),
+  remind: each.length > 0 && each.every((rights) => rights.remind),
   template: each.length > 0 && each.every((rights) => rights.template),
 });
 
@@ -194,6 +202,12 @@ export const itemActions = (
     group: 'item',
     label: t('projects.itemRepeats.open'),
     glyph: 'repeat',
+    afterClose: true,
+  });
+  offer('remind', one && rights.remind, {
+    group: 'item',
+    label: t('projects.itemReminders.open'),
+    glyph: 'reminder',
     afterClose: true,
   });
   offer('save-as-template', one && rights.template, {

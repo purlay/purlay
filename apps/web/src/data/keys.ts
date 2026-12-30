@@ -273,6 +273,9 @@ export const keys = {
   /** How one item repeats (D-521), for its window: not in the items' family, as a change to an item does not touch the copy it keeps. */
   itemRepeat: (workspaceId: string, itemId: string) =>
     ['project-item-repeat', workspaceId, itemId] as const,
+  /** The person's own reminders on an item (D-522), in the items' family: a due date that moves takes what is counted from it along. */
+  itemReminders: (workspaceId: string, itemId?: string) =>
+    ['work-items', workspaceId, 'reminders', ...(itemId === undefined ? [] : [itemId])] as const,
   /** A list behind one of the dashboard's numbers. */
   projectDashboardItems: (workspaceId: string, today: string, drill: string) =>
     ['work-items', workspaceId, 'dashboard-items', today, drill] as const,

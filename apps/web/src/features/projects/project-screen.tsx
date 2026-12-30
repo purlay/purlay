@@ -98,6 +98,7 @@ const WorkScreen = ({
     finishAnyway: dialogs.finishAnyway,
     saveAsTemplate: templates.save,
     repeat: dialogs.repeat,
+    remind: dialogs.remind,
     newItems,
   });
   const madeItem = useMadeItem({ project, noProject, open: opened.open });

@@ -1487,6 +1487,16 @@ lies on a plate of its own and its ring is drawn on the plate.
   stand in no replacement's way; another copy is shown first. What comes is the item as it is now, not as the page last
   read it. Where the row goes, the focus goes to the window's name. A guest
   and an archived project have no way in.
+- **An item's Remind me window** (D-522), from *Remind me…* in its menu or, once there is one, from the *Reminder* line of its page, which
+  says the soonest and how many more. It offers tomorrow and next Monday at nine where the person is, and the due date and one day, two days
+  or a week before it at nine in the workspace, each with its date and only while it is ahead and not set; *Another day and time* opens a day
+  and a time. The first is chosen and has the focus, so Enter sets it. Under them it says that nobody else is reminded, and that nothing is
+  told if the item is finished, in the trash or in an archived project by then. The reminders there are stand over them, each with Remove,
+  done at once, and one that rests says why. With the most an item may have, on a finished item or in an archived project nothing is offered
+  and the reason is said; those there are can still be removed. A guest has it too. Set pressed again after a lost answer makes no second one.
+  What was chosen and left is not kept (D-520): it is one press to choose again. Where the workspace's clocks are not the person's, it says
+  at what time there those by the due date come, since "on the due date" may be the day before for them. The line says what the server last
+  said: it is asked again after each answered change of the item, as the person's day turns, as the page is looked at again and as one is told.
 - **A dialog whose buttons stay at its foot** keeps what the keyboard reaches clear of them, by the foot's own height. A
   pointer's press moves nothing.
 - **A button whose menu is open stays pressed** (filter, group, sort, a view's chevron, the more button): the pressed grey,
@@ -2471,8 +2481,8 @@ rows chosen), Status, Assignee and Mark done last of all, Clear never, and the t
 With an item's panel open it stands in the middle of what the panel leaves of the list, and goes there only once the mouse that opened the panel has moved. The command palette or the
 shortcuts opened over a Projects menu close it. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
 opens the item's menu at the pointer, and Shift+F10 or the menu key under the focused one — the ⋯'s entries (Open, Assign to me,
-Change due date, **Copy ID**, Copy link, Repeat… (D-521), Save as a template… (D-516), Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the
-Timeline has no Delete), each offered only to who may, a reader having Open, Copy ID and Copy link. Copy ID copies the item's
+Change due date, **Copy ID**, Copy link, Repeat… (D-521), Remind me… (D-522), Save as a template… (D-516), Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the
+Timeline has no Delete), each offered only to who may, a reader having Open, Copy ID, Copy link and Remind me… Copy ID copies the item's
 key ("Copied OT-1"). On a List row or a Board card among several chosen it acts on them all: Assign to me, Copy IDs, Copy links, Delete; on one
 outside the choice, or chosen alone, it acts on that one and the choice stays. Escape
 gives the focus back to the item. An item that leaves the view while its menu, a picker that menu opened, its sheet or the bar's

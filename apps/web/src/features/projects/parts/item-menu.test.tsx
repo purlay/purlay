@@ -68,6 +68,7 @@ const SHARED = [
   'Copy ID',
   'Copy link',
   'Repeat…',
+  'Remind me…',
   'Save as a template…',
   'Add sub-item',
   'Move to stage…',
@@ -120,10 +121,10 @@ describe('one item menu', () => {
     await leave(world);
   });
 
-  test('a guest is offered Open, Copy ID and Copy link alone', async () => {
+  test('a guest is offered Open, Copy ID, Copy link and Remind me alone', async () => {
     const world = await open({ guest: true });
     await person().click(rowMore(world, 'Raf montajı'));
-    expect(await entries(world)).toEqual(['Open', 'Copy ID', 'Copy link']);
+    expect(await entries(world)).toEqual(['Open', 'Copy ID', 'Copy link', 'Remind me…']);
     await leave(world);
   });
 

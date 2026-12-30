@@ -1,11 +1,12 @@
 /**
- * The dialogs over a project's screen: Finish anyway, New item, Repeat, Repeating items and Edit project. Drawn among the page's overlays, outside what
- * scrolls, with what is open kept by the screen.
+ * The dialogs over a project's screen: Finish anyway, New item, Repeat, Repeating items, Remind me and Edit project. Drawn among the
+ * page's overlays, outside what scrolls, with what is open kept by the screen.
  */
 import { lazy, Suspense, useMemo, useState } from 'react';
 import { itemKeyOf, type ProjectDetail } from '@purlay/types';
 import { FinishAnywayDialog } from './finish-anyway-dialog';
 import type { TemplateDialogs } from './item-templates/use-template-dialogs';
+import { remindedItem } from './item-reminders/reminder-words';
 import { NO_ITEMS } from './project-source';
 import { knownPeople, useCanEditProjects } from './projects-api';
 import type { ProjectItems } from './item-templates/template-facts';
@@ -19,6 +20,7 @@ const TemplatesDialog = lazy(() => import('./item-templates/templates-dialog'));
 const SaveTemplateDialog = lazy(() => import('./item-templates/save-template-dialog'));
 const RepeatDialog = lazy(() => import('./item-repeats/repeat-dialog'));
 const RepeatsDialog = lazy(() => import('./item-repeats/repeats-dialog'));
+const RemindDialog = lazy(() => import('./item-reminders/remind-dialog'));
 const NewItemDialog = lazy(() => import('./new-item-dialog'));
 
 /** While the project's items are still read. */
@@ -37,6 +39,8 @@ export interface OpenDialogs {
   readonly repeatingId: string | null;
   /** The project's repeats are open, all in one window. */
   readonly repeatsListed: boolean;
+  /** The item whose reminders are open (D-522). */
+  readonly remindingId: string | null;
   readonly finishAnyway: WorkActions['finishAnyway'];
   readonly closeFinishAnyway: () => void;
   readonly edit: () => void;
@@ -45,6 +49,8 @@ export interface OpenDialogs {
   readonly closeRepeat: () => void;
   readonly listRepeats: () => void;
   readonly closeRepeats: () => void;
+  readonly remind: (itemId: string) => void;
+  readonly closeRemind: () => void;
 }
 
 /** Which of them are open, and what opens and closes each: the same functions at every drawing. */
@@ -53,6 +59,7 @@ export const useOpenDialogs = (): OpenDialogs => {
   const [editing, setEditing] = useState(false);
   const [repeatingId, setRepeatingId] = useState<string | null>(null);
   const [repeatsListed, setRepeatsListed] = useState(false);
+  const [remindingId, setRemindingId] = useState<string | null>(null);
   const ways = useMemo(
     () => ({
       finishAnyway: (itemId: string, refusal: BlockedRefusal): void => {
@@ -79,10 +86,16 @@ export const useOpenDialogs = (): OpenDialogs => {
       closeRepeats: (): void => {
         setRepeatsListed(false);
       },
+      remind: (itemId: string): void => {
+        setRemindingId(itemId);
+      },
+      closeRemind: (): void => {
+        setRemindingId(null);
+      },
     }),
     [],
   );
-  return { refused, editing, repeatingId, repeatsListed, ...ways };
+  return { refused, editing, repeatingId, repeatsListed, remindingId, ...ways };
 };
 
 const FinishAnyway = ({
@@ -188,6 +201,24 @@ const Repeat = ({
   );
 };
 
+const Remind = ({
+  itemId,
+  work,
+  onClose,
+}: {
+  readonly itemId: string;
+  readonly work: OpenWork;
+  readonly onClose: () => void;
+}): React.JSX.Element | null => {
+  const item = work.allItems.find((each) => each.id === itemId);
+  if (item === undefined) return null;
+  return (
+    <Suspense fallback={null}>
+      <RemindDialog item={remindedItem(item, work.project)} onClose={onClose} />
+    </Suspense>
+  );
+};
+
 export const ProjectDialogs = ({
   project,
   screen: { noProject, work },
@@ -244,6 +275,9 @@ export const ProjectDialogs = ({
     )}
     {dialogs.repeatsListed && work !== null && (
       <Repeats work={work} onClose={dialogs.closeRepeats} />
+    )}
+    {dialogs.remindingId !== null && work !== null && (
+      <Remind itemId={dialogs.remindingId} work={work} onClose={dialogs.closeRemind} />
     )}
     {dialogs.editing && (
       <Suspense fallback={null}>

@@ -354,6 +354,9 @@ export const recordOf = (row: SnapshotItem): WorkItem => ({
   projectId: PROJECT_ID,
 });
 
+/** Every change has a time of its own, as the server's do. */
+const CHANGES_BEGIN = Date.parse('2026-12-01T09:00:00.000Z');
+
 /** The key the server gives an item placed right after `after` (`null`: first) among its siblings, as `rank.ts` makes it. */
 const rankAfterSibling = (
   items: readonly SnapshotItem[],
@@ -427,6 +430,7 @@ export const open = async ({
   ]);
   const created: CreateWorkItemRequest[] = [];
   const updated: World['updated'] = [];
+  let changes = 0;
   const projectChanges: UpdateProjectRequest[] = [];
   const deleted: string[] = [];
   const trashed = new Map<string, readonly SnapshotItem[]>();
@@ -466,6 +470,8 @@ export const open = async ({
           after: 'Choose an item under the same parent.',
         });
       const status = project.statuses.find((each) => each.id === request.status);
+      const changedAt = new Date(CHANGES_BEGIN + changes * 1000).toISOString();
+      changes += 1;
       const now: SnapshotItem = {
         ...was,
         ...(status === undefined ? {} : { statusId: status.id, state: status.category }),
@@ -493,7 +499,7 @@ export const open = async ({
         updatedAt:
           request.after !== undefined && Object.keys(request).length === 1
             ? was.updatedAt
-            : '2026-12-01T09:00:00.000Z',
+            : changedAt,
       };
       snapshot = snapshot.map((each) => (each.id === itemId ? now : each));
       return { ...recordOf(now), previousUpdatedBy: null };
@@ -554,6 +560,7 @@ export const open = async ({
       api: aSignedInApi({
         me: () => Promise.resolve(me),
         members: () => Promise.resolve([...MEMBERS]),
+        itemReminders: (_workspace, itemId) => Promise.resolve({ itemId, reminders: [] }),
         project: (_workspace, projectId) =>
           Promise.resolve(projectId === OTHER_PROJECT_ID ? OTHER_PROJECT : project),
         projectSnapshot: (_workspace, projectId) =>

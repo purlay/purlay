@@ -239,6 +239,14 @@ const GLYPHS = {
       <path d="m7.5 20.5-3-3 3-3M4.5 17.5H16a3.5 3.5 0 0 0 3.5-3.5v-1.5" />
     </>
   ),
+  /** A reminder of one's own (D-522): an alarm clock, as chat's reminders have it, apart from `clock`, a time worked. */
+  reminder: (
+    <>
+      <path d="M5 13a7 7 0 1 0 14 0a7 7 0 1 0 -14 0Z" />
+      <path d="M12 9.5V13l2 1.5" />
+      <path d="M3 6.5 6 4M21 6.5 18 4" />
+    </>
+  ),
   pause: <path d="M9 6v12M15 6v12" />,
   refresh: (
     <>

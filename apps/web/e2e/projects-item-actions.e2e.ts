@@ -57,6 +57,7 @@ test.describe('acting on items', () => {
       'Copy ID',
       'Copy link',
       'Repeat…',
+      'Remind me…',
       'Save as a template…',
       'Add sub-item',
       'Move to stage…',

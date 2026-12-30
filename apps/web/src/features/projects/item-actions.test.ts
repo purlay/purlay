@@ -29,6 +29,7 @@ const ALL: Readonly<Record<ItemActionId, () => void>> = {
   'move-up': () => undefined,
   'move-down': () => undefined,
   repeat: () => undefined,
+  remind: () => undefined,
   'save-as-template': () => undefined,
   delete: () => undefined,
 };
@@ -40,6 +41,7 @@ const EVERY: ItemRights = {
   step: true,
   delete: true,
   repeat: true,
+  remind: true,
   template: true,
 };
 const NONE: ItemRights = {
@@ -49,6 +51,7 @@ const NONE: ItemRights = {
   step: false,
   delete: false,
   repeat: false,
+  remind: false,
   template: false,
 };
 const FREE_STEP = { up: true, down: true, refusal: null };
@@ -56,6 +59,7 @@ const FREE_STEP = { up: true, down: true, refusal: null };
 const RULES = {
   edit: true,
   containers: false,
+  archived: false,
   inProject: true,
   container: false,
   depth: 2,
@@ -78,8 +82,13 @@ describe('the rights an item is offered by', () => {
     );
   });
 
-  test('a reader may do nothing', () => {
-    expect(projectItemRights({ ...RULES, edit: false })).toEqual(NONE);
+  test('a reader may do nothing but be reminded themselves', () => {
+    expect(projectItemRights({ ...RULES, edit: false })).toEqual({ ...NONE, remind: true });
+  });
+
+  test('nobody is reminded of a finished item, nor of one in an archived project', () => {
+    expect(projectItemRights({ ...RULES, open: false }).remind).toBe(false);
+    expect(projectItemRights({ ...RULES, edit: false, archived: true })).toEqual(NONE);
   });
 
   test('a stage is moved, stepped and deleted by its lead or an admin alone, and is never put under another', () => {
@@ -90,6 +99,7 @@ describe('the rights an item is offered by', () => {
       step: false,
       delete: false,
       repeat: false,
+      remind: true,
       template: false,
     });
     expect(projectItemRights({ ...RULES, container: true, depth: 1, containers: true })).toEqual({
@@ -133,6 +143,7 @@ describe('the item actions', () => {
       ['copy-id', 'item'],
       ['copy-link', 'item'],
       ['repeat', 'item'],
+      ['remind', 'item'],
       ['save-as-template', 'item'],
       ['add-sub-item', 'place'],
       ['move-to-place', 'place'],
@@ -149,6 +160,7 @@ describe('the item actions', () => {
       'Copy ID',
       'Copy link',
       'Repeat…',
+      'Remind me…',
       'Save as a template…',
       'Add sub-item',
       'Move under…',
@@ -211,6 +223,7 @@ describe('the item actions', () => {
     expect(actions.filter((action) => action.afterClose).map((action) => action.id)).toEqual([
       'change-due',
       'repeat',
+      'remind',
       'save-as-template',
       'add-sub-item',
       'move-to-place',

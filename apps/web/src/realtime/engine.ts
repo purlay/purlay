@@ -65,6 +65,7 @@ import {
   readAgain,
   threadUpdated,
 } from '../data/cache';
+import { inboxTold } from '../data/inbox-told';
 import { createProjectReads } from './project-reads';
 import { isClaimedBy, type ClientStorage } from '../data/browser-storage';
 import { codeOf, UNREACHED, type FailureCode } from '../data/failure';
@@ -909,10 +910,7 @@ export const createEngine = (options: EngineOptions): Engine => {
         readAgain(client, keys.notifications(frame.data.workspaceId));
         return;
       case 'INBOX_UPDATED':
-        // Something told or read in the core's inbox (D-286): an open Updates list reads it again, in this workspace only.
-        readAgain(client, keys.inbox(frame.data.workspaceId));
-        // One of its notices is that a report came (D-479): an open list of them has it.
-        readAgain(client, families.reports);
+        inboxTold(client, frame.data.workspaceId);
         return;
       case 'PROJECT_CHANGED':
         // No state in the frame (D-514): the project is read again where it is held.

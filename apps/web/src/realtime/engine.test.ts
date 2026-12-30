@@ -1993,11 +1993,13 @@ describe('Deep Work changed in another tab (#526)', () => {
     expect(stale(IDS.browse)).toBe(false);
   });
 
-  test('a notice a module wrote to the core’s inbox asks that workspace’s inbox again, and the open asks them all (D-286)', () => {
+  test('a notice a module wrote to the core’s inbox asks that workspace’s inbox and reminders on items again, and the open asks them all (D-286)', () => {
     const w = world();
     const seed = (): void => {
       w.client.setQueryData(keys.inbox(WS), { entries: [] });
       w.client.setQueryData(keys.inbox(IDS.browse), { entries: [] });
+      for (const workspaceId of [WS, IDS.browse])
+        w.client.setQueryData(keys.itemReminders(workspaceId, IDS.api), { reminders: [] });
     };
     seed();
     w.engine.start();
@@ -2011,6 +2013,11 @@ describe('Deep Work changed in another tab (#526)', () => {
     w.deliver(frame({ event: 'INBOX_UPDATED', data: { workspaceId: WS }, ts: T0 }));
     expect(stale(WS)).toBe(true);
     expect(stale(IDS.browse)).toBe(false);
+    // One told is gone from its item's open page (D-522).
+    const reminders = (workspaceId: string): boolean | undefined =>
+      w.client.getQueryState(keys.itemReminders(workspaceId, IDS.api))?.isInvalidated;
+    expect(reminders(WS)).toBe(true);
+    expect(reminders(IDS.browse)).toBe(false);
   });
 
   test('saved messages changed elsewhere are read again, in that workspace only (D-128)', () => {

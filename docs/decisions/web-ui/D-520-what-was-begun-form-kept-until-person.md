@@ -37,7 +37,13 @@ a storage key of its own, and three of them lost words in rare cases.
    that is said, and what was written since is kept (a view's name, the sub-items of an idea turned into work). A project's request
    takes that id as the others do (#2830), so nothing has to be looked for before it is asked again. So does an item's (#2850): sent
    again as it was, from New item or any add line, it is made once; with other words it is another item, under an id of its own.
-   An item in the trash keeps its id taken, and is refused as any other's; a project has no trash, so a deleted one's id is free.
+   An item in the trash keeps its id taken, and is refused as any other's: the page asks at once again under a new one, as the
+   person asks for the item. A project has no trash, so a deleted one's id is free.
+   **Items and projects are listed by their ids, so one from the future is refused** where it is about to be made: Chat's five seconds
+   (D-33), and no bound behind, as a window begun this morning has had its id since then. The page makes its ids by the server's time,
+   which it knows from the `Date` of every answer (`apps/web/src/data/server-time.ts`), so a computer whose clock is a day ahead makes
+   them too. While a release goes out, a new page that meets a server of the one before is refused an item (`400` on `id`) until that
+   server is replaced; it was so for a project's id, and is taken as it is.
 10. **A choice that gives somebody a right never comes back by itself**, for it could be sent unseen days later: a new project's lead
     and who sees a new view are chosen again. The notice names what is to be chosen again, where one had been.
 

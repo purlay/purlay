@@ -10,7 +10,7 @@ import { statusLineAt } from '../../../lib/status-line';
 import { statusEnd, type StatusClear } from './status-clears';
 
 /** When the line clears itself; `keep` is the end it already has. */
-export type ClearChoice = StatusClear | 'keep';
+type ClearChoice = StatusClear | 'keep';
 
 export interface ProfileFields {
   readonly title: string;

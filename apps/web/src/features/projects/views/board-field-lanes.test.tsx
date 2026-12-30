@@ -1,14 +1,16 @@
 /**
  * The Board's columns by a single-select field (D-457, F7, the approved `board-group` screen): Group offers the project's single
  * selects; a column per option in its order and tone, Empty last; a card carried to a column takes its option (Empty's clears it),
- * through the screen's one change, said with Undo; many carried together, one toast. The field is not repeated on the cards, an
- * option's column makes no card (a new item is made without a value), and a field gone since leaves the statuses' columns.
+ * through the screen's one change, said with Undo; many carried together, one toast. A card's menu and the digits move it between
+ * the same columns, and a column's Add makes its card with the option (#2203). The field is not repeated on the cards, and a field
+ * gone since leaves the statuses' columns.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import type {
   ChangedWorkItem,
   FieldValue,
+  LabelledWorkItem,
   ProjectField,
   ProjectSnapshot,
   ProjectViewsReceived,
@@ -19,6 +21,7 @@ import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
 import { IDS } from '../../../testing/fixtures';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import {
   ITEMS,
@@ -240,13 +243,22 @@ describe('Group by a field', () => {
     await leave(gone);
   });
 
-  test('an option’s column makes no card, a new item holding no value; Empty’s does', async () => {
+  test('a column’s Add makes an item that holds its option; Empty’s makes one with none', async () => {
     const world = await byField();
-    const adds = (at: number): boolean =>
-      [...columnOf(world, at).querySelectorAll('button')].some(
-        (button) => button.getAttribute('aria-label')?.startsWith('Add') === true,
+    for (const [column, title] of [
+      ['KOBİ', 'Çatı onarımı'],
+      ['Empty', 'Boya'],
+    ] as const) {
+      await person().click(
+        within(world.main()).getByRole('button', { name: `Add an item to ${column}` }),
       );
-    expect([adds(0), adds(1), adds(2)]).toEqual([false, false, true]);
+      await person().keyboard(`${title}{Enter}{Escape}`);
+      await settle();
+    }
+    expect(world.created.map((made) => [made.title, made.fieldValues])).toEqual([
+      ['Çatı onarımı', { [SEGMENT.id]: id(952) }],
+      ['Boya', undefined],
+    ]);
     await leave(world);
   });
 
@@ -274,6 +286,84 @@ describe('Group by a field', () => {
       over: { ...server.over, projectViews: () => Promise.resolve(views) },
     });
     expect(columnNames(world)).toEqual(['Kurumsal, 0 items', 'KOBİ, 1 item', 'Empty, 3 items']);
+    await leave(world);
+  });
+});
+
+describe('a card moved between a field’s columns without a pointer', () => {
+  const cardIn = (world: World, column: number, title: RegExp): HTMLElement =>
+    within(columnOf(world, column)).getByRole('listitem', { name: title });
+
+  test('its menu’s Move to names the columns, each with its digit, the one it is in checked; chosen, the card and the focus go there', async () => {
+    const server = serving();
+    const world = await byField(server);
+    await person().click(within(world.main()).getByRole('button', { name: 'More for IZM-6' }));
+    const choices = within(await world.view.findByRole('group', { name: 'Move to' })).getAllByRole(
+      'menuitemradio',
+    );
+    expect(
+      choices.map((choice) => [choice.textContent, choice.getAttribute('aria-checked')]),
+    ).toEqual([
+      ['Kurumsal1', 'false'],
+      ['KOBİ', 'true'],
+      ['Empty3', 'false'],
+    ]);
+    await person().click(must(choices[0]));
+    await settle();
+    expect(fieldsSent(server)).toEqual([[id(6), { [SEGMENT.id]: id(951) }]]);
+    expect(world.view.getAllByText('Segment of IZM-6 set to Kurumsal').length).toBeGreaterThan(0);
+    expectFocusOn(cardIn(world, 0, /Raf montajı/));
+    await leave(world);
+  });
+
+  test('a digit moves the focused card to the column at that place, the focus with it; its own column’s sends nothing', async () => {
+    const server = serving();
+    const world = await byField(server);
+    act(() => {
+      cardIn(world, 1, /Raf montajı/).focus();
+    });
+    await person().keyboard('2');
+    expect(server.sent).toEqual([]);
+    await person().keyboard('3');
+    await settle();
+    expect(fieldsSent(server)).toEqual([[id(6), { [SEGMENT.id]: null }]]);
+    expect(server.sent.map((each) => each.request.status)).toEqual([undefined]);
+    expectFocusOn(cardIn(world, 2, /Raf montajı/));
+    await leave(world);
+  });
+
+  test('a digit counts a column the view hides, as the menu does', async () => {
+    const server = serving();
+    const world = await open({
+      path: `?view=board&group=${encodeURIComponent(SEGMENT_REF)}&lanes=${id(951)}`,
+      over: server.over,
+    });
+    expect(columnNames(world)).toEqual(['KOBİ, 1 item', 'Empty, 3 items']);
+    act(() => {
+      cardIn(world, 0, /Raf montajı/).focus();
+    });
+    await person().keyboard('3');
+    await settle();
+    expect(fieldsSent(server)).toEqual([[id(6), { [SEGMENT.id]: null }]]);
+    await leave(world);
+  });
+
+  test('a guest’s digit moves nothing, and their card’s menu offers no Move to', async () => {
+    const server = serving();
+    const world = await open({
+      path: `?view=board&group=${encodeURIComponent(SEGMENT_REF)}`,
+      guest: true,
+      over: server.over,
+    });
+    act(() => {
+      cardIn(world, 1, /Raf montajı/).focus();
+    });
+    await person().keyboard('1');
+    await settle();
+    expect(server.sent).toEqual([]);
+    fireEvent.contextMenu(cardIn(world, 1, /Raf montajı/));
+    await settle();
+    expect(world.view.queryByRole('group', { name: 'Move to' })).toBeNull();
     await leave(world);
   });
 });
@@ -383,6 +473,40 @@ describe('a card carried between a field’s columns', () => {
     expect(tries).toBe(2);
     expect(fieldsSent(server)).toEqual([[id(6), { [SEGMENT.id]: id(951) }]]);
     expect(titlesIn(columnOf(world, 0))).toEqual(['IZM-6 Raf montajı']);
+    await leave(world);
+  });
+
+  test('the same field set by someone since: theirs is kept and said, nothing is sent over it unasked', async () => {
+    const server = serving();
+    let tries = 0;
+    const world = await open({
+      path: `?view=board&group=${encodeURIComponent(SEGMENT_REF)}`,
+      over: {
+        ...server.over,
+        updateWorkItem: () => {
+          tries += 1;
+          return Promise.reject(new ApiError(409, 'WORK_ITEM_CHANGED', 'stale'));
+        },
+        workItem: (): Promise<LabelledWorkItem> =>
+          Promise.resolve({
+            ...recordOf({
+              ...must(HELD.find((each) => each.id === id(6))),
+              updatedBy: IDS.alice,
+              updatedAt: '2026-12-01T08:00:00.000Z',
+            }),
+            labelIds: [],
+            // They cleared it while the card was being carried to Kurumsal.
+            fieldValues: {},
+          }),
+      },
+    });
+    await carry(world, /Raf montajı/, 1, 0);
+    expect(tries).toBe(1);
+    expect(titlesIn(columnOf(world, 0))).toEqual([]);
+    expect(titlesIn(columnOf(world, 2))).toContain('IZM-6 Raf montajı');
+    expect(world.main().textContent).toContain(
+      'Ayşe Yılmaz changed the Segment while you were editing. Showing theirs.',
+    );
     await leave(world);
   });
 

@@ -132,19 +132,9 @@ export const boardGroupingOf = (
 export const columnsSayOf = (grouping: BoardGrouping): CardAccent =>
   grouping.kind === 'status' || grouping.kind === 'priority' ? grouping.kind : 'none';
 
-/**
- * Whether a card may be dropped on a column: every one but a former member's, who takes no new work. A card made in a column is
- * `laneMakesCards`'.
- */
+/** Whether a card may be moved to a column or made in it: every one but a former member's, who takes no new work. */
 export const laneTakesCards = (lane: BoardLane): boolean =>
   lane.kind !== 'person' || lane.assigneeId === null || lane.face !== null;
-
-/**
- * Whether a card may be made in a column (its Add): where it may be dropped, but in an option's column, since a new item is made
- * without a field's value (the create request carries none); Empty's is made as any.
- */
-export const laneMakesCards = (lane: BoardLane): boolean =>
-  laneTakesCards(lane) && !(lane.kind === 'option' && lane.option !== null);
 
 /** The column a card stands in. */
 export const laneIdOf = (grouping: BoardGrouping, item: SnapshotItem): string => {
@@ -203,6 +193,10 @@ export const shownLanes = (
   return shown.length === lanes.length ? lanes : shown;
 };
 
+/** The statuses' columns, in the project's order. */
+export const statusLanes = (statuses: readonly ProjectStatus[]): readonly BoardLane[] =>
+  statuses.map((status) => ({ kind: 'status', id: status.id, name: status.name, status }));
+
 export const boardLanes = ({
   grouping,
   statuses,
@@ -227,8 +221,7 @@ export const boardLanes = ({
     readonly priority: Readonly<Record<WorkItemPriority, string>>;
   };
 }): readonly BoardLane[] => {
-  if (grouping.kind === 'status')
-    return statuses.map((status) => ({ kind: 'status', id: status.id, name: status.name, status }));
+  if (grouping.kind === 'status') return statusLanes(statuses);
   if (grouping.kind === 'priority')
     return PRIORITY_LANES.map((priority) => ({
       kind: 'priority',

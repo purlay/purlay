@@ -1260,7 +1260,7 @@ reads it through the one gate there, `useSingleKeys().allowed`. Off, a sheet row
 | `D` | A focused row or card, the open panel | Open the item in the panel with its due date's field open; on a List row or cell at a desk, for whoever may edit, the due date's day picker in its cell (D-448) |
 | `C` | In Fikirler | New idea: the capture dialog (D-452) |
 | `C` | Anywhere else in Projects | New item: the current stage's add line on a project's screen, No project's own there, and the **New item dialog** over the Overview anywhere else (Title, Project — No project to begin with —, Type, Create; ⌘/Ctrl Enter makes it and keeps the dialog open; a title closed unmade is back, with its project and type, when the dialog opens again; an item made in no project is said so in its toast). A pasted text of more than one line is refused with a reason under the field; one item per line is bulk create's (G8b) |
-| `1`…`9` | A focused row or card of a project | Set the status at that place in the project's order, said with Undo |
+| `1`…`9` | A focused row or card of a project | Set the status at that place in the project's order, said with Undo; on a Board grouped by priority or a field, move the card to the column at that place, a hidden one counted (D-527) |
 | `1`…`9` | A focused idea's row, the review card in Fikirler | A score step: `1`–`3` Impact, `4`–`6` Effort, `7`–`9` Confidence (D-452) |
 | `Y` `S` `H` | An idea's panel awaiting a decision or being changed, the review card in Fikirler | Yap, Sonra, Hayır; the reason's field opens (D-452) |
 | `J` `K` | The open panel | The next / previous item in the view's order |
@@ -2479,7 +2479,9 @@ takes that priority through the one change a status drag uses, said with Undo (o
 none); a column's Add makes an item of its priority; hidden columns are kept by the priority's key (`urgent`, `high`,
 `medium`, `low`, `none`). Then the project's single-select fields: a column
 per option in its order and tone, **Empty** last; the field is not repeated on the cards; a card carried to a column takes its
-option (Empty's clears it), said with Undo; an option's column has no Add (a new item is made without a value), Empty's has.
+option (Empty's clears it), said with Undo, and a column's Add makes an item that holds its option (Empty's, none). By priority and by
+a field, a card's **Move to** and the digits are the Board's columns, a hidden one too, and the focus goes with the card; by person
+they stay the statuses (D-527).
 Choosing rows opens the **bulk bar** (status, assignee or Nobody, due date, priority, move, delete), which says what it changed
 and what it refused, with one Undo. A change made to all of them leaves them chosen for the next; one that some were left out of,
 a delete too, lets the changed ones go and keeps those left chosen, with Retry, and each of their rows a **Not changed** whose tip,
@@ -2503,7 +2505,7 @@ rows chosen), Status, Assignee and Mark done last of all, Clear never, and the t
 With an item's panel open it stands in the middle of what the panel leaves of the list, and goes there only once the mouse that opened the panel has moved. The command palette or the
 shortcuts opened over a Projects menu close it. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
 opens the item's menu at the pointer, and Shift+F10 or the menu key under the focused one — the ⋯'s entries (Open, Assign to me,
-Change due date, **Copy**, which holds **Copy ID**, Copy link, **Copy branch name** and **Copy as Markdown** (D-524; listed one by one on a phone, D-529), **Duplicate** and **Duplicate with sub-items** (D-526), Repeat… (D-521), Remind me… (D-522), Save as a template… (D-516), Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the
+Change due date, **Copy**, which holds **Copy ID**, Copy link, **Copy branch name** and **Copy as Markdown** (D-524; listed one by one on a phone, D-529), **Duplicate** and **Duplicate with sub-items** (D-526), Repeat… (D-521), Remind me… (D-522), Save as a template… (D-516), Add sub-item, Move to stage…, Move up, Move down, Delete; a card's Move to; the
 Timeline has no Delete), each offered only to who may, a reader having Open, the copies and Remind me… Copy ID copies the item's
 key ("Copied OT-1"); an item in no project has none, and no branch name either. Copy branch name copies the key and the title in plain small letters
 (`ot-1-raf-montaji`, 60 characters at most); Copy as Markdown the key and title as a heading and the description under it, as the server has them then. Duplicate makes an open copy right after the item, under the same parent, with its words, settings, labels, values and assignee,

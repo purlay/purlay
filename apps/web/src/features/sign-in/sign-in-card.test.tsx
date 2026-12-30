@@ -913,6 +913,35 @@ describe('the second step', () => {
 });
 
 describe('the link by email', () => {
+  const RULE = /^New accounts here are only for addresses at /;
+
+  test('where only some domains are admitted, an address of another is told so, whoever has it', async () => {
+    const view = await visit({
+      requestEmailSignIn: () => Promise.resolve(),
+      instanceInfo: () =>
+        Promise.resolve({
+          displayName: 'Purlay',
+          supportUrl: null,
+          allowedEmailDomains: ['company.example', 'firma.example'],
+          requireAccountApproval: false,
+        }),
+    });
+    await type(view);
+    await person().click(view.getByRole('button', { name: 'Email me a sign-in link instead' }));
+    await settle();
+    expect(view.getByText(RULE).textContent).toBe(
+      'New accounts here are only for addresses at company.example, firma.example. If you have no account yet, no link will come to this one.',
+    );
+    await expectNoAxeViolations(view.container);
+    await person().click(view.getByRole('button', { name: 'Use another address' }));
+    await settle();
+    fireEvent.change(email(view), { target: { value: 'ada@Firma.example' } });
+    await person().click(view.getByRole('button', { name: 'Email me a sign-in link instead' }));
+    await settle();
+    expect(view.getByText(/a link is on its way/)).toBeDefined();
+    expect(view.queryByText(RULE)).toBeNull();
+  });
+
   test('is a step with its own title; another address comes back to the field, as typed', async () => {
     const view = await visit({ requestEmailSignIn: () => Promise.resolve() });
     await type(view);

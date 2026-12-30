@@ -12,6 +12,7 @@ import { Button } from '../../ui/button';
 import { useOnline } from '../../ui/online';
 import { DoorSteps } from './door-steps';
 import { FirstLinkStep } from './first-link-step';
+import { LinkSentRule } from './link-sent-rule';
 import { OfflineLine } from './offline-line';
 import { PasswordStep, type Typed } from './password-step';
 import { pointsFinely } from './pointer';
@@ -89,6 +90,7 @@ const LinkSent = ({
       >
         {t('signIn.email.sent', { email, minutes: SIGN_IN_LINK_TTL_MINUTES })}
       </p>
+      <LinkSentRule email={email} />
       <Button variant="ghost" data-door="control" className="-ml-4" onClick={onAnother}>
         {t('signIn.email.another')}
       </Button>

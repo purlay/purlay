@@ -713,6 +713,8 @@ export const en = {
   'signIn.email.linkInstead': 'Email me a sign-in link instead',
   'signIn.email.sent':
     'If {email} can sign in by email, a link is on its way. It works once, for {minutes} minutes.',
+  'signIn.email.domains':
+    'New accounts here are only for addresses at {domains}. If you have no account yet, no link will come to this one.',
   'signIn.email.another': 'Use another address',
   'signIn.email.busy': 'Sending the link',
   'signIn.email.missing': 'Enter your email address.',

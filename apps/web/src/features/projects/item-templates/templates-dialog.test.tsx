@@ -26,6 +26,7 @@ import {
   leave,
   open,
   settle,
+  snapshotChangedUnseen,
   tallViewports,
   type World,
 } from '../testing/project-world';
@@ -319,6 +320,41 @@ describe('a template replaced with an item', () => {
     await settle();
     expect(server.changed).toEqual([{ fromItemId: id(4), expectedUpdatedAt: RELEASE.updatedAt }]);
     expect(world.view.getByText('“Sürüm” now starts from IZM-4')).toBeDefined();
+    await leave(world);
+  });
+
+  test('what comes is the item as it is now, whatever the page still shows of it', async () => {
+    const server = itemTemplatesServer(ALL);
+    const seen = snapshotChangedUnseen();
+    const { world } = await opened(server, {
+      over: { ...server.api, projectSnapshot: seen.projectSnapshot },
+    });
+    seen.change([
+      ...ITEMS.map((each) =>
+        each.id === id(4) ? { ...each, title: 'Yeni ad', assigneeId: IDS.alice } : each,
+      ),
+      item(90, { parentId: id(4), depth: 3 }),
+    ]);
+    const dialog = await picked(world, /Tadilat firması/);
+    expect(within(dialog).getByText('IZM-4 Yeni ad')).toBeDefined();
+    const [, comes] = within(dialog).getAllByRole('list');
+    expect(comes?.textContent).toContain('2 sub-items');
+    expect(comes?.textContent).toContain('Ayşe Yılmaz');
+    await leave(world);
+  });
+
+  test('moved out of the project meanwhile, it is said and nothing is asked', async () => {
+    const server = itemTemplatesServer(ALL);
+    const seen = snapshotChangedUnseen();
+    const { world } = await opened(server, {
+      over: { ...server.api, projectSnapshot: seen.projectSnapshot },
+    });
+    seen.change(ITEMS.filter((each) => each.id !== id(4)));
+    await act(world, 'Sürüm', 'Replace with an item…');
+    await person().click(await world.view.findByRole('option', { name: /Tadilat firması/ }));
+    await settle();
+    expect(world.view.queryByRole('dialog', { name: 'Replace “Sürüm”?' })).toBeNull();
+    expect(world.view.getByText(/^The template couldn’t be opened\./)).toBeDefined();
     await leave(world);
   });
 

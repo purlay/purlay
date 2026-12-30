@@ -628,6 +628,21 @@ export const open = async ({
   };
 };
 
+/** The project's read, which answers a colleague's change from `change` on; the page is not told of it. */
+export const snapshotChangedUnseen = (): {
+  readonly projectSnapshot: Api['projectSnapshot'];
+  readonly change: (items: readonly SnapshotItem[]) => void;
+} => {
+  let now: readonly SnapshotItem[] = ITEMS;
+  return {
+    projectSnapshot: () =>
+      Promise.resolve({ projectId: PROJECT_ID, items: [...now], links: [], linkedItems: [] }),
+    change: (items): void => {
+      now = items;
+    },
+  };
+};
+
 /** The List's row of an item, by its title. */
 export const rowOf = (world: World, title: string): HTMLElement => {
   const found = [...world.main().querySelectorAll<HTMLElement>('[data-item-row]')].find((row) =>

@@ -11,12 +11,7 @@
  * - **Locks** (`lock-order.ts`): the workspace's row; what the template needs held (`fittedUnderLocks`); then the make, which asks for
  *   the same again.
  */
-import {
-  isMessageIdShape,
-  type MadeFromItemTemplate,
-  type UseItemTemplateRequest,
-  type WorkItem,
-} from '@purlay/types';
+import type { MadeFromItemTemplate, UseItemTemplateRequest, WorkItem } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { NotificationSink, WrittenNotice } from '../../platform/ports/notification-sink';
@@ -29,6 +24,7 @@ import { madeByUse, trailOfUse } from './item-trail';
 import { storedTemplate } from './item-templates';
 import { liveItems } from './live-items';
 import { lockWorkspace } from './lock-order';
+import { requireMadeId } from './made-id';
 import { createWorkItems } from './make-items';
 import type { ProjectsTx } from './schema';
 
@@ -83,8 +79,6 @@ export const makeFromItemTemplate = async (
   { id, ...choices }: UseItemTemplateRequest,
   inbox: NotificationSink,
 ): Promise<UsedTemplate> => {
-  // Lists of items are read in the order of their ids.
-  if (!isMessageIdShape(id)) throw invalid('id', 'Give the item a UUIDv7 as its id.');
   if (choices.bodyFormat !== undefined && choices.body === undefined)
     throw invalid('bodyFormat', 'Give the body this format is for.');
   // What was gone of it was said when it was read, and by the answer that was lost.
@@ -99,10 +93,11 @@ export const makeFromItemTemplate = async (
   await lockWorkspace(transaction, context);
   const meanwhile = await found();
   if (meanwhile !== null) return meanwhile;
+  const now = clock.now();
+  requireMadeId(id, now, 'item');
   const stored = await storedTemplate(transaction, projectId, templateId);
   const maker = personMaking(context, permissions, inbox);
   const fitted = await fittedUnderLocks(transaction, maker, projectId, stored, choices);
-  const now = clock.now();
   const day = await workspaceDay(transaction, context, now);
   const { items, told } = await createWorkItems(
     transaction,

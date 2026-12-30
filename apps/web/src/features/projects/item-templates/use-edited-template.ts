@@ -7,6 +7,7 @@ import { useRef, useState } from 'react';
 import { startsAfter, type ItemTemplate } from '@purlay/types';
 import { useBegunForm, type BegunFields, type BegunSave } from '../../../data/use-begun-form';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { same } from '../../../lib/same';
 import { useSession } from '../../session/session';
 import { titleReason } from '../item-change';
 import { bodyProblem } from '../work-item-text';
@@ -34,9 +35,6 @@ interface Unanswered {
   readonly sending: BegunSave<TemplateFields>;
   readonly made: TemplateFields;
 }
-
-const same = (one: TemplateFields, other: TemplateFields): boolean =>
-  JSON.stringify(one) === JSON.stringify(other);
 
 export interface EditedTemplate {
   /** The template as it was last read: a save is over this one. */

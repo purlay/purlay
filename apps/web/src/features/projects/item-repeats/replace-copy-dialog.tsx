@@ -11,6 +11,7 @@ import {
   type User,
 } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { same } from '../../../lib/same';
 import { HeldSide } from '../item-templates/held-side';
 import {
   factsOf,
@@ -30,9 +31,6 @@ import { isContainer } from '../project-work';
 import { useWorkspaceDays } from '../workspace-days';
 import type { RepeatReads } from './repeat-query';
 import { useRepeatWrites, type WriteAnswer } from './use-repeat-writes';
-
-const same = (one: unknown, other: unknown): boolean =>
-  JSON.stringify(one) === JSON.stringify(other);
 
 export const ReplaceCopyDialog = ({
   project,

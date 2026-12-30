@@ -7,6 +7,7 @@
  * puts theirs in its place. What the person's own save made of a field is no news.
  */
 import { useRef, useState } from 'react';
+import { same } from '../lib/same';
 import { begunOnPage, type BegunWords } from './begun-words';
 
 type FieldOf<Fields> = keyof Fields & string;
@@ -64,9 +65,6 @@ export const begunForm = <Fields extends object>(
   lists: Lists<Fields> = {},
   mayKeep: BegunForm<Fields>['mayKeep'] = null,
 ): BegunForm<Fields> => ({ keeps, lists, mayKeep, words: begunOnPage<Held<Fields>>() });
-
-const same = (one: unknown, other: unknown): boolean =>
-  JSON.stringify(one) === JSON.stringify(other);
 
 /** Nothing typed: an emptied field, or one not in use. */
 const blank = (value: unknown): boolean => value === undefined || value === null || value === '';

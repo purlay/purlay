@@ -808,7 +808,7 @@
       "functions": [240]
     },
     "apps/web/src/features/native/native-sign-in-screen.tsx": {
-      "functions": [160]
+      "functions": [155]
     },
     "apps/web/src/features/palette/command-palette.test.tsx": {
       "waits": [2]

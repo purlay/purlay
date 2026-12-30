@@ -33,8 +33,12 @@ const PAIR = { challenge: 'a'.repeat(43), state: 'b'.repeat(22) };
 const REDIRECT = `purlay://auth?code=${'c'.repeat(64)}&state=${PAIR.state}`;
 const NOW = (): number => systemClock.now().getTime();
 
-const hold = (at = NOW()): void => {
-  window.sessionStorage.setItem(KEY, JSON.stringify({ ...PAIR, at }));
+/** A question the tab holds; from the Mac application unless a test says otherwise. */
+const hold = (at = NOW(), platform: string | null = 'macos'): void => {
+  window.sessionStorage.setItem(
+    KEY,
+    JSON.stringify({ ...PAIR, ...(platform === null ? {} : { platform }), at }),
+  );
 };
 
 const settle = async (): Promise<void> => {
@@ -111,6 +115,70 @@ describe('the consent', () => {
     expect(view.getByRole('heading', { name: 'Purlay for Mac açılsın mı?' })).toBeDefined();
     expect(view.getByRole('button', { name: 'Purlay for Mac uygulamasını aç' })).toBeDefined();
     await expectNoAxeViolations(view.container);
+  });
+});
+
+describe('which application is named (#1735)', () => {
+  test.each([
+    ['windows', 'en', 'Open Purlay for Windows?', 'Open Purlay for Windows'],
+    ['windows', 'tr', 'Purlay for Windows açılsın mı?', 'Purlay for Windows uygulamasını aç'],
+    ['ios', 'en', 'Open Purlay for iOS?', 'Open Purlay for iOS'],
+    [null, 'en', 'Open the Purlay app?', 'Open the Purlay app'],
+    [null, 'tr', 'Purlay uygulaması açılsın mı?', 'Purlay uygulamasını aç'],
+    ['Purlay for Evil', 'en', 'Open the Purlay app?', 'Open the Purlay app'],
+  ] as const)('%p, read in %s: %s', async (platform, locale, heading, button) => {
+    hold(NOW(), platform);
+    const view = await visit({}, { locale });
+    expect(view.getByRole('heading', { name: heading })).toBeDefined();
+    expect(view.getByRole('button', { name: button })).toBeDefined();
+    expect(view.container.textContent).not.toMatch(/Mac|Evil/);
+  });
+
+  test.each([
+    ['windows', 'Purlay for Windows will be signed in as'],
+    [null, 'The Purlay app will be signed in as'],
+  ] as const)('the body says it too (%p)', async (platform, words) => {
+    hold(NOW(), platform);
+    const view = await visit();
+    expect(view.container.textContent).toContain(words);
+  });
+
+  test('an unnamed application is named neutrally where it was not opened, and again after it was', async () => {
+    hold(NOW(), null);
+    let refuse = true;
+    const went = spyOn(leave, 'to').mockImplementation(() => undefined);
+    try {
+      const view = await visit({
+        authorizeNative: () =>
+          refuse
+            ? Promise.reject(new ApiError(500, 'INTERNAL', 'Something went wrong.'))
+            : Promise.resolve({ redirect: REDIRECT }),
+      });
+      await click(view, 'Open the Purlay app');
+      expect(view.getByRole('alert').textContent).toContain('The Purlay app was not opened.');
+      refuse = false;
+      await click(view, 'Retry');
+      expect(view.getByRole('heading', { name: 'Back to the Purlay app' })).toBeDefined();
+      expect(view.getByRole('button', { name: 'Open the Purlay app again' })).toBeDefined();
+    } finally {
+      went.mockRestore();
+    }
+  });
+
+  test.each([
+    ['en', 'The Purlay app asked for your sign-in to be checked again.'],
+    ['tr', 'Purlay uygulaması oturum açma bilgilerinizin yeniden doğrulanmasını istedi.'],
+  ] as const)('and where it asked for a fresh sign-in (%s)', async (locale, words) => {
+    window.sessionStorage.setItem(KEY, JSON.stringify({ ...PAIR, prompt: 'login', at: NOW() }));
+    const view = await visit(
+      {
+        authorizeNative: () =>
+          Promise.reject(new ApiError(403, 'REAUTHENTICATION_REQUIRED', 'Sign in again.')),
+      },
+      { locale },
+    );
+    await click(view, locale === 'en' ? 'Open the Purlay app' : 'Purlay uygulamasını aç');
+    expect(view.container.textContent).toContain(words);
   });
 });
 
@@ -267,7 +335,10 @@ describe('the other ways out', () => {
 
 describe('an application that asked for a fresh sign-in (prompt=login, D-356)', () => {
   test('asks with the prompt, and a browser that signed in too long ago is sent to sign in again, keeping the question', async () => {
-    window.sessionStorage.setItem(KEY, JSON.stringify({ ...PAIR, prompt: 'login', at: NOW() }));
+    window.sessionStorage.setItem(
+      KEY,
+      JSON.stringify({ ...PAIR, platform: 'macos', prompt: 'login', at: NOW() }),
+    );
     const asked: NativeAuthorizeRequest[] = [];
     let signedOut = 0;
     const view = await visit({
@@ -305,7 +376,10 @@ describe('an application that asked for a fresh sign-in (prompt=login, D-356)', 
   });
 
   test('says so in Turkish', async () => {
-    window.sessionStorage.setItem(KEY, JSON.stringify({ ...PAIR, prompt: 'login', at: NOW() }));
+    window.sessionStorage.setItem(
+      KEY,
+      JSON.stringify({ ...PAIR, platform: 'macos', prompt: 'login', at: NOW() }),
+    );
     const view = await visit(
       {
         authorizeNative: () =>
@@ -358,13 +432,13 @@ describe('a person who is not signed in yet', () => {
 
 describe('back from signing in', () => {
   test.each([
-    [{}, 'Mac'],
-    [{ platform: 'ios' }, 'iOS'],
+    [{}, 'the Purlay app'],
+    [{ platform: 'ios' }, 'Purlay for iOS'],
   ])('the front door after a provider callback resumes consent for %j', async (metadata, app) => {
     window.sessionStorage.setItem(KEY, JSON.stringify({ ...PAIR, ...metadata, at: NOW() }));
     const view = await visit({}, { path: '/' });
     expect(here(view)).toBe('/sign-in/native');
-    expect(view.getByRole('heading', { name: `Open Purlay for ${app}?` })).toBeDefined();
+    expect(view.getByRole('heading', { name: `Open ${app}?` })).toBeDefined();
   });
 
   test('without a pair, takes them to their workspace as it always did', async () => {

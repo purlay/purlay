@@ -2344,11 +2344,15 @@ export const NativeAuthorizeRequest = FromClient({
 export type NativeAuthorizeRequest = Static<typeof NativeAuthorizeRequest>;
 
 /** Which application to name in the browser. This metadata grants no authority. */
-export const NativeSignInPlatform = Type.Union([Type.Literal('macos'), Type.Literal('ios')]);
+export const NativeSignInPlatform = Type.Union([
+  Type.Literal('macos'),
+  Type.Literal('ios'),
+  Type.Literal('windows'),
+]);
 export type NativeSignInPlatform = Static<typeof NativeSignInPlatform>;
 
 export const isNativeSignInPlatform = (value: unknown): value is NativeSignInPlatform =>
-  value === 'macos' || value === 'ios';
+  value === 'macos' || value === 'ios' || value === 'windows';
 
 export const NativeSignInHandoff = FromClient({
   ...NativeQuestion,

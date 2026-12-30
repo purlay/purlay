@@ -29,12 +29,8 @@ import { useSession } from '../session/session';
 import { LogoMark } from '../../ui/notice';
 import { useSignOut } from '../shell/sign-out';
 import { leave } from '../sign-in/leave';
-import {
-  browserNativePorts,
-  forgetNativeHandoff,
-  nativeAppName,
-  pendingNativeHandoff,
-} from './pending';
+import { browserNativePorts, forgetNativeHandoff, pendingNativeHandoff } from './pending';
+import { nativeWords } from './words';
 import { DoorCard, DoorNotice } from '../sign-in/door-card';
 
 export const NativeSignInScreen = (): React.JSX.Element => {
@@ -48,7 +44,7 @@ export const NativeSignInScreen = (): React.JSX.Element => {
   const ports = useMemo(browserNativePorts, []);
   // Read once, as the page opens: what the tab was asked, by whom it was asked, and not again.
   const [pair] = useState(() => pendingNativeHandoff(ports, window.location));
-  const app = nativeAppName(pair?.platform);
+  const words = nativeWords(t, pair?.platform);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
   const [redirect, setRedirect] = useState<string | null>(null);
@@ -84,7 +80,7 @@ export const NativeSignInScreen = (): React.JSX.Element => {
     return (
       <DoorNotice
         glyph="resolved"
-        title={t('native.done.title', { app })}
+        title={words.say('native.done.title')}
         body={t('native.done.body')}
         action={
           <Button
@@ -93,7 +89,7 @@ export const NativeSignInScreen = (): React.JSX.Element => {
               leave.to(redirect ?? '');
             }}
           >
-            {t('native.done.again', { app })}
+            {words.say('native.done.again')}
           </Button>
         }
       />
@@ -105,7 +101,7 @@ export const NativeSignInScreen = (): React.JSX.Element => {
       <DoorNotice
         glyph="warning"
         title={t('native.again.title')}
-        body={t('native.again.body', { app })}
+        body={words.say('native.again.body')}
         action={
           <Button
             ref={action}
@@ -157,10 +153,9 @@ export const NativeSignInScreen = (): React.JSX.Element => {
     <DoorCard>
       <LogoMark />
       <div className="flex flex-col items-center gap-2">
-        <h1 className="text-balance text-display">{t('native.title', { app })}</h1>
+        <h1 className="text-balance text-display">{words.say('native.title')}</h1>
         <p className="text-balance text-body text-ink-muted">
-          {t('native.body', {
-            app,
+          {words.body({
             name: user.displayName,
             email: user.email,
             host: window.location.host,
@@ -170,7 +165,7 @@ export const NativeSignInScreen = (): React.JSX.Element => {
       </div>
       {failed !== null && (
         <p role="alert" className="text-balance text-label text-danger-text">
-          {`${t('native.failed', { app })} ${describe(failed)}`}
+          {`${words.say('native.failed')} ${describe(failed)}`}
         </p>
       )}
       <div className="flex w-full flex-col gap-2">
@@ -183,7 +178,7 @@ export const NativeSignInScreen = (): React.JSX.Element => {
             void authorize();
           }}
         >
-          {failed === null ? t('native.authorize', { app }) : t('common.retry')}
+          {failed === null ? words.say('native.authorize') : t('common.retry')}
         </Button>
         <Button
           className="w-full"

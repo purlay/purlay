@@ -4,8 +4,8 @@
  * may then hold the earlier words, and that is told.
  */
 import { useRef } from 'react';
-import { messageId, type ItemTemplate, type WorkItem } from '@purlay/types';
-import { systemClock } from '../../../system-clock';
+import type { ItemTemplate, WorkItem } from '@purlay/types';
+import { newId } from '../../../data/server-time';
 import { useWorkspace } from '../../shell/workspace';
 import { useProjectsApi } from '../projects-api';
 import type { MadeItem } from './made-words';
@@ -61,7 +61,7 @@ export const useTemplateMake = (projectId: string, begun: Making | null): Templa
       const before =
         making.current?.templateId === from.id
           ? making.current
-          : { templateId: from.id, id: messageId(systemClock.now()), sent: [] };
+          : { templateId: from.id, id: newId(), sent: [] };
       making.current = { ...before, sent: [...before.sent, sent] };
       const {
         items: [item, ...under],

@@ -1280,8 +1280,8 @@
       "waits": [1]
     },
     "apps/web/src/features/sign-in/sign-in-screen.tsx": {
-      "functions": [250],
-      "complexity": [51]
+      "functions": [240],
+      "complexity": [48]
     },
     "apps/web/src/features/sign-in/sign-up-screen.tsx": {
       "complexity": [28]

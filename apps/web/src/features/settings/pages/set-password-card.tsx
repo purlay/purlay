@@ -31,12 +31,31 @@ import { SettingsCard } from '../page';
 
 type Said = { readonly field: 'next' | 'form'; readonly message: string } | 'stale';
 
+/** A sign-in too long ago for a password: said, with the way to a fresh one. */
+export const SignInAgain = (): React.JSX.Element => {
+  const { t } = useI18n();
+  const signOut = useSignOut();
+  return (
+    <div role="alert" className="flex flex-col items-start gap-2">
+      <p className="text-label text-danger-text">
+        {t('settings.account.firstPassword.signInAgain')}
+      </p>
+      <Button
+        onClick={() => {
+          signOut('here');
+        }}
+      >
+        {t('erase.signOut')}
+      </Button>
+    </div>
+  );
+};
+
 export const SetPasswordCard = ({ email }: { readonly email: string }): React.JSX.Element => {
   const { t } = useI18n();
   const api = useApi();
   const client = useQueryClient();
   const describe = useDescribeFailure();
-  const signOut = useSignOut();
   const { show } = useToast();
   const { user } = useSession();
   const formId = useId();
@@ -136,20 +155,7 @@ export const SetPasswordCard = ({ email }: { readonly email: string }): React.JS
           }}
         />
         <PasswordRules password={next} problem={problem} />
-        {said === 'stale' && (
-          <div role="alert" className="flex flex-col items-start gap-2">
-            <p className="text-label text-danger-text">
-              {t('settings.account.firstPassword.signInAgain')}
-            </p>
-            <Button
-              onClick={() => {
-                signOut('here');
-              }}
-            >
-              {t('erase.signOut')}
-            </Button>
-          </div>
-        )}
+        {said === 'stale' && <SignInAgain />}
         {said !== null && said !== 'stale' && said.field === 'form' && (
           <p role="alert" className="text-label text-danger-text">
             {said.message}

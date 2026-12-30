@@ -14,6 +14,7 @@ import { SettingsCard, SettingsRow } from '../page';
 import { ChangePasswordCard } from './change-password-card';
 import { DevicesCard } from './devices-card';
 import { MyDataCard } from './export';
+import { PasswordLetterCard } from './password-letter-card';
 import { SetPasswordCard } from './set-password-card';
 import { SignInCard } from './sign-in-card';
 import { TwoFactorCard, TwoFactorWithoutPassword } from './two-factor-card';
@@ -26,8 +27,8 @@ import { TwoFactorCard, TwoFactorWithoutPassword } from './two-factor-card';
 const PasswordSection = (): React.JSX.Element | null => {
   const signIn = useMySignIn();
   if (signIn.data === undefined) return null;
-  const { email, hasPassword, canSetPassword, passwordByLink, twoFactor, twoFactorRequired } =
-    signIn.data;
+  const { email, hasPassword, canSetPassword, passwordAfterLetter } = signIn.data;
+  const { passwordByLink, twoFactor, twoFactorRequired } = signIn.data;
   return hasPassword ? (
     <>
       <ChangePasswordCard email={email} byLink={passwordByLink} />
@@ -36,6 +37,7 @@ const PasswordSection = (): React.JSX.Element | null => {
   ) : (
     <>
       {canSetPassword === true && <SetPasswordCard email={email} />}
+      {passwordAfterLetter === true && <PasswordLetterCard email={email} />}
       {twoFactor && <TwoFactorWithoutPassword />}
     </>
   );

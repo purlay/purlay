@@ -90,8 +90,13 @@ export interface AccountApi {
     currentPassword: string;
     newPassword: string;
   }) => Promise<void>;
-  /** The first password of an account that has none, ending every other session of the person (D-481). */
-  readonly setFirstPassword: (password: string) => Promise<void>;
+  /**
+   * The first password of an account that has none, ending every other session of the person (D-481). `proof` is what the
+   * letter's link carried, for an account GitHub or Google made (D-540).
+   */
+  readonly setFirstPassword: (password: string, proof?: string) => Promise<void>;
+  /** Asks for that letter, to the account's own address (D-540). */
+  readonly askFirstPasswordLetter: () => Promise<void>;
   /** The person has read that an administrator's link chose their password, at that instant (D-503 §12). */
   readonly dismissPasswordLinkNotice: (usedAt: string) => Promise<void>;
   /**
@@ -178,8 +183,13 @@ export const createAccountApi = (http: Http): AccountApi => ({
     http.libraryRequest('/auth/two-factor/generate-backup-codes', BackupCodes, proof),
   changePassword: (input) =>
     http.library('/auth/change-password', { ...input, revokeOtherSessions: true }),
-  setFirstPassword: (password) =>
-    http.send('POST', '/api/me/password', options({ body: { password } })),
+  setFirstPassword: (password, proof) =>
+    http.send(
+      'POST',
+      '/api/me/password',
+      options({ body: { password, ...(proof === undefined ? {} : { proof }) } }),
+    ),
+  askFirstPasswordLetter: () => http.send('POST', '/api/me/password/letter', options({})),
   dismissPasswordLinkNotice: (usedAt) =>
     http.send('POST', '/api/me/password-link/seen', options({ body: { usedAt } })),
   removeMyIdentity: (input) =>

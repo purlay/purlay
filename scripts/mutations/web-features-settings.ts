@@ -470,6 +470,14 @@ export const WEB_FEATURES_SETTINGS: readonly Mutation[] = [
     tests: ['apps/web/src/features/settings/pages/members.test.tsx'],
   },
   {
+    id: 'password-letter-offered-to-all',
+    why: 'somebody an organisation signs in is offered a password (D-540)',
+    file: 'apps/web/src/features/settings/pages/account-cards.tsx',
+    find: '{passwordAfterLetter === true && <PasswordLetterCard email={email} />}',
+    replace: '{<PasswordLetterCard email={email} />}',
+    tests: ['apps/web/src/features/settings/pages/password-letter-card.test.tsx'],
+  },
+  {
     id: 'remove-offered-on-ones-own-row',
     why: 'the members list offers Remove on the person’s own row, which is leaving the workspace by another door',
     file: 'apps/web/src/features/settings/pages/members.tsx',

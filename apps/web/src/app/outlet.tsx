@@ -70,6 +70,9 @@ const PasswordResetScreen = lazy(async () => ({
 const PasswordLinkScreen = lazy(async () => ({
   default: (await import('../features/sign-in/password-link-screen')).PasswordLinkScreen,
 }));
+const FirstPasswordScreen = lazy(async () => ({
+  default: (await import('../features/sign-in/first-password-screen')).FirstPasswordScreen,
+}));
 const EmailSignInScreen = lazy(async () => ({
   default: (await import('../features/sign-in/email-sign-in-screen')).EmailSignInScreen,
 }));
@@ -155,6 +158,10 @@ const draw = (match: Match, gallery: ComponentType | null): Drawn => {
     case 'signInPassword':
       return linkDoor(href('signInPassword'), (link) =>
         awaited(<PasswordLinkScreen link={link} />),
+      );
+    case 'signInFirstPassword':
+      return linkDoor(href('signInFirstPassword'), (link) =>
+        awaited(<FirstPasswordScreen link={link} />),
       );
     case 'signInNative':
       return bare(

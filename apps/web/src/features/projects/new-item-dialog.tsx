@@ -75,7 +75,6 @@ import { bodyProblem, characters, titleProblem } from './work-item-text';
 import { CURRENT_STAGE, EMPTY, drafts, openingOf, type Draft } from './new-item-draft';
 import { useOpener } from './use-opener';
 import { useToday } from './today';
-import { shortDay } from './health-words';
 import { whilePersonHere } from '../../lib/page-person';
 
 const NO_MEMBERS: readonly WorkspaceMember[] = [];

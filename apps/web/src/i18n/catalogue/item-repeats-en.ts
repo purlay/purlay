@@ -153,7 +153,7 @@ export const itemRepeatsEn = {
     'Its days stay as they are, and so do the items it made. From the next one on, the new copy is made.',
   'projects.itemRepeats.replaceConfirm': 'Replace copy',
   'projects.itemRepeats.replaceChanged':
-    'Somebody else changed what it makes meanwhile. What goes is shown above as it is now.',
+    'What it makes has changed meanwhile. What goes is shown above as it is now.',
   'projects.itemRepeats.madeUnder': 'Under “{title}”',
   'projects.itemRepeats.atTop': 'At the top of the project',
   'projects.itemRepeats.done.replaced': '“{title}” is made from {key} from now on',

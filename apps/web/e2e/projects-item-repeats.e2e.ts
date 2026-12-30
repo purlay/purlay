@@ -138,6 +138,9 @@ test.describe('an item that repeats', () => {
         panel.getByRole('button', { name: `Every day, next ${inWords('en', next?.nextOn)}` }),
       ).toBeVisible();
     }
+    // The page is the one the worker made: nobody did.
+    await expect(panel.getByText(/^Created by a repeat · /)).toBeVisible();
+    await expect(panel.getByText(/created this item/)).toHaveCount(0);
   });
 
   test('is set from its menu, changed, paused, resumed and deleted, its days the server’s @look', async ({
@@ -387,17 +390,21 @@ test.describe('all of a project’s in one window', () => {
       list.getByText(`Every 2 days, next ${inWords('en', resumed?.nextOn)}`),
     ).toBeVisible();
 
+    // A colleague's change of it since the page was read: what is shown is what is kept.
+    await addItem(owner, tenant.workspaceId, kept.made.detail.id, 'Dekontu ekle', {
+      parentId: invoice.id,
+    });
     await act('Replace with an item…');
     await page.getByRole('option', { name: 'Aylık fatura' }).click();
     const replacing = page.getByRole('dialog', { name: 'Replace the copy it keeps?' });
-    await expect(replacing.getByText('1 sub-item')).toBeVisible();
+    await expect(replacing.getByText('1 sub-item')).toHaveCount(2);
     await expectNoAxe(replacing);
     await replacing.getByRole('button', { name: 'Replace copy' }).click();
     await expect(replacing).toBeHidden();
     const renamed = list.getByRole('button', { name: 'Actions for “Aylık fatura”' });
     await expect(renamed).toBeFocused();
     const [now] = await repeatsNow(owner, kept);
-    expect(now).toMatchObject({ title: invoice.title, itemsUnder: 0, nextOn: resumed?.nextOn });
+    expect(now).toMatchObject({ title: invoice.title, itemsUnder: 1, nextOn: resumed?.nextOn });
 
     passAt(world.database, tenant.workspaceId, `${now?.nextOn ?? ''}T12:00:00.000Z`);
     const items = await snapshotOf(owner, tenant.workspaceId, kept.made.detail.id);

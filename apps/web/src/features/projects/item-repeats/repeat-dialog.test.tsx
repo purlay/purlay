@@ -169,6 +169,36 @@ describe('an item set to repeat', () => {
     await leave(world);
   });
 
+  test('written on while the set is answered: the window goes on with the repeat, the words and the focus in it', async () => {
+    const server = itemRepeatsServer(null);
+    const answer = Promise.withResolvers<undefined>();
+    const createItemRepeat: typeof server.api.createItemRepeat = async (...asked) => {
+      const made = await server.api.createItemRepeat(...asked);
+      await answer.promise;
+      return made;
+    };
+    const { world, dialog } = await opened({ ...server, api: { ...server.api, createItemRepeat } });
+    await write(everyIn(dialog), '2');
+    await press(dialog, 'Set repeat');
+    await write(everyIn(dialog), '3');
+    answer.resolve(undefined);
+    await settle();
+    await settleHold();
+    expect(server.now()?.rule).toMatchObject({ every: 2 });
+    expect(everyIn(dialog).value).toBe('3');
+    expectFocusOn(everyIn(dialog));
+    expect(within(dialog).getByRole('button', { name: 'Pause' })).toBeDefined();
+    // Closed by Escape it is kept, over the repeat now.
+    await person().keyboard('{Escape}');
+    await settle();
+    const again = await fromMenu(world);
+    expect(everyIn(again).value).toBe('3');
+    await press(again, 'Save');
+    expect(server.now()?.rule).toMatchObject({ every: 3 });
+    expect(server.set).toHaveLength(1);
+    await leave(world);
+  });
+
   test('a second press while the first is out sends nothing', async () => {
     const server = itemRepeatsServer(null);
     const { world, dialog } = await opened(server);

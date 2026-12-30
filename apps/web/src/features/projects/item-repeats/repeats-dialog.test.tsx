@@ -1,8 +1,9 @@
 /** All repeats of a project in one window (D-521): read, changed, paused, given another copy and deleted, by who may, whatever became of their items. */
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
-import { fireEvent, within } from '@testing-library/react';
-import type { ItemRepeat } from '@purlay/types';
+import { act as actInReact, fireEvent, within } from '@testing-library/react';
+import type { ItemRepeat, MeResponse, ProjectDetail } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
+import { keys } from '../../../data/keys';
 import { personLeft } from '../../../lib/page-person';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
@@ -21,6 +22,7 @@ import {
   open,
   rowOf,
   settle,
+  snapshotChangedUnseen,
   tallViewports,
   type World,
 } from '../testing/project-world';
@@ -241,6 +243,44 @@ describe('who may', () => {
     await leave(world);
   });
 
+  test('made a guest while the window stands: it is gone', async () => {
+    const { world } = await opened(itemRepeatsServer(aRepeat()));
+    const { client } = world.view.world;
+    await actInReact(async () => {
+      client.setQueryData<MeResponse>(keys.me, (me) =>
+        me === undefined
+          ? me
+          : {
+              ...me,
+              memberships: me.memberships.map((membership) => ({
+                ...membership,
+                role: 'member' as const,
+                access: { kind: 'guest' as const, historySince: WHEN, expiresAt: null },
+              })),
+            },
+      );
+      await Promise.resolve();
+    });
+    await settle();
+    expect(world.view.queryByRole('dialog', { name: 'Repeating items' })).toBeNull();
+    await leave(world);
+  });
+
+  test('archived while the window stands: it is said, and nothing is offered', async () => {
+    const { world, dialog } = await opened(itemRepeatsServer(aRepeat()));
+    const { client } = world.view.world;
+    await actInReact(async () => {
+      client.setQueryData<ProjectDetail>(keys.project(IDS.workspace, PROJECT.id), (project) =>
+        project === undefined ? project : { ...project, archivedAt: WHEN },
+      );
+      await Promise.resolve();
+    });
+    await settle();
+    expect(dialog.textContent).toContain('This project is archived');
+    expect(world.view.queryByRole('button', { name: `Actions for “${TITLE}”` })).toBeNull();
+    await leave(world);
+  });
+
   test('a right lost while the window stands: said, nothing is changed, and the list is read again', async () => {
     let reads = 0;
     const server = itemRepeatsServer(null, {
@@ -446,7 +486,10 @@ describe('changed in the same window', () => {
     await settleHold();
     expect(everyIn(dialog).value).toBe('7');
     expect(server.one(id(1200))?.rule).toEqual({ unit: 'day', every: 2 });
-    await press(dialog, 'Save');
+    await press(dialog, 'All repeating items');
+    const again = await edit(world, BACKUP);
+    expect(everyIn(again).value).toBe('7');
+    await press(again, 'Save');
     expect(server.one(id(1200))?.rule).toEqual({ unit: 'day', every: 7 });
     await leave(world);
   });
@@ -505,6 +548,22 @@ describe('changed in the same window', () => {
     await act(world, TITLE, 'Edit');
     expect(world.view.getByText(`Somebody has deleted the repeat of “${TITLE}”.`)).toBeDefined();
     expect(rows(dialog)).toHaveLength(1);
+    await leave(world);
+  });
+
+  test('left while one is being read, what became of the read is said to nobody', async () => {
+    const server = itemRepeatsServer(aRepeat());
+    const slow = Promise.withResolvers<undefined>();
+    const itemRepeat: typeof server.api.itemRepeat = async () => {
+      await slow.promise;
+      throw refused(500, 'INTERNAL');
+    };
+    const { world } = await opened({ ...server, api: { ...server.api, itemRepeat } });
+    await act(world, TITLE, 'Edit');
+    await person().keyboard('{Escape}');
+    slow.resolve(undefined);
+    await settle();
+    expect(world.view.queryByText(/^How it repeats couldn’t be read/)).toBeNull();
     await leave(world);
   });
 
@@ -567,14 +626,33 @@ describe('the copy it keeps', () => {
     );
     await press(again, 'Replace copy');
     expect(server.now()?.title).toBe('Onların işi');
-    expect(within(again).getByRole('alert').textContent).toContain('Somebody else changed');
+    expect(within(again).getByRole('alert').textContent).toContain('has changed meanwhile');
     expect(again.querySelector('section')?.textContent).toContain('Onların işi');
     await press(again, 'Replace copy');
     expect(server.now()?.title).toBe(TITLE);
     await leave(world);
   });
 
-  test('a lost answer: pressed again it finds itself replaced, and blames nobody', async () => {
+  test('what comes is the item as it is now, whatever the page still shows of it', async () => {
+    const seen = snapshotChangedUnseen();
+    const { world } = await opened(itemRepeatsServer(aRepeat()), {
+      over: { projectSnapshot: seen.projectSnapshot },
+    });
+    seen.change([
+      ...ITEMS.map((each) =>
+        each.id === id(6)
+          ? { ...each, title: 'Yeni ad', assigneeId: IDS.alice, dueOn: '2026-12-31' }
+          : each,
+      ),
+      item(90, { parentId: id(6), depth: 3 }),
+    ]);
+    const comes = (await replace(world, TITLE, 'Raf montajı')).querySelectorAll('section')[1];
+    for (const words of ['IZM-6 Yeni ad', '1 sub-item', 'Ayşe Yılmaz', 'Dates:'])
+      expect(comes?.textContent).toContain(words);
+    await leave(world);
+  });
+
+  test('a lost answer: the copy it made is shown, nobody is blamed, and pressed again it is done', async () => {
     const server = itemRepeatsServer(aRepeat(), {
       lose: (call, time) => call === 'updateItemRepeat' && time === 1,
     });
@@ -583,8 +661,51 @@ describe('the copy it keeps', () => {
     await press(replacing, 'Replace copy');
     expect(within(replacing).getByRole('alert').textContent).toContain('The copy wasn’t replaced.');
     await press(replacing, 'Replace copy');
-    expect(replacing.textContent).not.toContain('Somebody else');
-    expect(world.view.getByText(`“${TITLE}” is made from IZM-6 from now on`)).toBeDefined();
+    expect(replacing.querySelector('section')?.textContent).toContain('Raf montajı');
+    expect(within(replacing).getByRole('alert').textContent).toContain('has changed meanwhile');
+    expect(replacing.textContent).not.toContain('Somebody');
+    await press(replacing, 'Replace copy');
+    expect(world.view.getByText('“Raf montajı” is made from IZM-6 from now on')).toBeDefined();
+    await leave(world);
+  });
+
+  test('a press that never arrived, then somebody’s copy that looks the same: theirs is shown, not replaced', async () => {
+    let down = true;
+    const server = itemRepeatsServer(aRepeat(), {
+      refuse: (call) => (call === 'updateItemRepeat' && down ? refused(0, 'NETWORK') : null),
+    });
+    const { world } = await opened(server);
+    const replacing = await replace(world, TITLE, 'Raf montajı');
+    await press(replacing, 'Replace copy');
+    down = false;
+    server.elsewhere((was) => {
+      if (was === null) return null;
+      const { v, contains, items } = was.definition;
+      const [root] = items;
+      if (root === undefined) return was;
+      return {
+        ...was,
+        title: 'Raf montajı',
+        itemsUnder: 0,
+        definition: { v, contains, items: [{ ...root, title: 'Raf montajı', body: 'Onların' }] },
+      };
+    });
+    await press(replacing, 'Replace copy');
+    expect(server.now()?.definition.items[0]?.body).toBe('Onların');
+    expect(within(replacing).getByRole('alert').textContent).toContain('has changed meanwhile');
+    await press(replacing, 'Replace copy');
+    expect(server.now()?.definition.items[0]?.body).toBe('');
+    await leave(world);
+  });
+
+  test('somebody’s other place for the same copy is shown before it is replaced', async () => {
+    const server = itemRepeatsServer(aRepeat());
+    const { world } = await opened(server);
+    const replacing = await replace(world, TITLE, 'Raf montajı');
+    server.elsewhere((was) => (was === null ? null : { ...was, parentId: null }));
+    await press(replacing, 'Replace copy');
+    expect(server.now()?.title).toBe(TITLE);
+    expect(replacing.querySelector('section')?.textContent).toContain('At the top of the project');
     await leave(world);
   });
 

@@ -93,9 +93,12 @@ item is finished, moved or deleted could be reached from nowhere else, and it go
 
 - **The copy is replaced as a whole, from an item**, and what goes and comes is shown first. The days stay as they are; the place is the
   new item's. A change of the days that somebody made meanwhile stays and stands in nobody's way; another copy of theirs is shown
-  before it is replaced.
+  before it is replaced. So is one this person's own press may have made, its answer lost: nothing of a repeat says who changed it, and
+  a copy that looks the same is not taken for theirs. What comes is read anew as it is chosen, with everything under it.
 - **What the server would refuse is not offered**: no menu on a repeat a member did not set, and no item that holds others to who may not
   make one.
+- **An item a repeat made says so** in its activity, and names nobody: the read of an item has `madeByRepeat`, taken from the trail, so it
+  stays when the repeat is deleted. A client that does not know it goes on naming the setter. A guest is told neither.
 - **The list has no pages**: a project keeps at most fifty.
 
 **Rejected.**

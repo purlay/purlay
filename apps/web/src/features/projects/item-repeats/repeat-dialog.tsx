@@ -91,17 +91,19 @@ const RepeatDialog = ({
   const { t } = useI18n();
   const describe = useDescribeWorkFailure();
   const { dayOf } = useWorkspaceDays();
-  const { query, reads } = useRepeatOfItem(item.id);
+  const { query, reads, nowRepeats } = useRepeatOfItem(item.id);
   const { data: read, error, refetch } = query;
   const mayChange = useMayChange(read, project);
   const [elsewhere, setElsewhere] = useState<string | null>(null);
+  const [setHere, setSetHere] = useState<string | null>(null);
 
   let shown: React.ReactNode;
   if (read !== undefined && read.kind !== 'unreadable' && mayChange) {
     shown = (
       <RepeatEdit
-        // Another form for another repeat, or for none: what was typed belongs to the one it was typed on.
-        key={read.kind === 'one' ? read.repeat.id : 'new'}
+        // Another form for another repeat, or for none: what was typed belongs to the one it was typed on. One set here while the
+        // person wrote on is the same form still, the focus in it too.
+        key={read.kind === 'one' && read.repeat.id !== setHere ? read.repeat.id : 'new'}
         projectId={read.kind === 'one' ? read.of.projectId : project.id}
         read={read}
         reads={reads}
@@ -114,6 +116,10 @@ const RepeatDialog = ({
         }
         people={people}
         elsewhere={elsewhere}
+        onSet={async (repeat) => {
+          setSetHere(repeat.id);
+          await nowRepeats(project.id, repeat);
+        }}
         onElsewhere={setElsewhere}
         onClose={onClose}
       />

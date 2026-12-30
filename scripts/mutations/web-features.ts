@@ -2715,6 +2715,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/item-repeats/repeat-words.test.ts'],
   },
   {
+    id: 'projects-item-repeats-comes-as-the-page-had-it',
+    why: 'what comes is shown as the page last read it, and another copy is kept (D-521)',
+    file: 'apps/web/src/features/projects/item-repeats/use-repeat-opening.ts',
+    find: 'setReplacing({ repeat, by: comes })',
+    replace: 'setReplacing({ repeat, by: { ...comes, item: by ?? comes.item } })',
+    tests: ['apps/web/src/features/projects/item-repeats/repeats-dialog.test.tsx'],
+  },
+  {
     id: 'projects-item-repeats-container-offered',
     why: 'a member is offered an item that holds others for a copy, which is its gatekeeper’s (D-521)',
     file: 'apps/web/src/features/projects/item-repeats/repeats-dialog.tsx',
@@ -2723,11 +2731,19 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/item-repeats/repeats-dialog.test.tsx'],
   },
   {
+    id: 'projects-item-repeats-copy-of-another-place-unsaid',
+    why: 'the place somebody else gave the copy meanwhile is replaced without a word (D-521)',
+    file: 'apps/web/src/features/projects/item-repeats/replace-copy-dialog.tsx',
+    find: ' && theirs.parentId === over.parentId',
+    replace: '',
+    tests: ['apps/web/src/features/projects/item-repeats/repeats-dialog.test.tsx'],
+  },
+  {
     id: 'projects-item-repeats-copy-replaced-unseen',
     why: 'the copy somebody else made it keep meanwhile is replaced without a word (D-521)',
     file: 'apps/web/src/features/projects/item-repeats/replace-copy-dialog.tsx',
-    find: 'return copyStands || isOwn ?',
-    replace: 'return copyStands || !isOwn ?',
+    find: 'return copyStands ?',
+    replace: 'return !copyStands ?',
     tests: ['apps/web/src/features/projects/item-repeats/repeats-dialog.test.tsx'],
   },
   {
@@ -2747,6 +2763,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/item-repeats/repeats-dialog.test.tsx'],
   },
   {
+    id: 'projects-item-repeats-guest-goes-on-reading',
+    why: 'a member made a guest goes on reading what repeats in the window that stood open (D-521)',
+    file: 'apps/web/src/features/projects/project-dialogs.tsx',
+    find: 'if (!useCanEditProjects()) return null;',
+    replace: 'useCanEditProjects();',
+    tests: ['apps/web/src/features/projects/item-repeats/repeats-dialog.test.tsx'],
+  },
+  {
     id: 'projects-item-repeats-late-opening-takes-over',
     why: 'one that was slow to open takes the window from the one asked for after it (D-521)',
     file: 'apps/web/src/features/projects/item-repeats/use-repeat-opening.ts',
@@ -2761,6 +2785,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: 'rights.edit && (rights.containers || setBy === user.id)',
     replace: 'rights.edit',
     tests: ['apps/web/src/features/projects/item-repeats/repeats-dialog.test.tsx'],
+  },
+  {
+    id: 'projects-item-repeats-set-drops-later-words',
+    why: 'what is written while the set is answered is dropped with the window (D-521)',
+    file: 'apps/web/src/features/projects/item-repeats/use-edited-repeat.ts',
+    find: 'if (written.current) await goesOn(itemId, pressed, repeat);\n    else begun.done();',
+    replace: 'begun.done();',
+    tests: ['apps/web/src/features/projects/item-repeats/repeat-dialog.test.tsx'],
   },
   {
     id: 'projects-item-repeats-two-presses-two-writes',

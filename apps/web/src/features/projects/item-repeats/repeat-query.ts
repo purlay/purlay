@@ -41,6 +41,8 @@ export interface RepeatReads {
 export interface RepeatOfItemQuery {
   readonly query: UseQueryResult<RepeatOfOne>;
   readonly reads: RepeatReads;
+  /** The item repeats from now on, set in its window, which goes on with it. */
+  readonly nowRepeats: (projectId: string, repeat: ItemRepeat) => Promise<void>;
 }
 
 /** Every item read whole is read again once it is shown: a repeat's items are not told apart, for it has made any number. */
@@ -85,6 +87,13 @@ export const useRepeatOfItem = (itemId: string): RepeatOfItemQuery => {
       queryFn: ({ signal }) => read(signal),
       gcTime: 0,
     }),
+    nowRepeats: async (projectId, repeat): Promise<void> => {
+      const known = client.getQueryData<RepeatOfOne>(queryKey);
+      if (known === undefined) return;
+      const { id, rule, nextOn, pausedAt, setBy, startsOn } = repeat;
+      const of = { id, projectId, occursOn: startsOn, rule, nextOn, pausedAt, setBy };
+      await put({ kind: 'one', item: known.item, of, repeat });
+    },
     reads: {
       readAgain: async (): Promise<ItemRepeat | null> => {
         const answer = await read();

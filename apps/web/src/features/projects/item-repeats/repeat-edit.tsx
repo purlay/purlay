@@ -1,6 +1,6 @@
 /** The Repeat window for who may use it (D-521): an item is set to repeat, or how it does is changed, paused, resumed and deleted. */
 import { useEffect, useId, useRef, useState } from 'react';
-import { ITEM_TEMPLATE_ITEMS_UNDER_MAX, type User } from '@purlay/types';
+import { ITEM_TEMPLATE_ITEMS_UNDER_MAX, type User, type ItemRepeat } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { ActionButton, saveLabels } from '../parts/action-button';
@@ -81,6 +81,7 @@ export const RepeatEdit = ({
   makes,
   people,
   elsewhere = null,
+  onSet = (): Promise<void> => Promise.resolve(),
   onElsewhere,
   note,
   onClose,
@@ -95,6 +96,8 @@ export const RepeatEdit = ({
   readonly people: readonly User[];
   /** What somebody else did while the window was open on another form of it. */
   readonly elsewhere?: string | null;
+  /** Set here while the person wrote on; never of one that repeats already. */
+  readonly onSet?: (repeat: ItemRepeat) => Promise<void>;
   readonly onElsewhere: (words: string) => void;
   /** The way back to where it was opened from, where that is in the same window. */
   readonly note?: React.ReactNode;
@@ -107,7 +110,7 @@ export const RepeatEdit = ({
   const heading = useRef<HTMLHeadingElement>(null);
   const [tried, setTried] = useState(false);
   const repeat = read.kind === 'one' ? read.repeat : null;
-  const edited = useEditedRepeat({ projectId, read, title, reads, onElsewhere });
+  const edited = useEditedRepeat({ projectId, read, title, reads, onSet, onElsewhere });
   const { begun, refusal } = edited;
   // Of one that is set already the copy counts, which was kept.
   const under = repeat === null ? makes.under : 0;

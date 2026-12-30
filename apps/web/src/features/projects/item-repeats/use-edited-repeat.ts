@@ -46,6 +46,8 @@ export type Editable =
       readonly item?: { readonly id: string };
     };
 
+type Pressed = ReturnType<BegunFields<RepeatFields>['press']>;
+
 /** Not written; why is said in the window already. */
 class NotWritten extends Error {}
 
@@ -125,6 +127,7 @@ export const useEditedRepeat = ({
   read,
   title,
   reads,
+  onSet,
   onElsewhere,
 }: {
   /** The project the repeat is in, or a new one is set in. */
@@ -132,10 +135,13 @@ export const useEditedRepeat = ({
   readonly read: Editable;
   readonly title: string;
   readonly reads: RepeatReads;
+  /** Set while the person wrote on: the window stays, on the repeat it made. */
+  readonly onSet: (repeat: ItemRepeat) => Promise<void>;
   /** Said over the form that takes this one's place: what somebody else did. */
   readonly onElsewhere: (words: string) => void;
 }): EditedRepeat => {
   const { t, locale } = useI18n();
+  const { user } = useSession();
   const today = useToday();
   const { show } = useWorkToast();
   const writes = useRepeatWrites(projectId, reads);
@@ -183,6 +189,22 @@ export const useEditedRepeat = ({
     if (then.kind !== 'written') throw notWritten(then);
     return then.repeat;
   };
+  /** What was written since Save was pressed goes on over the repeat it made, here and for the next opening. */
+  const goesOn = async (itemId: string, pressed: Pressed, repeat: ItemRepeat): Promise<void> => {
+    const now = fieldsOf(repeat);
+    pressed(now).saved(FIELDS, now);
+    const later = REPEAT_FORM.words.read(user.id, itemId);
+    if (later !== undefined) REPEAT_FORM.words.keep(user.id, repeat.id, later);
+    REPEAT_FORM.words.drop(user.id, itemId);
+    await onSet(repeat);
+  };
+  const setAnew = async (itemId: string): Promise<ItemRepeat> => {
+    const pressed = begun.press();
+    const repeat = await set(itemId);
+    if (written.current) await goesOn(itemId, pressed, repeat);
+    else begun.done();
+    return repeat;
+  };
   const change = async (opened: ItemRepeat): Promise<ItemRepeat> => {
     const pressed = begun.press();
     const write = async (over: ItemRepeat, readAnew: boolean): Promise<ItemRepeat> => {
@@ -229,8 +251,7 @@ export const useEditedRepeat = ({
     save: async (): Promise<void> => {
       setRefusal(null);
       written.current = false;
-      const { nextOn } = await (read.kind === 'none' ? set(read.item.id) : change(read.repeat));
-      if (read.kind === 'none') begun.done();
+      const { nextOn } = await (read.kind === 'none' ? setAnew(read.item.id) : change(read.repeat));
       if (nextOn === null) {
         said(t('projects.itemRepeats.done.savedPaused'));
         return;

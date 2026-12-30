@@ -6063,6 +6063,8 @@ export const tr = {
   'admin.grant': 'Yönetici yetkisi ver',
   'admin.grant.blocked.suspended': 'Askıya alınmış hesaplar yönetici yapılamaz.',
   'admin.grant.blocked.unverified': 'Hesabın e-posta adresi henüz doğrulanmadı.',
+  'admin.grant.blocked.noMail':
+    'Bu sunucu e-posta göndermediği için adres doğrulanamaz. Kişinin önce bağlantıyla parolasını belirlemesi ve yalnız o parolayla giriş yapması gerekir.',
   'admin.grant.blocked.unapproved': 'Hesap henüz onaylanmadı.',
   'admin.revoke': 'Yönetici yetkisini kaldır',
   'admin.revoke.last': 'Bu, sunucunun son etkin yöneticisi. Önce başka birini yönetici yapın.',

@@ -102,6 +102,14 @@ test('is set up, left and come back to, and takes in a person by a link', async 
   await expect(guest.getByRole('heading', { name: 'Join Acme Metal' })).toBeVisible();
   await guest.getByRole('button', { name: 'Join' }).click();
   await expect(guest).toHaveURL(/\/w\/acme-metal\/welcome/);
+
+  // Having chosen a password by the link, they can be made an administrator here, though no address is verified (#3010).
+  await page.goto('/server/users');
+  const added = page.getByRole('listitem').filter({ hasText: 'ayse@example.test' });
+  await added.getByRole('button', { name: /^More for / }).click();
+  await expect(
+    page.getByRole('menuitem', { name: 'Grant administrator access' }),
+  ).not.toHaveAttribute('aria-disabled', 'true');
   await theirs.close();
   await context.close();
 });

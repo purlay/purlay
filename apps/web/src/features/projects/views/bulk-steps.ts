@@ -5,7 +5,8 @@
 import type { ProjectStatus, SnapshotItem, WorkItemPriority, WorkItemSet } from '@purlay/types';
 import type { Translate } from '../../../i18n/types';
 import type { FieldSave } from './cell-saves';
-import type { ItemChange } from './project-views';
+import { mayGiveBack } from '../said-assigned';
+import type { ItemChange, ProjectWork } from './project-views';
 import { placeAfter, siblingsBefore } from './manual-order';
 
 type Shown = Parameters<ItemChange>[1];
@@ -24,6 +25,8 @@ export interface Changing extends BulkBack {
    * in is gone. An item somebody has changed since is not asked for: it is left as they put it.
    */
   readonly back: BulkBack | ((itemsNow: readonly SnapshotItem[]) => BulkBack | null);
+  /** Why Undo leaves it as it is, in words, where what it had can be given back to nobody. */
+  readonly stays?: string;
 }
 
 /** What one item is to become, and what puts it back; or why it is not changed at all. */
@@ -46,9 +49,12 @@ export const statusStep =
           },
         };
 
-/** Each item given to `assigneeId` (nobody for `null`), and back to whom it had: the bar's Assignee and a drop on a person. */
+/**
+ * Each item given to `assigneeId` (nobody for `null`), and back to whom it had, if they are still a member: the bar's Assignee
+ * and a drop on a person.
+ */
 export const assigneeStep =
-  (assigneeId: string | null) =>
+  (t: Translate, assigneeId: string | null, members: ProjectWork['members']) =>
   (item: SnapshotItem): BulkStep =>
     item.assigneeId === assigneeId
       ? { kind: 'skip' }
@@ -60,6 +66,9 @@ export const assigneeStep =
             shown: { assigneeId: item.assigneeId },
             request: { assigneeId: item.assigneeId },
           },
+          ...(mayGiveBack(item.assigneeId, members)
+            ? {}
+            : { stays: t('projects.bulk.formerMember') }),
         };
 
 /** Each item given `priority`, and back to its own: the bar's Priority and a Board drop on a priority's column (#2209). */

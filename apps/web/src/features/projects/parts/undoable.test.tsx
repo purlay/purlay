@@ -88,6 +88,26 @@ describe('a press of the key that goes wrong', () => {
     await leave({ view });
   });
 
+  test('an undo that failed is offered again only to whoever made the change', async () => {
+    let runs = 0;
+    const { promise, reject } = Promise.withResolvers<'undone'>();
+    const first = await screen(() => {
+      runs += 1;
+      return runs === 1 ? promise : Promise.resolve('undone');
+    });
+    press();
+    await settle();
+    await leave({ view: first });
+    personLeft();
+    reject(new Error('broke off'));
+    await settle();
+    const second = await screen();
+    press();
+    await settle();
+    expect(runs).toBe(1);
+    await leave({ view: second });
+  });
+
   test('an Undo that has no answer says that nobody knows of it', async () => {
     const view = await screen(() => new Promise(() => undefined));
     await pressedInVain();

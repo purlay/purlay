@@ -5,9 +5,7 @@
 import { useRef } from 'react';
 import { itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { useUndoable } from '../parts/undoable';
-import { useWorkToast } from '../parts/work-toast';
-import { usePutBack } from '../put-back';
+import { useSaidAssigned } from '../said-assigned';
 import type { ChangeEnd, ProjectWork, SaidByView, WorkActions } from './project-views';
 
 export type AssigneeMove = (
@@ -22,43 +20,19 @@ export type AssigneeMove = (
 
 export const useAssigneeMove = (work: ProjectWork, actions: WorkActions): AssigneeMove => {
   const { t } = useI18n();
-  const { show } = useWorkToast();
-  const undoable = useUndoable();
-  const putBack = usePutBack(work.project, actions);
-  // The members as they are when the server has taken it.
+  const saidAssigned = useSaidAssigned(work, actions);
   const latest = useRef(work);
   latest.current = work;
   return (item, to, then, seen, byView) => {
-    const was = item.assigneeId;
     const key = itemKeyOf(latest.current.project.key, item.number);
     const said = (end: ChangeEnd): void => {
       then?.(end);
-      if (end !== 'accepted') return;
+      if (end === 'refused') return;
       const message =
         to.assigneeId === null
           ? t('projects.board.unassigned', { key })
           : t('projects.board.assignedTo', { key, name: to.name });
-      // Taken from someone no longer in the workspace: the server gives work to no former member, so an Undo would only be
-      // refused. None is offered, and the toast says why.
-      const fromFormer =
-        was !== null && !latest.current.members.some((member) => member.user.id === was);
-      if (fromFormer) {
-        show({
-          glyph: 'check',
-          message,
-          detail: t('projects.board.noUndoFormer'),
-          tag: `assign:${item.id}`,
-        });
-        return;
-      }
-      const back = { assigneeId: was };
-      undoable.show({ glyph: 'check', message, tag: `assign:${item.id}` }, () =>
-        putBack({
-          item,
-          left: { assigneeId: to.assigneeId },
-          back: { shown: back, request: back },
-        }),
-      );
+      saidAssigned(end, item, to.assigneeId, message);
     };
     actions.change(
       item,

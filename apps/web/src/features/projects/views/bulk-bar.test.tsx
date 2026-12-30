@@ -422,9 +422,11 @@ describe('the bar, round 3', () => {
     expect(world.manyRequests).toEqual([48, 48]);
     expect(world.updated.slice(48).every((each) => each.request.status === TODO)).toBe(true);
     // The rows put back may be out of sight, as the key is pressed anywhere (D-530).
-    expect(world.view.getByText('Put back 48 items').closest('[data-work-toasts]') !== null).toBe(
-      true,
-    );
+    expect(
+      world.view
+        .getByText('Undone: Moved 48 items to In progress')
+        .closest('[data-work-toasts]') !== null,
+    ).toBe(true);
     await leave(world);
   });
 
@@ -622,7 +624,7 @@ describe('the bar, round 3', () => {
     );
     await undo(world);
     expect(world.updated.slice(3).map((each) => each.itemId)).toEqual([id(10), id(12)]);
-    expect(world.view.getByText('Put back 2 items')).toBeDefined();
+    expect(world.view.getByText(/^Undone: .* 2 items/u)).toBeDefined();
     expect(
       world.view.getByText(wholeLine('Not put back: IZM-11 (it changed meanwhile)')),
     ).toBeDefined();
@@ -727,7 +729,9 @@ describe('the bar, round 3', () => {
     await person().click(
       world.view.getAllByRole('button', { name: 'Undo' }).at(-1) ?? document.body,
     );
-    expect(await world.view.findByText('Put back 2 items', {}, { timeout: 3000 })).toBeDefined();
+    expect(
+      await world.view.findByText('Undone: Moved 2 items to Hazırlık', {}, { timeout: 3000 }),
+    ).toBeDefined();
     expect(
       world.view.getByText(wholeLine('Not put back: IZM-22 (that place is done)')),
     ).toBeDefined();

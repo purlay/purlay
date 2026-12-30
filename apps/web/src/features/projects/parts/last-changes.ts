@@ -213,6 +213,9 @@ export const offerUndo = (workspaceId: string | null, offer: Offer): (() => void
   };
 };
 
+/** Whether a change may still be taken back by the key. */
+export const isKept = (by: TakeBack): boolean => places.some((place) => place.offer?.by === by);
+
 /** Takes a change out of the last without taking it back: its way back is over. */
 export const withdrawUndo = (by: TakeBack): void => {
   places = places.filter((place) => place.offer?.by !== by);

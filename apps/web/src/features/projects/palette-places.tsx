@@ -169,7 +169,7 @@ export const useProjectViewActions = (input: ProjectViewInput): void => {
         t,
         locale,
         items,
-        labels: () => latest.current.labels,
+        work: () => latest.current,
         change: changes.change,
       }),
     });

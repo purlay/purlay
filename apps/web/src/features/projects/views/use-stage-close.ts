@@ -67,6 +67,8 @@ interface StageSet {
   readonly back: Status;
   /** What became of its open items first, put back once it is open again to take them. */
   readonly rest: BulkEnd | undefined;
+  /** What was said of the change: what is taken back is said by it, whatever became of the rest. */
+  readonly said: string;
 }
 
 /**
@@ -85,7 +87,7 @@ const useStageUndo = (
   const describe = useDescribeRunFailure();
   const notDoneWords = useNotDone();
   const undo = async (set: StageSet): Promise<UndoEnd> => {
-    const { stage, from, back, rest } = set;
+    const { stage, from, back, rest, said } = set;
     const key = keyOf(stage);
     // Somebody may have changed it since; with no screen on the project, nothing has read that.
     await held.readAgain('unwatched');
@@ -96,7 +98,7 @@ const useStageUndo = (
         : items.find((each) => each.id === stage.id);
     if (now === undefined || ![from, back].some(({ id }) => holdsAll(now, { statusId: id }))) {
       const reason = t(now === undefined ? 'projects.bulk.gone' : 'projects.bulk.changedSince');
-      if (rest !== undefined && rest.keys.length > 0) await rest.undo([{ key, reason }]);
+      if (rest !== undefined && rest.keys.length > 0) await rest.undo({ stays: [{ key, reason }] });
       else
         show({
           tone: 'error',
@@ -123,7 +125,7 @@ const useStageUndo = (
     );
     if (rest === undefined || rest.keys.length === 0) {
       // A stage alone is refused beside its heading too, whose own button is there to press again.
-      if (undone === 'accepted') return 'undone';
+      if (undone !== 'refused') return 'undone';
       show({
         tone: 'error',
         tag: `undo:${stage.id}`,
@@ -134,7 +136,7 @@ const useStageUndo = (
       });
       return 'said';
     }
-    if (undone === 'accepted') await rest.undo();
+    if (undone !== 'refused') await rest.undo({ said: () => said });
     else {
       const isUnsure = isUnconfirmedMutation(failure);
       show({
@@ -197,7 +199,8 @@ const useStageChanges = ({
     const back = to === 'done' ? reopenStatus : doneStatus;
     if (status === undefined) return;
     actions.change(stage, { statusId: status.id, state: to }, { status: status.id }, (end) => {
-      if (end !== 'accepted') {
+      // What became of the rest is this person's all the same, with an Undo of its own.
+      if (end === 'refused' || (end === 'theirs' && rest !== undefined)) {
         rest?.say();
         return;
       }
@@ -210,7 +213,10 @@ const useStageChanges = ({
         ...(rest?.words == null ? {} : { detail: rest.words }),
       } as const;
       if (back === undefined) show(said);
-      else undoable.show(said, () => undo({ stage, from: status, back, rest }));
+      else
+        undoable.showTaken(end, said, () =>
+          undo({ stage, from: status, back, rest, said: said.message }),
+        );
     });
   };
   /**

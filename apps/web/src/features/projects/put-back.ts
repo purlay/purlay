@@ -3,7 +3,8 @@
  * holds what the change left. Where it does, it is put back, guarded by the item as it was asked of; where it changed
  * since, or it is gone, it is left as it is and the toast says so by the item's name, as it does where the server refuses it: the
  * row whose note says why may be far out of sight. A field nobody touched since is no hindrance: only what the change set is
- * asked of.
+ * asked of. One that broke off, with nobody knowing whether it arrived, fails on, so that it is offered again (`undoable.ts`): asked
+ * again, it finds the item back, or as it was before the Undo.
  */
 import { useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import {
   type SnapshotItem,
   type UpdateWorkItemRequest,
 } from '@purlay/types';
+import { isUnconfirmedMutation } from '../../data/errors';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkspace } from '../shell/workspace';
 import { holdsAll } from './conflict';
@@ -99,10 +101,11 @@ export const usePutBackIn = (): ((place: PutBackPlace, undo: Undoing) => Promise
       if (!holdsAll(now, left)) return notBack(t('projects.bulk.changedSince'));
       if (to === null) return notBack(t('projects.bulk.placeWasGone'));
       const { end, failure } = await sendBack(actions, now, to);
-      if (end === 'accepted') {
+      if (end !== 'refused') {
         onBack?.();
         return 'undone';
       }
+      if (failure instanceof Error && isUnconfirmedMutation(failure)) throw failure;
       return notBack(failure === undefined ? t('projects.bulk.changedSince') : describe(failure));
     },
     [client, workspace.id, show, t, describe],

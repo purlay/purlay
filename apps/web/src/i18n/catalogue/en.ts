@@ -3265,10 +3265,6 @@ export const en = {
   'projects.bulk.more': '{count} more',
   'projects.bulk.noneChanged': 'Nothing was changed',
   'projects.bulk.nothingToChange': 'Nothing to change: the chosen items have that already',
-  'projects.bulk.undone': {
-    one: 'Put back {count} item',
-    other: 'Put back {count} items',
-  },
   'projects.bulk.changing': {
     one: 'Changing {count} item…',
     other: 'Changing {count} items…',
@@ -3301,6 +3297,7 @@ export const en = {
   'projects.bulk.tooDeep': 'it would be too deep there',
   'projects.bulk.changedSince': 'it changed meanwhile',
   'projects.bulk.gone': 'it is no longer there',
+  'projects.bulk.formerMember': 'it was a former member’s',
   'projects.bulk.openUnder': 'an item under it is open',
   'projects.bulk.parentDone': 'what it is under is done',
   'projects.bulk.full': 'the status is at its limit',
@@ -3335,6 +3332,13 @@ export const en = {
     other: '{item} and {count} sub-items made from {from}',
   },
   'projects.menu.duplicatedTitled': '“{title}” duplicated',
+  // What was taken back, after “Undone:”.
+  'projects.menu.copy': 'copy {item}',
+  'projects.menu.copyUnder': {
+    one: 'copy {item} and {count} sub-item',
+    other: 'copy {item} and {count} sub-items',
+  },
+  'projects.menu.copyTitled': 'copy of “{title}”',
   'projects.menu.duplicateFailed': 'Not duplicated.',
   'projects.menu.idsCopied': { one: 'Copied {count} ID', other: 'Copied {count} IDs' },
   'projects.menu.linksCopied': { one: 'Copied {count} link', other: 'Copied {count} links' },

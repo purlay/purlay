@@ -9,13 +9,11 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import {
   everyRight,
   itemActions,
-  projectItemRights,
   type FieldActionId,
   type ItemAction,
   type ItemActionRuns,
 } from '../item-actions';
-import { useCanDelete } from '../item-change';
-import { isContainer } from '../project-work';
+import { useItemRights } from '../item-rights';
 import { ContextAnchor, contextTrigger, type ContextTarget } from '../parts/item-context-menu';
 import {
   ItemActionEntries,
@@ -105,24 +103,11 @@ type ChosenEntriesProps = Pick<
 /** What can be done to the items chosen, as their menu and the palette offer it (D-417, D-420), worked out when asked. */
 export const useChosenActions = (): ((input: ChosenEntriesProps) => readonly ItemAction[]) => {
   const { t } = useI18n();
-  const canDelete = useCanDelete();
+  const rightsOf = useItemRights();
   const copyIds = useCopyItemIds();
   const copyLinks = useCopyItemAddresses();
   return ({ work, items, me, keyOf, bulk, onDelete, fields }) => {
-    const rights = everyRight(
-      items.map((item) =>
-        projectItemRights({
-          edit: work.rights.edit,
-          containers: work.rights.containers,
-          archived: work.project.archivedAt !== null,
-          inProject: !work.noProject,
-          container: isContainer(work.project, item),
-          depth: item.depth,
-          open: item.state === 'open',
-          deletable: canDelete(item),
-        }),
-      ),
-    );
+    const rights = everyRight(items.map((item) => rightsOf(work, item)));
     return itemActions(
       {
         count: items.length,
@@ -132,7 +117,7 @@ export const useChosenActions = (): ((input: ChosenEntriesProps) => readonly Ite
       },
       {
         'assign-me': (): void => {
-          assignChosenToMe(t, bulk, items, me);
+          assignChosenToMe(t, bulk, items, me, work.members);
         },
         ...fields,
         'copy-id': (): void => {

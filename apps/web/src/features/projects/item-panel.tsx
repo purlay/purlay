@@ -183,9 +183,7 @@ const ItemPanel = ({
     actions,
     (item, shown, request, then) => {
       edits.change(item, shown, request, {
-        accepted: () => {
-          then?.('accepted');
-        },
+        accepted: then,
       });
     },
     pillNow,

@@ -93,7 +93,10 @@ const WorkScreen = ({
   const dialogs = useOpenDialogs();
   const templates = useTemplateDialogs();
   const madeItem = useMadeItem({ project, noProject, open: opened.open });
-  const duplicate = useDuplicateItem(project, madeItem.made);
+  const duplicate = useDuplicateItem(project, {
+    listMade: madeItem.listMade,
+    open: opened.open,
+  });
   const actions = useWorkActions({
     screen,
     handles,

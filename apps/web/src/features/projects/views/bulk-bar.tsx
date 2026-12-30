@@ -23,14 +23,15 @@ import {
 } from '../parts/pill';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { useSession } from '../../session/session';
-import { useCanDelete } from '../item-change';
+import { everyRight } from '../item-actions';
+import { useItemRights } from '../item-rights';
 import { assignableMembers } from '../parts/person-picker';
 import { BulkDuePicker } from '../parts/bulk-due-picker';
 import type { BarAction } from '../parts/selection-actions';
 import { SelectionBar } from '../parts/selection-bar';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenuChoice, WorkMenuGroup, WorkMenuSeparator } from '../parts/work-menu';
-import { isContainer, statusOfKey } from '../project-work';
+import { statusOfKey } from '../project-work';
 import { BulkMove } from './bulk-move';
 import type { ChosenChanges } from './chosen-changes';
 import { chosenSets, type ChosenSets, type FieldSets } from './chosen-fields';
@@ -197,12 +198,9 @@ export const BulkBar = ({
   readonly beside: boolean;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
-  const canDelete = useCanDelete();
-  // As the item menu offers it: every chosen item the person's to delete, and a stage only to its lead or an admin.
-  const mayDelete = items.every(
-    (item) => canDelete(item) && (work.rights.containers || !isContainer(work.project, item)),
-  );
-  const sets = chosenSets({ t, locale, items, labels: () => work.labels, change });
+  const rightsOf = useItemRights();
+  const mayDelete = everyRight(items.map((item) => rightsOf(work, item))).delete;
+  const sets = chosenSets({ t, locale, items, work: () => work, change });
   const status = useStatusAction(work, items, sets);
   const assignee = useAssigneeAction(work, items, sets);
   const priority = usePriorityAction(items, sets);

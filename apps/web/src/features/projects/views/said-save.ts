@@ -32,13 +32,16 @@ export const useSaidSave = (work: ProjectWork, actions: WorkActions): SaidSave =
     const key = itemKeyOf(work.project.key, item.number);
     const said = (end: ChangeEnd): void => {
       then?.(end);
-      if (end !== 'accepted') return;
-      undoable.show({ glyph: 'check', message: save.said(key), tag: `${what}:${item.id}` }, () =>
-        putBack({
-          item,
-          left: save.shown,
-          back: { shown: save.back, request: save.sentBack },
-        }),
+      if (end === 'refused') return;
+      undoable.showTaken(
+        end,
+        { glyph: 'check', message: save.said(key), tag: `${what}:${item.id}` },
+        () =>
+          putBack({
+            item,
+            left: save.shown,
+            back: { shown: save.back, request: save.sentBack },
+          }),
       );
     };
     actions.change(item, save.shown, save.sent, said, undefined, seen);

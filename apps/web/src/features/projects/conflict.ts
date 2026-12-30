@@ -83,6 +83,20 @@ export const courseOf = (
   return both.length === 0 ? 'resend' : 'ask';
 };
 
+/**
+ * How a change that was taken ended: `accepted`, by the server from this person; `theirs`, so already by somebody else's write, which
+ * stands as asked for with nothing of this person's to take back.
+ */
+export type Taken = 'accepted' | 'theirs';
+
+/**
+ * How a change ended that the item was found to hold already (`held`, or read again before Try again): the person's own, whose
+ * answer was lost on the way, is `accepted` and has its Undo; what somebody else wrote is `theirs`, as asked for but not this
+ * person's to take back (D-530). A writer nobody knows is somebody else.
+ */
+export const endOfHeld = (now: Pick<SnapshotItem, 'updatedBy'>, viewerId: string): Taken =>
+  now.updatedBy === viewerId ? 'accepted' : 'theirs';
+
 /** The fields to name to the person after it: what changed meanwhile, but for one the item holds as the person asked. */
 export const fieldsToName = (
   course: ConflictCourse,

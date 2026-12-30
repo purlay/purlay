@@ -11,7 +11,15 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import { fieldWord } from './changed-fields';
-import { conflictOf, courseOf, fieldsAsked, fieldsToName, type ConflictField } from './conflict';
+import {
+  conflictOf,
+  courseOf,
+  endOfHeld,
+  fieldsAsked,
+  fieldsToName,
+  type ConflictField,
+  type Taken,
+} from './conflict';
 import type { ValuesPatch } from './fields/field-values';
 import { CONFLICT_TOAST_MS } from './use-description-toasts';
 import { ChangedChip } from './item-fields';
@@ -56,7 +64,7 @@ interface Conflict {
 
 /** What travels with a change, and with it each time it is sent again. */
 interface ChangeExtras {
-  readonly accepted?: (() => void) | undefined;
+  readonly accepted?: ((taken: Taken) => void) | undefined;
   /**
    * Says a refusal itself, and answers that it did, as a field's deleted option is (#2179). `against` is the item the refused
    * write was guarded by.
@@ -74,6 +82,8 @@ export type PanelSave = Pick<FieldSave, 'said'> & {
   readonly back: Shown;
   readonly sent: UpdateWorkItemRequest;
   readonly sentBack: UpdateWorkItemRequest;
+  /** Why it cannot be put back, in words: it is said then, with no Undo. */
+  readonly noWayBack?: string | undefined;
 };
 
 export interface ItemEdits {
@@ -161,11 +171,15 @@ export const useItemEdits = ({
     // Sent again against the item as it then is: the guard of the first sending is not carried.
     const { refused, madeOf } = extras;
     const again: ChangeExtras = { accepted: extras.accepted, refused, madeOf };
-    const accepted = (): void => {
-      extras.accepted?.();
+    const accepted = (taken: Taken): void => {
+      extras.accepted?.(taken);
       const made = madeOf?.(item) ?? null;
-      if (made === null) return;
+      if (made === null || taken === 'theirs') return;
       const key = itemKeyOf(work.project.key, item.number);
+      if (made.noWayBack !== undefined) {
+        show({ glyph: 'check', message: made.said(key), detail: made.noWayBack });
+        return;
+      }
       keep(made.said(key), () =>
         putBack({
           item,
@@ -176,7 +190,7 @@ export const useItemEdits = ({
     };
     const sent = work.changes.change(item.id, shown, request, guard);
     void asChange(sent, (outcome: ChangeOutcome) => {
-      if (outcome.kind === 'settled') accepted();
+      if (outcome.kind === 'settled') accepted('accepted');
       if (outcome.kind === 'refused' && extras.refused?.(outcome.failure, seen ?? item) !== true) {
         const { failure } = outcome;
         refusal.refuse({
@@ -194,7 +208,7 @@ export const useItemEdits = ({
         const { current } = outcome;
         const found = conflictOf(outcome.shown, current, request, shown);
         const course = courseOf(current, shown, found.both);
-        if (course === 'held') accepted();
+        if (course === 'held') accepted(endOfHeld(current, user.id));
         else if (course === 'resend') change(current, shown, request, again);
         const named = fieldsToName(course, found);
         if (named.length > 0)

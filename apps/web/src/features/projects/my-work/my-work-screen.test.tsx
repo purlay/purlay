@@ -53,7 +53,7 @@ import {
 import { barRoom } from '../testing/bar-room';
 import { manyChangesServer } from '../testing/many-server';
 import { applyMove, type MyWorkData } from './model';
-import type { MyWorkRead } from './my-work-data';
+import type { MyWorkRead } from './my-work-read';
 import { paletteGroups, publishedNow, type ActionGroup } from '../palette-actions';
 import { askedOf } from '../testing/asked-item';
 import { openCopies } from '../testing/open-copies';
@@ -161,6 +161,8 @@ const visit = async ({
   readonly elsewhere: (
     change: (items: readonly WorkItem[]) => readonly WorkItem[],
   ) => Promise<void>;
+  /** From now on the list cannot be read. */
+  readonly goOffline: () => void;
 }> => {
   await clearToasts();
   const sent: Sent = {
@@ -172,6 +174,7 @@ const visit = async ({
     created: [],
     asked: [],
   };
+  let isOffline = false;
   let world: MyWorkData = {
     items: [...items],
     placements: { ...placements },
@@ -221,6 +224,7 @@ const visit = async ({
         }),
       myWork: (_workspace, query) => {
         sent.asked.push({ ...query });
+        if (isOffline) return Promise.reject(new ApiError(0, 'NETWORK', 'offline'));
         const shown = world.items.filter(
           (each) => query.state === undefined || each.state === query.state,
         );
@@ -328,7 +332,10 @@ const visit = async ({
     window.dispatchEvent(new Event('focus'));
     await settle();
   };
-  return { view, sent, elsewhere };
+  const goOffline = (): void => {
+    isOffline = true;
+  };
+  return { view, sent, elsewhere, goOffline };
 };
 
 /** Runs `body` on a phone's width: every width query of the page matches (`usePhone`). */
@@ -1028,6 +1035,60 @@ describe('My work', () => {
     expect(placed).toHaveLength(before);
     expect(await view.findByText('IZM-3 was not put back: it changed meanwhile')).toBeDefined();
     view.unmount();
+  });
+
+  describe.each([
+    ['of one', false],
+    ['of many', true],
+  ])('Undo of a move %s, the list let go of by the cache since', (_what, isMany) => {
+    /** Moved to Do next week, then the page's copy of the list is gone, as minutes on another screen have it. */
+    const movedAndLetGo = async (): ReturnType<typeof visit> => {
+      const world = await visit();
+      const { view } = world;
+      if (isMany) {
+        for (const title of ['Taşıma', 'release notes'])
+          fireEvent.click(within(rowOf(view, title)).getByRole('checkbox'));
+        await settle();
+        const bar = view.getByRole('toolbar', { name: 'Selected items' });
+        fireEvent.pointerDown(within(bar).getByRole('button', { name: 'Move to' }), { button: 0 });
+      } else fireEvent.keyDown(rowOf(view, 'Taşıma'), { key: 'm' });
+      await settle();
+      const role = isMany ? 'menuitem' : 'menuitemradio';
+      fireEvent.click(
+        within(await view.findByRole('menu')).getByRole(role, { name: /Do next week/ }),
+      );
+      await settle();
+      view.world.client.removeQueries({ queryKey: keys.myWork(IDS.workspace) });
+      return world;
+    };
+
+    test('reads it again and puts back (D-530)', async () => {
+      const { view, sent } = await movedAndLetGo();
+      fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+      await settle();
+      if (isMany)
+        expect(sent.placedMany.at(-1)).toEqual([
+          { itemId: id(2), section: 'today' },
+          { itemId: id(3), section: 'today' },
+        ]);
+      else expect(sent.placed.at(-1)?.request.section).toBe('today');
+      expect(view.queryByText(/changed meanwhile/)).toBeNull();
+      view.unmount();
+    });
+
+    test('says that nothing was put back, and why, where it cannot be read', async () => {
+      const { view, sent, goOffline } = await movedAndLetGo();
+      const before = [sent.placed.length, sent.placedMany.length];
+      goOffline();
+      fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+      await settle();
+      expect([sent.placed.length, sent.placedMany.length]).toEqual(before);
+      expect(
+        view.getByText(isMany ? /^Nothing was put back\. ./u : /^IZM-3 was not put back: ./u),
+      ).toBeDefined();
+      expect(view.queryByText(/changed meanwhile/)).toBeNull();
+      view.unmount();
+    });
   });
 
   test('Undo of a move out of a section puts it back beside the row it had above it', async () => {
@@ -1962,7 +2023,7 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
       within(await toastOf(view, 'Marked 2 items done')).getByRole('button', { name: 'Undo' }),
     );
     await settle();
-    const said = await toastOf(view, 'Put back 1 item');
+    const said = await toastOf(view, 'Undone: Marked 1 item done');
     expect(said.textContent).toContain('Not put back: IZM-3');
     view.unmount();
   });

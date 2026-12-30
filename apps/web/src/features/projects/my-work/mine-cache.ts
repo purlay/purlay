@@ -7,7 +7,7 @@ import { useQueryClient, type InfiniteData } from '@tanstack/react-query';
 import type { WorkItem, WorkItemPage } from '@purlay/types';
 import { keys } from '../../../data/keys';
 import { useWorkspace } from '../../shell/workspace';
-import type { MyWorkRead } from './my-work-data';
+import type { MyWorkRead } from './my-work-read';
 
 /** What becomes of an item where it is drawn: the item as it is now, or `null`, off the list. */
 export type ItemPatch = (item: WorkItem) => WorkItem | null;

@@ -387,6 +387,8 @@ describe('a choice another person’s write of the same field refused, the perso
     expect(dialog()).toBeNull();
     expect(world.updated).toHaveLength(1);
     expect(await world.view.findByText('Priority of IZM-6 set to Low')).toBeDefined();
+    // It is theirs, not this person's to take back (D-530).
+    expect(world.view.queryByRole('button', { name: 'Undo' })).toBeNull();
     await leave(world);
   });
 
@@ -621,35 +623,44 @@ describe('a person who may not change items', () => {
 });
 
 describe('Try again after an answer lost on the way', () => {
-  test('reads the item first: one that already holds the choice is said as saved, sent once, with no dialog', async () => {
-    const offline = new ApiError(0, 'NETWORK', 'The request did not reach the server.');
-    let stored: WorkItem = recordOf(RAF);
-    const world = await open({
-      path: EVERY_FIELD,
-      // The server takes the first send, and its answer never comes back.
-      refuse: (_itemId, request) => {
-        stored = recordOf({
-          ...RAF,
-          priority: request.priority ?? RAF.priority,
-          updatedAt: '2026-12-01T08:45:00.000Z',
-          updatedBy: IDS.me,
-        });
-        return offline;
-      },
-      over: { workItem: () => Promise.resolve(stored) },
-    });
-    await chooseLow(rowOf(world, 'Raf montajı'));
-    const tryAgain = await world.view.findByRole('button', { name: 'Try again' });
-    act(() => {
-      tryAgain.focus();
-    });
-    await press('{Enter}');
-    expect(world.updated).toHaveLength(1);
-    expect(dialog()).toBeNull();
-    expect(await world.view.findByText('Priority of IZM-6 set to Low')).toBeDefined();
-    expect(within(cellOf(rowOf(world, 'Raf montajı'), 'priority')).getByText('Low')).toBeDefined();
-    await leave(world);
-  });
+  test.each([
+    ['', IDS.me, 1],
+    [' and with no Undo where somebody else made it so', IDS.alice, 0],
+  ])(
+    'reads the item first: one that already holds the choice is said as saved, sent once, with no dialog%s',
+    async (_what, updatedBy, undos) => {
+      const offline = new ApiError(0, 'NETWORK', 'The request did not reach the server.');
+      let stored: WorkItem = recordOf(RAF);
+      const world = await open({
+        path: EVERY_FIELD,
+        // The server takes the first send, and its answer never comes back.
+        refuse: (_itemId, request) => {
+          stored = recordOf({
+            ...RAF,
+            priority: request.priority ?? RAF.priority,
+            updatedAt: '2026-12-01T08:45:00.000Z',
+            updatedBy,
+          });
+          return offline;
+        },
+        over: { workItem: () => Promise.resolve(stored) },
+      });
+      await chooseLow(rowOf(world, 'Raf montajı'));
+      const tryAgain = await world.view.findByRole('button', { name: 'Try again' });
+      act(() => {
+        tryAgain.focus();
+      });
+      await press('{Enter}');
+      expect(world.updated).toHaveLength(1);
+      expect(dialog()).toBeNull();
+      expect(await world.view.findByText('Priority of IZM-6 set to Low')).toBeDefined();
+      expect(world.view.queryAllByRole('button', { name: 'Undo' })).toHaveLength(undos);
+      expect(
+        within(cellOf(rowOf(world, 'Raf montajı'), 'priority')).getByText('Low'),
+      ).toBeDefined();
+      await leave(world);
+    },
+  );
 });
 
 describe('the note line, drawn alone', () => {

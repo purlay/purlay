@@ -1,14 +1,14 @@
 /** The way back of an item moved between or within My work's sections (D-530): to the section it left, after the one above it there. */
 import { useCallback } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import type { MyWorkPlacement } from '@purlay/types';
-import { keys } from '../../../data/keys';
+import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { useWorkspace } from '../../shell/workspace';
-import type { TakeBack } from '../parts/last-changes';
+import type { TakeBack, UndoEnd } from '../parts/last-changes';
 import { useUndoable } from '../parts/undoable';
+import { requestDetail } from '../parts/work-toast';
 import { sectionOf, type Move, type SectionKey } from './model';
-import type { MoveWords, MyWorkRead } from './my-work-data';
+import type { MoveWords } from './my-work-data';
+import { useMyWorkNow, type MyWorkRead } from './my-work-read';
 import { useStableToast } from './stable-toast';
 
 interface Moved {
@@ -35,8 +35,8 @@ export const useOfferBack = (
   words: React.RefObject<MoveWords>,
 ): ((moved: Moved, run: (back: Move) => Promise<boolean>) => TakeBack) => {
   const { t } = useI18n();
-  const { workspace } = useWorkspace();
-  const client = useQueryClient();
+  const myWorkNow = useMyWorkNow();
+  const describe = useDescribeFailure();
   const show = useStableToast();
   const undoable = useUndoable();
   return useCallback(
@@ -44,18 +44,24 @@ export const useOfferBack = (
       const { itemId, from, to } = moved;
       const tag = `place:${itemId}`;
       const key = words.current.name(itemId);
+      const notBack = (reason: string, failure?: unknown): UndoEnd => {
+        show({
+          tone: 'error',
+          tag,
+          message: t('projects.work.notPutBack', { item: key, reason }),
+          ...requestDetail(t, failure),
+        });
+        return 'said';
+      };
       const takeBack: TakeBack = async () => {
-        const now = client.getQueryData<MyWorkRead>(keys.myWork(workspace.id));
-        // Moved on since: this Undo no longer says where the item is.
-        if (now === undefined || sectionOf(now, itemId) !== to) {
-          const reason = t('projects.bulk.changedSince');
-          show({
-            tone: 'error',
-            tag,
-            message: t('projects.work.notPutBack', { item: key, reason }),
-          });
-          return 'said';
+        let now: MyWorkRead;
+        try {
+          now = await myWorkNow();
+        } catch (failure) {
+          return notBack(describe(failure), failure);
         }
+        // Moved on since: this Undo no longer says where the item is.
+        if (sectionOf(now, itemId) !== to) return notBack(t('projects.bulk.changedSince'));
         return (await run(moveBack(moved, now))) ? 'undone' : 'said';
       };
       if (from === to) undoable.keep(t('projects.list.reordered', { key }), takeBack);
@@ -65,6 +71,6 @@ export const useOfferBack = (
       }
       return takeBack;
     },
-    [client, workspace.id, words, show, undoable, t],
+    [myWorkNow, describe, words, show, undoable, t],
   );
 };

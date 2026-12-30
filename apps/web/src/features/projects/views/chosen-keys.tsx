@@ -71,7 +71,7 @@ export const useChosenKeys = ({
   const latest = useRef(work);
   latest.current = work;
   const [due, setDue] = useState<DueAsk | null>(null);
-  const sets = chosenSets({ t, locale, items, labels: () => latest.current.labels, change });
+  const sets = chosenSets({ t, locale, items, work: () => latest.current, change });
 
   const digit = (index: number): void => {
     if (onDigit !== undefined) {
@@ -105,7 +105,8 @@ export const useChosenKeys = ({
       const asked = itemKeyFrom(pressOf(event), place, allowed);
       if (asked === null || asked.kind === 'new-item' || asked.kind === 'step') return false;
       event.preventDefault();
-      if (asked.kind === 'assign-me') assignChosenToMe(t, change, items, me);
+      if (asked.kind === 'assign-me')
+        assignChosenToMe(t, change, items, me, latest.current.members);
       else if (asked.kind === 'status') digit(asked.index);
       else if (asked.kind === 'due')
         setDue((was) => ({ n: (was?.n ?? 0) + 1, at, box: boxInView(at) }));

@@ -426,6 +426,7 @@ describe('Try again, which reads the item first (spec §7.8)', () => {
       item: { ...taken, previousUpdatedBy: ME },
       changedElsewhere: [],
       changedBy: null,
+      found: true,
     });
     expect(rowOf(ITEM)).toMatchObject({ priority: 'low', updatedAt: '2026-11-30T09:10:00.000Z' });
     expect(movedBack).toEqual([]);

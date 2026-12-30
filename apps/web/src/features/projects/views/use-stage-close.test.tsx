@@ -420,7 +420,7 @@ describe('a stage closed with its rest moved to the next', () => {
     shut = false;
     await person().click(world.view.getByRole('button', { name: 'Retry' }));
     await settle();
-    expect(world.view.getByText('Put back 4 items')).toBeDefined();
+    expect(world.view.getByText('Undone: Closed Plan')).toBeDefined();
     expect(drawn(world)).toEqual(before);
     await leave(world);
   });
@@ -473,7 +473,8 @@ describe('Undo of a stage somebody has changed since', () => {
       id(23),
       id(24),
     ]);
-    const said = must(world.view.getByText('Put back 4 items').closest('div'));
+    // Of the closing only the rest came back: that is what is said.
+    const said = must(world.view.getByText('Undone: Moved 4 items to Hazırlık').closest('div'));
     expect(said.textContent).toContain('Not put back: IZM-1 (it changed meanwhile)');
     expect(drawn(world).slice(0, 7)).toEqual(PLAN_AS_IT_STOOD);
     await leave(world);

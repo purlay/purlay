@@ -19,7 +19,7 @@ const useUndoableChange = <F extends Field>(
   field: F,
   said: (key: string, to: SnapshotItem[F]) => string,
 ): ((item: SnapshotItem, to: SnapshotItem[F], seen?: SnapshotItem) => void) => {
-  const { show } = useUndoable();
+  const { showTaken } = useUndoable();
   const putBack = usePutBack(work.project, actions);
   const latest = useRef(work);
   latest.current = work;
@@ -33,9 +33,9 @@ const useUndoableChange = <F extends Field>(
       change,
       change,
       (end) => {
-        if (end !== 'accepted') return;
+        if (end === 'refused') return;
         const back = { [field]: was } as Pick<SnapshotItem, F>;
-        show({ glyph: 'check', message: said(key, to), tag: `${field}:${item.id}` }, () =>
+        showTaken(end, { glyph: 'check', message: said(key, to), tag: `${field}:${item.id}` }, () =>
           putBack({ item, left: change, back: { shown: back, request: back } }),
         );
       },

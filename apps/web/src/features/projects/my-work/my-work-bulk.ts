@@ -29,7 +29,7 @@ import type { Undone } from '../parts/chosen-run';
 import { useProjectsApi } from '../projects-api';
 import { duringChange } from '../parts/last-changes';
 import { useUndoable } from '../parts/undoable';
-import { useWorkToast } from '../parts/work-toast';
+import { requestDetail, useWorkToast } from '../parts/work-toast';
 import {
   leftOutReason,
   nextRunTag,
@@ -40,7 +40,8 @@ import {
 } from '../views/many-said';
 import { SECTION_KEYS, sectionOf, sectionsOf, type SectionKey } from './model';
 import { useMineCache } from './mine-cache';
-import type { ManyMoved, MyWorkMoves, MyWorkRead, RowProject } from './my-work-data';
+import type { ManyMoved, MyWorkMoves, RowProject } from './my-work-data';
+import { useMyWorkNow, type MyWorkRead } from './my-work-read';
 
 export interface MyWorkBulk {
   /** Each resolves with the items that could not be changed: what the bar keeps chosen for Retry. */
@@ -186,6 +187,99 @@ const refusedOf = (
     return refusal === undefined ? [] : [{ item, reason: describe(refusal.failure) }];
   });
 
+type DetailOf = (
+  doing: 'change' | 'undo',
+  done: number,
+  notKept: NotKept,
+) => ReturnType<ReturnType<typeof useNotDone>>;
+
+const useDetailOf = (latest: { readonly current: Naming }): DetailOf => {
+  const notDoneWords = useNotDone();
+  /** The toast's second part, of the items not changed or not put back. */
+  return useCallback(
+    (doing, done, notKept) => {
+      const { name } = latest.current;
+      return notDoneWords(doing, {
+        refused: notKept.refused.map(({ item, reason }) => ({ key: name(item), reason })),
+        left: notKept.left.map(name),
+        unsure: notKept.unsure.map(name),
+        stopped: notKept.stopped,
+        ...(done === 0 && { ledBy: notKept.stoppedBy }),
+      });
+    },
+    [latest, notDoneWords],
+  );
+};
+
+/** Items moved to a section together: what puts them back, by the sections as they were. */
+interface MovedMany {
+  readonly tag: string;
+  readonly before: MyWorkRead;
+  readonly to: SectionKey;
+  readonly moved: readonly string[];
+  /** What was done to so many of them, as it was said. */
+  readonly all: (count: number) => string;
+}
+
+/** Undo of a move of many. */
+const useMoveManyBack = (
+  moveMany: MyWorkMoves['moveMany'],
+  detailOf: DetailOf,
+): ((undoing: MovedMany) => Promise<void>) => {
+  const { t } = useI18n();
+  const { show } = useWorkToast();
+  const describe = useDescribeRunFailure();
+  const myWorkNow = useMyWorkNow();
+  return useCallback(
+    async ({ tag, before, to, moved, all }) => {
+      let now: MyWorkRead;
+      try {
+        now = await myWorkNow();
+      } catch (failure) {
+        show({
+          tag,
+          tone: 'error',
+          message: `${t('projects.bulk.noneUndone')}. ${describe(failure)}`,
+          ...requestDetail(t, failure),
+        });
+        return;
+      }
+      // Back to the section each left, in the order each had there; one moved on since is left where it is now, and named.
+      const was = sectionsOf(before);
+      const back = SECTION_KEYS.flatMap((section) =>
+        was[section]
+          .filter((each) => moved.includes(each.id) && sectionOf(now, each.id) === to)
+          .map((each) => ({ itemId: each.id, section })),
+      );
+      const { moved: putBack, failed: refusals } = await moveMany(back);
+      const reasons = new Map([
+        ...moved
+          .filter((itemId) => !back.some((each) => each.itemId === itemId))
+          .map((itemId) => [itemId, t('projects.bulk.changedSince')] as const),
+        ...refusals.map((each) => [each.itemId, describe(each.failure)] as const),
+      ]);
+      const words = t('projects.undone', { what: all(putBack.length) });
+      if (reasons.size === 0) {
+        show({ tag, glyph: 'check', message: words });
+        return;
+      }
+      show({
+        tag,
+        tone: 'error',
+        message: putBack.length === 0 ? t('projects.bulk.noneUndone') : words,
+        ...detailOf('undo', putBack.length, {
+          ...TO_THE_END,
+          refused: before.items.flatMap((item) => {
+            const reason = reasons.get(item.id);
+            return reason === undefined ? [] : [{ item, reason }];
+          }),
+        }),
+      });
+    },
+    [moveMany, myWorkNow, show, t, describe, detailOf],
+  );
+};
+
 export const useMyWorkBulk = (naming: Naming, moves: Pick<MyWorkMoves, 'moveMany'>): MyWorkBulk => {
   const client = useQueryClient();
   const { workspace } = useWorkspace();
@@ -199,32 +293,17 @@ export const useMyWorkBulk = (naming: Naming, moves: Pick<MyWorkMoves, 'moveMany
   const sending = useRef(sendNow);
   sending.current = sendNow;
   const key = useMemo(() => keys.myWork(workspace.id), [workspace.id]);
-  const notDoneWords = useNotDone();
+  const detailOf = useDetailOf(latest);
   // Drawn at once wherever My work holds the items; the read at the run's end settles them.
   const { hold, patch: patchItems } = useMineCache();
 
-  /** The toast's second part, of the items not changed or not put back. */
-  const detailOf = useCallback(
-    (doing: 'change' | 'undo', done: number, notKept: NotKept) => {
-      const { name } = latest.current;
-      return notDoneWords(doing, {
-        refused: notKept.refused.map(({ item, reason }) => ({ key: name(item), reason })),
-        left: notKept.left.map(name),
-        unsure: notKept.unsure.map(name),
-        stopped: notKept.stopped,
-        ...(done === 0 && { ledBy: notKept.stoppedBy }),
-      });
-    },
-    [notDoneWords],
-  );
-
   /** Puts back what a run kept, each guarded by the time the run left it at; what could not be put back is named. */
   const undoChanges = useCallback(
-    async (kept: readonly Kept[], tag: string): Promise<void> => {
+    async (kept: readonly Kept[], tag: string, all: (count: number) => string): Promise<void> => {
       const end = await sending.current(kept, tag, 'undo');
       const back = end.done.length + end.already.length;
       if (itemsOf(end).length === 0) {
-        show({ tag, glyph: 'check', message: t('projects.bulk.undone', { count: back }) });
+        show({ tag, glyph: 'check', message: t('projects.undone', { what: all(back) }) });
         return;
       }
       show({
@@ -232,7 +311,7 @@ export const useMyWorkBulk = (naming: Naming, moves: Pick<MyWorkMoves, 'moveMany
         tone: 'error',
         message:
           back > 0
-            ? t('projects.bulk.undone', { count: back })
+            ? t('projects.undone', { what: all(back) })
             : t(noneWords('undo', { isUnsure: end.unsure.length > 0, failure: end.stoppedBy })),
         ...detailOf('undo', back, end),
       });
@@ -378,15 +457,16 @@ export const useMyWorkBulk = (naming: Naming, moves: Pick<MyWorkMoves, 'moveMany
         );
         // One whose project was not read yet is kept for Retry too: by then it is.
         const notKept = { ...end, refused: [...refused, ...end.refused] };
+        const all = (count: number): string => t('projects.mine.bulk.done', { count });
         change.end(() => {
           say({
             tag,
             done: kept.length,
             notKept,
-            all: (count) => t('projects.mine.bulk.done', { count }),
+            all,
             some: (done, count, left) =>
               t('projects.mine.bulk.doneSome', { done, count, failed: left }),
-            undo: () => undoChanges(kept, tag),
+            undo: () => undoChanges(kept, tag, all),
           });
         });
         return undoneOf(notKept);
@@ -418,18 +498,19 @@ export const useMyWorkBulk = (naming: Naming, moves: Pick<MyWorkMoves, 'moveMany
         }));
         // Every row not changed stays chosen, a refused one too: its start can be moved, and the date set again.
         const notKept = { ...end, refused: [...refused, ...end.refused] };
+        const all = (count: number): string =>
+          day === null
+            ? t('projects.mine.bulk.undated', { count })
+            : t('projects.mine.bulk.dated', { count, date: shortDay(locale, day) });
         change.end(() => {
           say({
             tag,
             done: kept.length,
             notKept,
-            all: (count) =>
-              day === null
-                ? t('projects.mine.bulk.undated', { count })
-                : t('projects.mine.bulk.dated', { count, date: shortDay(locale, day) }),
+            all,
             some: (done, count, left) =>
               t('projects.mine.bulk.datedSome', { done, count, failed: left }),
-            undo: () => undoChanges(kept, tag),
+            undo: () => undoChanges(kept, tag, all),
           });
         });
         return undoneOf(notKept);
@@ -439,6 +520,7 @@ export const useMyWorkBulk = (naming: Naming, moves: Pick<MyWorkMoves, 'moveMany
   );
 
   const { moveMany } = moves;
+  const moveManyBack = useMoveManyBack(moveMany, detailOf);
   const move = useCallback(
     async (items: readonly WorkItem[], to: SectionKey): Promise<Undone> => {
       const tag = nextRunTag('bulk');
@@ -454,57 +536,23 @@ export const useMyWorkBulk = (naming: Naming, moves: Pick<MyWorkMoves, 'moveMany
           moving.map((item) => ({ itemId: item.id, section: to })),
         );
         const failedItems = refusedOf(moving, { failed }, describe);
-        const words = latest.current.section(to);
-        const undo = async (): Promise<void> => {
-          const now = client.getQueryData<MyWorkRead>(key);
-          if (now === undefined) return;
-          // Back to the section each left, in the order each had there; one moved on since is left where it is now, and named.
-          const was = sectionsOf(before);
-          const back = SECTION_KEYS.flatMap((section) =>
-            was[section]
-              .filter((each) => moved.includes(each.id) && sectionOf(now, each.id) === to)
-              .map((each) => ({ itemId: each.id, section })),
-          );
-          const { moved: putBack, failed: refusals } = await moveMany(back);
-          const reasons = new Map([
-            ...moved
-              .filter((itemId) => !back.some((each) => each.itemId === itemId))
-              .map((itemId) => [itemId, t('projects.bulk.changedSince')] as const),
-            ...refusals.map((each) => [each.itemId, describe(each.failure)] as const),
-          ]);
-          const words = t('projects.bulk.undone', { count: putBack.length });
-          if (reasons.size === 0) {
-            show({ tag, glyph: 'check', message: words });
-            return;
-          }
-          show({
-            tag,
-            tone: 'error',
-            message: putBack.length === 0 ? t('projects.bulk.noneUndone') : words,
-            ...detailOf('undo', putBack.length, {
-              ...TO_THE_END,
-              refused: before.items.flatMap((item) => {
-                const reason = reasons.get(item.id);
-                return reason === undefined ? [] : [{ item, reason }];
-              }),
-            }),
-          });
-        };
+        const section = latest.current.section(to);
+        const all = (count: number): string => t('projects.mine.bulk.moved', { count, section });
         change.end(() => {
           say({
             tag,
             done: moved.length,
             notKept: { ...TO_THE_END, refused: failedItems },
-            all: (count) => t('projects.mine.bulk.moved', { count, section: words }),
+            all,
             some: (done, count, left) =>
-              t('projects.mine.bulk.movedSome', { done, count, failed: left, section: words }),
-            undo,
+              t('projects.mine.bulk.movedSome', { done, count, failed: left, section }),
+            undo: () => moveManyBack({ tag, before, to, moved, all }),
           });
         });
         return { ids: failed.map((each) => each.itemId), unsure: false };
       });
     },
-    [client, key, moveMany, say, show, t, describe, detailOf],
+    [client, key, moveMany, moveManyBack, say, show, t, describe],
   );
 
   return useMemo(() => ({ markDone, setDue, move }), [markDone, setDue, move]);

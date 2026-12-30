@@ -7,10 +7,10 @@ import { itemKeyOf, type ProjectDetail, type SnapshotItem, type WorkItem } from 
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import { whilePersonHere } from '../../lib/page-person';
-import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import { sendMany } from './many-items';
 import { NO_PROJECT_ID } from './no-project';
+import type { OwnTimes } from './own-writes';
 import type { UndoEnd } from './parts/last-changes';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { removeFromSnapshot } from './project-store';
@@ -19,10 +19,12 @@ import { useReadItemsAgain } from './trash-acts';
 import { sinceMade, useItemsNow } from './unmake-item';
 import { noneWords, useDescribeRunFailure, useNotDone, type LeftOut } from './views/many-said';
 
-export const useUnmakeList = (): ((made: readonly WorkItem[]) => Promise<UndoEnd>) => {
+export const useUnmakeList = (): ((
+  made: readonly WorkItem[],
+  times: OwnTimes,
+) => Promise<UndoEnd>) => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
-  const { user } = useSession();
   const client = useQueryClient();
   const api = useProjectsApi();
   const itemsNow = useItemsNow();
@@ -30,7 +32,7 @@ export const useUnmakeList = (): ((made: readonly WorkItem[]) => Promise<UndoEnd
   const readAgain = useReadItemsAgain();
   const notDoneWords = useNotDone();
   const { show } = useWorkToast();
-  return async (made) => {
+  return async (made, times) => {
     const [first] = made;
     if (first === undefined) return 'undone';
     const projectId = first.projectId ?? NO_PROJECT_ID;
@@ -53,7 +55,7 @@ export const useUnmakeList = (): ((made: readonly WorkItem[]) => Promise<UndoEnd
     const going: WorkItem[] = [];
     const refused: LeftOut[] = [];
     for (const item of made) {
-      const since = sinceMade(now, item.id, made, user.id);
+      const since = sinceMade(now, item.id, times);
       if (since === 'as-made') going.push(item);
       else {
         const reason = t(since === 'gone' ? 'projects.bulk.gone' : 'projects.bulk.changedSince');

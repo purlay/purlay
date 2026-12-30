@@ -29,7 +29,7 @@ export type Reschedule = (item: SnapshotItem, to: ItemDays) => void;
 
 export const useReschedule = (work: ProjectWork, actions: WorkActions): Reschedule => {
   const { t, locale } = useI18n();
-  const { show } = useUndoable();
+  const { showTaken } = useUndoable();
   const putBack = usePutBack(work.project, actions);
   const latest = useRef(work);
   latest.current = work;
@@ -40,9 +40,10 @@ export const useReschedule = (work: ProjectWork, actions: WorkActions): Reschedu
       const was: ItemDays = { startsOn: item.startsOn, dueOn: item.dueOn };
       const key = itemKeyOf(latest.current.project.key, item.number);
       actions.change(item, to, request, (end) => {
-        if (end !== 'accepted') return;
+        if (end === 'refused') return;
         const words = timelineWords(locale, t, dayNumber(latest.current.today));
-        show(
+        showTaken(
+          end,
           {
             glyph: 'check',
             message: movedWords(words, key, to, dayNumber),
@@ -52,6 +53,6 @@ export const useReschedule = (work: ProjectWork, actions: WorkActions): Reschedu
         );
       });
     },
-    [actions, locale, putBack, show, t],
+    [actions, locale, putBack, showTaken, t],
   );
 };

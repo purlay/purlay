@@ -23,6 +23,7 @@ import { useAsked } from './parts/use-asked';
 import { WorkMenu, WorkMenuChoice, WorkMenuGroup } from './parts/work-menu';
 import { statusOfKey } from './project-work';
 import type { knownPeople } from './projects-api';
+import { mayGiveBack } from './said-assigned';
 import type { ItemEdits, PanelSave } from './use-item-edits';
 import type { ItemPlaces } from './use-item-places';
 import { useSaveField } from './use-save-field';
@@ -160,6 +161,7 @@ const assigneeSave = (
   was: string | null,
   to: string | null,
   people: People,
+  members: ProjectWork['members'],
 ): PanelSave => {
   const [shown, back] = [{ assigneeId: to }, { assigneeId: was }];
   const name = people.find((person) => person.id === to)?.displayName;
@@ -168,6 +170,7 @@ const assigneeSave = (
     back,
     sent: shown,
     sentBack: back,
+    noWayBack: mayGiveBack(was, members) ? undefined : t('projects.board.noUndoFormer'),
     said: (key) =>
       name === undefined
         ? t('projects.board.unassigned', { key })
@@ -217,7 +220,9 @@ export const AssigneeProperty = ({
           }}
           onChange={(assigneeId) => {
             if (assigneeId !== item.assigneeId)
-              edits.save(item, (now) => assigneeSave(t, now.assigneeId, assigneeId, people));
+              edits.save(item, (now) =>
+                assigneeSave(t, now.assigneeId, assigneeId, people, work.members),
+              );
           }}
           trigger={
             <button

@@ -288,7 +288,7 @@ test.describe('work inside a project', () => {
     expect(changes).toEqual(['POST changes', `PATCH ${plan.id}`]);
 
     await page.getByRole('button', { name: 'Undo' }).click();
-    await expect(page.getByText('Put back 2 items')).toBeVisible();
+    await expect(page.getByText('Undone: Closed Plan')).toBeVisible();
     expect(await statesNow()).toEqual(['open', 'open', 'open']);
   });
 

@@ -35,12 +35,12 @@ import type {
 import type { Loads } from './view-chunks';
 import type { ColumnWidths, ListColumnsState } from './list-columns';
 import type { BlockedEntry } from '../blocking';
-import type { ConflictField } from '../conflict';
+import type { ConflictField, Taken } from '../conflict';
 import type { ItemField } from '../keys';
 import type { ValuesPatch } from '../fields/field-values';
 
-/** How a change ended for the view that asked: taken by the server, or not (refused, or another person's write kept). */
-export type ChangeEnd = 'accepted' | 'refused';
+/** How a change ended for the view that asked: taken (`Taken`), or not (refused, or another person's write kept). */
+export type ChangeEnd = Taken | 'refused';
 
 /** Who is said to have changed a field meanwhile: somebody by name, somebody nobody knows, or the person themselves. */
 export type ConflictWriter = { readonly displayName: string } | 'oneself' | null;

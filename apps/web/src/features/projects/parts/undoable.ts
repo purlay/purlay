@@ -4,10 +4,11 @@
  * seen where it was made, is kept for the key alone.
  */
 import { useCallback, useMemo } from 'react';
-import { NOT_SHOWN, useWhileHere } from '../../../lib/page-person';
+import { NOT_SHOWN, useWhileHere, whilePersonHere } from '../../../lib/page-person';
 import type { Translate } from '../../../i18n/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkspaceIfAny } from '../../shell/workspace';
+import type { Taken } from '../conflict';
 import { offerUndo, type TakeBack } from './last-changes';
 import {
   dismissOffering,
@@ -21,8 +22,10 @@ import {
 type Said = Omit<WorkToastInput, 'actionLabel' | 'onAction'>;
 
 export interface Undoable {
-  /** Says a change with its Undo; the toast's id. */
-  readonly show: (said: Said, takeBack: TakeBack) => number;
+  /** Says a change with its Undo; the toast's id. `what` names it once it is taken back, where the words said do not. */
+  readonly show: (said: Said, takeBack: TakeBack, what?: string) => number;
+  /** Says how a change that was taken ended: with its Undo, unless somebody else had made it so already. */
+  readonly showTaken: (taken: Taken, said: Said, takeBack: TakeBack) => void;
   /**
    * Keeps a change for the key without a toast of its own; `words` say what it was, once it is taken back. Answers with what
    * another toast's Undo of it does; `gone` takes that toast away.
@@ -37,8 +40,9 @@ interface By {
 }
 
 /** Offers a change's way back; answers with what a press does. */
-const offered = (by: By, what: string, takeBack: TakeBack, gone: () => void): (() => void) =>
-  offerUndo(by.workspaceId, {
+const offered = (by: By, what: string, takeBack: TakeBack, gone: () => void): (() => void) => {
+  const here = whilePersonHere();
+  return offerUndo(by.workspaceId, {
     by: takeBack,
     gone,
     run: async (): Promise<void> => {
@@ -48,7 +52,9 @@ const offered = (by: By, what: string, takeBack: TakeBack, gone: () => void): ((
         by.show({ glyph: 'check', tag: 'undone', message: by.t('projects.undone', { what }) });
     },
     // It broke off, and nobody was told: said, and offered again, as it asks first whether there is anything to take back.
+    // Only to whoever made the change.
     failed: (failure): void => {
+      if (!here()) return;
       const message = by.t('projects.undoFailed', { what });
       offeredInToast(
         by,
@@ -58,6 +64,7 @@ const offered = (by: By, what: string, takeBack: TakeBack, gone: () => void): ((
       );
     },
   });
+};
 
 const offeredInToast = (by: By, said: Said, what: string, takeBack: TakeBack): number => {
   const press = (): void => {
@@ -78,7 +85,7 @@ export const useUndoable = (): Undoable => {
   const workspaceId = useWorkspaceIfAny()?.workspace.id ?? null;
   const by = useMemo(() => ({ t, show, workspaceId }), [t, show, workspaceId]);
   const say = useCallback<Undoable['show']>(
-    (said, takeBack) => offeredInToast(by, said, said.message, takeBack),
+    (said, takeBack, what = said.message) => offeredInToast(by, said, what, takeBack),
     [by],
   );
   const keep = useCallback<Undoable['keep']>(
@@ -88,5 +95,15 @@ export const useUndoable = (): Undoable => {
   // What was begun by a person who has left is neither said nor kept.
   const sayHere = useWhileHere(say, NOT_SHOWN);
   const keepHere = useWhileHere(keep, NOTHING);
-  return useMemo(() => ({ show: sayHere, keep: keepHere }), [sayHere, keepHere]);
+  const showTaken = useCallback<Undoable['showTaken']>(
+    (taken, said, takeBack) => {
+      if (taken === 'accepted') sayHere(said, takeBack);
+      else show(said);
+    },
+    [sayHere, show],
+  );
+  return useMemo(
+    () => ({ show: sayHere, showTaken, keep: keepHere }),
+    [sayHere, showTaken, keepHere],
+  );
 };

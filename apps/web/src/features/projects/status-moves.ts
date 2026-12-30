@@ -53,7 +53,7 @@ export const useStatusMove = (
     const key = itemKeyOf(latest.current.project.key, item.number);
     const said = (end: ChangeEnd): void => {
       then?.(end);
-      if (end !== 'accepted') {
+      if (end === 'refused') {
         done.forget(item.id);
         return;
       }
@@ -66,7 +66,7 @@ export const useStatusMove = (
         show(moved);
         return;
       }
-      undoable.show(moved, () =>
+      undoable.showTaken(end, moved, () =>
         putBack({
           item,
           left: { statusId: to.id },

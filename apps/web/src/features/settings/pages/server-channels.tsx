@@ -341,7 +341,9 @@ export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): Re
               notice={
                 <BegunNotice
                   back={begun.back}
-                  retype={passwordTyped && relay.password === '' ? [t('admin.smtp.password')] : []}
+                  notKept={
+                    passwordTyped && relay.password === '' ? t('admin.smtp.passwordNotKept') : null
+                  }
                   meanwhile={begun.meanwhile.map((name) => t(MAIL_LABELS[name]))}
                   onClear={() => {
                     clear();

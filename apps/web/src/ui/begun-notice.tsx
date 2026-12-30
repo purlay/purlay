@@ -15,7 +15,7 @@ const FINGER =
 export const BegunNotice = ({
   back,
   again = [],
-  retype = [],
+  notKept = null,
   meanwhile = [],
   joined = [],
   onClear,
@@ -24,8 +24,8 @@ export const BegunNotice = ({
   readonly back: boolean;
   /** What had been chosen and did not come back, for it gives somebody a right: to be chosen again. */
   readonly again?: readonly string[];
-  /** What had been typed and is never kept, for it is a secret: to be typed again. */
-  readonly retype?: readonly string[];
+  /** Says that what had been typed is never kept, for it is a secret, and is to be entered again; no full stop. */
+  readonly notKept?: string | null;
   /** What changed meanwhile and a save puts the person's in place of, as the form's own labels say it. */
   readonly meanwhile?: readonly string[];
   /** What changed meanwhile and a save adds the person's change to. */
@@ -42,7 +42,7 @@ export const BegunNotice = ({
   const words = [
     back ? t('begun.back') : '',
     back && again.length > 0 ? t('begun.again', { fields: format.list(again) }) : '',
-    back && retype.length > 0 ? t('begun.retype', { fields: format.list(retype) }) : '',
+    back && notKept !== null ? notKept : '',
     changed,
   ]
     .filter((each) => each !== '')

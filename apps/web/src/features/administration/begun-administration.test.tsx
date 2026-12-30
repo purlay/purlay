@@ -220,11 +220,13 @@ describe('the mail server', () => {
     expect(field(mail(again), 'SMTP password').value).toBe('');
     expect(field(mail(again), 'Sender').value).toBe('purlay@example.test');
     expect(
-      mail(again).getByText('The draft you closed is back. Type again: SMTP password'),
+      mail(again).getByText(
+        'The draft you closed is back. The SMTP password was not kept: enter it again',
+      ),
     ).toBeDefined();
     await expectNoAxeViolations(again.getByRole('region', { name: 'E-mail' }));
     fill(mail(again), 'SMTP password', 'typed-again');
-    expect(mail(again).queryByText(/Type again/)).toBeNull();
+    expect(mail(again).queryByText(/was not kept/)).toBeNull();
     await person().click(mail(again).getByRole('button', { name: 'Send a test message and save' }));
     await settle();
     expect(writes(again).map((call) => call.body)).toEqual([

@@ -168,7 +168,7 @@ export const CompanyConnectionEditor = ({
           />
           <BegunNotice
             back={begun.back}
-            retype={secretTyped && secret === '' ? [t('company.connection.secret')] : []}
+            notKept={secretTyped && secret === '' ? t('company.connection.secretNotKept') : null}
             meanwhile={initial === null ? [] : begun.meanwhile.map((field) => t(LABELS[field]))}
             onClear={() => {
               begun.clear();

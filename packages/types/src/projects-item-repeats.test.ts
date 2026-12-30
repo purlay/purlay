@@ -4,7 +4,9 @@ import './formats';
 import {
   dayOnOrAfter,
   dayOnOrBefore,
+  daysToCome,
   ItemRepeatRule,
+  nextDayOf,
   type ItemRepeatRhythm,
 } from './projects-item-repeats';
 import { dayInZone } from './time-zone';
@@ -344,5 +346,65 @@ describe('a day of the rhythm is the workspace’s day (D-521)', () => {
     const instant = '2027-01-10T23:00:00Z';
     expect(dayOnOrBefore(weekly, dayInZone('Europe/Istanbul', instant))).toBe('2027-01-11');
     expect(dayOnOrBefore(weekly, dayInZone('America/New_York', instant))).toBe('2027-01-04');
+  });
+});
+
+describe('the day a repeat is made on next', () => {
+  const MONDAY = '2027-01-04';
+  const mondays = rhythm({ unit: 'week', every: 1, weekdays: [1] }, '2026-12-07');
+  const after = (over: Partial<Parameters<typeof nextDayOf>[0]>): string | null =>
+    nextDayOf({ rhythm: mondays, dueOn: null, madeOn: null, today: MONDAY, ...over });
+
+  test('the day it has stands, a missed one too, until its last day is before it', () => {
+    expect(after({ dueOn: '2027-01-11' })).toBe('2027-01-11');
+    expect(after({ dueOn: '2026-12-28', madeOn: '2026-12-21' })).toBe('2026-12-28');
+    const ends = (endsOn: string): string | null =>
+      after({ dueOn: '2027-01-11', rhythm: { ...mondays, endsOn } });
+    expect(ends('2027-01-11')).toBe('2027-01-11');
+    expect(ends('2027-01-10')).toBeNull();
+  });
+
+  test('without one it is the first from today on, today among them only while it is not made', () => {
+    expect(after({})).toBe(MONDAY);
+    expect(after({ madeOn: '2026-12-28' })).toBe(MONDAY);
+    expect(after({ madeOn: MONDAY })).toBe('2027-01-11');
+    // Made for a day that is still to come where the workspace is now: its zone moved west since.
+    expect(after({ madeOn: '2027-01-11' })).toBe('2027-01-18');
+    expect(after({ madeOn: MONDAY, rhythm: { ...mondays, endsOn: '2027-01-10' } })).toBeNull();
+  });
+});
+
+describe('the days to come, as the worker will make them', () => {
+  const FRIDAY = '2027-01-08';
+  const daily = rhythm({ unit: 'day', every: 1 }, '2027-01-01');
+  const mondays = rhythm({ unit: 'week', every: 1, weekdays: [1] }, '2026-12-07');
+  const said = (over: Partial<Parameters<typeof daysToCome>[0]>): readonly string[] =>
+    daysToCome({ rhythm: daily, dueOn: null, madeOn: null, today: FRIDAY, ...over }, 3);
+
+  test('of the days that were missed the newest alone, and those after today', () => {
+    expect(said({ dueOn: '2027-01-05', madeOn: '2027-01-04' })).toEqual([
+      FRIDAY,
+      '2027-01-09',
+      '2027-01-10',
+    ]);
+    // Two Mondays were missed: the one of this week is made today, for its own day.
+    expect(said({ rhythm: mondays, dueOn: '2026-12-28', madeOn: '2026-12-21' })).toEqual([
+      '2027-01-04',
+      '2027-01-11',
+      '2027-01-18',
+    ]);
+  });
+
+  test('those that are still to come one by one, up to the last day', () => {
+    expect(said({ dueOn: '2027-01-09' })).toEqual(['2027-01-09', '2027-01-10', '2027-01-11']);
+    expect(said({ dueOn: FRIDAY, rhythm: { ...daily, endsOn: '2027-01-09' } })).toEqual([
+      FRIDAY,
+      '2027-01-09',
+    ]);
+    // Its last day was missed: made late, and nothing after it.
+    expect(said({ dueOn: '2027-01-05', rhythm: { ...daily, endsOn: '2027-01-06' } })).toEqual([
+      '2027-01-06',
+    ]);
+    expect(said({ rhythm: { ...daily, endsOn: '2027-01-06' } })).toEqual([]);
   });
 });

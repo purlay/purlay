@@ -7,7 +7,7 @@
  *   admin (`projects.delete-any`). A guest, and an archived project, are refused by the routes first (`write-rule.ts`, D-371).
  * - **The item it is set on is the first one:** today, in the workspace's zone, is written as made with it, so the day is never made
  *   again and the item says that it repeats. An item belongs to one repeat at the most.
- * - **Which day is next** is the calendar's (`dayOnOrAfter`) from today on, past any day already made. It is worked out anew when the
+ * - **Which day is next** is `nextDayOf`'s, from today on, past any day already made. It is worked out anew when the
  *   rhythm changes and when a pause ends; until then a day that was missed stays the next one, for the worker to make up for.
  * - **What is kept** is held to the contract and to the project as it stands, as a template is (`item-template-keep.ts`).
  * - **Locks** (`lock-order.ts`): setting one holds the workspace's row, under which both limits and the item's belonging are read, then
@@ -19,8 +19,7 @@ import {
   ITEM_REPEATS_PER_PROJECT_MAX,
   ITEM_REPEATS_PER_WORKSPACE_MAX,
   Uuid,
-  addDays,
-  dayOnOrAfter,
+  nextDayOf,
   type CreateItemRepeatRequest,
   type ItemRepeat,
   type ItemRepeatAct,
@@ -39,6 +38,7 @@ import {
   REPEAT_COLUMNS,
   dayIn,
   definitionIn,
+  lastMadeOn,
   repeatAnswer,
   repeatNotFound,
   repeatUnreadable,
@@ -202,7 +202,9 @@ export const createItemRepeat = async (
   const today = await workspaceDay(transaction, context, now);
   const rule = settled(given);
   const endsOn = wantedEnd ?? null;
-  const nextOn = dayOnOrAfter({ rule, startsOn: today, endsOn }, addDays(today, 1));
+  // The item it is set on is today's.
+  const rhythm = { rule, startsOn: today, endsOn };
+  const nextOn = nextDayOf({ rhythm, dueOn: null, madeOn: today, today });
   if (nextOn === null) throw invalid('endsOn', NEVER_AGAIN);
   const row = await transaction
     .insertInto('project_item_repeats')
@@ -266,22 +268,6 @@ const heldRepeat = async (
   return row;
 };
 
-/** The first day from today on that it was not made on yet: a day already made, today or one of a zone left since, is past. */
-const firstDayFrom = async (
-  transaction: ProjectsTx,
-  repeatId: string,
-  rhythm: ItemRepeatRhythm,
-  today: string,
-): Promise<string | null> => {
-  const { last } = await transaction
-    .selectFrom('project_item_repeat_runs')
-    .select((builder) => builder.fn.max<Date | null>('occurs_on').as('last'))
-    .where('repeat_id', '=', repeatId)
-    .executeTakeFirstOrThrow();
-  const madeOn = dayOf(last);
-  return dayOnOrAfter(rhythm, madeOn === null || madeOn < today ? today : addDays(madeOn, 1));
-};
-
 /** The rhythm a change asks for; what the request does not say stays as it is. */
 interface Wanted {
   readonly rhythm: ItemRepeatRhythm;
@@ -324,12 +310,13 @@ const rhythmAfter = async (
   const isPaused = before.paused_at !== null;
   if (!changed && !(isPaused && input.paused === false)) return { ...rhythm, nextOn: due, changed };
   // The day it has stands: one that was missed is still to be made. A paused one has none, nor has one that ended.
-  const stands = due !== null && !isPaused && !anotherRule;
-  const nextOn = !stands
-    ? await firstDayFrom(transaction, before.id, rhythm, today)
-    : rhythm.endsOn !== null && due > rhythm.endsOn
-      ? null
-      : due;
+  const stands = !isPaused && !anotherRule;
+  const nextOn = nextDayOf({
+    rhythm,
+    dueOn: stands ? due : null,
+    madeOn: await lastMadeOn(transaction, before.id),
+    today,
+  });
   if (changed && nextOn === null)
     throw invalid(input.endsOn === undefined ? 'rule' : 'endsOn', NEVER_AGAIN);
   return { ...rhythm, nextOn, changed };

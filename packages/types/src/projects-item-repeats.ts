@@ -13,20 +13,18 @@ import { addDays, mondayOf } from './projects-dashboard';
 import { daysBetween } from './projects-health';
 
 /** The longest a rhythm waits between two turns: a year of days or of weeks, five years of months. */
-const DAYS_BETWEEN_MAX = 365;
-const WEEKS_BETWEEN_MAX = 52;
-const MONTHS_BETWEEN_MAX = 60;
+export const ITEM_REPEAT_EVERY_MAX = { day: 365, week: 52, month: 60 } as const;
 
 /** Every so many days. */
 const DailyRule = /* @__PURE__ */ FromClient({
   unit: /* @__PURE__ */ Type.Literal('day'),
-  every: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: DAYS_BETWEEN_MAX }),
+  every: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: ITEM_REPEAT_EVERY_MAX.day }),
 });
 
 /** Every so many weeks, on these days of the week: Monday is 1 and Sunday 7. */
 const WeeklyRule = /* @__PURE__ */ FromClient({
   unit: /* @__PURE__ */ Type.Literal('week'),
-  every: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: WEEKS_BETWEEN_MAX }),
+  every: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: ITEM_REPEAT_EVERY_MAX.week }),
   weekdays: /* @__PURE__ */ Type.Array(/* @__PURE__ */ Type.Integer({ minimum: 1, maximum: 7 }), {
     minItems: 1,
     maxItems: 7,
@@ -37,7 +35,7 @@ const WeeklyRule = /* @__PURE__ */ FromClient({
 /** Every so many months (3 is each quarter, 12 each year), on this day of the month, or on its last where it has fewer. */
 const MonthlyRule = /* @__PURE__ */ FromClient({
   unit: /* @__PURE__ */ Type.Literal('month'),
-  every: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: MONTHS_BETWEEN_MAX }),
+  every: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: ITEM_REPEAT_EVERY_MAX.month }),
   day: /* @__PURE__ */ Type.Integer({ minimum: 1, maximum: 31 }),
 });
 
@@ -114,6 +112,27 @@ export const dayOnOrAfter = (rhythm: ItemRepeatRhythm, day: string): string | nu
   return next !== undefined && covers(rhythm, next) ? next : null;
 };
 
+/** Where a repeat stands as its next day is worked out: as it is set, changed, or goes on after a pause. */
+export interface ItemRepeatStanding {
+  /** The rhythm it has from now on. */
+  readonly rhythm: ItemRepeatRhythm;
+  /** The day it has as its next, a missed one too; `null` where another rule, a pause or its end left it none. */
+  readonly dueOn: string | null;
+  /** The last day it was made on; `null` for none. */
+  readonly madeOn: string | null;
+  /** The workspace's day. */
+  readonly today: string;
+}
+
+/**
+ * The day it is made on next, one rule for the server that writes it and the screen that says it before: the day it has stands, and
+ * without one it is the first from today on that it was not made on yet. `null` where its last day comes before that.
+ */
+export const nextDayOf = ({ rhythm, dueOn, madeOn, today }: ItemRepeatStanding): string | null => {
+  if (dueOn !== null) return rhythm.endsOn !== null && dueOn > rhythm.endsOn ? null : dueOn;
+  return dayOnOrAfter(rhythm, madeOn === null || madeOn < today ? today : addDays(madeOn, 1));
+};
+
 /** The last day the rhythm fell on, up to and with `day`; `null` when it had not come yet. */
 export const dayOnOrBefore = (rhythm: ItemRepeatRhythm, day: string): string | null => {
   const until = rhythm.endsOn !== null && rhythm.endsOn < day ? rhythm.endsOn : day;
@@ -122,4 +141,27 @@ export const dayOnOrBefore = (rhythm: ItemRepeatRhythm, day: string): string | n
     (candidate) => candidate <= until,
   );
   return last !== undefined && covers(rhythm, last) ? last : null;
+};
+
+/** What a day that has come gives: the newest one alone, once, however many were missed, and the first after today as the next. */
+export const dueTurn = (
+  rhythm: ItemRepeatRhythm,
+  today: string,
+): { readonly day: string | null; readonly nextOn: string | null } => ({
+  day: dayOnOrBefore(rhythm, today),
+  nextOn: dayOnOrAfter(rhythm, addDays(today, 1)),
+});
+
+/** The next days it is made for, `count` at the most, as the worker will make them; none where it does not come again. */
+export const daysToCome = (standing: ItemRepeatStanding, count: number): readonly string[] => {
+  const { rhythm, today } = standing;
+  const days: string[] = [];
+  let next = nextDayOf(standing);
+  while (next !== null && days.length < count) {
+    // Every one after the first is made on its own day, so only the first may be late.
+    const turn: ReturnType<typeof dueTurn> = dueTurn(rhythm, next < today ? today : next);
+    days.push(turn.day ?? next);
+    next = turn.nextOn;
+  }
+  return days;
 };

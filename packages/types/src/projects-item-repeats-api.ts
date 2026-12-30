@@ -73,6 +73,8 @@ export type ItemRepeats = Static<typeof ItemRepeats>;
 /** One repeat whole, what it makes as the project stands now. */
 export const ItemRepeat = /* @__PURE__ */ Type.Object({
   ...ItemRepeatSummary.properties,
+  /** The last day it was made on, the day it was set among them: what another rhythm, or its going on, comes after. */
+  madeOn: DayOrNone,
   definition: ItemTemplateDefinition,
 });
 export type ItemRepeat = Static<typeof ItemRepeat>;

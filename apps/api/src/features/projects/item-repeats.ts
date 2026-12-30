@@ -202,6 +202,19 @@ const answersOf = async (
   });
 };
 
+/** The last day a repeat was made on; the runs' key begins with the repeat, so one row is read. */
+export const lastMadeOn = async (
+  executor: ProjectsDb,
+  repeatId: string,
+): Promise<string | null> => {
+  const { last } = await executor
+    .selectFrom('project_item_repeat_runs')
+    .select((builder) => builder.fn.max<Date | null>('occurs_on').as('last'))
+    .where('repeat_id', '=', repeatId)
+    .executeTakeFirstOrThrow();
+  return dayOf(last);
+};
+
 /** A row as the API answers it, or refused as one this build does not read. */
 export const repeatAnswer = async (
   executor: ProjectsDb,
@@ -212,7 +225,11 @@ export const repeatAnswer = async (
   if (read === null) throw repeatUnreadable();
   const [answer] = await answersOf(executor, context, row.project_id, [read]);
   if (answer === undefined) throw new Error('one repeat read is one answered');
-  return { ...answer.summary, definition: answer.definition };
+  return {
+    ...answer.summary,
+    madeOn: await lastMadeOn(executor, row.id),
+    definition: answer.definition,
+  };
 };
 
 /** The project's repeats, the oldest first: at most fifty. */

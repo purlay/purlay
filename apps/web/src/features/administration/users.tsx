@@ -6,6 +6,7 @@ import { Button } from '../../ui/button';
 import { TextField } from '../../ui/text-field';
 import { Select } from '../../ui/select';
 import { Checkbox } from '../../ui/checkbox';
+import { cn } from '../../ui/cn';
 import { SettingsCard } from '../settings/page';
 import { ChangeFailure } from '../settings/server-parts';
 import { useServerClient } from '../settings/server-context';
@@ -97,7 +98,6 @@ export const Users = (): React.JSX.Element => {
           {t('admin.find')}
         </Button>
       </form>
-      <OpenPasswordLinks onRenew={setLinkFor} />
       <UserList
         key={JSON.stringify(filter)}
         filter={filter}
@@ -106,6 +106,8 @@ export const Users = (): React.JSX.Element => {
           setLinkFor({ kind: 'account', id, email, name: displayName });
         }}
       />
+      {/* Under the accounts, and out of the way of a search: what was looked for is at the top. */}
+      {q.trim() === '' && <OpenPasswordLinks onRenew={setLinkFor} />}
       {linkFor !== null && (
         <PasswordLinkDialog
           target={linkFor}
@@ -165,7 +167,7 @@ const AccountRow = ({
           ? t('admin.active')
           : t('admin.suspended');
   return (
-    <li className="flex items-start gap-3 not-last:border-b-hairline border-border-subtle px-6 py-4 max-narrow:px-4">
+    <li className="relative flex items-start gap-3 not-last:border-b-hairline border-border-subtle px-6 py-4 max-narrow:px-4">
       {selection !== null && (
         // The box's hit area is a control's height and centred on the name's line, so it is easy to hit and in line.
         <label className="-m-2 flex shrink-0 cursor-pointer p-2">
@@ -184,7 +186,13 @@ const AccountRow = ({
         <span aria-hidden="true" className="size-icon-md shrink-0" />
       )}
       <div className="flex min-w-0 flex-1 flex-col gap-3">
-        <div className="flex min-w-0 flex-col">
+        {/* Room for the menu that stands beside the name on a phone. */}
+        <div
+          className={cn(
+            'flex min-w-0 flex-col',
+            user.admissionState === 'pending' && 'max-narrow:pr-10',
+          )}
+        >
           <h3 className="text-label text-ink break-words">{user.displayName}</h3>
           <p id={describedBy} className="text-caption text-ink-muted break-all">
             @{user.username} · {user.email}

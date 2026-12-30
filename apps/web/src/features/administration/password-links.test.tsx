@@ -727,3 +727,18 @@ describe('the open links', () => {
     view.unmount();
   });
 });
+
+describe('a search and the open links', () => {
+  test('the accounts come first, and the links are out of the way while a search is typed', async () => {
+    const view = await open({ links: [LINK] });
+    const links = await view.findByRole('region', { name: 'Open links' });
+    const accounts = view.getByRole('region', { name: 'Users and administrators' });
+    expect(accounts.compareDocumentPosition(links) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
+    const search = view.getByRole('textbox', { name: 'Search by name, username or email' });
+    await person().type(search, 'elif');
+    expect(view.queryByRole('region', { name: 'Open links' })).toBeNull();
+    await person().clear(search);
+    expect(await view.findByRole('region', { name: 'Open links' })).toBeDefined();
+    view.unmount();
+  });
+});

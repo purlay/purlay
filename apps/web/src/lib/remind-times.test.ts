@@ -4,9 +4,12 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { SCHEDULE_AHEAD_MAX_DAYS, SCHEDULE_AHEAD_MIN_MS } from '@purlay/types';
-import { createFormatters } from '../../../i18n/format';
-import { DAY_MS } from '../../../lib/time';
-import { reminderBounds, reminderPresets, validateReminder } from './presets';
+import { en } from '../i18n/catalogue/en';
+import { tr } from '../i18n/catalogue/tr';
+import { createFormatters } from '../i18n/format';
+import { createTranslate } from '../i18n/translate';
+import { DAY_MS } from './time';
+import { describeWhen, reminderBounds, reminderPresets, validateReminder } from './remind-times';
 
 const istanbul = createFormatters('en', 'Europe/Istanbul');
 const berlin = createFormatters('en', 'Europe/Berlin');
@@ -142,5 +145,33 @@ describe('the date and time a person types', () => {
 
   test('the first minute that is far enough ahead is accepted', () => {
     expect(validateReminder('2026-11-18T10:02', now, utc).ok).toBe(true);
+  });
+});
+
+describe('how a time is said', () => {
+  const now = new Date('2026-09-09T12:00:00Z');
+  const say = (at: string, locale: 'en' | 'tr'): string =>
+    describeWhen(
+      new Date(at),
+      now,
+      createFormatters(locale, 'Europe/Istanbul'),
+      createTranslate(locale, locale === 'en' ? en : tr),
+    );
+
+  test('is today or tomorrow with the time, and a day beyond', () => {
+    expect(say('2026-09-09T14:30:00Z', 'en')).toBe('Today at 17:30');
+    expect(say('2026-09-10T06:00:00Z', 'en')).toBe('Tomorrow at 09:00');
+    expect(say('2026-09-11T06:00:00Z', 'en')).toBe('Fri, Sep 11 at 09:00');
+    expect(say('2027-01-04T06:00:00Z', 'en')).toBe('Jan 4, 2027 at 09:00');
+  });
+
+  test('is Turkish the way a person says it', () => {
+    expect(say('2026-09-09T14:30:00Z', 'tr')).toBe('Bugün 17:30');
+    expect(say('2026-09-10T06:00:00Z', 'tr')).toBe('Yarın 09:00');
+    expect(say('2026-09-11T06:00:00Z', 'tr')).toBe('11 Eyl Cum 09:00');
+  });
+
+  test('a day that has passed is said as a day, not as today', () => {
+    expect(say('2026-09-08T06:00:00Z', 'en')).toBe('Yesterday at 09:00');
   });
 });

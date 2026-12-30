@@ -10,7 +10,7 @@
 import { DEEP_WORK_MAX_HOURS } from '@purlay/types';
 import type { Formatters } from '../../../i18n/format';
 import { dayAfter, HOUR_MS, MINUTE_MS } from '../../../lib/time';
-import { morningOf } from '../reminders/presets';
+import { morningOf } from '../../../lib/remind-times';
 
 export const MUTE_CHOICES = ['15m', '1h', '8h', '24h', 'tomorrow'] as const;
 export type MuteChoice = (typeof MUTE_CHOICES)[number];

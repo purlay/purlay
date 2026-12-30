@@ -34,7 +34,7 @@ import { useChannelTitle } from '../channel/channel-header';
 import { ComposerPortsContext, browserPorts } from '../composer/composer-ports';
 import { draftKey, readDraft, writeDraft } from '../composer/drafts';
 import { Place } from '../drafts/place';
-import { describeWhen } from './presets';
+import { describeWhen } from '../../../lib/remind-times';
 
 /** Why the server could not send it, in a few words: the codes `sendMessage` refuses with at delivery. */
 type ReasonKey =

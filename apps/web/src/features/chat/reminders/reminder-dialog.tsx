@@ -1,6 +1,6 @@
 /**
  * Pick date and time… (and Change…): a native date-and-time input in the viewer's time zone, a minute
- * ahead at the soonest and a year at the latest (`presets.ts`). A time that will not do is said on the
+ * ahead at the soonest and a year at the latest (`lib/remind-times.ts`). A time that will not do is said on the
  * field before anything is asked of the server, which holds the same bounds.
  *
  * Opened through the deferred door (`app/deferred.ts`): few people open it, so it is not in chat's chunk.
@@ -8,11 +8,11 @@
 import { useState } from 'react';
 import type { Message } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { reminderBounds, reminderPresets, validateReminder } from '../../../lib/remind-times';
 import { Button } from '../../../ui/button';
 import { Dialog } from '../../../ui/dialog';
 import { TextField } from '../../../ui/text-field';
 import { useFeedPorts } from '../channel/feed-ports';
-import { reminderBounds, reminderPresets, validateReminder } from './presets';
 import { useReminderActions, useReminderOf } from './use-reminders';
 
 export const ReminderDialog = ({

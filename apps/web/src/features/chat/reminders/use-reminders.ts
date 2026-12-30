@@ -25,10 +25,10 @@ import { isTransient } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { describeWhen } from '../../../lib/remind-times';
 import { useToast } from '../../../ui/toast';
 import { useRunsIfAny } from '../../session/session';
 import { useFeedPorts } from '../channel/feed-ports';
-import { describeWhen } from '../scheduled/presets';
 import { useWorkspaceIfAny } from '../../shell/workspace';
 
 /** Whether this server can remind: it can wherever chat runs (see above). */

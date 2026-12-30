@@ -381,6 +381,27 @@ describe('from its row', () => {
     await leave(world);
   });
 
+  test.each([
+    ['at once', false],
+    ['late', true],
+  ])('the last one deleted, answered %s: the window’s name has the focus', async (_, late) => {
+    const server = itemRepeatsServer(null, { beside: [backup()] });
+    const answer = Promise.withResolvers<undefined>();
+    if (!late) answer.resolve(undefined);
+    const deleteItemRepeat: typeof server.api.deleteItemRepeat = async (...asked) => {
+      await answer.promise;
+      await server.api.deleteItemRepeat(...asked);
+    };
+    const { world, dialog } = await opened({ ...server, api: { ...server.api, deleteItemRepeat } });
+    await act(world, BACKUP, 'Delete repeat');
+    await confirmDelete(world);
+    answer.resolve(undefined);
+    await settle();
+    expect(rows(dialog)).toHaveLength(0);
+    expectFocusOn(within(dialog).getByRole('heading', { name: 'Repeating items' }));
+    await leave(world);
+  });
+
   test('a delete answered late takes the focus from nobody who has gone on', async () => {
     const server = itemRepeatsServer(aRepeat(), { beside: [backup()] });
     const answer = Promise.withResolvers<undefined>();
@@ -529,6 +550,16 @@ describe('changed in the same window', () => {
     await confirmDelete(world);
     const list = await listAgain(world);
     expect(rows(list)).toHaveLength(1);
+    expectFocusOn(within(list).getByRole('heading', { name: 'Repeating items' }));
+    await leave(world);
+  });
+
+  test('the last one deleted there: the empty list’s name has the focus', async () => {
+    const { world } = await opened(itemRepeatsServer(null, { beside: [backup()] }));
+    await press(await edit(world, BACKUP), 'Delete repeat');
+    await confirmDelete(world);
+    const list = await listAgain(world);
+    expect(rows(list)).toHaveLength(0);
     expectFocusOn(within(list).getByRole('heading', { name: 'Repeating items' }));
     await leave(world);
   });

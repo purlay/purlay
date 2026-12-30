@@ -1,16 +1,25 @@
-/** The item panel's properties (`item-panel.tsx`): status, assignee, due, start, estimate, priority and stage, each changed in place. */
-import type { ProjectStatus, SnapshotItem, WorkItemPriority } from '@purlay/types';
+/** The item panel's properties (`item-panel.tsx`): status, assignee, due, start, estimate, priority, labels and stage, each changed in place. */
+import {
+  itemKeyOf,
+  labelsWorn,
+  type ProjectStatus,
+  type SnapshotItem,
+  type WorkItemPriority,
+} from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
 import { StatusGlyph } from '../../ui/status-glyph';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
+import { useWorkspace } from '../shell/workspace';
 import { timeWords } from './estimate';
 import { daysFrom } from './health-words';
-import { DayField, EstimateField, Prop, propButtonClasses } from './item-fields';
+import { DayField, EstimateField, Prop, propButtonClasses, usePropEditor } from './item-fields';
 import { statusLook } from './item-sub-items';
 import { BlockedChip, BlocksChip } from './parts/blocked-chip';
+import { ItemLabelPicker } from './labels/item-label-picker';
 import { Face } from './parts/face';
+import { LabelMark } from './parts/label-chip';
 import { PersonPicker } from './parts/person-picker';
 import { DOT_TEXT, PILL_HOVER, PRIORITIES_MOST_FIRST, PriorityMark, pillLook } from './parts/pill';
 import { PlacePicker } from './parts/place-picker';
@@ -20,6 +29,7 @@ import { statusOfKey } from './project-work';
 import type { knownPeople } from './projects-api';
 import type { ItemEdits } from './use-item-edits';
 import type { ItemPlaces } from './use-item-places';
+import { fieldSave } from './views/cell-saves';
 import type { ProjectWork } from './views/project-views';
 
 /** The item a property is of, and how the panel changes it. */
@@ -356,6 +366,75 @@ export const PriorityProperty = ({
         <span className="inline-flex items-center">{mark}</span>
       )}
       {edits.changedBy('priority')}
+    </Prop>
+  );
+};
+
+/** The labels the item wears, each its dot and name, in its order (D-528): chosen in the picker its List cell opens. */
+export const LabelsProperty = ({ work, item, canEdit, edits }: PropertyOf): React.JSX.Element => {
+  const { t, locale } = useI18n();
+  const { workspace } = useWorkspace();
+  const { editing, open, close, button } = usePropEditor();
+  const worn = labelsWorn(item, work.labels);
+  const name = t('projects.list.column.labels');
+  const shown =
+    worn.length === 0 ? (
+      <span className="text-ink-tertiary">{t('projects.list.noLabels')}</span>
+    ) : (
+      <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-1">
+        {worn.map((label) => (
+          <LabelMark key={label.id} label={label} />
+        ))}
+      </span>
+    );
+  return (
+    <Prop glyph="tag" label={name}>
+      {/* A project's labels are its own: an item in no project wears none, and its row says so, as Stage's does. */}
+      {canEdit && !work.noProject ? (
+        // The pull-left is the wrapper's, as a field's value has it (`fields/item-fields-section.tsx`).
+        <span className="relative -ml-2 flex min-w-0">
+          <button
+            ref={button}
+            type="button"
+            aria-label={`${name}: ${worn.map((label) => label.name).join(', ') || t('projects.list.noLabels')}`}
+            {...(editing ? { 'data-state': 'open' } : {})}
+            data-labels=""
+            onClick={() => {
+              edits.begin('labelRefs');
+              open();
+            }}
+            className={cn(propButtonClasses, 'ml-0 max-w-full')}
+          >
+            {shown}
+          </button>
+          {editing ? (
+            <ItemLabelPicker
+              item={item}
+              itemKey={itemKeyOf(work.project.key, item.number)}
+              work={work}
+              workspaceId={workspace.id}
+              trigger={<span aria-hidden="true" className="pointer-events-none absolute inset-0" />}
+              onChoose={(labelIds) => {
+                const save = fieldSave(
+                  t,
+                  locale,
+                  item,
+                  { column: 'labels', labelIds },
+                  work.labels,
+                );
+                if (save !== null) edits.change(item, save.shown, save.sent);
+              }}
+              onEnd={() => {
+                close();
+                edits.end('labelRefs');
+              }}
+            />
+          ) : null}
+        </span>
+      ) : (
+        shown
+      )}
+      {edits.changedBy('labelRefs')}
     </Prop>
   );
 };

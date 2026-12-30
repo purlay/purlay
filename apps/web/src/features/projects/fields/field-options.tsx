@@ -1,6 +1,7 @@
 /**
- * A choice's options in the field dialog (D-457): each one's name, tone, place and removal. One an item ticks asks before it is
- * taken out, for its values go with it; a moved one is said, and the focus follows it.
+ * A choice's options in the field dialog (D-457), and a project's labels in theirs (D-528): each one's name, tone, place and
+ * removal. One an item ticks asks before it is taken out, for its values go with it; a moved one is said, and the focus follows
+ * it.
  */
 import { useEffect, useId, useRef, useState } from 'react';
 import {
@@ -36,12 +37,36 @@ const TONE_WORD = {
 
 const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown']);
 
-const optionWords = (t: Translate, problem: OptionProblem): string =>
-  problem === 'empty'
-    ? t('projects.fields.option.problem.empty')
-    : problem === 'repeated'
-      ? t('projects.fields.option.problem.repeated')
-      : t('projects.fields.option.problem.unfit');
+/** What the lines call what they hold. */
+export interface OptionWords {
+  readonly title: string;
+  readonly add: string;
+  readonly hint: string;
+  /** One with no name, by its place from 1. */
+  readonly nameless: (at: number) => string;
+  /** A name's field, by its place from 1. */
+  readonly row: (at: number, count: number) => string;
+  readonly remove: (name: string) => string;
+  /** Asked before one that items hold is taken out. */
+  readonly used: (name: string, count: number) => string;
+  readonly confirmRemove: string;
+  readonly empty: string;
+  readonly repeated: string;
+}
+
+/** A field's options' own words. */
+export const fieldOptionWords = (t: Translate): OptionWords => ({
+  title: t('projects.fields.options.title'),
+  add: t('projects.fields.options.add'),
+  hint: t('projects.fields.options.hint'),
+  nameless: (at) => t('projects.fields.option.nameless', { at }),
+  row: (at, count) => t('projects.fields.option.label', { at, count }),
+  remove: (name) => t('projects.fields.option.remove', { name }),
+  used: (name, count) => t('projects.fields.option.used', { name, count }),
+  confirmRemove: t('projects.fields.option.confirmRemove'),
+  empty: t('projects.fields.option.problem.empty'),
+  repeated: t('projects.fields.option.problem.repeated'),
+});
 
 /** An option's tone: a menu of the eight. */
 const ToneMenu = ({
@@ -89,6 +114,7 @@ const OptionLine = ({
   option,
   at,
   count,
+  words,
   problem,
   usedBy,
   asking,
@@ -106,6 +132,7 @@ const OptionLine = ({
   readonly option: DraftOption;
   readonly at: number;
   readonly count: number;
+  readonly words: OptionWords;
   /** What is wrong with its name, said under it; `null` when it is fine (or not yet shown). */
   readonly problem: string | null;
   /** How many items tick it: a removal asks first where any does (its values go with it). */
@@ -124,22 +151,19 @@ const OptionLine = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const errorId = useId();
-  const shown =
-    option.name.trim() === ''
-      ? t('projects.fields.option.nameless', { at: at + 1 })
-      : `“${option.name}”`;
+  const shown = option.name.trim() === '' ? words.nameless(at + 1) : `“${option.name}”`;
   if (asking)
     return (
       <li className="flex items-center gap-2 rounded-md border-hairline border-table-divider bg-table-head py-1-5 pr-1-5 pl-3">
         <WorkGlyph name="alert" size="sm" className="shrink-0 text-pill-amber-ink" />
         <p role="alert" className="m-0 min-w-0 flex-1 text-control text-ink-secondary text-pretty">
-          {t('projects.fields.option.used', { name: option.name, count: usedBy })}
+          {words.used(option.name, usedBy)}
         </p>
         <WorkButton tier="ghost" height="small" press="grown" onClick={onCancelAsk}>
           {t('projects.fields.option.keep')}
         </WorkButton>
         <WorkButton tier="quiet" height="small" press="grown" glyph="trash" onClick={onRemove}>
-          {t('projects.fields.option.confirmRemove')}
+          {words.confirmRemove}
         </WorkButton>
       </li>
     );
@@ -189,8 +213,8 @@ const OptionLine = ({
           value={option.name}
           maxLength={FIELD_NAME_MAX}
           data-option-input={option.id}
-          placeholder={t('projects.fields.option.placeholder', { at: at + 1 })}
-          aria-label={t('projects.fields.option.label', { at: at + 1, count })}
+          placeholder={words.nameless(at + 1)}
+          aria-label={words.row(at + 1, count)}
           aria-invalid={problem === null ? undefined : true}
           aria-keyshortcuts="Alt+ArrowUp Alt+ArrowDown"
           {...(problem === null ? {} : { 'aria-describedby': errorId })}
@@ -209,7 +233,7 @@ const OptionLine = ({
         />
         <WorkIconButton
           glyph="close"
-          label={t('projects.fields.option.remove', { name: shown })}
+          label={words.remove(shown)}
           onClick={usedBy > 0 ? onAsk : onRemove}
           className="text-ink-tertiary hover:text-ink max-phone:size-touch"
         />
@@ -233,6 +257,8 @@ export const FieldOptions = ({
   problems,
   tried,
   usage,
+  words,
+  most = FIELD_OPTIONS_MAX,
   onChange,
   onEdited,
 }: {
@@ -243,6 +269,9 @@ export const FieldOptions = ({
   readonly tried: boolean;
   /** How many items tick each option, by its id. */
   readonly usage: Readonly<Record<string, number>>;
+  readonly words: OptionWords;
+  /** How many there may be. */
+  readonly most?: number;
   readonly onChange: (options: readonly DraftOption[]) => void;
   /** One was renamed or recoloured: what the last save was refused for may be put right. */
   readonly onEdited: () => void;
@@ -269,10 +298,7 @@ export const FieldOptions = ({
     setFocusAfter(option.id);
     setSaid(
       t('projects.fields.option.moved', {
-        name:
-          option.name.trim() === ''
-            ? t('projects.fields.option.nameless', { at: at + 1 })
-            : `“${option.name}”`,
+        name: option.name.trim() === '' ? words.nameless(at + 1) : `“${option.name}”`,
         place: at + by + 1,
       }),
     );
@@ -287,18 +313,18 @@ export const FieldOptions = ({
   return (
     <>
       <span className={cn(fieldLabelClasses, 'flex items-center justify-between')}>
-        {t('projects.fields.options.title')}
+        {words.title}
         <span className="text-meta font-normal text-ink-tertiary tabular-nums">
           {t('projects.fields.options.count', {
             used: options.length,
-            max: FIELD_OPTIONS_MAX,
+            max: most,
           })}
         </span>
       </span>
       <ul
         ref={optionsRef}
         className="m-0 flex list-none flex-col gap-1-5 p-0"
-        aria-label={t('projects.fields.options.title')}
+        aria-label={words.title}
       >
         {options.map((option, at) => {
           const problem = problems[at] ?? null;
@@ -308,9 +334,14 @@ export const FieldOptions = ({
               option={option}
               at={at}
               count={options.length}
+              words={words}
               // A repeated name is said as it is typed; an emptied one once a save is tried.
               problem={
-                problem !== null && (tried || problem !== 'empty') ? optionWords(t, problem) : null
+                problem !== null && (tried || problem !== 'empty')
+                  ? problem === 'unfit'
+                    ? t('projects.fields.option.problem.unfit')
+                    : words[problem]
+                  : null
               }
               usedBy={usage[option.id] ?? 0}
               asking={asking === option.id}
@@ -354,7 +385,7 @@ export const FieldOptions = ({
         tier="ghost"
         glyph="plus"
         className="mt-2 self-start"
-        disabled={options.length >= FIELD_OPTIONS_MAX}
+        disabled={options.length >= most}
         onClick={() => {
           const tone = STATUS_TONES[(options.length + 1) % STATUS_TONES.length] ?? 'neutral';
           const added = { id: messageId(systemClock.now()), name: '', tone };
@@ -362,9 +393,9 @@ export const FieldOptions = ({
           setFocusAfter(added.id);
         }}
       >
-        {t('projects.fields.options.add')}
+        {words.add}
       </WorkButton>
-      <p className="mt-2 mb-0 text-meta text-ink-tertiary">{t('projects.fields.options.hint')}</p>
+      <p className="mt-2 mb-0 text-meta text-ink-tertiary">{words.hint}</p>
       <VisuallyHidden role="status">{said}</VisuallyHidden>
     </>
   );

@@ -1,5 +1,6 @@
 # D-439. Project labels — amends D-431
 
+*Amended by D-528: the Board has columns by label, the item panel a Labels row, and the lead or an admin manages the labels in one dialog; an item is made with its labels too (`labelIds` on the create request).*
 *Amended by D-458: the List's Labels cell draws a label as its dot and its name, with no hairline, then "+n"; its phone line does too. The hairlined chip, which only the List drew, is gone.*
 
 **Decided (the owner, 2026-12-18: the List table design and its plan, pull request 11; built now, merged only after v0.15.0

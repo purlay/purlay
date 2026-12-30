@@ -78,7 +78,7 @@ export const DescriptionWaiting = ({
   );
 };
 
-/** The property rows' values while they load, as wide as their words tend to be: status, assignee, dates, estimate, priority, stage. */
+/** The property rows' values while they load, as wide as their words tend to be: status, assignee, dates, estimate, priority, labels, stage. */
 const PROP_BARS = [
   'h-pill w-24 rounded-pill',
   'w-28',
@@ -86,6 +86,7 @@ const PROP_BARS = [
   'w-16',
   'w-12',
   'w-12',
+  'w-24',
   'w-20',
 ] as const;
 

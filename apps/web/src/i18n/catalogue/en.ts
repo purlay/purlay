@@ -20,6 +20,7 @@ import { fieldCellsEn } from './field-cells-en';
 import { fieldViewsEn } from './field-views-en';
 import { fieldCalcsEn } from './field-calcs-en';
 import { fieldBoardEn } from './field-board-en';
+import { labelsEn } from './labels-en';
 import { myWorkEn } from './my-work-en';
 import { itemRemindersEn } from './item-reminders-en';
 import { itemRepeatsEn } from './item-repeats-en';
@@ -6413,4 +6414,5 @@ export const en = {
   ...fieldViewsEn,
   ...fieldCalcsEn,
   ...fieldBoardEn,
+  ...labelsEn,
 } as const satisfies Record<string, Message>;

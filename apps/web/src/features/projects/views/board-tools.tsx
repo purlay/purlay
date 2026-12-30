@@ -30,7 +30,7 @@ import { SortGroup } from './sort-menu';
 import { sortValue } from './sort-words';
 import { lanesOf } from './view-state';
 
-/** Its columns by status (its own), by person (views gap V2), or by priority (#2209). */
+/** Its columns by status (its own), by person (views gap V2), by priority (#2209), or by label (D-528). */
 const BOARD_GROUP_CHOICES: readonly {
   readonly value: TreeGrouping | null;
   readonly glyph: WorkGlyphName;
@@ -39,6 +39,7 @@ const BOARD_GROUP_CHOICES: readonly {
   { value: null, glyph: 'task', label: 'projects.work.group.status' },
   { value: 'assignee', glyph: 'user', label: 'projects.work.group.assignee' },
   { value: 'priority', glyph: 'signal', label: 'projects.work.group.priority' },
+  { value: 'label', glyph: 'tag', label: 'projects.work.group.label' },
 ];
 
 /** The Board's sorts, which are the List's own keys alone. */
@@ -71,6 +72,10 @@ export const BoardColumnItems = ({
             key={choice.value ?? 'status'}
             checked={laneField === null && grouping === choice.value}
             mark={<WorkGlyph name={choice.glyph} className="text-ink-tertiary" />}
+            // As the List says it where the choice is made: a card stands once, under its first label.
+            {...(choice.value === 'label'
+              ? { description: t('projects.toolbar.groupLabelFirst') }
+              : {})}
             onSelect={() => {
               choose(choice.value);
             }}

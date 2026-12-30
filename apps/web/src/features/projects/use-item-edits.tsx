@@ -36,6 +36,7 @@ type Shown = Partial<
     | 'estimateMinutes'
     | 'priority'
     | 'parentId'
+    | 'labelRefs'
   >
 > & {
   /** The project's fields it sets, by their places (D-457). */

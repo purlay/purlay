@@ -11,6 +11,7 @@ import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { timeWords } from '../estimate';
 import { Face } from '../parts/face';
+import { LabelDot } from '../parts/label-chip';
 import {
   DOT_TEXT,
   PriorityGlyph,
@@ -31,6 +32,7 @@ import {
   WorkMenuSeparator,
   WorkMenuSub,
 } from '../parts/work-menu';
+import { ManageLabelsItem } from '../labels/manage-labels-item';
 import type { BoardLane } from './board-lanes';
 import { COLUMN_HEAD, COLUMN_HUE } from './column-hues';
 import type { ColumnChange } from './column-change';
@@ -41,13 +43,14 @@ import type { ProjectWork } from './project-views';
 import { lookOf } from './row-parts';
 
 /**
- * A column's hue: its status's tone, its priority's (D-458; none's grey) or its option's; a person's column, and Empty, are
- * grey.
+ * A column's hue: its status's tone, its priority's (D-458; none's grey), its label's or its option's; a person's column, No label
+ * and Empty are grey.
  */
 export const laneHue = (work: ProjectWork, lane: BoardLane): Hue => {
   if (lane.kind === 'status') return lookOf(work, lane.status.id).hue;
   if (lane.kind === 'priority') return lane.id === 'none' ? 'neutral' : priorityHue(lane.id);
-  return lane.kind === 'option' && lane.option !== null ? hueOfTone(lane.option.tone) : 'neutral';
+  const toned = lane.kind === 'option' ? lane.option : lane.kind === 'label' ? lane.label : null;
+  return toned === null ? 'neutral' : hueOfTone(toned.tone);
 };
 
 /** A column head's pill: the List's group pill in the column's hue; a priority's as the List's priority group draws it. */
@@ -141,8 +144,8 @@ export const ColumnCount = ({
 
 /**
  * A column's mark: its status's glyph, the person's face (nobody's: a person's outline), a priority's bars as the List's group
- * head draws them (urgent's "!", none's nothing), or an option's dot in its tone (Empty's in the neutral one), as the List's
- * cell marks an option (D-458).
+ * head draws them (urgent's "!", none's nothing), or a label's or an option's dot in its tone (No label's and Empty's in the
+ * neutral one), as the List's cell marks an option (D-458).
  */
 export const ColumnMark = ({
   work,
@@ -158,13 +161,8 @@ export const ColumnMark = ({
       <PriorityGlyph priority={lane.id} hue={laneHue(work, lane)} />
     );
   }
-  if (lane.kind === 'option')
-    return (
-      <span
-        aria-hidden="true"
-        className={cn('size-1-5 shrink-0 rounded-pill bg-current', DOT_TEXT[laneHue(work, lane)])}
-      />
-    );
+  if (lane.kind === 'option' || lane.kind === 'label')
+    return <LabelDot hue={laneHue(work, lane)} />;
   return lane.face === null ? (
     <WorkGlyph name="user" size="sm" className="shrink-0" />
   ) : (
@@ -250,6 +248,58 @@ interface ColumnHeadProps {
   readonly wipRow: boolean;
 }
 
+/** What a column's menu does once it has gone, a function being another part's dialog to open. */
+type NextOfMenu = 'add' | 'collapse' | 'hide' | 'rename' | 'limit' | (() => void);
+
+/** A status column's own choices: Rename, Colour and the limit of its cards. */
+const StatusItems = ({
+  status,
+  change,
+  onNext,
+}: {
+  readonly status: Extract<BoardLane, { readonly kind: 'status' }>['status'];
+  readonly change: (statusId: string, change: ColumnChange) => void;
+  readonly onNext: (asked: 'rename' | 'limit') => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <>
+      <WorkMenuItem
+        glyph="edit"
+        onSelect={() => {
+          onNext('rename');
+        }}
+      >
+        {t('projects.board.rename')}
+      </WorkMenuItem>
+      <WorkMenuSub glyph="palette" label={t('projects.board.colour')}>
+        {STATUS_TONES.map((tone) => (
+          <WorkMenuChoice
+            key={tone}
+            checked={tone === status.tone}
+            mark={
+              <StatusGlyph shape={status.glyph} size="sm" className={DOT_TEXT[hueOfTone(tone)]} />
+            }
+            onSelect={() => {
+              if (tone !== status.tone) change(status.id, { tone });
+            }}
+          >
+            {t(TONE_WORDS[tone])}
+          </WorkMenuChoice>
+        ))}
+      </WorkMenuSub>
+      <WorkMenuItem
+        glyph="signal"
+        onSelect={() => {
+          onNext('limit');
+        }}
+      >
+        {t('projects.board.wip.menu')}
+      </WorkMenuItem>
+    </>
+  );
+};
+
 export const ColumnHead = ({
   work,
   lane,
@@ -271,7 +321,7 @@ export const ColumnHead = ({
   const menuButton = useRef<HTMLButtonElement>(null);
   // What the menu's choice opens once the menu has gone, in place of its return of focus to its button (r3 M1): the new item's
   // field, the column folded, the name's field.
-  const next = useRef<'add' | 'collapse' | 'hide' | 'rename' | 'limit' | null>(null);
+  const next = useRef<NextOfMenu | null>(null);
   // A status's own name and colour are the project's: changed by whoever may change its items, never in a column by person.
   const statusLane = lane.kind === 'status' && work.rights.edit && !work.noProject ? lane : null;
   return (
@@ -342,7 +392,11 @@ export const ColumnHead = ({
                 if (asked === null) return;
                 next.current = null;
                 event.preventDefault();
-                if (asked === 'add') onAdd();
+                if (typeof asked === 'function') {
+                  // The focus the menu took goes back to its button, which the dialog gives it back to.
+                  menuButton.current?.focus({ preventScroll: true });
+                  asked();
+                } else if (asked === 'add') onAdd();
                 else if (asked === 'collapse') onCollapse();
                 else if (asked === 'hide') onHide?.();
                 else if (asked === 'limit') setLimiting(true);
@@ -371,46 +425,21 @@ export const ColumnHead = ({
                 </WorkMenuItem>
               )}
               {statusLane === null ? null : (
-                <>
-                  <WorkMenuItem
-                    glyph="edit"
-                    onSelect={() => {
-                      next.current = 'rename';
-                    }}
-                  >
-                    {t('projects.board.rename')}
-                  </WorkMenuItem>
-                  <WorkMenuSub glyph="palette" label={t('projects.board.colour')}>
-                    {STATUS_TONES.map((tone) => (
-                      <WorkMenuChoice
-                        key={tone}
-                        checked={tone === statusLane.status.tone}
-                        mark={
-                          <StatusGlyph
-                            shape={statusLane.status.glyph}
-                            size="sm"
-                            className={DOT_TEXT[hueOfTone(tone)]}
-                          />
-                        }
-                        onSelect={() => {
-                          if (tone !== statusLane.status.tone)
-                            change(statusLane.status.id, { tone });
-                        }}
-                      >
-                        {t(TONE_WORDS[tone])}
-                      </WorkMenuChoice>
-                    ))}
-                  </WorkMenuSub>
-                  <WorkMenuItem
-                    glyph="signal"
-                    onSelect={() => {
-                      next.current = 'limit';
-                    }}
-                  >
-                    {t('projects.board.wip.menu')}
-                  </WorkMenuItem>
-                </>
+                <StatusItems
+                  status={statusLane.status}
+                  change={change}
+                  onNext={(asked) => {
+                    next.current = asked;
+                  }}
+                />
               )}
+              {/* No label is changed by itself: the names, tones and order of all of them are changed together (D-528). */}
+              <ManageLabelsItem
+                offered={lane.kind === 'label'}
+                onSelect={(openLabels) => {
+                  next.current = openLabels;
+                }}
+              />
               {!adds && statusLane === null ? null : <WorkMenuSeparator />}
               <WorkMenuItem
                 glyph="chevron-left"

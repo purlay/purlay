@@ -3270,12 +3270,28 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/parts/kept-place.test.tsx'],
   },
   {
+    id: 'projects-label-lane-loses-the-others',
+    why: 'a card moved to another label’s column on the Board loses every other label it wore, which the Board does not show (D-528)',
+    file: 'apps/web/src/features/projects/views/label-move.ts',
+    find: '  const others = labelsWorn(item, labels).slice(1);\n',
+    replace: '  const others: readonly ProjectLabel[] = [];\n',
+    tests: ['apps/web/src/features/projects/views/board-label-lanes.test.tsx'],
+  },
+  {
     id: 'projects-label-put-loses-the-read',
     why: 'a label just made cancels a read on its way and nothing asks again, so another person’s change never shows (D-514)',
     file: 'apps/web/src/features/projects/project-store.ts',
     find: '  if (onItsWay) readItemsAgain(client, workspaceId, projectId);\n',
     replace: '',
     tests: ['apps/web/src/features/projects/item-change-reread.test.ts'],
+  },
+  {
+    id: 'projects-labels-managed-by-any-member',
+    why: 'every member and guest is offered the project’s labels to rename and delete, which the server refuses them (D-439, D-528)',
+    file: 'apps/web/src/features/projects/labels/label-management.tsx',
+    find: '<ManageLabelsContext value={canManage ? manage : null}>',
+    replace: '<ManageLabelsContext value={manage}>',
+    tests: ['apps/web/src/features/projects/labels/label-management.test.tsx'],
   },
   {
     id: 'projects-list-cols-unknown-key-drawn',

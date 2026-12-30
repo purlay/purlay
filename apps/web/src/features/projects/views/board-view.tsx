@@ -396,16 +396,20 @@ const CardToolbar = ({
 };
 
 /**
- * What a card made in a column takes of it: its status, its person, its priority (#2209) or its option (#2203); nobody's, No
- * priority's and Empty's are made as any, with nothing of theirs.
+ * What a card made in a column takes of it: its status, its person, its priority (#2209), its label (D-528) or its option (#2203);
+ * nobody's, No priority's, No label's and Empty's are made as any, with nothing of theirs.
  */
 const addedTo = (
   lane: BoardLane,
-): Pick<CreateWorkItemRequest, 'statusId' | 'assigneeId' | 'priority' | 'fieldValues'> => {
+): Pick<
+  CreateWorkItemRequest,
+  'statusId' | 'assigneeId' | 'priority' | 'labelIds' | 'fieldValues'
+> => {
   if (lane.kind === 'status') return { statusId: lane.status.id };
   if (lane.kind === 'person')
     return lane.assigneeId === null ? {} : { assigneeId: lane.assigneeId };
   if (lane.kind === 'priority') return lane.id === 'none' ? {} : { priority: lane.id };
+  if (lane.kind === 'label') return lane.label === null ? {} : { labelIds: [lane.label.id] };
   return lane.option === null ? {} : { fieldValues: { [lane.field.id]: lane.option.id } };
 };
 
@@ -785,8 +789,8 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   // Columns by status, by person (views gap V2) or by a single-select field (F7): every column lookup below goes through the
   // card's lane.
   const grouping = useMemo(
-    () => boardGroupingOf(view.grouping, work.fields),
-    [view.grouping, work.fields],
+    () => boardGroupingOf(view.grouping, work.fields, work.labels),
+    [view.grouping, work.fields, work.labels],
   );
   const byStatus = grouping.kind === 'status';
   const laneOf = useCallback((item: SnapshotItem): string => laneIdOf(grouping, item), [grouping]);
@@ -912,6 +916,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
           nobody: t('projects.items.nobody'),
           former: t('projects.board.formerMember'),
           empty: t('projects.board.emptyOption'),
+          noLabel: t('projects.work.group.noLabel'),
           priority: {
             urgent: t('projects.priority.urgent'),
             high: t('projects.priority.high'),

@@ -1,6 +1,6 @@
 /**
  * A card moved to another column of the Board, however it is moved: carried, from its menu's Move to, or by a digit. One way for
- * every grouping (#2203): the card takes what the column stands for (its status, its person, its priority or its option), each
+ * every grouping (#2203): the card takes what the column stands for (its status, its person, its priority, its label or its option), each
  * through its own change of one item, said with Undo once the server takes it.
  */
 import type { SnapshotItem, User } from '@purlay/types';
@@ -13,6 +13,7 @@ import { useAssigneeMove } from './assignee-move';
 import { ColumnMark, laneHue } from './board-column-head';
 import type { BoardLane } from './board-lanes';
 import { useFieldMove } from './field-move';
+import { useLabelMove } from './label-move';
 import { usePriorityMove } from './priority-move';
 import type { ChangeEnd, ProjectWork, WorkActions } from './project-views';
 import { lookOf } from './row-parts';
@@ -31,10 +32,12 @@ export const useLaneMove = (
   const toStatus = useStatusMove(work, actions, actions.change, cardOf);
   const toPerson = useAssigneeMove(work, actions);
   const toPriority = usePriorityMove(work, actions);
+  const toLabel = useLabelMove(work, actions);
   const toOption = useFieldMove(work, actions, people);
   return (item, to, then) => {
     if (to.kind === 'status') toStatus(item, to.status, then);
     else if (to.kind === 'priority') toPriority(item, to.id, then);
+    else if (to.kind === 'label') toLabel(item, to, then);
     else if (to.kind === 'option') toOption(item, to, then);
     else toPerson(item, { assigneeId: to.assigneeId, name: to.name }, then);
   };

@@ -12,7 +12,6 @@ import {
   type FieldKind,
   type FieldNumberFormat,
   type ProjectField,
-  type ProjectFieldOption,
   type SnapshotItem,
   type StatusTone,
   type UpdateFieldOptionRequest,
@@ -195,6 +194,47 @@ export type EditStep =
     }
   | { readonly step: 'reorderOptions'; readonly ids: readonly string[] };
 
+/** What it takes to turn a list of options, or of a project's labels (D-528), into another. */
+export interface OptionChanges {
+  readonly gone: readonly string[];
+  readonly changed: readonly { readonly id: string; readonly change: UpdateFieldOptionRequest }[];
+  readonly made: readonly DraftOption[];
+  /** The order wanted, or `null` where the others leave that order. */
+  readonly order: readonly string[] | null;
+}
+
+export const optionChangesOf = (
+  current: readonly DraftOption[],
+  draft: readonly DraftOption[],
+): OptionChanges => {
+  const held = new Map(current.map((option) => [option.id, option]));
+  const wanted = keptOptions(draft, new Set(held.keys())).map((option) => ({
+    id: option.id,
+    name: savedViewName(option.name),
+    tone: option.tone,
+  }));
+  const wantedIds = new Set(wanted.map((option) => option.id));
+  const changed = wanted.flatMap((option) => {
+    const was = held.get(option.id);
+    if (was === undefined) return [];
+    const change = {
+      ...(option.name === was.name ? {} : { name: option.name }),
+      ...(option.tone === was.tone ? {} : { tone: option.tone }),
+    };
+    return Object.keys(change).length === 0 ? [] : [{ id: option.id, change }];
+  });
+  const made = wanted.filter((option) => !held.has(option.id));
+  // What the others leave: the options that stay in their order, then the new ones as they were made.
+  const left = [...current.filter((option) => wantedIds.has(option.id)), ...made];
+  const order = wanted.map((option) => option.id);
+  return {
+    gone: current.filter((option) => !wantedIds.has(option.id)).map((option) => option.id),
+    changed,
+    made,
+    order: left.map((option) => option.id).join() === order.join() ? null : order,
+  };
+};
+
 const sameNumberFormat = (a: FieldNumberFormat, b: FieldNumberFormat): boolean =>
   a.style === b.style &&
   a.decimals === b.decimals &&
@@ -210,47 +250,26 @@ const sameNumberFormat = (a: FieldNumberFormat, b: FieldNumberFormat): boolean =
  * it, and one they removed is not, so whatever the field holds and the draft does not is the person's own removal.
  */
 export const editStepsOf = (current: ProjectField, draft: FieldDraft): readonly EditStep[] => {
-  const steps: EditStep[] = [];
-  const currentOptions: readonly ProjectFieldOption[] = 'options' in current ? current.options : [];
-  const heldIds = new Set(currentOptions.map((option) => option.id));
-  const wanted = keptOptions(draft.options, heldIds);
-  const wantedIds = new Set(wanted.map((option) => option.id));
-  for (const option of currentOptions)
-    if (!wantedIds.has(option.id)) steps.push({ step: 'deleteOption', optionId: option.id });
-
+  const { gone, changed, made, order } = optionChangesOf(
+    'options' in current ? current.options : [],
+    draft.options,
+  );
   const name = savedViewName(draft.name);
   const change: { name?: string; number?: FieldNumberFormat } = {};
   if (name !== current.name) change.name = name;
   if (current.kind === 'number' && !sameNumberFormat(current.number, draft.number))
     change.number = draft.number;
-  if (Object.keys(change).length > 0) steps.push({ step: 'updateField', change });
-
-  const held = new Map(currentOptions.map((option) => [option.id, option]));
-  for (const option of wanted) {
-    const was = held.get(option.id);
-    if (was === undefined) continue;
-    const optionName = savedViewName(option.name);
-    const optionChange: { name?: string; tone?: StatusTone } = {};
-    if (optionName !== was.name) optionChange.name = optionName;
-    if (option.tone !== was.tone) optionChange.tone = option.tone;
-    if (Object.keys(optionChange).length > 0)
-      steps.push({ step: 'updateOption', optionId: option.id, change: optionChange });
-  }
-  const created = wanted.filter((option) => !held.has(option.id));
-  for (const option of created)
-    steps.push({
-      step: 'createOption',
-      option: { id: option.id, name: savedViewName(option.name), tone: option.tone },
-    });
-
-  // What the steps above leave: the options that stay in their order, then the new ones as they were made.
-  const left = [
-    ...currentOptions.filter((option) => wantedIds.has(option.id)).map((option) => option.id),
-    ...created.map((option) => option.id),
+  return [
+    ...gone.map((optionId): EditStep => ({ step: 'deleteOption', optionId })),
+    ...(Object.keys(change).length === 0 ? [] : [{ step: 'updateField', change } as const]),
+    ...changed.map((each): EditStep => ({
+      step: 'updateOption',
+      optionId: each.id,
+      change: each.change,
+    })),
+    ...made.map((option): EditStep => ({ step: 'createOption', option })),
+    ...(order === null ? [] : [{ step: 'reorderOptions', ids: order } as const]),
   ];
-  const ids = wanted.map((option) => option.id);
-  if (left.join() !== ids.join()) steps.push({ step: 'reorderOptions', ids });
-  return steps;
 };
 
 /** The place a field holds in a snapshot's `fields`, which an item's `values` are keyed by; `-1` for one not there. */

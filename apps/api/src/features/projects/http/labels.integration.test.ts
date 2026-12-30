@@ -642,6 +642,46 @@ describe('integration: the labels an item wears (D-439)', () => {
     });
   });
 
+  test('a make gives an item its labels at once, in their order: one refused makes nothing, a guest and a stranger make none', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const [acil, depo] = [await made(world, 'Acil'), await made(world, 'Depo')];
+      const other = await made(world, 'Başka proje', world.mel, labelsOf(world, world.second));
+      const make = (
+        labelIds: unknown,
+        who: SignedInUser = world.mel,
+        more: Record<string, unknown> = { projectId: world.project.id },
+      ): Promise<Answer> =>
+        world.call('POST', `/api/workspaces/${world.workspace}/work-items`, who, {
+          title: 'Teklif',
+          ...more,
+          labelIds,
+        });
+      const answer = await make([depo.id, acil.id]);
+      expect(outcome(answer)).toEqual({ status: 201, code: undefined });
+      const item = answer.body as WorkItem;
+      const read = (await world.call('GET', itemPath(world, item.id), world.mel))
+        .body as LabelledWorkItem;
+      expect(read.labelIds).toEqual([depo.id, acil.id]);
+
+      const count = async (): Promise<number> =>
+        ((await snapshotOf(world)).body as ProjectSnapshot).items.length;
+      const before = await count();
+      const refused = [
+        await make([acil.id, other.id]),
+        await make([anId()]),
+        await make([acil.id, acil.id]),
+        await make([acil.id], world.mel, {}),
+      ];
+      expect(refused.map((each) => [each.status, fieldOf(each)])).toEqual(
+        refused.map(() => [400, 'labelIds']),
+      );
+      expect(outcome(await make([acil.id], world.gul))).toEqual({ status: 403, code: 'FORBIDDEN' });
+      expect((await make([acil.id], world.stranger)).status).toBe(404);
+      expect(await count()).toBe(before);
+    });
+  });
+
   test('a move to another project, or out of every one, takes its labels off in the move; labels given with the move are the destination’s', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

@@ -18,6 +18,7 @@ import { useSession } from '../session/session';
 import { useTabPlace } from '../shell/tab-title';
 import { ScreenAddRow } from './add-item-row';
 import { FieldManagementProvider } from './fields/field-management';
+import { LabelManagementProvider } from './labels/label-management';
 import { useMadeItem } from './made-item';
 import { useMissingItem } from './missing-item';
 import { NO_PROJECT_ID } from './no-project';
@@ -150,58 +151,67 @@ const WorkScreen = ({
     );
   }
 
+  const counted = items ?? NO_ITEMS;
+  const canManage = !noProject && rights.containers;
   return (
     <FieldManagementProvider
       projectId={projectId}
       fields={held.fields}
-      items={items ?? NO_ITEMS}
-      canManage={!noProject && rights.containers}
+      items={counted}
+      canManage={canManage}
     >
-      <WorkPage
-        // The phone's bar names the section; the project's name is the title right under it and the strip shows the view, so
-        // nothing is said twice (views spec §2).
-        title={t('projects.title')}
-        fill="floored"
-        overlays={
-          <>
-            {work !== null && !absent && panel}
-            <ProjectDialogs
-              project={project}
-              screen={screen}
-              dialogs={dialogs}
-              newItem={newItems.dialog}
-              templates={templates}
-              actions={actions}
-            />
-          </>
-        }
+      <LabelManagementProvider
+        projectId={projectId}
+        labels={work?.labels}
+        items={counted}
+        canManage={canManage}
       >
-        <div data-screen="project" className={screenClasses}>
-          <ScreenHead
-            project={project}
-            screen={screen}
-            onEdit={dialogs.edit}
-            onTemplates={templates.list}
-            onRepeats={dialogs.listRepeats}
-          />
-          <ViewsTop views={views} toolbar={toolbar} />
-          <ProjectStale projectId={projectId} source={source} />
-          <ScreenSummary screen={screen} />
-          <ScreenAddRow screen={screen} newItems={newItems} onMade={madeItem.made} />
-          <ViewRoom motion={views.motion}>
-            <ProjectView
-              screen={screen}
+        <WorkPage
+          // The phone's bar names the section; the project's name is the title right under it and the strip shows the view, so
+          // nothing is said twice (views spec §2).
+          title={t('projects.title')}
+          fill="floored"
+          overlays={
+            <>
+              {work !== null && !absent && panel}
+              <ProjectDialogs
+                project={project}
+                screen={screen}
+                dialogs={dialogs}
+                newItem={newItems.dialog}
+                templates={templates}
+                actions={actions}
+              />
+            </>
+          }
+        >
+          <div data-screen="project" className={screenClasses}>
+            <ScreenHead
               project={project}
-              actions={actions}
-              newItems={newItems}
-              madeItem={madeItem}
+              screen={screen}
+              onEdit={dialogs.edit}
+              onTemplates={templates.list}
+              onRepeats={dialogs.listRepeats}
             />
-          </ViewRoom>
-          <VisuallyHidden>
-            <span role="status">{words}</span>
-          </VisuallyHidden>
-        </div>
-      </WorkPage>
+            <ViewsTop views={views} toolbar={toolbar} />
+            <ProjectStale projectId={projectId} source={source} />
+            <ScreenSummary screen={screen} />
+            <ScreenAddRow screen={screen} newItems={newItems} onMade={madeItem.made} />
+            <ViewRoom motion={views.motion}>
+              <ProjectView
+                screen={screen}
+                project={project}
+                actions={actions}
+                newItems={newItems}
+                madeItem={madeItem}
+              />
+            </ViewRoom>
+            <VisuallyHidden>
+              <span role="status">{words}</span>
+            </VisuallyHidden>
+          </div>
+        </WorkPage>
+      </LabelManagementProvider>
     </FieldManagementProvider>
   );
 };

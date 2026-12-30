@@ -182,7 +182,7 @@ const byField = async (server: Server = serving()): Promise<World> =>
   await open({ path: `?view=board&group=${encodeURIComponent(SEGMENT_REF)}`, over: server.over });
 
 describe('Group by a field', () => {
-  test('offers the project’s single selects alone, after Status, Assignee and Priority, and writes the field to the address', async () => {
+  test('offers the project’s single selects alone, after Status, Assignee, Priority and Label, and writes the field to the address', async () => {
     const world = await open({ path: '?view=board', over: serving().over });
     await person().click(within(world.main()).getByRole('button', { name: /^Group/ }));
     const menu = await world.view.findByRole('menu');
@@ -190,7 +190,13 @@ describe('Group by a field', () => {
       within(menu)
         .getAllByRole('menuitemradio')
         .map((choice) => choice.textContent),
-    ).toEqual(['Status', 'Assignee', 'Priority', 'Segment']);
+    ).toEqual([
+      'Status',
+      'Assignee',
+      'Priority',
+      'LabelAn item with several labels sits under its first',
+      'Segment',
+    ]);
     await person().click(within(menu).getByRole('menuitemradio', { name: 'Segment' }));
     await settle();
     expect(world.here()).toContain(`group=${encodeURIComponent(SEGMENT_REF)}`);

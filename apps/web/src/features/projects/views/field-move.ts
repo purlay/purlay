@@ -1,20 +1,17 @@
 /**
  * A card carried to another option's column on a Board grouped by a single-select field (D-457, F7): its value set to that option
- * (Empty's clears it), shown at once, sent through the screen's one change, as a List cell's value is (`valueSave`), and said
- * with Undo once the server takes it, as a move of status or assignee is. A refusal, and a conflict with someone's change since,
- * are the screen's to say, as for those.
+ * (Empty's clears it), as a List cell's value is (`valueSave`), shown, sent and said as every column's value is (`useSaidSave`).
  */
 import { useRef } from 'react';
-import { itemKeyOf, type ProjectField, type SnapshotItem, type User } from '@purlay/types';
+import type { ProjectField, SnapshotItem, User } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Locale, Translate } from '../../../i18n/types';
 import { fieldColumnOf } from '../fields/field-text';
-import { useWorkToast } from '../parts/work-toast';
-import { usePutBack } from '../put-back';
 import type { BoardLane } from './board-lanes';
 import type { BulkStep } from './bulk-steps';
 import { valueSave } from './cell-saves';
 import type { ChangeEnd, ProjectWork, WorkActions } from './project-views';
+import { useSaidSave } from './said-save';
 
 /**
  * Each of many cards carried together to an option's column (`useCarryMany`): its value set as one card's is, one already there
@@ -59,42 +56,12 @@ export const useFieldMove = (
   people: readonly User[],
 ): FieldMove => {
   const { t, locale } = useI18n();
-  const { show } = useWorkToast();
-  const putBack = usePutBack(work.project, actions);
+  const save = useSaidSave(work, actions);
   const latest = useRef(work);
   latest.current = work;
   return (item, to, then) => {
     const { fields } = latest.current;
-    const save = valueSave(
-      t,
-      locale,
-      item,
-      { column: fieldColumnOf(to.field), value: to.option?.id ?? null },
-      fields,
-      people,
-    );
-    // The value it holds already, or a field or option gone since: nothing to send, the card settles back.
-    if (save === null) {
-      then?.('refused');
-      return;
-    }
-    const key = itemKeyOf(latest.current.project.key, item.number);
-    actions.change(item, save.shown, save.sent, (end) => {
-      then?.(end);
-      if (end !== 'accepted') return;
-      show({
-        glyph: 'check',
-        message: save.said(key),
-        tag: `field:${item.id}`,
-        actionLabel: t('projects.board.undo'),
-        onAction: (): void => {
-          putBack({
-            item,
-            left: save.shown,
-            back: { shown: save.back, request: save.sentBack },
-          });
-        },
-      });
-    });
+    const asked = { column: fieldColumnOf(to.field), value: to.option?.id ?? null };
+    save(item, valueSave(t, locale, item, asked, fields, people), 'field', then);
   };
 };

@@ -21,6 +21,7 @@ import {
   deleteItemTemplate,
   itemTemplate,
   itemTemplates,
+  itemsUnderTemplate,
   reorderItemTemplates,
   updateItemTemplate,
 } from '../item-templates';
@@ -35,7 +36,7 @@ type Dependencies = ModuleRouteDependencies<ProjectsDb>;
 const GUEST_REFUSAL = 'A guest makes no items, so has no templates to make them from.';
 
 /**
- * Items made from a template: charged by how many it makes, read before the write as a list reads them, then one transaction, run
+ * Items made from a template: charged by how many it makes, read before the write, then one transaction, run
  * again when the siblings' order had no room; then the people given an item are told.
  */
 const useTemplate = async (
@@ -56,10 +57,9 @@ const useTemplate = async (
   );
   const { database, clock, inbox, permissions, chargeWrite } = dependencies;
   const choices = validated(UseItemTemplateRequest, body, IN_CHARACTERS);
-  const { templates } = await snapshotOn(database)(
-    async (transaction) => await itemTemplates(transaction, context, projectId),
+  const under = await snapshotOn(database)(
+    async (transaction) => await itemsUnderTemplate(transaction, context, projectId, templateId),
   );
-  const under = templates.find(({ id }) => id === templateId)?.itemsUnder ?? 0;
   await chargeWrite(userId, writeCostOfItems(under + 1));
   const used = await withRoomToPlace(
     database,

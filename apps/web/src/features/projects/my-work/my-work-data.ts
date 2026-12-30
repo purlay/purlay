@@ -35,6 +35,7 @@ import { keepAcrossDayTurn } from '../today';
 import { useWorkspaceDays } from '../workspace-days';
 import { projectQuery } from '../project-work';
 import { useProjectsApi } from '../projects-api';
+import { tookAway } from '../taken-away';
 import { withdrawUndo } from '../parts/last-changes';
 import { requestDetail } from '../parts/work-toast';
 import {
@@ -266,6 +267,8 @@ export const useMyWorkMoves = (words: MoveWords): MyWorkMoves => {
           waiting.current.set(itemId, (waiting.current.get(itemId) ?? 1) - 1);
           const gone =
             codeOf(failure) === 'WORK_ITEM_NOT_FOUND' || codeOf(failure) === 'PROJECT_ARCHIVED';
+          // Said here: the row in focus going with it is not said again.
+          if (gone) tookAway(itemId, undefined);
           show({
             tone: 'error',
             message: `${t(gone ? 'projects.mine.moveGone' : 'projects.mine.moveFailed', {

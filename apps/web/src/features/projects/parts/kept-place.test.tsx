@@ -263,18 +263,6 @@ describe('a List row’s menu whose item someone else deletes', () => {
     await leave(world);
   });
 
-  test('a row merely in focus, no menu open, deleted by someone else: the focus goes quietly to the next row', async () => {
-    const world = await open();
-    act(() => {
-      rowOf(world, KIRA).focus();
-    });
-    await world.elsewhere(without(id(3)));
-    expectFocusOn(rowOf(world, TADILAT));
-    // Nothing waited on it, so nothing is said: whether it should be is an open question, not this change's.
-    expect(spoken()).not.toContain(REMOVED);
-    await leave(world);
-  });
-
   test('a row someone else deleted while its menu was open lets an entry pressed then do nothing', async () => {
     const world = await open();
     rightClick(rowOf(world, KIRA));

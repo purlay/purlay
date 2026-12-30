@@ -37,8 +37,7 @@ grid's cells, a row that leaves the view handing its place on, and a ring that i
    sibling) leave the focus and the stop on it; a row gone hands the stop to the line now at its index.
 8. **A row that leaves the view** (a filter, Hide finished; the person's change or someone else's) with the focus on it hands
    the focus to the nearest item through the one rescue (`useKeptPlace`), in the same column, and says politely "{key} no
-   longer matches the filters" when the item still exists but is filtered out; a folded or deleted row says what it said
-   before, and a row that leaves while the focus is elsewhere says nothing.
+   longer matches the filters" when the item still exists but is filtered out; one somebody else deleted is said as removed (D-417, #1861), and a row that leaves while the focus is elsewhere says nothing.
 9. **Enter and F2** on a cell open the item in the panel; on Due, with its due field open. The other fields' editors in the
    cell come with plan PRs 8 and 9.
 10. **The quick actions** show on the row's hover and its own focus, and on their own focus, never on a cell's: a cell's ring

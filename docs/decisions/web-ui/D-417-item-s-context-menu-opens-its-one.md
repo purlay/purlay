@@ -52,6 +52,13 @@ copied an item's key (`OT-1`), which is what people paste into chat, commits and
   item is deleted, are one tab away.
 - **My work's menu has no Change due date.** The row's Due date quick action is its day picker; opening it from a menu would need
   a second, held-open picker for one entry.
+- **The row in focus is said as it goes, with no menu open** (2026-12-30, #1861). Taken away by somebody else, it moved the focus to
+  the item beside it and a screen reader heard nothing of why. It is now said once, politely, in the view's own live line, by its key
+  and what became of it: "was removed", "no longer matches the filters", "is no longer in this view" (a column the Board hides, a
+  folded branch); in My work, whose reads do not tell a delete from a finish or a new assignee, "is no longer among your open items"
+  or "in this list". The focus goes where it went. A row that goes while the focus is elsewhere is not said, and neither is the
+  person's own act, which has words of its own: a change is theirs by the item's time and last writer, a removal by a note this page
+  keeps of what it took away (`parts/left-words.ts`, `taken-away.ts`).
 
 **Rejected.**
 

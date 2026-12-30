@@ -3351,6 +3351,10 @@ export const en = {
     one: 'That item was removed',
     other: 'Those {count} items were removed',
   },
+  'projects.menu.leftGone': '{key} was removed',
+  'projects.menu.leftSight': '{key} is no longer in this view',
+  'projects.mine.leftOpen': '{key} is no longer among your open items',
+  'projects.mine.leftList': '{key} is no longer in this list',
   'projects.bulk.assignedToYou': {
     one: 'Assigned {count} item to you',
     other: 'Assigned {count} items to you',

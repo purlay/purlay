@@ -37,6 +37,7 @@ import { TimelineGrid, type TimelineGridHandle } from './timeline-grid';
 import { TimelineContextMenu } from './timeline-context-menu';
 import { useItemContextMenu } from '../parts/item-context-menu';
 import { useKeptPlace } from '../parts/kept-place';
+import { useProjectLeftWords } from '../parts/left-words';
 import {
   ZOOMS,
   dayNumber,
@@ -98,6 +99,7 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
   const rows = useMemo(() => timelineRows(tree, expanded), [tree, expanded]);
   // An item gone from under its open menu or a picker it opened: the focus to the row beside it (#1812). The chart chooses none.
   const drawnIds = useMemo(() => [rows.map((row) => row.item.id)], [rows]);
+  const leftWords = useProjectLeftWords(work);
   useKeptPlace({
     drawn: drawnIds,
     chosen: NOTHING_CHOSEN,
@@ -108,6 +110,7 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
       actions.say?.(words);
     },
     onGone: menu.dismiss,
+    leftWords,
   });
   const rollups = useMemo(() => rollupsOf(tree), [tree]);
   const spans = useMemo(() => spansOf(work.items, container), [work.items, container]);

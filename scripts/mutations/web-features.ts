@@ -3471,6 +3471,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/labels/label-management.test.tsx'],
   },
   {
+    id: 'projects-left-row-own-change-said',
+    why: 'a card the person finishes, with the finished hidden, is said to have left the view beside the words of their move (#1861, D-417)',
+    file: 'apps/web/src/features/projects/parts/left-words.ts',
+    find: 'after.updatedAt === before.updatedAt || after.updatedBy === me ? null',
+    replace: 'after === before ? null',
+    tests: ['apps/web/src/features/projects/parts/focused-row-gone.test.tsx'],
+  },
+  {
+    id: 'projects-left-row-own-removal-said',
+    why: 'an item the person deletes, or was told is gone, is said as removed a second time (#1861, D-417)',
+    file: 'apps/web/src/features/projects/parts/left-words.ts',
+    find: "isTakenAway(itemId, before.updatedAt) ? null : 'gone'",
+    replace: "'gone'",
+    tests: ['apps/web/src/features/projects/parts/focused-row-gone.test.tsx'],
+  },
+  {
     id: 'projects-list-cols-unknown-key-drawn',
     why: 'a link naming a column this build has none for (or `constructor`) asks it into the order, so a saved view keeps a key the contract has no column for (D-433)',
     file: 'apps/web/src/features/projects/views/view-state.ts',

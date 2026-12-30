@@ -50,6 +50,7 @@ import {
   type ContextTarget,
 } from '../parts/item-context-menu';
 import { useKeptPlace } from '../parts/kept-place';
+import { useProjectLeftWords } from '../parts/left-words';
 import { isMenuKey } from '../../../ui/menu';
 import { WorkMenuSeparator } from '../parts/work-menu';
 import { currentStageOf, isContainer } from '../project-work';
@@ -1210,6 +1211,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   // A card gone from under its open menu, the bar's or a picker's: the focus to the card beside it in its column (#1812).
   // After the handle above is set for this render, so the focus is put by the columns as they are drawn now, not as they were.
   const drawnIds = useMemo(() => drawn.map((cards) => cards.map((card) => card.id)), [drawn]);
+  const leftWords = useProjectLeftWords(work);
   useKeptPlace({
     drawn: drawnIds,
     chosen: choice.selected,
@@ -1219,6 +1221,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     say: (words) => {
       actions.say?.(words);
     },
+    leftWords,
     onGone: menu.dismiss,
   });
 

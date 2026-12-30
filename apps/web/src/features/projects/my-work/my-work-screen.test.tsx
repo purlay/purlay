@@ -57,12 +57,15 @@ import type { MyWorkRead } from './my-work-read';
 import { paletteGroups, publishedNow, type ActionGroup } from '../palette-actions';
 import { askedOf } from '../testing/asked-item';
 import { openCopies } from '../testing/open-copies';
+import { broughtBack } from '../taken-away';
 
 installDom();
 tallViewports();
 
 afterEach(async () => {
   await clearToasts();
+  // The items here keep one time through every test, so what one test took away would be known as gone to the next.
+  broughtBack();
 });
 
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -2810,6 +2813,40 @@ describe('My work’s context menu (D-417)', () => {
     expectFocusOn(rowOf(view, 'Taşıma'));
     expect(main(view).textContent).toContain('That item was removed');
     view.unmount();
+  });
+
+  test('the row in focus, no menu open, taken away or finished by someone else is said by its key; one’s own finish says itself (#1861)', async () => {
+    const { view, elsewhere } = await visit();
+    const said = (words: string): number => main(view).textContent.split(words).length - 1;
+    act(() => {
+      rowOf(view, 'release notes').focus();
+    });
+    await elsewhere((items) => items.filter((each) => each.id !== id(2)));
+    expectFocusOn(rowOf(view, 'Taşıma'));
+    expect(said('IZM-2 is no longer among your open items')).toBe(1);
+    await elsewhere((items) =>
+      items.map((each) =>
+        each.id === id(3) ? { ...each, state: 'done' as const, statusId: DONE } : each,
+      ),
+    );
+    // Finished, it is under Done lately now: the words are true of that too.
+    expect(said('IZM-3 is no longer among your open items')).toBe(1);
+    expectFocusOn(rowOf(view, 'Kişisel not'));
+    view.unmount();
+
+    const own = await visit();
+    act(() => {
+      rowOf(own.view, 'release notes').focus();
+    });
+    fireEvent.click(
+      within(rowOf(own.view, 'release notes')).getByRole('button', {
+        name: /^Mark .*done/i,
+        hidden: true,
+      }),
+    );
+    await settle();
+    expect(main(own.view).textContent).not.toContain('IZM-2 is no longer');
+    own.view.unmount();
   });
 
   test('many changed at once by someone else are all as they are now: one finished is under Done lately, one given away is gone', async () => {

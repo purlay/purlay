@@ -24,6 +24,7 @@ import { expectFocusOn } from '../../../testing/focus';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import { paletteGroups, publishedNow } from '../palette-actions';
+import { broughtBack } from '../taken-away';
 import { manyChangesServer } from '../testing/many-server';
 import {
   DONE,
@@ -44,6 +45,8 @@ tallViewports();
 
 afterEach(async () => {
   await clearToasts();
+  // The items here keep one time through every test, so what one test took away would be known as gone to the next.
+  broughtBack();
 });
 
 const record = (n: number, over: Partial<WorkItem> = {}): WorkItem => ({
@@ -669,6 +672,19 @@ describe('My work’s lists', () => {
     await elsewhere(() => []);
     expect(rows(view)).toEqual([]);
     expect(view.getByText('You follow no open items')).toBeDefined();
+  });
+
+  test('the row in focus, gone by somebody else’s act, is said by its key, the focus on the next (#1861)', async () => {
+    const { view, elsewhere } = await visit({ search: '?list=following' });
+    act(() => {
+      rowOf(view, 'Eski üyenin işi').focus();
+    });
+    await elsewhere((items) => items.filter((item) => item.id !== id(3)));
+    expect(
+      view.getByRole('main').textContent.split('IZM-3 is no longer in this list'),
+    ).toHaveLength(2);
+    expect(document.activeElement?.closest('[data-item-row]') === null).toBe(false);
+    view.unmount();
   });
 
   test('a guest has what they follow, and reads it: no list of items made, no box, nothing to change', async () => {

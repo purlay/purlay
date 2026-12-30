@@ -32,6 +32,7 @@ import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { useProjectViewActions } from '../palette-places';
 import { useItemContextMenu } from '../parts/item-context-menu';
 import { useKeptPlace } from '../parts/kept-place';
+import { useProjectLeftWords } from '../parts/left-words';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { TABLE_FRAME } from '../parts/table-frame';
 import { fieldPeople, knownPeople } from '../projects-api';
@@ -214,6 +215,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // One context menu for the whole List, opened for the row asked (D-417).
   const menu = useItemContextMenu<ChosenSubject>();
   // An item gone from under its open menu, the bar's or a picker's: the focus to the row beside it, never to the page (#1812).
+  const leftWords = useProjectLeftWords(work);
   useKeptPlace({
     drawn: drawnOrderOf(lines, list.index),
     chosen: selected,
@@ -224,7 +226,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
       actions.say?.(words);
     },
     onGone: menu.dismiss,
-    leftWords: (itemIds) => leftWordsOf(t, work, list, itemIds),
+    // Outside the filters now, the person's own change is said too: the key pressed on the row says nothing else (D-446).
+    leftWords: (itemIds) => leftWordsOf(t, work, list, itemIds) ?? leftWords(itemIds),
   });
   // The palette offers what this menu does: for the row in focus, the rows chosen, or a row named by its key (D-420).
   useProjectViewActions({

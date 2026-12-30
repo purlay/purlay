@@ -242,6 +242,21 @@ describe('the mail server', () => {
     expect(field(mail(third), 'Mail host').value).toBe('');
   });
 
+  test('Clear empties it, and the focus is in its host', async () => {
+    const first = await open('email');
+    await connect(first);
+    fill(mail(first), 'Mail host', 'posta.example');
+    fill(mail(first), 'Sender', 'purlay@example.test');
+    closed(first);
+    const again = await open('email');
+    await connect(again);
+    await person().click(mail(again).getByRole('button', { name: 'Clear' }));
+    expect(field(mail(again), 'Mail host').value).toBe('');
+    expect(field(mail(again), 'Sender').value).toBe('');
+    expectFocusOn(field(mail(again), 'Mail host'));
+    expect(mail(again).queryByText(BACK)).toBeNull();
+  });
+
   test('another one saved meanwhile is said, though the form shows nothing of its address', async () => {
     const saved = (host: string): ServerSettingsAnswer =>
       withSettings({

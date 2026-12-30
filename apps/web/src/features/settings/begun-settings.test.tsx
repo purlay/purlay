@@ -182,6 +182,18 @@ describe('the profile', () => {
     expect(box(about(await openProfile()), 'Status').value).toBe('');
   });
 
+  test('the name is put back by Clear, and the focus is in its field', async () => {
+    const first = await openProfile();
+    await person().type(box(within(first.getByRole('main')), 'Name'), ' Bey');
+    closed(first);
+    const main = within((await openProfile()).getByRole('main'));
+    const saved = aSession().user.displayName;
+    expect(box(main, 'Name').value).toBe(`${saved} Bey`);
+    await person().click(main.getByRole('button', { name: 'Clear' }));
+    expect(box(main, 'Name').value).toBe(saved);
+    expectFocusOn(box(main, 'Name'));
+  });
+
   test('the name is kept by itself, and ends as it is saved', async () => {
     const first = await openProfile();
     const name = box(within(first.getByRole('main')), 'Name');

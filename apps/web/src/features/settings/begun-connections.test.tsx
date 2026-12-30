@@ -103,6 +103,17 @@ describe('company sign-in', () => {
     expect(within((await openCompany([])).getByRole('main')).queryByText(BACK)).toBeNull();
   });
 
+  test('a domain begun is let go by Clear, and the focus is in its field', async () => {
+    const first = await openCompany([]);
+    await person().type(box(within(first.getByRole('main')), 'Domain'), 'şube.example');
+    closed(first);
+    const main = within((await openCompany([])).getByRole('main'));
+    await person().click(main.getByRole('button', { name: 'Clear' }));
+    expect(box(main, 'Domain').value).toBe('');
+    expectFocusOn(box(main, 'Domain'));
+    expect(main.queryByText(BACK)).toBeNull();
+  });
+
   test('a new provider is there again without its secret, and Cancel ends it', async () => {
     const first = await openCompany([]);
     const typing = await editor(first, 'Add provider');

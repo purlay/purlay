@@ -3,7 +3,7 @@
  * the sheet has gone. The rows are the menu's own list (`message-acts.tsx`).
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { waitFor, within } from '@testing-library/react';
+import { fireEvent, waitFor, within } from '@testing-library/react';
 import type { Message } from '@purlay/types';
 import type { Api } from '../../../data/api';
 import { expectNoAxeViolations } from '../../../testing/axe';
@@ -14,7 +14,9 @@ import { expectFocusOn } from '../../../testing/focus';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import { TOUCH_ONLY_QUERY } from '../../../ui/touch-only';
+import { ContentPortsContext, type ContentPorts } from '../../content/content-ports';
 import { SessionGate } from '../../session/session';
+import { EditingProvider } from './editing';
 import { WorkspaceScopeProvider } from '../../shell/workspace';
 import { MessageRow } from './message-row';
 
@@ -29,9 +31,18 @@ beforeEach(() => {
     removeEventListener: (): void => undefined,
   })) as unknown as typeof globalThis.matchMedia;
 });
+const copied: string[] = [];
+const PORTS: ContentPorts = {
+  highlight: () => Promise.resolve(null),
+  copy: (text) => {
+    copied.push(text);
+    return Promise.resolve();
+  },
+};
 const mounted: Awaited<ReturnType<typeof renderApp>>[] = [];
 afterEach(() => {
   for (const view of mounted.splice(0)) view.unmount();
+  copied.length = 0;
   globalThis.matchMedia = own;
 });
 
@@ -46,13 +57,17 @@ const openSheet = async (
   const view = await renderApp(
     <SessionGate>
       <WorkspaceScopeProvider slug="acme" notFound={null}>
-        <MessageRow
-          message={message}
-          meId={ME.id}
-          nowMinute={Date.parse(WHEN)}
-          members={new Map()}
-          tabIndex={0}
-        />
+        <EditingProvider>
+          <ContentPortsContext.Provider value={PORTS}>
+            <MessageRow
+              message={message}
+              meId={ME.id}
+              nowMinute={Date.parse(WHEN)}
+              members={new Map()}
+              tabIndex={0}
+            />
+          </ContentPortsContext.Provider>
+        </EditingProvider>
       </WorkspaceScopeProvider>
     </SessionGate>,
     { api: aSignedInApi(over), path: '/w/acme/c/none' },
@@ -105,6 +120,39 @@ describe('a message’s sheet', () => {
     await expectNoAxeViolations(page);
     await person().click(within(page).getByRole('button', { name: 'Back' }));
     expect(within(page).getByRole('button', { name: 'Copy text' })).toBeDefined();
+  });
+
+  test('Copy text and Copy link are asked within the tap, which is all Safari allows; the others wait for the sheet to go', async () => {
+    const { view, sheet } = await openSheet(aMessage(1, { sender: ALICE, content: 'words' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Copy text' }));
+    expect(copied).toEqual(['words']);
+    await waitFor(() => {
+      expect(view.queryByRole('dialog')).toBeNull();
+    });
+    expect(copied).toEqual(['words']);
+    expectFocusOn(view.getByRole('article'));
+
+    const again = async (): Promise<HTMLElement> => {
+      await person().click(await view.findByRole('button', { name: 'More' }));
+      return await view.findByRole('dialog', { name: /^Message from / });
+    };
+    fireEvent.click(within(await again()).getByRole('button', { name: 'Copy link' }));
+    expect(copied).toHaveLength(2);
+    await waitFor(() => {
+      expect(view.queryByRole('dialog')).toBeNull();
+    });
+    fireEvent.click(within(await again()).getByRole('button', { name: 'Forward…' }));
+    expect(view.queryByRole('dialog', { name: /Forward/ })).toBeNull();
+  });
+
+  test('Edit gives its field the focus within the tap, or a phone shows no keyboard, and keeps it once the sheet has gone', async () => {
+    const { view, sheet } = await openSheet(aMessage(1, { sender: ME, content: 'mine' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Edit' }));
+    const field = view.getByRole('textbox', { name: 'Edit your message' });
+    expectFocusOn(field);
+    await settle();
+    expect(view.queryByRole('dialog')).toBeNull();
+    expectFocusOn(field);
   });
 
   test('Escape puts it away with nothing done, and the message has the focus', async () => {

@@ -126,6 +126,7 @@ const LastActs = ({
       {mine && (
         <MenuItem
           glyph="edit"
+          withinPress
           shortcut={shown('E')}
           onSelect={() => {
             start(message.id);
@@ -173,6 +174,7 @@ export const MessageActs = ({
       {copyLink !== null && (
         <MenuItem
           glyph="invite"
+          withinPress
           onSelect={() => {
             copyLink(message);
           }}
@@ -182,6 +184,7 @@ export const MessageActs = ({
       )}
       <MenuItem
         glyph="copy"
+        withinPress
         onSelect={() => {
           copyText(message.content);
         }}

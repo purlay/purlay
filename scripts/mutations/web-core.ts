@@ -11,6 +11,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/messages/message-sheet.test.tsx'],
   },
   {
+    id: 'action-sheet-copies-after-the-tap',
+    why: 'Copy text in a phone’s sheet writes to the clipboard once the sheet has closed, outside the tap, and Safari refuses it (D-539)',
+    file: 'apps/web/src/ui/action-sheet.tsx',
+    find: 'if (withinPress === true) onSelect();',
+    replace: 'if (withinPress === true) setTimeout(onSelect);',
+    tests: ['apps/web/src/features/chat/messages/message-sheet.test.tsx'],
+  },
+  {
     id: 'announcer-outlives-its-person',
     why: 'what a screen reader was told of one account’s items is still there for the next one (#2681)',
     file: 'apps/web/src/ui/announcer.tsx',

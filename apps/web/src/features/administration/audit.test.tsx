@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
-import { ServerAuditAction } from '@purlay/types';
+import { ServerAuditAction, type ServerAuditEntry } from '@purlay/types';
 import { en } from '../../i18n/catalogue/en';
 import { tr } from '../../i18n/catalogue/tr';
+import { expectNoAxeViolations } from '../../testing/axe';
 import { installDom } from '../../testing/dom';
 import { person } from '../../testing/user';
 import {
@@ -47,6 +48,81 @@ describe('server audit browsing', () => {
     await waitFor(() => {
       expect(view.calls.at(-1)?.path).toContain(`actorUserId=${ADMIN_USER.id}`);
     });
+    view.unmount();
+  });
+  test('an entry names the account and the workspace it is about, says which is gone, and keeps the ids in the details', async () => {
+    const ids = [1, 2, 3, 4, 5, 6, 7].map((n) => `019a0000-0000-7000-8000-00000000000${String(n)}`);
+    const [grace, erased, acme, old] = ids;
+    const entry = (
+      n: number,
+      action: string,
+      about: Partial<ServerAuditEntry>,
+    ): ServerAuditEntry => ({
+      id: ids[n] ?? '',
+      action,
+      actorUserId: null,
+      actorName: null,
+      targetUserId: null,
+      targetWorkspaceId: null,
+      targetModule: null,
+      note: null,
+      targetFactId: null,
+      createdAt: ADMIN_STAMP,
+      targetUserName: null,
+      targetWorkspaceName: null,
+      targetWorkspaceDeleted: null,
+      ...about,
+    });
+    // As a server of the version before answers.
+    const unnamed: Partial<ServerAuditEntry> = entry(6, 'server.admin_granted', {
+      targetUserId: grace ?? null,
+    });
+    delete unnamed.targetUserName;
+    delete unnamed.targetWorkspaceName;
+    delete unnamed.targetWorkspaceDeleted;
+    const view = await renderAdministration('audit', (call) =>
+      call.path.startsWith('/api/server/audit')
+        ? adminJson({
+            data: [
+              entry(0, 'server.account_suspended', {
+                targetUserId: grace ?? null,
+                targetUserName: 'Gülşah Işık',
+              }),
+              entry(1, 'server.account_restored', { targetUserId: erased ?? null }),
+              entry(2, 'server.workspace_quota_changed', {
+                targetWorkspaceId: acme ?? null,
+                targetWorkspaceName: 'Acme',
+              }),
+              entry(3, 'server.workspace_purged', {
+                targetWorkspaceId: old ?? null,
+                targetWorkspaceName: 'Old team',
+                targetWorkspaceDeleted: true,
+              }),
+              entry(4, 'server.person_link_copied', {}),
+              entry(5, 'server.smtp_tested', {}),
+              unnamed,
+            ],
+            nextCursor: null,
+          })
+        : undefined,
+    );
+    await view.findByText('Account: Gülşah Işık');
+    const said = view
+      .getAllByRole('listitem')
+      .filter((item) => item.querySelector('time') !== null)
+      .map((item) => [...item.querySelectorAll(':scope > p')].map((line) => line.textContent)[0]);
+    expect(said).toEqual([
+      'Account: Gülşah Işık',
+      'Account: Deleted user',
+      'Workspace: Acme',
+      'Workspace: Old team (deleted)',
+      en['admin.audit.newPerson'],
+      en['admin.system'],
+      en['admin.system'],
+    ]);
+    for (const id of [grace, erased, acme, old])
+      expect(view.getAllByText(`Target: ${id ?? ''}`).length).toBeGreaterThan(0);
+    await expectNoAxeViolations(view.container);
     view.unmount();
   });
   test('each server action has English and Turkish wording', () => {

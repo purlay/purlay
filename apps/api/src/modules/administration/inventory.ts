@@ -347,6 +347,8 @@ export const listServerAudit = async (
   let statement = db
     .selectFrom('server_audit_log as a')
     .leftJoin('users as u', 'u.id', 'a.actor_user_id')
+    .leftJoin('users as target', 'target.id', 'a.target_user_id')
+    .leftJoin('workspaces as w', 'w.id', 'a.target_workspace_id')
     .select([
       'a.id',
       'a.action',
@@ -358,6 +360,10 @@ export const listServerAudit = async (
       'a.target_fact_id',
       'a.created_at',
       'u.display_name',
+      'target.display_name as target_name',
+      'target.deleted_at as target_erased_at',
+      'w.name as workspace_name',
+      'w.deleted_at as workspace_deleted_at',
     ])
     .orderBy('a.id', 'desc')
     .limit(limit + 1);
@@ -384,6 +390,10 @@ export const listServerAudit = async (
     note: row.note,
     targetFactId: row.target_fact_id,
     createdAt: row.created_at.toISOString(),
+    // An erased account's row holds a made-up name in place of the person's: no name of anybody.
+    targetUserName: row.target_erased_at === null ? row.target_name : null,
+    targetWorkspaceName: row.workspace_name,
+    targetWorkspaceDeleted: row.workspace_name === null ? null : row.workspace_deleted_at !== null,
   }));
   return { data, nextCursor: rows.length > limit ? (data.at(-1)?.id ?? null) : null };
 };

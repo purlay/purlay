@@ -262,6 +262,12 @@ export const ServerAuditEntry = Type.Object({
   /** The fact an entry about the outbox is about (D-288 §12), by id; null for every other entry. */
   targetFactId: Type.Union([Uuid, Type.Null()]),
   createdAt: Timestamp,
+  /** The target account's name as it is now: null where the entry has none, or where the account is erased. Absent from an older server. */
+  targetUserName: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  /** The target workspace's name, which a deleted one keeps; null where the entry has none. Absent from an older server. */
+  targetWorkspaceName: Type.Optional(Type.Union([Type.String(), Type.Null()])),
+  /** Whether that workspace is deleted; null where the entry has none. */
+  targetWorkspaceDeleted: Type.Optional(Type.Union([Type.Boolean(), Type.Null()])),
 });
 export const ServerAuditPage = Page(ServerAuditEntry);
 export type ServerAuditEntry = Static<typeof ServerAuditEntry>;
@@ -277,6 +283,9 @@ export const SERVER_AUDIT_EXPORT_COLUMNS = [
   'targetModule',
   'note',
   'targetFactId',
+  'targetUserName',
+  'targetWorkspaceName',
+  'targetWorkspaceDeleted',
 ] as const satisfies readonly (keyof ServerAuditEntry)[];
 export const ServerJob = Type.Object({
   name: Type.String(),
@@ -341,6 +350,8 @@ const legalAddresses = {
   privacyUrl: Type.Optional(serverAddress),
   termsUrl: Type.Optional(serverAddress),
 };
+/** The longest list of domains a server's accounts may be held to. */
+export const ALLOWED_EMAIL_DOMAINS_MAX = 50;
 const preferences = {
   allowedEmailDomains: Type.Array(
     Type.String({
@@ -349,7 +360,7 @@ const preferences = {
       pattern:
         '^(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?$',
     }),
-    { maxItems: 50, uniqueItems: true },
+    { maxItems: ALLOWED_EMAIL_DOMAINS_MAX, uniqueItems: true },
   ),
   requireAccountApproval: Type.Boolean(),
   displayName: Type.String({ minLength: 1, maxLength: 100 }),

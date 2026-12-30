@@ -241,12 +241,26 @@ test('administration is independent, responsive, keyboard accessible and backed 
     await page.reload();
     const identity = page.getByRole('region', { name: 'Server identity' });
     await identity.getByLabel('Server display name').fill('Research server');
-    await identity.getByLabel('Support address').fill('mailto:help@example.test');
+    const support = identity.getByLabel('Support address');
+    await support.fill('http://x');
+    await identity.getByRole('button', { name: 'Save settings' }).click();
+    await expect(identity.getByRole('alert')).toContainText('Use one that starts with https://');
+    await expect(support).toBeFocused();
+    await support.fill('mailto:help@example.test');
     await identity.getByRole('button', { name: 'Save settings' }).click();
     await expect(identity.getByText('Change saved')).toBeVisible();
     await page.goto('/server/security');
     const policy = page.getByRole('region', { name: 'New account admission' });
-    await policy.getByLabel('Allowed email domains').fill('example.test');
+    const domains = policy.getByLabel('Allowed email domains');
+    await domains.fill('*.example.test');
+    await policy.getByRole('button', { name: 'Save settings' }).click();
+    await expect(policy.getByRole('alert')).toContainText('Not taken: *.example.test.');
+    // Taken by the server in the form mail has it, and read back so.
+    await domains.fill('ışık.com.tr');
+    await policy.getByRole('button', { name: 'Save settings' }).click();
+    await expect(policy.getByText('Change saved')).toBeVisible();
+    await expect(domains).toHaveValue('xn--k-ekaa7p.com.tr');
+    await domains.fill('example.test');
     await policy.getByRole('checkbox').check();
     await policy.getByRole('button', { name: 'Save settings' }).click();
     await expect(policy.getByText('Change saved')).toBeVisible();
@@ -479,6 +493,7 @@ test('administration is independent, responsive, keyboard accessible and backed 
     await expect(
       page.getByRole('listitem').getByText('Account approved', { exact: true }),
     ).toHaveCount(2);
+    await expect(page.getByRole('listitem').getByText(/^Account: \S/)).toHaveCount(2);
     const personChoice = page.getByRole('button', { name: 'Person: Anyone', exact: true });
     await personChoice.click();
     const chooser = page.getByRole('dialog', { name: 'Choose a person' });

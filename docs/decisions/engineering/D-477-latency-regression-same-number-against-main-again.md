@@ -53,7 +53,7 @@ That is the figure to expect.
 
 **What it does not see** is a slowdown that builds up in small steps, for each change is compared with the commit before it. A step of
 20% in one number was caught 3.1% of the time and is now caught 0.6%; five of them, 2.5 times as slow in all, were caught about 15% of
-the time and now about 3%. No limit on one step can see that. #2415 (v0.21.0, not built yet) is to measure main against the last release every
+the time and now about 3%. No limit on one step can see that. #2415 (v0.22.0, not built yet) is to measure main against the last release every
 week.
 
 The only jobs that did measure main twice are #1908's: six of identical code and three with 60 ms added to a link's write. With one

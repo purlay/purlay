@@ -28,6 +28,8 @@ export interface MessagesWorldShape {
   /** How many public channels each tenant's messages are spread over. */
   readonly channels?: number;
   readonly terms?: readonly PlantedTerm[];
+  /** Every how many messages one is an open question, counted from the oldest; none when absent. */
+  readonly questionEvery?: number;
 }
 
 export interface MessagesWorld {
@@ -90,13 +92,23 @@ const aTenant = async (executor: Executor, channels: number): Promise<MessagesWo
 /** The workspace of `shape`, its neighbours beside it, and the table as vacuum and analyze would leave it. */
 export const aMessagesWorld = async (
   executor: Executor,
-  { messages, neighbours = 1, channels = 1, terms = [] }: MessagesWorldShape,
+  { messages, neighbours = 1, channels = 1, terms = [], questionEvery }: MessagesWorldShape,
 ): Promise<MessagesWorld> => {
   const world = await aTenant(executor, channels);
   const tenants = [world];
   for (let index = 0; index < neighbours; index += 1)
     tenants.push(await aTenant(executor, channels));
-  await sql`
+  // Written into the index one message at a time, the words take a third of the build; made once after, under a twentieth. The rows
+  // are made here and are right, so no foreign key is looked up for them, and no trigger runs for a message nobody sent.
+  await executor.transaction().execute(async (seed) => {
+    await sql`set local session_replication_role = replica`.execute(seed);
+    const {
+      rows: [index],
+    } = await sql<{ definition: string }>`
+      select pg_get_indexdef('idx_messages_search_folded'::regclass) as definition`.execute(seed);
+    if (index === undefined) throw new Error("no index of the messages' words");
+    await sql`drop index idx_messages_search_folded`.execute(seed);
+    await sql`
     with tenants as (
       select workspace_id, owner_id, place,
              (select array_agg(id order by name) from channels where channels.workspace_id = given.workspace_id) as channel_ids
@@ -111,7 +123,7 @@ export const aMessagesWorld = async (
                + ((n - 1) * ${sql.lit(tenants.length)} + place) * interval '1 second' as at
       from generate_series(1, ${sql.lit(messages)}) as n cross join tenants
     )
-    insert into messages (id, workspace_id, channel_id, sender_id, content, created_at)
+    insert into messages (id, workspace_id, channel_id, sender_id, content, is_question, created_at)
     -- A version 7 id made of the row's own moment, so the order of the ids is the order the messages were written in.
     select (lpad(to_hex((extract(epoch from at) * 1000)::bigint), 12, '0') || '7' || substr(hash, 1, 3) || '8'
               || substr(hash, 4, 15))::uuid,
@@ -120,12 +132,11 @@ export const aMessagesWorld = async (
                      (select string_agg((${WORDS}::text[])[1 + get_byte(decode(hash, 'hex'), k) % ${sql.lit(WORDS.length)}], ' ')
                       from generate_series(0, 9) as k),
                      (select string_agg(word, ' ') from terms where n % every = 0 and n <= among_oldest)),
+           coalesce(n % ${questionEvery ?? null}::int = 0, false),
            at
-    from rows order by at`.execute(executor);
-  // As autovacuum leaves it. What was just written waits in the index's pending list, up to 4 MB of it, and the planner prices each
-  // of those pages as a random read: on a table this small that alone turns it away from the index. How much waits differs with
-  // the server's locale, which decides the trigrams.
-  await sql`select gin_clean_pending_list('idx_messages_search_folded')`.execute(executor);
+    from rows order by at`.execute(seed);
+    await sql.raw(index.definition).execute(seed);
+  });
   await analyzed(executor, ['messages']);
   return world;
 };

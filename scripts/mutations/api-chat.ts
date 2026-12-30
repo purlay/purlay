@@ -1324,6 +1324,14 @@ export const API_CHAT: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/search/search-volume.integration.test.ts'],
   },
   {
+    id: 'search-open-asked-as-one-expression',
+    why: 'a search of open threads reads its whole workspace on a server of many channels: the planner knows how often a column is null, not how often an expression is (#2242)',
+    file: 'apps/api/src/features/chat/search/search.ts',
+    find: ".where('messages.resolved_at', 'is', null)\n      .where('parent.resolved_at', 'is', null)",
+    replace: ".where(sql`coalesce(parent.resolved_at, messages.resolved_at)`, 'is', null)",
+    tests: ['apps/api/src/features/chat/search/search-volume.integration.test.ts'],
+  },
+  {
     id: 'search-walk-not-bound-to-a-page',
     why: 'words the trigram index has nothing of (`!!!`, `привет` in the C locale) are looked for in every older message though the page is full: at a million messages, 33 ms become 900 (#2240)',
     file: SEARCH,

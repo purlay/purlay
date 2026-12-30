@@ -1,7 +1,7 @@
 /**
  * "Remind me…" in a message's More menu, and the mark a message with a reminder carries in the feed.
  *
- * Without a reminder the item opens the presets (`presets.ts`) and "Pick date and time…"; with one it
+ * Without a reminder the item opens the presets (`lib/remind-times.ts`) and "Pick date and time…"; with one it
  * says when — "Reminder: Tomorrow at 09:00", on the 24-hour clock the presets use — and offers Change… and
  * Remove reminder; the full time is the mark's tip. A reminder is
  * the caller's own and works on any message they can read: a channel's, a thread's reply, a
@@ -10,10 +10,9 @@
 import type { Message } from '@purlay/types';
 import { Icon } from '../../../components/icon';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { describeWhen, reminderPresets } from '../../../lib/remind-times';
 import { MenuItem, MenuSeparator, MenuSub } from '../../../ui/menu';
 import { useFeedPorts } from '../channel/feed-ports';
-import { describeWhen } from '../scheduled/presets';
-import { reminderPresets } from './presets';
 import { useReminderActions, useReminderOf } from './use-reminders';
 
 /** The presets that are a span from now: they say the clock time they come to, as Send later's do. */

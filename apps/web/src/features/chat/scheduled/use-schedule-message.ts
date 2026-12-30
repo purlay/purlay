@@ -23,7 +23,7 @@ import { systemClock } from '../../../system-clock';
 import { useToast } from '../../../ui/toast';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
-import { describeWhen } from './presets';
+import { describeWhen } from '../../../lib/remind-times';
 
 export interface ScheduleInput {
   readonly channelId: string;

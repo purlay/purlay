@@ -12,8 +12,8 @@ import { systemClock } from '../../../system-clock';
 import { Button } from '../../../ui/button';
 import { Dialog } from '../../../ui/dialog';
 import { TextField } from '../../../ui/text-field';
-import { describeWhen, schedulePresets } from './presets';
-import { reminderBounds, validateReminder } from '../reminders/presets';
+import { schedulePresets } from './presets';
+import { describeWhen, reminderBounds, validateReminder } from '../../../lib/remind-times';
 
 export const PickTimeDialog = ({
   onPick,

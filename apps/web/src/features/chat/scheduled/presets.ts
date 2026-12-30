@@ -1,14 +1,12 @@
 /**
- * The times "Send later" offers, and how a time is said.
+ * The times "Send later" offers; how a time is said is the reminders' too (`lib/remind-times.ts`).
  *
  * Every time here is a wall-clock time in the viewer's zone, turned into an instant by the formatters
  * (`instantOf`), which know the zone's clock changes. The calendar helpers are the reminders' (the same
  * viewer's wall clock); what is Send later's own is which times it offers. Pure: the caller passes `now`.
  */
-import type { Formatters } from '../../../i18n/format';
-import type { Translate } from '../../../i18n/types';
 import { dayAfter, HOUR_MS, weekdayOf } from '../../../lib/time';
-import { morningOf, type Zone } from '../reminders/presets';
+import { morningOf, type Zone } from '../../../lib/remind-times';
 
 const SUNDAY = 0;
 const MONDAY = 1;
@@ -37,18 +35,4 @@ export const schedulePresets = (now: Date, zone: Zone): readonly SchedulePreset[
     presets.push({ id: 'monday', at: new Date(morningOf(dayAfter(today, untilMonday), zone)) });
   }
   return presets;
-};
-
-/** A time in words: today or tomorrow with the hour, any other day by its date. */
-export const describeWhen = (at: Date, now: Date, format: Formatters, t: Translate): string => {
-  const time = format.inputValue(at).slice(-5);
-  const day = format.isoDay(at);
-  const today = format.isoDay(now);
-  if (day === today) return t('scheduled.when.today', { time });
-  if (day === dayAfter(today, 1)) return t('scheduled.when.tomorrow', { time });
-  const named = format.day(at, now, {
-    today: t('message.today'),
-    yesterday: t('message.yesterday'),
-  });
-  return t('scheduled.when.on', { day: named, time });
 };

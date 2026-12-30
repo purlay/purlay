@@ -23,7 +23,7 @@ import { useWorkspace } from '../../shell/workspace';
 import { ChannelName } from '../channel/channel-header';
 import { useFeedPorts } from '../channel/feed-ports';
 import { useReminderActions, useReminders } from '../reminders/use-reminders';
-import { describeWhen } from '../scheduled/presets';
+import { describeWhen } from '../../../lib/remind-times';
 
 const Row = ({
   reminder,

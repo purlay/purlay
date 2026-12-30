@@ -5,6 +5,7 @@
  * The menu's button is never disabled: it is where focus comes back to while the change it asked for is still being made.
  */
 import type { ServerUser } from '@purlay/types';
+import { useAuthMethods } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Button } from '../../ui/button';
 import { IconButton } from '../../ui/icon-button';
@@ -13,21 +14,30 @@ import { Menu, MenuItem } from '../../ui/menu';
 export type AccountAction =
   'grant' | 'revoke' | 'endSessions' | 'twoFactorOff' | 'suspend' | 'approve' | 'deny';
 
-/** Why an account cannot be made an administrator yet, or null when it can. */
+/**
+ * Why an account cannot be made an administrator yet, or null when it can. The server says whether it can (D-503 §14); one
+ * older than that asks for a verified address everywhere.
+ */
 const grantBlocked = (
   user: ServerUser,
+  sendsNoMail: boolean,
 ):
   | 'admin.grant.blocked.suspended'
   | 'admin.grant.blocked.unverified'
+  | 'admin.grant.blocked.noMail'
   | 'admin.grant.blocked.unapproved'
-  | null =>
-  user.suspendedAt !== null
-    ? 'admin.grant.blocked.suspended'
-    : !user.emailVerified
-      ? 'admin.grant.blocked.unverified'
-      : user.admissionState !== 'approved'
-        ? 'admin.grant.blocked.unapproved'
-        : null;
+  | null => {
+  const may =
+    user.mayAdministrate ??
+    (user.suspendedAt === null && user.emailVerified && user.admissionState === 'approved');
+  if (may) return null;
+  if (user.suspendedAt !== null) return 'admin.grant.blocked.suspended';
+  if (user.admissionState !== 'approved') return 'admin.grant.blocked.unapproved';
+  // Such a server verifies no address: what is missing is a password its person chose.
+  return sendsNoMail && user.mayAdministrate !== undefined
+    ? 'admin.grant.blocked.noMail'
+    : 'admin.grant.blocked.unverified';
+};
 
 export const AccountActions = ({
   user,
@@ -47,7 +57,8 @@ export const AccountActions = ({
   readonly onPasswordLink: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const blocked = grantBlocked(user);
+  const { data: methods } = useAuthMethods();
+  const blocked = grantBlocked(user, methods?.passwordReset === false);
   const waits = user.admissionState !== 'approved';
   const ask = (action: AccountAction) => (): void => {
     onAsk(action);

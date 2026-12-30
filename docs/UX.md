@@ -2210,7 +2210,9 @@ signed in is named and asked about anew.
 **Making one** is the console's Users page's (`password-link-dialog.tsx`). **Add a person**, the page's one primary button, asks an address and,
 if the administrator has it, a name; **Password link** is in the row's menu of every account that may sign in and does not administer the server.
 A row of the Users page draws one act — **Account details**, or **Approve account** and **Deny admission** while it waits, one decision — and the rest are in one **…** menu
-named for the person (#3011): the same words, the same questions, the focus back on **…** afterwards.
+named for the person (#3011): the same words, the same questions, the focus back on **…** afterwards. **Grant administrator access** is
+offered as the server says (D-503 §14); where it is off, the reason is under its words, and on a server without mail it is the password the
+person has not yet chosen by the link, not the address (#3010).
 Both say that the person chooses the password and nobody else sees it, that the link works once within 24 hours, and that it ends one made
 before for the address. Whether it will be mailed is said as far as the page knows; the button, **Make link**, promises neither, since the
 server decides. Mailed, the dialog says to where and until when. On a server without mail the dialog becomes *Copy the link now*: the link

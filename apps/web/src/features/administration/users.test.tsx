@@ -24,6 +24,64 @@ const settle = async (): Promise<void> => {
 };
 
 describe('server account operations', () => {
+  const UNVERIFIED = 'The account’s email address is not verified yet.';
+  const NO_MAIL =
+    'This server sends no email, so the address cannot be verified. The person has to choose their password by the link first, and sign in by that password alone.';
+  test.each([
+    { server: 'without mail', sends: false, may: true, reason: null },
+    { server: 'without mail', sends: false, may: false, reason: NO_MAIL },
+    { server: 'with mail', sends: true, may: false, reason: UNVERIFIED },
+    {
+      server: 'without mail, older than the field',
+      sends: false,
+      may: undefined,
+      reason: UNVERIFIED,
+    },
+  ])(
+    'on a server $server the role is offered as it says ($may)',
+    async ({ sends, may, reason }) => {
+      const view = await renderAdministration(
+        'users',
+        (call) =>
+          call.method === 'GET' && call.path.startsWith('/api/server/users?')
+            ? adminJson({
+                data: [
+                  {
+                    ...account,
+                    emailVerified: false,
+                    ...(may === undefined ? {} : { mayAdministrate: may }),
+                  },
+                ],
+                nextCursor: null,
+              })
+            : undefined,
+        {
+          api: {
+            authMethods: () =>
+              Promise.resolve({
+                github: false,
+                email: false,
+                oidc: null,
+                google: false,
+                signUp: 'invite-only' as const,
+                password: true,
+                passwordReset: sends,
+              }),
+          },
+        },
+      );
+      await person().click(await view.findByRole('button', { name: /^More for/ }));
+      const grant = view.getByRole('menuitem', { name: 'Grant administrator access' });
+      await waitFor(() => {
+        expect(
+          document.getElementById(grant.getAttribute('aria-describedby') ?? '')?.textContent ??
+            null,
+        ).toBe(reason);
+      });
+      expect(grant.getAttribute('aria-disabled') === 'true').toBe(reason !== null);
+      view.unmount();
+    },
+  );
   test('a row draws one act and the rest are in a menu named for the person', async () => {
     const view = await renderAdministration('users', (call) =>
       call.method === 'GET' && call.path.startsWith('/api/server/users?')

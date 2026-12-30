@@ -6166,6 +6166,8 @@ export const en = {
   'admin.grant': 'Grant administrator access',
   'admin.grant.blocked.suspended': 'Suspended accounts cannot be made administrators.',
   'admin.grant.blocked.unverified': 'The account’s email address is not verified yet.',
+  'admin.grant.blocked.noMail':
+    'This server sends no email, so the address cannot be verified. The person has to choose their password by the link first, and sign in by that password alone.',
   'admin.grant.blocked.unapproved': 'The account has not been approved yet.',
   'admin.revoke': 'Remove administrator access',
   'admin.revoke.last':

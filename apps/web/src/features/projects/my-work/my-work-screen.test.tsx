@@ -2508,14 +2508,21 @@ describe('My work’s context menu (D-417)', () => {
     return copied;
   };
 
-  test('a right click opens the row’s menu: Open, Mark done, Copy ID, Copy link, Move to; each acts on the item', async () => {
+  test('a right click opens the row’s menu: Open, Mark done, Copy ID, Copy link, Remind me, Move to; each acts on the item', async () => {
     const copied = withClipboard();
     const { view, sent } = await visit();
     expect(
       fireEvent.contextMenu(rowOf(view, 'release notes'), { clientX: 200, clientY: 100 }),
     ).toBe(false);
     const menu = await view.findByRole('menu', { name: 'More for IZM-2' });
-    expect(entriesOf(menu)).toEqual(['Open', 'Mark done', 'Copy ID', 'Copy link', 'Move to']);
+    expect(entriesOf(menu)).toEqual([
+      'Open',
+      'Mark done',
+      'Copy ID',
+      'Copy link',
+      'Remind me…',
+      'Move to',
+    ]);
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Copy ID' }));
     await settle();
     expect(copied).toEqual(['IZM-2']);
@@ -2566,6 +2573,7 @@ describe('My work’s context menu (D-417)', () => {
       'Open',
       'Mark done',
       'Copy link',
+      'Remind me…',
       'Move to',
     ]);
     view.unmount();
@@ -2575,6 +2583,7 @@ describe('My work’s context menu (D-417)', () => {
       'Open',
       'Copy ID',
       'Copy link',
+      'Remind me…',
       'Move to',
     ]);
     guest.view.unmount();
@@ -2658,12 +2667,19 @@ describe('what My work offers the palette (D-420)', () => {
   const labels = (group: ActionGroup | undefined): string[] =>
     group?.actions.map((action) => action.label) ?? [];
 
-  test('a row in focus offers its menu: Open, Mark done, Copy ID, Copy link and Move to; nothing in focus, nothing', async () => {
+  test('a row in focus offers its menu: Open, Mark done, Copy ID, Copy link, Remind me and Move to; nothing in focus, nothing', async () => {
     const { view } = await visit();
     expect(ask(null)).toEqual([]);
     const [group] = ask(rowOf(view, 'release notes'));
     expect(group?.heading).toBe('Actions for IZM-2');
-    expect(labels(group)).toEqual(['Open', 'Mark done', 'Copy ID', 'Copy link', 'Move to']);
+    expect(labels(group)).toEqual([
+      'Open',
+      'Mark done',
+      'Copy ID',
+      'Copy link',
+      'Remind me…',
+      'Move to',
+    ]);
     // An item in no project has no key: no Copy ID, and its title names it.
     const [own] = ask(rowOf(view, 'Kişisel not'));
     expect(own?.heading).toBe('Actions for “Kişisel not”');

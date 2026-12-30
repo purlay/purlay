@@ -3,12 +3,13 @@ import {
   ITEM_REMINDERS_PER_ITEM_MAX,
   momentBeforeDue,
   type ItemReminder,
+  type MyItemReminder,
   type SetItemReminderRequest,
 } from '@purlay/types';
 import type { ItemRemindersApi } from '../../../data/endpoints/projects-item-reminders';
 import { ApiError } from '../../../data/errors';
 import { systemClock } from '../../../system-clock';
-import { id } from './project-world';
+import { PROJECT, id } from './project-world';
 
 /** Tadilat firması seçimi. */
 export const REMINDED = id(4);
@@ -25,29 +26,38 @@ export const aReminder = (over: Partial<ItemReminder> = {}): ItemReminder => ({
   ...over,
 });
 
+/** A reminder and, where a test lists them all, the item it is of; the tests' own item where none is given. */
+type Listed = ItemReminder & Partial<Pick<MyItemReminder, 'item'>>;
+
 export interface ItemRemindersServer {
   readonly api: ItemRemindersApi;
   readonly now: () => readonly ItemReminder[];
   /** What another device of the person's did, or the worker. */
-  readonly elsewhere: (reminders: readonly ItemReminder[]) => void;
+  readonly elsewhere: (reminders: readonly Listed[]) => void;
   readonly asked: SetItemReminderRequest[];
   readonly removed: string[];
 }
 
 /** `refuse` is asked before the work: what it gives is what the request fails with. `lose` is asked after: true loses the answer. */
 export const itemRemindersServer = (
-  first: readonly ItemReminder[] = [],
+  first: readonly Listed[] = [],
   {
     dueOn = null,
+    finished = [],
+    title = 'Tadilat firması seçimi',
     refuse = (): null => null,
     lose = (): boolean => false,
   }: {
     readonly dueOn?: string | null;
+    /** Those the list gives on items that are not open. */
+    readonly finished?: readonly MyItemReminder[];
+    readonly title?: string;
     readonly refuse?: (call: Call, times: number) => Error | null;
     readonly lose?: (call: Call, times: number) => boolean;
   } = {},
 ): ItemRemindersServer => {
   let reminders = first;
+  let onFinished = finished;
   const times = new Map<Call, number>();
   const asked: SetItemReminderRequest[] = [];
   const removed: string[] = [];
@@ -72,7 +82,7 @@ export const itemRemindersServer = (
       itemReminders: (_workspace, itemId) =>
         answer('itemReminders', () => ({
           itemId,
-          reminders: itemId === REMINDED ? [...reminders] : [],
+          reminders: reminders.filter((each) => each.itemId === itemId),
         })),
       setItemReminder: (_workspace, itemId, input): Promise<ItemReminder> => {
         asked.push(input);
@@ -99,11 +109,25 @@ export const itemRemindersServer = (
       removeItemReminder: (_workspace, _item, reminderId): Promise<void> => {
         removed.push(reminderId);
         return answer('removeItemReminder', () => {
-          if (!reminders.some((each) => each.id === reminderId))
+          onFinished = onFinished.filter((each) => each.id !== reminderId);
+          if (
+            !reminders.some((each) => each.id === reminderId) &&
+            !finished.some((each) => each.id === reminderId)
+          )
             throw new ApiError(404, 'ITEM_REMINDER_NOT_FOUND', 'Gone.');
           reminders = reminders.filter((each) => each.id !== reminderId);
         });
       },
+      myItemReminders: (_workspace, items) =>
+        answer('myItemReminders', () => ({
+          reminders:
+            items === 'finished'
+              ? [...onFinished]
+              : reminders.map((each) => ({
+                  item: { title, projectId: PROJECT.id, number: 4, dueOn },
+                  ...each,
+                })),
+        })),
     },
   };
 };

@@ -70,12 +70,32 @@ export const askedWords = (saying: Saying, reminder: ItemReminder): string => {
 
 export const sleeps = (item: RemindedItem): boolean => item.archived || item.state !== 'open';
 
+/** In the list of them all, on an item that is open: when it comes first, for that is their order; or what was asked and why it waits. */
+export const listedWords = (
+  saying: Saying,
+  reminder: ItemReminder,
+  dueOn: string | null,
+): string => {
+  const { t } = saying;
+  const asked = askedWords(saying, reminder);
+  if (reminder.daysBefore === null) return asked;
+  if (reminder.tellsAt === null)
+    return t('projects.itemReminders.line', { asked, standing: waitsWords(t, dueOn) });
+  return t('projects.itemReminders.mine.listed', {
+    when: momentWords(saying, reminder.tellsAt),
+    asked,
+  });
+};
+
+/** On an open item, why one before the due date has no moment to come. */
+const waitsWords = (t: Translate, dueOn: string | null): string =>
+  t(dueOn === null ? 'projects.itemReminders.rest.noDue' : 'projects.itemReminders.rest.told');
+
 /** Why it has no moment to come: the item sleeps, has no due date, or it was told for the one it has. */
 const restWords = (t: Translate, item: RemindedItem): string => {
   if (item.archived) return t('projects.itemReminders.rest.archived');
   if (item.state !== 'open') return t('projects.itemReminders.rest.finished');
-  if (item.dueOn === null) return t('projects.itemReminders.rest.noDue');
-  return t('projects.itemReminders.rest.told');
+  return waitsWords(t, item.dueOn);
 };
 
 /** Under what was asked for: the moment it comes to, or why there is none; null where it was a moment, which is said already. */

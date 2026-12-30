@@ -153,6 +153,30 @@ export const MoveMenu = ({
 const sheetRowClasses =
   'flex h-touch w-full items-center gap-3 rounded-md px-2 text-left text-row text-ink transition-colors duration-hover ease-standard hover:bg-table-hover active:bg-table-selected';
 
+/** One of the sheet's actions; one that opens a page of its own says where it stands now, and has a mark at its end. */
+const SheetRow = ({
+  glyph,
+  leadsTo,
+  onPress,
+  children,
+}: {
+  readonly glyph: WorkGlyphName;
+  readonly leadsTo?: string;
+  readonly onPress: () => void;
+  readonly children: React.ReactNode;
+}): React.JSX.Element => (
+  <button type="button" onClick={onPress} className={sheetRowClasses}>
+    <WorkGlyph name={glyph} className="text-ink-tertiary" />
+    <span className="flex-1">{children}</span>
+    {leadsTo === undefined ? null : (
+      <>
+        {leadsTo === '' ? null : <span className="text-control text-ink-tertiary">{leadsTo}</span>}
+        <WorkGlyph name="chevron-right" size="sm" className="text-ink-tertiary" />
+      </>
+    )}
+  </button>
+);
+
 type SheetPage = 'root' | 'move' | 'due';
 
 interface RowSheetProps {
@@ -169,6 +193,7 @@ interface RowSheetProps {
   readonly onDone: () => void;
   readonly onDue: (day: string | null) => void;
   readonly onOpen: () => void;
+  readonly onRemind: () => void;
   /** Chooses the row for the bar, as a box does at a desk (G1.5b). */
   readonly onSelect: () => void;
 }
@@ -220,7 +245,7 @@ const MovePage = ({
 
 /**
  * A row's actions on a phone (spec §3): a sheet from the bottom over the softer scrim, a grabber, then Mark done, Due date ›,
- * Move to ›, Open item; Due date and Move to open a page of their own in the sheet with Back. There is no drag on a phone.
+ * Move to ›, Remind me, Open item; Due date and Move to open a page of their own in the sheet with Back. There is no drag on a phone.
  */
 export const RowSheet = ({
   item,
@@ -235,6 +260,7 @@ export const RowSheet = ({
   onDone,
   onDue,
   onOpen,
+  onRemind,
   onSelect,
 }: RowSheetProps): React.JSX.Element => {
   const { t, locale } = useI18n();
@@ -280,46 +306,39 @@ export const RowSheet = ({
                   {name}
                 </RadixDialog.Title>
                 {canEdit ? (
-                  <button type="button" onClick={close(onDone)} className={sheetRowClasses}>
-                    <WorkGlyph name="check" className="text-ink-tertiary" />
+                  <SheetRow glyph="check" onPress={close(onDone)}>
                     {t('projects.mine.markDone')}
-                  </button>
+                  </SheetRow>
                 ) : null}
                 {canEdit ? (
-                  <button
-                    type="button"
-                    onClick={() => {
+                  <SheetRow
+                    glyph="calendar"
+                    leadsTo=""
+                    onPress={() => {
                       setPage('due');
                     }}
-                    className={sheetRowClasses}
                   >
-                    <WorkGlyph name="calendar" className="text-ink-tertiary" />
-                    <span className="flex-1">{t('projects.mine.dueDate')}</span>
-                    <WorkGlyph name="chevron-right" size="sm" className="text-ink-tertiary" />
-                  </button>
+                    {t('projects.mine.dueDate')}
+                  </SheetRow>
                 ) : null}
-                <button
-                  type="button"
-                  onClick={() => {
+                <SheetRow
+                  glyph="move"
+                  leadsTo={t(`projects.mine.section.${current}`)}
+                  onPress={() => {
                     setPage('move');
                   }}
-                  className={sheetRowClasses}
                 >
-                  <WorkGlyph name="move" className="text-ink-tertiary" />
-                  <span className="flex-1">{t('projects.mine.moveTo')}</span>
-                  <span className="text-control text-ink-tertiary">
-                    {t(`projects.mine.section.${current}`)}
-                  </span>
-                  <WorkGlyph name="chevron-right" size="sm" className="text-ink-tertiary" />
-                </button>
-                <button type="button" onClick={close(onOpen)} className={sheetRowClasses}>
-                  <WorkGlyph name="arrow-right" className="text-ink-tertiary" />
+                  {t('projects.mine.moveTo')}
+                </SheetRow>
+                <SheetRow glyph="reminder" onPress={close(onRemind)}>
+                  {t('projects.itemReminders.open')}
+                </SheetRow>
+                <SheetRow glyph="arrow-right" onPress={close(onOpen)}>
                   {t('projects.mine.openItem')}
-                </button>
-                <button type="button" onClick={close(onSelect)} className={sheetRowClasses}>
-                  <WorkGlyph name="task" className="text-ink-tertiary" />
+                </SheetRow>
+                <SheetRow glyph="task" onPress={close(onSelect)}>
                   {t('projects.mine.select')}
-                </button>
+                </SheetRow>
               </>
             ) : page === 'move' ? (
               <MovePage

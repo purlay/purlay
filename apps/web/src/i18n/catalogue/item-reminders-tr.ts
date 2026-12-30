@@ -60,4 +60,25 @@ export const itemRemindersTr: Words = {
     'O an geçti ya da son tarih değişti. Başka bir zaman seçin.',
   'projects.itemReminders.loading': 'Hatırlatmalarınız yükleniyor',
   'projects.itemReminders.readFailed': 'Hatırlatmalarınız yüklenemedi',
+
+  'projects.itemReminders.mine.open': 'Hatırlatmalar',
+  'projects.itemReminders.mine.title': 'Hatırlatmalarınız',
+  'projects.itemReminders.mine.about':
+    'İşlerde kurduklarınız, en yakını başta. Onları yalnız siz görürsünüz.',
+  'projects.itemReminders.mine.aboutFinished':
+    'Bitmiş, arşivlenmiş ya da çöp kutusundaki işlerde kurduklarınız. İşler böyle kaldıkça hiçbiri gelmez.',
+  'projects.itemReminders.mine.which': 'Hangi işlerdeki hatırlatmalar',
+  'projects.itemReminders.mine.onOpen': 'Açık işler',
+  'projects.itemReminders.mine.onFinished': 'Biten işler',
+  'projects.itemReminders.mine.listed': '{when} ({asked})',
+  'projects.itemReminders.mine.trashed': 'Çöp kutusundaki bir iş',
+  'projects.itemReminders.mine.removeOf': 'Kaldır: {title}, {reminder}',
+  'projects.itemReminders.mine.refusedOf': '{title}: {why}',
+  'projects.itemReminders.mine.mayBeOld': 'Bu liste yeniden okunamadı, eski olabilir.',
+  'projects.itemReminders.mine.first':
+    'İlk {max} hatırlatma listelenir. Daha varsa, bunlardan kaldırdıkça listeye girer.',
+  'projects.itemReminders.mine.none': 'Hatırlatma yok',
+  'projects.itemReminders.mine.noneHow':
+    'Bir işin menüsünden “Bana hatırlat…”ı seçin, size hatırlatılana kadar burada durur.',
+  'projects.itemReminders.mine.noneFinished': 'Biten işlerde hatırlatma yok',
 };

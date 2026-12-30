@@ -1502,6 +1502,14 @@ lies on a plate of its own and its ring is drawn on the plate.
   What was chosen and left is not kept (D-520): it is one press to choose again. Where the workspace's clocks are not the person's, it says
   at what time there those by the due date come, since "on the due date" may be the day before for them. The line says what the server last
   said: it is asked again after each answered change of the item, as the person's day turns, as the page is looked at again and as one is told.
+- **The window of all the person's reminders on items** (D-522), *Your reminders*, opened from My work's head and on a phone from beside its
+  search. The soonest first: each row has the item, whose title opens it, when it comes with what was asked for, the project, and Remove, done
+  at once. One with no moment to come stands last and says what it waits for. *Finished items* has those on finished, archived and binned
+  items: none of them comes while the item stays so, and they count towards what a person may keep. One in the trash has no title and opens
+  nothing. A row removed gives the focus to the Remove of the row in its place, the last to the window's name; a person who has gone on
+  meanwhile, to the other list say, keeps theirs. A removal refused is said by its row, or over the list where that row is not in it. It is
+  read as it is opened, never drawn from before; one that could not be read again says that it may be old, with Retry. At 200 listed it says
+  that others come in as some are removed. Remind me from a row follows the item, and closes where that leaves My work.
 - **A dialog whose buttons stay at its foot** keeps what the keyboard reaches clear of them, by the foot's own height. A
   pointer's press moves nothing.
 - **A button whose menu is open stays pressed** (filter, group, sort, a view's chevron, the more button): the pressed grey,
@@ -2378,13 +2386,14 @@ on, which stays once it is saved; neither is drawn on a desk, nor for a guest.
 **My work** (plan G4, D-386, design spec v1 of 2026-12-09). The work assigned to the person, open, in four sections they
 place it in: **To plan** (every new assignment lands there, in due order, with no order of its own), **Do today**, **Do next
 week** and **Do later** (each in the person's own order). The placement is private and never changes the due date, which
-stays everybody's; Overdue and Today are badges on the due date read by the workspace's day, never sections. A row is the
+stays everybody's; Overdue and Today are badges on the due date read by the workspace's day, never sections. *Reminders*, in the
+head and on a phone beside the search, opens the person's reminders on items (D-522). A row is the
 List's row over an item of any project (key, title, project with its health, status, due, priority). An item moves by a
 drag (straight, a drop line, a collapsed or empty section takes it whole, Escape cancels), by **M** (the Move to menu, whose
 first line says only the person sees it), by **Alt+↑/↓** one place and across a section's edge (refused in To plan, which
 says "Move to a section first"), and on a phone by the row's ⋯ sheet; a move to another section is said with Undo. A right
 click on a row, or Shift+F10 at a desk, opens its menu (D-417): Open, Mark done, Copy ID (an item in no project has none), Copy
-link and Move to, which opens the sections as M does; on a row among several chosen, Mark done, Copy IDs and Copy links. ⌘K on a row offers the same, Move to going on to the sections in the palette; the whole key typed finds a row (D-420). The quick
+link, Remind me… (D-522; in the phone's sheet too) and Move to, which opens the sections as M does; on a row among several chosen, Mark done, Copy IDs and Copy links. ⌘K on a row offers the same, Move to going on to the sections in the palette; the whole key typed finds a row (D-420). The quick
 actions are Mark done (the project's first done status), Due date (whose first line says the date changes for everyone on
 the project), Move to and Open. Each section has its add line (Enter adds and keeps it open, leaving adds once). A guest
 places their own items but changes none, and is told so. **Choosing rows** (a row's box, Space, Shift for a range, Shift+↑/↓,

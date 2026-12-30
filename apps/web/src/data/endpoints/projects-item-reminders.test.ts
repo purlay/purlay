@@ -5,9 +5,10 @@ import { IDS } from '../../testing/fixtures';
 import { createHttp } from '../http';
 import { createItemRemindersApi } from './projects-item-reminders';
 
-test('those on an item are read, one is set and one is taken away', async () => {
+test('those on an item are read, one is set, one is taken away, and all of them are listed', async () => {
   const reminder = aReminder();
-  const answers: unknown[] = [{ itemId: IDS.api, reminders: [reminder] }, reminder, null];
+  const listed = { reminders: [{ ...reminder, item: null }] };
+  const answers: unknown[] = [{ itemId: IDS.api, reminders: [reminder] }, reminder, null, listed];
   const calls: unknown[] = [];
   const fetchFn = ((url: string, init: RequestInit) => {
     calls.push([
@@ -23,9 +24,11 @@ test('those on an item are read, one is set and one is taken away', async () => 
   const input = { id: reminder.id, daysBefore: 2 };
   expect(await api.setItemReminder(IDS.workspace, IDS.api, input)).toEqual(reminder);
   await api.removeItemReminder(IDS.workspace, IDS.api, reminder.id);
+  expect(await api.myItemReminders(IDS.workspace, 'finished')).toEqual(listed);
   expect(calls).toEqual([
     [`GET ${at}`, undefined],
     [`POST ${at}`, input],
     [`DELETE ${at}/${reminder.id}`, undefined],
+    [`GET /api/workspaces/${IDS.workspace}/item-reminders?items=finished`, undefined],
   ]);
 });

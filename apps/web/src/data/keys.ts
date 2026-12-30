@@ -276,6 +276,15 @@ export const keys = {
   /** The person's own reminders on an item (D-522), in the items' family: a due date that moves takes what is counted from it along. */
   itemReminders: (workspaceId: string, itemId?: string) =>
     ['work-items', workspaceId, 'reminders', ...(itemId === undefined ? [] : [itemId])] as const,
+  /** All of the person's over the workspace, on open items or on the others; in their items' family, read again as one is told. */
+  myItemReminders: (workspaceId: string, items?: 'open' | 'finished') =>
+    [
+      'work-items',
+      workspaceId,
+      'reminders',
+      'all',
+      ...(items === undefined ? [] : [items]),
+    ] as const,
   /** A list behind one of the dashboard's numbers. */
   projectDashboardItems: (workspaceId: string, today: string, drill: string) =>
     ['work-items', workspaceId, 'dashboard-items', today, drill] as const,

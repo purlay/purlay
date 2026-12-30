@@ -57,4 +57,24 @@ export const itemRemindersEn = {
     'That moment has passed or the due date has moved. Choose another.',
   'projects.itemReminders.loading': 'Loading your reminders',
   'projects.itemReminders.readFailed': 'Your reminders could not be loaded',
+
+  'projects.itemReminders.mine.open': 'Reminders',
+  'projects.itemReminders.mine.title': 'Your reminders',
+  'projects.itemReminders.mine.about': 'On items, the soonest first. Only you see them.',
+  'projects.itemReminders.mine.aboutFinished':
+    'On items that are finished, archived or in the trash. None is told while they are.',
+  'projects.itemReminders.mine.which': 'Reminders on',
+  'projects.itemReminders.mine.onOpen': 'Open items',
+  'projects.itemReminders.mine.onFinished': 'Finished items',
+  'projects.itemReminders.mine.listed': '{when} ({asked})',
+  'projects.itemReminders.mine.trashed': 'An item in the trash',
+  'projects.itemReminders.mine.removeOf': 'Remove: {title}, {reminder}',
+  'projects.itemReminders.mine.refusedOf': '{title}: {why}',
+  'projects.itemReminders.mine.mayBeOld': 'This list could not be read again, and may be old.',
+  'projects.itemReminders.mine.first':
+    'The first {max} are listed. If there are more, they come in as you remove some of these.',
+  'projects.itemReminders.mine.none': 'No reminders',
+  'projects.itemReminders.mine.noneHow':
+    'Choose “Remind me…” in an item’s menu, and it stands here until you are told.',
+  'projects.itemReminders.mine.noneFinished': 'None on finished items',
 } as const;

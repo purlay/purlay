@@ -6,7 +6,7 @@
 // exemptions but zero nobody can find (CONTRIBUTING §6.5): this file is the whole
 // list. Nothing here is a file-by-file waiver for code that is simply dead.
 {
-  "$schema": "https://unpkg.com/knip@6.57.0/schema.json",
+  "$schema": "https://unpkg.com/knip@6.59.0/schema.json",
 
   "workspaces": {
     ".": {

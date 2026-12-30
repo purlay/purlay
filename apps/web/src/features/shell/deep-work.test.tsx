@@ -2,9 +2,10 @@
  * Deep Work in the client (D-108, `UX.md` §7, §8): the shortcut, the quiet bar with its end, the
  * badges kept quiet, and the end that comes by itself.
  */
-import { describe, expect, test } from 'bun:test';
+import { beforeAll, describe, expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import type { Channel, MeResponse, SetDeepWorkRequest } from '@purlay/types';
+import { loadDeferred } from '../../app/deferred-door';
 import { Outlet } from '../../app/outlet';
 import type { Api } from '../../data/api';
 import { ApiError } from '../../data/errors';
@@ -189,6 +190,11 @@ describe('how long a choice lasts (D-124)', () => {
 });
 
 describe('in the command palette', () => {
+  // The palette is in the deferred chunk, and these tests read it as soon as its key is pressed.
+  beforeAll(async () => {
+    await loadDeferred();
+  });
+
   const palette = async (view: Awaited<ReturnType<typeof visit>>): Promise<string[]> => {
     act(() => {
       fireEvent.keyDown(document, { key: 'k', ctrlKey: true });

@@ -86,8 +86,8 @@ const openMenu = async (
 /** The dialog, from the workspace menu. */
 const invite = async (view: Awaited<ReturnType<typeof renderApp>>): Promise<HTMLElement> => {
   await person().click(view.getByRole('menuitem', { name: 'Invite people…' }));
-  await settle();
-  return view.getByRole('dialog', { name: 'Invite people to acme-eng' });
+  // The dialog is a chunk of its own: a cold one lands after the click has settled.
+  return await view.findByRole('dialog', { name: 'Invite people to acme-eng' });
 };
 
 describe('invite people', () => {

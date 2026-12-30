@@ -1,6 +1,7 @@
 /** Personal headings must preserve one visible route into every joined channel (#1198). */
-import { describe, expect, test } from 'bun:test';
+import { beforeAll, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
+import { loadDeferred } from '../../../app/deferred-door';
 import { Outlet } from '../../../app/outlet';
 import { installDom } from '../../../testing/dom';
 import { aChannel, aSignedInApi, IDS } from '../../../testing/fixtures';
@@ -21,6 +22,11 @@ const settle = async (): Promise<void> => {
 };
 
 describe('personal channel headings', () => {
+  // The headings are drawn by the deferred chunk, and these tests read them as soon as the page has settled.
+  beforeAll(async () => {
+    await loadDeferred();
+  });
+
   test('retrying the metadata read restores headings in name order, and a removed heading returns dialog focus to sidebar options', async () => {
     let offline = true;
     const headings = [

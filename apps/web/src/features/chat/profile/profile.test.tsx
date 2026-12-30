@@ -413,8 +413,8 @@ describe('where people are picked', () => {
     );
     await settle();
     await person().click(view.getByRole('button', { name: 'New message' }));
-    await settle();
-    const dialog = view.getByRole('dialog');
+    // The dialog is a chunk of its own: a cold one lands after the click has settled.
+    const dialog = await view.findByRole('dialog');
     const row = within(dialog).getByText('@alice', { exact: false }).closest('li');
     expect(row?.textContent).toContain(`Platform lead · ${at('Asia/Tokyo')} local time`);
     view.unmount();

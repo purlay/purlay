@@ -271,8 +271,8 @@ describe('the rail', () => {
       expect(search.getAttribute('aria-keyshortcuts')).toBe('Control+K Meta+K');
       expect(search.getAttribute('aria-haspopup')).toBe('dialog');
       await person().click(search);
-      await settle();
-      expect(view.getByRole('combobox')).toBeDefined();
+      // The palette is a chunk of its own: a cold one lands after the click has settled.
+      expect(await view.findByRole('combobox')).toBeDefined();
       expect(view.world.history.stack.at(-1)).toBe('/w/acme/projects');
       // Chat's Search is the messages' search page, as it was.
       const chat = await renderApp(<Outlet />, {

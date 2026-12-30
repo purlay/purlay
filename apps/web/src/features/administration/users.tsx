@@ -5,19 +5,14 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { Button } from '../../ui/button';
 import { TextField } from '../../ui/text-field';
 import { Select } from '../../ui/select';
-import { Dialog } from '../../ui/dialog';
 import { Checkbox } from '../../ui/checkbox';
 import { SettingsCard } from '../settings/page';
 import { ChangeFailure } from '../settings/server-parts';
 import { useServerClient } from '../settings/server-context';
-import {
-  isSignInTooOld,
-  SignInAgainButton,
-  SignInAgainFirst,
-  useSignInAge,
-} from '../settings/sign-in-again';
+import { useSignInAge } from '../settings/sign-in-again';
 import { useSession } from '../session/session';
 import { keys } from '../../data/keys';
+import { AccountQuestion, type Question } from './account-question';
 import { AccountActions, type AccountAction } from './account-actions';
 import { useAdministrationClient } from './context';
 import { useEndOwnSessions } from './own-sessions';
@@ -25,30 +20,11 @@ import { OpenPasswordLinks } from './open-password-links';
 import { PasswordLinkDialog, type LinkFor } from './password-link-dialog';
 import { SectionPage } from './section-page';
 import { Empty, Pagination, QueryState, usePages } from './parts';
-import { useSuspensionEffect } from './suspension-effect';
 import { UserDetail } from './user-detail';
 import { BatchApprovals } from './batch-approvals';
 
-/** What the dialog says before an action is taken. */
-const CONFIRMATIONS = {
-  approve: 'admin.confirmApprove',
-  deny: 'admin.confirmDeny',
-  grant: 'admin.confirmGrant',
-  revoke: 'admin.confirmRevoke',
-  endSessions: 'admin.confirmSessions',
-  twoFactorOff: 'admin.confirmTwoFactorOff',
-  suspend: 'admin.confirmSuspend',
-} as const satisfies Record<AccountAction, string>;
-
 /** What asks for a recent sign-in (D-517); taking access away does not. */
 const ASKS_RECENT_SIGN_IN: ReadonlySet<AccountAction> = new Set(['grant', 'twoFactorOff']);
-
-interface Question {
-  readonly user: ServerUser;
-  readonly action: AccountAction;
-  /** Whether the sign-in was too old for it when it was asked. */
-  readonly signInFirst: boolean;
-}
 
 export const Users = (): React.JSX.Element => {
   const { t } = useI18n();
@@ -233,69 +209,6 @@ const AccountRow = ({
   );
 };
 
-/** What is asked before an account is changed: what it does, and whether it needs a newer sign-in first. */
-const AccountQuestion = ({
-  asking,
-  own,
-  busy,
-  failure,
-  onClose,
-  onConfirm,
-}: {
-  readonly asking: Question | null;
-  /** Whether it ends the administrator's own sessions. */
-  readonly own: boolean;
-  readonly busy: boolean;
-  readonly failure: unknown;
-  readonly onClose: () => void;
-  readonly onConfirm: (question: Question) => void;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  const effect = useSuspensionEffect(asking?.action === 'suspend' ? asking.user : null);
-  return (
-    <Dialog
-      open={asking !== null}
-      onOpenChange={(open) => {
-        if (!open && !busy) onClose();
-      }}
-      title={t('admin.confirmTitle')}
-      description={
-        asking === null
-          ? ''
-          : own
-            ? t('admin.confirmSessions.own')
-            : t(CONFIRMATIONS[asking.action], { name: asking.user.displayName })
-      }
-      closeLabel={t('common.close')}
-      footer={
-        <>
-          <Button disabled={busy} onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          {asking?.signInFirst === true || isSignInTooOld(failure) ? (
-            <SignInAgainButton />
-          ) : (
-            <Button
-              variant="danger"
-              busy={busy}
-              disabled={effect.checking}
-              onClick={() => {
-                if (asking !== null) onConfirm(asking);
-              }}
-            >
-              {t('admin.confirm')}
-            </Button>
-          )}
-        </>
-      }
-    >
-      {!busy && effect.said}
-      {asking?.signInFirst === true && <SignInAgainFirst />}
-      {failure !== null && <ChangeFailure failure={failure} />}
-    </Dialog>
-  );
-};
-
 const UserList = ({
   filter,
   onBusy,
@@ -459,7 +372,7 @@ const UserList = ({
       </QueryState>
       <AccountQuestion
         asking={asking}
-        own={asking !== null && endsOwn(asking)}
+        endsOwn={endsOwn}
         busy={busy}
         failure={failure}
         onClose={() => {

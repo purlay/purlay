@@ -399,7 +399,7 @@ test('administration is independent, responsive, keyboard accessible and backed 
         ).violations,
       ).toEqual([]);
     }
-    await suspension.getByRole('button', { name: 'Confirm change' }).click();
+    await suspension.getByRole('button', { name: 'Suspend' }).click();
     await expect(account.getByRole('button', { name: 'Lift suspension' })).toBeVisible();
     await page.goto('/server/workspaces');
     const ownerless = page.getByRole('region', { name: 'Research' });

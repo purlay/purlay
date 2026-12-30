@@ -300,7 +300,7 @@ describe('the question before an account is changed', () => {
       const dialog = await ask(view, action);
       expect(dialog.getByText(TITLE)).toBeDefined();
       expect(dialog.getByRole('button', { name: 'Sign in again' })).toBeDefined();
-      expect(dialog.queryByRole('button', { name: 'Confirm change' })).toBeNull();
+      expect(dialog.queryByRole('button', { name: action })).toBeNull();
       expect(changes(view)).toHaveLength(0);
       view.unmount();
     },
@@ -312,7 +312,7 @@ describe('the question before an account is changed', () => {
       const view = await open('users', () => Promise.resolve(signIn(0)));
       const dialog = await ask(view, action);
       expect(dialog.queryByText(TITLE)).toBeNull();
-      expect(dialog.getByRole('button', { name: 'Confirm change' })).toBeDefined();
+      expect(dialog.getByRole('button', { name: action })).toBeDefined();
       view.unmount();
     },
   );
@@ -320,10 +320,10 @@ describe('the question before an account is changed', () => {
   test('refused after it was confirmed, the question stays and offers the sign-in', async () => {
     const view = await open('users', () => Promise.resolve(signIn(600)), { refuse: true });
     const dialog = await ask(view, 'Grant administrator access');
-    await person().click(dialog.getByRole('button', { name: 'Confirm change' }));
+    await person().click(dialog.getByRole('button', { name: 'Grant administrator access' }));
     expect(await dialog.findByText(REFUSED)).toBeDefined();
     expect(dialog.getByRole('button', { name: 'Sign in again' })).toBeDefined();
-    expect(dialog.queryByRole('button', { name: 'Confirm change' })).toBeNull();
+    expect(dialog.queryByRole('button', { name: 'Grant administrator access' })).toBeNull();
     view.unmount();
   });
 });

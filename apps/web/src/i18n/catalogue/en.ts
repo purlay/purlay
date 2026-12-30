@@ -6054,7 +6054,6 @@ export const en = {
   'admin.revoke': 'Remove administrator access',
   'admin.endSessions': 'Sign out everywhere',
   'admin.twoFactorOff': 'Turn off two-step verification',
-  'admin.confirmTitle': 'Confirm account change',
   'admin.confirmGrant':
     '{name} will be able to manage accounts, settings and quotas across the server.',
   'admin.confirmRevoke':
@@ -6064,6 +6063,7 @@ export const en = {
     'Every active session of yours will end, this browser’s too. You will need to sign in again.',
   'admin.confirmTwoFactorOff':
     '{name} will sign in without a code, and their backup codes stop working. Make sure it is really them who asked.',
+  'admin.confirmSuspend.title': 'Suspend account',
   'admin.confirmSuspend': '{name} will be signed out and unable to sign in until restored.',
   'admin.suspendEffect.checking': 'Checking which workspaces this leaves without an owner…',
   'admin.suspendEffect.unknown':
@@ -6143,7 +6143,6 @@ export const en = {
   'admin.system': 'System / erased account',
   'admin.target': 'Target',
   'admin.dateError': 'Enter a valid date range and UUID filters.',
-  'admin.confirm': 'Confirm change',
   'admin.save': 'Save quota',
   'admin.mailTest': 'Test saved mail configuration',
   'admin.mailTest.body':

@@ -218,7 +218,7 @@ describe('server administration outside a workspace', () => {
     await person().click(view.getByRole('button', { name: 'Grant administrator access' }));
     expect(granted).toBe(false);
     const dialog = within(view.getByRole('dialog'));
-    await person().click(dialog.getByRole('button', { name: 'Confirm change' }));
+    await person().click(dialog.getByRole('button', { name: 'Grant administrator access' }));
     await view.findByText('Change saved');
     expect(granted).toBe(true);
     view.unmount();

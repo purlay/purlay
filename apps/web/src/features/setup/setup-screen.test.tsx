@@ -584,3 +584,16 @@ describe('motion', () => {
     expect(view.container.querySelector('[class*="animate-"]')).toBeNull();
   });
 });
+
+describe('who may create an account', () => {
+  test('promises an account and no workspace, which this choice does not give (D-155)', async () => {
+    const view = await openSetup(
+      aClient({ state: () => Promise.resolve(aState({ steps: ['claim', 'admin'] })) }),
+    );
+    expect(
+      view.getByText(
+        'Anyone who can reach this server can create an account. This choice does not change who may start a workspace.',
+      ),
+    ).toBeDefined();
+  });
+});

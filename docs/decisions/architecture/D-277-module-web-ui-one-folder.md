@@ -18,14 +18,15 @@ eleven of chat's files by hand to say which must stay out of the shell.
    and no module in it that two folders use. `content/` (markdown and message rendering, used by release notes and settings) stays
    a core folder.
 3. **The fence.** A module imports no other module. The core imports no module except `modules/registry.ts`, which imports
-   each manifest and nothing else, and the files in `CORE_IMPORTS_OF_MODULES` (`scripts/web-fences.mjs`), each with its reason.
+   each manifest and nothing else, and the files in `CORE_IMPORTS_OF_MODULES` (`scripts/core-imports-of-modules.json`), each with its reason.
    Tests, and `testing/` which they are built with, may import a module: they compose the whole client and none ships. The
    fence is two things because ESLint sees one file and the specifier as written: the lint holds it per importing file
    (`no-restricted-imports` blocks made by `webFences`, found per folder with a manifest, as the API's are), and
    `web-fences.test.ts` holds it per import with the compiler's parser, so a path in a comment is not an import and a type is
    counted. The list **only shrinks**: the test fails for a core import that is not listed, for an entry that is no longer an
    import, for a duplicate or an entry with no reason, and for a list longer than its cap (24 after the first burn-down; a change that removes an
-   entry lowers the number).
+   entry lowers the number). *Amended 2026-12-30:* the list is a file of data alone, apart from the fence's rules, and is not
+   counted against a pull request's area (`check:pr`): a change of the client that ends an import must take its entry off.
 4. **What the list holds, and why it is not empty.** Eight overlays the shell opens (re-exported from `app/deferred.ts`, one
    lazy chunk, never in the shell); the sidebar's chat lists, the rail's inbox and open-questions entries and the two
    providers the shell mounts round every screen (an upload in flight and a save intent outlive the screen that began them),

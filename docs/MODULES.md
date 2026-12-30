@@ -494,7 +494,7 @@ chip input, the author picker and a group's face, `ui/`) lives in `ui/`, `lib/` 
 direction, held by a lint fence (`webFences`, `scripts/web-fences.mjs`, one block per folder that has a manifest) and by
 `web-fences.test.ts`, which reads every import with the compiler's parser: **a module imports no other module**, and **the core
 imports no module** except `modules/registry.ts` (the manifests, nothing else) and the files of
-`CORE_IMPORTS_OF_MODULES`, each with its reason and capped by a number in the test, a list that only shrinks. Tests and
+`CORE_IMPORTS_OF_MODULES` (`scripts/core-imports-of-modules.json`), each with its reason and capped by a number in the test, a list that only shrinks. Tests and
 `testing/` may import a module. `budget:web` derives the files a module's chunk alone may carry from the folder, less what the
 core is allowed to import and what that imports statically.
 

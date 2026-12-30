@@ -9,7 +9,7 @@
 //
 // ESLint sees one file and the specifier as it was written, so it holds the rule per importing file; the test that
 // reads the compiler's resolution (`web-fences.test.ts`) holds it per import and keeps the list honest.
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 /** The ids of a client's modules: the folders under `features/` that hold a manifest, found rather than listed. */
@@ -24,62 +24,14 @@ export const webModuleIds = (features) =>
     : [];
 
 /**
- * The imports of a module's files that the core still makes, each with why it is there and what ends it. The list only
- * shrinks: `web-fences.test.ts` fails for an import the core makes that is not here, for an entry that is no longer an
- * import, and for a list longer than its cap. Paths are relative to `apps/web/src`.
+ * The imports of a module's files that the core still makes, each with why it is there and what ends it, from the list in
+ * `core-imports-of-modules.json`: data alone, so that a change of the client may take an entry off without touching a rule.
+ * The list only shrinks: `web-fences.test.ts` fails for an import the core makes that is not here, for an entry that is no
+ * longer an import, and for a list longer than its cap. Paths are relative to `apps/web/src`.
  */
-export const CORE_IMPORTS_OF_MODULES = [
-  ...[
-    'channel/add-people.tsx',
-    'conversations/group-details.tsx',
-    'conversations/new-conversation.tsx',
-    'messages/deferred.ts',
-    'sidebar/deferred.ts',
-  ].map((file) => ({
-    from: 'app/deferred.ts',
-    to: `features/chat/${file}`,
-    reason:
-      'an overlay the shell opens on a key or a click, re-exported from the one lazy chunk the doors ask for (`deferred.ts`): it is in a chunk of its own, never in the shell. Ends with a manifest slot that lists a module\u2019s overlays.',
-  })),
-  ...['features/palette/match.ts', 'features/settings/pages/members.tsx'].map((from) => ({
-    from,
-    to: 'features/chat/composer/mention-suggest.ts',
-    reason:
-      'asks for `fold`, which compares names without case and marks and is chat\u2019s by ownership: moving it to `lib/` left the lazy side importing only that and moved 1.9 KB of mention list into chat\u2019s chunk, over its bound (D-277)',
-  })),
-  {
-    from: 'features/palette/command-palette.tsx',
-    to: 'features/chat/search/use-operators.ts',
-    reason: 'the palette reads the search operators typed into it, the way the search screen does',
-  },
-  {
-    from: 'features/shell/rail.tsx',
-    to: 'features/chat/inbox/inbox-link.tsx',
-    reason:
-      'a rail entry that is more than a link (the inbox\u2019s count) draws itself, by route, in the shell\u2019s first frame (`MODULES.md` \u00a76)',
-  },
-  ...['composer/uploads', 'saved/save-toggle'].map((file) => ({
-    from: 'features/shell/shell.tsx',
-    to: `features/chat/${file}.tsx`,
-    reason:
-      'a provider the shell mounts round every screen: an upload in flight or a save intent must outlive the channel screen that began it',
-  })),
-  ...[
-    'sidebar/channel-list',
-    'sidebar/conversation-list',
-    'sidebar/jump-field',
-    'sidebar/people-list',
-    'sidebar/preferences-context',
-    'sidebar/sidebar-options',
-    'sidebar/workspace-menu',
-    'unreads/unreads-row',
-  ].map((file) => ({
-    from: 'features/shell/sidebar.tsx',
-    to: `features/chat/${file}.tsx`,
-    reason:
-      'the sidebar\u2019s chat lists are drawn in the first frame, inside `WhenRun module="chat"`; a lazy chunk for them was built and measured and saved 2% of the shell for a layout fallback (`MODULES.md` \u00a711, 2026-11-03)',
-  })),
-];
+export const CORE_IMPORTS_OF_MODULES = JSON.parse(
+  readFileSync(new URL('./core-imports-of-modules.json', import.meta.url), 'utf8'),
+).flatMap(({ reason, imports }) => imports.map(({ from, to }) => ({ from, to, reason })));
 
 /**
  * One block for each module and one for the core. `webPatterns` are the restrictions every file of the web already has:

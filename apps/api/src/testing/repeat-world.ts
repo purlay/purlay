@@ -4,19 +4,12 @@ import { messageId, type ItemRepeat, type ItemRepeatRule } from '@purlay/types';
 import { expect } from 'bun:test';
 import { composition } from '../composition';
 import { createApp } from '../ingress/http/app';
-import { seamsOfModules } from '../module-seams-wiring';
-import {
-  startWorkers,
-  type RunningWorker,
-  type WorkersDependencies,
-} from '../modules/workers/module-workers';
+import { startWorkers } from '../modules/workers/module-workers';
 import { fixedClock } from '../platform/clock';
-import type { EventBus } from '../platform/events';
 import { withoutRequest } from '../platform/logging';
-import { createMetricsRegistry } from '../platform/metrics';
-import { NOW, aRecordingLogger, testDependencies } from './doubles';
+import { NOW, testDependencies } from './doubles';
+import { makeRepeats, startedWith } from './repeat-pass';
 import { anItem, code, person, type Answer, type World } from './trash-world';
-import { runOnePass } from './worker-pass';
 
 const DAILY: ItemRepeatRule = { unit: 'day', every: 1 };
 
@@ -83,84 +76,6 @@ export const setToRepeat = async (
   );
   expect(code(answer)).toEqual([201, undefined]);
   return answer.body as ItemRepeat;
-};
-
-const registry = createMetricsRegistry();
-const metrics = {
-  outboxDropped: registry.counter('rw_dropped', 'rw_dropped', ['module', 'fact']),
-  outboxRefused: registry.counter('rw_refused', 'rw_refused', ['module', 'fact']),
-  inboxEntries: registry.counter('rw_entries', 'rw_entries', ['module', 'kind']),
-  inboxCollapsed: registry.counter('rw_collapsed', 'rw_collapsed', ['module', 'kind']),
-};
-
-const makeRepeats = (): RunningWorker => {
-  const worker = composition.workers.find(
-    ({ module, name }) => module === 'projects' && name === 'make:repeats',
-  );
-  if (worker === undefined) throw new Error('the build carries no worker for what repeats');
-  return worker;
-};
-
-/** What a pass left besides its rows. */
-export interface Passed {
-  /** What it counted as failed. */
-  readonly failures: readonly unknown[];
-  readonly lines: readonly Record<string, unknown>[];
-  /** The topics it published on: whose tabs were told. */
-  readonly topics: readonly string[];
-}
-
-/** What the build starts the loop with, its seams included, at a moment, and what the loop writes and publishes. */
-const startedWith = (
-  db: Executor,
-  moment: string,
-): Omit<Passed, 'failures'> & {
-  readonly dependencies: Omit<WorkersDependencies, 'failures' | 'later'>;
-} => {
-  const { log, lines } = aRecordingLogger();
-  const topics: string[] = [];
-  const bus: EventBus = {
-    publish: (topic) => {
-      topics.push(topic);
-      return Promise.resolve();
-    },
-    subscribe: () => true,
-    unsubscribe: () => undefined,
-    forget: () => undefined,
-  };
-  const clock = fixedClock(new Date(moment));
-  const seamsFor = seamsOfModules({
-    composition,
-    clock,
-    bus,
-    log,
-    metrics,
-    outboxPendingMax: 1000,
-    deliveriesPerMinuteMax: null,
-  });
-  const { portsFor, entitledFor } = composition;
-  return {
-    lines,
-    topics,
-    dependencies: { database: db, clock, log, bus, portsFor, entitledFor, seamsFor },
-  };
-};
-
-/** One whole pass of the loop as the build starts it, with the build's seams, at a moment. */
-export const passAt = async (
-  db: Executor,
-  moment: string,
-  elapsed?: () => number,
-): Promise<Passed> => {
-  const { dependencies, lines, topics } = startedWith(db, moment);
-  const failures = await withoutRequest(
-    async () =>
-      await runOnePass(makeRepeats(), {
-        ...dependencies,
-        ...(elapsed === undefined ? {} : { elapsed }),
-      }),
-  );
-  return { failures, lines, topics };
 };
 
 /** The loop as a process has it, which goes on until it is told to stop; and what it counted as failed. */

@@ -23,18 +23,20 @@ import {
 } from '@purlay/db';
 import {
   WORK_ITEMS_PER_PROJECT_MAX,
+  addDays,
+  daysToCome,
   type ItemRepeat,
   type ItemRepeatRule,
   type ItemRepeats,
   type WorkItem,
 } from '@purlay/types';
 import { aGrant } from '../../../testing/facts';
+import { passAt } from '../../../testing/repeat-pass';
 import {
   askedAt,
   daysMade,
   inZone,
   madeBy,
-  passAt,
   repeatNow,
   setToRepeat,
   toldIn,
@@ -371,6 +373,96 @@ describe('integration: an item that repeats is made on its day (make:repeats)', 
     expect(await passAt(cloned.db, '2026-09-10T09:00:00.000Z')).toMatchObject(quietly);
     for (const { id } of repeats)
       expect((await madeBy(cloned.db, id)).map(({ parentId }) => parentId)).toEqual([null]);
+  });
+});
+
+/** mulberry32: the same repeats for the same seed. */
+const randomOf = (seed: number): ((under: number) => number) => {
+  let state = seed;
+  return (under): number => {
+    state = (state + 0x6d2b79f5) | 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) % under;
+  };
+};
+
+describe('integration: what is said to come is what the passes make', () => {
+  const SEEDS = 30;
+  const SAID = 3;
+  const noonOf = (day: string): string => `${day}T12:00:00.000Z`;
+
+  const aRule = (random: (under: number) => number): ItemRepeatRule => {
+    const every = 1 + random(3);
+    if (random(3) === 0) return { unit: 'day', every };
+    if (random(2) === 0) return { unit: 'month', every, day: 1 + random(31) };
+    const weekdays = [1, 2, 3, 4, 5, 6, 7].filter(() => random(2) === 0);
+    return { unit: 'week', every, weekdays: weekdays.length === 0 ? [3] : weekdays };
+  };
+  /** The days said of a repeat as it is read, on a day of the workspace. */
+  const saidOf = (
+    { rule, startsOn, endsOn, nextOn, madeOn }: ItemRepeat,
+    today: string,
+  ): readonly string[] =>
+    daysToCome({ rhythm: { rule, startsOn, endsOn }, dueOn: nextOn, madeOn, today }, SAID);
+
+  test('whatever was missed, made already, changed or paused before', async () => {
+    const world = await aWorld(cloned.db);
+    await sql`update sessions set expires_at = '2045-01-01'`.execute(cloned.db);
+    const seen = { missed: 0, madeToday: 0, resumed: 0, changed: 0, ended: 0 };
+    for (let seed = 1; seed <= SEEDS; seed += 1) {
+      await cloned.db.deleteFrom('project_item_repeats').execute();
+      const random = randomOf(seed);
+      let today = addDays('2027-01-20', random(60));
+      const set = await setToRepeat(world, { moment: noonOf(today), rule: aRule(random) });
+      const read = async (): Promise<ItemRepeat> =>
+        (
+          await askedAt(
+            world,
+            noonOf(today),
+            'bob',
+            'GET',
+            `/projects/${world.project.id}/item-repeats/${set.id}`,
+          )
+        ).body as ItemRepeat;
+      let now = set;
+      for (let turn = 0; turn < 3; turn += 1) {
+        // Days go by with nobody at work, or the day it has comes.
+        today = random(2) === 0 ? addDays(today, random(40)) : (now.nextOn ?? today);
+        if (random(2) === 0) await passAt(cloned.db, noonOf(today));
+        now = await read();
+        if (random(3) === 0) {
+          now = await change(world, now, noonOf(today), { paused: true });
+          today = addDays(today, random(3) * 5);
+          now = await change(world, now, noonOf(today), { paused: false });
+          seen.resumed += 1;
+        }
+        if (random(3) === 0) {
+          now = await change(world, now, noonOf(today), {
+            rule: aRule(random),
+            endsOn: random(2) === 0 ? null : addDays(today, 100 + random(60)),
+          });
+          seen.changed += 1;
+        }
+      }
+      if (now.madeOn === today) seen.madeToday += 1;
+      if (now.nextOn !== null && now.nextOn < today) seen.missed += 1;
+      const said = saidOf(now, today);
+      if (said.length < SAID) seen.ended += 1;
+      const before = await daysMade(cloned.db, set.id);
+      for (const day of said) {
+        // A day past the last pass is made on its own day; a late one today.
+        if (day > today) {
+          await passAt(cloned.db, noonOf(addDays(day, -1)));
+          today = day;
+        }
+        await passAt(cloned.db, noonOf(today));
+      }
+      const made = (await daysMade(cloned.db, set.id)).filter((day) => !before.includes(day));
+      expect({ seed, made }).toEqual({ seed, made: [...said] });
+    }
+    // The walk came by each of them.
+    expect(Object.values(seen).every((times) => times > 0)).toBe(true);
   });
 });
 
@@ -873,11 +965,9 @@ describe('integration: what a pass costs', () => {
       .execute();
     // A clock on which every look is a tenth of the deadline later: the pass is to end within a few of them.
     let looks = 0;
-    const { failures } = await passAt(
-      cloned.db,
-      '2026-09-10T09:00:00.000Z',
-      () => (looks += 1) * 6_000,
-    );
+    const { failures } = await passAt(cloned.db, '2026-09-10T09:00:00.000Z', {
+      elapsed: () => (looks += 1) * 6_000,
+    });
     expect(failures).toEqual([]);
     const first = await made();
     expect(first).toBeGreaterThan(0);

@@ -15,12 +15,13 @@ import { GoogleCard } from './server-google';
 import { OidcCard } from './server-oidc';
 import { GitHubAppCard } from './server-github-app';
 import { CreatorsCard, PolicyCard, SignInPolicyCard, SessionLifetimeCard } from './server-policies';
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
 import type { BoundFunctions, queries } from '@testing-library/react';
 import { PROBE_REASONS, type ProbeResult, type ServerSettingsAnswer } from '@purlay/types';
 import { en } from '../../../i18n/catalogue/en';
 import { tr } from '../../../i18n/catalogue/tr';
+import { personLeft } from '../../../lib/page-person';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { aSession, aSignedInApi } from '../../../testing/fixtures';
@@ -32,6 +33,8 @@ import type { ServerClient } from '../server-client';
 import { SERVER_SETTINGS_KEY, ServerClientProvider } from '../server-context';
 
 installDom();
+// What is begun in one test is nobody's in the next.
+afterEach(personLeft);
 
 type Scope = BoundFunctions<typeof queries>;
 type View = Awaited<ReturnType<typeof renderApp>>;

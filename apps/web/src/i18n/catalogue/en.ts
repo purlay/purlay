@@ -635,6 +635,7 @@ export const en = {
   // A form that brings back what was begun in it (#2483).
   'begun.back': 'The draft you closed is back',
   'begun.again': 'Choose again: {fields}',
+  'begun.retype': 'Type again: {fields}',
   'begun.clear': 'Clear',
   'begun.meanwhile': 'Changed meanwhile: {fields}. Saving puts yours in its place.',
   'begun.joined': 'Changed meanwhile: {fields}. Saving adds your changes to it.',

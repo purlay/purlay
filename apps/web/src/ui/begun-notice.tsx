@@ -15,6 +15,7 @@ const FINGER =
 export const BegunNotice = ({
   back,
   again = [],
+  retype = [],
   meanwhile = [],
   joined = [],
   onClear,
@@ -23,6 +24,8 @@ export const BegunNotice = ({
   readonly back: boolean;
   /** What had been chosen and did not come back, for it gives somebody a right: to be chosen again. */
   readonly again?: readonly string[];
+  /** What had been typed and is never kept, for it is a secret: to be typed again. */
+  readonly retype?: readonly string[];
   /** What changed meanwhile and a save puts the person's in place of, as the form's own labels say it. */
   readonly meanwhile?: readonly string[];
   /** What changed meanwhile and a save adds the person's change to. */
@@ -36,8 +39,12 @@ export const BegunNotice = ({
     ...(meanwhile.length === 0 ? [] : [t('begun.meanwhile', { fields: format.list(meanwhile) })]),
     ...(joined.length === 0 ? [] : [t('begun.joined', { fields: format.list(joined) })]),
   ].join(' ');
-  const dropped = back && again.length > 0 ? t('begun.again', { fields: format.list(again) }) : '';
-  const words = [back ? t('begun.back') : '', dropped, changed]
+  const words = [
+    back ? t('begun.back') : '',
+    back && again.length > 0 ? t('begun.again', { fields: format.list(again) }) : '',
+    back && retype.length > 0 ? t('begun.retype', { fields: format.list(retype) }) : '',
+    changed,
+  ]
     .filter((each) => each !== '')
     .join('. ');
   useEffect(() => {

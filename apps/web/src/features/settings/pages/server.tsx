@@ -20,6 +20,8 @@ export const ServerSettingsState = ({
   const settings = useQuery({
     queryKey: SERVER_SETTINGS_KEY,
     queryFn: async ({ signal }) => await client.settings(signal),
+    // Its forms are over what is saved, and no frame tells of another administrator's change.
+    refetchOnMount: 'always',
     retry: false,
   });
   if (settings.isError && isSetupFailure(settings.error) && settings.error.status === 404)

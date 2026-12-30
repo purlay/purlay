@@ -3,14 +3,24 @@ import { useState } from 'react';
 import { installDom } from '../../testing/dom';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
-import { SmtpFields } from './smtp-fields';
+import { NO_RELAY, relayAddress, SmtpFields } from './smtp-fields';
 installDom();
-const Relay = ({ initial = '' }: { readonly initial?: string }): React.JSX.Element => {
-  const [value, setValue] = useState(initial);
+const Relay = ({ initial = null }: { readonly initial?: string | null }): React.JSX.Element => {
+  const [relay, setRelay] = useState(NO_RELAY);
+  const [pasted, setPasted] = useState(initial);
   return (
     <>
-      <SmtpFields value={value} onChange={setValue} invalid={false} readOnly={false} />
-      <output aria-label="Address">{value}</output>
+      <SmtpFields
+        relay={relay}
+        onRelay={(patch) => {
+          setRelay({ ...relay, ...patch });
+        }}
+        pasted={pasted}
+        onPasted={setPasted}
+        invalid={false}
+        readOnly={false}
+      />
+      <output aria-label="Address">{pasted ?? relayAddress(relay) ?? ''}</output>
     </>
   );
 };
@@ -37,9 +47,10 @@ describe('SMTP editing', () => {
     view.unmount();
   });
   test.each(['smtps://mail.test', 'smtp://mail.test', 'not a url'])(
-    'opening %s has safe defaults',
+    'taking %s apart has safe defaults',
     async (initial) => {
       const view = await renderApp(<Relay initial={initial} />);
+      await person().click(view.getByRole('button', { name: 'Use separate fields' }));
       expect((view.getByLabelText('Port') as HTMLInputElement).value).toBe(
         initial.startsWith('smtps:') ? '465' : '587',
       );

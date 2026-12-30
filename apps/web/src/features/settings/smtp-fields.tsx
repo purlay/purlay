@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Button } from '../../ui/button';
 import { Select } from '../../ui/select';
@@ -6,13 +5,21 @@ import { TextField } from '../../ui/text-field';
 import { MailServerField } from '../setup/parts';
 
 /** Form state, not a second wire contract: the existing SMTP request still carries one URL. */
-interface RelayFields {
+export interface RelayFields {
   readonly host: string;
   readonly port: string;
   readonly tls: boolean;
   readonly username: string;
   readonly password: string;
 }
+/** What the fields open with. */
+export const NO_RELAY: RelayFields = {
+  host: '',
+  port: '587',
+  tls: false,
+  username: '',
+  password: '',
+};
 export const relayAddress = (fields: RelayFields): string | null => {
   const host = fields.host.trim();
   const port = Number(fields.port);
@@ -52,36 +59,41 @@ const split = (value: string): RelayFields => {
       password: decodeURIComponent(address.password),
     };
   } catch {
-    return { host: '', port: '587', tls: false, username: '', password: '' };
+    return NO_RELAY;
   }
 };
 
+/** The mail server, in fields of its own or as one address pasted whole: `pasted` is that address, and null in the fields. */
 export const SmtpFields = ({
-  value,
-  onChange,
+  relay: fields,
+  onRelay: change,
+  pasted,
+  onPasted,
   readOnly,
   invalid,
+  first,
+  notice,
 }: {
-  readonly value: string;
-  readonly onChange: (value: string) => void;
+  readonly relay: RelayFields;
+  readonly onRelay: (patch: Partial<RelayFields>) => void;
+  readonly pasted: string | null;
+  readonly onPasted: (address: string | null) => void;
   readonly readOnly: boolean;
   readonly invalid: boolean;
+  /** The first of the fields, for the focus. */
+  readonly first?: React.Ref<HTMLInputElement>;
+  /** Under the first of the fields. */
+  readonly notice?: React.ReactNode;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const [advanced, setAdvanced] = useState(false);
-  const [fields, setFields] = useState(() => split(value));
-  const change = (patch: Partial<RelayFields>): void => {
-    const next = { ...fields, ...patch };
-    setFields(next);
-    onChange(relayAddress(next) ?? '');
-  };
   return (
     <div className="flex flex-col gap-4">
-      {advanced ? (
-        <MailServerField value={value} onChange={onChange} readOnly={readOnly} invalid={invalid} />
+      {pasted !== null ? (
+        <MailServerField value={pasted} onChange={onPasted} readOnly={readOnly} invalid={invalid} />
       ) : (
         <>
           <TextField
+            ref={first}
             label={t('admin.smtp.host')}
             hint={t('admin.smtp.hostHint')}
             autoComplete="off"
@@ -93,6 +105,7 @@ export const SmtpFields = ({
               change({ host: event.target.value });
             }}
           />
+          {notice}
           <TextField
             label={t('admin.smtp.port')}
             inputMode="numeric"
@@ -142,11 +155,15 @@ export const SmtpFields = ({
         variant="ghost"
         disabled={readOnly}
         onClick={() => {
-          if (advanced) setFields(split(value));
-          setAdvanced((current) => !current);
+          if (pasted === null) {
+            onPasted(relayAddress(fields) ?? '');
+            return;
+          }
+          change(split(pasted));
+          onPasted(null);
         }}
       >
-        {t(advanced ? 'admin.smtp.fields' : 'admin.smtp.url')}
+        {t(pasted !== null ? 'admin.smtp.fields' : 'admin.smtp.url')}
       </Button>
     </div>
   );

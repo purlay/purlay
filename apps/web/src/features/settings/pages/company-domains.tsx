@@ -1,5 +1,5 @@
 /** DNS proof stays separate from provider credentials and account admission. */
-import { useState } from 'react';
+import { useRef } from 'react';
 import type { UseQueryResult } from '@tanstack/react-query';
 import {
   COMPANY_DOMAINS_MAX,
@@ -8,12 +8,18 @@ import {
   type CompanyIdentityDomainPage,
 } from '@purlay/types/workspace-identity';
 import { useApi } from '../../../data/api-provider';
+import { begunDraft, useBegunDraft } from '../../../data/use-begun-draft';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
-import { SettingsCard } from '../page';
+import { useSession } from '../../session/session';
+import { SettingsCard, cardNoticeClasses } from '../page';
 import { CompanyCopyValue, CompanyLoading, type CompanyTask } from './company-parts';
 import { failureInPlace } from '../../../data/held-read';
+
+const NEW_DOMAIN = begunDraft<{ readonly domain: string }>({ keeps: ['domain'] });
+const NO_DOMAIN = { domain: '' };
 
 export const CompanyDomains = ({
   workspaceId,
@@ -30,18 +36,7 @@ export const CompanyDomains = ({
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const api = useApi();
-  const [domain, setDomain] = useState('');
   const disabled = busy !== null;
-  const submit = async (event: React.SyntheticEvent): Promise<void> => {
-    event.preventDefault();
-    if (
-      await run(
-        'domain:add',
-        async () => await api.createCompanyDomain(workspaceId, { domain: domain.trim() }),
-      )
-    )
-      setDomain('');
-  };
   return (
     <SettingsCard title={t('company.domains.title')} description={t('company.domains.description')}>
       {failureInPlace(query) || query.data === undefined ? (
@@ -58,38 +53,12 @@ export const CompanyDomains = ({
               {t('company.domains.empty')}
             </p>
           )}
-          <form
-            className="flex items-end gap-3 px-6 py-5 max-narrow:flex-col max-narrow:items-stretch max-narrow:px-4"
-            onSubmit={(event) => {
-              void submit(event);
-            }}
-          >
-            <div className="min-w-0 flex-1">
-              <TextField
-                label={t('company.domain')}
-                value={domain}
-                required
-                maxLength={COMPANY_DOMAIN_MAX}
-                autoCapitalize="none"
-                autoComplete="off"
-                spellCheck={false}
-                disabled={disabled || query.data.data.length >= COMPANY_DOMAINS_MAX}
-                onChange={(event) => {
-                  setDomain(event.currentTarget.value);
-                }}
-              />
-            </div>
-            <Button
-              type="submit"
-              variant="primary"
-              busy={busy === 'domain:add'}
-              disabled={
-                disabled || domain.trim() === '' || query.data.data.length >= COMPANY_DOMAINS_MAX
-              }
-            >
-              {t('company.domain.add')}
-            </Button>
-          </form>
+          <AddDomain
+            workspaceId={workspaceId}
+            full={query.data.data.length >= COMPANY_DOMAINS_MAX}
+            busy={busy}
+            run={run}
+          />
           <ul className="flex flex-col">
             {query.data.data.map((entry) => (
               <li
@@ -166,5 +135,82 @@ export const CompanyDomains = ({
         </>
       )}
     </SettingsCard>
+  );
+};
+
+/** The field a domain is added in; one typed and not added is there again (D-520). */
+const AddDomain = ({
+  workspaceId,
+  full,
+  busy,
+  run,
+}: {
+  readonly workspaceId: string;
+  readonly full: boolean;
+  readonly busy: string | null;
+  readonly run: CompanyTask;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const api = useApi();
+  const { user } = useSession();
+  const begun = useBegunDraft(NEW_DOMAIN, {
+    userId: user.id,
+    about: workspaceId,
+    empty: NO_DOMAIN,
+  });
+  const { domain } = begun.draft;
+  const field = useRef<HTMLInputElement>(null);
+  const disabled = busy !== null || full;
+  const submit = async (event: React.SyntheticEvent): Promise<void> => {
+    event.preventDefault();
+    const adding = begun.press();
+    await run('domain:add', async () => {
+      await api.createCompanyDomain(workspaceId, { domain: domain.trim() });
+      // As the server answers, not as the page hears of it: the page may have been left by then.
+      adding.made({ next: true });
+    });
+  };
+  return (
+    <>
+      <form
+        className="flex items-end gap-3 px-6 py-5 max-narrow:flex-col max-narrow:items-stretch max-narrow:px-4"
+        onSubmit={(event) => {
+          void submit(event);
+        }}
+      >
+        <div className="min-w-0 flex-1">
+          <TextField
+            ref={field}
+            label={t('company.domain')}
+            value={domain}
+            required
+            maxLength={COMPANY_DOMAIN_MAX}
+            autoCapitalize="none"
+            autoComplete="off"
+            spellCheck={false}
+            disabled={disabled}
+            onChange={(event) => {
+              begun.change({ domain: event.currentTarget.value });
+            }}
+          />
+        </div>
+        <Button
+          type="submit"
+          variant="primary"
+          busy={busy === 'domain:add'}
+          disabled={disabled || domain.trim() === ''}
+        >
+          {t('company.domain.add')}
+        </Button>
+      </form>
+      <BegunNotice
+        className={cardNoticeClasses}
+        back={begun.back}
+        onClear={() => {
+          begun.clear();
+          field.current?.focus();
+        }}
+      />
+    </>
   );
 };

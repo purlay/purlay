@@ -10,11 +10,12 @@ import {
   GITHUB_APP_CLIENT_SECRET_MAX,
   GITHUB_APP_PRIVATE_KEY_MAX,
   GITHUB_APP_WEBHOOK_SECRET_MAX,
-  type ProbeResult,
   type ServerSettingsAnswer,
 } from '@purlay/types';
-import { useId, useState } from 'react';
+import { useId, useRef } from 'react';
+import { begunForm } from '../../../data/use-begun-form';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { Dialog } from '../../../ui/dialog';
 import { TextField } from '../../../ui/text-field';
@@ -23,8 +24,7 @@ import { CopyField, Note, ProbeFailure } from '../../setup/parts';
 import { SaveOutcome, SettingsCard, SettingsRow } from '../page';
 import { useServerClient } from '../server-context';
 import { ChangeFailure, Inset, Reveal, useRefresh } from '../server-parts';
-
-type Outcome = { readonly ok: boolean; readonly words: string } | null;
+import { useConnection } from '../use-connection';
 
 const EMPTY = {
   appId: '',
@@ -34,6 +34,15 @@ const EMPTY = {
   privateKey: '',
   webhookSecret: '',
 };
+const GITHUB_APP = begunForm<typeof EMPTY>(['appId', 'slug', 'clientId']);
+const LABELS = {
+  appId: 'settings.server.githubApp.appIdLabel',
+  slug: 'settings.server.githubApp.slugLabel',
+  clientId: 'settings.server.oidc.clientIdLabel',
+  clientSecret: 'settings.server.oidc.clientSecretLabel',
+  privateKey: 'settings.server.githubApp.keyLabel',
+  webhookSecret: 'settings.server.githubApp.webhookSecretLabel',
+} as const satisfies Readonly<Record<keyof typeof EMPTY, string>>;
 
 export const GitHubAppCard = ({
   view,
@@ -46,21 +55,20 @@ export const GitHubAppCard = ({
   const keyId = useId();
   const app = view.settings.githubApp;
   const lost = view.needsReentry.includes('githubApp');
-  const [open, setOpen] = useState(false);
-  const editing = open || lost;
-  const [form, setForm] = useState({
-    ...EMPTY,
-    appId: app === null ? '' : String(app.appId),
-    slug: app?.slug ?? '',
-    clientId: app?.clientId ?? '',
+  const connection = useConnection(GITHUB_APP, {
+    view,
+    channel: 'githubApp',
+    fieldsOf: ({ githubApp }) => ({
+      ...EMPTY,
+      appId: githubApp === null ? '' : String(githubApp.appId),
+      slug: githubApp?.slug ?? '',
+      clientId: githubApp?.clientId ?? '',
+    }),
   });
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<ProbeResult | null>(null);
-  const [failure, setFailure] = useState<unknown>(null);
-  const [outcome, setOutcome] = useState<Outcome>(null);
-  const [asking, setAsking] = useState(false);
+  const { begun, editing, busy, failed, failure, outcome, asking, setAsking, cancel } = connection;
+  const form = begun.values;
+  const first = useRef<HTMLInputElement>(null);
 
-  const failed = result !== null && !result.ok ? result : null;
   const field = failed === null ? null : reasonWords(failed.reason, undefined).field;
   const appId = Number(form.appId);
   const filled =
@@ -70,63 +78,41 @@ export const GitHubAppCard = ({
   const change =
     (name: keyof typeof EMPTY) =>
     (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>): void => {
-      setForm({ ...form, [name]: event.target.value });
-      setResult(null);
+      connection.change({ [name]: event.target.value });
     };
 
-  const save = async (): Promise<void> => {
-    if (busy) return;
-    setBusy(true);
-    setFailure(null);
-    setOutcome(null);
-    try {
-      const value = await client.githubApp({
-        appId,
-        slug: form.slug.trim(),
-        clientId: form.clientId.trim(),
-        clientSecret: form.clientSecret.trim(),
-        privateKey: form.privateKey.trim(),
-        webhookSecret: form.webhookSecret.trim(),
-      });
-      setResult(value);
-      if (value.ok) {
-        setForm({ ...form, clientSecret: '', privateKey: '', webhookSecret: '' });
-        setOpen(false);
-        setOutcome({ ok: true, words: t('settings.server.githubApp.saved') });
-        await refresh({
-          githubApp: {
-            appId,
-            slug: form.slug.trim(),
-            clientId: form.clientId.trim(),
-            clientSecret: { set: true },
-            privateKey: { set: true },
-            webhookSecret: { set: true },
-          },
-        });
-      }
-    } catch (caught) {
-      setFailure(caught);
-    } finally {
-      setBusy(false);
-    }
+  const save = (): void => {
+    connection.save({
+      ask: async () =>
+        await client.githubApp({
+          appId,
+          slug: form.slug.trim(),
+          clientId: form.clientId.trim(),
+          clientSecret: form.clientSecret.trim(),
+          privateKey: form.privateKey.trim(),
+          webhookSecret: form.webhookSecret.trim(),
+        }),
+      connected: () => ({
+        githubApp: {
+          appId,
+          slug: form.slug.trim(),
+          clientId: form.clientId.trim(),
+          clientSecret: { set: true },
+          privateKey: { set: true },
+          webhookSecret: { set: true },
+        },
+      }),
+      words: t('settings.server.githubApp.saved'),
+    });
   };
 
   const disconnect = async (): Promise<void> => {
-    if (busy) return;
-    setBusy(true);
-    setFailure(null);
-    try {
+    await connection.run(async () => {
       await client.disconnect('github-app', false);
       await refresh({ githubApp: null });
       setAsking(false);
-      setOpen(false);
-      setForm(EMPTY);
-      setOutcome({ ok: true, words: t('settings.server.githubApp.disconnected') });
-    } catch (caught) {
-      setFailure(caught);
-    } finally {
-      setBusy(false);
-    }
+      connection.disconnected(t('settings.server.githubApp.disconnected'));
+    });
   };
 
   return (
@@ -188,10 +174,11 @@ export const GitHubAppCard = ({
               className="flex max-w-dialog flex-col gap-4"
               onSubmit={(event) => {
                 event.preventDefault();
-                if (filled) void save();
+                if (filled) save();
               }}
             >
               <TextField
+                ref={first}
                 readOnly={busy}
                 label={t('settings.server.githubApp.appIdLabel')}
                 value={form.appId}
@@ -200,6 +187,14 @@ export const GitHubAppCard = ({
                 className="font-mono"
                 invalid={field === 'appId'}
                 onChange={change('appId')}
+              />
+              <BegunNotice
+                back={begun.back}
+                meanwhile={begun.meanwhile.map((name) => t(LABELS[name]))}
+                onClear={() => {
+                  connection.clear();
+                  first.current?.focus();
+                }}
               />
               <TextField
                 readOnly={busy}
@@ -274,22 +269,8 @@ export const GitHubAppCard = ({
                 <Button type="submit" variant="primary" busy={busy} disabled={!filled || busy}>
                   {failed === null ? t('settings.server.github.save') : t('setup.tryAgain')}
                 </Button>
-                {!lost && (
-                  <Button
-                    variant="ghost"
-                    disabled={busy}
-                    onClick={() => {
-                      setOpen(false);
-                      setForm({
-                        ...EMPTY,
-                        appId: app === null ? '' : String(app.appId),
-                        slug: app?.slug ?? '',
-                        clientId: app?.clientId ?? '',
-                      });
-                      setResult(null);
-                      setFailure(null);
-                    }}
-                  >
+                {cancel !== null && (
+                  <Button variant="ghost" disabled={busy} onClick={cancel}>
                     {t('common.cancel')}
                   </Button>
                 )}
@@ -313,18 +294,7 @@ export const GitHubAppCard = ({
           <Button
             variant={app === null ? 'primary' : 'secondary'}
             disabled={busy}
-            onClick={() => {
-              setForm({
-                ...EMPTY,
-                appId: app === null ? '' : String(app.appId),
-                slug: app?.slug ?? '',
-                clientId: app?.clientId ?? '',
-              });
-              setResult(null);
-              setFailure(null);
-              setOpen(true);
-              setOutcome(null);
-            }}
+            onClick={connection.start}
           >
             {app === null
               ? t('settings.server.githubApp.connect')
@@ -334,7 +304,7 @@ export const GitHubAppCard = ({
             <Button
               variant="dangerQuiet"
               onClick={() => {
-                setFailure(null);
+                connection.forget();
                 setAsking(true);
               }}
             >

@@ -651,6 +651,7 @@ export const tr = {
   'common.cancel': 'Vazgeç',
   'begun.back': 'Kapattığınız taslak geri geldi',
   'begun.again': 'Yeniden seçin: {fields}',
+  'begun.retype': 'Yeniden yazın: {fields}',
   'begun.clear': 'Temizle',
   'begun.meanwhile': 'Bu arada değişti: {fields}. Kaydederseniz sizinki geçerli olur.',
   'begun.joined': 'Bu arada değişti: {fields}. Kaydederseniz değişiklikleriniz ona eklenir.',

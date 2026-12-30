@@ -5,11 +5,13 @@
  * says so when it is the last way in. A secret is never shown; a secret the key could not open says so
  * on its card.
  */
-import { SmtpFields } from '../smtp-fields';
+import { NO_RELAY, relayAddress, SmtpFields, type RelayFields } from '../smtp-fields';
 import { EMAIL_MAX, GITHUB_CLIENT_ID_MAX, GITHUB_CLIENT_SECRET_MAX } from '@purlay/types';
-import type { ProbeResult, ServerSettingsAnswer } from '@purlay/types';
-import { useState } from 'react';
+import type { ServerSettingsAnswer } from '@purlay/types';
+import { useRef, useState } from 'react';
+import { begunForm } from '../../../data/use-begun-form';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
 import { REASONS } from '../../setup/errors';
@@ -17,11 +19,39 @@ import { CopyField, Note } from '../../setup/parts';
 import { SaveOutcome, SettingsCard, SettingsRow } from '../page';
 import { useServerClient } from '../server-context';
 import { ConnectionForm } from '../connection-form';
-import { DisconnectDialog, Inset, useRefresh } from '../server-parts';
+import { DisconnectDialog, Inset } from '../server-parts';
+import { useConnection } from '../use-connection';
 import { Checkbox } from '../../../ui/checkbox';
 
-/** What became of the last change, in words: shown quiet when it went well. */
-type Outcome = { readonly ok: boolean; readonly words: string } | null;
+const GITHUB = begunForm<{ readonly clientId: string; readonly clientSecret: string }>([
+  'clientId',
+]);
+
+interface MailFields extends RelayFields {
+  /** Whether there was a password. It is never kept, and it may be left empty, so the notice asks for it again. */
+  readonly passwordTyped: boolean;
+  readonly from: string;
+  readonly allowPlaintext: boolean;
+}
+const MAIL = begunForm<MailFields>([
+  'host',
+  'port',
+  'tls',
+  'username',
+  'passwordTyped',
+  'from',
+  'allowPlaintext',
+]);
+const MAIL_LABELS = {
+  host: 'admin.smtp.host',
+  port: 'admin.smtp.port',
+  tls: 'admin.smtp.security',
+  username: 'admin.smtp.username',
+  password: 'admin.smtp.password',
+  passwordTyped: 'admin.smtp.password',
+  from: 'setup.email.from',
+  allowPlaintext: 'setup.email.plaintext',
+} as const satisfies Readonly<Record<keyof MailFields, string>>;
 
 export const GitHubCard = ({
   view,
@@ -30,45 +60,30 @@ export const GitHubCard = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const client = useServerClient();
-  const refresh = useRefresh();
   const github = view.settings.github;
   const lost = view.needsReentry.includes('github');
-  const [open, setOpen] = useState(false);
-  const editing = open || lost;
-  const [clientId, setClientId] = useState(github?.clientId ?? '');
-  const [clientSecret, setClientSecret] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<ProbeResult | null>(null);
-  const [failure, setFailure] = useState<unknown>(null);
-  const [outcome, setOutcome] = useState<Outcome>(null);
-  const [asking, setAsking] = useState(false);
+  const connection = useConnection(GITHUB, {
+    view,
+    channel: 'github',
+    fieldsOf: (settings) => ({ clientId: settings.github?.clientId ?? '', clientSecret: '' }),
+  });
+  const { begun, editing, busy, failed, failure, outcome, asking, setAsking, cancel, change } =
+    connection;
+  const { clientId, clientSecret } = begun.values;
+  const first = useRef<HTMLInputElement>(null);
 
-  const failed = result !== null && !result.ok ? result : null;
   const field = failed === null ? null : REASONS[failed.reason].field;
   const filled = clientId.trim() !== '' && clientSecret.trim() !== '';
 
-  const save = async (): Promise<void> => {
-    if (busy) return;
-    setBusy(true);
-    setFailure(null);
-    setOutcome(null);
-    try {
-      const value = await client.github({
-        clientId: clientId.trim(),
-        clientSecret: clientSecret.trim(),
-      });
-      setResult(value);
-      if (value.ok) {
-        setClientSecret('');
-        setOpen(false);
-        setOutcome({ ok: true, words: t('settings.server.github.saved') });
-        await refresh({ github: { clientId: clientId.trim(), clientSecret: { set: true } } });
-      }
-    } catch (caught) {
-      setFailure(caught);
-    } finally {
-      setBusy(false);
-    }
+  const save = (): void => {
+    connection.save({
+      ask: async () =>
+        await client.github({ clientId: clientId.trim(), clientSecret: clientSecret.trim() }),
+      connected: () => ({
+        github: { clientId: clientId.trim(), clientSecret: { set: true } },
+      }),
+      words: t('settings.server.github.saved'),
+    });
   };
 
   return (
@@ -118,25 +133,14 @@ export const GitHubCard = ({
             busy={busy}
             failed={failed}
             failure={failure}
-            onSave={() => {
-              void save();
-            }}
-            onCancel={
-              lost
-                ? null
-                : (): void => {
-                    setOpen(false);
-                    setClientId(github?.clientId ?? '');
-                    setClientSecret('');
-                    setResult(null);
-                    setFailure(null);
-                  }
-            }
+            onSave={save}
+            onCancel={cancel}
             onDisconnect={() => {
               setAsking(true);
             }}
           >
             <TextField
+              ref={first}
               readOnly={busy}
               label={t('setup.github.clientId')}
               value={clientId}
@@ -146,8 +150,15 @@ export const GitHubCard = ({
               className="font-mono"
               invalid={field === 'clientId'}
               onChange={(event) => {
-                setClientId(event.target.value);
-                setResult(null);
+                change({ clientId: event.target.value });
+              }}
+            />
+            <BegunNotice
+              back={connection.begun.back}
+              meanwhile={connection.begun.meanwhile.map(() => t('setup.github.clientId'))}
+              onClear={() => {
+                connection.clear();
+                first.current?.focus();
               }}
             />
             <TextField
@@ -162,8 +173,7 @@ export const GitHubCard = ({
               hint={t('settings.server.github.hint')}
               invalid={field === 'clientSecret'}
               onChange={(event) => {
-                setClientSecret(event.target.value);
-                setResult(null);
+                change({ clientSecret: event.target.value });
               }}
             />
           </ConnectionForm>
@@ -173,14 +183,7 @@ export const GitHubCard = ({
           <Button
             variant={github === null ? 'primary' : 'secondary'}
             disabled={busy}
-            onClick={() => {
-              setClientId(github?.clientId ?? '');
-              setClientSecret('');
-              setResult(null);
-              setFailure(null);
-              setOpen(true);
-              setOutcome(null);
-            }}
+            onClick={connection.start}
           >
             {github === null
               ? t('settings.server.github.connect')
@@ -206,9 +209,7 @@ export const GitHubCard = ({
         title={t('settings.server.github.disconnectTitle')}
         body={t('settings.server.github.disconnectBody')}
         done={() => {
-          setOpen(false);
-          setClientSecret('');
-          setOutcome({ ok: true, words: t('settings.server.github.disconnected') });
+          connection.disconnected(t('settings.server.github.disconnected'));
         }}
       />
     </SettingsCard>
@@ -218,54 +219,49 @@ export const GitHubCard = ({
 export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): React.JSX.Element => {
   const { t } = useI18n();
   const client = useServerClient();
-  const refresh = useRefresh();
   const smtp = view.settings.smtp;
   const lost = view.needsReentry.includes('smtp');
-  const [open, setOpen] = useState(false);
-  const editing = open || lost;
-  const [smtpUrl, setSmtpUrl] = useState('');
-  const [from, setFrom] = useState(smtp?.from ?? '');
-  const [allowPlaintext, setAllowPlaintext] = useState(smtp?.allowPlaintext ?? false);
-  const [busy, setBusy] = useState(false);
-  const [result, setResult] = useState<ProbeResult | null>(null);
-  const [failure, setFailure] = useState<unknown>(null);
-  const [outcome, setOutcome] = useState<Outcome>(null);
-  const [asking, setAsking] = useState(false);
+  const connection = useConnection(MAIL, {
+    view,
+    channel: 'smtp',
+    fieldsOf: (settings) => ({
+      ...NO_RELAY,
+      passwordTyped: false,
+      from: settings.smtp?.from ?? '',
+      allowPlaintext: settings.smtp?.allowPlaintext ?? false,
+    }),
+  });
+  const { begun, editing, busy, failed, failure, outcome, asking, setAsking, cancel } = connection;
+  const { from, allowPlaintext, passwordTyped, ...relay } = begun.values;
+  // An address pasted whole, while the form is in that way of typing it: the password is in it, so it is this form's alone.
+  const [pasted, setPasted] = useState<string | null>(null);
+  const smtpUrl = pasted ?? relayAddress(relay) ?? '';
+  const first = useRef<HTMLInputElement>(null);
 
-  const failed = result !== null && !result.ok ? result : null;
   const field = failed === null ? null : REASONS[failed.reason].field;
   const filled = smtpUrl.trim() !== '' && from.trim() !== '';
 
-  const save = async (): Promise<void> => {
-    if (busy) return;
-    setBusy(true);
-    setFailure(null);
-    setOutcome(null);
-    try {
-      const value = await client.smtp({
-        smtpUrl: smtpUrl.trim(),
-        from: from.trim(),
-        allowPlaintext,
-      });
-      setResult(value);
-      if (value.ok) {
-        setSmtpUrl('');
-        setOpen(false);
-        setOutcome({ ok: true, words: t('settings.server.email.saved') });
+  const save = (): void => {
+    connection.save({
+      ask: async () =>
+        await client.smtp({ smtpUrl: smtpUrl.trim(), from: from.trim(), allowPlaintext }),
+      connected: () => {
         const address = new URL(smtpUrl.trim());
-        await refresh({
+        setPasted(null);
+        return {
           smtp: {
             address: { set: true, host: `${address.protocol}//${address.host}` },
             from: from.trim(),
             allowPlaintext,
           },
-        });
-      }
-    } catch (caught) {
-      setFailure(caught);
-    } finally {
-      setBusy(false);
-    }
+        };
+      },
+      words: t('settings.server.email.saved'),
+    });
+  };
+  const clear = (): void => {
+    setPasted(null);
+    connection.clear();
   };
 
   return (
@@ -313,19 +309,13 @@ export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): Re
             busy={busy}
             failed={failed}
             failure={failure}
-            onSave={() => {
-              void save();
-            }}
+            onSave={save}
             onCancel={
-              lost
+              cancel === null
                 ? null
                 : (): void => {
-                    setOpen(false);
-                    setSmtpUrl('');
-                    setFrom(smtp?.from ?? '');
-                    setAllowPlaintext(smtp?.allowPlaintext ?? false);
-                    setResult(null);
-                    setFailure(null);
+                    setPasted(null);
+                    cancel();
                   }
             }
             onDisconnect={() => {
@@ -333,13 +323,32 @@ export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): Re
             }}
           >
             <SmtpFields
+              first={first}
               readOnly={busy}
-              value={smtpUrl}
               invalid={field === 'smtpUrl'}
-              onChange={(value) => {
-                setSmtpUrl(value);
-                setResult(null);
+              relay={relay}
+              onRelay={(patch) => {
+                connection.change({
+                  ...patch,
+                  ...(patch.password === undefined ? {} : { passwordTyped: patch.password !== '' }),
+                });
               }}
+              pasted={pasted}
+              onPasted={(address) => {
+                setPasted(address);
+                connection.change({});
+              }}
+              notice={
+                <BegunNotice
+                  back={begun.back}
+                  retype={passwordTyped && relay.password === '' ? [t('admin.smtp.password')] : []}
+                  meanwhile={begun.meanwhile.map((name) => t(MAIL_LABELS[name]))}
+                  onClear={() => {
+                    clear();
+                    first.current?.focus();
+                  }}
+                />
+              }
             />
             <TextField
               readOnly={busy}
@@ -351,8 +360,7 @@ export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): Re
               maxLength={EMAIL_MAX}
               invalid={field === 'from'}
               onChange={(event) => {
-                setFrom(event.target.value);
-                setResult(null);
+                connection.change({ from: event.target.value });
               }}
             />
             <label className="flex items-start gap-3">
@@ -360,7 +368,7 @@ export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): Re
                 disabled={busy}
                 checked={allowPlaintext}
                 onChange={(event) => {
-                  setAllowPlaintext(event.target.checked);
+                  begun.change({ allowPlaintext: event.target.checked });
                 }}
               />
               <span className="flex flex-col">
@@ -380,15 +388,7 @@ export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): Re
           <Button
             variant={smtp === null ? 'primary' : 'secondary'}
             disabled={busy}
-            onClick={() => {
-              setSmtpUrl('');
-              setFrom(smtp?.from ?? '');
-              setAllowPlaintext(smtp?.allowPlaintext ?? false);
-              setResult(null);
-              setFailure(null);
-              setOpen(true);
-              setOutcome(null);
-            }}
+            onClick={connection.start}
           >
             {smtp === null
               ? t('settings.server.email.connect')
@@ -414,9 +414,8 @@ export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): Re
         title={t('settings.server.email.disconnectTitle')}
         body={t('settings.server.email.disconnectBody')}
         done={() => {
-          setOpen(false);
-          setSmtpUrl('');
-          setOutcome({ ok: true, words: t('settings.server.email.disconnected') });
+          setPasted(null);
+          connection.disconnected(t('settings.server.email.disconnected'));
         }}
       />
     </SettingsCard>

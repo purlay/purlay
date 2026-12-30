@@ -5,24 +5,18 @@ import { useEffect, useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Value } from '@sinclair/typebox/value';
 import {
-  CreateWorkspaceDirectoryRequest,
   WORKSPACE_DIRECTORIES_MAX,
   RotateDirectoryCredentialRequest,
   type WorkspaceDirectory,
   type DirectoryCredential,
   type IssuedDirectoryCredential,
-  type DirectoryIdentityClaim,
 } from '@purlay/types/workspace-directory';
 import { useApi } from '../../../data/api-provider';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { Link } from '../../../router/router-provider';
-import { Button, buttonStyle } from '../../../ui/button';
-import { Checkbox } from '../../../ui/checkbox';
+import { Button } from '../../../ui/button';
 import { Dialog } from '../../../ui/dialog';
-import { Select } from '../../../ui/select';
 import { TextField } from '../../../ui/text-field';
 import { SettingsCard, SettingsPage, cardNoteClasses } from '../page';
-import { useWorkspace } from '../../shell/workspace';
 import { SecretValue } from '../security/parts';
 import { systemClock } from '../../../system-clock';
 import {
@@ -34,6 +28,7 @@ import {
   useAccessScope,
   useAccessTask,
 } from './shared';
+import { DirectoryEditor } from './directory-editor';
 
 export const WorkspaceDirectoriesPage = (): React.JSX.Element => {
   const { t } = useI18n();
@@ -120,156 +115,6 @@ export const WorkspaceDirectoriesPage = (): React.JSX.Element => {
         />
       )}
     </SettingsPage>
-  );
-};
-
-const DirectoryEditor = ({
-  directory,
-  close,
-}: {
-  readonly directory: WorkspaceDirectory | null;
-  readonly close: () => void;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  const api = useApi();
-  const { workspace } = useWorkspace();
-  const { workspaceId } = useAccessScope();
-  const { user } = useSession();
-  const [name, setName] = useState(directory?.name ?? '');
-  const [connectionId, setConnectionId] = useState(directory?.connectionId ?? '');
-  const [claim, setClaim] = useState<DirectoryIdentityClaim>(directory?.claim ?? 'sub');
-  const [allowCreate, setAllowCreate] = useState(directory?.allowCreate ?? false);
-  const [invalid, setInvalid] = useState(false);
-  const task = useAccessTask();
-  const providers = useQuery({
-    queryKey: keys.companyConnections(workspaceId, user.id),
-    queryFn: async ({ signal }) => await api.companyConnections(workspaceId, signal),
-    enabled: directory === null,
-  });
-  const choices =
-    providers.data?.data.filter((connection) => connection.ready && connection.enabled) ?? [];
-  const submit = (): void => {
-    const input = { name: name.trim(), connectionId, claim, allowCreate };
-    if (
-      !Value.Check(CreateWorkspaceDirectoryRequest, input) ||
-      (directory === null && choices.every((choice) => choice.id !== connectionId))
-    ) {
-      setInvalid(true);
-      return;
-    }
-    task.run(
-      () =>
-        directory === null
-          ? api.createWorkspaceDirectory(workspaceId, input)
-          : api.updateWorkspaceDirectory(workspaceId, directory.id, {
-              revision: directory.revision,
-              name: input.name,
-              allowCreate,
-            }),
-      close,
-    );
-  };
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !task.busy) close();
-      }}
-      title={t(directory === null ? 'directory.create' : 'directory.edit')}
-      description={t('directory.mappingHint')}
-      closeLabel={t('common.close')}
-      footer={
-        <>
-          <Button disabled={task.busy} onClick={close}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            variant="primary"
-            busy={task.busy}
-            disabled={
-              directory === null &&
-              (providers.isError || providers.isPaused || choices.length === 0)
-            }
-            onClick={submit}
-          >
-            {t('access.save')}
-          </Button>
-        </>
-      }
-    >
-      <fieldset disabled={task.busy} className="flex min-w-0 flex-col gap-4">
-        <TextField
-          label={t('access.name')}
-          value={name}
-          maxLength={64}
-          onChange={(event) => {
-            setName(event.currentTarget.value);
-            setInvalid(false);
-          }}
-        />
-        {directory === null && (
-          <>
-            <AccessListState
-              pending={providers.isPending}
-              failure={providers.error}
-              paused={providers.isPaused}
-              empty={false}
-              retry={() => {
-                void providers.refetch();
-              }}
-            >
-              <label className="flex flex-col gap-2 text-label text-ink">
-                {t('directory.connection')}
-                <Select
-                  value={connectionId}
-                  onChange={(event) => {
-                    setConnectionId(event.currentTarget.value);
-                  }}
-                >
-                  <option value="">{t('directory.chooseConnection')}</option>
-                  {choices.map((connection) => (
-                    <option key={connection.id} value={connection.id}>
-                      {connection.name}
-                    </option>
-                  ))}
-                </Select>
-              </label>
-              {choices.length === 0 && (
-                <Link
-                  to="settings"
-                  params={{ slug: workspace.slug, section: 'company' }}
-                  className={buttonStyle('secondary')}
-                >
-                  {t('directory.configureCompany')}
-                </Link>
-              )}
-            </AccessListState>
-            <label className="flex flex-col gap-2 text-label text-ink">
-              {t('directory.claim')}
-              <Select
-                value={claim}
-                onChange={(event) => {
-                  setClaim(event.currentTarget.value === 'oid' ? 'oid' : 'sub');
-                }}
-              >
-                <option value="sub">{t('directory.claim.sub')}</option>
-                <option value="oid">{t('directory.claim.oid')}</option>
-              </Select>
-            </label>
-          </>
-        )}
-        <label className="flex items-start gap-3 text-body text-ink">
-          <Checkbox
-            checked={allowCreate}
-            onChange={(event) => {
-              setAllowCreate(event.currentTarget.checked);
-            }}
-          />
-          {t('directory.allowCreate')}
-        </label>
-      </fieldset>
-      <AccessProblem text={invalid ? t('directory.invalid') : task.problem} />
-    </Dialog>
   );
 };
 

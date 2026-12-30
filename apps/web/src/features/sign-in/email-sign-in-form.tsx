@@ -86,16 +86,27 @@ export const EmailSignInForm = ({
     );
   }
 
+  const refuse = (refusal: LinkRefusal): void => {
+    setFailure(refusal);
+    if (refusal.field === 'email') field.current?.focus();
+  };
+
   const askForLink = async (): Promise<void> => {
-    // The field is `type="email"` and `required`: the browser stops an empty or malformed address before it gets here.
     const address = email.trim();
+    if (!looksLikeAddress(address)) {
+      refuse({
+        field: 'email',
+        message: t(address === '' ? 'signIn.email.missing' : 'signIn.email.invalid'),
+      });
+      return;
+    }
     setBusy(true);
     setFailure(null);
     const answer = await requestLink(address, beforeLink);
     setBusy(false);
     if (answer === 'stopped') return;
     if (answer !== 'sent') {
-      setFailure(answer);
+      refuse(answer);
       return;
     }
     setSentTo(address);
@@ -104,6 +115,8 @@ export const EmailSignInForm = ({
 
   return (
     <form
+      // The words of a refusal are this page's, in its language, not the browser's.
+      noValidate
       aria-label={t('signIn.email.label')}
       onSubmit={(event) => {
         event.preventDefault();

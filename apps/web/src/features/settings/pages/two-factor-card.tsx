@@ -124,6 +124,33 @@ export const TwoFactorWithoutPassword = (): React.JSX.Element => {
   );
 };
 
+/** Whether it is on, and what the server or the other ways in make of that. */
+const StatusRow = ({
+  enabled,
+  required,
+}: {
+  readonly enabled: boolean;
+  readonly required: boolean;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <SettingsRow
+      label={t('settings.account.twoFactor.status')}
+      description={t(
+        !required
+          ? 'settings.account.twoFactor.otherWays'
+          : enabled
+            ? 'settings.account.twoFactor.required'
+            : 'settings.account.twoFactor.requiredOff',
+      )}
+    >
+      <span className="text-label text-ink">
+        {t(enabled ? 'settings.account.twoFactor.on' : 'settings.account.twoFactor.off')}
+      </span>
+    </SettingsRow>
+  );
+};
+
 export const TwoFactorCard = ({
   email,
   enabled,
@@ -341,18 +368,7 @@ export const TwoFactorCard = ({
     if (step.kind === 'codes') {
       return <BackupCodes codes={step.codes} turnedOn={step.turnedOn} />;
     }
-    return (
-      <SettingsRow
-        label={t('settings.account.twoFactor.status')}
-        description={t(
-          required ? 'settings.account.twoFactor.required' : 'settings.account.twoFactor.otherWays',
-        )}
-      >
-        <span className="text-label text-ink">
-          {t(enabled ? 'settings.account.twoFactor.on' : 'settings.account.twoFactor.off')}
-        </span>
-      </SettingsRow>
-    );
+    return <StatusRow enabled={enabled} required={required} />;
   })();
 
   const footer = ((): React.ReactNode => {

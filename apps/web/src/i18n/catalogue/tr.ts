@@ -4854,6 +4854,8 @@ export const tr = {
     'GitHub, Google ya da tek oturum açma ile girişte kod yalnızca bir kez, hesabınıza bağlanırken istenir. Sonrasında o sağlayıcının kendi güvenliği geçerlidir.',
   'settings.account.twoFactor.required':
     'Bu sunucu parolası olan hesaplarda bunu zorunlu tutuyor; bu yüzden açık kalır.',
+  'settings.account.twoFactor.requiredOff':
+    'Bu sunucu parolası olan hesaplarda bunu zorunlu tutuyor. Açın.',
   'settings.account.twoFactor.noPassword':
     'Bunu değiştirmek için parola gerekir ve bu hesabın parolası yok. Sunucunun yöneticisi sizin için kapatabilir.',
   'settings.account.twoFactor.status': 'Durum',
@@ -4900,7 +4902,7 @@ export const tr = {
   'settings.account.hereHint': 'Yalnızca bu tarayıcıda Purlay’den çıkın.',
   'settings.devices.title': 'Oturum açık olan yerler',
   'settings.devices.description':
-    'Hesabınızda oturumu açık her tarayıcı ve Mac; en son kullanılan en üstte. Kullanmadığınız ya da tanımadığınız birinin oturumunu kapatın.',
+    'Hesabınızda oturumu açık her tarayıcı ve Purlay uygulaması; en son kullanılan en üstte. Kullanmadığınız ya da tanımadığınız birinin oturumunu kapatın.',
   'settings.devices.list': 'Oturumu açık cihazlar',
   'settings.devices.browser': 'Web tarayıcısı',
   'settings.devices.native': 'Purlay uygulaması',
@@ -5258,7 +5260,7 @@ export const tr = {
     'Sunucu kodu bu adresten reddetti. {address} adresini açıp kodu orada girin.',
   'setup.admin.title': 'Yönetici hesabını oluşturun',
   'setup.admin.lede':
-    'Sunucuyu bu hesapla yöneteceksiniz. Parolası olan tek hesap bu; diğer herkes GitHub ile ya da e-posta bağlantısıyla oturum açar.',
+    'Sunucuyu bu hesapla yöneteceksiniz. Diğer herkesin nasıl oturum açacağını sonraki adımlarda belirlersiniz.',
   'setup.admin.name': 'Ad',
   'setup.admin.email': 'E-posta adresi',
   'setup.admin.password': 'Parola',
@@ -5708,7 +5710,7 @@ export const tr = {
   'settings.server.signIn.saved': 'Kaydedildi. Bir sonraki istekten itibaren geçerli.',
   'settings.server.lifetime.title': 'Bir oturum ne kadar sürer',
   'settings.server.lifetime.description':
-    'Bir süre kullanılmayan ya da ne yapılırsa yapılsın belli bir süreyi dolduran oturumları kapatın; tarayıcıda da Mac uygulamasında da. Açık oturumlar bir sonraki isteklerinden itibaren buna uyar.',
+    'Bir süre kullanılmayan ya da ne yapılırsa yapılsın belli bir süreyi dolduran oturumları kapatın; tarayıcıda da Purlay uygulamasında da. Açık oturumlar bir sonraki isteklerinden itibaren buna uyar.',
   'settings.server.lifetime.idle': 'Şu kadar kullanılmayınca oturumu kapat',
   'settings.server.lifetime.idle.hint':
     'Açık bir pencerede Purlay’i kullanmak sayılır; açık bırakılmış bir pencere sayılmaz.',

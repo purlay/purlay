@@ -2022,7 +2022,7 @@ choices follow refreshed settings until an unsaved edit is made.
   next request.*): *Sign out when unused for* — *Never*, *1 hour*, *8 hours*, *1 day*, *1 week* (using Purlay in
   an open window counts; a window left open does not) — and *Sign in again after* — *Only the server's own
   lifetime*, *1 day*, *1 week*, *30 days*, *90 days* (however much it is used; `SESSION_TTL_DAYS` still ends it
-  if sooner). Both apply to the browser and the Mac application, and to sessions already open from their next
+  if sooner). Both apply to the browser and the native application, and to sessions already open from their next
   request: a session they end is signed out as any other — the next action, or the open window's socket within
   about half a minute, brings the sign-in screen.
 - **Who can create workspaces** — *Only the first person*, *Anyone who signs in*, or *Only these GitHub

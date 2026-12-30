@@ -247,6 +247,18 @@ describe('two-step verification', () => {
     expect(card(off).queryByLabelText(EITHER_CODE)).toBeNull();
   });
 
+  test('required by the server (D-239) and still off: it says to turn it on, never that it stays on', async () => {
+    const view = await open({
+      mySignIn: () => Promise.resolve(signIn({ twoFactor: false, twoFactorRequired: true })),
+    });
+    const here = card(view);
+    expect(here.getByText('Off')).toBeDefined();
+    expect(
+      here.getByText('This server requires it of an account with a password. Turn it on.'),
+    ).toBeDefined();
+    expect(here.queryByText(/stays on/)).toBeNull();
+  });
+
   test('required by the server (D-239): on, it is not offered to be turned off, and says why', async () => {
     const view = await open({
       mySignIn: () => Promise.resolve(signIn({ twoFactor: true, twoFactorRequired: true })),

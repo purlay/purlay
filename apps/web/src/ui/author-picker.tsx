@@ -14,6 +14,7 @@ import { useI18n } from '../i18n/i18n-provider';
 import { Avatar } from './avatar';
 import { Menu, MenuRadioGroup, MenuRadioItem } from './menu';
 import { compareText } from '../lib/collation';
+import { SCROLLS_ITEMS, ScrollCues } from './scroll-cues';
 
 /** The person themself first, then everybody by name in the reader's language. */
 const authorChoices = (members: readonly WorkspaceMember[], meId: string): WorkspaceMember[] =>
@@ -70,30 +71,36 @@ export const AuthorPicker = ({
         </button>
       }
     >
-      <div className="max-h-palette-list overflow-y-auto">
-        <MenuRadioGroup
-          value={value ?? ANYONE}
-          onValueChange={(next) => {
-            onChange(next === ANYONE ? null : next);
-          }}
-        >
-          <MenuRadioItem value={ANYONE}>{t('search.anyone')}</MenuRadioItem>
-          {authorChoices(members, meId).map(({ user }) => (
-            <MenuRadioItem
-              key={user.id}
-              value={user.id}
-              leading={{
-                node: <Avatar name={user.displayName} username={user.username} size="sm" />,
-                textValue: user.displayName,
-              }}
-            >
-              {user.displayName}
-              {user.id === meId ? (
-                <span className="text-ink-muted"> {t('sidebar.you')}</span>
-              ) : null}
-            </MenuRadioItem>
-          ))}
-        </MenuRadioGroup>
+      {/* Its padding is the sign's, which reaches past the items as in a menu's own, and takes no room. */}
+      <div
+        {...{ [SCROLLS_ITEMS]: '' }}
+        className="-my-1 max-h-palette-list overflow-y-auto overscroll-contain scroll-py-9 py-1"
+      >
+        <ScrollCues>
+          <MenuRadioGroup
+            value={value ?? ANYONE}
+            onValueChange={(next) => {
+              onChange(next === ANYONE ? null : next);
+            }}
+          >
+            <MenuRadioItem value={ANYONE}>{t('search.anyone')}</MenuRadioItem>
+            {authorChoices(members, meId).map(({ user }) => (
+              <MenuRadioItem
+                key={user.id}
+                value={user.id}
+                leading={{
+                  node: <Avatar name={user.displayName} username={user.username} size="sm" />,
+                  textValue: user.displayName,
+                }}
+              >
+                {user.displayName}
+                {user.id === meId ? (
+                  <span className="text-ink-muted"> {t('sidebar.you')}</span>
+                ) : null}
+              </MenuRadioItem>
+            ))}
+          </MenuRadioGroup>
+        </ScrollCues>
       </div>
     </Menu>
   );

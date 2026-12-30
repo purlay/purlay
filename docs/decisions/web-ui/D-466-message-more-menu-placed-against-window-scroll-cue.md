@@ -1,5 +1,8 @@
 # D-466. A message's More menu is placed against the window, and a menu that scrolls says so — amends D-150
 
+**Amended 2026-12-30 (#2218)**: a list that scrolls in a box of its own inside a menu says so too, the author picker's (`ui/author-picker.tsx`)
+as the templates' (D-516).
+
 **Decided (the owner, 2026-12-22, from the chat UI/UX audit's B1, #2219).** D-150
 §6 held More inside the message list, Radix's collision boundary, so it never covered the composer. More has grown since to a
 dozen items for an owner or an admin (Copy link, Copy text, Mark as question, Forward, Quote, Mark unread, Save, Pin, Remind

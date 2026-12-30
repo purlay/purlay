@@ -4,7 +4,7 @@
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { personLeft } from '../../../lib/page-person';
-import { act, within } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
 import {
   SEARCH_QUERY_MAX,
   SEARCH_QUERY_MIN,
@@ -31,6 +31,7 @@ import {
 } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
+import { SCROLLS_ITEMS } from '../../../ui/scroll-cues';
 import { placeOf } from './search-screen';
 import { dayShown } from '../../../testing/date';
 
@@ -404,6 +405,19 @@ describe('narrowed to who wrote it (D-166)', () => {
       view.getByText('Press Enter to search what Alice wrote, in every channel you can see.'),
     ).toBeDefined();
     await expectNoAxeViolations(view.container);
+    view.unmount();
+  });
+
+  test('a list of people longer than its box says there are more below', async () => {
+    const view = await visit(recording([]), { path: '/w/acme/search?q=deploy' });
+    await person().click(from(view));
+    const people = view.getByRole('menuitemradio', { name: /Alice/ }).closest(`[${SCROLLS_ITEMS}]`);
+    if (people === null) throw new Error('the people scroll by themselves');
+    expect(people.querySelector('[data-scroll-cue]')).toBeNull();
+    // The test's page has no layout: a box 200 high of 600, as the browser would measure it.
+    Object.defineProperties(people, { clientHeight: { value: 200 }, scrollHeight: { value: 600 } });
+    fireEvent.scroll(people);
+    expect(people.querySelector('[data-scroll-cue="below"]')).not.toBeNull();
     view.unmount();
   });
 

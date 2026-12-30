@@ -24,6 +24,9 @@
  * - At 1×, the List **scrolled sideways** with every column shown at its widest, Item pinned: frame p95 ≤ 16.7 ms (D-433);
  *   and on that List **a column resized** by its grip, carried narrower and back: frame p95 ≤ 16.7 ms (D-440).
  *
+ * - The List of **eight fields** grouped by Priority and by a field: D-445's 150 ms at 4×; and at both speeds, on a shared runner
+ *   too, the Group menu closed styles fewer elements again than the List holds (#2182).
+ *
  * A frame's length is read from `requestAnimationFrame`, whose times are the display's vsync with a few tenths of a
  * millisecond of jitter: one 60 Hz frame reads 16.6 to 16.8 ms. A frame line is therefore held to within `JITTER_MS` of it,
  * so a run on a 60 Hz display that drops no frame passes, and one dropped frame (33 ms) does not. The display's own interval
@@ -57,6 +60,7 @@ import {
   LOOK_BEFORE_ACTING_MS,
   PROFILES,
   refreshInterval,
+  restyledWhile,
   runName,
   SCROLL_PX_PER_SECOND,
   SCROLL_SECONDS_EACH_WAY,
@@ -939,9 +943,8 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         // Grouped by a field (D-457, F6) beside the List's own priority, on the same page and turn about: Status, then the select
         // field and back, then Priority and back, the 5 000 rows sorted into groups anew each time; the grouping drawn is the one
         // whose first heading the change took away. Only the turn onto the grouping is kept, ten of each: the way back groups by
-        // Status in both, and would hide half of what a field alone lost (#2189). Each is held to the other
-        // (`FIELD_GROUPING_RATIO`), not to D-445's line alone: eight fields' cells make every grouping of this List dearer, a
-        // field's or not.
+        // Status in both, and would hide half of what a field alone lost (#2189). Each is held to D-445's line, as a List without
+        // fields is (#2182), and a field's to Priority's too (`FIELD_GROUPING_RATIO`).
         const fieldGrouping: Latency[] = [];
         const priorityGrouping: Latency[] = [];
         // From the List's top, where the first group's heading is drawn: the walk above left it rows down.
@@ -970,11 +973,24 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           await page.waitForTimeout(250);
         }
         await slowed(cdp, 1);
+        // The Group menu closed with nothing chosen: the page it stood over is as it was, so the List's cells are not styled
+        // again. They were, twice, inside every grouping's time (#2182).
+        const listElements = await grid.locator('*').count();
+        await groupButton.click();
+        await expect(page.getByRole('menu')).toBeVisible();
+        await page.waitForTimeout(250);
+        const restyledByMenu = await restyledWhile(page, async () => {
+          await page.keyboard.press('Escape');
+          await expect(page.getByRole('menu')).toBeHidden();
+          await page.waitForTimeout(250);
+        });
 
         const numbers = {
           items: ITEMS,
           rows: items.length,
           fields: fields.length,
+          listElements,
+          restyledByMenu,
           cpuSlowdown: profile.cpu,
           refreshIntervalMs: refresh,
           scroll: framesOf(scrolled.frames, scrolled.long),
@@ -1001,9 +1017,24 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         say(runName('list-fields', 0, profile), info, numbers);
         say(`projects-field-saved-cpu${String(profile.cpu)}`, info, saved);
 
+        // On a shared runner too: a count, not a time.
+        expect(
+          numbers.restyledByMenu,
+          'elements styled again as the Group menu closes, against the List’s own',
+        ).toBeLessThan(numbers.listElements);
         framesUnderTheLine(numbers.scroll, profile, 'List scroll, eight fields');
         if (profile.cpu === 1) return;
         underTheLine(numbers.editorOpen.toFrame.p95, EDITOR_MS, 'a field’s editor: to its frame');
+        underTheLine(
+          numbers.priorityGrouping.toFrame.p95,
+          GROUPING_MS,
+          'a grouping by Priority with eight fields: to its frame',
+        );
+        underTheLine(
+          numbers.fieldGrouping.toFrame.p95,
+          GROUPING_MS,
+          'a grouping by a field: to its frame',
+        );
         underTheLine(
           numbers.fieldGrouping.toFrame.p50,
           numbers.priorityGrouping.toFrame.p50 * FIELD_GROUPING_RATIO,

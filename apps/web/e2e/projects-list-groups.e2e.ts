@@ -346,6 +346,168 @@ test.describe('the List’s groups and totals (D-445)', () => {
     expect(realLeft).toBeCloseTo(boxes.chevronLeft, 0);
   });
 
+  test('under the open Group menu nothing of the List takes the pointer: a press on a row closes the menu and does no more (#2182)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.skip((page.viewportSize()?.width ?? 0) < 768, 'a phone has no Group menu');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { made, name } = await aProject({ signIn, api, tenant });
+    await page.goto(`${made.path}?group=status`);
+    await projectReady(page, name);
+    const title = page
+      .getByRole('main')
+      .locator('[data-item-row]')
+      .first()
+      .locator('span[title]')
+      .first();
+    const box = await title.boundingBox();
+    if (box === null) throw new Error('no title');
+    // The title's first words: the menu's card hangs over the end of a row, and a press on the card is the menu's own.
+    const at = { x: box.x + 6, y: box.y + box.height / 2 };
+    const underPointer = (): Promise<'the row' | 'the sheet' | 'something else'> =>
+      page.evaluate(({ x, y }) => {
+        const hit = document.elementFromPoint(x, y);
+        if (hit?.matches('[data-list-frame]') === true) return 'the sheet';
+        return hit?.closest('[data-item-row]') == null ? 'something else' : 'the row';
+      }, at);
+    expect(await underPointer()).toBe('the row');
+
+    const button = page.getByRole('main').getByRole('button', { name: /^Group\b/ });
+    await button.click();
+    await expect(page.getByRole('menu')).toBeVisible();
+    await expect.poll(underPointer).toBe('the sheet');
+    await page.mouse.click(at.x, at.y);
+    await expect(page.getByRole('menu')).toBeHidden();
+    await expect(button).toBeFocused();
+    await expect(page.locator('[data-item-panel]')).toHaveCount(0);
+    expect(groupOf(page)).toBe('status');
+
+    // The menu gone, the row takes the pointer again.
+    await expect.poll(underPointer).toBe('the row');
+    await page.mouse.click(at.x, at.y);
+    await expect(page.locator('[data-item-panel]')).toBeVisible();
+  });
+
+  test('no layer of the List rises over what covers it: with the Group menu or a dialog open its buttons, grips, heads, held heading and totals answer nothing (#2182)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.skip((page.viewportSize()?.width ?? 0) < 768, 'a phone has no Group menu');
+    await page.setViewportSize({ width: 1024, height: 900 });
+    const { made, name } = await aProject({ signIn, api, tenant }, 14);
+    // The plan in its own order: its rows have a grip, and a stage's heading is held as they scroll.
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const main = page.getByRole('main');
+    const grid = main.getByRole('treegrid');
+    await grid.evaluate((element) => {
+      element.scrollTop = 240;
+      element.scrollLeft = 300;
+    });
+    await expect(main.locator('[data-stuck-heading]')).toContainText('Plan');
+    // The row in the middle, clear of the held heading and of the totals; the places in it, and the List's own.
+    const rowId = await grid.evaluate((element) => {
+      const box = element.getBoundingClientRect();
+      const middle = element.ownerDocument.elementFromPoint(
+        box.left + box.width / 2,
+        box.top + box.height / 2,
+      );
+      return middle?.closest('[data-item-row]')?.getAttribute('data-item-id') ?? null;
+    });
+    if (rowId === null) throw new Error('no row in the middle of the List');
+    const row = main.locator(`[data-item-row][data-item-id="${rowId}"]`);
+    const title = row.locator('[data-cell="title"] span[title]');
+    const places: Readonly<Record<string, Locator>> = {
+      'the pinned Item cell': title,
+      'a row’s quick button': row.locator('[data-row-ground="quick"] button').last(),
+      'a row’s grip': row.locator('[data-drag-handle]'),
+      'a column’s head': main.locator('[data-head-col="title"]'),
+      'a column’s grip': main.locator('[data-head-col="title"] [data-grip]').last(),
+      'the held heading': main.locator('[data-stuck-heading] > div > div > *'),
+      'the held heading’s chevron': main.locator('[data-stuck-heading] button').first(),
+      'the totals': main.locator('[data-list-totals] [data-total="title"]'),
+    };
+    interface Point {
+      readonly x: number;
+      readonly y: number;
+    }
+    /** Whether the place itself takes the pointer, once it has been moved there. */
+    const takes = async (place: Locator, at: Point): Promise<boolean> => {
+      await page.mouse.move(at.x, at.y);
+      return await place.evaluate(
+        (element, { x, y }) => element.contains(document.elementFromPoint(x, y)),
+        at,
+      );
+    };
+    // By the title's first words: the quick buttons come up over its end.
+    const hoverRow = (): Promise<void> => title.hover({ position: { x: 6, y: 6 } });
+    await hoverRow();
+    const points: { readonly what: string; readonly at: Point }[] = [];
+    for (const [what, place] of Object.entries(places)) {
+      await expect(place, what).toBeVisible();
+      const box = await place.boundingBox();
+      if (box === null) throw new Error(`${what} is not drawn`);
+      const at = {
+        x: box.x + (place === title ? 6 : box.width / 2),
+        y: box.y + box.height / 2,
+      };
+      // The place is under the point while nothing covers it, or its silence later would say nothing.
+      await expect.poll(() => takes(place, at), what).toBe(true);
+      points.push({ what, at });
+    }
+    // The foot's last pixels, where a sideways scroll bar stands: the List's own box, whatever it draws there.
+    const frame = await grid.boundingBox();
+    if (frame === null) throw new Error('no List');
+    const foot = { x: frame.x + frame.width / 2, y: frame.y + frame.height - 2 };
+    expect(await takes(grid, foot)).toBe(true);
+    points.push({ what: 'the scroll bar’s place', at: foot });
+
+    // What stands over the page itself lets the pointer through here, or a point it happens to hang over would say nothing of
+    // the List: at every place the sheet alone is what is met. The List's viewport is a stacking context (`contain-strict`), so
+    // whatever stands in it, on any layer, stands under the sheet beside it.
+    const covered = async (by: string): Promise<void> => {
+      const through = await page.addStyleTag({
+        content: 'body > :not(#root), body > :not(#root) * { pointer-events: none !important; }',
+      });
+      for (const { what, at } of points) {
+        await page.mouse.move(at.x, at.y);
+        await expect
+          .poll(
+            () =>
+              page.evaluate(
+                ({ x, y }) =>
+                  document.elementFromPoint(x, y)?.matches('[data-list-frame]') === true,
+                at,
+              ),
+            `${what} is under the sheet, with ${by} open`,
+          )
+          .toBe(true);
+      }
+      await through.evaluate((style) => {
+        (style as Element).remove();
+      });
+    };
+    // Opened by the keys, the pointer left on the row, whose buttons show.
+    await hoverRow();
+    await main.getByRole('button', { name: /^Group\b/ }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('menu')).toBeVisible();
+    await expect.poll(() => page.evaluate(() => document.body.style.pointerEvents)).toBe('none');
+    await covered('the Group menu');
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('menu')).toBeHidden();
+
+    await hoverRow();
+    await page.keyboard.press('ControlOrMeta+k');
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await covered('the palette’s dialog');
+  });
+
   test('a heading’s band says under the pointer that it folds: the pointer cursor, the chevron’s ground (#1965) @look', async ({
     page,
     signIn,

@@ -856,6 +856,22 @@ describe('GitHub work of a thread', () => {
       expect(sent[1]).toEqual(sent[0]);
     });
 
+  test('an id this server holds for another request is given up: the next press is one of its own', async () => {
+    let times = 0;
+    const { api, sent } = holding(() => {
+      times += 1;
+      return times === 1
+        ? new ApiError(409, 'GITHUB_REQUEST_CONFLICT', 'Taken.')
+        : { status: 'refused', reason: 'not-created' };
+    });
+    const view = await show(open(), { api });
+    await press(view, 'Create GitHub issue…');
+    await press(view, 'Create issue');
+    await press(view, /Create issue|Try again/);
+    expect(sent[1]?.title).toBe(sent[0]?.title ?? '');
+    expect(sent[1]?.clientRequestId).not.toBe(sent[0]?.clientRequestId ?? '');
+  });
+
   test('after a lost answer, other words are another request, and the first ones put back the first', async () => {
     const { api, sent } = holding(() => LOST);
     const view = await show(open(), { api });

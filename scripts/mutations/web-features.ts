@@ -125,6 +125,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/begun-chat.test.tsx'],
   },
   {
+    id: 'begun-issue-id-taken-is-kept',
+    why: 'An id the server holds for another request would be sent again at every press, and be refused at every one.',
+    file: 'apps/web/src/features/chat/threads/github-issue.tsx',
+    find: "if (codeOf(failure) === 'GITHUB_REQUEST_CONFLICT') asking.refused();",
+    replace: '',
+    tests: ['apps/web/src/features/chat/begun-chat.test.tsx'],
+  },
+  {
     id: 'begun-issue-refused-keeps-its-id',
     why: 'An issue refused for good would keep its id, and every corrected one would be refused as another under it.',
     file: 'apps/web/src/features/chat/threads/new-issue.ts',

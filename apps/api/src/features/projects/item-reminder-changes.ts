@@ -217,7 +217,9 @@ export const changeItemReminder = async (
     .where('workspace_id', '=', context.workspaceId)
     .where('id', '=', before.id)
     .returning(REMINDER_COLUMNS)
-    .executeTakeFirstOrThrow();
+    .executeTakeFirst();
+  // Told while this waited for its row: one at a moment is gone once it is told (`item-reminder-tell.ts`).
+  if (row === undefined) throw reminderNotFound();
   return reminderAnswer(row, item, zone);
 };
 

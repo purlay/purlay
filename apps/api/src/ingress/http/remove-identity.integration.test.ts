@@ -694,13 +694,14 @@ describe('integration: the proof a removal asks for (D-504, D-507)', () => {
     ).toBe(204);
   });
 
-  test('wrong passwords are counted, and then a right one waits too; nothing sent is no guess', async () => {
+  test('wrong passwords are counted, and then a right one waits too; nothing sent, or longer than any, is no guess', async () => {
     const world = await aWorld({ password: true });
     const client = aClient();
     const tried = async (proof: Proof): Promise<Response> =>
       await remove(world.server, world.cookie, 'github', proof, client);
     for (let n = 0; n < PASSWORD_FAILURES_PER_ADDRESS_AND_CLIENT; n += 1) {
       expect((await tried({})).status).toBe(400);
+      expect((await tried({ password: 'x'.repeat(PASSWORD_MAX_LENGTH + 1) })).status).toBe(400);
       expect((await tried({ password: 'not this one' })).status).toBe(400);
     }
     const waits = await tried({ password: PASSWORD });
@@ -764,6 +765,17 @@ describe('integration: the proof a removal asks for (D-504, D-507)', () => {
       expect((await tried(aWrongCode(world.key, now()))).status).toBe(400);
     expect(await refusal(await tried(unusedCode(world)))).toEqual([429, 'RATE_LIMITED']);
     expect(await linkedTo(world.userId)).toEqual(['github']);
+  });
+
+  test('a right code is no wrong guess: the tries left after it are the ones there were', async () => {
+    const world = await withStep(await aWorld({ linked: BOTH, password: true }));
+    const tried = async (provider: Removable, code: string): Promise<number> =>
+      (await remove(world.server, world.cookie, provider, { password: PASSWORD, code })).status;
+    for (let n = 1; n < TWO_FACTOR_CHANGE_FAILURES; n += 1)
+      expect(await tried('github', aWrongCode(world.key, now()))).toBe(400);
+    expect(await tried('github', unusedCode(world))).toBe(204);
+    expect(await tried('google', aWrongCode(world.key, now()))).toBe(400);
+    expect(await tried('google', aWrongCode(world.key, now()))).toBe(429);
   });
 
   test('an account with neither needs a sign-in of the last minutes', async () => {

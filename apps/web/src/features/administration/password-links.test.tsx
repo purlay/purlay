@@ -656,6 +656,34 @@ describe('the open links', () => {
     view.unmount();
   });
 
+  test('somebody who has gone on to another field while one is withdrawn is left there', async () => {
+    const { promise, resolve } = Promise.withResolvers<Response>();
+    let links = [LINK, FOR_ELIF];
+    const view = await open({
+      answer: (call) => {
+        if (call.path.startsWith('/api/server/password-links?'))
+          return adminJson({ data: links, nextCursor: null });
+        return call.method === 'DELETE' ? promise : undefined;
+      },
+    });
+    const card = within(await view.findByRole('region', { name: 'Open links' }));
+    const [first] = card.getAllByRole('button', { name: 'Withdraw' });
+    if (first === undefined) throw new Error('nothing to withdraw');
+    await person().click(first);
+    const search = view.getByLabelText('Search by name, username or email');
+    await person().click(search);
+    await act(async () => {
+      links = [FOR_ELIF];
+      resolve(new Response(null, { status: 204 }));
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(card.queryByRole('heading', { name: 'Selin Aydın' })).toBeNull();
+    });
+    expectFocusOn(search);
+    view.unmount();
+  });
+
   test('a withdrawal that failed is said, and the link is still there', async () => {
     const view = await open({
       links: [LINK],

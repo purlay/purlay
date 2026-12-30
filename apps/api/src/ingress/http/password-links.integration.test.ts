@@ -850,6 +850,8 @@ describe('integration: the open links', () => {
     const rest = await listed(server, admin, `?limit=2&after=${page.nextCursor ?? ''}`);
     expect(rest.data.map(({ userId }) => userId)).toEqual([first.userId]);
     expect(rest.nextCursor).toBeNull();
+    // A page they fill to the last has none after it.
+    expect((await listed(server, admin, '?limit=3')).nextCursor).toBeNull();
     for (const token of tokens) expect(JSON.stringify([page, rest])).not.toContain(token);
   });
 
@@ -858,6 +860,12 @@ describe('integration: the open links', () => {
     const admin = await anAdmin(server);
     const person = await aLinkPerson(server, 'pl-deep');
     await aToken(server, admin, person.userId);
+    const before = await aLinkPerson(server, 'pl-newest');
+    await aToken(server, admin, before.userId);
+    await sql`update verifications set id = 'ffffffff-0000-7000-9000-000000000000'
+      where identifier like 'purlay-password-link:%' and value::jsonb ->> 'userId' = ${before.userId}`.execute(
+      db,
+    );
     await db
       .insertInto('verifications')
       .values(
@@ -875,8 +883,9 @@ describe('integration: the open links', () => {
         })),
       )
       .execute();
-    const page = await listed(server, admin, '?limit=1');
-    expect(page.data.map(({ userId }) => userId)).toEqual([person.userId]);
+    // The page is filled from both sides of them.
+    const page = await listed(server, admin, '?limit=2');
+    expect(page.data.map(({ userId }) => userId)).toEqual([before.userId, person.userId]);
     await sql`delete from verifications where identifier like 'purlay-password-link:dead-%'`.execute(
       db,
     );

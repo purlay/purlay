@@ -44,6 +44,10 @@ planner expected so few messages to be left that every search read and sorted th
 look further back starts below the oldest message looked through, whether the person may read it or not,
 so a message left out never hides an older match. Rejected: *an index for the newest messages of a
 workspace* (one more to write for every message; the primary key does it).
+Accepted: a rare or absent word under a filter that few messages pass is slower than before, because the walk to the
+5,000th that passes is long and runs on one process. On a million messages, a word nobody wrote with code, where none
+has any: 64 ms before, 259 ms after; in one repository: 355 and 439. It is looked at again with #2354, by an index for
+the filter or by asking the filter before the bound.
 
 **5 · Newest first, `before` and `limit`, no `after`.** A result list is read from the top; there is
 no live tail of a search to follow forwards.

@@ -13,18 +13,16 @@ import {
   type ServerSettingsAnswer,
 } from '@purlay/types';
 import { useRef } from 'react';
-import { begunForm } from '../../../data/use-begun-form';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
 import { reasonWords } from '../../setup/errors';
 import { CopyField, Note } from '../../setup/parts';
 import { SaveOutcome, SettingsCard, SettingsRow } from '../page';
 import { useServerClient } from '../server-context';
-import { ConnectionForm } from '../connection-form';
+import { ConnectionForm, ConnectionNotice } from '../connection-form';
 import { DisconnectDialog, Inset } from '../server-parts';
-import { useConnection } from '../use-connection';
+import { serverConnection, useConnection } from '../use-connection';
 
 interface OidcFields {
   readonly issuer: string;
@@ -32,7 +30,12 @@ interface OidcFields {
   readonly clientSecret: string;
   readonly name: string;
 }
-const OIDC = begunForm<OidcFields>(['issuer', 'clientId', 'name']);
+const OIDC = serverConnection<OidcFields>({
+  issuer: 'address',
+  clientId: 'text',
+  clientSecret: 'secret',
+  name: 'text',
+});
 const LABELS = {
   issuer: 'settings.server.oidc.issuerLabel',
   clientId: 'settings.server.oidc.clientIdLabel',
@@ -162,9 +165,9 @@ export const OidcCard = ({ view }: { readonly view: ServerSettingsAnswer }): Rea
                 change({ issuer: event.target.value });
               }}
             />
-            <BegunNotice
-              back={connection.begun.back}
-              meanwhile={connection.begun.meanwhile.map((each) => t(LABELS[each]))}
+            <ConnectionNotice
+              begun={begun}
+              labels={LABELS}
               onClear={() => {
                 connection.clear();
                 first.current?.focus();
@@ -206,7 +209,7 @@ export const OidcCard = ({ view }: { readonly view: ServerSettingsAnswer }): Rea
               autoComplete="off"
               maxLength={OIDC_NAME_MAX}
               onChange={(event) => {
-                begun.change({ name: event.target.value });
+                connection.write({ name: event.target.value });
               }}
             />
             <p className="text-caption text-ink-muted">{t('settings.server.oidc.verifiedNote')}</p>

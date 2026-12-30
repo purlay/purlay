@@ -5,50 +5,55 @@
  * says so when it is the last way in. A secret is never shown; a secret the key could not open says so
  * on its card.
  */
-import { NO_RELAY, relayAddress, SmtpFields, type RelayFields } from '../smtp-fields';
+import { NO_RELAY, relayAddress, serverOf, SmtpFields, type RelayFields } from '../smtp-fields';
 import { EMAIL_MAX, GITHUB_CLIENT_ID_MAX, GITHUB_CLIENT_SECRET_MAX } from '@purlay/types';
 import type { ServerSettingsAnswer } from '@purlay/types';
-import { useRef, useState } from 'react';
-import { begunForm } from '../../../data/use-begun-form';
+import { useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
 import { REASONS } from '../../setup/errors';
 import { CopyField, Note } from '../../setup/parts';
 import { SaveOutcome, SettingsCard, SettingsRow } from '../page';
 import { useServerClient } from '../server-context';
-import { ConnectionForm } from '../connection-form';
+import { ConnectionForm, ConnectionNotice } from '../connection-form';
 import { DisconnectDialog, Inset } from '../server-parts';
-import { useConnection } from '../use-connection';
+import { serverConnection, useConnection } from '../use-connection';
 import { Checkbox } from '../../../ui/checkbox';
 
-const GITHUB = begunForm<{ readonly clientId: string; readonly clientSecret: string }>([
-  'clientId',
-]);
+const GITHUB = serverConnection<{ readonly clientId: string; readonly clientSecret: string }>({
+  clientId: 'text',
+  clientSecret: 'secret',
+});
+const GITHUB_LABELS = {
+  clientId: 'setup.github.clientId',
+  clientSecret: 'setup.github.clientSecret',
+} as const;
 
 interface MailFields extends RelayFields {
-  /** Whether there was a password. It is never kept, and it may be left empty, so the notice asks for it again. */
-  readonly passwordTyped: boolean;
+  /** The whole address, while the form is in that way of typing it; `null` in the fields. */
+  readonly pasted: string | null;
   readonly from: string;
   readonly allowPlaintext: boolean;
 }
-const MAIL = begunForm<MailFields>([
-  'host',
-  'port',
-  'tls',
-  'username',
-  'passwordTyped',
-  'from',
-  'allowPlaintext',
-]);
+const MAIL = serverConnection<MailFields>({
+  host: 'host',
+  port: 'port',
+  tls: 'choice',
+  // Some providers put a token there, and no answer of the server shows it.
+  username: 'secret',
+  password: 'secret',
+  pasted: 'secret',
+  from: 'text',
+  allowPlaintext: 'choice',
+});
 const MAIL_LABELS = {
   host: 'admin.smtp.host',
   port: 'admin.smtp.port',
   tls: 'admin.smtp.security',
   username: 'admin.smtp.username',
   password: 'admin.smtp.password',
-  passwordTyped: 'admin.smtp.password',
+  pasted: 'setup.email.url',
   from: 'setup.email.from',
   allowPlaintext: 'setup.email.plaintext',
 } as const satisfies Readonly<Record<keyof MailFields, string>>;
@@ -153,9 +158,9 @@ export const GitHubCard = ({
                 change({ clientId: event.target.value });
               }}
             />
-            <BegunNotice
-              back={connection.begun.back}
-              meanwhile={connection.begun.meanwhile.map(() => t('setup.github.clientId'))}
+            <ConnectionNotice
+              begun={begun}
+              labels={GITHUB_LABELS}
               onClear={() => {
                 connection.clear();
                 first.current?.focus();
@@ -226,15 +231,13 @@ export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): Re
     channel: 'smtp',
     fieldsOf: (settings) => ({
       ...NO_RELAY,
-      passwordTyped: false,
+      pasted: null,
       from: settings.smtp?.from ?? '',
       allowPlaintext: settings.smtp?.allowPlaintext ?? false,
     }),
   });
   const { begun, editing, busy, failed, failure, outcome, asking, setAsking, cancel } = connection;
-  const { from, allowPlaintext, passwordTyped, ...relay } = begun.values;
-  // An address pasted whole, while the form is in that way of typing it: the password is in it, so it is this form's alone.
-  const [pasted, setPasted] = useState<string | null>(null);
+  const { from, allowPlaintext, pasted, ...relay } = begun.values;
   const smtpUrl = pasted ?? relayAddress(relay) ?? '';
   const first = useRef<HTMLInputElement>(null);
 
@@ -245,23 +248,20 @@ export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): Re
     connection.save({
       ask: async () =>
         await client.smtp({ smtpUrl: smtpUrl.trim(), from: from.trim(), allowPlaintext }),
-      connected: () => {
-        const address = new URL(smtpUrl.trim());
-        setPasted(null);
-        return {
-          smtp: {
-            address: { set: true, host: `${address.protocol}//${address.host}` },
-            from: from.trim(),
-            allowPlaintext,
-          },
-        };
-      },
+      connected: () => ({
+        smtp: {
+          address: { set: true, host: serverOf(smtpUrl.trim()) },
+          from: from.trim(),
+          allowPlaintext,
+        },
+      }),
       words: t('settings.server.email.saved'),
     });
   };
   const clear = (): void => {
-    setPasted(null);
     connection.clear();
+    // It stays in the way of typing it was in.
+    if (pasted !== null) connection.change({ pasted: '' });
   };
 
   return (
@@ -310,14 +310,7 @@ export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): Re
             failed={failed}
             failure={failure}
             onSave={save}
-            onCancel={
-              cancel === null
-                ? null
-                : (): void => {
-                    setPasted(null);
-                    cancel();
-                  }
-            }
+            onCancel={cancel}
             onDisconnect={() => {
               setAsking(true);
             }}
@@ -327,24 +320,19 @@ export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): Re
               readOnly={busy}
               invalid={field === 'smtpUrl'}
               relay={relay}
-              onRelay={(patch) => {
-                connection.change({
-                  ...patch,
-                  ...(patch.password === undefined ? {} : { passwordTyped: patch.password !== '' }),
-                });
-              }}
+              onRelay={connection.change}
               pasted={pasted}
               onPasted={(address) => {
-                setPasted(address);
-                connection.change({});
+                connection.change({ pasted: address });
               }}
               notice={
-                <BegunNotice
-                  back={begun.back}
-                  notKept={
-                    passwordTyped && relay.password === '' ? t('admin.smtp.passwordNotKept') : null
+                <ConnectionNotice
+                  begun={begun}
+                  labels={MAIL_LABELS}
+                  // The form never shows the server that is saved, so it is told from the one the words were begun over.
+                  moved={
+                    connection.moved((saved) => saved?.address.host) ? ['setup.email.url'] : []
                   }
-                  meanwhile={begun.meanwhile.map((name) => t(MAIL_LABELS[name]))}
                   onClear={() => {
                     clear();
                     first.current?.focus();
@@ -370,7 +358,7 @@ export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): Re
                 disabled={busy}
                 checked={allowPlaintext}
                 onChange={(event) => {
-                  begun.change({ allowPlaintext: event.target.checked });
+                  connection.write({ allowPlaintext: event.target.checked });
                 }}
               />
               <span className="flex flex-col">
@@ -416,7 +404,6 @@ export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): Re
         title={t('settings.server.email.disconnectTitle')}
         body={t('settings.server.email.disconnectBody')}
         done={() => {
-          setPasted(null);
           connection.disconnected(t('settings.server.email.disconnected'));
         }}
       />

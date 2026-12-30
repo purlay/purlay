@@ -24,6 +24,13 @@ type Changed<Fields> = {
   readonly [Name in FieldOf<Fields>]?: Written<Fields[Name]>;
 };
 
+/** What is held of a form between two openings. */
+interface Held<Fields> {
+  readonly written: Changed<Fields>;
+  /** What had been typed and was not kept, by name alone. */
+  readonly notKept: readonly FieldOf<Fields>[];
+}
+
 /** How a field that is a list takes a change of the person's and one of somebody else's together. */
 export interface ListField<Value> {
   /** `mine`, written over `over`, laid on what is saved now. */
@@ -37,20 +44,27 @@ type Lists<Fields> = { readonly [Name in FieldOf<Fields>]?: ListField<Fields[Nam
 export interface BegunForm<Fields> {
   readonly keeps: readonly FieldOf<Fields>[];
   readonly lists: Lists<Fields>;
-  readonly words: BegunWords<Changed<Fields>>;
+  /** Whether what a field holds may be kept; `null` where nothing but `keeps` says so, and nothing is said of the rest. */
+  readonly mayKeep: ((name: FieldOf<Fields>, value: unknown) => boolean) | null;
+  readonly words: BegunWords<Held<Fields>>;
 }
 
 /**
  * A form's keeping, made once beside the form. `keeps` names the fields that may be kept; one it does not name works as any
- * field and is gone with the form. **A password, a token, a webhook's secret or address, a code is never named here.**
+ * field and is gone with the form. **A password, a token, a webhook's secret or address, a code is never named here.** A form in
+ * which such a thing could be typed into another field gives `mayKeep`, asked of every value.
  */
 export const begunForm = <Fields extends object>(
   keeps: readonly FieldOf<Fields>[],
   lists: Lists<Fields> = {},
-): BegunForm<Fields> => ({ keeps, lists, words: begunOnPage<Changed<Fields>>() });
+  mayKeep: BegunForm<Fields>['mayKeep'] = null,
+): BegunForm<Fields> => ({ keeps, lists, mayKeep, words: begunOnPage<Held<Fields>>() });
 
 const same = (one: unknown, other: unknown): boolean =>
   JSON.stringify(one) === JSON.stringify(other);
+
+/** Nothing typed: an emptied field, or one not in use. */
+const blank = (value: unknown): boolean => value === undefined || value === null || value === '';
 
 const namesOf = <Fields>(fields: Changed<Fields> | Partial<Fields>): readonly FieldOf<Fields>[] =>
   Object.keys(fields) as FieldOf<Fields>[];
@@ -153,6 +167,8 @@ export interface BegunFields<Fields> extends BegunChanges<Fields> {
   readonly change: (patch: Partial<Fields>) => void;
   /** Whether this opening brought words back. */
   readonly back: boolean;
+  /** What had been typed before this opening, was not kept and is not typed again yet, where the form says so (`mayKeep`). */
+  readonly notKept: readonly FieldOf<Fields>[];
   /** Save was pressed: from here on it is about what the form holds now, laid on what is saved as it is read anew. */
   readonly press: () => (fresh: Fields) => BegunSave<Fields>;
   /** Lets `names` go, or everything: what is saved now is shown in their place. */
@@ -175,22 +191,39 @@ export const useBegunForm = <Fields extends object>(
     readonly now: Fields;
   },
 ): BegunFields<Fields> => {
-  const [written, setWritten] = useState<Changed<Fields>>(
-    () => form.words.read(userId, about) ?? {},
-  );
+  const held = (): Held<Fields> => form.words.read(userId, about) ?? { written: {}, notKept: [] };
+  const [opened] = useState(held);
+  const [written, setWritten] = useState<Changed<Fields>>(opened.written);
+  const [notKept, setNotKept] = useState(opened.notKept);
   const { changes, meanwhile } = changesOver(form, written, now);
   // What was written as the last change left it, for two in one turn: the second is made over the first.
   const latest = useRef(written);
-  const [back, setBack] = useState(() => namesOf<Fields>(changes).length > 0);
+  const [back, setBack] = useState(() => namesOf<Fields>(changes).length > 0 || notKept.length > 0);
 
   const show = (next: Changed<Fields>): void => {
     latest.current = next;
     setWritten(next);
   };
-  const keep = (next: Changed<Fields>): void => {
-    const kept = without(next, (name) => !form.keeps.includes(name) || next[name]?.mine === '');
-    if (namesOf<Fields>(kept).length === 0) form.words.drop(userId, about);
-    else form.words.keep(userId, about, kept);
+  /** Holds what may be held of `next`; `settled` are the fields it says everything of, whatever was not kept before. */
+  const keep = (next: Changed<Fields>, settled: readonly FieldOf<Fields>[] = []): void => {
+    const lasts = (name: FieldOf<Fields>): boolean =>
+      form.keeps.includes(name) && (form.mayKeep?.(name, next[name]?.mine) ?? true);
+    const kept = without(next, (name) => !lasts(name) || next[name]?.mine === '');
+    const gone =
+      form.mayKeep === null
+        ? []
+        : [
+            ...held().notKept.filter((name) => next[name] === undefined && !settled.includes(name)),
+            ...namesOf<Fields>(next).filter((name) => !lasts(name) && !blank(next[name]?.mine)),
+          ];
+    if (namesOf<Fields>(kept).length === 0 && gone.length === 0) form.words.drop(userId, about);
+    else form.words.keep(userId, about, { written: kept, notKept: gone });
+  };
+  /** Nothing more is said of `names`, or of any. */
+  const forget = (next: Changed<Fields>, names?: readonly FieldOf<Fields>[]): void => {
+    const left = names === undefined ? [] : notKept.filter((name) => !names.includes(name));
+    setNotKept(left);
+    if (namesOf<Fields>(next).length === 0 && left.length === 0) setBack(false);
   };
 
   return {
@@ -198,6 +231,7 @@ export const useBegunForm = <Fields extends object>(
     changes,
     meanwhile,
     back,
+    notKept: notKept.filter((name) => blank(written[name]?.mine)),
     press: () => {
       const pressed = latest.current;
       return (fresh) => {
@@ -210,13 +244,13 @@ export const useBegunForm = <Fields extends object>(
           saved: (names, saved): void => {
             const next = afterSave(form, latest.current, save, names, saved);
             show(next);
-            if (namesOf<Fields>(next).length === 0) setBack(false);
+            forget(next, names);
             // The page's own copy: a form opened again since may have written on.
-            keep(afterSave(form, form.words.read(userId, about) ?? {}, save, names, saved));
+            keep(afterSave(form, held().written, save, names, saved), names);
           },
           partly: (saved): void => {
             show(knowing(latest.current, saved));
-            keep(knowing(form.words.read(userId, about) ?? {}, saved));
+            keep(knowing(held().written, saved));
           },
         };
       };
@@ -243,14 +277,14 @@ export const useBegunForm = <Fields extends object>(
           (was[name]?.known ?? []).every((value) => same(value, now[name])),
       );
       show(changed);
-      keep(changed);
+      keep(changed, namesOf<Fields>(patch));
     },
     clear: (names): void => {
       const next =
         names === undefined ? {} : without(latest.current, (name) => names.includes(name));
       show(next);
-      keep(next);
-      if (namesOf<Fields>(next).length === 0) setBack(false);
+      keep(next, names ?? held().notKept);
+      forget(next, names);
     },
     done: (): void => {
       form.words.drop(userId, about);

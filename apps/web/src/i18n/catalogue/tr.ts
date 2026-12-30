@@ -493,7 +493,6 @@ export const tr = {
     'Sağlayıcınızın OpenID Connect yapılandırmasındaki HTTPS issuer adresi.',
   'company.connection.clientId': 'İstemci kimliği',
   'company.connection.secret': 'İstemci sırrı',
-  'company.connection.secretNotKept': 'İstemci sırrı saklanmadı, yeniden yazın',
   'company.connection.secretHint':
     'Güvenli saklanır ve tekrar gösterilmez. Düzenlerken kayıtlı sırrı korumak için boş bırakın.',
   'company.connection.callback': 'Yetkili yönlendirme adresi',
@@ -655,6 +654,7 @@ export const tr = {
   'begun.clear': 'Temizle',
   'begun.meanwhile': 'Bu arada değişti: {fields}. Kaydederseniz sizinki geçerli olur.',
   'begun.joined': 'Bu arada değişti: {fields}. Kaydederseniz değişiklikleriniz ona eklenir.',
+  'begun.notKept': 'Yeniden yazın, gizli bilgi saklanmaz: {fields}',
   'begun.notSaved': 'Henüz kaydedilmedi: bu arada değişti. Göz atın, sonra yeniden kaydedin.',
   'common.copy': 'Kopyala',
   'common.copied': 'Kopyalandı',
@@ -6059,7 +6059,6 @@ export const tr = {
   'admin.smtp.security': 'Bağlantı güvenliği',
   'admin.smtp.username': 'SMTP kullanıcı adı',
   'admin.smtp.password': 'SMTP parolası',
-  'admin.smtp.passwordNotKept': 'SMTP parolası saklanmadı, yeniden yazın',
   'admin.smtp.optional': 'Kimlik doğrulaması istemeyen sunucularda boş bırakın.',
   'admin.smtp.fields': 'Ayrı alanları kullan',
   'admin.smtp.url': 'SMTP URL’si kullan',

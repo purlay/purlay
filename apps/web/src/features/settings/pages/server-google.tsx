@@ -11,22 +11,25 @@ import {
   type ServerSettingsAnswer,
 } from '@purlay/types';
 import { useRef } from 'react';
-import { begunForm } from '../../../data/use-begun-form';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
 import { reasonWords } from '../../setup/errors';
 import { CopyField, Note } from '../../setup/parts';
 import { SaveOutcome, SettingsCard, SettingsRow } from '../page';
 import { useServerClient } from '../server-context';
-import { ConnectionForm } from '../connection-form';
+import { ConnectionForm, ConnectionNotice } from '../connection-form';
 import { DisconnectDialog, Inset } from '../server-parts';
-import { useConnection } from '../use-connection';
+import { serverConnection, useConnection } from '../use-connection';
 
-const GOOGLE = begunForm<{ readonly clientId: string; readonly clientSecret: string }>([
-  'clientId',
-]);
+const GOOGLE = serverConnection<{ readonly clientId: string; readonly clientSecret: string }>({
+  clientId: 'text',
+  clientSecret: 'secret',
+});
+const LABELS = {
+  clientId: 'settings.server.google.clientIdLabel',
+  clientSecret: 'settings.server.google.clientSecretLabel',
+} as const;
 
 export const GoogleCard = ({
   view,
@@ -129,11 +132,9 @@ export const GoogleCard = ({
                 change({ clientId: event.target.value });
               }}
             />
-            <BegunNotice
-              back={connection.begun.back}
-              meanwhile={connection.begun.meanwhile.map(() =>
-                t('settings.server.google.clientIdLabel'),
-              )}
+            <ConnectionNotice
+              begun={begun}
+              labels={LABELS}
               onClear={() => {
                 connection.clear();
                 first.current?.focus();

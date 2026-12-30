@@ -37,6 +37,7 @@ a storage key of its own, and three of them lost words in rare cases.
    that is said, and what was written since is kept (a view's name, the sub-items of an idea turned into work). A project's request
    takes that id as the others do (#2830), so nothing has to be looked for before it is asked again. So does an item's (#2850): sent
    again as it was, from New item or any add line, it is made once; with other words it is another item, under an id of its own.
+   An item in the trash keeps its id taken, and is refused as any other's; a project has no trash, so a deleted one's id is free.
 10. **A choice that gives somebody a right never comes back by itself**, for it could be sent unseen days later: a new project's lead
     and who sees a new view are chosen again. The notice names what is to be chosen again, where one had been.
 

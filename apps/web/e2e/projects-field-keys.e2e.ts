@@ -213,7 +213,7 @@ test.describe('an item’s fields by their keys', () => {
     for (let count = 1; count <= 14; count += 1)
       await addItem(owner, tenant.workspaceId, made.detail.id, `Kalem ${String(count)}`);
     await signIn();
-    await page.setViewportSize({ width: 1440, height: 800 });
+    await page.setViewportSize({ width: 1440, height: 600 });
     /** How far the row in focus reaches under the highest of them, in px. */
     const under = (): Promise<number> =>
       page.evaluate(() => {
@@ -240,6 +240,44 @@ test.describe('an item’s fields by their keys', () => {
       for (let step = 1; step < 14; step += 1) {
         await page.keyboard.press('ArrowDown');
         await expect.poll(under, { message: `${view}, step ${String(step)}` }).toBe(0);
+      }
+      // The key held down, up and down again: the row it ends on is as clear.
+      for (const key of ['ArrowUp', 'ArrowDown']) {
+        for (let step = 1; step < 14; step += 1) await page.keyboard.down(key);
+        await page.keyboard.up(key);
+      }
+      await expect.poll(under, { message: `${view}, held down` }).toBe(0);
+      // Scrolled by hand in the frame that answers a focus (a dialog closed, then the wheel), it stays where the hand left it:
+      // the row out of sight, or a little further under what stands there (#2990).
+      for (const by of ['to the top', 'a little'] as const) {
+        const after = await page.evaluate(async (far) => {
+          const row = document.activeElement?.closest<HTMLElement>('[data-item-id]');
+          if (!row) throw new Error('no row in focus');
+          let scroller = row.closest<HTMLElement>('[data-scrolls-rows]');
+          while (scroller !== null && scroller.scrollHeight <= scroller.clientHeight)
+            scroller = scroller.parentElement?.closest<HTMLElement>('[data-scrolls-rows]') ?? null;
+          if (scroller === null) throw new Error('nothing scrolls');
+          const focused = document.activeElement as HTMLElement;
+          focused.blur();
+          focused.focus({ preventScroll: true });
+          // A task of its own, as a person's scroll is.
+          await new Promise((resolve) => {
+            setTimeout(resolve);
+          });
+          const left = far ? 0 : scroller.scrollTop - 20;
+          scroller.scrollTop = left;
+          for (let frame = 0; frame < 20; frame += 1)
+            await new Promise((resolve) => {
+              requestAnimationFrame(resolve);
+            });
+          return { left, now: scroller.scrollTop };
+        }, by === 'to the top');
+        expect(after.now, `${view}, ${by}`).toBe(after.left);
+        // The next key brings its row in, clear again.
+        await page.keyboard.press('ArrowUp');
+        await expect.poll(under, { message: `${view}, the key after` }).toBe(0);
+        await page.keyboard.press('ArrowDown');
+        await expect.poll(under, { message: `${view}, and back` }).toBe(0);
       }
     }
   });

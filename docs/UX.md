@@ -1259,8 +1259,8 @@ going round and choosing, changing an item, and Fikirler; the group of the scree
 somewhere says where it works.
 
 The row or card the keys are on is never left under the bar for the chosen ones or the toasts that wait: the view scrolls it clear of them,
-and one with nothing under it to scroll by is given that much room while they stand (`ui/rows-clear.ts`). A row scrolled away from by hand is not
-brought back.
+and one with nothing under it to scroll by is given that much room while they stand (`ui/rows-clear.ts`). What is scrolled by hand stays where the
+hand left it, the row out of sight or not, until a key moves on.
 
 | Key | Where | What |
 |---|---|---|

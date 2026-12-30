@@ -14,6 +14,7 @@
  * would answer `403 TWO_FACTOR_REQUIRED`. Turned on, the identity is read again and the gate lets the rest in.
  */
 import { AdmissionScreen, useOwnAdmission } from './admission';
+import { useToldLanguage } from './told-language';
 import { createContext, useContext, useEffect } from 'react';
 import { AppSkeleton } from '../../app/skeleton';
 import { isApiError } from '../../data/errors';
@@ -96,6 +97,12 @@ export const useModulesIfAny = (): readonly string[] => {
   const session = useContext(SessionContext);
   const scoped = useContext(WorkspaceModulesContext);
   return scoped ?? session?.modules ?? [];
+};
+
+/** Only below the gate: a person still held back is refused every change but the one that lets them in. */
+const ToldLanguage = (): null => {
+  useToldLanguage(useSession().locale);
+  return null;
 };
 
 export const SessionGate = ({
@@ -204,6 +211,7 @@ export const SessionGate = ({
   // Push is a person's, on every signed-in page: a device they turned it on in is tied again on load.
   return (
     <SessionContext.Provider value={me.data}>
+      <ToldLanguage />
       <AlertPreferencesProvider key={me.data.user.id} userId={me.data.user.id}>
         <PushProvider userId={me.data.user.id}>
           {/* Whether letters and digits are shortcuts (D-453): the person's, on every signed-in page. */}

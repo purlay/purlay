@@ -385,6 +385,9 @@ describe('integration: the language a person is told in', () => {
         .where('id', '=', alice.userId)
         .executeTakeFirstOrThrow();
       expect(row.locale).toBe('tr');
+      // Said back, so that a page showing another knows to tell it (D-533).
+      const me = (await (await call(db, 'GET', '/api/me', alice)).json()) as { locale?: string };
+      expect(me.locale).toBe('tr');
       expect((await call(db, 'PUT', '/api/me/locale', alice, { locale: 'de' })).status).toBe(400);
     });
   });

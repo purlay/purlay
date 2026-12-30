@@ -1,6 +1,7 @@
 # D-126. Web Push: who is told, what they are told, and where it may be sent — #78
 
 *Amended by D-299: temporary provider failures retain a live subscription and its recorded streak is bounded.*
+*Amended by D-533: every signed-in page tells the language it shows, not only one with notifications on.*
 
 Phase 1 is silent with the tab closed (D-12, `PRD.md` §4.5). Web Push closes that, and every choice
 below is about not undoing what D-12 made quiet, and not turning the server into something other

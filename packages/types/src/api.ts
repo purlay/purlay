@@ -99,6 +99,10 @@ export type PageQuery = Static<typeof PageQuery>;
 export const WorkspaceDeletion = Type.Object({ workspace: Workspace, purgeAt: Timestamp });
 export type WorkspaceDeletion = Static<typeof WorkspaceDeletion>;
 
+/** The languages the server writes to a person in, on a device and by letter — the interface's own (D-41). */
+export const PushLocale = Type.Union([Type.Literal('en'), Type.Literal('tr')]);
+export type PushLocale = Static<typeof PushLocale>;
+
 /** `GET /api/me` — the caller, and the workspaces they belong to. */
 export const MeResponse = Type.Object({
   user: CurrentUser,
@@ -152,6 +156,11 @@ export const MeResponse = Type.Object({
    * do, until they choose to appear active again.
    */
   awayChosen: Type.Boolean(),
+  /**
+   * The language the server writes the caller's letters and notices in (`users.locale`, D-533): a client that shows
+   * another tells it (`PUT /api/me/locale`). Left out by an older server.
+   */
+  locale: Type.Optional(PushLocale),
   /**
    * An administrator's link chose the account's password and the person has not dismissed that (D-503 §12). Left out when
    * there is nothing to say, by an older server, and in a company-only session, which has no say in the account's password.
@@ -1564,10 +1573,6 @@ const Base64Url = (bytes: number): ReturnType<typeof Type.String> =>
 export const PushKeyResponse = Type.Object({ publicKey: Type.Union([Base64Url(65), Type.Null()]) });
 export type PushKeyResponse = Static<typeof PushKeyResponse>;
 
-/** The languages a device's notifications are written in — the interface's own (D-41). */
-export const PushLocale = Type.Union([Type.Literal('en'), Type.Literal('tr')]);
-export type PushLocale = Static<typeof PushLocale>;
-
 /**
  * `POST /api/push/subscriptions` — this device, as its browser's `PushSubscription` describes it,
  * and the language it is told in. The endpoint is the push service's address for this browser:
@@ -1605,7 +1610,7 @@ export type SetFirstPasswordRequest = Static<typeof SetFirstPasswordRequest>;
 /** How recent a sign-in setting a first password needs (D-481). */
 export const FIRST_PASSWORD_SIGN_IN_MINUTES = 15;
 
-/** `PUT /api/me/locale` — the language the server writes this person's notifications in (D-41). */
+/** `PUT /api/me/locale` — the language the server writes to this person in: notices and letters (D-41, D-533). */
 export const SetLocaleRequest = /* @__PURE__ */ FromClient({ locale: PushLocale });
 export type SetLocaleRequest = Static<typeof SetLocaleRequest>;
 

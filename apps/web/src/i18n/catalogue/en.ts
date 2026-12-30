@@ -3572,6 +3572,7 @@ export const en = {
   'projects.panel.overdueDays': { one: '{count} day overdue', other: '{count} days overdue' },
   'projects.panel.activity': 'Activity',
   'projects.panel.created': '{name} created this item · {date}',
+  'projects.panel.createdByRepeat': 'Created by a repeat · {date}',
   'projects.panel.changedBy': 'Changed by {name}',
   'projects.panel.changedMeanwhile': 'Changed meanwhile',
   'projects.panel.conflict': '{name} changed the {fields} while you were editing. Showing theirs.',

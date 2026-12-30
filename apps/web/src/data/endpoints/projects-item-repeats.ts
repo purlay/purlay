@@ -6,6 +6,7 @@ import {
   ItemRepeats,
   RepeatOfItem,
   WorkItem,
+  WorkItemRead,
   type CreateItemRepeatRequest,
   type UpdateItemRepeatRequest,
 } from '@purlay/types';
@@ -25,6 +26,7 @@ export type RepeatRead = Static<typeof RepeatRead>;
 export const ItemRead = /* @__PURE__ */ Type.Object({
   ...WorkItem.properties,
   repeat: /* @__PURE__ */ Type.Optional(RepeatRead),
+  madeByRepeat: WorkItemRead.properties.madeByRepeat,
 });
 export type ItemRead = Static<typeof ItemRead>;
 

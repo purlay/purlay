@@ -25,6 +25,7 @@ import { itemMadeBefore, makeWorkItem, type AskedItem } from '../item-make';
 import { fieldValuesOf } from '../item-fields';
 import { labelIdsOf } from '../item-labels';
 import { repeatOfItem } from '../item-repeats';
+import { isMadeByRepeat } from '../item-trail';
 import { workItemOf, workItemPage } from '../list';
 import { deleteWorkItem } from '../trash';
 import { requireWriter } from '../item-row';
@@ -71,14 +72,17 @@ export const getWorkItem = async (
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   return await atomicallyOn(database)(async (transaction) => {
     const item = await workItemOf(transaction, context, itemId);
-    // A guest is not shown what repeats (`item-repeats.ts`).
+    // A guest is not shown what repeats (`item-repeats.ts`), nor that one of them did.
     const repeat =
       context.guest !== undefined ? undefined : await repeatOfItem(transaction, context, item.id);
+    const madeByRepeat =
+      context.guest === undefined && (await isMadeByRepeat(transaction, context, item));
     return {
       ...item,
       labelIds: [...(await labelIdsOf(transaction, item.id))],
       fieldValues: await fieldValuesOf(transaction, item.id),
       ...(repeat === undefined ? {} : { repeat }),
+      ...(madeByRepeat ? { madeByRepeat } : {}),
     };
   });
 };

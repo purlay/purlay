@@ -2420,6 +2420,14 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/item-repeat-worker.integration.test.ts'],
   },
   {
+    id: 'projects-repeat-made-it-shown-to-a-guest',
+    why: 'a guest who opens an item reads that a repeat made it (D-521)',
+    file: 'apps/api/src/features/projects/http/handlers.ts',
+    find: 'context.guest === undefined && (await isMadeByRepeat',
+    replace: 'context.guest !== null && (await isMadeByRepeat',
+    tests: ['apps/api/src/features/projects/http/item-repeat-worker.integration.test.ts'],
+  },
+  {
     id: 'projects-repeat-made-says-it-was-changed',
     why: 'a change somebody has open is refused because the worker made a day meanwhile (D-521)',
     file: 'apps/api/src/features/projects/item-repeat-make.ts',

@@ -177,7 +177,17 @@ describe('integration: an item that repeats is made on its day (make:repeats)', 
     );
     expect(read.body).toMatchObject({
       repeat: { id: repeat.id, occursOn: '2026-09-10', nextOn: '2026-09-11' },
+      madeByRepeat: true,
     });
+    // What is under it too; not the one a person made and set to repeat.
+    const said = async (id: string | undefined, reader = 'mel'): Promise<unknown> =>
+      (await askedAt(world, '2026-09-10T08:00:00.000Z', reader, 'GET', `/work-items/${id ?? ''}`))
+        .body;
+    expect(await said(under?.id)).toMatchObject({ madeByRepeat: true });
+    expect(await said(item.id)).not.toHaveProperty('madeByRepeat');
+    const guests = await said(root?.id, 'gul');
+    expect(guests).toMatchObject({ id: root?.id });
+    expect(guests).not.toHaveProperty('madeByRepeat');
 
     // Again, later that day, and with a clock set back a day: nothing.
     for (const moment of [
@@ -187,6 +197,12 @@ describe('integration: an item that repeats is made on its day (make:repeats)', 
     ])
       expect(await passAt(cloned.db, moment)).toMatchObject(quietly);
     expect(await madeBy(cloned.db, repeat.id)).toHaveLength(2);
+
+    // The repeat deleted, its item goes on saying what made it.
+    await cloned.db.deleteFrom('project_item_repeats').where('id', '=', repeat.id).execute();
+    const left = await said(root?.id);
+    expect(left).toMatchObject({ madeByRepeat: true });
+    expect(left).not.toHaveProperty('repeat');
   });
 
   test('a day that has its row already is not made again, whatever the repeat says is next', async () => {

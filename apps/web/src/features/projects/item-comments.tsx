@@ -48,8 +48,8 @@ import { characters } from './work-item-text';
 import { peopleMatching } from './person-match';
 import { Face } from './parts/face';
 import { WorkButton, WorkIconButton } from './parts/work-button';
-import { WorkGlyph } from './parts/work-glyph';
 import { MentionButton } from './comment-mention-button';
+import { ItemCreated, type ItemMaking } from './item-created';
 import { WorkConfirmDialog } from './parts/work-dialog';
 
 const MENTION = /<@([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})>/gi;
@@ -615,42 +615,6 @@ const CommentRow = ({
   );
 };
 
-/** The item's making, as the first line of its activity: who made it and when. */
-const Created = ({
-  by,
-  at,
-  people,
-}: {
-  readonly by: string | null;
-  readonly at: string;
-  readonly people: readonly User[];
-}): React.JSX.Element => {
-  const { t, locale } = useI18n();
-  const maker = people.find((person) => person.id === by);
-  const name =
-    maker?.displayName ??
-    (by === null ? t('projects.comments.unknownAuthor') : t('projects.comments.former'));
-  const day = new Intl.DateTimeFormat(locale, { month: 'short', day: 'numeric' }).format(
-    new Date(at),
-  );
-  const [before = '', after = ''] = t('projects.panel.created', {
-    name: '\u0000',
-    date: day,
-  }).split('\u0000');
-  return (
-    <li className="flex list-none items-center gap-3 pl-1 text-control font-normal text-ink-tertiary">
-      <span aria-hidden="true" className="grid w-5 place-items-center text-ink-faint">
-        <WorkGlyph name="edit" size="sm" />
-      </span>
-      <span>
-        {before}
-        <b className="font-medium text-ink-secondary">{name}</b>
-        {after}
-      </span>
-    </li>
-  );
-};
-
 /** How long a comment an address pointed at stays marked. */
 const LANDED_MS = 2_000;
 
@@ -725,7 +689,7 @@ const ItemComments = ({
   /** Everyone a comment may name: the members and the people the project tells (a guest's members list lacks some). */
   readonly people: readonly User[];
   /** Who made the item and when, once its whole record is read. */
-  readonly created: { readonly by: string | null; readonly at: string } | null;
+  readonly created: ItemMaking | null;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -777,7 +741,7 @@ const ItemComments = ({
         </div>
       ) : (
         <ul aria-label={t('projects.comments.title')} className="m-0 flex flex-col gap-4 p-0">
-          {created !== null && <Created by={created.by} at={created.at} people={people} />}
+          {created !== null && <ItemCreated {...created} people={people} />}
           {comments.map((comment) => (
             <CommentRow
               key={comment.id}

@@ -69,6 +69,23 @@ export const trailOfRepeat = (
   ...(left.length === 0 ? {} : { left: left.map(({ kind }) => kind).join(',') }),
 });
 
+/**
+ * Whether a repeat made the item, by the trail, which goes on saying it when the repeat is deleted: nobody else makes one without a
+ * person's hand. Read by the instant it was made, as `madeByUse` is.
+ */
+export const isMadeByRepeat = async (
+  transaction: ProjectsTx,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
+  item: { readonly id: string; readonly createdAt: string },
+): Promise<boolean> => {
+  const making = audit(
+    { workspaceId: context.workspaceId, userId: null },
+    'work_item.created',
+    item.id,
+  );
+  return (await targetsRecordedAt(transaction, new Date(item.createdAt), making)).includes(item.id);
+};
+
 type Placed = Place & Pick<ItemRow, 'id'>;
 
 export const movedEntry = (context: WorkspaceContext, before: Place, row: Placed): AuditEntry =>

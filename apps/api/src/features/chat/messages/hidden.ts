@@ -1,7 +1,7 @@
 import { sql, type RawBuilder } from '@purlay/db';
 import type { ChatDb } from '../schema';
 import type { Message } from '@purlay/types';
-import { blocksAuthorOf } from '../blocks/predicates';
+import { blocks, blocksAuthorOf } from '../blocks/predicates';
 
 /** The person did not delete the message for themselves (D-103). A feed asks this alone: it keeps a blocked person's place. */
 export const notDeletedBy = (
@@ -19,6 +19,10 @@ export const notHiddenBy = (
   message: RawBuilder<unknown> = sql.ref('messages.id'),
 ): RawBuilder<boolean> =>
   sql<boolean>`(${notDeletedBy(userId, message)} and not ${blocksAuthorOf(userId, message)})`;
+
+/** `notHiddenBy` for a row of `from` that carries `id` and `sender_id`: the message is not read a second time for its author. */
+export const notHiddenRow = (userId: string, from: string): RawBuilder<boolean> =>
+  sql<boolean>`(${notDeletedBy(userId, sql.ref(`${from}.id`))} and not ${blocks(userId, sql.ref(`${from}.sender_id`))})`;
 
 const NO_WORDS = {
   content: '',

@@ -15,7 +15,7 @@
  * messages, which answers a common term without the index; the note and the answer use the partial
  * indexes `idx_messages_search_noted` and `idx_messages_search_answered`.
  */
-import { notHiddenBy } from '../messages/hidden';
+import { notHiddenBy, notHiddenRow } from '../messages/hidden';
 import {
   sql,
   type AliasableExpression,
@@ -102,6 +102,70 @@ const inAcceptedAnswer = (userId: string, pattern: string): Expression<boolean> 
       and answer.deleted_at is null
       and ${notHiddenBy(userId, sql.ref('answer.id'))}))`;
 
+/** What `query` asks for but its words, in the channels the caller can see: not yet what they may read there. */
+const askedFor = (
+  executor: ChatDb,
+  context: WorkspaceContext,
+  channelIds: readonly string[],
+  query: SearchQuery,
+): MessagesWithParent => {
+  let candidates = executor
+    .selectFrom('messages')
+    .leftJoin('messages as parent', 'parent.id', 'messages.parent_id')
+    .where('messages.channel_id', 'in', channelIds)
+    .where('messages.deleted_at', 'is', null)
+    .where('messages.workspace_id', '=', context.workspaceId);
+  if (query.question === 'yes') candidates = candidates.where('messages.is_question', '=', true);
+  if (query.status === 'resolved')
+    candidates = candidates.where(
+      sql`coalesce(parent.resolved_at, messages.resolved_at)`,
+      'is not',
+      null,
+    );
+  // Each column on its own and not a `coalesce` that is null: the planner knows how often a column is null and takes an
+  // expression to be so once in two hundred rows, for which it reads the whole workspace (#2242).
+  if (query.status === 'open')
+    candidates = candidates
+      .where('messages.resolved_at', 'is', null)
+      .where('parent.resolved_at', 'is', null).where(sql<boolean>`
+      (coalesce(parent.is_question, messages.is_question) OR coalesce(parent.thread_reply_count, messages.thread_reply_count) > 0)
+    `);
+  if (query.since !== undefined)
+    candidates = candidates.where('messages.created_at', '>=', new Date(query.since));
+  if (query.until !== undefined)
+    candidates = candidates.where('messages.created_at', '<', new Date(query.until));
+  if (query.kind === 'code')
+    candidates = candidates.where(
+      sql<boolean>`jsonb_array_length(coalesce(messages.metadata->'codeLanguages', '[]'::jsonb)) > 0`,
+    );
+  if (query.kind === 'file')
+    candidates = candidates.where((eb) =>
+      eb.exists(
+        eb
+          .selectFrom('message_attachments')
+          .select('message_attachments.attachment_id')
+          .whereRef('message_attachments.message_id', '=', 'messages.id'),
+      ),
+    );
+  if (query.repository !== undefined) {
+    const repository = query.repository.toLowerCase();
+    candidates = candidates.where(sql<boolean>`
+      (lower(messages.metadata->>'repository') = ${repository}
+      OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(messages.metadata->'githubLinks', '[]'::jsonb)) AS link(value)
+        WHERE lower(split_part(link.value, '/', 4) || '/' || split_part(link.value, '/', 5)) = ${repository})
+      OR (split_part(messages.decision_url, '/', 3) = 'github.com' AND
+        lower(split_part(messages.decision_url, '/', 4) || '/' || split_part(messages.decision_url, '/', 5)) = ${repository}))
+    `);
+  }
+  if (query.before !== undefined) candidates = candidates.where('messages.id', '<', query.before);
+  // Who wrote it narrows the visible set further and never widens it (D-166): an author's words in a
+  // channel the caller cannot see stay unseen, and a person of another workspace finds nothing here.
+  if (query.senderId !== undefined) {
+    candidates = candidates.where('messages.sender_id', '=', query.senderId);
+  }
+  return candidates;
+};
+
 /**
  * `channelIds` is every channel the caller can see in the workspace. `query.channelId` narrows the
  * search to one of them; a channel outside that set — another workspace's, or one the caller is not
@@ -121,63 +185,12 @@ export const searchIn = async (
   if (channelIds.length === 0) return { data: [], nextCursor: null };
   const limit = limitOf(query);
 
+  const asked = (): MessagesWithParent => askedFor(executor, context, channelIds, query);
   // Every filter but the words, for each query below to add its own words, order and bound to.
-  const filtered = (): MessagesWithParent => {
-    let candidates = executor
-      .selectFrom('messages')
-      .leftJoin('messages as parent', 'parent.id', 'messages.parent_id')
-      .where('messages.workspace_id', '=', context.workspaceId)
-      .where('messages.channel_id', 'in', channelIds)
+  const filtered = (): MessagesWithParent =>
+    asked()
       .where(withinMessageHistory(executor, context))
-      .where('messages.deleted_at', 'is', null)
-      .where(notHiddenBy(context.userId));
-    if (query.question === 'yes') candidates = candidates.where('messages.is_question', '=', true);
-    if (query.status !== undefined) {
-      candidates = candidates.where(
-        sql`coalesce(parent.resolved_at, messages.resolved_at)`,
-        query.status === 'resolved' ? 'is not' : 'is',
-        null,
-      );
-      if (query.status === 'open')
-        candidates = candidates.where(sql<boolean>`
-        (coalesce(parent.is_question, messages.is_question) OR coalesce(parent.thread_reply_count, messages.thread_reply_count) > 0)
-      `);
-    }
-    if (query.since !== undefined)
-      candidates = candidates.where('messages.created_at', '>=', new Date(query.since));
-    if (query.until !== undefined)
-      candidates = candidates.where('messages.created_at', '<', new Date(query.until));
-    if (query.kind === 'code')
-      candidates = candidates.where(
-        sql<boolean>`jsonb_array_length(coalesce(messages.metadata->'codeLanguages', '[]'::jsonb)) > 0`,
-      );
-    if (query.kind === 'file')
-      candidates = candidates.where((eb) =>
-        eb.exists(
-          eb
-            .selectFrom('message_attachments')
-            .select('message_attachments.attachment_id')
-            .whereRef('message_attachments.message_id', '=', 'messages.id'),
-        ),
-      );
-    if (query.repository !== undefined) {
-      const repository = query.repository.toLowerCase();
-      candidates = candidates.where(sql<boolean>`
-        (lower(messages.metadata->>'repository') = ${repository}
-        OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(coalesce(messages.metadata->'githubLinks', '[]'::jsonb)) AS link(value)
-          WHERE lower(split_part(link.value, '/', 4) || '/' || split_part(link.value, '/', 5)) = ${repository})
-        OR (split_part(messages.decision_url, '/', 3) = 'github.com' AND
-          lower(split_part(messages.decision_url, '/', 4) || '/' || split_part(messages.decision_url, '/', 5)) = ${repository}))
-      `);
-    }
-    if (query.before !== undefined) candidates = candidates.where('messages.id', '<', query.before);
-    // Who wrote it narrows the visible set further and never widens it (D-166): an author's words in a
-    // channel the caller cannot see stay unseen, and a person of another workspace finds nothing here.
-    if (query.senderId !== undefined) {
-      candidates = candidates.where('messages.sender_id', '=', query.senderId);
-    }
-    return candidates;
-  };
+      .where(notHiddenRow(context.userId, 'messages'));
 
   if (query.q === '') {
     const rows = await filtered()
@@ -203,10 +216,22 @@ export const searchIn = async (
   // The newest messages are looked through first, a page of their matches taken in order. Only when
   // those do not fill a page does the index look further back — before the oldest of them, so no
   // message is read twice — and the note and the answer are asked in any case: they are small.
+  //
+  // What the caller may not read is left out of the newest after they are bound, in the same statement: asked before the
+  // bound, the planner takes the live authority to leave so few messages on a server of many channels that it reads and sorts
+  // the whole workspace for every search (#2242). A message left out makes the newest fewer and never ends the search: the
+  // look further back starts below the oldest message looked through, read or left out, and is needless only when the bound was
+  // not reached, for then there is no older one.
   const rows = await executor
     .with('newest', () =>
-      filtered()
-        .select(['messages.id', 'messages.content'])
+      asked()
+        .select([
+          'messages.id',
+          'messages.content',
+          'messages.channel_id',
+          'messages.sender_id',
+          'messages.created_at',
+        ])
         .orderBy('messages.id', 'desc')
         .limit(NEWEST_LOOKED_THROUGH),
     )
@@ -214,6 +239,8 @@ export const searchIn = async (
       qb
         .selectFrom('newest')
         .select('newest.id')
+        .where(withinMessageHistory(executor, context, 'newest'))
+        .where(notHiddenRow(context.userId, 'newest'))
         .where(sql<boolean>`purlay_fold(newest.content) like purlay_fold(${pattern})`)
         .orderBy('newest.id', 'desc')
         .limit(pageSize),
@@ -230,6 +257,7 @@ export const searchIn = async (
           .where(
             sql<boolean>`messages.id < (select id from newest order by id limit 1)
               and (select count(*) from newest_matching) < ${pageSize}
+              and (select count(*) from newest) = ${NEWEST_LOOKED_THROUGH}
               and purlay_fold(messages.content) like purlay_fold(${pattern})`,
           )
           .orderBy('messages.id', 'desc')

@@ -41,6 +41,7 @@ import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { Button } from '../../../ui/button';
 import { IconButton } from '../../../ui/icon-button';
 import { Kbd } from '../../../ui/kbd';
+import { ariaKeyShortcuts } from '../../../ui/keys';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { useFeedPorts } from '../channel/feed-ports';
 import { useNowMinute } from '../channel/now-minute';
@@ -337,12 +338,13 @@ const ThreadPanelView = ({
               <Button
                 variant="secondary"
                 glyph="resolved"
+                aria-keyshortcuts={ariaKeyShortcuts(resolveKey)}
                 onClick={() => {
                   threads.toggleResolution(rootId);
                 }}
               >
                 {t(resolved ? 'thread.reopen' : 'thread.resolve')}
-                <Kbd>{resolveKey}</Kbd>
+                <Kbd inControl>{resolveKey}</Kbd>
               </Button>
             )}
           </div>

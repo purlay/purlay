@@ -260,6 +260,31 @@ test.describe('the projects screens', () => {
     await expectNoAxe();
   });
 
+  test('a row’s menu and the people with overdue work are named by the words they show @look', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    const { made, name } = await aProject({ signIn, api, tenant });
+    await page.goto(made.path);
+    await projectReady(page, name);
+    const row = itemRow(page, 'Kira sözleşmesi');
+    // A right click opens the same entries as the row's ⋯ (D-417).
+    await row.click({ button: 'right' });
+    const menu = page.getByRole('menu');
+    await expect(menu.getByRole('menuitem', { name: 'Move up', exact: true })).toHaveAttribute(
+      'aria-keyshortcuts',
+      'Alt+ArrowUp',
+    );
+    await expectNoAxe(menu);
+    // A person's face in a button: its initials are a picture, not words the name leaves out.
+    await page.goto(`/w/${tenant.slug}/projects?view=dashboard`);
+    await expect(page.getByRole('button', { name: /: \d+ overdue/ }).first()).toBeVisible();
+    await expectNoAxe();
+  });
+
   test('a project’s Board @look', async ({ page, signIn, api, tenant, expectNoAxe }) => {
     const { made } = await aProject({ signIn, api, tenant });
     await page.goto(`${made.path}?view=board`);

@@ -29,7 +29,7 @@ export const JumpField = (): React.JSX.Element | null => {
     >
       <Icon name="search" />
       <span className="flex-1 text-left">{t('sidebar.jump')}</span>
-      <Kbd tone="nav">{`${mod}K`}</Kbd>
+      <Kbd tone="nav" inControl>{`${mod}K`}</Kbd>
     </button>
   );
 };

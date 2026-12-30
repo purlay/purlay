@@ -20,6 +20,7 @@ import { createPortal } from 'react-dom';
 import { Icon, type GlyphName } from '../components/icon';
 import { cn } from './cn';
 import { Kbd } from './kbd';
+import { ariaKeyShortcuts } from './keys';
 import { MenuTrigger } from './menu-trigger';
 import { ScrollCues } from './scroll-cues';
 import { useOpenUntilGone } from './use-open-until-gone';
@@ -290,20 +291,14 @@ export const MenuItem = ({
       className={cn(itemClasses, toneClasses[tone])}
       onSelect={onSelect}
       disabled={disabled}
+      {...(shortcut === undefined ? {} : { 'aria-keyshortcuts': ariaKeyShortcuts(shortcut) })}
       {...(chosenByKey === true && shortcut !== undefined
-        ? { 'data-menu-key': shortcut.toLocaleLowerCase('en'), 'aria-keyshortcuts': shortcut }
+        ? { 'data-menu-key': shortcut.toLocaleLowerCase('en') }
         : {})}
     >
       {glyph === undefined ? null : <Icon name={glyph} />}
       <span className="flex-1">{children}</span>
-      {shortcut === undefined ? null : chosenByKey === true ? (
-        // Its key is said as a key (aria-keyshortcuts), not read as a letter of its name.
-        <span aria-hidden="true">
-          <Kbd>{shortcut}</Kbd>
-        </span>
-      ) : (
-        <Kbd>{shortcut}</Kbd>
-      )}
+      {shortcut === undefined ? null : <Kbd inControl>{shortcut}</Kbd>}
       {current && <Icon name="confirm" />}
     </Row>
   );

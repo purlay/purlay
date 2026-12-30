@@ -38,7 +38,26 @@ const OPTIONS: RunOptions = {
   rules: { 'color-contrast': { enabled: false }, region: { enabled: false } },
 };
 
+/** A control whose name may come from what it holds. */
+const CONTROLS = 'button, a[href], [role="button"], [role^="menuitem"], [role="option"]';
+
+/**
+ * The keys a control draws that would be read as words of its name (WCAG 2.5.3): a key is told by `aria-keyshortcuts`, so its
+ * cap stands under `aria-hidden` (`<Kbd inControl>`). axe's own rule cannot ask this here, where nothing is laid out.
+ */
+const keysInNames = (container: Element): string[] =>
+  Array.from(container.querySelectorAll('kbd'))
+    .filter(
+      (key) =>
+        key.closest('[aria-hidden="true"]') === null && key.parentElement?.closest('kbd') === null,
+    )
+    .flatMap((key) => {
+      const control = key.closest(CONTROLS);
+      return control === null ? [] : [`a key in a control's name: ${control.textContent}`];
+    });
+
 export const expectNoAxeViolations = async (container: Element): Promise<void> => {
+  expect(keysInNames(container).join('\n')).toBe('');
   const axe = (await import('axe-core')).default;
   const { violations } = await axe.run(container, OPTIONS);
   const described = violations.map(

@@ -5,6 +5,7 @@ import { cn } from '../../ui/cn';
 import { GroupFace } from '../../ui/group-face';
 import { highlighted } from '../../ui/highlighted';
 import { Kbd } from '../../ui/kbd';
+import { ariaKeyShortcuts } from '../../ui/keys';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import type { PaletteItem, Shown } from './rank';
 
@@ -97,6 +98,11 @@ export const PaletteRow = ({
       aria-selected={active}
       {...highlighted(active)}
       aria-disabled={off === undefined ? undefined : true}
+      aria-keyshortcuts={
+        item.shortcut === undefined || off !== undefined
+          ? undefined
+          : ariaKeyShortcuts(item.shortcut)
+      }
       // The choice in use (the stage the item is in) is said, not only drawn: its check is hidden from a screen reader.
       aria-checked={item.checked === true ? true : undefined}
       onClick={onActivate}

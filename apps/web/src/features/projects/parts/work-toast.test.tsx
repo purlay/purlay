@@ -153,7 +153,7 @@ describe('the Projects toast', () => {
     });
     const [only] = stack(container);
     expect(only?.textContent).toBe(
-      'AKAyşe Kaya changed the due date while you were editing.Showing her value, Nov 20.Use mine',
+      'Ayşe Kaya changed the due date while you were editing.Showing her value, Nov 20.Use mine',
     );
     expect(only?.firstElementChild?.getAttribute('aria-hidden')).toBe('true');
     expect(container.querySelector('[role="status"]')?.textContent).toBe('');

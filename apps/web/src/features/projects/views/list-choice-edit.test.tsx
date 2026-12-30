@@ -12,6 +12,7 @@ import type { Api } from '../../../data/api';
 import { IDS } from '../../../testing/fixtures';
 import { installDom } from '../../../testing/dom';
 import { person } from '../../../testing/user';
+import { spokenWords } from '../../../testing/spoken-words';
 import {
   ITEMS,
   PROJECT_ID,
@@ -72,7 +73,7 @@ const choicesOf = (
   within(menu)
     .getAllByRole('menuitemradio')
     .map((choice) => [
-      must(choice.querySelector('[id$="-name"]')).textContent,
+      spokenWords(choice),
       choice.getAttribute('aria-checked'),
       choice.getAttribute('aria-keyshortcuts'),
     ]);

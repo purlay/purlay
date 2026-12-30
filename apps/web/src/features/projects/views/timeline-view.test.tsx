@@ -11,6 +11,7 @@ import { installDom } from '../../../testing/dom';
 import { ALICE, IDS, aSignedInApi } from '../../../testing/fixtures';
 import { expectFocusOn } from '../../../testing/focus';
 import { renderApp } from '../../../testing/render';
+import { spokenWords } from '../../../testing/spoken-words';
 import { SessionGate } from '../../session/session';
 import { singleKeysKey } from '../../shortcuts/single-keys';
 import type { ClientStorage } from '../../../data/browser-storage';
@@ -1189,10 +1190,7 @@ describe('the Timeline', () => {
 describe('the Timeline’s context menu (D-417)', () => {
   /** The open menu's entries, by their words alone. */
   const entriesOf = (menu: HTMLElement): string[] =>
-    [...menu.querySelectorAll('[role^="menuitem"]')].map((entry) => {
-      const words = entry.getAttribute('aria-labelledby');
-      return ((words === null ? null : document.getElementById(words)) ?? entry).textContent.trim();
-    });
+    [...menu.querySelectorAll('[role^="menuitem"]')].map(spokenWords);
 
   test('a right click on an item’s bar or row opens its menu, with no Delete; a stage’s row keeps the browser’s', async () => {
     const drawn = await draw();

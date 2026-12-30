@@ -313,7 +313,7 @@ describe('the people section', () => {
     const view = await open();
     const section = some(view.getByRole('heading', { name: 'People' }).closest('section'));
     const avatars = [...section.querySelectorAll('li [aria-hidden="true"].size-avatar-sm')];
-    expect(avatars.map((avatar) => avatar.textContent)).toEqual(['A', 'B']);
+    expect(avatars.map((avatar) => avatar.getAttribute('data-initials'))).toEqual(['A', 'B']);
     expect(section.querySelector('.size-dot')).toBeNull();
   });
 
@@ -324,7 +324,7 @@ describe('the people section', () => {
     const dotted = (view: View): string[] =>
       [...peopleOf(view).querySelectorAll('[data-avatar]')]
         .filter((avatar) => avatar.querySelector('[data-online]') !== null)
-        .map((avatar) => avatar.textContent);
+        .map((avatar) => avatar.getAttribute('data-initials') ?? '');
     const spoken = (view: View): string[] =>
       [...peopleOf(view).querySelectorAll('li')].map((li) => {
         const copy = li.cloneNode(true) as Element;
@@ -375,7 +375,7 @@ describe('the people section', () => {
       const rings = (): string[] =>
         [...peopleOf(view).querySelectorAll('[data-avatar]')]
           .filter((avatar) => avatar.querySelector('[data-away]') !== null)
-          .map((avatar) => avatar.textContent);
+          .map((avatar) => avatar.getAttribute('data-initials') ?? '');
       // Not connected: nothing is known, and yourself is nothing.
       expect(rings()).toEqual([]);
       expect(dotted(view)).toEqual([]);

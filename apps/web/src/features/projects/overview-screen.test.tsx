@@ -699,10 +699,7 @@ describe('on a phone', () => {
     const first = cards[0];
     expect(first?.getAttribute('href')).toBe(`/w/acme/projects/p/${id(1)}`);
     expect(first?.textContent).toBe(
-      'Yeni şube açılışıLate: Stage 9 days lateStage “Kira ve tadilat” was due on Nov 21 with 5 items openDue Dec 25AL5 open · 1 overdue'.replace(
-        'AL',
-        'ALAlice',
-      ),
+      'Yeni şube açılışıLate: Stage 9 days lateStage “Kira ve tadilat” was due on Nov 21 with 5 items openDue Dec 25Alice5 open · 1 overdue',
     );
   });
 });

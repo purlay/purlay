@@ -538,7 +538,7 @@ const OverviewDashboard = ({
               <WorkMenuChoice
                 key={leadId}
                 checked={state.lead === leadId}
-                shortcut={String(count)}
+                count={String(count)}
                 mark={
                   person === undefined ? undefined : (
                     <Face name={person.displayName} username={person.username} size="xs" />
@@ -556,7 +556,7 @@ const OverviewDashboard = ({
           {unled > 0 || state.lead === NO_LEAD ? (
             <WorkMenuChoice
               checked={state.lead === NO_LEAD}
-              shortcut={String(unled)}
+              count={String(unled)}
               onSelect={() => {
                 setParams({ [PARAM.lead]: NO_LEAD });
               }}
@@ -693,7 +693,7 @@ const OverviewDashboard = ({
                 <WorkMenuSeparator />
                 <WorkMenuChoice
                   checked={false}
-                  shortcut={String(hidden.size)}
+                  count={String(hidden.size)}
                   onSelect={() => {
                     setHidden(new Set());
                     writeStored(hiddenKey, []);

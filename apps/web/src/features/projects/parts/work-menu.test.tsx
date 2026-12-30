@@ -300,16 +300,17 @@ describe('a List cell’s menu (D-458, #2025)', () => {
     expectFocusOn(view.getByRole('menuitemradio', { name: 'Urgent' }));
   });
 
-  test('any other menu is as it was: named by its button, the chosen one its check alone, no keys said', async () => {
+  test('any other menu is named by its button, the chosen one its check alone; each key is said as a key', async () => {
     const view = await drawChoices(false, 'High');
     const menu = await openIt(view);
     expect(view.getByRole('menu', { name: 'Priority of OM-12: High' })).toBe(menu);
     expectFocusOn(view.getByRole('menuitemradio', { name: 'Urgent' }));
     const choices = view.getAllByRole('menuitemradio');
+    // The chosen one keeps its key, which still chooses it, though its check is drawn in the key's place.
     expect(choices.map((choice) => choice.getAttribute('aria-keyshortcuts'))).toEqual([
-      null,
-      null,
-      null,
+      '1',
+      '2',
+      '3',
     ]);
     expect(choices.map(keyOf)).toEqual(['1', null, '3']);
   });
@@ -368,6 +369,39 @@ describe('the keys a menu draws', () => {
       }
     });
   }
+
+  test('a key is said as a key in every menu, by the names a browser knows the keys by', async () => {
+    const view = await renderApp(
+      <WorkMenu label="Options" trigger={<button type="button">Options</button>}>
+        <WorkMenuItem onSelect={nothing} shortcut="⌥↑">
+          Move up
+        </WorkMenuItem>
+        <WorkMenuChoice checked={false} onSelect={nothing} shortcut="2">
+          High
+        </WorkMenuChoice>
+      </WorkMenu>,
+    );
+    await openByKeyboard(view);
+    const up = view.getByRole('menuitem', { name: 'Move up' });
+    expect(up.getAttribute('aria-keyshortcuts')).toBe('Alt+ArrowUp');
+    // Named by its content, which leaves the drawn key out: a name pointed at its words alone fails axe's visible-words rule.
+    expect(up.getAttribute('aria-labelledby')).toBeNull();
+    const high = view.getByRole('menuitemradio', { name: 'High' });
+    expect(high.getAttribute('aria-keyshortcuts')).toBe('2');
+  });
+
+  test('how many a choice would show is said after its name, and is no key', async () => {
+    const view = await draw(
+      <WorkMenuChoice checked={false} onSelect={nothing} count="4">
+        Overdue
+      </WorkMenuChoice>,
+    );
+    await openByKeyboard(view);
+    const choice = view.getByRole('menuitemradio', { name: 'Overdue' });
+    expect(descriptionOf(choice)).toBe('4');
+    expect(choice.getAttribute('aria-keyshortcuts')).toBeNull();
+    expect(choice.textContent).toContain('4');
+  });
 
   test('a List cell’s choice still says its key to a screen reader on a device that is only touch', async () => {
     const restore = onADevice(true);

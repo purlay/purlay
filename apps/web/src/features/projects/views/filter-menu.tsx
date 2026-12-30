@@ -101,7 +101,7 @@ const FilterItems = ({
       <WorkMenuChoice
         checked={only === 'overdue'}
         mark={<WorkGlyph name="calendar" className="text-ink-tertiary" />}
-        shortcut={format.number(overdueCount)}
+        count={format.number(overdueCount)}
         onSelect={() => {
           toggleOnly('overdue');
         }}
@@ -113,7 +113,7 @@ const FilterItems = ({
         toggle
         checked={filter.blocked === true}
         mark={<WorkGlyph name="lock" className="text-ink-tertiary" />}
-        shortcut={format.number(blockedCount)}
+        count={format.number(blockedCount)}
         onSelect={() => {
           change({ filter: withBlocked(filter, filter.blocked !== true) });
         }}

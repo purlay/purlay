@@ -18,19 +18,19 @@ export interface ItemWords {
 }
 
 /**
- * An item's words and, under them, its second line. The words alone are its name (its content, the line hidden): the line and
- * the trail are said after it as its description, never run into it.
+ * An item's words and, under them, its second line. The words alone are its name (its content, everything else hidden): the
+ * line and the trail are said after it as its description, never run into it. Never an `aria-labelledby` at the words: axe
+ * holds a name given that way to every word drawn, the key at the item's end too (WCAG 2.5.3).
  */
 export const useWords = (
   children: React.ReactNode,
   { description, trail, wraps = false }: ItemWords,
 ): {
-  readonly aria: { readonly 'aria-labelledby'?: string; readonly 'aria-describedby'?: string };
+  readonly aria: { readonly 'aria-describedby'?: string };
   readonly height: string;
   readonly words: React.JSX.Element;
 } => {
   const id = useId();
-  const nameId = `${id}-name`;
   const lineId = `${id}-line`;
   const trailId = `${id}-trail`;
   const said = [
@@ -38,24 +38,20 @@ export const useWords = (
     ...(trail === undefined ? [] : [trailId]),
   ];
   return {
-    // With more than its words the item is named by its content, which the hidden rest leaves out (a name pointed at by
-    // `aria-labelledby` failed axe's visible-words rule), and described by that rest.
-    aria:
-      said.length === 0 ? { 'aria-labelledby': nameId } : { 'aria-describedby': said.join(' ') },
+    aria: said.length === 0 ? {} : { 'aria-describedby': said.join(' ') },
     height: wraps ? WRAPS : description === undefined ? ONE_LINE : TWO_LINES,
     words: (
       <>
         <span className="flex min-w-0 flex-1 flex-col">
           <span
-            id={nameId}
             className={wraps ? 'line-clamp-2 wrap-anywhere' : 'truncate'}
             {...(wraps && typeof children === 'string' ? { title: children } : {})}
           >
             {children}
           </span>
           {description === undefined ? null : (
-            // Out of the item's name (axe: its visible words must be in its name, which is its first line) and read as its
-            // description through `aria-describedby`, which reads a hidden element: said once, after the name.
+            // Out of the item's name, which is its first line, and read as its description through `aria-describedby`, which
+            // reads a hidden element: said once, after the name.
             <span
               id={lineId}
               aria-hidden="true"

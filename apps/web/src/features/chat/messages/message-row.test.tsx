@@ -108,7 +108,7 @@ describe('the avatar column', () => {
   test("a first message has the sender's avatar, hidden from a screen reader, and the time beside the name", async () => {
     const view = await mount(props({ message: aMessage(1, { sender: ALICE }) }));
     const avatar = view.container.querySelector('[aria-hidden="true"][data-avatar]');
-    expect(avatar?.textContent).toBe('AL');
+    expect(avatar?.getAttribute('data-initials')).toBe('AL');
     expect(avatar?.className).toContain('size-avatar-lg');
     // The name is the person's display name, as the draft draws it (D-118).
     const header = view.getByText('Alice').parentElement;

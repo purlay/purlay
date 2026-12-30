@@ -927,7 +927,7 @@
       "functions": [340]
     },
     "apps/web/src/features/projects/ideas/review-session.tsx": {
-      "lines": [600],
+      "lines": [525],
       "functions": [200],
       "complexity": [24]
     },

@@ -26,6 +26,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { pointerMoved } from '../../../ui/pointer-moved';
 import { Kbd } from '../../../ui/kbd';
+import { ariaKeyShortcuts } from '../../../ui/keys';
 import { sameValue } from '../same-value';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
 import type { EditEnd } from '../views/cell-edit';
@@ -391,6 +392,7 @@ export const LabelPicker = ({
               height="small"
               press="grown"
               disabled={making !== null}
+              aria-keyshortcuts={ariaKeyShortcuts('Mod+Enter')}
               // The field keeps the focus until Done ends it: a press here is the end, not a stop on the way.
               onPointerDown={(event) => {
                 event.preventDefault();
@@ -400,7 +402,7 @@ export const LabelPicker = ({
               }}
             >
               {t('projects.labels.done')}
-              <Kbd>Mod+Enter</Kbd>
+              <Kbd inControl>Mod+Enter</Kbd>
             </WorkButton>
           </div>
         </Popover.Content>

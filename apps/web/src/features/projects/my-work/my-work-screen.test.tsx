@@ -33,6 +33,7 @@ import { IDS, WHEN, aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { memoryStorage } from '../../../testing/fakes';
 import { person } from '../../../testing/user';
+import { spokenWords } from '../../../testing/spoken-words';
 import type { ClientStorage } from '../../../data/browser-storage';
 import { singleKeysKey } from '../../shortcuts/single-keys';
 import {
@@ -2489,10 +2490,7 @@ describe('Blocked (D-413)', () => {
 
 describe('My work’s context menu (D-417)', () => {
   const entriesOf = (menu: HTMLElement): string[] =>
-    [...menu.querySelectorAll('[role^="menuitem"]')].map((entry) => {
-      const words = entry.getAttribute('aria-labelledby');
-      return ((words === null ? null : document.getElementById(words)) ?? entry).textContent.trim();
-    });
+    [...menu.querySelectorAll('[role^="menuitem"]')].map(spokenWords);
 
   const withClipboard = (): string[] => {
     const copied: string[] = [];

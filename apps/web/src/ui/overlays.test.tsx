@@ -455,6 +455,13 @@ describe('Menu', () => {
     ]);
   });
 
+  test('an item is named by its words; its key is said as a key, not read in the name', async () => {
+    const { getByRole } = await renderApp(<Account onSelect={() => undefined} />);
+    await person().click(getByRole('button', { name: 'Account' }));
+    const item = getByRole('menuitem', { name: 'Sign out' });
+    expect(item.getAttribute('aria-keyshortcuts')).toBe('Control+Shift+Q');
+  });
+
   test('arrows move, Enter chooses and closes', async () => {
     const onSelect = mock(() => undefined);
     const { getByRole, queryByRole } = await renderApp(<Account onSelect={onSelect} />);

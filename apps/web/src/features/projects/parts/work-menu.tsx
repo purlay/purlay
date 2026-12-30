@@ -14,6 +14,7 @@ import { lengthPx } from '@purlay/tokens';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { createContext, use, useContext, useEffect, useId, useRef, useState } from 'react';
 import { cn } from '../../../ui/cn';
+import { ariaKeyShortcuts } from '../../../ui/keys';
 import { useSubMenu } from '../../../ui/menu';
 import { MenuTrigger } from '../../../ui/menu-trigger';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
@@ -85,7 +86,7 @@ export const workMenuSearchClasses =
 
 /**
  * A List cell's menu (D-458, #2025): named by its column, opened on the choice the item has, and each choice's key kept beside
- * its check as a keycap, said to a screen reader as the item's `aria-keyshortcuts`. Every other menu draws its keys as it did.
+ * its check as a keycap. Every other menu draws its keys as it did; in all of them a key is said as `aria-keyshortcuts`.
  */
 const InCell = createContext(false);
 
@@ -323,6 +324,7 @@ export const WorkMenuItem = ({
     <RadixMenu.Item
       {...aria}
       {...(typeof children === 'string' ? { textValue: children } : {})}
+      {...(shortcut === undefined ? {} : { 'aria-keyshortcuts': ariaKeyShortcuts(shortcut) })}
       className={cn(
         ITEM,
         height,
@@ -368,6 +370,7 @@ export const WorkMenuChoice = ({
   onSelect,
   mark,
   shortcut,
+  count,
   trail,
   wraps,
   description,
@@ -383,16 +386,23 @@ export const WorkMenuChoice = ({
   readonly onSelect: () => void;
   readonly mark?: React.ReactNode;
   readonly shortcut?: string;
+  /** How many the choice would show, drawn where a key is and said after its name; outside a List cell's menu. */
+  readonly count?: string;
   readonly disabled?: boolean;
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
   const { aria, height, words } = useWords(children, { description, trail, wraps });
   const inCell = use(InCell);
+  const countId = useId();
+  const described =
+    count === undefined || checked
+      ? aria
+      : { 'aria-describedby': [aria['aria-describedby'], countId].filter(Boolean).join(' ') };
   return (
     <RadixMenu.CheckboxItem
-      {...aria}
+      {...described}
       {...(typeof children === 'string' ? { textValue: children } : {})}
-      {...(inCell && shortcut !== undefined ? { 'aria-keyshortcuts': shortcut } : {})}
+      {...(shortcut === undefined ? {} : { 'aria-keyshortcuts': ariaKeyShortcuts(shortcut) })}
       checked={checked}
       onSelect={(event) => {
         if (keepOpen) event.preventDefault();
@@ -416,6 +426,8 @@ export const WorkMenuChoice = ({
         </>
       ) : checked ? (
         <WorkGlyph name="check" className="ml-auto text-accent-text" />
+      ) : count !== undefined ? (
+        <MenuKey id={countId}>{count}</MenuKey>
       ) : shortcut === undefined ? null : (
         <MenuKey>{shortcut}</MenuKey>
       )}

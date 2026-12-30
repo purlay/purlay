@@ -23,6 +23,7 @@ import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
+import { ariaKeyShortcuts } from '../../../ui/keys';
 import { useToast } from '../../../ui/toast';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
@@ -164,6 +165,7 @@ const ThreadSummaryView = ({ root, nowMinute, open }: ThreadSummaryProps): React
         aria-expanded={open}
         aria-controls={open ? THREAD_PANEL_ID : undefined}
         data-thread-summary=""
+        aria-keyshortcuts={threadKey === undefined ? undefined : ariaKeyShortcuts(threadKey)}
         onClick={() => {
           threads.open(root.id);
         }}
@@ -182,7 +184,7 @@ const ThreadSummaryView = ({ root, nowMinute, open }: ThreadSummaryProps): React
           {/* The key is said while the line is in use, not under every message at once; its room is kept. */}
           {threadKey === undefined ? null : (
             <span className="inline-flex opacity-0 transition-opacity duration-hover ease-standard group-hover/thread:opacity-100 group-focus-visible/thread:opacity-100">
-              <Kbd>{threadKey}</Kbd>
+              <Kbd inControl>{threadKey}</Kbd>
             </span>
           )}
         </span>

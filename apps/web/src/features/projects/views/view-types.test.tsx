@@ -15,6 +15,7 @@ import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
 import { IDS } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
+import { spokenWords } from '../../../testing/spoken-words';
 import {
   PROJECT_ID,
   id,
@@ -52,8 +53,7 @@ const barOf = (world: World): HTMLElement =>
 const addButton = (world: World): HTMLElement =>
   within(barOf(world)).getByRole('button', { name: 'Add view' });
 /** A menu item's name: its words, not the second line under them. */
-const nameOf = (item: Element | null): string | null =>
-  item?.querySelector('[id$="-name"]')?.textContent ?? null;
+const nameOf = (item: Element | null): string | null => (item === null ? null : spokenWords(item));
 const openAddMenu = async (world: World): Promise<HTMLElement> => {
   await person().click(addButton(world));
   return await world.view.findByRole('menu', { name: 'Add view' });

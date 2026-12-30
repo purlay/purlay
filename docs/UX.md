@@ -2281,9 +2281,15 @@ has nothing to connect.
 **Sign-up** is its own screen at `/sign-up`, at the same width, and only for a server whose policy is
 *open* (`AuthMethods.signUp`): *Create your account*, the GitHub button where GitHub is connected, *or*,
 where the server sends mail, an email field and **Email me a sign-in link** — the first link spent makes
-the account — and *Already have an account? **Sign in***. There is **no password sign-up** and no name
-field: the library's password sign-up is closed (D-179 §3), and the name comes from GitHub or is made
-(D-138 §5). On an *invite-only* server the same address shows *Accounts are created by invitation*, *This
+the account — and *Already have an account? **Sign in***. There is **no password** and no name
+field here: the library's password sign-up is closed (D-179 §3), and the name comes from GitHub or is made
+(D-138 §5). A password is a choice on the page the letter opens (D-540 §9): under **Sign in**, which signs in with
+the link alone as ever, a quiet **Choose a password too**, only where the link makes the account, passwords are on and
+new accounts wait for nobody's approval. It opens the form of §5's links — *For {address}. You can also do this later in
+your settings.* — with **Set password and sign in** and, under it, **Back**, which spends nothing. The
+link signs the person in, then the password is set; if that fails they are told *You are signed in as {address}. The
+password is not set yet.*, may press **Set password** again, or **Go on without a password**. Somebody who comes by GitHub
+or Google meets none of this. On an *invite-only* server the same address shows *Accounts are created by invitation*, *This
 Purlay server does not take sign-ups. Ask someone on it for an invitation link, and open the link to make
 your account.*, and *Sign in*, with no form and no button. An uninvited address that tries anyway, by a
 route this screen does not offer, is told that an invitation is needed to make an account here, with what

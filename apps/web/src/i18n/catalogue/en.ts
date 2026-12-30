@@ -726,6 +726,12 @@ export const en = {
   'signIn.link.replaces':
     'You are signed in on this page as {current}; this link signs you in instead.',
   'signIn.link.submit': 'Sign in',
+  'signIn.link.withPassword': 'Choose a password too',
+  'signIn.link.passwordFor': 'For {email}. You can also do this later in your settings.',
+  'signIn.link.setAndSignIn': 'Set password and sign in',
+  'signIn.link.passwordBack': 'Back',
+  'signIn.link.passwordLeft': 'You are signed in as {email}. The password is not set yet.',
+  'signIn.link.goOn': 'Go on without a password',
   'signIn.link.missing':
     'This link is not complete — open it again from your email, or ask for a new one.',
   'signIn.link.notFound': 'This link has been used or has expired — ask for a new one.',

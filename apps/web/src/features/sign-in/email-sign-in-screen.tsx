@@ -9,6 +9,9 @@
  * this page is told the link signs them in as someone else, and what the page kept of them is
  * forgotten as on sign-out. Each card that replaces another puts focus on its button (`UX.md` §7).
  *
+ * Where the link makes the account, a password may be chosen beside it (D-540): behind a quiet button, never on the way of
+ * **Sign in** (`password-beside-link.tsx`).
+ *
  * An account with two-step verification is asked for its code here, after **Sign in** (D-504): the link is
  * spent by then, so what it carried waits on this page, and a step that is over or left asks for a new link.
  */
@@ -44,6 +47,7 @@ import { browserNativePorts, keepNativeHandoff, nativePlatformIn } from '../nati
 import { DoorCard, DoorNotice } from './door-card';
 import type { ArrivedLink } from './link-door';
 import { OfflineLine } from './offline-line';
+import { PasswordBesideLink } from './password-beside-link';
 import { SecondStepForm } from './second-step-form';
 import { playSignInMoment } from './sign-in-moment';
 import { useReadIdentity } from './use-identity';
@@ -79,6 +83,12 @@ export const readSignInLink = (hash: string, search = ''): SignInLink | null => 
         : null,
   };
 };
+
+/** Whose second step is asked for once the link is spent, and whether that is over. */
+interface CodeAsked {
+  readonly email: string;
+  readonly over: boolean;
+}
 
 const notFound = (failure: unknown): boolean =>
   isApiError(failure) && failure.code === 'SIGN_IN_LINK_NOT_FOUND';
@@ -121,6 +131,55 @@ const CodeStep = ({
   );
 };
 
+/** The page with nothing to press but the way on: a link that is none, is gone or could not be read, or a step that is over. */
+const LinkNotice = ({
+  action,
+  kind,
+  failure,
+  onRetry,
+  onBack,
+}: {
+  readonly action: React.Ref<HTMLButtonElement>;
+  readonly kind: 'missing' | 'gone' | 'over' | 'failed';
+  readonly failure: unknown;
+  readonly onRetry: () => void;
+  readonly onBack: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const describe = useDescribeFailure();
+  if (kind === 'failed') {
+    return (
+      <DoorNotice
+        glyph="failed"
+        title={t('signIn.link.failed')}
+        body={describe(failure)}
+        action={
+          <Button ref={action} onClick={onRetry}>
+            {t('common.retry')}
+          </Button>
+        }
+      />
+    );
+  }
+  const body = {
+    missing: 'signIn.link.missing',
+    gone: 'signIn.link.notFound',
+    over: 'signIn.link.codeOver',
+  } as const;
+  return (
+    <DoorNotice
+      glyph="warning"
+      title={t('signIn.title')}
+      body={t(body[kind])}
+      action={
+        <Button ref={action} variant="primary" onClick={onBack}>
+          {t('signIn.link.back')}
+        </Button>
+      }
+    />
+  );
+};
+
 /** Whose link it is, and the one button that spends it. */
 const LinkCard = ({
   action,
@@ -129,6 +188,7 @@ const LinkCard = ({
   failed,
   busy,
   onSignIn,
+  onPassword,
 }: {
   readonly action: React.Ref<HTMLButtonElement>;
   readonly email: string;
@@ -138,6 +198,8 @@ const LinkCard = ({
   readonly failed: unknown;
   readonly busy: boolean;
   readonly onSignIn: () => void;
+  /** Opens the password's card; absent where the link makes no account, or none may be chosen. */
+  readonly onPassword: (() => void) | undefined;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const describe = useDescribeFailure();
@@ -162,9 +224,16 @@ const LinkCard = ({
           {`${t('signIn.link.failed')} ${describe(failed)}`}
         </p>
       )}
-      <Button ref={action} variant="primary" busy={busy} className="w-full" onClick={onSignIn}>
-        {t('signIn.link.submit')}
-      </Button>
+      <div className="flex w-full flex-col gap-2">
+        <Button ref={action} variant="primary" busy={busy} className="w-full" onClick={onSignIn}>
+          {t('signIn.link.submit')}
+        </Button>
+        {onPassword !== undefined && (
+          <Button variant="ghost" className="w-full" disabled={busy} onClick={onPassword}>
+            {t('signIn.link.withPassword')}
+          </Button>
+        )}
+      </div>
     </DoorCard>
   );
 };
@@ -197,12 +266,13 @@ export const EmailSignInScreen = ({
   // Held on every card, not the first alone: the code's step reads the identity again, and only one in use is read.
   const me = useMe();
   const { navigate } = useRoute();
-  const describe = useDescribeFailure();
   const [link] = useState(() => readSignInLink(arrived.hash, arrived.search));
   const [signingIn, setSigningIn] = useState(false);
   const [failed, setFailed] = useState<unknown>(null);
   // Set once the link is spent on an account that asks for its second step: whose code is asked, and whether that is over.
-  const [code, setCode] = useState<{ readonly email: string; readonly over: boolean } | null>(null);
+  const [code, setCode] = useState<CodeAsked | null>(null);
+  // Whose link it is, while the password's card is open: it stands on what was read, as a spent link reads nothing more.
+  const [choosing, setChoosing] = useState<string | null>(null);
   const ports = useMemo(browserInvitationPorts, []);
   // The button of whichever card is showing; focused when one card replaces another.
   const action = useRef<HTMLButtonElement>(null);
@@ -211,23 +281,18 @@ export const EmailSignInScreen = ({
     queryKey: keys.emailSignIn(link?.token ?? ''),
     queryFn: async ({ signal }) => await api.previewEmailSignIn(link?.token ?? '', signal),
     // Not once it is spent: there is nothing left to read, and the code's step stands on what was read.
-    enabled: link !== null && code === null,
+    enabled: link !== null && code === null && choosing === null,
     // A refusal is an answer; anything else the person retries by hand.
     retry: false,
   });
 
-  const kind =
-    code !== null
-      ? code.over
-        ? 'over'
-        : 'code'
-      : link === null || notFound(preview.error) || notFound(failed)
-        ? 'gone'
-        : failureInPlace(preview)
-          ? 'failed'
-          : preview.data === undefined
-            ? 'reading'
-            : 'ready';
+  const kind = ((): 'over' | 'code' | 'password' | 'gone' | 'failed' | 'reading' | 'ready' => {
+    if (code !== null) return code.over ? 'over' : 'code';
+    if (choosing !== null) return 'password';
+    if (link === null || notFound(preview.error) || notFound(failed)) return 'gone';
+    if (failureInPlace(preview)) return 'failed';
+    return preview.data === undefined ? 'reading' : 'ready';
+  })();
   const shown = useRef(kind);
   useEffect(() => {
     // Not as the page opens on a card: only when one replaces another, or a failure is said.
@@ -239,12 +304,6 @@ export const EmailSignInScreen = ({
   const toSignIn = (): void => {
     navigate(href('signIn'), { replace: true });
   };
-  const back = (
-    <Button ref={action} variant="primary" onClick={toSignIn}>
-      {t('signIn.link.back')}
-    </Button>
-  );
-
   /** On from a sign-in made here, under its moment: from the button it was made with, as it is drawn now. */
   const goOn = (pressed: HTMLElement | null): void => {
     const card = pressed?.closest('section');
@@ -253,15 +312,8 @@ export const EmailSignInScreen = ({
     navigate(onFrom(link, ports), { replace: true });
   };
 
-  if (code !== null) {
-    return code.over ? (
-      <DoorNotice
-        glyph="warning"
-        title={t('signIn.title')}
-        body={t('signIn.link.codeOver')}
-        action={back}
-      />
-    ) : (
+  if (code !== null && !code.over) {
+    return (
       <CodeStep
         email={code.email}
         onSignedIn={goOn}
@@ -273,33 +325,37 @@ export const EmailSignInScreen = ({
     );
   }
 
-  if (kind === 'gone') {
+  if (link !== null && choosing !== null) {
     return (
-      <DoorNotice
-        glyph="warning"
-        title={t('signIn.title')}
-        body={link === null ? t('signIn.link.missing') : t('signIn.link.notFound')}
-        action={back}
+      <PasswordBesideLink
+        email={choosing}
+        spendLink={async () => await signInByLink(link.token, link.invitation ?? undefined)}
+        onSecondStep={() => {
+          setCode({ email: choosing, over: false });
+          setChoosing(null);
+        }}
+        onLinkGone={(caught) => {
+          setChoosing(null);
+          setFailed(caught);
+        }}
+        onBack={() => {
+          setChoosing(null);
+        }}
+        onSignedIn={goOn}
       />
     );
   }
 
-  if (kind === 'failed') {
+  if (kind === 'over' || kind === 'gone' || kind === 'failed') {
     return (
-      <DoorNotice
-        glyph="failed"
-        title={t('signIn.link.failed')}
-        body={describe(preview.error)}
-        action={
-          <Button
-            ref={action}
-            onClick={() => {
-              void preview.refetch();
-            }}
-          >
-            {t('common.retry')}
-          </Button>
-        }
+      <LinkNotice
+        action={action}
+        kind={kind === 'gone' && link === null ? 'missing' : kind}
+        failure={preview.error}
+        onRetry={() => {
+          void preview.refetch();
+        }}
+        onBack={toSignIn}
       />
     );
   }
@@ -343,6 +399,14 @@ export const EmailSignInScreen = ({
       onSignIn={() => {
         void signIn();
       }}
+      onPassword={
+        read.mayChoosePassword === true
+          ? (): void => {
+              setFailed(null);
+              setChoosing(read.email);
+            }
+          : undefined
+      }
     />
   );
 };

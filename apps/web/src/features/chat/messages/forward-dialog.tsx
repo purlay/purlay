@@ -9,7 +9,7 @@
  */
 import { useMemo, useState } from 'react';
 import type { Channel, Message } from '@purlay/types';
-import { MESSAGE_CONTENT_MAX } from '@purlay/types';
+import { MESSAGE_CONTENT_MAX, searchFold } from '@purlay/types';
 import { Icon } from '../../../components/icon';
 import { useChannels } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -22,7 +22,6 @@ import { Dialog } from '../../../ui/dialog';
 import { TextField } from '../../../ui/text-field';
 import { useToast } from '../../../ui/toast';
 import { useChannelTitle } from '../channel/channel-header';
-import { fold } from '../composer/mention-suggest';
 import { useWorkspace } from '../../shell/workspace';
 import { messageUrl } from './message-link';
 
@@ -95,9 +94,11 @@ export const ForwardDialog = ({
     () => (channels ?? []).filter((channel) => channel.state !== null),
     [channels],
   );
-  const wanted = fold(find.trim());
+  const wanted = searchFold(find.trim());
   const shown =
-    wanted === '' ? joined : joined.filter((channel) => fold(nameOf(channel)).includes(wanted));
+    wanted === ''
+      ? joined
+      : joined.filter((channel) => searchFold(nameOf(channel)).includes(wanted));
   const target = joined.find((channel) => channel.id === chosen);
   const content = forwardContent(note, messageUrl(window.location.origin, workspace.slug, message));
   const tooLong = content.length > MESSAGE_CONTENT_MAX;

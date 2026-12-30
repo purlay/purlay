@@ -1542,7 +1542,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'new-conversation-filter-ignores-turkish-letters',
     why: 'typing `isik` finds nobody called Işık in the new conversation’s people list, as `ist` finds no İstanbul',
     file: 'apps/web/src/features/chat/conversations/new-conversation.tsx',
-    find: 'fold(person.displayName).includes(wanted)',
+    find: 'searchFold(person.displayName).includes(wanted)',
     replace: 'person.displayName.toLowerCase().includes(wanted)',
     tests: ['apps/web/src/features/chat/conversations/new-conversation.test.tsx'],
   },

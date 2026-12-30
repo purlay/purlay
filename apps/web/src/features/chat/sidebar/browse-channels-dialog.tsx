@@ -24,7 +24,7 @@ import { Button } from '../../../ui/button';
 import { Dialog } from '../../../ui/dialog';
 import { FINDABLE_FROM, TextField } from '../../../ui/text-field';
 import { useToast } from '../../../ui/toast';
-import { fold } from '../composer/mention-suggest';
+import { searchFold } from '@purlay/types';
 import { useWorkspace } from '../../shell/workspace';
 import { joinableChannels } from '../../../lib/channel-lists';
 import { GlyphEmptyState } from '../../../ui/states';
@@ -114,13 +114,14 @@ export const BrowseChannelsDialog = ({
   const joinable = joinableChannels(channels.data ?? []);
   // Only while the field is drawn: a list that shrank under it must not stay filtered by words
   // the person can no longer see or clear.
-  const wanted = joinable.length > FINDABLE_FROM ? fold(query.trim()) : '';
+  const wanted = joinable.length > FINDABLE_FROM ? searchFold(query.trim()) : '';
   const shown =
     wanted === ''
       ? joinable
       : joinable.filter(
           (channel) =>
-            fold(channel.name ?? '').includes(wanted) || fold(channel.topic ?? '').includes(wanted),
+            searchFold(channel.name ?? '').includes(wanted) ||
+            searchFold(channel.topic ?? '').includes(wanted),
         );
 
   return (

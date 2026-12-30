@@ -142,6 +142,33 @@ test('invalid email, empty scope and an invalid end never spend a named invitati
   }
 });
 
+test('a channel is found typed without its letters', async () => {
+  const view = await open({
+    channels: () =>
+      Promise.resolve([
+        aChannel('00000000-0000-4000-8000-000000000101', 'şube-ığdır'),
+        // Enough of them that the field to find one is offered.
+        ...Array.from({ length: 20 }, (_, n) =>
+          aChannel(
+            `00000000-0000-4000-8000-${String(n + 200).padStart(12, '0')}`,
+            `supplier-${String(n)}`,
+          ),
+        ),
+      ]),
+  });
+  try {
+    const user = person();
+    await user.click(await view.findByRole('button', { name: 'Invite a guest' }));
+    await view.findByRole('checkbox', { name: '#supplier-0' });
+    await user.type(view.getByRole('textbox', { name: 'Find a channel' }), 'sube-igdir');
+    expect(view.getByRole('checkbox', { name: '#şube-ığdır' })).toBeDefined();
+    expect(view.queryByRole('checkbox', { name: '#supplier-0' })).toBeNull();
+  } finally {
+    view.unmount();
+    view.world.client.clear();
+  }
+});
+
 test('search and paging retain the selected scope, exclude DMs and enforce the twenty-channel bound', async () => {
   const choices = Array.from({ length: PAGE_LIMIT.default + 1 }, (_, index) =>
     aChannel(

@@ -21,6 +21,7 @@ import {
   type WorkItem,
   type WorkItemLinkEntry,
   type WorkItemLinks,
+  searchFold,
 } from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { keys } from '../../data/keys';
@@ -66,10 +67,6 @@ const KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]*-\d+$/;
 
 const itemLinksKey = (workspaceId: string, itemId: string) =>
   [...keys.workItems(workspaceId), 'links', itemId] as const;
-
-/** Words as the find compares them: no case, no marks, Turkish dotless and dotted i alike. */
-const fold = (words: string): string =>
-  words.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i');
 
 /** What a link's far item is called on its line: its key and title. */
 const nameOf = (item: Pick<LinkedItem, 'key' | 'title'>): string =>
@@ -594,14 +591,14 @@ const AddLink = ({
     projects.data?.data.find((project) => project.id === projectId)?.name ?? '';
 
   const results = useMemo((): readonly Found[] => {
-    const query = fold(typed.trim());
+    const query = searchFold(typed.trim());
     const here: Found[] = (
       query === ''
         ? []
         : all.filter(
             (each) =>
-              fold(each.title).includes(query) ||
-              fold(itemKeyOf(work.project.key, each.number)).startsWith(query),
+              searchFold(each.title).includes(query) ||
+              searchFold(itemKeyOf(work.project.key, each.number)).startsWith(query),
           )
     ).map((each) => ({
       id: each.id,
@@ -614,7 +611,7 @@ const AddLink = ({
     const fromServer = (remote.data?.data ?? []).filter(
       (each: WorkItem) =>
         (query === '' || each.projectId !== work.project.id) &&
-        (query === '' || KEY_PATTERN.test(typed.trim()) || fold(each.title).includes(query)),
+        (query === '' || KEY_PATTERN.test(typed.trim()) || searchFold(each.title).includes(query)),
     );
     const there: Found[] = fromServer
       .slice(0, query === '' ? RECENT_SHOWN : undefined)

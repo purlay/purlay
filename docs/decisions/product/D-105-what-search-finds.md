@@ -14,6 +14,14 @@ on `idx_messages_search_folded`, built on the same expression. Rejected: *a lang
 created with an ICU locale* (a fresh cluster for every deployment, and identifiers would stop comparing
 byte-wise, D-40).
 
+*Amended 2026-12-30 (#2354):* every list the page narrows by itself — people, channels, items, months, the
+palette, a mention — and the marking of what a search found compare by one rule, `searchFold` in
+`@purlay/types`: no case, I ı İ i one letter, and no marks, so "sifre" is "şifre" there. It is the database's
+`purlay_fold_bare` written a second time, and a test asks both for the same letters. Only the marks of Latin,
+Greek and Cyrillic letters are dropped: in Hindi and Arabic they are a word's vowels. In a mention's list, of
+those who match alike whoever is written with the very letters typed comes first: "@ç" is Çınar, then Cemil.
+What the server searches in messages still keeps the marks, until its index is built without them (#2354).
+
 **2 · A trigram at least, and a bounded length, after trimming** (`SEARCH_QUERY_MIN`,
 `SEARCH_QUERY_MAX` in `@purlay/types`). Below a trigram the index cannot narrow anything, so a
 two-letter search is a scan of the workspace; the maximum bounds the pattern a request may hand to

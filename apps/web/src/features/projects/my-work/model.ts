@@ -20,9 +20,9 @@ import {
   type MyWorkSection,
   type PlaceMyWorkRequest,
   type WorkItem,
+  searchFold,
 } from '@purlay/types';
 import type { BlockedEntry } from '../blocking';
-import { searchFold } from '../project-work';
 
 /** The screen's sections in order: To plan, then the three a person places work in. */
 export type SectionKey = 'plan' | MyWorkSection;

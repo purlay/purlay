@@ -572,6 +572,29 @@ describe('restricted guest administration', () => {
     expect(requests).toEqual([{ channelIds: [last.id] }]);
   });
 
+  test('a channel is found typed without its letters', async () => {
+    const view = await guestView({
+      channels: () =>
+        Promise.resolve([
+          aChannel(IDS.api, 'api'),
+          aChannel('00000000-0000-4000-8000-000000000101', 'şube-ığdır'),
+          // Enough of them that the field to find one is offered.
+          ...Array.from({ length: 20 }, (_, n) =>
+            aChannel(
+              `00000000-0000-4000-8000-${String(n + 200).padStart(12, '0')}`,
+              `supplier-${String(n)}`,
+            ),
+          ),
+        ]),
+    });
+    await person().click(
+      await view.findByRole('button', { name: `Manage access for ${ALICE.displayName}` }),
+    );
+    await person().type(view.getByRole('textbox', { name: 'Find a channel' }), 'sube-igdir');
+    expect(view.getAllByRole('checkbox')).toHaveLength(1);
+    expect(view.getByRole('checkbox', { name: '#şube-ığdır' })).toBeDefined();
+  });
+
   test('hidden assignments count toward the limit and replacing one visible channel at the exact limit is allowed', async () => {
     const requests: unknown[] = [];
     const current = aGuest({ hiddenChannelCount: 19 });

@@ -14,7 +14,7 @@
  * longer than a handle could be is not a query.
  */
 import { BROADCAST_NAMES } from '@purlay/markdown';
-import type { User } from '@purlay/types';
+import { caseFold, searchFold, type User } from '@purlay/types';
 import { insideFence } from './composer-text';
 import { compareText } from '../../../lib/collation';
 
@@ -62,10 +62,6 @@ export const mentionQuery = (text: string, caret: number): MentionQuery | null =
   return { start: at, query };
 };
 
-/** For comparison only: no case, no marks, and the dotless `ı` as `i`. */
-export const fold = (text: string): string =>
-  text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ı/gu, 'i');
-
 /** Where a word starts in a name: its first letter, or one after a space or a separator. */
 const startsAWord = (name: string, query: string): boolean =>
   name.split(/[\s\-_.]+/u).some((word) => word.startsWith(query));
@@ -74,18 +70,21 @@ const startsAWord = (name: string, query: string): boolean =>
  * The people whose name or handle matches, best first: the handle typed out exactly, then a handle or
  * a name that *starts* with what
  * was typed, then one with a word that does (`chen` for Alice Chen), then one that contains it.
- * Inside a tier alphabetical by name, so the same letters always give the same list.
+ * Inside a tier those written with the very letters typed come first (`@ç` is Çınar before Cemil), then
+ * alphabetical by name, so the same letters always give the same list.
  *
  * **A handle typed out in full, matching nobody else, offers nothing.** There is nothing left to
  * complete, and a list would take the Enter that sends the message (`UX.md` §5).
  */
 export const suggest = (people: readonly User[], query: string): readonly User[] => {
-  const q = fold(query);
+  const q = searchFold(query);
   if (q === '') return [];
-  const ranked: { readonly person: User; readonly tier: number }[] = [];
+  const typed = caseFold(query);
+  const ranked: { readonly person: User; readonly tier: number; readonly otherLetters: number }[] =
+    [];
   for (const person of people) {
-    const handle = fold(person.username);
-    const name = fold(person.displayName);
+    const handle = searchFold(person.username);
+    const name = searchFold(person.displayName);
     // A handle typed out exactly is first, above everything that merely starts with it: `@ali`
     // then Enter mentions Ali, never Alice because her name sorts first.
     const tier =
@@ -98,16 +97,21 @@ export const suggest = (people: readonly User[], query: string): readonly User[]
             : handle.includes(q) || name.includes(q)
               ? 2
               : null;
-    if (tier !== null) ranked.push({ person, tier });
+    if (tier === null) continue;
+    const asTyped =
+      caseFold(person.displayName).includes(typed) || caseFold(person.username).includes(typed);
+    ranked.push({ person, tier, otherLetters: asTyped ? 0 : 1 });
   }
   ranked.sort(
     (a, b) =>
       a.tier - b.tier ||
+      a.otherLetters - b.otherLetters ||
       compareText(a.person.displayName, b.person.displayName) ||
       compareText(a.person.username, b.person.username),
   );
   const [only, ...others] = ranked;
-  if (only !== undefined && others.length === 0 && fold(only.person.username) === q) return [];
+  if (only !== undefined && others.length === 0 && searchFold(only.person.username) === q)
+    return [];
   return ranked.slice(0, SUGGESTIONS_MAX).map((entry) => entry.person);
 };
 

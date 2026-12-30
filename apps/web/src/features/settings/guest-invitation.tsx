@@ -9,6 +9,7 @@ import {
   normalisedMailbox,
   type CreatedGuestInvitation,
   type MeResponse,
+  searchFold,
 } from '@purlay/types';
 import { useApi } from '../../data/api-provider';
 import { captureAccess, useAccessRevision } from '../../data/access-revision';
@@ -84,7 +85,7 @@ const GuestInvitationControls = ({
   const channels = useChannels(workspace.id, ready && expanded && made === null);
   const choices = (channels.data ?? []).filter((channel) => channel.type !== 'direct_message');
   const filtered = choices.filter((channel) =>
-    (channel.name ?? '').toLocaleLowerCase(locale).includes(query.toLocaleLowerCase(locale)),
+    searchFold(channel.name ?? '').includes(searchFold(query.trim())),
   );
   const refresh = async (): Promise<void> => {
     try {

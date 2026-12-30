@@ -20,6 +20,7 @@ import {
   type ProjectLabel,
   type SnapshotItem,
   type WorkItemLink,
+  searchFold,
 } from '@purlay/types';
 import { isApiError } from '../../data/errors';
 import { keys } from '../../data/keys';
@@ -786,17 +787,6 @@ export const useFolds = (
 
 /** What the List and the Board are asked to show: everything, or the items assigned to the viewer, or those past their date. */
 export type Only = 'mine' | 'overdue';
-
-/**
- * Text as a search reads it (the List's and My work's): folded as Turkish lowers case, then ı as i and every mark taken off
- * (ç, ş, ğ, ö, ü), so a key (IZM-14) and a name (İzmir, Açılış) are found however they are typed, ACILIS as açılış.
- */
-export const searchFold = (text: string): string =>
-  text
-    .toLocaleLowerCase('tr')
-    .replaceAll('ı', 'i')
-    .normalize('NFD')
-    .replace(/\p{Mn}/gu, '');
 
 /**
  * The items a search and a filter leave (approved design's toolbar), in their order: those whose title or key has the words,

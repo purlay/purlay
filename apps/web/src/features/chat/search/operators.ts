@@ -22,10 +22,10 @@ import {
   SearchFilters,
   type Channel,
   type WorkspaceMember,
+  searchFold,
 } from '@purlay/types';
 import { dayAfter } from '../../../lib/time';
 import { toChannelName } from '../channel/channel-name';
-import { fold } from '../composer/mention-suggest';
 
 const OPERATOR_KEYS = ['in', 'from', 'has', 'is', 'repo', 'before', 'after', 'on'] as const;
 type OperatorKey = (typeof OPERATOR_KEYS)[number];
@@ -107,7 +107,8 @@ type Reading =
   | { readonly unread: Unread };
 
 /** A name as typed against one held: case, marks and the dotless ı do not matter (#702). */
-const named = (typed: string, held: string): boolean => typed !== '' && fold(typed) === fold(held);
+const named = (typed: string, held: string): boolean =>
+  typed !== '' && searchFold(typed) === searchFold(held);
 
 const channelNamed = (value: string, channels: readonly Channel[]): Channel | undefined => {
   if (value.startsWith('@')) {
@@ -133,7 +134,7 @@ const personNamed = (value: string, directory: Directory): string | undefined =>
   const handle = value.startsWith('@') ? value.slice(1) : value;
   const member = directory.members.find((each) => named(handle, each.user.username));
   if (member !== undefined) return member.user.id;
-  return fold(handle) === 'me' ? directory.meId : undefined;
+  return searchFold(handle) === 'me' ? directory.meId : undefined;
 };
 
 /** Days before the epoch hold no messages, and past 9998 the day after has no ISO spelling. */
@@ -181,7 +182,7 @@ const read = (part: Extract<SearchPart, { kind: 'operator' }>, directory: Direct
     }
     case 'has':
     case 'is': {
-      const filters = FLAGS[key]?.[fold(value)];
+      const filters = FLAGS[key]?.[searchFold(value)];
       return filters === undefined ? { unread: 'value' } : { filters };
     }
     case 'repo': {

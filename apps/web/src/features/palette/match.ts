@@ -13,7 +13,7 @@
  * tier but the last, which is one pass: filtering two thousand names is a few
  * thousand character comparisons, not a search.
  */
-import { fold } from '../chat/composer/mention-suggest';
+import { searchFold } from '@purlay/types';
 
 export interface Match {
   /** Higher is better; comparable only between matches of the same query. */
@@ -47,12 +47,12 @@ const wordStart = (text: string, query: string): number => {
  * positions found in it mark the name as written; otherwise its lower case.
  */
 const comparable = (text: string): string => {
-  const folded = fold(text);
+  const folded = searchFold(text);
   return folded.length === text.length ? folded : text.toLowerCase();
 };
 
 export const matchText = (query: string, text: string): Match | null => {
-  const q = fold(query);
+  const q = searchFold(query);
   if (q === '') return { score: 0, positions: [] };
   const t = comparable(text);
   // A shorter name is closer to what was typed; the penalty never crosses a tier.

@@ -20,6 +20,7 @@ import {
   ITEM_REFERENCE_TITLE_QUERY_MIN,
   ITEM_REFERENCES_PER_TEXT_MAX,
   type ReferencedItem,
+  foundIn,
 } from '@purlay/types';
 import { useApi } from '../../../data/api-provider';
 import { isApiError } from '../../../data/errors';
@@ -93,22 +94,6 @@ type Candidates =
 
 const pickerOptionId = (listId: string, index: number): string => `${listId}-item-${String(index)}`;
 
-/** For comparison only: no case, no marks, the dotless ı as i; each character of `text` to its folded letters. */
-const folded = (text: string): { readonly value: string; readonly at: readonly number[] } => {
-  let value = '';
-  const at: number[] = [];
-  Array.from(text).forEach((character, index) => {
-    const each = character
-      .normalize('NFD')
-      .replace(/\p{M}/gu, '')
-      .toLowerCase()
-      .replace(/ı/gu, 'i');
-    at.push(...Array.from({ length: each.length }, () => index));
-    value += each;
-  });
-  return { value, at };
-};
-
 /** The words with what was searched for in them set apart, found as the server finds them (case and marks folded). */
 const Highlighted = ({
   text,
@@ -119,21 +104,15 @@ const Highlighted = ({
   readonly query: string;
   readonly fromStart: boolean;
 }): React.ReactNode => {
-  const wanted = folded(query.trim()).value;
-  if (wanted === '') return text;
-  const { value, at } = folded(text);
-  const found = value.indexOf(wanted);
-  if (found < 0 || (fromStart && found !== 0)) return text;
-  const characters = Array.from(text);
-  const start = at[found] ?? 0;
-  const end = (at[found + wanted.length - 1] ?? start) + 1;
+  const [found] = foundIn(text, query.trim());
+  if (found === undefined || (fromStart && found.start !== 0)) return text;
   return (
     <>
-      {characters.slice(0, start).join('')}
+      {text.slice(0, found.start)}
       <mark className="bg-transparent font-semibold text-inherit">
-        {characters.slice(start, end).join('')}
+        {text.slice(found.start, found.end)}
       </mark>
-      {characters.slice(end).join('')}
+      {text.slice(found.end)}
     </>
   );
 };

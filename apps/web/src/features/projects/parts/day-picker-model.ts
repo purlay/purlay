@@ -2,6 +2,7 @@
  * The day picker's arithmetic (`day-picker.tsx`), on calendar days written `YYYY-MM-DD` as `ui/calendar-month.ts` does them.
  * Weeks run Monday to Sunday (design §6.17): the workspace has no week start of its own.
  */
+import { searchFold } from '@purlay/types';
 import { addDays, addMonths, isDay } from '../../../ui/calendar-month';
 
 /** Days from Monday: 0 for a Monday, 6 for a Sunday. */
@@ -25,18 +26,11 @@ const NAME_BEFORE = /^(\p{L}+)\.?\s+(\d{1,2})(?:,?\s+(\d{4}))?$/u;
 /** Fewer letters than this name no one month in a language (Ju is June or July). */
 const SHORTEST_MONTH_NAME = 3;
 
-/**
- * A word as letters only, for matching a month: lower case, marks dropped and the dotless and dotted i made one, so a month
- * typed without its language's letters (Subat, EKIM, Agustos) or in capitals (NİSAN, ARALIK) is still the month.
- */
-const folded = (word: string, locale: string): string =>
-  word.toLocaleLowerCase(locale).normalize('NFD').replace(/\p{M}/gu, '').replaceAll('ı', 'i');
-
-/** The twelve month names in a language, folded as a typed word is. */
+/** The twelve month names in a language, folded as a typed word is, so Subat, EKIM and NİSAN are still the month. */
 const monthNamesIn = (locale: string): readonly string[] => {
   const name = new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' });
   return Array.from({ length: 12 }, (_, at) =>
-    folded(name.format(new Date(Date.UTC(2026, at, 1))), locale),
+    searchFold(name.format(new Date(Date.UTC(2026, at, 1)))),
   );
 };
 
@@ -47,7 +41,7 @@ const monthNamesIn = (locale: string): readonly string[] => {
 const monthNamed = (word: string, locale: string): number | null => {
   const found = new Set<number>();
   for (const language of new Set([locale, 'en'])) {
-    const typed = folded(word, language);
+    const typed = searchFold(word);
     if (typed.length < SHORTEST_MONTH_NAME) continue;
     monthNamesIn(language).forEach((name, at) => {
       if (name.startsWith(typed)) found.add(at + 1);

@@ -2,11 +2,7 @@
  * How a typed name finds a person in the Projects screens: the comment's `@` and the assignee picker ask the same, so `ış`, `IŞ`
  * and `is` find Işıl in both. Turkish case first (`ça` is Çağla, `İ` is `i`), then marks folded and the dotless `ı` as `i`.
  */
-import type { User } from '@purlay/types';
-
-/** A name as a search compares it: no case, no marks, Turkish dotless and dotted i alike. */
-const foldName = (name: string): string =>
-  name.toLocaleLowerCase('tr').normalize('NFD').replace(/\p{M}/gu, '').replace(/ı/g, 'i');
+import { searchFold, type User } from '@purlay/types';
 
 /** No match. */
 const NO_MATCH = -1;
@@ -18,10 +14,10 @@ const NO_MATCH = -1;
  */
 const personMatchRank = (person: Pick<User, 'displayName' | 'username'>, typed: string): number => {
   const exact = typed.toLocaleLowerCase('tr');
-  const folded = foldName(typed);
+  const folded = searchFold(typed);
   const name = person.displayName;
-  const foldedName = foldName(name);
-  const username = foldName(person.username);
+  const foldedName = searchFold(name);
+  const username = searchFold(person.username);
   if (name.toLocaleLowerCase('tr').startsWith(exact)) return 0;
   if (foldedName.startsWith(folded)) return 1;
   if (

@@ -19,9 +19,9 @@ import {
   type ChannelMember,
   type UpdateChannelRequest,
   type UserRole,
+  searchFold,
 } from '@purlay/types';
 import { useEffect, useId, useRef, useState } from 'react';
-import { fold } from '../composer/mention-suggest';
 import { useActions } from '../../../data/actions-provider';
 import { useApi } from '../../../data/api-provider';
 import { isApiError } from '../../../data/errors';
@@ -314,13 +314,14 @@ const Members = ({ channel }: { readonly channel: Channel }): React.JSX.Element 
     }
   }, [asking]);
   const all = members.data ?? [];
-  const wanted = fold(query.trim());
+  const wanted = searchFold(query.trim());
   const shown =
     wanted === ''
       ? all
       : all.filter(
           ({ user: person }) =>
-            fold(person.displayName).includes(wanted) || fold(person.username).includes(wanted),
+            searchFold(person.displayName).includes(wanted) ||
+            searchFold(person.username).includes(wanted),
         );
   const roleOf = (userId: string): UserRole | undefined =>
     people.data?.find((member) => member.user.id === userId)?.role;

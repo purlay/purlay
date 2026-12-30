@@ -74,6 +74,27 @@ describe('markedExcerpt', () => {
   });
 });
 
+describe('words typed with or without their letters', () => {
+  test('are marked as they are written, whichever way round', () => {
+    expect(markedExcerpt('Yeni şifremi unuttum', 'sifremi')).toEqual({
+      before: 'Yeni ',
+      match: 'şifremi',
+      after: ' unuttum',
+    });
+    expect(markedExcerpt('yeni sifremi unuttum', 'ŞİFREMİ')?.match).toBe('sifremi');
+    expect(markedExcerpt('GÖRÜŞÜRÜZ', 'gorusuruz')?.match).toBe('GÖRÜŞÜRÜZ');
+  });
+
+  test('a mark written after its letter is marked with it, and moves nothing', () => {
+    const text = 'yarın görüşelim'.normalize('NFD');
+    expect(marksIn(text, 'gorus')).toEqual([
+      { text: 'yarın ', marked: false },
+      { text: 'görüş'.normalize('NFD'), marked: true },
+      { text: 'elim', marked: false },
+    ]);
+  });
+});
+
 describe('marksIn', () => {
   test('marks every match, back to back and at either end, folding I ı İ i as the server does', () => {
     expect(marksIn('İşte iş, IŞ', 'iş')).toEqual([

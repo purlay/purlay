@@ -6,7 +6,7 @@
  * says so rather than refusing a click.
  */
 import { useState } from 'react';
-import { CONVERSATION_PEOPLE_MAX } from '@purlay/types';
+import { CONVERSATION_PEOPLE_MAX, searchFold } from '@purlay/types';
 import { useActions } from '../../../data/actions-provider';
 import { useDescribeFailure } from '../../../data/failure';
 import { useMembers } from '../../../data/queries';
@@ -24,7 +24,6 @@ import { TextField } from '../../../ui/text-field';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
-import { fold } from '../composer/mention-suggest';
 import { useMinute, useTimeAt } from '../profile/local-time';
 import type { Profile } from '@purlay/types';
 import { failureInPlace } from '../../../data/held-read';
@@ -77,12 +76,12 @@ export const NewConversationDialog = ({
   const now = useMinute();
   const profiles = new Map((members.data ?? []).map((member) => [member.user.id, member.profile]));
   const others = everybody.filter((person) => person.id !== user.id);
-  const wanted = fold(filter.trim());
+  const wanted = searchFold(filter.trim());
   const shown = others.filter(
     (person) =>
       wanted === '' ||
-      fold(person.username).includes(wanted) ||
-      fold(person.displayName).includes(wanted),
+      searchFold(person.username).includes(wanted) ||
+      searchFold(person.displayName).includes(wanted),
   );
   const full = picked.length >= OTHERS_MAX;
   const names = picked

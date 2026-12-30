@@ -11,8 +11,8 @@
 import { createHash } from 'node:crypto';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
-import { hashPassword } from 'better-auth/crypto';
+import { afterAll, beforeAll, beforeEach, describe, expect, mock, test } from 'bun:test';
+import * as passwords from 'better-auth/crypto';
 import {
   cloneIntegrationDatabase,
   createDatabase,
@@ -194,8 +194,21 @@ const devicesOf = async (userId: string): Promise<readonly Device[]> => {
   return devices;
 };
 
-/** Weighed once: a hash for each of the hundreds of people would be half the time these take. */
-const passwordHash = hashPassword(PASSWORD);
+/**
+ * The library's own hash at its own cost, made once for each of the two passwords: the rows of the hundreds of people and the
+ * hundreds of acts that choose a new one would each make it again, half the time these take. A writer hashes before it
+ * takes a lock, and the barriers, not the time a hash takes, say who is first. Verifying is left alone: whoever signs in here
+ * is weighed for real. No other file is given these.
+ */
+const library = { ...passwords };
+const HASHES: ReadonlyMap<string, Promise<string>> = new Map(
+  [PASSWORD, ANOTHER].map((password) => [password, library.hashPassword(password)]),
+);
+await mock.module('better-auth/crypto', () => ({
+  ...library,
+  hashPassword: async (password: string): Promise<string> =>
+    await (HASHES.get(password) ?? library.hashPassword(password)),
+}));
 
 const aPerson = async ({ password = true, administers = false } = {}): Promise<Person> => {
   const user = await aUserRow(db, 'ada');
@@ -211,7 +224,7 @@ const aPerson = async ({ password = true, administers = false } = {}): Promise<P
         user_id: user.userId,
         provider_id: 'credential',
         account_id: user.userId,
-        password: await passwordHash,
+        password: await passwords.hashPassword(PASSWORD),
       })
       .execute();
   }

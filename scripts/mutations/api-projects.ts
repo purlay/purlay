@@ -575,8 +575,8 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-field-any-member-steers',
     why: 'any member makes, renames and deletes a project’s own fields, not only its lead, an owner or an admin (D-457)',
-    file: 'apps/api/src/features/projects/fields.ts',
-    find: '  if (project.lead_id !== context.userId && !permissions.holds(context.role, PROJECTS_DELETE_ANY))\n    throw forbidden();\n',
+    file: 'apps/api/src/features/projects/steering.ts',
+    find: '  if (!steersProject(permissions, context, project.lead_id)) throw refusal();\n',
     replace: '',
     tests: ['apps/api/src/features/projects/http/fields.integration.test.ts'],
   },
@@ -874,8 +874,8 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-item-template-any-member-steers',
     why: 'any member makes, changes and deletes a project’s item templates, not only its lead, an owner or an admin (D-516)',
-    file: 'apps/api/src/features/projects/item-templates.ts',
-    find: '  if (project.lead_id !== context.userId && !permissions.holds(context.role, PROJECTS_DELETE_ANY))\n    throw forbidden();\n',
+    file: 'apps/api/src/features/projects/steering.ts',
+    find: '  if (!steersProject(permissions, context, project.lead_id)) throw refusal();\n',
     replace: '',
     tests: ['apps/api/src/features/projects/http/item-templates.integration.test.ts'],
   },
@@ -2169,9 +2169,10 @@ export const API_PROJECTS: readonly Mutation[] = [
   {
     id: 'projects-saved-view-any-member-steers',
     why: 'any member reorders a project’s shared views, sets its default and changes or deletes a view somebody else shared, which only its maker, the lead or an admin may (D-377)',
-    file: 'apps/api/src/features/projects/saved-views.ts',
-    find: '  project.lead_id === context.userId || permissions.holds(context.role, PROJECTS_DELETE_ANY);',
-    replace: '  project.lead_id !== null || permissions.holds(context.role, PROJECTS_DELETE_ANY);',
+    file: 'apps/api/src/features/projects/steering.ts',
+    find: '): boolean => leadId === context.userId || permissions.holds(context.role, PROJECTS_DELETE_ANY);',
+    replace:
+      '): boolean => leadId !== null || permissions.holds(context.role, PROJECTS_DELETE_ANY);',
     tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
   },
   {
@@ -2234,8 +2235,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-saved-view-maker-locked-out',
     why: 'whoever shared a view can no longer save, rename or delete it unless they lead the project or are an admin (D-377)',
     file: 'apps/api/src/features/projects/saved-views.ts',
-    find: '): boolean => view.created_by === context.userId || steers(permissions, context, project);',
-    replace: '): boolean => steers(permissions, context, project);',
+    find: '  view.created_by === context.userId || steersProject(permissions, context, project.lead_id);',
+    replace: '  steersProject(permissions, context, project.lead_id);',
     tests: ['apps/api/src/features/projects/http/saved-views.integration.test.ts'],
   },
   {

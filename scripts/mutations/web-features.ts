@@ -1301,8 +1301,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'item-template-takes-the-day-out',
     why: 'A template without a due day takes out the one the window opened with (D-516).',
     file: 'apps/web/src/features/projects/item-templates/template-fill.ts',
-    find: 'node.dueOffsetDays === undefined ? opened.dueOn :',
-    replace: 'node.dueOffsetDays === undefined ? null :',
+    find: 'dayByOffset(node.dueOffsetDays, today) ?? opened.dueOn',
+    replace: 'dayByOffset(node.dueOffsetDays, today)',
     tests: ['apps/web/src/features/projects/item-templates/template-fill.test.ts'],
   },
   {

@@ -124,8 +124,12 @@ export type ItemTemplateDefinitionFault =
   | 'too-many-values'
   | 'too-large';
 
-const startsAfterDue = ({ startOffsetDays, dueOffsetDays }: ItemTemplateNode): boolean =>
-  startOffsetDays !== undefined && dueOffsetDays !== undefined && startOffsetDays > dueOffsetDays;
+/** Whether a start stands after its due day, both given: days as `YYYY-MM-DD`, or offsets in days. */
+export const startsAfter = <Day extends number | string>(
+  start: Day | null | undefined,
+  due: Day | null | undefined,
+): boolean =>
+  start !== null && start !== undefined && due !== null && due !== undefined && start > due;
 
 /** How the items stand under each other, or what is wrong with it. */
 const levelsFault = (
@@ -156,7 +160,8 @@ export const itemTemplateDefinitionFault = (
 ): ItemTemplateDefinitionFault | null => {
   const levels = levelsFault(definition.items);
   if (levels !== null) return levels;
-  if (definition.items.some(startsAfterDue)) return 'start-after-due';
+  if (definition.items.some((item) => startsAfter(item.startOffsetDays, item.dueOffsetDays)))
+    return 'start-after-due';
   if (
     definition.items.some((item) => Object.keys(item.fieldValues).length > FIELDS_PER_PROJECT_MAX)
   )

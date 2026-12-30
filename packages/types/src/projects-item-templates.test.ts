@@ -8,6 +8,7 @@ import {
   ItemTemplateDefinition,
   itemTemplateDefinitionBytes,
   itemTemplateDefinitionFault,
+  startsAfter,
   templateDayOffset,
   type ItemTemplateDefinitionFault,
   type ItemTemplateNode,
@@ -156,5 +157,16 @@ describe('a day as a template keeps it', () => {
     expect(templateDayOffset('1900-01-01', '1999-12-08')).toBe(ITEM_TEMPLATE_DAYS_MAX);
     expect(templateDayOffset('1900-01-01', '1999-12-09')).toBeUndefined();
     expect(templateDayOffset('2026-12-30', null)).toBeUndefined();
+  });
+});
+
+describe('a start after its due day', () => {
+  test('is one only where both are given and the start is later, days and offsets alike', () => {
+    expect(startsAfter('2027-01-02', '2027-01-01')).toBe(true);
+    expect(startsAfter('2027-01-01', '2027-01-01')).toBe(false);
+    expect(startsAfter(2, 1)).toBe(true);
+    expect(startsAfter(0, 0)).toBe(false);
+    expect(startsAfter(null, '2027-01-01')).toBe(false);
+    expect(startsAfter(3, undefined)).toBe(false);
   });
 });

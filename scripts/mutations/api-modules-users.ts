@@ -369,14 +369,6 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     tests: ['apps/api/src/modules/users/profile.integration.test.ts'],
   },
   {
-    id: 'status-never-clears',
-    why: 'a status line set to clear itself in an hour is shown for ever: its end is never compared with the clock (D-330)',
-    file: 'apps/api/src/modules/users/profile.ts',
-    find: '  row.status_until !== null && new Date(row.status_until).getTime() <= now.getTime();\n',
-    replace: '  row.status_until !== null && false;\n',
-    tests: ['apps/api/src/modules/users/profile.integration.test.ts'],
-  },
-  {
     id: 'suspension-keeps-the-sessions',
     why: 'the person suspended stays signed in on every device they had (D-233)',
     file: 'apps/api/src/modules/users/suspension.ts',

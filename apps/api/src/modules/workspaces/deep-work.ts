@@ -12,10 +12,10 @@
  */
 import type { Executor } from '@purlay/db';
 import { DEEP_WORK_MAX_HOURS, type DeepWorkResponse, type SetDeepWorkRequest } from '@purlay/types';
-import { isQuietNow } from '../users/quiet-hours';
 import type { Clock } from '../../platform/clock';
 import { requireEndAhead } from '../../platform/ends-ahead';
 import type { WorkspaceContext } from '../../platform/tenancy';
+import { isQuietNow } from './quiet-window';
 
 export const setDeepWork = async (
   executor: Executor,

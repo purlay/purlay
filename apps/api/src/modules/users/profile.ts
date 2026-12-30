@@ -3,7 +3,8 @@
  * and the name they are shown by, where it is not GitHub's (D-235).
  *
  * - **The person's own**: only they change it, through `/api/me`; the rest of a workspace reads it
- *   where they read the person — its members, which is where a conversation and a picker find them.
+ *   where they read the person — its members, which is where a conversation and a picker find them
+ *   (`workspaces/profile.ts`).
  * - **Words are trimmed**, and words that trim to nothing clear the field: a title of spaces is no
  *   title. The contract has already refused what no name may hold (`format: 'name'`).
  * - **A time zone is one the runtime knows**, stored as the runtime spells it, or it is refused, on
@@ -24,50 +25,7 @@ import {
 import type { Clock } from '../../platform/clock';
 import { requireEndAhead } from '../../platform/ends-ahead';
 import { AppError } from '../../platform/errors';
-
-/** The columns a profile is read from, beside a user's others. */
-export const PROFILE_COLUMNS = [
-  'users.title',
-  'users.time_zone',
-  'users.status_text',
-  'users.status_emoji',
-  'users.status_until',
-] as const;
-
-interface ProfileRow {
-  readonly title: string | null;
-  readonly time_zone: string | null;
-  readonly status_text: string | null;
-  readonly status_emoji: string | null;
-  readonly status_until: Date | string | null;
-}
-
-/**
- * Whether the person's name is GitHub's (D-235): an account GitHub made and never connected otherwise —
- * the account `identity.ts#recordGitHubSignIn` writes GitHub's name onto at every sign-in. Any other
- * account's name is its own.
- */
-export const isNameGitHubs = (row: {
-  readonly github_id: string | null;
-  readonly github_connected_at: unknown;
-}): boolean => row.github_id !== null && row.github_connected_at === null;
-
-/** Whether the row's status line has cleared itself by `now` (D-330). */
-const statusOver = (row: ProfileRow, now: Date): boolean =>
-  row.status_until !== null && new Date(row.status_until).getTime() <= now.getTime();
-
-/** The profile as it reads at `now`: a status line past its end is no line at all (D-330). */
-export const asProfile = (row: ProfileRow, now: Date): Profile => {
-  const over = statusOver(row, now);
-  return {
-    title: row.title,
-    timeZone: row.time_zone,
-    status: over ? null : row.status_text,
-    statusEmoji: over ? null : row.status_emoji,
-    statusUntil:
-      over || row.status_until === null ? null : new Date(row.status_until).toISOString(),
-  };
-};
+import { asProfile, isNameGitHubs, type ProfileRow } from '../workspaces/profile';
 
 /**
  * The status line a request writes, whole (D-330), or undefined when it names none of its three fields. Words are

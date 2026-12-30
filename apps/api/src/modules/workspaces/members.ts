@@ -25,7 +25,7 @@ import type { Clock } from '../../platform/clock';
 import { recordAudit } from '../audit/audit';
 import { AppError } from '../../platform/errors';
 import { workspaceNotFound, type WorkspaceContext } from '../../platform/tenancy';
-import { asProfile, PROFILE_COLUMNS } from '../users/profile';
+import { asProfile, PROFILE_COLUMNS } from './profile';
 import { guestAccessRecipients } from './guest-audience';
 import { requireWorkspaceCapabilityNow } from './provisioning/authority';
 import {

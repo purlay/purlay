@@ -11,7 +11,7 @@ import {
 } from '../../platform/tenancy';
 import type { Clock } from '../../platform/clock';
 import { recordAudit } from '../audit/audit';
-import { asProfile, PROFILE_COLUMNS } from '../users/profile';
+import { asProfile, PROFILE_COLUMNS } from './profile';
 import type { WorkspaceChannels } from './channels-port';
 import { requireInvitationManager } from './invitation-manager';
 import { recordLegacyManualAdmission } from './provisioning/legacy-writers';

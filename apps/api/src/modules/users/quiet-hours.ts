@@ -7,37 +7,9 @@
  * setting quiet hours without one is refused on `quietHours`, never guessed from the server's clock.
  */
 import type { Executor } from '@purlay/db';
-import {
-  isQuietAt,
-  type QuietHours,
-  type QuietHoursSetting,
-  type SetQuietHoursRequest,
-} from '@purlay/types';
+import type { QuietHoursSetting, SetQuietHoursRequest } from '@purlay/types';
 import { AppError } from '../../platform/errors';
-
-/** The days as stored: a bit each, Sunday 1 to Saturday 64 (0066). */
-const toBits = (days: readonly number[]): number =>
-  days.reduce((bits, day) => bits | (1 << day), 0);
-const fromBits = (bits: number): number[] =>
-  [0, 1, 2, 3, 4, 5, 6].filter((day) => (bits & (1 << day)) !== 0);
-
-interface QuietColumns {
-  readonly time_zone: string | null;
-  readonly quiet_from: number | null;
-  readonly quiet_to: number | null;
-  readonly quiet_days: number | null;
-}
-
-const windowOf = (row: QuietColumns): QuietHours | null =>
-  row.quiet_from === null || row.quiet_to === null || row.quiet_days === null
-    ? null
-    : { from: row.quiet_from, to: row.quiet_to, days: fromBits(row.quiet_days) };
-
-/** Whether the person whose columns these are is in their quiet hours at `now`. */
-export const isQuietNow = (row: QuietColumns, now: Date): boolean => {
-  const window = windowOf(row);
-  return window !== null && row.time_zone !== null && isQuietAt(window, row.time_zone, now);
-};
+import { toBits, windowOf, type QuietColumns } from '../workspaces/quiet-window';
 
 const settingOf = (row: QuietColumns): QuietHoursSetting => ({
   quietHours: windowOf(row),

@@ -251,7 +251,7 @@ describe('the list a number opens', () => {
     expect(within(sheet).getByRole('button', { name: /IZM-5/ }).textContent).toContain(
       dashboardEn['projects.dashboard.heat.noDate'],
     );
-    expect(row.querySelector('[data-d="av"]')?.textContent).not.toBe('');
+    expect(row.querySelector('[data-d="av"] [data-initials]')).not.toBeNull();
     await person().click(row);
     await settle();
     expect(view.world.history.stack.at(-1)).toBe(

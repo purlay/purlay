@@ -731,7 +731,7 @@ describe('a row has a tile', () => {
       expect(avatar?.getAttribute('aria-hidden')).toBe('true');
       expect(avatar?.className).toContain('size-avatar-sm');
       // The small size draws one letter: two wide capitals overflow its 20px.
-      expect(avatar?.textContent).toBe('B');
+      expect(avatar?.getAttribute('data-initials')).toBe('B');
     }
     const channel = rows.find((row) => spoken(row)?.startsWith('api') === true);
     expect(channel?.querySelector('[data-avatar]')).toBeNull();
@@ -1041,10 +1041,8 @@ describe('what each kind of item does', () => {
     // Its tile is its faces, as in the sidebar (D-167), cut out in the selected row's colour.
     const [option] = view.getAllByRole('option');
     const face = option?.querySelector('[data-group-face]');
-    expect([...(face?.querySelectorAll('[data-avatar]') ?? [])].map((a) => a.textContent)).toEqual([
-      'A',
-      'Z',
-    ]);
+    const drawn = [...(face?.querySelectorAll('[data-avatar]') ?? [])];
+    expect(drawn.map((a) => a.getAttribute('data-initials'))).toEqual(['A', 'Z']);
     expect(face?.lastElementChild?.getAttribute('class')?.split(' ')).toContain(
       'border-accent-subtle',
     );

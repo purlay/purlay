@@ -49,7 +49,9 @@ describe('the avatar', () => {
     const view = render(<Avatar name="Alice Chen" username="alice" size="lg" />);
     const node = view.container.firstElementChild as HTMLElement;
     expect(node.getAttribute('aria-hidden')).toBe('true');
-    expect(node.textContent).toBe('AC');
+    // The initials are a picture of the name: drawn by the stylesheet, not words of the control that holds them.
+    expect(node.getAttribute('data-initials')).toBe('AC');
+    expect(node.textContent).toBe('');
     expect(node.className).toContain('size-avatar-lg');
   });
 
@@ -94,14 +96,14 @@ describe('the avatar', () => {
 describe('one letter', () => {
   test('is the first of the two, for where avatars overlap (D-167)', () => {
     const view = render(<Avatar name="Çiğdem Öz" username="cigdem" letters={1} />);
-    expect(view.container.textContent).toBe('Ç');
+    expect(view.container.firstElementChild?.getAttribute('data-initials')).toBe('Ç');
   });
 
   test('is all the small size draws: two wide capitals (MW) overflow its 20px', () => {
     const small = render(<Avatar name="Mary Wong" username="mary" size="sm" />);
-    expect(small.container.textContent).toBe('M');
+    expect(small.container.firstElementChild?.getAttribute('data-initials')).toBe('M');
     small.unmount();
     const medium = render(<Avatar name="Mary Wong" username="mary" />);
-    expect(medium.container.textContent).toBe('MW');
+    expect(medium.container.firstElementChild?.getAttribute('data-initials')).toBe('MW');
   });
 });

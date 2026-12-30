@@ -28,26 +28,33 @@ export const currentPlatformIsMac = (): boolean =>
 interface KeyName {
   readonly mac: string;
   readonly other: string;
+  /** Its `KeyboardEvent.key` value, as `aria-keyshortcuts` names it. */
+  readonly value: string;
+  /** Off a Mac, where that is another key: `Mod` is Ctrl there. */
+  readonly otherValue?: string;
 }
 
 /** The keys that are printed differently on a Mac, under every name a caller may give them (lower case). */
 const NAMED_KEYS: ReadonlyMap<string, KeyName> = new Map(
   (
     [
-      [['mod', 'cmd', 'command', 'meta', '⌘'], { mac: '⌘', other: 'Ctrl' }],
-      [['ctrl', 'control', '⌃'], { mac: '⌃', other: 'Ctrl' }],
-      [['shift', '⇧'], { mac: '⇧', other: 'Shift' }],
-      [['alt', 'option', 'opt', '⌥'], { mac: '⌥', other: 'Alt' }],
-      [['enter', 'return', '↵', '⏎'], { mac: '↵', other: 'Enter' }],
-      [['esc', 'escape'], { mac: 'esc', other: 'Esc' }],
-      [['backspace', '⌫'], { mac: '⌫', other: 'Backspace' }],
-      [['delete', 'del', '⌦'], { mac: '⌦', other: 'Delete' }],
-      [['tab', '⇥'], { mac: '⇥', other: 'Tab' }],
-      [['up', 'arrowup', '↑'], { mac: '↑', other: '↑' }],
-      [['down', 'arrowdown', '↓'], { mac: '↓', other: '↓' }],
-      [['left', 'arrowleft', '←'], { mac: '←', other: '←' }],
-      [['right', 'arrowright', '→'], { mac: '→', other: '→' }],
-      [['space', ' '], { mac: 'Space', other: 'Space' }],
+      [
+        ['mod', 'cmd', 'command', 'meta', '⌘'],
+        { mac: '⌘', other: 'Ctrl', value: 'Meta', otherValue: 'Control' },
+      ],
+      [['ctrl', 'control', '⌃'], { mac: '⌃', other: 'Ctrl', value: 'Control' }],
+      [['shift', '⇧'], { mac: '⇧', other: 'Shift', value: 'Shift' }],
+      [['alt', 'option', 'opt', '⌥'], { mac: '⌥', other: 'Alt', value: 'Alt' }],
+      [['enter', 'return', '↵', '⏎'], { mac: '↵', other: 'Enter', value: 'Enter' }],
+      [['esc', 'escape'], { mac: 'esc', other: 'Esc', value: 'Escape' }],
+      [['backspace', '⌫'], { mac: '⌫', other: 'Backspace', value: 'Backspace' }],
+      [['delete', 'del', '⌦'], { mac: '⌦', other: 'Delete', value: 'Delete' }],
+      [['tab', '⇥'], { mac: '⇥', other: 'Tab', value: 'Tab' }],
+      [['up', 'arrowup', '↑'], { mac: '↑', other: '↑', value: 'ArrowUp' }],
+      [['down', 'arrowdown', '↓'], { mac: '↓', other: '↓', value: 'ArrowDown' }],
+      [['left', 'arrowleft', '←'], { mac: '←', other: '←', value: 'ArrowLeft' }],
+      [['right', 'arrowright', '→'], { mac: '→', other: '→', value: 'ArrowRight' }],
+      [['space', ' '], { mac: 'Space', other: 'Space', value: 'Space' }],
     ] as const
   ).flatMap(([names, key]) => names.map((name): [string, KeyName] => [name, key])),
 );
@@ -124,4 +131,23 @@ export const formatShortcut = (shortcut: string, mac: boolean): readonly string[
   const asMac = printsAsMac(shortcut, mac);
   const caps = shortcutKeys(shortcut).map((key) => keyCap(key, asMac));
   return asMac ? caps.toSorted((first, second) => macRank(first) - macRank(second)) : caps;
+};
+
+/** One key as `aria-keyshortcuts` writes it; `+` joins the keys there, so the key itself is said by name. */
+const keyValue = (key: string, mac: boolean): string => {
+  const named = NAMED_KEYS.get(key.toLowerCase());
+  if (named !== undefined) return mac ? named.value : (named.otherValue ?? named.value);
+  if (key === '+') return 'Plus';
+  return isSingleCharacter(key) ? key.toUpperCase() : key;
+};
+
+/**
+ * A shortcut as a control's `aria-keyshortcuts` says it (`Control+Shift+R`): how a key is told to a screen reader, never as
+ * part of the control's name, which holds its words alone (WCAG 2.5.3).
+ */
+export const ariaKeyShortcuts = (shortcut: string, mac = currentPlatformIsMac()): string => {
+  const asMac = printsAsMac(shortcut, mac);
+  return shortcutKeys(shortcut)
+    .map((key) => keyValue(key, asMac))
+    .join('+');
 };

@@ -3,7 +3,33 @@
  * and everything else prints it.
  */
 import { describe, expect, test } from 'bun:test';
-import { formatShortcut, isMacPlatform, keyCap, printsAsMac, shortcutKeys } from './keys';
+import {
+  ariaKeyShortcuts,
+  formatShortcut,
+  isMacPlatform,
+  keyCap,
+  printsAsMac,
+  shortcutKeys,
+} from './keys';
+
+describe('ariaKeyShortcuts', () => {
+  test.each([
+    ['Mod+/', false, 'Control+/'],
+    ['Mod+/', true, 'Meta+/'],
+    ['Ctrl+Shift+R', false, 'Control+Shift+R'],
+    ['⇧⌘Q', false, 'Shift+Meta+Q'],
+    ['⌥↑', false, 'Alt+ArrowUp'],
+    ['Alt+↓', false, 'Alt+ArrowDown'],
+    ['⇧Esc', false, 'Shift+Escape'],
+    ['↵', false, 'Enter'],
+    ['f', false, 'F'],
+    ['F2', false, 'F2'],
+    ['Ctrl++', false, 'Control+Plus'],
+    ['Space', false, 'Space'],
+  ] as const)('%s on a Mac %p is %s', (shortcut, mac, said) => {
+    expect(ariaKeyShortcuts(shortcut, mac)).toBe(said);
+  });
+});
 
 describe('isMacPlatform', () => {
   test.each([

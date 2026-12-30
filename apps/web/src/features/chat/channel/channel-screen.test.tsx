@@ -298,7 +298,11 @@ describe('the header', () => {
     // Named as the sidebar names them, never by the handle (that is their profile's).
     expect(other.getByRole('heading', { level: 1 }).textContent).toBe('Bob');
     // A conversation with a person is headed by the person's own avatar, not a glyph.
-    expect(other.getByRole('heading', { level: 1 }).previousElementSibling?.textContent).toBe('B');
+    expect(
+      other
+        .getByRole('heading', { level: 1 })
+        .previousElementSibling?.getAttribute('data-initials'),
+    ).toBe('B');
     expect(other.queryByText('No topic yet')).toBeNull();
     other.unmountAll();
     const note = await mountChannel({

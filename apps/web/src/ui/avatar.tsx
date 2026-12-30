@@ -3,7 +3,10 @@
  *
  * The tint is chosen from the username, so one person is one colour everywhere and nothing is
  * stored, fetched or able to fail to load. It is decorative — the name is always beside it — so
- * it is hidden from a screen reader, which would otherwise read the letters before the name.
+ * it is hidden from a screen reader, which would otherwise read the letters before the name. The
+ * letters are a picture of the name, drawn by the stylesheet from `data-initials` (`index.css`) and
+ * not a text node: a control that holds one would otherwise show words its name leaves out
+ * (WCAG 2.5.3), as axe reads it, hidden or not.
  * A person online has a dot in its corner (D-136), a person away a hollow ring in its place (D-257);
  * one offline or unknown has none — the words beside the name say it to a screen reader, never the
  * dot or the ring.
@@ -75,6 +78,9 @@ export const Avatar = ({
   <span
     aria-hidden="true"
     data-avatar=""
+    data-initials={
+      letters === 2 && size !== 'sm' ? initialsOf(name) : Array.from(initialsOf(name))[0]
+    }
     className={cn(
       'relative inline-flex shrink-0 select-none items-center justify-center font-semibold text-ink shadow-card',
       TINTS[tintOf(username)],
@@ -82,7 +88,6 @@ export const Avatar = ({
       className,
     )}
   >
-    {letters === 2 && size !== 'sm' ? initialsOf(name) : Array.from(initialsOf(name))[0]}
     {presence === 'active' && (
       <span
         data-online=""

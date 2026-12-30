@@ -171,6 +171,8 @@ export const ThisWeek = ({ full = false }: { readonly full?: boolean }): React.J
                       />
                     </span>
                   )}
+                  {/* A space between the name and the count, which a grid draws nothing for: without it what is seen reads as
+                      one word, which the button's name does not hold (WCAG 2.5.3). */}{' '}
                   <span data-d="c">{format.number(each.count)}</span>
                 </button>
               );

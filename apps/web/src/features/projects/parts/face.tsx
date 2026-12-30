@@ -45,6 +45,8 @@ export const Face = ({
   className,
 }: FaceProps): React.JSX.Element => (
   <span
+    // Drawn by the stylesheet, as the avatar's are (`ui/avatar.tsx`): a picture of the name, not words.
+    data-initials={initialsOf(name)}
     {...(label === undefined
       ? { 'aria-hidden': true }
       : { role: 'img', 'aria-label': label, title: label })}
@@ -55,7 +57,5 @@ export const Face = ({
       ringed && 'shadow-face-ring',
       className,
     )}
-  >
-    {initialsOf(name)}
-  </span>
+  />
 );

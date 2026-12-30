@@ -63,6 +63,11 @@ interface KbdProps {
   readonly mac?: boolean;
   /** On a device that is only touch: hidden, as a key there is nothing to press, or shown, in the reference. */
   readonly touch?: 'hide' | 'show';
+  /**
+   * Drawn inside a control: left out of the control's name (WCAG 2.5.3), which holds its words alone. The control says the
+   * key as its `aria-keyshortcuts` (`ariaKeyShortcuts`).
+   */
+  readonly inControl?: boolean;
 }
 
 export const Kbd = ({
@@ -70,15 +75,18 @@ export const Kbd = ({
   children,
   mac = currentPlatformIsMac(),
   touch = 'hide',
+  inControl = false,
 }: KbdProps): React.JSX.Element => {
+  const unread = inControl ? { 'aria-hidden': true } : {};
   const asMac = printsAsMac(children, mac);
   const touchClasses = touch === 'hide' ? 'touch-only:hidden' : undefined;
   const caps = formatShortcut(children, asMac);
-  const cap = (key: string, extra?: string): React.JSX.Element => {
+  const cap = (key: string, extra?: string, alone?: object): React.JSX.Element => {
     // Off a Mac the two keys that name a line carry their arrow, so the cap is a glyph and a word.
     const icon = asMac ? undefined : KEY_ICONS[key];
     return (
       <kbd
+        {...alone}
         className={cn(
           capClasses,
           widthOf(key),
@@ -92,9 +100,9 @@ export const Kbd = ({
       </kbd>
     );
   };
-  if (caps.length <= 1) return cap(caps[0] ?? children, touchClasses);
+  if (caps.length <= 1) return cap(caps[0] ?? children, touchClasses, unread);
   return (
-    <kbd className={cn('inline-flex items-center gap-1', touchClasses)}>
+    <kbd {...unread} className={cn('inline-flex items-center gap-1', touchClasses)}>
       {caps.map((key, at) => (
         // A chord may name a key twice (`Ctrl++`), so a cap is keyed by its place; caps never reorder.
         <Fragment key={at}>

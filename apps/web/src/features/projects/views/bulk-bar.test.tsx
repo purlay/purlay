@@ -260,8 +260,8 @@ describe('the bar', () => {
       .getAllByRole('menuitemradio')
       .map((choice) => choice.textContent);
     expect(nobody).toBe('Nobody');
-    // Each person's choice draws their face, their initials, before the name.
-    expect(people.map((words) => words.slice(2))).toEqual(['Dogancan', 'Ayşe Yılmaz']);
+    // Each person's choice draws their face before the name; its initials are no words of the choice.
+    expect(people).toEqual(['Dogancan', 'Ayşe Yılmaz']);
     await leave(world);
   });
 

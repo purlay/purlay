@@ -25,9 +25,7 @@ import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
 import { useReducedMotion } from '../../../ui/reduced-motion';
-import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { barAtFoot } from '../../../ui/window-foot';
-import { useShortcutsDoor } from '../../shell/overlay';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { ideaKeyFrom, typingAt } from '../keys';
 import { Face } from '../parts/face';
@@ -56,11 +54,10 @@ import {
   undoneHere,
   type ReviewSession as Session,
 } from './review-model';
+import { ReviewHead } from './review-head';
 
 /** The queue is read whole, in the server's review order, before the session starts (`IdeaQuery` `sort=severity`). */
 const QUEUE_ADDRESS = { tab: 'awaiting', sort: 'severity', kind: null, source: null } as const;
-/** Up to this many ideas the head draws a segment for each; past it, one bar filled as far as the session has come. */
-const SEGMENTS_MAX = 30;
 
 /** Escape on a toast (its Undo reached by Tab) closes that toast alone, never the decision or the session under it. */
 const onToast = (target: EventTarget | null): boolean =>
@@ -190,89 +187,6 @@ const ReviewSession = ({
 };
 
 export default ReviewSession;
-
-const ReviewHead = ({
-  titleId,
-  session,
-  over,
-  onEnd,
-}: {
-  readonly titleId: string;
-  readonly session: Session | null;
-  readonly over: boolean;
-  readonly onEnd: () => void;
-}): React.JSX.Element => {
-  const { t, format } = useI18n();
-  const openShortcuts = useShortcutsDoor();
-  const total = session?.queue.length ?? 0;
-  const at = session === null ? 0 : Math.min(session.at + 1, total);
-  return (
-    <div className="flex h-header shrink-0 items-center gap-4 border-b-hairline border-edge-container px-8 max-phone:gap-3 max-phone:px-4">
-      <p id={titleId} className="m-0 shrink-0 text-control font-semibold text-ink">
-        {t('projects.ideas.review.title')}
-      </p>
-      {session === null || over || total === 0 ? null : (
-        <>
-          <ReviewProgress session={session} />
-          <span className="shrink-0 text-meta text-ink-secondary tabular-nums">
-            <span aria-hidden="true">
-              {format.number(at)} / {format.number(total)}
-            </span>
-            <VisuallyHidden>
-              {t('projects.ideas.review.position', {
-                at: format.number(at),
-                total: format.number(total),
-              })}
-            </VisuallyHidden>
-          </span>
-        </>
-      )}
-      <span className="flex-1" />
-      {openShortcuts === null || over ? null : (
-        <WorkButton tier="ghost" className="max-phone:hidden" onClick={openShortcuts}>
-          {t('projects.ideas.review.shortcuts')}
-          <Kbd>Mod+/</Kbd>
-        </WorkButton>
-      )}
-      <WorkButton tier="ghost" aria-keyshortcuts="Escape" onClick={onEnd}>
-        {t(over ? 'projects.ideas.review.close' : 'projects.ideas.review.end')}
-        <Kbd>Esc</Kbd>
-      </WorkButton>
-    </div>
-  );
-};
-
-/** Where the session is: a segment per idea (the one shown in ink, those passed in grey), or one bar past `SEGMENTS_MAX`. */
-const ReviewProgress = ({ session }: { readonly session: Session }): React.JSX.Element => {
-  const total = session.queue.length;
-  if (total > SEGMENTS_MAX)
-    return (
-      <span aria-hidden="true" className="flex h-1 w-30 min-w-0 overflow-hidden rounded-pill">
-        <span style={{ flexGrow: session.at + 1 }} className="block basis-0 bg-ink" />
-        <span
-          style={{ flexGrow: Math.max(0, total - session.at - 1) }}
-          className="block basis-0 bg-progress-track"
-        />
-      </span>
-    );
-  return (
-    <span aria-hidden="true" className="flex w-84 min-w-0 shrink gap-1 max-phone:hidden">
-      {session.queue.map((id, index) => (
-        <i
-          key={id}
-          className={cn(
-            'block h-1 min-w-0 flex-1 rounded-pill trace-step-forced',
-            index === session.at
-              ? 'bg-ink'
-              : session.marks[id] === undefined
-                ? 'bg-progress-track'
-                : 'bg-ink-faint',
-          )}
-        />
-      ))}
-    </span>
-  );
-};
 
 const ReviewCard = ({
   session,
@@ -474,7 +388,7 @@ const ReviewCard = ({
               onClick={back}
             >
               {t('projects.ideas.review.back')}
-              {singleKeys.on ? <Kbd>K</Kbd> : null}
+              {singleKeys.on ? <Kbd inControl>K</Kbd> : null}
             </WorkButton>
             <WorkButton
               tier="ghost"
@@ -482,7 +396,7 @@ const ReviewCard = ({
               onClick={skip}
             >
               {t('projects.ideas.review.skip')}
-              {singleKeys.on ? <Kbd>J</Kbd> : null}
+              {singleKeys.on ? <Kbd inControl>J</Kbd> : null}
             </WorkButton>
           </div>
         </div>

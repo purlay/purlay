@@ -2,6 +2,8 @@
 
 *Amended by D-458 (point 11): a List cell's menu (`inCell`) is named by its own label, not its button, opens on its chosen choice, and keeps each choice's key beside the check as a keycap said as `aria-keyshortcuts`; every other menu is as this decision draws it.*
 
+*Amended for WCAG 2.5.3 (#2833): an item is named by its content, everything but its words hidden from the name, and no longer by an `aria-labelledby` at its words; every key a menu draws is said as the item's `aria-keyshortcuts`, and a choice's count is its description.*
+
 **Decided (the builder of the menu package, 2026-12-10, on the owner's report; the owner reviews it on the pull request).** The
 owner found design errors in the menu beside a project's List tab and asked for the menus to be improved generally (issue
 #1691). The owner set the goal. The keys, the reachable disabled item, the width cap and the new words are the builder's choices.

@@ -1023,6 +1023,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/messages/message-row.test.tsx'],
   },
   {
+    id: 'menu-item-named-by-its-key-too',
+    why: 'a menu item’s key is read as words of its name, which then is not what a person would say (WCAG 2.5.3, #2833)',
+    file: 'apps/web/src/ui/menu.tsx',
+    find: '<Kbd inControl>{shortcut}</Kbd>',
+    replace: '<Kbd>{shortcut}</Kbd>',
+    tests: ['apps/web/src/ui/overlays.test.tsx'],
+  },
+  {
     id: 'module-screen-has-a-shell-of-its-own',
     why: "a module's screens are drawn in a shell of their own again, so the front door's hand-over to a channel builds the shell again and closes the menu opened on it",
     file: 'apps/web/src/app/outlet.tsx',

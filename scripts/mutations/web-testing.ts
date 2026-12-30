@@ -3,6 +3,14 @@ import type { Mutation } from '../mutate';
 
 export const WEB_TESTING: readonly Mutation[] = [
   {
+    id: 'audit-lets-a-key-into-a-name',
+    why: 'a control whose key is read in its name passes every component audit (WCAG 2.5.3, #2833)',
+    file: 'apps/web/src/testing/axe.ts',
+    find: "  expect(keysInNames(container).join('\\n')).toBe('');\n",
+    replace: '',
+    tests: ['apps/web/src/testing/axe.test.tsx'],
+  },
+  {
     id: 'component-dom-after-imports',
     why: 'every component test runs React on the path of a browser with no input event: a field changed with no key (clear, paste) never reaches onChange, and a render that comes later for another reason draws the old value back (#1791)',
     file: 'apps/web/src/testing/dom-preload.ts',

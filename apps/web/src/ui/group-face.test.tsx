@@ -75,7 +75,9 @@ const faceIn = (scope: Element): Element => {
 };
 
 const initials = (face: Element): string[] =>
-  [...face.querySelectorAll('[data-avatar]')].map((avatar) => avatar.textContent);
+  [...face.querySelectorAll('[data-avatar]')].map(
+    (avatar) => avatar.getAttribute('data-initials') ?? '',
+  );
 
 const classesOf = (element: Element | null | undefined): string[] =>
   element?.getAttribute('class')?.split(' ') ?? [];

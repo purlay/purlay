@@ -9,6 +9,7 @@ import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { IDS } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
+import { spokenWords } from '../../../testing/spoken-words';
 import {
   ITEMS,
   STAGE,
@@ -31,19 +32,10 @@ afterEach(async () => {
   await clearToasts();
 });
 
-/** An entry's name: the words its `aria-labelledby` names, without its key or its second line. */
-const nameOf = (entry: Element): string => {
-  const words = entry.getAttribute('aria-labelledby');
-  const named = words === null ? null : document.getElementById(words);
-  // Named by its words alone, it has no key to take off: Copy ID ends in a capital of its own.
-  if (named !== null) return named.textContent.trim();
-  return entry.textContent.replace(/(↵|[A-Z0-9]|(Alt\+|⌥)[↑↓])$/, '').trim();
-};
-
 /** The names of the open menu's entries, in order, without the keys drawn at their ends. */
 const entries = async (world: World): Promise<string[]> => {
   const menu = await world.view.findByRole('menu');
-  return [...menu.querySelectorAll('[role^="menuitem"]')].map(nameOf);
+  return [...menu.querySelectorAll('[role^="menuitem"]')].map(spokenWords);
 };
 
 // Named with the item's key, as a card's is (r3 S15): a list of rows' buttons all named "More" says nothing apart.

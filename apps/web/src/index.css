@@ -337,6 +337,14 @@
 }
 
 /*
+ * A face's initials (`ui/avatar.tsx`, `projects/parts/face.tsx`): drawn here and not written in the page, as a picture of the
+ * person's name. A text node would be words shown by whatever control holds the face, which its name leaves out (WCAG 2.5.3).
+ */
+[data-initials]::before {
+  content: attr(data-initials);
+}
+
+/*
  * A filled button's keyboard ring (buttons v1): the ink that shows on its fill and on the page around it, where the blue ring
  * on the blue fill was 1:1. It follows the button through its green "Added" too.
  */

@@ -9,6 +9,7 @@ import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { IDS } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
+import { spokenWords } from '../../../testing/spoken-words';
 import {
   clearToasts,
   ITEMS,
@@ -55,11 +56,7 @@ const TADILAT = 'Tadilat firması seçimi';
 
 /** The open menu's entries, by their words alone (a key at an entry's end is not its name). */
 const entries = (menu: HTMLElement): string[] =>
-  [...menu.querySelectorAll('[role^="menuitem"]')].map((entry) => {
-    const words = entry.getAttribute('aria-labelledby');
-    const named = words === null ? null : document.getElementById(words);
-    return (named ?? entry).textContent.trim();
-  });
+  [...menu.querySelectorAll('[role^="menuitem"]')].map(spokenWords);
 
 /** The box the open context menu opens from, on the page's body. */
 const anchor = (): HTMLElement => {

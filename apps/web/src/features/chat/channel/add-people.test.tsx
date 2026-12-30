@@ -155,8 +155,8 @@ describe('the list', () => {
     await settle();
     const rows = within(dialog).getAllByRole('listitem');
     expect(rows.map((row) => row.textContent)).toEqual([
-      `B${BOB.displayName} @${BOB.username}Add`,
-      `A${ALICE.displayName} @${ALICE.username}Member`,
+      `${BOB.displayName} @${BOB.username}Add`,
+      `${ALICE.displayName} @${ALICE.username}Member`,
     ]);
     expect(within(dialog).getAllByRole('button', { name: 'Add' })).toHaveLength(1);
     await expectNoAxeViolations(dialog);

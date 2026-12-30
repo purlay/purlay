@@ -145,12 +145,14 @@ const Review = ({
   title,
   text,
 }: {
-  readonly repository: string;
+  /** `null` while none is chosen: there is nowhere to say that it goes. */
+  readonly repository: string | null;
   readonly login: string;
   readonly title: string;
   readonly text: string;
-}): React.JSX.Element => {
+}): React.JSX.Element | null => {
   const { t } = useI18n();
+  if (repository === null) return null;
   return (
     <section
       aria-label={t('githubIssue.review.heading')}
@@ -423,7 +425,7 @@ const GitHubIssueDialog = ({
             </label>
           )}
           <Review
-            repository={repository?.fullName ?? ''}
+            repository={repository?.fullName ?? null}
             login={authorization.login}
             title={title}
             text={text}

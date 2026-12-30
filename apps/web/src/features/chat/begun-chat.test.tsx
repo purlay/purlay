@@ -896,6 +896,7 @@ describe('GitHub work of a thread', () => {
     expect(field(again, 'Repository').value).toBe('');
     expect(again.getByText(`${BACK}. Choose again: Repository`)).toBeDefined();
     expect(isOff()).toBe(true);
+    expect(again.queryByRole('region', { name: 'What will be created' })).toBeNull();
     await press(again, 'Clear');
     expect(field(again, 'Repository').value).toBe('77');
     expect(field(again, 'Title').value).toBe('How should the retry back off?');

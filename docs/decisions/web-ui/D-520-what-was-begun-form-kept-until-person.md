@@ -15,7 +15,8 @@ a storage key of its own, and three of them lost words in rare cases.
    changed is kept, with the value it was written over, and only those fields are sent by a save.
 3. **Words are let go only when the person asks:** Cancel, Clear, emptying the field, or a save the server took. A save on its way
    or refused still has them. One that was taken ends what it was made from as it was pressed, whatever shape was sent in the end;
-   only what was written since stays.
+   only what was written since stays. A field put back to its old value over a save that is then refused is no change: it is not sent
+   with a later save, over what somebody else wrote since.
 4. **Brought back, the form says so** with New idea's line and its Clear (`ui/begun-notice.tsx`). A field whose saved value is another
    one since is named before a save puts the person's in its place, and is read out. What the person's own save made of a field is no
    news to them, on its way or answered.
@@ -96,7 +97,7 @@ answered, or whose answer was lost, is sent again as it was, whatever the thread
 the id, as the server holds it for the first ones. A repository, a responsible person or an answer that is no choice any more is
 neither shown nor sent, and is named to be chosen again. A form in a dialog that stays on
 the page is a new one at each opening (`ui/per-opening.tsx`), so the answer to an earlier press never closes the one being written
-in. New item's window comes in a change of its own.
+in. New item's window is on it too.
 
 **Rejected.** Asking before a form closes: a question at every Escape, and Back cannot be held. Browser storage for every form: words
 about other people's work would lie on a shared machine with nobody having chosen it. Keeping whole forms: a field the person never

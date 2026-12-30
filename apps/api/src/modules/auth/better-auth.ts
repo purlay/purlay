@@ -52,7 +52,7 @@ import {
   type LinkedProvider,
   type PasswordOwner,
 } from '@purlay/types';
-import { isTransaction, sessionTokenHashing, type Executor } from '@purlay/db';
+import { isTransaction, sessionTokenHashing, sql, type Executor } from '@purlay/db';
 import { readCapped } from '../../platform/http-body';
 import type { Clock } from '../../platform/clock';
 import {
@@ -132,6 +132,12 @@ import {
 import type { LibrarySecret } from './second-step-code';
 import type { SecondStepChange } from './second-step-letters';
 import { linkLetter, type SignInLocale } from './sign-in-letters';
+import {
+  NO_SIGN_IN_POLICY,
+  requiresTwoFactor,
+  twoFactorOwed,
+  type SignInPolicy,
+} from './sign-in-policy';
 import { heldTransaction, rememberingTransactions } from './sign-up-transaction';
 import type { ConnectedProviders, RemovableProvider } from './ways-in';
 import { consumePassport, passportAllows } from '../workspaces/invitation-passport';
@@ -160,19 +166,6 @@ export interface AuthSettings {
   readonly google: { readonly clientId: string; readonly clientSecret: string } | undefined;
   readonly signUp: 'invite-only' | 'open';
 }
-
-/**
- * The server's sign-in policy (D-239), as its administrator set it: whether an account that signs in with a
- * password must turn on two-step verification before anything else answers it, and whether a password signs
- * in at all. The requirement asks nothing while passwords are off: the password is then no way in to protect.
- */
-export interface SignInPolicy {
-  readonly requireTwoFactor: boolean;
-  readonly passwordSignIn: boolean;
-}
-
-/** Neither rule on: what every server was before D-239, and what a test's instance is unless it says. */
-const NO_SIGN_IN_POLICY: SignInPolicy = { requireTwoFactor: false, passwordSignIn: true };
 
 export interface AuthDependencies {
   /** Native SCIM is fail-closed until every source-aware reader is attested. */
@@ -1311,8 +1304,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
   });
   const policy = deps.signInPolicy ?? NO_SIGN_IN_POLICY;
   const lifetime = deps.sessionLifetime ?? NO_SESSION_LIFETIME;
-  /** The requirement in force: on, and a password a way in for it to protect. */
-  const twoFactorRequired = policy.requireTwoFactor && policy.passwordSignIn;
+  const twoFactorRequired = requiresTwoFactor(policy);
   const get = deps.fetch ?? fetch;
   /** The transaction an account is being made in, or the pool outside one. */
   const inHand = (): Executor => heldTransaction() ?? deps.database;
@@ -2357,15 +2349,9 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     owesTwoFactor: async (userId): Promise<boolean> => {
       if (!twoFactorRequired) return false;
       const owing = await deps.database
-        .selectFrom('users')
-        .innerJoin('accounts', 'accounts.user_id', 'users.id')
-        .select('users.id')
-        .where('users.id', '=', userId)
-        .where('users.two_factor_enabled', '=', false)
-        .where('accounts.provider_id', '=', 'credential')
-        .where('accounts.password', 'is not', null)
-        .executeTakeFirst();
-      return owing !== undefined;
+        .selectNoFrom(twoFactorOwed(policy, sql<string>`${userId}::uuid`).as('owes'))
+        .executeTakeFirstOrThrow();
+      return owing.owes;
     },
     passwordSignIn: async (email, password, headers): Promise<Response> => {
       const round: SignInRound = { profile: undefined, made: false };

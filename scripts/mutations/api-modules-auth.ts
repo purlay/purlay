@@ -1916,6 +1916,22 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/accounts.integration.test.ts'],
   },
   {
+    id: 'two-factor-hold-blind-to-enrolment',
+    why: 'turning two-step verification on does not lift the hold: the person can never get past it (D-239)',
+    file: 'apps/api/src/modules/auth/sign-in-policy.ts',
+    find: '          and not owing.two_factor_enabled\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/sign-in-policy.integration.test.ts'],
+  },
+  {
+    id: 'two-factor-hold-on-every-account',
+    why: 'an account with no password — GitHub, single sign-on, a link — is held back for a second step it cannot have (D-239)',
+    file: 'apps/api/src/modules/auth/sign-in-policy.ts',
+    find: "          and accounts.provider_id = 'credential'\n          and accounts.password is not null\n",
+    replace: '',
+    tests: ['apps/api/src/ingress/http/sign-in-policy.integration.test.ts'],
+  },
+  {
     id: 'two-factor-hold-skipped',
     why: 'a password account the server requires two-step verification of reaches every route with it off (D-239)',
     file: 'apps/api/src/modules/auth/sessions.ts',

@@ -495,6 +495,14 @@ export const API_REALTIME: readonly Mutation[] = [
     tests: [LIVENESS_TESTS],
   },
   {
+    id: 'liveness-sweep-forgets-the-second-step',
+    why: 'an open connection does not follow the sign-in rules as a request does (D-239)',
+    file: LIVENESS,
+    find: '        } else if (row?.held_back === true) {\n',
+    replace: '        } else if (false as boolean) {\n',
+    tests: [LIVENESS_TESTS],
+  },
+  {
     id: 'liveness-sweep-runs-once',
     why: 'the sweep is not scheduled again after its first tick, so a failed query or a later removal is never seen',
     file: LIVENESS,

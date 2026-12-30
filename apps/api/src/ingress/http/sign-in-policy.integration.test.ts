@@ -23,7 +23,7 @@ import {
 import type { AuthMethods, MeResponse, MySignIn } from '@purlay/types';
 import { createApp, type HttpApplication } from './app';
 import { runComposition } from '../../testing/run-composition';
-import type { SignInPolicy } from '../../modules/auth/better-auth';
+import type { SignInPolicy } from '../../modules/auth/sign-in-policy';
 import { SESSION_COOKIE } from '../../platform/cookies';
 import { AppError } from '../../platform/errors';
 import { systemClock } from '../../platform/clock';

@@ -630,9 +630,9 @@ export const WEB_REALTIME: readonly Mutation[] = [
   {
     id: 'guest-session-check-current-actor-ignored',
     why: 'A successful identity response for a different actor cannot retain the old physical session.',
-    file: 'apps/web/src/realtime/engine.ts',
-    find: "          return ownsAccount() && me.user.id === options.userId ? 'active' : 'ended';",
-    replace: "          return ownsAccount() ? 'active' : 'ended';",
+    file: 'apps/web/src/realtime/session-check.ts',
+    find: 'return ownsAccount() && me.user.id === userId && !me.mustEnrolTwoFactor',
+    replace: 'return ownsAccount() && !me.mustEnrolTwoFactor',
     tests: ['apps/web/src/realtime/engine.test.ts'],
   },
   {
@@ -650,6 +650,14 @@ export const WEB_REALTIME: readonly Mutation[] = [
     find: '    if (checking !== null) return;',
     replace: '',
     tests: ['apps/web/src/realtime/connection.test.ts'],
+  },
+  {
+    id: 'guest-session-check-ignores-the-second-step',
+    why: 'a page whose person must turn on the second step first keeps trying to connect instead of asking who is signed in (D-239)',
+    file: 'apps/web/src/realtime/session-check.ts',
+    find: 'me.user.id === userId && !me.mustEnrolTwoFactor',
+    replace: 'me.user.id === userId',
+    tests: ['apps/web/src/realtime/engine.test.ts'],
   },
   {
     id: 'guest-session-check-obsolete-completion-releases-replacement',
@@ -679,17 +687,17 @@ export const WEB_REALTIME: readonly Mutation[] = [
   {
     id: 'guest-session-check-signal-not-forwarded',
     why: 'Stopping a diagnostic must abort the actual HTTP fetch and response body.',
-    file: 'apps/web/src/realtime/engine.ts',
-    find: '          const me = await api.me(signal);',
-    replace: '          const me = await api.me();',
+    file: 'apps/web/src/realtime/session-check.ts',
+    find: '      const me = await api.me(signal);',
+    replace: '      const me = await api.me();',
     tests: ['apps/web/src/realtime/engine.test.ts'],
   },
   {
     id: 'guest-session-check-stale-request-starts',
     why: 'A stale native handshake failure must not create a new identity request with the later cookie.',
-    file: 'apps/web/src/realtime/engine.ts',
-    find: "      checkSession: async (signal) => {\n        if (!ownsAccount()) return 'ended';",
-    replace: '      checkSession: async (signal) => {',
+    file: 'apps/web/src/realtime/session-check.ts',
+    find: "    if (!ownsAccount()) return 'ended';\n",
+    replace: '',
     tests: ['apps/web/src/realtime/engine.test.ts'],
   },
   {

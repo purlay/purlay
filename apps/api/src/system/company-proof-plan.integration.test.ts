@@ -300,6 +300,9 @@ const OF_MANY: Readonly<Record<string, Read>> = {
         sessions: () => asking.map(({ sessionId }) => ({ socketId: sessionId, sessionId })),
         end: (socketId) => void ended.push(socketId),
         lifetime: () => NO_SESSION_LIFETIME,
+        // With the second step required, so that what it reads is held to the same rows.
+        signInPolicy: () => ({ requireTwoFactor: true, passwordSignIn: true }),
+        holdBack: (socketId) => void ended.push(socketId),
       },
     }).tick();
     expect(ended).toEqual([]);

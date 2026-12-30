@@ -1027,22 +1027,6 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/two-factor.integration.test.ts'],
   },
   {
-    id: 'two-factor-hold-blind-to-enrolment',
-    why: 'turning two-step verification on does not lift the hold: the person can never get past it (D-239)',
-    file: 'apps/api/src/modules/auth/better-auth.ts',
-    find: "        .where('users.two_factor_enabled', '=', false)\n",
-    replace: '',
-    tests: ['apps/api/src/ingress/http/sign-in-policy.integration.test.ts'],
-  },
-  {
-    id: 'two-factor-hold-on-every-account',
-    why: 'an account with no password — GitHub, single sign-on, a link — is held back for a second step it cannot have (D-239)',
-    file: 'apps/api/src/modules/auth/better-auth.ts',
-    find: "        .where('accounts.provider_id', '=', 'credential')\n        .where('accounts.password', 'is not', null)\n",
-    replace: '',
-    tests: ['apps/api/src/ingress/http/sign-in-policy.integration.test.ts'],
-  },
-  {
     id: 'two-factor-key-read-back',
     why: 'a stolen session reads the authenticator key back for a password (D-236)',
     file: 'apps/api/src/modules/auth/better-auth.ts',

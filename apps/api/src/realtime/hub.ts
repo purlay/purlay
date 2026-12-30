@@ -129,6 +129,12 @@ export interface SocketHub extends ChannelDeliveryGate {
   closed: (socketId: string) => void;
   /** Closes every connection with this code — what a shutdown does to tell clients to come back. */
   closeAll: (code: number, reason: string) => void;
+  /**
+   * Closes a connection whose person must turn on two-step verification first (D-239), with the code that says not to
+   * come back before asking `GET /api/me` why. No `SESSION_ENDED`: the session is alive, and an app that keeps it in
+   * its keychain would let it go.
+   */
+  holdBack: (socketId: string) => void;
   /** The session each open, identified socket was admitted with: what the liveness sweep asks about. */
   readonly sessions: () => readonly { readonly socketId: string; readonly sessionId: string }[];
   /** What the bus delivers through. */
@@ -941,6 +947,13 @@ export const createSocketHub = (
 
     closeAll: (code: number, reason: string): void => {
       for (const socket of held.values()) socket.connection.close(code, reason);
+    },
+
+    holdBack: (socketId: string): void => {
+      const socket = held.get(socketId);
+      if (socket === undefined || socket.ending) return;
+      socket.ending = true;
+      socket.connection.close(CLOSE_CODES.SESSION_ENDED, 'two-factor-required');
     },
 
     sessions: () =>

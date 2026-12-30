@@ -150,8 +150,10 @@ and so does `/api/server/*` for the administrator, except what turning it on nee
 `/auth/logout` and `/auth/logout-all`. Not a sign-out: the session stands, and the first right code lifts the hold
 from the next request on the same session. An account with no password — GitHub, single sign-on, a link — is
 never held back: its provider owns its second step (D-236). While required, `/auth/two-factor/disable` is
-`403 TWO_FACTOR_REQUIRED` (the library's shape). A socket already open when the policy was turned on is not
-closed; its next connection is refused. **Password sign-in off:** `/auth/sign-in/email` is
+`403 TWO_FACTOR_REQUIRED` (the library's shape). A socket already open when the policy was turned on is
+closed at the server's next look at the open connections, within about half a minute, with `CLOSE_CODES.SESSION_ENDED`
+and no `SESSION_ENDED` before it: the session stands, `GET /api/me` says what is owed, and a new connection is refused
+until then. **Password sign-in off:** `/auth/sign-in/email` is
 `403 PASSWORD_SIGN_IN_DISABLED` (the library's shape) whatever the address, before any password is weighed or
 counted; `AuthMethods.password` is `false`; and the requirement above asks nothing, since a password is no way
 in. The way back for the administrator is the server's `bun run admin:reset-password`, which turns password

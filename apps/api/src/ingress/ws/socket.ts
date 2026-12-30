@@ -241,6 +241,8 @@ export const createSocketLifecycle = (dependencies: SocketDependencies): SocketL
       sessions: hub.sessions,
       end: hub.deliver,
       lifetime: () => dependencies.auth.sessionLifetime,
+      signInPolicy: () => dependencies.auth.signInPolicy,
+      holdBack: hub.holdBack,
     },
     ...(dependencies.liveness?.timers === undefined
       ? {}

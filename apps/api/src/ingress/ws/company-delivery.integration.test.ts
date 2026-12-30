@@ -17,6 +17,7 @@ import { createSocketHub, OUTBOUND_HIGH_WATER_MARK } from '../../realtime/hub';
 import { companyFrameProjector } from '../../features/chat/channels/company-delivery';
 import { startLivenessSweep } from '../../realtime/liveness';
 import { NO_SESSION_LIFETIME } from '../../modules/auth/session-lifetime';
+import { NO_SIGN_IN_POLICY } from '../../modules/auth/sign-in-policy';
 import { channelFor } from '../../features/chat/channels/channels';
 import { requireChannelById } from '../../features/chat/channels/guard';
 import { sendMessage } from '../../features/chat/messages/messages';
@@ -457,7 +458,13 @@ describe('integration: company socket authority', () => {
       database: clone.db,
       clock: systemClock,
       log: NO_LOG,
-      source: { sessions: hub.sessions, end: hub.deliver, lifetime: () => NO_SESSION_LIFETIME },
+      source: {
+        sessions: hub.sessions,
+        end: hub.deliver,
+        lifetime: () => NO_SESSION_LIFETIME,
+        signInPolicy: () => NO_SIGN_IN_POLICY,
+        holdBack: hub.holdBack,
+      },
     });
     try {
       const independentClosed: number[] = [];

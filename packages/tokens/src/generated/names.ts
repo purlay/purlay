@@ -18,7 +18,6 @@ export const colorTokens = [
   'table-page',
   'table-surface',
   'table-head',
-  'table-group',
   'table-hover',
   'table-selected',
   'table-border',

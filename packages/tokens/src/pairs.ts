@@ -80,14 +80,8 @@ const NAV = ['nav-rail', 'nav-surface', 'nav-hover', 'nav-selected'] as const;
 const inNav = (pairs: readonly Pair[]): readonly Pair[] => pairs;
 const AVATARS = ['avatar-1', 'avatar-2', 'avatar-3', 'avatar-4', 'avatar-5', 'avatar-6'] as const;
 const READING = [...SURFACES, 'accent-subtle', 'code-bg'] as const;
-/** A data table's grounds under its rows (the Overview, No project): its panel, its group rows, a row under the pointer, the chosen row. */
-const TABLE_ROWS = [
-  'table-surface',
-  'table-head',
-  'table-group',
-  'table-hover',
-  'table-selected',
-] as const;
+/** A data table's grounds under its rows (the Overview, No project): its panel, its column names, a row under the pointer, the chosen row. */
+const TABLE_ROWS = ['table-surface', 'table-head', 'table-hover', 'table-selected'] as const;
 /**
  * The projects product's grounds (approved design, 2026-11-30): its page, its raised surfaces, a row under the pointer, a
  * chosen row, a field, the well under a segmented control and the soft accent of a drop zone.
@@ -96,7 +90,6 @@ const WORK = [
   'table-page',
   'table-surface',
   'table-head',
-  'table-group',
   'table-hover',
   'table-selected',
   'table-selected-hover',
@@ -698,7 +691,6 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'surface-200': 'a background; it is the `background` of the pairs above',
   'table-surface': 'a background; it is the `background` of the pairs above',
   'table-head': 'a background; it is the `background` of the pairs above',
-  'table-group': 'a background; it is the `background` of the pairs above',
   'table-hover': 'a background; it is the `background` of the pairs above',
   'table-selected': 'a background; it is the `background` of the pairs above',
   'avatar-1': 'a background; it is the `background` of the pairs above',

@@ -430,7 +430,8 @@ test.describe('Fikirler, photographed', () => {
     const times = page.locator('[data-idea-row] time');
     const faces = page.locator('[data-idea-row] .text-face-ink');
     await page.mouse.move(0, 0);
-    await expect(page.getByRole('main')).toHaveScreenshot('ideas-awaiting.png', {
+    // Soft: the test still fails, once the panel's picture was compared too.
+    await expect.soft(page.getByRole('main')).toHaveScreenshot('ideas-awaiting.png', {
       ...STILL,
       mask: [times, faces],
     });

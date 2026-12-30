@@ -12,7 +12,6 @@ import {
   ProjectPage,
   ProjectViewsReceived,
   SavedViewReceived,
-  WorkItem,
   WorkItemComment,
   WorkItemCommentPage,
   WorkItemFollow,
@@ -34,7 +33,6 @@ import {
   type PlaceMyWorkRequest,
   type CreateSavedViewRequest,
   type CreateWorkItemLinkRequest,
-  type CreateWorkItemRequest,
   type DashboardItemsQuery,
   type DuplicateSavedViewRequest,
   type ProjectQuery,
@@ -49,6 +47,7 @@ import {
 } from '@purlay/types';
 import { Type } from '@sinclair/typebox';
 import type { Http, Made } from '../http';
+import { createItemMakeApi, type ItemMakeApi } from './projects-item-make';
 import { createItemRemindersApi, type ItemRemindersApi } from './projects-item-reminders';
 import { ItemRead, createItemRepeatsApi, type ItemRepeatsApi } from './projects-item-repeats';
 import { createItemTemplatesApi, type ItemTemplatesApi } from './projects-item-templates';
@@ -58,7 +57,14 @@ import { createTrashApi, type TrashApi } from './projects-trash';
 import { at, options } from './request';
 
 export interface ProjectsApi
-  extends TrashApi, ManyItemsApi, SnapshotApi, ItemTemplatesApi, ItemRepeatsApi, ItemRemindersApi {
+  extends
+    TrashApi,
+    ManyItemsApi,
+    SnapshotApi,
+    ItemTemplatesApi,
+    ItemRepeatsApi,
+    ItemRemindersApi,
+    ItemMakeApi {
   /** The workspace’s work items, newest first, a page of `query.limit` from `query.before`. */
   readonly workItems: (
     workspaceId: string,
@@ -74,7 +80,6 @@ export interface ProjectsApi
     itemId: string,
     signal?: AbortSignal,
   ) => Promise<ItemRead>;
-  readonly createWorkItem: (workspaceId: string, input: CreateWorkItemRequest) => Promise<WorkItem>;
   readonly updateWorkItem: (
     workspaceId: string,
     itemId: string,
@@ -349,6 +354,7 @@ const itemPath = (workspaceId: string, itemId: string): string =>
 export const createProjectsApi = (http: Http): ProjectsApi => ({
   ...createTrashApi(http),
   ...createItemTemplatesApi(http),
+  ...createItemMakeApi(http),
   ...createItemRepeatsApi(http),
   ...createItemRemindersApi(http),
   ...createManyItemsApi(http),
@@ -366,13 +372,6 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
     ),
   workItem: (workspaceId, itemId, signal) =>
     http.request('GET', itemPath(workspaceId, itemId), ItemRead, options({}, signal)),
-  createWorkItem: (workspaceId, input) =>
-    http.request(
-      'POST',
-      `/api/workspaces/${at(workspaceId)}/work-items`,
-      WorkItem,
-      options({ body: input }),
-    ),
   updateWorkItem: (workspaceId, itemId, input) =>
     http
       .request(

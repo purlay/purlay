@@ -1137,6 +1137,11 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
         'names an item, not a channel; its messages are held to the caller’s channel visibility and history (`features/chat/references/mentions.integration.test.ts`)',
     },
   },
+  'POST /api/workspaces/:workspaceId/work-items/:itemId/duplicate': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (now) => ({ id: messageId(now), subItems: true }),
+    visibility: { kind: 'none', reason: 'the workspace’s own item; no channel is named' },
+  },
   'GET /api/workspaces/:workspaceId/work-items/:itemId/follow': {
     refusal: 'WORKSPACE_NOT_FOUND',
     visibility: { kind: 'none', reason: 'the workspace’s own item; no channel is named' },

@@ -157,6 +157,13 @@ const GLYPHS = {
       <path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" />
     </>
   ),
+  // A copy of an item (D-526): Copy's two sheets, with the plus of what is made.
+  duplicate: (
+    <>
+      <path d="M10 8h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2Z" />
+      <path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8M14 11.5v5M11.5 14h5" />
+    </>
+  ),
   // A git branch (D-524): the trunk with its two ends, and the one that leaves it.
   branch: (
     <>

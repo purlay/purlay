@@ -11,7 +11,7 @@
  *   absent, and the rest act on them all.
  * - **The order is fixed**: what concerns the item, then where it is, then what cannot be taken back.
  */
-import { WORK_ITEM_DEPTH_MAX } from '@purlay/types';
+import { ITEM_TEMPLATE_ITEMS_UNDER_MAX, WORK_ITEM_DEPTH_MAX } from '@purlay/types';
 import type { Translate } from '../../i18n/types';
 import type { WorkGlyphName } from './parts/work-glyph';
 
@@ -24,6 +24,8 @@ export type ItemActionId =
   | 'copy-link'
   | 'copy-branch'
   | 'copy-markdown'
+  | 'duplicate'
+  | 'duplicate-with-sub-items'
   | 'repeat'
   | 'remind'
   | 'save-as-template'
@@ -65,6 +67,8 @@ export interface ItemRights {
   readonly move: boolean;
   readonly step: boolean;
   readonly delete: boolean;
+  /** Make a copy of it (D-526). */
+  readonly duplicate: boolean;
   /** Set it to repeat, or change how it does (D-521). */
   readonly repeat: boolean;
   /** Be reminded of it oneself (D-522). */
@@ -100,7 +104,8 @@ export const projectItemRights = (rules: ProjectItemRules): ItemRights => {
     move: rules.edit && governs && !rules.container && rules.inProject,
     step: rules.edit && governs && rules.inProject,
     delete: rules.edit && governs && rules.deletable,
-    // Making a stage is its gatekeeper's, and so is having one made again.
+    // Making a stage is its gatekeeper's, and so is copying one, or having one made again.
+    duplicate: rules.edit && governs,
     repeat: rules.edit && governs && rules.inProject,
     // Changes nothing of the item: a reader's too.
     remind: rules.open && !rules.archived,
@@ -115,6 +120,7 @@ export const everyRight = (each: readonly ItemRights[]): ItemRights => ({
   move: each.length > 0 && each.every((rights) => rights.move),
   step: each.length > 0 && each.every((rights) => rights.step),
   delete: each.length > 0 && each.every((rights) => rights.delete),
+  duplicate: each.length > 0 && each.every((rights) => rights.duplicate),
   repeat: each.length > 0 && each.every((rights) => rights.repeat),
   remind: each.length > 0 && each.every((rights) => rights.remind),
   template: each.length > 0 && each.every((rights) => rights.template),
@@ -128,6 +134,8 @@ export interface ItemActionFacts {
   readonly mine: boolean;
   /** Every item is finished already: Mark done is off. */
   readonly done?: boolean;
+  /** How many items are under it, on every level: Duplicate with sub-items is there where there are some. */
+  readonly under?: number;
   /** Where Move up and Move down can go, and why neither can while the view hides its manual order. */
   readonly step?: { readonly up: boolean; readonly down: boolean; readonly refusal: string | null };
   /** What Move to… says: a project's stage type (Move to stage…), or Move under… where it has none. */
@@ -144,6 +152,37 @@ const ON: ItemActionState = { on: true };
 const stateOf = (on: boolean, reason: string | null = null): ItemActionState =>
   on ? ON : { on: false, reason };
 
+/** Puts an action in the list, where it is offered and the place does it. */
+type Offer = (
+  id: ItemActionId,
+  offered: boolean,
+  look: Omit<ItemAction, 'id' | 'run' | 'state' | 'afterClose' | 'danger' | 'shortcut'> &
+    Partial<Pick<ItemAction, 'state' | 'afterClose' | 'danger' | 'shortcut'>>,
+) => void;
+
+/** Duplicate, and with sub-items where there are some: off past as many as one request makes, which refuses more (D-526). */
+const offerDuplicates = (
+  offer: Offer,
+  { count, rights, under = 0 }: ItemActionFacts,
+  t: Translate,
+): void => {
+  const offered = count === 1 && rights.duplicate;
+  offer('duplicate', offered, {
+    group: 'item',
+    label: t('projects.menu.duplicate'),
+    glyph: 'duplicate',
+  });
+  offer('duplicate-with-sub-items', offered && under > 0, {
+    group: 'item',
+    label: t('projects.menu.duplicateUnder'),
+    glyph: 'duplicate',
+    state: stateOf(
+      under <= ITEM_TEMPLATE_ITEMS_UNDER_MAX,
+      t('projects.menu.duplicateTooMany', { max: ITEM_TEMPLATE_ITEMS_UNDER_MAX }),
+    ),
+  });
+};
+
 /** The actions a place offers for one item or the rows chosen, in the menu's order. */
 export const itemActions = (
   facts: ItemActionFacts,
@@ -153,12 +192,7 @@ export const itemActions = (
   const one = facts.count === 1;
   const { rights } = facts;
   const out: ItemAction[] = [];
-  const offer = (
-    id: ItemActionId,
-    offered: boolean,
-    look: Omit<ItemAction, 'id' | 'run' | 'state' | 'afterClose' | 'danger' | 'shortcut'> &
-      Partial<Pick<ItemAction, 'state' | 'afterClose' | 'danger' | 'shortcut'>>,
-  ): void => {
+  const offer: Offer = (id, offered, look) => {
     const run = runs[id];
     if (run === undefined || !offered) return;
     out.push({ id, run, state: ON, afterClose: false, danger: false, shortcut: null, ...look });
@@ -211,6 +245,7 @@ export const itemActions = (
     label: t('projects.menu.copyMarkdown'),
     glyph: 'copy',
   });
+  offerDuplicates(offer, facts, t);
   offer('repeat', one && rights.repeat, {
     group: 'item',
     label: t('projects.itemRepeats.open'),

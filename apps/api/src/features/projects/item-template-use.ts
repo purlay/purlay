@@ -11,18 +11,18 @@
  * - **Locks** (`lock-order.ts`): the workspace's row; what the template needs held (`fittedUnderLocks`); then the make, which asks for
  *   the same again.
  */
-import type { MadeFromItemTemplate, UseItemTemplateRequest, WorkItem } from '@purlay/types';
+import type { MadeFromItemTemplate, UseItemTemplateRequest } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { NotificationSink, WrittenNotice } from '../../platform/ports/notification-sink';
 import type { WorkspaceContext } from '../../platform/tenancy';
+import { itemsMadeBefore } from './item-made-together';
 import { personMaking } from './item-maker';
-import { ITEM_COLUMNS, invalid, toWorkItem } from './item-row';
+import { invalid } from './item-row';
 import { workspaceDay } from './item-template-ground';
 import { fittedUnderLocks, itemsOfDefinition } from './item-template-make';
-import { madeByUse, trailOfUse } from './item-trail';
+import { trailOfUse } from './item-trail';
 import { storedTemplate } from './item-templates';
-import { liveItems } from './live-items';
 import { lockWorkspace } from './lock-order';
 import { requireMadeId } from './made-id';
 import { createWorkItems } from './make-items';
@@ -34,40 +34,6 @@ export interface UsedTemplate {
   readonly made: boolean;
   readonly told: readonly WrittenNotice[];
 }
-
-/**
- * What the same request made before, its answer lost, as it is now: a parent before what it holds, each level in the project's order,
- * and only what is still in this project. `null` for none. An id that is any other item's is `null` as well, one its own maker made
- * by hand or by another template too: the make meets it on its key and refuses it there, at one place and in one order whatever
- * holds it, so the answer never says whether that is here, in the trash or in another workspace.
- */
-const madeBefore = async (
-  transaction: ProjectsTx,
-  context: WorkspaceContext,
-  projectId: string,
-  templateId: string,
-  id: string,
-): Promise<WorkItem[] | null> => {
-  const first = await transaction
-    .selectFrom(liveItems())
-    .select(['id', 'created_at'])
-    .where('id', '=', id)
-    .where('workspace_id', '=', context.workspaceId)
-    .where('project_id', '=', projectId)
-    .executeTakeFirst();
-  if (first === undefined) return null;
-  const ids = await madeByUse(transaction, context, templateId, first);
-  if (ids.length === 0) return null;
-  const rows = await transaction
-    .selectFrom(liveItems())
-    .select(ITEM_COLUMNS)
-    .where('id', 'in', ids)
-    .where('project_id', '=', projectId)
-    .orderBy('depth')
-    .orderBy('number')
-    .execute();
-  return rows.map(toWorkItem);
-};
 
 export const makeFromItemTemplate = async (
   transaction: ProjectsTx,
@@ -81,9 +47,10 @@ export const makeFromItemTemplate = async (
 ): Promise<UsedTemplate> => {
   if (choices.bodyFormat !== undefined && choices.body === undefined)
     throw invalid('bodyFormat', 'Give the body this format is for.');
+  const trail = trailOfUse(templateId, id);
   // What was gone of it was said when it was read, and by the answer that was lost.
   const found = async (): Promise<UsedTemplate | null> => {
-    const items = await madeBefore(transaction, context, projectId, templateId, id);
+    const items = await itemsMadeBefore(transaction, context, trail, id, projectId);
     return items === null ? null : { answer: { items, left: [] }, made: false, told: [] };
   };
   // Whatever became of the template since, and before anything is held: a repeat keeps nobody's make waiting.
@@ -103,7 +70,7 @@ export const makeFromItemTemplate = async (
     transaction,
     clock,
     maker,
-    itemsOfDefinition(fitted, { id, choices, day, now, trail: trailOfUse(templateId, id) }),
+    itemsOfDefinition(fitted, { id, choices, day, now, trail }),
   );
   return { answer: { items: [...items], left: [...fitted.left] }, made: true, told };
 };

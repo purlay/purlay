@@ -51,6 +51,7 @@ const rightsOf = (canEdit: boolean, readable: boolean): ItemRights => ({
   move: false,
   step: false,
   delete: false,
+  duplicate: false,
   repeat: false,
   // A reminder is the person's own, so a guest has it too (D-522).
   remind: readable,

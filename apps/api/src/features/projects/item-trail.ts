@@ -41,17 +41,23 @@ export const trailOfUse = (
   first,
 });
 
+/** What the trail says of an item a copy made (D-526): which item it is a copy of, or of what is under it, and the first item of that copy. */
+export const trailOfCopy = (copyOf: string, first: string): Readonly<Record<string, string>> => ({
+  copyOf,
+  first,
+});
+
 /**
- * The items one use of a template by this person made, by the trail: those whose making says this template and this first item. Read
+ * The items one request by this person made, by the trail: those whose making says just this (`trailOfUse`, `trailOfCopy`). Read
  * by the instant they were made, which the ids of their entries are made from, so on the workspace's index however long the trail is.
  */
-export const madeByUse = async (
+export const madeTogether = async (
   transaction: ProjectsTx,
   context: WorkspaceContext,
-  templateId: string,
+  trail: Readonly<Record<string, string>>,
   first: { readonly id: string; readonly created_at: Date },
 ): Promise<readonly string[]> => {
-  const making = audit(context, 'work_item.created', first.id, trailOfUse(templateId, first.id));
+  const making = audit(context, 'work_item.created', first.id, trail);
   return await targetsRecordedAt(transaction, first.created_at, making);
 };
 
@@ -71,7 +77,7 @@ export const trailOfRepeat = (
 
 /**
  * Whether a repeat made the item, by the trail, which goes on saying it when the repeat is deleted: nobody else makes one without a
- * person's hand. Read by the instant it was made, as `madeByUse` is.
+ * person's hand. Read by the instant it was made, as `madeTogether` is.
  */
 export const isMadeByRepeat = async (
   transaction: ProjectsTx,

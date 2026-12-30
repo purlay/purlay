@@ -1560,7 +1560,7 @@ lies on a plate of its own and its ring is drawn on the plate.
 - **Grouping, folds and totals** (D-445). Group: Stage (the plan), Status, Assignee, Priority (Urgent, High, Medium, Low, No
   priority) and Due date (Overdue, Today, This week, Next week, Later, Earlier, No due date — by the workspace's day, a week
   Monday to Sunday; finished work whose day has passed is Earlier, never Overdue). At a desk every stage and group heading is a
-  white row 48 px tall at every density (D-458; the grey `table-group` shelf and the `edge-strong` rule over it are gone),
+  white row 48 px tall at every density (D-458; the grey shelf and the `edge-strong` rule over it are gone),
   parted from the rows by their hairline and holding a chevron and the group's pill (28 px, its hue, its count inside); then,
   16 px apart in the tertiary ink, in a stage heading's order, a 48 px bar of the share done (64 px under a stage; full is
   green), the late count in red and the estimate — none of the share under Status, only the pill under Due. A click on a heading, Enter, or

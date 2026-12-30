@@ -129,7 +129,6 @@
   --table-page: #0e0e10;
   --table-surface: #1b1b1e;
   --table-head: #161619;
-  --table-group: #101013;
   --table-hover: #242429;
   --table-selected: #1b2a4f;
   --table-border: rgba(255, 255, 255, 0.125);
@@ -375,7 +374,6 @@
   --table-page: #ffffff;
   --table-surface: #ffffff;
   --table-head: #f7f8fb;
-  --table-group: #f2f4f8;
   --table-hover: #f3f5f9;
   --table-selected: #dde7fc;
   --table-border: rgba(28, 28, 52, 0.15);
@@ -621,7 +619,6 @@
   --table-page: #0e0e10;
   --table-surface: #1b1b1e;
   --table-head: #161619;
-  --table-group: #101013;
   --table-hover: #242429;
   --table-selected: #1b2a4f;
   --table-border: rgba(255, 255, 255, 0.125);

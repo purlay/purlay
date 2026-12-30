@@ -368,10 +368,16 @@ code, ends it); a server closed or claimed is `404 SETUP_UNAVAILABLE`.
 | `503 DATABASE_UNAVAILABLE` | The server has not read its settings yet, or is shutting down: nothing changed, try again |
 
 **The finish rule** (D-179 §4.5): every step before it passed (the invitations, skipped or not, are the
-last), the first workspace there, and at least one way for other people to sign in **connected after a
-try that worked and serving now** — a GitHub app GitHub's token endpoint accepted when `save` kept it, or
-a relay that took the letter when `save` kept it. An app or a relay only in the settings — seeded from
-the environment — does not count. The server enforces it, not only the button.
+last), the first workspace there, and at least one way for other people to sign in, one of `channels`:
+
+- `github` or `email`, **connected after a try that worked and serving now**: a GitHub app GitHub's token endpoint
+  accepted when `save` kept it, or a relay that took the letter when `save` kept it. An app or a relay only in the
+  settings — seeded from the environment — does not count.
+- `links` (D-503 §13): the server sends no mail, a password signs in and no list of allowed domains is set, so the
+  administrator can add each person by a link they pass on. A relay that serves takes the links' place, tried or not,
+  since they would be mailed through it.
+
+The server enforces it, not only the button.
 
 **`/api/server/*`** (built). Administration → Server (D-179 §4.8): the operator's settings changed in the
 browser after the setup, by **the server's administrator** alone (`users.is_server_admin`, Ruling R16 —

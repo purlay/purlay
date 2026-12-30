@@ -103,6 +103,23 @@ describe('integration: a queued notice is asked about as the push goes', () => {
     });
   });
 
+  test('is not, once the person has hidden the message', async () => {
+    await withRollback(async (db) => {
+      const { bob, message } = await aQueuedNotice(db);
+      await db
+        .insertInto('hidden_messages')
+        .values({
+          user_id: bob.userId,
+          workspace_id: bob.context.workspaceId,
+          channel_id: bob.context.channelId,
+          message_id: message,
+          hidden_at: NOW,
+        })
+        .execute();
+      expect(await mayDeliver(db, message, bob.userId)).toBe(false);
+    });
+  });
+
   test('is not, once the message it was about is deleted', async () => {
     await withRollback(async (db) => {
       const { bob, message } = await aQueuedNotice(db);

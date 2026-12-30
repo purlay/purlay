@@ -28,6 +28,7 @@ import { fixedClock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import { SESSION_COOKIE } from '../../platform/cookies';
 import { aSession, aSignedInUser, aTestAuth, TEST_AUTH_SECRET } from '../../testing/signed-in';
+import { countStatements } from '../../testing/statement-counter';
 import { aUserRow } from '../../testing/users';
 import type { Auth } from './better-auth';
 import { requireSessionFromHeaders, revokeSession, sessionFromHeaders } from './sessions';
@@ -47,6 +48,22 @@ const signedWith = async (secret: string, value: string): Promise<string> =>
   encodeURIComponent(`${value}.${await makeSignature(value, secret)}`);
 
 describe('integration: one seam resolves every session', () => {
+  test('reads a session with its user in one statement and its authority in another: every request asks both', async () => {
+    await withRollback(async (db) => {
+      const user = await aUserRow(db, 'seam-statements');
+      const live = await aSession(db, clock, user.userId);
+      const counted = countStatements(db);
+      const auth = aTestAuth(counted.db);
+      const before = counted.count();
+      const found = await sessionFromHeaders(auth, withCookie(live.token), {
+        // The hourly write of when it was last used is not one of the reads.
+        recordActivity: false,
+      });
+      expect(found).toMatchObject({ userId: user.userId });
+      expect(counted.count() - before).toBe(2);
+    });
+  });
+
   test('answers undefined for a missing, malformed, expired and revoked session', async () => {
     await withRollback(async (db) => {
       const auth = aTestAuth(db);

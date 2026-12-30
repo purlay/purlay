@@ -478,9 +478,10 @@ export const API_CHAT_MESSAGES: readonly Mutation[] = [
   },
   {
     id: 'followed-channel-authority-bypassed',
-    why: 'A workspace member can list a private conversation after losing channel membership. (D-290)',
+    why: 'A private conversation somebody has lost still takes a place on their page, and its id and time go out in the cursor. (D-290)',
     file: 'apps/api/src/features/chat/messages/followed.ts',
-    find: "    .where('messages.channel_id', 'in', visibleChannelIdsQuery(executor, context))\n",
+    // Both lines: the second asks for a visible channel too, so either alone still holds.
+    find: "    .where('messages.channel_id', 'in', visibleChannelIdsQuery(executor, context))\n    .where(withinThreadHistory(executor, context))\n",
     replace: "    .where('messages.workspace_id', '=', context.workspaceId)\n",
     tests: ['apps/api/src/features/chat/messages/followed.integration.test.ts'],
   },

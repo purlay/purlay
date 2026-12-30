@@ -363,7 +363,7 @@ export const API_CHAT_NOTIFICATIONS: readonly Mutation[] = [
     file: 'apps/api/src/features/chat/notifications/push-notices.ts',
     find: "\n        .where(notHiddenBy(userId, sql.ref('n.message_id')))",
     replace: '',
-    tests: ['apps/api/src/modules/push/sender.integration.test.ts'],
+    tests: ['apps/api/src/features/chat/notifications/push-notices.integration.test.ts'],
   },
   {
     id: 'push-queued-chat-ignores-mentions-only',

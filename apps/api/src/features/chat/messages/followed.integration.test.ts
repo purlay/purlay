@@ -188,17 +188,24 @@ describe('integration: followed conversations', () => {
       expect((await page(db, room, 'bob')).data[0]?.unread).toBeNull();
       expect((await page(db, room, 'bob', { unreadOnly: true })).data).toEqual([]);
       const privateRoom = await aRoom(db, ['owner', 'reader'], { type: 'private' });
+      const older = await say(db, privateRoom, 'owner');
       const secret = await say(db, privateRoom, 'owner');
+      await choose(db, privateRoom, 'reader', older, true);
       await choose(db, privateRoom, 'reader', secret, true);
       expect((await page(db, privateRoom, 'reader')).data.map((row) => row.root.id)).toEqual([
         secret,
+        older,
       ]);
       await db
         .deleteFrom('channel_members')
         .where('channel_id', '=', privateRoom.channelId)
         .where('user_id', '=', who(privateRoom, 'reader'))
         .execute();
-      expect((await page(db, privateRoom, 'reader')).data).toEqual([]);
+      // Nor in the cursor, which would hand out the id and the time of what is no longer theirs.
+      expect(await page(db, privateRoom, 'reader', { limit: 1 })).toEqual({
+        data: [],
+        nextCursor: null,
+      });
     });
   });
 

@@ -1126,6 +1126,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/updates/updates.test.tsx'],
   },
   {
+    id: 'incomplete-first-password-link-focuses-nothing',
+    why: 'the card of an incomplete link leaves the keyboard nowhere',
+    file: 'apps/web/src/features/sign-in/first-password-screen.tsx',
+    find: 'useCardFocus(kind, token === null)',
+    replace: 'useCardFocus(kind)',
+    tests: ['apps/web/src/features/sign-in/first-password.test.tsx'],
+  },
+  {
     id: 'invitation-kept-after-it-closed',
     why: 'a link that no longer opens is kept by the tab and offered again after every sign-in',
     file: 'apps/web/src/features/invitations/invite-screen.tsx',
@@ -1544,6 +1552,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: 'withoutPlace.length === 0 ? null',
     replace: 'withoutPlace.length >= 0 ? null',
     tests: ['apps/web/src/features/projects/item-templates/template-edit.test.tsx'],
+  },
+  {
+    id: 'link-page-does-not-say-an-account-is-made',
+    why: 'the letter that makes an account says only that the person signs in',
+    file: 'apps/web/src/features/sign-in/email-sign-in-screen.tsx',
+    find: "t(makesAccount ? 'signUp.title' : 'signIn.title')",
+    replace: "t('signIn.title')",
+    tests: ['apps/web/src/features/sign-in/password-beside-link.test.tsx'],
   },
   {
     id: 'listed-acts-kept-of-a-gone-message',
@@ -2186,6 +2202,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '  if (!onScreen) return readAroundSnapshot(client, workspaceId, projectId);\n',
     replace: '',
     tests: ['apps/web/src/features/projects/own-screen.test.tsx'],
+  },
+  {
+    id: 'open-links-over-a-search',
+    why: 'the links to choose a password stay in the way of what was searched for',
+    file: 'apps/web/src/features/administration/users.tsx',
+    find: "{q.trim() === '' && <OpenPasswordLinks",
+    replace: '{<OpenPasswordLinks',
+    tests: ['apps/web/src/features/administration/password-links.test.tsx'],
   },
   {
     id: 'outside-press-day-not-kept',
@@ -4541,6 +4565,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: "      if (window.location.hash !== '') ports.replace(page);\n",
     replace: '',
     tests: ['apps/web/src/features/sign-in/email-sign-in.test.tsx'],
+  },
+  {
+    id: 'sign-up-does-not-say-whom-to-ask',
+    why: 'where only the administrator adds people, sign-up does not say to ask them',
+    file: 'apps/web/src/features/sign-in/sign-up-lede.ts',
+    find: 'administratorAdds(methods) ?',
+    replace: 'false ?',
+    tests: ['apps/web/src/features/sign-in/sign-up-screen.test.tsx'],
+  },
+  {
+    id: 'sign-up-promises-a-link-without-mail',
+    why: 'a server that sends no mail says a sign-in link can be had',
+    file: 'apps/web/src/features/sign-in/sign-up-lede.ts',
+    find: "methods?.email === true ? 'signUp.lede.waysOrLink' : 'signUp.lede.ways'",
+    replace: "'signUp.lede.waysOrLink'",
+    tests: ['apps/web/src/features/sign-in/sign-up-screen.test.tsx'],
   },
   {
     id: 'stage-close-undo-leaves-the-marked-items',

@@ -11,6 +11,8 @@
  * pointed to sign-in; the invitation stays in the tab and the front door brings them back to it. Where
  * nothing here makes an account, since the server's administrator adds each person (D-503), the card says
  * whom to ask and to come back by the same link: the account may be made on another day, in another tab.
+ * A guest's invitation opens only for an address that was confirmed, which such a server cannot do; what
+ * kind this one is the server does not say to somebody signed out, so the card says what a guest does.
  *
  * The token was moved out of the address as the page loaded (`pending.ts`); this reads it from the
  * tab. A link that does not open — the server's one refusal for unknown, expired, revoked or a

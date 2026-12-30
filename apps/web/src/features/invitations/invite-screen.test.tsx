@@ -470,13 +470,23 @@ describe('an invitation, opened by somebody who is not signed in', () => {
     expect(view.getByRole('alert').textContent).toContain('Try again in a while');
   });
 
-  for (const [locale, words] of [
-    ['en', /ask the server’s administrator to add you, then open this invitation again/],
-    ['tr', /sunucunun yöneticisinden sizi eklemesini isteyin, sonra bu daveti yeniden açın/],
+  for (const [locale, words, forGuests] of [
+    [
+      'en',
+      /ask the server’s administrator to add you, then open this invitation again/,
+      /invited as a guest, ask the person who invited you instead/,
+    ],
+    [
+      'tr',
+      /sunucunun yöneticisinden sizi eklemesini isteyin, sonra bu daveti yeniden açın/,
+      /Misafir olarak davet edildiyseniz bunun yerine sizi davet eden kişiye sorun/,
+    ],
   ] as const) {
     test(`where only the administrator adds people, says whom to ask and what to do then, in ${locale}`, async () => {
       const view = await asSignedOut({}, { passwordReset: false }, locale);
       expect(view.getByText(words)).toBeDefined();
+      // Theirs opens for a confirmed address alone: the administrator’s link would lead them to a refusal.
+      expect(view.getByText(forGuests)).toBeDefined();
       expect(view.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
         '/sign-in',
       ]);
@@ -491,6 +501,7 @@ describe('an invitation, opened by somebody who is not signed in', () => {
       { google: true, passwordReset: false },
       { oidc: { name: 'Acme' }, passwordReset: false },
       { email: true, passwordReset: true },
+      { email: true, passwordReset: false },
       { password: false, passwordReset: false },
       {},
     ]) {

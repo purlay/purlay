@@ -1004,7 +1004,7 @@ export const tr = {
   'invite.signedOut.title': 'Davet edildiniz',
   'invite.signedOut.body': 'Katılmak için oturum açın ya da hesap oluşturun. Davet sizde kalır.',
   'invite.signedOut.byAdministrator':
-    'Katılmak için bu sunucuda bir hesabınız olmalı. Hesabınız yoksa sunucunun yöneticisinden sizi eklemesini isteyin, sonra bu daveti yeniden açın.',
+    'Katılmak için bu sunucuda bir hesabınız olmalı. Hesabınız yoksa sunucunun yöneticisinden sizi eklemesini isteyin, sonra bu daveti yeniden açın. Misafir olarak davet edildiyseniz bunun yerine sizi davet eden kişiye sorun: misafirin adresi doğrulanmalı, bu sunucu ise e-posta göndermiyor.',
   'invite.signedOut.haveAccount': 'Zaten hesabınız var mı?',
   'invite.signedOut.signIn': 'Parolanızla oturum aç',
   'invite.passport.tooMany': 'Bu davet şu an çok sık açılıyor. Biraz sonra yeniden deneyin.',

@@ -18,7 +18,7 @@ import type { Logger } from '../../platform/logging';
 import { atomicallyOn } from '../../platform/transactions';
 import { forgetWaitingSteps } from './authentication-evidence';
 import { forgetAdministratorLinks, RESET_LINK_PREFIX } from './chosen-password';
-import { endSessionsOf, holdSessionsOf } from './person-locks';
+import { endSessionsOf, holdPersonRow, holdSessionsOf } from './person-locks';
 
 /** Holds the person against every sign-in until the transaction ends; `keeping` is the session that chooses the password. */
 export const holdForNewPassword = async (
@@ -34,7 +34,7 @@ export const holdForNewPassword = async (
       ? codes
       : codes.where('authentication_source_session_id', 'is distinct from', keeping)
   ).execute();
-  await transaction.selectFrom('users').select('id').where('id', '=', userId).forUpdate().execute();
+  await holdPersonRow(transaction, userId);
 };
 
 /** Ends what the password before opened or left waiting, and says which sessions; the person is held (`holdForNewPassword`). */
@@ -117,12 +117,7 @@ export const libraryPassword = ({
     if (password === undefined || password === null || keeping === undefined) return;
     // The library writes it in a transaction of its own; without one the answer below could be old by the write.
     if (transaction === undefined) throw new Error('A password is changed in a transaction');
-    await transaction
-      .selectFrom('users')
-      .select('id')
-      .where('id', '=', keeping.userId)
-      .forUpdate()
-      .execute();
+    await holdPersonRow(transaction, keeping.userId);
     if (
       weighedHash !== undefined &&
       (await isStillThePassword(transaction, keeping.userId, weighedHash))

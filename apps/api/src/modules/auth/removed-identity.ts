@@ -15,6 +15,7 @@
  */
 import type { Executor } from '@purlay/db';
 import { FIRST_PASSWORD_SIGN_IN_MINUTES, type LinkedProvider } from '@purlay/types';
+import { holdPersonRow } from './person-locks';
 
 /** How long the library keeps the state of a sign-in it sent to a provider. */
 const SIGN_IN_STATE_MS = 10 * 60 * 1000;
@@ -92,7 +93,7 @@ export const stillLinked = async (
   { userId, provider }: OfPerson,
   accountId: string,
 ): Promise<boolean> => {
-  await executor.selectFrom('users').select('id').where('id', '=', userId).forUpdate().execute();
+  await holdPersonRow(executor, userId);
   const linked = await executor
     .selectFrom('accounts')
     .select('id')

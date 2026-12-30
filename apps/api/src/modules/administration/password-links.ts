@@ -33,6 +33,7 @@ import {
   tooMany,
 } from '../auth/chosen-password';
 import { counted } from '../auth/counters';
+import { holdPersonRow } from '../auth/person-locks';
 import type { ServerAdminSession } from '../setup/setup';
 import { lockServerAdministrator, lockServerAdministratorFor } from './changes';
 import { passwordLinkLetter, personLinkLetter } from './password-link-letters';
@@ -128,11 +129,6 @@ const countLink = async (
     );
 };
 
-/** Held against everything that ends or changes the account, before the one-time rows (`auth/person-locks.ts`). */
-const holdAccount = async (transaction: Transaction, userId: string): Promise<void> => {
-  await transaction.selectFrom('users').select('id').where('id', '=', userId).forUpdate().execute();
-};
-
 /** A link of a new token: where it is kept, and the page it opens with the token in the fragment. */
 const newLink = async (appUrl: string): Promise<{ identifier: string; url: string }> => {
   const token = randomToken();
@@ -195,7 +191,7 @@ export const makePasswordLink = async (
     if (delivery === 'copied')
       await lockServerAdministratorFor(transaction, admin, clock, 'copyPasswordLink');
     else await lockServerAdministrator(transaction, admin);
-    await holdAccount(transaction, userId);
+    await holdPersonRow(transaction, userId);
     const account = await allowedAccount(transaction, passwordsOn, userId, delivery);
     const ends = await keepLink(transaction, clock, identifier, {
       userId,
@@ -318,8 +314,8 @@ export const withdrawPasswordLink = async (
   const row = await link.executeTakeFirst();
   const kept = row === undefined ? undefined : keptIn(row.value);
   if (kept === undefined) return;
-  // The account before its row: a reset holds the account when it comes to delete the same one.
-  if (kept.userId !== null) await holdAccount(transaction, kept.userId);
+  // The account before the one-time row (`auth/person-locks.ts`): a reset holds the account when it comes to delete the same one.
+  if (kept.userId !== null) await holdPersonRow(transaction, kept.userId);
   const withdrawn = await transaction
     .deleteFrom('verifications')
     .where('id', '=', linkId)

@@ -857,9 +857,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'identity-removed-sessions-kept',
     why: 'whoever signed in with the provider stays signed in after it is removed (D-507)',
     file: REMOVE_IDENTITY,
-    find: "      .where('id', '<>', caller.sessionId)\n",
-    replace:
-      "      .where('id', '<>', caller.sessionId)\n      .where('expires_at', '<', new Date(0))\n",
+    find: 'const others = await endSessionsOf(transaction, userId, caller.sessionId);',
+    replace: 'const others: readonly string[] = [];',
     tests: [REMOVE_IDENTITY_TESTS],
   },
   {
@@ -1129,8 +1128,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'new-password-leaves-a-native-code',
     why: 'a code without a session it came from still becomes one',
     file: 'apps/api/src/modules/auth/new-password.ts',
-    find: '  ).execute();\n  await transaction.selectFrom',
-    replace: '  ).compile();\n  await transaction.selectFrom',
+    find: '  ).execute();\n  await holdPersonRow',
+    replace: '  ).compile();\n  await holdPersonRow',
     tests: ['apps/api/src/ingress/http/new-password.integration.test.ts'],
   },
   {
@@ -1161,7 +1160,7 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'new-password-not-held-against-a-sign-in',
     why: 'a session made at the same moment is not among those that end',
     file: 'apps/api/src/modules/auth/new-password.ts',
-    find: "  await transaction.selectFrom('users').select('id').where('id', '=', userId).forUpdate().execute();\n",
+    find: '  await holdPersonRow(transaction, userId);\n',
     replace: '',
     tests: ['apps/api/src/ingress/http/new-password.integration.test.ts'],
   },

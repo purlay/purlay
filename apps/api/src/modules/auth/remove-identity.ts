@@ -35,7 +35,7 @@ import { atomicallyOn } from '../../platform/transactions';
 import { recordServerAudit } from '../audit/server-audit';
 import { forgetWaitingLinks } from './authentication-evidence';
 import { countAttempt, giveBack, type Attempt, type Throttled } from './password-attempts';
-import { holdSessionsOf } from './person-locks';
+import { endSessionsOf, holdSessionsOf } from './person-locks';
 import { requireRecentSignIn } from './recent-sign-in';
 import { markRemoved } from './removed-identity';
 import {
@@ -207,7 +207,7 @@ export const removeIdentity = async (
     }
   };
 
-  const removed = async (transaction: Transaction): Promise<string[]> => {
+  const removed = async (transaction: Transaction): Promise<readonly string[]> => {
     await holdSessions(transaction, caller);
     await transaction.deleteFrom('native_authorizations').where('user_id', '=', userId).execute();
     await holdPerson(transaction, userId);
@@ -242,12 +242,7 @@ export const removeIdentity = async (
       }
       await spendCode(transaction, await secret(), userId, right);
     }
-    const others = await transaction
-      .deleteFrom('sessions')
-      .where('user_id', '=', userId)
-      .where('id', '<>', caller.sessionId)
-      .returning('id')
-      .execute();
+    const others = await endSessionsOf(transaction, userId, caller.sessionId);
     await recordServerAudit(transaction, clock, {
       actorUserId: userId,
       action: 'account.identity_removed',
@@ -255,13 +250,13 @@ export const removeIdentity = async (
     });
     await forgetWaitingLinks(transaction, userId, provider);
     await markRemoved(transaction, { userId, provider }, SESSION_CLOCK.now());
-    return others.map((session) => session.id);
+    return others;
   };
 
   const codeAttempt = before.two_factor_enabled
     ? counted(await countCodeAttempt(database, clock, userId))
     : undefined;
-  let ended: string[];
+  let ended: readonly string[];
   try {
     ended = await atomicallyOn(database)(removed);
   } finally {

@@ -4,15 +4,16 @@ import type { CreatedIncomingWebhook } from '@purlay/types';
 import { isApiError } from '../../../data/errors';
 import { useApi } from '../../../data/api-provider';
 import { useDescribeFailure } from '../../../data/failure';
-import { begunDraft, useBegunDraft } from '../../../data/use-begun-draft';
+import { useBegunDraft } from '../../../data/use-begun-draft';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
 import { useSession } from '../../session/session';
+import { connectionDraft } from '../../settings/connection-keeping';
 
 /** A webhook's name begun and not made, by channel (D-520); its address is shown once, when it is made, and never kept. */
-const NEW_HOOK = begunDraft<{ readonly name: string }>({ keeps: ['name'] });
+const NEW_HOOK = connectionDraft<{ readonly name: string }>({ name: 'text' });
 const EMPTY = { name: '' };
 
 export const NewIncomingWebhook = ({
@@ -92,6 +93,7 @@ export const NewIncomingWebhook = ({
       />
       <BegunNotice
         back={begun.back}
+        notKept={begun.notKept.map(() => t('hooks.name'))}
         onClear={() => {
           begun.clear();
           setNameProblem(null);

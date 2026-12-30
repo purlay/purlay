@@ -5,24 +5,31 @@ import { Icon } from '../../../components/icon';
 import { isApiError } from '../../../data/errors';
 import { useApi } from '../../../data/api-provider';
 import { useDescribeFailure } from '../../../data/failure';
-import { begunDraft, useBegunDraft } from '../../../data/use-begun-draft';
+import { useBegunDraft } from '../../../data/use-begun-draft';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { Checkbox } from '../../../ui/checkbox';
 import { TextField } from '../../../ui/text-field';
 import { useSession } from '../../session/session';
+import { connectionDraft } from '../../settings/connection-keeping';
 
 /**
- * A webhook begun and not made, by channel (D-520). Never its address, which often carries a token: that one was typed is kept,
- * so that the person is told to enter it again.
+ * A webhook begun and not made, by channel (D-520). Never its address, which often carries a token: the person is told to enter
+ * it again.
  */
-const NEW_HOOK = begunDraft<{
+const NEW_HOOK = connectionDraft<{
   readonly name: string;
   readonly selected: readonly WebhookEventType[];
-  readonly urlTyped: boolean;
-}>({ keeps: ['name', 'selected', 'urlTyped'], choices: ['selected', 'urlTyped'] });
-const EMPTY = { name: '', selected: ['message.created' as const], urlTyped: false };
+  readonly url: string;
+}>({ name: 'text', selected: 'choice', url: 'secret' });
+const EMPTY = { name: '', selected: ['message.created' as const], url: '' };
+
+const LABELS = {
+  name: 'outHooks.name',
+  url: 'outHooks.url',
+  selected: 'outHooks.events',
+} as const;
 
 const events: readonly WebhookEventType[] = [
   'message.created',
@@ -86,8 +93,7 @@ export const NewOutgoingWebhook = ({
     about: channelId,
     empty: EMPTY,
   });
-  const { name, selected, urlTyped } = begun.draft;
-  const [url, setUrl] = useState('');
+  const { name, selected, url } = begun.draft;
   const nameInput = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const [fields, setFields] = useState<Readonly<Record<string, string>>>({});
@@ -137,11 +143,9 @@ export const NewOutgoingWebhook = ({
       />
       <BegunNotice
         back={begun.back}
-        notKept={urlTyped && url === '' ? t('outHooks.urlNotKept') : null}
+        notKept={begun.notKept.map((field) => t(LABELS[field]))}
         onClear={() => {
           begun.clear();
-          begun.change({ urlTyped: false });
-          setUrl('');
           onFailure(null);
           setFields({});
           nameInput.current?.focus();
@@ -156,8 +160,7 @@ export const NewOutgoingWebhook = ({
         required
         autoComplete="off"
         onChange={(event) => {
-          setUrl(event.target.value);
-          begun.change({ urlTyped: event.target.value !== '' });
+          begun.change({ url: event.target.value });
         }}
       />
       <Events

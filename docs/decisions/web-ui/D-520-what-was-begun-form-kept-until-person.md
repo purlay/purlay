@@ -85,7 +85,7 @@ kept is one choice that erases and holds no words, so it opens with what is save
 (10). Chat's followed: New channel with its Private tick (without it the channel would be made for everybody), a channel's name and
 topic, a channel group, a bookmark, a report, a forward's note, a reminder's time, a thread's question and decision, a GitHub issue
 and a link to one, a saved search's name, an incident's runbook link, a repository to hear from, and a webhook without its address,
-which often carries a token and is asked for again (12). Where a forward goes is chosen anew, and so is the tick that lets a private
+which often carries a token. The last three connect to another service, so each of their fields is declared (12). Where a forward goes is chosen anew, and so is the tick that lets a private
 channel's words out to GitHub (10); a request GitHub has not answered comes back as that request. A form in a dialog that stays on
 the page is a new one at each opening (`ui/per-opening.tsx`), so the answer to an earlier press never closes the one being written
 in. New item comes next.

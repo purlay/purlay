@@ -242,7 +242,7 @@ export const useBegunForm = <Fields extends object>(
     press: () => {
       const pressed = latest.current;
       show(asked(pressed));
-      keep(asked(form.words.read(userId, about) ?? {}));
+      keep(asked(held().written));
       return (fresh) => {
         const sending = changesOver(form, pressed, fresh);
         const save = { pressed, sent: sending.changes };

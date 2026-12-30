@@ -66,6 +66,26 @@ describe('a single key', () => {
     expect(itemKeyFrom(press('j'), 'row')).toBeNull();
   });
 
+  test('W, P, A, L and G open a field of the item (D-531)', () => {
+    for (const on of ['row', 'card', 'panel'] as const)
+      for (const [key, field] of [
+        ['w', 'status'],
+        ['p', 'priority'],
+        ['a', 'assignee'],
+        ['l', 'labels'],
+        ['g', 'estimate'],
+      ] as const) {
+        expect(itemKeyFrom(press(key), on)).toEqual({ kind: 'field', field });
+        expect(itemKeyFrom(press(key.toUpperCase(), { shiftKey: true }), on)).toEqual({
+          kind: 'field',
+          field,
+        });
+        expect(itemKeyFrom(press(key), 'screen')).toBeNull();
+        expect(itemKeyFrom(press(key, { metaKey: true }), on)).toBeNull();
+        expect(itemKeyGated(press(key), on, allOff)).toBeNull();
+      }
+  });
+
   test('no key with a modifier, during a composition, already handled, or held down', () => {
     expect(itemKeyFrom(press('c', { metaKey: true }), 'row')).toBeNull();
     expect(itemKeyFrom(press('c', { ctrlKey: true }), 'row')).toBeNull();

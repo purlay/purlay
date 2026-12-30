@@ -1,7 +1,7 @@
 /**
  * The module's one layer of single keys (design §6.34, G1.3): I assigns the item to me, D opens its due date, C makes an item, a
  * number 1–9 sets the status by the order its menus show, J and K go to the next and the previous item while the panel is open.
- * T is kept for the timer (G3) and binds nothing yet. In Fikirler the keys follow the place (D-452, `ideaKeyFrom`): C captures
+ * W, P, A, L and G open one of its fields to be changed (D-531). T is kept for the timer (G3) and binds nothing yet. In Fikirler the keys follow the place (D-452, `ideaKeyFrom`): C captures
  * an idea there, and a digit on an idea's row or in its open panel is a step of its score.
  *
  * The target is the focused List row or Board card, or the open panel; C needs none. No key fires while a field, a menu, a list
@@ -13,10 +13,23 @@
  * and cards (`list-row-keys.ts`, `board-view.tsx`).
  */
 
+/** The fields of an item that a letter opens to be changed. */
+export type ItemField = 'status' | 'priority' | 'assignee' | 'labels' | 'estimate';
+
+/** Each field's letter (D-531): its own first one where no other key has it, in English and in Turkish the same. */
+export const FIELD_KEYS = {
+  status: 'W',
+  priority: 'P',
+  assignee: 'A',
+  labels: 'L',
+  estimate: 'G',
+} as const satisfies Readonly<Record<ItemField, string>>;
+
 /** What a key asks for. */
 export type ItemKey =
   | { readonly kind: 'assign-me' }
   | { readonly kind: 'due' }
+  | { readonly kind: 'field'; readonly field: ItemField }
   | { readonly kind: 'new-item' }
   /** The status at this place in the project's order (0 for the first). */
   | { readonly kind: 'status'; readonly index: number }
@@ -58,6 +71,18 @@ const ASSIGN = new Set(['i', 'ı', 'İ']);
  */
 export type SingleKeyGate = (key: string) => boolean;
 
+/** The letters that need an item. */
+const LETTERS: Readonly<Record<string, ItemKey>> = {
+  i: { kind: 'assign-me' },
+  d: { kind: 'due' },
+  ...Object.fromEntries(
+    (Object.keys(FIELD_KEYS) as ItemField[]).map((field) => [
+      FIELD_KEYS[field].toLowerCase(),
+      { kind: 'field', field },
+    ]),
+  ),
+};
+
 export const itemKeyFrom = (
   press: KeyPress,
   place: KeyPlace,
@@ -69,8 +94,8 @@ export const itemKeyFrom = (
   const key = press.key.length === 1 ? press.key.toLocaleLowerCase('en') : press.key;
   if (key === 'c') return { kind: 'new-item' };
   if (place === 'screen') return null;
-  if (ASSIGN.has(press.key) || key === 'i') return { kind: 'assign-me' };
-  if (key === 'd') return { kind: 'due' };
+  const letter = LETTERS[ASSIGN.has(press.key) ? 'i' : key];
+  if (letter !== undefined) return letter;
   if (/^[1-9]$/.test(key) && (place === 'row' || place === 'card'))
     return { kind: 'status', index: Number(key) - 1 };
   if (place === 'panel' && (key === 'j' || key === 'k'))

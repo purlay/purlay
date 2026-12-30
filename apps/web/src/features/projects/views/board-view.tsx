@@ -94,6 +94,7 @@ import { SHEET_HEIGHT } from '../parts/selection-bar';
 import { BulkBar } from './bulk-bar';
 import { CardChooseBox, CarriedStack, useBoardChoice, useCarryMany } from './board-choice';
 import { useChosenChanges } from './chosen-changes';
+import { useChosenKeys } from './chosen-keys';
 import { ChosenMenu, chosenSubject, type ChosenSubject } from './chosen-menu';
 import { useProjectViewActions } from '../palette-places';
 import { useSortContext } from './sort-context';
@@ -1000,6 +1001,18 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     placeOf: (itemId) => cards.current.get(itemId),
   });
 
+  // A digit on one of several chosen moves them all to the column its own menu's digit names.
+  const chosenKeys = useChosenKeys({
+    work,
+    me: user.id,
+    selected: choice.selected,
+    changes: chosenChanges,
+    onDigit: (items, index) => {
+      const to = targets[index];
+      if (to !== undefined) carryMany(items, to);
+    },
+  });
+
   const cards = useRef(new Map<string, HTMLElement>());
   // The board's sideways scroller: a card the keyboard reaches partly past its edge is brought whole into it (r5 M1).
   const boardRef = useRef<HTMLDivElement>(null);
@@ -1295,6 +1308,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       menu.openUnder(event.currentTarget, chosenSubject(item.id, choice.selected));
       return;
     }
+    if (chosenKeys.press(event, event.currentTarget, item.id, 'card')) return;
     const step: Readonly<Record<string, () => void>> = {
       ArrowDown: () => {
         focusAt(laneIndex, index + 1);
@@ -1964,6 +1978,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         </div>
       </div>
       {/* Outside the board's sideways scroller, so it stands at the foot of the view however far the columns are scrolled. */}
+      {chosenKeys.picker}
       {choice.choosing ? (
         <BulkBar
           work={work}

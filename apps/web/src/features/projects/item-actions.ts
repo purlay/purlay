@@ -15,6 +15,7 @@
  */
 import { ITEM_TEMPLATE_ITEMS_UNDER_MAX, WORK_ITEM_DEPTH_MAX } from '@purlay/types';
 import type { Translate } from '../../i18n/types';
+import { FIELD_KEYS } from './keys';
 import type { WorkGlyphName } from './parts/work-glyph';
 
 /** What changes one of an item's fields, offered to ⌘K alone (D-531). */
@@ -204,27 +205,32 @@ const offerFields = (
     group: 'item',
     label: t('projects.menu.setStatus'),
     glyph: 'task',
+    shortcut: FIELD_KEYS.status,
   });
   offer('set-priority', rights.edit, {
     group: 'item',
     label: t('projects.menu.setPriority'),
     glyph: 'signal',
+    shortcut: FIELD_KEYS.priority,
   });
   offer('set-assignee', rights.edit, {
     group: 'item',
     label: t('projects.menu.setAssignee'),
     glyph: 'user',
+    shortcut: FIELD_KEYS.assignee,
   });
   offer('set-labels', rights.edit, {
     group: 'item',
     label: t('projects.menu.setLabels'),
     glyph: 'tag',
+    shortcut: FIELD_KEYS.labels,
     state: stateOf(noLabels !== true, t('projects.menu.noLabelsYet')),
   });
   offer('set-estimate', count === 1 && rights.edit, {
     group: 'item',
     label: t('projects.menu.setEstimate'),
     glyph: 'clock',
+    shortcut: FIELD_KEYS.estimate,
     afterClose: true,
   });
 };

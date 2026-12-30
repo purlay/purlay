@@ -18,9 +18,9 @@ export const BulkDuePicker = ({
   readonly onDue: (day: string | null) => void;
 
   readonly note?: string;
-  /** Its button on the bar, or what it opens beside from "⋯". */
+  /** Its button on the bar, or what it opens beside: from "⋯", or at the chosen row its key was pressed on (D-531). */
   readonly trigger: React.ReactElement;
-  readonly from?: FromMore | undefined;
+  readonly from?: Pick<FromMore, 'asked' | 'more'> | undefined;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const today = useToday();

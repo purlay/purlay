@@ -5301,10 +5301,10 @@ export const en = {
   'shortcuts.projects.reorder':
     'Move the focused row one place up or down: in the List among its siblings, in My work across a section’s edge too (not in To plan)',
   'shortcuts.projects.status':
-    'Set the status by its number, in its menu or on a card; the column on a Board by priority or a field',
+    'Set the status by its number, in its menu, on a row or a card, or for the chosen ones; the column on a Board by priority or a field',
   'shortcuts.projects.undo': 'Undo your last change',
-  'shortcuts.projects.assignMe': 'Assign the focused item to me',
-  'shortcuts.projects.due': 'Change the focused item’s due date',
+  'shortcuts.projects.assignMe': 'Assign the focused item, or the chosen ones, to me',
+  'shortcuts.projects.due': 'Due date of the focused item, or of the chosen ones',
   'shortcuts.projects.newItem': 'New item, in the current stage',
   'shortcuts.projects.step': 'The next or the previous item, while the panel is open',
   'shortcuts.projects.close': 'Close the item’s panel, or clear the chosen rows',

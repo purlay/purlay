@@ -107,9 +107,9 @@ test.describe('single-key shortcuts', () => {
     const sheetSwitch = sheet.getByRole('checkbox', { name: SWITCH });
     await expect(sheetSwitch).toBeFocused();
     await expect(sheetSwitch).not.toBeChecked();
-    await expect(sheet.locator('li', { hasText: 'Assign the focused item to me' })).toContainText(
-      'Off',
-    );
+    await expect(
+      sheet.locator('li', { hasText: 'Assign the focused item, or the chosen ones, to me' }),
+    ).toContainText('Off');
     await expectNoAxe(sheet);
 
     // On again from the list: the same keys act.

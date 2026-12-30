@@ -36,6 +36,7 @@ import type { Loads } from './view-chunks';
 import type { ColumnWidths, ListColumnsState } from './list-columns';
 import type { BlockedEntry } from '../blocking';
 import type { ConflictField } from '../conflict';
+import type { ItemField } from '../keys';
 import type { ValuesPatch } from '../fields/field-values';
 
 /** How a change ended for the view that asked: taken by the server, or not (refused, or another person's write kept). */
@@ -260,8 +261,8 @@ export interface WorkView {
  * What a view and the panel do to the project's items, through the screen: one object for as long as the screen shows the
  * project, so a row that holds it is never drawn again because of it.
  */
-/** What the panel opens on, asked for with the item: its due date's field (D), its estimate's, or its add line for a sub-item. */
-export type PanelAsk = 'due' | 'estimate' | 'sub-item';
+/** What the panel opens on, asked for with the item: its due date's field (D), another field (D-531), or its add line for a sub-item. */
+export type PanelAsk = 'due' | 'sub-item' | ItemField;
 
 export type NoteRefused = (
   item: SnapshotItem,

@@ -788,8 +788,8 @@
     },
     "apps/web/src/features/palette/command-palette.tsx": {
       "lines": [600],
-      "functions": [350],
-      "complexity": [38]
+      "functions": [340],
+      "complexity": [36]
     },
     "apps/web/src/features/palette/match.test.ts": {
       "bounds": [1]
@@ -928,9 +928,6 @@
     },
     "apps/web/src/features/projects/item-sub-items.tsx": {
       "functions": [180]
-    },
-    "apps/web/src/features/projects/keys.ts": {
-      "complexity": [21]
     },
     "apps/web/src/features/projects/my-work/my-work-bulk.ts": {
       "functions": [300]

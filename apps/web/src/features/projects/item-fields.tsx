@@ -5,8 +5,11 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
 import { isNowhere } from '../../ui/focus-home';
 import { VisuallyHidden } from '../../ui/visually-hidden';
+import { useSingleKeys } from '../shortcuts/single-keys-context';
 import { readEstimate, timeWords } from './estimate';
+import { FIELD_KEYS } from './keys';
 import { Face } from './parts/face';
+import { useAsked } from './parts/use-asked';
 import { PROP_LABEL_HEIGHT, PROP_VALUE_HEIGHT } from './parts/panel-waiting';
 import { DayPicker } from './parts/day-picker';
 import { WorkGlyph, type WorkGlyphName } from './parts/work-glyph';
@@ -287,6 +290,7 @@ export const EstimateField = ({
   const words = minutes === null ? '—' : timeWords(t, minutes);
   const [typed, setTyped] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
+  const { shown } = useSingleKeys();
   // Set once the field is done with (saved or put back), so the blur its closing may fire saves nothing again.
   const settled = useRef(false);
   const open = (): void => {
@@ -296,9 +300,7 @@ export const EstimateField = ({
     onBegin();
     editor.open();
   };
-  useEffect(() => {
-    if (asked !== undefined && !readOnly) open();
-  }, [asked]);
+  useAsked(asked, !readOnly, open);
   if (readOnly)
     return (
       <span className="inline-flex items-center gap-2">
@@ -371,6 +373,7 @@ export const EstimateField = ({
       ref={editor.button}
       type="button"
       aria-label={`${t('projects.panel.estimate')}: ${words}`}
+      aria-keyshortcuts={shown(FIELD_KEYS.estimate)}
       onClick={open}
       className={propButtonClasses}
     >

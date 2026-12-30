@@ -6,6 +6,7 @@ import type { WindowedRowsHandle, WindowedRowsProps } from '../../../ui/windowed
 import type { SingleKeyGate } from '../keys';
 import type { ItemContextMenu } from '../parts/item-context-menu';
 import type { StatusMove } from '../status-moves';
+import type { ChosenKeys } from './chosen-keys';
 import type { ChosenSubject } from './chosen-menu';
 import type { ProjectWork, WorkActions, WorkView } from './project-views';
 import type { RowContext } from './row-context';
@@ -51,6 +52,8 @@ export interface ListRowParts {
   readonly moveStatus: StatusMove;
   /** Which single keys are on for this person (`single-keys-context.tsx`). */
   readonly singleKeys: SingleKeyGate;
+  /** The item keys on one of several chosen (D-531). */
+  readonly chosenKeys: ChosenKeys;
   readonly ctx: RowContext;
 }
 

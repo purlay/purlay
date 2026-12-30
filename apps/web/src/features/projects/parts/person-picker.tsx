@@ -20,6 +20,7 @@ import { CELL_EDITOR } from '../../../ui/grid-focus';
 import type { EditEnd } from '../views/cell-edit';
 import { useActiveOption } from './active-option';
 import { Face } from './face';
+import { useAsked } from './use-asked';
 import { WorkGlyph } from './work-glyph';
 import { useWorkMenuContentClasses, workMenuItemClasses, workMenuSearchClasses } from './work-menu';
 
@@ -65,6 +66,10 @@ const cellChoicesOf = (
   ];
 };
 
+/** Whether a choice is who holds the item now; `null` is no one. */
+const holds = (choice: Choice, value: string | null): boolean =>
+  choice.kind === 'nobody' ? value === null : choice.user.id === value;
+
 interface PersonPickerProps {
   /** What is chosen: the menu's name and the field's. */
   readonly label: string;
@@ -76,6 +81,8 @@ interface PersonPickerProps {
   readonly value: string | null;
   /** Everyone the screen can name, so one holding it who is no longer a choice is still named. */
   readonly people: readonly User[];
+  /** When the picker was asked for from elsewhere (the assignee's key, D-531): it opens then, once each time. */
+  readonly asked?: number | undefined;
   /** The list opened: who holds it then is what a choice is made against. */
   readonly onOpen?: () => void;
   /** The list is closed, after any choice. */
@@ -97,6 +104,7 @@ export const PersonPicker = ({
   leadId,
   value,
   people,
+  asked,
   onOpen,
   onClose,
   onChange,
@@ -166,6 +174,15 @@ export const PersonPicker = ({
     } else return;
     event.preventDefault();
   };
+  const change = (next: boolean): void => {
+    if (next) onOpen?.();
+    setOpen(next);
+    setTyped('');
+    setActive(0);
+  };
+  useAsked(asked, true, () => {
+    change(true);
+  });
   // A choice closes the list after it makes its change: told once that is done.
   useEffect(() => {
     if (open) return;
@@ -173,19 +190,8 @@ export const PersonPicker = ({
     inCellNow.current?.onEnd(ended.current);
   }, [open]);
 
-  const checkedOf = (choice: Choice): boolean =>
-    choice.kind === 'nobody' ? value === null : choice.user.id === value;
-
   return (
-    <Popover.Root
-      open={open}
-      onOpenChange={(next) => {
-        if (next) onOpen?.();
-        setOpen(next);
-        setTyped('');
-        setActive(0);
-      }}
-    >
+    <Popover.Root open={open} onOpenChange={change}>
       <Popover.Trigger asChild>{trigger}</Popover.Trigger>
       <Popover.Portal>
         <Popover.Content
@@ -236,7 +242,7 @@ export const PersonPicker = ({
             className="m-0 max-h-palette-list list-none overflow-y-auto p-0"
           >
             {choices.map((choice, at) => {
-              const checked = checkedOf(choice);
+              const checked = holds(choice, value);
               return (
                 <li
                   key={choice.kind === 'nobody' ? 'nobody' : `${choice.kind}-${choice.user.id}`}

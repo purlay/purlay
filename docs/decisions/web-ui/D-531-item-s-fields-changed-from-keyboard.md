@@ -1,4 +1,4 @@
-# D-531. An item's fields are changed from the keyboard, in the palette
+# D-531. An item's fields are changed from the keyboard, in the palette and by a key each
 
 **Decided (the builder's choice within the owner's full authority for #2374, 2026-12-30, #2377).** Of an item's fields the keyboard reached
 two at once: the assignee, as oneself (I), and the due date (D). Status had its digits; priority, another person, labels and the estimate
@@ -25,8 +25,24 @@ meant walking to a cell or opening the panel, and for the rows chosen, the bar.
 - **My work has none of them yet.** Its rows are changed by their own list of actions, which has no picker for these fields; the item opened
   from there has them.
 
+**A key each.** W for status, P for priority, A for assignee, L for labels, G for the estimate, beside I and D. None is bound in Projects,
+Ideas (Y S H, C, J K, digits), My work (M) or Chat (T R E) where an item has the focus; S and E would have been the status's and the estimate's
+own letters, and are Ideas' Sonra and Chat's edit. All five are on an English and a Turkish keyboard, and *Single-key shortcuts* (D-453) turns them off.
+
+- **On one item the key opens the field's own picker at the item**: the editor in its List cell, else the field in the panel, as D did.
+- **With several chosen and the focus on one of them, every item key is for them all**: I, D and 1–9 too, which until now changed the one row in
+  focus and left the others, though the bar said "3 selected". A row outside the choice is still changed alone.
+- **W, P, A and L then open ⌘K at the field's choices, a departure from the picker at the item.** The bar's own menus could not stand for them:
+  it has none for labels, and in a narrow list its buttons are in "⋯". ⌘K has all four, says how many it acts on at the head of its field, and is one
+  place at every width. Opened so there is no first list behind it: Escape closes it, the focus goes back to the row, and the rows stay chosen.
+- **D opens the day picker at the row; I and a digit change them at once**, with one toast and one Undo.
+- **G on the rows chosen says that an estimate is given to one item at a time**, and changes nothing: never one of them in silence.
+
 **Rejected.**
 
+- **The key pressing the bar's button.** Where the button is in "⋯" it would have to open that first; there is none for labels.
+- **With several chosen, a key still for the row in focus.** The person sees the rows chosen and the bar; one row changing alone is a mistake they
+  may not notice.
 - **The five in the menus as well**, as D-420 would have had it. A menu already as tall as a small window (D-529) would grow by five rows that say
   what the row itself shows and opens.
 - **The field's own picker opened over the page from the palette.** A second floating layer, away from the field the person is typing in; D-420
@@ -34,4 +50,4 @@ meant walking to a cell or opening the panel, and for the rows chosen, the bar.
 - **Several labels ticked before the palette closes.** Each choice would have to wait for a Done of its own; the picker does that, one key away.
 - **The rows chosen given an estimate by a request each.** It would go round what D-511 decided, and cost the person's write budget once an item.
 
-**Cost of reversing.** `palette-fields.tsx` goes, with the five actions in `item-actions.ts`. Nothing is stored or sent anew.
+**Cost of reversing.** `palette-fields.tsx` goes, with the five actions in `item-actions.ts`; the keys are `FIELD_KEYS` in `keys.ts` and `views/chosen-keys.tsx`. Nothing is stored or sent anew.

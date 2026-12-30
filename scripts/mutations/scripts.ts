@@ -1011,6 +1011,22 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/clock-waits.test.ts'],
   },
   {
+    id: 'core-module-order-keeps-a-stale-entry',
+    why: 'an import against the order that is gone stays listed, so it may come back and the list never shrinks',
+    file: 'scripts/core-module-order.ts',
+    find: '    if (!found.has(key)) problems.add(',
+    replace: '    if (false as boolean) problems.add(',
+    tests: ['scripts/core-module-order.test.ts'],
+  },
+  {
+    id: 'core-module-order-lets-a-module-import-upwards',
+    why: 'a core module imports one above it and nothing says so, and the cycles between them come back',
+    file: 'scripts/core-module-order.ts',
+    find: '    if (!reverse.includes(key))\n',
+    replace: '    if (false as boolean)\n',
+    tests: ['scripts/core-module-order.test.ts'],
+  },
+  {
     id: 'coverage-changed-runs-with-no-database',
     why: 'the tests that need a database fail one by one, and the figures of what they cover are read as real',
     file: 'scripts/coverage-changed.ts',

@@ -65,8 +65,7 @@ import {
 } from '../../modules/workspaces/provisioning/authority';
 import { changeRole, leaveWorkspace, removeMember } from '../../modules/workspaces/members';
 import { askToDelete, takeBackDeletion } from '../../modules/workspaces/deletion';
-import { auditTrail } from '../../modules/audit/audit';
-import type { AuditAccess } from '../../platform/module-kit/audit-access';
+import { auditTrail, type TrailAccess } from '../../modules/audit/audit';
 import type { EntitlementPolicy } from '../../platform/module-kit/entitlement';
 import { exportTrail } from '../../modules/audit/audit-export';
 import { readRetention, setRetention } from '../../modules/workspaces/retention';
@@ -102,7 +101,7 @@ export interface WorkspaceDependencies {
 
 /** What the trail's two routes need besides: who reads which audit actions, in a process that runs these modules. */
 export interface AuditDependencies extends WorkspaceDependencies {
-  readonly auditAccess: AuditAccess;
+  readonly auditAccess: TrailAccess;
 }
 
 /** What answers whether the caller may make a workspace (D-155): the server's setting (D-179 §6). */

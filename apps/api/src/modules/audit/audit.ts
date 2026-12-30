@@ -27,7 +27,6 @@ import {
   requireWorkspaceMembership,
   type WorkspaceContext,
 } from '../../platform/tenancy';
-import { requireWorkspaceCapabilityNow } from '../workspaces/provisioning/authority';
 import type { Clock } from '../../platform/clock';
 import { currentRequest } from '../../platform/logging';
 import { writeAuditLine } from './lines';
@@ -135,6 +134,15 @@ export const targetsRecordedAt = async (
   return entries.flatMap(({ target_id: target }) => (target === null ? [] : [target]));
 };
 
+/** Who opens the trail: the roles that do, and the check of a member it may have been delegated to. */
+export interface TrailAccess extends AuditAccess {
+  /**
+   * Refuses a member who was not given `audit.read`. Who was is the workspaces' to know, so their check is handed in
+   * (`composition.ts`), and required: without it nothing would stand between a member and the trail.
+   */
+  readonly requireDelegatedReader: (executor: Executor, context: WorkspaceContext) => Promise<void>;
+}
+
 /**
  * Native role and finite delegated audit authority are read again for pages and streamed downloads.
  * A workspace grant does not grant a module's separate owner-only audit permission (D-311).
@@ -142,7 +150,7 @@ export const targetsRecordedAt = async (
 export const requireTrailReader = async (
   executor: Executor,
   context: WorkspaceContext,
-  access: AuditAccess,
+  access: TrailAccess,
 ): Promise<{ readonly context: WorkspaceContext; readonly delegated: boolean }> => {
   assertMinted(context);
   const current = await requireWorkspaceMembership(executor, context.userId, context.workspaceId);
@@ -154,7 +162,7 @@ export const requireTrailReader = async (
       message: 'You do not have permission to read the trail.',
     });
   }
-  await requireWorkspaceCapabilityNow(executor, current, 'audit.read');
+  await access.requireDelegatedReader(executor, current);
   return { context: current, delegated: true };
 };
 
@@ -287,7 +295,7 @@ export const auditTrail = async (
   executor: Executor,
   context: WorkspaceContext,
   query: AuditQuery,
-  access: AuditAccess,
+  access: TrailAccess,
 ): Promise<AuditPage> => {
   const reader = await requireTrailReader(executor, context, access);
   const { before, limit = PAGE_LIMIT.default, ...filter } = query;

@@ -203,6 +203,12 @@ serializes: sign-in, the `/me` read and the fan-out that ends a session's socket
 `packages/markdown` runs in both, so it imports no database, no app and no Node or Bun module
 (D-101).
 
+**The core's modules have an order, held by a test:** a folder of `modules/` imports only those before it, types included, so
+that each can be read, tested and changed with what is below it alone. The order, from `auth` at the bottom to
+`administration` at the top, is `CORE_MODULE_ORDER` in `scripts/core-module-order.ts`; the imports against it that are left are
+listed beside it, and the list only shrinks. What two modules need of each other goes to the one that owns the rule, or is
+handed in as a required parameter.
+
 *(`apps/desktop` arrives in Phase 3. It is absent from Phase 0–2 on purpose — D-14.)*
 
 ---

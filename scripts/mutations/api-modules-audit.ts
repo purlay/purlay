@@ -79,9 +79,9 @@ export const API_MODULES_AUDIT: readonly Mutation[] = [
     id: 'audit-trail-read-by-a-member',
     why: 'any member reads who removed whom and who was made an admin',
     file: 'apps/api/src/modules/audit/audit.ts',
-    find: "  await requireWorkspaceCapabilityNow(executor, current, 'audit.read');\n",
+    find: '  await access.requireDelegatedReader(executor, current);\n',
     replace:
-      "  if (current.userId.length === 0) await requireWorkspaceCapabilityNow(executor, current, 'audit.read');\n",
+      '  if (current.userId.length === 0) await access.requireDelegatedReader(executor, current);\n',
     tests: ['apps/api/src/modules/audit/audit.integration.test.ts'],
   },
   {

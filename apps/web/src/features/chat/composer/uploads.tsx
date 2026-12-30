@@ -26,6 +26,7 @@ import {
   messageId,
 } from '@purlay/types';
 import { Icon } from '../../../components/icon';
+import { attachmentThumbnailUrl } from '../../../data/attachment-url';
 import { useApi } from '../../../data/api-provider';
 import { accountChanged, isApiError } from '../../../data/errors';
 import {
@@ -423,7 +424,27 @@ const uploadRefusal = (
   }
 };
 
-/** The files beside the words: each one's name and state, Retry when it failed, and Remove. */
+/**
+ * A picture that has landed, small, beside its name: the server's own thumbnail, as the message will draw it. Not the file from
+ * this device: a `blob:` address is not one the page may draw (the API's `img-src`), and the server's has passed its bounds. The
+ * name is beside it, so it is drawn for the eye; one that does not load leaves the file's glyph.
+ */
+const PendingPicture = ({ id }: { readonly id: string }): React.JSX.Element => {
+  const [failed, setFailed] = useState(false);
+  if (failed) return <Icon name="file" size="sm" />;
+  return (
+    <img
+      src={attachmentThumbnailUrl(id)}
+      alt=""
+      className="size-touch rounded-md border-hairline border-border-subtle bg-surface-200 object-cover"
+      onError={() => {
+        setFailed(true);
+      }}
+    />
+  );
+};
+
+/** The files beside the words: each one's picture or glyph, its name and state, Retry when it failed, and Remove. */
 export const UploadList = ({
   uploads,
 }: {
@@ -446,13 +467,21 @@ export const UploadList = ({
             key={item.id}
             className="flex min-w-0 max-w-full items-center gap-2 rounded-row border-hairline border-border-subtle bg-surface-050 py-1 pl-2 pr-1 text-label text-ink"
           >
-            <span className={refused === null ? 'inline-flex' : 'inline-flex text-danger-text'}>
-              <Icon
-                name={
-                  item.status === 'uploading' ? 'sending' : refused === null ? 'file' : 'failed'
-                }
-                size="sm"
-              />
+            <span
+              className={
+                refused === null ? 'inline-flex shrink-0' : 'inline-flex shrink-0 text-danger-text'
+              }
+            >
+              {item.status === 'ready' && item.attachment.kind === 'image' ? (
+                <PendingPicture id={item.id} />
+              ) : (
+                <Icon
+                  name={
+                    item.status === 'uploading' ? 'sending' : refused === null ? 'file' : 'failed'
+                  }
+                  size="sm"
+                />
+              )}
             </span>
             {/* A refusal is said under the name, whole: a reason cut short says nothing. */}
             <span

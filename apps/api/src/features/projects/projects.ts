@@ -38,7 +38,7 @@ import { limitOf } from '../../platform/pagination';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { PROJECTS_OVERRIDE_BLOCK, passHeldBack, projectsHeldBackFrom } from './blocking';
 import { dayOf } from './dates';
-import { numberColumns } from './fields';
+import { numberColumns } from './field-look';
 import { whoReachTheItem } from './followers';
 import { recordArchive, recordProjectChange, watchProject } from './events';
 import { everyItem, liveItems } from './live-items';

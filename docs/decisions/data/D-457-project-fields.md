@@ -22,7 +22,9 @@ after it.
    - `number`: a value of at most 11 digits before the point and 4 after (`NUMERIC(15,4)`, so every value a JSON number
      carries comes back as it was sent: 15 significant digits). How it is shown is the field's: `plain`, `percent` (the value
      is the number shown, 45 is 45 %) or `currency` with an ISO 4217 code of three capital letters, and 0–4 decimals shown.
-     The format and the decimals may change; the values do not.
+     The code is one the server's runtime names (`Intl.supportedValuesOf('currency')`), asked where it is written; browsers
+     offer no code outside it and may offer fewer, so the contract's schema asks the shape alone and a code stored before is
+     read and kept. The format and the decimals may change; the values do not.
    - `date`: a day, `YYYY-MM-DD`, as an item's due day (no time, no zone).
    - `select`: one option; `multi_select`: options in an order, each once. Options are the field's: a name of 1 to 40
      characters unique in the field by the same folding, a tone of the eight a status has (`STATUS_TONES`, as labels), a place;

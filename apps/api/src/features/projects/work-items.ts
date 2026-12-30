@@ -54,6 +54,7 @@ import { requireStartNotAfterDue } from './dates-in-order';
 import { PROJECTS_CLOSE_ANY_STAGE, passContainerGate } from './gate';
 import {
   ITEM_COLUMNS,
+  changeStamp,
   invalid,
   itemNotFound,
   placeColumns,
@@ -465,7 +466,7 @@ export const updateWorkItem = async (
       ...(place.state === before.state
         ? {}
         : { completed_at: place.state === 'done' ? now : null }),
-      updated_at: now,
+      updated_at: changeStamp(before.updated_at, now),
       updated_by: context.userId,
     })
     // By id alone: the row is this workspace's and locked above.

@@ -12,6 +12,7 @@ import type { NotificationSink, WrittenNotice } from '../../../platform/ports/no
 import type { WorkspaceContext } from '../../../platform/tenancy';
 import { openDependantsOf, unblockedNotices } from '../blocking';
 import { dayOf } from '../dates';
+import { changeStamp } from '../item-row';
 import { followersOfMany, followTheirAssignees } from '../followers';
 import { recordItemChanges, watchesOf } from '../item-changes';
 import { putValuesOn, takeValuesOff } from '../item-fields';
@@ -72,7 +73,7 @@ const writeRows = async (
       assignee_id: after.assignee_id,
       starts_on: dayOf(after.starts_on),
       due_on: dayOf(after.due_on),
-      updated_at: at,
+      updated_at: changeStamp(before.updated_at, now).toISOString(),
       updated_by: plan.context.userId,
       // The moment it reached done, cleared when it reopens (design §6.13).
       completed_at: after.state === 'done' ? at : null,

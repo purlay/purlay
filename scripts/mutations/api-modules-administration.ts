@@ -262,7 +262,7 @@ export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
     id: 'password-link-withdrawal-crosses-a-reset',
     why: 'a withdrawal takes the link before the account, and one of it and a reset answers 500',
     file: 'apps/api/src/modules/administration/password-links.ts',
-    find: '  if (kept.userId !== null) await holdAccount(transaction, kept.userId);\n',
+    find: '  if (kept.userId !== null) await holdPersonRow(transaction, kept.userId);\n',
     replace: '',
     tests: ['apps/api/src/ingress/http/password-links-race.integration.test.ts'],
   },

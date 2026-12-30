@@ -143,6 +143,14 @@ export const holdSessionsOf = async (transaction: Transaction, userId: string): 
 };
 
 /**
+ * Holds the person's row alone until the transaction ends: against everything that ends or changes the account, and every
+ * session made for it. What was read of the account before is read again after.
+ */
+export const holdPersonRow = async (executor: Executor, userId: string): Promise<void> => {
+  await executor.selectFrom('users').select('id').where('id', '=', userId).forUpdate().execute();
+};
+
+/**
  * Holds the account against an erasure and a suspension until the transaction ends, or says that it is erased or suspended.
  * Others may hold it so too; whoever ends it takes the row `for update`, which alone waits for these.
  */

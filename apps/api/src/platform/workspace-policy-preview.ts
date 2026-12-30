@@ -115,6 +115,8 @@ export const readWorkspacePolicyPreviewPage = async (
             .innerJoin('users', 'users.id', 'sessions.user_id')
             .selectAll('sessions')
             .where('sessions.id', '=', anyOf(ids))
+            // Whose they are, for a planner without statistics: it starts from everybody who may sign in.
+            .where('users.id', '=', anyOf(users))
             .where(accountMaySignIn())
             .execute(),
       ids.length === 0

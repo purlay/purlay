@@ -4,6 +4,8 @@
  * rows the plans read, never to a time.
  *
  * On a cloned database: its tables are kept from being analysed, and stay so.
+ *
+ * @needs-modules chat
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
@@ -16,16 +18,26 @@ import {
   type Database,
   type Executor,
 } from '@purlay/db';
+import type { ServerFrame } from '@purlay/types';
+import { readChannelAudience } from '../features/chat/channels/channel-audience';
 import { systemClock } from '../platform/clock';
 import { enterRequest, withoutRequest } from '../platform/logging';
-import { readAdmittedSessions, requireWorkspaceMembership } from '../platform/tenancy';
+import { credentialCipher } from '../platform/crypto';
+import {
+  readAdmittedSessions,
+  requireWorkspaceMembership,
+  requireWorkspaceSecurityMembership,
+} from '../platform/tenancy';
 import { readWorkspacePolicyPreviewPage } from '../platform/workspace-policy-preview';
 import { startLivenessSweep } from '../realtime/liveness';
 import { aRecordingLogger } from '../testing/doubles';
 import { mostRowsReadByANode } from '../testing/plan';
+import { countStatements } from '../testing/statement-counter';
 import { rowsKnownOf } from '../testing/planner-statistics';
+import { recordPrimaryAuthentication } from '../modules/auth/authentication-evidence';
 import { readSessionAuthority } from '../modules/auth/company-sessions';
 import { NO_SESSION_LIFETIME } from '../modules/auth/session-lifetime';
+import { workspaceAccessStatus } from '../modules/workspaces/security/access';
 import {
   originOf,
   throughADirectory,
@@ -43,11 +55,21 @@ const PEOPLE = 10_000;
 /** The sessions asked about together: the most a page of the preview holds. */
 const TOGETHER = 100;
 
+/** A few sessions, and ten times as many: what a frame costs is held at both. */
+const FEW = 12;
+const MANY = 120;
+
+/** More than any table here holds, and less than two of the large ones: the two ways, and whom they were copied from. */
+const ONCE_THROUGH = 2 * PEOPLE + 100;
+
 /** What a node may read for each session asked about: a row found by its key, or by two keys whose finds are put together. */
 const ROWS_A_SESSION = 2;
 
 /** The statements that carry the proof: what else a page of the preview reads is not its. */
 const asksTheProof = (text: string): boolean => text.includes('company_origin');
+
+/** The last statement of a frame's question, which asks again for what the sessions were admitted by. */
+const isTheLast = (text: string): boolean => text.includes('as admitted(');
 
 const TABLES = [
   'users',
@@ -63,6 +85,7 @@ const TABLES = [
 
 let clone: ClonedDatabase;
 let workspace: string;
+let channel: string;
 let ways: Readonly<Record<'by hand' | 'through a directory', Origin & Partial<DirectoryOrigin>>>;
 
 /** The id of the `n`th copy of the row `original`. */
@@ -161,6 +184,11 @@ beforeAll(async () => {
   const manual = await companyWorkspaceMfaActor(dependencies, fixture.actor);
   const provisioned = await companyWorkspaceMfaActor(dependencies, fixture.member);
   workspace = fixture.actor.context.workspaceId;
+  ({ id: channel } = await clone.db
+    .insertInto('channels')
+    .values({ workspace_id: workspace, name: 'herkes', type: 'public' })
+    .returning('id')
+    .executeTakeFirstOrThrow());
   ways = {
     'by hand': await originOf(clone.db, manual.actor.sessionId),
     'through a directory': await throughADirectory(
@@ -183,11 +211,61 @@ interface Asking {
 }
 
 /** The first copies of `origin`, by the ids they were given. */
-const copiesOf = async ({ session, person }: Origin): Promise<readonly Asking[]> => {
+const copiesOf = async (
+  { session, person }: Origin,
+  count = TOGETHER,
+): Promise<readonly Asking[]> => {
   const { rows } =
     await sql<Asking>`select ${copyId(session)} as "sessionId", ${copyId(person)} as "userId"
-    from generate_series(1, ${TOGETHER}::int) as n(n)`.execute(clone.db);
+    from generate_series(1, ${count}::int) as n(n)`.execute(clone.db);
   return rows;
+};
+
+/** Every one of `asking` is told of a frame of the channel, asked for together. */
+const toldOfTheChannel = async (db: Executor, asking: readonly Asking[]): Promise<void> => {
+  const frame: ServerFrame = { event: 'PINS_UPDATED', data: { channelId: channel }, ts: 1 };
+  const answers = await readChannelAudience(
+    db,
+    systemClock,
+    () => NO_SESSION_LIFETIME,
+    channel,
+    asking.map((one) => ({
+      session: { ...one, companyWorkspaceId: workspace },
+      frame,
+      scope: undefined,
+    })),
+  );
+  expect(answers).toEqual(asking.map(() => ({ frame })));
+};
+
+/** Has the policy of the workspace admit copies of `origin`, each by the company sign-in it was copied with. */
+const admitCopies = async (origin: Origin): Promise<void> => {
+  const proof = await clone.db
+    .selectFrom('workspace_identity_sessions')
+    .selectAll()
+    .where('session_id', '=', origin.session)
+    .executeTakeFirstOrThrow();
+  for (const { sessionId, userId } of await copiesOf(origin, MANY)) {
+    await recordPrimaryAuthentication(clone.db, sessionId, userId, {
+      method: 'company_oidc',
+      authenticatedAt: proof.authenticated_at,
+      companyWorkspaceId: workspace,
+      companyConnectionId: proof.connection_id,
+      companyAuthenticationRevision: proof.authentication_revision,
+    });
+    await workspaceAccessStatus(
+      {
+        database: clone.db,
+        clock: systemClock,
+        lifetime: () => NO_SESSION_LIFETIME,
+        cipher: credentialCipher(Buffer.alloc(32, 7).toString('base64')),
+      },
+      {
+        context: await requireWorkspaceSecurityMembership(clone.db, userId, workspace),
+        sessionId,
+      },
+    );
+  }
 };
 
 type Read = (db: Executor, origin: Origin & Partial<DirectoryOrigin>) => Promise<unknown>;
@@ -237,6 +315,9 @@ const OF_MANY: Readonly<Record<string, Read>> = {
     });
     expect(admitted.size).toBe(TOGETHER);
   },
+  'who is told of a channel’s frame': async (db, origin) => {
+    await toldOfTheChannel(db, await copiesOf(origin));
+  },
   'a page of the policy’s preview': async (db, origin) => {
     const asking = await copiesOf(origin);
     const page = await readWorkspacePolicyPreviewPage(db, {
@@ -272,5 +353,64 @@ describe('integration: a company’s proof, where the statistics know of nobody'
     );
     expect(most).toBeGreaterThan(0);
     expect(most).toBeLessThanOrEqual(asked * ROWS_A_SESSION);
+  });
+
+  /** Last, for the workspace asks how people sign in from here on. */
+  describe('under a sign-in policy', () => {
+    beforeAll(async () => {
+      await clone.db
+        .updateTable('workspaces')
+        .set({ access_policy_epoch: '1' })
+        .where('id', '=', workspace)
+        .execute();
+      await clone.db
+        .insertInto('workspace_access_policies')
+        .values({
+          workspace_id: workspace,
+          epoch: '1',
+          mode: 'enforced',
+          sign_in: 'any',
+          require_mfa: false,
+          idle_minutes: 60,
+          max_age_hours: 48,
+          mfa_max_age_minutes: 60,
+        })
+        .execute();
+      for (const origin of Object.values(ways)) await admitCopies(origin);
+    }, CLONE_HOOK_MS);
+
+    test.each(['by hand', 'through a directory'] as const)(
+      'who is told of a channel’s frame, %s: ten times the sessions are ten times the rows, and no statement more',
+      async (way) => {
+        const costOf = async (
+          count: number,
+        ): Promise<{ statements: number; last: number; before: number }> => {
+          const asking = await copiesOf(ways[way], count);
+          const counted = countStatements(clone.db);
+          await toldOfTheChannel(counted.db, asking);
+          const rowsOf = async (held: (text: string) => boolean): Promise<number> =>
+            await mostRowsReadByANode(
+              clone.db,
+              async (db) => {
+                await toldOfTheChannel(db, asking);
+              },
+              held,
+            );
+          return {
+            statements: counted.count(),
+            last: await rowsOf(isTheLast),
+            before: await rowsOf((text) => !isTheLast(text)),
+          };
+        };
+        const few = await costOf(FEW);
+        const many = await costOf(MANY);
+        expect(many.statements).toBe(few.statements);
+        expect(few.last).toBeGreaterThan(0);
+        expect(few.last).toBeLessThanOrEqual(FEW * ROWS_A_SESSION);
+        expect(many.last).toBeLessThanOrEqual(MANY * ROWS_A_SESSION);
+        // Nobody has counted the tables, so one may be read whole; read again for each session, it would be a hundred times that.
+        for (const { before } of [few, many]) expect(before).toBeLessThanOrEqual(ONCE_THROUGH);
+      },
+    );
   });
 });

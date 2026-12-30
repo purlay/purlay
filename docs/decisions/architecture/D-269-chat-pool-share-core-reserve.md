@@ -20,6 +20,15 @@ busy, against 15–25 ms quiet.
    **Five of ten since #2763.** The deliveries of chat's frames left its share for their own (D-266 §3), two of ten at most.
    Beside a chat of seven they held the connection that was left for the others: with chat's table locked in turns, projects'
    short reads waited up to 778 ms, and never where chat and its deliveries were held to seven together, as they are again.
+   **The price is chat's own reads when they alone would fill its share**: at a pool of ten, more readers than slots, their p95
+   is about twice what it was, and sends, which no longer wait behind the deliveries, are answered in a tenth of the time.
+
+   | pool of ten, chat saturated: p95 | chat's reads | sends' `ACK` |
+   |---|---|---|
+   | deliveries inside chat's seven | 157 ms, 268 with projects busy | 1,405 ms |
+   | chat five, deliveries two beside it (chosen) | 330 ms, 457 with projects busy | 143 ms |
+
+   A pool of twenty shows the same in small (reads 116 to 154 ms, sends 2,251 to 418), and one of fifty nothing of it (99 and 102).
 3. **A freed slot goes to the oldest request waiting**, not the longest wait (`slots`, ranked by when the request began). A
    send needs a connection several times, once per statement, and first in, first out queued it again behind newer
    requests at each: measured, that cost chat's own sends under its own saturation about five seconds (below).

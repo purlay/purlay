@@ -38,8 +38,9 @@ export {
   activeWorkspaceMembership,
   companySignInInForce,
   membershipReachesModule,
+  reachesModuleOf,
 } from './membership-access';
-export { readAdmittedSessions, type AskingSession } from './workspace-admission';
+export { askedOfStanding, readAdmittedSessions, type AskingSession } from './workspace-admission';
 export { requireWorkspaceContentAccess } from './workspace-content-access';
 export { withinDeferredSource } from './deferred-source';
 export type { WorkspaceAccessLifetime } from './workspace-access-facts';

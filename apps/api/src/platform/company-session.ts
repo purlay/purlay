@@ -236,7 +236,7 @@ export const liveCompanySessionProof = (
 
 /** The full proof of a session whose own row was read: `directoryId` is that row's, and says which way in is to be proved. */
 export const capturedCompanySessionProof = (
-  sessionId: string,
+  sessionId: string | RawBuilder<string>,
   workspaceId: string | RawBuilder<string>,
   userId: string | RawBuilder<string>,
   directoryId: string | null | undefined,

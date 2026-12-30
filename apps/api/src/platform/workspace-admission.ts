@@ -1,111 +1,120 @@
 /**
- * Which of several sessions may act in a workspace now, asked together (D-514): one snapshot, and the rules a single session is
- * judged by. Membership and a guest's modules are `membershipReachesModule`'s; where the workspace asks how people sign in, each
- * session is read and decided as for every other frame of the workspace (`readWorkspaceContentPermits`); where it asks nothing,
- * a company sign-in still has to stand.
+ * Which of many sessions may have what a workspace tells its people of one module, asked for all of them at once (D-266,
+ * D-514): the membership is read by the rule a request is let in by (`membershipReachesModule`), a session that came through
+ * a company has to stand, and where the workspace asks how its people sign in, each session is read and decided as one is
+ * alone (`admittedSessions`).
  */
-import { anyOf, sql, type Executor } from '@purlay/db';
+import { sql, type Executor, type RawBuilder } from '@purlay/db';
 import type { Clock } from './clock';
 import { liveCompanySessionProof } from './company-session';
-import { membershipReachesModule } from './membership-access';
-import { snapshotOn } from './transactions';
-import type { WorkspaceAccessDecision } from './workspace-access';
+import { reachesModuleOf } from './membership-access';
 import type { WorkspaceAccessLifetime } from './workspace-access-facts';
-import { readWorkspaceContentPermits } from './workspace-content-fence';
+import { admittedSessions, type StandingSessions } from './workspace-content-fence';
 
 export interface AskingSession {
   readonly sessionId: string;
   readonly userId: string;
-  /** Set where the person signed in through a company, whose workspace is all the session reaches. */
+  /** The one workspace a session that came through a company may speak of. */
   readonly companyWorkspaceId?: string;
 }
 
-/** An admission whose time ran out while it was read is none: what was read before the clock moved lets nobody in after. */
-const stillStands = (decision: WorkspaceAccessDecision, now: Date): boolean =>
-  decision.allowed &&
-  decision.status.expiresAt !== null &&
-  new Date(decision.status.expiresAt).getTime() > now.getTime();
+export interface AdmissionQuestion {
+  readonly sessions: readonly AskingSession[];
+  readonly clock: Clock;
+  /** Read only where the workspace asks how its people sign in. */
+  readonly lifetime: () => WorkspaceAccessLifetime;
+}
+
+/** What a statement about many sessions answers of each, by its place among them; one that has no answer is not there. */
+type Rows<Row> = ReadonlyMap<number, Row>;
+interface OfAWorkspace {
+  readonly workspaceId: string;
+  readonly policyEpoch: string;
+}
+
+/** The sessions that came through a company and still stand by it. */
+const companySessions = (sessions: readonly AskingSession[]): StandingSessions =>
+  sql`(select company_session.id, company_session.user_id
+    from sessions as company_session
+    where company_session.id = any(${sessions.map((one) => one.sessionId)}::uuid[])
+      and company_session.expires_at > statement_timestamp()
+      and ${liveCompanySessionProof(
+        sql.ref<string>('company_session.id'),
+        sql.ref<string>('company_session.company_workspace_id'),
+        sql.ref<string>('company_session.user_id'),
+      )})`;
+
+/**
+ * Asks `ask` of many sessions, and answers what its last statement read, so that nothing in the answer is older than that
+ * statement. `ask` is one statement that names its sessions `asked(session_id, user_id, company_workspace_id)` and reads
+ * `stands` of each beside whatever else it asks. Where the workspace has never asked how its people sign in, once is all;
+ * where it has, what admits them is read then, and all of it is asked again with that held to stand in the same statement.
+ */
+export const askedOfStanding = async <Row extends OfAWorkspace>(
+  executor: Executor,
+  { sessions, clock, lifetime }: AdmissionQuestion,
+  ask: (stands: RawBuilder<boolean>) => Promise<Rows<Row>>,
+): Promise<Rows<Row>> => {
+  const among = (standing: StandingSessions): RawBuilder<boolean> =>
+    sql<boolean>`((asked.session_id, asked.user_id) in ${standing})`;
+  const company = sessions.filter((one) => one.companyWorkspaceId !== undefined);
+  const rows = await ask(
+    company.length === 0
+      ? sql<boolean>`true`
+      : sql<boolean>`(asked.company_workspace_id is null or ${among(companySessions(company))})`,
+  );
+  const workspace = rows.values().next().value;
+  if (workspace === undefined || workspace.policyEpoch === '0') return rows;
+  const standing = await admittedSessions(executor, {
+    workspaceId: workspace.workspaceId,
+    sessionIds: sessions.map((one) => one.sessionId),
+    clock,
+    lifetime: lifetime(),
+  });
+  return await ask(among(standing));
+};
 
 /** The ids of the sessions among `sessions` that are admitted to `module` of the workspace. */
 export const readAdmittedSessions = async (
   executor: Executor,
-  input: {
-    readonly workspaceId: string;
-    readonly module: string;
-    readonly sessions: readonly AskingSession[];
-    readonly clock: Clock;
-    /** Read only where the workspace asks how its people sign in. */
-    readonly lifetime: () => WorkspaceAccessLifetime;
-  },
+  input: AdmissionQuestion & { readonly workspaceId: string; readonly module: string },
 ): Promise<ReadonlySet<string>> => {
   const { workspaceId } = input;
-  // A second safeguard, as is each `userId` compared below: who asks is expected to have left these out.
+  // A second safeguard: who asks is expected to have left these out.
   const sessions = input.sessions.filter(
     (one) => one.companyWorkspaceId === undefined || one.companyWorkspaceId === workspaceId,
   );
   if (sessions.length === 0) return new Set();
-  return await snapshotOn(executor)(async (snapshot) => {
-    const rows = await snapshot
+  const rows = await askedOfStanding(executor, { ...input, sessions }, async (stands) => {
+    const found = await executor
       .selectFrom('workspaces')
-      .leftJoin('workspace_members', (join) =>
-        join
-          .onRef('workspace_members.workspace_id', '=', 'workspaces.id')
-          .on(
-            'workspace_members.user_id',
-            '=',
-            anyOf([...new Set(sessions.map((one) => one.userId))]),
-          )
-          .on(membershipReachesModule(input.module)),
+      .innerJoin(
+        sql<{ place: string }>`unnest(${sessions.map((one) => one.sessionId)}::uuid[],
+          ${sessions.map((one) => one.userId)}::uuid[],
+          ${sessions.map((one) => one.companyWorkspaceId ?? null)}::uuid[]
+        ) with ordinality`.as<'asked'>(
+          sql`asked(session_id, user_id, company_workspace_id, place)`,
+        ),
+        (join) => join.onTrue(),
       )
-      .select(['workspaces.access_policy_epoch', 'workspace_members.user_id'])
       .where('workspaces.id', '=', workspaceId)
       .where('workspaces.deleted_at', 'is', null)
+      .select((eb) => [
+        sql<string>`asked.place`.as('place'),
+        'workspaces.id as workspaceId',
+        'workspaces.access_policy_epoch as policyEpoch',
+        eb
+          .and([
+            reachesModuleOf(input.module, sql.ref('asked.user_id'), sql.ref('workspaces.id')),
+            stands,
+          ])
+          .$castTo<boolean>()
+          .as('admitted'),
+      ])
       .execute();
-    const members = new Set(rows.map((row) => row.user_id));
-    const reaching = sessions.filter((one) => members.has(one.userId));
-    if (reaching.length === 0) return new Set<string>();
-    if (rows[0]?.access_policy_epoch !== '0') {
-      const permits = await readWorkspaceContentPermits(snapshot, {
-        workspaceId,
-        sessionIds: reaching.map((one) => one.sessionId),
-        now: input.clock.now(),
-        lifetime: input.lifetime(),
-      });
-      const now = input.clock.now();
-      return new Set(
-        reaching.flatMap((one) => {
-          const permit = permits.get(one.sessionId);
-          return permit?.userId === one.userId && stillStands(permit.decision, now)
-            ? [one.sessionId]
-            : [];
-        }),
-      );
-    }
-    const company = reaching.filter((one) => one.companyWorkspaceId !== undefined);
-    const standing =
-      company.length === 0
-        ? []
-        : await snapshot
-            .selectFrom('sessions')
-            .select(['sessions.id', 'sessions.user_id'])
-            .where('sessions.id', '=', anyOf(company.map((one) => one.sessionId)))
-            .where('sessions.company_workspace_id', '=', workspaceId)
-            .where(sql<boolean>`sessions.expires_at > statement_timestamp()`)
-            .where(
-              liveCompanySessionProof(
-                sql.ref<string>('sessions.id'),
-                workspaceId,
-                sql.ref<string>('sessions.user_id'),
-              ),
-            )
-            .execute();
-    const stood = new Map(standing.map((row) => [row.id, row.user_id]));
-    return new Set(
-      reaching.flatMap((one) =>
-        one.companyWorkspaceId === undefined || stood.get(one.sessionId) === one.userId
-          ? [one.sessionId]
-          : [],
-      ),
-    );
+    return new Map(found.map(({ place, ...row }) => [Number(place) - 1, row]));
   });
+  return new Set(
+    sessions.flatMap((one, at) => (rows.get(at)?.admitted === true ? [one.sessionId] : [])),
+  );
 };

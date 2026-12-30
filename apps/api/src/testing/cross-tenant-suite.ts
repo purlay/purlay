@@ -456,6 +456,15 @@ const aTenant = async (
     { id: repeatId, fromItemId: repeatingItemId, rule: { unit: 'day', every: 1 } },
   );
   expect(repeat.status).toBe(201);
+  const reminderId = messageId(new Date(NOW.getTime() + 6));
+  const reminder = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/work-items/${itemId}/reminders`,
+    cookie,
+    { id: reminderId, remindAt: new Date(NOW.getTime() + 3_600_000).toISOString() },
+  );
+  expect(reminder.status).toBe(201);
   // A due date for it, then moved, so the project's recorded week holds a line (D-375): a first date is set, not moved, and
   // writes none.
   for (const dueOn of ['2026-12-30', '2026-12-31']) {
@@ -707,6 +716,7 @@ const aTenant = async (
     optionId,
     templateId,
     repeatId,
+    reminderId,
     placedItemId,
     linkId,
     ...trashed,

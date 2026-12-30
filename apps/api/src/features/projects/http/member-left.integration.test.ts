@@ -513,6 +513,52 @@ describe('integration: a member who leaves is taken off their open work items (D
       ].sort((a, b) => a.work_item_id.localeCompare(b.work_item_id)),
     );
   });
+  test('leaving takes their own reminders on the workspace’s items, done items’ too; theirs elsewhere and another person’s stay (D-522)', async () => {
+    const w = await aWorkspace(cloned.db, { ada: 'owner', bob: 'member' });
+    const elsewhere = await aWorkspace(cloned.db, { bob: 'owner' }, w.people);
+    const bob = who(w, 'bob').userId;
+    const ada = who(w, 'ada').userId;
+    const open = await anItem(w, 'open', null);
+    const done = await anItem(w, 'done', null);
+    const there = await anItem(elsewhere, 'open', null);
+    const reminder = (
+      workspaceId: string,
+      userId: string,
+      itemId: string,
+    ): {
+      readonly id: string;
+      readonly workspace_id: string;
+      readonly user_id: string;
+      readonly item_id: string;
+      readonly days_before: number;
+    } => ({
+      id: messageId(clock.now()),
+      workspace_id: workspaceId,
+      user_id: userId,
+      item_id: itemId,
+      days_before: 1,
+    });
+    await cloned.db
+      .insertInto('work_item_reminders')
+      .values([
+        reminder(w.id, bob, open),
+        reminder(w.id, bob, done),
+        reminder(w.id, ada, open),
+        reminder(elsewhere.id, bob, there),
+      ])
+      .execute();
+    await leave(w, 'bob');
+    clock.advance(1_000);
+    await deliverPending(cloned.db, composition, { clock });
+    const left = await cloned.db
+      .selectFrom('work_item_reminders')
+      .select(['user_id', 'item_id'])
+      .where('item_id', 'in', [open, done, there])
+      .execute();
+    expect(new Set(left.map((row) => `${row.user_id} ${row.item_id}`))).toEqual(
+      new Set([`${ada} ${open}`, `${bob} ${there}`]),
+    );
+  });
   test('leaving takes their own views and default views on the workspace’s projects; a view they shared stays the project’s', async () => {
     const w = await aWorkspace(cloned.db, { ada: 'owner', bob: 'member' });
     const elsewhere = await aWorkspace(cloned.db, { bob: 'owner' }, w.people);

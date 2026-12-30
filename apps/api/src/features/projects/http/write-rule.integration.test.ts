@@ -166,6 +166,12 @@ describe('integration: the one write rule of projects (D-371)', () => {
         ['POST', `${base}/work-items/${world.item.id}/comments`, { body: 'Merhaba' }],
         ['PUT', `${base}/work-items/${world.item.id}/follow`, undefined],
         ['DELETE', `${base}/work-items/${world.item.id}/follow`, undefined],
+        ['POST', `${base}/work-items/${world.item.id}/reminders`, { id: 'none' }],
+        [
+          'PATCH',
+          `${base}/work-items/${world.item.id}/reminders/${crypto.randomUUID()}`,
+          { daysBefore: 99 },
+        ],
         ['PATCH', project, { name: 'Yeni ad' }],
       ];
       for (const [method, path, body] of refused) {

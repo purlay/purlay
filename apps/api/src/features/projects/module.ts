@@ -84,6 +84,10 @@ const takeErasedPersonOffTheWork = async (
   if (await tableExists(transaction, 'my_work_placements')) {
     await transaction.deleteFrom('my_work_placements').where('user_id', '=', userId).execute();
   }
+  // Their reminders go: when a person wished to be told, which nobody else ever read (D-522).
+  if (await tableExists(transaction, 'work_item_reminders')) {
+    await transaction.deleteFrom('work_item_reminders').where('user_id', '=', userId).execute();
+  }
   // Their votes, follows and seen marks on ideas go: a person's own, as a follow of an item is. What they wrote or decided on
   // an idea stays, under the anonymised account.
   if (await tableExists(transaction, 'idea_votes')) {
@@ -129,6 +133,7 @@ const projectsWorkspacePurge: WorkspacePurge = {
     'ideas',
     'idea_counters',
     'my_work_placements',
+    'work_item_reminders',
     'project_item_repeat_runs',
     'project_item_repeats',
     'work_item_references',
@@ -171,6 +176,7 @@ export const projectsModule = {
     routes: [
       '/api/workspaces/:workspaceId/work-items',
       '/api/workspaces/:workspaceId/work-items/**',
+      '/api/workspaces/:workspaceId/item-reminders',
       '/api/workspaces/:workspaceId/work-item-comments/**',
       '/api/workspaces/:workspaceId/work-item-links/**',
       '/api/workspaces/:workspaceId/work-item-references',

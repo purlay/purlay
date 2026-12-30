@@ -466,9 +466,7 @@ const IDEA_TABLES = [
 export const projectsExport = {
   id: 'projects',
   tables,
-  // The log (`projects/0019`), the saved views (`projects/0023`), the links (`projects/0024`), the labels (`projects/0029`), the
-  // fields (`projects/0031`), the GitHub links (`projects/0032`), the item templates (`projects/0035`) and the items that repeat
-  // (`projects/0036`) are asked after too, so a database before them exports the rest and leaves them out.
+  // What `projects/0019` and the files after it made is asked after too, so a database before one exports the rest.
   ownSet: [
     ...OWN_SET,
     'project_events',
@@ -494,6 +492,8 @@ export const projectsExport = {
       'each person’s own default view on a project: their own state, in their own export',
     my_work_placements:
       'each person’s own My work sections, their private plan: in their own export, never the workspace’s (D-386)',
+    work_item_reminders:
+      'each person’s own reminders on items: in their own export, never the workspace’s (D-522)',
     work_item_github_operations:
       'the bounded record of one attempt to open an issue for an item — its request id, a digest of what was asked, never the words: an idempotency record, nobody’s (D-454)',
   },

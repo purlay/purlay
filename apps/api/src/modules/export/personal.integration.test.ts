@@ -389,6 +389,17 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
   };
   const patsWork = await anItem(ann, pat, 'handed to pat');
   const annsWork = await anItem(pat, ann, 'pat handed on');
+  // Reminders (D-522): pat's own on ann's item is pat's; ann's on pat's is told to nobody, pat included.
+  await db
+    .insertInto('work_item_reminders')
+    .values(
+      [
+        { user_id: pat.userId, item_id: patsWork, days_before: 3 },
+        { user_id: ann.userId, item_id: annsWork, days_before: 4 },
+        { user_id: ann.userId, item_id: patsWork, days_before: 5 },
+      ].map((row) => ({ id: messageId(next()), workspace_id: a.workspaceId, ...row })),
+    )
+    .execute();
   // My work placements (D-386): pat's plan is pat's; ann's plan for the item pat made is not.
   await db
     .insertInto('my_work_placements')
@@ -773,6 +784,12 @@ describe('integration: exporting a person’s own data', () => {
       expect(
         (await lines(target, 'my_work_placements')).map((row) => [row['user_id'], row['section']]),
       ).toEqual([[pat.userId, 'today']]);
+      expect(
+        (await lines(target, 'work_item_reminders')).map((row) => [
+          row['user_id'],
+          row['days_before'],
+        ]),
+      ).toEqual([[pat.userId, 3]]);
       const ideas = await lines(target, 'ideas');
       expect(ideas.map((row) => [row['title'], row['author_id']])).toEqual([
         ['pat’s idea', pat.userId],
@@ -1023,6 +1040,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'project_saved_views',
     'project_view_prefs',
     'my_work_placements',
+    'work_item_reminders',
     'ideas',
     'idea_notes',
     'idea_votes',
@@ -1079,6 +1097,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'users.ndjson',
     'work_item_comments.ndjson',
     'work_item_followers.ndjson',
+    'work_item_reminders.ndjson',
     'work_items.ndjson',
     'workspace_invitation_mail_attempts.ndjson',
     'workspace_invitation_recipients.ndjson',
@@ -1401,6 +1420,19 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     idea_votes: { rows: 1, columns: ['created_at', 'idea_id', 'user_id', 'workspace_id'] },
     idea_followers: { rows: 1, columns: ['created_at', 'idea_id', 'user_id', 'workspace_id'] },
     idea_views: { rows: 1, columns: ['idea_id', 'seen_at', 'user_id', 'workspace_id'] },
+    work_item_reminders: {
+      rows: 1,
+      columns: [
+        'created_at',
+        'days_before',
+        'id',
+        'item_id',
+        'remind_at',
+        'told_for',
+        'user_id',
+        'workspace_id',
+      ],
+    },
     my_work_placements: {
       rows: 1,
       columns: [

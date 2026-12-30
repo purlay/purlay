@@ -1356,6 +1356,24 @@ const ERASURE_PROBES: Readonly<Record<Table, Probe>> = {
       .execute();
   }),
   // A person's own My work placement is theirs, and goes with them (D-386).
+  // When a person asked to be reminded of an item (D-522, `projects/0037`): theirs alone, and it goes with them.
+  work_item_reminders: ofAda('work_item_reminders', async (db, world) => {
+    const item = anId();
+    await db
+      .insertInto('work_items')
+      .values({ id: item, workspace_id: world.workspaceId, title: 'reminded', created_by: null })
+      .execute();
+    await db
+      .insertInto('work_item_reminders')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        user_id: world.adaId,
+        item_id: item,
+        days_before: 2,
+      })
+      .execute();
+  }),
   my_work_placements: ofAda('my_work_placements', async (db, world) => {
     const item = anId();
     await db

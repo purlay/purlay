@@ -153,6 +153,22 @@ const tables = [
     // A placement has no id of its own: by the item it is of.
     ownedByIn('work_item_id', 'user_id'),
   ),
+  // Their own reminders on items (D-522), which only they read.
+  personalTableExport(
+    'work_item_reminders',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      user_id: 'export',
+      item_id: 'export',
+      remind_at: 'export',
+      days_before: 'export',
+      told_for: 'export',
+      created_at: 'export',
+    },
+    // An id is one person's in one workspace.
+    ownedByIn('workspace_id, id', 'user_id'),
+  ),
   // Fikirler (D-450): the ideas they captured, the notes they wrote, and their own votes, follows and seen marks.
   personalTableExport(
     'ideas',
@@ -263,11 +279,12 @@ export const projectsPersonalExport = {
   tables,
   // `workspaces` reads them all, so a database without one asks none.
   ownSet: ['projects', 'work_items', 'work_item_comments', 'work_item_followers'],
-  // Made by `projects/0023`, `projects/0026` and `projects/0030`: a database before them has the rest and not these.
+  // Made by `projects/0023`, `projects/0026`, `projects/0030` and `projects/0037`: a database before them has the rest and not these.
   optionalTables: [
     'project_saved_views',
     'project_view_prefs',
     'my_work_placements',
+    'work_item_reminders',
     'ideas',
     'idea_notes',
     'idea_votes',

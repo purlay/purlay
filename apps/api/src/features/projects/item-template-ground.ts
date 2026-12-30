@@ -27,19 +27,25 @@ export const groundOf = async (
   };
 };
 
-/** The day a moment is in the workspace's zone, which a template's days are counted by. */
-export const workspaceDay = async (
+/** The zone the workspace's days are read in (D-375). */
+export const workspaceZone = async (
   executor: ProjectsDb,
   context: WorkspaceContext,
-  moment: Date,
 ): Promise<string> => {
   const workspace = await executor
     .selectFrom('workspaces')
     .select('time_zone')
     .where('id', '=', context.workspaceId)
     .executeTakeFirstOrThrow();
-  return dayInZone(zoneOfDays(workspace.time_zone), moment);
+  return zoneOfDays(workspace.time_zone);
 };
+
+/** The day a moment is in the workspace's zone, which a template's days are counted by. */
+export const workspaceDay = async (
+  executor: ProjectsDb,
+  context: WorkspaceContext,
+  moment: Date,
+): Promise<string> => dayInZone(await workspaceZone(executor, context), moment);
 
 type ProjectParts = Omit<TemplateGround, 'people'>;
 

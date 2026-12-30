@@ -133,6 +133,17 @@ export const seedLifecycle = async (
         default_kind: 'board',
       })
       .execute();
+    // Their reminder on the item (D-522), a person's as a follow is.
+    await transaction
+      .insertInto('work_item_reminders')
+      .values({
+        id: newId(SEEDED_AT),
+        ...inWorkspace,
+        user_id: member.user_id,
+        item_id: itemId,
+        days_before: 2,
+      })
+      .execute();
     // And their own My work placement of the item (D-386), a person's as a follow is.
     await transaction
       .insertInto('my_work_placements')

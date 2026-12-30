@@ -50,11 +50,20 @@ a storage key of its own, and three of them lost words in rare cases.
     address there is who is given a right, and it is somebody else's.
 11. **A save the server took in part** leaves the words, and what it made is no news. A field's edit is several calls: tried again,
     it sends what is left. An option somebody else removed stays gone, as its values went with it.
-12. **A secret that was typed and may be left empty is asked for again.** Only that there was one is remembered, never a part of it: the
-    client secret of a company's connection and a mail server's password. The leave a directory has to create accounts is a right (10).
-    **A server's connection is saved whole**, so where another administrator changed it meanwhile nothing is tried until Save is
-    pressed again, whichever field it was. A connection and a directory of a company need no reading before a save: the server refuses
-    one made over an older version.
+12. **A form that connects to another service says of every field what it is** (`features/settings/connection-keeping.ts`), and what may
+    be kept is asked of the value: a mail host only where it is a host and nothing more, a port only as a number, an issuer without a
+    user, a query or a fragment, a name or an id without an address in it. Such forms are filled by pasting, and a whole address with
+    its password goes into any field. A new field does not compile until it is named. **What was typed and not kept is asked for
+    again** by name, never a part of it: a password, a key, a mail server's user name (some providers put a token there, and no answer
+    shows it), an address pasted whole. An address that is not read whole leaves nothing in the fields, or the start of a password with
+    a `/` in it would stand as the port. The leave a directory has to create accounts is a right (10).
+13. **A server's connection is saved whole**, so its words are held with the state they were begun over, as the settings' answer shows
+    it: where that is another by then, nothing is tried until Save is pressed again, whichever field it was, also when the form was
+    left between. The mail server's own address is named so, though no field shows it. What the person's own save made of it is no news
+    to them, and once their save is found to have been taken after a lost answer it is done and not sent again. Two things cannot be
+    told, as no answer shows them: that somebody replaced a password alone, and whether a lost save of a secret alone was taken, so that
+    one is sent again. A connection and a directory of a company need no reading before a save: the server refuses one made over an
+    older version.
 
 The first forms on it are Edit project, a message's edit and an item template's (D-516). These forms of Projects followed: New
 project, New view, New idea, an idea's note and its edit, an idea turned into work, a field made or edited, and the reason of Finish

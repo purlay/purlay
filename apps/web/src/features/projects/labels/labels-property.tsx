@@ -3,18 +3,33 @@ import { itemKeyOf, labelsWorn } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { useWorkspace } from '../../shell/workspace';
+import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { Prop, propButtonClasses, usePropEditor } from '../item-fields';
-import type { PropertyOf } from '../item-properties';
+import type { Asked, PropertyOf } from '../item-properties';
+import { FIELD_KEYS } from '../keys';
 import { LabelMark } from '../parts/label-chip';
+import { useAsked } from '../parts/use-asked';
 import { useSaveField } from '../use-save-field';
 import { ItemLabelPicker } from './item-label-picker';
 
 /** The labels the item wears, each its dot and name, in its order (D-528): chosen in the picker its List cell opens. */
-export const LabelsProperty = ({ work, item, canEdit, edits }: PropertyOf): React.JSX.Element => {
+export const LabelsProperty = ({
+  work,
+  item,
+  canEdit,
+  edits,
+  asked,
+}: PropertyOf & Asked): React.JSX.Element => {
   const { t } = useI18n();
   const saveField = useSaveField({ work, item, edits });
   const { workspace } = useWorkspace();
+  const keys = useSingleKeys();
   const { editing, open, close, button } = usePropEditor();
+  const begin = (): void => {
+    edits.begin('labelRefs');
+    open();
+  };
+  useAsked(asked, canEdit && !work.noProject, begin);
   const worn = labelsWorn(item, work.labels);
   const name = t('projects.list.column.labels');
   const shown =
@@ -39,10 +54,8 @@ export const LabelsProperty = ({ work, item, canEdit, edits }: PropertyOf): Reac
             aria-label={`${name}: ${worn.map((label) => label.name).join(', ') || t('projects.list.noLabels')}`}
             {...(editing ? { 'data-state': 'open' } : {})}
             data-labels=""
-            onClick={() => {
-              edits.begin('labelRefs');
-              open();
-            }}
+            aria-keyshortcuts={keys.shown(FIELD_KEYS.labels)}
+            onClick={begin}
             className={cn(propButtonClasses, 'ml-0 max-w-full')}
           >
             {shown}

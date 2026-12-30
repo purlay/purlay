@@ -23,7 +23,6 @@ import {
 } from '../parts/pill';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { useSession } from '../../session/session';
-import { shortDay } from '../health-words';
 import { useCanDelete } from '../item-change';
 import { assignableMembers } from '../parts/person-picker';
 import { BulkDuePicker } from '../parts/bulk-due-picker';
@@ -32,11 +31,9 @@ import { SelectionBar } from '../parts/selection-bar';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenuChoice, WorkMenuGroup, WorkMenuSeparator } from '../parts/work-menu';
 import { isContainer, statusOfKey } from '../project-work';
-import type { ChangeChosen } from './bulk-changes';
 import { BulkMove } from './bulk-move';
-import type { BulkStep } from './bulk-steps';
 import type { ChosenChanges } from './chosen-changes';
-import { chosenSets, type FieldSets } from './chosen-fields';
+import { chosenSets, type ChosenSets, type FieldSets } from './chosen-fields';
 import type { ProjectWork, WorkActions } from './project-views';
 
 /** Runs `choose` for a key that names one of a menu's choices, as the menu shows beside each; says whether it did. */
@@ -165,28 +162,8 @@ const usePriorityAction = (
   };
 };
 
-const useDueAction = (items: readonly SnapshotItem[], bulk: ChangeChosen): BarAction => {
-  const { t, locale } = useI18n();
-  const setDue = (day: string | null): void => {
-    void bulk(
-      items,
-      (item): BulkStep =>
-        item.dueOn === day
-          ? { kind: 'skip' }
-          : day !== null && item.startsOn !== null && day < item.startsOn
-            ? { kind: 'refuse', reason: t('projects.bulk.startsAfter') }
-            : {
-                kind: 'change',
-                shown: { dueOn: day },
-                request: { dueOn: day },
-                back: { shown: { dueOn: item.dueOn }, request: { dueOn: item.dueOn } },
-              },
-      (count) =>
-        day === null
-          ? t('projects.bulk.undated', { count })
-          : t('projects.bulk.dated', { count, date: shortDay(locale, day) }),
-    );
-  };
+const useDueAction = ({ setDue }: ChosenSets): BarAction => {
+  const { t } = useI18n();
   return {
     kind: 'picker',
     id: 'due',
@@ -229,7 +206,7 @@ export const BulkBar = ({
   const status = useStatusAction(work, items, sets);
   const assignee = useAssigneeAction(work, items, sets);
   const priority = usePriorityAction(items, sets);
-  const due = useDueAction(items, change);
+  const due = useDueAction(sets);
   const move: BarAction = {
     kind: 'picker',
     id: 'move',

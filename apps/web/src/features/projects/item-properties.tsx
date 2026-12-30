@@ -1,4 +1,5 @@
 /** The item panel's properties (`item-panel.tsx`): status, assignee, due, start, estimate, priority, labels and stage, each changed in place. */
+import { useState } from 'react';
 import type { ProjectStatus, SnapshotItem, WorkItemPriority } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
@@ -6,16 +7,19 @@ import { cn } from '../../ui/cn';
 import { StatusGlyph } from '../../ui/status-glyph';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
+import { useSingleKeys } from '../shortcuts/single-keys-context';
 import { timeWords } from './estimate';
 import { daysFrom } from './health-words';
 import { DayField, EstimateField, Prop, propButtonClasses } from './item-fields';
 import { statusLook } from './item-sub-items';
+import { FIELD_KEYS } from './keys';
 import { BlockedChip, BlocksChip } from './parts/blocked-chip';
 import { Face } from './parts/face';
 import { PersonPicker } from './parts/person-picker';
 import { DOT_TEXT, PILL_HOVER, PRIORITIES_MOST_FIRST, PriorityMark, pillLook } from './parts/pill';
 import { PlacePicker } from './parts/place-picker';
 import { BAND_PRESS } from './parts/work-button';
+import { useAsked } from './parts/use-asked';
 import { WorkMenu, WorkMenuChoice, WorkMenuGroup } from './parts/work-menu';
 import { statusOfKey } from './project-work';
 import type { knownPeople } from './projects-api';
@@ -32,6 +36,11 @@ export interface PropertyOf {
   readonly edits: ItemEdits;
 }
 
+/** When the panel was asked to open on the property (its key, D-531). */
+export interface Asked {
+  readonly asked: number | undefined;
+}
+
 type People = NonNullable<ReturnType<typeof knownPeople>>;
 
 export const StatusProperty = ({
@@ -42,16 +51,26 @@ export const StatusProperty = ({
   open,
   onOpenChange,
   onMove,
-}: PropertyOf & {
-  readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
-  readonly onMove: (item: SnapshotItem, to: ProjectStatus) => void;
-}): React.JSX.Element => {
+  asked,
+}: PropertyOf &
+  Asked & {
+    readonly open: boolean;
+    readonly onOpenChange: (open: boolean) => void;
+    readonly onMove: (item: SnapshotItem, to: ProjectStatus) => void;
+  }): React.JSX.Element => {
   const { t } = useI18n();
+  const { shown } = useSingleKeys();
   const { statuses } = work.project;
   const look = statusLook(work, item.statusId);
   const blockers = work.blockedBy.get(item.id)?.count ?? 0;
   const blocks = work.blocks.get(item.id) ?? 0;
+  const change = (opened: boolean): void => {
+    if (opened) edits.begin('statusId');
+    onOpenChange(opened);
+  };
+  useAsked(asked, canEdit, () => {
+    change(true);
+  });
   const choose = (statusId: string): void => {
     const chosen = statuses.find((each) => each.id === statusId);
     if (chosen === undefined || chosen.id === item.statusId) return;
@@ -63,10 +82,7 @@ export const StatusProperty = ({
         <WorkMenu
           label={t('projects.panel.status')}
           open={open}
-          onOpenChange={(opened) => {
-            if (opened) edits.begin('statusId');
-            onOpenChange(opened);
-          }}
+          onOpenChange={change}
           // On the menu itself, so a number key reaches it however it was opened: a click focuses the menu, not
           // a choice.
           onKeyDown={(event) => {
@@ -81,6 +97,7 @@ export const StatusProperty = ({
             <button
               type="button"
               data-status-pill={look.shape}
+              aria-keyshortcuts={shown(FIELD_KEYS.status)}
               aria-label={t('projects.work.statusOf', {
                 title: item.title,
                 status: look.name,
@@ -164,9 +181,11 @@ export const AssigneeProperty = ({
   canEdit,
   edits,
   people,
-}: PropertyOf & { readonly people: People }): React.JSX.Element => {
+  asked,
+}: PropertyOf & Asked & { readonly people: People }): React.JSX.Element => {
   const { t } = useI18n();
   const { user } = useSession();
+  const { shown } = useSingleKeys();
   const assignee = people.find((person) => person.id === item.assigneeId);
   const words =
     assignee === undefined ? (
@@ -189,6 +208,7 @@ export const AssigneeProperty = ({
           leadId={work.project.leadId}
           value={item.assigneeId}
           people={people}
+          asked={asked}
           onOpen={() => {
             edits.begin('assigneeId');
           }}
@@ -200,7 +220,11 @@ export const AssigneeProperty = ({
               edits.save(item, (now) => assigneeSave(t, now.assigneeId, assigneeId, people));
           }}
           trigger={
-            <button type="button" className={propButtonClasses}>
+            <button
+              type="button"
+              aria-keyshortcuts={shown(FIELD_KEYS.assignee)}
+              className={propButtonClasses}
+            >
               {words}
             </button>
           }
@@ -306,10 +330,7 @@ export const EstimateProperty = ({
   canEdit,
   edits,
   asked,
-}: PropertyOf & {
-  /** When the panel was asked to open on the estimate (⌘K's Estimate…). */
-  readonly asked: number | undefined;
-}): React.JSX.Element => {
+}: PropertyOf & Asked): React.JSX.Element => {
   const { t } = useI18n();
   const saveField = useSaveField({ work, item, edits });
   const under = work.items.flatMap((each) =>
@@ -348,10 +369,26 @@ export const EstimateProperty = ({
   );
 };
 
-export const PriorityProperty = ({ work, item, canEdit, edits }: PropertyOf): React.JSX.Element => {
+export const PriorityProperty = ({
+  work,
+  item,
+  canEdit,
+  edits,
+  asked,
+}: PropertyOf & Asked): React.JSX.Element => {
   const { t } = useI18n();
   const saveField = useSaveField({ work, item, edits });
+  const { shown } = useSingleKeys();
   const { priority } = item;
+  const [open, setOpen] = useState(false);
+  const change = (opened: boolean): void => {
+    if (opened) edits.begin('priority');
+    else edits.end('priority');
+    setOpen(opened);
+  };
+  useAsked(asked, canEdit, () => {
+    change(true);
+  });
   const mark = (
     <>
       <PriorityMark priority={priority} label={t(`projects.priority.${priority}`)} />
@@ -363,12 +400,14 @@ export const PriorityProperty = ({ work, item, canEdit, edits }: PropertyOf): Re
       {canEdit ? (
         <WorkMenu
           label={t('projects.panel.priority')}
-          onOpenChange={(open) => {
-            if (open) edits.begin('priority');
-            else edits.end('priority');
-          }}
+          open={open}
+          onOpenChange={change}
           trigger={
-            <button type="button" className={propButtonClasses}>
+            <button
+              type="button"
+              aria-keyshortcuts={shown(FIELD_KEYS.priority)}
+              className={propButtonClasses}
+            >
               {mark}
             </button>
           }

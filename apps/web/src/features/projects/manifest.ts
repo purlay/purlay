@@ -140,6 +140,12 @@ export const projects = defineModule({
     shortcut('shortcuts.group.projects', 'shortcuts.projects.status', () => [['1…9']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.assignMe', () => [['I']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.due', () => [['D']]),
+    // An item's fields (D-531), as `keys.ts` has their letters.
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.setStatus', () => [['W']]),
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.setPriority', () => [['P']]),
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.setAssignee', () => [['A']]),
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.setLabels', () => [['L']]),
+    shortcut('shortcuts.group.projects', 'shortcuts.projects.setEstimate', () => [['G']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.newItem', () => [['C']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.step', () => [['J'], ['K']]),
     // Fikirler's keys follow the place (D-452): C captures an idea there, a digit is a score step on an idea's row. Opened in

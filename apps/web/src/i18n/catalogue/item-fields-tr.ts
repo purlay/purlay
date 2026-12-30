@@ -1,4 +1,4 @@
-/** Bir işin klavyeden değiştirilen alanlarının sözleri (D-531), `tr.ts`ye yayılır: ⌘K'nin satırları ve çoğu değişince denilenler. */
+/** Bir işin klavyeden değiştirilen alanlarının sözleri (D-531), `tr.ts`ye yayılır: ⌘K'nin satırları, tuşlar ve çoğu değişince denilenler. */
 import type { itemFieldsEn } from './item-fields-en';
 
 type Words = {
@@ -16,4 +16,10 @@ export const itemFieldsTr: Words = {
   'projects.menu.noLabelsYet': 'Bu projede henüz etiket yok',
   'projects.bulk.labelOn': { other: '{count} işe “{label}” etiketi eklendi' },
   'projects.bulk.labelOff': { other: '{count} işten “{label}” etiketi çıkarıldı' },
+  'projects.menu.estimateOne': 'Tahmin bir seferde tek işe verilir',
+  'shortcuts.projects.setStatus': 'Odaktaki işin ya da seçilenlerin durumu',
+  'shortcuts.projects.setPriority': 'Odaktaki işin ya da seçilenlerin önceliği',
+  'shortcuts.projects.setAssignee': 'Odaktaki işin ya da seçilenlerin atanan kişisi',
+  'shortcuts.projects.setLabels': 'Odaktaki işin ya da seçilenlerin etiketleri',
+  'shortcuts.projects.setEstimate': 'Odaktaki işin tahmini',
 };

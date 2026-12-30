@@ -1,7 +1,7 @@
 /**
  * The single keys a project's screen answers (`keys.ts`, G1.3): one listener on the document while the screen is drawn. It finds
  * the target — the focused row or card, or the open panel — and does what the key asks: I assigns the item to the viewer, D
- * opens its due date in the panel, C opens the add line of the current stage, J and K open the next or the previous item in the
+ * opens its due date in the panel, W, P, A, L and G another of its fields there (D-531), C opens the add line of the current stage, J and K open the next or the previous item in the
  * view's order. The number keys are the views' own, on their rows and cards.
  */
 import { useEffect, useRef } from 'react';
@@ -10,7 +10,7 @@ import { ownRowOf } from '../../ui/grid-focus';
 import { useSingleKeys } from '../shortcuts/single-keys-context';
 import { useAssignMe } from './assign-me';
 import { itemKeyFrom, typingAt, type KeyPlace } from './keys';
-import type { ProjectWork, WorkActions } from './views/project-views';
+import type { PanelAsk, ProjectWork, WorkActions } from './views/project-views';
 
 interface ScreenKeys {
   readonly work: ProjectWork | null;
@@ -50,6 +50,11 @@ const placeOf = (
   return { place: 'screen', itemId: null };
 };
 
+/** Opens the item in the panel on a field. An item in no project wears no labels: its panel has no such field to open. */
+const openIn = (actions: WorkActions, itemId: string, what: PanelAsk, noProject: boolean): void => {
+  if (what !== 'labels' || !noProject) actions.open(itemId, what);
+};
+
 export const useScreenKeys = (keys: ScreenKeys): void => {
   const assignMe = useAssignMe(keys.work, keys.actions, keys.me);
   // Stable for the provider's life, and current at every key: the listener is bound once.
@@ -84,8 +89,8 @@ export const useScreenKeys = (keys: ScreenKeys): void => {
       );
       if (item === undefined) return;
       event.preventDefault();
-      if (asked.kind === 'due') actions.open(item.id, 'due');
-      else latest.current.assignMe(item);
+      if (asked.kind === 'assign-me') latest.current.assignMe(item);
+      else openIn(actions, item.id, asked.kind === 'due' ? 'due' : asked.field, work.noProject);
     };
     document.addEventListener('keydown', onKeyDown);
     return (): void => {

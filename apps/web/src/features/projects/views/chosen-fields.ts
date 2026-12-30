@@ -1,6 +1,6 @@
 /**
  * A field of the chosen items set to one value, said once with one Undo (`bulk-changes.ts`), wherever it is asked: the bar's
- * menus, and ⌘K, which has Labels… besides (D-531). An estimate is one item's at a time, as the server takes it (D-511).
+ * menus, ⌘K, which has Labels… besides, and the item keys on one of them (D-531). An estimate is one item's at a time, as the server takes it (D-511).
  */
 import {
   LABELS_PER_ITEM_MAX,
@@ -12,8 +12,16 @@ import {
   type WorkItemPriority,
 } from '@purlay/types';
 import type { Locale, Translate } from '../../../i18n/types';
+import { shortDay } from '../health-words';
 import type { ChangeChosen } from './bulk-changes';
-import { assigneeStep, priorityStep, savedStep, statusStep, type BulkStep } from './bulk-steps';
+import {
+  assigneeStep,
+  dueStep,
+  priorityStep,
+  savedStep,
+  statusStep,
+  type BulkStep,
+} from './bulk-steps';
 import { fieldSave } from './cell-saves';
 
 /** Sets a field, of one item or of many. */
@@ -26,6 +34,12 @@ export interface FieldSets {
   readonly setLabel: (label: ProjectLabel, on: boolean) => void;
 }
 
+/** What the rows chosen have besides: their due date. */
+export interface ChosenSets extends FieldSets {
+  /** No date for `null`; an item that starts after the day is left out, with why. */
+  readonly setDue: (day: string | null) => void;
+}
+
 /** What an item wears once a label is put on it, last, or taken off, by id. */
 export const wornWith = (
   item: SnapshotItem,
@@ -35,6 +49,16 @@ export const wornWith = (
 ): readonly string[] => {
   const others = labelsWorn(item, labels).flatMap(({ id }) => (id === label.id ? [] : [id]));
   return on ? [...others, label.id] : others;
+};
+
+/** Gives the chosen items to the viewer: the menu's and the palette's Assign to me, and I. */
+export const assignChosenToMe = (
+  t: Translate,
+  change: ChangeChosen,
+  items: readonly SnapshotItem[],
+  me: string,
+): void => {
+  void change(items, assigneeStep(me), (count) => t('projects.bulk.assignedToYou', { count }));
 };
 
 export const chosenSets = ({
@@ -50,7 +74,7 @@ export const chosenSets = ({
   /** The project's labels as they are when the change is made, which the items' own are read against. */
   readonly labels: () => readonly ProjectLabel[];
   readonly change: ChangeChosen;
-}): FieldSets => {
+}): ChosenSets => {
   const labelStep =
     (label: ProjectLabel, on: boolean) =>
     (item: SnapshotItem): BulkStep => {
@@ -83,6 +107,13 @@ export const chosenSets = ({
         to === null
           ? t('projects.bulk.unassigned', { count })
           : t('projects.bulk.assigned', { count, name: to.displayName }),
+      );
+    },
+    setDue: (day): void => {
+      void change(items, dueStep(t, day), (count) =>
+        day === null
+          ? t('projects.bulk.undated', { count })
+          : t('projects.bulk.dated', { count, date: shortDay(locale, day) }),
       );
     },
     setLabel: (label, on): void => {

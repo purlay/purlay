@@ -111,7 +111,7 @@ const ItemPanel = ({
   readonly onClose: () => void;
   /** Whether the view shows the manual order the menu's Move up and Move down change (`listDrag`, G9.6 W2). */
   readonly order: ListDrag;
-  /** What the panel was asked to open on (the item menu's Change due date, Add sub-item, ⌘K's Estimate…), and when: each ask opens it once. */
+  /** What the panel was asked to open on (the item menu's Change due date, Add sub-item, a field's key), and when: each ask opens it once. */
   readonly ask?: Ask;
   /** Slides in as it opens; `false` for one that came with the address, its waiting shape already in its place. */
   readonly slideIn?: boolean;
@@ -270,12 +270,13 @@ const ItemPanel = ({
             open={statusOpen}
             onOpenChange={setStatusOpen}
             onMove={moveStatus}
+            asked={askedFor(ask, 'status')}
           />
-          <AssigneeProperty {...property} people={people} />
+          <AssigneeProperty {...property} people={people} asked={askedFor(ask, 'assignee')} />
           <DayProperties {...property} dueAsked={askedFor(ask, 'due')} onRefused={refusal.say} />
           <EstimateProperty {...property} asked={askedFor(ask, 'estimate')} />
-          <PriorityProperty {...property} />
-          <LabelsProperty {...property} />
+          <PriorityProperty {...property} asked={askedFor(ask, 'priority')} />
+          <LabelsProperty {...property} asked={askedFor(ask, 'labels')} />
           <StageProperty
             {...property}
             stage={stage}

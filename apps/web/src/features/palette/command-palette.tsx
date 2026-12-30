@@ -36,7 +36,6 @@ import {
   useState,
 } from 'react';
 import { SEARCH_QUERY_MAX } from '@purlay/types';
-import { Icon } from '../../components/icon';
 import { CELL_EDITOR } from '../../ui/grid-focus';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
@@ -53,6 +52,7 @@ import type { PaletteSource } from '../../modules/manifest';
 import { useWorkspace } from '../shell/workspace';
 import { RenderBoundary } from '../shell/failure-boundary';
 import { foundItems, useFind } from './find';
+import { FieldLead } from './field-lead';
 import { PaletteRow } from './palette-row';
 import {
   GROUPS,
@@ -66,6 +66,8 @@ import { usePaletteItems } from './use-palette-items';
 
 export interface CommandPaletteProps {
   readonly open: boolean;
+  /** Opens on these choices and nothing before them, so Escape closes it (an item field's key, D-531). */
+  readonly step?: PaletteStep | null;
   readonly onOpenChange: (open: boolean) => void;
 }
 
@@ -230,12 +232,24 @@ interface Then {
   readonly run: PaletteItem['run'];
 }
 
-/** The second list the palette is on, the query it left behind and the row that opened it, so going back finds both again. */
+/** The second list the palette is on, and the query it left behind and the row that opened it, so going back finds both again. */
 interface OnStep {
   readonly step: PaletteStep;
-  readonly query: string;
-  readonly from: string;
+  /** `null` for one the palette was opened on: there is nothing to go back to. */
+  readonly before: { readonly query: string; readonly from: string } | null;
 }
+
+/** The choices the palette was opened on, if any. */
+const openedOn = (step: PaletteStep | null): OnStep | null =>
+  step === null ? null : { step, before: null };
+
+/** What the list acts on, and what it goes back to; neither on the first list. */
+const standingOf = (
+  onStep: OnStep | null,
+): { readonly subject: string | null; readonly before: OnStep['before'] } =>
+  onStep === null
+    ? { subject: null, before: null }
+    : { subject: onStep.step.subject, before: onStep.before };
 
 interface BodyProps {
   /** Closes the palette; `then` runs once it has gone (`PaletteItem['after']`). */
@@ -244,9 +258,10 @@ interface BodyProps {
   readonly from: Element | null;
   /** Escape asks this first: on a second list it goes back and says so, and the palette stays. */
   readonly stepBack: React.RefObject<(() => boolean) | null>;
+  readonly opensOn: PaletteStep | null;
 }
 
-const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
+const Body = ({ onClose, from, stepBack, opensOn }: BodyProps): React.JSX.Element => {
   const { t } = useI18n();
   const describe = useDescribeFailure();
   const core = usePaletteItems();
@@ -269,7 +284,9 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
   // React runs after the next key's reset (a commit's effects flushed ahead of a typed key) cannot outlive the words it was for.
   // None until one is pinned: then the first row the arrows stop on.
   const [selection, setSelection] = useState<Selection | null>(null);
-  const [onStep, setOnStep] = useState<OnStep | null>(null);
+  const [onStep, setOnStep] = useState<OnStep | null>(openedOn(opensOn));
+  const { subject, before } = standingOf(onStep);
+  const goesBack = before !== null;
   const list = listOf(onStep !== null, query);
   const selectedId = selection?.list === list ? selection.id : null;
   const setSelectedId = (id: string | null): void => {
@@ -381,9 +398,9 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
   }, [base, selected, shown]);
 
   const back = (): boolean => {
-    if (onStep === null) return false;
-    setQuery(onStep.query);
-    setSelection({ id: onStep.from, list: listOf(false, onStep.query) });
+    if (before === null) return false;
+    setQuery(before.query);
+    setSelection({ id: before.from, list: listOf(false, before.query) });
     setOnStep(null);
     setFailed(null);
     return true;
@@ -412,7 +429,7 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
     if (item.off !== undefined) return;
     setFailed(null);
     if (item.step !== undefined) {
-      setOnStep({ step: item.step, query, from: item.id });
+      setOnStep({ step: item.step, before: { query, from: item.id } });
       setQuery('');
       setSelectedId(null);
       return;
@@ -484,38 +501,14 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
       {/* The field's edge is the rows' edge below it, and its glyph sits in the rows' glyph column. */}
       <div className="p-2">
         <div className="flex h-control max-narrow:h-touch items-center gap-3 rounded-row border-hairline border-border-subtle bg-surface-050 px-3 text-ink-subtle focus-within:outline-focus focus-within:outline-focus-ring focus-within:-outline-offset-focus">
-          {onStep === null ? (
-            <span
-              aria-hidden="true"
-              className="inline-flex size-avatar-sm shrink-0 items-center justify-center"
-            >
-              <Icon name="search" />
-            </span>
-          ) : (
-            // Back where there is no Escape or Backspace to press (a phone): the glyph's column, a finger's size on a narrow screen.
-            // Out of the Tab order: the keyboard has Escape and Backspace, and the field keeps the focus and its ring.
-            <button
-              type="button"
-              tabIndex={-1}
-              aria-label={t('palette.back')}
-              onMouseDown={(event) => {
-                // The field keeps the focus, as a click on an option leaves it.
-                event.preventDefault();
-              }}
-              onClick={() => {
-                back();
-                field.current?.focus();
-              }}
-              className="-ml-1 inline-flex size-control shrink-0 cursor-pointer items-center justify-center rounded-md text-ink-muted hover:bg-surface-200 hover:text-ink max-narrow:-ml-3 max-narrow:size-touch"
-            >
-              <Icon name="back" />
-            </button>
-          )}
-          {onStep === null ? null : (
-            <span className="max-w-1/3 shrink-0 truncate rounded-sm bg-surface-200 px-1-5 text-caption font-medium text-ink-muted">
-              {onStep.step.subject}
-            </span>
-          )}
+          <FieldLead
+            subject={subject}
+            goesBack={goesBack}
+            onBack={() => {
+              back();
+              field.current?.focus();
+            }}
+          />
           <input
             ref={field}
             type="text"
@@ -636,14 +629,18 @@ const Body = ({ onClose, from, stepBack }: BodyProps): React.JSX.Element => {
         </span>
         <span className="flex items-center gap-2">
           <Kbd>Esc</Kbd>
-          {t(onStep === null ? 'palette.hint.close' : 'palette.hint.back')}
+          {t(goesBack ? 'palette.hint.back' : 'palette.hint.close')}
         </span>
       </div>
     </>
   );
 };
 
-export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): React.JSX.Element => {
+export const CommandPalette = ({
+  open,
+  step = null,
+  onOpenChange,
+}: CommandPaletteProps): React.JSX.Element => {
   const { t } = useI18n();
   const chat = useRuns('chat');
   const goHome = useRef<GoHome | null>(null);
@@ -702,6 +699,7 @@ export const CommandPalette = ({ open, onOpenChange }: CommandPaletteProps): Rea
           <Body
             from={from}
             stepBack={stepBack}
+            opensOn={step}
             onClose={(next) => {
               then.current = next ?? null;
               onOpenChange(false);

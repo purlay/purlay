@@ -67,7 +67,7 @@ export const GlobalKeys = ({ platform }: GlobalKeysProps): React.JSX.Element => 
   const { match, navigate } = useRoute();
   const chat = useRuns('chat');
   const channels = useChannels(workspace.id, chat).data;
-  const { overlay, setOverlay } = useOverlay();
+  const { overlay, step, setOverlay } = useOverlay();
   const markAllRead = useMarkAllRead();
   const [announcement, setAnnouncement] = useState('');
   const mac = useMemo(() => isMacPlatform(platform ?? navigator), [platform]);
@@ -170,7 +170,11 @@ export const GlobalKeys = ({ platform }: GlobalKeysProps): React.JSX.Element => 
     <>
       {deferred !== null && (
         <>
-          <deferred.CommandPalette open={overlay === 'palette'} onOpenChange={palette} />
+          <deferred.CommandPalette
+            open={overlay === 'palette'}
+            step={step}
+            onOpenChange={palette}
+          />
           <deferred.ShortcutsDialog
             open={overlay === 'shortcuts'}
             mac={mac}

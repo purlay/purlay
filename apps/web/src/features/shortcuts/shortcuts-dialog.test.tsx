@@ -182,6 +182,12 @@ describe('the platform', () => {
       [en['shortcuts.projects.status'], ['1…9']],
       [en['shortcuts.projects.assignMe'], ['I']],
       [en['shortcuts.projects.due'], ['D']],
+      // An item's fields (D-531).
+      [en['shortcuts.projects.setStatus'], ['W']],
+      [en['shortcuts.projects.setPriority'], ['P']],
+      [en['shortcuts.projects.setAssignee'], ['A']],
+      [en['shortcuts.projects.setLabels'], ['L']],
+      [en['shortcuts.projects.setEstimate'], ['G']],
       [en['shortcuts.projects.newItem'], ['C']],
       [en['shortcuts.projects.step'], ['J', 'K']],
       // Fikirler's own (D-452).

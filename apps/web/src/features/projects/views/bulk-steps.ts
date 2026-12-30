@@ -3,6 +3,7 @@
  * and Move, and a Board drop. `bulk-changes.ts` sends them.
  */
 import type { ProjectStatus, SnapshotItem, WorkItemPriority, WorkItemSet } from '@purlay/types';
+import type { Translate } from '../../../i18n/types';
 import type { FieldSave } from './cell-saves';
 import type { ItemChange } from './project-views';
 import { placeAfter, siblingsBefore } from './manual-order';
@@ -73,6 +74,21 @@ export const priorityStep =
           request: { priority },
           back: { shown: { priority: item.priority }, request: { priority: item.priority } },
         };
+
+/** The due date, no earlier than the item's start. */
+export const dueStep =
+  (t: Translate, day: string | null) =>
+  (item: SnapshotItem): BulkStep =>
+    item.dueOn === day
+      ? { kind: 'skip' }
+      : day !== null && item.startsOn !== null && day < item.startsOn
+        ? { kind: 'refuse', reason: t('projects.bulk.startsAfter') }
+        : {
+            kind: 'change',
+            shown: { dueOn: day },
+            request: { dueOn: day },
+            back: { shown: { dueOn: item.dueOn }, request: { dueOn: item.dueOn } },
+          };
 
 /** A field's save as one item's step, and back to what it was; `null`, it is that already. */
 export const savedStep = (save: FieldSave | null): BulkStep =>

@@ -39,6 +39,7 @@ import { useStatusMove } from '../status-moves';
 import { useDeleteItem } from '../use-delete-item';
 import { BulkBar } from './bulk-bar';
 import { useChosenChanges } from './chosen-changes';
+import { useChosenKeys } from './chosen-keys';
 import type { ChosenSubject } from './chosen-menu';
 import { CloseStageDialog } from './close-stage-dialog';
 import { ListContextMenu } from './list-context-menu';
@@ -240,6 +241,8 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     placeOf: rowOf,
   });
 
+  const chosenKeys = useChosenKeys({ work, me: user.id, selected, changes: chosenChanges });
+
   useMeasuredFrame(listBox, phone, listColumns.setFrame);
   // Before the carry on purpose: a new row is tinted before a drag's end places the focus; the drag's own effects are passive, so
   // they run after both either way.
@@ -293,6 +296,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     reorderByKey,
     moveStatus,
     singleKeys: allowed,
+    chosenKeys,
     ctx: rowContext,
   };
 
@@ -336,6 +340,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
           changes={chosenChanges}
         />
       )}
+      {chosenKeys.picker}
       {choosing && (
         <BulkBar
           work={work}

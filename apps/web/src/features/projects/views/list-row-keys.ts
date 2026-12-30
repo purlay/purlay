@@ -27,6 +27,7 @@ export type RowKeyParts = Pick<
   | 'reorderByKey'
   | 'moveStatus'
   | 'singleKeys'
+  | 'chosenKeys'
 >;
 
 /** Whether the press was this key's, whatever came of it. */
@@ -69,15 +70,20 @@ const editOrOpen: RowKey = (event, item, { edits, actions }) => {
   return true;
 };
 
+/** One of several chosen: an item key is for them all (D-531). */
+const forChosen: RowKey = (event, item, { chosenKeys }) =>
+  chosenKeys.press(event, event.currentTarget, item.id, 'row');
+
 /**
- * D opens the due date's day picker in its cell, from the row or any of its cells (spec §5); where the column is not edited here,
- * the screen's D opens it in the panel, as it did.
+ * D opens the due date's day picker in its cell, from the row or any of its cells (spec §5), and W, P, A, L and G their field's
+ * editor in its own (D-531); where the column is not edited here, the screen's key opens the field in the panel.
  */
-const editDue: RowKey = (event, item, { edits, singleKeys }) => {
-  if (!edits.editable.includes('due')) return false;
-  if (itemKeyFrom(pressOf(event), 'row', singleKeys)?.kind !== 'due') return false;
+const editField: RowKey = (event, item, { edits, singleKeys }) => {
+  const asked = itemKeyFrom(pressOf(event), 'row', singleKeys);
+  const column = asked?.kind === 'due' ? 'due' : asked?.kind === 'field' ? asked.field : null;
+  if (column === null || !edits.editable.includes(column)) return false;
   event.preventDefault();
-  edits.startEdit(item.id, 'due');
+  edits.startEdit(item.id, column);
   return true;
 };
 
@@ -136,7 +142,8 @@ const setStatus: RowKey = (event, item, { work, view, list, motion, moveStatus, 
 
 const ROW_KEYS: readonly RowKey[] = [
   editOrOpen,
-  editDue,
+  forChosen,
+  editField,
   openMenu,
   tick,
   chooseRow,

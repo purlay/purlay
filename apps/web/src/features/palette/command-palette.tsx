@@ -25,20 +25,12 @@
 import { useDescribeFailure } from '../../data/failure';
 import { useToast } from '../../ui/toast';
 import * as RadixDialog from '@radix-ui/react-dialog';
-import {
-  lazy,
-  Suspense,
-  useEffect,
-  useId,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { SEARCH_QUERY_MAX } from '@purlay/types';
 import { CELL_EDITOR } from '../../ui/grid-focus';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
+import { SelectedAtOpening } from '../../lib/selection';
 import { cn } from '../../ui/cn';
 import { focusHome, type GoHome } from '../../ui/focus-home';
 import { pointerMoved } from '../../ui/pointer-moved';
@@ -63,6 +55,7 @@ import {
   type PaletteStep,
   type Shown,
 } from './rank';
+import { useOpenedOver } from './opened-over';
 import { usePaletteItems } from './use-palette-items';
 
 export interface CommandPaletteProps {
@@ -681,14 +674,7 @@ export const CommandPalette = ({
     }
   };
   const stepBack = useRef<(() => boolean) | null>(null);
-  // What had the focus when it opened, read before Radix moves the focus in (its auto focus is a passive effect, after this one):
-  // the module sources find the item in focus from it (D-420).
-  const [from, setFrom] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    if (!open) return;
-    const active = document.activeElement;
-    setFrom(active instanceof HTMLElement && active !== document.body ? active : null);
-  }, [open]);
+  const { from, selected } = useOpenedOver(open);
   return (
     <RadixDialog.Root open={open} onOpenChange={onOpenChange}>
       <RadixDialog.Portal>
@@ -715,15 +701,17 @@ export const CommandPalette = ({
           <VisuallyHidden asChild>
             <RadixDialog.Title>{t('palette.title')}</RadixDialog.Title>
           </VisuallyHidden>
-          <Body
-            from={from}
-            stepBack={stepBack}
-            opensOn={step}
-            onClose={(next) => {
-              then.current = next ?? null;
-              onOpenChange(false);
-            }}
-          />
+          <SelectedAtOpening value={selected}>
+            <Body
+              from={from}
+              stepBack={stepBack}
+              opensOn={step}
+              onClose={(next) => {
+                then.current = next ?? null;
+                onOpenChange(false);
+              }}
+            />
+          </SelectedAtOpening>
         </RadixDialog.Content>
       </RadixDialog.Portal>
     </RadixDialog.Root>

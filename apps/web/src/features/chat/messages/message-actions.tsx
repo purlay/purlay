@@ -22,6 +22,7 @@ import { IconButton } from '../../../ui/icon-button';
 import { Menu, boxOf } from '../../../ui/menu';
 import { composerKey, focusComposer } from '../composer/quote';
 import { authorOf } from '../../../lib/author';
+import type { Selected } from '../../../lib/selection';
 import { useDeferred } from '../../../app/deferred-door';
 import { useToast } from '../../../ui/toast';
 import { isTouchOnly } from '../../../ui/touch-only';
@@ -262,7 +263,7 @@ const MoreMenu = ({
     block: setBlocking,
     delete: setAsking,
   };
-  const acts = (onQuoted: () => void): React.JSX.Element => (
+  const acts = (onQuoted: () => void, selection?: Selected | null): React.JSX.Element => (
     <MessageActs
       message={message}
       meId={meId}
@@ -271,6 +272,7 @@ const MoreMenu = ({
       ask={(act) => {
         doors[act](true);
       }}
+      selection={selection}
       onQuoted={onQuoted}
     />
   );
@@ -320,10 +322,10 @@ const MoreMenu = ({
           toComposer={toComposer}
         />
       )}
-      {listed && (
+      {listed !== null && (
         <ListedActs rowKey={rowKey} subject={subject}>
           <BarActs message={message} meId={meId} />
-          {acts(toComposer)}
+          {acts(toComposer, listed.selected)}
         </ListedActs>
       )}
       {member && deferred !== null && forwardDrawn && (

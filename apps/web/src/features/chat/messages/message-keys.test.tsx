@@ -25,16 +25,39 @@ import { pressOnBar } from '../../../testing/row-bar';
 import { person } from '../../../testing/user';
 import { Toaster } from '../../../ui/toast';
 import { CommandPalette } from '../../palette/command-palette';
+import { ContentPortsContext, type ContentPorts } from '../../content/content-ports';
 import { SessionGate } from '../../session/session';
 import { WorkspaceScopeProvider } from '../../shell/workspace';
+import { composerKey, useComposerInbox } from '../composer/quote';
 import { EditingProvider } from './editing';
 import { MessageRow } from './message-row';
 
 installDom();
 
+/** What was put on the clipboard, and what a quote sent to the channel's composer. */
+const copied: string[] = [];
+const quoted: string[] = [];
+const PORTS: ContentPorts = {
+  highlight: () => Promise.resolve(null),
+  copy: (text) => {
+    copied.push(text);
+    return Promise.resolve();
+  },
+};
+const Composer = (): null => {
+  useComposerInbox(
+    composerKey(aMessage(1).channelId, null),
+    (markdown) => quoted.push(markdown),
+    () => undefined,
+  );
+  return null;
+};
+
 const mounted: Awaited<ReturnType<typeof renderApp>>[] = [];
 afterEach(() => {
   for (const view of mounted.splice(0)) view.unmount();
+  copied.length = 0;
+  quoted.length = 0;
 });
 
 /** What somebody else does to the messages while the screen is open. */
@@ -77,7 +100,10 @@ const mount = async (
     <SessionGate>
       <WorkspaceScopeProvider slug="acme" notFound={null}>
         <EditingProvider>
-          <Screen messages={messages} />
+          <ContentPortsContext.Provider value={PORTS}>
+            <Composer />
+            <Screen messages={messages} />
+          </ContentPortsContext.Provider>
         </EditingProvider>
       </WorkspaceScopeProvider>
     </SessionGate>,
@@ -169,6 +195,30 @@ describe('the message in focus, in the palette', () => {
     await settle();
   };
 
+  // First here, as it must be: what chat offers is a chunk, which only the first opening waits for.
+  test('Quote reply is of the words selected as the palette opened, though its field has the focus by the time the acts are read', async () => {
+    const message = aMessage(1, { sender: ALICE, content: 'alpha bravo charlie' });
+    const view = await mount([message]);
+    const row = onRow(view);
+    const words = view.getByText('alpha bravo charlie').firstChild;
+    if (words === null) throw new Error('no words');
+    act(() => {
+      const range = document.createRange();
+      range.setStart(words, 0);
+      range.setEnd(words, 'alpha'.length);
+      window.getSelection()?.removeAllRanges();
+      window.getSelection()?.addRange(range);
+    });
+    fireEvent.keyDown(row, { key: 'k', ctrlKey: true });
+    // What a browser does to the page's selection when a field takes the focus.
+    window.getSelection()?.removeAllRanges();
+    await person().click(await view.findByRole('option', { name: 'Quote reply' }));
+    await waitFor(() => {
+      expect(quoted).toHaveLength(1);
+    });
+    expect(quoted[0]?.startsWith('> alpha\n> — ')).toBe(true);
+  });
+
   test('its acts come first, under whose message it is, and are the menu’s, with what the bar has', async () => {
     const view = await mount([aMessage(1, { sender: BOB }), aMessage(2, { sender: ALICE })]);
     const row = onRow(view, 1);
@@ -241,6 +291,41 @@ describe('the message in focus, in the palette', () => {
       });
       expect(view.queryByRole('option', { name: /Copy text/ })).toBeNull();
       expect(view.getAllByRole('option').length).toBeGreaterThan(0);
+    },
+  );
+
+  test('a message changed while the palette is open is acted on as it is now', async () => {
+    const view = await mount([aMessage(1, { sender: ALICE, content: 'before' })]);
+    await openPalette(view, onRow(view));
+    await view.findByText('Message from Alice');
+    act(() => {
+      arrive([aMessage(1, { sender: ALICE, content: 'after' })]);
+    });
+    await settle();
+    await person().click(view.getByRole('option', { name: 'Copy text' }));
+    await waitFor(() => {
+      expect(copied).toEqual(['after']);
+    });
+  });
+
+  test.each([
+    ['a reaction', /Add reaction/, /Ship it/, /^The reaction was not saved/],
+    ['a reminder', /^Remind me/, /^Tomorrow/, /^The reminder was not set/],
+  ])(
+    '%s chosen for a message that has gone is refused, and that is said',
+    async (_, list, choice, said) => {
+      const refused = (): Promise<never> => Promise.reject(new Error('gone'));
+      const view = await mount([aMessage(1, { sender: ALICE })], {
+        react: refused,
+        setMessageReminder: refused,
+      });
+      await openPalette(view, onRow(view));
+      await person().click(await view.findByRole('option', { name: list }));
+      act(() => {
+        arrive([]);
+      });
+      await person().click(view.getByRole('option', { name: choice }));
+      expect(await view.findByText(said)).toBeDefined();
     },
   );
 

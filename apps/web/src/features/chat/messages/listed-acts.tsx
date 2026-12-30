@@ -18,6 +18,7 @@ import {
 import { useStore } from 'zustand';
 import { createStore } from 'zustand/vanilla';
 import type { GlyphName } from '../../../components/icon';
+import type { Selected } from '../../../lib/selection';
 import type { MenuItemProps, MenuSubProps } from '../../../ui/menu';
 import { MenuSurface, type MenuSurfaceParts } from '../../../ui/menu-surface';
 
@@ -33,27 +34,33 @@ export interface ListedAct {
   readonly choices: readonly ListedAct[];
 }
 
-interface Listed {
+interface Asked {
   /** The row whose acts are asked for (`data-row-key`). */
-  readonly rowKey: string | null;
+  readonly rowKey: string;
+  /** What was selected as they were asked for, for a quote. */
+  readonly selected: Selected | null;
+}
+
+interface Listed {
+  readonly asked: Asked | null;
   readonly subject: string;
   readonly acts: readonly ListedAct[];
 }
 
-const NOTHING: Listed = { rowKey: null, subject: '', acts: [] };
+const NOTHING: Listed = { asked: null, subject: '', acts: [] };
 const listed = createStore<Listed>(() => NOTHING);
 
 /** Asks one row for its acts, or none. */
-export const askForActs = (rowKey: string | null): void => {
-  listed.setState({ ...NOTHING, rowKey }, true);
+export const askForActs = (asked: Asked | null): void => {
+  listed.setState({ ...NOTHING, asked }, true);
 };
 
 /** What the row asked for has written down; empty until it has. */
 export const useListedActs = (): Listed => useStore(listed);
 
-/** Whether this row's are the ones asked for. */
-export const useActsWanted = (rowKey: string): boolean =>
-  useStore(listed, (state) => state.rowKey === rowKey);
+/** What was asked of this row, or null while its acts are not the ones wanted. */
+export const useActsWanted = (rowKey: string): Asked | null =>
+  useStore(listed, ({ asked }) => (asked?.rowKey === rowKey ? asked : null));
 
 type Entry =
   | { readonly kind: 'item'; readonly props: MenuItemProps }
@@ -168,21 +175,21 @@ export const ListedActs = ({
   // The message went while the palette is open: what is no longer there is not offered. Another row's acts are not touched.
   useLayoutEffect(
     () => (): void => {
-      listed.setState((was) => (was.rowKey === rowKey ? { ...NOTHING, rowKey } : was));
+      listed.setState((was) =>
+        was.asked?.rowKey === rowKey ? { ...NOTHING, asked: was.asked } : was,
+      );
     },
     [rowKey],
   );
-  // The items as they were given: writing them down draws this again, and must not draw them again, or it would never end.
-  const drawn = useRef(children);
   useLayoutEffect(() => {
     if (box.current === null) return;
     const acts = readActs(box.current, entries.current);
-    listed.setState((was) => (was.rowKey === null ? was : { ...was, subject, acts }));
+    listed.setState((was) => (was.asked === null ? was : { ...was, subject, acts }));
   }, [version, subject]);
   return (
     <div ref={box} hidden>
       <BookContext.Provider value={book}>
-        <MenuSurface.Provider value={PARTS}>{drawn.current}</MenuSurface.Provider>
+        <MenuSurface.Provider value={PARTS}>{children}</MenuSurface.Provider>
       </BookContext.Provider>
     </div>
   );

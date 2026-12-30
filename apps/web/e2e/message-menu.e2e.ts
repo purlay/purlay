@@ -118,6 +118,29 @@ test.describe('a message’s More menu', () => {
 });
 
 test.describe('a message’s acts from the keyboard (D-536)', () => {
+  test('the page’s first ⌘K quotes the words selected, as the menu does', async ({
+    page,
+    signIn,
+    room,
+  }) => {
+    const made = await room({ messages: [{ by: 'alice', text: 'alpha bravo charlie' }] });
+    await signIn();
+    await page.goto(made.path);
+    await shellReady(page);
+    const row = rowWith(page, 'alpha bravo charlie');
+    await row.getByText('alpha bravo charlie').dblclick({ position: { x: 8, y: 8 } });
+    expect(await page.evaluate(() => getSelection()?.toString().trim())).toBe('alpha');
+    await row.focus();
+    await page.keyboard.press('ControlOrMeta+k');
+    await page
+      .getByRole('dialog', { name: 'Command palette' })
+      .getByRole('option', { name: 'Quote reply' })
+      .click();
+    await expect(page.getByRole('textbox', { name: `Message ${made.name}` })).toHaveValue(
+      /^> alpha\n> — /,
+    );
+  });
+
   test('Shift+F10 and ⌘K act on the message in focus, and give it the focus back', async ({
     page,
     signIn,

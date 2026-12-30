@@ -16,6 +16,8 @@ actions first (D-420). The one way to a message's acts was Tab through its links
 - **One list.** The menu's items (`message-acts.tsx`) are what both menus draw. For the palette the row draws the same items out of
   sight and writes down what each says and does (`listed-acts.tsx`, `ui/menu-surface.ts`), only while the palette is open over that
   row. So a new act, and one a module adds (D-460), is in all three places by being written once.
+- **The acts are the message's as it is now**: changed while the palette is open, it is acted on as changed; gone, its acts go. The words
+  selected are read as the palette opens, before its field takes the focus (`palette/opened-over.ts`), so Quote reply is of them (D-213).
 
 **Rejected.**
 

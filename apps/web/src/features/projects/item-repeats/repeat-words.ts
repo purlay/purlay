@@ -3,10 +3,18 @@
  * for the line on the item, in both languages.
  */
 import { daysBetween, type ItemRepeatRule } from '@purlay/types';
-import { knownRule, type RepeatRead } from '../../../data/endpoints/projects-item-repeats';
+import {
+  knownRule,
+  type ListedRepeat,
+  type RepeatRead,
+} from '../../../data/endpoints/projects-item-repeats';
 import type { Locale, Translate } from '../../../i18n/types';
 import { longDay } from '../health-words';
 import { listed } from '../item-templates/template-words';
+
+/** A day in full that a line never breaks within: "28 Aralık" is one word to who reads it. */
+const wholeDay = (locale: Locale, day: string, withYear = false): string =>
+  longDay(locale, day, withYear).replaceAll(' ', '\u00a0');
 
 const WORKING_WEEK = '1,2,3,4,5';
 const DAYS_OF_WEEK = 7;
@@ -93,7 +101,7 @@ const yearWords = (t: Translate, locale: Locale, day: number, from: string): str
   const longest = new Date(Date.UTC(LEAP_YEAR, month, 0)).getUTCDate();
   const shortest = new Date(Date.UTC(LEAP_YEAR + 1, month, 0)).getUTCDate();
   const on = (date: number): string =>
-    longDay(locale, `${String(LEAP_YEAR)}-${from.slice(5, 7)}-${String(date).padStart(2, '0')}`);
+    wholeDay(locale, `${String(LEAP_YEAR)}-${from.slice(5, 7)}-${String(date).padStart(2, '0')}`);
   return day > shortest && longest > shortest
     ? t('projects.itemRepeats.yearlyLeap', { day: on(longest), otherwise: on(shortest) })
     : t('projects.itemRepeats.yearly', { day: on(Math.min(day, longest)) });
@@ -135,7 +143,7 @@ export const rhythmWords = (
 
 /** A day in full, its year said only where it is half a year away or more: nearer, its month says which it is. */
 export const namedDay = (locale: Locale, day: string, today: string): string =>
-  longDay(locale, day, Math.abs(daysBetween(today, day)) >= HALF_A_YEAR);
+  wholeDay(locale, day, Math.abs(daysBetween(today, day)) >= HALF_A_YEAR);
 
 /** A day it is made on. One that has passed is made as soon as it can be, which is today. */
 export const dayWords = (t: Translate, locale: Locale, day: string, today: string): string =>
@@ -180,6 +188,19 @@ export const lineWords = (
   return nextOn === null
     ? t('projects.itemRepeats.line.ended', { rhythm })
     : t('projects.itemRepeats.line.next', { rhythm, day: dayWords(t, locale, nextOn, today) });
+};
+
+/** The line in the project's list of them: its last day too, which an item's own line is not told. */
+export const listedWords = (
+  t: Translate,
+  locale: Locale,
+  { endsOn, startsOn, ...repeat }: ListedRepeat,
+  today: string,
+): string => {
+  const said = lineWords(t, locale, { ...repeat, occursOn: startsOn }, today);
+  return endsOn === null
+    ? said
+    : t('projects.itemRepeats.line.until', { said, day: namedDay(locale, endsOn, today) });
 };
 
 const REFUSAL_WORDS = new Map([

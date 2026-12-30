@@ -102,17 +102,17 @@ describe('how often an item repeats, in words', () => {
 
   test('twelve months are a year, on a day the month has', () => {
     expect(said({ unit: 'month', every: 12, day: 15 }, '2027-03-15')).toEqual([
-      'Every year on March 15',
-      'Her yıl 15 Mart',
+      'Every year on March\u00a015',
+      'Her yıl 15\u00a0Mart',
     ]);
     expect(said({ unit: 'month', every: 12, day: 31 }, '2027-04-30')).toEqual([
-      'Every year on April 30',
-      'Her yıl 30 Nisan',
+      'Every year on April\u00a030',
+      'Her yıl 30\u00a0Nisan',
     ]);
     for (const day of [29, 30, 31])
       expect(said({ unit: 'month', every: 12, day }, '2027-02-28')).toEqual([
-        'Every year on February 29, or on February 28 outside a leap year',
-        'Her yıl 29 Şubat, artık yıl değilse 28 Şubat',
+        'Every year on February\u00a029, or on February\u00a028 outside a leap year',
+        'Her yıl 29\u00a0Şubat, artık yıl değilse 28\u00a0Şubat',
       ]);
   });
 });
@@ -123,12 +123,12 @@ describe('the days that come, in words', () => {
   test('today by its name, and a year only where the month alone leaves it open', () => {
     expect(dayWords(T.en, 'en', TODAY, TODAY)).toBe('today');
     expect(dayWords(T.tr, 'tr', TODAY, TODAY)).toBe('bugün');
-    expect(dayWords(T.en, 'en', '2026-12-31', TODAY)).toBe('December 31');
-    expect(dayWords(T.tr, 'tr', '2027-01-04', TODAY)).toBe('4 Ocak');
-    expect(dayWords(T.en, 'en', '2027-06-30', TODAY)).toBe('June 30');
-    expect(dayWords(T.en, 'en', '2027-07-01', TODAY)).toBe('July 1, 2027');
-    expect(namedDay('tr', '2026-07-01', TODAY)).toBe('1 Temmuz');
-    expect(namedDay('tr', '2026-06-30', TODAY)).toBe('30 Haziran 2026');
+    expect(dayWords(T.en, 'en', '2026-12-31', TODAY)).toBe('December\u00a031');
+    expect(dayWords(T.tr, 'tr', '2027-01-04', TODAY)).toBe('4\u00a0Ocak');
+    expect(dayWords(T.en, 'en', '2027-06-30', TODAY)).toBe('June\u00a030');
+    expect(dayWords(T.en, 'en', '2027-07-01', TODAY)).toBe('July\u00a01,\u00a02027');
+    expect(namedDay('tr', '2026-07-01', TODAY)).toBe('1\u00a0Temmuz');
+    expect(namedDay('tr', '2026-06-30', TODAY)).toBe('30\u00a0Haziran\u00a02026');
   });
 
   test('a day that was missed is made as soon as it can be: today', () => {
@@ -136,9 +136,9 @@ describe('the days that come, in words', () => {
   });
 
   test('one, or several in one sentence', () => {
-    expect(turnsWords(T.en, 'en', ['2026-12-31'], TODAY)).toBe('Next: December 31');
+    expect(turnsWords(T.en, 'en', ['2026-12-31'], TODAY)).toBe('Next: December\u00a031');
     expect(turnsWords(T.tr, 'tr', ['2027-01-04', '2027-01-11', '2027-01-18'], TODAY)).toBe(
-      'Sıradakiler: 4 Ocak, 11 Ocak ve 18 Ocak',
+      'Sıradakiler: 4\u00a0Ocak, 11\u00a0Ocak ve 18\u00a0Ocak',
     );
   });
 });
@@ -149,8 +149,8 @@ describe('the line on the item', () => {
   const TODAY = '2026-12-30';
 
   test('says how often and when next', () => {
-    expect(lineWords(T.en, 'en', repeat, TODAY)).toBe('Every Monday, next January 4');
-    expect(lineWords(T.tr, 'tr', repeat, TODAY)).toBe('Her pazartesi, sıradaki 4 Ocak');
+    expect(lineWords(T.en, 'en', repeat, TODAY)).toBe('Every Monday, next January\u00a04');
+    expect(lineWords(T.tr, 'tr', repeat, TODAY)).toBe('Her pazartesi, sıradaki 4\u00a0Ocak');
   });
 
   test('says that it is paused, and that it has ended', () => {
@@ -166,13 +166,13 @@ describe('the line on the item', () => {
       nextOn: null,
       occursOn: '2026-03-05',
     };
-    expect(lineWords(T.en, 'en', yearly, TODAY)).toBe('Every year on March 5, ended');
+    expect(lineWords(T.en, 'en', yearly, TODAY)).toBe('Every year on March\u00a05, ended');
   });
 
   test('of a rhythm it does not know, only that it repeats', () => {
     const later = { ...repeat, rule: { unit: 'last-weekday' } };
-    expect(lineWords(T.en, 'en', later, TODAY)).toBe('Repeats, next January 4');
-    expect(lineWords(T.tr, 'tr', later, TODAY)).toBe('Tekrarlanıyor, sıradaki 4 Ocak');
+    expect(lineWords(T.en, 'en', later, TODAY)).toBe('Repeats, next January\u00a04');
+    expect(lineWords(T.tr, 'tr', later, TODAY)).toBe('Tekrarlanıyor, sıradaki 4\u00a0Ocak');
   });
 });
 

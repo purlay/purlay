@@ -69,13 +69,19 @@ export const ReplaceCopyDialog = ({
       : t('projects.itemRepeats.madeUnder', { title: parent.title });
   };
   const goesOf = ({ definition, parentId }: ItemRepeat): readonly string[] => [
-    ...heldWords(t, locale, factsOfTemplate(definition, has), valuesOfTemplate(definition, people)),
+    ...heldWords(
+      t,
+      locale,
+      factsOfTemplate(definition, has),
+      valuesOfTemplate(definition, people),
+      'made',
+    ),
     underWords(parentId),
   ];
   const facts = factsOf(item, has, described);
   const contains = isContainer(project, item);
   const comes = [
-    ...heldWords(t, locale, facts, valuesOfItem(item, has, dayOf(madeAt), people)),
+    ...heldWords(t, locale, facts, valuesOfItem(item, has, dayOf(madeAt), people), 'made'),
     underWords(item.parentId),
   ];
   const tooMany = facts.under > ITEM_TEMPLATE_ITEMS_UNDER_MAX;

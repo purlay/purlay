@@ -23,7 +23,7 @@ import { RepeatEdit } from './repeat-edit';
 import { Standing, WhatIsMade } from './repeat-parts';
 import { makesOfCopy, makesOfItem } from './repeat-makes';
 import { useRepeatOfItem, type RepeatOfOne } from './repeat-query';
-import { dayWords, rhythmWords } from './repeat-words';
+import { dayWords, namedDay, rhythmWords } from './repeat-words';
 
 /** Whether the person may change it: who set it, the lead of the project it is in, an owner or an admin. */
 const useMayChange = (read: RepeatOfOne | undefined, project: ProjectDetail): boolean => {
@@ -50,6 +50,9 @@ const AsItIs = ({
   const { t, locale } = useI18n();
   const today = useToday();
   const setBy = people.find(({ id }) => id === repeat.setBy);
+  // One that is over says its last day at the top.
+  const over = repeat.pausedAt === null && repeat.nextOn === null;
+  const lastDay = over ? null : repeat.endsOn;
   return (
     <>
       <Standing repeat={repeat} mayChange={false} />
@@ -60,6 +63,11 @@ const AsItIs = ({
         {repeat.nextOn === null ? null : (
           <p className="m-0 mt-1 text-control text-ink-secondary">
             {t('projects.itemRepeats.next', { days: dayWords(t, locale, repeat.nextOn, today) })}
+          </p>
+        )}
+        {lastDay === null ? null : (
+          <p className="m-0 mt-1 text-control text-ink-secondary">
+            {t('projects.itemRepeats.lastDay', { day: namedDay(locale, lastDay, today) })}
           </p>
         )}
       </div>
@@ -131,7 +139,7 @@ const RepeatDialog = ({
         title={t('projects.itemRepeats.title')}
         description={item.title}
         footer={
-          <WorkButton height="primary" onClick={onClose}>
+          <WorkButton height="primary" phone="touch" onClick={onClose}>
             {t('common.close')}
           </WorkButton>
         }
@@ -153,6 +161,7 @@ const RepeatDialog = ({
               title={t('projects.itemRepeats.readFailed')}
               body={describe(error)}
               retryLabel={t('common.retry')}
+              retryPhone="touch"
               onRetry={() => void refetch()}
               failure={error}
               className="mt-3"

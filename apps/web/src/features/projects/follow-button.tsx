@@ -44,7 +44,7 @@ export const FollowButton = ({ itemId }: { readonly itemId: string }): React.JSX
   return (
     <WorkButton
       tier="ghost"
-      press="grown"
+      phone="touch"
       aria-pressed={following}
       aria-label={t(following ? 'projects.follow.following' : 'projects.follow.follow')}
       aria-busy={set.isPending || undefined}
@@ -54,7 +54,7 @@ export const FollowButton = ({ itemId }: { readonly itemId: string }): React.JSX
         set.mutate(!following);
       }}
       // Following is said in the accent, as the design's pressed eye is; the ghost's own ink otherwise.
-      className="h-sub-row aria-pressed:text-accent-text aria-pressed:hover:text-accent-text"
+      className="h-sub-row max-phone:w-touch max-phone:px-0 aria-pressed:text-accent-text aria-pressed:hover:text-accent-text"
     >
       <WorkGlyph name="eye" />
       {/* On a phone the eye says it alone; the name is the button's at every width. */}

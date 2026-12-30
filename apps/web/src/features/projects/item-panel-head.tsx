@@ -8,7 +8,7 @@ import { useSession } from '../session/session';
 import { useSingleKeys } from '../shortcuts/single-keys-context';
 import { FollowButton } from './follow-button';
 import { ItemMenu, ItemMenuOpener } from './parts/item-menu';
-import { PANEL_HEAD } from './parts/panel-waiting';
+import { ITEM_PANEL_HEAD } from './parts/panel-waiting';
 import { PlacePicker } from './parts/place-picker';
 import { WorkIconButton } from './parts/work-button';
 import { WorkGlyph } from './parts/work-glyph';
@@ -102,7 +102,11 @@ export const ItemPlaceLine = ({
           {stage !== undefined && (
             <WorkGlyph name="chevron-right" size="xs" className="max-phone:hidden" />
           )}
-          <span aria-hidden="true" className="shrink-0 text-ink-secondary tabular-nums">
+          <span
+            aria-hidden="true"
+            // A long key gives way on a phone, never under the buttons.
+            className="shrink-0 text-ink-secondary tabular-nums max-phone:min-w-0 max-phone:shrink max-phone:truncate"
+          >
             {itemKeyOf(work.project.key, row.number)}
           </span>
         </>
@@ -251,7 +255,7 @@ export const ItemPanelHead = ({
   // J and K are single keys: their caps go with them while they are off (D-453).
   const { shown } = useSingleKeys();
   return (
-    <div className={PANEL_HEAD}>
+    <div className={ITEM_PANEL_HEAD}>
       {place}
       <span className="flex-1" />
       {/* Following is a read (a guest follows too), but nothing of an archived project is followed (D-371). */}

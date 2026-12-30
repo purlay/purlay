@@ -57,6 +57,10 @@ const inWords = (locale: string, day: string | null | undefined): string =>
     new Date(`${day ?? ''}T00:00:00Z`),
   );
 
+/** What a line says; its days never break over two lines, which `inWords` says nothing of. */
+const wordsOf = async (line: Locator): Promise<string> =>
+  ((await line.textContent()) ?? '').replaceAll('\u00a0', ' ');
+
 /** The worker's own pass over the test's workspace, as the server would make it at that moment. */
 const passAt = (database: string, workspaceId: string, moment: string): void => {
   execFileSync(
@@ -69,6 +73,11 @@ const passAt = (database: string, workspaceId: string, moment: string): void => 
     },
   );
 };
+
+/** A finger's height: what every button has in a narrow window. */
+const FINGER = 44;
+const heightsOf = (buttons: Locator): Promise<number[]> =>
+  buttons.evaluateAll((all) => all.map((button) => button.getBoundingClientRect().height));
 
 const panelOf = (page: Page): Locator => page.locator('[data-item-panel]');
 const toasts = (page: Page): Locator => page.locator('[data-work-toasts]');
@@ -115,7 +124,7 @@ test.describe('an item that repeats', () => {
     await page.getByRole('menuitem', { name: 'Repeat…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Repeat', exact: true });
     await dialog.getByRole('button', { name: 'day', exact: true }).click();
-    const promised = await dialog.getByText(/^Next: /).textContent();
+    const promised = await wordsOf(dialog.getByText(/^Next: /));
     await dialog.getByRole('button', { name: 'Set repeat' }).click();
     await expect(dialog).toBeHidden();
     const [set] = await repeatsNow(owner, kept);
@@ -166,7 +175,7 @@ test.describe('an item that repeats', () => {
     );
     await expect(dialog).toContainText('With 1 sub-item');
     await expectNoAxe(dialog);
-    const promised = await dialog.getByText(/^Next: /).textContent();
+    const promised = await wordsOf(dialog.getByText(/^Next: /));
     await dialog.getByRole('button', { name: 'Set repeat' }).click();
     await expect(dialog).toBeHidden();
     const [set] = await repeatsNow(owner, kept);
@@ -180,7 +189,7 @@ test.describe('an item that repeats', () => {
     await dialog.getByRole('button', { name: 'Pause' }).click();
     await expect(dialog).toContainText('Paused since');
     await expectNoAxe(dialog);
-    const resumed = await dialog.getByText(/^If it is resumed today: /).textContent();
+    const resumed = await wordsOf(dialog.getByText(/^If it is resumed today: /));
     await dialog.getByRole('button', { name: 'Resume' }).click();
     await expect(dialog.getByRole('button', { name: 'Pause' })).toBeVisible();
     const [on] = await repeatsNow(owner, kept);
@@ -215,7 +224,7 @@ test.describe('an item that repeats', () => {
     });
     await signIn();
     const dialog = await fromLine(page, kept);
-    const words = await dialog.getByText(/^If it is resumed today: /).textContent();
+    const words = await wordsOf(dialog.getByText(/^If it is resumed today: /));
     await dialog.getByRole('button', { name: 'Resume' }).click();
     await expect(dialog.getByRole('button', { name: 'Pause' })).toBeVisible();
     const [now] = await repeatsNow(owner, kept);
@@ -329,6 +338,14 @@ test.describe('an item that repeats', () => {
     await page.setViewportSize({ width: 320, height: 640 });
     await signIn();
     const panel = await openPanel(page, kept);
+    // The item's key is left clear by the buttons beside it.
+    const key = panel.getByText(/^[A-Z0-9]+-\d+$/).first();
+    const [keyBox, follow] = await Promise.all([
+      key.boundingBox(),
+      panel.getByRole('button', { name: /akip/ }).first().boundingBox(),
+    ]);
+    expect((keyBox?.x ?? 0) + (keyBox?.width ?? 0)).toBeLessThanOrEqual(follow?.x ?? 0);
+    expect(await key.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
     await panel.getByRole('button', { name: 'Daha fazla', exact: true }).click();
     await page.getByRole('menuitem', { name: 'Tekrarla…' }).click();
     const dialog = page.getByRole('dialog', { name: 'Tekrarla' });
@@ -336,14 +353,12 @@ test.describe('an item that repeats', () => {
     await expect
       .poll(() => dialog.evaluate((element) => element.scrollWidth <= element.clientWidth))
       .toBe(true);
-    const small = await dialog
+    // But the last day's, which is a field and as high as one.
+    const buttons = dialog
       .getByRole('button', { pressed: false })
-      .evaluateAll((buttons) =>
-        buttons
-          .filter((button) => button.getBoundingClientRect().height < 40)
-          .map((button) => button.textContent),
-      );
-    expect(small).toEqual([]);
+      .filter({ hasNotText: 'Yok, sürer' });
+    const heights = await heightsOf(buttons);
+    expect(Math.min(...heights)).toBeGreaterThanOrEqual(FINGER);
     await expectNoAxe(dialog);
   });
 });
@@ -469,6 +484,9 @@ test.describe('all of a project’s in one window', () => {
         editing.getByRole('button', { name, exact: true }).boundingBox(),
       ),
     );
+    const ways = editing.getByRole('button', { name: /^(Duraklat|Tekrarı sil)/ });
+    await expect(ways).toHaveCount(2);
+    expect(Math.min(...(await heightsOf(ways)))).toBeGreaterThanOrEqual(FINGER);
     // The two stand together though the way back takes a line of its own.
     expect(save?.y).toBe(cancel?.y);
     await editing.getByRole('button', { name: 'Tüm tekrarlayan işler' }).click();

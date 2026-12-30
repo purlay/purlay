@@ -48,11 +48,11 @@ describe('the line of an item that repeats, as its repeat is deleted', () => {
   test('gives the focus on it to the property before it, and takes none that is elsewhere', async () => {
     const view = render(page(REPEATING));
     const all = within(view.container);
-    const line = await all.findByRole('button', { name: /January 4/ });
+    const line = await all.findByRole('button', { name: /January\u00a04/ });
     line.focus();
     expectFocusOn(line);
     view.rerender(page(PLAIN));
-    expect(all.queryByRole('button', { name: /January 4/ })).toBeNull();
+    expect(all.queryByRole('button', { name: /January\u00a04/ })).toBeNull();
     expectFocusOn(all.getByRole('button', { name: 'Priority' }));
 
     view.rerender(page(REPEATING));

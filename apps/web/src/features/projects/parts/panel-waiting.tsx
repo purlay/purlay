@@ -20,6 +20,12 @@ export const PANEL_FRAME =
 export const PANEL_HEAD =
   'flex h-13 shrink-0 items-center gap-1 border-b-hairline border-table-divider pr-3 pl-6';
 
+/**
+ * An item's, which has six buttons, a finger's 44 each on a phone: there it starts and ends where the body does, its buttons side by
+ * side, so that its key has room at 320.
+ */
+export const ITEM_PANEL_HEAD = cn(PANEL_HEAD, 'max-phone:gap-0 max-phone:pr-0 max-phone:pl-4');
+
 /** The panel's body, which scrolls under the head. */
 export const PANEL_BODY =
   'min-h-0 flex-1 overflow-y-auto px-6 pt-5 pb-8 max-phone:px-4 max-phone:pt-4';
@@ -204,7 +210,7 @@ export const PanelWaiting = ({
         : {})}
       className={cn(PANEL_FRAME, 'outline-none')}
     >
-      <div className={PANEL_HEAD}>
+      <div className={ITEM_PANEL_HEAD}>
         <SkeletonBar className="w-16" />
       </div>
       <div className={PANEL_BODY}>

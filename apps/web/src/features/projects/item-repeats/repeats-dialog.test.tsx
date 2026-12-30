@@ -114,9 +114,9 @@ describe('the window of a project’s repeats', () => {
   test('says of each how often, when next, for whom and by whom, though its item is gone', async () => {
     const { world, dialog } = await opened(itemRepeatsServer(aRepeat(), { beside: [backup()] }));
     const [first, second] = rows(dialog);
-    expect(first?.textContent).toContain(`${TITLE}Every Monday, next January 4`);
+    expect(first?.textContent).toContain(`${TITLE}Every Monday, next January\u00a04`);
     expect(first?.textContent).toContain('Given to Dogancan · Set by Dogancan');
-    expect(second?.textContent).toContain(`${BACKUP}Every day, next December 31`);
+    expect(second?.textContent).toContain(`${BACKUP}Every day, next December\u00a031`);
     expect(second?.textContent).toContain('Set by Ayşe Yılmaz');
     await expectNoAxeViolations(dialog);
     await leave(world);
@@ -126,14 +126,15 @@ describe('the window of a project’s repeats', () => {
     const stands: readonly (readonly [Partial<ItemRepeat>, string])[] = [
       [
         { nextOn: '2026-12-28', refusal: { at: WHEN, reason: 'PROJECT_ITEMS_LIMIT' } },
-        'It couldn’t be made on December 28. The project is full: delete items it no longer needs. It is tried again by itself.',
+        'It couldn’t be made on December\u00a028. The project is full: delete items it no longer needs. It is tried again by itself.',
       ],
       [
         { refusal: { at: WHEN, reason: 'OF_A_LATER_RELEASE' } },
         'Something went wrong on the server.',
       ],
       [{ nextOn: null, pausedAt: WHEN }, 'Every day, paused'],
-      [{ nextOn: null, endsOn: '2026-12-20' }, 'Every day, ended'],
+      [{ nextOn: null, endsOn: '2026-12-20' }, 'Every day, ended, last day December\u00a020'],
+      [{ endsOn: '2027-01-08' }, ', last day January\u00a08'],
       [{ parentLeft: true }, 'The item it was set under is finished, moved or deleted'],
       [{ left: [{ kind: 'label', count: 2 }] }, '2 labels'],
       [{ assigneeId: null, setBy: null }, 'Given to nobody · Set by a former member'],
@@ -196,7 +197,7 @@ describe('the window of a project’s repeats', () => {
   test('a rhythm of a later release says only that it repeats, and can only be deleted', async () => {
     const later = { ...backup(), rule: { unit: 'moon' } } as unknown as ItemRepeat;
     const { world, dialog } = await opened(itemRepeatsServer(null, { beside: [later] }));
-    expect(dialog.textContent).toContain('Repeats, next December 31');
+    expect(dialog.textContent).toContain('Repeats, next December\u00a031');
     await person().click(menuOf(world, BACKUP));
     const entries = (await world.view.findAllByRole('menuitem')).map((each) => each.textContent);
     expect(entries).toEqual(['Delete repeat']);
@@ -212,7 +213,7 @@ describe('the window of a project’s repeats', () => {
     await person().click(await world.view.findByRole('menuitem', { name: 'Tekrarlayan işler…' }));
     const dialog = await world.view.findByRole('dialog', { name: 'Tekrarlayan işler' });
     await settle();
-    expect(rows(dialog)[1]?.textContent).toContain('Her gün, sıradaki 31 Aralık');
+    expect(rows(dialog)[1]?.textContent).toContain('Her gün, sıradaki 31\u00a0Aralık');
     expect(rows(dialog)[1]?.textContent).toContain('Atanan: Dogancan · Kuran: Ayşe Yılmaz');
     await leave(world);
   });
@@ -306,7 +307,7 @@ describe('who may', () => {
       world.view.getByText(/^Only who set it, the project’s lead, or an owner or an admin/),
     ).toBeDefined();
     expect(reads).toBe(before + 1);
-    expect(dialog.textContent).toContain('Every day, next December 31');
+    expect(dialog.textContent).toContain('Every day, next December\u00a031');
     await leave(world);
   });
 });
@@ -320,7 +321,7 @@ describe('from its row', () => {
     expect(world.view.getByText(`“${BACKUP}” is paused`)).toBeDefined();
     expectFocusOn(menuOf(world, BACKUP));
     await act(world, BACKUP, 'Resume');
-    expect(dialog.textContent).toContain('Every day, next December 31');
+    expect(dialog.textContent).toContain('Every day, next December\u00a031');
     expect(server.one(id(1200))?.pausedAt).toBeNull();
     await leave(world);
   });
@@ -474,7 +475,9 @@ describe('changed in the same window', () => {
     const { world } = await opened(server);
     const dialog = await edit(world, BACKUP);
     expectFocusOn(within(dialog).getByRole('heading', { name: 'Repeat' }));
-    expect(dialog.textContent).toContain('Next: December 31, January 1, and January 2');
+    expect(dialog.textContent).toContain(
+      'Next: December\u00a031, January\u00a01, and January\u00a02',
+    );
     await write(everyIn(dialog), '2');
     await expectNoAxeViolations(dialog);
     await press(dialog, 'Save');
@@ -641,7 +644,7 @@ describe('the copy it keeps', () => {
     expect(server.changed).toEqual([
       { fromItemId: id(4), expectedUpdatedAt: '2026-12-07T09:00:00.000Z' },
     ]);
-    expect(rows(dialog)[0]?.textContent).toContain(`${TITLE}Every day, next December 31`);
+    expect(rows(dialog)[0]?.textContent).toContain(`${TITLE}Every day, next December\u00a031`);
     expect(world.view.getByText(`“${BACKUP}” is made from IZM-4 from now on`)).toBeDefined();
     await settleHold();
     expectFocusOn(menuOf(world, TITLE));
@@ -687,7 +690,7 @@ describe('the copy it keeps', () => {
       item(90, { parentId: id(6), depth: 3 }),
     ]);
     const comes = (await replace(world, TITLE, 'Raf montajı')).querySelectorAll('section')[1];
-    for (const words of ['IZM-6 Yeni ad', '1 sub-item', 'Ayşe Yılmaz', 'Dates:'])
+    for (const words of ['IZM-6 Yeni ad', '1 sub-item', 'Ayşe Yılmaz', 'it is made'])
       expect(comes?.textContent).toContain(words);
     await leave(world);
   });

@@ -40,6 +40,7 @@ const Ways = ({
           key={paused ? 'resume' : 'pause'}
           tier="secondary"
           height="primary"
+          phone="touch"
           cycle={cycle}
           labels={saveLabels(t)}
           toastSaysDone
@@ -51,6 +52,7 @@ const Ways = ({
       <WorkButton
         tier="ghost"
         height="primary"
+        phone="touch"
         onClick={() => {
           setDeleting(true);
         }}

@@ -173,7 +173,9 @@ const reminderLimitOf = (body: AppErrorBody): ApiError['reminderLimit'] =>
 
 /** Why, where a refusal says it in a word of its own. */
 const reasonOf = (body: AppErrorBody): string | null =>
-  body.code === 'PASSWORD_REJECTED' || body.code === 'FORBIDDEN'
+  body.code === 'PASSWORD_REJECTED' ||
+  body.code === 'FORBIDDEN' ||
+  body.code === 'VALIDATION_FAILED'
     ? (body.details?.reason ?? null)
     : null;
 

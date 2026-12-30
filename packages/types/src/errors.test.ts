@@ -23,6 +23,22 @@ test('workspace access refusal optionally names one validated canonical workspac
     expect(Value.Check(AppErrorBody, { ...refusal, details })).toBe(false);
   }
 });
+
+test('a failed validation names its fields, and a refused GitHub link one of its two reasons besides', () => {
+  const fields = { url: 'No.' };
+  const refusal = { code: 'VALIDATION_FAILED', message: 'No.' };
+  for (const details of [
+    { fields },
+    { fields, reason: 'thread-full' },
+    { fields, reason: 'unreachable' },
+  ]) {
+    expect(Value.Check(AppErrorBody, { ...refusal, details })).toBe(true);
+  }
+  for (const details of [{ reason: 'unreachable' }, { fields, reason: 'another' }]) {
+    expect(Value.Check(AppErrorBody, { ...refusal, details })).toBe(false);
+  }
+});
+
 /**
  * The statuses `API.md` §1 tabulates, read from its table rather than copied —
  * the copy that was here listed one the table did not (#201). Every status a

@@ -33,6 +33,7 @@ import {
   GitHubLink,
   type CreateGitHubIssueRequest,
   type GitHubIssueOutcome,
+  type GitHubLinkRefusal,
   type GitHubWorkLink,
   type LinkGitHubWorkRequest,
 } from '@purlay/types';
@@ -67,11 +68,11 @@ export interface GitHubIssueDependencies extends Omit<GitHubAppDependencies, 'da
   readonly bus: EventBus;
 }
 
-const invalid = (field: string, message: string): AppError =>
+const invalid = (field: string, message: string, reason?: GitHubLinkRefusal): AppError =>
   new AppError({
     code: 'VALIDATION_FAILED',
     message,
-    details: { fields: { [field]: message } },
+    details: { fields: { [field]: message }, ...(reason === undefined ? {} : { reason }) },
   });
 
 interface Operation {
@@ -348,6 +349,7 @@ export const linkWork = async (
   const unreachable = invalid(
     'url',
     'GitHub has no such issue or pull request that you and the App can both reach.',
+    'unreachable',
   );
   const found = await asCaller(dependencies, userId, async () => {
     const person = await personOf(dependencies, userId);
@@ -377,7 +379,11 @@ export const linkWork = async (
     );
     if (same !== undefined) return { link: workLinkOf(same), created: false, notice: undefined };
     if (existing.length >= GITHUB_WORK_PER_THREAD_MAX) {
-      throw invalid('url', 'This thread already points at as much GitHub work as it can.');
+      throw invalid(
+        'url',
+        'This thread already points at as much GitHub work as it can.',
+        'thread-full',
+      );
     }
     const now = clock.now();
     const row = await transaction

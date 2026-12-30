@@ -735,9 +735,24 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   REQUEST_TIMEOUT: 504,
 };
 
-/** Which field failed, and why, in language a person can act on. */
+/**
+ * Why a thread was not pointed at the GitHub address given (`POST /api/messages/:messageId/github-link`, D-246 §3):
+ * `unreachable` — no such issue or pull request, or not one the person and the App can both reach, never which;
+ * `thread-full` — the thread holds `GITHUB_WORK_PER_THREAD_MAX` already.
+ */
+export const GitHubLinkRefusal = Type.Union([
+  Type.Literal('unreachable'),
+  Type.Literal('thread-full'),
+]);
+export type GitHubLinkRefusal = Static<typeof GitHubLinkRefusal>;
+
+/**
+ * Which field failed, and why, in language a person can act on. `reason` is the same in a word, for a client that says it
+ * in its own language: only a refused GitHub link carries one.
+ */
 export const ValidationDetails = Type.Object({
   fields: Type.Record(Type.String(), Type.String()),
+  reason: Type.Optional(GitHubLinkRefusal),
 });
 export type ValidationDetails = Static<typeof ValidationDetails>;
 

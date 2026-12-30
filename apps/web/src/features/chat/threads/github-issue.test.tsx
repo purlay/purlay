@@ -12,6 +12,7 @@ import {
   type CreateGitHubIssueRequest,
   type GitHubAppStatus,
   type GitHubIssueOutcome,
+  type GitHubLinkRefusal,
   type GitHubWorkLink,
 } from '@purlay/types';
 import type { Api } from '../../../data/api';
@@ -495,9 +496,14 @@ describe('pointing a thread at work that exists', () => {
     view.unmount();
   });
 
-  test('says in words that it does not exist or cannot be reached, and that a thread can hold no more', async () => {
+  /** A link refused as the server answers it; the sentence is nobody's to decide by, so it says nothing of the reason. */
+  const refusedLink = (reason: GitHubLinkRefusal | null): ApiError =>
+    new ApiError(400, 'VALIDATION_FAILED', 'Refused.', {}, undefined, [], null, null, reason);
+
+  test('says why by the reason the server gives, and no reason of its own where an older one gives none', async () => {
     const answers = [
-      new ApiError(400, 'VALIDATION_FAILED', 'GitHub has no such issue or pull request.'),
+      refusedLink('unreachable'),
+      refusedLink('thread-full'),
       new ApiError(400, 'VALIDATION_FAILED', 'This thread already points at as much as it can.'),
     ];
     const view = await mount({
@@ -522,6 +528,10 @@ describe('pointing a thread at work that exists', () => {
     await person().click(dialog.getByRole('button', { name: 'Link' }));
     await settle();
     expect(dialog.getByText(/already points at as much GitHub work as it can/)).toBeDefined();
+    await person().click(dialog.getByRole('button', { name: 'Link' }));
+    await settle();
+    expect(dialog.getByText(/That was refused/)).toBeDefined();
+    expect(dialog.queryByText(/already points at|no such issue/)).toBeNull();
     view.unmount();
   });
 

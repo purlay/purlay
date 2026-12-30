@@ -15,12 +15,13 @@
  */
 import { lengthPx } from '@purlay/tokens';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
-import { cloneElement, useRef, useState } from 'react';
+import { cloneElement, useContext, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type GlyphName } from '../components/icon';
 import { cn } from './cn';
 import { Kbd } from './kbd';
 import { ariaKeyShortcuts } from './keys';
+import { MenuSurface } from './menu-surface';
 import { MenuTrigger } from './menu-trigger';
 import { ScrollCues } from './scroll-cues';
 import { useOpenUntilGone } from './use-open-until-gone';
@@ -28,9 +29,11 @@ import { VisuallyHidden } from './visually-hidden';
 
 export { MenuLabel, MenuRadioGroup } from './menu-label';
 
-export const MenuSeparator = (): React.JSX.Element => (
-  <RadixMenu.Separator className="my-1 border-t-hairline border-border-subtle" />
-);
+export const MenuSeparator = (): React.JSX.Element => {
+  const surface = useContext(MenuSurface);
+  if (surface !== null) return <surface.Separator />;
+  return <RadixMenu.Separator className="my-1 border-t-hairline border-border-subtle" />;
+};
 
 // Grows out of the control it opened from, and leaves a little faster (D-211). A long one scrolls inside the room the window
 // leaves it (`max-h-menu-room`) rather than running past its edge, and says so (`ScrollCues`); an item the keyboard reaches
@@ -243,7 +246,7 @@ export const AnchoredMenu = ({
   </RadixMenu.Root>
 );
 
-interface MenuItemProps {
+export interface MenuItemProps {
   readonly onSelect: () => void;
   readonly glyph?: GlyphName;
   /** The key that does the same thing, as a cap; none where it is a single key that is off (D-453). */
@@ -285,7 +288,7 @@ const CurrentRow = (
   props: React.ComponentProps<typeof RadixMenu.CheckboxItem>,
 ): React.JSX.Element => <RadixMenu.CheckboxItem {...props} checked />;
 
-export const MenuItem = ({
+const MenuRow = ({
   onSelect,
   glyph,
   shortcut,
@@ -315,7 +318,13 @@ export const MenuItem = ({
   );
 };
 
-interface MenuSubProps {
+/** An item of a menu, or the surface's own where the items are drawn elsewhere (`ui/menu-surface.ts`). */
+export const MenuItem = (props: MenuItemProps): React.JSX.Element => {
+  const surface = useContext(MenuSurface);
+  return surface === null ? <MenuRow {...props} /> : <surface.Item {...props} />;
+};
+
+export interface MenuSubProps {
   readonly glyph?: GlyphName;
   /** What the item that opens it says; a chevron after it says there is more. */
   readonly label: string;
@@ -390,7 +399,7 @@ export const useSubMenu = (): SubMenuState => {
  * which is Radix's; the item stays highlighted while its submenu is open, so the eye can
  * follow where it came from. It never leaves the window: `subPlacement` decides, as it opens.
  */
-export const MenuSub = ({ glyph, label, children }: MenuSubProps): React.JSX.Element => {
+const SubMenu = ({ glyph, label, children }: MenuSubProps): React.JSX.Element => {
   const { item, open, onOpenChange, placement } = useSubMenu();
   return (
     <RadixMenu.Sub open={open} onOpenChange={onOpenChange}>
@@ -417,6 +426,12 @@ export const MenuSub = ({ glyph, label, children }: MenuSubProps): React.JSX.Ele
       </RadixMenu.Portal>
     </RadixMenu.Sub>
   );
+};
+
+/** `SubMenu`, or the surface's own where the items are drawn elsewhere (`ui/menu-surface.ts`). */
+export const MenuSub = (props: MenuSubProps): React.JSX.Element => {
+  const surface = useContext(MenuSurface);
+  return surface === null ? <SubMenu {...props} /> : <surface.Sub {...props} />;
 };
 
 interface MenuRadioItemProps {

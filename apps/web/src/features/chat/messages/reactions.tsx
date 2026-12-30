@@ -30,7 +30,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import type { MessageKey } from '../../../i18n/types';
 import { useArrivals, type ArrivalProps } from '../../../ui/arrival';
 import { IconButton } from '../../../ui/icon-button';
-import { Menu, MenuTile, MenuTiles } from '../../../ui/menu';
+import { Menu, MenuItem, MenuSub, MenuTile, MenuTiles } from '../../../ui/menu';
 import { useToast } from '../../../ui/toast';
 import { cn } from '../../../ui/cn';
 import { Tooltip } from '../../../ui/tooltip';
@@ -194,6 +194,34 @@ export const ReactionBar = ({
         />
       ))}
     </div>
+  );
+};
+
+/** The quick set as items by name, for a list of a message's acts with no room for tiles. */
+export const ReactItems = ({
+  message,
+  meId,
+}: {
+  readonly message: Message;
+  readonly meId: string;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const toggle = useToggle(message, meId);
+  return (
+    <MenuSub glyph="react" label={t('message.addReaction')}>
+      {QUICK_REACTIONS.map(({ emoji, name }) => (
+        <MenuItem
+          key={emoji}
+          glyph="react"
+          current={message.reactions.some((r) => r.emoji === emoji && r.userIds.includes(meId))}
+          onSelect={() => {
+            toggle(emoji);
+          }}
+        >
+          {`${emoji} ${t(name)}`}
+        </MenuItem>
+      ))}
+    </MenuSub>
   );
 };
 

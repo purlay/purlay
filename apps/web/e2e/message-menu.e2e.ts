@@ -4,8 +4,8 @@
  * phone's, the menu stays in the window and Delete, its last item, can be seen. Where the window is too
  * short for all of it, the menu scrolls inside and says there is more below.
  *
- * And from the keyboard (D-536): Shift+F10 opens the menu under the message in focus, and what asks a question
- * from it has the focus, which goes back to the message.
+ * And from the keyboard (D-536): Shift+F10 opens the menu under the message in focus, ⌘K offers the same acts for it, and what asks
+ * a question or opens a field has the focus, which goes back to the message.
  *
  * Geometry, not a picture: the audit's failure was a menu of 325 px holding 369 px of items, which no
  * screenshot threshold would have named.
@@ -118,13 +118,16 @@ test.describe('a message’s More menu', () => {
 });
 
 test.describe('a message’s acts from the keyboard (D-536)', () => {
-  test('Shift+F10 opens the menu of the message in focus, and gives it the focus back', async ({
+  test('Shift+F10 and ⌘K act on the message in focus, and give it the focus back', async ({
     page,
     signIn,
     room,
   }) => {
     const made = await room({
-      messages: [{ by: 'alice', text: 'the release waits for a review' }],
+      messages: [
+        { by: 'alice', text: 'the release waits for a review' },
+        { by: 'dogancan', text: 'mine, with a slip' },
+      ],
     });
     await signIn();
     await page.goto(made.path);
@@ -149,9 +152,26 @@ test.describe('a message’s acts from the keyboard (D-536)', () => {
     await expect(forward).toHaveCount(0);
     await expect(hers).toBeFocused();
 
-    // Quote reply goes on in the composer.
-    await page.keyboard.press('Shift+F10');
-    await menu.getByRole('menuitem', { name: 'Quote reply' }).press('Enter');
-    await expect(page.getByRole('textbox', { name: `Message ${made.name}` })).toBeFocused();
+    // Quote reply goes on in the composer, from the menu and from the palette alike.
+    const composer = page.getByRole('textbox', { name: `Message ${made.name}` });
+    await page.keyboard.press('ControlOrMeta+k');
+    const palette = page.getByRole('dialog', { name: 'Command palette' });
+    await expect(palette.getByRole('group', { name: /^Message from / })).toBeVisible();
+    await page.keyboard.type('Quote');
+    await palette.getByRole('option', { name: 'Quote reply' }).click();
+    await expect(composer).toBeFocused();
+
+    await hers.focus();
+    await page.keyboard.press('ControlOrMeta+k');
+    await palette.getByRole('option', { name: /^Reply/ }).click();
+    await expect(page.locator('[data-thread-root] :focus')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+
+    const mine = rowWith(page, 'mine, with a slip');
+    await mine.focus();
+    await page.keyboard.press('ControlOrMeta+k');
+    await page.keyboard.type('Edit');
+    await palette.getByRole('option', { name: /^Edit/ }).click();
+    await expect(page.getByRole('textbox', { name: 'Edit your message' })).toBeFocused();
   });
 });

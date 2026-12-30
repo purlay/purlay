@@ -6,7 +6,7 @@
  * hang from the left). So it never covers the name over a message, the words in it, or anything of the
  * row above — it does not reach above its own row at all.
  *
- * **More is on every message**, and what it lists is `message-acts.tsx`'s, which Shift+F10 opens under the row. Copy text, Mark unread from here for a member (D-212), Save and Pin
+ * **More is on every message**, and what it lists is `message-acts.tsx`'s, which Shift+F10 opens under the row and ⌘K offers. Copy text, Mark unread from here for a member (D-212), Save and Pin
  * again for whoever looks there, then Edit and
  * Delete on one's own; an owner or an admin may delete anybody's (`API.md`, D-103 §7), and is told
  * that doing so is on the audit trail. **Copy link** is first: the message's own address (D-149),
@@ -28,7 +28,8 @@ import { PinToggle } from '../pins/pin-toggle';
 import { BlockPersonDialog, useBlocking } from '../profile/block-person';
 import { SaveToggle } from '../saved/save-toggle';
 import { focusRow, holdRow } from './active-row';
-import { MessageActs, useMessageRights, type AskedAct } from './message-acts';
+import { ListedActs, useActsWanted } from './listed-acts';
+import { MessageActs, BarActs, useMessageRights, type AskedAct } from './message-acts';
 import { ReactMenu } from './reactions';
 import { ConfirmDialog } from '../../../ui/confirm-dialog';
 import type { MessageActionOf } from '../../../modules/registry';
@@ -133,6 +134,7 @@ export const MessageActions = ({
         meId={meId}
         mine={mine}
         moduleActions={moduleActions}
+        rowKey={rowKey}
         onOpenChange={opened}
         dormant={!shown}
         menuAt={menuAt}
@@ -153,11 +155,48 @@ const useDrawnOnceOpened = (open: boolean): boolean => {
   return drawn || open;
 };
 
+/** Asks before a message is deleted, and says it when that failed. */
+const DeleteDialog = ({
+  message,
+  moderating,
+  open,
+  onOpenChange,
+}: {
+  readonly message: Message;
+  /** Somebody else's: the words say that it goes on the audit trail. */
+  readonly moderating: boolean;
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const { remove } = useActions();
+  const { show } = useToast();
+  const describe = useDescribeFailure();
+  const confirm = (): void => {
+    onOpenChange(false);
+    remove(message).catch((failure: unknown) => {
+      show({ message: `${t('message.deleteFailed')} ${describe(failure)}` });
+    });
+  };
+  return (
+    <ConfirmDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title={t('message.deleteTitle')}
+      description={t(moderating ? 'message.deleteBodyModerated' : 'message.deleteBody')}
+      confirmLabel={t('message.delete')}
+      confirmGlyph="delete"
+      onConfirm={confirm}
+    />
+  );
+};
+
 const MoreMenu = ({
   message,
   meId,
   mine,
   moduleActions,
+  rowKey,
   onOpenChange,
   dormant,
   menuAt,
@@ -167,16 +206,15 @@ const MoreMenu = ({
   readonly meId: string;
   readonly mine: boolean;
   readonly moduleActions: readonly MessageActionOf[];
+  readonly rowKey: string;
   readonly onOpenChange: (open: boolean) => void;
   readonly dormant: boolean;
   readonly menuAt: RowMenuAt | null;
   readonly onMenuAt: (at: RowMenuAt | null) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const { remove } = useActions();
-  const { show } = useToast();
-  const describe = useDescribeFailure();
   const { member, moderating, author, reportable } = useMessageRights(message, meId, mine);
+  const listed = useActsWanted(rowKey);
   // A quote puts focus in its composer; the menu must not take it back to its button as it closes.
   const focusMoved = useRef(false);
   const [asking, setAsking] = useState(false);
@@ -205,7 +243,7 @@ const MoreMenu = ({
     block: setBlocking,
     delete: setAsking,
   };
-  const acts = (
+  const acts = (onQuoted: () => void): React.JSX.Element => (
     <MessageActs
       message={message}
       meId={meId}
@@ -214,24 +252,21 @@ const MoreMenu = ({
       ask={(act) => {
         doors[act](true);
       }}
-      onQuoted={() => {
-        focusMoved.current = true;
-      }}
+      onQuoted={onQuoted}
     />
   );
+  const quoted = (): void => {
+    focusMoved.current = true;
+  };
+  const toComposer = (): void => {
+    focusComposer(composerKey(message.channelId, message.parentId));
+  };
   /** Once a menu has closed: whether focus goes back where it opened from, or to the composer a quote went to (D-213). */
   const goesBack = (): boolean => {
     const back = !focusMoved.current;
     focusMoved.current = false;
-    if (!back) focusComposer(composerKey(message.channelId, message.parentId));
+    if (!back) toComposer();
     return back;
-  };
-
-  const confirm = (): void => {
-    setAsking(false);
-    remove(message).catch((failure: unknown) => {
-      show({ message: `${t('message.deleteFailed')} ${describe(failure)}` });
-    });
   };
 
   return (
@@ -246,7 +281,7 @@ const MoreMenu = ({
         // edited, so the menu has no button to give focus back to, and the editor takes it.
         trigger={<IconButton size="bar" glyph="more" label={t('message.more')} />}
       >
-        {acts}
+        {acts(quoted)}
       </Menu>
       {menuAt !== null && (
         <AnchoredMenu
@@ -260,8 +295,16 @@ const MoreMenu = ({
             if (goesBack()) focusRow(menuAt.row);
           }}
         >
-          {acts}
+          {acts(quoted)}
         </AnchoredMenu>
+      )}
+      {listed && (
+        <ListedActs
+          subject={t('message.actsOf', { name: authorOf(message, t('user.erased')).displayName })}
+        >
+          <BarActs message={message} meId={meId} />
+          {acts(toComposer)}
+        </ListedActs>
       )}
       {member && deferred !== null && forwardDrawn && (
         <deferred.ForwardDialog message={message} open={forwarding} onOpenChange={setForwarding} />
@@ -287,14 +330,11 @@ const MoreMenu = ({
         />
       )}
       {confirmDrawn && (
-        <ConfirmDialog
+        <DeleteDialog
+          message={message}
+          moderating={moderating}
           open={asking}
           onOpenChange={setAsking}
-          title={t('message.deleteTitle')}
-          description={t(moderating ? 'message.deleteBodyModerated' : 'message.deleteBody')}
-          confirmLabel={t('message.delete')}
-          confirmGlyph="delete"
-          onConfirm={confirm}
         />
       )}
     </>

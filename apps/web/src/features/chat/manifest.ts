@@ -100,6 +100,8 @@ export const chat = defineModule({
     shortcut('shortcuts.group.composer', 'shortcuts.editLast', () => [['↑']]),
     shortcut('shortcuts.group.composer', 'shortcuts.preview', (k) => [[k.mod, k.shift, 'P']]),
   ],
+  // What can be done with the message in focus (D-536), from a chunk of its own.
+  paletteSource: { load: () => import('./palette-source') },
   settings: [
     {
       id: 'notifications',

@@ -4383,7 +4383,7 @@ export const tr = {
   'inbox.thread.seen': { other: '“{excerpt}” konusunda {count} yanıt' },
   'inbox.thread.newBare': { other: '{count} yeni yanıt' },
   'inbox.thread.seenBare': { other: '{count} yanıt' },
-  'inbox.why.reminder': 'Mesaj hatırlatıcınızın zamanı geldi',
+  'inbox.why.reminder': 'Mesaj hatırlatmanızın zamanı geldi',
   'inbox.why.channel': '{name} yazdı',
   'inbox.readAll': 'Tümünü okundu yap',
   'inbox.readFailed': 'Okundu yapılamadı.',

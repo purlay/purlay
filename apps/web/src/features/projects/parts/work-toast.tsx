@@ -17,6 +17,13 @@ import { ariaKeyShortcuts, currentPlatformIsMac, formatShortcut } from '../../..
 import { createToastStore, waitsForPerson, type Toast, type ToastState } from '../../../ui/toast';
 import { Tooltip } from '../../../ui/tooltip';
 import { TOASTS } from '../../../ui/layers';
+import {
+  TOAST_CLASSES,
+  TOAST_STACK_CLASSES,
+  ToastAction,
+  ToastClose,
+  ToastLead,
+} from '../../../ui/toast-look';
 import { useToastStack } from '../../../ui/toast-round';
 import {
   aToast,
@@ -204,35 +211,6 @@ const LEAVE_MS = 150;
  */
 const HOVER_HOLD_MS = 10_000;
 
-const stackClasses =
-  'pointer-events-none fixed toasts-over-page top-2 bottom-(--toasts-foot) toasts-layer mx-auto flex max-w-toast-wide flex-col items-center justify-end-safe gap-2 empty:hidden max-narrow:bottom-(--toasts-foot-narrow)';
-const toastClasses =
-  'work-type work-inverse work-surface pointer-events-auto flex w-full items-start gap-2 rounded-popover card-edge-forced bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
-
-/**
- * The way to put away a toast that waits. 20 square as the action's words are tall; the press it takes is 32, a finger's 44 on
- * a phone, and stands clear of the action's, or a tap at the action's edge would close what it offers.
- */
-const CloseToast = ({
-  label,
-  describedBy,
-  onClose,
-}: {
-  readonly label: string;
-  readonly describedBy: string | undefined;
-  readonly onClose: () => void;
-}): React.JSX.Element => (
-  <button
-    type="button"
-    aria-label={label}
-    aria-describedby={describedBy}
-    className="relative ml-1 inline-flex size-5 shrink-0 items-center justify-center rounded-check text-toast-ink-muted after:absolute after:top-1/2 after:left-1/2 after:size-control after:-translate-1/2 hover:text-toast-ink max-phone:ml-2 max-phone:after:size-touch"
-    onClick={onClose}
-  >
-    <WorkGlyph name="close" size="sm" />
-  </button>
-);
-
 const UNDO_KEYS = 'Mod+Z';
 /** A toast's own padding (`py-3`), which its buttons stand in from its edge. */
 const TOAST_PADDING_PX = lengthPx['space-3'];
@@ -253,15 +231,13 @@ const ToastActionButton = ({
   const { t } = useI18n();
   const mac = currentPlatformIsMac();
   const button = (
-    <button
-      type="button"
+    <ToastAction
       aria-describedby={describedBy}
       aria-keyshortcuts={undoes ? ariaKeyShortcuts(UNDO_KEYS, mac) : undefined}
-      className="relative h-5 shrink-0 rounded-check px-1 text-control font-semibold text-toast-action after:absolute after:-inset-x-1 after:top-1/2 after:h-control after:-translate-y-1/2 hover:underline max-phone:after:inset-x-auto max-phone:after:left-1/2 max-phone:after:h-touch max-phone:after:w-full max-phone:after:min-w-touch max-phone:after:-translate-x-1/2"
       onClick={onPress}
     >
       {label}
-    </button>
+    </ToastAction>
   );
   if (!undoes) return button;
   return (
@@ -342,15 +318,7 @@ const ToastWords = ({
 }): React.JSX.Element => (
   <>
     {toast.lead === undefined ? null : (
-      <span
-        aria-hidden="true"
-        className={cn(
-          'mt-hair inline-flex shrink-0',
-          toast.tone === 'error' ? 'text-toast-danger' : 'text-toast-ink-muted',
-        )}
-      >
-        {toast.lead}
-      </span>
+      <ToastLead error={toast.tone === 'error'}>{toast.lead}</ToastLead>
     )}
     <span key={toast.said} id={id} className="min-w-0 flex-1 break-words">
       {toast.title === undefined ? null : (
@@ -389,8 +357,8 @@ export const WorkToaster = ({
 } = {}): React.JSX.Element => {
   const { t } = useI18n();
   const live = useStore(workStore, (state) => state.toasts);
-  const foot = useAboveFoot(['bar'], 'var(--space-6)');
-  // A narrow window has no room beside the shell's toasts: these stand above them.
+  // Over the shell's toasts too, which stand in the same place.
+  const foot = useAboveFoot(['bar', 'toasts'], 'var(--space-6)');
   const { foot: footNarrow, fits } = useToastsPlace(
     ['bar', 'composer', 'sheet', 'toasts'],
     'var(--space-6)',
@@ -463,7 +431,7 @@ export const WorkToaster = ({
       data-work-toasts=""
       {...TOASTS}
       // Its foot is where the toasts end; they fill it upwards, and stop at the window's top where a tall sheet leaves too little.
-      className={stackClasses}
+      className={cn(TOAST_STACK_CLASSES, 'empty:hidden')}
       style={{ '--toasts-foot': foot, '--toasts-foot-narrow': footNarrow } as React.CSSProperties}
     >
       {drawn.map(({ toast, toast: { action, firstAction }, out }) => (
@@ -472,7 +440,7 @@ export const WorkToaster = ({
           {...aToast(toast.id)}
           {...(toast.tone === 'error' ? { role: 'alert' } : {})}
           className={cn(
-            toastClasses,
+            TOAST_CLASSES,
             firstAction !== null && 'flex-wrap',
             out ? 'animate-work-toast-out' : 'animate-work-toast-in',
           )}
@@ -518,13 +486,15 @@ export const WorkToaster = ({
             />
           )}
           {toast.closeLabel === undefined || out ? null : (
-            <CloseToast
+            <ToastClose
               label={toast.closeLabel}
               describedBy={wordsId(toast)}
               onClose={() => {
                 leave(toast.id);
               }}
-            />
+            >
+              <WorkGlyph name="close" size="sm" />
+            </ToastClose>
           )}
         </div>
       ))}

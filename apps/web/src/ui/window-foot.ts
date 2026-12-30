@@ -14,8 +14,8 @@ import { createStore } from 'zustand/vanilla';
 
 /**
  * A sheet is one on a phone alone; on a wider window the same dialog stands in the middle, and is no higher than a cover: a dialog
- * that has no foot of its own to stand over. A composer, or what stands in its place, is under a toast on a narrow window alone: at
- * a desk the toasts keep to the corner, or the middle, as they were.
+ * that has no foot of its own to stand over. A composer, or what stands in its place, is at the foot at every width, as the shell's
+ * toasts stand in the page's middle at a desk too (D-541).
  */
 type Layer = 'bar' | 'composer' | 'sheet' | 'cover' | 'toasts';
 

@@ -47,6 +47,13 @@ const pressedAll = (control: Locator): Promise<boolean> =>
     });
   });
 
+/** What a press reaches round a control drawn as small as its words: its own area over and under it. */
+const pressArea = (control: Locator): Promise<{ width: number; height: number }> =>
+  control.evaluate((element) => {
+    const area = getComputedStyle(element, '::after');
+    return { width: Number.parseFloat(area.width), height: Number.parseFloat(area.height) };
+  });
+
 interface Told {
   readonly page: Page;
   readonly writer: Newcomer;
@@ -153,8 +160,8 @@ test.describe('Chat’s card on a phone', () => {
             })),
           ).toEqual({ cut: name === LONG, lines: 1 });
           const close = toast.getByRole('button', { name: words.close, exact: true });
-          const closeBox = await boxOf(close);
-          expect(Math.min(closeBox.width, closeBox.height)).toBeGreaterThanOrEqual(TOUCH);
+          const area = await pressArea(close);
+          expect(Math.min(area.width, area.height)).toBeGreaterThanOrEqual(TOUCH);
           expect(await pressedAll(close)).toBe(true);
           await expectNoAxe(toast);
 
@@ -194,7 +201,7 @@ test.describe('Chat’s card on a phone', () => {
     }
   });
 
-  test('at a desk it is as it was: the reason with the name, and a button beside it', async ({
+  test('at a desk it says the reason with the name, and a button beside it @look', async ({
     newcomer,
     world,
   }) => {
@@ -205,7 +212,8 @@ test.describe('Chat’s card on a phone', () => {
     await expect(toast.getByText('Wrote to you', { exact: true })).toBeHidden();
     const open = await boxOf(toast.getByRole('button', { name: 'Open conversation' }));
     expect(open.left).toBeGreaterThan((await boxOf(toast.locator('strong'))).right);
-    expect(open.height).toBe(32);
+    const action = toast.getByRole('button', { name: 'Open conversation' });
+    expect((await pressArea(action)).height).toBe(32);
   });
 });
 
@@ -635,4 +643,94 @@ test.describe('a low window', () => {
     // The page is asked for what its policy refused as the test ends, which takes a clock that runs.
     await page.clock.resume();
   });
+});
+
+test('at a desk Chat’s notice is Projects’ dark strip, in the page’s middle over the composer (#3012) @look', async ({
+  newcomer,
+  world,
+  expectNoAxe,
+}) => {
+  const { page, writer, dmId } = await phone(
+    newcomer,
+    world.database,
+    { width: 1440, height: 900 },
+    aChannel,
+  );
+  const composer = page.locator('[data-composer-card]');
+  await expect(composer).toBeVisible();
+  await writer.api.say(dmId, 'Bu satır bildirimde görünmez');
+  const toast = card(page);
+  await expect(toast).toBeVisible();
+  const strip = await toast.evaluate((element) => {
+    const probe = element.appendChild(document.createElement('i'));
+    probe.style.backgroundColor = 'var(--toast-bg)';
+    const wanted = getComputedStyle(probe).backgroundColor;
+    probe.remove();
+    return { wanted, drawn: getComputedStyle(element).backgroundColor };
+  });
+  expect(strip.drawn).toBe(strip.wanted);
+  // It has risen into its place.
+  await expect
+    .poll(async () => (await boxOf(composer)).top - (await boxOf(toast)).bottom)
+    .toBeGreaterThanOrEqual(GAP);
+  const box = await boxOf(toast);
+  const main = await boxOf(page.locator('#main'));
+  expect(Math.abs(box.left + box.width / 2 - (main.left + main.width / 2))).toBeLessThanOrEqual(2);
+  await expectNoAxe(toast);
+});
+
+test('at a desk a Projects notice stands over Chat’s, neither on the other (#3012)', async ({
+  newcomer,
+  world,
+}) => {
+  test.setTimeout(60_000);
+  const title = uniqueName('Raf');
+  const { page, writer, dmId } = await phone(
+    newcomer,
+    world.database,
+    { width: 1440, height: 900 },
+    async (workspace, viewer) => {
+      const made = await makeProject(viewer.api, workspace, uniqueName('Yığın'));
+      await addItem(viewer.api, workspace.id, made.detail.id, title, {
+        parentId: made.stages[0]?.id,
+      });
+      return made.path;
+    },
+  );
+  await itemRow(page, title).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  const work = page.locator('[data-work-toasts] [data-toast]');
+  await expect(work).toBeVisible();
+  await writer.api.say(dmId, 'Bakar mısın?');
+  const shell = page.getByRole('status').locator('[data-toast]');
+  await expect(shell).toBeVisible();
+  // Each has risen into its place.
+  await expect
+    .poll(async () => (await boxOf(shell)).top - (await boxOf(work)).bottom)
+    .toBeGreaterThanOrEqual(GAP - 1);
+});
+
+test('at a desk Chat’s notice stands over a message field grown as tall as it gets (#3012)', async ({
+  newcomer,
+  world,
+}) => {
+  const { page, writer, dmId } = await phone(
+    newcomer,
+    world.database,
+    { width: 1440, height: 900 },
+    aChannel,
+  );
+  const composer = page.locator('[data-composer-card]');
+  const short = (await boxOf(composer)).height;
+  await composer
+    .getByRole('textbox')
+    .fill(Array.from({ length: 60 }, () => 'Bir satır').join('\n'));
+  await expect.poll(async () => (await boxOf(composer)).height).toBeGreaterThan(short * 2);
+  await writer.api.say(dmId, 'Bakar mısın?');
+  const toast = card(page);
+  await expect(toast).toBeVisible();
+  await expect
+    .poll(async () => (await boxOf(composer)).top - (await boxOf(toast)).bottom)
+    .toBeGreaterThanOrEqual(GAP);
+  expect((await boxOf(toast)).top).toBeGreaterThanOrEqual(0);
 });

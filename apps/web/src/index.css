@@ -1060,7 +1060,7 @@
   animation: picker-in var(--duration-opening) var(--easing-enter);
 }
 
-/* A toast rises into its corner: it arrives where the eye is not, so it moves, a little, to be seen. */
+/* What comes where the eye is not (a refusal under a field, the bar for chosen items) rises a little, to be seen. */
 @keyframes rise-in {
   from {
     opacity: 0;

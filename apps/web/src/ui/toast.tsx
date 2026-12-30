@@ -29,11 +29,17 @@ import { useStore } from 'zustand';
 import { forgetWithPerson, useSaidWhileHere } from '../lib/page-person';
 import type { Schedule } from '../lib/schedule';
 import { browserSchedule } from '../lib/schedule';
-import { Button } from './button';
+import { Icon } from '../components/icon';
 import { cn } from './cn';
-import { IconButton } from './icon-button';
 import { useHeldWhileCovered } from './over-toasts';
 import { TOASTS } from './layers';
+import {
+  TOAST_CLASSES,
+  TOAST_STACK_CLASSES,
+  ToastAction as ToastActionButton,
+  ToastClose,
+  ToastLead,
+} from './toast-look';
 import { useToastStack } from './toast-round';
 import { aToast, TOASTS_MAX, toastsAtFoot, useToastsPlace } from './window-foot';
 
@@ -76,7 +82,7 @@ interface ToastInput {
   readonly staysOnAction?: boolean;
 }
 
-interface ToastAction {
+interface ToastWay {
   readonly label: string;
   readonly run: () => void;
 }
@@ -96,14 +102,14 @@ export interface Toast {
    * region, so a screen reader would not hear an error again.
    */
   readonly said?: number;
-  readonly action: ToastAction | null;
-  readonly firstAction: ToastAction | null;
+  readonly action: ToastWay | null;
+  readonly firstAction: ToastWay | null;
   readonly durationMs: number;
   readonly closeLabel?: string;
   readonly staysOnAction?: boolean;
 }
 
-const actionOf = (label: string | undefined, run: (() => void) | undefined): ToastAction | null =>
+const actionOf = (label: string | undefined, run: (() => void) | undefined): ToastWay | null =>
   label === undefined || run === undefined ? null : { label, run };
 
 /** It waits for the person: no time, no maximum and no error takes it away, and it takes no place from those that pass. */
@@ -328,15 +334,11 @@ export const useToast = (): UseToast => {
   return { show, dismiss, crowdOut };
 };
 
-const toastClasses =
-  'pointer-events-auto flex max-w-toast items-center gap-3 rounded-overlay border-hairline border-border-subtle bg-surface-100 py-2 pl-3 pr-2 text-body text-ink shadow-float animate-rise-in';
-
-/** On a narrow window, one that `opens`: as wide as the window lets it, and what the finger is on answers it. */
-const opensClasses =
-  'max-narrow:relative max-narrow:w-full max-narrow:has-data-opens:active:bg-surface-200';
+/** On a narrow window, one that `opens`: what the finger is on answers it. */
+const opensClasses = 'max-narrow:relative max-narrow:has-data-opens:active:brightness-125';
 /** Its button lies over the whole toast, its label not drawn but still its name; the close, drawn after it, stays on top. */
 const wholeToastClasses =
-  'max-narrow:absolute max-narrow:inset-0 max-narrow:h-auto max-narrow:rounded-overlay max-narrow:hover:bg-transparent max-narrow:active:bg-transparent';
+  'max-narrow:absolute max-narrow:inset-0 max-narrow:h-auto max-narrow:rounded-popover';
 
 /** An action runs, and its toast leaves: what it said is done. */
 const ToastButton = ({
@@ -344,12 +346,11 @@ const ToastButton = ({
   onRun,
   whole = false,
 }: {
-  readonly action: ToastAction;
+  readonly action: ToastWay;
   readonly onRun: (run: () => void) => void;
   readonly whole?: boolean;
 }): React.JSX.Element => (
-  <Button
-    variant="ghost"
+  <ToastActionButton
     {...(whole
       ? { 'data-opens': '', 'aria-label': action.label, className: wholeToastClasses }
       : {})}
@@ -358,7 +359,7 @@ const ToastButton = ({
     }}
   >
     {whole ? <span className="max-narrow:hidden">{action.label}</span> : action.label}
-  </Button>
+  </ToastActionButton>
 );
 
 /** What a toast says. One that `opens` takes a line for each part on a narrow window; what is cut is cut to the eye alone. */
@@ -366,20 +367,15 @@ const Words = ({ toast }: { readonly toast: Toast }): React.JSX.Element => {
   const { title, message, brief, opens = false } = toast;
   if (!opens)
     return (
-      <span
-        key={toast.said}
-        className={
-          toast.firstAction === null ? 'min-w-0 break-words' : 'min-w-0 flex-1 break-words'
-        }
-      >
-        {title !== undefined && <strong className="block text-label">{title}</strong>}
+      <span key={toast.said} className="min-w-0 flex-1 break-words">
+        {title !== undefined && <strong className="block font-semibold">{title}</strong>}
         {message}
       </span>
     );
   return (
-    <span key={toast.said} className="min-w-0 break-words max-narrow:flex-1">
+    <span key={toast.said} className="min-w-0 flex-1 break-words">
       {title !== undefined && (
-        <strong className="block text-label max-narrow:truncate">{title}</strong>
+        <strong className="block font-semibold max-narrow:truncate">{title}</strong>
       )}
       <span
         className={
@@ -406,8 +402,8 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
   const { pause, resume, hold, fit } = store.getState();
   useHeldWhileCovered(hold);
   const { ref: stack, leave, act } = useToastStack(store);
-  // On a narrow window, with no sidebar for the corner to be over, these stand above what is at its foot (#2433, #2474).
-  const { foot, fits } = useToastsPlace(['bar', 'composer', 'sheet'], 'var(--space-4)');
+  // Over what is at the window's foot, at a desk too: the composer is in the page's middle, where these stand (D-541).
+  const { foot, fits } = useToastsPlace(['bar', 'composer', 'sheet'], 'var(--space-6)');
   useEffect(() => {
     fit(fits);
   }, [fit, fits]);
@@ -418,14 +414,11 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
       // Said beside the role: a dialog hides from a screen reader whatever is outside it but what says so (#2474).
       aria-live="polite"
       {...TOASTS}
-      className="pointer-events-none fixed top-2 bottom-16 left-4 right-4 toasts-layer flex flex-col items-start justify-end-safe max-narrow:bottom-(--toasts-foot-narrow)"
-      style={{ '--toasts-foot-narrow': foot } as React.CSSProperties}
+      className={TOAST_STACK_CLASSES}
+      style={{ '--toasts-foot': foot, '--toasts-foot-narrow': foot } as React.CSSProperties}
     >
       {toasts.length === 0 ? null : (
-        <div
-          ref={toastsAtFoot}
-          className="flex max-w-full flex-col items-start gap-2 max-narrow:w-full"
-        >
+        <div ref={toastsAtFoot} className="flex w-full flex-col gap-2">
           {toasts.map((toast) => {
             const done = (): void => {
               leave(toast.id);
@@ -435,19 +428,17 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
             };
             const opens = toast.opens === true;
             const close = (
-              <IconButton
-                label={dismissLabel}
-                glyph="close"
-                onClick={done}
-                className={cn(opens && 'max-narrow:relative')}
-              />
+              <ToastClose label={dismissLabel} onClose={done}>
+                <Icon name="close" size="sm" />
+              </ToastClose>
             );
             return (
               <div
                 key={toast.id}
                 {...aToast(toast.id)}
                 className={cn(
-                  toastClasses,
+                  TOAST_CLASSES,
+                  'animate-work-toast-in',
                   toast.firstAction !== null && 'flex-wrap gap-y-0',
                   opens && opensClasses,
                 )}
@@ -468,11 +459,17 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
                     resume(toast.id);
                 }}
               >
+                {toast.tone === 'error' ? (
+                  <ToastLead error>
+                    <Icon name="warning" size="sm" />
+                  </ToastLead>
+                ) : null}
                 <Words toast={toast} />
                 {toast.firstAction === null ? null : (
                   // Two ways on take a row of their own under the words, which keep their one line; the close stays beside
-                  // the words, and last in the order the keyboard reads, as in every toast.
-                  <div className="order-last flex basis-full justify-end gap-1">
+                  // the words, and last in the order the keyboard reads, as in every toast. The row stands
+                  // clear of the close's press area, which reaches below the words.
+                  <div className="order-last flex basis-full justify-end gap-3 pt-3 max-narrow:pt-6">
                     <ToastButton action={toast.firstAction} onRun={run} />
                     {toast.action === null ? null : (
                       <ToastButton action={toast.action} onRun={run} />

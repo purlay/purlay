@@ -183,7 +183,7 @@ test.describe('an item that repeats', () => {
     const [on] = await repeatsNow(owner, kept);
     expect(resumed).toBe(`If it is resumed today: ${inWords('en', on?.nextOn)}`);
 
-    await dialog.getByRole('button', { name: 'Delete repeat…' }).click();
+    await dialog.getByRole('button', { name: 'Delete repeat' }).click();
     await page
       .getByRole('dialog', { name: 'Delete this repeat?' })
       .getByRole('button', { name: 'Delete repeat' })
@@ -405,7 +405,7 @@ test.describe('all of a project’s in one window', () => {
     expect(items.filter(({ title }) => title === REPORT)).toHaveLength(0);
 
     await renamed.click();
-    await page.getByRole('menuitem', { name: 'Delete repeat…' }).click();
+    await page.getByRole('menuitem', { name: 'Delete repeat' }).click();
     await page
       .getByRole('dialog', { name: 'Delete this repeat?' })
       .getByRole('button', { name: 'Delete repeat' })

@@ -55,7 +55,7 @@ const Ways = ({
           setDeleting(true);
         }}
       >
-        {t('projects.itemRepeats.delete')}
+        {t('projects.itemRepeats.deleteNow')}
       </WorkButton>
       <WorkConfirmDialog
         open={deleting}

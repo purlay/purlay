@@ -445,7 +445,12 @@ const SubMenu = ({ glyph, label, children }: MenuSubProps): React.JSX.Element =>
     <RadixMenu.Sub open={open} onOpenChange={onOpenChange}>
       <RadixMenu.SubTrigger
         ref={item}
-        className={cn(itemClasses, toneClasses.default, 'data-[state=open]:bg-surface-200')}
+        className={cn(
+          itemClasses,
+          ONE_LINE,
+          toneClasses.default,
+          'data-[state=open]:bg-surface-200',
+        )}
       >
         {glyph === undefined ? null : <Icon name={glyph} />}
         <span className="flex-1">{label}</span>
@@ -494,7 +499,7 @@ export const MenuRadioItem = ({
 }: MenuRadioItemProps): React.JSX.Element => (
   <RadixMenu.RadioItem
     value={value}
-    className={cn(itemClasses, toneClasses.default)}
+    className={cn(itemClasses, ONE_LINE, toneClasses.default)}
     {...(leading === undefined ? {} : { textValue: leading.textValue })}
   >
     {leading?.node}
@@ -528,7 +533,7 @@ export const MenuCheckboxItem = ({
     onSelect={(event) => {
       event.preventDefault();
     }}
-    className={cn(itemClasses, toneClasses.default)}
+    className={cn(itemClasses, ONE_LINE, toneClasses.default)}
   >
     <span className="flex-1">{children}</span>
     <RadixMenu.ItemIndicator>

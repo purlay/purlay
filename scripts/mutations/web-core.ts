@@ -1425,9 +1425,9 @@ export const WEB_CORE: readonly Mutation[] = [
     id: 'sidebar-switch-closes-menu',
     why: 'a switch in the options menu closes it, so setting two means opening it twice',
     file: 'apps/web/src/ui/menu.tsx',
-    find: '    onSelect={(event) => {\n      event.preventDefault();\n    }}\n    className={cn(itemClasses, toneClasses.default)}\n  >\n    <span className="flex-1">{children}</span>',
+    find: '    onSelect={(event) => {\n      event.preventDefault();\n    }}\n    className={cn(itemClasses, ONE_LINE, toneClasses.default)}\n  >\n    <span className="flex-1">{children}</span>',
     replace:
-      '    className={cn(itemClasses, toneClasses.default)}\n  >\n    <span className="flex-1">{children}</span>',
+      '    className={cn(itemClasses, ONE_LINE, toneClasses.default)}\n  >\n    <span className="flex-1">{children}</span>',
     tests: ['apps/web/src/features/chat/sidebar/sidebar-preferences.test.tsx'],
   },
   {

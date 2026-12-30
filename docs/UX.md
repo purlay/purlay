@@ -1453,6 +1453,9 @@ lies on a plate of its own and its ring is drawn on the plate.
   browser; C and the palette open the quick add row on it. The split is one Tab stop, the arrows move between its
   parts, Alt+↓ opens the menu, and each part draws its own ring above its neighbour. A project with one kind keeps the plain
   button, unless it has item templates. The sidebar's New item is a plus.
+- **New item loses nothing that was written in it** (D-520): closed, it opens again with its words and the line that says so under
+  Title; Clear empties the words and leaves the choices. Closed while Create waits, it holds what was sent until the answer, and
+  after it only what was written since. Changed after a lost answer, the item made then is opened, and the changes stay a draft.
 - **New item starts from a template** where the project keeps any (D-516): its menu lists them under the kinds, in a part that
   scrolls by itself so the kinds stay in sight, and the dialog's head offers the same list with *No template*. Each says how
   many sub-items it makes, and a letter finds one. The choice fills the dialog, said politely; what it brings that the dialog has

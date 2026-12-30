@@ -1,0 +1,3 @@
+### Fixed
+
+- **Projects** — New item keeps what is written while Create waits, also when the window is closed, and says when it opens with a draft, with Clear beside it. An item whose title was changed after a lost connection is made once: the one made before is opened, and the changes stay in New item, #2483 (D-520)

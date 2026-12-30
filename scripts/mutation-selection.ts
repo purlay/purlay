@@ -38,6 +38,20 @@ export const shardOf = (
   return shards[index - 1]!.areas.sort().flatMap((name) => byArea[name]!);
 };
 
+/** The areas `names` lists, comma-separated; one the list does not have is refused, for it would be tried by nobody. */
+export const areasNamed = (
+  byArea: Readonly<Record<string, readonly Mutation[]>>,
+  names: string,
+): Record<string, readonly Mutation[]> =>
+  Object.fromEntries(
+    names.split(',').map((written) => {
+      const name = written.trim();
+      const entries = byArea[name];
+      if (entries === undefined) throw new Error(`there is no area \`${name}\` of mutations`);
+      return [name, entries];
+    }),
+  );
+
 /** `2/6` as `{ index: 2, count: 6 }`; anything else, or an index outside the count, is refused. */
 export const parseShard = (text: string): { index: number; count: number } => {
   const match = /^(\d+)\/(\d+)$/.exec(text);

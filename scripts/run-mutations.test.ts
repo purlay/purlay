@@ -37,9 +37,10 @@ const catalogue = (root: string, entries: readonly Mutation[]): void => {
 
 /**
  * A complete tiny repository, using the actual command, selector and runner, with one changed entry: one its test
- * catches, one declared equivalent that it does not, or one that holds the test run for a minute.
+ * catches, one declared equivalent that it does not, one that holds the test run for a minute, or one whose test is red
+ * already.
  */
-const aRepository = (kind: 'caught' | 'equivalent' | 'hangs'): string => {
+const aRepository = (kind: 'caught' | 'equivalent' | 'hangs' | 'red'): string => {
   const equivalent = kind === 'equivalent';
   const root = mkdtempSync(join(tmpdir(), 'purlay-mutation-command-'));
   roots.push(root);
@@ -56,7 +57,7 @@ const aRepository = (kind: 'caught' | 'equivalent' | 'hangs'): string => {
   writeFileSync(join(root, 'target.ts'), 'export const value = 1;\n');
   writeFileSync(
     join(root, 'target.test.ts'),
-    `import { expect, test } from 'bun:test';\nimport { value } from './target';\ntest('the value', () => { expect(value).${equivalent ? 'toBeGreaterThan(0)' : 'toBe(1)'}; });\n`,
+    `import { expect, test } from 'bun:test';\nimport { value } from './target';\ntest('the value', () => { expect(value).${equivalent ? 'toBeGreaterThan(0)' : kind === 'red' ? 'toBe(3)' : 'toBe(1)'}; });\n`,
   );
   catalogue(root, []);
   git(root, 'init', '-b', 'fixture');
@@ -135,6 +136,16 @@ describe('the mutation command used by CI', () => {
     expect(result.output).toContain('1 timed out');
     expect(result.code).toBe(1);
   }, 20_000);
+
+  test('a shard whose test is red without a mutation fails, says why and counts nothing as caught', () => {
+    const result = command(aRepository('red'), '--shard=1/1');
+    expect(result.output).toContain(
+      'target.test.ts fails before any mutation: its mutations are not tried',
+    );
+    expect(result.output).toContain('1 mutations: 0 caught');
+    expect(result.output).toContain('1 untried');
+    expect(result.code).toBe(1);
+  });
 
   test('refuses a limit that is not a whole number of seconds, before running anything', () => {
     const result = command(aRepository('caught'), '--changed=HEAD^', '--timeout=0');

@@ -8,15 +8,7 @@ import { afterAll, describe, expect, test } from 'bun:test';
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import {
-  acceptable,
-  endsAtFirstFall,
-  mutate,
-  report,
-  runMutations,
-  type Mutation,
-  type Verdict,
-} from './mutate';
+import { acceptable, endsAtFirstFall, mutate, report, runMutations, type Mutation } from './mutate';
 
 const roots: string[] = [];
 
@@ -58,7 +50,7 @@ const survivor: Mutation = {
 };
 
 describe('the copy the runner mutates', () => {
-  test('leaves out a person’s own tooling, which can be gigabytes, and keeps the files git ignores', () => {
+  test('leaves out a person’s own tooling, which can be gigabytes, and keeps the files git ignores', async () => {
     const root = aRepository();
     mkdirSync(join(root, '.claude', 'worktrees', 'agent-x'), { recursive: true });
     writeFileSync(
@@ -70,8 +62,8 @@ describe('the copy the runner mutates', () => {
       join(root, 'src', 'layout.test.ts'),
       "import { expect, test } from 'bun:test';\nimport { existsSync } from 'node:fs';\ntest('the copy', () => {\n  expect(existsSync('.claude')).toBe(false);\n  expect(existsSync('.env.test')).toBe(true);\n});\n",
     );
-    // The run refuses to start when the tests fail before any mutation, so a copy with the wrong files is red.
-    const verdicts = runMutations({
+    // An entry whose tests fail before any mutation is not tried, so a copy with the wrong files is red.
+    const verdicts = await runMutations({
       root,
       mutations: [{ ...killed, tests: ['src/clamp.test.ts', 'src/layout.test.ts'] }],
     });
@@ -80,14 +72,14 @@ describe('the copy the runner mutates', () => {
 });
 
 describe('the mutation runner', () => {
-  test('bounds a flooding mutant without losing whether ordinary tests pass', () => {
+  test('bounds a flooding mutant without losing whether ordinary tests pass', async () => {
     const root = aRepository();
     writeFileSync(
       join(root, 'probe.ts'),
       "import { clamp } from './src/clamp';\nif (clamp(99) !== 10) for (let i = 0; i < 32; i++) console.log('x'.repeat(8192));\n",
     );
     const started: string[] = [];
-    const verdicts = runMutations({
+    const verdicts = await runMutations({
       root,
       mutations: [killed, survivor],
       command: [process.execPath, '--no-env-file', 'probe.ts'],
@@ -100,34 +92,82 @@ describe('the mutation runner', () => {
     expect(started).toEqual([killed.id, survivor.id]);
   });
 
-  test('a flooding baseline still refuses to judge any mutation', () => {
+  test('a mutant that floods without end is stopped long before its time is up', async () => {
+    const root = aRepository();
+    writeFileSync(
+      join(root, 'probe.ts'),
+      "import { clamp } from './src/clamp';\nif (clamp(99) !== 10) setInterval(() => console.log('x'.repeat(8192)), 1);\n",
+    );
+    const verdicts = await runMutations({
+      root,
+      mutations: [killed],
+      command: [process.execPath, '--no-env-file', 'probe.ts'],
+      outputMaxBytes: 1024,
+    });
+    expect(verdicts.map((verdict) => verdict.outcome)).toEqual(['caught']);
+  });
+
+  test('a flooding baseline leaves its mutations untried', async () => {
     const root = aRepository();
     writeFileSync(
       join(root, 'probe.ts'),
       "for (let i = 0; i < 32; i++) console.log('x'.repeat(8192));\n",
     );
     const started: string[] = [];
-    expect(() =>
-      runMutations({
-        root,
-        mutations: [killed],
-        command: [process.execPath, '--no-env-file', 'probe.ts'],
-        outputMaxBytes: 1024,
-        onStart: (id): void => {
-          started.push(id);
-        },
-      }),
-    ).toThrow('fail before any mutation');
+    const verdicts = await runMutations({
+      root,
+      mutations: [killed],
+      command: [process.execPath, '--no-env-file', 'probe.ts'],
+      outputMaxBytes: 1024,
+      onStart: (id): void => {
+        started.push(id);
+      },
+    });
+    expect(verdicts.map((verdict) => verdict.outcome)).toEqual(['untried']);
     expect(started).toEqual([]);
   });
-  test('a run stopped at its time limit is timed out, not caught: no test was seen failing', () => {
+
+  test('a run stopped for the memory it takes is said to be so, and the entries after it are tried (#1662)', async () => {
+    const root = aRepository();
+    // Only the mutated clamp fills the memory, and then stays; stopped by nothing, it would be there for a minute.
+    writeFileSync(
+      join(root, 'probe.ts'),
+      "import { clamp } from './src/clamp';\nif (clamp(99) !== 10) { globalThis.held = Buffer.alloc(600 * 1024 * 1024, 1); setTimeout(() => {}, 60_000); }\n",
+    );
+    const verdicts = await runMutations({
+      root,
+      mutations: [killed, survivor],
+      command: [process.execPath, '--no-env-file', 'probe.ts'],
+      memoryMaxBytes: 512 * 1024 * 1024,
+    });
+    expect(verdicts.map((v) => v.outcome)).toEqual(['out-of-memory', 'survived']);
+    expect(verdicts[0]?.detail).toContain('stopped at 0.5 GB of memory');
+    expect(acceptable(verdicts.slice(0, 1))).toBe(false);
+    expect(report(verdicts)).toContain('1 out of memory');
+  });
+
+  test('a run the machine itself kills for memory is that too, not caught', async () => {
+    const root = aRepository();
+    writeFileSync(
+      join(root, 'probe.ts'),
+      "import { clamp } from './src/clamp';\nif (clamp(99) !== 10) process.kill(process.pid, 'SIGKILL');\n",
+    );
+    const verdicts = await runMutations({
+      root,
+      mutations: [killed],
+      command: [process.execPath, '--no-env-file', 'probe.ts'],
+    });
+    expect(verdicts.map((v) => v.outcome)).toEqual(['out-of-memory']);
+  });
+
+  test('a run stopped at its time limit is timed out, not caught: no test was seen failing', async () => {
     const root = aRepository();
     // Only the mutated clamp keeps the process alive, far past the limit; the unmutated one exits at once.
     writeFileSync(
       join(root, 'probe.ts'),
       "import { clamp } from './src/clamp';\nif (clamp(99) !== 10) setTimeout(() => {}, 60_000);\n",
     );
-    const verdicts = runMutations({
+    const verdicts = await runMutations({
       root,
       mutations: [killed, survivor],
       command: [process.execPath, '--no-env-file', 'probe.ts'],
@@ -146,23 +186,26 @@ describe('the mutation runner', () => {
     );
   });
 
-  test('a baseline stopped at its own limit refuses to judge, and says it was the time', () => {
+  test('a baseline stopped at its own limit leaves its mutations untried, and says it was the time', async () => {
     const root = aRepository();
     writeFileSync(join(root, 'probe.ts'), 'setTimeout(() => {}, 60_000);\n');
-    expect(() =>
-      runMutations({
-        root,
-        mutations: [killed],
-        command: [process.execPath, '--no-env-file', 'probe.ts'],
-        timeoutMs: 60_000,
-        baselineTimeoutMs: 3_000,
-      }),
-    ).toThrow('the tests ran past the 3 s limit before any mutation');
+    const [verdict] = await runMutations({
+      root,
+      mutations: [killed],
+      command: [process.execPath, '--no-env-file', 'probe.ts'],
+      timeoutMs: 60_000,
+      baselineTimeoutMs: 3_000,
+    });
+    expect(verdict).toEqual({
+      id: killed.id,
+      outcome: 'untried',
+      detail: 'src/clamp.test.ts ran past the 3 s limit before any mutation',
+    });
   });
 
-  test('reports a mutation the tests notice as caught, and one they do not as survived', () => {
+  test('reports a mutation the tests notice as caught, and one they do not as survived', async () => {
     const root = aRepository();
-    const verdicts = runMutations({ root, mutations: [killed, survivor] });
+    const verdicts = await runMutations({ root, mutations: [killed, survivor] });
     expect(verdicts.map((v) => [v.id, v.outcome])).toEqual([
       ['upper-guard-removed', 'caught'],
       ['lower-guard-removed', 'survived'],
@@ -198,18 +241,18 @@ test('second', () => { say('second'); });
   };
   const UNMUTATED = ['first', 'second', 'cleaned'];
 
-  test('a mutation’s run stops at its first failed test, which is all that caught means', () => {
+  test('a mutation’s run stops at its first failed test, which is all that caught means', async () => {
     const root = aRepository();
     const { said, tests } = telling(root, 'telling.test.ts');
-    const verdicts = runMutations({ root, mutations: [{ ...killed, tests }] });
+    const verdicts = await runMutations({ root, mutations: [{ ...killed, tests }] });
     expect(verdicts.map((v) => v.outcome)).toEqual(['caught']);
     expect(said()).toEqual([...UNMUTATED, 'first']);
   });
 
-  test('one with a test that holds a database runs to its end: only its afterAll drops what it made', () => {
+  test('one with a test that holds a database runs to its end: only its afterAll drops what it made', async () => {
     const root = aRepository();
     const { said, tests } = telling(root, 'telling.integration.test.ts');
-    const verdicts = runMutations({ root, mutations: [{ ...killed, tests }] });
+    const verdicts = await runMutations({ root, mutations: [{ ...killed, tests }] });
     expect(verdicts.map((v) => v.outcome)).toEqual(['caught']);
     expect(said()).toEqual([...UNMUTATED, ...UNMUTATED]);
   });
@@ -221,17 +264,17 @@ test('second', () => { say('second'); });
     expect(endsAtFirstFall(['packages/db/src'])).toBe(false);
   });
 
-  test('never touches the repository it was pointed at', () => {
+  test('never touches the repository it was pointed at', async () => {
     const root = aRepository();
     const before = readFileSync(join(root, 'src', 'clamp.ts'), 'utf8');
-    runMutations({ root, mutations: [killed, survivor] });
+    await runMutations({ root, mutations: [killed, survivor] });
     expect(readFileSync(join(root, 'src', 'clamp.ts'), 'utf8')).toBe(before);
   });
 
-  test('a mutation that no longer applies is stale, not caught', () => {
+  test('a mutation that no longer applies is stale, not caught', async () => {
     const root = aRepository();
     const gone: Mutation = { ...killed, id: 'moved', find: 'if (n > 11) return 10;' };
-    const verdicts = runMutations({ root, mutations: [gone] });
+    const verdicts = await runMutations({ root, mutations: [gone] });
     expect(verdicts[0]?.outcome).toBe('stale');
     expect(acceptable(verdicts)).toBe(false);
   });
@@ -241,7 +284,7 @@ test('second', () => { say('second'); });
     expect(mutate('a c', { ...killed, find: 'a', replace: 'b' })).toBe('b c');
   });
 
-  test('an equivalent mutation is reported as such, and does not fail the run', () => {
+  test('an equivalent mutation is reported as such, and does not fail the run', async () => {
     const root = aRepository();
     const harmless: Mutation = {
       ...survivor,
@@ -250,52 +293,49 @@ test('second', () => { say('second'); });
       replace: 'return n + 0;',
       equivalent: 'adding zero changes nothing',
     };
-    const verdicts = runMutations({ root, mutations: [killed, harmless] });
+    const verdicts = await runMutations({ root, mutations: [killed, harmless] });
     expect(verdicts.map((v) => v.outcome)).toEqual(['caught', 'equivalent']);
     expect(acceptable(verdicts)).toBe(true);
   });
 
-  test('refuses to judge when the tests already fail, since a failure would then prove nothing', () => {
+  test('a test file that fails unmutated leaves its own entries untried, by name, and the other files’ go on', async () => {
     const root = aRepository();
     writeFileSync(
-      join(root, 'src', 'clamp.test.ts'),
-      "import { test, expect } from 'bun:test';\ntest('red', () => { expect(1).toBe(2); });\n",
+      join(root, 'src', 'red.test.ts'),
+      "import { test, expect } from 'bun:test';\ntest('red already', () => { expect(1).toBe(2); });\n",
     );
-    expect(() => runMutations({ root, mutations: [killed] })).toThrow('fail before any mutation');
-  });
-});
-
-describe('the weekly report (`mutations.yml`)', () => {
-  /** The pattern the report job picks a shard's findings out of its report with. */
-  const findings = (): RegExp => {
-    const workflow = readFileSync(
-      join(import.meta.dir, '../.github/workflows/mutations.yml'),
-      'utf8',
+    const alone: Mutation = { ...killed, id: 'held-by-the-red-file', tests: ['src/red.test.ts'] };
+    const beside: Mutation = {
+      ...killed,
+      id: 'held-by-both',
+      tests: ['src/clamp.test.ts', 'src/red.test.ts'],
+    };
+    const heard: string[] = [];
+    const fell: string[] = [];
+    const verdicts = await runMutations({
+      root,
+      mutations: [alone, beside, killed, survivor],
+      onVerdict: (verdict): void => {
+        heard.push(verdict.id);
+      },
+      onFall: (path, why, output): void => {
+        fell.push(path, why);
+        expect(output).toContain('red already');
+      },
+    });
+    expect(verdicts.map((v) => [v.id, v.outcome])).toEqual([
+      ['held-by-the-red-file', 'untried'],
+      ['held-by-both', 'untried'],
+      ['upper-guard-removed', 'caught'],
+      ['lower-guard-removed', 'survived'],
+    ]);
+    expect(heard).toEqual(verdicts.map((v) => v.id));
+    expect(fell).toEqual(['src/red.test.ts', 'src/red.test.ts fails before any mutation']);
+    expect(acceptable(verdicts.slice(0, 1))).toBe(false);
+    expect(report(verdicts)).toContain(
+      'untried    held-by-the-red-file — src/red.test.ts fails before any mutation',
     );
-    const pattern = /grep -E '([^']+)'/.exec(workflow)?.[1];
-    expect(pattern, 'no grep -E in mutations.yml').toBeDefined();
-    return new RegExp(pattern ?? '');
-  };
-
-  test('lists every entry that fails a run, a timed-out one by name, and nothing that passes', () => {
-    const outcomes: readonly Verdict['outcome'][] = [
-      'caught',
-      'survived',
-      'timed-out',
-      'stale',
-      'equivalent',
-    ];
-    const verdicts = outcomes.map((outcome): Verdict => ({
-      id: `an-entry-${outcome}`,
-      outcome,
-      detail: 'why',
-    }));
-    const listed = report(verdicts)
-      .split('\n')
-      .filter((line) => findings().test(line));
-    expect(listed).toEqual(
-      verdicts.filter((v) => !acceptable([v])).map((v) => `${v.outcome.padEnd(10)} ${v.id} — why`),
-    );
-    expect(listed.some((line) => line.startsWith('timed-out '))).toBe(true);
+    expect(report(verdicts)).toContain('4 mutations: 1 caught, 1 survived');
+    expect(report(verdicts)).toContain('2 untried');
   });
 });

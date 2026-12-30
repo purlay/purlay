@@ -1360,6 +1360,52 @@ describe('integration: the values an item holds (D-457)', () => {
     });
   });
 
+  test('a make gives an item its values at once, by the rules a change has: one refused makes nothing, a guest and a stranger make none', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const kinds = await fieldsOfKinds(world, ['select', 'number', 'checkbox']);
+      const select = one(kinds, 'select');
+      const elsewhere = await made(
+        world,
+        FIELD_OF_KIND.select(),
+        world.lea,
+        fieldsOf(world, world.second),
+      );
+      const items = `/api/workspaces/${world.workspace}/work-items`;
+      const make = async (
+        fieldValues: unknown,
+        who: SignedInUser = world.mel,
+        more: Record<string, unknown> = { projectId: world.project.id },
+      ): Promise<Answer> =>
+        await world.call('POST', items, who, { title: 'Teklif', ...more, fieldValues });
+      const given = { [select.id]: optionAt(select, 0), [one(kinds, 'number').id]: 12.5 };
+      // Told to make it with a value of null, as a change clears one, it holds none.
+      const answer = await make({ ...given, [one(kinds, 'checkbox').id]: null });
+      expect(outcome(answer)).toEqual({ status: 201, code: undefined });
+      const item = answer.body as WorkItem;
+      const read = (await world.call('GET', itemPath(world, item.id), world.mel))
+        .body as LabelledWorkItem;
+      expect(read.fieldValues).toEqual(given);
+      expect(read.updatedAt).toBe(item.updatedAt);
+
+      const before = (await snapshotOf(world)).items.length;
+      const refused = [
+        // An option of another field, a value of another kind, another project's field, and no project at all.
+        await make({ [select.id]: optionAt(elsewhere, 0) }),
+        await make({ [one(kinds, 'number').id]: 'on iki' }),
+        await make({ [elsewhere.id]: optionAt(elsewhere, 0) }),
+        await make(given, world.mel, {}),
+        await make({ 'not-an-id': 1 }),
+      ];
+      expect(refused.map((each) => [each.status, fieldOf(each)])).toEqual(
+        refused.map(() => [400, 'fieldValues']),
+      );
+      expect(outcome(await make(given, world.gul))).toEqual({ status: 403, code: 'FORBIDDEN' });
+      expect((await make(given, world.stranger)).status).toBe(404);
+      expect((await snapshotOf(world)).items).toHaveLength(before);
+    });
+  });
+
   test('a move to another project, or out of every one, takes its values off in the move; values given with the move are the destination’s', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

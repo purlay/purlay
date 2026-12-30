@@ -62,7 +62,7 @@ import { cardComesTo, holdHardLimits, type HardLimits } from './wip-limit';
 export interface ItemToMake {
   readonly id: string;
   readonly input: CreateWorkItemRequest &
-    Pick<UpdateWorkItemRequest, 'estimateMinutes' | 'labelIds' | 'fieldValues'>;
+    Pick<UpdateWorkItemRequest, 'estimateMinutes' | 'labelIds'>;
   /** What the words it is copied from refer to: one of these that is gone stays in its words, and is no reference (D-516). */
   readonly copied?: ReadonlySet<string>;
   /** Its key among its siblings, where it is not to go last: one the caller worked out holding the project's row. */

@@ -15,7 +15,7 @@ option that was gone (#2503).
   by the gate every frame of a workspace passes (its sign-in policy, a company sign-in's one workspace, a guest's modules: for
   this frame projects, not chat).
 - **Under a sign-in policy** a session is judged as for every other frame of a workspace (its age, the second step, a
-  suspended account, an admission ended or run out), and those waiting are asked together: one snapshot, up to 100 sessions,
+  suspended account, an admission ended or run out), and those waiting are asked together: one snapshot, however many they are,
   a number of statements that does not grow with them (`readAdmittedSessions`). Asked session by session, 500 open screens
   had writes refused, sockets closed to read again and `/api/me` seconds late. A session that is not admitted is told so,
   as for any frame, and nothing of the project. The frame says `readWithinMs` 5 000, and a client spreads the reads that
@@ -23,13 +23,13 @@ option that was gone (#2503).
   one machine of six had 7 % of the reads refused at two seconds, none of twelve at five.
 - **Waiting and age.** One read at a time for a workspace and module. Nobody waits longer than one delivery may take
   (3 s, `FRAME_DELIVERY_MS`) from when they asked, however many are ahead; who has given up is not asked, and a read that
-  fails refuses those behind it, who reconnect and read again. An answer is read once for up to 100 sessions, so it can be
+  fails refuses those behind it, who reconnect and read again. An answer is read once for all who wait, so it can be
   up to 3 s old when the frame leaves: a member removed, a session ended or a policy tightened in that time can still be
   given one frame, which asking each session alone would have refused. The frame carries no content, and the read it
   leads to is judged anew. A last look before sending would cost a statement a session, which is what was taken out.
 - **Where a company sign-in is in force, and no policy beside it,** the frame is told as anywhere else (#2796), and says the
-  same `readWithinMs`. A company session hears of its own workspace and of no other, and is judged with the rest of its
-  hundred: its proof, its membership and its own row. Who was removed, whose connection was closed or whose company
+  same `readWithinMs`. A company session hears of its own workspace and of no other, and is judged with the
+  others: its proof, its membership and its own row. Who was removed, whose connection was closed or whose company
   session ended before the delivery asks is told nothing of the project. A session of the product itself is not read again
   by the delivery, here or elsewhere: signing out and every other way of ending it closes its socket at once, and one whose
   row alone is deleted from the database still hears until its socket closes. **Once the delivery has asked, a session withdrawn after it can
@@ -48,7 +48,7 @@ option that was gone (#2503).
 - **The policy asks the proof for itself, last, and is not given the session's earlier answer,** though that would take the
   third ask away. A connection closed after the membership's guard has answered and before the policy reads is refused today
   (403); with the earlier answer it would be let in. A test holds it, for a removed person and an ended session too.
-- Chat's frames are asked session by session still (#2763).
+- Chat's frames are asked the same way (#2763, D-266 §3).
 - **Measured** with 500 screens already open and quiet and 20 changes in ten seconds: no write refused, three reads a screen,
   none refused, the last screen right 2 s after the last change. While 500 screens open at the same moment, what their opening
   tells everyone is still on its way: the last screen is then right after 30 to 49 s, and up to 21 % of reads were refused.

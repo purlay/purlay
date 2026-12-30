@@ -449,6 +449,10 @@ about none, so one added later cannot slip past (#412).
   cursor. Every frame to a socket — fan-out and replies alike — goes through that check. A replay is
   bounded in bytes as well as messages, below the mark, so a healthy reader is never closed by its
   own replay. (D-70)
+- **Who may have a live frame is asked as it is written, once for every socket waiting** (D-266): by the delivery's own share
+  of the pool and within 3 s, not by the sender's, and in a number of statements that does not grow with the sockets. The
+  sender's answer waits for none of it. A socket whose answer fails or comes too late is closed with `CLOSE_CODES.RESYNC`, as
+  above, and what it is sent keeps the order it was published in.
 - **A connection's frames are handled one at a time, in the order they arrived**, behind a queue of
   at most `FRAME_QUEUE_MAX`. A connection that fills it is closed with `CLOSE_CODES.TOO_BUSY` and
   reconnects; a drain waits for the frame being handled before the pool closes. (D-84)

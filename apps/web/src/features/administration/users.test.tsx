@@ -275,7 +275,7 @@ describe('server account operations', () => {
       ),
     ).toBeDefined();
     expect(view.calls.some((call) => call.method !== 'GET')).toBe(false);
-    await person().click(dialog.getByRole('button', { name: 'Confirm change' }));
+    await person().click(dialog.getByRole('button', { name: 'Turn off two-step verification' }));
     expect(await view.findByText('Change saved')).toBeDefined();
     expect(view.calls.find((call) => call.method !== 'GET')).toMatchObject({
       method: 'POST',
@@ -308,8 +308,15 @@ describe('server account operations', () => {
       }[action];
       await person().click(await view.findByRole('button', { name: label }));
       expect(view.calls.some((call) => call.method !== 'GET')).toBe(false);
-      const dialog = within(view.getByRole('dialog'));
-      await person().click(dialog.getByRole('button', { name: 'Confirm change' }));
+      // The question and its button name the act; red is for what takes something away.
+      const dialog = within(
+        view.getByRole('dialog', { name: action === 'suspend' ? 'Suspend account' : label }),
+      );
+      const confirm = dialog.getByRole('button', { name: label });
+      expect(confirm.className).toContain(
+        action === 'grant' || action === 'approve' ? 'bg-primary' : 'bg-danger-fill',
+      );
+      await person().click(confirm);
       expect(await view.findByText('Change saved')).toBeDefined();
       const sent = view.calls.find((call) => call.method !== 'GET');
       expect(sent).toBeDefined();
@@ -328,6 +335,19 @@ describe('server account operations', () => {
       view.unmount();
     },
   );
+  test('Escape leaves the question, and nothing is changed', async () => {
+    const view = await renderAdministration('users', (call) =>
+      call.method === 'GET' && call.path.startsWith('/api/server/users?')
+        ? adminJson({ data: [account], nextCursor: null })
+        : undefined,
+    );
+    await person().click(await view.findByRole('button', { name: 'Sign out everywhere' }));
+    expect(view.getByRole('dialog', { name: 'Sign out everywhere' })).toBeDefined();
+    await person().keyboard('{Escape}');
+    expect(view.queryByRole('dialog')).toBeNull();
+    expect(view.calls.some((call) => call.method !== 'GET')).toBe(false);
+    view.unmount();
+  });
   test('suspending says first which workspaces it leaves without an owner, and waits for that', async () => {
     let answer: (response: Response) => void = () => undefined;
     const view = await renderAdministration('users', (call) => {
@@ -354,7 +374,7 @@ describe('server account operations', () => {
       return within(view.getByRole('dialog'));
     };
     const confirm = (dialog: BoundFunctions<typeof queries>): HTMLElement =>
-      dialog.getByRole('button', { name: 'Confirm change' });
+      dialog.getByRole('button', { name: 'Suspend' });
 
     let dialog = await ask();
     expect(
@@ -416,7 +436,7 @@ describe('server account operations', () => {
       });
       await person().click(await view.findByRole('button', { name: 'Suspend' }));
       const dialog = within(view.getByRole('dialog'));
-      const confirm = dialog.getByRole('button', { name: 'Confirm change' });
+      const confirm = dialog.getByRole('button', { name: 'Suspend' });
       expect(confirm.hasAttribute('disabled')).toBe(true);
       limit.abort();
       expect((await dialog.findByRole('alert')).textContent).toStartWith('Could not check');
@@ -456,12 +476,12 @@ describe('server account operations', () => {
       ),
     ).toBeDefined();
     // Refused, nothing is forgotten: the dialog says so and stays.
-    await person().click(dialog.getByRole('button', { name: 'Confirm change' }));
+    await person().click(dialog.getByRole('button', { name: 'Sign out everywhere' }));
     expect(await dialog.findByRole('alert')).toBeDefined();
     expect(view.world.history.stack).toEqual(['/server/users']);
     refuse = false;
     const before = view.calls.length;
-    await person().click(dialog.getByRole('button', { name: 'Confirm change' }));
+    await person().click(dialog.getByRole('button', { name: 'Sign out everywhere' }));
     await waitFor(() => {
       expect(view.world.history.stack).toEqual(['/sign-in']);
     });
@@ -512,14 +532,10 @@ describe('server account operations', () => {
     await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
     expect(view.queryByRole('dialog')).toBeNull();
     await person().click(view.getByRole('button', { name: 'Suspend' }));
-    await person().click(
-      within(view.getByRole('dialog')).getByRole('button', { name: 'Confirm change' }),
-    );
+    await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Suspend' }));
     expect(await within(view.getByRole('dialog')).findByRole('alert')).toBeDefined();
     fail = false;
-    await person().click(
-      within(view.getByRole('dialog')).getByRole('button', { name: 'Confirm change' }),
-    );
+    await person().click(within(view.getByRole('dialog')).getByRole('button', { name: 'Suspend' }));
     expect(await view.findByRole('button', { name: 'Lift suspension' })).toBeDefined();
     view.unmount();
   });

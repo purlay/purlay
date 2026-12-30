@@ -5953,7 +5953,6 @@ export const tr = {
   'admin.revoke': 'Yönetici yetkisini kaldır',
   'admin.endSessions': 'Tüm oturumları kapat',
   'admin.twoFactorOff': 'İki adımlı doğrulamayı kapat',
-  'admin.confirmTitle': 'Hesap değişikliğini onayla',
   'admin.confirmGrant': '{name}, sunucudaki hesapları, ayarları ve kotaları yönetebilecek.',
   'admin.confirmRevoke':
     '{name}, sunucu yönetimine erişimini kaybedecek. Çalışma alanı rolleri korunur.',
@@ -5962,6 +5961,7 @@ export const tr = {
     'Bu tarayıcıdaki de içinde olmak üzere tüm açık oturumlarınız kapatılacak. Yeniden oturum açmanız gerekecek.',
   'admin.confirmTwoFactorOff':
     '{name} oturum açarken artık kod girmeyecek ve yedek kodları işe yaramayacak. İsteyenin gerçekten bu kişi olduğundan emin olun.',
+  'admin.confirmSuspend.title': 'Hesabı askıya al',
   'admin.confirmSuspend':
     '{name} için tüm oturumlar kapanacak ve askı kaldırılana kadar oturum açamayacak.',
   'admin.suspendEffect.checking': 'Hangi çalışma alanlarının sahipsiz kalacağına bakılıyor…',
@@ -6042,7 +6042,6 @@ export const tr = {
   'admin.system': 'Sistem / silinmiş hesap',
   'admin.target': 'Hedef',
   'admin.dateError': 'Geçerli bir tarih aralığı ve UUID filtreleri girin.',
-  'admin.confirm': 'Değişikliği onayla',
   'admin.save': 'Kotayı kaydet',
   'admin.mailTest': 'Kayıtlı e-posta bağlantısını sına',
   'admin.mailTest.body':

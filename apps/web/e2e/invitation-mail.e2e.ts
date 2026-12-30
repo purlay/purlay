@@ -256,7 +256,7 @@ test('an owner emails invitations from Settings and a newcomer joins through the
       await approval.getByRole('combobox', { name: 'Status', exact: true }).selectOption('pending');
       await approval.getByRole('button', { name: 'Search', exact: true }).click();
       await approval.getByRole('button', { name: 'Approve account' }).click();
-      await approval.getByRole('dialog').getByRole('button', { name: 'Confirm change' }).click();
+      await approval.getByRole('dialog').getByRole('button', { name: 'Approve account' }).click();
       await expect(approval.getByText('Change saved')).toBeVisible();
       await approval.close();
       // The pending page continues to the same invitation without Refresh or a reload.

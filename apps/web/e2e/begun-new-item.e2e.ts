@@ -226,6 +226,8 @@ test('a template’s item whose answer was lost, asked for again in another proj
   await page.getByRole('menuitemradio', { name: 'Depo' }).click();
   await expect(dialog.getByRole('button', { name: 'Project: Depo' })).toBeVisible();
   await expect(title).toHaveValue('Sürüm 3');
+  // Create waits for the types and the items of the project just chosen, and Enter before that does nothing.
+  await expect(dialog.getByRole('button', { name: 'Create', exact: true })).toBeEnabled();
   await title.press('Enter');
   await expect(page.getByText('“Sürüm 3” had been made already')).toBeVisible();
   await expect(page.getByText('It is as you first asked, in Vitrin.')).toBeVisible();

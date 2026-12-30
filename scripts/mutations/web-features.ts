@@ -1493,7 +1493,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'listed-acts-kept-of-a-gone-message',
     why: 'a message deleted by somebody while the palette is open over it goes on being offered its acts, which do nothing or act on what is gone (D-536)',
     file: 'apps/web/src/features/chat/messages/listed-acts.tsx',
-    find: '(was.rowKey === rowKey ? { ...NOTHING, rowKey } : was)',
+    find: '{ ...NOTHING, asked: was.asked }',
     replace: 'was',
     tests: ['apps/web/src/features/chat/messages/message-keys.test.tsx'],
   },
@@ -1503,6 +1503,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     file: 'apps/web/src/features/chat/palette-source.tsx',
     find: '      askForActs(null);\n',
     replace: '',
+    tests: ['apps/web/src/features/chat/messages/message-keys.test.tsx'],
+  },
+  {
+    id: 'listed-acts-of-the-message-as-it-was',
+    why: 'a message edited while the palette is open over it is copied, or reacted to, as it was before (D-536)',
+    file: 'apps/web/src/features/chat/messages/listed-acts.tsx',
+    find: '{children}</MenuSurface.Provider>',
+    replace: '{useRef(children).current}</MenuSurface.Provider>',
     tests: ['apps/web/src/features/chat/messages/message-keys.test.tsx'],
   },
   {
@@ -2339,6 +2347,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: 'step === null ? null : { step, before: null };',
     replace: "step === null ? null : { step, before: { query: '', from: '' } };",
     tests: ['apps/web/src/features/projects/field-keys.test.tsx'],
+  },
+  {
+    id: 'palette-selection-gone-by-its-field',
+    why: 'the page’s first ⌘K has the focus before the message’s acts are read, and Quote reply takes the whole message for the words selected (D-213)',
+    file: 'apps/web/src/features/palette/opened-over.ts',
+    find: 'selected: readSelection(),',
+    replace: 'selected: null,',
+    tests: ['apps/web/src/features/chat/messages/message-keys.test.tsx'],
   },
   {
     id: 'panel-closes-on-a-row',

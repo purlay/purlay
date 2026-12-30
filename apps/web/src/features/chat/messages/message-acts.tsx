@@ -12,6 +12,7 @@ import { useDescribeFailure } from '../../../data/failure';
 import { useJoinedChannel } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { authorOf, nameOf } from '../../../lib/author';
+import type { Selected } from '../../../lib/selection';
 import type { MessageActionOf } from '../../../modules/registry';
 import { MenuItem, MenuSeparator } from '../../../ui/menu';
 import { useToast } from '../../../ui/toast';
@@ -85,6 +86,8 @@ interface MessageActsProps {
   readonly mine: boolean;
   readonly moduleActions: readonly MessageActionOf[];
   readonly ask: (act: AskedAct) => void;
+  /** What was selected, where that was read before the list is drawn (the palette's); else it is read as the list opens. */
+  readonly selection?: Selected | null | undefined;
   /** The words are in the composer they are answered in, which is where focus goes. */
   readonly onQuoted: () => void;
 }
@@ -156,6 +159,7 @@ export const MessageActs = ({
   mine,
   moduleActions,
   ask,
+  selection,
   onQuoted,
 }: MessageActsProps): React.JSX.Element => {
   const { t } = useI18n();
@@ -168,7 +172,7 @@ export const MessageActs = ({
   const quote = useQuoteReply();
   const { member } = useMessageRights(message, meId, mine);
   // As the list opened: what is selected then is what a quote is of.
-  const [selected] = useState(() => selectedIn(message.id));
+  const [selected] = useState(() => selectedIn(message.id, selection));
   return (
     <>
       {copyLink !== null && (

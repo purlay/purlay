@@ -3317,6 +3317,9 @@ export const en = {
   'projects.menu.copyIds': 'Copy IDs',
   'projects.menu.copyLinks': 'Copy links',
   'projects.menu.idCopied': 'Copied {key}',
+  'projects.menu.copyBranch': 'Copy branch name',
+  'projects.menu.copyMarkdown': 'Copy as Markdown',
+  'projects.menu.markdownCopied': 'Copied {item} as Markdown',
   'projects.menu.idsCopied': { one: 'Copied {count} ID', other: 'Copied {count} IDs' },
   'projects.menu.linksCopied': { one: 'Copied {count} link', other: 'Copied {count} links' },
   'projects.menu.forChosen': {

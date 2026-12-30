@@ -157,6 +157,13 @@ const GLYPHS = {
       <path d="M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8" />
     </>
   ),
+  // A git branch (D-524): the trunk with its two ends, and the one that leaves it.
+  branch: (
+    <>
+      <path d="M6.5 8.5v7M17.5 10.5v.5a3 3 0 0 1 -3 3h-5a3 3 0 0 0 -3 1.5" />
+      <path d="M4 6a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM4 18a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0ZM15 8a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0Z" />
+    </>
+  ),
   // An item template (D-516): a sheet with its corner turned, and the plus of what is made from it.
   template: (
     <>

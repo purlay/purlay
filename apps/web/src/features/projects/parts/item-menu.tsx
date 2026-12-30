@@ -1,12 +1,12 @@
 /**
  * An item's one menu (design §6.34, G1.2): the List's row, the Board's card and the panel open the same entries in the same
- * order, each with its key where it has one — Open ↵, Assign to me I, Change due date D, Copy ID, Copy link; Add sub-item, Move
+ * order, each with its key where it has one — Open ↵, Assign to me I, Change due date D, the copies; Add sub-item, Move
  * to stage…; Delete — so an entry reads, looks and acts the same wherever it is. The entries are the item actions
  * (`item-actions.ts`, D-417), which the item's context menu (`item-context-menu.tsx`) and the palette draw from too; an entry is
  * added there once.
  *
- * - **What the person may not do is absent**, never shown to be refused: a guest or an archived project has Open, Copy ID and
- *   Copy link only; a stage is moved and deleted by its lead or an admin alone (`rights.containers`); a done item or one at the third
+ * - **What the person may not do is absent**, never shown to be refused: a guest or an archived project has Open and
+ *   the copies only; a stage is moved and deleted by its lead or an admin alone (`rights.containers`); a done item or one at the third
  *   level takes no sub-item; a member deletes only what they made (the server's rules, design §6.11).
  * - **Open** is absent in the panel, where the item is open already.
  * - **Change due date** and **Add sub-item** open the item in the panel with its date field, or its add line, open: the one date
@@ -27,6 +27,7 @@ import { useWorkspace } from '../../shell/workspace';
 import { useAssignMe } from '../assign-me';
 import { itemActions, projectItemRights, type ItemAction } from '../item-actions';
 import { useCanDelete } from '../item-change';
+import { useCopyBranchName, useCopyItemMarkdown } from '../use-copy-item-words';
 import {
   allowedParents,
   isContainer,
@@ -298,6 +299,8 @@ export const useProjectItemActions = (): ((
   const { t } = useI18n();
   const canDelete = useCanDelete();
   const copyIds = useCopyItemIds();
+  const copyBranch = useCopyBranchName();
+  const copyMarkdown = useCopyItemMarkdown();
   return ({
     work,
     actions,
@@ -325,6 +328,7 @@ export const useProjectItemActions = (): ((
     const all = rights.step ? items() : [];
     const refusal = stepRefusal(order);
     const mac = currentPlatformIsMac();
+    const key = itemKeyOf(work.project.key, item.number);
     const keys = (step: Step): string =>
       formatShortcut(step === 'up' ? 'Alt+ArrowUp' : 'Alt+ArrowDown', mac).join(mac ? '' : '+');
     return itemActions(
@@ -354,10 +358,21 @@ export const useProjectItemActions = (): ((
         'change-due': (): void => {
           actions.open(item.id, 'due');
         },
-        'copy-id': (): void => {
-          copyIds([itemKeyOf(work.project.key, item.number)]);
-        },
         'copy-link': onCopyLink,
+        // An item in no project has no key: nothing to copy, nor to name a branch by.
+        ...(key === ''
+          ? {}
+          : {
+              'copy-id': (): void => {
+                copyIds([key]);
+              },
+              'copy-branch': (): void => {
+                copyBranch(key, item.title);
+              },
+            }),
+        'copy-markdown': (): void => {
+          copyMarkdown(item.id, work.project.key);
+        },
         ...(actions.repeat === undefined
           ? {}
           : {

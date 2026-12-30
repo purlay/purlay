@@ -5,7 +5,7 @@
  * hands it (`ItemActionRuns`), so it reads no store, sends no request and draws nothing.
  *
  * - **An action the place does not offer, or the person may not take, is absent**, never shown refused: a reader (a guest, an
- *   archived project) has Open, Copy ID and Copy link alone, a guest Remind me too, which changes nothing of the item. One that is theirs but cannot run now is there, off, with its
+ *   archived project) has Open and the copies alone, a guest Remind me too, which changes nothing of the item. One that is theirs but cannot run now is there, off, with its
  *   reason where it has one (Assign to me on what is theirs already; Move up while the view hides the manual order).
  * - **One item or the rows chosen**: with several, what concerns one item only (Open, Change due date, a place, a step) is
  *   absent, and the rest act on them all.
@@ -22,6 +22,8 @@ export type ItemActionId =
   | 'change-due'
   | 'copy-id'
   | 'copy-link'
+  | 'copy-branch'
+  | 'copy-markdown'
   | 'repeat'
   | 'remind'
   | 'save-as-template'
@@ -197,6 +199,17 @@ export const itemActions = (
     group: 'item',
     label: t(one ? 'projects.list.copyLink' : 'projects.menu.copyLinks'),
     glyph: 'link',
+  });
+  // A branch is of one item, and several descriptions would be as many reads (D-524).
+  offer('copy-branch', one, {
+    group: 'item',
+    label: t('projects.menu.copyBranch'),
+    glyph: 'branch',
+  });
+  offer('copy-markdown', one, {
+    group: 'item',
+    label: t('projects.menu.copyMarkdown'),
+    glyph: 'copy',
   });
   offer('repeat', one && rights.repeat, {
     group: 'item',

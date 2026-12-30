@@ -3247,6 +3247,9 @@ export const tr = {
   'projects.menu.copyIds': 'Kimlikleri kopyala',
   'projects.menu.copyLinks': 'Bağlantıları kopyala',
   'projects.menu.idCopied': '{key} kopyalandı',
+  'projects.menu.copyBranch': 'Dal adını kopyala',
+  'projects.menu.copyMarkdown': 'Markdown olarak kopyala',
+  'projects.menu.markdownCopied': '{item} Markdown olarak kopyalandı',
   'projects.menu.idsCopied': {
     one: '{count} kimlik kopyalandı',
     other: '{count} kimlik kopyalandı',

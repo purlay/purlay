@@ -1204,6 +1204,8 @@ describe('the Timeline’s context menu (D-417)', () => {
       'Change due date',
       'Copy ID',
       'Copy link',
+      'Copy branch name',
+      'Copy as Markdown',
       'Add sub-item',
       'Move to stage…',
       'Move up',
@@ -1271,13 +1273,15 @@ describe('the Timeline’s context menu (D-417)', () => {
     drawn.view.unmount();
   });
 
-  test('a guest is offered Open, Copy ID and Copy link alone', async () => {
+  test('a guest is offered Open and the copies alone', async () => {
     const drawn = await draw({ rights: { edit: false, containers: false } });
     fireEvent.contextMenu(rowNamed(drawn, /^WEB-4 /), { clientX: 30, clientY: 40 });
     expect(entriesOf(await drawn.view.findByRole('menu', { name: 'More for WEB-4' }))).toEqual([
       'Open',
       'Copy ID',
       'Copy link',
+      'Copy branch name',
+      'Copy as Markdown',
     ]);
     drawn.view.unmount();
   });

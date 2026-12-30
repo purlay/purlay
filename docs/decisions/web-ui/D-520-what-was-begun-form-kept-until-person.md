@@ -82,7 +82,13 @@ anyway. An edit of an idea opened from its toast offers the toast again when it 
 Settings and Administration came after them: the profile and the name, a workspace's name, the words to forbid, the quiet hours, a
 company's domain, sign-in connection and directory, the server's connections and what the server is called. How long messages are
 kept is one choice that erases and holds no words, so it opens with what is saved; who may join, roles and policies are not kept
-(10). New item's window is on it too. The rest of Chat's forms come next.
+(10). Chat's followed: New channel with its Private tick (without it the channel would be made for everybody), a channel's name and
+topic, a channel group, a bookmark, a report, a forward's note, a reminder's time, a thread's question and decision, a GitHub issue
+and a link to one, a saved search's name, an incident's runbook link, a repository to hear from, and a webhook without its address,
+which often carries a token and is asked for again (12). Where a forward goes is chosen anew, and so is the tick that lets a private
+channel's words out to GitHub (10); a request GitHub has not answered comes back as that request. A form in a dialog that stays on
+the page is a new one at each opening (`ui/per-opening.tsx`), so the answer to an earlier press never closes the one being written
+in. New item comes next.
 
 **Rejected.** Asking before a form closes: a question at every Escape, and Back cannot be held. Browser storage for every form: words
 about other people's work would lie on a shared machine with nobody having chosen it. Keeping whole forms: a field the person never

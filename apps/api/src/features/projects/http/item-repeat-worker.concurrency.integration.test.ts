@@ -41,10 +41,10 @@ import { withoutRequest } from '../../../platform/logging';
 import { atomicallyOn } from '../../../platform/transactions';
 import { inTurn, noInbox, racingWriter, type RacingWriter } from '../../../testing/in-turn';
 import { makeClock, makePermissions } from '../../../testing/make-world';
+import { passAt } from '../../../testing/repeat-pass';
 import {
   daysMade,
   madeBy,
-  passAt,
   processAt,
   repeatNow,
   setToRepeat,

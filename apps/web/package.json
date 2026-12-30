@@ -37,7 +37,7 @@
     "prosemirror-view": "1.45.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "shiki": "4.6.0",
+    "shiki": "4.8.2",
     "zustand": "5.1.1"
   },
   "devDependencies": {

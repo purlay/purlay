@@ -17,7 +17,11 @@ import type { Executor, Transaction } from '@purlay/db';
 import type { Logger } from '../../platform/logging';
 import { atomicallyOn } from '../../platform/transactions';
 import { forgetWaitingSteps } from './authentication-evidence';
-import { forgetAdministratorLinks, RESET_LINK_PREFIX } from './chosen-password';
+import {
+  forgetAdministratorLinks,
+  forgetMailboxProofs,
+  RESET_LINK_PREFIX,
+} from './chosen-password';
 import { endSessionsOf, holdPersonRow, holdSessionsOf } from './person-locks';
 
 /** Holds the person against every sign-in until the transaction ends; `keeping` is the session that chooses the password. */
@@ -44,6 +48,7 @@ export const endWhatItOpened = async (
   keeping?: string,
 ): Promise<readonly string[]> => {
   await forgetAdministratorLinks(transaction, person);
+  await forgetMailboxProofs(transaction, person.id);
   await transaction
     .deleteFrom('verifications')
     .where('identifier', 'like', `${RESET_LINK_PREFIX}%`)

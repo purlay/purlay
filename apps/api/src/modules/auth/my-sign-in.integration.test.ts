@@ -132,6 +132,7 @@ describe('integration: how an account signs in', () => {
         hasPassword: false,
         passwordSignIn: false,
         canSetPassword: false,
+        passwordAfterLetter: true,
         github: { login: 'octocat' },
         oidc: false,
         google: false,

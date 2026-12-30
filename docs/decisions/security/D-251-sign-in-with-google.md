@@ -1,5 +1,7 @@
 # D-251. Sign in with Google, as a way in of its own — builds on D-31, D-138, D-179, D-200, D-239
 
+*Amended by D-540: an account Google made may have a password once a letter has proved its mailbox; the letters of §6 stay as they are.*
+
 *Amended by D-506: an account with two-step verification on gives its code before a provider is linked to it.*
 
 *Amended by D-507: a person removes Google from their account in Settings; one Google made is then signed in to by its address.*

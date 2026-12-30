@@ -558,6 +558,14 @@ export const ENDPOINTS = [
     body: SetFirstPasswordRequest,
     responses: { 204: null },
   }),
+  // The letter that proves the mailbox of an account GitHub or Google made, before its first password (D-540).
+  read({
+    id: 'askFirstPasswordLetter',
+    method: 'POST',
+    path: '/api/me/password/letter',
+    auth: 'session',
+    responses: { 204: null },
+  }),
   // The notice that an administrator's link chose the account's password, read and dismissed (D-503 §12).
   read({
     id: 'dismissMyPasswordLinkNotice',

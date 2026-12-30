@@ -1604,6 +1604,8 @@ export const ERASURE_SIGN_IN_MINUTES = 15;
  */
 export const SetFirstPasswordRequest = /* @__PURE__ */ FromClient({
   password: /* @__PURE__ */ Type.String({ maxLength: 1024 }),
+  /** The token of the letter `POST /api/me/password/letter` sent, which an account GitHub or Google made needs (D-540). */
+  proof: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String({ pattern: '^[0-9a-f]{64}$' })),
 });
 export type SetFirstPasswordRequest = Static<typeof SetFirstPasswordRequest>;
 
@@ -2494,6 +2496,12 @@ export const MySignIn = Type.Object({
    * that: a client offers it only where this is `true`. A sign-in that is not recent enough is still refused then.
    */
   canSetPassword: Type.Optional(Type.Boolean()),
+  /**
+   * Whether the person may choose a first password once a letter has proved the mailbox (`POST /api/me/password/letter`): the
+   * account is one GitHub or Google made (D-540). `canSetPassword` is `false` then, so an older client offers nothing. Absent
+   * on a server older than that.
+   */
+  passwordAfterLetter: Type.Optional(Type.Boolean()),
   /**
    * That an administrator's link chose the password the account has now (D-503 §12), until the person chooses another. Absent
    * otherwise, for an account its person made by such a link, and on a server older than that.

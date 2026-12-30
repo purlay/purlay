@@ -1,5 +1,7 @@
 # D-138. Signing in by email: a link that proves an address, and no account linked silently — #81
 
+*Amended by D-540:* an account GitHub made may have a password once a letter has proved its mailbox; a link still does not sign in to it (§2).
+
 *Amended 2026-10-21 by D-179:* the link is Better Auth's magic link — its token still in the fragment, the
 limit still five an hour, now counted in the database. §2 and §3 are replaced: one verified address is one
 account, and a GitHub sign-in is no longer refused because an email account has the address.

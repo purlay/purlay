@@ -382,14 +382,14 @@ describe('integration: who may not', () => {
         },
       },
       {
-        reason: 'other-sign-in',
+        reason: 'letter-needed',
         server: aServer(),
         make: async (user): Promise<void> => {
           await change(user, { github_id: '700000101', github_login: 'made-with-github' });
         },
       },
       {
-        reason: 'other-sign-in',
+        reason: 'letter-needed',
         server: aServer(),
         make: async (user): Promise<void> => {
           await change(user, { google_made: true });

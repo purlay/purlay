@@ -19,7 +19,7 @@ import { Value } from '@sinclair/typebox/value';
 import { SERVER_ACCOUNTS_MAX, Uuid, type ServerAccount } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
-import { forgetAdministratorLinks } from '../auth/chosen-password';
+import { forgetAdministratorLinks, forgetMailboxProofs } from '../auth/chosen-password';
 import { revokeAllSessions } from '../auth/sessions';
 import { recordServerAudit } from '../audit/server-audit';
 import { literalPattern } from '../../platform/like-pattern';
@@ -114,6 +114,7 @@ export const suspendAccount = async (
     .execute();
   // An open link to choose a password would open again once the suspension is lifted (D-503).
   await forgetAdministratorLinks(executor, { id: userId, email: account.email });
+  await forgetMailboxProofs(executor, userId);
   const ended = await revokeAllSessions(executor, userId);
   await recordServerAudit(executor, clock, {
     actorUserId: admin.userId,

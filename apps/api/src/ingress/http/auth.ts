@@ -24,7 +24,11 @@ import {
   SetFirstPasswordRequest,
   type MySignIn,
 } from '@purlay/types';
-import { setFirstPassword } from '../../modules/auth/first-password';
+import {
+  requestFirstPasswordLetter,
+  setFirstPassword,
+  type FirstPasswordDependencies,
+} from '../../modules/auth/first-password';
 import { removeIdentity } from '../../modules/auth/remove-identity';
 import { mySignIn } from '../../modules/auth/my-sign-in';
 import { recentSignInSeconds } from '../../modules/auth/recent-sign-in';
@@ -604,24 +608,41 @@ export const removeMyIdentity = async (
   );
 };
 
+type FirstPasswordRoute = Pick<AuthDependencies, 'auth' | 'database' | 'clock' | 'config'>;
+
+const firstPasswordOf = ({
+  auth,
+  database,
+  clock,
+  config,
+}: FirstPasswordRoute): FirstPasswordDependencies => ({
+  database,
+  clock,
+  appUrl: config.APP_URL,
+  passwordsOn: auth.signInPolicy.passwordSignIn,
+  resets: auth.passwordReset,
+});
+
+/** `POST /api/me/password/letter` — a letter to the caller's own address, before the first password of an account GitHub or Google made (D-540). */
+export const askFirstPasswordLetter = async (
+  dependencies: FirstPasswordRoute,
+  request: Request,
+): Promise<void> => {
+  const caller = await requireIndependentSession(dependencies.auth, request);
+  await requestFirstPasswordLetter(firstPasswordOf(dependencies), caller);
+};
+
 /** `POST /api/me/password` — the first password of the caller's own account, which has none (D-481). */
 export const setMyFirstPassword = async (
-  dependencies: Pick<AuthDependencies, 'auth' | 'database' | 'clock' | 'config'>,
+  dependencies: FirstPasswordRoute,
   request: Request,
   body: unknown,
 ): Promise<void> => {
   const caller = await requireIndependentSession(dependencies.auth, request);
-  const { password } = validated(SetFirstPasswordRequest, body);
   await setFirstPassword(
-    {
-      database: dependencies.database,
-      clock: dependencies.clock,
-      appUrl: dependencies.config.APP_URL,
-      passwordsOn: dependencies.auth.signInPolicy.passwordSignIn,
-      resets: dependencies.auth.passwordReset,
-    },
+    firstPasswordOf(dependencies),
     caller,
-    password,
+    validated(SetFirstPasswordRequest, body),
   );
 };
 

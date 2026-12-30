@@ -354,6 +354,10 @@ id, with a `2fa-attempts-` row beside it counting that challenge's codes), for t
 address vouched for, GitHub's public profile; never a token). For a waiting identity the challenge's own `value` is a random id
 that is no user's. Instance-wide; never exported.
 
+The letter that proves the mailbox before the first password of an account GitHub or Google made is `purlay-first-password:` and the
+digest of its token and the address together, its `value` the user's id, for thirty minutes: one a person, deleted by any password
+chosen, a newer letter, a suspension and an erasure; with another address on the account it matches nothing (D-540).
+
 A provider removed from an account leaves `identity-removed:`, the provider, `:` and the user's id, its `value` the same id, for
 twenty-five minutes: a sign-in begun before the removal does not link it again in the ten it may take, and the account's first
 password asks for a sign-in made after it (D-507).

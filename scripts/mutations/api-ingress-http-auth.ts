@@ -168,6 +168,15 @@ export const API_INGRESS_HTTP_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/github-erasure.integration.test.ts'],
   },
   {
+    id: 'first-password-letter-by-a-company-session',
+    why: 'a session limited to one company has the letter sent that gives the account a password (D-540)',
+    file: 'apps/api/src/ingress/http/auth.ts',
+    find: '  const caller = await requireIndependentSession(dependencies.auth, request);\n  await requestFirstPasswordLetter(',
+    replace:
+      '  const caller = await requireSession(dependencies.auth, request);\n  await requestFirstPasswordLetter(',
+    tests: ['apps/api/src/ingress/http/company-session.integration.test.ts'],
+  },
+  {
     id: 'github-callback-no-provider-says-failed',
     why: 'a stale callback on a server with no GitHub says the sign-in failed, as a defect, instead of expired',
     file: AUTH_INGRESS,

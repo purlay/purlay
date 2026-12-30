@@ -1,5 +1,7 @@
 # D-481. A person signed in to an account without a password may set its first — amends D-179 §4
 
+*Amended by D-540: an account GitHub or Google made may choose one too, after a letter to its address; one a company's provider or directory signs in may not (§2).*
+
 *Amended by D-507: GitHub or Google removed from the account, its first password needs a sign-in made after that.*
 
 *Amended by D-503: a first password may also come from a link a server administrator sends, also where no mail can be sent (§1, §4). An administrator still never sets one for somebody.*

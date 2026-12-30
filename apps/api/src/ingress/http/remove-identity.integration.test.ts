@@ -839,7 +839,7 @@ describe('integration: a first password after a removal needs a sign-in made aft
       const { server, cookie, userId } = world;
       const early = await choosePassword(server, cookie);
       expect(await early.clone().json()).toMatchObject({
-        error: { code: 'PASSWORD_NOT_OFFERED', details: { reason: 'other-sign-in' } },
+        error: { code: 'PASSWORD_NOT_OFFERED', details: { reason: 'letter-needed' } },
       });
       expect((await remove(server, cookie, provider)).status).toBe(204);
 

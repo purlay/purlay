@@ -7,7 +7,7 @@ import type { LinkedProvider, MySignIn } from '@purlay/types';
 import type { Executor } from '@purlay/db';
 import { AppError } from '../../platform/errors';
 import type { PasswordResets } from './better-auth';
-import { mayChooseFirstPassword } from './first-password';
+import { firstPasswordOffer } from './first-password';
 import type { SignInPolicy } from './sign-in-policy';
 import {
   leavesOnlyEmailLink,
@@ -44,13 +44,15 @@ export const mySignIn = async (
   };
   const ways = waysIn(account, server);
   const hasPassword = account.passwordHash !== null;
+  const offer = hasPassword ? undefined : await firstPasswordOffer(executor, userId, resets);
   const linked = (provider: LinkedProvider): boolean =>
     account.identities.some((identity) => identity.provider === provider);
   return {
     email: account.email,
     hasPassword,
     passwordSignIn: ways.password,
-    canSetPassword: !hasPassword && (await mayChooseFirstPassword(executor, userId, resets)),
+    canSetPassword: offer === 'now',
+    passwordAfterLetter: offer === 'after-letter',
     emailLinks: ways.mailedLink,
     github: account.github_id === null ? null : { login: account.github_login },
     oidc: linked('oidc'),

@@ -89,6 +89,11 @@ const HELD_ELSEWHERE: Readonly<
     file: 'apps/api/src/ingress/http/first-password.integration.test.ts',
     schema: 'toBe(204)',
   },
+  askFirstPasswordLetter: {
+    why: 'needs a server that can send mail and an account GitHub or Google made (D-540)',
+    file: 'apps/api/src/ingress/http/first-password-letter.integration.test.ts',
+    schema: 'toBe(204)',
+  },
   removeMyIdentity: {
     why: 'needs a provider linked to the account, and ends every other session of the person who asks (D-507)',
     file: 'apps/api/src/ingress/http/remove-identity.integration.test.ts',

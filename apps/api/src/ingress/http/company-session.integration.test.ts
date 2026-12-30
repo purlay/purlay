@@ -277,6 +277,17 @@ describe('integration: company session authority', () => {
     ).toBeNull();
     for (const path of ['/api/me/exports', '/api/me/sign-in', '/api/me/sessions'])
       expect((await read(path)).status).toBe(403);
+    // Nor does it ask for the letter that goes before one (D-540).
+    const letter = await app.handle(
+      new Request('https://purlay.test/api/me/password/letter', {
+        method: 'POST',
+        headers: headers(cookie),
+      }),
+    );
+    expect([letter.status, await letter.json()]).toMatchObject([
+      403,
+      { error: { code: 'FORBIDDEN' } },
+    ]);
     // A session limited to one company gives the account no password of its own (D-481).
     const password = await app.handle(
       new Request('https://purlay.test/api/me/password', {

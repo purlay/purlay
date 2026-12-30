@@ -140,7 +140,7 @@
       "functions": [230]
     },
     "apps/api/src/features/projects/fields.ts": {
-      "lines": [700]
+      "lines": [675]
     },
     "apps/api/src/features/projects/http/assignment.concurrency.integration.test.ts": {
       "waits": [1]

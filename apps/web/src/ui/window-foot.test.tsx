@@ -321,6 +321,9 @@ describe('a dialog’s pinned foot', () => {
     document.documentElement.removeAttribute('data-pointer');
     again();
     expect(scrolled).toBe(2);
+    // The window made smaller: what has the focus is under the foot again, and is scrolled clear.
+    fireEvent(window, new Event('resize'));
+    expect(scrolled).toBe(3);
   });
 });
 

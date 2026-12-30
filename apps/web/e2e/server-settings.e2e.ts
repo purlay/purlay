@@ -239,7 +239,12 @@ test('the administrator replaces GitHub, changes the sign-up policy, and is aske
   await emailCard
     .getByLabel('Mail server', { exact: true })
     .fill(`smtp://127.0.0.1:${String(manifest.relay.port)}`);
-  let failSettingsRead = true;
+  // The read before the try goes through, or nothing would be tried; those after it fail.
+  let failSettingsRead = false;
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' && request.url().endsWith('/api/server/smtp'))
+      failSettingsRead = true;
+  });
   await page.route('**/api/server/settings', async (route) => {
     if (failSettingsRead)
       await route.fulfill({

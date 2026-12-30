@@ -28,6 +28,7 @@ import { cn } from '../../../ui/cn';
 import { pointerMoved } from '../../../ui/pointer-moved';
 import { Kbd } from '../../../ui/kbd';
 import { ariaKeyShortcuts } from '../../../ui/keys';
+import { useOutsidePress } from '../../../ui/use-outside-press';
 import { sameValue } from '../same-value';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
 import type { EditEnd } from '../views/cell-edit';
@@ -129,6 +130,41 @@ const ChoiceWords = ({
   );
 };
 
+/**
+ * How the picker's end is told: once, by its closing, or by its being taken away open with a tick changed (its row scrolled
+ * out of the window, another screen opened), which saves what is ticked as a press outside would.
+ */
+const useToldOnce = (
+  chosen: readonly string[],
+  worn: readonly string[],
+  onEnd: LabelPickerProps['onEnd'],
+): {
+  readonly tell: (how: EditEnd) => void;
+  /** False once the picker has gone. */
+  readonly mounted: React.RefObject<boolean>;
+} => {
+  const chosenNow = useRef(chosen);
+  chosenNow.current = chosen;
+  const onEndNow = useRef(onEnd);
+  onEndNow.current = onEnd;
+  const told = useRef(false);
+  const tell = (how: EditEnd): void => {
+    if (told.current) return;
+    told.current = true;
+    onEndNow.current(chosenNow.current, how);
+  };
+  // A make answered after the picker went is not ticked: the item's labels were saved without it.
+  const mounted = useRef(false);
+  useEffect(() => {
+    mounted.current = true;
+    return (): void => {
+      mounted.current = false;
+      if (!sameValue(chosenNow.current, worn)) tell('away');
+    };
+  }, []);
+  return { tell, mounted };
+};
+
 export const LabelPicker = ({
   label,
   trigger,
@@ -159,27 +195,7 @@ export const LabelPicker = ({
   // How it ended, told once it has closed: a press outside unless a key or Done said otherwise.
   const ended = useRef<EditEnd>('away');
   const thenManage = useRef(false);
-  const chosenNow = useRef(chosen);
-  chosenNow.current = chosen;
-  const onEndNow = useRef(onEnd);
-  onEndNow.current = onEnd;
-  // Told once: by its closing, or by its being taken away open with a tick changed (its row scrolled out of the window, another
-  // screen opened), which saves what is ticked as a press outside would.
-  const told = useRef(false);
-  const tell = (how: EditEnd): void => {
-    if (told.current) return;
-    told.current = true;
-    onEndNow.current(chosenNow.current, how);
-  };
-  // A make answered after the picker went is not ticked: the item's labels were saved without it.
-  const mounted = useRef(false);
-  useEffect(() => {
-    mounted.current = true;
-    return (): void => {
-      mounted.current = false;
-      if (!sameValue(chosenNow.current, worn)) tell('away');
-    };
-  }, []);
+  const { tell, mounted } = useToldOnce(chosen, worn, onEnd);
 
   const name = savedViewName(typed);
   const key = savedViewNameKey(name);
@@ -275,6 +291,12 @@ export const LabelPicker = ({
     }
   };
 
+  // Closed by the press itself, before what it does, and where the pressed part stops it.
+  const card = useRef<HTMLDivElement>(null);
+  useOutsidePress(open, card, (onItsButton) => {
+    if (!onItsButton) close(ended.current);
+  });
+
   const onKeyDown = (event: React.KeyboardEvent<HTMLInputElement>): void => {
     if (walk(event)) return;
     if (event.key === 'Enter' && (event.metaKey || event.ctrlKey)) close('enter');
@@ -315,6 +337,7 @@ export const LabelPicker = ({
           side="bottom"
           sideOffset={4}
           collisionPadding={8}
+          ref={card}
           aria-label={label}
           {...{ [CELL_EDITOR]: '' }}
           onEscapeKeyDown={() => {

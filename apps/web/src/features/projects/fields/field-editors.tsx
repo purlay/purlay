@@ -50,6 +50,7 @@ import {
   endOf,
   keepPress,
   leftToPage,
+  useCancelledByPress,
   useExitOnUnmount,
 } from '../views/cell-editor';
 import { characters } from '../work-item-text';
@@ -420,6 +421,7 @@ const TypedEditor = ({
     else save();
   };
   useExitOnUnmount(leave);
+  const card = useCancelledByPress(finish);
 
   const suffix =
     field.kind !== 'number'
@@ -436,6 +438,7 @@ const TypedEditor = ({
       <Popover.Anchor className="pointer-events-none absolute inset-0" />
       <Popover.Portal>
         <Popover.Content
+          ref={card}
           {...{ [CELL_EDITOR]: '' }}
           {...keepPress}
           aria-labelledby={labelId}

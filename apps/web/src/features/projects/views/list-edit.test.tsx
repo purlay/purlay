@@ -8,6 +8,7 @@ import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { SnapshotItem } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
 import { installDom } from '../../../testing/dom';
+import { pressedPart } from '../../../testing/pressed-part';
 import { person } from '../../../testing/user';
 import {
   ITEMS,
@@ -304,6 +305,30 @@ describe('an estimate edited in place', () => {
     await settle();
     expect(world.updated).toEqual([]);
     expect(document.querySelector('[data-cell-editor]')).toBeNull();
+    await leave(world);
+  });
+
+  test('a press on a part that stops it, or that takes the screen away, puts it back as any press outside does', async () => {
+    const world = await open({ path: WITH_ESTIMATE });
+    const estimate = (): HTMLElement => cellOf(rowOf(world, 'Raf montajı'), 'estimate');
+    await person().click(estimate());
+    await settle();
+    await typeOver('4h');
+    const stubborn = pressedPart(undefined, { stubborn: true });
+    await person().click(stubborn);
+    stubborn.remove();
+    await settle();
+    expect(document.querySelector('[data-cell-editor]')).toBeNull();
+    await person().click(estimate());
+    await settle();
+    await typeOver('4h');
+    const leaving = pressedPart(() => {
+      world.view.unmount();
+    });
+    await person().click(leaving);
+    leaving.remove();
+    await settle();
+    expect(world.updated).toEqual([]);
     await leave(world);
   });
 

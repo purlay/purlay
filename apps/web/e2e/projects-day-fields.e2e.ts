@@ -306,3 +306,73 @@ test.describe('a project’s days and a filter’s, picked with the item’s day
     await expect(picker).toHaveCount(0);
   });
 });
+
+test.describe('a day typed and left by a press that does something', () => {
+  /** The picker of the field named `label` with `typed` written in it and not taken: what comes next leaves it. */
+  const leaveTyped = async (
+    page: Page,
+    field: Locator,
+    label: string,
+    typed: string,
+  ): Promise<void> => {
+    await field.click();
+    const picker = page.getByRole('dialog', { name: label, exact: true });
+    await picker.getByRole('textbox', { name: label, exact: true }).fill(typed);
+  };
+
+  test('New project’s Create, pressed straight after, makes the project with the day', async ({
+    newcomer,
+  }) => {
+    test.setTimeout(90_000);
+    const person = await newcomer('day-fields-kept-form');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Batı Depo',
+      slug: `bati-${crypto.randomUUID().slice(0, 8)}`,
+      timeZone: 'UTC',
+    });
+    const page = await person.page();
+    await page.goto(`/w/${workspace.slug}/projects/new`);
+    const dialog = page.getByRole('dialog', { name: 'New project' });
+    await dialog.getByRole('textbox', { name: 'Name' }).fill('Raf sayımı');
+    await leaveTyped(page, dialog.getByRole('button', { name: /^Due: / }), 'Due', '15.6.2027');
+    const made = page.waitForResponse(
+      (response) =>
+        response.request().method() === 'POST' &&
+        response.url().endsWith(`/api/workspaces/${workspace.id}/projects`),
+    );
+    await dialog.getByRole('button', { name: 'Create project' }).click();
+    const project = (await (await made).json()) as ProjectDetail;
+    expect(project.dueOn).toBe('2027-06-15');
+  });
+
+  test('the item panel’s Close, pressed straight after, keeps the item’s day', async ({
+    newcomer,
+  }) => {
+    test.setTimeout(90_000);
+    const person = await newcomer('day-fields-kept-panel');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'Doğu Depo',
+      slug: `dogu-${crypto.randomUUID().slice(0, 8)}`,
+      timeZone: 'UTC',
+    });
+    const made = await makeProject(person.api, workspace, 'Raf sayımı', {
+      templateId: 'blank',
+      leadId: person.userId,
+    });
+    const item = await addItem(person.api, workspace.id, made.detail.id, 'Rafları say');
+    const page = await person.page();
+    await page.goto(`${made.path}?item=${item.id}`);
+    const panel = page.locator('[data-item-panel]');
+    await leaveTyped(page, panel.getByRole('button', { name: /^Due: / }), 'Due', '1.6.2027');
+    await panel.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(panel).toHaveCount(0);
+    await expect
+      .poll(async () => {
+        const kept = await person.api.get<{ dueOn: string | null }>(
+          `/api/workspaces/${workspace.id}/work-items/${item.id}`,
+        );
+        return kept.dueOn;
+      })
+      .toBe('2027-06-01');
+  });
+});

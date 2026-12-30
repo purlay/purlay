@@ -22,6 +22,7 @@ import { cn } from '../../../ui/cn';
 import { movementClass } from '../../../ui/motion';
 import { useReducedMotion } from '../../../ui/reduced-motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
+import { useDayLeft } from './day-left';
 import { dayAfterKey, quickDays, rangePart, readTypedDay } from './day-picker-model';
 import { useWorkPopoverLayer } from './work-menu';
 import { shortDay } from '../health-words';
@@ -270,6 +271,14 @@ export const DayPicker = ({
     choose(day);
   };
 
+  const { keepTyped, pressedAway } = useDayLeft({
+    ...{ open, card: content, closing, typed, setTyped, value, today, locale, allowed, onChange },
+    close: () => {
+      ended.current = 'away';
+      setOpen(false);
+    },
+  });
+
   // The month is worked out only while the picker is open: a closed picker (two in every panel) costs nothing.
   const weeks = open ? monthGrid(focused) : [];
   const header = weeks[0] ?? [];
@@ -306,29 +315,18 @@ export const DayPicker = ({
           sideOffset={4}
           collisionPadding={8}
           aria-label={label}
-          // A day typed and left by a click elsewhere is picked, as a field saves on leaving; what is no day changes nothing.
-          // Escape is not this: it puts the day back.
           ref={content}
           onEscapeKeyDown={() => {
             ended.current = 'escape';
             giveFocusBack();
           }}
-          {...(inCell === undefined
-            ? {}
-            : {
-                [CELL_EDITOR]: '',
-                onCloseAutoFocus: (event: Event): void => {
-                  event.preventDefault();
-                },
-              })}
-          onInteractOutside={() => {
-            // With no one day (the bar's, for every chosen row) a typed day is taken by Enter alone: a stray press outside
-            // must not change many items at once.
-            if (closing.current || value === undefined) return;
-            const read = readTypedDay(typed, today, locale);
-            if (read === 'unreadable' || read.day === null || !allowed(read.day)) return;
-            if (read.day !== value) onChange(read.day);
+          {...(inCell === undefined ? {} : { [CELL_EDITOR]: '' })}
+          onCloseAutoFocus={(event) => {
+            if (inCell !== undefined || pressedAway.current) event.preventDefault();
           }}
+          // Left by the focus, or by another button than the main one (a main-button press is heard at its click, above, and
+          // leaves nothing for this to pick). Escape is neither: it puts the day back.
+          onInteractOutside={keepTyped}
           onOpenAutoFocus={(event) => {
             // The grid's day takes the focus, not the first field.
             event.preventDefault();

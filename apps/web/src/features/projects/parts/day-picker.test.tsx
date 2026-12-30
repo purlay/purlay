@@ -7,6 +7,7 @@ import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { useState } from 'react';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
+import { pressedPart } from '../../../testing/pressed-part';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import { DayPicker } from './day-picker';
@@ -365,5 +366,167 @@ describe('Escape', () => {
       expect(view.queryByRole('dialog')).toBeNull();
     });
     expect(outer).not.toContain('Escape');
+  });
+});
+
+/** A picker beside a button that reads the day as it is sent, and a day held that a change does not move (a server's). */
+const FormHarness = ({
+  onSent,
+  onChange,
+}: {
+  readonly onSent: (day: string | null) => void;
+  readonly onChange: (day: string | null) => void;
+}): React.JSX.Element => {
+  const [day, setDay] = useState<string | null>(null);
+  return (
+    <>
+      <DayPicker
+        label="Due"
+        value={day}
+        today={TODAY}
+        onChange={(next) => {
+          setDay(next);
+          onChange(next);
+        }}
+        trigger={<button type="button">{`Due: ${day ?? '—'}`}</button>}
+      />
+      {/* As New project's Create: beside the form, sending what the screen holds as it is clicked. */}
+      <button
+        type="button"
+        onClick={() => {
+          onSent(day);
+        }}
+      >
+        Create
+      </button>
+    </>
+  );
+};
+
+/** The picker open with `typed` in its field. */
+const typedIn = async (
+  view: Awaited<ReturnType<typeof renderApp>>,
+  typed: string,
+): Promise<void> => {
+  const picker = await open(view);
+  await person().type(within(picker).getByRole('textbox', { name: 'Due' }), typed);
+};
+
+const gone = async (view: Awaited<ReturnType<typeof renderApp>>): Promise<void> => {
+  await waitFor(() => {
+    expect(view.queryByRole('dialog')).toBeNull();
+  });
+};
+
+describe('a typed day left by a press that does something', () => {
+  test('a form sent by that press already holds the day, which is saved once', async () => {
+    const sent: (string | null)[] = [];
+    const chosen: (string | null)[] = [];
+    const view = await renderApp(
+      <FormHarness onSent={(day) => sent.push(day)} onChange={(day) => chosen.push(day)} />,
+    );
+    await typedIn(view, '24.12');
+    await person().click(view.getByRole('button', { name: 'Create' }));
+    await gone(view);
+    expect(sent).toEqual(['2026-12-24']);
+    expect(chosen).toEqual(['2026-12-24']);
+  });
+
+  test('a press that takes the picker away saves the day first', async () => {
+    const { view, chosen } = await draw();
+    await typedIn(view, '24.12');
+    const before: (readonly (string | null)[])[] = [];
+    const part = pressedPart(() => {
+      before.push([...chosen]);
+      view.unmount();
+    });
+    await person().click(part);
+    part.remove();
+    expect(before).toEqual([['2026-12-24']]);
+    expect(chosen).toEqual(['2026-12-24']);
+  });
+
+  test('a part that stops the press closes the picker too, the day saved once', async () => {
+    const { view, chosen } = await draw();
+    await typedIn(view, '24.12');
+    const part = pressedPart(undefined, { stubborn: true });
+    await person().click(part);
+    part.remove();
+    await gone(view);
+    expect(chosen).toEqual(['2026-12-24']);
+  });
+
+  test('the focus stays with what was pressed, not back on the picker’s button', async () => {
+    const { view } = await draw();
+    await typedIn(view, '24.12');
+    const part = pressedPart(
+      () => {
+        part.focus();
+      },
+      { stubborn: true },
+    );
+    await person().click(part);
+    await gone(view);
+    expectFocusOn(part);
+    part.remove();
+  });
+
+  test('a day the server has not moved yet is not saved again by what the library tells later', async () => {
+    const chosen: (string | null)[] = [];
+    const view = await renderApp(
+      <DayPicker
+        label="Due"
+        value={null}
+        today={TODAY}
+        onChange={(day) => chosen.push(day)}
+        trigger={<button type="button">Due: —</button>}
+      />,
+    );
+    await typedIn(view, '24.12');
+    await person().click(document.body);
+    await gone(view);
+    await typedIn(view, '25.12');
+    await person().click(view.getByRole('button', { name: /^Due:/ }));
+    await gone(view);
+    expect(chosen).toEqual(['2026-12-24', '2026-12-25']);
+  });
+
+  test('a finger that goes down and scrolls saves nothing and closes nothing', async () => {
+    const { view, chosen } = await draw();
+    await typedIn(view, '24.12');
+    fireEvent.pointerDown(document.body, { button: 0, pointerType: 'touch' });
+    fireEvent.pointerCancel(document.body, { pointerType: 'touch' });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(view.queryByRole('dialog', { name: 'Due' })).not.toBeNull();
+    expect(chosen).toEqual([]);
+  });
+
+  test('a press that began in the picker and ended outside is no press outside', async () => {
+    const { view, chosen } = await draw();
+    await typedIn(view, '24.12');
+    fireEvent.pointerDown(view.getByRole('textbox', { name: 'Due' }), { button: 0 });
+    fireEvent.click(document.body);
+    expect(view.queryByRole('dialog', { name: 'Due' })).not.toBeNull();
+    expect(chosen).toEqual([]);
+  });
+
+  test('with no one day, the bar’s, such a press closes it and changes nothing', async () => {
+    const chosen: (string | null)[] = [];
+    const view = await renderApp(
+      <DayPicker
+        label="Due"
+        today={TODAY}
+        onChange={(day) => chosen.push(day)}
+        trigger={<button type="button">Due: —</button>}
+      />,
+    );
+    await typedIn(view, '24.12');
+    const part = pressedPart(undefined, { stubborn: true });
+    await person().click(part);
+    part.remove();
+    await gone(view);
+    expect(chosen).toEqual([]);
   });
 });

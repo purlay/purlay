@@ -261,7 +261,7 @@ export const WEB_CORE: readonly Mutation[] = [
   {
     id: 'dialog-focus-under-its-foot',
     why: 'What the keyboard reaches in a long dialog is behind the buttons pinned at its foot (WCAG 2.4.11).',
-    file: 'apps/web/src/ui/window-foot.ts',
+    file: 'apps/web/src/ui/room-over-foot.ts',
     find: "const pinned = getComputedStyle(foot).position === 'sticky';",
     replace: "const pinned = getComputedStyle(foot).position === '';",
     tests: ['apps/web/src/ui/window-foot.test.tsx'],
@@ -269,7 +269,7 @@ export const WEB_CORE: readonly Mutation[] = [
   {
     id: 'dialog-moves-under-a-press',
     why: 'A press in a text field beside a dialog’s pinned foot moves the dialog from under the pointer, in the middle of a drag.',
-    file: 'apps/web/src/ui/window-foot.ts',
+    file: 'apps/web/src/ui/room-over-foot.ts',
     find: 'if (pressed || pointerDrives()) return;',
     replace: '',
     tests: ['apps/web/src/ui/window-foot.test.tsx'],

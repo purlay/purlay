@@ -8,13 +8,13 @@ import {
   composerAtFoot,
   coversFoot,
   keepFocusClearSoon,
-  roomOverFoot,
   SHEET_BUTTONS,
   sheetAtFoot,
   toastsAtFoot,
   useAboveFoot,
   useToastsPlace,
 } from './window-foot';
+import { roomOverFoot } from './room-over-foot';
 
 installDom();
 

@@ -333,8 +333,7 @@ const useAnswer = (made: Made | null, onClose: () => void): Face | null => {
           {t('common.close')}
         </Button>
       ) : (
-        // The Turkish words are wider than the narrowest window: the buttons stand one over the other there.
-        <div className="flex flex-wrap justify-end gap-2">
+        <>
           <Button onClick={leaving ? onClose : leave}>
             {t(leaving ? 'admin.passwordLink.closeAnyway' : 'common.close')}
           </Button>
@@ -350,7 +349,7 @@ const useAnswer = (made: Made | null, onClose: () => void): Face | null => {
           >
             {t(copied === 'yes' ? 'admin.passwordLink.copied' : 'admin.passwordLink.copy')}
           </Button>
-        </div>
+        </>
       ),
     body: (
       <>

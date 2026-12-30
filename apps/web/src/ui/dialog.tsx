@@ -223,7 +223,10 @@ export const Dialog = ({
               </div>
             </RadixDialog.Description>
             {children}
-            {footer === undefined ? null : <div className="flex justify-end gap-2">{footer}</div>}
+            {/* Buttons wider than the narrowest window stand one over the other. */}
+            {footer === undefined ? null : (
+              <div className="flex flex-wrap justify-end gap-2">{footer}</div>
+            )}
             {/* Last in the tree, first in the corner: Radix focuses the first focusable
             thing, and that should be the form, not a close button whose tooltip then
             takes the first Escape. Its place is a line of no height that stays at the top, over the title's. */}

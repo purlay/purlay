@@ -1,5 +1,10 @@
 # D-122. A thread opens in a panel beside the feed — closes #494
 
+*Amended by #3035 (2026-12-31): where the panel covers the conversation (§3) the thread is a step in the browser's history, as
+the Overview's drill list is: Back closes it, and closing it any other way steps back over the step. A thread an address opened
+is on that address's step, so Back goes where the person came from. The step is kept as a mark on the history entry and not as
+`?thread=`, for a wide window's address does not change and a link to the channel stays one.*
+
 `PRD.md` §4.2 put threads **inline, underneath the parent, in the main feed**, with "no right-hand
 drawer", and `UX.md` §1 and §4 built the interaction on it; D-110 and D-119 named the reference's
 thread panel as the one thing not taken from it. On 2026-10-13 the owner decided otherwise, from the

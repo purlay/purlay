@@ -22,6 +22,7 @@ import { useMembers } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { projectItemHref } from '../../../router/project-addresses';
 import { href } from '../../../router/routes';
+import { stepMark } from '../../../router/step-mark';
 import { useRoute } from '../../../router/router-provider';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
@@ -282,13 +283,13 @@ const OverviewDashboard = ({
     // After this turn: a row or "Open in the table" closes the list and goes on at once, and takes the list's step itself
     // (`leaveDrill`), so there is nothing left to step back over and Back never bounces to the dashboard.
     setTimeout(() => {
-      if (readDrillMark()) window.history.back();
+      if (DRILL_STEP.read() !== null) window.history.back();
     }, 0);
   }, []);
   useEffect(() => {
     if (drill === null) return;
     const onPop = (): void => {
-      if (readDrillMark()) return;
+      if (DRILL_STEP.read() !== null) return;
       setDrill((open) => {
         if (open?.trigger?.isConnected === true) open.trigger.focus();
         return null;
@@ -352,7 +353,7 @@ const OverviewDashboard = ({
       navigate(projectItemHref(workspace.slug, projectId, itemId));
     },
     openDrill: (next: Drill, count, trigger) => {
-      if (!readDrillMark()) window.history.pushState({ ...readState(), [DRILL_MARK]: true }, '');
+      if (DRILL_STEP.read() === null) DRILL_STEP.step('open');
       // One side sheet at a time: a drill list takes the place of the week's changes.
       setChangesOpen(false);
       setDrill({ drill: next, count, trigger });
@@ -942,17 +943,10 @@ const OverviewDashboard = ({
 };
 
 /** The history entry's mark that a drill list is open on it. */
-const DRILL_MARK = 'dashboardDrill';
-const readState = (): Record<string, unknown> => {
-  const value: unknown = window.history.state;
-  return typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
-};
-const readDrillMark = (): boolean => readState()[DRILL_MARK] === true;
-const withoutDrillMark = (): Record<string, unknown> =>
-  Object.fromEntries(Object.entries(readState()).filter(([key]) => key !== DRILL_MARK));
+const DRILL_STEP = stepMark('dashboardDrill');
 /** Going on from the drill list: its step in the history is the one gone on from, never one to step back over. */
 const leaveDrill = (): void => {
-  if (readDrillMark()) window.history.replaceState(withoutDrillMark(), '');
+  if (DRILL_STEP.read() !== null) DRILL_STEP.clear();
 };
 
 export default OverviewDashboard;

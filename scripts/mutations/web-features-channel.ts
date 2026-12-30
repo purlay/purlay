@@ -335,6 +335,14 @@ export const WEB_FEATURES_CHANNEL: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/channel/feed-ports.test.tsx'],
   },
   {
+    id: 'thread-not-open-again-on-its-step',
+    why: 'A reload on a phone would show the channel on the step of a thread, and Back would then do nothing.',
+    file: 'apps/web/src/features/chat/channel/channel-screen.tsx',
+    find: 'threadOnStep() ?? threadInSearch(search)',
+    replace: 'threadInSearch(search)',
+    tests: ['apps/web/src/features/chat/threads/thread-step.test.tsx'],
+  },
+  {
     id: 'unread-undone-by-arrival',
     why: 'a channel marked unread is read again by the next message arriving at the bottom, and the mark is gone before the person looks away',
     file: 'apps/web/src/features/chat/channel/use-mark-read.ts',

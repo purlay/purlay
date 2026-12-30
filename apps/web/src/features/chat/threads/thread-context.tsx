@@ -6,7 +6,9 @@
  * replaces it. **Which one belongs to the screen**, not to the cache or the server: the provider
  * sits inside the channel view, which is keyed by the channel, so the panel is closed when the
  * channel changes and again when the person comes back — unless the address asks for one
- * (`?thread=`).
+ * (`?thread=`), or the step of the history they come back to is a thread's.
+ *
+ * **Where the panel covers the channel, the open thread is a step in the history**, so Back closes it (`thread-step.ts`).
  *
  * **Two contexts, on purpose.** What can be *done* (`useThreads`) is stable for the life of the
  * channel — functions that read the latest state through a ref — so the fifty rows of a channel,
@@ -31,8 +33,10 @@ import {
   useState,
 } from 'react';
 import { MAIN_ID } from '../../../ui/main';
+import { useNarrow } from '../../shell/narrow';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { foldAway } from './collapse';
+import { leaveThreadStep, threadOnStep, useThreadStep } from './thread-step';
 
 /** What a root's row lets the keyboard and the panel do to its thread. */
 interface ThreadControls {
@@ -46,7 +50,10 @@ type PanelFocus = 'panel' | 'reply';
 
 /** What the screen can do about threads. Stable for the life of the channel view. */
 interface ThreadsApi {
-  /** Opens a root's thread in the panel and moves focus into it, or keeps it where it is. */
+  /**
+   * Opens a root's thread in the panel and moves focus into it. `none` is the address opening it (a link to a reply), which
+   * takes focus itself.
+   */
   readonly open: (rootId: string, focus?: PanelFocus | 'none') => void;
   /** Closes the panel and puts focus back on the root's row in the feed. */
   /** Closes the panel; focus goes back to the root's row unless what closed it takes focus itself. */
@@ -70,8 +77,15 @@ interface ThreadsState {
   readonly focusRequest: PanelFocus | null;
 }
 
+interface ShownThread extends ThreadsState {
+  /** The query of the address that opened the thread, or null for one the person opened. */
+  readonly openedBy: string | null;
+}
+
+const NO_THREAD: ShownThread = { openId: null, focusRequest: null, openedBy: null };
+
 const ThreadsContext = createContext<ThreadsApi | null>(null);
-const StateContext = createContext<ThreadsState>({ openId: null, focusRequest: null });
+const StateContext = createContext<ThreadsState>(NO_THREAD);
 
 export const useThreads = (): ThreadsApi => {
   const api = useContext(ThreadsContext);
@@ -111,10 +125,15 @@ export const ThreadsProvider = ({
 }: ThreadsProviderProps): React.JSX.Element => {
   // A thread the address opens takes focus like one opened by hand: on a narrow window the panel
   // covers the composer that would otherwise have it.
-  const [state, setState] = useState<ThreadsState>({
-    openId: openThread,
-    focusRequest: openThread === null ? null : 'panel',
-  });
+  const [state, setState] = useState<ShownThread>(() =>
+    openThread === null
+      ? NO_THREAD
+      : {
+          openId: openThread,
+          focusRequest: 'panel',
+          openedBy: threadOnStep() === null ? window.location.search : null,
+        },
+  );
   const latest = useRef(state.openId);
   latest.current = state.openId;
   // The one gate for single keys (D-453): stable, so the keys below stay bound once.
@@ -126,11 +145,22 @@ export const ThreadsProvider = ({
   const opener = useRef<HTMLElement | null>(null);
 
   const open = useCallback((rootId: string, focus: PanelFocus | 'none' = 'panel'): void => {
+    // The page read again on a thread's step: what the person had opened there comes before what the link did.
+    if (focus === 'none' && threadOnStep() !== null) return;
     const active = document.activeElement;
     if (latest.current === null) {
       opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
     }
-    setState({ openId: rootId, focusRequest: focus === 'none' ? null : focus });
+    setState((current) => ({
+      openId: rootId,
+      focusRequest: focus === 'none' ? null : focus,
+      openedBy:
+        current.openId === rootId
+          ? current.openedBy
+          : focus === 'none'
+            ? window.location.search
+            : null,
+    }));
   }, []);
 
   const close = useCallback((options?: { readonly restoreFocus?: boolean }): void => {
@@ -138,8 +168,17 @@ export const ThreadsProvider = ({
     if (was === null) return;
     latest.current = null;
     returnTo.current = options?.restoreFocus === false ? null : was;
-    setState({ openId: null, focusRequest: null });
+    setState(NO_THREAD);
+    leaveThreadStep(() => latest.current === null);
   }, []);
+
+  useThreadStep({
+    openId: state.openId,
+    openedBy: state.openedBy,
+    covers: useNarrow(),
+    open,
+    close,
+  });
 
   // Focus goes back to the root once the panel has gone: on a narrow window the conversation is
   // hidden under the panel until then, and a hidden row cannot take focus.

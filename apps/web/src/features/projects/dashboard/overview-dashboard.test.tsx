@@ -646,7 +646,7 @@ describe('the dashboard', () => {
     await settle();
     expect(asked).toEqual(['overdue']);
     // The drill list is a step in the history.
-    expect(window.history.state).toMatchObject({ dashboardDrill: true });
+    expect(window.history.state).toMatchObject({ dashboardDrill: 'open' });
     const sheet = part(view, '[data-d~="drill"]');
     expect(within(sheet).getByRole('heading', { name: 'Overdue items' })).toBeTruthy();
     expect(within(sheet).getByText('Tadilat firması seçimi')).toBeTruthy();

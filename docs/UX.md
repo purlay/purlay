@@ -320,7 +320,12 @@ it; a screen reader hears what the column holds — chat's lists, or a module's 
 Every control in it is a finger wide (the touch minimum): the account's smaller face sits in the middle of that button. Choosing a page, a
 place, a project or a door closes it at once (D-379, D-438). An
 open thread, or the files, covers the channel — header and composer included — and its close control is the way
-back; what it covers is hidden from a screen reader and from Tab until it closes.
+back; what it covers is hidden from a screen reader and from Tab until it closes. A thread that covers the channel is a step
+in the browser's history (#3035): Back closes it onto its message, the feed and the reply's draft as they were, Forward and a
+reload open it again, and its close control and `Esc` leave no step behind. Opened by an address — a link, the inbox, Search,
+Followed, the open questions — it is on that address's step, and Back goes where the person came from. Beside the feed a
+thread is no step; a window narrowed or widened with one open keeps to where it then is, and a step already taken is still
+Back's.
 Purlay is not a mobile product in Phase 1 (`PRD.md` §4), but it must not be broken on a narrow
 window.
 
@@ -915,7 +920,8 @@ status a column away from the message it is about.
   bottom, not when a new message arrives, not on leaving — until it is opened again. Refused, a toast
   says so and the channel reads as before.
 - **One thread at a time.** Opening another replaces it. A channel opened again opens with no
-  thread, unless its address names one (`?thread=`, from the open questions and the inbox), which
+  thread, unless Back or Forward comes to a thread's own step (§2) or its address names one (`?thread=`, from the open
+  questions and the inbox), which
   opens even when its root is older than the feed's first page — or a reply's link does (§6).
 - **The header** names it — *Thread · #channel*, or the person's name in a conversation — and its
   close control (`Esc`) closes it. Beside the close control, **Follow** (D-161): a toggle with one

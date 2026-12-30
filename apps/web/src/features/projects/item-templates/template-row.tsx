@@ -52,7 +52,7 @@ export const TemplateRow = ({
   const { name, itemsUnder } = template;
   return (
     <li
-      data-template={template.id}
+      data-window-row={template.id}
       onKeyDown={(event) => {
         // The items to replace it with stand over the list, and their keys are their own.
         if (!manages || picking || !event.altKey) return;

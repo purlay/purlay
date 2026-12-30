@@ -259,7 +259,7 @@ test.describe('item templates', () => {
     await page.goto(kept.made.path);
     await projectReady(page, name);
     const dialog = await templatesOf(page);
-    const rows = dialog.locator('[data-template]');
+    const rows = dialog.locator('[data-window-row]');
     await expect(rows).toContainText(['Hata kaydı', 'Müşteri görüşmesi', 'Sürüm']);
     await expectNoAxe(dialog);
     const use = dialog.getByRole('button', { name: 'Use “Sürüm”' });
@@ -451,7 +451,7 @@ test.describe('item templates', () => {
     await page.goto(kept.made.path);
     await projectReady(page, name);
     const dialog = await templatesOf(page);
-    await expect(dialog.locator('[data-template]')).toHaveCount(20);
+    await expect(dialog.locator('[data-window-row]')).toHaveCount(20);
     // A desk, and the same at 400 per cent.
     for (const viewport of [
       { width: 1440, height: 900 },

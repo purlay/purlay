@@ -30,31 +30,9 @@ import {
   valuesOfTemplate,
   type ProjectItems,
 } from './template-facts';
+import { HeldSide } from './held-side';
 import { itemItself } from './template-fill';
 import type { ChangeAnswer, TemplateChanges } from './use-template-changes';
-
-/** One side of it: its item's title, and under it what is held. */
-const Side = ({
-  heading,
-  title,
-  holds,
-}: {
-  readonly heading: string;
-  readonly title: string;
-  readonly holds: readonly string[];
-}): React.JSX.Element => (
-  <section className="flex flex-col gap-1 border-t-hairline border-table-divider py-4">
-    <h3 className="m-0 text-control font-normal text-ink-tertiary">{heading}</h3>
-    <p className="m-0 text-row font-medium text-ink wrap-anywhere">{title}</p>
-    <ul role="list" className="m-0 mt-1 flex list-none flex-col gap-1 p-0">
-      {holds.map((words) => (
-        <li key={words} className="text-control text-ink-secondary wrap-anywhere">
-          {words}
-        </li>
-      ))}
-    </ul>
-  </section>
-);
 
 const refusedWords = (
   t: Translate,
@@ -154,7 +132,7 @@ export const ReplaceTemplateDialog = ({
       }
     >
       <div className="mt-4">
-        <Side
+        <HeldSide
           heading={t('projects.itemTemplates.goes')}
           title={itemItself(now.definition).title}
           holds={heldWords(
@@ -164,7 +142,7 @@ export const ReplaceTemplateDialog = ({
             valuesOfTemplate(now.definition, people),
           )}
         />
-        <Side
+        <HeldSide
           heading={t('projects.itemTemplates.comes')}
           title={`${key} ${item.title}`}
           holds={heldWords(t, locale, comes, valuesOfItem(item, has, dayOf(madeAt), people))}

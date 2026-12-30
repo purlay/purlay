@@ -233,9 +233,7 @@ describe('New item from a template', () => {
           reads += 1;
           return reads === 1
             ? Promise.reject(new TypeError('Failed to fetch'))
-            : Promise.resolve(
-                recordOf(item(60, { title: 'Sürüm çıkar', projectId: null })),
-              );
+            : Promise.resolve({ ...recordOf(item(60, { title: 'Sürüm çıkar' })), projectId: null });
         },
       },
     });

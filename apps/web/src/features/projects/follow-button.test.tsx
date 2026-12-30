@@ -5,8 +5,9 @@
 import { describe, expect, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import { ApiError } from '../../data/errors';
+import { keys } from '../../data/keys';
 import { installDom } from '../../testing/dom';
-import { aSignedInApi } from '../../testing/fixtures';
+import { IDS, aSignedInApi } from '../../testing/fixtures';
 import { expectFocusOn } from '../../testing/focus';
 import { renderApp } from '../../testing/render';
 import { person } from '../../testing/user';
@@ -65,6 +66,19 @@ describe('Follow', () => {
     await settle();
     expect(view.getByRole('button', { name: 'Follow' })).toBeDefined();
     expect(asked).toEqual([true, false]);
+  });
+
+  test('a press has the list of what the person follows read again, and no other of their lists (D-532)', async () => {
+    const { view } = await draw((following) => Promise.resolve({ following }));
+    const { client } = view.world;
+    const following = keys.myWorkList(IDS.workspace, 'following', 'open');
+    const made = keys.myWorkList(IDS.workspace, 'made', 'open');
+    for (const key of [following, made]) client.setQueryData(key, { pages: [], pageParams: [] });
+    await person().click(view.getByRole('button', { name: 'Follow' }));
+    await settle();
+    expect(client.getQueryState(following)?.isInvalidated).toBe(true);
+    expect(client.getQueryState(made)?.isInvalidated).toBe(false);
+    await clearToasts();
   });
 
   test('a failure is said, and the button keeps what the server holds', async () => {

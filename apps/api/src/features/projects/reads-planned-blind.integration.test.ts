@@ -37,10 +37,12 @@ import {
   VOLUME_DAY_ZERO,
   type ProjectWorld,
 } from '../../testing/projects-volume';
+import { aUserRow } from '../../testing/users';
 import { dashboardOf } from './dashboard';
 import { dashboardItemsOf } from './dashboard-items';
 import { weekOf } from './event-log';
 import { workItemPage } from './list';
+import { myWorkItemsPage } from './my-work-lists';
 import { linksAt } from './many/delete';
 import { holdIdeasOf } from './trash-restore';
 
@@ -64,6 +66,7 @@ const OTHERS = [
   'project_types',
   'project_statuses',
   'users',
+  'work_item_followers',
   'workspace_members',
   'workspaces',
 ] as const;
@@ -136,6 +139,21 @@ const aWorld = async (db: Executor): Promise<World> => {
       })),
     )
     .execute();
+  const followed = await db
+    .selectFrom('work_items')
+    .select('id')
+    .where('workspace_id', '=', workspaceId)
+    .execute();
+  await db
+    .insertInto('work_item_followers')
+    .values(
+      followed.map((item) => ({
+        workspace_id: workspaceId,
+        item_id: item.id,
+        user_id: first.ownerId,
+      })),
+    )
+    .execute();
   const deletionIds = [randomUUID(), randomUUID()];
   for (const [index, deletionId] of deletionIds.entries())
     await db
@@ -184,6 +202,10 @@ const READS: Readonly<Record<string, Read>> = {
     await workItemPage(db, context, { blocked: true }),
   'the blocked list of a project, by due day': async (db, { projects: [, second] }, context) =>
     await workItemPage(db, context, { blocked: true, project: second.projectId, order: 'due' }),
+  'the items a person made': async (db, _world, context) =>
+    await myWorkItemsPage(db, context, { list: 'made', state: 'open' }),
+  'the items a person follows': async (db, _world, context) =>
+    await myWorkItemsPage(db, context, { list: 'following', state: 'open' }),
   'the dashboard': async (db, _world, context) =>
     await dashboardOf(db, context, VOLUME_DAY_ZERO, 'UTC'),
   'the week of the log': async (db, _world, context) =>
@@ -263,6 +285,52 @@ describe('integration: what is blocked, from either way of asking', () => {
         expect(blocked.size).toBeGreaterThan(0);
         expect(blocked.size).toBeLessThan(open.size);
         expect(listed.toSorted()).toEqual([...blocked].toSorted());
+      }, cloned.db);
+    },
+  );
+});
+
+describe('integration: what a person follows, from either way of asking', () => {
+  test.each(['no row counted', 'counted'] as const)(
+    'followers %s: theirs alone, every page of it',
+    async (known) => {
+      await withRollback(async (transaction) => {
+        const [{ workspaceId, ownerId }] = (await aWorld(transaction)).projects;
+        const items = await transaction
+          .selectFrom('work_items')
+          .select(['id', 'state', 'deleted_at'])
+          .where('workspace_id', '=', workspaceId)
+          // The stages are no work, and stand in no list of it.
+          .where('depth', '>', 1)
+          .orderBy('id', 'desc')
+          .execute();
+        // Every item keeps a follower; one in seven keeps this person.
+        const dropped = items.filter((_, index) => index % 7 > 0).map(({ id }) => id);
+        const other = await aUserRow(transaction, 'takipci');
+        await transaction
+          .updateTable('work_item_followers')
+          .set({ user_id: other.userId })
+          .where('item_id', 'in', dropped)
+          .execute();
+        for (const table of ['work_items', 'work_item_followers'] as const)
+          await statisticsSay(transaction, cloned.db, table, known);
+        const context = await memberAtWork(transaction, ownerId, workspaceId);
+        const listed: string[] = [];
+        let before: string | undefined;
+        do {
+          const page = await myWorkItemsPage(transaction, context, {
+            list: 'following',
+            state: 'open',
+            ...(before === undefined ? {} : { before }),
+          });
+          listed.push(...page.data.map(({ id }) => id));
+          before = page.nextCursor ?? undefined;
+        } while (before !== undefined);
+        const theirs = items.filter(
+          (item) => !dropped.includes(item.id) && item.state === 'open' && item.deleted_at === null,
+        );
+        expect(theirs.length).toBeGreaterThan(0);
+        expect(listed).toEqual(theirs.map(({ id }) => id));
       }, cloned.db);
     },
   );

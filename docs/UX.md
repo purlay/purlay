@@ -2419,14 +2419,20 @@ projects) and Move to (saying first only the person sees it); a guest has Move t
 due go together, five hundred items in a request (D-511), a move is one bulk placement a hundred items at a time; the bar says a change on its way, one toast says
 it with one Undo (a move put back to the sections it left, at their end), and what could not be changed is said as how many of
 how many, named, and stays chosen with Retry; items whose answer never came are said to be unknown, and stay chosen too. It is
-one view, the List's rows, so it has no tab row: no
-saved views, no Board, no Timeline or Calendar of its own. The client reads every page of the open work, up to 1 000 items, and says so when there are more.
+one view, the List's rows: no saved views, no Board, no Timeline or Calendar of its own. The client reads every page of the open work, up to 1 000 items, and says so when there are more.
 **Done lately** (G4.4, D-413) sits under Do later: what the person finished in the last seven days by the workspace's day
 (the dashboard's week), newest first, ten rows at most and the rest said as a count; a record, not a section, so a row has no
 box, drag or move and opens its item. It folds, the search narrows it, and its loading, failure (with Retry) and emptiness are
 said on its own line; with nothing open it stands under "No open items". A row whose item waits on open work carries the
 List's **Blocked** chip (lock and word, a count past one), its sentence for a screen reader and the one tooltip naming the
 first blocker.
+**Its lists** (D-532). Under the head stand *Assigned* (all of the above), *Made by me* and *Following*, links with an address
+each (`?list=made`, `?list=following`), so Back returns to the one before; the focus stays on the link pressed. The last two are
+one list each, whoever has the item (their face stands between the project and the status, the name its tip), newest made first, open
+items first and the done ones behind *Open · Done*, fifty and then *Load more*, which gives its focus to the first row the last
+page brings. Their rows, menu, keys, palette and bar are My work's without its sections: no Move to, no `M`, no drag and no
+`Alt+↑/↓`; no search either, which would see only the pages read. A done item is read there, not changed. A guest has no *Made
+by me*, and *Following* to read. No figure stands beside a list's name: a page read is not a count.
 
 **Overview** (dashboard v1.7, D-375). The head names the workspace's projects, filters them (lead, type, health) and
 switches between the **Dashboard** and the **Table**, to the **Weekly review** and to **Export**; New project sits in the

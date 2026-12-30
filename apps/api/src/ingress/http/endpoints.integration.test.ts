@@ -351,6 +351,12 @@ const STEPS: readonly Step[] = [
     spec: (c) => ({ params: { workspaceId: c.workspaceId }, query: { state: 'open' } }),
     status: 200,
   },
+  // The items the caller made (D-532), open and done.
+  {
+    id: 'listMyWorkItems',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId }, query: { list: 'made' } }),
+    status: 200,
+  },
   {
     id: 'unplaceMyWorkItem',
     spec: (c) => ({ params: { workspaceId: c.workspaceId, itemId: c.itemId } }),

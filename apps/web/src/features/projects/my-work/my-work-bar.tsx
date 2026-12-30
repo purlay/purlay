@@ -20,6 +20,7 @@ import type { MyWorkBulk } from './my-work-bulk';
 export const MyWorkBar = ({
   items,
   canEdit,
+  sections = true,
   bulk,
   onSettled,
   onClear,
@@ -27,6 +28,8 @@ export const MyWorkBar = ({
   /** The chosen items, in the order drawn, as the list holds them now. */
   readonly items: readonly WorkItem[];
   readonly canEdit: boolean;
+  /** Whether the list has the person's sections to move to: the items made and followed (D-532) have none. */
+  readonly sections?: boolean;
   readonly bulk: MyWorkBulk;
   /**
    * A change ended: the rows it changed are let go, those it could not change stay chosen, and so does a row chosen while it
@@ -105,7 +108,7 @@ export const MyWorkBar = ({
       onClear={onClear}
       failure={failure}
       waiting={waiting}
-      actions={canEdit ? [markDone, due, move] : [move]}
+      actions={[...(canEdit ? [markDone, due] : []), ...(sections ? [move] : [])]}
     />
   );
 };

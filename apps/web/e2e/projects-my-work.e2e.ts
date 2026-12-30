@@ -5,7 +5,8 @@
  * and marks them done (G1.5b), by their boxes, and at 390 by the row's sheet and a tap. Done lately lists what was finished
  * this week and takes what a row marks done; a blocked row says Blocked, and stops saying it once its blocker is done (D-413).
  * The titles start at one place whether a row's key is short, ten letters or none, in the open rows and in Done lately, and the
- * widest key is whole in a column of its own width (audit F10). Light and dark, wide and narrow, by the run's projects.
+ * widest key is whole in a column of its own width (audit F10). The items made and those followed stand beside the assigned work, each at its address, kept up to date by what others do
+ * (D-532). Light and dark, wide and narrow, by the run's projects.
  */
 import type { Locator } from '@playwright/test';
 import type { WorkItem } from '@purlay/types';
@@ -318,6 +319,90 @@ test.describe('My work', () => {
     // A finished row opens its item.
     await done.first().click();
     await expect(page).toHaveURL(new RegExp(`item=${first.id}|/i/${first.id}`));
+  });
+
+  test('the items made and those followed, a page at a time, whoever has them, up to date with what others do @look', async ({
+    newcomer,
+    expectNoAxe,
+  }) => {
+    test.setTimeout(90_000);
+    const person = await newcomer('my-work-lists');
+    const workspace = await person.api.post<{ id: string; slug: string }>('/api/workspaces', {
+      name: 'My work lists',
+      slug: `my-work-lists-${crypto.randomUUID().slice(0, 8)}`,
+    });
+    const root = `/api/workspaces/${workspace.id}`;
+    const project = await person.api.post<{ id: string }>(`${root}/projects`, {
+      templateId: 'simple-list',
+      name: uniqueName('Şube'),
+    });
+    const make = (title: string, more = {}): Promise<{ id: string }> =>
+      person.api.post<{ id: string }>(`${root}/work-items`, { title, ...more });
+    const old = await make(uniqueName('İlk açılan'));
+    for (let at = 0; at < 50; at += 1) await make(`Sıra ${String(at)}`);
+    const last = await make(uniqueName('Iğdır şubesi'), { projectId: project.id });
+
+    const page = await person.page();
+    await page.goto(`/w/${workspace.slug}/projects/mine`);
+    await shellReady(page);
+    const main = page.getByRole('main');
+    const rowOf = (id: string): Locator => main.locator(`[data-item-row][data-item="${id}"]`);
+    const tabs = main.getByRole('navigation', { name: 'Lists in My work' });
+    await expect(main.getByText('Nothing is assigned to you')).toBeVisible();
+
+    // None is the person's to do, and all of them are theirs: newest first, fifty, then the rest.
+    await tabs.getByRole('link', { name: 'Made by me' }).click();
+    await expect(page).toHaveURL(/[?]list=made$/);
+    await expect(rowOf(last.id)).toBeVisible();
+    await expect(rowOf(last.id)).toContainText('To do');
+    await expect(rowOf(old.id)).toHaveCount(0);
+    await expectNoAxe(page.locator('html'));
+    await main.getByRole('button', { name: 'Load more' }).click();
+    await expect(main.getByRole('button', { name: 'Load more' })).toHaveCount(0);
+    // The first of the rest has the focus the button had.
+    await expect(main.locator('[data-item-row]:focus')).toContainText('Sıra 0');
+
+    // Followed by its maker until they stop, from the item itself; Back is the list as it was.
+    await tabs.getByRole('link', { name: 'Following' }).click();
+    await rowOf(last.id).click();
+    const following = page.getByRole('button', { name: 'Following', exact: true });
+    await following.click();
+    await expect(page.getByRole('button', { name: 'Follow', exact: true })).toBeVisible();
+    await page.goBack();
+    await expect(page).toHaveURL(/[?]list=following$/);
+    await expect(main.locator('[data-item-row]').first()).toBeVisible();
+    await expect(rowOf(last.id)).toHaveCount(0);
+
+    // Archived elsewhere meanwhile, the project takes its item from the list as the person comes back to the window.
+    await page.goBack();
+    await expect(page).toHaveURL(/[?]list=made$/);
+    await expect(rowOf(last.id)).toBeVisible();
+    await person.api.patch(`${root}/projects/${project.id}`, { archived: true });
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(rowOf(last.id)).toHaveCount(0);
+
+    // A done item is with the done ones.
+    const first = main.locator('[data-item-row]').first();
+    const id = await first.getAttribute('data-item');
+    const finish = async (): Promise<void> => {
+      await rowOf(id ?? '').hover();
+      await rowOf(id ?? '')
+        .getByRole('button', { name: 'Mark done' })
+        .click();
+      await expect(rowOf(id ?? '')).toHaveCount(0);
+    };
+    await finish();
+    // Cmd/Ctrl+Z takes it back, on the server and in the list (D-530).
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect(rowOf(id ?? '')).toBeVisible();
+    expect((await person.api.get<{ state: string }>(`${root}/work-items/${id ?? ''}`)).state).toBe(
+      'open',
+    );
+    await finish();
+    await main.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(page).toHaveURL(/[?]list=made&state=done$/);
+    await expect(rowOf(id ?? '')).toBeVisible();
+    await expectNoAxe(page.locator('html'));
   });
 
   test('the titles start at one place whatever the key, the widest key sizes its column whole, and the head stays over its columns', async ({

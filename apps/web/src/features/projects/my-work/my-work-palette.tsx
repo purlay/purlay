@@ -37,20 +37,29 @@ interface MineInput {
   readonly actions: RowActions;
   readonly bulk: MyWorkBulk;
   readonly letGo: (itemIds: readonly string[]) => void;
-  readonly sectionOf: (itemId: string) => SectionKey;
+  /** The person's sections; none in a list that has none (D-532), whose items have no Move to. */
+  readonly sections?: MineSections;
+}
+
+interface MineSections {
+  readonly of: (itemId: string) => SectionKey;
   readonly counts: Readonly<Record<SectionKey, number>>;
 }
 
 /** Move to…'s choices in My work, its menu's (`move-menu.tsx`): the four sections, the item's own checked, the rest counted. */
-const useSectionStep = (): ((input: MineInput, item: WorkItem) => PaletteStep) => {
+const useSectionStep = (): ((
+  input: MineInput,
+  sections: MineSections,
+  item: WorkItem,
+) => PaletteStep) => {
   const { t, format } = useI18n();
-  return (input, item) => {
+  return (input, sections, item) => {
     const title = t('projects.mine.moveTo');
     return {
       title,
       subject: input.nameOf(item),
       items: (): readonly PaletteItem[] => {
-        const current = input.sectionOf(item.id);
+        const current = sections.of(item.id);
         // The menu's first line, said first here too: only the person sees where their items sit.
         const section = { id: 'step', label: t('projects.mine.moveNote') };
         return SECTION_KEYS.map((key): PaletteItem => ({
@@ -61,10 +70,10 @@ const useSectionStep = (): ((input: MineInput, item: WorkItem) => PaletteStep) =
           glyph: 'confirm',
           tile: <SectionMark section={key} />,
           recency: '',
-          ...(key === current ? { checked: true } : { hint: format.number(input.counts[key]) }),
+          ...(key === current ? { checked: true } : { hint: format.number(sections.counts[key]) }),
           after: 'return',
           run: (): void => {
-            if (key !== current) input.actions.move(item, key);
+            if (key !== current) input.actions.move?.(item, key);
           },
         }));
       },
@@ -85,6 +94,7 @@ export const useMineViewActions = (input: MineInput): void => {
     ): ActionGroup | null => {
       const [only] = items;
       if (only === undefined) return null;
+      const { sections } = input;
       const actions: readonly ItemAction[] = actionsOf({
         items,
         canEdit: input.canEdit,
@@ -93,7 +103,7 @@ export const useMineViewActions = (input: MineInput): void => {
         actions: input.actions,
         bulk: input.bulk,
         // Its menu is the palette's second list here (`steps`).
-        askMove: nothing,
+        ...(sections === undefined ? {} : { askMove: nothing }),
         letGo: input.letGo,
       });
       return {
@@ -103,7 +113,10 @@ export const useMineViewActions = (input: MineInput): void => {
         found,
         itemIds: items.map((item) => item.id),
         actions,
-        steps: items.length === 1 ? { 'move-to-section': sectionStep(input, only) } : {},
+        steps:
+          items.length === 1 && sections !== undefined
+            ? { 'move-to-section': sectionStep(input, sections, only) }
+            : {},
         ...(found ? { hints: { open: only.title } } : {}),
       };
     };

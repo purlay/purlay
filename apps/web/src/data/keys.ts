@@ -4,6 +4,8 @@ import type {
   SearchFilters,
   SharedFilters,
   InvitationRecipientQuery,
+  MyWorkList,
+  WorkItemState,
 } from '@purlay/types';
 /**
  * The names of the cache's entries, spelled once.
@@ -217,6 +219,14 @@ export const keys = {
     ['work-items', workspaceId, 'trash', projectId ?? 'none'] as const,
   /** The caller's own open work with its placements (D-386), in the items' family: a change to any item reads it again. */
   myWork: (workspaceId: string) => ['work-items', workspaceId, 'my-work'] as const,
+  /**
+   * The items the caller made or follows (D-532), each list's open and done apart, in the items' family as `myWork` is:
+   * `myWorkLists` is all of them, or one list's.
+   */
+  myWorkLists: (workspaceId: string, list?: MyWorkList) =>
+    ['work-items', workspaceId, 'my-work-list', ...(list === undefined ? [] : [list])] as const,
+  myWorkList: (workspaceId: string, list: MyWorkList, state: WorkItemState) =>
+    ['work-items', workspaceId, 'my-work-list', list, state] as const,
   /**
    * The caller's work done since a day (Done lately, D-413), beside `myWork` and not under it: a placement reads `myWork` again,
    * which changes nothing done, while a finish or a reopening, a change to any item, reads this again.

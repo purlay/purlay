@@ -68,6 +68,23 @@ export const MyWorkQuery = /* @__PURE__ */ FromClient({
 });
 export type MyWorkQuery = Static<typeof MyWorkQuery>;
 
+/** The lists beside the caller's assigned work (D-532): the items they made, and the items they follow. */
+export const MY_WORK_LISTS = ['made', 'following'] as const;
+export type MyWorkList = (typeof MY_WORK_LISTS)[number];
+
+/**
+ * `GET /api/workspaces/:workspaceId/my-work/items` — the items the caller made, or follows, whoever they are assigned to
+ * (D-532): work alone, outside archived projects and the trash, newest made first; `before` is the last page's `nextCursor`. The
+ * answer is a `WorkItemPage`. Whose list it is is never asked: the caller's.
+ */
+export const MyWorkItemsQuery = /* @__PURE__ */ FromClient({
+  list: /* @__PURE__ */ Type.Union(MY_WORK_LISTS.map((list) => /* @__PURE__ */ Type.Literal(list))),
+  state: /* @__PURE__ */ Type.Optional(WorkItemState),
+  before: WorkItemQuery.properties.before,
+  limit: MyWorkQuery.properties.limit,
+});
+export type MyWorkItemsQuery = Static<typeof MyWorkItemsQuery>;
+
 /**
  * `PUT /api/workspaces/:workspaceId/my-work/placements/:itemId` — places the item in a section. With neither `after` nor
  * `before` it goes last, or stays where it is when it is in that section already, so the same request again changes nothing;

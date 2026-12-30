@@ -108,6 +108,17 @@ describe('the projects endpoints', () => {
         body: undefined,
       },
     ]);
+    const made = harness({ data: [item], nextCursor: null });
+    expect(
+      await made.api.myWorkItems(ID, { list: 'made', state: 'open', limit: 50, before: ITEM }),
+    ).toEqual({ data: [item], nextCursor: null });
+    expect(made.calls).toEqual([
+      {
+        method: 'GET',
+        url: `/api/workspaces/${ID}/my-work/items?list=made&state=open&limit=50&before=${ITEM}`,
+        body: undefined,
+      },
+    ]);
     const place = harness({ itemId: ITEM, placement });
     expect(await place.api.placeMyWorkItem(ID, ITEM, { section: 'today', after: null })).toEqual({
       itemId: ITEM,

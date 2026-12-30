@@ -11,7 +11,8 @@ import { asChange } from '../parts/last-changes';
 import { useUndoable } from '../parts/undoable';
 import { requestDetail } from '../parts/work-toast';
 import { useProjectsApi } from '../projects-api';
-import type { MyWorkRead, RowProject } from './my-work-data';
+import { useMineCache, type ItemPatch } from './mine-cache';
+import type { RowProject } from './my-work-data';
 import { useStableToast } from './stable-toast';
 
 /** A change of one item from My work: its finish or its due date, shown at once and taken back if refused. */
@@ -31,21 +32,13 @@ export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemCh
   const describe = useDescribeFailure();
   const show = useStableToast();
   const undoable = useUndoable();
-  const key = useMemo(() => keys.myWork(workspace.id), [workspace.id]);
+  const cache = useMineCache();
 
   const patchItem = useCallback(
-    (itemId: string, patch: (item: WorkItem) => WorkItem | null): void => {
-      client.setQueryData<MyWorkRead>(key, (data) => {
-        if (data === undefined) return data;
-        const items = data.items.flatMap((each) => {
-          if (each.id !== itemId) return [each];
-          const next = patch(each);
-          return next === null ? [] : [next];
-        });
-        return { ...data, items };
-      });
+    (itemId: string, patch: ItemPatch): void => {
+      cache.patch(new Map([[itemId, patch]]));
     },
-    [client, key],
+    [cache],
   );
 
   const change = useCallback(
@@ -87,7 +80,7 @@ export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemCh
         item.projectId === null || item.statusId === null
           ? { state: 'open' }
           : { status: item.statusId };
-      void client.cancelQueries({ queryKey: key });
+      cache.hold();
       patchItem(item.id, (each) => ({
         ...each,
         state: 'done',
@@ -117,13 +110,13 @@ export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemCh
         },
       );
     },
-    [client, key, patchItem, change, undoable, t, name],
+    [cache, patchItem, change, undoable, t, name],
   );
 
   const setDue = useCallback(
     (item: WorkItem, day: string | null): void => {
       if (item.dueOn === day) return;
-      void client.cancelQueries({ queryKey: key });
+      cache.hold();
       patchItem(item.id, (each) => ({ ...each, dueOn: day }));
       void asChange(
         change(item, { dueOn: day }, t('projects.mine.dueFailed', { key: name(item) })),
@@ -144,7 +137,7 @@ export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemCh
         },
       );
     },
-    [client, key, patchItem, change, undoable, t, locale, name],
+    [cache, patchItem, change, undoable, t, locale, name],
   );
 
   return useMemo(() => ({ markDone, setDue }), [markDone, setDue]);

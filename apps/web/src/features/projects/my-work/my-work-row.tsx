@@ -8,32 +8,38 @@
  *   project), Move to (whose menu says only the person sees it), Open. A guest has Move to and Open: placing changes no item.
  * - **Blocked** (G4.4, D-413): the List's chip beside the title (on a phone, first on the second line), its lock and word so it
  *   never rests on colour, the row's one sentence for a screen reader, and the list's one tooltip naming the first blocker.
+ * - **An item made or followed** (D-532) is in none of the person's sections and may be anybody's: its row has no Move to, and
+ *   says who has it between the project and the status.
  * - **On a phone** the row is the title, then the project and the due badge, then a 44px ⋯ that opens the row's sheet.
  */
-import { memo, useState } from 'react';
+import { memo } from 'react';
 import { itemKeyOf, type WorkItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
-import { movementClass } from '../../../ui/motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { daysFrom, shortDay } from '../health-words';
 import { BlockedChip, blockedSentence } from '../parts/blocked-chip';
 import { DayPicker } from '../parts/day-picker';
-import { HealthGlyph, PriorityMark, hueOfTone, pillLook, type HealthShape } from '../parts/pill';
-import { StatusGlyph } from '../../../ui/status-glyph';
+import { HealthGlyph, PriorityMark, pillLook, type HealthShape } from '../parts/pill';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
-import { chooseBoxClasses } from '../views/row-look';
 import { KEY_TEXT } from './key-probe';
 import type { RowProject } from './my-work-data';
 import { dueMarkOf, type SectionKey } from './model';
-import { MoveMenu } from './move-menu';
-import { useSingleKeys } from '../../shortcuts/single-keys-context';
+import {
+  ChooseBox,
+  PhonePerson,
+  RowMove,
+  RowPerson,
+  RowStatus,
+  type RowAssignee,
+} from './my-work-row-parts';
 
 /** The columns (spec §2): the List's widths, the project as wide as the Overview's health column. */
 export const MINE_COL = {
   check: 'w-10 shrink-0',
   project: 'w-col-health shrink-0 max-desk:w-list-who',
+  assignee: 'w-list-who-narrow shrink-0',
   status: 'w-list-status shrink-0 max-desk:w-list-status-narrow',
   due: 'w-col-due-badge shrink-0 max-desk:w-list-due-narrow',
   prio: 'w-list-prio shrink-0 max-desk:w-list-prio-narrow max-laptop:hidden',
@@ -86,7 +92,8 @@ export interface RowActions {
   readonly choose: (itemId: string, range?: boolean) => void;
   readonly markDone: (item: WorkItem) => void;
   readonly setDue: (item: WorkItem, day: string | null) => void;
-  readonly move: (item: WorkItem, to: SectionKey) => void;
+  /** `null` where the rows stand in no section. */
+  readonly move: ((item: WorkItem, to: SectionKey) => void) | null;
   readonly sheet: (item: WorkItem) => void;
   readonly focusRow: (itemId: string) => void;
 }
@@ -95,7 +102,12 @@ interface MyWorkRowProps {
   readonly item: WorkItem;
   readonly project: RowProject | undefined;
   readonly health: HealthShape | undefined;
-  readonly section: SectionKey;
+  /** The person's own section it is in; none in a list that has no sections. */
+  readonly section: SectionKey | null;
+  /** Who has it, in a list of items that may be anybody's. */
+  readonly assignee?: RowAssignee;
+  /** Whether the rows are chosen for the bar here. */
+  readonly choosable?: boolean;
   readonly counts: Readonly<Record<SectionKey, number>>;
   readonly today: string;
   /** How many open items block it (0: none), and the first in words: primitives, so the row's memo holds. */
@@ -129,6 +141,8 @@ export const MyWorkRow = memo(function MyWorkRow({
   project,
   health,
   section,
+  assignee,
+  choosable = true,
   counts,
   today,
   blockedCount,
@@ -141,24 +155,10 @@ export const MyWorkRow = memo(function MyWorkRow({
   actions,
 }: MyWorkRowProps): React.JSX.Element {
   const { t, locale } = useI18n();
-  const { shown } = useSingleKeys();
-  const [moveOpen, setMoveOpen] = useState(false);
-  // Opened from the keyboard (M, the menu key), the focus follows the item to where it went; opened by the pointer, the list
-  // stays where the person is working.
-  const [byKey, setByKey] = useState(false);
-  const [askedSeen, setAskedSeen] = useState(moveAsked);
-  if (askedSeen !== moveAsked) {
-    setAskedSeen(moveAsked);
-    if (moveAsked > 0) {
-      setByKey(true);
-      setMoveOpen(true);
-    }
-  }
   // An item of a project whose shape is not read yet (made in it a moment ago): no key, status or finish is guessed for it.
   const unread = item.projectId !== null && project === undefined;
   const key = rowKeyOf(item, project);
   const name = key === '' ? t('projects.mine.quoted', { title: item.title }) : key;
-  const status = project?.detail.statuses.find((each) => each.id === item.statusId);
   const done = item.state === 'done';
   const mark = dueMarkOf(item, today);
   const projectName = project?.detail.name ?? (unread ? '' : t('projects.none.title'));
@@ -181,33 +181,22 @@ export const MyWorkRow = memo(function MyWorkRow({
   return (
     <div className="relative flex h-full items-center border-b-hairline border-table-divider text-row max-phone:items-start max-phone:py-2">
       {/* The grip shows where the row is taken from: under the pointer, in the box's column's gutter. */}
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute top-1/2 left-0 grid w-3 -translate-y-1/2 place-items-center text-ink-tertiary opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 max-phone:hidden"
-      >
-        <WorkGlyph name="grip" size="sm" />
-      </span>
+      {section === null ? null : (
+        <span
+          aria-hidden="true"
+          className="pointer-events-none absolute top-1/2 left-0 grid w-3 -translate-y-1/2 place-items-center text-ink-tertiary opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 max-phone:hidden"
+        >
+          <WorkGlyph name="grip" size="sm" />
+        </span>
+      )}
       <div
         role="gridcell"
         className={cn(MINE_COL.check, 'flex h-full items-center pl-3', 'max-phone:hidden')}
       >
         {/* A guest's too: a guest chooses rows to place them, which changes no item (D-386). */}
-        <button
-          type="button"
-          role="checkbox"
-          tabIndex={-1}
-          aria-checked={chosen}
-          aria-label={t('projects.list.select', { title: item.title })}
-          onClick={(event) => {
-            event.stopPropagation();
-            actions.choose(item.id, event.shiftKey);
-          }}
-          className={chooseBoxClasses(chosen)}
-        >
-          {chosen ? (
-            <WorkGlyph name="check" size="xs" className={movementClass('mark-settle', reduced)} />
-          ) : null}
-        </button>
+        {choosable ? (
+          <ChooseBox item={item} chosen={chosen} reduced={reduced} choose={actions.choose} />
+        ) : null}
       </div>
       <div
         role="gridcell"
@@ -236,6 +225,7 @@ export const MyWorkRow = memo(function MyWorkRow({
           {/* A phone's second line: Blocked, the project, then the due badge and date. */}
           <span className="hidden min-w-0 items-center gap-2 text-fine text-ink-tertiary tabular-nums max-phone:flex">
             {blockedCount > 0 ? <BlockedChip itemId={item.id} count={blockedCount} /> : null}
+            {assignee === undefined ? null : <PhonePerson who={assignee} />}
             <span className="min-w-0 truncate">{projectName}</span>
             {badge}
             {dueWords === null ? null : (
@@ -284,30 +274,17 @@ export const MyWorkRow = memo(function MyWorkRow({
               }
             />
           ) : null}
-          <MoveMenu
-            current={section}
-            counts={counts}
-            open={moveOpen}
-            onOpenChange={setMoveOpen}
-            label={t('projects.mine.moveToFor', { key: name })}
-            onMove={(to) => {
-              actions.move(item, to);
-            }}
-            onClosed={() => {
-              if (byKey) actions.focusRow(item.id);
-              setByKey(false);
-            }}
-            trigger={
-              <WorkIconButton
-                glyph="move"
-                tabIndex={-1}
-                label={t('projects.mine.moveTo')}
-                shortcut={shown('M')}
-                onClick={stop}
-                className="[&_svg]:transition-transform [&_svg]:duration-hover [&_svg]:ease-standard hover:[&_svg]:translate-x-0-5"
-              />
-            }
-          />
+          {section === null ? null : (
+            <RowMove
+              item={item}
+              name={name}
+              section={section}
+              counts={counts}
+              moveAsked={moveAsked}
+              onMove={actions.move}
+              focusRow={actions.focusRow}
+            />
+          )}
           <WorkIconButton
             glyph="arrow-right"
             tabIndex={-1}
@@ -345,18 +322,16 @@ export const MyWorkRow = memo(function MyWorkRow({
           {projectName}
         </span>
       </div>
+      {assignee === undefined ? null : (
+        <div
+          role="gridcell"
+          className={cn(MINE_COL.assignee, cellClasses, 'text-control font-normal')}
+        >
+          <RowPerson who={assignee} />
+        </div>
+      )}
       <div role="gridcell" className={cn(MINE_COL.status, cellClasses)}>
-        {unread ? null : status === undefined ? (
-          <span className={pillLook(done ? 'green' : 'neutral', 'md')}>
-            <StatusGlyph shape={done ? 'check' : 'dashed'} />
-            {t(done ? 'projects.none.status.done' : 'projects.none.status.open')}
-          </span>
-        ) : (
-          <span className={pillLook(hueOfTone(status.tone), 'md')}>
-            <StatusGlyph shape={status.glyph} />
-            {status.name}
-          </span>
-        )}
+        {unread ? null : <RowStatus item={item} project={project} />}
       </div>
       <div
         role="gridcell"

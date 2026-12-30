@@ -16,6 +16,7 @@ import type { Api } from '../../data/api';
 import { createActions } from '../../data/actions';
 import type { ClientStorage } from '../../data/browser-storage';
 import { ApiError } from '../../data/errors';
+import { keys } from '../../data/keys';
 import { personLeft } from '../../lib/page-person';
 import { installDom } from '../../testing/dom';
 import { expectFocusOn } from '../../testing/focus';
@@ -160,6 +161,22 @@ describe('the comment composer', () => {
     act(giveToWaiting);
     expectFocusOn(box);
     await clearToasts();
+  });
+});
+
+describe('a comment sent', () => {
+  test('has the list of what the person follows read again, as whoever comments follows the item (D-532)', async () => {
+    const view = await drawComments({
+      itemComments: () => Promise.resolve(page([])),
+      createComment: () => Promise.resolve(aComment(1, { authorId: DOGANCAN.id })),
+    });
+    const { client } = view.world;
+    const following = keys.myWorkList(IDS.workspace, 'following', 'open');
+    client.setQueryData(following, { pages: [], pageParams: [] });
+    await person().type(view.getByRole('combobox', { name: 'Comment' }), 'Tamam');
+    await person().keyboard('{Enter}');
+    await settle();
+    expect(client.getQueryState(following)?.isInvalidated).toBe(true);
   });
 });
 

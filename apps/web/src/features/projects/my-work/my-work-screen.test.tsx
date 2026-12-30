@@ -857,6 +857,14 @@ describe('My work', () => {
     view.unmount();
   });
 
+  test('a press on the row’s Move to opens its sections, and not the item', async () => {
+    const { view } = await visit();
+    const before = view.world.history.stack.at(-1);
+    await person().click(within(rowOf(view, 'Sözleşme')).getByRole('button', { name: 'Move to' }));
+    expect(await view.findByRole('menu')).toBeDefined();
+    expect(view.world.history.stack.at(-1)).toBe(before);
+  });
+
   test('on a phone there is no drag: the row opens its sheet, whose Move to page places the item', async () => {
     const real = Object.getOwnPropertyDescriptor(window, 'matchMedia');
     Object.defineProperty(window, 'matchMedia', {

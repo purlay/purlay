@@ -56,11 +56,13 @@ export interface MyWorkRead extends MyWorkData {
   readonly hadWork: boolean;
 }
 
-export const useMyWork = (): UseQueryResult<MyWorkRead> => {
+/** `enabled` only while the assigned work is the list shown (D-532): the others read their own. */
+export const useMyWork = (enabled = true): UseQueryResult<MyWorkRead> => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
   const read = useQuery({
     queryKey: keys.myWork(workspace.id),
+    enabled,
     queryFn: async ({ signal }): Promise<MyWorkRead> => {
       const data = await readMyWork((after) =>
         api.myWork(
@@ -74,7 +76,7 @@ export const useMyWork = (): UseQueryResult<MyWorkRead> => {
       return { ...data, hadWork: any.data.length > 0 };
     },
   });
-  useRefetchOnWindowFocus(read.refetch);
+  useRefetchOnWindowFocus(read.refetch, enabled);
   return read;
 };
 

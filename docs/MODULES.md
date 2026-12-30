@@ -1295,7 +1295,7 @@ keeps every seam issues exercised. **Requires** nothing, **optional** nothing, *
 - **Records.** `projects.records` (`records.ts`) answers a `work_item` by its title and a `project` by its name, archived or not.
 - **Ideas from a message.** `projects.ideas` (`ideas/message-ideas.ts`, D-460) captures the idea a chat message becomes, for a
   minted context that is no guest's, in the caller's transaction; chat has checked the message. One message is one idea.
-- **Web.** The Overview (`/w/:slug/projects`), My work (`projects/mine`, D-386), No project (`projects/none`), New project (`projects/new`), a project
+- **Web.** The Overview (`/w/:slug/projects`), My work (`projects/mine`, D-386, with the items made and followed, D-532), No project (`projects/none`), New project (`projects/new`), a project
   (`projects/p/:projectId`) and an item in its panel (`projects/i/:itemId`), with the module's own sidebar and views bar (D-376,
   D-379; `UX.md` §13), one `import()` from
   `features/projects/manifest.ts` (<!-- web-module-registry -->) into a chunk of its own; `/w/:slug/issues` redirects to No project, so a

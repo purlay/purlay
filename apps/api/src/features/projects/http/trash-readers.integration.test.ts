@@ -296,6 +296,7 @@ const SHOWS_THE_WORDS = [
   'GET /api/workspaces/:workspaceId/inbox',
   'GET /api/workspaces/:workspaceId/item-reminders',
   'GET /api/workspaces/:workspaceId/my-work',
+  'GET /api/workspaces/:workspaceId/my-work/items',
   'GET /api/workspaces/:workspaceId/project-dashboard',
   'GET /api/workspaces/:workspaceId/project-dashboard/items',
   'GET /api/workspaces/:workspaceId/project-events',

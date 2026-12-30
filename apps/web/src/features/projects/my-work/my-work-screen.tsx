@@ -15,7 +15,8 @@
  *   blocked row carries the List's Blocked chip, and the list one tooltip naming the first blocker.
  * - **States**: loading (the frame's skeleton), the list's read failed (Try again), nothing ever assigned (first use), all done,
  *   a section empty, the projects' shape not read.
- * - **One view**, List, so no tab row: no saved views and no Board (MW5); Calendar's tab comes with it, never before (D-389).
+ * - **Its lists** (D-532): this, Assigned, and beside it the items the person made and those they follow, each an address
+ *   (`mine-address.ts`) and drawn by `my-work-lists.tsx`. No saved views and no Board (MW5).
  */
 import { lazy, Suspense, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { itemKeyOf, type WorkItem } from '@purlay/types';
@@ -49,7 +50,6 @@ import { WorkPage, viewRoomClasses } from '../parts/work-page';
 import { SkeletonBar, SkeletonRows, WorkError, WorkState } from '../parts/work-states';
 import { useWorkToast } from '../parts/work-toast';
 import { tokenPixels } from '../views/row-parts';
-import { chooseBoxClasses } from '../views/row-look';
 import { AddItem } from '../views/tree-add-item';
 import {
   DoneHeadCells,
@@ -73,7 +73,7 @@ import {
 import { useMyWorkItemChanges } from './item-changes';
 import { useMyWorkDrag, type DropTarget } from './my-work-drag';
 import { useKeyColumn } from './key-probe';
-import { MINE_COL, MyWorkRow, RowKey, itemName, rowKeyOf, type RowActions } from './my-work-row';
+import { MyWorkRow, RowKey, itemName, rowKeyOf, type RowActions } from './my-work-row';
 import {
   SECTION_KEYS,
   blockedEntryOf,
@@ -86,8 +86,12 @@ import {
   type SectionKey,
 } from './model';
 import { RowSheet, SectionMark } from './move-menu';
+import { isPagedList, readMineAddress } from './mine-address';
 import { MyWorkBar } from './my-work-bar';
+import { MyWorkColumns } from './my-work-columns';
 import { Lede } from './my-work-lede';
+import { MineListBody } from './my-work-lists';
+import { MineTabs } from './my-work-tabs';
 import { MyWorkTools } from './my-work-tools';
 import { useMyReminders, type MyReminders } from './my-work-reminders';
 import { useMyWorkBulk } from './my-work-bulk';
@@ -146,7 +150,7 @@ const MineWaiting = (): React.JSX.Element => {
   const { t } = useI18n();
   return (
     <>
-      <div aria-hidden="true" className="mt-6 flex items-center">
+      <div aria-hidden="true" className="mt-4 flex items-center">
         <SkeletonBar className="h-control w-search rounded-md max-phone:h-touch max-phone:w-full" />
       </div>
       <div
@@ -171,99 +175,61 @@ const MineWaiting = (): React.JSX.Element => {
 
 const MyWorkScreen = (): React.JSX.Element => {
   const { t } = useI18n();
-  const { workspace } = useWorkspace();
   const { pathname, search: address, navigate } = useRoute();
   const me = useSession().user.id;
   const canEdit = useCanEditProjects();
-  const describe = useDescribeFailure();
   const today = useToday();
-  const read = useMyWork();
-  const data = read.data;
+  const { list, state } = readMineAddress(address, !canEdit);
+  const assigned = !isPagedList(list);
+  const read = useMyWork(assigned);
+  const data = assigned ? read.data : undefined;
   const asked = asksNewItem(address);
   useNewItemKey();
   const newItem = useNewItem();
   const reminders = useMyReminders(data);
   const phone = usePhone();
 
-  const head = (
-    <PageHead
-      title={t('projects.mine.title')}
-      actions={
-        <span className="flex items-center gap-2">
-          {/* On a phone it stands beside the search, so the figures here keep their line; in the head where there is no list. */}
-          {phone && (read.isPending || (data !== undefined && data.items.length > 0)) ? null : (
-            <WorkButton height="primary" glyph="reminder" press="grown" onClick={reminders.list}>
-              {t('projects.itemReminders.mine.open')}
-            </WorkButton>
-          )}
-          {canEdit && data !== undefined && data.items.length > 0 ? (
-            <WorkButton
-              tier="primary"
-              height="primary"
-              glyph="plus"
-              press="grown"
-              onClick={newItem}
-            >
-              {t('projects.toolbar.newItem')}
-            </WorkButton>
-          ) : null}
-        </span>
-      }
-    >
-      <Lede items={data?.items} waiting={read.isPending} today={today} />
-    </PageHead>
-  );
-
-  let body: React.ReactNode;
-  if (read.isPending) body = <MineWaiting />;
-  else if (data === undefined)
-    body = (
-      <WorkError
-        className="mt-4"
-        title={t('projects.mine.error.title')}
-        // Said for whose failure it was: ours, or the connection's (D-441).
-        body={describe(read.error)}
-        retryLabel={t('common.retry')}
-        failure={read.error}
-        onRetry={() => void read.refetch()}
-      />
-    );
-  else if (data.items.length === 0)
-    body = (
-      <>
-        <WorkState
-          className="mt-4"
-          glyph={data.hadWork ? 'check' : 'user'}
-          title={t(data.hadWork ? 'projects.mine.allDone.title' : 'projects.mine.firstUse.title')}
-          body={t(data.hadWork ? 'projects.mine.allDone.body' : 'projects.mine.firstUse.body')}
-          actions={
-            <>
-              {canEdit ? (
-                <WorkButton tier="primary" glyph="plus" press="grown" onClick={newItem}>
-                  {t('projects.toolbar.newItem')}
-                </WorkButton>
-              ) : null}
-              {data.hadWork ? null : (
-                <Link
-                  to="projectsOverview"
-                  params={{ slug: workspace.slug }}
-                  className="inline-flex h-control items-center rounded-md border-hairline border-button-edge bg-table-surface px-3 text-control text-ink shadow-control hover:border-button-edge-hover hover:bg-button-secondary-hover"
-                >
-                  {t('projects.mine.firstUse.projects')}
-                </Link>
-              )}
-            </>
-          }
-        />
-        {data.hadWork ? <DoneLatelyBlock today={today} /> : null}
-      </>
-    );
-  else body = <MyWorkList data={data} reminders={reminders} />;
-
+  const held = data !== undefined && data.items.length > 0;
   return (
     <WorkPage title={t('projects.mine.title')} fill="floored">
-      {head}
-      {body}
+      <PageHead
+        title={t('projects.mine.title')}
+        actions={
+          <span className="flex items-center gap-2">
+            {/* On a phone it stands over the list, so the figures here keep their line; in the head where there is no list. */}
+            {phone && (!assigned || read.isPending || held) ? null : (
+              <WorkButton height="primary" glyph="reminder" press="grown" onClick={reminders.list}>
+                {t('projects.itemReminders.mine.open')}
+              </WorkButton>
+            )}
+            {canEdit && (!assigned || held) ? (
+              <WorkButton
+                tier="primary"
+                height="primary"
+                glyph="plus"
+                press="grown"
+                onClick={newItem}
+              >
+                {t('projects.toolbar.newItem')}
+              </WorkButton>
+            ) : null}
+          </span>
+        }
+      >
+        <Lede items={data?.items} waiting={assigned && read.isPending} today={today} />
+      </PageHead>
+      <MineTabs list={list} guest={!canEdit} />
+      {assigned ? (
+        <AssignedBody read={read} reminders={reminders} />
+      ) : (
+        // Drawn anew for each: what is chosen or open in one list is not carried to another.
+        <MineListBody
+          key={`${list} ${state}`}
+          list={list}
+          state={state}
+          onReminders={reminders.list}
+        />
+      )}
       {canEdit && asked ? (
         <Suspense fallback={null}>
           <NewItemDialog
@@ -276,6 +242,66 @@ const MyWorkScreen = (): React.JSX.Element => {
       ) : null}
       {reminders.windows}
     </WorkPage>
+  );
+};
+
+/** The assigned work: the list, or what stands in its place while it is read, once it failed, and with nothing open. */
+const AssignedBody = ({
+  read,
+  reminders,
+}: {
+  readonly read: ReturnType<typeof useMyWork>;
+  readonly reminders: MyReminders;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const { workspace } = useWorkspace();
+  const canEdit = useCanEditProjects();
+  const describe = useDescribeFailure();
+  const today = useToday();
+  const newItem = useNewItem();
+  const { data } = read;
+  if (read.isPending) return <MineWaiting />;
+  if (data === undefined)
+    return (
+      <WorkError
+        className="mt-4"
+        title={t('projects.mine.error.title')}
+        // Said for whose failure it was: ours, or the connection's (D-441).
+        body={describe(read.error)}
+        retryLabel={t('common.retry')}
+        failure={read.error}
+        onRetry={() => void read.refetch()}
+      />
+    );
+  if (data.items.length > 0) return <MyWorkList data={data} reminders={reminders} />;
+  return (
+    <>
+      <WorkState
+        className="mt-4"
+        glyph={data.hadWork ? 'check' : 'user'}
+        title={t(data.hadWork ? 'projects.mine.allDone.title' : 'projects.mine.firstUse.title')}
+        body={t(data.hadWork ? 'projects.mine.allDone.body' : 'projects.mine.firstUse.body')}
+        actions={
+          <>
+            {canEdit ? (
+              <WorkButton tier="primary" glyph="plus" press="grown" onClick={newItem}>
+                {t('projects.toolbar.newItem')}
+              </WorkButton>
+            ) : null}
+            {data.hadWork ? null : (
+              <Link
+                to="projectsOverview"
+                params={{ slug: workspace.slug }}
+                className="inline-flex h-control items-center rounded-md border-hairline border-button-edge bg-table-surface px-3 text-control text-ink shadow-control hover:border-button-edge-hover hover:bg-button-secondary-hover"
+              >
+                {t('projects.mine.firstUse.projects')}
+              </Link>
+            )}
+          </>
+        }
+      />
+      {data.hadWork ? <DoneLatelyBlock today={today} /> : null}
+    </>
   );
 };
 
@@ -620,8 +646,7 @@ const MyWorkList = ({
     actions,
     bulk,
     letGo,
-    sectionOf: (itemId) => sectionOf(drawnData.current, itemId),
-    counts,
+    sections: { of: (itemId) => sectionOf(drawnData.current, itemId), counts },
   });
 
   const sizes = useMemo(
@@ -715,48 +740,16 @@ const MyWorkList = ({
           // On a phone the bar is a sheet over the page's foot: the list ends above it while it is up.
           style={phone && chosen.size > 0 ? { marginBottom: SHEET_HEIGHT } : undefined}
         >
-          <div
-            className={cn(
-              'flex h-9 shrink-0 items-center text-fine-loose font-medium whitespace-nowrap text-ink-secondary max-phone:hidden',
-              TABLE_HEAD,
-            )}
-          >
-            <div className={cn(MINE_COL.check, 'flex h-full items-center pl-3')}>
-              {/* Every row drawn, a guest's too: a guest chooses rows to place them (D-386). */}
-              <button
-                type="button"
-                role="checkbox"
-                aria-checked={allChosen ? true : chosen.size > 0 ? 'mixed' : false}
-                aria-label={t('projects.list.selectAll')}
-                onClick={() => {
-                  if (allChosen) clearChosen();
-                  else chooseOnly(order);
-                }}
-                className={chooseBoxClasses(chosen.size > 0)}
-              >
-                {allChosen ? (
-                  <WorkGlyph name="check" size="xs" />
-                ) : chosen.size > 0 ? (
-                  <span aria-hidden="true" className="block h-0-5 w-2 rounded-pill bg-current" />
-                ) : null}
-              </button>
-            </div>
-            <div aria-hidden="true" className="min-w-0 flex-1 pl-1">
-              {t('projects.list.column.item')}
-            </div>
-            <div aria-hidden="true" className={cn(MINE_COL.project, 'px-2')}>
-              {t('projects.mine.column.project')}
-            </div>
-            <div aria-hidden="true" className={cn(MINE_COL.status, 'px-2')}>
-              {t('projects.list.column.status')}
-            </div>
-            <div aria-hidden="true" className={cn(MINE_COL.due, 'px-2')}>
-              {t('projects.list.column.due')}
-            </div>
-            <div aria-hidden="true" className={cn(MINE_COL.prio, 'px-2')}>
-              {t('projects.list.column.priority')}
-            </div>
-          </div>
+          {/* Every row drawn, a guest's too: a guest chooses rows to place them (D-386). */}
+          <MyWorkColumns
+            choose={{
+              chosen: allChosen ? 'all' : chosen.size > 0 ? 'some' : 'none',
+              onToggle: () => {
+                if (allChosen) clearChosen();
+                else chooseOnly(order);
+              },
+            }}
+          />
           <div
             ref={listBox}
             className={cn(
@@ -1362,7 +1355,7 @@ const MyWorkList = ({
             setSheetFor(null);
           }}
           onMove={(to) => {
-            actions.move(sheetItem, to);
+            actions.move?.(sheetItem, to);
           }}
           onDone={() => {
             actions.markDone(sheetItem);

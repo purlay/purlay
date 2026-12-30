@@ -2,6 +2,7 @@
  * The keyset lists of work items (D-364): a workspace's items newest first, or in due order for My work and the calendar, each
  * filter narrowing the last; and one item by its id. A project's own views read its snapshot instead (D-366, design §6.25).
  */
+import type { Expression, SqlBool } from '@purlay/db';
 import {
   isIsoDate,
   parseItemKey,
@@ -58,6 +59,14 @@ const completedFromOf = (value: string): string => {
   return value;
 };
 
+/** What a list of the caller's own holds beside its request's filters: nothing a request to the plain list may ask. */
+interface Narrowing {
+  /** No container (a stage), as the sidebar's count of the caller's work leaves them out (My work, D-386). */
+  readonly onlyWork?: boolean;
+  /** One condition more on the item: whose it is (`my-work-lists.ts`, D-532). */
+  readonly also?: Expression<SqlBool>;
+}
+
 /**
  * The workspace's items, narrowed by the filters given. Newest first, from the one before `query.before`; or in due order, by due
  * day and then id with the undated last, from the one after `query.after`. That cursor carries the day and the id, since the id
@@ -68,8 +77,7 @@ export const workItemPage = async (
   executor: ProjectsDb,
   context: WorkspaceContext,
   query: WorkItemQuery,
-  /** `onlyWork`: no container (a stage), as the sidebar's count of the caller's work leaves them out (My work, D-386). */
-  { onlyWork = false }: { readonly onlyWork?: boolean } = {},
+  { onlyWork = false, also }: Narrowing = {},
 ): Promise<WorkItemPage> => {
   const inDueOrder = query.order === 'due';
   if (inDueOrder && query.before !== undefined)
@@ -82,6 +90,7 @@ export const workItemPage = async (
     .select(ITEM_COLUMNS)
     .where('workspace_id', '=', context.workspaceId)
     .limit(limit + 1);
+  statement = statement.where((where) => also ?? where.lit(true));
   const named = query.key === undefined ? null : parseItemKey(query.key);
   // An item's key names its project as `project` does, so an archived project's item is found by it, as by its id.
   if (named !== null)

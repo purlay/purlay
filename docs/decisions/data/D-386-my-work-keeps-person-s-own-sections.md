@@ -1,5 +1,7 @@
 # D-386. My work keeps a person's own sections, a private plan beside the shared due date
 
+*Amended by D-532: the assigned work is one of three lists; the items the person made and those they follow stand beside it, in no section.*
+
 **Decided (the owner, 2026-12-08, MW1 of the My work spec; the sections, the guest's rule and the manual order by the My work
 design spec v1 of 2026-12-09, §1 and §7, settled with the coordinator; the API's shape by the builder of plan G4 slice 1,
 2026-12-09).** The

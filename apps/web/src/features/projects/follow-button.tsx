@@ -27,6 +27,7 @@ export const FollowButton = ({ itemId }: { readonly itemId: string }): React.JSX
     mutationFn: (following: boolean) => api.setItemFollow(workspace.id, itemId, following),
     onSuccess: (answer) => {
       client.setQueryData(key, answer);
+      void client.invalidateQueries({ queryKey: keys.myWorkLists(workspace.id, 'following') });
       // What following does, said once it is so (design §6.34).
       show({
         glyph: 'eye',

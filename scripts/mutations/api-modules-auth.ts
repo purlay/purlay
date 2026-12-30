@@ -1457,9 +1457,9 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'password-reset-locks-the-token-before-the-person',
     why: 'a password reset holds its token and waits on the account, while an erasure or another request holds the account and waits on the token (#2600)',
     file: 'apps/api/src/modules/auth/password-reset.ts',
-    find: "    const current = await ownerOf(transaction, { id: owner.id }, true);\n    const spent = await transaction\n      .deleteFrom('verifications')\n      .where('identifier', '=', identifier)\n      .where('expires_at', '>', clock.now())\n      .returning('id')\n      .executeTakeFirst();\n",
+    find: "    await holdForNewPassword(transaction, owner.id);\n    const current = await ownerOf(transaction, { id: owner.id }, true);\n    const spent = await transaction\n      .deleteFrom('verifications')\n      .where('identifier', '=', identifier)\n      .where('expires_at', '>', clock.now())\n      .returning('id')\n      .executeTakeFirst();\n",
     replace:
-      "    const spent = await transaction\n      .deleteFrom('verifications')\n      .where('identifier', '=', identifier)\n      .where('expires_at', '>', clock.now())\n      .returning('id')\n      .executeTakeFirst();\n    const current = await ownerOf(transaction, { id: owner.id }, true);\n",
+      "    const spent = await transaction\n      .deleteFrom('verifications')\n      .where('identifier', '=', identifier)\n      .where('expires_at', '>', clock.now())\n      .returning('id')\n      .executeTakeFirst();\n    await holdForNewPassword(transaction, owner.id);\n    const current = await ownerOf(transaction, { id: owner.id }, true);\n",
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {

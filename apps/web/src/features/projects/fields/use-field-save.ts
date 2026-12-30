@@ -106,8 +106,7 @@ export const useFieldSave = (
         return { onName: false, message: t('projects.fields.failure.changed') };
       const values = valuesOf(fresh);
       const sending = against(values);
-      if (sending.unsaid.length > 0)
-        return { onName: false, message: t('begun.notSaved') };
+      if (sending.unsaid.length > 0) return { onName: false, message: t('begun.notSaved') };
       const wanted = { kind: draft.kind, ...values, ...sending.changes };
       const steps = editStepsOf(fresh, wanted);
       let reached: ProjectField = fresh;

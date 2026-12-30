@@ -194,6 +194,33 @@ describe('the profile', () => {
     expectFocusOn(box(main, 'Name'));
   });
 
+  test('a name set in another tab meanwhile is said, and the person’s own is what is saved', async () => {
+    const first = await openProfile();
+    await person().type(box(within(first.getByRole('main')), 'Name'), ' Gül');
+    closed(first);
+    const sent: UpdateProfileRequest[] = [];
+    const again = await openProfile({
+      updateProfile: (input) => {
+        sent.push(input);
+        return Promise.resolve(PROFILE);
+      },
+    });
+    const main = within(again.getByRole('main'));
+    act(() => {
+      again.world.client.setQueryData<MeResponse>(keys.me, (me) =>
+        me === undefined ? me : { ...me, user: { ...me.user, displayName: 'Theirs' } },
+      );
+    });
+    await settle();
+    expect(main.getByText(/Changed meanwhile: Name\./)).toBeDefined();
+    const wanted = `${aSession().user.displayName} Gül`;
+    expect(box(main, 'Name').value).toBe(wanted);
+    await person().click(main.getByRole('button', { name: 'Save name' }));
+    await settle();
+    expect(sent).toEqual([{ displayName: wanted }]);
+    expect(main.queryByText(/Changed meanwhile/)).toBeNull();
+  });
+
   test('the name is kept by itself, and ends as it is saved', async () => {
     const first = await openProfile();
     const name = box(within(first.getByRole('main')), 'Name');

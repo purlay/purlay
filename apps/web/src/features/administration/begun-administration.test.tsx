@@ -76,6 +76,9 @@ interface Connection {
   readonly connect: string;
   readonly kept: Readonly<Record<string, string>>;
   readonly secrets: readonly string[];
+  /** What another administrator saves in its place, and how the form says so. */
+  readonly theirs: Partial<ServerSettingsAnswer['settings']>;
+  readonly said: RegExp;
 }
 const CONNECTIONS: readonly Connection[] = [
   {
@@ -84,6 +87,8 @@ const CONNECTIONS: readonly Connection[] = [
     connect: 'Connect GitHub',
     kept: { 'Client ID': 'github-client' },
     secrets: ['Client secret'],
+    theirs: { github: { clientId: 'theirs', clientSecret: { set: true } } },
+    said: /Changed meanwhile: Client ID\./,
   },
   {
     section: 'security',
@@ -91,6 +96,8 @@ const CONNECTIONS: readonly Connection[] = [
     connect: 'Connect Google',
     kept: { 'Client ID': 'google-client' },
     secrets: ['Client secret'],
+    theirs: { google: { clientId: 'theirs', clientSecret: { set: true } } },
+    said: /Changed meanwhile: Client ID\./,
   },
   {
     section: 'security',
@@ -102,6 +109,15 @@ const CONNECTIONS: readonly Connection[] = [
       'Button label': 'Şirket',
     },
     secrets: ['Client secret'],
+    theirs: {
+      oidc: {
+        issuer: 'https://theirs.example',
+        clientId: 'theirs',
+        clientSecret: { set: true },
+        name: 'Theirs',
+      },
+    },
+    said: /Changed meanwhile: Issuer, Client ID,? and Button label\./,
   },
   {
     section: 'integrations',
@@ -109,6 +125,17 @@ const CONNECTIONS: readonly Connection[] = [
     connect: 'Connect the GitHub App',
     kept: { 'App ID': '42', 'App slug': 'purlay-app', 'Client ID': 'app-client' },
     secrets: ['Client secret', 'Private key', 'Webhook secret'],
+    theirs: {
+      githubApp: {
+        appId: 7,
+        slug: 'theirs',
+        clientId: 'theirs',
+        clientSecret: { set: true },
+        privateKey: { set: true },
+        webhookSecret: { set: true },
+      },
+    },
+    said: /Changed meanwhile: App ID, App slug,? and Client ID\./,
   },
 ];
 
@@ -143,32 +170,37 @@ describe('a connection of the server', () => {
     },
   );
 
-  test('one that another administrator set up meanwhile is said, and nothing is tried until Save is pressed again', async () => {
-    let settings = ADMIN_SETTINGS;
-    const view = await open('security', (call) =>
-      call.path === '/api/server/settings' && call.method === 'GET'
-        ? adminJson(settings)
-        : call.method === 'GET'
-          ? undefined
-          : adminJson({ ok: true }),
-    );
-    const google = (): Scope => card(view, 'Sign in with Google');
-    await person().click(google().getByRole('button', { name: 'Connect Google' }));
-    fill(google(), 'Client ID', 'mine');
-    fill(google(), 'Client secret', SECRET);
-    settings = withSettings({ google: { clientId: 'theirs', clientSecret: { set: true } } });
-    await person().click(google().getByRole('button', { name: 'Try the connection and save' }));
-    await settle();
-    expect(writes(view)).toEqual([]);
-    expect(google().getByText(NOT_SAVED)).toBeDefined();
-    expect(google().getByText(/Changed meanwhile: Client ID\./)).toBeDefined();
-    expect(field(google(), 'Client secret').value).toBe(SECRET);
-    await person().click(google().getByRole('button', { name: 'Try the connection and save' }));
-    await settle();
-    expect(writes(view).map((call) => call.body)).toEqual([
-      { clientId: 'mine', clientSecret: SECRET },
-    ]);
-  });
+  test.each(CONNECTIONS)(
+    '$title: one that another administrator set up meanwhile is said field by field, and nothing is tried until Save is pressed again',
+    async ({ section, title, connect, kept, secrets, theirs, said }) => {
+      let settings = ADMIN_SETTINGS;
+      const view = await open(section, (call) =>
+        call.path === '/api/server/settings' && call.method === 'GET'
+          ? adminJson(settings)
+          : call.method === 'GET'
+            ? undefined
+            : adminJson({ ok: true }),
+      );
+      const form = (): Scope => card(view, title);
+      const save = async (): Promise<void> => {
+        await person().click(form().getByRole('button', { name: 'Try the connection and save' }));
+        await settle();
+      };
+      await person().click(form().getByRole('button', { name: connect }));
+      for (const [label, value] of Object.entries(kept)) fill(form(), label, value);
+      for (const label of secrets) fill(form(), label, SECRET);
+      settings = withSettings(theirs);
+      await save();
+      expect(writes(view)).toEqual([]);
+      expect(form().getByText(NOT_SAVED)).toBeDefined();
+      expect(form().getByText(said)).toBeDefined();
+      for (const label of secrets) expect(field(form(), label).value).toBe(SECRET);
+      await save();
+      expect(writes(view)).toHaveLength(1);
+      for (const value of [...Object.values(kept), SECRET])
+        expect(Object.values(writes(view)[0]?.body as object).map(String)).toContain(value);
+    },
+  );
 
   test('saved, nothing of it comes back, though the page was left before the answer', async () => {
     const answer = Promise.withResolvers<Response>();
@@ -257,10 +289,10 @@ describe('the mail server', () => {
     expect(mail(again).queryByText(BACK)).toBeNull();
   });
 
-  test('another one saved meanwhile is said, though the form shows nothing of its address', async () => {
-    const saved = (host: string): ServerSettingsAnswer =>
+  test('another one saved meanwhile is said, though the form shows nothing of its address; its sender by name', async () => {
+    const saved = (host: string, from = 'a@b.test'): ServerSettingsAnswer =>
       withSettings({
-        smtp: { address: { set: true, host }, from: 'a@b.test', allowPlaintext: false },
+        smtp: { address: { set: true, host }, from, allowPlaintext: false },
       });
     let settings = saved('smtp://one.example');
     const view = await open('email', (call) =>
@@ -277,6 +309,13 @@ describe('the mail server', () => {
     await settle();
     expect(writes(view)).toEqual([]);
     expect(mail(view).getByText(NOT_SAVED)).toBeDefined();
+    expect(mail(view).queryByText(/Changed meanwhile/)).toBeNull();
+    fill(mail(view), 'Sender', 'mine@example.test');
+    settings = saved('smtp://two.example', 'theirs@example.test');
+    await person().click(mail(view).getByRole('button', { name: 'Send a test message and save' }));
+    await settle();
+    expect(writes(view)).toEqual([]);
+    expect(mail(view).getByText(/Changed meanwhile: Sender\./)).toBeDefined();
   });
 
   test('an address pasted whole is not kept, for the password is in it', async () => {

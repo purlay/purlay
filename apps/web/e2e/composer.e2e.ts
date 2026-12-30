@@ -921,6 +921,31 @@ test.describe('@ and a name', () => {
     ]);
   });
 
+  test('on a narrow phone a long name keeps its room beside a long handle', async ({
+    page,
+    signIn,
+    room,
+  }) => {
+    const made = await room({ members: ['dogancan', 'alice'] });
+    await page.route('**/api/workspaces/*/members*', async (route) => {
+      const response = await route.fetch();
+      const body = (await response.text())
+        .replaceAll('"Alice Chen"', '"Alice Alexandra Chen-Featherstonehaugh"')
+        .replaceAll('"alice"', '"alice-chen-featherstonehaugh"');
+      await route.fulfill({ response, body });
+    });
+    await page.setViewportSize({ width: 320, height: 640 });
+    await signIn();
+    await page.goto(made.path);
+    await boxOf(page, made.name).pressSequentially('@ali');
+    const option = page.getByRole('option', { name: /Featherstonehaugh/ });
+    const wide = async (text: string): Promise<number> =>
+      (await option.getByText(text).boundingBox())?.width ?? 0;
+    // The name is what a person is known by: it is not squeezed out by the handle.
+    expect(await wide('Alice Alexandra')).toBeGreaterThan(await wide('@alice-chen'));
+    expect(await wide('@alice-chen')).toBeGreaterThan(40);
+  });
+
   test('Enter while the list is open chooses and does not send; Esc closes it and keeps the text', async ({
     page,
     signIn,

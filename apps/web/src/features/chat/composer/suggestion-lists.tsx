@@ -82,7 +82,10 @@ export const MentionList = ({
           <span className="min-w-0 truncate text-body font-medium text-ink">
             {person.displayName}
           </span>
-          <span className="shrink-0 font-mono text-caption text-ink-muted">@{person.username}</span>
+          {/* It gives way with the name: a long handle that kept its width left a phone no name at all. */}
+          <span className="min-w-0 truncate font-mono text-caption text-ink-muted">
+            @{person.username}
+          </span>
         </div>
       ))}
     </SuggestionPopover>

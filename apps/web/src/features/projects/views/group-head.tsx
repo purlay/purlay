@@ -18,7 +18,7 @@ import { SPANNING } from './row-look';
 import type { GroupLine } from './tree-lines';
 
 /**
- * The row every group and stage heading is at a desk (D-458, was a grey shelf on `table-group`): white as the rows, parted from
+ * The row every group and stage heading is at a desk (D-458, was a grey shelf): white as the rows, parted from
  * them by the same hairline, its pill and its quiet numbers saying it is a heading. Opaque, as the copy held under the column
  * heads (`sticky-group.tsx`) is drawn over the rows scrolling beneath it.
  */

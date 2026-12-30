@@ -133,9 +133,6 @@
   --table-selected: #1b2a4f;
   --table-border: rgba(255, 255, 255, 0.125);
   --table-divider: #2a2a2f;
-  --table-danger-text: #ffaaaa;
-  --table-warning-text: #fcc94d;
-  --table-success-text: #74e3a0;
   --code-bg: #0c0c0e;
   --border-subtle: #313137;
   --border-strong: #797981;
@@ -253,9 +250,6 @@
   --disabled-bg: #1f1f23;
   --disabled-ink: #8a8a96;
   --tint-hover: rgba(244, 244, 245, 0.08);
-  --field-ring: rgba(37, 99, 235, 0.22);
-  --input-ring: rgba(37, 99, 235, 0.2);
-  --comment-ring: rgba(37, 99, 235, 0.18);
   --drop-edge: rgba(62, 117, 237, 0.451);
   --template-art-on: rgba(59, 115, 237, 0.389);
   --refusal-hover: rgba(255, 170, 170, 0.12);
@@ -378,9 +372,6 @@
   --table-selected: #dde7fc;
   --table-border: rgba(28, 28, 52, 0.15);
   --table-divider: #e8ebf1;
-  --table-danger-text: #b91c1c;
-  --table-warning-text: #a14a08;
-  --table-success-text: #137336;
   --code-bg: #f6f8fc;
   --border-subtle: #dfe3ee;
   --border-strong: #bcbcc1;
@@ -498,9 +489,6 @@
   --disabled-bg: #e8eaee;
   --disabled-ink: #75757f;
   --tint-hover: rgba(24, 24, 27, 0.08);
-  --field-ring: rgba(37, 99, 235, 0.22);
-  --input-ring: rgba(37, 99, 235, 0.2);
-  --comment-ring: rgba(37, 99, 235, 0.18);
   --drop-edge: rgba(36, 91, 214, 0.451);
   --template-art-on: rgba(36, 92, 218, 0.386);
   --refusal-hover: rgba(185, 28, 28, 0.12);
@@ -623,9 +611,6 @@
   --table-selected: #1b2a4f;
   --table-border: rgba(255, 255, 255, 0.125);
   --table-divider: #2a2a2f;
-  --table-danger-text: #ffaaaa;
-  --table-warning-text: #fcc94d;
-  --table-success-text: #74e3a0;
   --code-bg: #14142b;
   --border-subtle: #35355a;
   --border-strong: #7d7da0;
@@ -743,9 +728,6 @@
   --disabled-bg: #1f1f23;
   --disabled-ink: #8a8a96;
   --tint-hover: rgba(244, 244, 245, 0.08);
-  --field-ring: rgba(37, 99, 235, 0.22);
-  --input-ring: rgba(37, 99, 235, 0.2);
-  --comment-ring: rgba(37, 99, 235, 0.18);
   --drop-edge: rgba(62, 117, 237, 0.451);
   --template-art-on: rgba(59, 115, 237, 0.389);
   --refusal-hover: rgba(255, 170, 170, 0.12);
@@ -918,7 +900,6 @@
   --space-12: 48px;
   --space-13: 52px;
   --space-14: 56px;
-  --space-15: 60px;
   --space-16: 64px;
   --space-20: 80px;
   --space-22: 88px;
@@ -971,9 +952,7 @@
   --size-palette: 560px;
   --size-palette-list: 360px;
   --size-switcher: 300px;
-  --size-dialog-small: 440px;
   --size-filter-panel: 300px;
-  --size-switcher-option: 32px;
   --size-inbox-panel-list: 480px;
   --size-attachment-preview: 400px;
   --size-toast: 360px;
@@ -1004,7 +983,6 @@
   --size-row-overview: 68px;
   --size-row-phone: 64px;
   --size-row-medium: 40px;
-  --size-row-card-phone: 72px;
   --size-row-overview-compact: 48px;
   --size-primary: 36px;
   --size-input: var(--size-control-l);
@@ -1023,7 +1001,6 @@
   --size-face-lg: 32px;
   --size-glyph: 12px;
   --size-glyph-sm: 8px;
-  --size-bullet: 8px;
   --size-check: 16px;
   --size-key: 52px;
   --size-props-label: 160px;
@@ -1069,11 +1046,9 @@
   --size-list-item: 360px;
   --size-list-estimate: 100px;
   --size-list-labels: 120px;
-  --size-list-head: 36px;
   --size-list-grip: 8px;
   --size-list-grip-coarse: 24px;
   --size-stage-head: 68px;
-  --size-stage-head-comfortable: 72px;
   --size-stage-head-phone: 84px;
   --size-refusal: 72px;
   --size-composer-field: 48px;

@@ -271,14 +271,7 @@ export const PAIRS: readonly Pair[] = [
   ...cross(['warning-text'], ['warning-subtle'], TEXT, 'a status pill: open, Deep Work'),
   ...cross(['success-text'], ['success-subtle'], TEXT, 'a status pill: resolved'),
   ...cross(
-    [
-      'ink',
-      'ink-muted',
-      'accent-text',
-      'table-danger-text',
-      'table-warning-text',
-      'table-success-text',
-    ],
+    ['ink', 'ink-muted', 'accent-text'],
     TABLE_ROWS,
     TEXT,
     'a data table: a project, its health in words, its dates and its reason, on every ground a row can have (a table speaks no `ink-subtle`: its lighter grounds would not carry it)',
@@ -575,7 +568,7 @@ export const PAIRS: readonly Pair[] = [
   ),
   ...cross(['focus-ring'], TABLE_ROWS, BOUNDARY, 'the keyboard focus ring on a table row'),
   ...cross(
-    ['ink', 'ink-muted', 'table-danger-text', 'table-warning-text', 'table-success-text'],
+    ['ink', 'ink-muted'],
     ['table-head'],
     TEXT,
     'a table’s column names, and a quiet status pill, on the band above its rows',
@@ -723,12 +716,6 @@ export const EXEMPT: Readonly<Record<string, string>> = {
   'work-scrim':
     'translucent, so it has the contrast of what it covers; it dims the page behind a dialog',
   'tint-hover': 'translucent: the fill under a row’s chevron when the pointer is on it',
-  'field-ring':
-    'translucent: the glow outside a focused search; the field’s accent edge carries the focus',
-  'input-ring':
-    'translucent: the glow outside a focused field; the field’s accent edge carries the focus',
-  'comment-ring':
-    'translucent: the glow outside the focused comment box; its accent edge carries the focus',
   'drop-edge':
     'translucent: the dashed edge of the place a dragged card will land, beside its accent fill',
   'template-art-on':

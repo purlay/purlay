@@ -90,6 +90,14 @@
  * makes one on its day (`item-repeat-make.ts`) takes the workspace's row, everybody the repeat names and the project for no key update,
  * then the repeat's row, then the item it goes under for key share (level 3), and makes its items as any make does.
  *
+ * A person's reminders on items (`item-reminder-changes.ts`, D-522) are set and changed under the person's own reminder lock, a
+ * transaction-level advisory lock of its own key that no other writer takes, under which the limits are counted; then the item for key
+ * share (level 3), which the reminder names by a key; then the reminder (level 4). Removing one takes the reminder alone. The person's
+ * membership row is not held in its place: a write of the item holds it and asks for the workspace's row, a change of the person's role
+ * holds that and asks for their membership, and the one who set a reminder, waiting for the item, would close the circle. What
+ * ends a membership or an account needs no such row either: it has the workspace's gate alone (level 0), so it comes after the
+ * reminder, which it then takes away, or before it, and the reminder is refused.
+ *
  * A person's My work placements (`my-work.ts`, D-386) are written under the person's own My work lock first, a
  * transaction-level advisory lock of its own key that no other writer takes, so it never waits on anything a writer of the
  * levels above holds; then the items placed, for share, deepest first and by id (level 3), so a change that gives an item away

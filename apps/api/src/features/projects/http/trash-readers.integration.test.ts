@@ -144,6 +144,10 @@ const aScene = async (db: Executor): Promise<Scene> => {
   const late = await anItem(world, 'Geciken', { dueOn: '2026-09-07' });
   await ok('oz', 'POST', `/work-items/${late.id}/links`, { kind: 'blocks', otherId: across.id });
   await ok('oz', 'PUT', `/my-work/placements/${top.id}`, { section: 'today' });
+  await ok('oz', 'POST', `/work-items/${top.id}/reminders`, {
+    id: anId(),
+    remindAt: '2026-12-31T09:00:00.000Z',
+  });
   await db
     .insertInto('work_item_github_links')
     .values({
@@ -197,6 +201,9 @@ const aScene = async (db: Executor): Promise<Scene> => {
   };
 };
 
+/** A person's own reminders say that one is of an item in the trash, by its id and no word of it, so that they can remove it. */
+const OWN_REMINDERS = 'GET /api/workspaces/:workspaceId/item-reminders';
+
 /** What a read needs in its query to have the branch to show; one named by neither this nor the crossings asks nothing. */
 const queriesOf = (key: string, { gone, world }: Scene): readonly string[] => {
   const [top] = gone;
@@ -214,6 +221,7 @@ const queriesOf = (key: string, { gone, world }: Scene): readonly string[] => {
     ],
     'GET /api/workspaces/:workspaceId/search': [`q=${word}`],
     'GET /api/workspaces/:workspaceId/find': [`q=${word}`],
+    [OWN_REMINDERS]: ['', 'items=finished'],
     'GET /api/workspaces/:workspaceId/ideas': ['view=lifecycle', 'view=awaiting'],
     'GET /api/workspaces/:workspaceId/ideas/similar': ['title=Bir%20fikir'],
     'GET /api/workspaces/:workspaceId/project-dashboard/items': [
@@ -267,6 +275,7 @@ const OF_THE_ITEM = [
   'GET /api/workspaces/:workspaceId/work-items/:itemId/follow',
   'GET /api/workspaces/:workspaceId/work-items/:itemId/links',
   'GET /api/workspaces/:workspaceId/work-items/:itemId/mentions',
+  'GET /api/workspaces/:workspaceId/work-items/:itemId/reminders',
 ];
 
 /** What was told of an item while it was in use, and stays told: as it does once the item is gone for good. */
@@ -285,6 +294,7 @@ const TRASH = 'GET /api/workspaces/:workspaceId/projects/:projectId/trash';
 const SHOWS_THE_WORDS = [
   'GET /api/workspaces/:workspaceId/find',
   'GET /api/workspaces/:workspaceId/inbox',
+  'GET /api/workspaces/:workspaceId/item-reminders',
   'GET /api/workspaces/:workspaceId/my-work',
   'GET /api/workspaces/:workspaceId/project-dashboard',
   'GET /api/workspaces/:workspaceId/project-dashboard/items',
@@ -388,7 +398,7 @@ describe('integration: every read leaves out what is in the trash', () => {
           TRASH,
           WHERE_IT_IS,
         ]);
-        expect(during.ids).toEqual([...HISTORY, TRASH, WHERE_IT_IS].sort());
+        expect(during.ids).toEqual([...HISTORY, OWN_REMINDERS, TRASH, WHERE_IT_IS].sort());
         expect(during.notAnswered).toEqual({
           ...NOT_ANSWERED,
           ...Object.fromEntries(OF_THE_ITEM.map((key) => [key, '404'])),
@@ -401,7 +411,7 @@ describe('integration: every read leaves out what is in the trash', () => {
         const again = await deleted(scene.world, scene.gone[0]);
         expect((await scene.world.call('oz', 'DELETE', `/trash/${again}`)).status).toBe(204);
         const forGood = await walk(scene);
-        const told = [...HISTORY, TRASH, WHERE_IT_IS];
+        const told = [...HISTORY, OWN_REMINDERS, TRASH, WHERE_IT_IS];
         const without = ({ said }: Walk): Readonly<Record<string, unknown>> =>
           Object.fromEntries(
             Object.entries(said).filter(([at]) => !told.some((key) => at.startsWith(`${key} `))),

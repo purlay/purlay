@@ -140,6 +140,7 @@ interface Context {
   deletionId: string;
   repeatId: string;
   repeatUpdatedAt: string;
+  reminderId: string;
   projectId: string;
   groupId: string;
   ideaId: string;
@@ -554,6 +555,43 @@ const STEPS: readonly Step[] = [
       const [item] = asRecord(body)['items'] as readonly { readonly id: string }[];
       c.itemId = item?.id ?? '';
     },
+  },
+  // The caller's own reminder on the item, set, read from both sides, changed and removed (D-522).
+  {
+    id: 'setItemReminder',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, itemId: c.itemId },
+      json: { id: anId(), remindAt: new Date(NOW.getTime() + 86_400_000).toISOString() },
+    }),
+    status: 201,
+    then: (c, body): void => {
+      c.reminderId = String(asRecord(body)['id']);
+    },
+  },
+  {
+    id: 'listItemReminders',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId, itemId: c.itemId } }),
+    status: 200,
+  },
+  {
+    id: 'listMyItemReminders',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId } }),
+    status: 200,
+  },
+  {
+    id: 'changeItemReminder',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, itemId: c.itemId, reminderId: c.reminderId },
+      json: { remindAt: new Date(NOW.getTime() + 172_800_000).toISOString() },
+    }),
+    status: 200,
+  },
+  {
+    id: 'removeItemReminder',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, itemId: c.itemId, reminderId: c.reminderId },
+    }),
+    status: 204,
   },
   // The project's one item set to repeat, read from both sides, changed and stopped (D-521).
   {
@@ -1264,6 +1302,7 @@ const world = async (): Promise<Context> => {
     deletionId: '',
     repeatId: '',
     repeatUpdatedAt: '',
+    reminderId: '',
     projectId: '',
     groupId: crypto.randomUUID(),
     ideaId: '',

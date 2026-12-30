@@ -2,8 +2,8 @@
  * What projects does when the core tells it something (`MODULES.md` §4, D-355): a person who stopped being a member of a workspace
  * is taken off its open work items, since an item assigned to somebody who can no longer open it is stuck and nobody is told. A
  * finished item keeps its assignee, as the record of who did it. They are taken off as the lead of its projects too, open or
- * archived: a lead who left is a lead nobody can ask (design §6.8). Their follows, personal views and default views go: a person's
- * own wishes and working state (D-366, D-377); so do their votes, follows and seen marks on ideas (D-450).
+ * archived: a lead who left is a lead nobody can ask (design §6.8). Their follows, reminders, personal views and default views go:
+ * a person's own wishes and working state (D-366, D-377, D-522); so do their votes, follows and seen marks on ideas (D-450).
  *
  * Delivered at least once and late (D-288): the person's membership is read now, and one who may be given an item again (they
  * came back) keeps what they hold; a second delivery finds nothing assigned and changes nothing.
@@ -94,6 +94,12 @@ export const projectsFactConsumers: FactConsumers = {
     // And their own My work placements, of done items too: a person's plan in a workspace they are no longer in (D-386).
     await transaction
       .deleteFrom('my_work_placements')
+      .where('workspace_id', '=', workspaceId)
+      .where('user_id', '=', payload.userId)
+      .execute();
+    // And their reminders on its items, finished ones too: their own wishes, as a follow is (D-522).
+    await transaction
+      .deleteFrom('work_item_reminders')
       .where('workspace_id', '=', workspaceId)
       .where('user_id', '=', payload.userId)
       .execute();

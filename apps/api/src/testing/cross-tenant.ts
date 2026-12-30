@@ -107,6 +107,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly templateId?: string;
   /** An item of the project that repeats: what reading, changing and deleting one act on (D-521). */
   readonly repeatId?: string;
+  /** The caller's reminder on the work item: what changing and removing one act on (D-522). */
+  readonly reminderId?: string;
   /** An item in the project, which the work item is not yet linked to: what a link's make names (plan G2). */
   readonly placedItemId?: string;
   /** A deletion in the project's trash: what putting one back and deleting it for good act on (D-508). */
@@ -176,6 +178,8 @@ export const pathFor = (path: string, ids: Ids): string =>
     if (name === 'templateId') return ids.templateId ?? crypto.randomUUID();
     // An item of the project that repeats (D-521); a crossing made of ids that never existed names a fresh one.
     if (name === 'repeatId') return ids.repeatId ?? crypto.randomUUID();
+    // A person's reminder on an item (D-522); a crossing made of ids that never existed names a fresh one.
+    if (name === 'reminderId') return ids.reminderId ?? crypto.randomUUID();
     // A link between two items (plan G2); a crossing made of ids that never existed names a fresh one.
     if (name === 'linkId') return ids.linkId ?? crypto.randomUUID();
     // A deletion in the trash (D-508); a crossing made of ids that never existed names a fresh one.
@@ -1438,6 +1442,47 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     visibility: {
       kind: 'none',
       reason: 'the workspace’s own project’s items that repeat; no channel is named or listed',
+    },
+  },
+  // The caller's own reminders on items (D-522): a stranger is refused before the item or the reminder is read.
+  'GET /api/workspaces/:workspaceId/item-reminders': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the caller’s own reminders on the workspace’s items; no channel is named or listed',
+    },
+  },
+  'GET /api/workspaces/:workspaceId/work-items/:itemId/reminders': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the caller’s own reminders on the workspace’s items; no channel is named or listed',
+    },
+  },
+  'POST /api/workspaces/:workspaceId/work-items/:itemId/reminders': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (now) => ({
+      id: messageId(now),
+      remindAt: new Date(now.getTime() + 3_600_000).toISOString(),
+    }),
+    visibility: {
+      kind: 'none',
+      reason: 'the caller’s own reminders on the workspace’s items; no channel is named or listed',
+    },
+  },
+  'PATCH /api/workspaces/:workspaceId/work-items/:itemId/reminders/:reminderId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (now) => ({ remindAt: new Date(now.getTime() + 7_200_000).toISOString() }),
+    visibility: {
+      kind: 'none',
+      reason: 'the caller’s own reminders on the workspace’s items; no channel is named or listed',
+    },
+  },
+  'DELETE /api/workspaces/:workspaceId/work-items/:itemId/reminders/:reminderId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the caller’s own reminders on the workspace’s items; no channel is named or listed',
     },
   },
   // A project's own fields and their options (D-457): a stranger is refused before the project or the field is read.

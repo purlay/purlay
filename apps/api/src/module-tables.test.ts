@@ -223,6 +223,7 @@ describe('the tables a module names', () => {
       'project_item_templates',
       'project_item_repeats',
       'project_item_repeat_runs',
+      'work_item_reminders',
       'my_work_placements',
       'idea_counters',
       'ideas',

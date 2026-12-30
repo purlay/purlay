@@ -184,6 +184,7 @@ const LinkNotice = ({
 const LinkCard = ({
   action,
   email,
+  makesAccount,
   signedInAs,
   failed,
   busy,
@@ -192,6 +193,8 @@ const LinkCard = ({
 }: {
   readonly action: React.Ref<HTMLButtonElement>;
   readonly email: string;
+  /** The server's preview says this link makes the account; not said where it does not say so. */
+  readonly makesAccount: boolean;
   /** The address this page is signed in as already, if it is. */
   readonly signedInAs: string | undefined;
   /** What the last press was refused with, or null. */
@@ -208,8 +211,12 @@ const LinkCard = ({
     <DoorCard>
       <LogoMark />
       <div className="flex flex-col items-center gap-2">
-        <h1 className="text-balance text-display">{t('signIn.title')}</h1>
-        <p className="text-balance text-body text-ink-muted">{t('signIn.link.as', { email })}</p>
+        <h1 className="text-balance text-display">
+          {t(makesAccount ? 'signUp.title' : 'signIn.title')}
+        </h1>
+        <p className="text-balance text-body text-ink-muted">
+          {t(makesAccount ? 'signIn.link.making' : 'signIn.link.as', { email })}
+        </p>
         {signedInAs !== undefined && signedInAs !== email && (
           <p role="note" className="text-balance text-label text-warning-text">
             {t('signIn.link.replaces', { current: signedInAs })}
@@ -389,10 +396,14 @@ export const EmailSignInScreen = ({
     }
   };
 
+  // The server's preview offers a password only where the link makes the account, so this says both.
+  const makesAccount = read.mayChoosePassword === true;
+
   return (
     <LinkCard
       action={action}
       email={read.email}
+      makesAccount={makesAccount}
       signedInAs={me.data?.user.email}
       failed={failed}
       busy={signingIn}
@@ -400,7 +411,7 @@ export const EmailSignInScreen = ({
         void signIn();
       }}
       onPassword={
-        read.mayChoosePassword === true
+        makesAccount
           ? (): void => {
               setFailed(null);
               setChoosing(read.email);

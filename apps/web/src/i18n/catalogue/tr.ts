@@ -739,6 +739,7 @@ export const tr = {
   'signIn.email.unavailable': 'Bu sunucuda e-postayla oturum açılamıyor.',
   'signIn.email.failed': 'Bağlantı istenemedi.',
   'signIn.link.as': '{email} olarak oturum açıyorsunuz.',
+  'signIn.link.making': 'Oturum açtığınızda {email} için bir hesap oluşturulur.',
   'signIn.link.replaces':
     'Bu sayfada {current} olarak oturum açmış durumdasınız; bu bağlantı onun yerine sizinle oturum açar.',
   'signIn.link.submit': 'Oturum aç',

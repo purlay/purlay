@@ -25,6 +25,10 @@ export const isMacPlatform = (source: PlatformSource): boolean =>
 export const currentPlatformIsMac = (): boolean =>
   isMacPlatform(typeof navigator === 'undefined' ? {} : navigator);
 
+/** A sentence that names a chord with Alt (`Alt+↓`), with the glyph a Mac prints for it (`⌥↓`), as the caps beside it do. */
+export const keysInWords = (words: string, mac = currentPlatformIsMac()): string =>
+  mac ? words.replaceAll('Alt+', '⌥') : words;
+
 interface KeyName {
   readonly mac: string;
   readonly other: string;

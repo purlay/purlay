@@ -58,12 +58,12 @@ describe('a project with no work', () => {
 
   test('with stages and no task (as Staged delivery is made) says it has no tasks yet, never "on track with five open"', () => {
     expect(healthWords(EN, 'en', staged, UTC_DAY)).toBe('No tasks yet');
-    expect(healthWords(TR, 'tr', staged, UTC_DAY)).toBe('Henüz görev yok');
+    expect(healthWords(TR, 'tr', staged, UTC_DAY)).toBe('Henüz iş yok');
     expect(reasonWords(EN, 'en', staged, UTC_DAY)).toBe(
       'Add the first task to see how this project is going',
     );
     expect(reasonWords(TR, 'tr', staged, UTC_DAY)).toBe(
-      'Projenin nasıl gittiğini görmek için ilk görevi ekleyin',
+      'Projenin nasıl gittiğini görmek için ilk işi ekleyin',
     );
     expect(reasonIsQuiet(staged)).toBe(true);
     expect(healthShapeOf(staged)).toBe('empty');

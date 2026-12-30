@@ -14,6 +14,8 @@ export const itemFieldsTr: Words = {
   'projects.menu.setLabels': 'Etiketler…',
   'projects.menu.setEstimate': 'Tahmin…',
   'projects.menu.noLabelsYet': 'Bu projede henüz etiket yok',
+  'projects.menu.makeLabelFirst': 'Tek bir işin Etiketler alanında oluşturun',
+  'projects.menu.dueWords': 'bitiş tarihi, son gün',
   'projects.bulk.labelOn': { other: '{count} işe “{label}” etiketi eklendi' },
   'projects.bulk.labelOff': { other: '{count} işten “{label}” etiketi çıkarıldı' },
   'projects.menu.estimateOne': 'Tahmin bir seferde tek işe verilir',

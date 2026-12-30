@@ -88,7 +88,12 @@ export const useChosenKeys = ({
     }
     if (field === 'labels' && work.labels.length === 0) {
       // Items in no project wear none at all: the key is nobody's there, as in their panel.
-      if (!work.noProject) show({ message: t('projects.menu.noLabelsYet'), tag: 'chosen-key' });
+      if (!work.noProject)
+        show({
+          message: t('projects.menu.noLabelsYet'),
+          detail: t('projects.menu.makeLabelFirst'),
+          tag: 'chosen-key',
+        });
       return;
     }
     const subject = headingOf(

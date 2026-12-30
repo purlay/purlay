@@ -327,6 +327,30 @@ describe('projects, a module of its own', () => {
     expect(none.here()).toBe('/w/acme/projects/none');
   });
 
+  test('New project is offered to a member, and not to a guest, who may not make one', async () => {
+    const session = aSession();
+    const guest = {
+      kind: 'guest' as const,
+      historySince: '2026-11-01T08:00:00.000Z',
+      expiresAt: null,
+    };
+    for (const access of [undefined, guest]) {
+      const me: typeof session = {
+        ...session,
+        modules: ['projects'],
+        memberships: session.memberships.map((each) => ({
+          ...each,
+          role: 'member' as const,
+          ...(access === undefined ? {} : { access }),
+        })),
+      };
+      const { options, view } = await mount(apiWith({ me: () => Promise.resolve(me) }), '/w/acme');
+      expect(options()).toContain('Overview');
+      expect(options().includes('New project')).toBe(access === undefined);
+      view.unmount();
+    }
+  });
+
   test('are not offered where the server does not run it', async () => {
     const { options } = await mount(apiWith(), '/w/acme');
     expect(options().some((text) => text === 'Overview' || text === 'No project')).toBe(false);

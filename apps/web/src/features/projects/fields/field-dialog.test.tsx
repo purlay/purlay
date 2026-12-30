@@ -160,7 +160,7 @@ describe('a number’s look', () => {
 describe('a choice’s options', () => {
   test('a tone is chosen from the eight', async () => {
     const { dialog, saved } = await mount({ mode: 'edit', field: STAGE });
-    await press(dialog, 'Colour: Blue');
+    await press(dialog, 'Colour of “Teklif”: Blue');
     await person().click(await within(document.body).findByRole('menuitemradio', { name: 'Red' }));
     await press(dialog, 'Save');
     expect(saved[0]?.options[0]?.tone).toBe('red');

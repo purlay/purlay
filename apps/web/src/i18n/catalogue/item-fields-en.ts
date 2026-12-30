@@ -6,6 +6,8 @@ export const itemFieldsEn = {
   'projects.menu.setLabels': 'Labels…',
   'projects.menu.setEstimate': 'Estimate…',
   'projects.menu.noLabelsYet': 'This project has no labels yet',
+  'projects.menu.makeLabelFirst': 'Make one in the Labels field of a single item',
+  'projects.menu.dueWords': 'deadline, end date',
   'projects.bulk.labelOn': {
     one: 'Label “{label}” put on {count} item',
     other: 'Label “{label}” put on {count} items',

@@ -1113,11 +1113,19 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/invitations/invite-screen.test.tsx'],
   },
   {
+    id: 'item-keys-a-digit-moves-a-stage',
+    why: 'a digit on a stage’s Timeline row sets a status the List never gives a stage (D-531)',
+    file: 'apps/web/src/features/projects/screen-keys.ts',
+    find: 'if (to === undefined || isContainer(work.project, item)) return false;',
+    replace: 'if (to === undefined) return false;',
+    tests: ['apps/web/src/features/projects/screen-keys.test.tsx'],
+  },
+  {
     id: 'item-keys-a-guest-opens-a-field',
     why: 'a field’s key opens the panel’s field for somebody who may not change it (D-531)',
     file: 'apps/web/src/features/projects/screen-keys.ts',
-    find: '      if (!work.rights.edit) return;',
-    replace: '',
+    find: '  work.rights.edit ? (work.allItems ?? work.items).find((each) => each.id === itemId) : undefined;',
+    replace: '  (work.allItems ?? work.items).find((each) => each.id === itemId);',
     tests: ['apps/web/src/features/projects/field-keys.test.tsx'],
   },
   {

@@ -256,6 +256,7 @@ export const DayProperties = ({
   readonly onRefused: (words: string) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const { shown } = useSingleKeys();
   const saveField = useSaveField({ work, item, edits });
   const overdue =
     item.state !== 'done' && item.dueOn !== null && item.dueOn < work.today
@@ -272,6 +273,7 @@ export const DayProperties = ({
           range={{ from: item.startsOn, to: item.dueOn }}
           refusal={t('projects.panel.startAfterDue')}
           {...(dueAsked === undefined ? {} : { asked: dueAsked })}
+          shortcut={shown('D')}
           readOnly={!canEdit}
           late={overdue > 0}
           after={

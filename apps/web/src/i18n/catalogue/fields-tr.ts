@@ -91,7 +91,7 @@ export const fieldsTr: Words = {
   'projects.fields.options.hint':
     'Sırayı tutup sürükleyerek ya da seçenekteyken Alt+↑ ↓ ile değiştirin. Bu sıra gruplamada ve sıralamada kullanılır.',
   'projects.fields.option.label': 'Seçenek {at} / {count}',
-  'projects.fields.option.colour': 'Renk: {tone}',
+  'projects.fields.option.colour': '{name} rengi: {tone}',
   'projects.fields.option.colourMenu': '{name} rengi',
   'projects.fields.option.remove': '{name} seçeneğini sil',
   'projects.fields.option.moved': '{name} {place}. sıraya taşındı',

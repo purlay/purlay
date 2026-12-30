@@ -122,7 +122,15 @@ describe('a list pasted into an add line', () => {
     expectFocusOn(field);
     await pasteAgain(field);
     await person().tab();
-    expectFocusOn(world.view.getByRole('button', { name: 'Make 3' }));
+    const make = world.view.getByRole('button', { name: 'Make 3' });
+    expectFocusOn(make);
+    // Each answer prints its key and says it.
+    const answers = [make, world.view.getByRole('button', { name: 'Cancel' })];
+    expect(answers.map((each) => each.querySelector('kbd')?.textContent)).toEqual(['Enter', 'Esc']);
+    expect(answers.map((each) => each.getAttribute('aria-keyshortcuts'))).toEqual([
+      'Enter',
+      'Escape',
+    ]);
     await person().keyboard('{Escape}');
     expectFocusOn(field);
     await pasteAgain(field);

@@ -2878,7 +2878,7 @@ export const en = {
   'projects.labels.done': 'Done',
   'projects.labels.full': 'An item wears at most {count} labels',
   'projects.labels.making': 'Creating “{name}”…',
-  'projects.labels.made': 'Label “{name}” created and chosen',
+  'projects.labels.made': 'Label “{name}” created; press Done to add it',
   'projects.labels.taken': 'A label named “{name}” already exists',
   'projects.labels.projectFull': 'This project has {count} labels, the most it can hold',
   'projects.labels.tooLong': 'A label’s name is at most {count} characters',
@@ -5208,6 +5208,8 @@ export const en = {
     one: '{title}: {count} choice',
     other: '{title}: {count} choices',
   },
+  'palette.stepDescription':
+    '{subject}, {title}: type to narrow the choices, press Enter to choose. Esc goes back.',
   'palette.stepEmpty': 'No choice matches “{query}”',
 
   // ── About, and the release notes (D-248) ────────────────────────────────
@@ -5286,8 +5288,12 @@ export const en = {
   // ── The setup wizard (D-179 §4, UX §11) ─────────────────────────────────
   'shortcuts.channelsScope':
     'When no List row has focus; on a List column head, Alt+↓ opens its menu',
+  'shortcuts.projects.chooseScope': 'In the List, on the Board and in My work',
+  'shortcuts.projects.itemScope': 'On a project’s screens',
   'shortcuts.projects.reorderScope': 'On a focused List or My work row',
-  'shortcuts.group.projects': 'Projects',
+  'shortcuts.group.projects': 'Projects: move and choose',
+  'shortcuts.group.projectItems': 'Projects: change an item',
+  'shortcuts.group.projectIdeas': 'Projects: ideas',
   'shortcuts.projects.walk': 'Move between the List’s rows or the Board’s cards',
   'shortcuts.projects.branch': 'Close or open a branch of the List, or go to its parent',
   'shortcuts.projects.cells':
@@ -5299,7 +5305,7 @@ export const en = {
   'shortcuts.projects.columnMenu': 'The focused column head’s menu',
   'shortcuts.projects.columnWidth':
     'After Width…: narrow or widen the column, with Shift in bigger steps',
-  'shortcuts.projects.choose': 'Choose the row, for the bar at the foot (List and My work)',
+  'shortcuts.projects.choose': 'Choose the row or the card, for the bar at the foot',
   'shortcuts.projects.range': 'Choose every row from the last one chosen to this one',
   'shortcuts.projects.all': 'Choose every row of the List, or of the focused My work section',
   'shortcuts.projects.reorder':

@@ -406,6 +406,10 @@ describe('who and where', () => {
     expect(
       group.actions.filter((action) => FIELDS.includes(action.id)).map((action) => action.label),
     ).toEqual(['Durum…', 'Öncelik…', 'Atanan kişi…', 'Etiketler…', 'Tahmin…']);
+    // The due date has one name, "son tarih", and is found by the other word people use for it.
+    const due = must(group.actions.find((action) => action.id === 'change-due'));
+    expect(due.label).toContain('on tarih');
+    expect(due.keywords?.some((word) => word.startsWith('bitiş'))).toBe(true);
     await choose(world, RAF, KIRA);
     await pick(stepOf(groupAt(null), 'set-labels'), 'Acil');
     expect(world.view.getByText('1 işe “Acil” etiketi eklendi')).toBeDefined();

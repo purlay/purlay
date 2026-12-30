@@ -8,7 +8,7 @@
 import { useEffect, useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkToast } from '../parts/work-toast';
-import { refusalToastAction } from './row-parts';
+import { refusalOfItem, refusalToastAction } from './row-parts';
 import type { ProjectWork, WorkActions } from './project-views';
 
 export const useRefusalToasts = (work: ProjectWork, actions: WorkActions): void => {
@@ -27,7 +27,7 @@ export const useRefusalToasts = (work: ProjectWork, actions: WorkActions): void 
       told.current.add(itemId);
       show({
         tone: 'error',
-        message: note.words,
+        message: refusalOfItem(t, work, itemId, note.words),
         ...(note.more === undefined ? {} : { detail: note.more }),
         ...refusalToastAction(t, note, itemId, actions),
       });

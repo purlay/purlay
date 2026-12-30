@@ -38,6 +38,7 @@ import {
 import { SEARCH_QUERY_MAX } from '@purlay/types';
 import { CELL_EDITOR } from '../../ui/grid-focus';
 import { useI18n } from '../../i18n/i18n-provider';
+import type { Translate } from '../../i18n/types';
 import { cn } from '../../ui/cn';
 import { focusHome, type GoHome } from '../../ui/focus-home';
 import { pointerMoved } from '../../ui/pointer-moved';
@@ -238,6 +239,37 @@ interface OnStep {
   /** `null` for one the palette was opened on: there is nothing to go back to. */
   readonly before: { readonly query: string; readonly from: string } | null;
 }
+
+/** A second list's name within a sentence: the row that opens it ends on "…", which means it goes on. */
+const named = (step: PaletteStep): string => step.title.replace(/…$/, '');
+
+/** The dialog's description: what the list that is up is for. */
+const About = ({
+  step,
+  chat,
+}: {
+  readonly step: PaletteStep | null;
+  readonly chat: boolean;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <VisuallyHidden asChild>
+      <RadixDialog.Description>
+        {step === null
+          ? t(chat ? 'palette.description' : 'palette.description.noChat')
+          : t('palette.stepDescription', { subject: step.subject, title: named(step) })}
+      </RadixDialog.Description>
+    </VisuallyHidden>
+  );
+};
+
+/** What a screen reader is told as the list changes: a second list's name and its count, or what the words typed left. */
+const saidOf = (t: Translate, step: PaletteStep | null, query: string, count: number): string => {
+  if (query.trim() === '')
+    return step === null ? '' : t('palette.step', { title: named(step), count });
+  if (count > 0) return t('palette.results', { count });
+  return t(step === null ? 'palette.empty' : 'palette.stepEmpty', { query: query.trim() });
+};
 
 /** The choices the palette was opened on, if any. */
 const openedOn = (step: PaletteStep | null): OnStep | null =>
@@ -485,18 +517,11 @@ const Body = ({ onClose, from, stepBack, opensOn }: BodyProps): React.JSX.Elemen
   };
 
   const listed = shown.filter((entry) => entry.item.group !== 'search').length;
-  const announcement =
-    onStep !== null && !typed
-      ? t('palette.step', { title: onStep.step.title, count: listed })
-      : !typed
-        ? ''
-        : listed === 0
-          ? t(onStep === null ? 'palette.empty' : 'palette.stepEmpty', { query: query.trim() })
-          : t('palette.results', { count: listed });
 
   let index = -1;
   return (
     <>
+      <About step={onStep?.step ?? null} chat={chat} />
       <ModuleSources onItems={setSourced} from={from} query={sourceQuery} />
       {/* The field's edge is the rows' edge below it, and its glyph sits in the rows' glyph column. */}
       <div className="p-2">
@@ -614,7 +639,7 @@ const Body = ({ onClose, from, stepBack, opensOn }: BodyProps): React.JSX.Elemen
         </p>
       )}
       <VisuallyHidden role="status" aria-live="polite">
-        {announcement}
+        {saidOf(t, onStep?.step ?? null, query, listed)}
       </VisuallyHidden>
 
       <div className={cn(keyHintsClasses, 'touch-only:hidden')}>
@@ -642,7 +667,6 @@ export const CommandPalette = ({
   onOpenChange,
 }: CommandPaletteProps): React.JSX.Element => {
   const { t } = useI18n();
-  const chat = useRuns('chat');
   const goHome = useRef<GoHome | null>(null);
   // What runs once the palette has gone (an item action), after its return of focus or in place of it.
   const then = useRef<Then | null>(null);
@@ -690,11 +714,6 @@ export const CommandPalette = ({
         >
           <VisuallyHidden asChild>
             <RadixDialog.Title>{t('palette.title')}</RadixDialog.Title>
-          </VisuallyHidden>
-          <VisuallyHidden asChild>
-            <RadixDialog.Description>
-              {t(chat ? 'palette.description' : 'palette.description.noChat')}
-            </RadixDialog.Description>
           </VisuallyHidden>
           <Body
             from={from}

@@ -419,7 +419,12 @@ describe('a second step', () => {
       palette.view.getAllByRole('option').map((option) => option.getAttribute('aria-checked')),
     ).toEqual(['true', null, null]);
     expect(within(palette.view.getByRole('dialog')).getByRole('status').textContent).toBe(
-      'Move to stage…: 3 choices',
+      'Move to stage: 3 choices',
+    );
+    // The dialog says what this list is for, not what the first one was.
+    const about = palette.view.getByRole('dialog').getAttribute('aria-describedby') ?? '';
+    expect(document.getElementById(about)?.textContent).toBe(
+      'KMY-7, Move to stage: type to narrow the choices, press Enter to choose. Esc goes back.',
     );
     expect(palette.view.getByText('back')).toBeDefined();
     // Enter chooses here: the foot says so.

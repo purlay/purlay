@@ -34,7 +34,8 @@ export type StatusMove = (
  * always goes through the screen's.
  */
 export const useStatusMove = (
-  work: ProjectWork,
+  /** `null` until the project is read: no status is set before. */
+  work: ProjectWork | null,
   actions: WorkActions,
   change: ItemChange = actions.change,
   /** Where the asking place draws an item, for the moment that marks work made done there (D-468); none plays without it. */
@@ -43,14 +44,15 @@ export const useStatusMove = (
   const { t } = useI18n();
   const { show } = useWorkToast();
   const undoable = useUndoable();
-  const putBack = usePutBack(work.project, actions);
+  const putBack = usePutBack(work?.project, actions);
   const latest = useRef(work);
   latest.current = work;
   const done = useDoneMoment(work, placeOf);
   return (item, to, then, seen, byView) => {
-    const statuses = latest.current.project.statuses;
-    const was = statuses.find((status) => status.id === item.statusId);
-    const key = itemKeyOf(latest.current.project.key, item.number);
+    const now = latest.current;
+    if (now === null) return;
+    const was = now.project.statuses.find((status) => status.id === item.statusId);
+    const key = itemKeyOf(now.project.key, item.number);
     const said = (end: ChangeEnd): void => {
       then?.(end);
       if (end === 'refused') {

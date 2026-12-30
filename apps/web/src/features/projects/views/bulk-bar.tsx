@@ -31,6 +31,7 @@ import type { BarAction } from '../parts/selection-actions';
 import { SelectionBar } from '../parts/selection-bar';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenuChoice, WorkMenuGroup, WorkMenuSeparator } from '../parts/work-menu';
+import { FIELD_KEYS } from '../keys';
 import { statusOfKey } from '../project-work';
 import { BulkMove } from './bulk-move';
 import type { ChosenChanges } from './chosen-changes';
@@ -58,6 +59,7 @@ const useStatusAction = (
     id: 'status',
     label: t('projects.list.column.status'),
     glyph: 'task',
+    shortcut: FIELD_KEYS.status,
     keeps: true,
     onPhone: true,
     // A status's number chooses it, as a row's menu does.
@@ -98,6 +100,7 @@ const useAssigneeAction = (
     id: 'assignee',
     label: t('projects.list.column.assignee'),
     glyph: 'user',
+    shortcut: FIELD_KEYS.assignee,
     keeps: true,
     onPhone: true,
     // As every picker lists them: Nobody, then the people an item may be given to, the person first, then by name (r5 Coord 4).
@@ -139,6 +142,7 @@ const usePriorityAction = (
     id: 'priority',
     label: t('projects.list.column.priority'),
     glyph: 'signal',
+    shortcut: FIELD_KEYS.priority,
     // A priority's key chooses it: 1 urgent to 4 low, 0 none.
     onKey: chosenByKey(priorityOfKey, setPriority),
     entries: PRIORITIES_MOST_FIRST.map((priority) => (
@@ -170,6 +174,7 @@ const useDueAction = ({ setDue }: ChosenSets): BarAction => {
     id: 'due',
     label: t('projects.bulk.due'),
     glyph: 'calendar',
+    shortcut: 'D',
     picker: (trigger, from) => <BulkDuePicker onDue={setDue} trigger={trigger} from={from} />,
   };
 };

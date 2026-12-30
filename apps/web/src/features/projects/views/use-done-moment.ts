@@ -19,17 +19,18 @@ export interface DoneMoment {
   readonly forget: (itemId: string) => void;
 }
 
-const isDone = (work: ProjectWork, statusId: string): boolean =>
-  work.project.statuses.find((status) => status.id === statusId)?.glyph === 'check';
+const isDone = (work: ProjectWork | null, statusId: string): boolean =>
+  work?.project.statuses.find((status) => status.id === statusId)?.glyph === 'check';
 
 export const useDoneMoment = (
-  work: ProjectWork,
+  /** `null` until the project is read: no status is set before. */
+  work: ProjectWork | null,
   placeOf: DoneMomentPlace | undefined,
 ): DoneMoment => {
   const asked = useRef<string | null>(null);
   const playing = useRef<{ readonly itemId: string; readonly end: () => void } | null>(null);
   const drawnDone = (itemId: string): boolean => {
-    const item = work.items.find((each) => each.id === itemId);
+    const item = work?.items.find((each) => each.id === itemId);
     return item !== undefined && isDone(work, item.statusId);
   };
   useLayoutEffect(() => {

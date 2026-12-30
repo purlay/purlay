@@ -159,11 +159,22 @@ export const boxOf = (element: Element): MenuAnchor => {
 
 /**
  * The box of the element the keys are on, for a menu they open under it: it is brought into view first, or a menu under one
- * scrolled out of sight opens out of sight with it. A pointer's menu takes `boxOf`: what is under the pointer stays there.
+ * scrolled out of sight opens out of sight with it. A pointer's menu takes `boxOf`: what is under the pointer stays there. One
+ * wider than what it scrolls in (a Timeline's row) counts from its edge in sight, or its menu opened over the navigation beside.
  */
 export const boxInView = (element: Element): MenuAnchor => {
   element.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  return boxOf(element);
+  const box = boxOf(element);
+  let left = box.x;
+  let right = box.x + box.width;
+  for (let holder = element.parentElement; holder !== null; holder = holder.parentElement) {
+    if (holder.scrollWidth <= holder.clientWidth) continue;
+    if (getComputedStyle(holder).overflowX === 'visible') continue;
+    const sight = holder.getBoundingClientRect();
+    left = Math.max(left, sight.left);
+    right = Math.min(right, sight.right);
+  }
+  return right > left ? { ...box, x: left, width: right - left } : box;
 };
 
 interface AnchoredMenuProps {

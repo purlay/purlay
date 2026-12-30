@@ -158,6 +158,7 @@ export const groupRows = (
       recency: '',
       ...(hint === undefined ? {} : { hint }),
       ...(shortcut === undefined ? {} : { shortcut }),
+      ...(action.keywords === undefined ? {} : { keywords: action.keywords }),
       ...(action.state.on
         ? {}
         : {

@@ -30,6 +30,9 @@ Ideas (Y S H, C, J K, digits), My work (M) or Chat (T R E) where an item has the
 own letters, and are Ideas' Sonra and Chat's edit. All five are on an English and a Turkish keyboard, and *Single-key shortcuts* (D-453) turns them off.
 
 - **On one item the key opens the field's own picker at the item**: the editor in its List cell, else the field in the panel, as D did.
+  The panel opens it once it has come in: placed while the panel slid, the picker stood off the window and jumped there a second later. What
+  is typed meanwhile goes nowhere.
+- **A digit sets the status of a Timeline row and a Calendar chip too**, by the List's rule. Neither view has rows to choose, so there it is one item's.
 - **With several chosen and the focus on one of them, every item key is for them all**: I, D and 1–9 too, which until now changed the one row in
   focus and left the others, though the bar said "3 selected". A row outside the choice is still changed alone.
 - **W, P, A and L then open ⌘K at the field's choices, a departure from the picker at the item.** The bar's own menus could not stand for them:

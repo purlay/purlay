@@ -3,7 +3,7 @@
  * assignee's face, and a row's height read from its token, since a window's arithmetic needs it in pixels.
  */
 import { startTransition, useEffect, useMemo, useRef, useState } from 'react';
-import type { ProjectStatus, SnapshotItem } from '@purlay/types';
+import { itemKeyOf, type ProjectStatus, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { Face } from '../parts/face';
@@ -372,6 +372,19 @@ export const RefusalActions = ({
       )}
     </span>
   );
+};
+
+/** A refusal's words away from its item (a toast's), led by the item's key where they do not name it themselves. */
+export const refusalOfItem = (
+  t: Translate,
+  work: Pick<ProjectWork, 'project' | 'items' | 'allItems'>,
+  itemId: string,
+  words: string,
+): string => {
+  const about = (work.allItems ?? work.items).find((each) => each.id === itemId);
+  if (about === undefined) return words;
+  const key = itemKeyOf(work.project.key, about.number);
+  return words.includes(key) ? words : t('projects.list.conflict.ofItem', { key, words });
 };
 
 /** A refused finish's toast action: Finish anyway… for the one who may, else open the first blocker; none for another refusal. */

@@ -2703,6 +2703,17 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
   },
   {
+    id: 'projects-board-digit-sets-an-unseen-status',
+    why: 'on a Board by priority or a field, a digit and the card’s menu change a status the Board does not show, and no key moves the card (D-527)',
+    file: 'apps/web/src/features/projects/views/board-view.tsx',
+    find: "      grouping.kind === 'person'\n        ? statusLanes(statuses)",
+    replace: "      grouping.kind !== 'status'\n        ? statusLanes(statuses)",
+    tests: [
+      'apps/web/src/features/projects/views/board-field-lanes.test.tsx',
+      'apps/web/src/features/projects/views/board-priority-lanes.test.tsx',
+    ],
+  },
+  {
     id: 'projects-board-double-click-renames-while-choosing',
     why: "two quick ⌘-clicks open the card's title for renaming instead of choosing and letting go (D-416)",
     file: 'apps/web/src/features/projects/views/board-view.tsx',
@@ -3588,7 +3599,10 @@ export const WEB_FEATURES: readonly Mutation[] = [
     file: 'apps/web/src/features/projects/views/saved-sort.ts',
     find: '  (list ? keepsUnknownColumns(definition.columns) : !drawsCardColumns(definition.columns)) ||\n',
     replace: '',
-    tests: ['apps/web/src/features/projects/views/saved-sort.test.ts'],
+    tests: [
+      'apps/web/src/features/projects/views/saved-sort.test.ts',
+      'apps/web/src/features/projects/views/card-fields.test.ts',
+    ],
   },
   {
     id: 'projects-saved-view-too-big-sent',

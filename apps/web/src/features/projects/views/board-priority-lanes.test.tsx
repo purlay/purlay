@@ -10,6 +10,7 @@ import type { SavedViewReceived, UpdateSavedViewRequest } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
 import { IDS } from '../../../testing/fixtures';
 import { installDom } from '../../../testing/dom';
+import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import {
   DONE,
@@ -186,6 +187,38 @@ describe('Group by priority', () => {
     expect(world.created.map((made) => [made.title, made.priority])).toEqual([
       ['Çatı onarımı', 'urgent'],
       ['Boya', undefined],
+    ]);
+    await leave(world);
+  });
+});
+
+describe('a card moved between the priorities’ columns by a digit or its menu', () => {
+  test('a digit gives it the priority at that place, not a status, the focus with it; its menu says the same', async () => {
+    const world = await open({ path: BY_PRIORITY });
+    act(() => {
+      within(columnOf(world, 1))
+        .getByRole('listitem', { name: /Kira sözleşmesi/ })
+        .focus();
+    });
+    await person().keyboard('1');
+    await settle();
+    expect(world.updated.map(({ itemId, request }) => [itemId, request.priority])).toEqual([
+      [id(3), 'urgent'],
+    ]);
+    expect(world.updated[0]?.request.status).toBeUndefined();
+    const card = within(columnOf(world, 0)).getByRole('listitem', { name: /Kira sözleşmesi/ });
+    expectFocusOn(card);
+    await person().click(within(card).getByRole('button', { name: 'More for IZM-3' }));
+    const choices = within(await world.view.findByRole('group', { name: 'Move to' })).getAllByRole(
+      'menuitemradio',
+    );
+    // Its own column's has the check in its digit's place; the marks before Urgent and No priority are signs, hidden from a reader.
+    expect(choices.map((choice) => choice.textContent)).toEqual([
+      '!Urgent',
+      'High2',
+      'Medium3',
+      'Low4',
+      '—No priority5',
     ]);
     await leave(world);
   });

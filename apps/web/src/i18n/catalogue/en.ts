@@ -5290,7 +5290,8 @@ export const en = {
   'shortcuts.projects.all': 'Choose every row of the List, or of the focused My work section',
   'shortcuts.projects.reorder':
     'Move the focused row one place up or down: in the List among its siblings, in My work across a section’s edge too (not in To plan)',
-  'shortcuts.projects.status': 'Set the status by its number, in its menu or on a card',
+  'shortcuts.projects.status':
+    'Set the status by its number, in its menu or on a card; the column on a Board by priority or a field',
   'shortcuts.projects.assignMe': 'Assign the focused item to me',
   'shortcuts.projects.due': 'Change the focused item’s due date',
   'shortcuts.projects.newItem': 'New item, in the current stage',

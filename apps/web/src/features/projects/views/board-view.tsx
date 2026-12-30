@@ -3,7 +3,7 @@
  * project's order, 240–320px wide, headed by the status's pill, its count, its late cards and its estimate, its cards by due date; a stage is the List's
  * grouping and has no card here. A card moves to another status by dragging it (it lifts under the pointer, straight and flat,
  * its place stays faint, a dashed place opens where it would land, it settles there on the spring), by its menu, or from the keyboard: the
- * arrows walk the cards, a number key moves the focused card to that status, Enter opens it. A refused move slides back
+ * arrows walk the cards, a number key moves the focused card to that column, Enter opens it. A refused move slides back
  * and says why. A column of thousands is drawn in windows. On a phone the columns are 280px and snap as they scroll.
  */
 import {
@@ -18,12 +18,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import type {
-  CreateWorkItemRequest,
-  ProjectStatus,
-  SavedViewDensity,
-  SnapshotItem,
-} from '@purlay/types';
+import type { CreateWorkItemRequest, SavedViewDensity, SnapshotItem } from '@purlay/types';
 import { itemKeyOf, itemOrder } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -44,8 +39,7 @@ import { useDueChange, useRename } from './card-changes';
 import { DEFAULT_DENSITY } from './view-state';
 import { accentHue, shownAccent, useCardOptions, type CardAccent } from '../parts/card-options';
 import { DEFAULT_HIDDEN_SET } from '../parts/view-fields';
-import { DOT_TEXT, pillLook, type Hue } from '../parts/pill';
-import { StatusGlyph } from '../../../ui/status-glyph';
+import { pillLook, type Hue } from '../parts/pill';
 import { WorkIconButton, type IconPressArea } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { ITEM_MENU_TRIGGER, ItemMenu, useCopyItemLink } from '../parts/item-menu';
@@ -57,23 +51,23 @@ import {
 } from '../parts/item-context-menu';
 import { useKeptPlace } from '../parts/kept-place';
 import { isMenuKey } from '../../../ui/menu';
-import { WorkMenuChoice, WorkMenuGroup, WorkMenuSeparator } from '../parts/work-menu';
+import { WorkMenuSeparator } from '../parts/work-menu';
 import { currentStageOf, isContainer } from '../project-work';
 import { screenParentChange, useMoveUnder } from '../item-moves';
-import { useStatusMove } from '../status-moves';
 import { useDeleteItem } from '../use-delete-item';
 import { itemKeyFrom, pressOf } from '../keys';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { revealFocused } from '../reveal';
 import { useSession } from '../../session/session';
-import { cssVar, lengthPx } from '@purlay/tokens';
+import { cssVar } from '@purlay/tokens';
 import { useNewTitle, useCreateItem } from '../item-change';
 import { FieldError } from '../parts/work-field';
 import { listDrag, type ListDrag } from './manual-order';
 import type { ProjectViewProps, ProjectWork, WorkActions } from './project-views';
-import { RefusalActions, lookOf, refusalToastAction, useRowHeight } from './row-parts';
+import { RefusalActions, lookOf, refusalToastAction } from './row-parts';
 import { blockedProps } from '../blocking';
 import { BlockedTip } from '../parts/blocked-chip';
+import { useCardHeights } from './card-heights';
 import { useCollapsedColumns } from './collapsed-columns';
 import { useEdgeScroll } from './use-edge-scroll';
 import { useHeldDrag } from '../use-held-drag';
@@ -82,13 +76,12 @@ import {
   boardLanes,
   columnsSayOf,
   laneIdOf,
-  laneMakesCards,
   laneTakesCards,
   shownLanes,
+  statusLanes,
   type BoardLane,
 } from './board-lanes';
-import { useFieldMove } from './field-move';
-import { usePriorityMove } from './priority-move';
+import { MoveToLanes, useLaneMove } from './lane-move';
 import { HiddenLanes, NoLanes } from './board-hidden-lanes';
 import { useLanesChange } from './use-lanes-change';
 import { useAssigneeMove } from './assignee-move';
@@ -107,6 +100,7 @@ import { useProjectViewActions } from '../palette-places';
 import { useSortContext } from './sort-context';
 import { cardFieldWords, cardValuesOf, type CardField } from './card-values';
 import { fieldColumnOf } from '../fields/field-text';
+import { placeKey } from '../fields/field-values';
 
 /** Cards by due day, the undated last, then in the order they were made. */
 const byDue = (a: SnapshotItem, b: SnapshotItem): number => {
@@ -204,8 +198,7 @@ const useFacts = (work: ProjectWork): ((item: SnapshotItem) => CardFacts) => {
 };
 
 /**
- * A card's menu: the item's one menu (`item-menu.tsx`), then the statuses it can move to, each with its number key — how touch
- * moves a card, the Board's drag being the pointer's.
+ * A card's menu: the item's one menu (`item-menu.tsx`), then the columns it can move to (`MoveToLanes`).
  */
 const CardMenu = ({
   work,
@@ -213,6 +206,8 @@ const CardMenu = ({
   item,
   facts,
   me,
+  lanes,
+  at,
   onMove,
   onMoveUnder,
   onDelete,
@@ -233,7 +228,10 @@ const CardMenu = ({
   };
   /** Whether the cards stand in their manual order, which Move up and Move down change (`listDrag`). */
   readonly order: ListDrag;
-  readonly onMove: (to: ProjectStatus) => void;
+  /** The columns the card can move to, and the key of the one it is in. */
+  readonly lanes: readonly BoardLane[];
+  readonly at: string;
+  readonly onMove: (to: BoardLane) => void;
   readonly onMoveUnder: (parent: SnapshotItem | null) => void;
   readonly onDelete: () => void;
   /** The board's Assign to me, which outlives a menu drawn anew at each opening. */
@@ -288,45 +286,9 @@ const CardMenu = ({
       onDelete={onDelete}
     >
       {!work.rights.edit ? null : <WorkMenuSeparator />}
-      {!work.rights.edit ? null : (
-        <WorkMenuGroup label={t('projects.board.moveTo')}>
-          {work.project.statuses.map((status, index) => {
-            const look = lookOf(work, status.id);
-            return (
-              <WorkMenuChoice
-                key={status.id}
-                checked={status.id === item.statusId}
-                {...(index < 9 ? { shortcut: String(index + 1) } : {})}
-                mark={<StatusGlyph shape={look.shape} size="sm" className={DOT_TEXT[look.hue]} />}
-                onSelect={() => {
-                  if (status.id !== item.statusId) onMove(status);
-                }}
-              >
-                {status.name}
-              </WorkMenuChoice>
-            );
-          })}
-        </WorkMenuGroup>
-      )}
+      {!work.rights.edit ? null : <MoveToLanes work={work} lanes={lanes} at={at} onMove={onMove} />}
     </ItemMenu>
   );
-};
-
-/** A windowed column's row per density: the card and the gap under it (`size-card-row*`, D-394). */
-const CARD_ROW: Readonly<Record<SavedViewDensity, string>> = {
-  compact: '--size-card-row-compact',
-  comfortable: '--size-card-row',
-  spacious: '--size-card-row-spacious',
-};
-
-/**
- * What the line of a card's fields adds to a windowed row (F7): its height and the density's gap over it (`AIR` in
- * `board-card.tsx`), from the tokens. Every row of a window keeps one height, so it is added to each while the view shows a field.
- */
-const VALUES_LINE_PX: Readonly<Record<SavedViewDensity, number>> = {
-  compact: lengthPx['size-pill-sm'] + lengthPx['space-1'],
-  comfortable: lengthPx['size-pill-sm'] + lengthPx['space-2'],
-  spacious: lengthPx['size-pill-sm'] + lengthPx['space-3'],
 };
 
 /** The gap under a card, in a list and in a windowed row alike: 4 compact, 8 otherwise (Board design v1). */
@@ -434,22 +396,22 @@ const CardToolbar = ({
 };
 
 /**
- * What a card made in a column takes of it: its status, its person, or its priority (#2209); nobody's, No priority's and
- * Empty's are made as any (`laneMakesCards`), with nothing of theirs.
+ * What a card made in a column takes of it: its status, its person, its priority (#2209) or its option (#2203); nobody's, No
+ * priority's and Empty's are made as any, with nothing of theirs.
  */
 const addedTo = (
   lane: BoardLane,
-): Pick<CreateWorkItemRequest, 'statusId' | 'assigneeId' | 'priority'> => {
+): Pick<CreateWorkItemRequest, 'statusId' | 'assigneeId' | 'priority' | 'fieldValues'> => {
   if (lane.kind === 'status') return { statusId: lane.status.id };
   if (lane.kind === 'person')
     return lane.assigneeId === null ? {} : { assigneeId: lane.assigneeId };
   if (lane.kind === 'priority') return lane.id === 'none' ? {} : { priority: lane.id };
-  return {};
+  return lane.option === null ? {} : { fieldValues: { [lane.field.id]: lane.option.id } };
 };
 
 /**
- * The new item a column's Add item opens: a title and Enter, made in this status, or given to this person or this priority in
- * the project's first status (`addedTo`); Escape lets it go.
+ * The new item a column's Add item opens: a title and Enter, made in this status, or with this column's person, priority or
+ * option in the project's first status (`addedTo`); Escape lets it go.
  */
 const AddCard = ({
   work,
@@ -588,8 +550,8 @@ interface ColumnProps {
   readonly element: (element: HTMLElement | null) => void;
   /** Whether some column of the Board has a work-in-progress limit, so every head holds the meter's line (D-396). */
   readonly wipRow: boolean;
-  /** Whether the view shows any of the project's fields on its cards (F7): a windowed row holds their line. */
-  readonly valuesLine: boolean;
+  /** Whether a card draws the line of the project's fields (F7), which its windowed row holds then. */
+  readonly holdsValues: (card: SnapshotItem) => boolean;
 }
 
 /**
@@ -613,12 +575,11 @@ const Column = ({
   hideRefused,
   element,
   wipRow,
-  valuesLine,
+  holdsValues,
 }: ColumnProps): React.JSX.Element => {
   const { t } = useI18n();
   // A windowed row is the card and the gap under it, so the density's air is the same as in a column that is not windowed.
-  const rowHeight =
-    useRowHeight(CARD_ROW[density], CARD_ROW[density]) + (valuesLine ? VALUES_LINE_PX[density] : 0);
+  const { rowHeight, heightOf } = useCardHeights(density, holdsValues);
   // Where the quick add stands: at the top from the head's Add item, at the foot from the column's own (Board design v1).
   const [adding, setAdding] = useState<'top' | 'bottom' | null>(null);
   const label = t('projects.board.column', { status: lane.name, count: cards.length });
@@ -639,7 +600,7 @@ const Column = ({
   );
   const over = drag?.over === lane.id && drag.from !== lane.id;
   // Someone no longer in the workspace takes no new work: their column has no Add, and a card dropped on it goes back.
-  const adds = work.rights.edit && laneMakesCards(lane);
+  const adds = work.rights.edit && laneTakesCards(lane);
   const hue = laneHue(work, lane);
   const look = COLUMN_HUE[hue];
   if (collapsed) {
@@ -735,6 +696,7 @@ const Column = ({
               label={label}
               rows={cards}
               rowHeight={rowHeight}
+              heightOf={heightOf}
               handle={handle}
               rowKey={(card) => card.id}
               renderRow={(card, attributes) => (
@@ -818,9 +780,6 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const { user } = useSession();
   const { allowed } = useSingleKeys();
   const moveUnder = useMoveUnder(work, actions, screenParentChange(actions));
-  const moveStatus = useStatusMove(work, actions, actions.change, (itemId) =>
-    cards.current.get(itemId),
-  );
   const moveAssignee = useAssigneeMove(work, actions);
   const changeColumn = useColumnChange(work);
   // Columns by status, by person (views gap V2) or by a single-select field (F7): every column lookup below goes through the
@@ -858,8 +817,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     () => knownPeople(work.members, work.project.people) ?? [],
     [work.members, work.project.people],
   );
-  const moveField = useFieldMove(work, actions, people);
-  const movePriority = usePriorityMove(work, actions);
+  const moveToLane = useLaneMove(work, actions, people, (itemId) => cards.current.get(itemId));
   // The project's fields its cards show (F7), in the project's order, each with its place, which the values are keyed by; the
   // field the columns are made of is not, its column saying it.
   const laneFieldId = grouping.kind === 'field' ? grouping.field.id : null;
@@ -870,6 +828,11 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       shown.has(fieldColumnOf(field)) && field.id !== laneFieldId ? [{ field, place }] : [],
     );
   }, [work.fields, view.card, laneFieldId]);
+  const holdsValues = useCallback(
+    (card: SnapshotItem): boolean =>
+      cardFields.some(({ place }) => card.values?.[placeKey(place)] !== undefined),
+    [cardFields],
+  );
   /** A card's name: its key and title, its status, who has it and when it is due, as the card shows them (D-394). */
   const cardName = (card: SnapshotItem, cardFacts: CardFacts): string => {
     const shows = (field: string): boolean => !(view.hidden ?? DEFAULT_HIDDEN_SET).has(field);
@@ -960,6 +923,17 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       }),
     [grouping, statuses, cardItems, work.members, user.id, collator, t],
   );
+  // What a card's menu and the digits move it to: the columns, one the view hides too. By person the statuses, as each person
+  // has a card's own picker and the columns change with the cards, so a digit would mean another person from one press to the next.
+  const targets = useMemo(
+    () =>
+      grouping.kind === 'person'
+        ? statusLanes(statuses)
+        : allLanes.filter((lane) => laneTakesCards(lane)),
+    [grouping, statuses, allLanes],
+  );
+  const targetOf = (item: SnapshotItem): string =>
+    grouping.kind === 'person' ? item.statusId : laneOf(item);
   // The cards of every column of the grouping, a hidden one's too: a lookup, never drawn as such (`lanes` is what is drawn).
   const columns = useMemo(() => {
     const by = new Map<string, SnapshotItem[]>(allLanes.map((lane) => [lane.id, []]));
@@ -1130,10 +1104,11 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     if (at !== undefined) from.current = { itemId, box: at };
   };
 
-  const move = (item: SnapshotItem, to: ProjectStatus, box?: DOMRect): void => {
+  /** A card moved to another column, carried there (`box`, where it was let go) or not. */
+  const move = (item: SnapshotItem, to: BoardLane, box?: DOMRect): void => {
     remember(item.id, box);
     setSettling(item.id);
-    moveStatus(item, to, (end) => {
+    moveToLane(item, to, (end) => {
       const fromKeys = keyed.current === item.id;
       if (fromKeys) keyed.current = null;
       if (end === 'accepted') return;
@@ -1162,34 +1137,15 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     });
   };
 
-  /** A card carried to another person's column: given to them (or to nobody), said with Undo once taken. */
-  const assign = (item: SnapshotItem, lane: BoardLane, box: DOMRect): void => {
-    if (lane.kind !== 'person') return;
-    remember(item.id, box);
-    setSettling(item.id);
-    moveAssignee(item, { assigneeId: lane.assigneeId, name: lane.name });
-  };
-
-  /** A card carried to another option's column: its value set to that option, Empty's cleared, said with Undo once taken. */
-  const setValue = (
-    item: SnapshotItem,
-    lane: Extract<BoardLane, { readonly kind: 'option' }>,
-    box: DOMRect,
-  ): void => {
-    remember(item.id, box);
-    setSettling(item.id);
-    moveField(item, lane);
-  };
-
-  /** A card carried to another priority's column: given that priority, said with Undo once taken (#2209). */
-  const prioritize = (
-    item: SnapshotItem,
-    lane: Extract<BoardLane, { readonly kind: 'priority' }>,
-    box: DOMRect,
-  ): void => {
-    remember(item.id, box);
-    setSettling(item.id);
-    movePriority(item, lane.id);
+  /** The same from its menu or a digit: the card is drawn anew in its column, and the focus goes with it. */
+  const moveByKeys = (item: SnapshotItem, to: BoardLane): void => {
+    // By person, a card changed in status stays in its column.
+    following.current = {
+      itemId: item.id,
+      laneId: grouping.kind === 'person' ? laneOf(item) : to.id,
+    };
+    keyed.current = item.id;
+    move(item, to);
   };
 
   // The screen's handle to this view, set once it is drawn: focus a card as the panel closes.
@@ -1358,17 +1314,12 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       go();
       return;
     }
-    // A number moves the card to that status, as its menu's keys say: the module's one layer of keys reads it (`keys.ts`).
+    // A number moves the card to that column, as its menu's keys say: the module's one layer of keys reads it (`keys.ts`).
     const asked = itemKeyFrom(pressOf(event), 'card', allowed);
-    const to = work.rights.edit && asked?.kind === 'status' ? statuses[asked.index] : undefined;
-    if (to !== undefined) {
-      if (to.id === item.statusId) return;
-      event.preventDefault();
-      // By person or a field, a card changed in status stays in its column.
-      following.current = { itemId: item.id, laneId: byStatus ? to.id : laneOf(item) };
-      keyed.current = item.id;
-      move(item, to);
-    }
+    const to = work.rights.edit && asked?.kind === 'status' ? targets[asked.index] : undefined;
+    if (to === undefined || to.id === targetOf(item)) return;
+    event.preventDefault();
+    moveByKeys(item, to);
   };
 
   /**
@@ -1471,10 +1422,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         carryMany(held.carried, to);
         return;
       }
-      if (to.kind === 'status') move(item, to.status, box);
-      else if (to.kind === 'option') setValue(item, to, box);
-      else if (to.kind === 'priority') prioritize(item, to, box);
-      else assign(item, to, box);
+      move(item, to, box);
     };
     // Taken by the system, or Escape: it goes back.
     const putBack = (): void => {
@@ -1558,16 +1506,10 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       order={order}
       onAssignMe={assignMe}
       {...(context === undefined ? {} : { context })}
+      lanes={targets}
+      at={targetOf(card)}
       onMove={(to) => {
-        // As from the keys: the card is drawn anew in its column, and the focus the menu held goes with it.
-        if (to.id !== card.statusId) {
-          following.current = {
-            itemId: card.id,
-            laneId: byStatus ? to.id : laneOf(card),
-          };
-          keyed.current = card.id;
-        }
-        move(card, to);
+        moveByKeys(card, to);
       }}
       onMoveUnder={(parent) => {
         moveUnder(card, parent);
@@ -1966,7 +1908,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
                 else columnElements.current.set(lane.id, element);
               }}
               wipRow={wipRow}
-              valuesLine={cardFields.length > 0}
+              holdsValues={holdsValues}
             />
           ))}
           {/* The way back to the columns the view hides by key, at the row's end (D-464). It changes only with them, so a

@@ -5178,7 +5178,8 @@ export const tr = {
     'Listenin her satırını ya da İşlerim’de odaktaki bölümün satırlarını seç',
   'shortcuts.projects.reorder':
     'Odaktaki satırı bir yer yukarı ya da aşağı taşı: listede kardeşleri arasında, İşlerim’de bölüm sınırını da geçerek (Planlanacak’ta olmaz)',
-  'shortcuts.projects.status': 'Durumu numarasıyla seç: menüsünde ya da kartta',
+  'shortcuts.projects.status':
+    'Durumu numarasıyla seç: menüsünde ya da kartta; önceliğe ya da bir alana göre panoda sütunu',
   'shortcuts.projects.assignMe': 'Odaktaki işi bana ata',
   'shortcuts.projects.due': 'Odaktaki işin son tarihini değiştir',
   'shortcuts.projects.newItem': 'Yeni iş: o anki aşamaya',

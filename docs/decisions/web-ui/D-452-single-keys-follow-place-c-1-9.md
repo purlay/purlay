@@ -1,5 +1,7 @@
 # D-452. Single keys follow the place: C and 1…9 mean what the screen they are pressed on is for — builds on D-385
 
+*Amended by D-527: on a Board grouped by priority or by a field, `1`…`9` move the focused card to the column at that place.*
+
 **Decided (the owner, 2026-12-20, with Fikirler, D-450).** Projects' single keys are one layer for the module (design §6.34): `C`
 is "New item" anywhere in Projects, and `1`…`9` on a row or a card sets its status at that place in the project's order. Fikirler
 needs both keys for its own work, and a second key for "new idea" would be one more to learn: `C` creates what the place is

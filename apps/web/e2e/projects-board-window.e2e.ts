@@ -1,13 +1,14 @@
 /**
  * A Board column of `WINDOW_ALL_BELOW` cards or more draws only the cards in sight, each in a row of one fixed height
- * (`--size-card-row*`, `ui/windowed-rows.tsx`). Its cards keep the view's density's air (Board design v1, D-394): 8 px inside
+ * (`--size-card-row*`, `ui/windowed-rows.tsx`), and room for its fields' line where it holds one. Its cards keep the view's density's air (Board design v1, D-394): 8 px inside
  * and 4 apart compact, 12 and 8 comfortable, 16 and 8 spacious, and the fullest card is whole, as tall as the same card in a
  * column that is not windowed. Measured in the browser, both themes.
  */
 import type { Locator, Page } from '@playwright/test';
+import { messageId, type ProjectField, type WorkItem } from '@purlay/types';
 import { expect, test } from './fixtures';
 import { addItem, copiesOf, makeProject } from './projects-world';
-import { isNarrow, uniqueName } from './support';
+import { isNarrow, uniqueName, wallClock } from './support';
 
 /** `WINDOW_ALL_BELOW` (`ui/windowed-rows.tsx`): the column of that many cards is windowed. */
 const WINDOWED = 200;
@@ -126,6 +127,67 @@ test.describe('a windowed Board column', () => {
     await check('comfortable', '12px', 8);
     await check('compact', '8px', 4);
     await check('spacious', '16px', 8);
+  });
+});
+
+/**
+ * A view that shows the project's fields on its cards (F7): a windowed card that holds one has room for its line of values, and
+ * one that holds none keeps the height it has without them, no empty line under it (#2203).
+ */
+test.describe('a windowed Board column whose cards show a field', () => {
+  test.skip(({ page }) => isNarrow(page), 'measured at a desk width');
+
+  test('gives the line of values to the cards that hold one alone, whole @look', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    world,
+  }) => {
+    test.setTimeout(180_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Alanlı pencere');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const field = await owner.post<ProjectField>(
+      `/api/workspaces/${tenant.workspaceId}/projects/${made.detail.id}/fields`,
+      { id: messageId(wallClock()), name: 'Tedarikçi', kind: 'text' },
+    );
+    const doing = made.detail.statuses.find((each) => each.name === 'In progress')?.id;
+    const holds = { fieldValues: { [field.id]: 'Iğdır Çelik A.Ş.' } };
+    const add = (title: string, more: Readonly<Record<string, unknown>>): Promise<WorkItem> =>
+      addItem(owner, tenant.workspaceId, made.detail.id, title, more);
+    // Made first, each leads its column: one that holds a value, one that holds none, and the same two in a column left whole.
+    await add('Raf montajı', holds);
+    const plain = await add('Boya', {});
+    await add('Raf montajı', { ...holds, statusId: doing });
+    await add('Boya', { statusId: doing });
+    copiesOf(world.database, plain, WINDOWED, 'İş ', 1);
+    await signIn();
+    for (const [density, gap] of [
+      ['comfortable', 8],
+      ['compact', 4],
+      ['spacious', 8],
+    ] as const) {
+      await page.goto(
+        `${made.path}?view=board&density=${density}&cols=${encodeURIComponent(`f:${field.id}`)}`,
+      );
+      const card = (index: number, title: string): Locator =>
+        column(page, index).locator('[data-board-card]').filter({ hasText: title }).first();
+      await expect(card(0, 'Raf montajı')).toHaveAttribute('role', 'gridcell');
+      await expect(card(0, 'Raf montajı').locator('[data-card-values]')).toBeVisible();
+      await expect(card(0, 'Boya').locator('[data-card-values]')).toHaveCount(0);
+      const [withLine, without] = [
+        await measure(card(0, 'Raf montajı')),
+        await measure(card(0, 'Boya')),
+      ];
+      const line =
+        (await measure(card(1, 'Raf montajı'))).height - (await measure(card(1, 'Boya'))).height;
+      expect(withLine.clipped, `${density}: the line is whole`).toBeLessThanOrEqual(0);
+      expect(Math.round(withLine.height - without.height), `${density}: the line alone`).toBe(
+        Math.round(line),
+      );
+      expect(await gapBetween(card(0, 'Raf montajı'), card(0, 'Boya'))).toBe(gap);
+    }
   });
 });
 

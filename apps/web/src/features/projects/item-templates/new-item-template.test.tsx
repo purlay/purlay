@@ -189,6 +189,28 @@ describe('New item from a template', () => {
     await leave(world);
   });
 
+  test('sent again when what the lost press made is in the trash by now, it is made anew by the same press', async () => {
+    const server = itemTemplatesServer([RELEASE], (call, times) => {
+      if (call !== 'makeFromItemTemplate') return null;
+      if (times === 1) return new TypeError('Failed to fetch');
+      return times === 2 ? new ApiError(409, 'WORK_ITEM_ID_REUSED', 'taken') : null;
+    });
+    const world = await open({ over: server.api });
+    const dialog = await windowOf(world);
+    await choose(world, dialog, 'Sürüm');
+    for (let press = 0; press < 2; press++) {
+      await person().click(within(dialog).getByRole('button', { name: 'Create' }));
+      await settle();
+    }
+    const [lost, taken, made] = server.used.map(({ input }) => input.id);
+    expect(server.used).toHaveLength(3);
+    expect(taken).toBe(lost ?? '');
+    expect(made).not.toBe(lost ?? '');
+    await settleHold();
+    expect(world.view.queryByRole('dialog', { name: 'New item' })).toBeNull();
+    await leave(world);
+  });
+
   test('Create and add another starts from the template again, under an id of its own', async () => {
     const server = itemTemplatesServer([RELEASE]);
     const world = await open({ over: server.api });

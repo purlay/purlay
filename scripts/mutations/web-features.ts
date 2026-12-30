@@ -1050,10 +1050,10 @@ export const WEB_FEATURES: readonly Mutation[] = [
   },
   {
     id: 'item-taken-id-asked-under-for-ever',
-    why: 'An item whose id is taken is sent under it at every press, and can never be made (#2850).',
+    why: 'An item pressed for again when what the lost press made is in the trash is refused at every press (#2850).',
     file: 'apps/web/src/features/projects/make-item.ts',
-    find: "if (codeOf(failure) !== 'WORK_ITEM_ID_REUSED') ",
-    replace: '',
+    find: "if (codeOf(failure) !== 'WORK_ITEM_ID_REUSED') throw failure;",
+    replace: 'if (failure !== undefined) throw failure;',
     tests: ['apps/web/src/features/projects/make-item.test.tsx'],
   },
   {

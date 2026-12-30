@@ -742,6 +742,12 @@ export const tr = {
   'signIn.link.replaces':
     'Bu sayfada {current} olarak oturum açmış durumdasınız; bu bağlantı onun yerine sizinle oturum açar.',
   'signIn.link.submit': 'Oturum aç',
+  'signIn.link.withPassword': 'Parola da belirle',
+  'signIn.link.passwordFor': '{email} için. Bunu daha sonra ayarlarınızdan da yapabilirsiniz.',
+  'signIn.link.setAndSignIn': 'Parolayı belirle ve oturum aç',
+  'signIn.link.passwordBack': 'Geri',
+  'signIn.link.passwordLeft': '{email} olarak oturum açtınız. Parola henüz belirlenmedi.',
+  'signIn.link.goOn': 'Parolasız devam et',
   'signIn.link.missing': 'Bu bağlantı eksik — e-postanızdan yeniden açın ya da yenisini isteyin.',
   'signIn.link.notFound': 'Bu bağlantı kullanılmış ya da süresi dolmuş — yenisini isteyin.',
   'signIn.link.codeOver':

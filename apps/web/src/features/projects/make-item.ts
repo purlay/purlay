@@ -4,9 +4,9 @@
  * first, what the person wrote since would be gone.
  */
 import { useRef } from 'react';
-import { messageId, type CreateWorkItemRequest, type WorkItem } from '@purlay/types';
+import type { CreateWorkItemRequest, WorkItem } from '@purlay/types';
 import { codeOf } from '../../data/failure';
-import { systemClock } from '../../system-clock';
+import { newId } from '../../data/server-time';
 import { useWorkspace } from '../shell/workspace';
 import { useProjectsApi } from './projects-api';
 
@@ -20,7 +20,7 @@ export const useMakeItem = (): MakeItem => {
   const unanswered = useRef(new Map<string, string>());
   return async (request): Promise<WorkItem> => {
     const said = JSON.stringify(request);
-    const id = unanswered.current.get(said) ?? messageId(systemClock.now());
+    const id = unanswered.current.get(said) ?? newId();
     unanswered.current.delete(said);
     try {
       return await api.createWorkItem(workspace.id, { ...request, id });

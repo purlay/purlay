@@ -8,9 +8,8 @@
  * the server would answer with what is there, and the words would be gone.
  */
 import { useEffect, useRef, useState } from 'react';
-import { messageId } from '@purlay/types';
-import { systemClock } from '../system-clock';
 import { begunOnPage, type BegunWords } from './begun-words';
+import { newId } from './server-time';
 
 type FieldOf<Draft> = keyof Draft & string;
 
@@ -75,8 +74,6 @@ const only = <Draft>(
   Object.fromEntries(
     Object.entries(fields).filter(([name, value]) => wanted(name as FieldOf<Draft>, value)),
   ) as Partial<Draft>;
-
-const newId = (): string => messageId(systemClock.now());
 
 /** Something new on its way, made from what the form held as it was pressed. */
 export interface MakingDraft<Draft> {

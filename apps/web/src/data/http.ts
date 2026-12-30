@@ -16,7 +16,9 @@ import { AppErrorBody, PERSON_HEADER } from '@purlay/types';
 import type { Static, TSchema } from '@sinclair/typebox';
 import type { Schedule } from '../lib/schedule';
 import { browserSchedule } from '../lib/schedule';
+import { systemClock } from '../system-clock';
 import { ApiError, LibraryFailure } from './errors';
+import { serverTime } from './server-time';
 
 type Method = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE';
 
@@ -391,6 +393,7 @@ export const createHttp = (
           ? { type: 'application/json', body: JSON.stringify(options.body) }
           : null;
     let response: Response;
+    const askedAt = systemClock.now();
     try {
       response = await fetchFn(withQuery(path, options.query), {
         method,
@@ -408,6 +411,7 @@ export const createHttp = (
     } catch (cause) {
       throw new ApiError(0, 'NETWORK', 'The request did not reach the server.', {}, cause);
     }
+    serverTime.answered(askedAt, response.headers.get('date'));
     let text: string;
     try {
       text = await response.text();

@@ -919,6 +919,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/data/access-change.test.ts'],
   },
   {
+    id: 'ids-made-by-the-computers-clock',
+    why: 'with a computer whose clock is ahead no item, project or view can be made: its ids are from the future (D-33)',
+    file: 'apps/web/src/data/server-time.ts',
+    find: 'if (ahead < least || ahead > most) ahead = least;',
+    replace: '',
+    tests: ['apps/web/src/data/server-time.test.ts'],
+  },
+  {
     id: 'inbox-updates-asked-where-no-module-writes',
     why: 'every page of a server whose modules write no notices asks for a count of updates that cannot exist (D-286)',
     file: 'apps/web/src/data/queries.ts',

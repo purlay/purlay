@@ -30,7 +30,7 @@ import type { FinishProblem, ProbeResult, SetupState, SetupStep, Workspace } fro
 import type { Clock } from '../../platform/clock';
 import { smtpTransport, type MailMessage, type SmtpTransportFactory } from '../../platform/mail';
 import { atomicallyOn } from '../../platform/transactions';
-import { copiedLinksAdmit, linkServer } from '../administration/password-link-rules';
+import { copiedLinksAdmit, linkServer } from '../auth/admission';
 import type { SignInLocale } from '../auth/sign-in-letters';
 import {
   createWorkspace,

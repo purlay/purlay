@@ -21,7 +21,7 @@ import {
   type ClonedDatabase,
 } from '@purlay/db';
 import { SERVER_CHANGE_SIGN_IN_MINUTES } from '@purlay/types';
-import { serializeServerAdministrators } from '../../modules/administration/changes';
+import { serializeServerAdministrators } from '../../modules/auth/server-administrator';
 import {
   aLinkPerson,
   aLinkServer,

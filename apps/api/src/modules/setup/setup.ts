@@ -44,14 +44,10 @@
  * step (`recordChannelTried`).
  */
 import { sql, type Executor, type Transaction } from '@purlay/db';
-import { PERSON_HEADER, SETUP_STEPS, type SetupStep } from '@purlay/types';
+import { SETUP_STEPS, type SetupStep } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { DAY_MS } from '../../platform/clock';
-import { AppError } from '../../platform/errors';
-import { isServerAdmin } from '../../platform/tenancy';
-import { noteSession, type Logger } from '../../platform/logging';
-import { isAsPerson, sessionFromHeaders, twoFactorRequired } from '../auth/sessions';
-import type { Auth } from '../auth/better-auth';
+import type { Logger } from '../../platform/logging';
 import { atomicallyOn } from '../../platform/transactions';
 import { digestsEqual, randomSymbols, randomToken, tokenDigest } from '../../platform/tokens';
 
@@ -146,57 +142,6 @@ const claimed: unique symbol = Symbol('SetupSession');
 export interface SetupSession extends SetupClaimDigest {
   readonly [claimed]: true;
 }
-
-/** Not exported: minted only by `requireServerAdmin`, with Administration → Server (D-179 §4.8). */
-const serverAdmin: unique symbol = Symbol('ServerAdminSession');
-
-/**
- * A signed-in server administrator, as the guard of Administration → Server proves one — the other
- * authority the probes take, for trying new settings after setup (D-179 §4.8). `requireServerAdmin`
- * below is the only thing that makes one; an assertion into the type is refused by lint.
- */
-export interface ServerAdminSession {
-  readonly userId: string;
-  /** The session that asks: what an act that needs a recent sign-in weighs (D-517). */
-  readonly sessionId: string;
-  readonly [serverAdmin]: true;
-}
-
-/**
- * The guard of Administration → Server (D-179 §4.8): the request's own live session, whose account is
- * the server's administrator (`users.is_server_admin`) and is not erased. Nothing else decides it — not
- * a field of the request, not a workspace role: an owner of a workspace is not the server's administrator.
- *
- * **Every way of not being one is the one answer, `404 ROUTE_NOT_FOUND`** — signed out, a stale cookie,
- * a member, a workspace's owner, an erased account, a page of somebody else's (D-82): the route is shaped as absent to everybody it is
- * not for, so nobody learns from it that the server has an administration (the setup's own convention,
- * `SETUP_UNAVAILABLE`). Read from the database each time, so an administrator demoted or erased loses
- * the page with their next request, whatever session they hold.
- */
-export const requireServerAdmin = async (
-  auth: Auth,
-  executor: Executor,
-  headers: Headers,
-): Promise<ServerAdminSession> => {
-  const owner = await sessionFromHeaders(auth, headers);
-  if (
-    owner === undefined ||
-    !isAsPerson(owner, headers.get(PERSON_HEADER)) ||
-    !(await isServerAdmin(executor, owner))
-  ) {
-    throw new AppError({ code: 'ROUTE_NOT_FOUND', message: 'No such route.' });
-  }
-  // The administrator too is held back until their second step is on, where the server requires it (D-239):
-  // asked only of the administrator, so everybody else is still the one answer above.
-  if (await auth.owesTwoFactor(owner.userId)) throw twoFactorRequired();
-  noteSession(owner.sessionId);
-  const minted: ServerAdminSession = {
-    userId: owner.userId,
-    sessionId: owner.sessionId,
-    [serverAdmin]: true,
-  };
-  return minted;
-};
 
 /** A digest no token has, compared with when there is none to compare with: the same work either way. */
 const NO_DIGEST = '0'.repeat(64);

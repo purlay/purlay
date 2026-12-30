@@ -6,9 +6,8 @@ import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import type { Executor } from '@purlay/db';
 import { SignInLocale, type PasswordLinkRefusedDetails } from '@purlay/types';
-import { tokenDigest } from '../../platform/tokens';
+import { emailDomainAllowed, limitsDomains, linkServer, type LinkServer } from '../auth/admission';
 import { madeByGitHub, madeByGoogle } from '../auth/magic-link';
-import { emailDomainAllowed, readServerPreferences } from './admission';
 
 const EveryLink = {
   /** The address when the link was made: an account that has another one now is not the link's any more. */
@@ -37,11 +36,6 @@ type PersonLink = Static<typeof PersonLink>;
 /** The row's `value`, as JSON. The token is nowhere in it: the row's `identifier` holds its digest. */
 export const KeptLink = Type.Union([AccountLink, PersonLink]);
 export type KeptLink = Static<typeof KeptLink>;
-
-/** The counters of links made: by an administrator, and for an address. An erasure deletes both of the person's. */
-export const linksMadeByKey = (userId: string): string => `purlay:password-link:maker:${userId}`;
-export const linksForAddressKey = async (email: string): Promise<string> =>
-  `purlay:password-link:address:${await tokenDigest(email.toLowerCase())}`;
 
 /** An account as far as such a link goes. */
 export interface LinkAccount {
@@ -123,31 +117,6 @@ export const linkAccounts = async (
     }),
   );
 };
-
-/** The server as it is now, as far as such a link goes. */
-export interface LinkServer {
-  /** Whether a password signs in (D-239). */
-  readonly passwordsOn: boolean;
-  /** The only domains whose addresses are let in; none, and all are. */
-  readonly allowedEmailDomains: readonly string[];
-}
-
-export const linkServer = async (
-  executor: Executor,
-  passwordsOn: boolean,
-): Promise<LinkServer> => ({
-  passwordsOn,
-  allowedEmailDomains: (await readServerPreferences(executor)).allowedEmailDomains,
-});
-
-const limitsDomains = (server: LinkServer): boolean => server.allowedEmailDomains.length > 0;
-
-/**
- * Whether a link the administrator passes on themselves lets a person in: what a server that sends no mail can be run with
- * (D-503 §13). Not where only some domains are let in, since only a letter proves an address.
- */
-export const copiedLinksAdmit = (server: LinkServer): boolean =>
-  server.passwordsOn && !limitsDomains(server);
 
 /** Why no such link may be made for the account, or used for it; `undefined` where it may. */
 export const refusalOf = (

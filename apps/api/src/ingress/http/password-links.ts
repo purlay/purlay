@@ -24,7 +24,7 @@ import {
   makePersonLink,
   withdrawPasswordLink,
 } from '../../modules/administration/password-links';
-import { requireServerAdmin } from '../../modules/setup/setup';
+import { requireServerAdmin } from '../../modules/auth/server-administrator';
 import type { Config } from '../../platform/config';
 import { publication, publishAfterCommit, publishSessionsEnded } from '../../platform/events';
 import { atomicallyOn } from '../../platform/transactions';

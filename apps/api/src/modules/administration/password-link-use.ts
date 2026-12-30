@@ -29,7 +29,7 @@ import {
 } from '../auth/chosen-password';
 import { endWhatItOpened, holdForNewPassword } from '../auth/new-password';
 import { makePasswordAccount, takenMeanwhile } from '../auth/password-account';
-import { serializeServerAdministrators } from './changes';
+import { serializeServerAdministrators } from '../auth/server-administrator';
 import { accountMadeLetter, passwordChosenLetter } from './password-link-letters';
 import { openAmong, type LinkAccount, type OpenLink } from './password-link-rules';
 import type { PasswordLinkDependencies } from './password-links';

@@ -29,7 +29,6 @@ export const CORE_MODULE_ORDER = [
 
 /** The imports against the order that are left, as `from -> to`. It only shrinks: one that is gone is taken off. */
 export const REVERSE_IMPORTS: readonly string[] = [
-  'auth/better-auth.ts -> administration/admission.ts',
   'auth/better-auth.ts -> workspaces/channels-port.ts',
   'auth/better-auth.ts -> workspaces/directory/native-auth.ts',
   'auth/better-auth.ts -> workspaces/identity/catalogue.ts',
@@ -44,21 +43,6 @@ export const REVERSE_IMPORTS: readonly string[] = [
   'auth/native-handoff.ts -> workspaces/identity/authority.ts',
   'auth/password-reset.ts -> audit/server-audit.ts',
   'auth/remove-identity.ts -> audit/server-audit.ts',
-  'auth/sessions.ts -> administration/admission.ts',
-  'entitlements/peers.ts -> suspension/apply.ts',
-  'push/settings.ts -> administration/changes.ts',
-  'push/settings.ts -> setup/setup.ts',
-  'setup/authorized-change.ts -> administration/changes.ts',
-  'setup/authorized-change.ts -> administration/recent-sign-in.ts',
-  'setup/server-admin.ts -> administration/changes.ts',
-  'setup/server-admin.ts -> administration/password-link-rules.ts',
-  'setup/server-admin.ts -> administration/recent-sign-in.ts',
-  'setup/wizard.ts -> administration/password-link-rules.ts',
-  'suspension/apply.ts -> administration/changes.ts',
-  'users/erasure.ts -> administration/changes.ts',
-  'users/erasure.ts -> administration/password-link-rules.ts',
-  'users/suspension.ts -> administration/changes.ts',
-  'workspaces/retention.ts -> setup/setup.ts',
 ];
 
 const OUTSIDE = '../';

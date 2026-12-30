@@ -10,7 +10,7 @@ import { atomicallyOn } from '../../platform/transactions';
 import { NOW, testConfig } from '../../testing/doubles';
 import { pendingPush, PUSH_QUIET_BUS } from '../../testing/pending-push';
 import { aSignedInUser, aTestAuth } from '../../testing/signed-in';
-import { requireServerAdmin } from '../setup/setup';
+import { requireServerAdmin } from '../auth/server-administrator';
 import { createDelivery } from './delivery';
 import { devicesFor } from './devices';
 import { createFailureCount } from './failures';

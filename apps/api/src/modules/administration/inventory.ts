@@ -16,7 +16,7 @@ import {
 import { asGrants } from '../../platform/grants';
 import { effectiveModules } from '../../platform/module-kit/entitlement';
 import type { EntitlementCatalogue } from '../entitlements/apply';
-import type { ServerAdminSession } from '../setup/setup';
+import type { ServerAdminSession } from '../auth/server-administrator';
 import { literalPattern } from '../../platform/like-pattern';
 import { AppError } from '../../platform/errors';
 import { serverRetention } from '../workspaces/retention';

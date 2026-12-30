@@ -26,24 +26,28 @@ import type { MailMessage, Outbox } from '../../platform/mail';
 import { randomToken } from '../../platform/tokens';
 import { atomicallyOn } from '../../platform/transactions';
 import { recordServerAudit } from '../audit/server-audit';
+import { requireRecentAdministrator } from '../auth/administrator-recent-sign-in';
+import { linkServer } from '../auth/admission';
 import {
   ADMINISTRATOR_LINK_PREFIX,
   forgetAdministratorLinks,
+  linksForAddressKey,
+  linksMadeByKey,
   storedUnder,
   tooMany,
 } from '../auth/chosen-password';
 import { counted } from '../auth/counters';
 import { holdPersonRow } from '../auth/person-locks';
-import type { ServerAdminSession } from '../setup/setup';
-import { lockServerAdministrator, lockServerAdministratorFor } from './changes';
+import {
+  lockServerAdministrator,
+  lockServerAdministratorFor,
+  type ServerAdminSession,
+} from '../auth/server-administrator';
 import { passwordLinkLetter, personLinkLetter } from './password-link-letters';
 import {
   addressesTaken,
   keptIn,
   linkAccounts,
-  linksForAddressKey,
-  linksMadeByKey,
-  linkServer,
   openAmong,
   refusalOf,
   refusalOfPerson,
@@ -51,7 +55,6 @@ import {
   type LinkAccount,
   type LinkRow,
 } from './password-link-rules';
-import { requireRecentAdministrator } from './recent-sign-in';
 
 /** How many links an administrator may make in an hour. */
 export const PASSWORD_LINKS_PER_MAKER = 60;

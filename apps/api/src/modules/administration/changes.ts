@@ -1,76 +1,21 @@
 /** Audited changes to server authority. Always called inside the caller's transaction. */
-import { sql, type Transaction } from '@purlay/db';
+import type { Transaction } from '@purlay/db';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
-import { currentRequest } from '../../platform/logging';
 import { recordServerAudit } from '../audit/server-audit';
 import { forgetAdministratorLinks, forgetLinksMadeBy } from '../auth/chosen-password';
-import { holdSessionsOf } from '../auth/person-locks';
+import {
+  lockServerAdministrator,
+  lockServerAdministratorFor,
+  type ServerAdminSession,
+} from '../auth/server-administrator';
 import { revokeAllSessions } from '../auth/sessions';
 import { operateQuota } from '../attachments/quota';
-import type { ServerAdminSession } from '../setup/setup';
 import {
   applyEntitlements,
   type EntitlementCatalogue,
   type EntitlementWrite,
 } from '../entitlements/apply';
-import { requireRecentAdministrator, type ActAskingRecentSignIn } from './recent-sign-in';
-
-/** All authority changes use this lock first, then recheck the actor, before locking a target. */
-export const serializeServerAdministrators = async (tx: Transaction): Promise<void> => {
-  await sql`select pg_advisory_xact_lock(hashtextextended('purlay.server-administrators', 0))`.execute(
-    tx,
-  );
-};
-
-/**
- * The administrator, as they are now, held for the change. Their session comes before their account, as everywhere
- * (`auth/person-locks.ts`): the trail names it, and it may be ending at this moment. `ending` is whose sessions the
- * change may end, all of them held first: they may be the administrator's own.
- */
-export const lockServerAdministrator = async (
-  tx: Transaction,
-  admin: ServerAdminSession,
-  ending?: string,
-): Promise<void> => {
-  await serializeServerAdministrators(tx);
-  if (ending !== undefined) await holdSessionsOf(tx, ending);
-  const sessionId = currentRequest()?.sessionId;
-  const signedIn =
-    sessionId === undefined ||
-    (await tx
-      .selectFrom('sessions')
-      .select('id')
-      .where('id', '=', sessionId)
-      .forKeyShare()
-      .executeTakeFirst()) !== undefined;
-  const actor = await tx
-    .selectFrom('users')
-    .select('id')
-    .where('id', '=', admin.userId)
-    .where('is_server_admin', '=', true)
-    .where('deleted_at', 'is', null)
-    .where('suspended_at', 'is', null)
-    .forShare()
-    .executeTakeFirst();
-  if (!signedIn || actor === undefined)
-    throw new AppError({ code: 'ROUTE_NOT_FOUND', message: 'No such route.' });
-};
-
-/**
- * The same for an act that asks for a recent sign-in (D-517): weighed again here, at the saving, and before the account is
- * held, since it holds the session.
- */
-export const lockServerAdministratorFor = async (
-  tx: Transaction,
-  admin: ServerAdminSession,
-  clock: Clock,
-  act: ActAskingRecentSignIn,
-): Promise<void> => {
-  await serializeServerAdministrators(tx);
-  await requireRecentAdministrator(tx, admin, clock.now(), act);
-  await lockServerAdministrator(tx, admin);
-};
 
 export const changeServerAdministrator = async (
   tx: Transaction,

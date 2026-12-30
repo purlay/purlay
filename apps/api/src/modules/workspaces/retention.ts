@@ -1,4 +1,4 @@
-import type { ServerAdminSession } from '../setup/setup';
+import type { ServerAdminSession } from '../auth/server-administrator';
 /**
  * How long a workspace keeps its history (D-27 §1, D-139 §4): an owner's to read and to set, whole days
  * from 30, or forever. Forever is the default and the tenet (D-2); shortening it is what this product

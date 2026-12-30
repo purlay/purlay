@@ -10,7 +10,7 @@ import { fixedClock } from '../../platform/clock';
 import { DEVELOPMENT_ENCRYPTION_KEY } from '../../platform/config';
 import { NOW, testConfig } from '../../testing/doubles';
 import { aSignedInUser, aTestAuth } from '../../testing/signed-in';
-import { requireServerAdmin, type ServerAdminSession } from '../setup/setup';
+import { requireServerAdmin, type ServerAdminSession } from '../auth/server-administrator';
 import * as audit from '../audit/server-audit';
 import { KEYS } from '../../testing/push-service';
 import { pushConfiguration } from './settings';

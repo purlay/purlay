@@ -14,7 +14,6 @@
  *   `server.account_restored`). Suspending one already suspended, or lifting one that is not, changes
  *   and records nothing.
  */
-import { lockServerAdministrator } from '../administration/changes';
 import { sql, type Executor, type Transaction } from '@purlay/db';
 import { Value } from '@sinclair/typebox/value';
 import { SERVER_ACCOUNTS_MAX, Uuid, type ServerAccount } from '@purlay/types';
@@ -24,7 +23,7 @@ import { forgetAdministratorLinks } from '../auth/chosen-password';
 import { revokeAllSessions } from '../auth/sessions';
 import { recordServerAudit } from '../audit/server-audit';
 import { literalPattern } from '../../platform/like-pattern';
-import type { ServerAdminSession } from '../setup/setup';
+import { lockServerAdministrator, type ServerAdminSession } from '../auth/server-administrator';
 
 const accountNotFound = (): AppError =>
   new AppError({ code: 'USER_NOT_FOUND', message: 'No such account.' });

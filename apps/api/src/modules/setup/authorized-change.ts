@@ -4,14 +4,14 @@
  */
 import type { Transaction } from '@purlay/db';
 import type { ServerPolicyRequest } from '@purlay/types';
+import type { ActAskingRecentSignIn } from '../auth/administrator-recent-sign-in';
 import {
   lockServerAdministrator,
   lockServerAdministratorFor,
   serializeServerAdministrators,
-} from '../administration/changes';
-import type { ActAskingRecentSignIn } from '../administration/recent-sign-in';
+  type ServerAdminSession,
+} from '../auth/server-administrator';
 import type { SettingsChange } from './runtime';
-import type { ServerAdminSession } from './setup';
 
 /** The administrator, held as they are now. */
 export const authorizedChange = (

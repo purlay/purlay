@@ -4,7 +4,6 @@
  * node does not read grants. Granting is never refused for it, and a server with no Redis is one node.
  */
 import { AppError } from '../../platform/errors';
-import type { SuspensionChange } from '../suspension/apply';
 import type { EntitlementCatalogue, EntitlementWrite } from './apply';
 
 /** How many live nodes do not read grants; rejects when that cannot be told. Absent where there is one node. */
@@ -53,7 +52,7 @@ export const requirePeersReady = async (
 /** A stop is a restriction: a node that has never heard of the table would go on serving the module (D-296). Resuming is never refused for it. */
 export const requireStopPeersReady = async (
   peersBehind: PeersBehind | undefined,
-  change: Pick<SuspensionChange, 'state'>,
+  change: { readonly state: 'suspended' | 'running' },
 ): Promise<void> => {
   if (change.state !== 'suspended') return;
   await requireNoPeerBehind(peersBehind, 'the stopped modules', 'stop it');

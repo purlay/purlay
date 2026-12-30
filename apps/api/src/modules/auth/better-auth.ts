@@ -18,7 +18,7 @@ import { recordInvitationApplicant } from '../workspaces/invitation-delivery';
  * place kept for the one request (`signInRounds`): the library hands its hooks no profile, so the
  * provider's call writes it there and the session hook reads it back (`recordGitHubSignIn`).
  */
-import { readServerPreferences, emailDomainAllowed } from '../administration/admission';
+import { readServerPreferences, emailDomainAllowed } from './admission';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { hkdfSync } from 'node:crypto';
 import {

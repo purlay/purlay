@@ -5,9 +5,8 @@ import type { Clock } from '../../platform/clock';
 import type { Config } from '../../platform/config';
 import type { CredentialCipher } from '../../platform/crypto';
 import { atomicallyOn } from '../../platform/transactions';
-import { lockServerAdministrator } from '../administration/changes';
 import { recordServerAudit } from '../audit/server-audit';
-import type { ServerAdminSession } from '../setup/setup';
+import { lockServerAdministrator, type ServerAdminSession } from '../auth/server-administrator';
 import { generateVapidKeys, type VapidKeys } from './vapid';
 
 const COLUMN = 'server_settings.push_private_key_encrypted';

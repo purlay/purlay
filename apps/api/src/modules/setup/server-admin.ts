@@ -42,9 +42,9 @@ import {
 } from '@purlay/types';
 import { AppError } from '../../platform/errors';
 import { atomicallyOn } from '../../platform/transactions';
-import { lockServerAdministrator } from '../administration/changes';
-import { copiedLinksAdmit, linkServer } from '../administration/password-link-rules';
-import { requireRecentAdministrator } from '../administration/recent-sign-in';
+import { requireRecentAdministrator } from '../auth/administrator-recent-sign-in';
+import { copiedLinksAdmit, linkServer } from '../auth/admission';
+import { lockServerAdministrator, type ServerAdminSession } from '../auth/server-administrator';
 import type { Clock } from '../../platform/clock';
 import { smtpTransport, type MailMessage, type SmtpTransportFactory } from '../../platform/mail';
 import { composeLetter } from '../../platform/letter';
@@ -79,7 +79,7 @@ import {
   type ServerSettings,
   type SmtpSettings,
 } from './settings';
-import { setupStatus, type ServerAdminSession } from './setup';
+import { setupStatus } from './setup';
 import { probeAppKey } from './probes';
 import type { GitHubAppApi } from '../../platform/github-app-api';
 

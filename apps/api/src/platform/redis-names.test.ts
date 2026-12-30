@@ -127,7 +127,6 @@ describe('no other file writes a name into Redis', () => {
   const NOT_REDIS: ReadonlySet<string> = new Set([
     'platform/crypto.ts',
     // Counters and one-time rows of the database (D-503, D-363).
-    'modules/administration/password-link-rules.ts',
     'modules/auth/chosen-password.ts',
     'modules/auth/better-auth.ts',
     'modules/auth/first-password.ts',

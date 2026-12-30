@@ -132,6 +132,46 @@ const aMember = async (
   return { sessionId, userId };
 };
 
+/** Another member signed in through the same connection: what the native sign-in stores of one, copied for them. */
+const aColleague = async (
+  company: Awaited<ReturnType<typeof signInCompanyNative>>,
+): Promise<Asker> => {
+  const proof = await db
+    .selectFrom('workspace_identity_sessions')
+    .selectAll()
+    .where('session_id', '=', company.companySession.sessionId)
+    .executeTakeFirstOrThrow();
+  const workspaceId = proof.workspace_id;
+  const { userId } = await aMember(workspaceId);
+  const { sessionId } = await aSession(db, systemClock, userId, 30, {
+    companyWorkspaceId: workspaceId,
+  });
+  const { id: binding } = await db
+    .insertInto('workspace_identity_bindings')
+    .values({
+      workspace_id: workspaceId,
+      user_id: userId,
+      connection_id: company.connection.id,
+      issuer: company.idp.issuer(),
+      subject: userId,
+      last_authenticated_at: systemClock.now(),
+    })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  await db
+    .insertInto('workspace_identity_sessions')
+    .values({ ...proof, session_id: sessionId, binding_reference: binding })
+    .execute();
+  await recordPrimaryAuthentication(db, sessionId, userId, {
+    method: 'company_oidc',
+    authenticatedAt: proof.authenticated_at,
+    companyWorkspaceId: workspaceId,
+    companyConnectionId: company.connection.id,
+    companyAuthenticationRevision: proof.authentication_revision,
+  });
+  return { sessionId, userId, companyWorkspaceId: workspaceId };
+};
+
 const setSession = async (
   asker: Asker,
   values: { expires_at?: Date; revoked_at?: Date; created_at?: Date; last_used_at?: Date },
@@ -373,6 +413,21 @@ describe('integration: who may have a project’s frame under a sign-in policy',
     expect(await bothWays({ company: company.companySession }, workspaceId)).toEqual([]);
   });
 
+  /** How many statements one ask of all of them takes; each is told. */
+  const statementsFor = async (workspaceId: string, askers: readonly Asker[]): Promise<number> => {
+    const counted = countStatements(db);
+    const together = projectFrames(counted.db, systemClock, lifetime, () =>
+      Promise.reject(new Error('a project’s frame is not asked session by session')),
+    );
+    const answers = await answered(
+      together,
+      Object.fromEntries(askers.map((asker) => [asker.sessionId, asker])),
+      aFrame(workspaceId),
+    );
+    expect(Object.values(answers)).toEqual(askers.map(() => 'told'));
+    return counted.count();
+  };
+
   test('asks as many statements for forty sessions as for three', async () => {
     const workspaceId = await aWorkspace();
     await enforce(workspaceId);
@@ -382,22 +437,28 @@ describe('integration: who may have a project’s frame under a sign-in policy',
       await admit(workspaceId, asker);
       askers.push(asker);
     }
-    const statementsFor = async (some: readonly Asker[]): Promise<number> => {
-      const counted = countStatements(db);
-      const together = projectFrames(counted.db, systemClock, lifetime, () =>
-        Promise.reject(new Error('a project’s frame is not asked session by session')),
-      );
-      const frame = aFrame(workspaceId);
-      const answers = await answered(
-        together,
-        Object.fromEntries(some.map((asker) => [asker.sessionId, asker])),
-        frame,
-      );
-      expect(Object.values(answers)).toEqual(some.map(() => 'told'));
-      return counted.count();
-    };
-    const three = await statementsFor(askers.slice(0, 3));
-    expect(await statementsFor(askers)).toBe(three);
+    const three = await statementsFor(workspaceId, askers.slice(0, 3));
+    expect(await statementsFor(workspaceId, askers)).toBe(three);
     expect(three).toBeLessThan(12);
+  }, 60_000);
+
+  test('asks as many statements for a hundred company sessions as for one, with a policy and without', async () => {
+    const company = await signInCompanyNative(db);
+    const workspaceId = company.fixture.member.context.workspaceId;
+    const askers: Asker[] = [company.companySession];
+    while (askers.length < 100) askers.push(await aColleague(company));
+
+    const one = await statementsFor(workspaceId, askers.slice(0, 1));
+    expect(await statementsFor(workspaceId, askers)).toBe(one);
+    expect(one).toBe(2);
+
+    await enforce(workspaceId, {
+      sign_in: 'company',
+      allowed_connection_ids: [company.connection.id],
+    });
+    for (const asker of askers) await admit(workspaceId, asker);
+    const governed = await statementsFor(workspaceId, askers.slice(0, 1));
+    expect(await statementsFor(workspaceId, askers)).toBe(governed);
+    expect(governed).toBeLessThan(12);
   }, 60_000);
 });

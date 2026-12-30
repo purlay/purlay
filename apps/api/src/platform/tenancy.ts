@@ -36,8 +36,8 @@ import { requireWorkspaceContentAccess } from './workspace-content-access';
 
 export {
   activeWorkspaceMembership,
+  companySignInInForce,
   membershipReachesModule,
-  membershipWithoutCompanySignIn,
 } from './membership-access';
 export { readAdmittedSessions, type AskingSession } from './workspace-admission';
 export { buildCompanyProofBatch } from './company-session';

@@ -454,6 +454,8 @@ describe('integration: a change of a project’s fields reaches who sees the pro
     const owner = world.people.get('owner');
     const member = world.people.get('member');
     if (owner === undefined || member === undefined) throw new Error('no such person');
+    // A company sign-in of another workspace on the server is nothing to this one.
+    await signInCompanyNative(db);
     const [admitted, never] = await listenAs(server.app, server.port, [
       owner.cookie,
       member.cookie,
@@ -482,7 +484,7 @@ describe('integration: a change of a project’s fields reaches who sees the pro
     }
   });
 
-  test('a workspace with a company sign-in is told nothing of its fields', async () => {
+  test('a company session is told of its own workspace’s fields, to be read within a wider while, and of no other’s', async () => {
     const company = await signInCompanyNative(db);
     const server = served(OPEN, company.auth);
     const person = company.companySession.userId;
@@ -521,7 +523,12 @@ describe('integration: a change of a project’s fields reaches who sees the pro
         { id: anId(), name: 'Aşama', kind: 'text' },
       );
       expect(field.status).toBe(201);
-      expect(await ear.heard()).toEqual([]);
+      expect(await ear.heard()).toMatchObject([
+        {
+          event: 'PROJECT_CHANGED',
+          data: { workspaceId: own, projectId: project, what: 'fields', readWithinMs: 5_000 },
+        },
+      ]);
     } finally {
       ear.close();
       await server.app.stop(true);

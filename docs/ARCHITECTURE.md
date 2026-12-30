@@ -1076,7 +1076,11 @@ was run, and the failure in the last-but-one paragraph was reproduced, not reaso
    database that has since had a newer migration applied and it refuses: `corrupted migrations: previously
    applied migration <name> is missing`, `migrating on start failed`, exit 1 — and, without
    `MIGRATE_ON_START`, readiness stays 503 with the same reason. There is no down migration (D-86), so
-   **rolling back is restoring the backup taken in step 1**, not starting the old image.
+   **rolling back is restoring the backup taken in step 1**, not starting the old image. A container of the previous image
+   that is **still running** is affected too: once a newer migration is recorded its `/health/ready` answers 503, though it
+   goes on answering requests, so whatever goes by that route (the image's health check, Caddy) treats it as down. A runbook
+   that applies migrations before the switch does not say the old release keeps serving
+   ([runbooks/migrations-0.21.0.md](runbooks/migrations-0.21.0.md#the-order-of-the-update)).
 6. **To roll back:** stop the API (`docker compose … stop api`); restore the database alone —
    `scripts/restore.sh <dir> --database purlay --replace --no-bucket` (`--no-bucket` because attachments
    are only ever added and a schema migration does not touch them; the bucket is not empty, and a bucket

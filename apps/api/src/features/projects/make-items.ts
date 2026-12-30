@@ -32,6 +32,7 @@ import {
   ITEM_COLUMNS,
   placeColumns,
   toWorkItem,
+  naming,
   type ItemRow,
   type Place,
   itemIdReused,
@@ -68,6 +69,8 @@ export interface ItemToMake {
   readonly rank?: string | null;
   /** What the trail says of its making besides who and when: ids, never words. */
   readonly trail?: Readonly<Record<string, string>>;
+  /** How the request names it, where it was asked for among others: what refuses it for its own fields says so (`naming`). */
+  readonly named?: string;
 }
 
 type ItemsToMake = readonly [ItemToMake, ...ItemToMake[]];
@@ -125,10 +128,11 @@ const holdPeople = async (
     maker.workspaceId,
     known([absentOwner(maker), ...items.map(({ input }) => input.assigneeId), ...named]),
   );
-  for (const { input } of items) {
-    requireStartNotAfterDue(input.startsOn ?? null, input.dueOn ?? null, true);
-    requireAssigneeAmong(people, input.assigneeId ?? null);
-  }
+  for (const { input, named } of items)
+    naming(named, () => {
+      requireStartNotAfterDue(input.startsOn ?? null, input.dueOn ?? null, true);
+      requireAssigneeAmong(people, input.assigneeId ?? null);
+    });
   return people;
 };
 
@@ -161,7 +165,7 @@ const holdGround = async (
   );
   // What the first item's words refuse is said before what its project does.
   const [first] = worded;
-  if (first !== undefined) requireWords(first, referable);
+  if (first !== undefined) naming(first.named, () => requireWords(first, referable));
   const places = found === null ? null : requirePlaces(found);
   return {
     referable,
@@ -216,7 +220,7 @@ const judged = (maker: ItemMaker, items: readonly Worded[], ground: Ground): rea
   const made = new Map<string, Place>();
   const ranks = new Map(ground.lastRanks);
   const coming = new Map<string, number>();
-  return items.map((item) => {
+  const judge = (item: Worded): Judged => {
     const { id, input } = item;
     // An item may refer to one made before it.
     const references = requireWords(item, ground.referable, made);
@@ -234,7 +238,8 @@ const judged = (maker: ItemMaker, items: readonly Worded[], ground: Ground): rea
       cardComesTo(ground.limits, coming, place.status_id);
     made.set(id, place);
     return { ...item, references, place, rank, writes };
-  });
+  };
+  return items.map((item) => naming(item.named, () => judge(item)));
 };
 
 /** The rows of these items, in one statement, answered in the order given; refused where an id is another item's already. */

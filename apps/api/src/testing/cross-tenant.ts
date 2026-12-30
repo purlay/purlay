@@ -1137,6 +1137,14 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
         'names an item, not a channel; its messages are held to the caller’s channel visibility and history (`features/chat/references/mentions.integration.test.ts`)',
     },
   },
+  'POST /api/workspaces/:workspaceId/work-items/batch': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (now) => ({ items: [{ id: messageId(now), title: 'Crossing line' }] }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own items; no channel is named or listed',
+    },
+  },
   'POST /api/workspaces/:workspaceId/work-items/:itemId/duplicate': {
     refusal: 'WORKSPACE_NOT_FOUND',
     body: (now) => ({ id: messageId(now), subItems: true }),

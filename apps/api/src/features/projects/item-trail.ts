@@ -47,8 +47,12 @@ export const trailOfCopy = (copyOf: string, first: string): Readonly<Record<stri
   first,
 });
 
+/** What the trail says of an item made with others in one request (D-535): the first item of that request. */
+export const trailOfBatch = (first: string): Readonly<Record<string, string>> => ({ batch: first });
+
 /**
- * The items one request by this person made, by the trail: those whose making says just this (`trailOfUse`, `trailOfCopy`). Read
+ * The items one request by this person made, by the trail: those whose making says just this (`trailOfUse`, `trailOfCopy`,
+ * `trailOfBatch`). Read
  * by the instant they were made, which the ids of their entries are made from, so on the workspace's index however long the trail is.
  */
 export const madeTogether = async (

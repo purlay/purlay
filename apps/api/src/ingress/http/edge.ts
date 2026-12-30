@@ -6,7 +6,11 @@
  * decisions for every route — and because a decision made in one place cannot
  * be forgotten by the next endpoint (#234, D-39 item 2).
  */
-import { MAX_FRAME_BYTES, WORK_ITEM_CHANGES_BODY_MAX_BYTES } from '@purlay/types';
+import {
+  MAX_FRAME_BYTES,
+  WORK_ITEM_BATCH_BODY_MAX_BYTES,
+  WORK_ITEM_CHANGES_BODY_MAX_BYTES,
+} from '@purlay/types';
 import { AppError } from '../../platform/errors';
 import { isAppOrigin } from '../../platform/origin';
 import type { ClientRefusal } from './client-policy';
@@ -103,16 +107,22 @@ export const isWebhookRequest = (request: Request): boolean =>
   request.method === 'POST' && WEBHOOK_PATH.test(new URL(request.url).pathname);
 
 /**
- * A change of many work items, `POST /api/workspaces/:workspaceId/work-items/changes`, matched as the upload is. The one JSON body
- * of the client's that may be longer than a message: its bound is the contract's, by the items it may name.
+ * A change of many work items and a make of many, `POST /api/workspaces/:workspaceId/work-items/changes` and `…/batch`, matched as
+ * the upload is. The two JSON bodies of the client's that may be longer than a message: their bounds are the contract's, by the
+ * items they may name.
  */
-const ITEM_CHANGES_PATH = /^\/api\/workspaces\/[^/]+\/work-items\/changes$/;
+const MANY_ITEMS_PATH = /^\/api\/workspaces\/[^/]+\/work-items\/(changes|batch)$/;
+const MANY_ITEMS_BODY_MAX_BYTES: ReadonlyMap<string | undefined, number> = new Map([
+  ['changes', WORK_ITEM_CHANGES_BODY_MAX_BYTES],
+  ['batch', WORK_ITEM_BATCH_BODY_MAX_BYTES],
+]);
 
 /** How long the JSON body of a request may be, by its route. */
-export const jsonBodyMaxBytes = (request: Request): number =>
-  request.method === 'POST' && ITEM_CHANGES_PATH.test(new URL(request.url).pathname)
-    ? WORK_ITEM_CHANGES_BODY_MAX_BYTES
-    : JSON_BODY_MAX_BYTES;
+export const jsonBodyMaxBytes = (request: Request): number => {
+  if (request.method !== 'POST') return JSON_BODY_MAX_BYTES;
+  const many = MANY_ITEMS_PATH.exec(new URL(request.url).pathname)?.[1];
+  return MANY_ITEMS_BODY_MAX_BYTES.get(many) ?? JSON_BODY_MAX_BYTES;
+};
 
 /**
  * An incoming webhook's address, `/api/webhooks/incoming/:webhookId/:secret` (D-245), however the router

@@ -1137,7 +1137,6 @@
       "waits": [3]
     },
     "apps/web/src/features/projects/description-editor.tsx": {
-      "lines": [550],
       "functions": [340],
       "complexity": [43]
     },

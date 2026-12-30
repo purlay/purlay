@@ -463,7 +463,9 @@ test('on a phone every action is on the sheet or in its “⋯”, each with 44 
         await expect(more).toBeVisible();
         expect(await smallForAFinger(bar), `at ${String(width)}`).toEqual([]);
         expect(await unreachable(page, words, words.actions), `at ${String(width)}`).toEqual([]);
-        // Closed by Escape, "⋯" has the focus and says its name over the button above it.
+        // Closed by Escape, "⋯" has the focus and says its name over the button above it. The focus comes a moment after the menu
+        // is gone: taken away before that, it would come back and the name with it.
+        await expect(more).toBeFocused();
         await more.blur();
         await expect(page.getByRole('tooltip')).toHaveCount(0);
         expect(

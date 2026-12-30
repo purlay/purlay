@@ -196,6 +196,41 @@ describe('integration: signing in with a password (D-179 §4)', () => {
     });
   });
 
+  test('an account that may not sign in is answered as an unknown address, whatever the password, and counted as one', async () => {
+    const server = aServer();
+    const account = await aPasswordAccount('set-aside');
+    await db
+      .updateTable('users')
+      .set({ suspended_at: new Date() })
+      .where('id', '=', account.userId)
+      .execute();
+    const unknown = await signIn(server, 'nobody-here@example.com', 'some password 123', aClient());
+    const client = aClient();
+    // Its address in another case is the same account.
+    for (const [email, password] of [
+      [account.email, PASSWORD],
+      [account.email.toUpperCase(), PASSWORD],
+      [account.email, 'some password 123'],
+    ] as const) {
+      const answered = await signIn(server, email, password, client);
+      expect(answered.status).toBe(unknown.status);
+      expect(await answered.text()).toBe(await unknown.clone().text());
+      expect(comparableHeaders(answered)).toEqual(comparableHeaders(unknown));
+    }
+    // Three tries were counted, and seven are left: the eleventh waits, as for any address.
+    for (let n = 0; n < 7; n += 1) {
+      expect((await signIn(server, account.email, PASSWORD, client)).status).toBe(401);
+    }
+    expect((await signIn(server, account.email, PASSWORD, client)).status).toBe(429);
+    // Lifted, the same password signs in from elsewhere.
+    await db
+      .updateTable('users')
+      .set({ suspended_at: null })
+      .where('id', '=', account.userId)
+      .execute();
+    expect((await signIn(server, account.email, PASSWORD, aClient())).status).toBe(200);
+  });
+
   // Every sample is a real password hash, 35 ms on a laptop and more on a CI runner: 122 of them took 4.3 s
   // here, against the 5 s a test is given unless it says otherwise, so on the runner it timed out, and its
   // loop went on writing to `rate_limits` under the test after it. The budget is the work, at up to

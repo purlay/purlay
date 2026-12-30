@@ -653,8 +653,11 @@ describe('integration: restricted guest history on real sockets', () => {
         expect(
           (await request(sender, guest.cookie, 'GET', `/api/messages/${earlier}`)).status,
         ).toBe(404);
+        // Admitted anew, the socket is told to read again: that word is made as the forbidden one is weighed, and goes out
+        // behind whatever was told meanwhile, the control too where presence or a slow read holds the socket's queue.
+        const admittedAnew = change === 'reactivated' || change === 'full-readmitted-guest';
         let forbidden: string;
-        if (change === 'reactivated' || change === 'full-readmitted-guest') {
+        if (admittedAnew) {
           forbidden = earlier;
           expect(
             (
@@ -669,12 +672,12 @@ describe('integration: restricted guest history on real sockets', () => {
         const healthy = await say(control.channelId, 'Readable ordered control');
         await client.until(
           (frames) =>
-            frames.some(
-              (frame) =>
-                (frame.event === 'MESSAGE_CREATED' && frame.data.id === healthy) ||
-                (frame.event === 'WORKSPACE_UPDATED' && frame.data.accessChanged === true),
+            frames.some((frame) =>
+              admittedAnew
+                ? frame.event === 'WORKSPACE_UPDATED' && frame.data.accessChanged === true
+                : frame.event === 'MESSAGE_CREATED' && frame.data.id === healthy,
             ),
-          'ordered restricted control or policy resync',
+          admittedAnew ? 'the word to read again' : 'the ordered control',
         );
         expect(
           client.frames.some(
@@ -683,12 +686,7 @@ describe('integration: restricted guest history on real sockets', () => {
               (frame.event === 'MESSAGE_REVISED' && frame.data.messageId === forbidden),
           ),
         ).toBe(false);
-        if (change === 'reactivated' || change === 'full-readmitted-guest') {
-          expect(
-            client.frames.some(
-              (frame) => frame.event === 'WORKSPACE_UPDATED' && frame.data.accessChanged === true,
-            ),
-          ).toBe(true);
+        if (admittedAnew) {
           expect(await client.ended).toBe(CLOSE_CODES.RESYNC);
         } else {
           expect(created(client.frames)).toContain(healthy);

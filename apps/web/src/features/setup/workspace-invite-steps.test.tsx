@@ -8,6 +8,7 @@ import type { CreatedInvitation, SetupState } from '@purlay/types';
 import { ApiError } from '../../data/errors';
 import { en } from '../../i18n/catalogue/en';
 import { installDom } from '../../testing/dom';
+import { expectFocusOn } from '../../testing/focus';
 import { anApi } from '../../testing/fake-api';
 import { aSession, WHEN } from '../../testing/fixtures';
 import { person } from '../../testing/user';
@@ -194,6 +195,8 @@ describe('the invitations', () => {
     expect(asked).toEqual([['w1', undefined]]);
     expect(view.getByText(`${window.location.origin}/invite#${TOKEN}`)).toBeDefined();
     expect(view.queryByRole('button', { name: 'Make an invitation link' })).toBeNull();
+    // The button that was pressed is gone: the keyboard goes on from the step's heading, not from the page.
+    expectFocusOn(view.getByRole('heading', { level: 1 }));
     expect(view.getByRole('button', { name: 'Continue' })).toBeDefined();
     const clipboard = copied();
     await person().click(view.getByRole('button', { name: 'Copy' }));

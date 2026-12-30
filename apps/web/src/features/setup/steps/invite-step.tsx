@@ -11,7 +11,14 @@ import { Button } from '../../../ui/button';
 import { AddressChips, sendable } from '../../../ui/address-chips';
 import { isSetupFailure } from '../client';
 import { useSetup } from '../context';
-import { Actions, CopyField, FailureNote, Note, StepHeader } from '../parts';
+import {
+  Actions,
+  CopyField,
+  FailureNote,
+  Note,
+  StepHeader,
+  useHeadingFocusOnChange,
+} from '../parts';
 import type { StepProps } from './props';
 import { inviteLink } from '../../invitations/pending';
 
@@ -26,6 +33,7 @@ export const InviteStep = ({ state, onBack }: StepProps): React.JSX.Element => {
   const [failure, setFailure] = useState<unknown>(null);
   const workspaceId = state.workspace?.id ?? null;
   const valid = sendable(addresses);
+  useHeadingFocusOnChange(String(link === null));
 
   const make = async (mail: boolean): Promise<void> => {
     if (workspaceId === null) return;

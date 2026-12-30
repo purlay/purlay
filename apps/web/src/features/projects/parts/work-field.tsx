@@ -1,7 +1,8 @@
 /**
- * The approved design's form fields (spec §1.2, §3, 2026-11-30; polish v5.2): a 40px field with a fill tone and an edge that
- * firms under the pointer (`field-edge`, chat's fields' too, D-400), white with its own edge turned the accent and a pixel thicker when focused, a red edge when
- * invalid; its label 13/500 in the main ink above it; what is wrong said under it in red with an alert glyph.
+ * The approved design's form fields (spec §1.2, §3, 2026-11-30; polish v5.2): a field 40px high, on a phone a finger's 44, with a
+ * fill tone and an edge that firms under the pointer (`field-edge`, chat's fields' too, D-400), white with its own edge turned the
+ * accent and a pixel thicker when focused, a red edge when invalid; its label 13/500 in the main ink above it; what is wrong said
+ * under it in red with an alert glyph.
  */
 import { forwardRef } from 'react';
 import { cn } from '../../../ui/cn';
@@ -13,7 +14,14 @@ export const fieldLabelClasses = 'mt-5 mb-2 block text-control font-medium text-
 const FIELD_LOOK =
   'w-full border-hairline border-field-edge border-b-field-edge-bottom bg-field text-row text-ink transition duration-hover ease-standard placeholder:text-ink-tertiary hover:border-field-edge-hover hover:border-b-field-edge-bottom focus:border-accent focus:bg-table-surface focus:shadow-input-focus focus:outline-none focus-within:bg-table-surface aria-[invalid=true]:border-pill-red-dot';
 
-export const fieldClasses = cn('h-input rounded-row px-3', FIELD_LOOK);
+/** A dialog's field of one line, and what is drawn as one (a day, a person): a finger's 44 on a phone. */
+export const fieldClasses = cn('h-input rounded-row px-3 max-phone:h-touch', FIELD_LOOK);
+
+/** A dialog's field of several lines, which grows with its text; its padding is the caller's. */
+export const areaClasses = cn(
+  'field-sizing-content h-auto min-h-20 resize-none rounded-row px-3',
+  FIELD_LOOK,
+);
 
 /** A small dialog's field (addendum Q6): as tall as the dialog's primary, 36, its corners a control's. */
 export const compactFieldClasses = cn('h-primary rounded-md px-3', FIELD_LOOK);

@@ -171,6 +171,12 @@ const libraryFailureOf = (
 const reminderLimitOf = (body: AppErrorBody): ApiError['reminderLimit'] =>
   body.code === 'ITEM_REMINDERS_LIMIT' ? body.details.scope : null;
 
+/** Why, where a refusal says it in a word of its own. */
+const reasonOf = (body: AppErrorBody): string | null =>
+  body.code === 'PASSWORD_REJECTED' || body.code === 'FORBIDDEN'
+    ? (body.details?.reason ?? null)
+    : null;
+
 /** A refusal in the contract's shape as the client's error: a whole answer's, or one item's in an answer of many. */
 export const apiErrorOf = (
   status: number,
@@ -187,7 +193,7 @@ export const apiErrorOf = (
     body.code === 'LAST_OWNER' ? (body.details?.workspaceIds ?? []) : [],
     body.code === 'STORAGE_QUOTA_EXCEEDED' ? (body.details?.remainingBytes ?? null) : null,
     body.code === 'WORKSPACE_ACCESS_REQUIRED' ? (body.details?.workspaceId ?? null) : null,
-    body.code === 'PASSWORD_REJECTED' ? body.details.reason : null,
+    reasonOf(body),
     retryAfter,
     body.code === 'STAGE_HAS_OPEN_ITEMS' ? body.details.open : null,
     requestId,

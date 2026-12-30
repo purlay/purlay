@@ -1023,7 +1023,7 @@ export const tr = {
   'invite.signedOut.byAdministrator':
     'Katılmak için bu sunucuda bir hesabınız olmalı. Hesabınız yoksa sizi davet eden kişiye ya da sunucunun yöneticisine sorun, sonra bu daveti yeniden açın.',
   'invite.signedOut.haveAccount': 'Zaten hesabınız var mı?',
-  'invite.signedOut.signIn': 'Parolanızla oturum aç',
+  'invite.signedOut.signIn': 'Parolayla oturum aç',
   'invite.passport.tooMany': 'Bu davet şu an çok sık açılıyor. Biraz sonra yeniden deneyin.',
   'invite.passport.failed': 'Davet denetlenemedi.',
   'message.imageFrom': '{host} adresinden bir görsel',
@@ -1892,6 +1892,8 @@ export const tr = {
   'erase.signOut': 'Yeniden oturum açmak için oturumu kapat',
   'erase.lastOwner':
     'Oturum açabilen başka sahibi olmayan alanlar: {workspaces}. Her biri için önce başka birini sahip yapın, diğer üyeleri çıkarın ya da alanı silin.',
+  'erase.lastAdministrator':
+    'Bu sunucunun son etkin yöneticisi sizsiniz. Önce başka birini yönetici yapın.',
   'erase.failed': 'Hesabınız silinmedi.',
   'deleteWorkspace.title': '{workspace} çalışma alanını sil',
   'deleteWorkspace.entry': 'Çalışma alanını sil…',

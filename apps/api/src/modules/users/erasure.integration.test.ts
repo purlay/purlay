@@ -1080,7 +1080,9 @@ describe('integration: keeping a server administrator during erasure', () => {
         () => undefined,
         (error: unknown) => error,
       );
-      expect(refusal).toMatchObject({ body: { code: 'FORBIDDEN' } });
+      expect(refusal).toMatchObject({
+        body: { code: 'FORBIDDEN', details: { reason: 'last-administrator' } },
+      });
       const kept = await db
         .selectFrom('users')
         .select(['deleted_at', 'is_server_admin'])

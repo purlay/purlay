@@ -887,8 +887,8 @@ export const PasswordLinkLimitDetails = Type.Object({
 export type PasswordLinkLimitDetails = Static<typeof PasswordLinkLimitDetails>;
 
 /**
- * Why taking a server administrator's role was refused (`403 FORBIDDEN` on `POST /api/server/users/:userId/admin`): it is the last
- * active one's. Absent from every other `FORBIDDEN`.
+ * Why a server administrator's role was not taken (`403 FORBIDDEN` on `POST /api/server/users/:userId/admin`), nor their account
+ * erased (on `POST /api/me/erase`): they are the last active one. Absent from every other `FORBIDDEN`.
  */
 export const AdministratorRoleDetails = Type.Object({ reason: Type.Literal('last-administrator') });
 export type AdministratorRoleDetails = Static<typeof AdministratorRoleDetails>;

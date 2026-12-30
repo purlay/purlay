@@ -1,7 +1,7 @@
 /**
  * My work's context menu (D-417): what can be done to a row's item from the row itself, at the pointer on a right click, under
  * the row on Shift+F10 or the menu key at a desk (on a phone those keys open the row's sheet, as its ⋯ does). The same item actions
- * as a project's menus (`item-actions.ts`), over an item of any project: Open, Mark done, Copy ID, Copy link, Remind me and Move to… (the
+ * as a project's menus (`item-actions.ts`), over an item of any project: Open, Mark done, the copies, Remind me and Move to… (the
  * row's own menu of sections, as M opens it). A row among several chosen opens what can be done to them all: Mark done, Copy IDs
  * and Copy links; the bar keeps Due date and Move to.
  */
@@ -28,6 +28,7 @@ import {
   useCopyItemIds,
 } from '../parts/item-menu';
 import { WorkMenuLabel } from '../parts/work-menu';
+import { useCopyBranchName, useCopyItemMarkdown } from '../use-copy-item-words';
 import type { MyWorkBulk } from './my-work-bulk';
 import type { RowProject } from './my-work-data';
 import type { RowActions } from './my-work-row';
@@ -79,9 +80,12 @@ export const useMineActions = (): ((input: Entries) => readonly ItemAction[]) =>
   const { t } = useI18n();
   const copyIds = useCopyItemIds();
   const copyLinks = useCopyItemAddresses();
+  const copyBranch = useCopyBranchName();
+  const copyMarkdown = useCopyItemMarkdown();
   return ({ items, canEdit, projectOf, keyOf, actions, bulk, askMove, letGo }) => {
     const [only] = items;
     const keys = items.flatMap((item) => keyOf(item) ?? []);
+    const [onlyKey] = keys;
     const runs: ItemActionRuns = {
       ...(only === undefined || items.length > 1
         ? {}
@@ -94,6 +98,16 @@ export const useMineActions = (): ((input: Entries) => readonly ItemAction[]) =>
             },
             'move-to-section': (): void => {
               askMove(only);
+            },
+            ...(onlyKey === undefined
+              ? {}
+              : {
+                  'copy-branch': (): void => {
+                    copyBranch(onlyKey, only.title);
+                  },
+                }),
+            'copy-markdown': (): void => {
+              copyMarkdown(only.id, projectOf(only)?.detail.key ?? '');
             },
           }),
       'mark-done': (): void => {

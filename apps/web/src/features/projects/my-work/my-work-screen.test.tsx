@@ -2508,7 +2508,12 @@ describe('My work’s context menu (D-417)', () => {
 
   test('a right click opens the row’s menu: Open, Mark done, Copy ID, Copy link, Remind me, Move to; each acts on the item', async () => {
     const copied = withClipboard();
-    const { view, sent } = await visit();
+    const { view, sent } = await visit({
+      over: {
+        workItem: (_workspace, itemId) =>
+          Promise.resolve(must(ITEMS.find((each) => each.id === itemId))),
+      },
+    });
     expect(
       fireEvent.contextMenu(rowOf(view, 'release notes'), { clientX: 200, clientY: 100 }),
     ).toBe(false);
@@ -2518,12 +2523,27 @@ describe('My work’s context menu (D-417)', () => {
       'Mark done',
       'Copy ID',
       'Copy link',
+      'Copy branch name',
+      'Copy as Markdown',
       'Remind me…',
       'Move to',
     ]);
     fireEvent.click(within(menu).getByRole('menuitem', { name: 'Copy ID' }));
     await settle();
     expect(copied).toEqual(['IZM-2']);
+    for (const [entry, words] of [
+      ['Copy branch name', 'izm-2-write-the-release-notes'],
+      ['Copy as Markdown', '# IZM-2 Write the release notes'],
+    ] as const) {
+      fireEvent.contextMenu(rowOf(view, 'release notes'), { clientX: 200, clientY: 100 });
+      fireEvent.click(
+        within(await view.findByRole('menu', { name: 'More for IZM-2' })).getByRole('menuitem', {
+          name: entry,
+        }),
+      );
+      await settle();
+      expect(copied.at(-1)).toStartWith(words);
+    }
 
     fireEvent.contextMenu(rowOf(view, 'release notes'), { clientX: 200, clientY: 100 });
     fireEvent.click(
@@ -2571,6 +2591,7 @@ describe('My work’s context menu (D-417)', () => {
       'Open',
       'Mark done',
       'Copy link',
+      'Copy as Markdown',
       'Remind me…',
       'Move to',
     ]);
@@ -2581,6 +2602,8 @@ describe('My work’s context menu (D-417)', () => {
       'Open',
       'Copy ID',
       'Copy link',
+      'Copy branch name',
+      'Copy as Markdown',
       'Remind me…',
       'Move to',
     ]);
@@ -2675,6 +2698,8 @@ describe('what My work offers the palette (D-420)', () => {
       'Mark done',
       'Copy ID',
       'Copy link',
+      'Copy branch name',
+      'Copy as Markdown',
       'Remind me…',
       'Move to',
     ]);

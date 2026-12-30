@@ -56,6 +56,8 @@ test.describe('acting on items', () => {
       /^Change due date/,
       'Copy ID',
       'Copy link',
+      'Copy branch name',
+      'Copy as Markdown',
       'Repeat…',
       'Remind me…',
       'Save as a template…',

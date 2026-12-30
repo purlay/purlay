@@ -69,6 +69,8 @@ const SHARED = [
   'Change due date',
   'Copy ID',
   'Copy link',
+  'Copy branch name',
+  'Copy as Markdown',
   'Repeat…',
   'Remind me…',
   'Save as a template…',
@@ -122,6 +124,8 @@ describe('the List', () => {
       'Open',
       'Copy ID',
       'Copy link',
+      'Copy branch name',
+      'Copy as Markdown',
       'Remind me…',
     ]);
     await leave(guest);

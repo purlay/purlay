@@ -23,6 +23,8 @@ const ALL: Readonly<Record<ItemActionId, () => void>> = {
   'change-due': () => undefined,
   'copy-id': () => undefined,
   'copy-link': () => undefined,
+  'copy-branch': () => undefined,
+  'copy-markdown': () => undefined,
   'add-sub-item': () => undefined,
   'move-to-place': () => undefined,
   'move-to-section': () => undefined,
@@ -142,6 +144,8 @@ describe('the item actions', () => {
       ['change-due', 'item'],
       ['copy-id', 'item'],
       ['copy-link', 'item'],
+      ['copy-branch', 'item'],
+      ['copy-markdown', 'item'],
       ['repeat', 'item'],
       ['remind', 'item'],
       ['save-as-template', 'item'],
@@ -159,6 +163,8 @@ describe('the item actions', () => {
       'Change due date',
       'Copy ID',
       'Copy link',
+      'Copy branch name',
+      'Copy as Markdown',
       'Repeat…',
       'Remind me…',
       'Save as a template…',
@@ -178,8 +184,15 @@ describe('the item actions', () => {
     ]);
   });
 
-  test('a reader is offered Open, Copy ID, Copy link and their own sections alone', () => {
-    expect(ids(ALL, NONE)).toEqual(['open', 'copy-id', 'copy-link', 'move-to-section']);
+  test('a reader is offered Open, the copies and their own sections alone', () => {
+    expect(ids(ALL, NONE)).toEqual([
+      'open',
+      'copy-id',
+      'copy-link',
+      'copy-branch',
+      'copy-markdown',
+      'move-to-section',
+    ]);
   });
 
   test('for the rows chosen, what concerns one item is absent, and the copies say they copy them all', () => {

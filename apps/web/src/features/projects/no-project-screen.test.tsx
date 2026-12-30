@@ -580,6 +580,10 @@ describe('the items with no project, drawn as a project', () => {
     expect(within(panel).queryByRole('button', { name: /Add sub-item/ })).toBeNull();
     await person().click(within(panel).getByRole('button', { name: 'More' }));
     expect(view.queryByRole('menuitem', { name: /Move under/ })).toBeNull();
+    // It has no key: nothing to copy as one, nor to name a branch by.
+    expect(view.getByRole('menuitem', { name: 'Copy as Markdown' })).toBeDefined();
+    expect(view.queryByRole('menuitem', { name: 'Copy ID' })).toBeNull();
+    expect(view.queryByRole('menuitem', { name: 'Copy branch name' })).toBeNull();
     view.unmount();
   });
 

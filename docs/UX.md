@@ -2393,7 +2393,7 @@ drag (straight, a drop line, a collapsed or empty section takes it whole, Escape
 first line says only the person sees it), by **Alt+↑/↓** one place and across a section's edge (refused in To plan, which
 says "Move to a section first"), and on a phone by the row's ⋯ sheet; a move to another section is said with Undo. A right
 click on a row, or Shift+F10 at a desk, opens its menu (D-417): Open, Mark done, Copy ID (an item in no project has none), Copy
-link, Remind me… (D-522; in the phone's sheet too) and Move to, which opens the sections as M does; on a row among several chosen, Mark done, Copy IDs and Copy links. ⌘K on a row offers the same, Move to going on to the sections in the palette; the whole key typed finds a row (D-420). The quick
+link, Copy branch name (as Copy ID), Copy as Markdown (D-524), Remind me… (D-522; in the phone's sheet too) and Move to, which opens the sections as M does; on a row among several chosen, Mark done, Copy IDs and Copy links. ⌘K on a row offers the same, Move to going on to the sections in the palette; the whole key typed finds a row (D-420). The quick
 actions are Mark done (the project's first done status), Due date (whose first line says the date changes for everyone on
 the project), Move to and Open. Each section has its add line (Enter adds and keeps it open, leaving adds once). A guest
 places their own items but changes none, and is told so. **Choosing rows** (a row's box, Space, Shift for a range, Shift+↑/↓,
@@ -2496,9 +2496,10 @@ rows chosen), Status, Assignee and Mark done last of all, Clear never, and the t
 With an item's panel open it stands in the middle of what the panel leaves of the list, and goes there only once the mouse that opened the panel has moved. The command palette or the
 shortcuts opened over a Projects menu close it. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
 opens the item's menu at the pointer, and Shift+F10 or the menu key under the focused one — the ⋯'s entries (Open, Assign to me,
-Change due date, **Copy ID**, Copy link, Repeat… (D-521), Remind me… (D-522), Save as a template… (D-516), Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the
-Timeline has no Delete), each offered only to who may, a reader having Open, Copy ID, Copy link and Remind me… Copy ID copies the item's
-key ("Copied OT-1"). On a List row or a Board card among several chosen it acts on them all: Assign to me, Copy IDs, Copy links, Delete; on one
+Change due date, **Copy ID**, Copy link, **Copy branch name** and **Copy as Markdown** (D-524), Repeat… (D-521), Remind me… (D-522), Save as a template… (D-516), Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the
+Timeline has no Delete), each offered only to who may, a reader having Open, the copies and Remind me… Copy ID copies the item's
+key ("Copied OT-1"); an item in no project has none, and no branch name either. Copy branch name copies the key and the title in plain small letters
+(`ot-1-raf-montaji`, 60 characters at most); Copy as Markdown the key and title as a heading and the description under it, as the server has them then. On a List row or a Board card among several chosen it acts on them all: Assign to me, Copy IDs, Copy links, Delete; on one
 outside the choice, or chosen alone, it acts on that one and the choice stays. Escape
 gives the focus back to the item. An item that leaves the view while its menu, a picker that menu opened, its sheet or the bar's
 menu for it is open (deleted by someone else, filtered out) closes it, and the focus goes to the next item still drawn, else the

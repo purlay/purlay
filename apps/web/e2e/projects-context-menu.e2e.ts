@@ -78,6 +78,15 @@ test.describe('an item’s context menu', () => {
     if (chromium)
       expect(await page.evaluate(async () => await navigator.clipboard.readText())).toBe(key);
 
+    // A real browser takes the words as a promise, given before the item is read (D-524).
+    await page.mouse.click(at.x, at.y, { button: 'right' });
+    await menu.getByRole('menuitem', { name: 'Copy as Markdown' }).click();
+    await expect(toasts(page).getByText(`Copied ${key} as Markdown`)).toBeVisible();
+    if (chromium)
+      expect(await page.evaluate(async () => await navigator.clipboard.readText())).toBe(
+        `# ${key} Çatı ölçüsü al`,
+      );
+
     await page.mouse.click(at.x, at.y, { button: 'right' });
     await menu.getByRole('menuitem', { name: /^Assign to me/ }).click();
     await expect

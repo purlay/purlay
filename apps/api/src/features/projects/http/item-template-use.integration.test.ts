@@ -835,6 +835,18 @@ describe('integration: who uses a template, and how often', () => {
     });
   });
 
+  test('an id of a later time is refused, as the item would stand first for good; one of long ago is taken', async () => {
+    await withRollback(async (db) => {
+      const world = await aMakeWorld(db);
+      const template = await aTemplate(world, [aNode(world, 'a')]);
+      const refused = await use(world, template, { id: 'ffffffff-ffff-7fff-bfff-ffffffffffff' });
+      expect(refusal(refused)).toEqual([400, 'VALIDATION_FAILED', 'id']);
+      await used(world, template, {
+        id: messageIdAt(new Date(NOW.getTime() - 90 * 24 * 60 * 60 * 1000), 0),
+      });
+    });
+  });
+
   test('the item’s own id is where its maker’s clock put it, and those under it follow in their order', async () => {
     await withRollback(async (db) => {
       const world = await aMakeWorld(db);

@@ -5,11 +5,12 @@
  * The id of any other project is refused on `id`, in the same words whatever holds it. Another workspace's row is never read: the
  * insert meets it on the key. A deleted project is gone (D-254), so its id is free, and asked again it is made anew.
  */
-import { isMessageIdShape, type CreateProjectRequest, type ProjectDetail } from '@purlay/types';
+import type { CreateProjectRequest, ProjectDetail } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import { invalid, requireWriter } from './item-row';
+import { requireWriter } from './item-row';
 import { lockWorkspace } from './lock-order';
+import { requireMadeId } from './made-id';
 import { createProject, projectDetail } from './projects';
 import type { ProjectsTx } from './schema';
 
@@ -45,13 +46,12 @@ export const makeProject = async (
   requireWriter(context);
   const { id } = input;
   if (id !== undefined) {
-    // Lists of projects are read in the order of their ids.
-    if (!isMessageIdShape(id)) throw invalid('id', 'Give the project a UUIDv7 as its id.');
     // As every make takes it: of one request sent twice at once the second waits here, and finds what the first made. Before
     // anything else is asked of the request, for what has changed since the first is no reason to refuse the second.
     await lockWorkspace(transaction, context);
     const before = await madeBefore(transaction, context, id);
     if (before !== null) return before;
+    requireMadeId(id, clock.now(), 'project');
   }
   return { project: await createProject(transaction, clock, context, input), made: true };
 };

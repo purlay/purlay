@@ -22,6 +22,7 @@ let tick = 0;
 const nextClock = (): ReturnType<typeof fixedClock> =>
   fixedClock(new Date(NOW.getTime() + (tick += 5)));
 const anId = (): string => messageId(nextClock().now());
+const FROM_THE_FUTURE = 'ffffffff-ffff-7fff-bfff-ffffffffffff';
 
 interface Answer {
   readonly status: number;
@@ -197,6 +198,19 @@ describe('integration: a project asked for under an id of the client’s (#2830)
       expect(again.status).toBe(201);
       expect(again.body).toMatchObject({ id, name: 'Yeniden' });
       expect(await written(db, workspace)).toMatchObject({ projects: 1, items: 5 });
+    });
+  });
+
+  test('an id of a later time is refused, as it would stand first for good; one of long ago is taken', async () => {
+    await withRollback(async (db) => {
+      const call = caller(db);
+      const maker = await aSignedInUser(db, nextClock(), 'maker');
+      const workspace = await aWorkspace(db, maker);
+      const refused = await call('POST', at(workspace), maker, asked(FROM_THE_FUTURE));
+      expect(refused.status).toBe(400);
+      expect(refusedOn(refused)).toEqual(['VALIDATION_FAILED', 'id']);
+      const old = messageId(new Date(NOW.getTime() - 90 * 24 * 60 * 60 * 1000));
+      expect((await call('POST', at(workspace), maker, asked(old))).status).toBe(201);
     });
   });
 

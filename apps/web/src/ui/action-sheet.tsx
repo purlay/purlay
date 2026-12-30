@@ -7,7 +7,7 @@
  * The keys of a menu's items are not drawn: it is for a finger alone (`isTouchOnly`).
  */
 import * as RadixDialog from '@radix-ui/react-dialog';
-import { createContext, useContext, useRef, useState } from 'react';
+import { createContext, useContext, useId, useRef, useState } from 'react';
 import { Icon } from '../components/icon';
 import { useI18n } from '../i18n/i18n-provider';
 import { cn } from './cn';
@@ -36,8 +36,12 @@ export const useSheet = (): Sheet => {
 
 const nothing = (): void => undefined;
 
+// A row is a finger high, or as high as its words and a reason under them need.
+const ONE_LINE = 'h-touch';
+const WITH_REASON = 'min-h-touch py-1';
+
 const rowClasses =
-  'flex h-touch w-full shrink-0 items-center gap-3 rounded-row px-2 text-left text-body active:bg-surface-200 disabled:text-ink-muted';
+  'flex w-full shrink-0 items-center gap-3 rounded-row px-2 text-left text-body active:bg-surface-200 disabled:text-ink-muted';
 
 const Row = ({
   onSelect,
@@ -46,22 +50,39 @@ const Row = ({
   disabled = false,
   current = false,
   withinPress,
+  reason,
   children,
 }: MenuItemProps): React.JSX.Element => {
   const { choose } = useSheet();
+  const reasonId = useId();
   return (
     <button
       type="button"
-      disabled={disabled}
+      disabled={disabled || reason !== undefined}
+      {...(reason === undefined ? {} : { 'aria-describedby': reasonId })}
       aria-current={current ? 'true' : undefined}
       onClick={() => {
         if (withinPress === true) onSelect();
         choose(withinPress === true ? nothing : onSelect);
       }}
-      className={cn(rowClasses, tone === 'danger' ? 'text-danger-text' : 'text-ink')}
+      className={cn(
+        rowClasses,
+        reason === undefined ? ONE_LINE : WITH_REASON,
+        tone === 'danger' ? 'text-danger-text' : 'text-ink',
+      )}
     >
       {glyph === undefined ? null : <Icon name={glyph} />}
-      <span className="min-w-0 flex-1">{children}</span>
+      {reason === undefined ? (
+        <span className="min-w-0 flex-1">{children}</span>
+      ) : (
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span>{children}</span>
+          {/* Out of the button's name, read after it. */}
+          <span id={reasonId} aria-hidden="true" className="text-caption">
+            {reason}
+          </span>
+        </span>
+      )}
       {current && <Icon name="confirm" />}
     </button>
   );
@@ -75,7 +96,7 @@ const PageRow = ({ glyph, label, children }: MenuSubProps): React.JSX.Element =>
       onClick={() => {
         turnTo({ label, children });
       }}
-      className={cn(rowClasses, 'text-ink')}
+      className={cn(rowClasses, ONE_LINE, 'text-ink')}
     >
       {glyph === undefined ? null : <Icon name={glyph} />}
       <span className="min-w-0 flex-1">{label}</span>

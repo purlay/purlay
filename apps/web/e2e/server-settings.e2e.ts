@@ -296,7 +296,10 @@ test('the administrator replaces GitHub, changes the sign-up policy, and is aske
   const accounts = page.getByRole('region', { name: 'Users and administrators' });
   const adminRow = accounts.getByRole('listitem').filter({ hasText: 'Administers this server' });
   await expect(adminRow).toHaveCount(1);
-  await expect(adminRow.getByRole('button', { name: 'Suspend', exact: true })).toHaveCount(0);
+  await adminRow.getByRole('button', { name: /^More for / }).click();
+  await expect(page.getByRole('menuitem', { name: 'Remove administrator access' })).toBeVisible();
+  await expect(page.getByRole('menuitem', { name: 'Suspend', exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
   await page.getByLabel('Search by name, username or email').fill('nobody-by-this-name');
   await page.getByRole('button', { name: 'Search', exact: true }).click();
   await expect(accounts.getByText('No matching records')).toBeVisible();

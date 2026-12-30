@@ -17,6 +17,7 @@ import type { Api } from '../../data/api';
 import {
   ADMIN_USER,
   adminJson,
+  chooseAct,
   renderAdministration,
   type AdministrationCall,
 } from '../../testing/administration';
@@ -368,7 +369,15 @@ describe('a link for an account there is', () => {
         },
       ],
     });
-    await person().click(view.getByRole('button', { name: 'Password link' }));
+    // Of the four, only the first row's menu offers it.
+    const offered: boolean[] = [];
+    for (const more of await view.findAllByRole('button', { name: /^More for / })) {
+      await person().click(more);
+      offered.push(view.queryByRole('menuitem', { name: 'Password link' }) !== null);
+      await person().keyboard('{Escape}');
+    }
+    expect(offered).toEqual([true, false, false, false]);
+    await chooseAct(view, 'Password link');
     const dialog = dialogOf(view);
     expect(dialog.getByText(/^Elif Şahin chooses a new password through the link/)).toBeDefined();
     expect(dialog.getByText(/A link made for this address before stops working/)).toBeDefined();
@@ -386,7 +395,7 @@ describe('a link for an account there is', () => {
       await waitFor(() => {
         expect(view.world.client.getQueryData(['my-sign-in'])).toBeDefined();
       });
-      await person().click(view.getByRole('button', { name: 'Password link' }));
+      await chooseAct(view, 'Password link');
       const dialog = dialogOf(view);
       expect(dialog.queryByRole('button', { name: 'Sign in again' }) === null).toBe(mail);
       expect(dialog.queryByRole('button', { name: 'Make link' }) === null).toBe(!mail);
@@ -405,7 +414,7 @@ describe('a link for an account there is', () => {
           ? refusedWith('REAUTHENTICATION_REQUIRED', undefined, 403)
           : undefined,
     });
-    await person().click(view.getByRole('button', { name: 'Password link' }));
+    await chooseAct(view, 'Password link');
     const dialog = dialogOf(view);
     await make(dialog);
     expect(await dialog.findByRole('button', { name: 'Sign in again' })).toBeDefined();

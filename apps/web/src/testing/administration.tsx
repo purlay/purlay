@@ -1,3 +1,4 @@
+import type { RenderResult } from '@testing-library/react';
 import type { Api } from '../data/api';
 /** Real administration screens and clients; only HTTP answers and the signed-in world are fixtures. */
 import type {
@@ -14,6 +15,17 @@ import { createServerClient } from '../features/settings/server-client';
 import { ServerClientProvider } from '../features/settings/server-context';
 import { aSession, aSignedInApi } from './fixtures';
 import { renderApp } from './render';
+import { person } from './user';
+
+/** Chooses an act of an account's row: its button where the row draws it, else from the row's "More for …" menu. */
+export const chooseAct = async (view: RenderResult, name: string, row = 0): Promise<void> => {
+  const user = person();
+  await view.findAllByRole('button', { name: /^More for / });
+  if (view.queryByRole('button', { name }) === null) {
+    await user.click(view.getAllByRole('button', { name: /^More for / })[row] ?? document.body);
+    await user.click(view.getByRole('menuitem', { name }));
+  } else await user.click(view.getByRole('button', { name }));
+};
 
 export const ADMIN_STAMP = '2026-11-06T08:00:00.000Z';
 export const ADMIN_USER: ServerUser = {

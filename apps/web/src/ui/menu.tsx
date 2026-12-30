@@ -15,7 +15,7 @@
  */
 import { lengthPx } from '@purlay/tokens';
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
-import { cloneElement, useContext, useRef, useState } from 'react';
+import { cloneElement, useContext, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon, type GlyphName } from '../components/icon';
 import { cn } from './cn';
@@ -42,8 +42,12 @@ const contentClasses =
   'z-popover min-w-sidebar max-h-menu-room overflow-y-auto overscroll-contain scroll-py-9 rounded-popover border-hairline border-border-subtle bg-surface-100 p-1 shadow-float data-[state=open]:animate-pop-in data-[state=closed]:animate-pop-out';
 
 // `rounded-row` inside the menu's `rounded-popover` and its 4px of padding: the item's corner follows the menu's.
+// Its height is its words' one line, or theirs and a reason's under them.
+const ONE_LINE = 'h-control max-narrow:h-touch';
+const WITH_REASON = 'min-h-control max-narrow:min-h-touch py-1';
+
 const itemClasses =
-  'flex h-control max-narrow:h-touch cursor-pointer items-center gap-2 rounded-row px-2 text-body data-[highlighted]:bg-surface-200 data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-muted';
+  'flex cursor-pointer items-center gap-2 rounded-row px-2 text-body data-[highlighted]:bg-surface-200 data-[disabled]:cursor-not-allowed data-[disabled]:text-ink-muted';
 
 // Whole, never one over the other: `cn` does not merge, and in the stylesheet `text-ink` came after.
 const toneClasses = {
@@ -264,6 +268,11 @@ export interface MenuItemProps {
   readonly withinPress?: true;
   readonly tone?: keyof typeof toneClasses;
   readonly disabled?: boolean;
+  /**
+   * Why it cannot be chosen now, said under its words and as its description. Such an item is off but stays reachable, as
+   * WAI-ARIA asks of a disabled menu item, so the arrows reach it and the reason is heard; one off with no reason is passed by.
+   */
+  readonly reason?: string | undefined;
   /** What it opens is open now. */
   readonly current?: boolean;
   readonly children: React.ReactNode;
@@ -288,6 +297,11 @@ const chooseByKey = (event: React.KeyboardEvent<HTMLDivElement>): void => {
   item.click();
 };
 
+/** Chosen, an item off with a reason does nothing and its menu stays. */
+const staysOpen = (event: Event): void => {
+  event.preventDefault();
+};
+
 /** A row that is checked: a screen reader hears that what it opens is open. */
 const CurrentRow = (
   props: React.ComponentProps<typeof RadixMenu.CheckboxItem>,
@@ -301,22 +315,43 @@ const MenuRow = ({
   tone = 'default',
   disabled = false,
   current = false,
+  reason,
   children,
 }: MenuItemProps): React.JSX.Element => {
+  const reasonId = useId();
   // What the item opens is open: said with a check, and choosing it still closes the menu.
   const Row = current ? CurrentRow : RadixMenu.Item;
   return (
     <Row
-      className={cn(itemClasses, toneClasses[tone])}
-      onSelect={onSelect}
-      disabled={disabled}
+      className={cn(itemClasses, reason === undefined ? ONE_LINE : WITH_REASON, toneClasses[tone])}
+      onSelect={reason === undefined ? onSelect : staysOpen}
+      disabled={disabled && reason === undefined}
+      {...(reason === undefined
+        ? {}
+        : {
+            'aria-disabled': true,
+            'data-disabled': '',
+            'aria-describedby': reasonId,
+            // Its name is its words alone, to the menu's typeahead too.
+            ...(typeof children === 'string' ? { textValue: children } : {}),
+          })}
       {...(shortcut === undefined ? {} : { 'aria-keyshortcuts': ariaKeyShortcuts(shortcut) })}
       {...(chosenByKey === true && shortcut !== undefined
         ? { 'data-menu-key': shortcut.toLocaleLowerCase('en') }
         : {})}
     >
       {glyph === undefined ? null : <Icon name={glyph} />}
-      <span className="flex-1">{children}</span>
+      {reason === undefined ? (
+        <span className="flex-1">{children}</span>
+      ) : (
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span>{children}</span>
+          {/* No width of its own: the menu's items set it, and the sentence wraps in it. Out of the name, read after it. */}
+          <span id={reasonId} aria-hidden="true" className="w-0 min-w-full text-caption">
+            {reason}
+          </span>
+        </span>
+      )}
       {shortcut === undefined ? null : <Kbd inControl>{shortcut}</Kbd>}
       {current && <Icon name="confirm" />}
     </Row>

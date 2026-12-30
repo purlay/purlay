@@ -396,8 +396,19 @@ test('administration is independent, responsive, keyboard accessible and backed 
     expect(made.status(), await made.text()).toBe(201);
     await page.goto('/server/users');
     const account = page.getByRole('listitem').filter({ hasText: 'applicant@example.test' });
-    await account.getByRole('button', { name: 'Suspend', exact: true }).click();
+    // The row's rarely used acts are in its menu, and a question left gives the focus back to its button.
+    const more = account.getByRole('button', { name: /^More for / });
+    const suspend = page.getByRole('menuitem', { name: 'Suspend', exact: true });
+    await more.focus();
+    await page.keyboard.press('Enter');
+    await suspend.press('Enter');
     const suspension = page.getByRole('dialog');
+    await expect(suspension).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(suspension).toHaveCount(0);
+    await expect(more).toBeFocused();
+    await more.click();
+    await suspend.click();
     await expect(
       suspension.getByText(/^No owner who can sign in will be left in Research\./),
     ).toBeVisible();
@@ -414,7 +425,11 @@ test('administration is independent, responsive, keyboard accessible and backed 
       ).toEqual([]);
     }
     await suspension.getByRole('button', { name: 'Suspend' }).click();
-    await expect(account.getByRole('button', { name: 'Lift suspension' })).toBeVisible();
+    await expect(suspension).toHaveCount(0);
+    await more.click();
+    await expect(page.getByRole('menuitem', { name: 'Lift suspension' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(more).toBeFocused();
     await page.goto('/server/workspaces');
     const ownerless = page.getByRole('region', { name: 'Research' });
     await expect(ownerless.getByText(/^No owner can sign in/)).toBeVisible();

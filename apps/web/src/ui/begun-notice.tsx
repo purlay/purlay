@@ -1,9 +1,9 @@
 /**
  * The line a form shows when it brings back words that were not sent (#2483), as New idea first did (D-450): that they are
  * back, and Clear. Where something they were written over has changed since, it says what, before a save puts the person's in
- * its place; that is read out too, as no focus moves to it.
+ * its place; that is read out too, as no focus moves to it, and not again over the person as they enter what it asked for.
  */
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useI18n } from '../i18n/i18n-provider';
 import { useAnnounce } from './announcer';
 import { cn } from './cn';
@@ -50,12 +50,18 @@ export const BegunNotice = ({
   ]
     .filter((each) => each !== '')
     .join('. ');
+  const heard = useRef<readonly string[]>([]);
+  // One thing to a line, so that one less of them is told from something new.
+  const things = [...(back ? ['', ...again, ...notKept] : []), changed].join('\n');
   useEffect(() => {
-    if (words !== '') announce('polite', words);
-  }, [announce, words]);
+    const before = heard.current;
+    heard.current = words === '' ? [] : things.split('\n');
+    if (heard.current.some((each) => !before.includes(each))) announce('polite', words);
+  }, [announce, things, words]);
   if (words === '') return null;
   return (
     <p
+      data-begun-notice=""
       className={cn(
         'm-0 flex items-center gap-2 rounded-md bg-surface-well px-3 py-2 text-meta text-ink-secondary',
         className,

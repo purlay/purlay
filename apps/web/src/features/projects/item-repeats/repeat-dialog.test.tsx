@@ -295,6 +295,21 @@ describe('an item set to repeat', () => {
     }
   });
 
+  test('Clear lets go why it was not set too', async () => {
+    const server = itemRepeatsServer(null, {
+      refuse: (call) => (call === 'createItemRepeat' ? refused(500, 'INTERNAL') : null),
+    });
+    const { world, dialog } = await opened(server);
+    await write(everyIn(dialog), '4');
+    await person().keyboard('{Escape}');
+    const again = await fromMenu(world);
+    await press(again, 'Set repeat');
+    expect(within(again).getByRole('alert').textContent).toContain('It wasn’t set to repeat.');
+    await press(again, 'Clear');
+    expect(within(again).queryAllByRole('alert').length).toBe(0);
+    await leave(world);
+  });
+
   test('closed by Escape it comes back as it was left, and by Cancel it does not', async () => {
     const server = itemRepeatsServer(null);
     const { world, dialog } = await opened(server);

@@ -238,6 +238,7 @@ export const NewView = ({
             className="mt-3"
             onClear={() => {
               begun.clear();
+              setRefusal(null);
               field.current?.focus();
             }}
           />

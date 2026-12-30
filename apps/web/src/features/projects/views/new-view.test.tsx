@@ -124,6 +124,21 @@ describe('the New view form', () => {
     view.unmount();
   });
 
+  test('Clear lets go what was said of the name too', async () => {
+    const first = await draw();
+    const form = await first.view.findByRole('dialog', { name: 'New view' });
+    await person().type(within(form).getByLabelText(/^Name/), 'Aylık');
+    first.view.unmount();
+
+    const { view } = await draw({ problem: () => 'A view with that name exists.' });
+    const again = await view.findByRole('dialog', { name: 'New view' });
+    await person().click(within(again).getByRole('button', { name: 'Create view' }));
+    expect(within(again).getByText('A view with that name exists.')).toBeDefined();
+    await person().click(within(again).getByRole('button', { name: 'Clear' }));
+    expect(within(again).queryAllByText('A view with that name exists.').length).toBe(0);
+    view.unmount();
+  });
+
   /** The form with a name typed and Create view pressed, left by its closing. */
   const createAndLeave = async (options: Options, name: string): Promise<NewViewAsk[]> => {
     const { view, asked } = await draw(options);

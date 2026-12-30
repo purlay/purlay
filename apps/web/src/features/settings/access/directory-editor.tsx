@@ -166,6 +166,7 @@ export const DirectoryEditor = ({
           onClear={() => {
             begun.clear();
             setInvalid(false);
+            task.clear();
             nameField.current?.focus();
           }}
         />

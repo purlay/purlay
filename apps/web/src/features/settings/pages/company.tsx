@@ -168,6 +168,9 @@ const CompanyManagement = ({
         query={domains}
         busy={busy}
         run={run}
+        onCleared={() => {
+          setProblem(null);
+        }}
         remove={(domain) => {
           setProblem(null);
           setRemoving({ kind: 'domain', value: domain });
@@ -308,6 +311,9 @@ const CompanyManagement = ({
           problem={problem?.task === 'connection:save' ? problem.text : null}
           cancel={() => {
             setEditing(null);
+          }}
+          onCleared={() => {
+            setProblem(null);
           }}
           reload={(entry) => {
             setProblem(null);

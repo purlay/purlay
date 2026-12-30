@@ -113,7 +113,7 @@ export const WEB_CORE: readonly Mutation[] = [
     id: 'begun-notice-not-read-out',
     why: 'that words were brought back, or changed meanwhile, is drawn and never read out (#2483)',
     file: 'apps/web/src/ui/begun-notice.tsx',
-    find: "    if (words !== '') announce('polite', words);\n",
+    find: "    if (heard.current.some((each) => !before.includes(each))) announce('polite', words);\n",
     replace: '',
     tests: ['apps/web/src/ui/begun-notice.test.tsx'],
   },
@@ -313,6 +313,14 @@ export const WEB_CORE: readonly Mutation[] = [
     find: 'if (pressed || pointerDrives()) return;',
     replace: '',
     tests: ['apps/web/src/ui/window-foot.test.tsx'],
+  },
+  {
+    id: 'dialog-opens-on-the-clear-of-a-draft',
+    why: 'a window opened again has the focus on Clear, and the first Enter lets go what had just come back (D-520)',
+    file: 'apps/web/src/ui/dialog.tsx',
+    find: "element.closest('[data-begun-notice]') === null",
+    replace: 'true',
+    tests: ['apps/web/src/features/projects/ideas/convert-dialog.test.tsx'],
   },
   {
     id: 'drafts-route-is-no-module-screen',

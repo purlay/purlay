@@ -108,11 +108,16 @@ interface DialogProps {
 
 /**
  * What Radix would focus first: the first control a Tab would reach, in the tree's order — never a
- * link, which Radix's first focus skips (`removeLinks` in its focus scope).
+ * link, which Radix's first focus skips (`removeLinks` in its focus scope). And never the Clear of words brought back
+ * (`begun-notice.tsx`), where the line stands before the form: the first Enter would let them go.
  */
 export const firstControl = (root: HTMLElement): Element | null =>
   [...root.querySelectorAll(CONTROLS)].find(
-    (element) => element instanceof HTMLElement && element.tabIndex >= 0 && !element.hidden,
+    (element) =>
+      element instanceof HTMLElement &&
+      element.tabIndex >= 0 &&
+      !element.hidden &&
+      element.closest('[data-begun-notice]') === null,
   ) ?? null;
 
 const CONTROLS =

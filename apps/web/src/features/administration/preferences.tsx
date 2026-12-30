@@ -46,6 +46,8 @@ const usePreferencesSave = (): {
   readonly busy: boolean;
   readonly outcome: Outcome;
   readonly edited: () => void;
+  /** The words went: what was said of them goes too. */
+  readonly cleared: () => void;
   readonly save: (
     work: () => Promise<
       { readonly input: ServerPreferencesRequest; readonly saved: () => void } | 'changed'
@@ -61,6 +63,9 @@ const usePreferencesSave = (): {
     outcome,
     edited: (): void => {
       setOutcome((before) => (before === 'saved' ? null : before));
+    },
+    cleared: (): void => {
+      setOutcome(null);
     },
     save: async (work): Promise<void> => {
       if (busy) return;
@@ -191,7 +196,7 @@ const IdentityForm = ({ current }: { readonly current: ServerPreferences }): Rea
   const { user } = useSession();
   const client = useAdministrationClient();
   const queries = useQueryClient();
-  const { busy, outcome, edited, save } = usePreferencesSave();
+  const { busy, outcome, edited, cleared, save } = usePreferencesSave();
   const begun = useBegunForm(EDIT_IDENTITY, {
     userId: user.id,
     about: 'server',
@@ -257,6 +262,7 @@ const IdentityForm = ({ current }: { readonly current: ServerPreferences }): Rea
               meanwhile={begun.meanwhile.map((name) => t(IDENTITY_LABELS[name]))}
               onClear={() => {
                 begun.clear();
+                cleared();
                 first.current?.focus();
               }}
             />

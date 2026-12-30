@@ -304,6 +304,18 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
           create();
         }}
       >
+        {/* Before the templates: under the name it is below a phone's edge, and nobody would know that words are back. */}
+        <BegunNotice
+          back={begun.back}
+          again={leadChosen && !leadSettled ? [t('projects.newProject.lead')] : []}
+          className="mt-3"
+          onClear={() => {
+            begun.clear();
+            setTried(false);
+            setRefused(null);
+            nameField.current?.focus();
+          }}
+        />
         <span id={templatesLabel} className={fieldLabelClasses}>
           {t('projects.newProject.template')}
         </span>
@@ -358,15 +370,6 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
           }}
         />
         {nameSaid === null ? null : <FieldError id={nameErrorId}>{nameSaid}</FieldError>}
-        <BegunNotice
-          back={begun.back}
-          again={leadChosen && !leadSettled ? [t('projects.newProject.lead')] : []}
-          className="mt-3"
-          onClear={() => {
-            begun.clear();
-            nameField.current?.focus();
-          }}
-        />
         <div className="grid grid-cols-2 gap-x-4 max-phone:grid-cols-1">
           <div>
             <span className={fieldLabelClasses}>{t('projects.newProject.lead')}</span>

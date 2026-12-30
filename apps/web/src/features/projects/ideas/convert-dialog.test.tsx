@@ -318,6 +318,8 @@ describe('an epic with sub-items', () => {
     await openDialog();
     expect(childField(1).value).toBe('Birinci iş');
     expect(within(dialog()).getByText('The draft you closed is back')).toBeTruthy();
+    // Never on Clear, where Enter would let go what has just come back.
+    expectFocusOn(within(dialog()).getByRole('radio', { name: /Epic with sub-items/ }));
     await click(inDialog('Add sub-item'));
     await type(childField(2), 'İkinci iş');
     expect([childField(1).value, childField(2).value]).toEqual(['Birinci iş', 'İkinci iş']);

@@ -649,6 +649,22 @@ describe('what the server is called', () => {
     expect(field(identity(await open('overview')), 'Server display name').value).toBe('Purlay!');
   });
 
+  test('Clear lets go why it was not saved too', async () => {
+    const first = await open('overview');
+    await person().type(field(identity(first), 'Server display name'), '!');
+    closed(first);
+    const again = identity(
+      await open(
+        'overview',
+        servingPreferences(() => ADMIN_PREFERENCES, adminError),
+      ),
+    );
+    await press(again, 'Save settings');
+    expect(again.getByRole('alert')).toBeDefined();
+    await press(again, 'Clear');
+    expect(again.queryAllByRole('alert').length).toBe(0);
+  });
+
   test('another administrator’s change is said before anything is sent, and a field not touched is theirs', async () => {
     let preferences: ServerPreferences = ADMIN_PREFERENCES;
     const view = await open(

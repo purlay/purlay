@@ -115,6 +115,30 @@ describe('company sign-in', () => {
     expect(main.queryByText(BACK)).toBeNull();
   });
 
+  test('Clear lets go why a domain, or a provider, was not saved too', async () => {
+    const lost = (): Promise<never> => Promise.reject(new ApiError(0, 'NETWORK', 'Lost.'));
+    const first = await openCompany([COMPANY_CONNECTION]);
+    await person().type(box(within(first.getByRole('main')), 'Domain'), 'şube.example');
+    await person().type(box(await editor(first, 'Edit provider'), 'Provider name'), '!');
+    closed(first);
+    const again = await openCompany([COMPANY_CONNECTION], {
+      createCompanyDomain: lost,
+      updateCompanyConnection: lost,
+    });
+    const main = within(again.getByRole('main'));
+    await person().click(main.getByRole('button', { name: 'Add domain' }));
+    await settle();
+    expect(main.getByRole('alert')).toBeDefined();
+    await person().click(main.getByRole('button', { name: 'Clear' }));
+    expect(main.queryAllByRole('alert').length).toBe(0);
+    const back = await editor(again, 'Edit provider');
+    await person().click(back.getByRole('button', { name: 'Save connection' }));
+    await settle();
+    expect(back.getByRole('alert')).toBeDefined();
+    await person().click(back.getByRole('button', { name: 'Clear' }));
+    expect(back.queryAllByRole('alert').length).toBe(0);
+  });
+
   test('a new provider is there again without its secret, and Cancel ends it', async () => {
     const first = await openCompany([]);
     const typing = await editor(first, 'Add provider');
@@ -314,6 +338,18 @@ describe('the company directory', () => {
     );
     await person().click(first.getByRole('button', { name: 'Save' }));
     await settle();
+    await person().keyboard('{Escape}');
+    const still = await adding(view);
+    await person().click(still.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(still.getByRole('alert')).toBeDefined();
+    await person().click(still.getByRole('button', { name: 'Clear' }));
+    expect(still.queryAllByRole('alert').length).toBe(0);
+    await person().type(box(still, 'Name'), 'Staff');
+    await person().selectOptions(
+      still.getByRole('combobox', { name: 'Company sign-in connection' }),
+      COMPANY_CONNECTION.id,
+    );
     await person().keyboard('{Escape}');
     refused = false;
     const again = await adding(view);

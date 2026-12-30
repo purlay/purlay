@@ -26,12 +26,15 @@ export const CompanyDomains = ({
   query,
   busy,
   run,
+  onCleared,
   remove,
 }: {
   readonly workspaceId: string;
   readonly query: UseQueryResult<CompanyIdentityDomainPage>;
   readonly busy: string | null;
   readonly run: CompanyTask;
+  /** The domain begun went: what was said of it goes too. */
+  readonly onCleared: () => void;
   readonly remove: (domain: CompanyIdentityDomain) => void;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
@@ -58,6 +61,7 @@ export const CompanyDomains = ({
             full={query.data.data.length >= COMPANY_DOMAINS_MAX}
             busy={busy}
             run={run}
+            onCleared={onCleared}
           />
           <ul className="flex flex-col">
             {query.data.data.map((entry) => (
@@ -144,11 +148,13 @@ const AddDomain = ({
   full,
   busy,
   run,
+  onCleared,
 }: {
   readonly workspaceId: string;
   readonly full: boolean;
   readonly busy: string | null;
   readonly run: CompanyTask;
+  readonly onCleared: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const api = useApi();
@@ -208,6 +214,7 @@ const AddDomain = ({
         back={begun.back}
         onClear={() => {
           begun.clear();
+          onCleared();
           field.current?.focus();
         }}
       />

@@ -42,6 +42,7 @@ export const CompanyConnectionEditor = ({
   problem,
   save,
   cancel,
+  onCleared,
   reload,
 }: {
   readonly initial: CompanyIdentityConnection | null;
@@ -55,6 +56,8 @@ export const CompanyConnectionEditor = ({
     taken: () => void,
   ) => Promise<void>;
   readonly cancel: () => void;
+  /** The words went: what was said of them goes too. */
+  readonly onCleared: () => void;
   readonly reload: (connection: CompanyIdentityConnection) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
@@ -171,6 +174,7 @@ export const CompanyConnectionEditor = ({
             meanwhile={initial === null ? [] : begun.meanwhile.map((field) => t(LABELS[field]))}
             onClear={() => {
               begun.clear();
+              onCleared();
               first.current?.focus();
             }}
           />

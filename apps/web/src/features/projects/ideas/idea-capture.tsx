@@ -274,6 +274,7 @@ const IdeaDialog = ({
           onClear={() => {
             form.clear();
             setTried(false);
+            setFailed(null);
             titleField.current?.focus();
           }}
         />

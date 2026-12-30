@@ -195,8 +195,9 @@ const EditorFoot = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   return (
-    <div className="flex items-center justify-between gap-2 text-caption text-ink-muted">
-      <span className="flex flex-col">
+    // Where the keys and the buttons do not fit beside each other, the buttons go under them: Save left the page on a phone.
+    <div className="flex flex-wrap items-center gap-2 text-caption text-ink-muted">
+      <span className="flex flex-1 flex-col">
         {saveKey !== null && (
           // The keys as this keyboard prints them (⌘ ⇧ ↵ on a Mac), as the formatting tools' own tips print them.
           <span className="flex flex-wrap gap-x-3 gap-y-1">
@@ -213,7 +214,7 @@ const EditorFoot = ({
         )}
         <span>{t('message.editHistoryHint')}</span>
       </span>
-      <span className="flex gap-2">
+      <span className="ml-auto flex gap-2">
         <Button variant="ghost" onClick={onCancel}>
           {t('common.cancel')}
         </Button>

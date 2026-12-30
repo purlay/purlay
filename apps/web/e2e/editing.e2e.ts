@@ -60,6 +60,33 @@ test.describe('my own message', () => {
     await expect(editor(page)).toHaveValue('mine to change');
   });
 
+  for (const [locale, save] of [
+    ['en', 'Save'],
+    ['tr', 'Kaydet'],
+  ] as const)
+    test(`on a phone the editor's ${save} stays on the page, under the keys`, async ({
+      page,
+      signIn,
+      room,
+    }) => {
+      const made = await room({ messages: [{ by: 'dogancan', text: 'mine to change' }] });
+      await signIn();
+      await page.addInitScript((value) => {
+        localStorage.setItem('purlay.locale', value);
+      }, locale);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.goto(made.path);
+      const row = rowWith(page, 'mine to change');
+      await row.focus();
+      await page.keyboard.press('e');
+      const words = row.getByRole('textbox');
+      await expect(words).toBeFocused();
+      const button = await row.getByRole('button', { name: save, exact: true }).boundingBox();
+      const text = await words.boundingBox();
+      if (button === null || text === null) throw new Error('nothing is drawn');
+      expect(button.x + button.width).toBeLessThanOrEqual(text.x + text.width + 1);
+    });
+
   test('deleted after being asked, and gone from the other screen', async ({
     page,
     signIn,

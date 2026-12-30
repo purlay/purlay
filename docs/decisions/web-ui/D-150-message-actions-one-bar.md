@@ -6,6 +6,8 @@
 
 *Amended by D-500: On a touch screen Save and Pin are in More alone, and a reaction is 32 px high and pressed 44.*
 
+*Amended by D-539: On a touch screen More opens a sheet at the window's foot, with the reactions at its head.*
+
 **Amends D-119 §6 and `UX.md` §3.** The owner's audit of the message row (2026-10-19): the bar hung
 above the bubble (`-top-8`, #653) and covered the author's name and the last line or reaction of the
 row above; a focused row and a hovered row each drew a bar; React and Reply had no tooltip, Save and

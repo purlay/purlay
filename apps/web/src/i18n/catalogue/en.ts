@@ -5209,6 +5209,7 @@ export const en = {
   'palette.announce.channel': 'Opened {name}',
   'palette.actionsFor': 'Actions for {name}',
   'palette.back': 'Back',
+  'sheet.back': 'Back',
   'palette.hint.back': 'back',
   'palette.step': {
     one: '{title}: {count} choice',

@@ -802,7 +802,8 @@ page of the same name.
   upward and kept inside the feed so it never covers the composer. More opens upward too but is placed against the window,
   flipping down where there is no room above (D-466); a menu longer than its room scrolls inside and says so with a fade and a
   chevron at the edge that has more. Shift+F10 or the ContextMenu key on the message opens the same menu under it, and ⌘K offers the
-  same acts first, with Reply and Add reaction (D-536).
+  same acts first, with Reply and Add reaction (D-536). On a touch screen More opens the same list as a sheet along the window's foot
+  (D-539): the quick reactions in a row at its head, rows 44px high, Remind me… a page of it with Back.
 - **A message that mentions you** tints your own `@name` in the text (a pale accent wash with the accent's text, D-321), and says so to a screen reader;
   the message has no edge (D-119 §5, amended). A **quotation** is a recessed block with a quote glyph,
   never an edge, so the two cannot be mistaken for each other.

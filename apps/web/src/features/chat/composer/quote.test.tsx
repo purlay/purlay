@@ -3,7 +3,7 @@
  * whole message or the part selected, after what was already written, never mentioning its author.
  */
 import { describe, expect, test } from 'bun:test';
-import { act, within } from '@testing-library/react';
+import { act, fireEvent, within } from '@testing-library/react';
 import type { Message } from '@purlay/types';
 import { installDom } from '../../../testing/dom';
 import { BOB, aMessage } from '../../../testing/fixtures';
@@ -64,6 +64,20 @@ describe('quote reply in a channel', () => {
     expect(value.startsWith('> Pool size is 20 now.\n> Retry after 4s.\n> — ')).toBe(true);
     expect(value).toContain('[message](');
     expect(box(view).selectionStart).toBe(value.length);
+    expectFocusOn(box(view));
+    view.unmountAll();
+  });
+
+  test('from the menu Shift+F10 opens, the composer has the focus too, not the message (D-536)', async () => {
+    const view = await mountChannel({ messages: page([theirs]) });
+    const row = view.container.querySelector<HTMLElement>(`[data-message-id="${theirs.id}"]`);
+    if (row === null) throw new Error('no row');
+    act(() => {
+      row.focus();
+    });
+    fireEvent.keyDown(row, { key: 'F10', shiftKey: true });
+    await person().click(await view.findByRole('menuitem', { name: 'Quote reply' }));
+    expect(box(view).value.startsWith('> Pool size is 20 now.')).toBe(true);
     expectFocusOn(box(view));
     view.unmountAll();
   });

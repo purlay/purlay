@@ -19,20 +19,22 @@ import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { IconButton } from '../../../ui/icon-button';
-import { AnchoredMenu, Menu } from '../../../ui/menu';
+import { Menu, boxOf } from '../../../ui/menu';
 import { composerKey, focusComposer } from '../composer/quote';
 import { authorOf } from '../../../lib/author';
 import { useDeferred } from '../../../app/deferred-door';
 import { useToast } from '../../../ui/toast';
+import { isTouchOnly } from '../../../ui/touch-only';
 import { PinToggle } from '../pins/pin-toggle';
 import { BlockPersonDialog, useBlocking } from '../profile/block-person';
 import { SaveToggle } from '../saved/save-toggle';
-import { focusRow, holdRow } from './active-row';
+import { ROW, holdRow } from './active-row';
 import { ListedActs, useActsWanted } from './listed-acts';
 import { MessageActs, BarActs, useMessageRights, type AskedAct } from './message-acts';
-import { ReactMenu } from './reactions';
+import { ReactMenu, ReactRow } from './reactions';
 import { ConfirmDialog } from '../../../ui/confirm-dialog';
 import type { MessageActionOf } from '../../../modules/registry';
+import { RowMenu } from './row-menu';
 import type { RowMenuAt } from './row-menu-at';
 import { useMessageActions, usePreloadedMessageActions } from './module-actions';
 
@@ -191,6 +193,23 @@ const DeleteDialog = ({
   );
 };
 
+/** More on a touch screen: it opens the row's own list, a sheet, and so has no menu of its own. */
+const MoreOfRow = ({ onMenuAt }: Pick<MessageActionsProps, 'onMenuAt'>): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <IconButton
+      size="bar"
+      glyph="more"
+      label={t('message.more')}
+      aria-haspopup="dialog"
+      onClick={(event) => {
+        const row = event.currentTarget.closest<HTMLElement>(ROW);
+        if (row !== null) onMenuAt({ anchor: boxOf(row), row });
+      }}
+    />
+  );
+};
+
 const MoreMenu = ({
   message,
   meId,
@@ -261,6 +280,9 @@ const MoreMenu = ({
   const toComposer = (): void => {
     focusComposer(composerKey(message.channelId, message.parentId));
   };
+  const subject = t('message.actsOf', { name: authorOf(message, t('user.erased')).displayName });
+  // A finger has no menu beside a button: the same list is a sheet under the thumb (D-539).
+  const touch = isTouchOnly();
   /** Once a menu has closed: whether focus goes back where it opened from, or to the composer a quote went to (D-213). */
   const goesBack = (): boolean => {
     const back = !focusMoved.current;
@@ -271,37 +293,35 @@ const MoreMenu = ({
 
   return (
     <>
-      <Menu
-        align="end"
-        side="top"
-        dormant={dormant}
-        onOpenChange={onOpenChange}
-        returnFocus={goesBack}
-        // Edit needs nothing to put focus in its editor: the bar is not drawn while a message is
-        // edited, so the menu has no button to give focus back to, and the editor takes it.
-        trigger={<IconButton size="bar" glyph="more" label={t('message.more')} />}
-      >
-        {acts(quoted)}
-      </Menu>
-      {menuAt !== null && (
-        <AnchoredMenu
-          anchor={menuAt.anchor}
-          label={t('message.actsOf', { name: authorOf(message, t('user.erased')).displayName })}
-          onClose={() => {
-            onMenuAt({ ...menuAt, anchor: null });
-          }}
-          onClosed={() => {
-            onMenuAt(null);
-            if (goesBack()) focusRow(menuAt.row);
-          }}
+      {touch ? (
+        <MoreOfRow onMenuAt={onMenuAt} />
+      ) : (
+        <Menu
+          align="end"
+          side="top"
+          dormant={dormant}
+          onOpenChange={onOpenChange}
+          returnFocus={goesBack}
+          // Edit needs nothing to put focus in its editor: the bar is not drawn while a message is
+          // edited, so the menu has no button to give focus back to, and the editor takes it.
+          trigger={<IconButton size="bar" glyph="more" label={t('message.more')} />}
         >
           {acts(quoted)}
-        </AnchoredMenu>
+        </Menu>
+      )}
+      {menuAt !== null && (
+        <RowMenu
+          at={menuAt}
+          onAt={onMenuAt}
+          touch={touch}
+          subject={subject}
+          head={<ReactRow message={message} meId={meId} />}
+          acts={acts}
+          toComposer={toComposer}
+        />
       )}
       {listed && (
-        <ListedActs
-          subject={t('message.actsOf', { name: authorOf(message, t('user.erased')).displayName })}
-        >
+        <ListedActs subject={subject}>
           <BarActs message={message} meId={meId} />
           {acts(toComposer)}
         </ListedActs>

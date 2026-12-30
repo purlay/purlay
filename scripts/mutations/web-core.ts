@@ -3,6 +3,14 @@ import type { Mutation } from '../mutate';
 
 export const WEB_CORE: readonly Mutation[] = [
   {
+    id: 'action-sheet-acts-while-it-is-open',
+    why: 'an act chosen in a phone’s sheet runs under it, and the dialog it opens loses the focus to the sheet as that closes (D-539)',
+    file: 'apps/web/src/ui/action-sheet.tsx',
+    find: '      chosen.current = run;\n',
+    replace: '      void run;\n',
+    tests: ['apps/web/src/features/chat/messages/message-sheet.test.tsx'],
+  },
+  {
     id: 'announcer-outlives-its-person',
     why: 'what a screen reader was told of one account’s items is still there for the next one (#2681)',
     file: 'apps/web/src/ui/announcer.tsx',

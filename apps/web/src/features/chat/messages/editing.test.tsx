@@ -413,8 +413,10 @@ describe('editing', () => {
       });
       open(view);
       await openMenu(view, message);
-      await person().click(view.getByRole('menuitem', { name: /Edit/ }));
-      const box = view.getByRole('textbox', { name: 'Edit your message' });
+      // On a phone the acts are a sheet of buttons (D-539).
+      const edit = view.queryByRole('menuitem', { name: /Edit/ });
+      await person().click(edit ?? view.getByRole('button', { name: /^Edit/ }));
+      const box = await view.findByRole('textbox', { name: 'Edit your message' });
       return { box: box as HTMLTextAreaElement, view };
     };
 

@@ -5094,6 +5094,7 @@ export const tr = {
   'palette.announce.channel': '{name} açıldı',
   'palette.actionsFor': '{name} için işlemler',
   'palette.back': 'Geri',
+  'sheet.back': 'Geri',
   'palette.hint.back': 'geri',
   'palette.step': {
     other: '{title}: {count} seçenek',

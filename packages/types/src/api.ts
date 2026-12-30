@@ -2407,7 +2407,14 @@ export const EmailSignInConsume = FromClient({
 export type EmailSignInConsume = Static<typeof EmailSignInConsume>;
 
 /** What the page shows before the person signs in: the address the link was sent to (D-138 §4). */
-export const EmailSignInPreview = Type.Object({ email: Type.String() });
+export const EmailSignInPreview = Type.Object({
+  email: Type.String(),
+  /**
+   * Whether the link makes the account and its person may choose a password beside it (D-540): once in, by
+   * `POST /api/me/password`. Absent on an older server, and then not offered.
+   */
+  mayChoosePassword: Type.Optional(Type.Boolean()),
+});
 export type EmailSignInPreview = Static<typeof EmailSignInPreview>;
 
 /**

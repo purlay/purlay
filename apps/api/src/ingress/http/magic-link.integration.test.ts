@@ -477,7 +477,7 @@ describe('integration: using a sign-in link', () => {
         const shown = await post(app, '/auth/email/preview', { token });
         expect([shown.status, await shown.json()]).toEqual([
           200,
-          { email: 'ada.lovelace+notes@example.test' },
+          { email: 'ada.lovelace+notes@example.test', mayChoosePassword: true },
         ]);
       }
 

@@ -37,6 +37,13 @@ and no badge or reminder points at it.
    the letter offers nothing that would be refused.
 8. **Limits**: five letters an hour for an account, counted in the database.
 
+9. **At sign-up by address the password is a choice beside the link**, never a duty. `/sign-up` takes none: nobody has proved the mailbox
+   there, and a password typed by whoever knew the address would open the account its owner makes later (D-138 §4). The page the letter
+   opens has **Sign in** as before and, where the link makes the account (`mayChoosePassword`), the password beside it, closed until it
+   is asked for. The link signs the person in first; then the new session chooses the password, as in D-481. If that fails they
+   are in, are told, and may try again or go on. Not offered where a new account waits for approval, which has no session yet, nor to
+   somebody who has an account. Only the holder of the link learns which it is.
+
 A link to sign in by email is still not sent to an account GitHub made, or Google while it is connected, with a password or without: its
 letter says which provider to use.
 

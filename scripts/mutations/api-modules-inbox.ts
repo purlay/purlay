@@ -234,6 +234,14 @@ export const API_MODULES_INBOX: readonly Mutation[] = [
     tests: ['apps/api/src/modules/inbox/sink.integration.test.ts'],
   },
   {
+    id: 'sink-many-locks-in-the-order-given',
+    why: 'two batches that raise the same lines in different orders wait for each other, and the database ends one (D-286, D-522)',
+    file: 'apps/api/src/modules/inbox/sink.ts',
+    find: '(lineOf(one) < lineOf(other) ? -1 : 1)',
+    replace: '(one.id < other.id ? -1 : 1)',
+    tests: ['apps/api/src/modules/inbox/sink-concurrency.integration.test.ts'],
+  },
+  {
     id: 'sink-many-loses-the-order',
     why: 'the notices of one write stand in the inbox in no order (D-516)',
     file: 'apps/api/src/modules/inbox/sink.ts',
@@ -286,8 +294,8 @@ export const API_MODULES_INBOX: readonly Mutation[] = [
     id: 'sink-takes-the-module-from-the-caller',
     why: 'a notice is attributed to a module that did not declare its kind, so it would be listed and hidden with the wrong one (D-286)',
     file: 'apps/api/src/modules/inbox/sink.ts',
-    find: '          module,\n          kind: notice.kind,\n          actor_id',
-    replace: "          module: 'chat',\n          kind: notice.kind,\n          actor_id",
+    find: '            module,\n            kind: notice.kind,\n            actor_id',
+    replace: "            module: 'chat',\n            kind: notice.kind,\n            actor_id",
     tests: ['apps/api/src/modules/inbox/sink.integration.test.ts'],
   },
   {

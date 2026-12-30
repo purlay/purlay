@@ -168,6 +168,26 @@ interface Caller {
   readonly authorized: () => boolean;
 }
 
+/** What the inbox keeps one unread line of. */
+interface Line {
+  readonly user_id: string;
+  readonly kind: string;
+  readonly subject_id: string;
+}
+
+const lineOf = (row: Line): string => `${row.user_id} ${row.kind} ${row.subject_id}`;
+
+/**
+ * The rows by whom and what they are about, the order they are written in: two batches that raise the same lines then wait for each
+ * other the same way round. Their ids keep the order the notices were given in.
+ */
+const byLine = <Row extends Line>(rows: readonly Row[]): Row[] =>
+  rows.toSorted((one, other) => (lineOf(one) < lineOf(other) ? -1 : 1));
+
+/** The rows as their notices were given: `messageIdAt` numbers them in that order. */
+const byId = <Row extends { readonly id: string }>(rows: readonly Row[]): Row[] =>
+  rows.toSorted((one, other) => (one.id < other.id ? -1 : 1));
+
 /** One row per person and subject: a second notice of one subject to one person in a batch is the later one, as it would be one after the other. */
 const lastOfEachSubject = <Notice extends ModuleNotice>(notices: readonly Notice[]): Notice[] => [
   ...new Map(
@@ -256,18 +276,20 @@ export const notificationSink = (dependencies: {
     const written = await transaction
       .insertInto('inbox_entries')
       .values(
-        told.map((notice, at) => ({
-          id: messageIdAt(now, at),
-          workspace_id: who.workspaceId,
-          user_id: notice.recipientId,
-          module,
-          kind: notice.kind,
-          actor_id: actorOf(notice),
-          subject_type: notice.subject.type,
-          subject_id: notice.subject.id,
-          params: JSON.stringify(notice.params),
-          created_at: now,
-        })),
+        byLine(
+          told.map((notice, at) => ({
+            id: messageIdAt(now, at),
+            workspace_id: who.workspaceId,
+            user_id: notice.recipientId,
+            module,
+            kind: notice.kind,
+            actor_id: actorOf(notice),
+            subject_type: notice.subject.type,
+            subject_id: notice.subject.id,
+            params: JSON.stringify(notice.params),
+            created_at: now,
+          })),
+        ),
       )
       .onConflict((conflict) =>
         conflict
@@ -289,7 +311,7 @@ export const notificationSink = (dependencies: {
       module,
       now,
     });
-    const answers = written.map((row): WrittenNotice => ({
+    const answers = byId(written).map((row): WrittenNotice => ({
       entryId: row.id,
       workspaceId: who.workspaceId,
       recipientId: row.user_id,

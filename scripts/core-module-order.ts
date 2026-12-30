@@ -58,13 +58,9 @@ export const REVERSE_IMPORTS: readonly string[] = [
   'users/erasure.ts -> administration/changes.ts',
   'users/erasure.ts -> administration/password-link-rules.ts',
   'users/suspension.ts -> administration/changes.ts',
-  'workspaces/deep-work.ts -> users/quiet-hours.ts',
   'workspaces/deletion-purge.ts -> jobs/jobs.ts',
   'workspaces/deletion-purge.ts -> push/retire.ts',
-  'workspaces/guest-conversion.ts -> users/profile.ts',
-  'workspaces/members.ts -> users/profile.ts',
   'workspaces/retention.ts -> setup/setup.ts',
-  'workspaces/workspaces.ts -> users/profile.ts',
 ];
 
 const OUTSIDE = '../';

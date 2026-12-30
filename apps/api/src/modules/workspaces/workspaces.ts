@@ -41,7 +41,7 @@ import type { Clock } from '../../platform/clock';
 import type { Hooks } from '../../platform/hooks';
 import { recordAudit } from '../audit/audit';
 import type { WorkspaceContext } from '../../platform/tenancy';
-import { asProfile, isNameGitHubs, PROFILE_COLUMNS } from '../users/profile';
+import { asProfile, isNameGitHubs, PROFILE_COLUMNS } from './profile';
 import { mayCreateWorkspace, type WorkspaceCreators } from './creators';
 import { scheduledDeletionsOf } from './deletion';
 import { activeWorkspaceMembership } from '../../platform/membership-access';

@@ -1485,6 +1485,14 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     tests: [SERVER_TESTS],
   },
   {
+    id: 'status-never-clears',
+    why: 'a status line set to clear itself in an hour is shown for ever: its end is never compared with the clock (D-330)',
+    file: 'apps/api/src/modules/workspaces/profile.ts',
+    find: '  row.status_until !== null && new Date(row.status_until).getTime() <= now.getTime();\n',
+    replace: '  row.status_until !== null && false;\n',
+    tests: ['apps/api/src/modules/users/profile.integration.test.ts'],
+  },
+  {
     id: 'workspace-access-relaxation-extends-base',
     why: 'Status calls cannot extend a stored base lifetime after idle policy relaxation.',
     file: 'apps/api/src/modules/workspaces/security/access.ts',

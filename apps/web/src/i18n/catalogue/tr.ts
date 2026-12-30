@@ -3250,6 +3250,13 @@ export const tr = {
   'projects.menu.copyBranch': 'Dal adını kopyala',
   'projects.menu.copyMarkdown': 'Markdown olarak kopyala',
   'projects.menu.markdownCopied': '{item} Markdown olarak kopyalandı',
+  'projects.menu.duplicate': 'Çoğalt',
+  'projects.menu.duplicateUnder': 'Alt işleriyle çoğalt',
+  'projects.menu.duplicateTooMany': '{max} alt işten fazlası var',
+  'projects.menu.duplicated': '{from} çoğaltıldı: {item}',
+  'projects.menu.duplicatedUnder': { other: '{from} çoğaltıldı: {item} ve {count} alt iş' },
+  'projects.menu.duplicatedTitled': '“{title}” çoğaltıldı',
+  'projects.menu.duplicateFailed': 'Çoğaltılamadı.',
   'projects.menu.idsCopied': {
     one: '{count} kimlik kopyalandı',
     other: '{count} kimlik kopyalandı',

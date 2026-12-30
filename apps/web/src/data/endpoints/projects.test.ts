@@ -164,6 +164,12 @@ describe('the projects endpoints', () => {
     expect(make.calls).toEqual([
       { method: 'POST', url: `/api/workspaces/${ID}/work-items`, body: { title: 'İş planı' } },
     ]);
+    const copy = harness({ items: [item], left: [] }, 201);
+    const asked = { id: ID, subItems: true };
+    expect(await copy.api.duplicateWorkItem(ID, ITEM, asked)).toEqual({ items: [item], left: [] });
+    expect(copy.calls).toEqual([
+      { method: 'POST', url: `/api/workspaces/${ID}/work-items/${ITEM}/duplicate`, body: asked },
+    ]);
     // A change answers who changed the item before it, too (design §6.25).
     const change = harness({ ...item, state: 'done', previousUpdatedBy: ID });
     expect(await change.api.updateWorkItem(ID, ITEM, { state: 'done' })).toMatchObject({

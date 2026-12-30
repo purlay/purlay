@@ -98,6 +98,14 @@ test.describe('an item’s context menu', () => {
       )
       .not.toBeNull();
     await expect(row).toBeFocused();
+
+    // The copy is drawn right after the item, above what stood after it.
+    await page.mouse.click(at.x, at.y, { button: 'right' });
+    await menu.getByRole('menuitem', { name: 'Duplicate', exact: true }).click();
+    await expect(toasts(page).getByText(`made from ${key}`)).toBeVisible();
+    await expect(page.locator('[data-item-id]').filter({ hasText: 'Çatı ölçüsü al' })).toHaveCount(
+      2,
+    );
   });
 
   test('at the window’s corner it stays inside the window; a card and a Timeline bar open the same menu', async ({

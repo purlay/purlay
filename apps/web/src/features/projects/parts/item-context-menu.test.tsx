@@ -93,6 +93,7 @@ describe('a List row’s context menu', () => {
       'Copy link',
       'Copy branch name',
       'Copy as Markdown',
+      'Duplicate',
       'Repeat…',
       'Remind me…',
       'Save as a template…',

@@ -41,6 +41,7 @@ import { ProjectView } from './project-view';
 import { ScreenHead, ScreenSummary } from './screen-head';
 import { useScreenKeys } from './screen-keys';
 import { ScreenToolbar } from './screen-toolbar';
+import { useDuplicateItem } from './use-duplicate-item';
 import { useLiveLine } from './use-live-line';
 import { useNewItems } from './use-new-items';
 import { useOpenedItem } from './use-opened-item';
@@ -90,18 +91,20 @@ const WorkScreen = ({
   const newItems = useNewItems(projectId, project, rights);
   const dialogs = useOpenDialogs();
   const templates = useTemplateDialogs();
+  const madeItem = useMadeItem({ project, noProject, open: opened.open });
+  const duplicate = useDuplicateItem(project, madeItem.made);
   const actions = useWorkActions({
     screen,
     handles,
     say,
     open: opened.open,
     finishAnyway: dialogs.finishAnyway,
+    duplicate,
     saveAsTemplate: templates.save,
     repeat: dialogs.repeat,
     remind: dialogs.remind,
     newItems,
   });
-  const madeItem = useMadeItem({ project, noProject, open: opened.open });
   useScreenKeys({ work, actions, openId: opened.id, me: user.id, onNewItem: newItems.addOne });
   // The tab names the project (QC m3e minor 11), not only the workspace.
   useTabPlace(project?.name ?? null);

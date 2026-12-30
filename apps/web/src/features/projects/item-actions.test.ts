@@ -3,6 +3,7 @@
  * off with its reason, for one item or the rows chosen — and the rights it is offered by.
  */
 import { describe, expect, test } from 'bun:test';
+import { ITEM_TEMPLATE_ITEMS_UNDER_MAX } from '@purlay/types';
 import { en } from '../../i18n/catalogue/en';
 import { createTranslate } from '../../i18n/translate';
 import {
@@ -30,6 +31,8 @@ const ALL: Readonly<Record<ItemActionId, () => void>> = {
   'move-to-section': () => undefined,
   'move-up': () => undefined,
   'move-down': () => undefined,
+  duplicate: () => undefined,
+  'duplicate-with-sub-items': () => undefined,
   repeat: () => undefined,
   remind: () => undefined,
   'save-as-template': () => undefined,
@@ -42,6 +45,7 @@ const EVERY: ItemRights = {
   move: true,
   step: true,
   delete: true,
+  duplicate: true,
   repeat: true,
   remind: true,
   template: true,
@@ -52,6 +56,7 @@ const NONE: ItemRights = {
   move: false,
   step: false,
   delete: false,
+  duplicate: false,
   repeat: false,
   remind: false,
   template: false,
@@ -100,6 +105,7 @@ describe('the rights an item is offered by', () => {
       move: false,
       step: false,
       delete: false,
+      duplicate: false,
       repeat: false,
       remind: true,
       template: false,
@@ -146,6 +152,7 @@ describe('the item actions', () => {
       ['copy-link', 'item'],
       ['copy-branch', 'item'],
       ['copy-markdown', 'item'],
+      ['duplicate', 'item'],
       ['repeat', 'item'],
       ['remind', 'item'],
       ['save-as-template', 'item'],
@@ -165,6 +172,7 @@ describe('the item actions', () => {
       'Copy link',
       'Copy branch name',
       'Copy as Markdown',
+      'Duplicate',
       'Repeat…',
       'Remind me…',
       'Save as a template…',
@@ -303,5 +311,25 @@ describe('the item actions', () => {
     );
     copy?.run();
     expect(ran).toEqual(['copied']);
+  });
+});
+
+describe('Duplicate (D-526)', () => {
+  const offeredUnder = (under: number): readonly (readonly [ItemActionId, unknown])[] =>
+    itemActions({ count: 1, rights: EVERY, mine: false, under }, ALL, t)
+      .filter(({ id }) => id.startsWith('duplicate'))
+      .map(({ id, state }) => [id, state]);
+
+  test('with sub-items is there only where there are some, and off with its reason past what one request makes', () => {
+    const alone = ['duplicate', { on: true }] as const;
+    expect(offeredUnder(0)).toEqual([alone]);
+    expect(offeredUnder(ITEM_TEMPLATE_ITEMS_UNDER_MAX)).toEqual([
+      alone,
+      ['duplicate-with-sub-items', { on: true }],
+    ]);
+    expect(offeredUnder(ITEM_TEMPLATE_ITEMS_UNDER_MAX + 1)).toEqual([
+      alone,
+      ['duplicate-with-sub-items', { on: false, reason: 'It has more than 50 sub-items' }],
+    ]);
   });
 });

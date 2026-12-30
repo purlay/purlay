@@ -611,7 +611,7 @@
     },
     "apps/web/src/data/endpoints/projects.ts": {
       "lines": [600],
-      "functions": [320]
+      "functions": [310]
     },
     "apps/web/src/data/failure.ts": {
       "functions": [250]

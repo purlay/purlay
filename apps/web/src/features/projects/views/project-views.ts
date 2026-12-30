@@ -276,6 +276,8 @@ export interface WorkActions {
   readonly openLinked: (itemId: string, projectId: string | null) => void;
   /** Opens Finish anyway for an item whose finish was refused over open blockers (the lead's, an owner's, an admin's). */
   readonly finishAnyway: (itemId: string, refusal: BlockedRefusal) => void;
+  /** Makes a copy of an item, with what is under it where asked (D-526); offered by the item's menu to who may. */
+  readonly duplicate?: (item: SnapshotItem, subItems: boolean) => void;
   /** Opens Save as a template for an item (D-516); offered by the item's menu to who may. */
   readonly saveAsTemplate?: (itemId: string) => void;
   /** Opens how an item repeats, or sets one to (D-521); offered by the item's menu to who may, and by its panel where it does. */

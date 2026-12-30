@@ -30,6 +30,7 @@ import { useCanDelete } from '../item-change';
 import { useCopyBranchName, useCopyItemMarkdown } from '../use-copy-item-words';
 import {
   allowedParents,
+  branchOf,
   isContainer,
   noContainerWords,
   placesInPlanOrder,
@@ -325,7 +326,7 @@ export const useProjectItemActions = (): ((
       open: item.state === 'open',
       deletable: canDelete(item),
     });
-    const all = rights.step ? items() : [];
+    const all = rights.step || rights.duplicate ? items() : [];
     const refusal = stepRefusal(order);
     const mac = currentPlatformIsMac();
     const key = itemKeyOf(work.project.key, item.number);
@@ -336,6 +337,7 @@ export const useProjectItemActions = (): ((
         count: 1,
         rights,
         mine: item.assigneeId === me,
+        under: rights.duplicate ? branchOf(all, item.id).size - 1 : 0,
         step: {
           up: stepTarget(all, item, 'up') !== null,
           down: stepTarget(all, item, 'down') !== null,
@@ -373,6 +375,16 @@ export const useProjectItemActions = (): ((
         'copy-markdown': (): void => {
           copyMarkdown(item.id, work.project.key);
         },
+        ...(actions.duplicate === undefined
+          ? {}
+          : {
+              duplicate: (): void => {
+                actions.duplicate?.(item, false);
+              },
+              'duplicate-with-sub-items': (): void => {
+                actions.duplicate?.(item, true);
+              },
+            }),
         ...(actions.repeat === undefined
           ? {}
           : {

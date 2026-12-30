@@ -2501,10 +2501,12 @@ rows chosen), Status, Assignee and Mark done last of all, Clear never, and the t
 With an item's panel open it stands in the middle of what the panel leaves of the list, and goes there only once the mouse that opened the panel has moved. The command palette or the
 shortcuts opened over a Projects menu close it. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
 opens the item's menu at the pointer, and Shift+F10 or the menu key under the focused one — the ⋯'s entries (Open, Assign to me,
-Change due date, **Copy ID**, Copy link, **Copy branch name** and **Copy as Markdown** (D-524), Repeat… (D-521), Remind me… (D-522), Save as a template… (D-516), Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the
+Change due date, **Copy ID**, Copy link, **Copy branch name** and **Copy as Markdown** (D-524), **Duplicate** and **Duplicate with sub-items** (D-526), Repeat… (D-521), Remind me… (D-522), Save as a template… (D-516), Add sub-item, Move to stage…, Move up, Move down, Delete; a card's statuses; the
 Timeline has no Delete), each offered only to who may, a reader having Open, the copies and Remind me… Copy ID copies the item's
 key ("Copied OT-1"); an item in no project has none, and no branch name either. Copy branch name copies the key and the title in plain small letters
-(`ot-1-raf-montaji`, 60 characters at most); Copy as Markdown the key and title as a heading and the description under it, as the server has them then. On a List row or a Board card among several chosen it acts on them all: Assign to me, Copy IDs, Copy links, Delete; on one
+(`ot-1-raf-montaji`, 60 characters at most); Copy as Markdown the key and title as a heading and the description under it, as the server has them then. Duplicate makes an open copy right after the item, under the same parent, with its words, settings, labels, values and assignee,
+and its dates unless they are past; not its comments, links, reminders or repeat. The copy is shown where it landed and said ("KMY-31 made from KMY-7") with **Open**, and what was gone is said too. With
+sub-items is there where the item has some, off with its reason past fifty; a stage is its lead's or an admin's to duplicate, and My work has neither. On a List row or a Board card among several chosen it acts on them all: Assign to me, Copy IDs, Copy links, Delete; on one
 outside the choice, or chosen alone, it acts on that one and the choice stays. Escape
 gives the focus back to the item. An item that leaves the view while its menu, a picker that menu opened, its sheet or the bar's
 menu for it is open (deleted by someone else, filtered out) closes it, and the focus goes to the next item still drawn, else the

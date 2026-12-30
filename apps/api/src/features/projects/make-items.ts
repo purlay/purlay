@@ -65,6 +65,8 @@ export interface ItemToMake {
     Pick<UpdateWorkItemRequest, 'estimateMinutes' | 'labelIds' | 'fieldValues'>;
   /** What the words it is copied from refer to: one of these that is gone stays in its words, and is no reference (D-516). */
   readonly copied?: ReadonlySet<string>;
+  /** Its key among its siblings, where it is not to go last: one the caller worked out holding the project's row. */
+  readonly rank?: string | null;
   /** What the trail says of its making besides who and when: ids, never words. */
   readonly trail?: Readonly<Record<string, string>>;
 }
@@ -83,7 +85,7 @@ interface Worded extends ItemToMake {
 }
 
 /** An item that may be made: where it goes, and what it is given there. */
-interface Judged extends Worded {
+interface Judged extends Omit<Worded, 'rank'> {
   readonly place: Place;
   readonly rank: string | null;
   readonly writes: readonly FieldWrite[];
@@ -220,14 +222,13 @@ const judged = (maker: ItemMaker, items: readonly Worded[], ground: Ground): rea
     // An item may refer to one made before it.
     const references = requireWords(item, ground.referable, made);
     const place = placeOfNew(maker, ground.places, made, input);
-    const rank =
-      place.project_id === null
-        ? null
-        : nextRank(
-            { projectId: place.project_id, parentId: place.parent_id },
-            ranks.get(place.parent_id) ?? null,
-          );
-    ranks.set(place.parent_id, rank);
+    const last = (projectId: string): string => {
+      const siblings = { projectId, parentId: place.parent_id };
+      const key = nextRank(siblings, ranks.get(place.parent_id) ?? null);
+      ranks.set(place.parent_id, key);
+      return key;
+    };
+    const rank = place.project_id === null ? null : (item.rank ?? last(place.project_id));
     requireLabelsAmong(ground.labels, place.project_id, input.labelIds ?? []);
     const writes = fieldWritesOf(ground.fields, place.project_id, input.fieldValues ?? {});
     if (ground.places !== null && !holdsOthers(ground.places.shape, place.type_id))
@@ -330,7 +331,7 @@ const writeMade = async (
   await addReferences(transaction, maker, items, now);
   await recordAudits(
     transaction,
-    // The rows' own instant, so an item's entry is found by when it was made (`madeByUse`).
+    // The rows' own instant, so an item's entry is found by when it was made (`madeTogether`).
     { now: () => now },
     rows.map((row) => audit(maker, 'work_item.created', row.id, trails.get(row.id))),
   );

@@ -3320,6 +3320,16 @@ export const en = {
   'projects.menu.copyBranch': 'Copy branch name',
   'projects.menu.copyMarkdown': 'Copy as Markdown',
   'projects.menu.markdownCopied': 'Copied {item} as Markdown',
+  'projects.menu.duplicate': 'Duplicate',
+  'projects.menu.duplicateUnder': 'Duplicate with sub-items',
+  'projects.menu.duplicateTooMany': 'It has more than {max} sub-items',
+  'projects.menu.duplicated': '{item} made from {from}',
+  'projects.menu.duplicatedUnder': {
+    one: '{item} and {count} sub-item made from {from}',
+    other: '{item} and {count} sub-items made from {from}',
+  },
+  'projects.menu.duplicatedTitled': '“{title}” duplicated',
+  'projects.menu.duplicateFailed': 'Not duplicated.',
   'projects.menu.idsCopied': { one: 'Copied {count} ID', other: 'Copied {count} IDs' },
   'projects.menu.linksCopied': { one: 'Copied {count} link', other: 'Copied {count} links' },
   'projects.menu.forChosen': {

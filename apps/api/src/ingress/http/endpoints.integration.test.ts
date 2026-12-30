@@ -825,6 +825,14 @@ const STEPS: readonly Step[] = [
     status: 201,
   },
   {
+    id: 'duplicateWorkItem',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId, itemId: c.kept.itemId },
+      json: { id: anId(), subItems: true },
+    }),
+    status: 201,
+  },
+  {
     id: 'deleteItemTemplate',
     spec: (c) => ({ params: { ...keptProject(c), templateId: c.kept.templateId } }),
     status: 204,

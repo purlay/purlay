@@ -7,10 +7,17 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkspace } from '../shell/workspace';
 import { useWorkToast } from './parts/work-toast';
 
+/** What is said of an item made, where that is more than that it was added. */
+export interface SaidOfMade {
+  readonly title?: string;
+  readonly message: string;
+  readonly durationMs?: number;
+}
+
 export interface MadeItem {
   /** The item made last, until its row was shown. */
   readonly item: WorkItem | null;
-  readonly made: (item: WorkItem) => Promise<void>;
+  readonly made: (item: WorkItem, said?: SaidOfMade) => Promise<void>;
   readonly shown: () => void;
 }
 
@@ -33,15 +40,17 @@ export const useMadeItem = ({
   const { show } = useWorkToast();
   const [item, setItem] = useState<WorkItem | null>(null);
   const made = useCallback(
-    async (item: WorkItem): Promise<void> => {
+    async (item: WorkItem, said?: SaidOfMade): Promise<void> => {
       await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
       setItem(item);
       show({
         glyph: 'check',
-        message:
-          item.number === null || project === undefined || noProject
-            ? t('projects.work.addedTitled', { title: item.title })
-            : t('projects.work.added', { key: itemKeyOf(project.key, item.number) }),
+        ...(said ?? {
+          message:
+            item.number === null || project === undefined || noProject
+              ? t('projects.work.addedTitled', { title: item.title })
+              : t('projects.work.added', { key: itemKeyOf(project.key, item.number) }),
+        }),
         actionLabel: t('projects.newProject.open'),
         onAction: (): void => {
           open(item.id);

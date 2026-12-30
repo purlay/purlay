@@ -82,6 +82,7 @@ export const useWorkActions = ({
   say,
   open,
   finishAnyway,
+  duplicate,
   saveAsTemplate,
   repeat,
   remind,
@@ -96,6 +97,8 @@ export const useWorkActions = ({
   readonly open: OpenedItem['open'];
   /** The same function at every drawing. */
   readonly finishAnyway: WorkActions['finishAnyway'];
+  /** The same function at every drawing. */
+  readonly duplicate: NonNullable<WorkActions['duplicate']>;
   /** The same function at every drawing. */
   readonly saveAsTemplate: NonNullable<WorkActions['saveAsTemplate']>;
   /** The same function at every drawing. */
@@ -136,6 +139,7 @@ export const useWorkActions = ({
         latest.current.noteRefused?.(...asked);
       },
       finishAnyway,
+      duplicate,
       saveAsTemplate,
       repeat,
       remind,
@@ -157,6 +161,7 @@ export const useWorkActions = ({
       open,
       projectId,
       finishAnyway,
+      duplicate,
       saveAsTemplate,
       repeat,
       remind,

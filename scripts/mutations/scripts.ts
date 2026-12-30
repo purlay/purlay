@@ -1694,6 +1694,22 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/release-publish.test.ts'],
   },
   {
+    id: 'pull-request-takes-a-dependency-unsaid',
+    why: 'a package enters the product and nobody is told why, which the pull request owes (D-525)',
+    file: 'scripts/check-pull-request.ts',
+    find: '  if (unsaid.length > 0) {',
+    replace: '  if (false) {',
+    tests: ['scripts/check-pull-request.test.ts'],
+  },
+  {
+    id: 'pull-request-takes-any-subject',
+    why: 'a commit that is not a Conventional Commit lands on main as it is, the queue rebasing each (D-525)',
+    file: 'scripts/check-pull-request.ts',
+    find: '  if (unconventional.length > 0) {',
+    replace: '  if (false) {',
+    tests: ['scripts/check-pull-request.test.ts'],
+  },
+  {
     id: 'queue-hides-a-flaky-test-past-its-day',
     why: 'a flaky test nobody took in its working day is one row among the rest, or in no list when its version is a later one (D-46)',
     file: 'scripts/queue-render.ts',

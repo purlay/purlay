@@ -3,6 +3,7 @@
  */
 import { describe, expect, test } from 'bun:test';
 import {
+  addedRuntimeDependencies,
   FAILURE_MODES,
   judge,
   linkedIssues,
@@ -29,6 +30,8 @@ const aPull = (overrides: Partial<PullRequest> = {}): PullRequest => ({
   author: 'someone',
   labels: [],
   files: [file('apps/api/src/platform/clock.ts', 10)],
+  subjects: ['fix(api): read the clock once'],
+  addedDependencies: [],
   ...overrides,
 });
 
@@ -217,5 +220,81 @@ describe('a pull request says how it fails (CONTRIBUTING.md §6.9)', () => {
       files: [file('docs/UX.md', 5), file('apps/api/src/x.test.ts', 50)],
     });
     expect(judge(pull, labelled({ 1: ['api'] }))).toEqual([]);
+  });
+});
+
+describe('a commit subject is a Conventional Commit (CONTRIBUTING.md §8)', () => {
+  const problems = (subject: string): string[] =>
+    judge(aPull({ subjects: ['feat: one that is', subject] }), labelled({ 1: ['api'] }));
+
+  test.each([
+    'feat(messages): add keyset pagination',
+    'fix: a thing (D-12)',
+    'refactor(api)!: drop the old name',
+    'revert: put the old name back',
+    'test(web): wait for the row',
+    'ci: fetch two commits',
+  ])('passes %s', (subject) => {
+    expect(problems(subject)).toEqual([]);
+  });
+
+  test.each([
+    'Add keyset pagination',
+    'feature(messages): add keyset pagination',
+    'feat (messages): add keyset pagination',
+    'feat:add keyset pagination',
+    'feat: ',
+    'feat(): add keyset pagination',
+    'fixup! fix: a thing',
+    'Revert "fix: a thing"',
+  ])('refuses %s', (subject) => {
+    expect(problems(subject)).toEqual([expect.stringContaining(`"${subject}"`) as string]);
+  });
+});
+
+describe('a new runtime dependency says why (CONTRIBUTING.md §1.12)', () => {
+  const manifest = (dependencies: Record<string, string>): string =>
+    JSON.stringify({ dependencies, devDependencies: { knip: '1.0.0' } });
+
+  test('what the manifest did not have before, and no workspace of our own, is new', () => {
+    expect(
+      addedRuntimeDependencies(
+        manifest({ react: '19.0.0' }),
+        manifest({ react: '19.2.0', zod: '4.0.0', '@purlay/types': 'workspace:*' }),
+      ),
+    ).toEqual(['zod']);
+    expect(addedRuntimeDependencies(undefined, manifest({ zod: '4.0.0' }))).toEqual(['zod']);
+    expect(addedRuntimeDependencies(manifest({ zod: '4.0.0' }), '{}')).toEqual([]);
+  });
+
+  const section = (text: string): string =>
+    `Closes #1.\n\n${answered}\n\n## New runtime dependency?\n\n${text}\n\n## After`;
+  const problems = (text: string, added = ['react-dom']): string[] =>
+    judge(aPull({ body: section(text), addedDependencies: added }), labelled({ 1: ['api'] }));
+
+  test('passes one the section names and gives the reason for', () => {
+    expect(problems('`react-dom`: the pages are drawn with it.')).toEqual([]);
+    expect(
+      problems('- zod, for the boundary that reads it\n- ms: the durations are written by it.', [
+        'zod',
+        'ms',
+      ]),
+    ).toEqual([]);
+  });
+
+  test.each([
+    ['says none', 'none'],
+    ['names it and gives no reason', '`react-dom`'],
+    ['names another that begins the same', '`react`: the pages are drawn with it.'],
+    ['says it in a comment only', '<!-- react-dom: the pages are drawn with it. -->'],
+  ])('refuses a section that %s', (_how, text) => {
+    expect(problems(text)).toEqual([expect.stringContaining('react-dom') as string]);
+  });
+
+  test('refuses a body with no such section, and asks nothing of a change that adds none', () => {
+    expect(judge(aPull({ addedDependencies: ['zod'] }), labelled({ 1: ['api'] }))).toEqual([
+      expect.stringContaining('zod') as string,
+    ]);
+    expect(problems('none', [])).toEqual([]);
   });
 });

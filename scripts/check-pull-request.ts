@@ -3,8 +3,8 @@
  *
  * Scope creep inside a task is how debt arrives unreviewed: asked to fix X, the
  * change also reworks Y, and the review that would have caught Y is now too
- * large to do properly. Three rules, each a failing check rather than a
- * convention. Size is not one of them: a feature is as large as it is, and the line budget
+ * large to do properly. Each rule is a failing check rather than a convention.
+ * Size is not one of them: a feature is as large as it is, and the line budget
  * that was here (D-74) was taken away at the owner's request:
  *
  * 1. **It names its task.** The body says `Closes #n` — or `Part of #n` for a
@@ -18,6 +18,9 @@
  *    `## Failure modes`, one line each: the test that covers it, or why it cannot
  *    apply. Documents, tests, tooling and configuration owe none. Whether an answer is good is the reviewer's; that none is missing
  *    is this check's (D-178).
+ * 4. **Its commits are Conventional Commits**, every subject of them, and
+ * 5. **a new runtime dependency says why**, under `## New runtime dependency?`
+ *    (`CONTRIBUTING.md` §8, §1.12).
  *
  * Run in CI on every pull request; `bun run check:pr <number>` runs it locally.
  */
@@ -68,6 +71,10 @@ export interface PullRequest {
   readonly author: string;
   readonly labels: readonly string[];
   readonly files: readonly ChangedFile[];
+  /** The first line of each commit's message. */
+  readonly subjects: readonly string[];
+  /** Names a manifest's `dependencies` have now and did not have where the branch left main. */
+  readonly addedDependencies: readonly string[];
 }
 
 /** A word that closes an issue, or "part of", then the issue in any form GitHub links: a colon may stand between. */
@@ -104,20 +111,61 @@ export const FAILURE_MODES = [
   'Volume',
 ] as const;
 
-/**
- * The categories with no answer under `## Failure modes`. A comment is not an
- * answer, so the template left as it is answers nothing; a line under another
- * heading does not count either.
- */
-export const unansweredFailureModes = (body: string): string[] => {
+/** What a reader sees under `## <heading>`, up to the next one; empty when there is no such heading. */
+const sectionOf = (body: string, heading: string): string => {
   // Until nothing changes: removing one comment can join the halves of another.
   let visible = body;
   for (let before = ''; before !== visible;) {
     before = visible;
     visible = visible.replace(/<!--[\s\S]*?-->/g, '');
   }
-  const section =
-    /^##\s+Failure modes\s*$([\s\S]*?)(?=^##\s|(?![\s\S]))/im.exec(visible)?.[1] ?? '';
+  const found = new RegExp(
+    `^##\\s+${RegExp.escape(heading)}\\s*$([\\s\\S]*?)(?=^##\\s|(?![\\s\\S]))`,
+    'im',
+  );
+  return found.exec(visible)?.[1] ?? '';
+};
+
+/** `type(scope)!: what changed`, of the Conventional Commits types. */
+const CONVENTIONAL_SUBJECT =
+  /^(?:build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(?:\([^()\s][^()]*\))?!?: \S/;
+
+const dependenciesOf = (manifest: string): string[] =>
+  Object.entries(
+    (JSON.parse(manifest) as { dependencies?: Record<string, string> }).dependencies ?? {},
+  )
+    .filter(([, version]) => !version.startsWith('workspace:'))
+    .map(([name]) => name);
+
+/** What a `package.json` installs for the product now that it did not before; `before` is absent for a new file. */
+export const addedRuntimeDependencies = (before: string | undefined, after: string): string[] => {
+  const had = new Set(before === undefined ? [] : dependenciesOf(before));
+  return dependenciesOf(after).filter((name) => !had.has(name));
+};
+
+/** A reason is a few words more than the names themselves. */
+const WORDS_OF_A_REASON = 4;
+
+/** Those the section does not name, or all of them when it gives names and no reason. */
+const unexplained = (body: string, added: readonly string[]): readonly string[] => {
+  let rest = sectionOf(body, 'New runtime dependency?');
+  const unnamed = added.filter((name) => {
+    const named = new RegExp(`(?<![\\w@/.-])${RegExp.escape(name)}(?![\\w/-]|\\.\\w)`, 'g');
+    const found = named.test(rest);
+    rest = rest.replace(named, ' ');
+    return !found;
+  });
+  if (unnamed.length > 0) return unnamed;
+  return (rest.match(/\p{L}{2,}/gu) ?? []).length < WORDS_OF_A_REASON ? added : [];
+};
+
+/**
+ * The categories with no answer under `## Failure modes`. A comment is not an
+ * answer, so the template left as it is answers nothing; a line under another
+ * heading does not count either.
+ */
+export const unansweredFailureModes = (body: string): string[] => {
+  const section = sectionOf(body, 'Failure modes');
   const answers = new Set(
     [
       ...section.matchAll(/^[ \t]*(?:[-*][ \t]+)?\**([^:*\n]+?)\**[ \t]*:\**[ \t]*([^\s*].*)$/gm),
@@ -148,6 +196,21 @@ export const judge = (
   if (unanswered.length > 0) {
     problems.push(
       `It does not say how it fails: nothing under "## Failure modes" for ${unanswered.join(', ')}. One line each — the test that covers it, or why it cannot apply (CONTRIBUTING.md §6.9).`,
+    );
+  }
+
+  const unconventional = pull.subjects.filter((subject) => !CONVENTIONAL_SUBJECT.test(subject));
+  if (unconventional.length > 0) {
+    problems.push(
+      `Not a Conventional Commit: ${unconventional.map((subject) => `"${subject}"`).join(', ')}. A subject is "type(scope): what changed" (CONTRIBUTING.md §8).`,
+    );
+  }
+
+  const unsaid =
+    pull.addedDependencies.length > 0 ? unexplained(pull.body, pull.addedDependencies) : [];
+  if (unsaid.length > 0) {
+    problems.push(
+      `It does not say why it needs ${unsaid.join(', ')}: name each new runtime dependency and its reason under "## New runtime dependency?" (CONTRIBUTING.md §1.12).`,
     );
   }
 

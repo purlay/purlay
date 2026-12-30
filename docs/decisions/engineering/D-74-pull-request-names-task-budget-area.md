@@ -1,5 +1,8 @@
 # D-74. A pull request names its task, fits a measured budget, and stays in its area
 
+*Amended by D-525: `check:pr` also refuses a commit subject that is not a Conventional Commit and a new runtime
+dependency without its reason.*
+
 *Amended by D-474: `ci` is cross-cutting too, and the `large-change` label is retired. The mutations (`scripts/mutations/`)
 and the design exceptions (`packages/tokens/exceptions.json`) are allowed in every task, as tests are: they name places in the code of
 every area and change when that code moves.*

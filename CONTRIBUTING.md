@@ -33,18 +33,21 @@ the first four drafts of this project ended up contradicting each other at the s
 6. **Migrations are append-only.** Never edit an applied migration. New file, ordered, and then
    **regenerate** `packages/db/src/schema.ts` — it is derived from the migrations, never hand-
    edited, and CI fails on any diff between the committed file and a fresh generation. (D-45)
-7. **Soft deletion never cascades.** `deleted_at` plus a tombstone. Content is not erased.
-   (D-9)
+7. **Soft deletion never cascades.** `deleted_at` plus a tombstone; deleting a parent keeps what hangs on it.
+   What is erased for good is retention's and erasure's to say. (D-9, D-27, D-139)
 8. **`messages.id` is an application-generated UUIDv7.** Never `gen_random_uuid()`, never a
    database default. Pagination is keyset on `id`; `OFFSET` is prohibited on `messages`. (D-8)
 9. **Optimistic first.** Every user action paints before the network round-trip and reconciles
    after. A send that fails surfaces as `failed` with a retry — never silently dropped.
-10. **Quiet by default.** `@here` and `@channel` are rejected by the parser. Only a direct
-    `@username` or a DM may produce a notification. (D-12)
-11. **No new infrastructure without a measurement.** No Redis, no broker, no queue, no cache
-    layer, no client-side database. The `EventBus` seam already exists for Phase 3. (D-7)
+10. **Quiet by default.** `@here` and `@channel` are rejected by the parser. A notification is for what
+    is addressed to the person, a mention, a direct message, a thread they take part in or follow, or work of
+    their own, and never a broadcast. (D-12, D-29, D-161)
+11. **No new infrastructure without a measurement.** No broker, no queue, no cache layer, no
+    client-side database. Redis serves a deployment of several nodes, behind the seams of
+    `ARCHITECTURE.md` §6, chosen by `REDIS_URL` alone; a self-hosted instance needs none. (D-7, D-201)
 12. **No new runtime dependency without justification in the PR.** Prefer web standards and Bun
-    built-ins. Lodash, Moment and Axios are specifically not wanted. The same justification is
+    built-ins. Lodash, Moment and Axios are specifically not wanted. `check:pr` refuses a new name in a
+    `package.json`'s `dependencies` whose reason the pull request does not give (D-525). The same justification is
     owed for a **new UI primitive**: interfaces decay by fifty reasonable additions, not by one
     bad one. (D-52)
 13. **Exceptions are expensive and visible, never invisible.** Every `eslint-disable` names its
@@ -158,7 +161,7 @@ affected. `bun run test:storage` needs the compose Garage and is not part of thi
 | `bun run labels:sync` | Makes the labels on GitHub those of `scripts/issue-labels.ts`; one outside the set goes only when it is certain that nothing carries it. The board workflow runs it daily; `--dry-run` only says so (D-474) |
 | `bun run flaky:check` | The known flaky tests (open bugs under #2313) past their working day that nobody holds. The board workflow runs it daily with `--comment`, which warns and says it once on the issue; `queue` lists them first (D-46) |
 | `bun run release:milestone` | Moves what is still open in a released version, its milestone closed or not, to the next one that is no patch, says so on the release's issue, and closes the milestone. The board workflow runs it daily; by hand only `--dry-run`, which says what it would do (D-474) |
-| `bun run check:pr <number>` | What CI checks of a pull request: it names its task, touches only what its issues are about (D-74; its size is no rule), and answers each failure mode of §6.9 (D-178) |
+| `bun run check:pr <number>` | What CI checks of a pull request: it names its task, touches only what its issues are about (D-74; its size is no rule), answers each failure mode of §6.9 (D-178), and its commit subjects and new dependencies are as §8 and §1.12 say (D-525) |
 | `bun run db:up` · `db:down` · `db:logs` | Start, stop and follow the local environment |
 | `bun run db:slow` | What the local PostgreSQL logged of standing still: slow statements and long lock waits, once `db:nondurable` has asked for them, and its checkpoints. CI's test suites print it when they fail |
 | `bun run db:up:tests` | Start PostgreSQL and Redis together and wait until both are healthy: every service the whole suite reads, as CI's `schema-area` jobs that need them start them |
@@ -215,8 +218,8 @@ Trade-offs we knowingly accepted: `ARCHITECTURE.md` §2.
 
 ## 3. Backend (`apps/api`)
 
-- **Layering:** `ingress → modules → platform`. A module never imports from `ingress`; HTTP and
-  WebSocket types never cross into a module. Lint enforces this.
+- **Layering** is `ARCHITECTURE.md` §4's dependency rule, enforced by lint; HTTP and WebSocket types never cross
+  into a module.
 - **Thin ingress:** validate → call one service → serialize. No business logic in a route
   handler or a frame handler.
 - **No N+1.** List endpoints join or batch. Counters that appear in list views are denormalized
@@ -258,9 +261,9 @@ Trade-offs we knowingly accepted: `ARCHITECTURE.md` §2.
     `bun run design:report` prints it per screen before a release.
   - **Icons through `Icon`.** `<Icon name="channel" />`; never `lucide-react` directly, never a
     pixel size or a stroke width. A missing glyph is a line in `glyphs` in `components/icon.tsx`.
-- **Headless primitives for dialog, menu, combobox, tooltip and popover** (Radix). Focus
-  management and ARIA are where hand-written components fail silently. Everything else is written
-  here. (D-52)
+- **Headless primitives for dialog, menu, tooltip and popover** (Radix). Focus management and
+  ARIA are where hand-written components fail silently. Everything else is written here, the
+  combobox too, which Radix does not publish. (D-52, D-98)
 - Forms are plain controlled fields. What a field may hold is the contract's TypeBox schema, checked
   by the server, and a refusal is said on the field it names (`VALIDATION_FAILED`'s `fields`). There
   is no client-side copy of a schema: it would be a second copy of each shape (§1.4). (D-142)
@@ -272,8 +275,7 @@ Trade-offs we knowingly accepted: `ARCHITECTURE.md` §2.
 - **Do not move work to a Web Worker by default.** Move it only when a measurement shows a
   dropped frame. For a clamped 12-line code block, the `postMessage` round-trip costs more than
   the highlight.
-- Components stay focused and composable. There is **no line-count rule** — a diff renderer is
-  legitimately large, and splitting a file to satisfy a number makes the code worse.
+- Components stay focused and composable. How large a file or a function may be is §1.14's.
 
 ---
 
@@ -282,8 +284,7 @@ Trade-offs we knowingly accepted: `ARCHITECTURE.md` §2.
 Mandatory. `typecheck` + `lint` + `test` gate every merge, and **CI is the only authority on
 whether they pass** — a claim in a pull request description is not evidence (D-47).
 
-`main` is protected: no direct pushes, required status checks, linear history. One issue, one
-branch, one pull request.
+`main` is protected: no direct pushes, required status checks, linear history.
 
 **Which tests must exist is owned by `ARCHITECTURE.md` §10**, and is not repeated here. It was
 repeated here until a sweep found the two copies had already drifted by six rows — which is the
@@ -440,8 +441,7 @@ flag when running a multi-file diagnostic. The whole suite also runs two files a
 `--parallel=2` (D-228): a test that waits on time must wait for what it needs, not for a turn that
 happens to be enough on an idle machine.
 
-**Green in one state is not green.** Run the full verification in the order the pipeline runs it,
-before committing. A local pass from a different working state is an opinion.
+**Green in one state is not green.** A pass from another working state than the one committed is an opinion.
 
 ### 6.4. Suspect silence, and suspect success
 
@@ -530,7 +530,7 @@ measurement, not for a new layer: §1.11 still holds.
 
 **Reversibility sets the pace.** A change behind a seam can be undone by the next pull request and
 may move fast. A one-way door — a migration that discards data, a public contract, a wire frame, a
-stored format — gets a decision in `DECISIONS.md` before it gets code. A schema or contract change
+stored format — gets a decision in `docs/decisions/` before it gets code. A schema or contract change
 an old row, an old client or yesterday's bundle in an open tab cannot survive is split: expand,
 migrate, contract — never all three in one deploy.
 
@@ -581,9 +581,8 @@ Review that only confirms is not review.
 ingress to screen to test, working on its own — not a layer that works only once three more land.
 Small enough to review is the line budget's job (D-74); this is about shape.
 
-**Stop the line.** A red `main`, a flaky test or a broken gate is the first task for whoever sees
-it. A flaky test is a defect — in the test or in the product — and is never retried until green.
-Report it as a Bug under #2313: it has one working day to find an owner, and seven days to be fixed or deleted
+**Stop the line.** A red `main`, a flaky test (§5) or a broken gate is the first task for whoever sees
+it. Report a flaky test as a Bug under #2313: it has one working day to find an owner, and seven days to be fixed or deleted
 before it stops the next release (D-46).
 
 **Out of scope is not out of mind.** A defect found outside the task is an issue with a
@@ -650,7 +649,9 @@ what let it through, not who.
 4. **Update the documents in the same change.** Schema change → `SCHEMA.md`. Protocol change →
    `ARCHITECTURE.md`. Scope change → `PRD.md`. A non-obvious choice → a new decision,
    `bun run decision:new <category> <title>` (`docs/decisions/README.md`), with what you rejected and why.
-5. **Verify.** `bun run verify`, with the database (§2). Paste real output.
+5. **Verify.** Run what your change touches: format, lint, type-check, the tests beside it, `bun run check:docs`
+   and `bun run coverage:changed`. CI runs the whole and is the authority (§5); `bun run verify` runs it at home (§2).
+   Say in the pull request what you ran and what it answered.
 6. **Log it.** A notable change adds its entry as a file of its own, `docs/changelog/unreleased/<branch>.md` (the
    branch's name with `/` written as `-`), in the shape `docs/changelog/changes.md` describes: one category, one
    bullet, ending with the decision that explains it; a fix with no decision of its own names the one that governs
@@ -683,25 +684,20 @@ issue list is empty. (Inherited from the retired `ROADMAP.md`, which GitHub Issu
   request whose author has not signed, or that signs for somebody else, cannot be merged.
 
 - **Branches:** `feat/`, `fix/`, `chore/`, `refactor/`, `docs/` — the same words as the
-  commit type below, so a branch and its commits do not use two vocabularies for one idea.
+  commit types they share with the list below, so a branch and its commits use one vocabulary.
   Checked by `bun run check:branch`, which runs in `verify` and in the pipeline. There is no
   other prefix: no bot opens pull requests here (D-219).
-- **Commits:** Conventional Commits — `feat(messages): add keyset pagination`
+- **Commits:** Conventional Commits — `feat(messages): add keyset pagination`; the types are `build`, `chore`, `ci`,
+  `docs`, `feat`, `fix`, `perf`, `refactor`, `revert`, `style` and `test`. `check:pr` refuses another subject (D-525).
 - **No AI attribution in commit messages.** No assistant name, no tool name, no
   `Co-Authored-By` trailer for one. A commit records what changed, not what typed it.
-- **No project-management vocabulary in commit messages.** No task, sprint, story, epic,
-  ticket, issue or ADR references.
-  - ❌ `feat(auth): task-123 sprint-5 için oturum ekle`
-  - ✅ `feat(auth): add database-backed session validation`
-- Before a PR: `bun run verify`, with the database (§2).
-- **A pull request is a piece of work, not a step of it.** Related fixes travel together: one
-  task, one branch, one pull request, and no pull request opened on top of another that has not
-  merged. Every push starts every workflow, and a chain of small pull requests each needing the
-  last to land turns one change into a day of rebasing and waiting.
-- **The pipeline is not where a change is tried.** Push what `bun run verify` has passed, with the
-  database; a push to see what CI says spends minutes a local run spends nothing on. Once pushed,
-  push again only to fix what the run found — and a pull request's superseded run is cancelled
-  (`concurrency` in every workflow).
+- **A pull request is a piece of work, not a step of it.** Related fixes travel together: one task, one branch,
+  one pull request. Work too large to review at once may be **stacked**, a pull request on another's branch. They are
+  queued one at a time, the lowest first; the queue lands commits anew (rebase), so after each merge the next is moved
+  onto `main` without them: `git rebase --onto origin/main <old tip of the one below> <branch>`. (D-525)
+- **The pipeline is not where a change is first tried.** Push what §7.5 has passed; a push to see what CI says spends
+  minutes a local run spends nothing on. Once pushed, push again only to fix what the run found — a pull request's
+  superseded run is cancelled (`concurrency` in `ci.yml`).
 - **Releasing and deploying** are D-185, not this section: a merge to `main` publishes a tested release (a new version only when the
   version changed); Dockhand pulls it onto the server on its own schedule, and no workflow reaches the server.
   `bun run release` opens the pull request whose merge is a release — a patch (`0.3.0` → `0.3.1`) unless `minor`, `major` or an `x.y.z` is asked for (D-263); it gathers the entries waiting in `docs/changelog/unreleased/` into the release's notes and deletes them (D-424, `--dry-run` prints the notes); it is refused while a known flaky test is older than seven days, unless `--despite-flaky "<why>"` says why (D-46); an entry merged after it read main fails `bun run release:leftovers` in `documents` on the release pull request and in the queue, and the release is cut again. It also rewrites `apps/api/src/released-manifests.json`, the module manifests the next release is held to (`module-compat.test.ts`), and clears that file's exceptions. A deliberate break of a manifest is a dated entry under `exceptions` there, which a reviewer sees. There is no
@@ -772,14 +768,3 @@ issue list is empty. (Inherited from the retired `ROADMAP.md`, which GitHub Issu
   configuration as well: of `scripts/`, `apps/web/e2e/` and `apps/api/src/testing/` they read what their own tests and server run,
   and both measurements read their own job of `ci.yml` and not its other jobs (D-496). Set the repository variable
   `CI_PROOF_REUSE=off` to make every leg run.
-
----
-
-## 9. Reminders
-
-1. The decision record (`docs/decisions/`) wins every documentation conflict.
-2. Tenant isolation is checked on every endpoint, and returns 404.
-3. Documentation is updated in the same change as the code.
-4. Scope is the current phase — nothing from a later one.
-5. Non-goals are permanent, not deferred.
-6. Verify before claiming. Evidence, then assertion.

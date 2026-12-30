@@ -6,9 +6,15 @@
  * rather than passes when it cannot read the pull request: a check that could
  * not look reports nothing about the change (`CONTRIBUTING.md` §6.4).
  */
-import { judge, type ChangedFile, linkedIssues } from './check-pull-request';
+import {
+  addedRuntimeDependencies,
+  judge,
+  type ChangedFile,
+  linkedIssues,
+} from './check-pull-request';
 import { run, type Run } from './ci-changes';
 import { numberClashes, numbersAddedBy, openClaims, numbersOf } from './decisions';
+import { OWN } from './repository';
 
 /**
  * `gh`, with three tries. GitHub answers a 504 now and then — measured while
@@ -35,7 +41,15 @@ if (number === undefined || !/^\d+$/.test(number)) {
   process.exit(1);
 }
 
-const pull = gh(['pr', 'view', number, '--json', 'body,author,labels,files']) as {
+const pull = gh([
+  'pr',
+  'view',
+  number,
+  '--json',
+  'body,author,labels,files,baseRefOid,headRefOid',
+]) as {
+  baseRefOid: string;
+  headRefOid: string;
   body: string;
   author: { login: string };
   labels: { name: string }[];
@@ -58,12 +72,51 @@ const files: ChangedFile[] = pull.files.map((file) => ({
   additions: file.additions,
   deletions: file.deletions,
 }));
+/** Each line `gh api` answers to `--jq`, over every page. */
+const lines = (path: string, jq: string): string[] =>
+  patiently(['gh', 'api', '--paginate', path, '--jq', jq])
+    .stdout.split('\n')
+    .filter((line) => line !== '');
+
+const subjects = lines(
+  `repos/${OWN}/pulls/${number}/commits`,
+  '.[].commit.message | split("\\n")[0]',
+);
+
+/** The manifests are read only for a change that touches one, at the head and where the branch left the base. */
+const addedDependencies = (): string[] => {
+  if (!files.some(({ path }) => /(^|\/)package\.json$/.test(path))) return [];
+  const [left] = lines(
+    `repos/${OWN}/compare/${pull.baseRefOid}...${pull.headRefOid}`,
+    '.merge_base_commit.sha',
+  );
+  const at = (path: string, commit: string): string =>
+    patiently([
+      'gh',
+      'api',
+      '-H',
+      'Accept: application/vnd.github.raw+json',
+      `repos/${OWN}/contents/${path}?ref=${commit}`,
+    ]).stdout;
+  return lines(
+    `repos/${OWN}/pulls/${number}/files`,
+    '.[] | [.filename, .status, .previous_filename // .filename] | @tsv',
+  ).flatMap((line) => {
+    const [path = '', status = '', from = ''] = line.split('\t');
+    if (status === 'removed' || !/(^|\/)package\.json$/.test(path)) return [];
+    const before = status === 'added' ? undefined : at(from, left ?? pull.baseRefOid);
+    return addedRuntimeDependencies(before, at(path, pull.headRefOid));
+  });
+};
+
 const problems = judge(
   {
     body: pull.body,
     author: pull.author.login,
     labels: pull.labels.map((label) => label.name),
     files,
+    subjects,
+    addedDependencies: [...new Set(addedDependencies())],
   },
   issueLabels,
 );
@@ -81,5 +134,5 @@ if (problems.length > 0) {
   process.exit(1);
 }
 console.log(
-  `#${number} names ${String(issueLabels.size)} issue(s), fits the budget, and touches what they are about`,
+  `#${number} names ${String(issueLabels.size)} issue(s) and passes the pull request's rules`,
 );

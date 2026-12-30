@@ -5361,7 +5361,7 @@ export const tr = {
     'Hesaplar yalnızca davet bağlantısıyla açılır; başka kimse oturum açamaz.',
   'setup.policy.open': 'Herkes hesap açabilir',
   'setup.policy.openNote':
-    'Bu sunucuya ulaşabilen herkes kaydolup kendi çalışma alanını başlatabilir.',
+    'Bu sunucuya ulaşabilen herkes hesap açabilir. Kimin çalışma alanı başlatabileceğini bu seçim değiştirmez.',
   'setup.address.submit': 'Onayla ve devam et',
   'setup.github.title': 'GitHub ile oturum açma',
   'setup.github.lede':

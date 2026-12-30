@@ -5479,7 +5479,7 @@ export const en = {
     'Accounts are made only through an invitation link; nobody else can get in.',
   'setup.policy.open': 'Anyone can create an account',
   'setup.policy.openNote':
-    'Anyone who can reach this server can sign up and start their own workspace.',
+    'Anyone who can reach this server can create an account. This choice does not change who may start a workspace.',
   'setup.address.submit': 'Confirm and continue',
   'setup.github.title': 'Sign in with GitHub',
   'setup.github.lede':

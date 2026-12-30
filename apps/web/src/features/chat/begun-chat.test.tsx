@@ -321,8 +321,91 @@ describe('a channel group', () => {
     ).toBeDefined();
     await press(again, 'Cancel');
     leave(again);
-    const after = await show(editor('Selling'));
+    const after = await show(editor('Selling'), {
+      api: { saveChannelGroup: (_, id, name) => Promise.resolve({ id, name, collapsed: false }) },
+    });
     expect(field(after, 'Group name').value).toBe('Selling');
+    write(after, 'Group name', 'Satış');
+    await press(after, /^(Save|Rename)/);
+    leave(after);
+    // Saved, it is no draft: a name somebody else gives it since is what is shown.
+    const last = await show(editor('Field'));
+    expect(field(last, 'Group name').value).toBe('Field');
+    expect(last.queryByText(BACK)).toBeNull();
+  });
+});
+
+describe('the answer to a press of an earlier opening does not close the one that is written in now', () => {
+  test('a group', async () => {
+    const saved = waiting<{ id: string; name: string; collapsed: boolean }>();
+    const view = await show(
+      <Door>
+        {(open, onOpenChange) =>
+          open && <ChannelGroupEditor open={open} onOpenChange={onOpenChange} />
+        }
+      </Door>,
+      { api: { saveChannelGroup: () => saved.answer } },
+    );
+    await press(view, 'Open it');
+    write(view, 'Group name', 'Satış');
+    await press(view, 'Create group');
+    await escape();
+    await press(view, 'Open it');
+    write(view, 'Group name', 'Depo');
+    await saved.give({ id: IDS.deploys, name: 'Satış', collapsed: false });
+    expect(field(view, 'Group name').value).toBe('Depo');
+  });
+
+  test('a report; Cancel lets its words go', async () => {
+    const sent = waiting<{ id: string; createdAt: string }>();
+    const view = await show(
+      <Door>
+        {(open, onOpenChange) => (
+          <ReportDialog
+            subject={{ person: BOB, message: aMessage(2) }}
+            open={open}
+            onOpenChange={onOpenChange}
+          />
+        )}
+      </Door>,
+      { api: { reportMessage: () => sent.answer } },
+    );
+    await press(view, 'Open it');
+    await person().selectOptions(field(view, 'What is wrong?'), 'harassment');
+    await press(view, 'Send report');
+    await escape();
+    await press(view, 'Open it');
+    fireEvent.change(words(view), { target: { value: 'Another' } });
+    await sent.give({ id: IDS.api, createdAt: WHEN });
+    expect(words(view).value).toBe('Another');
+    await press(view, 'Cancel');
+    await press(view, 'Open it');
+    expect(words(view).value).toBe('');
+  });
+
+  test('a bookmark', async () => {
+    const added = waiting<Awaited<ReturnType<Api['addBookmark']>>>();
+    const view = await show(<BookmarkBar channel={aChannel(IDS.api, 'any')} />, {
+      api: { bookmarks: () => Promise.resolve([]), addBookmark: () => added.answer },
+    });
+    await press(view, 'Add a bookmark');
+    write(view, 'Address', 'docs.example.com');
+    await person().click(
+      within(view.getByRole('dialog')).getByRole('button', { name: 'Add a bookmark' }),
+    );
+    await settle();
+    await escape();
+    await press(view, 'Add a bookmark');
+    write(view, 'Address', 'other.example.com');
+    await added.give({
+      id: IDS.deploys,
+      channelId: IDS.api,
+      url: 'https://docs.example.com/',
+      title: 'docs.example.com',
+      createdAt: WHEN,
+      createdBy: ALICE,
+    } as never);
+    expect(field(view, 'Address').value).toBe('other.example.com');
   });
 });
 
@@ -415,7 +498,7 @@ test('a bookmark’s address with a password in it is not kept, in either field,
   const view = await show(bar, { api });
   await open(view);
   write(view, 'Address', 'https://ayse:s3cret@docs.example.com');
-  write(view, /^Name/, 'ayse:s3cret@docs.example.com');
+  write(view, /^Name/, 'Belgeler https://ayse:s3cret@docs.example.com');
   await escape();
   await open(view);
   expect(field(view, 'Address').value).toBe('');
@@ -572,6 +655,61 @@ describe('a thread’s question and decision', () => {
   });
 });
 
+test('an owner who has left the channel is neither shown nor sent, saved or chosen, and is to be chosen again', async () => {
+  const sent: SetKnowledgeRequest[] = [];
+  const knowledge = {
+    version: 3,
+    isQuestion: true,
+    assigneeId: null as string | null,
+    acceptedAnswer: null,
+    decisionNote: '',
+    decisionUrl: null,
+  };
+  const panel = (owner: string | null, replies: readonly Message[] = []): React.JSX.Element => (
+    <KnowledgePanel
+      root={aMessage(1, {
+        thread: {
+          replyCount: 1,
+          lastReplyAt: WHEN,
+          resolvedAt: null,
+          resolvedBy: null,
+          knowledge: { ...knowledge, assigneeId: owner },
+        },
+      })}
+      replies={replies}
+      member
+    />
+  );
+  const api = (members: readonly (typeof ALICE)[]): Partial<Api> => ({
+    channelMembers: (): ReturnType<Api['channelMembers']> =>
+      Promise.resolve(members.map((user) => ({ user, joinedAt: WHEN }))),
+    setKnowledge: (_, input): ReturnType<Api['setKnowledge']> => {
+      sent.push(input);
+      return Promise.reject(LOST);
+    },
+  });
+  const answer = aMessage(2, { content: 'Four seconds.' });
+  const view = await show(panel(ALICE.id, [answer]), { api: api([ALICE, BOB]) });
+  await press(view, /decision/i);
+  await person().selectOptions(field(view, 'Responsible person'), BOB.id);
+  await person().selectOptions(field(view, 'Selected answer'), answer.id);
+  leave(view);
+  const again = await show(panel(ALICE.id), { api: api([ALICE]) });
+  await press(again, /decision/i);
+  expect(field(again, 'Responsible person').value).toBe(ALICE.id);
+  expect(
+    again.getByText(`${BACK}. Choose again: Responsible person and Selected answer`),
+  ).toBeDefined();
+  await press(again, 'Save decision');
+  leave(again);
+  // The one saved has left too.
+  const later = await show(panel(ALICE.id), { api: api([]) });
+  await press(later, /decision/i);
+  expect(field(later, 'Responsible person').value).toBe('');
+  await press(later, 'Save decision');
+  expect(sent.map(({ assigneeId }) => assigneeId)).toEqual([ALICE.id, null]);
+});
+
 describe('GitHub work of a thread', () => {
   const root = aMessage(1, {
     content: 'How should the retry back off?',
@@ -641,6 +779,136 @@ describe('GitHub work of a thread', () => {
     await press(later, 'Check again');
     expect(sent).toHaveLength(4);
     expect(sent[3]?.clientRequestId).toBe(sent[2]?.clientRequestId ?? '');
+  });
+
+  /** A server that holds each id with the words it first had, as ours does. */
+  const holding = (
+    answer: (input: CreateGitHubIssueRequest, times: number) => GitHubIssueOutcome | Error,
+  ): { readonly api: Partial<Api>; readonly sent: CreateGitHubIssueRequest[] } => {
+    const sent: CreateGitHubIssueRequest[] = [];
+    const held = new Map<string, string>();
+    return {
+      sent,
+      api: {
+        ...github,
+        createGitHubIssue: (_, input): ReturnType<Api['createGitHubIssue']> => {
+          sent.push(input);
+          const words = JSON.stringify(input);
+          if ((held.get(input.clientRequestId) ?? words) !== words)
+            return Promise.reject(new ApiError(409, 'GITHUB_REQUEST_CONFLICT', 'Other words.'));
+          held.set(input.clientRequestId, words);
+          const outcome = answer(input, sent.length);
+          return outcome instanceof Error ? Promise.reject(outcome) : Promise.resolve(outcome);
+        },
+      },
+    };
+  };
+  const open = (message = root): React.JSX.Element => (
+    <GitHubWorkPanel root={message} member channelIsPublic />
+  );
+  const decided = {
+    ...root,
+    thread: {
+      ...root.thread,
+      knowledge: {
+        version: 1,
+        isQuestion: true,
+        assigneeId: null,
+        acceptedAnswer: null,
+        decisionNote: 'Decided since',
+        decisionUrl: null,
+      },
+    },
+  } as Message;
+
+  test('an issue refused for good, closed and corrected is another request; the same words after that too', async () => {
+    const { api, sent } = holding(() => ({ status: 'refused', reason: 'not-created' }));
+    const view = await show(open(), { api });
+    await press(view, 'Create GitHub issue…');
+    write(view, 'Title', 'Bad');
+    await press(view, 'Create issue');
+    for (const title of ['Good', 'Good']) {
+      await escape();
+      await press(view, 'Create GitHub issue…');
+      write(view, 'Title', title);
+      await press(view, 'Create issue');
+      expect(view.queryByText(/Other words/)).toBeNull();
+    }
+    expect(sent.map(({ title }) => title)).toEqual(['Bad', 'Good', 'Good']);
+    expect(new Set(sent.map(({ clientRequestId }) => clientRequestId)).size).toBe(3);
+  });
+
+  for (const [what, outcome, again] of [
+    ['GitHub has not answered', { status: 'unknown' }, 'Check again'],
+    ['whose answer was lost', LOST, 'Create issue'],
+  ] as const)
+    test(`a request ${what} is sent again as it was, though a decision was saved since`, async () => {
+      const { api, sent } = holding(() => outcome);
+      const view = await show(open(), { api });
+      await press(view, 'Create GitHub issue…');
+      await press(view, 'Create issue');
+      leave(view);
+      const later = await show(open(decided), { api });
+      await press(later, 'Create GitHub issue…');
+      expect(field(later, 'Description').value).not.toContain('Decided since');
+      await press(later, again);
+      expect(sent).toHaveLength(2);
+      expect(sent[1]).toEqual(sent[0]);
+    });
+
+  test('after a lost answer, other words are another request, and the first ones put back the first', async () => {
+    const { api, sent } = holding(() => LOST);
+    const view = await show(open(), { api });
+    await press(view, 'Create GitHub issue…');
+    for (const title of ['Bir', 'İki', 'Bir']) {
+      write(view, 'Title', title);
+      await press(view, /Create issue|Try again/);
+    }
+    const [first, second, third] = sent.map(({ clientRequestId }) => clientRequestId);
+    expect(second).not.toBe(first ?? '');
+    // The last request sent is the one that is held: "Bir" is asked for a second time as another.
+    expect(third).not.toBe(second ?? '');
+    write(view, 'Title', 'Üç');
+    write(view, 'Title', 'Bir');
+    await press(view, /Create issue|Try again/);
+    expect(sent[3]?.clientRequestId).toBe(third ?? '');
+  });
+
+  test('a repository that is not offered any more is to be chosen again, and Clear gives the first', async () => {
+    const two = [
+      { id: 77, fullName: 'acme/api', private: true },
+      { id: 78, fullName: 'acme/web', private: true },
+    ];
+    const offering = (repositories: typeof two): Partial<Api> => ({
+      ...github,
+      githubRepositories: (): ReturnType<Api['githubRepositories']> =>
+        Promise.resolve({ repositories }),
+    });
+    const view = await show(open(), { api: offering(two) });
+    await press(view, 'Create GitHub issue…');
+    await person().selectOptions(field(view, 'Repository'), '78');
+    write(view, 'Title', 'Mine');
+    leave(view);
+    const again = await show(open(), { api: offering(two.slice(0, 1)) });
+    await press(again, 'Create GitHub issue…');
+    const isOff = (): boolean =>
+      again.getByRole('button', { name: 'Create issue' }).hasAttribute('disabled');
+    expect(field(again, 'Repository').value).toBe('');
+    expect(again.getByText(`${BACK}. Choose again: Repository`)).toBeDefined();
+    expect(isOff()).toBe(true);
+    await press(again, 'Clear');
+    expect(field(again, 'Repository').value).toBe('77');
+    expect(field(again, 'Title').value).toBe('How should the retry back off?');
+    expect(isOff()).toBe(false);
+  });
+
+  test('Cancel lets an issue’s words go', async () => {
+    const view = await show(open(), { api: github });
+    await press(view, 'Create GitHub issue…');
+    write(view, 'Title', 'Mine');
+    await press(view, 'Cancel');
+    await press(view, 'Create GitHub issue…');
+    expect(field(view, 'Title').value).toBe('How should the retry back off?');
   });
 
   test('a created issue leaves nothing behind', async () => {
@@ -713,6 +981,70 @@ describe('GitHub work of a thread', () => {
 
 describe('what a channel hears from and tells', () => {
   const channel = aChannel(IDS.api, 'api');
+  const none: Partial<Api> = {
+    incomingWebhooks: () => Promise.resolve([]),
+    outgoingWebhooks: () => Promise.resolve([]),
+    githubFeeds: () => Promise.resolve([]),
+  };
+
+  for (const [what, label, form] of [
+    ['its topic', 'Topic', (of: Channel): React.JSX.Element => <NameAndTopic channel={of} />],
+    [
+      'an outgoing webhook',
+      'Webhook name',
+      (of: Channel): React.JSX.Element => <OutgoingWebhooks channelId={of.id} />,
+    ],
+    [
+      'an incoming webhook',
+      'Posts as',
+      (of: Channel): React.JSX.Element => <IncomingWebhooks channel={of} />,
+    ],
+    ['a feed', 'Repository', (of: Channel): React.JSX.Element => <GitHubFeeds channel={of} />],
+  ] as const)
+    test(`${what} begun in one channel is not in another`, async () => {
+      const view = await show(form(channel), { api: none });
+      write(view, label, 'Mine');
+      leave(view);
+      const other = await show(form(aChannel(IDS.deploys, 'deploys')), { api: none });
+      expect(field(other, label).value).toBe('');
+      expect(other.queryByText(BACK)).toBeNull();
+      leave(other);
+      const again = await show(form(channel), { api: none });
+      expect(field(again, label).value).toBe('Mine');
+    });
+
+  test('an outgoing webhook and a feed that were made leave nothing for the next', async () => {
+    const forms = (
+      <>
+        <OutgoingWebhooks channelId={channel.id} />
+        <GitHubFeeds channel={channel} />
+      </>
+    );
+    const view = await show(forms, {
+      api: {
+        ...none,
+        createOutgoingWebhook: () =>
+          Promise.resolve({ webhook: { id: IDS.deploys }, secret: 's' } as never),
+        connectGitHubFeed: () =>
+          Promise.resolve({ feed: { id: IDS.deploys }, secret: 's' } as never),
+      },
+    });
+    write(view, 'Webhook name', 'CI');
+    write(view, 'Destination HTTPS URL', 'https://hooks.example.com/a');
+    await person().click(view.getByLabelText('Thread resolved'));
+    write(view, 'Repository', 'acme/api');
+    for (const label of ['Webhook name', 'Repository']) {
+      const made = field(view, label).form;
+      if (made === null) throw new Error('no form');
+      fireEvent.submit(made);
+      await settle();
+    }
+    leave(view);
+    const after = await show(forms, { api: none });
+    expect(field(after, 'Webhook name').value).toBe('');
+    expect(field(after, 'Repository').value).toBe('');
+    expect(after.queryByText(BACK)).toBeNull();
+  });
 
   test('an outgoing webhook keeps its name and events; its address never, and says so in both languages', async () => {
     const api: Partial<Api> = { outgoingWebhooks: () => Promise.resolve([]) };

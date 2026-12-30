@@ -974,7 +974,12 @@ describe('a channel’s incident', () => {
         target: { value: 'https://runbooks.example.test/mine' },
       });
       first.unmountAll();
-      current = { ...current, runbookUrl: 'https://runbooks.example.test/theirs' };
+      const mine = current;
+      current = { ...mine, id: '0199155c-6200-7b7f-8c11-0000000000f2' };
+      const other = await mount(api);
+      expect((await open(await openPanel(other))).value).toBe('https://runbooks.example.test/old');
+      other.unmountAll();
+      current = { ...mine, runbookUrl: 'https://runbooks.example.test/theirs' };
       const view = await mount(api);
       const panel = await openPanel(view);
       expect((await open(panel)).value).toBe('https://runbooks.example.test/mine');

@@ -1636,6 +1636,7 @@ export const en = {
     'To create an issue as you, let Purlay write to GitHub as you. It is off until you choose, and reaches only repositories both you and the App can see.',
   'githubIssue.authorize.action': 'Let Purlay create issues as me',
   'githubIssue.repository.label': 'Repository',
+  'githubIssue.repository.choose': 'Choose a repository',
   'githubIssue.repository.private': '{name} (private)',
   'githubIssue.repository.empty':
     'There is no repository to choose: you and the App cannot both reach one.',

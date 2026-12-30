@@ -1,11 +1,17 @@
 /**
  * A reminder on an item, end to end (D-522): it is set from the item's menu, said on its page, told by the worker in the inbox, moved by
- * the due date and removed; by the keyboard alone, over a lost answer, by a guest's own clock, in Turkish and in the narrowest window.
+ * the due date and removed; by the keyboard alone, over a lost answer, by a guest's own clock, in Turkish and in the narrowest window; and all of the person's, listed from My work.
  */
 import { execFileSync } from 'node:child_process';
 import { join } from 'node:path';
 import type { Locator, Page } from '@playwright/test';
-import { messageId, type ItemReminders, type WorkItem } from '@purlay/types';
+import {
+  messageId,
+  type ItemReminders,
+  type MeResponse,
+  type MyItemReminders,
+  type WorkItem,
+} from '@purlay/types';
 import { expect, test } from './fixtures';
 import { addItem, makeProject } from './projects-world';
 import { uniqueName, wallClock, type ApiClient, type Tenant } from './support';
@@ -49,6 +55,17 @@ const passAt = (database: string, workspaceId: string, moment: string): void => 
     },
   );
 };
+
+/** Those drawn under a finger's size, said with what they measure. */
+const tooSmall = (targets: Locator): Promise<string[]> =>
+  targets.evaluateAll(
+    (drawn, finger) =>
+      drawn
+        .map((target) => ({ what: target.textContent, box: target.getBoundingClientRect() }))
+        .filter(({ box }) => box.height < finger || box.width < finger)
+        .map(({ what, box }) => `${what} ${String(box.width)}×${String(box.height)}`),
+    FINGER,
+  );
 
 const openPanel = async (page: Page, { path }: Kept): Promise<Locator> => {
   await page.goto(path);
@@ -215,14 +232,110 @@ test('in Turkish at 320 pixels nothing is cut, and every control is a finger’s
       ),
     ),
   ).toBe(true);
-  const small = await dialog.locator('label:has(input), button, input[type="time"]').evaluateAll(
-    (targets, finger) =>
-      targets
-        .map((target) => ({ what: target.textContent, box: target.getBoundingClientRect() }))
-        .filter(({ box }) => box.height < finger || box.width < finger)
-        .map(({ what, box }) => `${what} ${String(box.width)}×${String(box.height)}`),
-    FINGER,
+  expect(await tooSmall(dialog.locator('label:has(input), button, input[type="time"]'))).toEqual(
+    [],
   );
-  expect(small).toEqual([]);
+  await expectNoAxe(dialog);
+});
+
+test('all of them from My work: by the keyboard one is taken away, and a title opens its item', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  test.setTimeout(60_000);
+  const owner = api('dogancan');
+  const project = uniqueName('Hepsi');
+  const kept = await anItem(owner, tenant, project);
+  const mine = `/api/workspaces/${tenant.workspaceId}/item-reminders`;
+  const before = (await owner.get<MyItemReminders>(mine)).reminders.length;
+  for (const daysBefore of [7, 2])
+    await owner.post(`${kept.at}/reminders`, { id: messageId(wallClock()), daysBefore });
+  await signIn();
+  await page.goto(`/w/${tenant.slug}/projects/mine`);
+  const button = page.getByRole('main').getByRole('button', { name: 'Reminders', exact: true });
+  await button.focus();
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: 'Your reminders' });
+  // The week before comes first, whichever was set first.
+  const ofItem = dialog.getByRole('listitem').filter({ hasText: project });
+  await expect(dialog.getByRole('listitem')).toHaveCount(before + 2);
+  await expect(ofItem.first()).toContainText('1 week before the due date');
+
+  const removers = dialog.getByRole('button', { name: /^Remove: / });
+  // The other tests' reminders are in the list too: the next one's place is counted, not taken to be the last.
+  const names = await removers.evaluateAll((all) =>
+    all.map((each) => each.getAttribute('aria-label') ?? ''),
+  );
+  const week = names.findIndex((name) => name.includes('1 week before'));
+  await expect(dialog.getByRole('listitem').nth(week)).toContainText(project);
+  await removers.nth(week).focus();
+  await page.keyboard.press('Enter');
+  await expect(dialog.getByRole('listitem')).toHaveCount(before + 1);
+  await expect(removers.nth(Math.min(week, before))).toBeFocused();
+  expect((await remindersNow(owner, kept)).map(({ daysBefore }) => daysBefore)).toEqual([2]);
+  await page.keyboard.press('Escape');
+  await expect(button).toBeFocused();
+
+  await button.click();
+  await ofItem.last().getByRole('button', { name: TITLE, exact: true }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.locator(`#panel-${kept.item.id}`)).toBeVisible();
+});
+
+test('in a list longer than the window a removal refused is said by its row, in sight', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  const owner = api('dogancan');
+  for (const name of ['Uzun bir', 'Uzun iki', 'Uzun üç']) {
+    const { at } = await anItem(owner, tenant, uniqueName(name));
+    for (const daysBefore of [0, 1, 2, 3, 4])
+      await owner.post(`${at}/reminders`, { id: messageId(wallClock()), daysBefore });
+  }
+  await signIn();
+  await page.goto(`/w/${tenant.slug}/projects/mine`);
+  await page.getByRole('main').getByRole('button', { name: 'Reminders', exact: true }).click();
+  const row = page.getByRole('dialog', { name: 'Your reminders' }).getByRole('listitem').first();
+  await expect(row).toBeVisible();
+  await page.route('**/reminders/*', (route) => route.abort('connectionreset'));
+  await row.getByRole('button', { name: /^Remove: / }).click();
+  await expect(row.getByRole('alert')).toContainText('The reminder was not removed.');
+  await expect(row.getByRole('alert')).toBeInViewport({ ratio: 1 });
+});
+
+test('My work’s list in Turkish at 320 pixels: beside the search, nothing cut, every control a finger’s @look', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+  expectNoAxe,
+}) => {
+  const owner = api('dogancan');
+  const kept = await anItem(owner, tenant, uniqueName('Dar liste'));
+  const { user } = await owner.get<MeResponse>('/api/me');
+  await owner.patch(kept.at, { assigneeId: user.id });
+  await owner.post(`${kept.at}/reminders`, { id: messageId(wallClock()), daysBefore: 2 });
+  await page.addInitScript(() => {
+    localStorage.setItem('purlay.locale', 'tr');
+  });
+  await page.setViewportSize({ width: 320, height: 640 });
+  await signIn();
+  await page.goto(`/w/${tenant.slug}/projects/mine`);
+  const main = page.getByRole('main');
+  const button = main.getByRole('button', { name: 'Hatırlatmalar', exact: true });
+  const search = await main.getByRole('searchbox').boundingBox();
+  const beside = await button.boundingBox();
+  expect(beside?.y).toBe(search?.y);
+  expect(beside?.height).toBe(search?.height);
+  expect(await tooSmall(button)).toEqual([]);
+  await button.click();
+  const dialog = page.getByRole('dialog', { name: 'Hatırlatmalarınız' });
+  await expect(dialog.getByRole('listitem').first()).toBeVisible();
+  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  expect(await tooSmall(dialog.locator('[aria-pressed], li > button'))).toEqual([]);
   await expectNoAxe(dialog);
 });

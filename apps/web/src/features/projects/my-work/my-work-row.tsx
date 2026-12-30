@@ -80,6 +80,8 @@ export const itemName = (
 
 export interface RowActions {
   readonly open: (item: WorkItem) => void;
+  /** Remind me (D-522), on the person's own work and a guest's alike. */
+  readonly remind: (item: WorkItem) => void;
   /** A box: the row, or with `range` (Shift) every row from the last one chosen. */
   readonly choose: (itemId: string, range?: boolean) => void;
   readonly markDone: (item: WorkItem) => void;

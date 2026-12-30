@@ -169,6 +169,7 @@ export const anApi = (overrides: Partial<Api> = {}): Api => ({
   itemReminders: unexpected('itemReminders'),
   setItemReminder: unexpected('setItemReminder'),
   removeItemReminder: unexpected('removeItemReminder'),
+  myItemReminders: unexpected('myItemReminders'),
   itemTemplates: unexpected('itemTemplates'),
   itemTemplate: unexpected('itemTemplate'),
   createItemTemplate: unexpected('createItemTemplate'),

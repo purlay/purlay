@@ -26,15 +26,12 @@ import { Link, useRoute } from '../../../router/router-provider';
 import { NO_PROJECT_ID, projectItemHref } from '../../../router/project-addresses';
 import { cn } from '../../../ui/cn';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
-import { Kbd } from '../../../ui/kbd';
 import { useReducedMotion } from '../../../ui/reduced-motion';
-import { Tooltip } from '../../../ui/tooltip';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { WindowedRows, type WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { useSession } from '../../session/session';
 import { usePhone } from '../../shell/narrow';
 import { useWorkspace } from '../../shell/workspace';
-import { weekdayDay } from '../dashboard/days';
 import { BlockedTip } from '../parts/blocked-chip';
 import { blockerWords, type BlockedEntry } from '../blocking';
 import { asksNewItem, useNewItem, useNewItemKey, withoutNewItem } from '../new-item';
@@ -43,11 +40,9 @@ import { useCanEditProjects } from '../projects-api';
 import { chosenShown, useRowChoice } from '../parts/row-choice';
 import { SHEET_HEIGHT, barRoomPixels } from '../parts/selection-bar';
 import { useToday } from '../today';
-import { useWorkspaceDays } from '../workspace-days';
 import { pillLook } from '../parts/pill';
 import { TABLE_FRAME, TABLE_HEAD } from '../parts/table-frame';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
-import { toolbarSearchClasses } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
 import { PageHead } from '../../../ui/page-head';
 import { WorkPage, viewRoomClasses } from '../parts/work-page';
@@ -83,17 +78,18 @@ import {
   SECTION_KEYS,
   blockedEntryOf,
   dropMove,
-  dueMarkOf,
   matchesSearch,
   menuMove,
   sectionOf,
   sectionsOf,
   stepMove,
-  zoneCity,
   type SectionKey,
 } from './model';
-import { RowSheet, SectionMark, StepKeys } from './move-menu';
+import { RowSheet, SectionMark } from './move-menu';
 import { MyWorkBar } from './my-work-bar';
+import { Lede } from './my-work-lede';
+import { MyWorkTools } from './my-work-tools';
+import { useMyReminders, type MyReminders } from './my-work-reminders';
 import { useMyWorkBulk } from './my-work-bulk';
 import { MyWorkContextMenu, mineSubject, type MineSubject } from './my-work-context-menu';
 import { useMineViewActions } from './my-work-palette';
@@ -143,64 +139,6 @@ const keyOfLine = (line: Line): string => {
 };
 
 /**
- * The lede's three figures while the list is read, each about as wide as its number and its words: between the Turkish and the
- * English lengths, so the workspace's day beside them moves a little either way rather than far one way.
- */
-const WAITING_FIGURES = ['w-16', 'w-24', 'w-24'] as const;
-
-/** The lede's figures: open, overdue and due today by the workspace's day, each a word after its number. */
-const Lede = ({
-  items,
-  waiting,
-  today,
-}: {
-  readonly items: readonly WorkItem[] | undefined;
-  /** While the list is read, the figures' places stand; once it failed, the line is the workspace's day alone. */
-  readonly waiting: boolean;
-  readonly today: string;
-}): React.JSX.Element => {
-  const { t, locale, format } = useI18n();
-  const { zone } = useWorkspaceDays();
-  const overdue = items?.filter((each) => dueMarkOf(each, today) === 'overdue').length ?? 0;
-  const dueToday = items?.filter((each) => dueMarkOf(each, today) === 'today').length ?? 0;
-  const figure = (count: number, words: string, className?: string): React.JSX.Element => (
-    <span className={cn('tabular-nums', className)}>
-      <b className={cn('font-semibold', className ?? 'text-ink')}>{format.number(count)}</b> {words}
-    </span>
-  );
-  return (
-    <p className="mt-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-control font-normal text-ink-secondary">
-      {waiting ? (
-        // The figures' places while the list is read, so the workspace's day beside them does not move when they land.
-        WAITING_FIGURES.map((bar, at) => (
-          <span key={String(at)} aria-hidden="true" className="flex items-center">
-            <SkeletonBar className={bar} />
-            {'\u00a0'}
-          </span>
-        ))
-      ) : items === undefined || items.length === 0 ? null : (
-        <>
-          {figure(items.length, t('projects.mine.lede.open'))}
-          {overdue === 0
-            ? null
-            : figure(overdue, t('projects.mine.lede.overdue'), 'text-pill-red-ink')}
-          {dueToday === 0 ? null : figure(dueToday, t('projects.mine.lede.dueToday'))}
-        </>
-      )}
-      <Tooltip look="slip" side="bottom" content={t('projects.mine.workspaceDayTip', { zone })}>
-        <span tabIndex={0} className="inline-flex items-center gap-1 rounded-sm text-ink-tertiary">
-          <WorkGlyph name="sun" size="sm" />
-          {t('projects.mine.workspaceDay', {
-            day: weekdayDay(locale, today),
-            place: zoneCity(zone),
-          })}
-        </span>
-      </Tooltip>
-    </p>
-  );
-};
-
-/**
  * The list while it is read: the toolbar's place, a search box's bar, and in the list's frame its column names' band, the first
  * group's heading and the rows, where they will stand, so the list does not drop when it lands (UX §9, D-441).
  */
@@ -244,16 +182,32 @@ const MyWorkScreen = (): React.JSX.Element => {
   const asked = asksNewItem(address);
   useNewItemKey();
   const newItem = useNewItem();
+  const reminders = useMyReminders(data);
+  const phone = usePhone();
 
   const head = (
     <PageHead
       title={t('projects.mine.title')}
       actions={
-        canEdit && data !== undefined && data.items.length > 0 ? (
-          <WorkButton tier="primary" height="primary" glyph="plus" press="grown" onClick={newItem}>
-            {t('projects.toolbar.newItem')}
-          </WorkButton>
-        ) : null
+        <span className="flex items-center gap-2">
+          {/* On a phone it stands beside the search, so the figures here keep their line; in the head where there is no list. */}
+          {phone && (read.isPending || (data !== undefined && data.items.length > 0)) ? null : (
+            <WorkButton height="primary" glyph="reminder" press="grown" onClick={reminders.list}>
+              {t('projects.itemReminders.mine.open')}
+            </WorkButton>
+          )}
+          {canEdit && data !== undefined && data.items.length > 0 ? (
+            <WorkButton
+              tier="primary"
+              height="primary"
+              glyph="plus"
+              press="grown"
+              onClick={newItem}
+            >
+              {t('projects.toolbar.newItem')}
+            </WorkButton>
+          ) : null}
+        </span>
       }
     >
       <Lede items={data?.items} waiting={read.isPending} today={today} />
@@ -304,7 +258,7 @@ const MyWorkScreen = (): React.JSX.Element => {
         {data.hadWork ? <DoneLatelyBlock today={today} /> : null}
       </>
     );
-  else body = <MyWorkList data={data} />;
+  else body = <MyWorkList data={data} reminders={reminders} />;
 
   return (
     <WorkPage title={t('projects.mine.title')} fill="floored">
@@ -320,6 +274,7 @@ const MyWorkScreen = (): React.JSX.Element => {
           />
         </Suspense>
       ) : null}
+      {reminders.windows}
     </WorkPage>
   );
 };
@@ -353,7 +308,13 @@ const ListNotices = ({
 };
 
 /** The list itself, once there is something to draw: its tools, the sections and their rows. */
-const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element => {
+const MyWorkList = ({
+  data,
+  reminders,
+}: {
+  readonly data: MyWorkRead;
+  readonly reminders: MyReminders;
+}): React.JSX.Element => {
   const { t, format } = useI18n();
   // M on a row is a single key (D-453): it asks the gate, and its hint is not drawn while they are off.
   const keys = useSingleKeys();
@@ -621,6 +582,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
       open: (item): void => {
         navigate(projectItemHref(workspace.slug, item.projectId ?? NO_PROJECT_ID, item.id));
       },
+      remind: reminders.remind,
       choose: (itemId, range): void => {
         chooseRow(itemId, range);
       },
@@ -741,41 +703,7 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
 
   return (
     <>
-      {/* Under the head with no tab row between (D-389): a group's step (24) away from the lede, not a line's. */}
-      <div className="mt-6 flex flex-wrap items-center gap-2">
-        <label className="relative flex items-center max-phone:flex-1">
-          <VisuallyHidden>{t('projects.mine.search')}</VisuallyHidden>
-          <WorkGlyph
-            name="search"
-            className="pointer-events-none absolute left-3 text-ink-tertiary"
-          />
-          <input
-            type="search"
-            value={search}
-            autoComplete="off"
-            placeholder={t('projects.mine.search')}
-            onChange={(event) => {
-              setSearch(event.target.value);
-            }}
-            className={toolbarSearchClasses}
-          />
-        </label>
-        <p
-          aria-label={t('projects.mine.hints')}
-          className="m-0 ml-auto flex items-center gap-4 text-control font-normal text-ink-tertiary max-phone:hidden"
-        >
-          {keys.on && (
-            <span className="inline-flex items-center gap-1">
-              <Kbd>M</Kbd>
-              {t('projects.mine.hint.move')}
-            </span>
-          )}
-          <span className="inline-flex items-center gap-1">
-            <StepKeys />
-            {t('projects.mine.hint.step')}
-          </span>
-        </p>
-      </div>
+      <MyWorkTools search={search} onSearch={setSearch} onReminders={reminders.list} />
       <ListNotices canEdit={canEdit} capped={data.capped} count={data.items.length} />
       <div className={viewRoomClasses}>
         <div
@@ -1444,6 +1372,9 @@ const MyWorkList = ({ data }: { readonly data: MyWorkRead }): React.JSX.Element 
           }}
           onOpen={() => {
             actions.open(sheetItem);
+          }}
+          onRemind={() => {
+            reminders.remind(sheetItem);
           }}
           onSelect={() => {
             chooseRow(sheetItem.id);

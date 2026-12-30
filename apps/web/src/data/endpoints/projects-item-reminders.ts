@@ -1,5 +1,11 @@
-// The person's own reminders on one item (D-522): those they have, one more, and one taken away.
-import { ItemReminder, ItemReminders, type SetItemReminderRequest } from '@purlay/types';
+// The person's own reminders on items (D-522): those on one item, one more, one taken away, and all of them over the workspace.
+import {
+  ItemReminder,
+  ItemReminders,
+  MyItemReminders,
+  type MyItemRemindersQuery,
+  type SetItemReminderRequest,
+} from '@purlay/types';
 import type { Http } from '../http';
 import { at, options } from './request';
 
@@ -21,6 +27,12 @@ export interface ItemRemindersApi {
     itemId: string,
     reminderId: string,
   ) => Promise<void>;
+  /** All of the caller's over the workspace, on open items or on the others, each with its item. */
+  readonly myItemReminders: (
+    workspaceId: string,
+    items: NonNullable<MyItemRemindersQuery['items']>,
+    signal?: AbortSignal,
+  ) => Promise<MyItemReminders>;
 }
 
 const listAt = (workspaceId: string, itemId: string): string =>
@@ -33,4 +45,11 @@ export const createItemRemindersApi = (http: Http): ItemRemindersApi => ({
     http.request('POST', listAt(workspaceId, itemId), ItemReminder, options({ body: input })),
   removeItemReminder: (workspaceId, itemId, reminderId) =>
     http.send('DELETE', `${listAt(workspaceId, itemId)}/${at(reminderId)}`, options()),
+  myItemReminders: (workspaceId, items, signal) =>
+    http.request(
+      'GET',
+      `/api/workspaces/${at(workspaceId)}/item-reminders`,
+      MyItemReminders,
+      options({ query: { items } }, signal),
+    ),
 });

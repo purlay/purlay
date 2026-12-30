@@ -959,9 +959,6 @@
     "apps/web/src/features/projects/keys.ts": {
       "complexity": [21]
     },
-    "apps/web/src/features/projects/my-work/move-menu.tsx": {
-      "functions": [155]
-    },
     "apps/web/src/features/projects/my-work/my-work-bulk.ts": {
       "functions": [300]
     },
@@ -978,9 +975,9 @@
       "complexity": [32]
     },
     "apps/web/src/features/projects/my-work/my-work-screen.tsx": {
-      "lines": [1400],
+      "lines": [1350],
       "functions": [1050, 440],
-      "complexity": [44, 39, 36]
+      "complexity": [44, 38, 36]
     },
     "apps/web/src/features/projects/new-item-dialog.tsx": {
       "lines": [600],

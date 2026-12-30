@@ -1,7 +1,7 @@
 /**
  * My work's context menu (D-417): what can be done to a row's item from the row itself, at the pointer on a right click, under
  * the row on Shift+F10 or the menu key at a desk (on a phone those keys open the row's sheet, as its ⋯ does). The same item actions
- * as a project's menus (`item-actions.ts`), over an item of any project: Open, Mark done, Copy ID, Copy link and Move to… (the
+ * as a project's menus (`item-actions.ts`), over an item of any project: Open, Mark done, Copy ID, Copy link, Remind me and Move to… (the
  * row's own menu of sections, as M opens it). A row among several chosen opens what can be done to them all: Mark done, Copy IDs
  * and Copy links; the bar keeps Due date and Move to.
  */
@@ -51,8 +51,8 @@ const rightsOf = (canEdit: boolean, readable: boolean): ItemRights => ({
   step: false,
   delete: false,
   repeat: false,
-  // Its window is opened from the item's project (D-522).
-  remind: false,
+  // A reminder is the person's own, so a guest has it too (D-522).
+  remind: readable,
   template: false,
 });
 
@@ -88,6 +88,9 @@ export const useMineActions = (): ((input: Entries) => readonly ItemAction[]) =>
         : {
             open: (): void => {
               actions.open(only);
+            },
+            remind: (): void => {
+              actions.remind(only);
             },
             'move-to-section': (): void => {
               askMove(only);

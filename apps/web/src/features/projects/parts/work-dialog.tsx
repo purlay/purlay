@@ -32,8 +32,11 @@ interface WorkDialogPartsProps {
   readonly aside?: React.ReactNode;
   /** The title, for a dialog of steps to give it the focus as each step after the first is drawn. */
   readonly titleRef?: React.Ref<HTMLHeadingElement>;
-  /** On a phone the sheet scrolls under its footer, which stays in reach at its foot, as New item's: a body that grows long. `always` in any window: a list or a form longer than it. */
-  readonly pinnedFooter?: boolean | 'always';
+  /**
+   * The footer stays in reach at the window's foot in any window: a list or a form longer than it. On a phone it does
+   * without being asked, as New item's: the sheet scrolls under it, whatever grew long, the title too (#2843).
+   */
+  readonly pinnedFooter?: 'always';
 }
 
 interface WorkDialogFrameProps {
@@ -54,14 +57,15 @@ export const WorkDialogParts = ({
   note,
   aside,
   titleRef,
-  pinnedFooter = false,
+  pinnedFooter,
 }: WorkDialogPartsProps): React.JSX.Element => (
   <>
+    {/* One line high at the least, and as high as the title breaks: a long name on a phone is whole. */}
     <div
       className={cn(
-        'flex h-14 shrink-0 items-center px-6 pt-5 pb-1',
-        // The close button stands at the line's end: what is beside the title stops short of it.
-        aside !== undefined && 'gap-4 pr-16',
+        // The close button stands at the first line's end, a finger's size on a phone: the head stops short of it.
+        'flex min-h-14 shrink-0 items-center pt-5 pr-16 pb-1 pl-6 max-phone:pr-20',
+        aside !== undefined && 'gap-4',
       )}
     >
       <RadixDialog.Title
@@ -91,7 +95,7 @@ export const WorkDialogParts = ({
         'mt-4 flex shrink-0 flex-wrap items-center justify-end gap-2 border-t-hairline border-table-divider px-6 pt-4 pb-5',
         pinnedFooter === 'always'
           ? 'sticky bottom-0 bg-table-surface'
-          : pinnedFooter && 'max-phone:sticky max-phone:bottom-0 max-phone:bg-table-surface',
+          : 'max-phone:sticky max-phone:bottom-0 max-phone:bg-table-surface',
       )}
     >
       <span className="mr-auto text-meta-loose text-ink-tertiary">{note}</span>

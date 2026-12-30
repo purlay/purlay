@@ -391,7 +391,6 @@ const ConvertSteps = ({
         closeLabel={t('projects.ideas.close')}
         returnFocus={returnFocus}
         note={t('projects.ideas.convert.createdHere')}
-        pinnedFooter
         footer={
           <div className={FOOT_BUTTONS}>
             <WorkButton
@@ -458,7 +457,6 @@ const ConvertSteps = ({
       closeLabel={t('projects.ideas.close')}
       returnFocus={returnFocus}
       note={t('projects.ideas.convert.createdHere')}
-      pinnedFooter
       footer={
         <div className={FOOT_BUTTONS}>
           <WorkButton

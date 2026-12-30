@@ -140,7 +140,6 @@ const SaveTemplateDialog = ({
   return (
     <WorkDialog
       narrow
-      pinnedFooter
       onClose={onClose}
       title={t('projects.itemTemplates.saveTitle')}
       description={t('projects.itemTemplates.saveAbout')}

@@ -27,11 +27,28 @@ option that was gone (#2503).
   up to 3 s old when the frame leaves: a member removed, a session ended or a policy tightened in that time can still be
   given one frame, which asking each session alone would have refused. The frame carries no content, and the read it
   leads to is judged anew. A last look before sending would cost a statement a session, which is what was taken out.
-- **Not live where a company sign-in is in force** (#2796). There the reads that follow are the trouble, with or
-  without the delivery: a company session's proof is planned anew in three statements of every request, and 500 screens
-  reading within five seconds still had writes refused and `/api/me` seconds late. A screen there learns of a change when it
-  next reads. The delivery answers a company session as the others do, for a sign-in put in force after the write.
-  Chat's frames are asked session by session still (#2763).
+- **Where a company sign-in is in force, and no policy beside it,** the frame is told as anywhere else (#2796), and says the
+  same `readWithinMs`. A company session hears of its own workspace and of no other, and is judged with the rest of its
+  hundred: its proof, its membership and its own row. Who was removed, whose connection was closed or whose company
+  session ended before the delivery asks is told nothing of the project. A session of the product itself is not read again
+  by the delivery, here or elsewhere: signing out and every other way of ending it closes its socket at once, and one whose
+  row alone is deleted from the database still hears until its socket closes. **Once the delivery has asked, a session withdrawn after it can
+  still be given that one frame, without content**, as said above; none where the person signed out, for the end of a session
+  goes ahead of a frame that waits. It was not live before because the proof was planned anew three times in every request; a
+  request now asks it once and once more in its guard, each planned in a quarter of the time or less (D-309). Measured twice
+  on each of six machines, as below but within five seconds: no write refused, 1,439 to 1,461 reads, none refused, the last
+  screen right 4.6 s after the last change, `/api/me` p50 6 to 9 ms against 5 to 7 without the frame. On the server before
+  that proof was made cheap the same change had some 3,000 of 5,600 reads refused and the last screen right after a minute.
+- **Where a policy stands beside a company sign-in, nobody is told,** as before, and a screen reads when it did. There a
+  request asks the proof a third time, for the policy, and some 18 statements where 8 do without one. The bound is `/api/me`
+  p50 at most twice what it is without the frame, on every run of six machines: spread over five seconds, three machines
+  went past it, up to 3.5 times; over ten, one run of twelve did (13 ms against 6), all else within its bound. **A workspace
+  that has a company sign-in and has ever had a policy is not told, for good, though the policy is off now:** a
+  reload shows what has changed by then and starts nothing, and a policy is known by the access epoch, which only rises. #2848 is to end both.
+- **The policy asks the proof for itself, last, and is not given the session's earlier answer,** though that would take the
+  third ask away. A connection closed after the membership's guard has answered and before the policy reads is refused today
+  (403); with the earlier answer it would be let in. A test holds it, for a removed person and an ended session too.
+- Chat's frames are asked session by session still (#2763).
 - **Measured** with 500 screens already open and quiet and 20 changes in ten seconds: no write refused, three reads a screen,
   none refused, the last screen right 2 s after the last change. While 500 screens open at the same moment, what their opening
   tells everyone is still on its way: the last screen is then right after 30 to 49 s, and up to 21 % of reads were refused.

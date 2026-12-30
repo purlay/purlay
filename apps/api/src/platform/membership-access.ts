@@ -76,8 +76,13 @@ export const membershipReachesModule = (module: string): RawBuilder<boolean> => 
   )
 )`;
 
-/** A membership of a workspace that has no company sign-in in force. */
-export const membershipWithoutCompanySignIn = (): RawBuilder<boolean> => sql<boolean>`not exists (
+/**
+ * Whether the workspace has a company sign-in in force. Of the workspace, not of a row: read once a statement. One that was
+ * removed is never enabled, which the table itself holds.
+ */
+export const companySignInInForce = (
+  workspaceId: string,
+): RawBuilder<boolean> => sql<boolean>`exists (
   select 1 from workspace_identity_connections as company
-  where company.workspace_id = workspace_members.workspace_id and company.enabled and company.deleted_at is null
+  where company.workspace_id = ${workspaceId} and company.enabled
 )`;

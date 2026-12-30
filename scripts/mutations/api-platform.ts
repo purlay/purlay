@@ -195,6 +195,25 @@ export const API_PLATFORM: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/directory/native-auth.integration.test.ts'],
   },
   {
+    id: 'company-sign-in-of-another-workspace-counts',
+    why: 'a company sign-in on any workspace of the server silences a workspace that has a policy alone (D-514)',
+    file: 'apps/api/src/platform/membership-access.ts',
+    find: 'company.workspace_id = ${workspaceId} and company.enabled',
+    replace: 'company.enabled',
+    tests: [
+      'apps/api/src/platform/membership-access.integration.test.ts',
+      'apps/api/src/features/projects/http/fields-live.integration.test.ts',
+    ],
+  },
+  {
+    id: 'company-sign-in-switched-off-counts',
+    why: 'a workspace that switched its company sign-in off is still taken for one that has it (D-514)',
+    file: 'apps/api/src/platform/membership-access.ts',
+    find: 'company.workspace_id = ${workspaceId} and company.enabled',
+    replace: 'company.workspace_id = ${workspaceId}',
+    tests: ['apps/api/src/platform/membership-access.integration.test.ts'],
+  },
+  {
     id: 'company-source-deleted-retirement-ignored',
     why: 'An open company socket must lose authority when its current deleted condition no longer holds.',
     file: 'apps/api/src/platform/may-sign-in.ts',
@@ -2737,6 +2756,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     find: "membership.accessKind !== 'guest' &&",
     replace: 'true &&',
     tests: ['apps/api/src/modules/workspaces/security/access.integration.test.ts'],
+  },
+  {
+    id: 'workspace-access-company-proof-taken-as-it-was',
+    why: 'a connection closed after the gate has answered, before the policy reads, is still answered (D-514)',
+    file: 'apps/api/src/platform/workspace-access-facts.ts',
+    find: '          companyProof,\n        },',
+    replace: '          companyProof: companyProof && { ...companyProof, live: true },\n        },',
+    tests: ['apps/api/src/features/projects/http/fields-live-company.integration.test.ts'],
   },
   {
     id: 'workspace-access-ended-proof-revived',

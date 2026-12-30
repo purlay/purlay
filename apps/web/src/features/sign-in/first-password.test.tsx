@@ -206,3 +206,10 @@ describe('the letter before a first password', () => {
     expect(view.getByRole('button', { name: 'Parolayı belirle' })).toBeDefined();
   });
 });
+
+describe('an incomplete link', () => {
+  test('has the focus on its way on, as the other cards that are no form do', async () => {
+    const view = await open({}, { hash: '#abc' });
+    expectFocusOn(await view.findByRole('button', { name: 'Go to your account' }));
+  });
+});

@@ -190,7 +190,10 @@ test.describe('following', () => {
     await follow.click();
     await expect(follow).toHaveAttribute('aria-pressed', 'false');
     await page.reload();
-    await page.getByRole('button', { name: /Open · 3 replies/ }).click();
+    // Where it covers the channel, the thread is a step in the history and open again already (#3035).
+    if (!test.info().project.name.includes('narrow')) {
+      await page.getByRole('button', { name: /Open · 3 replies/ }).click();
+    }
     await expect(
       threadOf(page, made.rootId).getByRole('button', { name: 'Follow' }),
     ).toHaveAttribute('aria-pressed', 'false');

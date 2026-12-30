@@ -47,6 +47,7 @@ import { GoneChannel } from './empty-channel';
 import { emptyFeedBody, feedStart } from './empty-feed';
 import { MessageFeed } from './message-feed';
 import { ThreadsProvider, useOpenThread } from '../threads/thread-context';
+import { threadOnStep } from '../threads/thread-step';
 import { cn } from '../../../ui/cn';
 import { ThreadPanel } from '../threads/thread';
 import { FilesPanel } from './files-panel';
@@ -142,8 +143,9 @@ const ChannelView = ({ channel }: { readonly channel: Channel }): React.JSX.Elem
   const role = useWorkspaceRole();
   const conversation = channel.type === 'direct_message';
   const mayPost = !channel.onlyAdminsPost || role === 'owner' || role === 'admin';
-  // The thread the address asks for, read when the channel opens and not again.
-  const [openThread] = useState(() => threadInSearch(search));
+  // The thread that was open on this step of the history, or the one the address asks for: read when the channel opens and not
+  // again.
+  const [openThread] = useState(() => threadOnStep() ?? threadInSearch(search));
   // The message the address links to, until it turns out not to be one the person can read here.
   const linked = messageInSearch(search);
   const [missing, setMissing] = useState<string | null>(null);

@@ -1981,10 +1981,12 @@ choices follow refreshed settings until an unsaved edit is made.
   this page had is removed (D-354). There, *Sign out everywhere* on the administrator's own row says before it is done
   that this browser is signed out too, and then goes to sign-in.
 
-**Disconnecting asks first.** The dialog names what stops. When no other way for people to sign in would
-remain — the page knows from which of GitHub, single sign-on and the mail server serve — it says so **before** the button
-(*This is the last way for other people to sign in. Afterwards only your own password signs in…*) and the
-button reads **Disconnect anyway**; the server is told so outright (`confirmLastChannel`). If the page was
+**Disconnecting asks first.** The dialog names what stops. When no other way in would remain connected — the page knows
+from which of GitHub, Google, single sign-on and the mail server serve — it says so **before** the button (*This is the last
+way to sign in besides a password. Afterwards anyone without a password can no longer sign in…*) and the button reads
+**Disconnect anyway**; the server is told so outright (`confirmLastChannel`). The end of the sentence is one of two: new people
+can still be added with a link, and where, or nobody new can be, by whether the administrator can add people without mail
+(`linksWithoutMail`, the rule the setup's finish goes by, D-503 §13). The question is asked either way: an account a provider made has no password, and is given no link to choose one. If the page was
 wrong about it — somebody else changed the settings meanwhile — the server's refusal turns the same dialog
 into that question, and nothing was taken.
 
@@ -2017,17 +2019,28 @@ in any browser, during the setup or after it — marks the address verified (D-1
 only copied, email sign-in and *create an account by email* are hidden; GitHub, if connected, still lets
 everyone in. Skipping GitHub is said the same way.
 
-**The finish rule.** **Finish setup** is disabled until at least one way for other people to sign in is
-connected and its try succeeded — GitHub's app accepted, or the test message taken by the relay; the
-administrator always has the password (D-179 §4.5). If both GitHub and email were skipped, the wizard says why in a
-warning — *Nobody else could sign in. If you finished now, only you could, with your password; nobody you invited could get in* — and offers **Back to
-GitHub** and **Back to email**; the button stays disabled until one is connected. The server refuses
-the finish too (`API.md` §2).
+**The finish rule.** **Finish setup** is disabled until there is a way for other people to sign in; the
+administrator always has the password (D-179 §4.5). GitHub's app and the relay count once their try
+succeeded: the app accepted, the test message taken. **Where both were skipped**, the administrator adds each person by a
+link (D-503 §13): the list ticks *A link you give each person*, and a note says where they do it once setup is
+finished — **Add a person** on the console's *Users and administrators* page — and to give the person the link and an
+invitation. Whoever does the setup runs the server, so the page named is theirs. That way does not count where
+password sign-in is off, where only some email domains are let in, since only a letter proves an address,
+or where a relay is in the settings and untried, since the links would be mailed through it. Then a warning says what to do — *Connect GitHub or email
+first, so that other people can sign in* — over **Back to GitHub** and **Back to email**, and the button stays disabled. The
+server refuses the finish too (`API.md` §2).
 
 **Close and return.** The browser that holds setup comes back to the step it reached, with what it had
 saved; a step that was not completed saved nothing. **Without email** (GitHub only), the sign-in screen
 shows no email form, a workspace's invitation dialog shows the link alone, and nowhere is a person told
 to check their email.
+
+**Where the administrator alone makes accounts** (D-503) — a password signs in, no provider is connected and no mail is
+sent — the sign-in card says *No account yet? Ask this server's administrator to add you* in place of *Accounts are created
+by invitation* or the link to sign up, and an invitation opened by somebody signed out says that they need an account, whom
+to ask for one, and to open the invitation again then. Neither promises a link, since the server may let in only some
+domains, and neither names the administrator, since anybody can open these pages. A server too old to say whether it
+resets passwords by mail keeps its earlier words.
 
 **Motion.** A step enters from the right and the screen under it rises into place; a finished step's
 mark settles; an error nudges its field once. Each lasts 0.2 second, from the motion

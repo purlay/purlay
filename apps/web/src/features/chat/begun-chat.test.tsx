@@ -558,12 +558,13 @@ describe('GitHub work of a thread', () => {
 
   test('an issue’s words come back, the tick that lets them out is asked for again, and a request GitHub did not answer goes under its id', async () => {
     const sent: CreateGitHubIssueRequest[] = [];
-    const answers: GitHubIssueOutcome[] = [{ status: 'unknown' }];
+    const refused: GitHubIssueOutcome = { status: 'refused', reason: 'not-created' };
+    const answers: GitHubIssueOutcome[] = [{ status: 'unknown' }, refused, { status: 'unknown' }];
     const api: Partial<Api> = {
       ...github,
       createGitHubIssue: (_, input) => {
         sent.push(input);
-        return Promise.resolve(answers.shift() ?? { status: 'refused', reason: 'not-created' });
+        return Promise.resolve(answers.shift() ?? refused);
       },
     };
     const view = await show(panel, { api });
@@ -594,6 +595,13 @@ describe('GitHub work of a thread', () => {
     await press(again, 'Create issue');
     expect(sent[2]?.title).toBe('Other words');
     expect(sent[2]?.clientRequestId).not.toBe(sent[0]?.clientRequestId ?? '');
+    leave(again);
+
+    const later = await show(panel, { api });
+    await press(later, 'Create GitHub issue…');
+    await press(later, 'Check again');
+    expect(sent).toHaveLength(4);
+    expect(sent[3]?.clientRequestId).toBe(sent[2]?.clientRequestId ?? '');
   });
 
   test('a created issue leaves nothing behind', async () => {

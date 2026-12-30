@@ -652,7 +652,7 @@
       "waits": [3]
     },
     "apps/web/src/features/chat/channel/channel-details.tsx": {
-      "lines": [750],
+      "lines": [625],
       "functions": [220]
     },
     "apps/web/src/features/chat/channel/channel-header.tsx": {
@@ -664,19 +664,12 @@
     "apps/web/src/features/chat/channel/channel-screen.test.tsx": {
       "waits": [1]
     },
-    "apps/web/src/features/chat/channel/github-feeds.tsx": {
-      "functions": [165]
-    },
-    "apps/web/src/features/chat/channel/incoming-webhooks.tsx": {
-      "functions": [170]
-    },
     "apps/web/src/features/chat/channel/message-feed.tsx": {
       "functions": [320],
       "complexity": [27]
     },
     "apps/web/src/features/chat/channel/outgoing-webhooks.tsx": {
-      "lines": [600],
-      "functions": [250, 155]
+      "functions": [155, 155]
     },
     "apps/web/src/features/chat/composer/composer-text.ts": {
       "complexity": [31]
@@ -727,9 +720,6 @@
       "functions": [210],
       "depth": [4]
     },
-    "apps/web/src/features/chat/search/saved-searches.tsx": {
-      "functions": [160]
-    },
     "apps/web/src/features/chat/search/search-screen.tsx": {
       "functions": [250],
       "complexity": [31]
@@ -754,12 +744,8 @@
       "waits": [2]
     },
     "apps/web/src/features/chat/threads/github-issue.tsx": {
-      "functions": [250],
-      "complexity": [36]
-    },
-    "apps/web/src/features/chat/threads/knowledge-panel.tsx": {
       "functions": [240],
-      "complexity": [33]
+      "complexity": [36]
     },
     "apps/web/src/features/chat/threads/thread-context.tsx": {
       "complexity": [26]

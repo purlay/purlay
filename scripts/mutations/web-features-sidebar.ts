@@ -3,6 +3,30 @@ import type { Mutation } from '../mutate';
 
 export const WEB_FEATURES_SIDEBAR: readonly Mutation[] = [
   {
+    id: 'begun-channel-closed-by-an-earlier-answer',
+    why: 'The answer to an earlier press would close the dialog the person writes the next channel in.',
+    file: 'apps/web/src/features/chat/sidebar/new-channel-dialog.tsx',
+    find: 'if (!stillHere()) return;',
+    replace: '',
+    tests: ['apps/web/src/features/chat/begun-chat.test.tsx'],
+  },
+  {
+    id: 'begun-channel-comes-back-public',
+    why: 'A channel begun as private would come back without its tick and be made for everybody.',
+    file: 'apps/web/src/features/chat/sidebar/new-channel-dialog.tsx',
+    find: "keeps: ['name', 'topic', 'secret']",
+    replace: "keeps: ['name', 'topic']",
+    tests: ['apps/web/src/features/chat/begun-chat.test.tsx'],
+  },
+  {
+    id: 'begun-group-renamed-meanwhile-unsaid',
+    why: 'A group renamed on another page would be renamed over without a word.',
+    file: 'apps/web/src/features/chat/sidebar/group-dialogs.tsx',
+    find: 'meanwhile: begun.meanwhile.length > 0,',
+    replace: 'meanwhile: false,',
+    tests: ['apps/web/src/features/chat/begun-chat.test.tsx'],
+  },
+  {
     id: 'checkbox-primitive-bypassed',
     why: 'a screen goes back to drawing its own native check box, light in a dark theme and off the text’s baseline (D-182)',
     file: 'apps/web/src/features/chat/sidebar/new-channel-dialog.tsx',
@@ -54,8 +78,8 @@ export const WEB_FEATURES_SIDEBAR: readonly Mutation[] = [
     id: 'new-channel-refused-with-the-focus-nowhere',
     why: 'a name that is taken, sent by a click, leaves the focus on nothing: the busy button that had it was disabled',
     file: 'apps/web/src/features/chat/sidebar/new-channel-dialog.tsx',
-    find: ' nameField.current?.focus();',
-    replace: ' return;',
+    find: 'mayMoveFocus.current?.() === true) nameField.current?.focus();',
+    replace: 'mayMoveFocus.current?.() === true) return;',
     tests: ['apps/web/src/features/chat/sidebar/sidebar.test.tsx'],
   },
   {

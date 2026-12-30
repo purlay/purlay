@@ -277,24 +277,35 @@ for (const size of SIZES) {
     const form = page.getByRole('dialog', { name: 'New channel' });
     const name = form.getByRole('textbox', { name: 'Name' });
 
+    // Left by anything but Cancel, the form opens again with the name that was begun (D-520).
+    let begun = '';
     const toTheForm = async (): Promise<void> => {
       await pressEnterOn(opener);
       await expect(browser.getByRole('heading', { name: 'Nothing to join' })).toBeVisible();
       await pressEnterOn(browser.getByRole('button', { name: 'New channel' }));
       await expect(name).toBeFocused();
       await expect(browser).toHaveCount(0);
+      await expect(name).toHaveValue(begun);
       // Typed at once: the dialog that closed has nothing left to take from it.
-      await name.pressSequentially('from-browse');
+      await name.pressSequentially('from-browse'.slice(begun.length));
       await expect(name).toHaveValue('from-browse');
     };
 
-    for (const leave of [
-      (): Promise<void> => page.keyboard.press('Escape'),
-      (): Promise<void> => pressEnterOn(form.getByRole('button', { name: 'Cancel' })),
-      (): Promise<void> => pressEnterOn(form.getByRole('button', { name: 'Close', exact: true })),
+    for (const { leave, kept } of [
+      { leave: (): Promise<void> => page.keyboard.press('Escape'), kept: 'from-browse' },
+      {
+        leave: (): Promise<void> => pressEnterOn(form.getByRole('button', { name: 'Cancel' })),
+        kept: '',
+      },
+      {
+        leave: (): Promise<void> =>
+          pressEnterOn(form.getByRole('button', { name: 'Close', exact: true })),
+        kept: 'from-browse',
+      },
     ]) {
       await toTheForm();
       await leave();
+      begun = kept;
       await expect(form).toHaveCount(0);
       await expect(opener).toBeFocused();
     }

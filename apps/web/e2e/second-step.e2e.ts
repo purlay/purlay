@@ -172,8 +172,9 @@ test('GitHub is removed with the password and a code, by the keyboard alone; the
 }) => {
   if (fresh === null || administrator === null) throw new Error('the server did not start');
   const { origin, mailbox } = fresh.manifest;
-  // A browser of its own each time: Playwright's WebKit server ends itself (`assert(!this._provisionalPage)`, 1.65.1) when
-  // one page goes the round by GitHub's address twice, and every test after it is refused a connection.
+  // A browser of its own each time: Playwright's WebKit server ended itself (`assert(!this._provisionalPage)`, 1.65.1) when
+  // one page went the round by GitHub's address twice, and every test after it was refused a connection. 1.66 no longer has
+  // that assertion; one page for both has not been tried with it.
   const withGitHub = async (): Promise<Page> => {
     const another = await (await newBrowser(browser, origin)).newPage();
     await another.goto('/sign-in');

@@ -18,7 +18,7 @@ runs:
         REGISTRY_TOKEN: ${{ github.token }}
         WEBKIT_LOADS: ${{ inputs.webkit-loads }}
         # D-304: match apps/web's client; the digest also pins system libraries and fonts.
-        CI_BROWSER_IMAGE: mcr.microsoft.com/playwright:v1.65.1-resolute@sha256:dcf385f7a31aa1cbb0a7a0c97a539142bf70480b661f89f26a774ec1fe2edd1d
+        CI_BROWSER_IMAGE: mcr.microsoft.com/playwright:v1.66.1-resolute@sha256:07fc423d482c7c7f6d901f2f0ed3b1c8d091210f10d413a4ea03d8d3a24ec8d7
       run: |
         set -euo pipefail
         client=$(bun --no-env-file -e 'console.log((await Bun.file("apps/web/package.json").json()).devDependencies["@playwright/test"])')

@@ -69,6 +69,6 @@ describe('the opener policy in the browser tests', () => {
     expect(
       devDependencies['@playwright/test'],
       'Another WebKit: if it carries WebKit pull request 75569, take the exception back as D-513 says. If not, name this version here.',
-    ).toBe('1.65.1');
+    ).toBe('1.66.1');
   });
 });

@@ -168,3 +168,9 @@ export const fitTemplate = (
     misfit,
   };
 };
+
+/** What a project with no type of the kind a template's item needs is told. */
+export const noTypeOfKind = (contains: boolean): string =>
+  contains
+    ? 'This project has no type of item that holds others.'
+    : 'This project has no type of item that holds no others.';

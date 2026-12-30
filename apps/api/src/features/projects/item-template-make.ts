@@ -24,7 +24,7 @@ import { assignableAmong } from './assignable';
 import { peopleNamedIn } from './item-fields';
 import { absentOwner, type ItemMaker } from './item-maker';
 import { invalid } from './item-row';
-import { fitTemplate, type TemplateGround } from './item-template-fit';
+import { fitTemplate, noTypeOfKind, type TemplateGround } from './item-template-fit';
 import { partsOf } from './item-template-ground';
 import { holdProjects } from './lock-order';
 import type { ItemToMake } from './make-items';
@@ -170,12 +170,6 @@ export const fittedUnderLocks = async (
     ...parts,
     people,
   });
-  if (untyped)
-    throw invalid(
-      'typeId',
-      definition.contains
-        ? 'This project has no type of item that holds others.'
-        : 'This project has no type of item that holds no others.',
-    );
+  if (untyped) throw invalid('typeId', noTypeOfKind(definition.contains));
   return { projectId, nodes: definition.items, left, fields: parts.fields };
 };

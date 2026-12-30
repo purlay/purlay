@@ -927,7 +927,7 @@
       "complexity": [32]
     },
     "apps/web/src/features/projects/item-sub-items.tsx": {
-      "functions": [185]
+      "functions": [180]
     },
     "apps/web/src/features/projects/keys.ts": {
       "complexity": [21]

@@ -30,7 +30,8 @@ export const sinceMade = (
   const branchIds = branchOf(now, topId);
   const branch = now.filter((each) => branchIds.has(each.id));
   if (!branch.some((each) => each.id === topId)) return 'gone';
-  const madeAt = new Map(made.map((each) => [each.id, each.updatedAt] as const));
+  // Its first instant, not the one the answer says: an answer asked for again may be of an item somebody has changed by then.
+  const madeAt = new Map(made.map((each) => [each.id, each.createdAt] as const));
   const touched = branch.some(
     (each) =>
       !madeAt.has(each.id) ||
@@ -38,6 +39,20 @@ export const sinceMade = (
       (each.updatedAt !== madeAt.get(each.id) && each.updatedBy !== viewerId),
   );
   return touched ? 'touched' : 'as-made';
+};
+
+/**
+ * A project's items as the server has them. Asked of it and not of the cache: a read it could not answer, or a project let go of
+ * here, would pass for one nobody has touched, and what somebody did in it since would go with it.
+ */
+export const useItemsNow = (): ((projectId: string) => Promise<readonly SnapshotItem[]>) => {
+  const { workspace } = useWorkspace();
+  const api = useProjectsApi();
+  return async (projectId) => {
+    const server = projectId === NO_PROJECT_ID ? noProjectServer : projectServer;
+    const signal = AbortSignal.timeout(ASKED_FOR_MS);
+    return await server(api, workspace.id, projectId).readAll(signal);
+  };
 };
 
 export const useUnmake = (
@@ -48,6 +63,7 @@ export const useUnmake = (
   const { user } = useSession();
   const client = useQueryClient();
   const api = useProjectsApi();
+  const itemsNow = useItemsNow();
   const describe = useDescribeWorkFailure();
   const readAgain = useReadItemsAgain();
   const { show } = useWorkToast();
@@ -68,13 +84,9 @@ export const useUnmake = (
       });
       return 'said';
     };
-    // The server is asked, not the cache: a read it could not answer, or a project let go of here, would pass for one nobody
-    // has touched, and what somebody did in it since would go with it.
     let now: readonly SnapshotItem[];
     try {
-      const server = projectId === NO_PROJECT_ID ? noProjectServer : projectServer;
-      const signal = AbortSignal.timeout(ASKED_FOR_MS);
-      now = await server(api, workspace.id, projectId).readAll(signal);
+      now = await itemsNow(projectId);
     } catch (failure) {
       return notBack(describe(failure), failure);
     }

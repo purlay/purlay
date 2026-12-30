@@ -6330,7 +6330,31 @@ export const en = {
   'projects.newItem.addedElsewhere': 'It is in {project} now.',
   'projects.newItem.addedNoProject': '“{title}” added to No project',
   'projects.items.title.lines':
-    'That’s {count} lines, and a title is one. Paste the lines one at a time.',
+    'That’s {count} lines, and a title is one. To make an item of each, paste them where a list says “Add item”.',
+  'projects.lines.ask': {
+    one: '{count} line pasted. Make {count} item?',
+    other: '{count} lines pasted. Make {count} items?',
+  },
+  'projects.lines.askUnder': {
+    one: '{count} line pasted. Make {count} sub-item?',
+    other: '{count} lines pasted. Make {count} sub-items?',
+  },
+  'projects.lines.make': { one: 'Make {count}', other: 'Make {count}' },
+  'projects.lines.tooMany':
+    'That’s {count} lines, and at most {max} items are made at once. Paste them in parts.',
+  'projects.lines.refused':
+    'Line {line}, “{title}”: {reason} Put it right, then paste the list again.',
+  'projects.lines.made': { one: '{count} item added', other: '{count} items added' },
+  'projects.lines.takenBack': { one: 'Took back {count} item', other: 'Took back {count} items' },
+  'projects.lines.failed': 'Nothing was added.',
+  'projects.lines.failedOn':
+    'Nothing was added: “{title}” was refused. Put that line right, then paste the list again.',
+  'projects.lines.placeGone':
+    'Nothing was added: what the items were to go under is no longer there.',
+  'projects.lines.overLimit':
+    'Nothing was added: the column takes at most {limit} items, and the list would go past that.',
+  'projects.lines.unknown':
+    'No answer came, so it is not known whether the items were added. Try again: none is added twice.',
   'projects.toolbar.noFilterMatch': 'No items match these filters.',
   'projects.panel.prev': 'Previous item',
   'projects.panel.next': 'Next item',

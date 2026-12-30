@@ -390,6 +390,8 @@ export const useCreateInSection = (): ((
 ) => {
   readonly requestOf: (title: string) => CreateWorkItemRequest;
   readonly made: (item: WorkItem) => Promise<void>;
+  /** The items of a pasted list: placed in one request, all of them or none. */
+  readonly listMade: (items: readonly WorkItem[]) => Promise<void>;
 }) => {
   const api = useProjectsApi();
   const client = useQueryClient();
@@ -413,6 +415,22 @@ export const useCreateInSection = (): ((
             show({
               tone: 'error',
               message: `${t('projects.mine.madeUnplaced', { title: item.title })} ${describe(failure)}`,
+              ...requestDetail(t, failure),
+            });
+          }
+        }
+        await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+      },
+      listMade: async (items): Promise<void> => {
+        if (section !== 'plan') {
+          try {
+            await api.placeMyWorkItems(workspace.id, {
+              placements: items.map((item) => ({ itemId: item.id, section })),
+            });
+          } catch (failure: unknown) {
+            show({
+              tone: 'error',
+              message: `${t('projects.mine.listUnplaced', { count: items.length })} ${describe(failure)}`,
               ...requestDetail(t, failure),
             });
           }

@@ -196,7 +196,7 @@ const WorkScreen = ({
             <ViewsTop views={views} toolbar={toolbar} />
             <ProjectStale projectId={projectId} source={source} />
             <ScreenSummary screen={screen} />
-            <ScreenAddRow screen={screen} newItems={newItems} onMade={madeItem.made} />
+            <ScreenAddRow screen={screen} newItems={newItems} madeItem={madeItem} />
             <ViewRoom motion={views.motion}>
               <ProjectView
                 screen={screen}

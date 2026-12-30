@@ -78,6 +78,10 @@ export const myWorkEn = {
   'projects.mine.undoFailed': 'Couldn’t undo the change to {key}.',
   'projects.mine.dueFailed': 'Couldn’t change the due date of {key}.',
   'projects.mine.madeUnplaced': '“{title}” was made, but it stays in To plan.',
+  'projects.mine.listUnplaced': {
+    one: '{count} item was made, but it stays in To plan.',
+    other: '{count} items were made, but they stay in To plan.',
+  },
   'projects.mine.quoted': '“{title}”',
   'projects.mine.guestBanner':
     'You can read these items and arrange your own sections. Project members change the items.',

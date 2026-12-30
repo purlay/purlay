@@ -605,7 +605,7 @@ describe('New item', () => {
     expect(paste('Bir\nİki\nÜç')).toBe(false);
     expect(
       await within(dialog).findByText(
-        'That’s 3 lines, and a title is one. Paste the lines one at a time.',
+        'That’s 3 lines, and a title is one. To make an item of each, paste them where a list says “Add item”.',
       ),
     ).toBeDefined();
     expect(title.value).toBe('');

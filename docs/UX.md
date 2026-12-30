@@ -2521,7 +2521,13 @@ else the page's title. An item opened by its link while it is in the trash is sa
 end (Delete, Move, Due date; on My work Move to, Due date; Priority only in the narrowest list, for a finger or with a hundred
 rows chosen), Status, Assignee and Mark done last of all, Clear never, and the toasts go under what it opens, their time standing still until it closes.
 With an item's panel open it stands in the middle of what the panel leaves of the list, and goes there only once the mouse that opened the panel has moved. The command palette or the
-shortcuts opened over a Projects menu close it. **An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
+shortcuts opened over a Projects menu close it.
+**A list pasted into an add line** (D-535; a stage's, a section's, a column's, a day's, an item's sub-items) is asked about under the field:
+*12 lines pasted. Make 12 items?* with **Make 12** and **Cancel**. Enter is the yes, Escape the no, typing lets it go, and leaving the line makes nothing and goes on asking.
+A list's marks (`-`, `*`, `•`, `1.`, `[ ]`) are taken off, an empty line is none, an indent is no level, and a number that does not count the lines stays
+(*3. kat boyası*). A line that is no title is named, over a hundred lines are to be pasted in parts, and neither has anything to press. All are made or none, said once
+(*12 items added*) with one **Undo**, which leaves and names what somebody has worked on since. **New item's** window makes one item: it refuses the lines and says where they go.
+**An item's context menu** (D-417): a right click on a List row, a Board card or a Timeline row or bar
 opens the item's menu at the pointer, and Shift+F10 or the menu key under the focused one — the ⋯'s entries (Open, Assign to me,
 Change due date, **Copy**, which holds **Copy ID**, Copy link, **Copy branch name** and **Copy as Markdown** (D-524; listed one by one on a phone, D-529), **Duplicate** and **Duplicate with sub-items** (D-526), Repeat… (D-521), Remind me… (D-522), Save as a template… (D-516), Add sub-item, Move to stage…, Move up, Move down, Delete; a card's Move to; the
 Timeline has no Delete), each offered only to who may, a reader having Open, the copies and Remind me… Copy ID copies the item's

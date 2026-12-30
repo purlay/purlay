@@ -12,6 +12,8 @@ import type {
   LinkedItem,
   WorkItemLink,
   CreateWorkItemRequest,
+  CreateWorkItemsRequest,
+  CreatedWorkItems,
   DeletedWorkItem,
   MeResponse,
   ProjectDetail,
@@ -387,6 +389,7 @@ export const open = async ({
   role = 'owner',
   over = {},
   deleteAnswers,
+  batchAnswers = async (_input, make): Promise<CreatedWorkItems> => await make(),
   refuse = (): boolean => false,
   arrives,
   links = [],
@@ -403,6 +406,11 @@ export const open = async ({
   readonly over?: Partial<Api>;
   /** What a delete is answered with once the item has gone: later, or not at all, or as somebody else's delete before it. */
   readonly deleteAnswers?: () => Promise<DeletedWorkItem | null>;
+  /** How a request that makes several items is answered: `make` makes them, or finds those it made before by their ids. */
+  readonly batchAnswers?: (
+    input: CreateWorkItemsRequest,
+    make: () => Promise<CreatedWorkItems>,
+  ) => Promise<CreatedWorkItems>;
   /** A change the server refuses, after it is recorded in `updated`: with its own failure, or a validation one when `true`. */
   readonly refuse?: (itemId: string, request: UpdateWorkItemRequest) => boolean | ApiError;
   /** How long a change is on its way: the server takes changes in the order they arrive, not the order they were sent in. */
@@ -595,6 +603,29 @@ export const open = async ({
           });
           snapshot = [...snapshot, made];
           return Promise.resolve({ ...recordOf(made), projectId: input.projectId ?? null });
+        },
+        createWorkItems: async (_workspace, input) => {
+          const [first] = input.items;
+          const parent = snapshot.find((each) => each.id === first?.parentId);
+          return await batchAnswers(input, () => {
+            const had = new Set(snapshot.map((each) => each.id));
+            const rows = input.items
+              .filter((each) => !had.has(each.id))
+              .map((each, at) => {
+                created.push(askedOf(each));
+                return item(41 + snapshot.length + at, {
+                  id: each.id,
+                  title: each.title,
+                  parentId: each.parentId ?? null,
+                  depth: parent === undefined ? 1 : parent.depth + 1,
+                });
+              });
+            snapshot = [...snapshot, ...rows];
+            const asked = new Set(input.items.map((each) => each.id));
+            return Promise.resolve({
+              items: snapshot.filter((each) => asked.has(each.id)).map(recordOf),
+            });
+          });
         },
         ...one,
         ...many,

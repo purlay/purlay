@@ -72,6 +72,18 @@ interface ListOpen {
   readonly place: DayListPlace;
 }
 
+/** A day's add line. What is said under it is over the days below: on a card with the line, then. */
+const DayAddItem = (
+  line: Pick<React.ComponentProps<typeof AddItem>, 'target' | 'placeholder' | 'onClose'>,
+): React.JSX.Element => {
+  const [said, setSaid] = useState(0);
+  return (
+    <div className={cn('rounded-md bg-table-surface', said > 0 && '-mt-1 pt-1 shadow-float-edge')}>
+      <AddItem {...line} depth={1} insetStart="var(--space-2)" onSaid={setSaid} />
+    </div>
+  );
+};
+
 const CalendarBody = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
   const { t, locale } = useI18n();
   // N and T are single keys: their hints go with them while they are off (D-453).
@@ -200,7 +212,7 @@ const CalendarBody = ({ work, view, actions, label }: ProjectViewProps): React.J
   }, [client, workspace.id]);
   const addLine = useCallback(
     (day: number): React.ReactNode => (
-      <AddItem
+      <DayAddItem
         target={{
           requestOf: (asked) => ({
             title: asked,
@@ -209,11 +221,9 @@ const CalendarBody = ({ work, view, actions, label }: ProjectViewProps): React.J
             dueOn: dayName(day),
           }),
           made,
+          listMade: made,
         }}
-        depth={1}
-        insetStart="var(--space-2)"
         placeholder={t('projects.calendar.addPlaceholder', { date: words.day(day) })}
-        onSaid={() => undefined}
         onClose={(how) => {
           setAdding(null);
           if (how === 'cancel') requestAnimationFrame(() => grid.current?.focusDay(day));

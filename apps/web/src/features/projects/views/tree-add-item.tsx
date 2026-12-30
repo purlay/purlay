@@ -8,7 +8,7 @@
  * click on empty canvas settles the draft and does not also close the item panel (`.tmp/ui-rules.md`, one click never does both).
  */
 import { requestDetail } from '../parts/work-toast';
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CreateWorkItemRequest, SnapshotItem, WorkItem } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -16,8 +16,8 @@ import { cn } from '../../../ui/cn';
 import { DRAFT_ROW } from '../../../ui/grid-focus';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useNewTitle, useCreateItem, type CreateFailure } from '../item-change';
+import { TitleSaid } from '../title-said';
 import { titleProblem } from '../work-item-text';
-import { FieldError } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
 
 /** How a line closed: cancelled from the keyboard (focus goes back to where it was opened), or left for somewhere else. */
@@ -40,6 +40,8 @@ export type AddTarget =
   | {
       readonly requestOf: (title: string) => CreateWorkItemRequest;
       readonly made: (item: WorkItem) => Promise<void>;
+      /** What follows the items of a pasted list. */
+      readonly listMade: (items: readonly WorkItem[]) => Promise<void>;
     };
 
 export const AddItem = ({
@@ -75,9 +77,9 @@ export const AddItem = ({
   const { t } = useI18n();
   const describe = useDescribeFailure();
   const title = useNewTitle(t);
-  const reasonId = useId();
   const { saving, create } = useCreateItem(title);
   const said = title.reason !== null;
+  const asks = title.list !== null;
   const reasonBox = useRef<HTMLDivElement>(null);
   // Set by Escape: the blur of a line that is closing is not a leave that adds.
   const cancelled = useRef(false);
@@ -106,7 +108,7 @@ export const AddItem = ({
       // The line closes with its reason: it is drawn its own height again.
       onSaid(0);
     };
-  }, [title.reason, onSaid]);
+  }, [title.reason, asks, onSaid]);
   useEffect(() => {
     if (!leaving || saving > 0) return;
     // Made: the field was emptied when it was sent. Refused: the title came back, and the line stays to show it.
@@ -119,8 +121,10 @@ export const AddItem = ({
       message: `${t('projects.items.new.failed')} ${describe(failure)}`,
       ...requestDetail(t, failure),
     });
-    if ('requestOf' in target) create(target.requestOf, { failed, made: target.made });
-    else
+    if ('requestOf' in target) {
+      const { requestOf, made, listMade } = target;
+      create(requestOf, { failed, made, listMade });
+    } else
       create(
         (asked) => ({ title: asked, projectId: target.projectId, parentId: target.parent.id }),
         { failed },
@@ -155,6 +159,8 @@ export const AddItem = ({
           // the field when the window does). A focus that moved to another control of the page is a leave.
           const leftWindow = event.relatedTarget === null && !document.hasFocus();
           if (cancelled.current || leftWindow) return;
+          // A pasted list is made by a yes alone: left without one, the line stays and goes on asking.
+          if (asks) return;
           if (title.title.trim() === '') {
             // A title sent with Enter is still on its way: the line closes once it is made, and stays to give it back if
             // it is refused. An empty line left by Tab hands the focus to its row, as Escape does.
@@ -172,16 +178,10 @@ export const AddItem = ({
         <label className="min-w-0 flex-1">
           <VisuallyHidden>{t('projects.items.new.title')}</VisuallyHidden>
           <input
+            {...title.field}
             // The line opens to be typed in: the person asked for it.
             autoFocus
-            value={title.title}
-            autoComplete="off"
             placeholder={placeholder ?? t('projects.list.newTitle')}
-            {...(said ? { 'aria-invalid': true, 'aria-describedby': reasonId } : {})}
-            onChange={(event) => {
-              title.change(event.target.value);
-            }}
-            onPaste={title.paste}
             onFocus={() => {
               // Back in the line before its title was made: it is a draft again, not one that closes.
               setLeaving(false);
@@ -190,6 +190,7 @@ export const AddItem = ({
             onKeyDown={(event) => {
               tabbing.current = event.key === 'Tab';
               if (event.key !== 'Escape' || event.nativeEvent.isComposing) return;
+              if (title.dropList()) return;
               cancelled.current = true;
               onClose('cancel');
             }}
@@ -203,13 +204,13 @@ export const AddItem = ({
           </span>
         )}
       </form>
-      {title.reason === null ? null : (
+      {title.reason === null && !asks ? null : (
         <div
           ref={reasonBox}
           className="mx-1 flex shrink-0 flex-col pb-2"
           style={{ paddingInlineStart: insetStart ?? insetOf(depth) }}
         >
-          <FieldError id={reasonId}>{title.reason}</FieldError>
+          <TitleSaid title={title} />
         </div>
       )}
     </div>

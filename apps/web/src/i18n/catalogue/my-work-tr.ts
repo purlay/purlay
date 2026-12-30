@@ -84,6 +84,9 @@ export const myWorkTr: Words = {
   'projects.mine.undoFailed': '{key} üzerindeki değişiklik geri alınamadı.',
   'projects.mine.dueFailed': '{key} işinin bitiş tarihi değiştirilemedi.',
   'projects.mine.madeUnplaced': '“{title}” oluşturuldu ama Planlanacak’ta kaldı.',
+  'projects.mine.listUnplaced': {
+    other: '{count} iş oluşturuldu ama Planlanacak’ta kaldı.',
+  },
   'projects.mine.quoted': '“{title}”',
   'projects.mine.guestBanner':
     'Bu işleri okuyabilir ve kendi bölümlerinizi düzenleyebilirsiniz. İşleri proje üyeleri değiştirir.',

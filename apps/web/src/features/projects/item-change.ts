@@ -2,9 +2,21 @@
  * What every place that makes or changes a work item shares (D-364): who may delete one, the way an add row makes one, and the
  * reason a title would be refused, said before anything is sent.
  */
-import { useState, type ClipboardEvent } from 'react';
+import {
+  useId,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type ClipboardEvent,
+  type RefObject,
+} from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { WORK_ITEM_TITLE_MAX, type CreateWorkItemRequest, type WorkItem } from '@purlay/types';
+import {
+  WORK_ITEMS_MADE_PER_REQUEST_MAX,
+  WORK_ITEM_TITLE_MAX,
+  type CreateWorkItemRequest,
+  type WorkItem,
+} from '@purlay/types';
 import { keys } from '../../data/keys';
 import type { MessageKey, Translate } from '../../i18n/types';
 import { useSession } from '../session/session';
@@ -12,6 +24,8 @@ import { useWorkspaceRole } from '../settings/role';
 import { useWorkspace } from '../shell/workspace';
 import { useWorkToast } from './parts/work-toast';
 import { useMakeItem } from './make-item';
+import { useMakeList } from './make-list';
+import { pastedListOf, type PastedList } from './pasted-list';
 import { SAID_WHILE_TYPING, characters, titleProblem, type TitleProblem } from './work-item-text';
 
 /**
@@ -70,58 +84,139 @@ export interface NewTitle {
   readonly take: () => string | null;
   /** A title the server refused, put back only into an empty field: what was typed since is never overwritten. */
   readonly giveBack: (asked: string) => void;
-  /** The field's paste: a text of more than one line is refused and said, the field kept as it was (`linesIn`). */
+  /**
+   * The field's paste. A one-line field would run several lines together into one title (r5 Coord 1), so it is kept as it was, and
+   * the lines are asked about, or refused and said (`pasted-list.ts`, D-535).
+   */
   readonly paste: (event: ClipboardEvent<HTMLInputElement>) => void;
+  /** What an add line gives its field: what it holds, what it takes, and what is said of it (`TitleSaid`). */
+  readonly field: TitleField;
+  /** The pasted titles that wait for a yes: Enter then makes an item of each, and not of what the field holds. */
+  readonly list: PastedTitles | null;
+  /** Lets a pasted list go, unmade: Escape's first press. Whether there was one. */
+  readonly dropList: () => boolean;
 }
 
-/**
- * The lines of a pasted text that hold something. A one-line field would run them together into one title (r5 Coord 1); more
- * than one is refused rather than cut, and making one item per line is bulk create's (G8b).
- */
-const linesIn = (text: string): number =>
-  text.split(/\r\n|\r|\n/).filter((line) => line.trim() !== '').length;
+interface TitleField {
+  readonly ref: RefObject<HTMLInputElement | null>;
+  readonly value: string;
+  readonly autoComplete: 'off';
+  readonly onChange: (event: ChangeEvent<HTMLInputElement>) => void;
+  readonly onPaste: (event: ClipboardEvent<HTMLInputElement>) => void;
+  readonly 'aria-invalid'?: true;
+  readonly 'aria-describedby'?: string;
+}
+
+/** A pasted list that waits to be made. */
+interface PastedTitles {
+  readonly titles: readonly string[];
+  /** Asks again, once what was sent was not made. */
+  readonly ask: () => void;
+}
+
+/** How much of a title a sentence quotes. */
+const QUOTED_MAX = 40;
+const quoted = (title: string): string => {
+  const letters = Array.from(title);
+  return letters.length <= QUOTED_MAX ? title : `${letters.slice(0, QUOTED_MAX).join('').trim()}…`;
+};
+
+/** What is said of a pasted list that is not asked about: that it is one, that it is too long, or which line is no title. */
+const listReason = (t: Translate, list: PastedList, lists: 'asked' | 'refused'): string | null => {
+  if (lists === 'refused') return t('projects.items.title.lines', { count: list.count });
+  if (list.kind === 'titles') return null;
+  if (list.kind === 'tooMany')
+    return t('projects.lines.tooMany', {
+      count: list.count,
+      max: WORK_ITEMS_MADE_PER_REQUEST_MAX,
+    });
+  return t('projects.lines.refused', {
+    line: list.line,
+    title: quoted(list.title),
+    reason: titleReason(t, list.title, true) ?? '',
+  });
+};
 
 /**
  * An add row's title (G0a B2): what was pasted wrong is said as it stands, a title of only spaces once Enter is pressed, and an
  * empty one never, as Enter on an empty add row asks nothing. Typing again lets the tried reason go.
  */
-export const useNewTitle = (t: Translate, begun = ''): NewTitle => {
+export const useNewTitle = (
+  t: Translate,
+  begun = '',
+  /** Whether several lines pasted are asked about, or refused: New item's window makes one item, with all that is chosen there. */
+  lists: 'asked' | 'refused' = 'asked',
+): NewTitle => {
   const [title, setTitle] = useState(begun);
   const [tried, setTried] = useState(false);
-  // How many lines a refused paste held, said until the field changes; null when none was refused.
-  const [pastedLines, setPastedLines] = useState<number | null>(null);
+  // The several lines pasted last, asked about or refused until the field changes.
+  const [pasted, setPasted] = useState<PastedList | null>(null);
+  const letGo = (): void => {
+    setPasted(null);
+  };
+  const ref = useRef<HTMLInputElement>(null);
+  const saidId = useId();
+  const change = (typed: string): void => {
+    setTitle(typed);
+    setTried(false);
+    letGo();
+  };
+  const paste = (event: ClipboardEvent<HTMLInputElement>): void => {
+    const list = pastedListOf(event.clipboardData.getData('text/plain'));
+    if (list === null) return;
+    event.preventDefault();
+    setPasted(list);
+  };
+  const reason =
+    pasted !== null
+      ? listReason(t, pasted, lists)
+      : titleProblem(title) === 'empty'
+        ? null
+        : titleReason(t, title, tried);
+  const list = lists === 'asked' && pasted?.kind === 'titles' ? pasted : null;
   return {
     title,
-    reason:
-      pastedLines !== null
-        ? t('projects.items.title.lines', { count: pastedLines })
-        : titleProblem(title) === 'empty'
-          ? null
-          : titleReason(t, title, tried),
-    change: (typed): void => {
-      setTitle(typed);
-      setTried(false);
-      setPastedLines(null);
+    reason,
+    change,
+    paste,
+    field: {
+      ref,
+      value: title,
+      autoComplete: 'off',
+      onChange: (event): void => {
+        change(event.target.value);
+      },
+      onPaste: paste,
+      ...(reason === null ? {} : { 'aria-invalid': true }),
+      ...(reason === null && list === null ? {} : { 'aria-describedby': saidId }),
     },
     clear: (): void => {
       setTitle('');
       setTried(false);
-      setPastedLines(null);
+      letGo();
     },
     take: (): string | null => {
       // A refused paste left the field as it was: what it holds is sent, or its own reason said.
-      setPastedLines(null);
+      letGo();
       setTried(true);
       if (titleProblem(title) !== null) return null;
       setTitle('');
       setTried(false);
       return title.trim();
     },
-    paste: (event): void => {
-      const lines = linesIn(event.clipboardData.getData('text/plain'));
-      if (lines < 2) return;
-      event.preventDefault();
-      setPastedLines(lines);
+    list:
+      list === null
+        ? null
+        : {
+            titles: list.titles,
+            ask: (): void => {
+              // What was pasted since is not written over.
+              setPasted((since) => since ?? list);
+            },
+          },
+    dropList: (): boolean => {
+      letGo();
+      return list !== null;
     },
     giveBack: (asked): void => {
       setTitle((typed) => (typed === '' ? asked : typed));
@@ -142,6 +237,7 @@ export interface CreateFailure {
  * Makes an item from an add row's title, the one way every add row does it (the List's stage line, a Board column, New item, a
  * sub-item): the title is taken out of the field, sent, and the items read again once it is made; a refusal gives the title back
  * to an empty field and is said in the Projects toast. `saving` counts the titles on their way, so the row stays open to the next.
+ * With a pasted list waiting for a yes, this is the yes: an item of each of its titles, made as one (`make-list.ts`, D-535).
  */
 export const useCreateItem = (
   title: NewTitle,
@@ -153,6 +249,8 @@ export const useCreateItem = (
       readonly failed: (failure: unknown) => CreateFailure;
       /** What follows a made item, in place of reading the items again. */
       readonly made?: (item: WorkItem) => Promise<void>;
+      /** What follows a list's items, in the same way. */
+      readonly listMade?: (items: readonly WorkItem[]) => Promise<void>;
     },
   ) => void;
   /** The same for what an item is made with besides its own fields: a template's (D-516). */
@@ -165,6 +263,7 @@ export const useCreateItem = (
   ) => void;
 } => {
   const makeItem = useMakeItem();
+  const makeList = useMakeList();
   const client = useQueryClient();
   const { workspace } = useWorkspace();
   const { show } = useWorkToast();
@@ -189,17 +288,35 @@ export const useCreateItem = (
         setSaving((was) => was - 1);
       });
   };
+  const readAgain = async (): Promise<void> => {
+    await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
+  };
+  const createList = (
+    list: PastedTitles,
+    requestOf: (asked: string) => CreateWorkItemRequest,
+    made: (items: readonly WorkItem[]) => Promise<void>,
+  ): void => {
+    title.dropList();
+    setSaving((was) => was + 1);
+    void makeList(list.titles.map(requestOf), made)
+      .then((isMade) => {
+        if (!isMade) list.ask();
+      })
+      .finally(() => {
+        setSaving((was) => was - 1);
+      });
+  };
   return {
     saving,
     createBy,
     create: (requestOf, said): void => {
+      if (title.list !== null) {
+        createList(title.list, requestOf, said.listMade ?? readAgain);
+        return;
+      }
       createBy(async (asked) => await makeItem(requestOf(asked)), {
         failed: said.failed,
-        made:
-          said.made ??
-          (async (): Promise<void> => {
-            await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
-          }),
+        made: said.made ?? readAgain,
       });
     },
   };

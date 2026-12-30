@@ -129,7 +129,7 @@ const NewItemDialog = ({
   const [begun] = useState(() =>
     openingOf(draft, { projectId: askedProject, typeId: askedType, assigneeId: askedAssignee }),
   );
-  const title = useNewTitle(t, begun.title);
+  const title = useNewTitle(t, begun.title, 'refused');
   const { createBy } = useCreateItem(title);
   const rows = useProjectOverview().data?.rows ?? [];
   const members = useMembers(workspace.id).data ?? NO_MEMBERS;

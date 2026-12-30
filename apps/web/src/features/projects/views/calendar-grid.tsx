@@ -363,7 +363,7 @@ const Week = memo(function Week({
             <div
               // Two days wide, so its words fit; the week's last day opens it leftward, where there is room.
               style={placedAcross(Math.min(column, days.length - 2), 2, 0)}
-              className="absolute z-popover h-control"
+              className="absolute z-popover min-h-control"
             >
               {addLine(day)}
             </div>

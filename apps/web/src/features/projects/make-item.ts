@@ -20,12 +20,19 @@ export const underFreeId = async <Made>(
   id: string,
   send: (id: string) => Promise<Made>,
   freeId: (taken: string) => string = newId,
+): Promise<Made> => await underFree(id, send, freeId);
+
+/** The same for whatever carries the ids: a list of items, each with its own. */
+export const underFree = async <Asked, Made>(
+  asked: Asked,
+  send: (asked: Asked) => Promise<Made>,
+  free: (taken: Asked) => Asked,
 ): Promise<Made> => {
   try {
-    return await send(id);
+    return await send(asked);
   } catch (failure) {
     if (codeOf(failure) !== 'WORK_ITEM_ID_REUSED') throw failure;
-    return await send(freeId(id));
+    return await send(free(asked));
   }
 };
 

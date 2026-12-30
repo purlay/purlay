@@ -12,7 +12,6 @@ import {
   useCallback,
   useContext,
   useEffect,
-  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -61,7 +60,7 @@ import { revealFocused } from '../reveal';
 import { useSession } from '../../session/session';
 import { cssVar } from '@purlay/tokens';
 import { useNewTitle, useCreateItem } from '../item-change';
-import { FieldError } from '../parts/work-field';
+import { TitleSaid } from '../title-said';
 import { listDrag, type ListDrag } from './manual-order';
 import type { ProjectViewProps, ProjectWork, WorkActions } from './project-views';
 import { RefusalActions, lookOf, refusalToastAction } from './row-parts';
@@ -429,14 +428,23 @@ const AddCard = ({
   const { t } = useI18n();
   const describe = useDescribeFailure();
   const title = useNewTitle(t);
-  const reasonId = useId();
   // A card lands in the project's current stage, as New item's task does (G0c).
   const stage = currentStageOf(work.project, work.allItems ?? work.items);
   // How many of its cards are on their way: the line stays open to the next title meanwhile.
   const { saving, create } = useCreateItem(title);
   const said = title.reason !== null;
   return (
-    <div>
+    <div
+      onBlur={(event) => {
+        if (
+          event.relatedTarget instanceof Node &&
+          event.currentTarget.contains(event.relatedTarget)
+        )
+          return;
+        // Kept open while a card is on its way, so a refused title has its field to come back to; and while a pasted list waits.
+        if (title.title.trim() === '' && title.list === null && saving === 0) onDone();
+      }}
+    >
       <form
         className={cn(
           'flex h-9 items-center gap-1 rounded-md bg-table-surface px-2',
@@ -464,34 +472,21 @@ const AddCard = ({
         <label className="min-w-0 flex-1">
           <VisuallyHidden>{t('projects.board.addTitle')}</VisuallyHidden>
           <input
-            ref={(input) => {
-              // A field that opens on the person's own press takes the focus it was opened for.
-              input?.focus();
-            }}
-            value={title.title}
-            autoComplete="off"
+            {...title.field}
+            // A field that opens on the person's own press takes the focus it was opened for.
+            autoFocus
             aria-busy={saving > 0}
             placeholder={t('projects.board.addPlaceholder')}
-            {...(said ? { 'aria-invalid': true, 'aria-describedby': reasonId } : {})}
-            onChange={(event) => {
-              title.change(event.target.value);
-            }}
-            onPaste={title.paste}
             onKeyDown={(event) => {
-              if (event.key === 'Escape') {
-                event.preventDefault();
-                onDone();
-              }
-            }}
-            onBlur={() => {
-              // Kept open while a card is on its way, so a refused title has its field to come back to.
-              if (title.title.trim() === '' && saving === 0) onDone();
+              if (event.key !== 'Escape') return;
+              event.preventDefault();
+              if (!title.dropList()) onDone();
             }}
             className="h-sub-row w-full bg-transparent text-row text-ink outline-none placeholder:text-ink-tertiary"
           />
         </label>
       </form>
-      {title.reason === null ? null : <FieldError id={reasonId}>{title.reason}</FieldError>}
+      <TitleSaid title={title} />
     </div>
   );
 };

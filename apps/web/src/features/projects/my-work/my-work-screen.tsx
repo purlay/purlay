@@ -365,6 +365,8 @@ const MyWorkList = ({
   const [search, setSearch] = useState('');
   const [collapsed, setCollapsed] = useState<ReadonlySet<SectionKey>>(new Set());
   const [adding, setAdding] = useState<SectionKey | null>(null);
+  // How tall what is said under the open add line is: its reason, or the question of a pasted list.
+  const [saidUnderAdd, setSaidUnderAdd] = useState(0);
   const [addProject, setAddProject] = useState<string | null>(null);
   const [sheetFor, setSheetFor] = useState<string | null>(null);
   // One context menu for the whole list, opened for the row asked (D-417).
@@ -667,8 +669,8 @@ const MyWorkList = ({
           ? sizes.head + (line.first ? 0 : sizes.gap)
           : line.kind === 'doneHead'
             ? sizes.head + sizes.gap
-            : sizes.line,
-    [sizes],
+            : sizes.line + (line.kind === 'add' && line.section === adding ? saidUnderAdd : 0),
+    [sizes, adding, saidUnderAdd],
   );
 
   const stepFrom = (item: WorkItem, step: 'up' | 'down'): void => {
@@ -1048,7 +1050,7 @@ const MyWorkList = ({
                             placeholder={t('projects.mine.addTo', {
                               section: sectionWords(line.section),
                             })}
-                            onSaid={noReason}
+                            onSaid={setSaidUnderAdd}
                             onClose={(how) => {
                               setAdding(null);
                               if (how === 'cancel') handle.current?.focusRow(lines.indexOf(line));
@@ -1384,9 +1386,6 @@ const isChooseAll = (event: React.KeyboardEvent): boolean =>
   (event.metaKey || event.ctrlKey) &&
   !event.altKey &&
   !event.shiftKey;
-
-/** The reason under an add line changes no height here: the window's lines are the tokens' own. */
-const noReason = (): void => undefined;
 
 /** The add line's project (spec §2): No project at first, then the last one used, kept for the session. */
 const ProjectChip = ({

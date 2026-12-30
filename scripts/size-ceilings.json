@@ -1167,7 +1167,7 @@
     },
     "apps/web/src/features/settings/pages/company-connection-editor.tsx": {
       "functions": [195],
-      "complexity": [25]
+      "complexity": [23]
     },
     "apps/web/src/features/settings/pages/company-identities.tsx": {
       "functions": [180]
@@ -1190,7 +1190,7 @@
       "functions": [200]
     },
     "apps/web/src/features/settings/pages/server-channels.tsx": {
-      "functions": [210, 160]
+      "functions": [185, 160]
     },
     "apps/web/src/features/settings/pages/server-github-app.tsx": {
       "functions": [300],

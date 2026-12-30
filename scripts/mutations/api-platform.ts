@@ -1912,6 +1912,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     ],
   },
   {
+    id: 'push-expiry-cascades-into-busy-child',
+    why: 'GC must not wait on children owned by a subscription-wide 410 or logout.',
+    file: 'apps/api/src/platform/push-retire.ts',
+    find: '.forUpdate()\n        .skipLocked(),',
+    replace: '.forUpdate(),',
+    tests: ['apps/api/src/modules/push/response-cascade.concurrency.integration.test.ts'],
+  },
+  {
     id: 'push-notice-budget-widened',
     why: 'Restarting must not allow a fourth occurrence past the three-token admission burst.',
     file: 'apps/api/src/platform/push-policy.ts',
@@ -1926,6 +1934,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     find: 'export const PUSH_POSTS_PER_PERSON = 2;',
     replace: 'export const PUSH_POSTS_PER_PERSON = 16;',
     tests: ['apps/api/src/modules/push/queue-recovery.integration.test.ts'],
+  },
+  {
+    id: 'push-partly-locked-parent-cascades',
+    why: 'A parent with even one busy child must not cascade into a subscription deletion in another order.',
+    file: 'apps/api/src/platform/push-retire.ts',
+    find: "        '=',\n        eb\n          .selectFrom('locked_targets as held')",
+    replace: "        '>=',\n        eb\n          .selectFrom('locked_targets as held')",
+    tests: ['apps/api/src/modules/push/response-cascade.concurrency.integration.test.ts'],
   },
   {
     id: 'push-pending-work-unbounded',

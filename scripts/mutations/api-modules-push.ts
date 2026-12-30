@@ -174,14 +174,6 @@ export const API_MODULES_PUSH: readonly Mutation[] = [
     tests: ['apps/api/src/modules/push/queue-recovery.integration.test.ts'],
   },
   {
-    id: 'push-expiry-cascades-into-busy-child',
-    why: 'GC must not wait on children owned by a subscription-wide 410 or logout.',
-    file: 'apps/api/src/modules/push/retire.ts',
-    find: '.forUpdate()\n        .skipLocked(),',
-    replace: '.forUpdate(),',
-    tests: ['apps/api/src/modules/push/response-cascade.concurrency.integration.test.ts'],
-  },
-  {
     id: 'push-expiry-counts-unretired',
     why: 'An expired busy record is neither deleted nor counted as dropped until it is actually retired.',
     file: 'apps/api/src/modules/push/maintenance.ts',
@@ -338,14 +330,6 @@ export const API_MODULES_PUSH: readonly Mutation[] = [
     find: '    if (status !== null && OUR_REQUEST_REFUSED.has(status)) {\n',
     replace: '    if (status === 0) {\n',
     tests: ['apps/api/src/modules/push/sender.integration.test.ts'],
-  },
-  {
-    id: 'push-partly-locked-parent-cascades',
-    why: 'A parent with even one busy child must not cascade into a subscription deletion in another order.',
-    file: 'apps/api/src/modules/push/retire.ts',
-    find: "        '=',\n        eb\n          .selectFrom('locked_targets as held')",
-    replace: "        '>=',\n        eb\n          .selectFrom('locked_targets as held')",
-    tests: ['apps/api/src/modules/push/response-cascade.concurrency.integration.test.ts'],
   },
   {
     id: 'push-queued-attention-not-rechecked',

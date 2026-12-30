@@ -1,4 +1,7 @@
-/** Parents must already be locked. Never cascade while any child is owned by another transaction. */
+/**
+ * The journal's other end, beside its capture (`push-work.ts`): intents that expired, or whose workspace is purged, go.
+ * Parents must already be locked. Never cascade while any child is owned by another transaction.
+ */
 import type { Transaction } from '@purlay/db';
 
 export const retirePushIntents = async (

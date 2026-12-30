@@ -187,10 +187,13 @@ describe('integration: reading the trail', () => {
 
 describe('integration: the rows a role is not shown', () => {
   /** Chat's actions are read, in this build of the trail, only by an owner: the permission is a module's own. */
-  const ownersReadChat = auditAccess(
-    permissionTable([...CORE_PERMISSIONS, { name: 'chat.audit', minimumRole: 'owner' }]),
-    [{ read: 'chat.audit', actions: ['channel.created'] }],
-  );
+  const ownersReadChat = {
+    ...composition.auditAccess,
+    ...auditAccess(
+      permissionTable([...CORE_PERMISSIONS, { name: 'chat.audit', minimumRole: 'owner' }]),
+      [{ read: 'chat.audit', actions: ['channel.created'] }],
+    ),
+  };
 
   test('are in no page, whichever filter asks for them, for the role that cannot read them', async () => {
     await withRollback(async (db) => {

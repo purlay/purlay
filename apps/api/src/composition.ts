@@ -20,6 +20,7 @@ import {
 import { chatModule } from './features/chat/module';
 import { entitledNotices, entitledReader, entitledStart } from './modules/entitlements/hooks';
 import { requireOwnUpload, type AttachmentReader } from './modules/attachments/readable';
+import type { TrailAccess } from './modules/audit/audit';
 import { AppError, attachmentNotFound } from './platform/errors';
 import { projectsModule } from './features/projects/module';
 import type { JobWork } from './modules/jobs/jobs';
@@ -40,6 +41,7 @@ import { noPushNotices, type NoticeWords, type PushNotices } from './modules/pus
 import type { UserErased } from './modules/users/erasure';
 import { noWorkspaceChannels, type WorkspaceChannels } from './modules/workspaces/channels-port';
 import type { WorkspacePurge } from './modules/workspaces/deletion-purge';
+import { requireWorkspaceCapabilityNow } from './modules/workspaces/provisioning/authority';
 import type { WorkspaceCreated } from './modules/workspaces/workspaces';
 import type { KindOwners } from './modules/inbox/sink';
 import type { FactConsumers } from './platform/fact-consumers';
@@ -60,7 +62,7 @@ import { hookList } from './platform/hooks';
 import { CORE_CLAIMS } from './platform/module-kit/core-claims';
 import { moduleRegistry } from './platform/module-kit/registry';
 import { SERVER_VERSION } from './platform/server-version';
-import { auditAccess, type AuditAccess } from './platform/module-kit/audit-access';
+import { auditAccess } from './platform/module-kit/audit-access';
 import {
   CORE_PERMISSIONS,
   permissionTable,
@@ -346,7 +348,7 @@ export interface Composition {
   /** What a role may do: the core's permissions and those of the modules this process runs, and nothing of a module that is not run. */
   readonly permissions: PermissionTable;
   /** Who reads which audit actions: the permissions above over the actions of every module the build carries. */
-  readonly auditAccess: AuditAccess;
+  readonly auditAccess: TrailAccess;
   /** The kinds of notification the modules this process runs send: a module that is off offers none. */
   readonly notificationKinds: readonly NotificationKindDeclaration[];
   /** Which running module declares each kind of notification: whose notice a kind written to the inbox is (D-286). */
@@ -533,10 +535,15 @@ export const compose = (
     modules,
     bundled,
     permissions,
-    auditAccess: auditAccess(
-      permissions,
-      holding.flatMap((module) => module.manifest.auditActions ?? []),
-    ),
+    auditAccess: {
+      ...auditAccess(
+        permissions,
+        holding.flatMap((module) => module.manifest.auditActions ?? []),
+      ),
+      requireDelegatedReader: async (executor, context): Promise<void> => {
+        await requireWorkspaceCapabilityNow(executor, context, 'audit.read');
+      },
+    },
     notificationKinds: modules.flatMap((module) => module.manifest.notifications ?? []),
     noticeOwners: new Map(
       modules.flatMap((module) =>

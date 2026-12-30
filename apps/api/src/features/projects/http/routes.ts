@@ -108,8 +108,8 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
       async ({ request, params }) => await listWorkItems(context, request, params.workspaceId),
     )
     .post('/api/workspaces/:workspaceId/work-items', async ({ request, params, body, set }) => {
-      const item = await postWorkItem(context, request, params.workspaceId, body);
-      set.status = 201;
+      const { item, made } = await postWorkItem(context, request, params.workspaceId, body);
+      set.status = made ? 201 : 200;
       return item;
     })
     .get(

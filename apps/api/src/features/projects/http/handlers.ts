@@ -8,7 +8,6 @@ import {
   WorkItemQuery,
   type ChangedWorkItem,
   type DeletedWorkItem,
-  type WorkItem,
   type WorkItemPage,
   type WorkItemRead,
 } from '@purlay/types';
@@ -21,12 +20,8 @@ import type { ModuleRouteDependencies } from '../../../ingress/http/module-route
 import type { ProjectsDb } from '../schema';
 import { requireSession } from '../../../ingress/http/session';
 import { IN_CHARACTERS, queryOf, validated } from '../../../ingress/http/validate';
-import {
-  createWorkItem,
-  updateWorkItem,
-  type WorkItemChange,
-  type WorkItemWrite,
-} from '../work-items';
+import { updateWorkItem, type WorkItemChange } from '../work-items';
+import { itemMadeBefore, makeWorkItem, type AskedItem } from '../item-make';
 import { fieldValuesOf } from '../item-fields';
 import { labelIdsOf } from '../item-labels';
 import { repeatOfItem } from '../item-repeats';
@@ -88,25 +83,27 @@ export const getWorkItem = async (
   });
 };
 
-/** `POST /api/workspaces/:workspaceId/work-items` — `201` with the item, open. */
+/** `POST /api/workspaces/:workspaceId/work-items` — the item, or the one its id made before. */
 export const postWorkItem = async (
   { auth, database, clock, inbox, permissions }: ModuleRouteDependencies<ProjectsDb>,
   request: Request,
   workspaceId: string,
   body: unknown,
-): Promise<WorkItem> => {
+): Promise<AskedItem> => {
   const { userId, sessionId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   requireWriter(context);
-  const make = async (): Promise<WorkItemWrite> =>
+  const make = async (): Promise<AskedItem> =>
     await atomicallyIn(database, clock, sessionId, context, async (transaction) => {
-      await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
+      // Before its project is asked for: one archived since is no reason to refuse what was made in it.
+      const before = await itemMadeBefore(transaction, context, idIn(body, 'id'));
+      if (before === null) await requireProjectInUse(transaction, context, idIn(body, 'projectId'));
       const input = validated(CreateWorkItemRequest, body, IN_CHARACTERS);
-      return await createWorkItem(transaction, clock, context, permissions, input, inbox);
+      return before ?? (await makeWorkItem(transaction, clock, context, permissions, input, inbox));
     });
-  const { item, told } = await withRoomToPlace(database, context, make);
-  await inbox.announce(told);
-  return item;
+  const asked = await withRoomToPlace(database, context, make);
+  await inbox.announce(asked.told);
+  return asked;
 };
 
 /** `PATCH /api/workspaces/:workspaceId/work-items/:itemId` — the item as it is now; a change of status tells the build. */

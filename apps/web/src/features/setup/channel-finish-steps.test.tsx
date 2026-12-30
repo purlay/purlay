@@ -1016,9 +1016,38 @@ describe('finishing', () => {
     });
   }
 
+  test('the way in is ticked by each of the three alone, and crossed where there is none: what the finish goes by', async () => {
+    for (const [channels, ticked] of [
+      [{ github: true, email: false, links: false }, true],
+      [{ github: false, email: true, links: false }, true],
+      [{ github: false, email: false, links: true }, true],
+      [{ github: false, email: false, links: false }, false],
+    ] as const) {
+      const view = await openSetup(
+        aClient({
+          state: () =>
+            Promise.resolve(
+              atFinish({
+                channels,
+                canFinish: ticked,
+                finishProblems: ticked ? [] : ['no-channel'],
+              }),
+            ),
+        }),
+      );
+      const mark = view.getByText(en['setup.finish.channel']).closest('li')?.querySelector('svg');
+      expect([channels, mark?.classList.contains(ticked ? 'lucide-check' : 'lucide-x')]).toEqual([
+        channels,
+        true,
+      ]);
+      view.unmount();
+    }
+  });
+
   test('says nothing of links where GitHub lets people in, or where none may be made', async () => {
     for (const channels of [
       { github: true, email: false, links: true },
+      { github: false, email: true, links: true },
       { github: false, email: false, links: false },
     ]) {
       const view = await openSetup(

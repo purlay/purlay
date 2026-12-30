@@ -654,6 +654,20 @@ describe('integration: Administration → Server', () => {
       .where('id', '=', true)
       .execute();
     expect((await viewOf(server)).linksWithoutMail).toBe(false);
+
+    // No list again, and passwords off: a link to choose one would sign nobody in.
+    await server.db
+      .updateTable('server_settings')
+      .set({ allowed_email_domains: [] })
+      .where('id', '=', true)
+      .execute();
+    expect((await viewOf(server)).linksWithoutMail).toBe(true);
+    const off = await call(server, 'POST', '/api/server/policy', {
+      ...as,
+      body: { passwordSignIn: false },
+    });
+    expect(off.status).toBe(204);
+    expect((await viewOf(server)).linksWithoutMail).toBe(false);
   });
 
   test('a GitHub secret the key cannot open can be disconnected, under the same last-way-in rule', async () => {

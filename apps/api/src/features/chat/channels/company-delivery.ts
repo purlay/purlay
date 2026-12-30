@@ -9,11 +9,7 @@ import type { ChatDb } from '../schema';
 import { requireChannelById } from './guard';
 
 /** Whether a person is in the one workspace a company session may hear of. */
-export const isIn = async (
-  database: ChatDb,
-  workspaceId: string,
-  userId: string,
-): Promise<boolean> =>
+const isIn = async (database: ChatDb, workspaceId: string, userId: string): Promise<boolean> =>
   (await database
     .selectFrom('workspace_members')
     .select('user_id')

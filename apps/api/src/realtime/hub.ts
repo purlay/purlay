@@ -31,7 +31,6 @@ import type { SocketIdentity } from './router';
 import type {
   ChannelDeliveryGate,
   ChannelDeliveryScope,
-  ChannelDeliveryVerdict,
   CompanyDeliveryIdentity,
   CompanyFrameProjector,
   WorkspaceFrameProjector,
@@ -428,6 +427,36 @@ export const createSocketHub = (
     });
   };
 
+  /** What a delivery found of the subscription it was for: ended, or under another access, to be asked for anew. */
+  const endSubscription = (
+    socketId: string,
+    socket: Held,
+    channelId: string | null,
+    restricted: RestrictedChannel | undefined,
+    found: 'revoked' | 'changed',
+  ): void => {
+    if (found === 'revoked') {
+      if (channelId === null) return;
+      deliver(socketId, {
+        event: 'ACCESS_REVOKED',
+        data: { channelIds: [channelId] },
+        ts: clock.now().getTime(),
+      });
+      return;
+    }
+    const workspaceId = restricted?.scope.expiry?.workspaceId;
+    if (workspaceId === undefined) {
+      socket.ending = true;
+      socket.connection.close(CLOSE_CODES.RESYNC, 'resync');
+      return;
+    }
+    deliver(socketId, {
+      event: 'WORKSPACE_UPDATED',
+      data: { workspaceId, accessChanged: true },
+      ts: clock.now().getTime(),
+    });
+  };
+
   const writeAuthorized = (socketId: string, socket: Held, frame: ServerFrame): void => {
     const channelId = channelOf(frame);
     const restricted = channelId === null ? undefined : socket.channels?.get(channelId);
@@ -475,15 +504,34 @@ export const createSocketHub = (
     const run = queue.tail
       .then(async () => {
         if (!current()) return;
-        const accepted =
-          restricted === undefined || channelId === null
-            ? true
-            : await withDeadline<ChannelDeliveryVerdict | undefined>(
-                DEFAULT_DEADLINE_MS,
-                async (signal) => await restricted.scope.accepts(frame, signal),
-                () => undefined,
-              );
-        if (accepted === undefined) throw timedOut();
+        // Nobody else says whether a subscription still stands: unasked, the frame is not written.
+        if (workspaceFrame === undefined && restricted !== undefined && channelId !== null)
+          throw new Error('A channel subscription cannot be checked');
+        if (workspaceFrame === undefined || !content) {
+          writeNow(socketId, socket, frame);
+          return;
+        }
+        if (socket.sessionId === undefined || socket.userId === undefined) return;
+        const identity = {
+          sessionId: socket.sessionId,
+          userId: socket.userId,
+          ...(socket.company === undefined
+            ? {}
+            : { companyWorkspaceId: socket.company.workspaceId }),
+        };
+        const result = await withDeadline(
+          DEFAULT_DEADLINE_MS,
+          async (signal) =>
+            await workspaceFrame(
+              identity,
+              [...(socket.channels?.keys() ?? [])],
+              frame,
+              signal,
+              restricted?.scope,
+            ),
+          () => undefined,
+        );
+        if (result === undefined) throw timedOut();
         if (!current()) return;
         if (
           restricted !== undefined &&
@@ -494,69 +542,21 @@ export const createSocketHub = (
           expireChannel(socketId, channelId);
           return;
         }
-        if (accepted === 'revoked' && channelId !== null) {
-          deliver(socketId, {
-            event: 'ACCESS_REVOKED',
-            data: { channelIds: [channelId] },
-            ts: clock.now().getTime(),
-          });
-        } else if (accepted === 'resync') {
-          const workspaceId = restricted?.scope.expiry?.workspaceId;
-          if (workspaceId === undefined) {
-            socket.ending = true;
-            socket.connection.close(CLOSE_CODES.RESYNC, 'resync');
-          } else {
-            deliver(socketId, {
-              event: 'WORKSPACE_UPDATED',
-              data: { workspaceId, accessChanged: true },
-              ts: clock.now().getTime(),
-            });
-          }
-        } else if (accepted) {
-          let projected: ServerFrame = frame;
-          if (workspaceFrame !== undefined && content) {
-            if (socket.sessionId === undefined || socket.userId === undefined) return;
-            const result = await withDeadline(
-              DEFAULT_DEADLINE_MS,
-              async (signal) =>
-                await workspaceFrame(
-                  {
-                    sessionId: socket.sessionId ?? '',
-                    userId: socket.userId ?? '',
-                    ...(socket.company === undefined
-                      ? {}
-                      : { companyWorkspaceId: socket.company.workspaceId }),
-                  },
-                  [...(socket.channels?.keys() ?? [])],
-                  frame,
-                  signal,
-                  restricted?.scope,
-                ),
-              () => undefined,
-            );
-            if (result === undefined) throw timedOut();
-            if (!current()) return;
-            if ('restart' in result) {
-              writeNow(socketId, socket, result.restart);
-              socket.ending = true;
-              socket.connection.close(CLOSE_CODES.RESYNC, 'resync');
-              return;
-            }
-            if ('workspaceId' in result) {
-              denyWorkspace(
-                socketId,
-                socket,
-                result.workspaceId,
-                result.channelIds,
-                result.changed,
-              );
-              return;
-            }
-            if (result.frame === undefined) return;
-            projected = result.frame;
-          }
-          writeNow(socketId, socket, projected);
+        if ('subscription' in result) {
+          endSubscription(socketId, socket, channelId, restricted, result.subscription);
+          return;
         }
+        if ('restart' in result) {
+          writeNow(socketId, socket, result.restart);
+          socket.ending = true;
+          socket.connection.close(CLOSE_CODES.RESYNC, 'resync');
+          return;
+        }
+        if ('workspaceId' in result) {
+          denyWorkspace(socketId, socket, result.workspaceId, result.channelIds);
+          return;
+        }
+        if (result.frame !== undefined) writeNow(socketId, socket, result.frame);
       })
       .catch((error: unknown) => {
         if (!current()) return;
@@ -588,7 +588,6 @@ export const createSocketHub = (
     socket: Held,
     workspaceId: string,
     channelIds: readonly string[],
-    changed?: true,
   ): void => {
     const retired = [
       ...new Set([
@@ -604,14 +603,6 @@ export const createSocketHub = (
       socket.revokedWhileHolding?.add(id);
     }
     purge(socket, new Set(retired));
-    if (changed === true) {
-      writeNow(socketId, socket, {
-        event: 'WORKSPACE_UPDATED',
-        ts: clock.now().getTime(),
-        data: { workspaceId, accessChanged: true },
-      });
-      return;
-    }
     const denied = socket.deniedWorkspaces ?? new Set<string>();
     socket.deniedWorkspaces = denied;
     if (denied.has(workspaceId)) return;

@@ -205,7 +205,7 @@ describe('integration: workspace delivery provenance', () => {
         const watched = db.withPlugin({
           transformQuery: (args) => {
             const node = JSON.stringify(args.node);
-            const final = node.includes('"alias":{"kind":"IdentifierNode","name":"ready_sources"}');
+            const final = node.includes('"name":"workspace_session_assurances"');
             if (final) finalQueries++;
             if (
               (stage === 'final-query' && final) ||
@@ -249,7 +249,7 @@ describe('integration: workspace delivery provenance', () => {
         if (stage === 'clock-expired')
           expect(result).toEqual({ workspaceId: f.a.workspaceId, channelIds: [] });
         else expect(result).toBe(failure);
-        expect(finalQueries).toBe(stage === 'final-query' || stage === 'abort-final' ? 1 : 0);
+        expect(finalQueries).toBe(stage === 'before-source' || stage === 'source-query' ? 0 : 1);
         expect(await activityIn(f)).toEqual(before);
       });
     },
@@ -441,17 +441,10 @@ describe('integration: workspace delivery provenance', () => {
       ).toBeDefined();
       try {
         const scope = liveChannelScope()(db, guest);
-        hub.restrictChannel?.('micro', f.a.channelId, {
-          ...scope,
-          accepts: async (frame, signal) => {
-            const accepted = await scope.accepts(frame, signal);
-            expect(accepted).toBe(true);
-            await sql`update workspace_members set guest_since=${stamp('200')}::timestamptz where workspace_id=${f.a.workspaceId} and user_id=${f.userId}`.execute(
-              db,
-            );
-            return accepted;
-          },
-        });
+        hub.restrictChannel?.('micro', f.a.channelId, scope);
+        await sql`update workspace_members set guest_since=${stamp('200')}::timestamptz where workspace_id=${f.a.workspaceId} and user_id=${f.userId}`.execute(
+          db,
+        );
         hub.deliver(
           'micro',
           revised(f.a.channelId, 'must stay behind the SQL cutoff', message.message.id),
@@ -623,7 +616,7 @@ describe('integration: workspace delivery provenance', () => {
       });
     },
   );
-  test('a full member converted after the actual audience read cannot receive queued pre-guest history', async () => {
+  test('a full member converted after they subscribed cannot receive queued pre-guest history', async () => {
     await withRollback(async (db) => {
       const f = await governedWorkspaces(db);
       const context = await f.inSource(
@@ -661,25 +654,18 @@ describe('integration: workspace delivery provenance', () => {
       );
       try {
         const scope = liveChannelScope()(db, context);
-        hub.restrictChannel?.('conversion', f.a.channelId, {
-          ...scope,
-          accepts: async (frame, signal) => {
-            const accepted = await scope.accepts(frame, signal);
-            expect(accepted).toBe(true);
-            await db
-              .updateTable('workspace_members')
-              .set({
-                access_kind: 'guest',
-                role: 'member',
-                guest_since: new Date(f.clock.now().getTime() - 1_000),
-                guest_modules: ['chat'],
-              })
-              .where('workspace_id', '=', f.a.workspaceId)
-              .where('user_id', '=', f.userId)
-              .execute();
-            return accepted;
-          },
-        });
+        hub.restrictChannel?.('conversion', f.a.channelId, scope);
+        await db
+          .updateTable('workspace_members')
+          .set({
+            access_kind: 'guest',
+            role: 'member',
+            guest_since: new Date(f.clock.now().getTime() - 1_000),
+            guest_modules: ['chat'],
+          })
+          .where('workspace_id', '=', f.a.workspaceId)
+          .where('user_id', '=', f.userId)
+          .execute();
         hub.deliver(
           'conversion',
           revised(f.a.channelId, 'pre-guest revised words', old.message.id),

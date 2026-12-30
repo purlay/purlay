@@ -139,7 +139,7 @@ export const channelContentVisible = (
     .where('channels.workspace_id', '=', context.workspaceId)
     .where(guestContentHistory(sharedAt))
     .where((eb) =>
-      eb.exists(audiencePeople(executor).select('users.id').where('users.id', '=', context.userId)),
+      eb.exists(activeAccounts(executor).select('users.id').where('users.id', '=', context.userId)),
     )})`;
 
 /** The canonical reader's audience in one SQL statement, for notices and counter delivery. */
@@ -164,74 +164,17 @@ export const channelAudienceQuery = (
         ),
       ),
     );
-  return audiencePeople(executor)
+  return activeAccounts(executor)
     .select('users.id')
     .where((eb) => eb.exists(visible));
 };
 
 /** The account status rule shared by notice recipients and live authority reads. */
-const audiencePeople = (executor: ChatDb): SelectQueryBuilder<ChatSchema, 'users', object> =>
+export const activeAccounts = (executor: ChatDb): SelectQueryBuilder<ChatSchema, 'users', object> =>
   executor
     .selectFrom('users')
     .where('users.deleted_at', 'is', null)
     .where('users.suspended_at', 'is', null);
-
-/** Bounds both the statement parameters and its private result map; a broadcast is paged by recipient. */
-export const LIVE_AUDIENCE_BATCH_MAX = 500;
-
-/** Internal authority, never part of a frame or an API receipt. */
-export interface LiveChannelAuthority {
-  readonly userId: string;
-  readonly accessKind: string;
-  readonly historySince: Date | null;
-  readonly expiresAt: Date | null;
-  readonly messageCreatedAt: Date | null;
-}
-
-/** One canonical visibility read for a bounded live batch, including its current history and trusted source time. */
-export const readLiveChannelAudience = async (
-  executor: ChatDb,
-  context: ChannelContext,
-  userIds: readonly string[],
-  messageId: string | undefined,
-): Promise<readonly LiveChannelAuthority[]> => {
-  if (userIds.length === 0) return [];
-  if (userIds.length > LIVE_AUDIENCE_BATCH_MAX)
-    throw new RangeError('Live audience batch is too large.');
-  const access = visibleChannels(executor, sql.ref<string>('users.id'), { visibilityOnly: true })
-    .select([
-      'workspace_members.access_kind as accessKind',
-      'workspace_members.guest_expires_at as expiresAt',
-      sql<Date | null>`greatest(workspace_members.guest_since, channel_members.joined_at)`.as(
-        'historySince',
-      ),
-    ])
-    .where('channels.workspace_id', '=', context.workspaceId)
-    .where('channels.id', '=', context.channelId)
-    .as('live_access');
-  return await audiencePeople(executor)
-    .innerJoinLateral(access, (join) => join.onTrue())
-    .select([
-      'users.id as userId',
-      'live_access.accessKind',
-      'live_access.historySince',
-      'live_access.expiresAt',
-    ])
-    .select((eb) =>
-      messageId === undefined
-        ? sql<Date | null>`null`.as('messageCreatedAt')
-        : eb
-            .selectFrom('messages as live_message')
-            .select('live_message.created_at')
-            .where('live_message.id', '=', messageId)
-            .where('live_message.channel_id', '=', context.channelId)
-            .where('live_message.workspace_id', '=', context.workspaceId)
-            .$asScalar()
-            .as('messageCreatedAt'),
-    )
-    .where('users.id', 'in', [...new Set(userIds)])
-    .execute();
-};
 
 const visible = async (
   executor: ChatDb,
@@ -254,28 +197,34 @@ const visible = async (
   return await query.execute();
 };
 
-const mint = (userId: string, channel: VisibleChannel): ChannelContext => ({
-  workspaceId: channel.workspaceId,
-  channelId: channel.id,
-  channelType: channel.type,
-  userId,
-  ...(channel.guestSince === null
-    ? {}
+/** What a guest's row says of their access here: how far back they read, and when it ends. */
+export const guestAccessOf = (
+  row: Pick<VisibleChannel, 'guestSince' | 'guestExpiresAt' | 'channelJoinedAt'>,
+): GuestMembershipAccess | undefined =>
+  row.guestSince === null
+    ? undefined
     : {
-        guest: {
-          kind: 'guest' as const,
-          historySince: new Date(
-            Math.max(
-              new Date(channel.guestSince).getTime(),
-              channel.channelJoinedAt === null ? 0 : new Date(channel.channelJoinedAt).getTime(),
-            ),
-          ).toISOString(),
-          expiresAt:
-            channel.guestExpiresAt === null ? null : new Date(channel.guestExpiresAt).toISOString(),
-        },
-      }),
-  [visibility]: true,
-});
+        kind: 'guest',
+        historySince: new Date(
+          Math.max(
+            new Date(row.guestSince).getTime(),
+            row.channelJoinedAt === null ? 0 : new Date(row.channelJoinedAt).getTime(),
+          ),
+        ).toISOString(),
+        expiresAt: row.guestExpiresAt === null ? null : new Date(row.guestExpiresAt).toISOString(),
+      };
+
+const mint = (userId: string, channel: VisibleChannel): ChannelContext => {
+  const guest = guestAccessOf(channel);
+  return {
+    workspaceId: channel.workspaceId,
+    channelId: channel.id,
+    channelType: channel.type,
+    userId,
+    ...(guest === undefined ? {} : { guest }),
+    [visibility]: true,
+  };
+};
 
 /**
  * Every channel named, or none: one invisible channel refuses the whole request,

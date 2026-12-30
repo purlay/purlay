@@ -39,7 +39,7 @@ const receipt = (given = identity, p95 = 199.99): Receipt => ({
   complete: true,
   measurement: { ...given, mode: 'measure' },
   nativeSources: [12, 120],
-  factualSelects: [7, 14],
+  factualSelects: [7, 7],
   fanout: { sources: 120, sent: 120, receipts: 120, receiptP95Ms: p95 },
   productFanoutBudgetMs: 200,
 });
@@ -68,7 +68,7 @@ const failCase = async (kind: Failure, given: typeof identity, path: string): Pr
   const value = receipt(given, 120);
   if (kind === 'stale') value.measurement.runId = 'earlier-run';
   if (kind === 'incomplete') value.complete = false;
-  if (kind === 'counts') value.factualSelects = [7, 13];
+  if (kind === 'counts') value.factualSelects = [7, 8];
   if (kind === 'nan') value.fanout.receiptP95Ms = NaN;
   if (kind === 'zero') value.fanout.receiptP95Ms = 0;
   if (kind === 'negative') value.fanout.receiptP95Ms = -1;
@@ -204,10 +204,10 @@ describe('the native cohort measurement', () => {
       { ...good, nativeSources: [12, 119] },
       ...[
         [0, 0],
-        [9, 18],
-        [7, 13],
-        [7.5, 15],
-        [7, 14, 14],
+        [9, 9],
+        [7, 14],
+        [7.5, 7.5],
+        [7, 7, 7],
       ].map((factualSelects) => ({ ...good, factualSelects })),
       ...['sources', 'sent', 'receipts'].map((field) => ({
         ...good,

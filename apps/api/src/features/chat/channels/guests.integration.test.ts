@@ -2,6 +2,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
 import { messageId, type ServerFrame } from '@purlay/types';
+import { liveVerdicts } from '../../../testing/live-verdicts';
 import { aRoom, type Room } from '../../../testing/rooms';
 import { linkFile } from '../../../testing/sent-files';
 import { countStatements } from '../../../testing/statement-counter';
@@ -259,14 +260,10 @@ describe('integration: restricted workspace guests', () => {
         ts: Date.now(),
         version: 1,
       };
-      const signal = new AbortController().signal;
+      const judge = liveVerdicts(counted);
       expect(
-        await Promise.all([
-          a.accepts(frame, signal),
-          a.accepts(frame, signal),
-          b.accepts(frame, signal),
-        ]),
-      ).toEqual([true, true, false]);
+        await Promise.all([judge(first, a, frame), judge(first, a, frame), judge(later, b, frame)]),
+      ).toEqual(['told', 'told', 'nothing']);
       expect(statements()).toBe(1);
       const oldId = messageId(new Date(since.getTime() - 1_000));
       await db
@@ -281,19 +278,12 @@ describe('integration: restricted workspace guests', () => {
         })
         .execute();
       expect(
-        await a.accepts(
-          {
-            event: 'MESSAGE_CREATED',
-            data: {
-              ...message,
-              id: oldId,
-              createdAt: new Date().toISOString(),
-            },
-            ts: Date.now(),
-          },
-          signal,
-        ),
-      ).toBe(false);
+        await judge(first, a, {
+          event: 'MESSAGE_CREATED',
+          data: { ...message, id: oldId, createdAt: new Date().toISOString() },
+          ts: Date.now(),
+        }),
+      ).toBe('nothing');
       expect(statements()).toBe(2);
     });
   });
@@ -505,7 +495,7 @@ describe('integration: restricted workspace guests', () => {
     });
   });
 
-  test('a channel guest scope cannot authorize user/session frames for another audience', async () => {
+  test('a subscription to one channel is worth nothing for a frame of another', async () => {
     await withRollback(async (db) => {
       const { room, userId } = await historyFixture(db);
       const guest = await requireChannelById(db, userId, room.channelId);
@@ -516,48 +506,19 @@ describe('integration: restricted workspace guests', () => {
       );
       const other = await createChannel(db, fixedClock(new Date()), owner, { name: 'not-invited' });
       const scope = liveChannelScope()(db, guest);
-
-      const ts = Date.now();
-      const frames: readonly ServerFrame[] = [
-        ...(
-          [
-            'CHANNELS_UPDATED',
-            'INBOX_UPDATED',
-            'NOTIFICATIONS_UPDATED',
-            'REMINDERS_UPDATED',
-            'SAVED_UPDATED',
-            'WORKSPACE_UPDATED',
-          ] as const
-        ).map((event) => ({ event, data: { workspaceId: room.workspaceId }, ts })),
-        { event: 'ACCESS_REVOKED', data: { channelIds: [room.channelId] }, ts },
-        { event: 'ACK', data: { id: messageId(new Date()) }, ts },
-        { event: 'CHANNEL_ADDED', data: other, ts },
-        { event: 'DEEP_WORK_UPDATED', data: { workspaceId: room.workspaceId, until: null }, ts },
-        { event: 'ERROR', data: { code: 'FORBIDDEN', message: 'Not this audience.' }, ts },
-        { event: 'PONG', data: {}, ts },
-        {
-          event: 'PRESENCE',
-          data: { changes: [{ userId: owner.userId, online: true, away: false, version: 1 }] },
-          ts,
-        },
-        { event: 'SESSION_ENDED', data: { reason: 'signed-out' }, ts },
-      ];
-      const signal = new AbortController().signal;
-      for (const frame of frames)
-        expect({ event: frame.event, accepted: await scope.accepts(frame, signal) }).toEqual({
-          event: frame.event,
-          accepted: false,
-        });
-      expect(
-        await scope.accepts(
-          {
-            event: 'TYPING',
-            data: { channelId: room.channelId, userId: owner.userId, ttlMs: 1000 },
-            ts,
-          },
-          signal,
-        ),
-      ).toBe(true);
+      const judge = liveVerdicts(db);
+      const typing = (channelId: string): ServerFrame => ({
+        event: 'TYPING',
+        data: { channelId, userId: owner.userId, ttlMs: 1000 },
+        ts: 1,
+      });
+      expect(await judge(guest, scope, typing(room.channelId))).toBe('told');
+      expect(await judge(guest, scope, typing(other.id))).toBe('revoked');
+      await db
+        .insertInto('channel_members')
+        .values({ channel_id: other.id, user_id: userId })
+        .execute();
+      expect(await judge(guest, scope, typing(other.id))).toBe('changed');
     });
   });
 

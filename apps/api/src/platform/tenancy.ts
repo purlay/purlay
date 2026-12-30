@@ -40,14 +40,9 @@ export {
   membershipReachesModule,
 } from './membership-access';
 export { readAdmittedSessions, type AskingSession } from './workspace-admission';
-export { buildCompanyProofBatch } from './company-session';
 export { requireWorkspaceContentAccess } from './workspace-content-access';
 export { withinDeferredSource } from './deferred-source';
 export type { WorkspaceAccessLifetime } from './workspace-access-facts';
-export {
-  readWorkspaceContentPermits,
-  type WorkspaceContentPermit,
-} from './workspace-content-fence';
 export { readonlyWorkspaceAccess } from './workspace-delivery-access';
 
 /** Not exported. Naming this key is the capability, and it stays in this file. */

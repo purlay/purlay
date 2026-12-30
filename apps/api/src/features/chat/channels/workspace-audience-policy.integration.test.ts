@@ -1,6 +1,6 @@
 /**
- * Who may have a project's frame where the workspace asks how people sign in (D-514): asked for every session together, and
- * held here to what each is told when asked alone by `workspace-delivery.ts`, over every way a session stands or does not.
+ * Who may have a frame of a workspace that asks how people sign in, or of one a company signs people in to (D-266, D-514):
+ * asked for every session together, over every way a session stands or does not.
  */
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
@@ -26,8 +26,7 @@ import { signInCompanyNative } from '../../../testing/company-native-auth';
 import { aSession, aSignedInUser } from '../../../testing/signed-in';
 import { countStatements } from '../../../testing/statement-counter';
 import { aUniqueSlug } from '../../../testing/users';
-import { projectFrames } from './workspace-audience';
-import { workspaceFrameProjector } from './workspace-delivery';
+import { chatModule } from '../module';
 
 let cloned: ClonedDatabase;
 let db: Executor;
@@ -207,11 +206,28 @@ const setUser = async (
   await db.updateTable('users').set(values).where('id', '=', asker.userId).execute();
 };
 
-const aFrame = (workspaceId: string): ServerFrame => ({
-  event: 'PROJECT_CHANGED',
-  data: { workspaceId, projectId: crypto.randomUUID(), what: 'fields' },
-  ts: 1,
-});
+/** One frame for each way a live frame is asked about: by the module it is of, and by the channel. */
+const framesOf = async (
+  workspaceId: string,
+): Promise<Readonly<Record<'project' | 'inbox' | 'channel', ServerFrame>>> => {
+  const { id: channelId } = await db
+    .insertInto('channels')
+    .values({ workspace_id: workspaceId, name: aUniqueSlug('open'), type: 'public' })
+    .returning('id')
+    .executeTakeFirstOrThrow();
+  return {
+    project: {
+      event: 'PROJECT_CHANGED',
+      data: { workspaceId, projectId: crypto.randomUUID(), what: 'fields' },
+      ts: 1,
+    },
+    inbox: { event: 'INBOX_UPDATED', data: { workspaceId }, ts: 1 },
+    channel: { event: 'PINS_UPDATED', data: { channelId }, ts: 1 },
+  };
+};
+
+const projectorOf = (database: Executor): WorkspaceFrameProjector =>
+  chatModule.frameProjection({ database, clock: systemClock, lifetime }).workspaceFrame;
 
 /** What each is answered when all ask together: 'told', 'closed' to read again, or 'nothing'. */
 const answered = async <Kind extends string>(
@@ -229,20 +245,32 @@ const answered = async <Kind extends string>(
     ),
   );
 
-const bothWays = async <Kind extends string>(
+/** Who is told of each frame; the others are refused the workspace, but for those `nothing` names. */
+const given = async <Kind extends string>(
   askers: Readonly<Record<Kind, Asker>>,
   workspaceId: string,
-): Promise<readonly string[]> => {
-  const oneByOne = workspaceFrameProjector(db, systemClock, lifetime);
-  const together = projectFrames(db, systemClock, lifetime, oneByOne);
-  const frame = aFrame(workspaceId);
-  const answers = await answered(together, askers, frame);
-  expect(answers).toEqual(await answered(oneByOne, askers, frame));
-  return Object.keys(askers).filter((kind) => answers[kind] === 'told');
+  nothing: Readonly<Record<string, readonly Kind[]>> = {},
+): Promise<Record<string, readonly string[]>> => {
+  const projector = projectorOf(db);
+  const told: Record<string, readonly string[]> = {};
+  for (const [name, frame] of Object.entries(await framesOf(workspaceId))) {
+    const answers = await answered(projector, askers, frame);
+    const those = (answer: string): string[] =>
+      Object.keys(askers).filter((kind) => answers[kind] === answer);
+    expect(those('nothing')).toEqual([...(nothing[name] ?? [])]);
+    told[name] = those('told');
+  }
+  return told;
 };
+/** The same for each of the frames. */
+const all = <Value>(value: Value): Record<'project' | 'inbox' | 'channel', Value> => ({
+  project: value,
+  inbox: value,
+  channel: value,
+});
 
-describe('integration: who may have a project’s frame under a sign-in policy', () => {
-  test('asked together is who is given it session by session', async () => {
+describe('integration: who may have a workspace’s frame under a sign-in policy', () => {
+  test('is who the policy admits now, by the modules a guest came for', async () => {
     const workspaceId = await aWorkspace();
     await enforce(workspaceId);
     const admitted = async (guestModules?: string[], signedIn?: Date): Promise<Asker> => {
@@ -305,11 +333,12 @@ describe('integration: who may have a project’s frame under a sign-in policy',
       .where('user_id', '=', askers.removed.userId)
       .execute();
 
-    expect(await bothWays(askers, workspaceId)).toEqual([
-      'admitted',
-      'guest of projects',
-      'server administrator who is a member',
-    ]);
+    // A public channel is not a guest's to see: they are told nothing, and the workspace stays theirs.
+    expect(await given(askers, workspaceId, { channel: ['guest of chat'] })).toEqual({
+      project: ['admitted', 'guest of projects', 'server administrator who is a member'],
+      inbox: ['admitted', 'guest of chat', 'server administrator who is a member'],
+      channel: ['admitted', 'server administrator who is a member'],
+    });
   });
 
   test('where a second step is asked, only a standing one is told', async () => {
@@ -357,7 +386,7 @@ describe('integration: who may have a project’s frame under a sign-in policy',
       .where('workspace_id', '=', workspaceId)
       .execute();
 
-    expect(await bothWays(askers, workspaceId)).toEqual(['second step done']);
+    expect(await given(askers, workspaceId)).toEqual(all(['second step done']));
   });
 
   test('a company sign-in stands where it is in force, and is the only one a policy that asks it takes', async () => {
@@ -370,10 +399,12 @@ describe('integration: who may have a project’s frame under a sign-in policy',
         userId: company.fixture.member.context.userId,
       },
     };
-    expect(await bothWays(askers, workspaceId)).toEqual(['company', 'password']);
+    expect(await given(askers, workspaceId)).toEqual(all(['company', 'password']));
     // Another workspace's frame is not this session's, and closes nothing of it.
     const elsewhere = await aWorkspace();
-    expect(await bothWays({ company: company.companySession }, elsewhere)).toEqual([]);
+    expect(
+      await given({ company: company.companySession }, elsewhere, all(['company'] as const)),
+    ).toEqual(all([]));
 
     await enforce(workspaceId, {
       sign_in: 'company',
@@ -385,14 +416,14 @@ describe('integration: who may have a project’s frame under a sign-in policy',
     });
     await admit(workspaceId, askers.company);
     await admit(workspaceId, askers.password);
-    expect(await bothWays(askers, workspaceId)).toEqual(['company']);
+    expect(await given(askers, workspaceId)).toEqual(all(['company']));
 
     await db
       .updateTable('workspace_identity_connections')
       .set({ enabled: false })
       .where('id', '=', company.connection.id)
       .execute();
-    expect(await bothWays(askers, workspaceId)).toEqual([]);
+    expect(await given(askers, workspaceId)).toEqual(all([]));
   });
 
   test('a company sign-in switched off tells its sessions nothing where no policy asks', async () => {
@@ -403,54 +434,113 @@ describe('integration: who may have a project’s frame under a sign-in policy',
       .set({ enabled: false })
       .where('id', '=', company.connection.id)
       .execute();
-    expect(await bothWays({ company: company.companySession }, workspaceId)).toEqual([]);
+    expect(await given({ company: company.companySession }, workspaceId)).toEqual(all([]));
   });
 
   test('a company session that has ended is told nothing where no policy asks', async () => {
     const company = await signInCompanyNative(db);
     const workspaceId = company.fixture.member.context.workspaceId;
     await setSession(company.companySession, { expires_at: ago(1_000) });
-    expect(await bothWays({ company: company.companySession }, workspaceId)).toEqual([]);
+    expect(await given({ company: company.companySession }, workspaceId)).toEqual(all([]));
   });
 
-  /** How many statements one ask of all of them takes; each is told. */
-  const statementsFor = async (workspaceId: string, askers: readonly Asker[]): Promise<number> => {
+  test('a company session hears of its own workspace’s channels and people alone, in one statement for all of them', async () => {
+    const company = await signInCompanyNative(db);
+    const workspaceId = company.fixture.member.context.workspaceId;
+    const colleague = await aColleague(company);
+    const elsewhere = await aWorkspace();
+    const stranger = await aMember(elsewhere);
+    const [own, other] = await Promise.all(
+      [workspaceId, elsewhere].map(async (id) => (await framesOf(id)).channel),
+    );
+    if (own?.event !== 'PINS_UPDATED' || other?.event !== 'PINS_UPDATED') throw new Error('frames');
+    const lost = (...channelIds: string[]): ServerFrame => ({
+      event: 'ACCESS_REVOKED',
+      data: { channelIds },
+      ts: 1,
+    });
+    const blocked = (userId: string): ServerFrame => ({
+      event: 'BLOCKS_UPDATED',
+      data: { userId, blocked: true },
+      ts: 1,
+    });
+    const changed = (id: string): ServerFrame => ({
+      event: 'WORKSPACE_UPDATED',
+      data: { workspaceId: id, accessChanged: true },
+      ts: 1,
+    });
     const counted = countStatements(db);
-    const together = projectFrames(counted.db, systemClock, lifetime, () =>
-      Promise.reject(new Error('a project’s frame is not asked session by session')),
-    );
-    const answers = await answered(
-      together,
-      Object.fromEntries(askers.map((asker) => [asker.sessionId, asker])),
-      aFrame(workspaceId),
-    );
-    expect(Object.values(answers)).toEqual(askers.map(() => 'told'));
-    return counted.count();
+    const projector = projectorOf(counted.db);
+    /** The one answer the two of them are given, and how many statements it took. */
+    const heard = async (frame: ServerFrame): Promise<readonly [unknown, number]> => {
+      const before = counted.count();
+      const [first, second] = await Promise.all(
+        [company.companySession, colleague].map(
+          async (asker) => await projector(asker, [], frame, AbortSignal.timeout(10_000)),
+        ),
+      );
+      expect(second).toEqual(first);
+      return [first, counted.count() - before];
+    };
+    const [mine, theirs] = [own.data.channelId, other.data.channelId];
+    expect(await heard(lost(mine, theirs))).toEqual([{ frame: lost(mine) }, 1]);
+    expect(await heard(lost(theirs))).toEqual([{ frame: undefined }, 1]);
+    expect(await heard(blocked(colleague.userId))).toEqual([
+      { frame: blocked(colleague.userId) },
+      1,
+    ]);
+    expect(await heard(blocked(stranger.userId))).toEqual([{ frame: undefined }, 1]);
+    expect(await heard(changed(workspaceId))).toEqual([{ restart: changed(workspaceId) }, 1]);
+    expect(await heard(changed(elsewhere))).toEqual([{ frame: undefined }, 0]);
+  });
+
+  /** How many statements each frame takes for all of them; each is told. */
+  const statementsFor = async (
+    workspaceId: string,
+    askers: readonly Asker[],
+  ): Promise<readonly number[]> => {
+    const counted = countStatements(db);
+    const projector = projectorOf(counted.db);
+    const counts: number[] = [];
+    for (const frame of Object.values(await framesOf(workspaceId))) {
+      const before = counted.count();
+      const answers = await answered(
+        projector,
+        Object.fromEntries(askers.map((asker) => [asker.sessionId, asker])),
+        frame,
+      );
+      expect(Object.values(answers)).toEqual(askers.map(() => 'told'));
+      counts.push(counted.count() - before);
+    }
+    return counts;
   };
 
-  test('asks as many statements for forty sessions as for three', async () => {
+  test('asks as many statements for a hundred and twenty sessions as for three', async () => {
     const workspaceId = await aWorkspace();
     await enforce(workspaceId);
     const askers: Asker[] = [];
-    for (let one = 0; one < 40; one += 1) {
+    for (let one = 0; one < 120; one += 1) {
       const asker = await aMember(workspaceId);
       await admit(workspaceId, asker);
       askers.push(asker);
     }
     const three = await statementsFor(workspaceId, askers.slice(0, 3));
-    expect(await statementsFor(workspaceId, askers)).toBe(three);
-    expect(three).toBeLessThan(12);
+    expect(await statementsFor(workspaceId, askers)).toEqual(three);
+    // The same facts of a session each time. Of the channel, who sees it is asked first, and again in the snapshot of those
+    // facts once the workspace turns out to ask how people sign in; a company's sessions, below, go there at once.
+    expect(three).toEqual([8, 8, 10]);
   }, 60_000);
 
-  test('asks as many statements for a hundred company sessions as for one, with a policy and without', async () => {
+  test('asks as many statements for more than a hundred company sessions as for one, with a policy and without', async () => {
     const company = await signInCompanyNative(db);
     const workspaceId = company.fixture.member.context.workspaceId;
     const askers: Asker[] = [company.companySession];
-    while (askers.length < 100) askers.push(await aColleague(company));
+    while (askers.length < 101) askers.push(await aColleague(company));
 
     const one = await statementsFor(workspaceId, askers.slice(0, 1));
-    expect(await statementsFor(workspaceId, askers)).toBe(one);
-    expect(one).toBe(2);
+    expect(await statementsFor(workspaceId, askers)).toEqual(one);
+    // Who is admitted and whose company sign-in stands; before them, who sees the channel.
+    expect(one).toEqual([2, 2, 3]);
 
     await enforce(workspaceId, {
       sign_in: 'company',
@@ -458,7 +548,7 @@ describe('integration: who may have a project’s frame under a sign-in policy',
     });
     for (const asker of askers) await admit(workspaceId, asker);
     const governed = await statementsFor(workspaceId, askers.slice(0, 1));
-    expect(await statementsFor(workspaceId, askers)).toBe(governed);
-    expect(governed).toBeLessThan(12);
+    expect(await statementsFor(workspaceId, askers)).toEqual(governed);
+    expect(governed).toEqual([8, 8, 9]);
   }, 60_000);
 });

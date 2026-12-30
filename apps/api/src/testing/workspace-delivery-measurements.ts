@@ -106,7 +106,7 @@ export const receiptP95 = (value: unknown, identity: Identity): number => {
     !Number.isInteger(reads[0]) ||
     reads[0] <= 0 ||
     reads[0] > 8 ||
-    reads[1] !== reads[0] * 2 ||
+    reads[1] !== reads[0] ||
     fanout['sources'] !== 120 ||
     fanout['sent'] !== 120 ||
     fanout['receipts'] !== 120 ||

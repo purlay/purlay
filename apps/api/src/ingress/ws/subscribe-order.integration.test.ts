@@ -10,7 +10,7 @@
 import { nobodyActive } from '../../platform/attention';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
-import { messageId, type ServerFrame } from '@purlay/types';
+import { CLOSE_CODES, messageId, type ServerFrame } from '@purlay/types';
 import { createApp } from '../http/app';
 import { aTestAuth, aSignedInUser, type SignedInUser } from '../../testing/signed-in';
 import { testDependencies } from '../../testing/doubles';
@@ -25,6 +25,7 @@ import { createSocketHub, type SocketHub } from '../../realtime/hub';
 import { inProcessRateLimiter, SOCKET_FRAME_BUDGET } from '../../realtime/rate-limiter';
 import { inMemoryPresenceRegistry } from '../../realtime/presence';
 import { routeFrame, type RouterDependencies } from '../../realtime/router';
+import { workspaceFrameProjector } from '../../features/chat/channels/workspace-delivery';
 import { chatFrameHandlers, chatFrames } from '../../features/chat/frames';
 import { NO_SESSION_LIFETIME } from '../../modules/auth/session-lifetime';
 
@@ -57,6 +58,8 @@ interface Rig {
   readonly hub: SocketHub;
   readonly bus: InspectableEventBus;
   readonly written: ServerFrame[];
+  /** The codes its connection was closed with. */
+  readonly closed: number[];
   readonly route: (
     raw: unknown,
     overrides?: Partial<RouterDependencies>,
@@ -65,14 +68,21 @@ interface Rig {
 }
 
 /** One hub holding one socket, 's1', with everything written to it recorded. */
-const aRig = async (db: Executor, who: SignedInUser): Promise<Rig> => {
+const aRig = async (
+  db: Executor,
+  who: SignedInUser,
+  /** What the deliveries ask, where a test holds them apart from what the frames of the socket do. */
+  asked: Executor = db,
+): Promise<Rig> => {
   const written: ServerFrame[] = [];
+  const closed: number[] = [];
   const hub = createSocketHub(aTestAuth(db), clock, {
     log: createLogger({ level: 'silent' }),
     leave: (channelId, socketId) => {
       bus.unsubscribe(channelTopic(channelId), socketId);
     },
     listen: () => undefined,
+    workspaceFrame: workspaceFrameProjector(asked, clock, () => NO_SESSION_LIFETIME),
   });
   const bus = inProcessEventBus(hub.deliver, createLogger({ level: 'silent' }));
   await hub.opened(
@@ -80,7 +90,7 @@ const aRig = async (db: Executor, who: SignedInUser): Promise<Rig> => {
     {
       send: (payload) => written.push(JSON.parse(payload) as ServerFrame),
       buffered: () => 0,
-      close: () => undefined,
+      close: (code) => closed.push(code),
     },
     new Request(`${ORIGIN}/ws`, { headers: { cookie: who.cookie } }),
   );
@@ -89,6 +99,7 @@ const aRig = async (db: Executor, who: SignedInUser): Promise<Rig> => {
     hub,
     bus,
     written,
+    closed,
     route: async (raw, overrides = {}, socketId = 's1') =>
       await routeFrame(
         {
@@ -306,9 +317,53 @@ describe('integration: subscribe before replay', () => {
       expect(idsOf(replies)).toEqual([before, afterRevocation]);
       rig.written.length = 0;
       rig.hub.reply('s1', replies);
+      await rig.hub.settled();
 
       expect(idsOf(rig.written)).toEqual([]);
       expect(rig.written.map((f) => f.event)).toEqual(['ACK', 'ACCESS_REVOKED']);
+      rig.hub.closed('s1');
+    });
+  });
+
+  test('a message is stored and answered while its delivery waits, and stays so when the delivery fails', async () => {
+    await withRollback(async (db) => {
+      const alice = await aSignedInUser(db, clock, 'order-apart');
+      const channelId = await aChannel(db, alice);
+      const asked = Promise.withResolvers<undefined>();
+      const fail = Promise.withResolvers<never>();
+      const held = db.withPlugin({
+        transformQuery: (args) => args.node,
+        transformResult: async () => {
+          asked.resolve(undefined);
+          return await fail.promise;
+        },
+      });
+      const rig = await aRig(db, alice, held);
+      rig.hub.reply('s1', await rig.route(subscribeFrame(channelId, BEFORE)));
+      const id = messageId(NOW);
+      expect(await rig.route(sendFrame(channelId, id))).toMatchObject([
+        { event: 'ACK', data: { id } },
+      ]);
+      await asked.promise;
+      const stored = async (): Promise<string[]> =>
+        (await db.selectFrom('messages').select('id').where('id', '=', id).execute()).map(
+          (row) => row.id,
+        );
+      expect(await stored()).toEqual([id]);
+      expect(rig.closed).toEqual([]);
+
+      // A server that stops waits for the delivery it began.
+      let drained = false;
+      const settled = rig.hub.settled().then(() => {
+        drained = true;
+      });
+      await Promise.resolve();
+      expect(drained).toBe(false);
+      fail.reject(new Error('the database went away'));
+      await settled;
+      expect(idsOf(rig.written)).toEqual([]);
+      expect(rig.closed).toEqual([CLOSE_CODES.RESYNC]);
+      expect(await stored()).toEqual([id]);
       rig.hub.closed('s1');
     });
   });

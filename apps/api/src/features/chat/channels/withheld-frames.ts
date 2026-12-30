@@ -7,7 +7,10 @@ import type { ServerFrame } from '@purlay/types';
 import { blocks, blocksAuthorOf } from '../blocks/predicates';
 import { blockedMessage, notHiddenBy, withoutAnswerWords } from '../messages/hidden';
 
-/** Whether the recipient is not to be shown the words this frame carries. Frames with nobody's words are always false. */
+/** The answer for a frame that carries nobody's words, this very one: whom it is for need not be asked. */
+export const NOBODYS_WORDS = sql<boolean>`false`;
+
+/** Whether the recipient is not to be shown the words this frame carries. */
 export const wordsWithheld = (
   frame: ServerFrame,
   recipient: RawBuilder<string>,
@@ -23,7 +26,7 @@ export const wordsWithheld = (
     case 'THREAD_UPDATED': {
       const answer = frame.data.thread.knowledge?.acceptedAnswer;
       return answer == null
-        ? sql<boolean>`false`
+        ? NOBODYS_WORDS
         : sql<boolean>`(not ${notHiddenBy(recipient, sql`${answer.id}::uuid`)})`;
     }
     // Nobody's words: a pointer, a count or the recipient's own state. A new frame is decided here to compile.
@@ -50,7 +53,7 @@ export const wordsWithheld = (
     case 'WORKSPACE_UPDATED':
     case 'PRESENCE':
     case 'PONG':
-      return sql<boolean>`false`;
+      return NOBODYS_WORDS;
   }
 };
 

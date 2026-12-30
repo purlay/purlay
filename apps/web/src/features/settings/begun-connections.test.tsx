@@ -116,10 +116,14 @@ describe('company sign-in', () => {
     expect(box(back, 'Provider name').value).toBe('Şube');
     expect(box(back, 'Client ID').value).toBe('branch-client');
     expect(secret(back).value).toBe('');
-    expect(back.getByText('The draft you closed is back. Type again: Client secret')).toBeDefined();
+    expect(
+      back.getByText(
+        'The draft you closed is back. The client secret was not kept: enter it again',
+      ),
+    ).toBeDefined();
     await expectNoAxeViolations(again.getByRole('main'));
     await person().type(secret(back), 'x');
-    expect(back.queryByText(/Type again/)).toBeNull();
+    expect(back.queryByText(/was not kept/)).toBeNull();
     await person().click(back.getByRole('button', { name: 'Cancel' }));
     expect(box(await editor(again, 'Add provider'), 'Provider name').value).toBe('');
   });
@@ -163,7 +167,7 @@ describe('company sign-in', () => {
     expect(box(back, 'Provider name').value).toBe('Office Türkiye');
     expect(box(back, 'Client ID').value).toBe('their-client');
     expect(back.getByText(/Changed meanwhile: Provider name\./)).toBeDefined();
-    expect(back.queryByText(/Type again/)).toBeNull();
+    expect(back.queryByText(/was not kept/)).toBeNull();
     await person().click(back.getByRole('button', { name: 'Save connection' }));
     await settle();
     expect(sent).toEqual([

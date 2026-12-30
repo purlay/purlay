@@ -130,10 +130,6 @@ const aServer = (overrides: Partial<Api> = {}): { api: Api; sent: unknown[] } =>
       sent.push(['unsubscribe', endpoint]);
       return Promise.resolve();
     },
-    setLocale: (locale) => {
-      sent.push(['locale', locale]);
-      return Promise.resolve();
-    },
     ...overrides,
   });
   return { api, sent };
@@ -142,12 +138,8 @@ const aServer = (overrides: Partial<Api> = {}): { api: Api; sent: unknown[] } =>
 type View = Awaited<ReturnType<typeof renderApp>>;
 
 const NOTIFICATIONS = '/w/acme/settings/notifications';
-const PREFERENCES = '/w/acme/settings/preferences';
 
-const TITLES = {
-  [NOTIFICATIONS]: { en: 'Notifications', tr: 'Bildirimler' },
-  [PREFERENCES]: { en: 'Preferences', tr: 'Tercihler' },
-} as const;
+const TITLES = { en: 'Notifications', tr: 'Bildirimler' } as const;
 
 const open = async (
   api: Api,
@@ -155,10 +147,8 @@ const open = async (
   options: {
     owner?: string;
     locale?: 'en' | 'tr';
-    path?: typeof NOTIFICATIONS | typeof PREFERENCES;
   } = {},
 ): Promise<View> => {
-  const path = options.path ?? NOTIFICATIONS;
   // The server's key waits until the browser's storage is as the test says, so the load is
   // judged against it.
   let release = (): void => undefined;
@@ -171,7 +161,7 @@ const open = async (
       <Toaster dismissLabel="Close" />
     </>,
     {
-      path,
+      path: NOTIFICATIONS,
       api: {
         ...api,
         pushKey: async (signal) => {
@@ -186,7 +176,7 @@ const open = async (
   if (options.owner !== undefined) view.world.storage.setItem(PUSH_OWNER_KEY, options.owner);
   release();
   await settle();
-  await view.findByRole('heading', { level: 1, name: TITLES[path][options.locale ?? 'en'] });
+  await view.findByRole('heading', { level: 1, name: TITLES[options.locale ?? 'en'] });
   await settle();
   return view;
 };
@@ -212,11 +202,6 @@ const expectBlocked = (view: View): void => {
 const expectNotOffered = (view: View): void => {
   expect(offered(view)).toEqual([]);
   expect(card(view).getByText('Not available here')).toBeDefined();
-};
-
-const chooseLanguage = async (view: View, name: 'English' | 'Türkçe'): Promise<void> => {
-  await person().click(view.getByRole('radio', { name }));
-  await settle();
 };
 
 describe('notifications on this device', () => {
@@ -509,44 +494,6 @@ describe('on a later load', () => {
     expect(browser.calls).toEqual(['unsubscribe']);
     expect(view.world.storage.getItem(PUSH_OWNER_KEY)).toBeNull();
     expectBlocked(view);
-    view.unmount();
-  });
-
-  test('a language the server could not be told is said, and told again with the next change', async () => {
-    let refuse = true;
-    const { api, sent } = aServer({
-      setLocale: (locale) => {
-        sent.push(['locale', locale]);
-        return refuse ? Promise.reject(new ApiError(0, 'NETWORK', 'offline')) : Promise.resolve();
-      },
-    });
-    const view = await open(api, aDevice({ held: SUBSCRIPTION, permission: 'granted' }).device, {
-      owner: IDS.me,
-      path: PREFERENCES,
-    });
-    await chooseLanguage(view, 'Türkçe');
-    expect(view.getByText(/^Bu cihazdaki bildirimler değiştirilemedi\./)).toBeDefined();
-    refuse = false;
-    await chooseLanguage(view, 'English');
-    await chooseLanguage(view, 'Türkçe');
-    expect(sent.filter((call) => Array.isArray(call) && call[0] === 'locale')).toEqual([
-      ['locale', 'tr'],
-      ['locale', 'tr'],
-    ]);
-    view.unmount();
-  });
-
-  test('the language changed while on is told to the server, once', async () => {
-    const { api, sent } = aServer();
-    const view = await open(api, aDevice({ held: SUBSCRIPTION, permission: 'granted' }).device, {
-      owner: IDS.me,
-      path: PREFERENCES,
-    });
-    await chooseLanguage(view, 'Türkçe');
-    expect(sent).toEqual([
-      ['subscribe', SUBSCRIPTION.endpoint, 'en'],
-      ['locale', 'tr'],
-    ]);
     view.unmount();
   });
 });

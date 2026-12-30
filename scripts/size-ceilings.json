@@ -1100,7 +1100,7 @@
       "waits": [3]
     },
     "apps/web/src/features/push/push.tsx": {
-      "functions": [310]
+      "functions": [300]
     },
     "apps/web/src/features/session/session.tsx": {
       "complexity": [21]

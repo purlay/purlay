@@ -15,7 +15,6 @@
  *   finds it off — and the subscription is dropped — rather than receiving the last person's notices.
  * - **Every load re-sends it**, which ties it to this session (signing out deleted it on the server),
  *   says the language again, and replaces a subscription the server's key no longer matches.
- * - **The language follows the interface**: changed while on, the server is told.
  * - **A notice clicked goes to its conversation** in this tab, by the page's own router: the worker
  *   focuses the tab and names the path, because it cannot navigate a tab it does not control.
  *
@@ -203,8 +202,6 @@ export const PushProvider = ({
       window.removeEventListener('focus', focused);
     };
   }, [asks]);
-  // The language the server last heard from this page, so a change is sent once.
-  const told = useRef<PushLocale | null>(null);
   const deviceTest = useRef<DeviceTest | null>(null);
 
   useEffect(() => {
@@ -265,7 +262,6 @@ export const PushProvider = ({
         return offOrBlocked(asks);
       }
       if (!(await keepDevice(current, locale))) return offOrBlocked(asks);
-      told.current = locale;
       return 'on';
     };
     reconcile().then(
@@ -330,17 +326,6 @@ export const PushProvider = ({
     soundAttempt,
   ]);
 
-  useEffect(() => {
-    const previous = told.current;
-    if (status !== 'on' || previous === null || previous === locale) return;
-    told.current = locale;
-    api.setLocale(locale).catch((error: unknown) => {
-      // Not told: the next change, or the next load, tells it again.
-      told.current = previous;
-      failed(error);
-    });
-  }, [status, locale, api, failed]);
-
   const turnOn = useCallback((): void => {
     if (asks === null || storage === null) return;
     const pushing = device !== null && serverKey !== undefined ? { device, serverKey } : null;
@@ -364,7 +349,6 @@ export const PushProvider = ({
         storage.removeItem(PUSH_OWNER_KEY);
         throw error;
       }
-      told.current = locale;
       return 'on';
     };
     switchOn().then(setStatus, (error: unknown) => {

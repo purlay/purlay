@@ -317,6 +317,7 @@ export const meOf = async (
       'github_id',
       'github_connected_at',
       'away_chosen',
+      'locale',
     ])
     .where('id', '=', userId)
     .where('deleted_at', 'is', null)
@@ -339,6 +340,7 @@ export const meOf = async (
     nameFromGitHub: isNameGitHubs(user),
     scheduledDeletions: [...(await scheduledDeletionsOf(executor, userId))],
     awayChosen: user.away_chosen,
+    locale: user.locale === 'tr' ? 'tr' : 'en',
   };
 };
 

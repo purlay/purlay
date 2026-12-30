@@ -164,7 +164,7 @@ CREATE TABLE users (
     -- Never written and no longer read (#2530): the console reads the open sessions' last_used_at. Dropped by a later release (#2644).
     last_seen_at  TIMESTAMPTZ,
 
-    -- The language this person's notifications are written in, set by their client (D-41, D-126).
+    -- The language this person's notifications and letters are written in, set by their client (D-41, D-533).
     locale        TEXT NOT NULL DEFAULT 'en' CONSTRAINT users_locale_known CHECK (locale IN ('en', 'tr')),
 
     -- What a person says about themselves (D-131): each NULL until set, never blank. The time zone

@@ -36,7 +36,10 @@ a storage key of its own, and three of them lost words in rare cases.
    alone (a kind, a template) or blanks are no draft. **Where an earlier press had made it, the answer is what that one asked for:**
    that is said, and what was written since is kept (a view's name, the sub-items of an idea turned into work). A project's request
    takes that id as the others do (#2830), so nothing has to be looked for before it is asked again. So does an item's (#2850): sent
-   again as it was, from New item or any add line, it is made once; with other words it is another item, under an id of its own.
+   again as it was, it is made once. In an add line other words are the next item, under an id of its own; in New item's window they
+   are the same item's: the one made then is opened and said, and what was changed since stays New item's draft.
+   **New item closed while Create waits keeps the title it sent** until the answer: a refusal leaves it for the next opening, and once
+   the item is made only what was written since the press is left, in a window opened again too (`use-kept-new-item.ts`).
    An item in the trash keeps its id taken, and is refused as any other's: the page asks at once again under a new one, as the
    person asks for the item. A project has no trash, so a deleted one's id is free.
    **Items and projects are listed by their ids, so one from the future is refused** where it is about to be made: Chat's five seconds

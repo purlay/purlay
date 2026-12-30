@@ -935,8 +935,11 @@ export const tr = {
   'signIn.byInvitation': 'Hesaplar davetle açılır.',
   'signIn.byAdministrator': 'Hesabınız yok mu? Sunucunun yöneticisinden sizi eklemesini isteyin.',
   'signUp.title': 'Hesabınızı oluşturun',
-  'signUp.lede':
-    'GitHub ile devam edin ya da e-postanıza oturum açma bağlantısı gönderilsin. Açtığınız ilk bağlantı hesabınızı oluşturur.',
+  'signUp.lede.link':
+    'E-postanıza bir oturum açma bağlantısı gönderilsin. Açtığınız ilk bağlantı hesabınızı oluşturur.',
+  'signUp.lede.ways': '{ways} ile devam edin. Hesabınız ilk oturum açışınızda oluşturulur.',
+  'signUp.lede.waysOrLink':
+    '{ways} ile devam edin ya da e-postanıza oturum açma bağlantısı gönderilsin. Açtığınız ilk bağlantı hesabınızı oluşturur.',
   'signUp.nothing': 'Bu sunucuda henüz hesap açmanın bir yolu bağlanmamış.',
   'signUp.haveAccount': 'Zaten hesabınız var mı?',
   'signUp.signIn': 'Oturum aç',

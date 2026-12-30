@@ -20,6 +20,8 @@ interface PlanNode {
   readonly 'Rows Removed by Filter'?: number;
   /** Of a join, the pairs it made and threw away, averaged the same way. */
   readonly 'Rows Removed by Join Filter'?: number;
+  /** What the planner expected of one loop, before it ran. */
+  readonly 'Plan Rows': number;
   readonly 'Actual Rows': number;
   /** None for a node the plan holds and the statement never came to. */
   readonly 'Actual Loops': number;
@@ -63,19 +65,27 @@ const nodesRunBy = async (
   return nodes.filter((node) => node['Actual Loops'] > 0);
 };
 
-/** Whether the step `name` of what `read` asks, a `with` that is materialized, stops at a bound of its own or gives every row. */
-export const stepIsBounded = async (
+/** The step `name` of what `read` asks, a `with` that is materialized. */
+const stepNamed = async (
   db: Executor,
   read: (watched: Executor) => Promise<unknown>,
   name: string,
-): Promise<boolean> => {
+): Promise<PlanNode> => {
   const steps = (await nodesRunBy(db, read)).filter(
     (node) => node['Subplan Name'] === `CTE ${name}`,
   );
   const [step] = steps;
   if (step === undefined || steps.length > 1) throw new Error(`not one step ${name} in the plan`);
-  return step['Node Type'] === 'Limit';
+  return step;
 };
+
+/** Whether the step `name` stops at a bound of its own or gives every row. */
+export const stepIsBounded = async (...asked: Parameters<typeof stepNamed>): Promise<boolean> =>
+  (await stepNamed(...asked))['Node Type'] === 'Limit';
+
+/** How many rows the planner expects of the step `name`: what it chooses between walking an index and reading a table by. */
+export const rowsExpectedOfStep = async (...asked: Parameters<typeof stepNamed>): Promise<number> =>
+  (await stepNamed(...asked))['Plan Rows'];
 
 /**
  * The most rows any one node of what `read` asks came to, those it kept and those it threw away, over all its loops; of the

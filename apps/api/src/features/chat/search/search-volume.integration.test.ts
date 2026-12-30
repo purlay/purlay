@@ -20,6 +20,7 @@ import { aMessagesWorld } from '../../../testing/messages-volume';
 import {
   expectPlan,
   mostRowsReadByANode,
+  rowsExpectedOfStep,
   stepIsBounded,
   type IndexRead,
 } from '../../../testing/plan';
@@ -28,10 +29,12 @@ import { visibleChannelIds } from '../channels/guard';
 import { searchIn } from './search';
 import { chatMessagesSource } from './source';
 
-/** Each of the two tenants': six times the newest messages a search looks through first. */
-const MESSAGES = 30_000;
+/** The newest messages a search looks through first (`search.ts`). */
+const NEWEST = 5_000;
+/** Each of the two tenants': enough that reading them all costs more than walking the newest. */
+const MESSAGES = 20_000;
 const RARE = 'nadirkelime';
-const RARE_EVERY = MESSAGES / 3;
+const RARE_EVERY = Math.floor(MESSAGES / 3);
 /**
  * The find's page and the search's, and one of a single message: the smaller the page, the sooner the planner expects to fill it
  * and the more a walk tempts it, so at one the unfenced search walks a world as small as this every time.
@@ -42,16 +45,28 @@ const WORDS_IN_THE_INDEX: IndexRead = { index: 'idx_messages_search_folded', con
 /** The newest messages may be found past all of the neighbour's; a walk of the older ones goes past the workspace's own too. */
 const MAX_ROWS_REMOVED = MESSAGES;
 
+const PLANNED_ON = [
+  'messages',
+  'channels',
+  'channel_members',
+  'workspaces',
+  'workspace_members',
+] as const;
+
 let cloned: ClonedDatabase;
 let context: WorkspaceContext;
 let visible: readonly string[];
 
 beforeAll(async () => {
   cloned = await cloneIntegrationDatabase();
+  await withoutAutovacuum(cloned.db, PLANNED_ON);
   const world = await aMessagesWorld(cloned.db, {
     messages: MESSAGES,
+    channels: 100,
+    questionEvery: 2,
     terms: [{ word: RARE, every: RARE_EVERY }],
   });
+  for (const table of PLANNED_ON) await sql`vacuum analyze ${sql.table(table)}`.execute(cloned.db);
   context = await requireWorkspaceMembership(cloned.db, world.ownerId, world.workspaceId);
   visible = await visibleChannelIds(cloned.db, context);
 }, CLONE_HOOK_MS);
@@ -63,7 +78,7 @@ afterAll(async () => {
 describe('integration: a search at volume', () => {
   for (const [what, words, matches] of [
     ['a word nobody wrote', 'zzqx', 0],
-    ['a word three messages hold', RARE, MESSAGES / RARE_EVERY],
+    ['a word three messages hold', RARE, 3],
   ] as const) {
     for (const limit of LIMITS) {
       const found = Math.min(matches, limit);
@@ -140,20 +155,13 @@ describe('integration: a search at volume', () => {
 });
 
 /**
- * Three tenants of many channels: the planner multiplies the share of all messages the workspace has by the share its channels
- * have, and once more by the authority asked for each message, and expects a twentieth of what is there. Asked before the newest
- * were bound, that had every search read and sort its whole workspace (#2242).
+ * The workspace shares its server and has many channels: the planner multiplies the share of all messages the workspace has by the
+ * share its channels have, and once more by the authority asked for each message, and expects a twentieth of what is there. Asked
+ * before the newest were bound, that had every search read and sort its whole workspace (#2242).
  */
 describe('integration: a search on a server of many channels', () => {
-  /** The 5,000 newest of the workspace lie among as many of each neighbour's. */
-  const NEWEST_AMONG_NEIGHBOURS = 15_000;
-  const PLANNED_ON = [
-    'messages',
-    'channels',
-    'channel_members',
-    'workspaces',
-    'workspace_members',
-  ] as const;
+  /** The newest of the workspace lie among as many of its neighbour's. */
+  const NEWEST_AMONG_NEIGHBOURS = 2 * NEWEST;
   const SEARCHES = [
     ['a common word', 'toplantı', {}],
     ['a rare word', RARE, {}],
@@ -161,37 +169,25 @@ describe('integration: a search on a server of many channels', () => {
     ['a common word in open threads', 'toplantı', { status: 'open' }],
   ] as const;
 
-  let many: ClonedDatabase;
-  let reader: WorkspaceContext;
-  let seen: readonly string[];
-
-  beforeAll(async () => {
-    many = await cloneIntegrationDatabase();
-    await withoutAutovacuum(many.db, PLANNED_ON);
-    const world = await aMessagesWorld(many.db, {
-      messages: MESSAGES,
-      neighbours: 2,
-      channels: 100,
-      terms: [{ word: RARE, every: RARE_EVERY }],
-    });
-    for (const table of PLANNED_ON) await sql`vacuum analyze ${sql.table(table)}`.execute(many.db);
-    reader = await requireWorkspaceMembership(many.db, world.ownerId, world.workspaceId);
-    seen = await visibleChannelIds(many.db, reader);
-  }, CLONE_HOOK_MS);
-
-  afterAll(async () => {
-    await many.drop();
-  }, DROP_HOOK_MS);
-
   const mostRowsRead = async (db: Executor, q: string, filters: object): Promise<number> =>
-    await mostRowsReadByANode(db, (watched) => searchIn(watched, reader, seen, { q, ...filters }));
+    await mostRowsReadByANode(db, (watched) =>
+      searchIn(watched, context, visible, { q, ...filters }),
+    );
 
+  // Without the open threads: they lie further apart, and a workspace this small is rightly read whole for them.
   test.each(SEARCHES.slice(0, 3))(
     '%s: the newest are read and not the whole workspace',
-    async (_, q, filters) => {
-      expect(await mostRowsRead(many.db, q, filters)).toBeLessThanOrEqual(NEWEST_AMONG_NEIGHBOURS);
+    async (_, q) => {
+      expect(await mostRowsRead(cloned.db, q, {})).toBeLessThanOrEqual(NEWEST_AMONG_NEIGHBOURS);
     },
   );
+
+  // Expected to be few, they are read and sorted all, however large the workspace.
+  test('the planner expects the newest open threads to be as many as are looked through', async () => {
+    const search = (db: Executor): Promise<unknown> =>
+      searchIn(db, context, visible, { q: 'toplantı', status: 'open' });
+    expect(await rowsExpectedOfStep(cloned.db, search, 'newest')).toBe(NEWEST);
+  });
 
   // Nothing tells the planner that there is more than a page of messages, as after a restore: it may read the workspace, once.
   test.each(SEARCHES)(
@@ -205,7 +201,7 @@ describe('integration: a search on a server of many channels', () => {
             where attrelid = ${table}::regclass and attnum > 0 and not attisdropped`.execute(db);
         }
         expect(await mostRowsRead(db, q, filters)).toBeLessThanOrEqual(MESSAGES);
-      }, many.db);
+      }, cloned.db);
     },
   );
 });

@@ -87,17 +87,12 @@ export const refilled = (
   statusId: now.statusId === filled.statusId ? next.statusId : now.statusId,
 });
 
-/** The words of the next one once `sent` was made: what was written since the press, and the `bare` ones where nothing was. */
-export const wordsSince = (now: ItemWords, sent: ItemWords, bare: ItemWords): ItemWords => ({
-  // The press took the title out of its field.
-  title: now.title === '' || now.title === sent.title ? bare.title : now.title,
-  body: now.body === sent.body ? bare.body : now.body,
-});
-
-/** Whether a title or a description stands that the filling did not put there: what a closed window keeps. */
-export const writtenOver = (now: ItemWindowFields, filled: ItemWindowFields): boolean =>
-  (now.title.trim() !== '' && now.title !== filled.title) ||
-  (now.body.trim() !== '' && now.body !== filled.body);
+/** The title and the description the window stands with before the person writes. */
+export const bareWords = (template: ItemTemplate | null): ItemWords => {
+  if (template === null) return { title: '', body: '' };
+  const { title, body } = itemItself(template.definition);
+  return { title, body };
+};
 
 /**
  * What the window sends of the item itself: what it shows and the template does not say, `null` for what the person took out. A

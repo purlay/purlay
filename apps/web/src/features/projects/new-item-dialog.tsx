@@ -56,7 +56,7 @@ import { TemplateChoice } from './item-templates/template-choice';
 import { TemplateNote } from './item-templates/template-note';
 import { useTemplateFill } from './item-templates/use-template-fill';
 import { startPast, type ItemWindowFields } from './item-templates/template-fill';
-import { madeWords, type MadeItem } from './item-templates/made-words';
+import { madeWords, placeOf, type MadeItem } from './item-templates/made-words';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { projectSnapshotQuery } from './project-store';
 import {
@@ -72,6 +72,7 @@ import {
 import { knownPeople, useProjectsApi } from './projects-api';
 import { bodyProblem, characters, titleProblem } from './work-item-text';
 import { CURRENT_STAGE, EMPTY, drafts, openingOf } from './new-item-draft';
+import type { SentItem } from './new-item-making';
 import { useKeptNewItem, type PressedItem } from './use-kept-new-item';
 import { useOpener } from './use-opener';
 import { useToday } from './today';
@@ -187,13 +188,13 @@ const NewItemDialog = ({
     },
   });
   const { template } = filling;
-  const making = useWindowMake(projectId, begun.making);
   const kept = useKeptNewItem({
+    begun,
     begunBack: draft !== undefined,
     now: { ...fieldsNow, projectId, place, template },
     filling,
-    making,
   });
+  const send = useWindowMake(projectId);
   // A project's first type of work unless another was chosen; No project has none.
   const type =
     types.find((each) => each.id === chosenType) ??
@@ -263,20 +264,15 @@ const NewItemDialog = ({
     };
   };
 
-  /** The item, or a template's items, of the type and the status the window shows. */
-  const makeOf = (asked: string): Promise<MadeItem> =>
-    making.make(
-      inProject ? template : null,
-      {
-        ...fieldsNow,
-        title: asked,
-        projectId: inProject ? project.id : null,
-        typeId: type?.id ?? null,
-        statusId: status?.id ?? null,
-        parentId: type?.contains === true ? null : (parentId ?? null),
-      },
-      { today, firstStatusId: firstOpen?.id, plain: requestOf(asked) },
-    );
+  /** What a press asks for: the item, or a template's items, of the type and the status the window shows. */
+  const shownWith = (asked: string): SentItem => ({
+    ...fieldsNow,
+    title: asked,
+    projectId: inProject ? project.id : null,
+    typeId: type?.id ?? null,
+    statusId: status?.id ?? null,
+    parentId: type?.contains === true ? null : (parentId ?? null),
+  });
 
   // What is said of one item goes by one tag, so its being made takes the place of an earlier press's refusal.
   const madeSoFar = useRef(0);
@@ -289,17 +285,26 @@ const NewItemDialog = ({
       const sent: { item: PressedItem | null } = { item: null };
       createBy(
         async (asked): Promise<MadeItem> => {
-          sent.item = kept.press(asked);
-          return await makeOf(asked);
+          const [from, shown] = [inProject ? template : null, shownWith(asked)];
+          sent.item = kept.press(shown, from?.id ?? null);
+          return await send(sent.item, from, shown, {
+            today,
+            firstStatusId: firstOpen?.id,
+            plain: requestOf(asked),
+          });
         },
         {
           failed: (failure) => {
-            sent.item?.refused();
+            const waiting = sent.item?.refused() ?? null;
+            const said =
+              waiting === null
+                ? t('projects.items.new.failed')
+                : t('projects.newItem.failedBehind', { title: waiting });
             reject(failure instanceof Error ? failure : new Error('refused'));
             return {
               tone: 'error',
               tag: saidTag(),
-              message: `${t('projects.items.new.failed')} ${describe(failure)}`,
+              message: `${said} ${describe(failure)}`,
               ...requestDetail(t, failure),
             };
           },
@@ -316,13 +321,7 @@ const NewItemDialog = ({
             show({
               glyph: 'check',
               tag: saidTag(),
-              ...madeWords(
-                t,
-                locale,
-                madeNow,
-                // One made earlier may be in the project chosen then.
-                inProject && madeNow.item.projectId === project.id ? project.key : null,
-              ),
+              ...madeWords(t, locale, madeNow, placeOf(madeNow, inProject ? project : null, rows)),
               ...(opened
                 ? {}
                 : {

@@ -13,8 +13,10 @@ import { expectFocusOn } from '../../testing/focus';
 import { person } from '../../testing/user';
 import { newItemTitle as titleIn, newItemWindow as windowOf } from './testing/new-item-window';
 import {
+  OTHER_PROJECT_ID,
   PROJECT,
   PROJECT_ID,
+  ROW,
   clearToasts,
   id,
   item,
@@ -47,6 +49,10 @@ interface Server {
   readonly make: () => Promise<void>;
   /** The oldest is lost on its way back, `made` or not. */
   readonly lose: (made: boolean) => Promise<void>;
+  /** The oldest is refused, as what its id made is in the trash. */
+  readonly inTrash: () => Promise<void>;
+  /** Somebody else moves everything made to this project, or out of all. */
+  readonly move: (projectId: string | null) => void;
 }
 
 const server = (): Server => {
@@ -104,10 +110,17 @@ const server = (): Server => {
       answer.reject(LOST);
       await settle();
     },
+    inTrash: async (): Promise<void> => {
+      next().answer.reject(new ApiError(409, 'WORK_ITEM_ID_REUSED', 'taken'));
+      await settle();
+    },
+    move: (projectId): void => {
+      for (const [under, there] of items) items.set(under, { ...there, projectId });
+    },
   };
 };
 
-const press = async (dialog: HTMLElement, name: string): Promise<void> => {
+const press = async (dialog: HTMLElement, name: string | RegExp): Promise<void> => {
   await person().click(within(dialog).getByRole('button', { name }));
   await settle();
 };
@@ -194,8 +207,54 @@ describe('a window closed while Create waits', () => {
     await press(again, 'Create');
     expect(asked.sent[1]?.id).toBe(asked.sent[0]?.id ?? '');
     await asked.make();
+    // It is there, whatever became of the second answer.
     await asked.lose(true);
+    expect(world.view.queryByText(/not added/)).toBeNull();
+    await settleHold();
+    expect(world.view.queryByRole('dialog', { name: 'New item' })).toBeNull();
+    const last = await windowOf(world);
+    expect(titleIn(last).value).toBe('');
+    expect(back(last)).toBeNull();
+    await leave(world);
+  });
+
+  test('made anew where the first is in the trash, is not made again from the next opening', async () => {
+    const asked = server();
+    const world = await open({ over: asked.over });
+    const dialog = await sentOff(world, 'Boya');
+    await asked.lose(true);
+    await press(dialog, 'Create');
+    await escape(world);
+    // Asked for from a third window too, before the first of the two has heard.
+    await press(await windowOf(world), 'Create');
+    await asked.inTrash();
+    await asked.inTrash();
+    const ids = asked.sent.map(({ id: under }) => under);
+    expect(ids[1]).toBe(ids[0] ?? '');
+    expect(ids[3]).not.toBe(ids[0] ?? '');
+    expect(ids[4]).toBe(ids[3] ?? '');
+    await asked.make();
+    await asked.make();
+    await settleHold();
+    expect(titleIn(await windowOf(world)).value).toBe('');
+    await leave(world);
+  });
+
+  test('and refused after another title was typed waits behind it, and is said by name', async () => {
+    const asked = server();
+    const world = await open({ over: asked.over });
+    const dialog = await sentOff(world, 'Boya');
+    await person().type(titleIn(dialog), 'Fırça');
+    await escape(world);
+    await asked.lose(true);
+    expect(world.view.getByText(/^“Boya” was not added/)).toBeDefined();
+    const again = await windowOf(world);
+    expect(titleIn(again).value).toBe('Fırça');
+    await press(again, /^Create and add another/);
+    expect(asked.sent[1]?.id).not.toBe(asked.sent[0]?.id ?? '');
+    await asked.make();
     expect(titleIn(again).value).toBe('Boya');
+    await settleHold();
     await press(again, 'Create');
     expect(asked.sent[2]?.id).toBe(asked.sent[0]?.id ?? '');
     await asked.make();
@@ -213,6 +272,78 @@ describe('a window closed while Create waits', () => {
     expect(titleIn(await windowOf(world)).value).toBe('');
     await leave(world);
   });
+});
+
+test('the same title typed again while Create and add another waits is the next one’s', async () => {
+  const asked = server();
+  const world = await open({ over: asked.over });
+  const dialog = await windowOf(world);
+  await person().type(titleIn(dialog), 'Boya');
+  await press(dialog, /^Create and add another/);
+  await person().type(titleIn(dialog), 'Boya');
+  await asked.make();
+  expect(titleIn(dialog).value).toBe('Boya');
+  await leave(world);
+});
+
+test('Clear while Create waits lets go of what is in sight: refused, the item is there again under its id', async () => {
+  const asked = server();
+  const world = await open({ over: asked.over });
+  await person().type(titleIn(await windowOf(world)), 'Boya');
+  await escape(world);
+  const again = await windowOf(world);
+  await press(again, 'Create');
+  await press(again, 'Clear');
+  await asked.lose(true);
+  expect(titleIn(again).value).toBe('Boya');
+  await press(again, 'Create');
+  expect(asked.sent[1]?.id).toBe(asked.sent[0]?.id ?? '');
+  await asked.make();
+  await leave(world);
+});
+
+test('a title taken out before the window closed is not a draft: the next item goes under an id of its own', async () => {
+  const asked = server();
+  const world = await open({ over: asked.over });
+  const dialog = await sentOff(world, 'Boya');
+  await asked.lose(true);
+  await person().clear(titleIn(dialog));
+  await escape(world);
+  const again = await windowOf(world);
+  expect(back(again)).toBeNull();
+  await person().type(titleIn(again), 'Fatura');
+  await press(again, 'Create');
+  expect(asked.sent[1]?.id).not.toBe(asked.sent[0]?.id ?? '');
+  await asked.make();
+  await leave(world);
+});
+
+test('one somebody moved before it was asked for again is said where it is', async () => {
+  for (const [projectId, said] of [
+    [OTHER_PROJECT_ID, '“Boya” added. It is in Beta now.'],
+    [null, '“Boya” added to No project'],
+  ] as const) {
+    const asked = server();
+    const world = await open({
+      over: {
+        ...asked.over,
+        projectOverview: () =>
+          Promise.resolve({
+            rows: [ROW, { ...ROW, projectId: OTHER_PROJECT_ID, name: 'Beta' }],
+            noProjectCount: 0,
+            myOpenCount: 0,
+          }),
+      },
+    });
+    const dialog = await sentOff(world, 'Boya');
+    await asked.lose(true);
+    asked.move(projectId);
+    await press(dialog, 'Create');
+    await asked.make();
+    expect(world.view.getByText(said)).toBeDefined();
+    await leave(world);
+    personLeft();
+  }
 });
 
 test('what is written while Created shows is the next one’s', async () => {
@@ -276,7 +407,7 @@ describe('changed after a lost answer and sent again', () => {
     await escape(world);
     const left = world.here();
     await asked.make();
-    const said = await world.view.findByText('“Boya” had been made already');
+    const said = await world.view.findByText(`“Boya” had been made already, in ${PROJECT.name}`);
     expect(world.here()).toBe(left);
     expect(asked.opened).toEqual([]);
     const toasts = said.closest<HTMLElement>('[data-work-toasts]');

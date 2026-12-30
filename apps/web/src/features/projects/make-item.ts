@@ -19,12 +19,13 @@ export type MakeItem = (request: CreateWorkItemRequest) => Promise<WorkItem>;
 export const underFreeId = async <Made>(
   id: string,
   send: (id: string) => Promise<Made>,
+  freeId: (taken: string) => string = newId,
 ): Promise<Made> => {
   try {
     return await send(id);
   } catch (failure) {
     if (codeOf(failure) !== 'WORK_ITEM_ID_REUSED') throw failure;
-    return await send(newId());
+    return await send(freeId(id));
   }
 };
 

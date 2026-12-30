@@ -1,17 +1,15 @@
 /** What New item was closed with, unmade, and what it opens on next (r5 R7). */
-import type { ItemTemplate, WorkItemPriority } from '@purlay/types';
+import type { WorkItemPriority } from '@purlay/types';
 import { begunOnPage } from '../../data/begun-words';
-import { wordsSince, type ItemWords } from './item-templates/template-fill';
+import { NOTHING_SENT, type Held } from './new-item-making';
 import { NO_PROJECT } from './parts/item-pickers';
-import type { Making } from './window-make';
 
 /** Where its work goes in a project: the current stage until the person chooses a parent, or the top (`null`). */
 export type Placing = 'current-stage' | { readonly parentId: string | null };
 export const CURRENT_STAGE: Placing = 'current-stage';
 
 /** What the dialog held when it closed with a title not made, and what it opens on. */
-export interface Draft {
-  readonly title: string;
+export interface Draft extends Held {
   readonly projectId: string;
   readonly typeId: string | null;
   readonly statusId: string | null;
@@ -19,10 +17,6 @@ export interface Draft {
   readonly dueOn: string | null;
   readonly priority: WorkItemPriority;
   readonly place: Placing;
-  readonly body: string;
-  readonly template: ItemTemplate | null;
-  /** What was sent of it and never answered: made again, it is made once. */
-  readonly making: Making | null;
 }
 
 export const EMPTY: Omit<Draft, 'title' | 'projectId' | 'typeId'> = {
@@ -33,7 +27,7 @@ export const EMPTY: Omit<Draft, 'title' | 'projectId' | 'typeId'> = {
   place: CURRENT_STAGE,
   body: '',
   template: null,
-  making: null,
+  ...NOTHING_SENT,
 };
 
 /**
@@ -64,20 +58,13 @@ export const openingOf = (kept: Draft | undefined, asked: Asked): Draft => {
       projectId: asked.projectId ?? NO_PROJECT,
       typeId,
       assigneeId,
-      // The same item still, wherever it is to go: asked for again, it is not made twice. A template's stay in its project.
-      making: kept?.making?.templateId === null ? kept.making : null,
+      // The same item still, wherever it is to go: asked for again, it is not made twice.
+      course: kept?.course ?? EMPTY.course,
+      behind: kept?.behind ?? EMPTY.behind,
     };
   return {
     ...kept,
     typeId: kept.template === null ? (typeId ?? kept.typeId) : kept.typeId,
     assigneeId: kept.assigneeId ?? assigneeId,
   };
-};
-
-/** What is left of a draft once `sent` was made: the words written since the press, with their choices, or nothing. */
-export const draftSince = (held: Draft, sent: ItemWords, bare: ItemWords): Draft | null => {
-  const words = wordsSince(held, sent, bare);
-  return words.title === bare.title && words.body === bare.body
-    ? null
-    : { ...held, ...words, making: null };
 };

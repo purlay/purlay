@@ -18,6 +18,8 @@ export interface TimelineWords {
   readonly t: Translate;
   /** "Dec 12" */
   readonly day: (number: number) => string;
+  /** "Dec 1", whatever the year: a place that says the year elsewhere. */
+  readonly monthDay: (number: number) => string;
   /** "Sat, Dec 12, 2026" */
   readonly dayLong: (number: number) => string;
   readonly monthLong: (number: number) => string;
@@ -48,6 +50,7 @@ export const timelineWords = (locale: string, t: Translate, today?: number): Tim
     t,
     day: (number) =>
       today === undefined || yearOf(number) === yearOf(today) ? short(number) : withYear(number),
+    monthDay: short,
     dayLong: formatter({ weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' }),
     monthLong: formatter({ month: 'long' }),
     monthShort: formatter({ month: 'short' }),

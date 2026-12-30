@@ -214,9 +214,7 @@ const Day = memo(function Day({
                 : 'text-ink-secondary',
           )}
         >
-          {first
-            ? `${words.monthShort(day)} ${words.number(1)}`
-            : words.number(new Date(day * 86_400_000).getUTCDate())}
+          {first ? words.monthDay(day) : words.number(new Date(day * 86_400_000).getUTCDate())}
         </span>
         {canAdd ? (
           <WorkIconButton

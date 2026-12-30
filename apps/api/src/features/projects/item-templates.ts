@@ -39,8 +39,8 @@ import { fitTemplate } from './item-template-fit';
 import { groundOf } from './item-template-ground';
 import { keptDefinition, type GivenDefinition } from './item-template-keep';
 import type { ProjectsDb, ProjectsTx } from './schema';
-import { holdProjectInUse, requireProject } from './settings-hold';
-import { PROJECTS_DELETE_ANY } from './trash';
+import { requireProject } from './settings-hold';
+import { holdProjectToSteer } from './steering';
 
 const templateNotFound = (): AppError =>
   new AppError({ code: 'ITEM_TEMPLATE_NOT_FOUND', message: 'Item template not found.' });
@@ -202,18 +202,6 @@ export const itemTemplate = async (
   return await answerOf(executor, context, await templateIn(executor, projectId, templateId));
 };
 
-/** The project's row held for the whole of a template's write, and the caller its lead or one who holds `projects.delete-any`. */
-const holdProjectToSteer = async (
-  transaction: ProjectsTx,
-  context: WorkspaceContext,
-  permissions: PermissionTable,
-  projectId: string,
-): Promise<void> => {
-  const project = await holdProjectInUse(transaction, context, projectId);
-  if (project.lead_id !== context.userId && !permissions.holds(context.role, PROJECTS_DELETE_ANY))
-    throw forbidden();
-};
-
 /** A template of the project, locked for its change; one of another project, or none, is not there. */
 const heldTemplate = async (
   transaction: ProjectsTx,
@@ -327,7 +315,7 @@ export const createItemTemplate = async (
   projectId: string,
   input: CreateItemTemplateRequest,
 ): Promise<MadeTemplate> => {
-  await holdProjectToSteer(transaction, context, permissions, projectId);
+  await holdProjectToSteer(transaction, context, permissions, projectId, forbidden);
   const before = await madeBefore(transaction, context, projectId, input.id);
   if (before !== null) return before;
   const { name, key } = await freeName(transaction, projectId, input.name);
@@ -379,7 +367,7 @@ export const updateItemTemplate = async (
     throw invalid('name', 'Give a new name, or what the template holds.');
   if (wantedDefinition !== undefined && fromItemId !== undefined)
     throw invalid('fromItemId', 'Give a definition or an item to read it from, not both.');
-  await holdProjectToSteer(transaction, context, permissions, projectId);
+  await holdProjectToSteer(transaction, context, permissions, projectId, forbidden);
   const before = await heldTemplate(transaction, projectId, templateId);
   if (Date.parse(input.expectedUpdatedAt) !== before.updated_at.getTime()) throw changedSince();
   const name =
@@ -431,7 +419,7 @@ export const deleteItemTemplate = async (
   projectId: string,
   templateId: string,
 ): Promise<void> => {
-  await holdProjectToSteer(transaction, context, permissions, projectId);
+  await holdProjectToSteer(transaction, context, permissions, projectId, forbidden);
   const row = await heldTemplate(transaction, projectId, templateId);
   await transaction.deleteFrom('project_item_templates').where('id', '=', row.id).execute();
   await record(transaction, clock, context, projectId, {
@@ -449,7 +437,7 @@ export const reorderItemTemplates = async (
   projectId: string,
   { ids }: ReorderItemTemplatesRequest,
 ): Promise<ItemTemplates> => {
-  await holdProjectToSteer(transaction, context, permissions, projectId);
+  await holdProjectToSteer(transaction, context, permissions, projectId, forbidden);
   const held = await transaction
     .selectFrom('project_item_templates')
     .select('id')

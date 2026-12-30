@@ -1625,8 +1625,8 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       // migration made them, and refused every sign-in until a restart (measured:
       // `migrate-on-start.integration.test.ts`). Asked on a fresh instance once the schema is in,
       // it is a verdict on the database as it is.
-      // `joins`: a session and its user are read in one statement. Read as two, a failure of the
-      // second is written to the console raw by the library's adapter, which no option quiets.
+      // `joins`: a session and its user are read in one statement. Read as two, every request asks
+      // twice, and a failure of the second is logged by the library's adapter beside our own line.
       database: { generateId: 'uuid', validateSchema: false, joins: true },
     },
     user: {

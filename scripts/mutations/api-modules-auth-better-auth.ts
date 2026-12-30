@@ -348,11 +348,11 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
   },
   {
     id: 'auth-session-read-in-two-statements',
-    why: 'a session and its user read apart: a failure of the second is printed raw by the library’s adapter',
+    why: 'a session and its user are read apart: one statement more for every request',
     file: BETTER_AUTH,
     find: "      database: { generateId: 'uuid', validateSchema: false, joins: true },\n",
     replace: "      database: { generateId: 'uuid', validateSchema: false },\n",
-    tests: ['apps/api/src/ingress/http/logging.integration.test.ts'],
+    tests: ['apps/api/src/modules/auth/sessions.integration.test.ts'],
   },
   {
     id: 'auth-session-slides-forward',

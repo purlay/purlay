@@ -2208,32 +2208,70 @@ describe('attaching files (D-109, #370)', () => {
     expect(storage?.getItem(mine(IDS.api))).toBe('Fresh returned-account draft');
   });
 
-  test('an old discard rejection cannot reveal its file name to the replacement account', async () => {
-    const uploads = held();
-    let receipt = aSession();
-    const response = Promise.withResolvers<undefined>();
-    const { view, box, user } = await mount({
-      sharedStorage: true,
-      api: aSignedInApi({
-        ...uploads.api,
-        me: () => Promise.resolve(receipt),
-        discardAttachment: () => response.promise,
-      }),
-    });
-    paste(box(), [new File(['private'], 'confidential-old-name.txt')]);
-    uploads.finish(0);
-    await settle();
-    await user.click(view.getByRole('button', { name: 'Remove confidential-old-name.txt' }));
-    receipt = {
-      ...receipt,
-      user: { ...receipt.user, id: IDS.alice, username: 'alice', displayName: 'Alice' },
+  describe('an old discard rejection cannot reveal its file name', () => {
+    /** The composer whose person has just removed a file, the server's answer still out. */
+    const removing = async (
+      me: () => Promise<MeResponse>,
+    ): Promise<{
+      readonly client: Mounted['view']['world']['client'];
+      /** The server refuses; whether the file is then named on the page. */
+      readonly refused: () => Promise<boolean>;
+    }> => {
+      const uploads = held();
+      const response = Promise.withResolvers<undefined>();
+      const { view, box, user } = await mount({
+        sharedStorage: true,
+        api: aSignedInApi({ ...uploads.api, me, discardAttachment: () => response.promise }),
+      });
+      paste(box(), [new File(['private'], 'confidential-old-name.txt')]);
+      uploads.finish(0);
+      await settle();
+      await user.click(view.getByRole('button', { name: 'Remove confidential-old-name.txt' }));
+      const refused = async (): Promise<boolean> => {
+        response.reject(new ApiError(503, 'STORAGE_UNAVAILABLE', 'Down'));
+        await settle();
+        return view.queryByText(/confidential-old-name/) !== null;
+      };
+      return { client: view.world.client, refused };
     };
-    await act(async () => {
-      await view.world.client.invalidateQueries({ queryKey: keys.me, exact: true });
+    const alice = (): MeResponse => {
+      const session = aSession();
+      return {
+        ...session,
+        user: { ...session.user, id: IDS.alice, username: 'alice', displayName: 'Alice' },
+      };
+    };
+
+    test('but is said to the person whose file it is', async () => {
+      const { refused } = await removing(() => Promise.resolve(aSession()));
+      expect(await refused()).toBe(true);
     });
-    response.reject(new ApiError(503, 'STORAGE_UNAVAILABLE', 'Down'));
-    await settle();
-    expect(view.queryByText(/confidential-old-name/) === null).toBe(true);
+
+    test.each([false, true])(
+      'to the account that came since, nor to the same one come back, roundtrip=%s',
+      async (roundtrip) => {
+        let receipt = aSession();
+        const { client, refused } = await removing(() => Promise.resolve(receipt));
+        receipt = alice();
+        await act(async () => {
+          await client.invalidateQueries({ queryKey: keys.me, exact: true });
+          if (roundtrip) {
+            receipt = aSession();
+            await client.invalidateQueries({ queryKey: keys.me, exact: true });
+          }
+        });
+        expect(await refused()).toBe(false);
+      },
+    );
+
+    test('while a link has signed somebody in, and the page has not read yet whom', async () => {
+      const { client, refused } = await removing(() => Promise.resolve(aSession()));
+      // What a sign-in by a link does to the page once it is answered (`signInByLink`); the identity is read after it.
+      act(() => {
+        client.clear();
+      });
+      expect(await refused()).toBe(false);
+    });
   });
 
   /** A paste whose clipboard has files, and perhaps words, as a spreadsheet's or a screenshot's does. */

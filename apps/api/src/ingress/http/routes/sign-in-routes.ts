@@ -116,7 +116,11 @@ export const signInRoutes = (
         set.status = 204;
         return '';
       })
-      .post('/auth/email/preview', async ({ body }) => await previewSignIn(signInLinks(), body))
+      .post(
+        '/auth/email/preview',
+        async ({ body }) =>
+          await previewSignIn(signInLinks(), body, dependencies.auth.signInPolicy.passwordSignIn),
+      )
       .post('/auth/email/consume', async ({ request, body, set, server }) =>
         respondToLink(
           set,

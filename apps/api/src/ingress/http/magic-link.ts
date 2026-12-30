@@ -27,12 +27,13 @@ export const askForSignInLink = async (
   await requestSignInLink(dependencies, validated(EmailSignInRequest, body), client);
 };
 
-/** `POST /auth/email/preview` — the address a link was sent to, shown before it is used. */
+/** `POST /auth/email/preview` — the address a link was sent to, shown before it is used, and whether a password may be chosen beside it. */
 export const previewSignIn = async (
   dependencies: Pick<SignInLinkDependencies, 'database' | 'clock' | 'links'>,
   body: unknown,
+  passwordsOn: boolean,
 ): Promise<EmailSignInPreview> =>
-  await previewSignInLink(dependencies, validated(EmailSignInToken, body).token);
+  await previewSignInLink(dependencies, validated(EmailSignInToken, body).token, passwordsOn);
 
 /**
  * `POST /auth/email/consume` — the link spent and a session opened. Answers the session's cookie and

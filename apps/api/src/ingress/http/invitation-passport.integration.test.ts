@@ -874,7 +874,7 @@ describe('integration: email on an invite-only server', () => {
     expect(link).toBeDefined();
 
     const preview = await post(server.app, '/auth/email/preview', { token: link });
-    expect(await preview.json()).toEqual({ email: a });
+    expect(await preview.json()).toEqual({ email: a, mayChoosePassword: true });
     const consumed = await post(server.app, '/auth/email/consume', { token: link });
     expect(consumed.status).toBe(204);
     expect(consumed.headers.getSetCookie().length).toBeGreaterThan(0);

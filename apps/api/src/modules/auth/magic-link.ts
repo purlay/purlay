@@ -279,14 +279,13 @@ const linkNotFound = (): AppError =>
   });
 
 /**
- * The address a link was sent to, for the page to show before the person signs in (D-138 §4) — so a
- * link somebody forwarded from their own mailbox is seen to be theirs. Reads; spends nothing. Its
- * expiry is read against the system's clock, as the library reads it when the link is spent.
+ * The address a link that opens was sent to. Reads; spends nothing. Its expiry is read against the system's clock, as the
+ * library reads it when the link is spent.
  */
-export const previewSignInLink = async (
+const addressOfLink = async (
   { database, clock, links }: Pick<SignInLinkDependencies, 'database' | 'clock' | 'links'>,
   token: string,
-): Promise<EmailSignInPreview> => {
+): Promise<string> => {
   if (links === undefined) throw linkNotFound();
   const row = await database
     .selectFrom('verifications')
@@ -301,7 +300,31 @@ export const previewSignInLink = async (
   ) {
     throw linkNotFound();
   }
-  return { email };
+  return email;
+};
+
+/**
+ * What the page of a link shows before the person signs in (D-138 §4): the address, so a link somebody forwarded from their
+ * own mailbox is seen to be theirs — and whether they may choose a password beside it (D-540). They may where the link makes
+ * the account, so nobody with an account is asked, and nobody but the mailbox's holder learns that there is none. Not
+ * where a new account waits for approval: it has no session to choose one from.
+ */
+export const previewSignInLink = async (
+  dependencies: Pick<SignInLinkDependencies, 'database' | 'clock' | 'links'>,
+  token: string,
+  passwordsOn: boolean,
+): Promise<EmailSignInPreview> => {
+  const { database } = dependencies;
+  const email = await addressOfLink(dependencies, token);
+  if (!passwordsOn) return { email, mayChoosePassword: false };
+  const account = await database
+    .selectFrom('users')
+    .select('id')
+    .where('email', '=', email)
+    .executeTakeFirst();
+  const mayChoosePassword =
+    account === undefined && !(await readServerPreferences(database)).requireAccountApproval;
+  return { email, mayChoosePassword };
 };
 
 /**
@@ -316,7 +339,7 @@ export const consumeSignInLink = async (
   headers: Headers,
   invitation?: string,
 ): Promise<SpentLink> => {
-  await previewSignInLink(dependencies, token);
+  await addressOfLink(dependencies, token);
   const spent = await dependencies.links?.spend(token, headers, invitation);
   if (spent === undefined) throw linkNotFound();
   return spent;

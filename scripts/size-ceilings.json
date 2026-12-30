@@ -925,7 +925,7 @@
     },
     "apps/web/src/features/projects/item-panel.tsx": {
       "functions": [330],
-      "complexity": [34]
+      "complexity": [32]
     },
     "apps/web/src/features/projects/item-sub-items.tsx": {
       "functions": [185]

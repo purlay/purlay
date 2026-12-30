@@ -24,25 +24,23 @@ import { ScrollCues, WORK_GROUND } from '../../../ui/scroll-cues';
 import { itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { projectItemHref } from '../../../router/project-addresses';
 import { useI18n } from '../../../i18n/i18n-provider';
-import type { Translate } from '../../../i18n/types';
 import { NarrowPortContext, usePhone } from '../../shell/narrow';
 import { useWorkspace } from '../../shell/workspace';
 import { useAssignMe } from '../assign-me';
-import { itemActions, projectItemRights, type ItemAction } from '../item-actions';
+import {
+  itemActions,
+  projectItemRights,
+  type FieldActionId,
+  type ItemAction,
+  type ItemActionRuns,
+} from '../item-actions';
 import { useCanDelete } from '../item-change';
 import { useCopyBranchName, useCopyItemMarkdown } from '../use-copy-item-words';
-import {
-  allowedParents,
-  branchOf,
-  isContainer,
-  noContainerWords,
-  placesInPlanOrder,
-  stageType,
-  type Place,
-} from '../project-work';
+import { branchOf, isContainer, type Place } from '../project-work';
 import { stepRefusal, stepTarget, type ListDrag, type Step } from '../views/manual-order';
 import { useStepItem } from '../views/reorder';
 import type { ProjectWork, WorkActions } from '../views/project-views';
+import { moveLabelOf, outLabelOf, placesFor } from './move-places';
 import { PlacePicker } from './place-picker';
 import { WorkMenu, WorkMenuItem, WorkMenuNote, WorkMenuSeparator, WorkMenuSub } from './work-menu';
 import { useWorkCopier } from './work-toast';
@@ -318,6 +316,8 @@ export interface ProjectItemActionsInput {
   /** Move to stage…: the menu opens its picker beside it; the palette goes on to the stages (D-420). */
   readonly onPlace: () => void;
   readonly onDelete?: (() => void) | undefined;
+  /** What changes its fields, which ⌘K alone offers (D-531). */
+  readonly fields?: Pick<ItemActionRuns, FieldActionId>;
 }
 
 /**
@@ -348,6 +348,7 @@ export const useProjectItemActions = (): ((
     onCopyLink,
     onPlace,
     onDelete,
+    fields,
   }) => {
     const rights = projectItemRights({
       edit: work.rights.edit,
@@ -370,6 +371,7 @@ export const useProjectItemActions = (): ((
         count: 1,
         rights,
         mine: item.assigneeId === me,
+        noLabels: work.labels.length === 0,
         under: rights.duplicate ? branchOf(all, item.id).size - 1 : 0,
         step: {
           up: stepTarget(all, item, 'up') !== null,
@@ -393,6 +395,7 @@ export const useProjectItemActions = (): ((
         'change-due': (): void => {
           actions.open(item.id, 'due');
         },
+        ...fields,
         'copy-link': onCopyLink,
         // An item in no project has no key: nothing to copy, nor to name a branch by.
         ...(key === ''
@@ -463,34 +466,6 @@ const ProjectItemEntries = ({
 }: ProjectItemActionsInput & { readonly children?: React.ReactNode }): React.JSX.Element => {
   const actionsOf = useProjectItemActions();
   return <ItemActionEntries actions={actionsOf(input)}>{children}</ItemActionEntries>;
-};
-
-/** What Move to… says in a project: Move to stage… (or its own stage type's words), or Move under… where it has no stages. */
-export const moveLabelOf = (work: ProjectWork, t: Translate, locale: string): string => {
-  const containerType = stageType(work.project);
-  if (containerType === undefined) return t('projects.panel.moveUnder');
-  if (containerType.glyph === 'stage') return t('projects.menu.moveToStage');
-  return t('projects.menu.moveToContainer', {
-    type: locale.startsWith('en') ? containerType.name.toLocaleLowerCase('en') : containerType.name,
-  });
-};
-
-/** The choice that takes an item out of every place: No stage (its stage type's words), or the top of a project without stages. */
-export const outLabelOf = (work: ProjectWork, t: Translate, locale: string): string => {
-  const containerType = stageType(work.project);
-  return containerType === undefined
-    ? t('projects.panel.parent.none')
-    : noContainerWords(t, locale, containerType);
-};
-
-/** Where Move to… may take an item, in the plan's order, from the whole project: the stages alone where it has stages. */
-export const placesFor = (
-  work: ProjectWork,
-  all: readonly SnapshotItem[],
-  item: SnapshotItem,
-): readonly Place[] => {
-  const each = placesInPlanOrder(work.project, all, allowedParents(work.project, all, item));
-  return stageType(work.project) === undefined ? each : each.filter((one) => one.stage);
 };
 
 interface ItemMenuProps {

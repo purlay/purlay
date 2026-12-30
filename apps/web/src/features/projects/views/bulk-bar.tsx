@@ -10,7 +10,7 @@
  * - **The toasts stand above the bar** while it is shown (r3 M2), so what a change says never covers the next control.
  */
 import { Fragment } from 'react';
-import type { ProjectStatus, SnapshotItem, TreeSort, WorkItemPriority } from '@purlay/types';
+import type { SnapshotItem, TreeSort } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Face } from '../parts/face';
 import {
@@ -34,8 +34,9 @@ import { WorkMenuChoice, WorkMenuGroup, WorkMenuSeparator } from '../parts/work-
 import { isContainer, statusOfKey } from '../project-work';
 import type { ChangeChosen } from './bulk-changes';
 import { BulkMove } from './bulk-move';
-import { assigneeStep, priorityStep, statusStep, type BulkStep } from './bulk-steps';
+import type { BulkStep } from './bulk-steps';
 import type { ChosenChanges } from './chosen-changes';
+import { chosenSets, type FieldSets } from './chosen-fields';
 import type { ProjectWork, WorkActions } from './project-views';
 
 /** Runs `choose` for a key that names one of a menu's choices, as the menu shows beside each; says whether it did. */
@@ -51,14 +52,9 @@ const chosenByKey =
 const useStatusAction = (
   work: ProjectWork,
   items: readonly SnapshotItem[],
-  bulk: ChangeChosen,
+  { setStatus }: FieldSets,
 ): BarAction => {
   const { t } = useI18n();
-  const setStatus = (status: ProjectStatus): void => {
-    void bulk(items, statusStep(status), (count) =>
-      t('projects.bulk.moved', { count, status: status.name }),
-    );
-  };
   return {
     kind: 'menu',
     id: 'status',
@@ -95,7 +91,7 @@ const useStatusAction = (
 const useAssigneeAction = (
   work: ProjectWork,
   items: readonly SnapshotItem[],
-  bulk: ChangeChosen,
+  { setAssignee }: FieldSets,
 ): BarAction => {
   const { t } = useI18n();
   const { user } = useSession();
@@ -113,9 +109,7 @@ const useAssigneeAction = (
           checked={items.every((item) => item.assigneeId === null)}
           mark={<WorkGlyph name="user" className="text-ink-tertiary" />}
           onSelect={() => {
-            void bulk(items, assigneeStep(null), (count) =>
-              t('projects.bulk.unassigned', { count }),
-            );
+            setAssignee(null);
           }}
         >
           {t('projects.items.nobody')}
@@ -126,9 +120,7 @@ const useAssigneeAction = (
             checked={items.every((item) => item.assigneeId === member.user.id)}
             mark={<Face name={member.user.displayName} username={member.user.username} size="xs" />}
             onSelect={() => {
-              void bulk(items, assigneeStep(member.user.id), (count) =>
-                t('projects.bulk.assigned', { count, name: member.user.displayName }),
-              );
+              setAssignee(member.user);
             }}
           >
             {member.user.displayName}
@@ -139,18 +131,11 @@ const useAssigneeAction = (
   };
 };
 
-const usePriorityAction = (items: readonly SnapshotItem[], bulk: ChangeChosen): BarAction => {
+const usePriorityAction = (
+  items: readonly SnapshotItem[],
+  { setPriority }: FieldSets,
+): BarAction => {
   const { t } = useI18n();
-  const setPriority = (priority: WorkItemPriority): void => {
-    void bulk(items, priorityStep(priority), (count) =>
-      priority === 'none'
-        ? t('projects.bulk.unprioritized', { count })
-        : t('projects.bulk.prioritized', {
-            count,
-            priority: t(`projects.priority.${priority}`),
-          }),
-    );
-  };
   return {
     kind: 'menu',
     id: 'priority',
@@ -234,15 +219,16 @@ export const BulkBar = ({
   /** Whether the item panel is open over the page (`SelectionBar`). */
   readonly beside: boolean;
 }): React.JSX.Element => {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const canDelete = useCanDelete();
   // As the item menu offers it: every chosen item the person's to delete, and a stage only to its lead or an admin.
   const mayDelete = items.every(
     (item) => canDelete(item) && (work.rights.containers || !isContainer(work.project, item)),
   );
-  const status = useStatusAction(work, items, change);
-  const assignee = useAssigneeAction(work, items, change);
-  const priority = usePriorityAction(items, change);
+  const sets = chosenSets({ t, locale, items, labels: () => work.labels, change });
+  const status = useStatusAction(work, items, sets);
+  const assignee = useAssigneeAction(work, items, sets);
+  const priority = usePriorityAction(items, sets);
   const due = useDueAction(items, change);
   const move: BarAction = {
     kind: 'picker',

@@ -1226,7 +1226,7 @@ Apple's order, and Ctrl, Shift, Alt, Enter elsewhere, a cap per key (D-344). The
 
 | Key | Action |
 |---|---|
-| `Cmd/Ctrl+K` | Command palette — the views (open questions, inbox, saved, search), channels (public ones not joined, marked so), group conversations, people, every settings page the person may open, the theme and language; and, whatever was typed, **Search messages for “…”** as its last row, so a query never ends in nothing (D-157). With an item in focus (a List row, Board card, Timeline bar or My work row, the item panel) or items chosen, its first group is that item's or those items' actions, from the item menus' one list; an item's key typed (`KMY-7`, or `7` on its project's screen) offers Open and its actions (D-420) |
+| `Cmd/Ctrl+K` | Command palette — the views (open questions, inbox, saved, search), channels (public ones not joined, marked so), group conversations, people, every settings page the person may open, the theme and language; and, whatever was typed, **Search messages for “…”** as its last row, so a query never ends in nothing (D-157). With an item in focus (a List row, Board card, Timeline bar or My work row, the item panel) or items chosen, its first group is that item's or those items' actions, from the item menus' one list, and in a project its fields, which no menu has: Status…, Priority…, Assignee…, Labels… and, for one item, Estimate… (D-531); an item's key typed (`KMY-7`, or `7` on its project's screen) offers Open and its actions (D-420) |
 | `Cmd/Ctrl+/` | Shortcut reference |
 | `Cmd/Ctrl+,` | Settings (D-146) |
 | `Esc` | Close the topmost thing — the image viewer, palette, then edit, then the thread, files, pins or incident panel (focus returns to its root, or to the control that opened the panel) |
@@ -1241,7 +1241,7 @@ Apple's order, and Ctrl, Shift, Alt, Enter elsewhere, a cap per key (D-344). The
 | `Alt+↑` `Alt+↓` | Previous / next unread channel; not while a window or a panel covers the page, where the key stays the field's |
 | `Shift+F10` · `ContextMenu` | On a sidebar row: its context menu, under the row (D-165) |
 | `Shift+F10` · `ContextMenu` | On a focused List row, Board card, Timeline row or My work row (at a desk): the item's menu, under it; a right click opens the same menu at the pointer (D-417) |
-| `Backspace` · `Esc` | In the palette's second step (Move to stage…, Move to): back to the item's actions, the query as it was; Esc again closes, and the focus goes back to where ⌘K was pressed (D-420) |
+| `Backspace` · `Esc` | In the palette's second step (Move to stage…, Move to, a field's choices): back to the item's actions, the query as it was; Esc again closes, and the focus goes back to where ⌘K was pressed (D-420) |
 | `Cmd/Ctrl+Shift+D` | Toggle Deep Work — on for an hour; another while is the account menu's or the palette's |
 | `Shift+Esc` | Mark all channels read — every channel of the workspace the person is in, each to its newest message; an answer waiting in a thread still waits (D-147). Anywhere in the page, the composer included, but inside a dialog or a menu, whose Escape is its own; also **Mark all channels read** in the palette and the workspace menu (D-238) |
 
@@ -2538,7 +2538,10 @@ the person chose themselves is not said as removed, but keeps the same place; a 
 screen keeps what it does (on a phone the List chooses the row, D-415). The entries are one list (`item-actions.ts`) that every
 item menu draws from. **⌘K on an item** (D-420): with a row, card or bar focused, items chosen or an item open in the panel, the
 palette's first group is "Actions for KMY-7" (or the bar's "2 selected"), the same list: an action that is off stays, dimmed,
-with its reason. Move to stage… goes on to the stages in the palette, the current one checked, Backspace or Esc going back. An
+with its reason. Move to stage… goes on to the stages in the palette, the current one checked, Backspace or Esc going back. In a project
+whoever may edit has the item's fields there too, which no menu has (D-531): Status…, Priority…, Assignee… and Labels… go on to their choices, what the
+item is checked, a label put on or taken off; Estimate… opens the panel's field, and is not
+there for the rows chosen. Each is said with Undo as the mouse's. An
 item's key typed (`KMY-7`, or `7` here) offers Open and its actions whatever else matches. An action runs once the palette has
 closed, from the item. An empty project offers only its search and its one **New item**; **New item** is a
 split where the project has two types or more. **No project** is the same List for the items that belong to none, with its

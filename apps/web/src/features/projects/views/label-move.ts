@@ -8,7 +8,7 @@ import { labelsWorn, type ProjectLabel, type SnapshotItem } from '@purlay/types'
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Locale, Translate } from '../../../i18n/types';
 import type { BoardLane } from './board-lanes';
-import type { BulkStep } from './bulk-steps';
+import { savedStep, type BulkStep } from './bulk-steps';
 import { fieldSave, type FieldSave } from './cell-saves';
 import type { ChangeEnd, ProjectWork, WorkActions } from './project-views';
 import { useSaidSave } from './said-save';
@@ -49,17 +49,8 @@ const labelSave = (
 /** Each of many cards carried together to a label's column (`useCarryMany`), as one card is, and back to the labels it wore. */
 export const labelStep =
   (t: Translate, locale: Locale, to: ProjectLabel | null, labels: readonly ProjectLabel[]) =>
-  (item: SnapshotItem): BulkStep => {
-    const save = labelSave(t, locale, item, to, labels);
-    return save === null
-      ? { kind: 'skip' }
-      : {
-          kind: 'change',
-          shown: save.shown,
-          request: save.sent,
-          back: { shown: save.back, request: save.sentBack },
-        };
-  };
+  (item: SnapshotItem): BulkStep =>
+    savedStep(labelSave(t, locale, item, to, labels));
 
 export type LabelMove = (
   item: SnapshotItem,

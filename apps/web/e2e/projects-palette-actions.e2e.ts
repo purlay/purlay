@@ -115,6 +115,116 @@ test.describe('⌘K on an item', () => {
       .toEqual([true, true]);
   });
 
+  test('an item’s fields: a status chosen, Estimate… typed in the panel; for two rows a priority, taken back by Cmd+Z, and no Estimate…', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Palet alanları');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [plan] = made.stages;
+    if (plan === undefined) throw new Error('no stages');
+    const first = await addItem(owner, tenant.workspaceId, made.detail.id, 'Çatı onarımı', {
+      parentId: plan.id,
+    });
+    const second = await addItem(owner, tenant.workspaceId, made.detail.id, 'Işık planı', {
+      parentId: plan.id,
+    });
+    const [, status] = made.detail.statuses;
+    if (status === undefined) throw new Error('no second status');
+    const held = async (field: 'priority' | 'estimateMinutes' | 'statusId'): Promise<unknown[]> => {
+      const items = await snapshotOf(owner, tenant.workspaceId, made.detail.id);
+      return [first, second].map(({ id }) => items.find((item) => item.id === id)?.[field]);
+    };
+    await signIn();
+    await page.goto(made.path);
+    await projectReady(page, name);
+
+    const row = itemRow(page, 'Çatı onarımı');
+    await openPaletteOn(page, row);
+    await page.keyboard.type('status');
+    await expect(current(page)).toHaveAccessibleName(/^Status…/);
+    await page.keyboard.press('Enter');
+    await expect(field(page)).toHaveValue('');
+    await page.keyboard.type(status.name);
+    await page.keyboard.press('Enter');
+    await expect(palette(page)).toBeHidden();
+    await expect.poll(async () => (await held('statusId'))[0]).toBe(status.id);
+    await expect(row).toBeFocused();
+
+    await openPaletteOn(page, row);
+    await page.keyboard.type('estimate');
+    await expect(current(page)).toHaveAccessibleName(/^Estimate…/);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('textbox', { name: 'Estimate' })).toBeFocused();
+    await page.keyboard.type('2h');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => held('estimateMinutes')).toEqual([120, null]);
+
+    await page.goto(made.path);
+    await projectReady(page, name);
+    await itemRow(page, 'Çatı onarımı').focus();
+    await page.keyboard.press('Space');
+    const other = itemRow(page, 'Işık planı');
+    await other.focus();
+    await page.keyboard.press('Space');
+    await openPaletteOn(page, other);
+    await page.keyboard.type('priority');
+    await expect(current(page)).toHaveAccessibleName(/^Priority…/);
+    await page.keyboard.press('Enter');
+    await expect(field(page)).toHaveValue('');
+    await page.keyboard.type('high');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => held('priority')).toEqual(['high', 'high']);
+    await expect(other).toBeFocused();
+    await page.keyboard.press('ControlOrMeta+z');
+    await expect.poll(() => held('priority')).toEqual(['none', 'none']);
+    // An estimate is given to one item at a time (D-511).
+    await openPaletteOn(page, other);
+    await expect(palette(page).getByRole('option', { name: /^Priority…/ })).toBeVisible();
+    await expect(palette(page).getByRole('option', { name: /^Estimate…/ })).toHaveCount(0);
+  });
+
+  test('on the Board a card whose status is chosen goes to its column with the focus', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    test.setTimeout(60_000);
+    const owner = api('dogancan');
+    const name = uniqueName('Palet panosu');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name);
+    const [first, second] = made.detail.statuses;
+    if (first === undefined || second === undefined) throw new Error('no two statuses');
+    const item = await addItem(owner, tenant.workspaceId, made.detail.id, 'Çatı onarımı');
+    await signIn();
+    await page.goto(`${made.path}?view=board`);
+    const card = page.locator(`[data-board-card][data-item-id="${item.id}"]`);
+    await expect(card).toBeVisible();
+
+    await openPaletteOn(page, card);
+    await page.keyboard.type('status');
+    await expect(current(page)).toHaveAccessibleName(/^Status…/);
+    await page.keyboard.press('Enter');
+    await expect(field(page)).toHaveValue('');
+    await page.keyboard.type(second.name);
+    await page.keyboard.press('Enter');
+    await expect(palette(page)).toBeHidden();
+    await expect
+      .poll(
+        async () =>
+          (await snapshotOf(owner, tenant.workspaceId, made.detail.id)).find(
+            (each) => each.id === item.id,
+          )?.statusId,
+      )
+      .toBe(second.id);
+    await expect(card).toBeFocused();
+  });
+
   test('an item’s key typed offers Open with its title; Enter opens its panel', async ({
     page,
     signIn,

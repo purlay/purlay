@@ -3,6 +3,7 @@
  * and Move, and a Board drop. `bulk-changes.ts` sends them.
  */
 import type { ProjectStatus, SnapshotItem, WorkItemPriority, WorkItemSet } from '@purlay/types';
+import type { FieldSave } from './cell-saves';
 import type { ItemChange } from './project-views';
 import { placeAfter, siblingsBefore } from './manual-order';
 
@@ -72,6 +73,17 @@ export const priorityStep =
           request: { priority },
           back: { shown: { priority: item.priority }, request: { priority: item.priority } },
         };
+
+/** A field's save as one item's step, and back to what it was; `null`, it is that already. */
+export const savedStep = (save: FieldSave | null): BulkStep =>
+  save === null
+    ? { kind: 'skip' }
+    : {
+        kind: 'change',
+        shown: save.shown,
+        request: save.sent,
+        back: { shown: save.back, request: save.sentBack },
+      };
 
 /**
  * An item moved under `parentId` (the project's top for `null`), where the server puts it last: many keep the order they are

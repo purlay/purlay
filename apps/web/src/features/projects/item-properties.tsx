@@ -1,26 +1,17 @@
 /** The item panel's properties (`item-panel.tsx`): status, assignee, due, start, estimate, priority, labels and stage, each changed in place. */
-import {
-  itemKeyOf,
-  labelsWorn,
-  type ProjectStatus,
-  type SnapshotItem,
-  type WorkItemPriority,
-} from '@purlay/types';
+import type { ProjectStatus, SnapshotItem, WorkItemPriority } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
 import { cn } from '../../ui/cn';
 import { StatusGlyph } from '../../ui/status-glyph';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { useSession } from '../session/session';
-import { useWorkspace } from '../shell/workspace';
 import { timeWords } from './estimate';
 import { daysFrom } from './health-words';
-import { DayField, EstimateField, Prop, propButtonClasses, usePropEditor } from './item-fields';
+import { DayField, EstimateField, Prop, propButtonClasses } from './item-fields';
 import { statusLook } from './item-sub-items';
 import { BlockedChip, BlocksChip } from './parts/blocked-chip';
-import { ItemLabelPicker } from './labels/item-label-picker';
 import { Face } from './parts/face';
-import { LabelMark } from './parts/label-chip';
 import { PersonPicker } from './parts/person-picker';
 import { DOT_TEXT, PILL_HOVER, PRIORITIES_MOST_FIRST, PriorityMark, pillLook } from './parts/pill';
 import { PlacePicker } from './parts/place-picker';
@@ -309,7 +300,16 @@ export const DayProperties = ({
 };
 
 /** The estimate, and beside it what the sub-items' add to. */
-export const EstimateProperty = ({ work, item, canEdit, edits }: PropertyOf): React.JSX.Element => {
+export const EstimateProperty = ({
+  work,
+  item,
+  canEdit,
+  edits,
+  asked,
+}: PropertyOf & {
+  /** When the panel was asked to open on the estimate (⌘K's Estimate…). */
+  readonly asked: number | undefined;
+}): React.JSX.Element => {
   const { t } = useI18n();
   const saveField = useSaveField({ work, item, edits });
   const under = work.items.flatMap((each) =>
@@ -320,6 +320,7 @@ export const EstimateProperty = ({ work, item, canEdit, edits }: PropertyOf): Re
       <EstimateField
         minutes={item.estimateMinutes}
         readOnly={!canEdit}
+        asked={asked}
         after={
           under.length > 0 ? (
             <span className="text-ink-tertiary">
@@ -388,69 +389,6 @@ export const PriorityProperty = ({ work, item, canEdit, edits }: PropertyOf): Re
         <span className="inline-flex items-center">{mark}</span>
       )}
       {edits.changedBy('priority')}
-    </Prop>
-  );
-};
-
-/** The labels the item wears, each its dot and name, in its order (D-528): chosen in the picker its List cell opens. */
-export const LabelsProperty = ({ work, item, canEdit, edits }: PropertyOf): React.JSX.Element => {
-  const { t } = useI18n();
-  const saveField = useSaveField({ work, item, edits });
-  const { workspace } = useWorkspace();
-  const { editing, open, close, button } = usePropEditor();
-  const worn = labelsWorn(item, work.labels);
-  const name = t('projects.list.column.labels');
-  const shown =
-    worn.length === 0 ? (
-      <span className="text-ink-tertiary">{t('projects.list.noLabels')}</span>
-    ) : (
-      <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-1">
-        {worn.map((label) => (
-          <LabelMark key={label.id} label={label} />
-        ))}
-      </span>
-    );
-  return (
-    <Prop glyph="tag" label={name}>
-      {/* A project's labels are its own: an item in no project wears none, and its row says so, as Stage's does. */}
-      {canEdit && !work.noProject ? (
-        // The pull-left is the wrapper's, as a field's value has it (`fields/item-fields-section.tsx`).
-        <span className="relative -ml-2 flex min-w-0">
-          <button
-            ref={button}
-            type="button"
-            aria-label={`${name}: ${worn.map((label) => label.name).join(', ') || t('projects.list.noLabels')}`}
-            {...(editing ? { 'data-state': 'open' } : {})}
-            data-labels=""
-            onClick={() => {
-              edits.begin('labelRefs');
-              open();
-            }}
-            className={cn(propButtonClasses, 'ml-0 max-w-full')}
-          >
-            {shown}
-          </button>
-          {editing ? (
-            <ItemLabelPicker
-              item={item}
-              itemKey={itemKeyOf(work.project.key, item.number)}
-              work={work}
-              workspaceId={workspace.id}
-              trigger={<span aria-hidden="true" className="pointer-events-none absolute inset-0" />}
-              onChoose={(labelIds) => {
-                saveField({ column: 'labels', labelIds });
-              }}
-              onEnd={() => {
-                close();
-                edits.end('labelRefs');
-              }}
-            />
-          ) : null}
-        </span>
-      ) : (
-        shown
-      )}
-      {edits.changedBy('labelRefs')}
     </Prop>
   );
 };

@@ -16,19 +16,21 @@ export type SaidSave = (
   /** Which value it is: a second change of it takes the first one's toast. */
   what: 'priority' | 'field' | 'label',
   then?: (end: ChangeEnd) => void,
+  /** The item as the person saw it when the choices opened: the change is guarded against it. */
+  seen?: SnapshotItem,
 ) => void;
 
 export const useSaidSave = (work: ProjectWork, actions: WorkActions): SaidSave => {
   const undoable = useUndoable();
   const putBack = usePutBack(work.project, actions);
-  return (item, save, what, then) => {
+  return (item, save, what, then, seen) => {
     // Nothing to send: the card settles back.
     if (save === null) {
       then?.('refused');
       return;
     }
     const key = itemKeyOf(work.project.key, item.number);
-    actions.change(item, save.shown, save.sent, (end) => {
+    const said = (end: ChangeEnd): void => {
       then?.(end);
       if (end !== 'accepted') return;
       undoable.show({ glyph: 'check', message: save.said(key), tag: `${what}:${item.id}` }, () =>
@@ -38,6 +40,7 @@ export const useSaidSave = (work: ProjectWork, actions: WorkActions): SaidSave =
           back: { shown: save.back, request: save.sentBack },
         }),
       );
-    });
+    };
+    actions.change(item, save.shown, save.sent, said, undefined, seen);
   };
 };

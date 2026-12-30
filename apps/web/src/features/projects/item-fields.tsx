@@ -261,6 +261,7 @@ export const EstimateField = ({
   minutes,
   readOnly,
   after,
+  asked,
   onBegin,
   onEnd,
   onChange,
@@ -268,6 +269,8 @@ export const EstimateField = ({
   readonly minutes: number | null;
   readonly readOnly: boolean;
   readonly after: React.ReactNode;
+  /** When the field was asked for from elsewhere (⌘K's Estimate…): it opens then, once each time. */
+  readonly asked: number | undefined;
   /** The field was opened: the item as it is now is what the person's edit is made against. */
   readonly onBegin: () => void;
   /** The field was closed, after any save. */
@@ -286,6 +289,16 @@ export const EstimateField = ({
   const [problem, setProblem] = useState<string | null>(null);
   // Set once the field is done with (saved or put back), so the blur its closing may fire saves nothing again.
   const settled = useRef(false);
+  const open = (): void => {
+    setTyped(minutes === null ? '' : timeWords(t, minutes));
+    setProblem(null);
+    settled.current = false;
+    onBegin();
+    editor.open();
+  };
+  useEffect(() => {
+    if (asked !== undefined && !readOnly) open();
+  }, [asked]);
   if (readOnly)
     return (
       <span className="inline-flex items-center gap-2">
@@ -358,13 +371,7 @@ export const EstimateField = ({
       ref={editor.button}
       type="button"
       aria-label={`${t('projects.panel.estimate')}: ${words}`}
-      onClick={() => {
-        setTyped(minutes === null ? '' : timeWords(t, minutes));
-        setProblem(null);
-        settled.current = false;
-        onBegin();
-        editor.open();
-      }}
+      onClick={open}
       className={propButtonClasses}
     >
       <span className={cn('tabular-nums', minutes === null && 'text-ink-tertiary')}>{words}</span>

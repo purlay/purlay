@@ -1002,6 +1002,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       void deleteItem(item);
     },
     changes: chosenChanges,
+    placeOf: (itemId) => cards.current.get(itemId),
   });
 
   const cards = useRef(new Map<string, HTMLElement>());

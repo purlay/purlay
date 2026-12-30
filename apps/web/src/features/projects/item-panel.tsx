@@ -31,6 +31,7 @@ import { NarrowPortContext, usePhone } from '../shell/narrow';
 import { useWorkspace } from '../shell/workspace';
 import { placeKey, valueField } from './fields/field-values';
 import { ItemFieldsInvite, ItemFieldsSection } from './fields/item-fields-section';
+import { LabelsProperty } from './labels/labels-property';
 import { useDeleteItem } from './use-delete-item';
 import { Description } from './item-description';
 import { TitleField } from './item-fields';
@@ -45,7 +46,6 @@ import {
   AssigneeProperty,
   DayProperties,
   EstimateProperty,
-  LabelsProperty,
   PriorityProperty,
   StageProperty,
   StatusProperty,
@@ -89,6 +89,13 @@ import { RefusalActions } from './views/row-parts';
 const ItemComments = lazy(() => import('./item-comments'));
 const ItemIdea = lazy(() => import('./ideas/item-idea'));
 
+/** What the panel was asked to open on, and when: each ask opens it once. */
+type Ask = { readonly what: PanelAsk; readonly at: number } | null;
+
+/** When the panel was asked to open on `what`; not at all where it was asked for something else, or for nothing. */
+const askedFor = (ask: Ask, what: PanelAsk): number | undefined =>
+  ask?.what === what ? ask.at : undefined;
+
 const ItemPanel = ({
   itemId,
   work,
@@ -104,8 +111,8 @@ const ItemPanel = ({
   readonly onClose: () => void;
   /** Whether the view shows the manual order the menu's Move up and Move down change (`listDrag`, G9.6 W2). */
   readonly order: ListDrag;
-  /** What the panel was asked to open on (the item menu's Change due date, Add sub-item), and when: each ask opens it once. */
-  readonly ask?: { readonly what: PanelAsk; readonly at: number } | null;
+  /** What the panel was asked to open on (the item menu's Change due date, Add sub-item, ⌘K's Estimate…), and when: each ask opens it once. */
+  readonly ask?: Ask;
   /** Slides in as it opens; `false` for one that came with the address, its waiting shape already in its place. */
   readonly slideIn?: boolean;
 }): React.JSX.Element => {
@@ -168,6 +175,8 @@ const ItemPanel = ({
   }, [statusOpen]);
 
   const moveTo = useMoveToProject(work, row, actions.focusItem);
+  const pillNow = (): HTMLElement | null | undefined =>
+    panel.current?.querySelector<HTMLElement>(STATUS_PILL);
   /** A status set here, said with its Undo as everywhere (`status-moves.ts`); a refusal is said here. */
   const moveStatus = useStatusMove(
     work,
@@ -179,7 +188,7 @@ const ItemPanel = ({
         },
       });
     },
-    () => panel.current?.querySelector<HTMLElement>(STATUS_PILL),
+    pillNow,
   );
   /** A move under another item (or out of every stage, `null`), said as every move is; a refusal is said here. */
   const moveUnder = useMoveUnder(work, actions, (item, shown, request, accepted) => {
@@ -201,6 +210,7 @@ const ItemPanel = ({
     onDelete: () => {
       if (row !== undefined) void deleteItem(row);
     },
+    placeOf: pillNow,
   });
 
   const gone = full.isError && failureKey(codeOf(full.error)) === 'failure.gone';
@@ -262,12 +272,8 @@ const ItemPanel = ({
             onMove={moveStatus}
           />
           <AssigneeProperty {...property} people={people} />
-          <DayProperties
-            {...property}
-            dueAsked={ask?.what === 'due' ? ask.at : undefined}
-            onRefused={refusal.say}
-          />
-          <EstimateProperty {...property} />
+          <DayProperties {...property} dueAsked={askedFor(ask, 'due')} onRefused={refusal.say} />
+          <EstimateProperty {...property} asked={askedFor(ask, 'estimate')} />
           <PriorityProperty {...property} />
           <LabelsProperty {...property} />
           <StageProperty

@@ -190,7 +190,10 @@ const MessageRowView = ({
     <time
       dateTime={message.createdAt}
       title={absolute}
-      className={cn('tabular-nums text-caption text-ink-subtle', grouped && !on && 'opacity-0')}
+      className={cn(
+        'shrink-0 whitespace-nowrap tabular-nums text-caption text-ink-subtle',
+        grouped && !on && 'opacity-0',
+      )}
     >
       {grouped
         ? format.clock(message.createdAt)
@@ -244,7 +247,9 @@ const MessageRowView = ({
       <div className="flex min-w-0 flex-1 flex-col items-start">
         {!grouped && (
           <div className="mb-1 flex items-baseline gap-2">
-            <span className="text-label font-semibold text-ink">{author.displayName}</span>
+            <span className="min-w-0 text-label font-semibold text-ink wrap-anywhere">
+              {author.displayName}
+            </span>
             {/* Said in words beside the name, not a badge: a hook's name is whatever its admin chose,
             and must not pass for a person's (D-245). */}
             {message.incomingWebhook !== undefined && (

@@ -35,7 +35,8 @@ header's presence is still held, by `serving-the-client.test.ts` for the product
 It does nothing for a person on Safari, whose engine has the same code.
 
 **Taken back when** Playwright brings a WebKit with pull request 75569 in it. `webkit-opener-policy.test.ts` names the Playwright
-version this was measured with and fails when it changes, so the update (#2305 is the next) has to ask. 1.66.1 is not such a version.
+version this was measured with and fails when it changes, so each update has to ask. #2305 brought 1.66.1 and asked: it is not such a
+version (measured above; the pull request was still open on 2026-12-30), so the exception stays.
 
 **Rejected.** *Opening the page again when it stalls:* a retry, which hides the next cause too. *A longer time limit:* the load is
 cancelled and never comes. *Waiting for the engine:* there is no date for it, and each case turns an unrelated change red. *Leaving

@@ -2665,6 +2665,24 @@ describe('integration — server administration inventory', () => {
     ).toBe(404);
   });
 
+  test('the last administrator is told that is why the role stays, and it stays', async () => {
+    const server = await aServer();
+    const path = `/api/server/users/${server.admin.userId}/admin`;
+    const answer = await call(server, 'POST', path, {
+      cookie: server.admin.cookie,
+      body: { isServerAdmin: false },
+    });
+    expect(answer.status).toBe(403);
+    expect(await answer.json()).toEqual({
+      error: {
+        code: 'FORBIDDEN',
+        message: 'The server must keep at least one active administrator.',
+        details: { reason: 'last-administrator' },
+      },
+    });
+    expect((await trail(server)).map((row) => row.action)).not.toContain('server.admin_revoked');
+  });
+
   test('session revocation removes the target sessions and records the actor', async () => {
     const server = await aServer();
     const answer = await call(

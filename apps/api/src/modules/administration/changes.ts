@@ -60,6 +60,7 @@ export const changeServerAdministrator = async (
       throw new AppError({
         code: 'FORBIDDEN',
         message: 'The server must keep at least one active administrator.',
+        details: { reason: 'last-administrator' },
       });
   }
   await tx

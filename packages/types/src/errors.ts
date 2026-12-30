@@ -887,6 +887,13 @@ export const PasswordLinkLimitDetails = Type.Object({
 export type PasswordLinkLimitDetails = Static<typeof PasswordLinkLimitDetails>;
 
 /**
+ * Why taking a server administrator's role was refused (`403 FORBIDDEN` on `POST /api/server/users/:userId/admin`): it is the last
+ * active one's. Absent from every other `FORBIDDEN`.
+ */
+export const AdministratorRoleDetails = Type.Object({ reason: Type.Literal('last-administrator') });
+export type AdministratorRoleDetails = Static<typeof AdministratorRoleDetails>;
+
+/**
  * How many items under a parent are still open, at both levels below it, when its finish was refused (`409
  * STAGE_HAS_OPEN_ITEMS`), and whether the parent is a container (a stage's words) or a task with sub-items (D-366).
  */
@@ -1079,6 +1086,11 @@ export const AppErrorBody = Type.Union([
     details: Type.Optional(PasswordLinkLimitDetails),
   }),
   Type.Object({
+    code: Type.Literal('FORBIDDEN'),
+    message: Type.String(),
+    details: Type.Optional(AdministratorRoleDetails),
+  }),
+  Type.Object({
     code: Type.Literal('STAGE_HAS_OPEN_ITEMS'),
     message: Type.String(),
     details: StageHasOpenItemsDetails,
@@ -1147,6 +1159,7 @@ export const AppErrorBody = Type.Union([
         Type.Literal('PASSWORD_NOT_OFFERED'),
         Type.Literal('PASSWORD_LINK_REFUSED'),
         Type.Literal('RATE_LIMITED'),
+        Type.Literal('FORBIDDEN'),
         Type.Literal('STAGE_HAS_OPEN_ITEMS'),
         Type.Literal('DEPTH_LIMIT'),
         Type.Literal('CONTAINER_DONE'),

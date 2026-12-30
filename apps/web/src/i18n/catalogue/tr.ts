@@ -5982,6 +5982,7 @@ export const tr = {
   'admin.grant.blocked.unverified': 'Hesabın e-posta adresi henüz doğrulanmadı.',
   'admin.grant.blocked.unapproved': 'Hesap henüz onaylanmadı.',
   'admin.revoke': 'Yönetici yetkisini kaldır',
+  'admin.revoke.last': 'Bu, sunucunun son etkin yöneticisi. Önce başka birini yönetici yapın.',
   'admin.endSessions': 'Tüm oturumları kapat',
   'admin.twoFactorOff': 'İki adımlı doğrulamayı kapat',
   'admin.confirmGrant': '{name}, sunucudaki hesapları, ayarları ve kotaları yönetebilecek.',

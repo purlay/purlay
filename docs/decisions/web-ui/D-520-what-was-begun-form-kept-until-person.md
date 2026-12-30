@@ -74,7 +74,7 @@ anyway. An edit of an idea opened from its toast offers the toast again when it 
 Settings and Administration came after them: the profile and the name, a workspace's name, the words to forbid, the quiet hours, a
 company's domain, sign-in connection and directory, the server's connections and what the server is called. How long messages are
 kept is one choice that erases and holds no words, so it opens with what is saved; who may join, roles and policies are not kept
-(10). New item and the rest of Chat's forms come next.
+(10). New item's window is on it too. The rest of Chat's forms come next.
 
 **Rejected.** Asking before a form closes: a question at every Escape, and Back cannot be held. Browser storage for every form: words
 about other people's work would lie on a shared machine with nobody having chosen it. Keeping whole forms: a field the person never

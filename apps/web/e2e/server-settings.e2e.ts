@@ -169,7 +169,7 @@ test('the administrator replaces GitHub, changes the sign-up policy, and is aske
   // Only GitHub is connected: disconnecting it is the last way in, and says so before it asks.
   await githubCard.getByRole('button', { name: 'Disconnect' }).click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog.getByText(/the last way for other people to sign in/)).toBeVisible();
+  await expect(dialog.getByText(/anyone without a password can no longer sign in/)).toBeVisible();
   await expect(dialog.getByRole('button', { name: 'Disconnect anyway' })).toBeVisible();
   await dialog.getByRole('button', { name: 'Cancel' }).click();
   await expect(githubCard.getByText(`Client ID ${github.clientId}`)).toBeVisible();

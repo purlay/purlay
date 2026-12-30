@@ -26,11 +26,16 @@ describe('the application a test builds', () => {
     expect(testDependencies().composition).toBe(runComposition);
   });
 
-  test('runs the modules the run’s MODULES names, whichever cell that is, and every module when it is unset', () => {
-    const started = inStartOrder(bundledModules);
+  // A process each, so each has the time of a test to itself.
+  const started = inStartOrder(bundledModules);
+  test('runs every module when the run’s MODULES is unset', () => {
     expect(modulesRunBy(undefined)).toEqual(started.map((module) => module.manifest.id));
-    for (const cell of moduleCells(started)) {
-      expect(modulesRunBy(cell.setting)).toEqual([...cell.ids]);
-    }
   });
+
+  test.each(moduleCells(started).map((cell) => [cell.label, cell] as const))(
+    'runs the modules the run’s MODULES names: %s',
+    (_label, cell) => {
+      expect(modulesRunBy(cell.setting)).toEqual([...cell.ids]);
+    },
+  );
 });

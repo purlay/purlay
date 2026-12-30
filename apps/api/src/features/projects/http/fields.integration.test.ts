@@ -1467,30 +1467,48 @@ describe('integration: the values an item holds (D-457)', () => {
     });
   });
 
-  test('the snapshot names the fields once and moves its validator with every change of a field, an option or a value, and with nothing else; its statements do not grow with the items', async () => {
+  /** Reads the project's snapshot, by a validator where one is given. */
+  const reader =
+    (world: World) =>
+    async (etag?: string | null): Promise<Answer> =>
+      await world.call(
+        'GET',
+        `/api/workspaces/${world.workspace}/projects/${world.project.id}/items`,
+        world.mel,
+        undefined,
+        etag === undefined || etag === null ? {} : { 'if-none-match': etag },
+      );
+  /** A text and a multi-select of two options, and two items that hold nothing yet. */
+  const twoFieldsAndItems = async (
+    world: World,
+  ): Promise<{
+    readonly text: ProjectField;
+    readonly stage: ProjectField;
+    readonly a: string;
+    readonly b: string;
+    readonly first: WorkItem;
+    readonly second: WorkItem;
+  }> => {
+    const text = await made(world, { name: 'Metin', kind: 'text' });
+    const stage = await made(world, {
+      name: 'Aşama',
+      kind: 'multi_select',
+      options: [
+        { id: anId(), name: 'A' },
+        { id: anId(), name: 'B' },
+      ],
+    });
+    const first = await anItem(world, 'Bir');
+    const second = await anItem(world, 'İki');
+    return { text, stage, a: optionAt(stage, 0), b: optionAt(stage, 1), first, second };
+  };
+
+  test('the snapshot’s validator moves with every change of a field, an option or a value, and with nothing else', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);
-      const read = async (etag?: string | null): Promise<Answer> =>
-        await world.call(
-          'GET',
-          `/api/workspaces/${world.workspace}/projects/${world.project.id}/items`,
-          world.mel,
-          undefined,
-          etag === undefined || etag === null ? {} : { 'if-none-match': etag },
-        );
+      const read = reader(world);
       expect(((await read()).body as ProjectSnapshot).fields).toEqual([]);
-      const text = await made(world, { name: 'Metin', kind: 'text' });
-      const stage = await made(world, {
-        name: 'Aşama',
-        kind: 'multi_select',
-        options: [
-          { id: anId(), name: 'A' },
-          { id: anId(), name: 'B' },
-        ],
-      });
-      const [a, b] = optionIds(stage);
-      const first = await anItem(world, 'Bir');
-      const second = await anItem(world, 'İki');
+      const { text, stage, a, b, first } = await twoFieldsAndItems(world);
       let etag = (await read()).etag;
       const fields = world.fields;
       const steps: readonly (readonly [string, () => Promise<Answer>])[] = [
@@ -1516,14 +1534,14 @@ describe('integration: the values an item holds (D-457)', () => {
         [
           'option rename',
           (): Promise<Answer> =>
-            world.call('PATCH', `${fields}/${stage.id}/options/${a ?? ''}`, world.lea, {
+            world.call('PATCH', `${fields}/${stage.id}/options/${a}`, world.lea, {
               name: 'Ä',
             }),
         ],
         [
           'option tone',
           (): Promise<Answer> =>
-            world.call('PATCH', `${fields}/${stage.id}/options/${a ?? ''}`, world.lea, {
+            world.call('PATCH', `${fields}/${stage.id}/options/${a}`, world.lea, {
               tone: 'red',
             }),
         ],
@@ -1552,7 +1570,16 @@ describe('integration: the values an item holds (D-457)', () => {
         expect({ step, status: answer.status }).toEqual({ step, status: 200 });
         etag = answer.etag;
       }
-      // Swaps move only places or which item holds what: each round must answer 200.
+    });
+  });
+
+  test('the snapshot’s validator moves when two values or two options only trade places, each time', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const read = reader(world);
+      const { text, stage, a, b, first, second } = await twoFieldsAndItems(world);
+      let etag = (await read()).etag;
+      const fields = world.fields;
       for (let round = 0; round < 6; round += 1) {
         const [mine, yours] = round % 2 === 0 ? ['x', 'y'] : ['y', 'x'];
         const swaps: readonly (readonly [string, () => Promise<Answer>])[] = [
@@ -1593,11 +1620,29 @@ describe('integration: the values an item holds (D-457)', () => {
           etag = answer.etag;
         }
       }
+    });
+  });
+
+  test('the snapshot names the fields once and loses what a deleted option or field held; its statements do not grow with the items', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const read = reader(world);
+      const { text, stage, a, b, first, second } = await twoFieldsAndItems(world);
+      await made(world, { name: 'Gün', kind: 'date' });
+      for (const [item, fieldValues] of [
+        [first, { [text.id]: 'y', [stage.id]: [a, b] }],
+        [second, { [text.id]: 'x' }],
+      ] as const)
+        expect(
+          (await world.call('PATCH', itemPath(world, item.id), world.mel, { fieldValues })).status,
+        ).toBe(200);
+      let etag = (await read()).etag;
+      const fields = world.fields;
       // An option's delete, and a field's, take their values off without moving the items' times: the options' and the
       // fields' own shares of the validator answer 200, as the values are not hashed.
       const optionGone = await world.call(
         'DELETE',
-        `${fields}/${stage.id}/options/${b ?? ''}`,
+        `${fields}/${stage.id}/options/${b}`,
         world.lea,
       );
       expect(optionGone.status).toBeLessThan(300);

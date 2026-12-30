@@ -1217,6 +1217,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/item-templates/templates-dialog.test.tsx'],
   },
   {
+    id: 'item-template-moved-is-made-again',
+    why: 'An item a template made, its answer lost and the item moved to another project, is made a second time (D-516).',
+    file: 'apps/web/src/features/projects/window-make.ts',
+    find: "throw codeOf(unread) === 'WORK_ITEM_NOT_FOUND' ? failure : unread;",
+    replace: 'throw failure === unread ? unread : failure;',
+    tests: ['apps/web/src/features/projects/item-templates/new-item-template.test.tsx'],
+  },
+  {
     id: 'item-template-next-one-is-the-last-one',
     why: 'Create and add another sends the id of the item just made, so nothing more is made (D-516).',
     file: 'apps/web/src/features/projects/new-item-making.ts',

@@ -21,8 +21,10 @@ import {
   STAGE,
   clearToasts,
   id,
+  item,
   leave,
   open,
+  recordOf,
   settle,
   tallViewports,
 } from '../testing/project-world';
@@ -195,7 +197,12 @@ describe('New item from a template', () => {
       if (times === 1) return new TypeError('Failed to fetch');
       return times === 2 ? new ApiError(409, 'WORK_ITEM_ID_REUSED', 'taken') : null;
     });
-    const world = await open({ over: server.api });
+    const world = await open({
+      over: {
+        ...server.api,
+        workItem: () => Promise.reject(new ApiError(404, 'WORK_ITEM_NOT_FOUND', 'gone')),
+      },
+    });
     const dialog = await windowOf(world);
     await choose(world, dialog, 'Sürüm');
     for (let press = 0; press < 2; press++) {
@@ -208,6 +215,41 @@ describe('New item from a template', () => {
     expect(made).not.toBe(lost ?? '');
     await settleHold();
     expect(world.view.queryByRole('dialog', { name: 'New item' })).toBeNull();
+    await leave(world);
+  });
+
+  test('sent again when somebody has moved what the lost press made, it is found there and not made anew', async () => {
+    const server = itemTemplatesServer([RELEASE], (call, times) => {
+      if (call !== 'makeFromItemTemplate') return null;
+      return times === 1
+        ? new TypeError('Failed to fetch')
+        : new ApiError(409, 'WORK_ITEM_ID_REUSED', 'taken');
+    });
+    let reads = 0;
+    const world = await open({
+      over: {
+        ...server.api,
+        workItem: () => {
+          reads += 1;
+          return reads === 1
+            ? Promise.reject(new TypeError('Failed to fetch'))
+            : Promise.resolve(
+                recordOf(item(60, { title: 'Sürüm çıkar', projectId: null })),
+              );
+        },
+      },
+    });
+    const dialog = await windowOf(world);
+    await choose(world, dialog, 'Sürüm');
+    // Lost; refused, and not known whether the item is there; refused, and it is.
+    for (let press = 0; press < 3; press++) {
+      expect(titleIn(dialog).value).toBe('Sürüm çıkar');
+      await person().click(within(dialog).getByRole('button', { name: 'Create' }));
+      await settle();
+    }
+    expect(new Set(server.used.map(({ input }) => input.id)).size).toBe(1);
+    expect(server.used).toHaveLength(3);
+    expect(world.view.getByText(/^“Sürüm çıkar” added/)).toBeDefined();
     await leave(world);
   });
 

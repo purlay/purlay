@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { installDom } from '../../../testing/dom';
 import { FeedPortsContext, useFeedPorts, type FeedPorts } from './feed-ports';
 import { renderApp } from '../../../testing/render';
+import { expectElements } from '../../../testing/expect-elements';
 
 installDom();
 
@@ -52,7 +53,7 @@ describe('the browser ports', () => {
     const stop = ports.whenVisible(target, root, () => {
       visible += 1;
     });
-    expect(seen.observed).toEqual([target]);
+    expectElements(seen.observed, [target]);
     expect(options.root).toBe(root);
     callback([{ isIntersecting: false }]);
     expect(visible).toBe(0);
@@ -83,7 +84,7 @@ describe('the browser ports', () => {
     const stop = ports.whenResized([a, b], () => {
       resized += 1;
     });
-    expect(seen.observed).toEqual([a, b]);
+    expectElements(seen.observed, [a, b]);
     callback();
     expect(resized).toBe(1);
     stop();

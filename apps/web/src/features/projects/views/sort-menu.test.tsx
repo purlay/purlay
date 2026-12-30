@@ -15,6 +15,7 @@ import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import { WorkMenu } from '../parts/work-menu';
 import { SortChainSection, SortMenu } from './sort-menu';
+import { expectElements } from '../../../testing/expect-elements';
 
 installDom();
 
@@ -141,7 +142,7 @@ describe('the Sort chain under the Sort menu (D-432, D-457)', () => {
     const part = within(menu).getByRole('group', { name: 'Sort chain' });
     expect(fold.getAttribute('aria-controls')).toBe(part.id);
     // Opened at a long menu's foot, the chain is brought into the menu's room rather than left under its edge.
-    expect(scrolled).toEqual([part]);
+    expectElements(scrolled, [part]);
     expect(within(part).getByText('Three sorts at most')).toBeDefined();
     expect(within(part).getByText('Shift+click a column head adds a sort')).toBeDefined();
     expectFocusOn(fold);

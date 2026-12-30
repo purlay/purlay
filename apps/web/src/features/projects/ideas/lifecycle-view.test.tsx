@@ -10,6 +10,7 @@ import { expectFocusOn } from '../../../testing/focus';
 import { openIdeas as open } from '../testing/idea-screen-world';
 import { aDecidedIdea, anIdea, aReferencedWork, resolving } from '../testing/idea-world';
 import { must, settle } from '../testing/project-world';
+import { expectElements } from '../../../testing/expect-elements';
 
 installDom();
 
@@ -145,7 +146,10 @@ describe('Fikirden ürüne', () => {
     fireEvent.keyDown(document.activeElement ?? first, { key: 'Home' });
     expectFocusOn(first);
     await settle();
-    expect(rows().filter((row) => row.tabIndex === 0)).toEqual([first]);
+    expectElements(
+      rows().filter((row) => row.tabIndex === 0),
+      [first],
+    );
     view.unmount();
   });
 

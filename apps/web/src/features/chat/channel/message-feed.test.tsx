@@ -38,6 +38,7 @@ import { SEEK_LIMIT_PAGES } from './use-feed-placement';
 import { READ_DEBOUNCE_MS } from './use-mark-read';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { expectFocusOn, pressTab, tabOrder } from '../../../testing/focus';
+import { expectElements } from '../../../testing/expect-elements';
 
 installDom();
 // What a form keeps for its person (D-520) is no other test's.
@@ -1179,7 +1180,7 @@ describe('the feed is one Tab stop (D-168)', () => {
     const view = await mountChannel({ messages: page(busy()) });
     const [, , newest] = rowsOf(view) as [HTMLElement, HTMLElement, HTMLElement];
     // Nothing focused in the feed: one stop in it, the newest row.
-    expect(feedStops(view)).toEqual([newest]);
+    expectElements(feedStops(view), [newest]);
     // From the last control above the feed: the bookmarks' Add, under the header (D-218).
     const above = view.getByRole('navigation', { name: 'Bookmarks' });
     const last = tabOrder(above).at(-1);

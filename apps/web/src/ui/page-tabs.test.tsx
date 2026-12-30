@@ -95,9 +95,9 @@ describe('a page’s tabs', () => {
       ['notes', '/parts/notes', null],
     ]);
     expect(view.getByRole('link', { name: 'files' }).contains(view.getByTestId('own'))).toBe(true);
-    expect(view.queryAllByRole('tab')).toEqual([]);
-    expect(view.queryAllByRole('tablist')).toEqual([]);
-    expect(view.queryAllByRole('tabpanel')).toEqual([]);
+    expect(view.queryAllByRole('tab')).toHaveLength(0);
+    expect(view.queryAllByRole('tablist')).toHaveLength(0);
+    expect(view.queryAllByRole('tabpanel')).toHaveLength(0);
     for (const link of links) {
       await person().tab();
       expectFocusOn(link);

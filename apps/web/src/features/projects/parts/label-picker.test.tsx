@@ -193,9 +193,9 @@ describe('making a label', () => {
     expect((await within(document.body).findByRole('alert')).textContent).toBe(
       'A label named “Şantiye” already exists',
     );
-    expect(options().filter((option) => option.getAttribute('aria-selected') === 'true')).toEqual(
-      [],
-    );
+    expect(
+      options().filter((option) => option.getAttribute('aria-selected') === 'true'),
+    ).toHaveLength(0);
   });
 
   test('while a label is being made, Done and Tab wait for it', async () => {
@@ -270,7 +270,9 @@ describe('making a label', () => {
   test('without the right to make one, a new name is not offered', async () => {
     await open({ worn: [] });
     await person().keyboard('Şantiye');
-    expect(within(within(document.body).getByRole('listbox')).queryAllByRole('option')).toEqual([]);
+    expect(
+      within(within(document.body).getByRole('listbox')).queryAllByRole('option'),
+    ).toHaveLength(0);
   });
 });
 

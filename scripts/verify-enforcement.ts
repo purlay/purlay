@@ -556,6 +556,28 @@ const VIOLATIONS: readonly Violation[] = [
       "import { expect } from 'bun:test';\n\nexport const check = (el: Element): void => {\n  expect(document.activeElement === el).toBe(false);\n};\n",
     allowed: true,
   },
+  {
+    rule: 'an element is never compared by value, though nothing in the line says it is one',
+    ruleId: 'purlay/element-by-value',
+    path: 'apps/web/src/__enforcement__.test.tsx',
+    source:
+      "import { expect } from 'bun:test';\n\nconst rows = (): HTMLElement[] => [...document.querySelectorAll('li')];\n\nexport const check = (): void => {\n  expect(rows()).toEqual([]);\n};\n",
+  },
+  {
+    rule: 'an element is never compared by value inside an object either',
+    ruleId: 'purlay/element-by-value',
+    path: 'apps/web/src/__enforcement__.test.tsx',
+    source:
+      "import { expect } from 'bun:test';\n\nexport const check = (): void => {\n  expect({ section: document.querySelector('section') }).toEqual({ section: null });\n};\n",
+  },
+  {
+    rule: 'what is read from elements is compared by value',
+    ruleId: 'purlay/element-by-value',
+    path: 'apps/web/src/__enforcement__.test.tsx',
+    source:
+      "import { expect } from 'bun:test';\n\nexport const check = (): void => {\n  expect([...document.querySelectorAll('a')].map((link) => link.href)).toEqual(['/']);\n};\n",
+    allowed: true,
+  },
   // `new Date()` was refused and `Date.now()` was not, so the rule could be met by
   // reading the clock the other way. (#202)
   {

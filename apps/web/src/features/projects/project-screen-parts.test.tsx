@@ -89,8 +89,8 @@ describe('a search or a filter that leaves nothing', () => {
       const button = within(world.main()).getByRole('button', { name });
       await person().click(button);
       await person().click(await world.view.findByRole('menuitem', { name: 'More filters…' }));
-      const panel = await world.view.findByRole('dialog', { name: /filters/i });
-      expect(world.view.getAllByRole('dialog')).toEqual([panel]);
+      expect(await world.view.findByRole('dialog', { name: /filters/i })).toBeDefined();
+      expect(world.view.getAllByRole('dialog')).toHaveLength(1);
       await person().keyboard('{Escape}');
       await settle();
       expect(world.view.queryByRole('dialog')).toBeNull();

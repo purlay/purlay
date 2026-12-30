@@ -368,7 +368,7 @@ describe('the row controls', () => {
     expect(within(world.main()).queryByRole('button', { name: /^Add item to/ })).toBeNull();
     expect(
       within(world.main()).queryAllByRole('button', { name: /^Add (sub-item|item beside it)$/ }),
-    ).toEqual([]);
+    ).toHaveLength(0);
     // The rows are drawn: the guest sees the work, only not the controls that add to it.
     expect(rowOf(world, 'Raf montajı')).toBeDefined();
     await leave(world);
@@ -379,7 +379,7 @@ describe('the row controls', () => {
     expect(rowOf(world, 'Raf montajı')).toBeDefined();
     expect(
       within(world.main()).queryAllByRole('button', { name: /^Add (sub-item|item beside it)$/ }),
-    ).toEqual([]);
+    ).toHaveLength(0);
     await leave(world);
   });
 });

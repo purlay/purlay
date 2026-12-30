@@ -10,9 +10,10 @@
 
   "workspaces": {
     ".": {
-      // The types of `scripts/feature-fences.mjs`, `scripts/live-items.mjs`, `scripts/module-reach.mjs`, `scripts/size-ceilings.mjs` and `scripts/web-fences.mjs`, which `eslint.config.mjs` imports as
+      // The types of `scripts/element-by-value.mjs`, `scripts/feature-fences.mjs`, `scripts/live-items.mjs`, `scripts/module-reach.mjs`, `scripts/size-ceilings.mjs` and `scripts/web-fences.mjs`, which `eslint.config.mjs` imports as
       // plain JavaScript: the TypeScript that tests the helpers reads them, and knip does not follow a declaration file.
       "ignore": [
+        "scripts/element-by-value.d.mts",
         "scripts/feature-fences.d.mts",
         "scripts/live-items.d.mts",
         "scripts/module-reach.d.mts",

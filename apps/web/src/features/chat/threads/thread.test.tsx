@@ -38,6 +38,7 @@ import { person } from '../../../testing/user';
 import { memoryStorage } from '../../../testing/fakes';
 import { singleKeysKey } from '../../shortcuts/single-keys';
 import { expectFocusOn, pressTab, tabOrder } from '../../../testing/focus';
+import { expectElements } from '../../../testing/expect-elements';
 
 installDom();
 
@@ -959,7 +960,8 @@ describe('the panel’s list is one Tab stop, as the feed is (D-168)', () => {
     const list = panel.querySelector('[data-message-list]');
     if (list === null) throw new Error('the panel has no list');
     const rows = Array.from(list.querySelectorAll<HTMLElement>('[data-message-row]'));
-    expect(tabOrder(list).filter((stop) => stop.matches('[data-message-row]'))).toEqual(
+    expectElements(
+      tabOrder(list).filter((stop) => stop.matches('[data-message-row]')),
       rows.slice(0, 1),
     );
     act(() => {

@@ -759,7 +759,7 @@ describe('a comment an address points at (D-395)', () => {
     const view = await drawAt(at(9), {
       itemComments: () => Promise.resolve(page([aComment(1)], null)),
     });
-    expect(scrolled).toEqual([]);
+    expect(scrolled).toHaveLength(0);
     expect(view.container.querySelector('[data-landed]')).toBeNull();
     expect(view.world.history.stack.at(-1)).toBe(`/w/acme/projects/none?item=${ITEM}`);
   });

@@ -39,6 +39,7 @@ import { renderApp } from '../../../testing/render';
 import { createFormatters } from '../../../i18n/format';
 import { person } from '../../../testing/user';
 import { markMomentPlayed } from './moment';
+import { expectElements } from '../../../testing/expect-elements';
 
 installDom();
 
@@ -1140,7 +1141,10 @@ describe('the dashboard', () => {
     expectFocusOn(days.at(-1) ?? null);
     fireEvent.keyDown(document.activeElement ?? first, { key: 'Home' });
     expectFocusOn(first);
-    expect(days.filter((day) => day.tabIndex === 0)).toEqual([first]);
+    expectElements(
+      days.filter((day) => day.tabIndex === 0),
+      [first],
+    );
   });
 });
 

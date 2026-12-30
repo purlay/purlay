@@ -102,7 +102,7 @@ suites per cell again on inputs nothing had touched.
    passed commit is not used: it is usually the head itself, and a commit compared with itself measures nothing. The
    deploy workflow acts on `push` runs only, so a scheduled run publishes nothing.
 
-A test holds the `module-suites` matrix to `none`, `chat` and `projects`: the exclusion of the decision record above
+A test holds the `module-suites` matrix to `none`, `chat` and `projects`, the last two in two parts each, a leg and a proof for each part (#2851): the exclusion of the decision record above
 rests on no cell running chat and projects together, so a cell added fails it until the exclusion is weighed again.
 
 The required checks keep their eight names; a cancelled or failed leg is still a refusal; no threshold, floor or

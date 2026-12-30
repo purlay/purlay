@@ -4,17 +4,20 @@ import { describe, expect, test } from 'bun:test';
 import { bundledModules } from '../composition';
 import { moduleCells } from './module-cells';
 import {
+  askedFor,
   cellsToRun,
   integrationSuites,
   leftOutLines,
+  legsOf,
   main,
   partition,
   runsOfCell,
   SOLO_SUITE,
   SUITE_ROOTS,
+  suitesOfPart,
   type Say,
 } from './module-suites';
-import { matrixSettings } from './module-cells-matrix';
+import { matrixLegs } from './module-cells-matrix';
 import { declaredNeeds, needsReader } from './module-needs';
 
 const CARRIED = bundledModules.map((module) => module.manifest.id);
@@ -124,6 +127,32 @@ describe('the suites of the repository', () => {
     const { runs, left } = partition(suites, needsReader(CARRIED), cell?.ids ?? []);
     expect(left.filter(({ file }) => file === search)).toEqual([]);
     expect(runs).toContain(search);
+  });
+});
+
+describe('the parts of a cell', () => {
+  test('hold every suite once between them, neighbours apart', () => {
+    const suites = ['a', 'b', 'c', 'd', 'e'];
+    expect(suitesOfPart(suites, { number: 1, of: 2 })).toEqual(['a', 'c', 'e']);
+    expect(suitesOfPart(suites, { number: 2, of: 2 })).toEqual(['b', 'd']);
+    expect(suitesOfPart(suites, { number: 1, of: 1 })).toEqual(suites);
+  });
+
+  test('are made of any module a build adds, and not of the core alone', () => {
+    const cells = [
+      { ids: [], setting: 'none' },
+      { ids: ['notes'], setting: 'notes' },
+      { ids: ['notes', 'chat'], setting: undefined },
+    ];
+    expect(legsOf(cells)).toEqual(['none', 'notes 1/2', 'notes 2/2']);
+  });
+
+  test('are asked for beside the cell, and one that is none is refused', () => {
+    expect(askedFor(['chat', '2/2'])).toEqual({ only: ['chat'], part: { number: 2, of: 2 } });
+    expect(askedFor(['none', 'chat'])).toEqual({ only: ['none', 'chat'], part: undefined });
+    for (const wrong of ['0/2', '3/2', '1/', '/2', 'one/2', '1/2/3'])
+      expect(() => askedFor(['chat', wrong])).toThrow('not a part of a cell');
+    expect(() => askedFor(['chat', '1/2', '2/2'])).toThrow('not a part of a cell');
   });
 });
 
@@ -292,10 +321,42 @@ describe('the workflow', () => {
     expect(step?.run).toContain('bun run modules:cells');
   });
 
-  test('the command names a leg for each cell the build has but the one with every module', () => {
-    const cells = cellsToRun(CARRIED, moduleCells(bundledModules)).map((cell) => cell.setting);
-    expect(matrixSettings()).toEqual(cells.flatMap((setting) => setting ?? []));
-    expect(matrixSettings()).toContain('none');
+  test('the legs are every cell the build has but the one with every module, a cell with a module in two parts', () => {
+    const cells = cellsToRun(CARRIED, moduleCells(bundledModules)).flatMap(
+      (cell) => cell.setting ?? [],
+    );
+    expect(matrixLegs()).toEqual(
+      cells.flatMap((setting) =>
+        setting === 'none' ? [setting] : [`${setting} 1/2`, `${setting} 2/2`],
+      ),
+    );
+    expect(matrixLegs()).toContain('none');
+  });
+
+  test('the legs together run every suite of every cell, each once', async () => {
+    const byCell = async (
+      asked: readonly (readonly string[])[],
+    ): Promise<Record<string, readonly string[]>> => {
+      const ran = new Map<string, string[]>();
+      for (const words of asked) {
+        const code = await main(
+          { DATABASE_URL: 'postgres://nobody@127.0.0.1:1/none' },
+          { out: () => undefined, err: () => undefined },
+          (cell, files) => {
+            const setting = cell.setting ?? '';
+            ran.set(setting, [...(ran.get(setting) ?? []), ...files]);
+            return Promise.resolve(0);
+          },
+          words,
+        );
+        expect(code).toBe(0);
+      }
+      return Object.fromEntries([...ran].map(([setting, files]) => [setting, files.toSorted()]));
+    };
+    const whole = await byCell([[]]);
+    expect(Object.keys(whole)).toHaveLength(moduleCells(bundledModules).length - 1);
+    // As the shell hands them over: `-- ${{ matrix.cell }}` is not quoted.
+    expect(await byCell(matrixLegs().map((leg) => leg.split(' ')))).toEqual(whole);
   });
 });
 

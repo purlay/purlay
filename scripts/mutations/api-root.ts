@@ -812,6 +812,14 @@ export const API_ROOT: readonly Mutation[] = [
     tests: ['apps/api/src/contract/bundle.test.ts'],
   },
   {
+    id: 'module-suites-part-runs-the-other-s',
+    why: 'Both parts of a divided cell run the same suites, and the other half runs in no job.',
+    file: 'apps/api/src/testing/module-suites.ts',
+    find: 'index % part.of === part.number - 1',
+    replace: 'index % part.of === 0',
+    tests: ['apps/api/src/testing/module-suites.test.ts'],
+  },
+  {
     id: 'module-tables-core-writes-not-held-to-list',
     why: 'a module’s write of a core table is never reported as one nobody said, so chat’s four are not a list that only shrinks and a fifth, or a module’s first, goes in unseen (D-271)',
     file: 'apps/api/src/testing/module-tables.ts',

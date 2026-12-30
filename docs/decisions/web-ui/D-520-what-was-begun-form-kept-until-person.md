@@ -69,7 +69,10 @@ a storage key of its own, and three of them lost words in rare cases.
     shows it), an address pasted whole. An address that is not read whole leaves nothing in the fields, or the start of a password with
     a `/` in it would stand as the port. The leave a directory has to create accounts is a right (10).
     **A form that asks for a link** (a bookmark, a GitHub issue, a runbook, a decision's reference) keeps an ordinary address, and none
-    with a user in it, whichever field it was pasted in (`data/address-with-password.ts`).
+    with a user in it, with a password or alone, as a token stands there too (`https://ayse:s3cret@…`, `https://token@…`), whichever
+    field it was pasted in (`data/address-with-password.ts`). Only a whole address counts, or a note would be lost for an e-mail address
+    in it. **A token in the query of such an address, or typed as the name a webhook posts as, does stay**, in the memory of that tab
+    alone and for the same person, and is gone with a reload or a sign-out: accepted, as an ordinary address has a query too.
 13. **A server's connection is saved whole**, so its words are held with the state they were begun over, as the settings' answer shows
     it: where that is another by then, nothing is tried until Save is pressed again, whichever field it was, also when the form was
     left between. The mail server's own address is named so, though no field shows it. What the person's own save made of it is no news
@@ -88,7 +91,10 @@ kept is one choice that erases and holds no words, so it opens with what is save
 topic, a channel group, a bookmark, a report, a forward's note, a reminder's time, a thread's question and decision, a GitHub issue
 and a link to one, a saved search's name, an incident's runbook link, a repository to hear from, and a webhook without its address,
 which often carries a token. The last three connect to another service, so each of their fields is declared (12). Where a forward goes is chosen anew, and so is the tick that lets a private
-channel's words out to GitHub (10); a request GitHub has not answered comes back as that request. A form in a dialog that stays on
+channel's words out to GitHub (10). **A request for a GitHub issue has one id for one exact body**, kept as it was sent: one GitHub has not
+answered, or whose answer was lost, is sent again as it was, whatever the thread says since; other words, or a refusal for good, end
+the id, as the server holds it for the first ones. A repository, a responsible person or an answer that is no choice any more is
+neither shown nor sent, and is named to be chosen again. A form in a dialog that stays on
 the page is a new one at each opening (`ui/per-opening.tsx`), so the answer to an earlier press never closes the one being written
 in. New item's window comes in a change of its own.
 

@@ -383,11 +383,11 @@ describe('Pick date and time…', () => {
     }
   });
 
-  test('a time picked and left by Escape is there again until it is cleared', async () => {
+  test('a time picked and left by Escape is there again until it is cleared, and is that message’s alone', async () => {
     const server = aServer();
-    const view = await mountChannel({ messages: page([first]), api: server.api });
-    const open = async (): Promise<void> => {
-      await openReminder(view, 'remember this one', 'Remind me…');
+    const view = await mountChannel({ messages: page([first, second]), api: server.api });
+    const open = async (text = 'remember this one'): Promise<void> => {
+      await openReminder(view, text, 'Remind me…');
       await person().click(view.getByRole('menuitem', { name: 'Pick date and time…' }));
       await view.findByRole('dialog', { name: 'Remind me about this message' });
     };
@@ -395,6 +395,15 @@ describe('Pick date and time…', () => {
     try {
       await open();
       fireEvent.change(field(view), { target: { value: '2026-09-12T18:45' } });
+      await person().keyboard('{Escape}');
+      await settle();
+      await open('and not this one');
+      expect(view.queryByText(back)).toBeNull();
+      fireEvent.change(field(view), { target: { value: '2026-09-14T10:00' } });
+      await person().click(view.getByRole('button', { name: 'Cancel' }));
+      await settle();
+      await open('and not this one');
+      expect(view.queryByText(back)).toBeNull();
       await person().keyboard('{Escape}');
       await settle();
       await open();

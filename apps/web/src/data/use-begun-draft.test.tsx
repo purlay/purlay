@@ -200,6 +200,27 @@ describe('something new that was made', () => {
     expect(other.at().draft.title).toBe('Depo');
   });
 
+  test('what was not kept is asked for until it is typed again, though another field was written meanwhile', () => {
+    const form = begunDraft<Idea>({
+      keeps: ['title', 'parts'],
+      mayKeep: (name, value) => name !== 'title' || value !== 'gizli',
+    });
+    const opening = (): ReturnType<typeof renderHook<BegunDraft<Idea>, unknown>> =>
+      renderHook(() => useBegunDraft(form, { userId: 'ayse', about: 'w1', empty: EMPTY }));
+    const patches: readonly Partial<Idea>[] = [
+      { title: 'gizli' },
+      { parts: [{ id: 'a', name: 'Raf' }] },
+    ];
+    for (const patch of patches) {
+      const view = opening();
+      act(() => {
+        view.result.current.change(patch);
+      });
+      view.unmount();
+    }
+    expect(opening().result.current.notKept).toEqual(['title']);
+  });
+
   test('gives what has ids of its own new ones for the next', () => {
     const form = begunDraft<Idea>({
       keeps: ['title', 'parts'],

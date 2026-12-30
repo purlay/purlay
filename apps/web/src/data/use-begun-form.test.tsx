@@ -285,6 +285,28 @@ describe('a save the server took', () => {
     }
   });
 
+  for (const isPainted of [false, true])
+    test(`refused${isPainted ? ', painted before its answer' : ''}, a field put back to what it was is no change, whatever somebody else saves since`, () => {
+      const form = open();
+      change(form, { name: 'Depo 2' });
+      act(() => {
+        form.at().press()(SAVED);
+      });
+      if (isPainted) form.nowIs({ ...SAVED, name: 'Depo 2' });
+      change(form, { name: 'Depo' });
+      expect(form.at().values.name).toBe('Depo');
+      form.nowIs(SAVED);
+      expect(form.at().changes).toEqual({});
+      const theirs = { ...SAVED, name: 'Ambar' };
+      form.nowIs(theirs);
+      expect(form.at().changes).toEqual({});
+      form.close();
+      const next = open(theirs);
+      expect(next.at().back).toBe(false);
+      change(next, { note: 'Yeni' });
+      expect(next.at().changes).toEqual({ note: 'Yeni' });
+    });
+
   test('refused, it leaves everything', () => {
     const form = openAdds();
     change(form, { name: 'Depo 2', days: [1, 2, 9] });

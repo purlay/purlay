@@ -18,8 +18,11 @@ interface Written<Value> {
   readonly over: Value;
   /** Every saved value that is no news to them: the one they began over, and each their own saves made. */
   readonly known: readonly Value[];
-  /** A save made from it was asked for: written back to what is saved, it is still theirs, for that save may be taken yet. */
-  readonly asked?: true;
+  /**
+   * A save made from it was asked for, over this. Written back to it, the field is held, for that save may be taken yet, and only
+   * then is it a change of theirs (`afterSave`).
+   */
+  readonly asked?: { readonly over: Value };
 }
 
 type Changed<Fields> = {
@@ -79,10 +82,20 @@ const without = <Fields>(
     Object.entries(changed).filter(([name]) => !gone(name as FieldOf<Fields>)),
   ) as Changed<Fields>;
 
-const asked = <Fields>(changed: Changed<Fields>): Changed<Fields> =>
+const asked = <Fields>(changed: Changed<Fields>, now: Fields): Changed<Fields> =>
   Object.fromEntries(
-    Object.entries(changed).map(([name, field]) => [name, { ...(field as object), asked: true }]),
-  ) as Changed<Fields>;
+    namesOf<Fields>(changed).map((name) => [
+      name,
+      { ...changed[name], asked: { over: now[name] } },
+    ]),
+  ) as unknown as Changed<Fields>;
+
+/**
+ * Written back to what a save was asked for over: no change, whatever somebody else saved since. While that save is painted
+ * before its answer, the person's own is what is shown.
+ */
+const putBack = <Value>({ mine, over, asked: save }: Written<Value>, now: Value): boolean =>
+  save !== undefined && same(mine, save.over) && (same(mine, over) || !same(now, over));
 
 /** What the person changed, seen against what is saved. */
 interface BegunChanges<Fields> {
@@ -101,7 +114,7 @@ const changesOver = <Fields extends object>(
   const meanwhile: FieldOf<Fields>[] = [];
   for (const name of namesOf<Fields>(written)) {
     const field = written[name];
-    if (field === undefined) continue;
+    if (field === undefined || putBack(field, now[name])) continue;
     const mine = lists[name]?.lay(field.over, field.mine, now[name]) ?? field.mine;
     // As it is saved now, a field is no change. It is still held: a save painted before its answer may be taken back.
     if (same(mine, now[name])) continue;
@@ -241,8 +254,8 @@ export const useBegunForm = <Fields extends object>(
     notKept: notKept.filter((name) => blank(written[name]?.mine)),
     press: () => {
       const pressed = latest.current;
-      show(asked(pressed));
-      keep(asked(held().written));
+      show(asked(pressed, now));
+      keep(asked(held().written, now));
       return (fresh) => {
         const sending = changesOver(form, pressed, fresh);
         const save = { pressed, sent: sending.changes };
@@ -283,7 +296,7 @@ export const useBegunForm = <Fields extends object>(
         (name) =>
           name in patch &&
           same(patch[name], now[name]) &&
-          was[name]?.asked !== true &&
+          was[name]?.asked === undefined &&
           (was[name]?.known ?? []).every((value) => same(value, now[name])),
       );
       show(changed);

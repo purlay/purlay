@@ -4,9 +4,9 @@
  *
  * Drawn only where the workspace has an installation in use — otherwise nothing of GitHub is offered. Making
  * an issue needs the person's own authorization, asked for here when it is missing and never at sign-in. The
- * request id is made once per dialog and kept while GitHub's answer is not known, so Check again is the same
- * request — the server finds the issue by its marker rather than making a second. Whatever is edited after an
- * answer is a new request with a new id. Nothing here resolves the question.
+ * request is kept as it was sent while GitHub's answer is not known, so Check again is the same request — the
+ * server finds the issue by its marker rather than making a second. Other words are a new request with a new
+ * id (`new-issue.ts`). Nothing here resolves the question.
  *
  * Closed other than by Cancel, it opens again as it was left (D-520), a request GitHub has not answered with it. The
  * tick that lets a private channel's words out is never kept: it is asked for again.
@@ -35,7 +35,7 @@ import { Select } from '../../../ui/select';
 import { TextField } from '../../../ui/text-field';
 import { Note } from '../../setup/parts';
 import { GitHubLinkDialog } from './github-link';
-import { useNewIssue } from './new-issue';
+import { useNewIssue, type NewIssueState } from './new-issue';
 import { leave } from '../../sign-in/leave';
 import { useWorkspace } from '../../shell/workspace';
 import { EXTERNAL_LINK } from '../../../ui/external-link';
@@ -133,6 +133,11 @@ export const GitHubWorkPanel = ({
   );
 };
 
+const AGAIN = {
+  repository: 'githubIssue.repository.label',
+  copy: 'githubIssue.copy.label',
+} as const;
+
 /** The exact words and where they go, before anything is sent. */
 const Review = ({
   repository,
@@ -167,6 +172,49 @@ const Review = ({
   );
 };
 
+/** One that was chosen and is not offered any more has a line of its own, or the first would seem to be the one. */
+const RepositorySelect = ({
+  field,
+  id,
+  choices,
+  chosen,
+  disabled,
+  onChoose,
+}: {
+  readonly field: React.Ref<HTMLSelectElement>;
+  readonly id: string;
+  readonly choices: readonly GitHubRepository[];
+  readonly chosen: NewIssueState['repository'];
+  readonly disabled: boolean;
+  readonly onChoose: (repositoryId: number) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <Select
+      ref={field}
+      id={id}
+      value={String(chosen?.id ?? '')}
+      disabled={disabled}
+      onChange={(event) => {
+        onChoose(Number(event.target.value));
+      }}
+    >
+      {!choices.some((choice) => choice.id === chosen?.id) && (
+        <option value={chosen?.id ?? ''} disabled>
+          {chosen?.fullName ?? t('githubIssue.repository.choose')}
+        </option>
+      )}
+      {choices.map((choice) => (
+        <option key={choice.id} value={choice.id}>
+          {choice.private
+            ? t('githubIssue.repository.private', { name: choice.fullName })
+            : choice.fullName}
+        </option>
+      ))}
+    </Select>
+  );
+};
+
 const GitHubIssueDialog = ({
   root,
   channelIsPublic,
@@ -183,11 +231,6 @@ const GitHubIssueDialog = ({
   const { workspace } = useWorkspace();
   const field = useId();
   const here = threadHref(workspace.slug, root.channelId, root.id);
-  const { begun, requestId, copy, result, setResult, waiting, edited, press } = useNewIssue(
-    root,
-    here,
-  );
-  const { repositoryId, title, body, copyChosen } = begun.draft;
   const repositoryField = useRef<HTMLSelectElement>(null);
   const [busy, setBusy] = useState(false);
 
@@ -205,29 +248,25 @@ const GitHubIssueDialog = ({
     retry: false,
   });
   const choices: readonly GitHubRepository[] = repositories.data?.repositories ?? [];
-  const chosen = choices.find((choice) => choice.id === (repositoryId ?? choices[0]?.id));
+  const issue = useNewIssue(root, { here, channelIsPublic, choices });
+  const { begun, repository, copy, request, result, setResult, waiting } = issue;
+  const { title, body } = issue.words;
 
   // What is waiting on GitHub is not changed: the same words are the same request.
   const locked = busy || waiting;
 
   const send = async (): Promise<void> => {
-    if (chosen === undefined || busy) return;
+    if (!ready || busy) return;
     setBusy(true);
-    const asking = press();
+    const asking = issue.press();
     try {
-      const outcome = await api.createGitHubIssue(root.id, {
-        clientRequestId: requestId,
-        repositoryId: chosen.id,
-        title: title.trim(),
-        body,
-        copyPrivateText: !channelIsPublic && copy,
-      });
-      asking.answered(outcome);
+      asking.answered(await api.createGitHubIssue(root.id, request));
     } catch (failure) {
       if (codeOf(failure) === 'GITHUB_AUTHORIZATION_REQUIRED') {
         await client.invalidateQueries({ queryKey: keys.githubApp(workspace.id) });
         setResult({ kind: 'none' });
       } else {
+        if (codeOf(failure) === 'GITHUB_REQUEST_CONFLICT') asking.refused();
         setResult({ kind: 'failed', words: describe(failure) });
       }
     } finally {
@@ -247,9 +286,8 @@ const GitHubIssueDialog = ({
 
   const created =
     result.kind === 'outcome' && result.outcome.status === 'created' ? result.outcome.link : null;
-  const text = `${body}${body === '' ? '' : '\n\n'}${githubIssueMarker(requestId)}`;
-  const ready =
-    chosen !== undefined && title.trim() !== '' && (channelIsPublic || copy) && created === null;
+  const text = `${body}${body === '' ? '' : '\n\n'}${githubIssueMarker(request.clientRequestId)}`;
+  const ready = issue.ready && created === null;
 
   return (
     <Dialog
@@ -332,30 +370,20 @@ const GitHubIssueDialog = ({
         >
           <div className="flex flex-col gap-1 text-label text-ink">
             <label htmlFor={`${field}-repository`}>{t('githubIssue.repository.label')}</label>
-            <Select
-              ref={repositoryField}
+            <RepositorySelect
+              field={repositoryField}
               id={`${field}-repository`}
-              value={String(chosen?.id ?? '')}
+              choices={choices}
+              chosen={repository}
               disabled={locked}
-              onChange={(event) => {
-                edited({ repositoryId: Number(event.target.value) });
-              }}
-            >
-              {choices.map((choice) => (
-                <option key={choice.id} value={choice.id}>
-                  {choice.private
-                    ? t('githubIssue.repository.private', { name: choice.fullName })
-                    : choice.fullName}
-                </option>
-              ))}
-            </Select>
+              onChoose={issue.chooseRepository}
+            />
           </div>
           <BegunNotice
             back={begun.back && !waiting}
-            again={!channelIsPublic && copyChosen && !copy ? [t('githubIssue.copy.label')] : []}
+            again={issue.again.map((name) => t(AGAIN[name]))}
             onClear={() => {
-              begun.clear();
-              setResult({ kind: 'none' });
+              issue.clear();
               repositoryField.current?.focus();
             }}
           />
@@ -365,7 +393,7 @@ const GitHubIssueDialog = ({
             maxLength={GITHUB_ISSUE_TITLE_MAX}
             disabled={locked}
             onChange={(event) => {
-              edited({ title: event.target.value });
+              issue.write({ title: event.target.value });
             }}
           />
           <div className="flex flex-col gap-1 text-label text-ink">
@@ -378,7 +406,7 @@ const GitHubIssueDialog = ({
               disabled={locked}
               className="w-full resize-y rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-surface-100 px-3 py-2 font-mono text-caption text-ink"
               onChange={(event) => {
-                edited({ body: event.target.value });
+                issue.write({ body: event.target.value });
               }}
             />
           </div>
@@ -388,14 +416,14 @@ const GitHubIssueDialog = ({
                 checked={copy}
                 disabled={locked}
                 onChange={(event) => {
-                  edited({ copyChosen: event.target.checked });
+                  issue.allowCopy(event.target.checked);
                 }}
               />
               {t('githubIssue.copy.label')}
             </label>
           )}
           <Review
-            repository={chosen?.fullName ?? ''}
+            repository={repository?.fullName ?? ''}
             login={authorization.login}
             title={title}
             text={text}

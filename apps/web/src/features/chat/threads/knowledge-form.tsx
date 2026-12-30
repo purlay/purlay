@@ -11,7 +11,7 @@ import { useActions } from '../../../data/actions-provider';
 import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { useChannelMembers } from '../../../data/queries';
-import { begunForm, useBegunForm } from '../../../data/use-begun-form';
+import { begunForm, useBegunForm, type BegunFields } from '../../../data/use-begun-form';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
@@ -40,19 +40,18 @@ const LABELS = {
 
 /** Who sees to the question: a member of the channel, or nobody. */
 const Owner = ({
-  channelId,
+  members,
   owner,
   disabled,
   onChange,
 }: {
-  readonly channelId: string;
+  readonly members: ReturnType<typeof useChannelMembers>;
   readonly owner: string | null;
   readonly disabled: boolean;
   readonly onChange: (owner: string | null) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const field = useId();
-  const members = useChannelMembers(channelId, true);
   return (
     <div className="flex flex-col gap-1 text-label text-ink">
       <label htmlFor={field}>{t('knowledge.owner')}</label>
@@ -150,6 +149,38 @@ const Refusal = ({
   );
 };
 
+/**
+ * What was chosen earlier and is no choice any more, a reply deleted or not read here, a member who left: what is shown is what is
+ * sent, and what is `gone` of the person's own is asked for again by name.
+ */
+const useOffered = (
+  root: Message,
+  choices: readonly Message[],
+  { changes, values }: Pick<BegunFields<Fields>, 'changes' | 'values'>,
+  now: Fields,
+): {
+  readonly members: ReturnType<typeof useChannelMembers>;
+  readonly assigneeId: string | null;
+  readonly answerId: string | null;
+  readonly gone: readonly (keyof Fields)[];
+} => {
+  const members = useChannelMembers(root.channelId, true);
+  const hasLeft = (owner: string | null | undefined): boolean =>
+    owner != null && members.data?.some(({ user }) => user.id === owner) === false;
+  const chosenAnswer = changes.acceptedAnswerId;
+  const answerGone = chosenAnswer != null && !choices.some(({ id }) => id === chosenAnswer);
+  const ownerGone = values.isQuestion && hasLeft(changes.assigneeId);
+  return {
+    members,
+    assigneeId: [values.assigneeId, now.assigneeId].find((owner) => !hasLeft(owner)) ?? null,
+    answerId: answerGone ? now.acceptedAnswerId : values.acceptedAnswerId,
+    gone: [
+      ...(ownerGone ? ['assigneeId' as const] : []),
+      ...(answerGone ? ['acceptedAnswerId' as const] : []),
+    ],
+  };
+};
+
 export const KnowledgeForm = ({
   root,
   replies,
@@ -173,9 +204,7 @@ export const KnowledgeForm = ({
   const first = useRef<HTMLInputElement>(null);
   const choices = replies.filter((reply) => reply.deletedAt === null);
   const selected = root.thread?.knowledge?.acceptedAnswer;
-  // An answer chosen earlier and deleted since is no choice any more: what is shown is what is sent.
-  const offered = [null, ...choices.map(({ id }) => id)].includes(values.acceptedAnswerId);
-  const answerId = offered ? values.acceptedAnswerId : now.acceptedAnswerId;
+  const { assigneeId, answerId, gone, members } = useOffered(root, choices, begun, now);
   const save = async (): Promise<void> => {
     if (busy) return;
     setBusy(true);
@@ -187,7 +216,7 @@ export const KnowledgeForm = ({
         ...values,
         version: at,
         acceptedAnswerId: answerId,
-        assigneeId: values.isQuestion ? values.assigneeId : null,
+        assigneeId: values.isQuestion ? assigneeId : null,
       });
       saving.saved(NAMES, values);
       onClose();
@@ -223,6 +252,7 @@ export const KnowledgeForm = ({
       </label>
       <BegunNotice
         back={begun.back}
+        again={gone.map((name) => t(LABELS[name]))}
         notKept={begun.notKept.map((name) => t(LABELS[name]))}
         // A save on its way is painted before its answer: that is no news.
         meanwhile={busy ? [] : begun.meanwhile.map((name) => t(LABELS[name]))}
@@ -234,11 +264,11 @@ export const KnowledgeForm = ({
       />
       {values.isQuestion && (
         <Owner
-          channelId={root.channelId}
-          owner={values.assigneeId}
+          members={members}
+          owner={assigneeId}
           disabled={busy}
-          onChange={(assigneeId) => {
-            begun.change({ assigneeId });
+          onChange={(chosen) => {
+            begun.change({ assigneeId: chosen });
           }}
         />
       )}

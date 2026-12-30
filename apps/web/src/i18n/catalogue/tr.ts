@@ -1654,6 +1654,7 @@ export const tr = {
     'Sizin adınıza issue açmak için Purlay’in GitHub’a sizin adınıza yazmasına izin verin. Siz açana kadar kapalıdır ve yalnızca hem sizin hem App’in görebildiği depolara ulaşır.',
   'githubIssue.authorize.action': 'Purlay benim adıma issue açabilsin',
   'githubIssue.repository.label': 'Depo',
+  'githubIssue.repository.choose': 'Bir depo seçin',
   'githubIssue.repository.private': '{name} (özel)',
   'githubIssue.repository.empty':
     'Seçilecek depo yok: siz ve App birlikte hiçbirine ulaşamıyorsunuz.',

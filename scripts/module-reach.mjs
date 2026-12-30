@@ -11,6 +11,8 @@ const CORE = ['**/platform/**', '**/modules/**', '**/ingress/**', '**/realtime/*
  * reads from it. `modules/auth/sessions` is opened for what reads or holds a session: its other exports issue and end one.
  */
 const BASE = [
+  // Whatever a module's live frame is asked of the database is asked for every socket at once, as the delivery's own (D-266).
+  ['platform/asked-together'],
   ['platform/clock'],
   ['platform/ends-ahead'],
   ['platform/errors'],

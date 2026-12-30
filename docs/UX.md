@@ -2217,7 +2217,7 @@ signed in is named and asked about anew.
 **Making one** is the console's Users page's (`password-link-dialog.tsx`). **Add a person**, the page's one primary button, asks an address and,
 if the administrator has it, a name; **Password link** is in the row's menu of every account that may sign in and does not administer the server.
 A row of the Users page draws one act — **Account details**, or **Approve account** and **Deny admission** while it waits, one decision — and the rest are in one **…** menu
-named for the person (#3011): the same words, the same questions, the focus back on **…** afterwards. **Grant administrator access** is
+named for the person (#3011): the same words, the same questions, the focus back on **…** afterwards. On a phone a waiting account’s **…** stands on the line of the person’s name, its two decisions under it. **Grant administrator access** is
 offered as the server says (D-503 §14); where it is off, the reason is under its words, and on a server without mail it is the password the
 person has not yet chosen by the link, not the address (#3010).
 Both say that the person chooses the password and nobody else sees it, that the link works once within 24 hours, and that it ends one made
@@ -2229,7 +2229,7 @@ made, and **Close anyway** leaves it; the browser's Back leaves it unasked. Each
 which finds it in the list), the rest over the buttons, the typing kept. Too many in an hour says whether they were the administrator's own or the
 address's.
 
-**Open links** stand above the accounts while there are any, five at a time: whose, *New person* where no account is made yet, who made it
+**Open links** stand under the accounts while there are any, and are out of the way while something is typed in the search, five at a time: whose, *New person* where no account is made yet, who made it
 and until when, never the link. **New link** makes another in its place — or, where the person has
 used the old one meanwhile, says that they made their account and leads to it with **Show the account** — **Withdraw** ends it at once, and the focus goes on to the rest of
 the list, or to the page when none is left. A list that did not load says so with **Retry**.

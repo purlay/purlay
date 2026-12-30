@@ -1,5 +1,5 @@
 /**
- * The links to choose a password that still open (D-503), above the accounts and only while there are any: whom each is for,
+ * The links to choose a password that still open (D-503), under the accounts and only while there are any: whom each is for,
  * who made it and until when, never the link itself, which nobody can see again. A new one takes the place of the one there
  * is; withdrawn, it stops opening at once.
  */
@@ -93,7 +93,7 @@ export const OpenPasswordLinks = ({
     queryKey: keys.serverPasswordLinksPage(pages.after),
     queryFn: async ({ signal }) => await client.passwordLinks(pages.after, signal),
     retry: false,
-    // A page turned keeps the one before until the next is here: the accounts under the card do not jump.
+    // A page turned keeps the one before until the next is here: the card does not jump.
     placeholderData: keepPreviousData,
   });
   const links = query.data?.data ?? [];

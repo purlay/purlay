@@ -3,6 +3,7 @@
  * says that it ended. The e2e server sends no mail, so the link is answered to the administrator, as it is to be passed on.
  */
 import type { PasswordLinkMade } from '@purlay/types';
+import type { Locator } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { administers } from './server-administrator';
 
@@ -114,4 +115,49 @@ test('a link makes an account once, and opened again says that it ended @look', 
   await expect(page.getByRole('button', { name: 'Retry' })).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Go to sign in' })).toBeFocused();
   await expectNoAxe();
+});
+
+/** A pending account has two decisions and its menu: the widest row of the people's page. */
+const PENDING = {
+  id: '00000000-0000-4000-8000-0000000000a1',
+  username: 'zeynep',
+  displayName: 'Zeynep Ünlü',
+  email: 'zeynep@example.test',
+  emailVerified: true,
+  admissionState: 'pending',
+  isServerAdmin: false,
+  twoFactor: false,
+  suspendedAt: null,
+  createdAt: '2026-12-31T10:00:00.000Z',
+};
+
+test('on a phone a pending account’s menu stands with the name, never on a line of its own', async ({
+  world,
+  newcomer,
+}) => {
+  const administrator = await newcomer('admin');
+  administers(world.database, administrator.userId);
+  const page = await administrator.page();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route('**/api/server/users?*', (route) =>
+    route.fulfill({ json: { data: [PENDING], nextCursor: null } }),
+  );
+  await page.goto('/server/users');
+  const button = (name: string): Locator => page.getByRole('button', { name, exact: true });
+  const box = async (target: Locator): Promise<{ top: number; bottom: number; left: number }> => {
+    const found = await target.boundingBox();
+    if (found === null) throw new Error('not drawn');
+    return { top: found.y, bottom: found.y + found.height, left: found.x };
+  };
+  await expect(button('Approve account')).toBeVisible();
+  await expect(button('Deny admission')).toBeVisible();
+  const name = page.getByRole('heading', { name: PENDING.displayName });
+  const menu = await box(button('More for Zeynep Ünlü'));
+  const heading = await box(name);
+  // The menu is on the name's line, above the two decisions, which share theirs.
+  expect(menu.top).toBeLessThan(heading.bottom);
+  expect(menu.bottom).toBeGreaterThan(heading.top);
+  const approve = await box(button('Approve account'));
+  expect(menu.bottom).toBeLessThanOrEqual(approve.top);
+  expect((await box(button('Deny admission'))).top).toBe(approve.top);
 });

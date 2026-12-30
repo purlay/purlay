@@ -60,6 +60,11 @@ export const AccountActions = ({
   const { data: methods } = useAuthMethods();
   const blocked = grantBlocked(user, methods?.passwordReset === false);
   const waits = user.admissionState !== 'approved';
+  // A pending account's two decisions fill a phone's line: its menu stands with the person's name there (`users.tsx`).
+  const withName =
+    user.admissionState === 'pending'
+      ? 'max-narrow:absolute max-narrow:top-1 max-narrow:right-2'
+      : undefined;
   const ask = (action: AccountAction) => (): void => {
     onAsk(action);
   };
@@ -74,7 +79,13 @@ export const AccountActions = ({
         </Button>
       )}
       <Menu
-        trigger={<IconButton glyph="more" label={t('admin.more', { name: user.displayName })} />}
+        trigger={
+          <IconButton
+            glyph="more"
+            label={t('admin.more', { name: user.displayName })}
+            className={withName}
+          />
+        }
       >
         {waits && (
           <MenuItem disabled={busy} onSelect={onDetails}>

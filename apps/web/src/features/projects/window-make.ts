@@ -3,6 +3,7 @@
  * A line that adds items by their titles goes another way (`make-item.ts`): other words there are the next item.
  */
 import type { CreateWorkItemRequest, ItemTemplate } from '@purlay/types';
+import { codeOf } from '../../data/failure';
 import { useWorkspace } from '../shell/workspace';
 import type { MadeItem } from './item-templates/made-words';
 import { choicesOver } from './item-templates/template-fill';
@@ -45,12 +46,29 @@ export const useWindowMake = (projectId: string): WindowMake => {
       if (item === undefined) throw new Error('a template makes an item');
       return { item, under: under.length, left };
     };
-    const answered = await underFreeId(press.id, send, press.renamed).catch((failure: unknown) => {
-      // Asked for in a window before this one too, and that answer came: it is there, whatever became of this one.
-      const known = press.known();
-      if (known === null) throw failure;
-      return known;
-    });
+    /**
+     * A template's request finds only what is still in its project, and refuses the id of an item moved out of it as it does one in
+     * the trash. The item says which: read, it is there, and no other is made. Not known, nothing is made either.
+     */
+    const sendOrFind = async (id: string): Promise<Omit<MadeItem, 'earlier'>> => {
+      try {
+        return await send(id);
+      } catch (failure) {
+        if (from === null || codeOf(failure) !== 'WORK_ITEM_ID_REUSED') throw failure;
+        const item = await api.workItem(workspace.id, id).catch((unread: unknown) => {
+          throw codeOf(unread) === 'WORK_ITEM_NOT_FOUND' ? failure : unread;
+        });
+        return { item, under: 0, left: [] };
+      }
+    };
+    const answered = await underFreeId(press.id, sendOrFind, press.renamed).catch(
+      (failure: unknown) => {
+        // Asked for in a window before this one too, and that answer came: it is there, whatever became of this one.
+        const known = press.known();
+        if (known === null) throw failure;
+        return known;
+      },
+    );
     return { ...answered, earlier: madeEarlier(answered.item, press.sent) };
   };
 };

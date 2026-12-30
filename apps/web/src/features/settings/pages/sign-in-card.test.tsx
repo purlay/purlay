@@ -13,6 +13,7 @@ import { ApiError } from '../../../data/errors';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { aSession, aSignedInApi } from '../../../testing/fixtures';
+import { anApi } from '../../../testing/fake-api';
 import { expectFocusOn } from '../../../testing/focus';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
@@ -270,6 +271,20 @@ describe('removing one (D-507)', () => {
     expect(view.getByText('GitHub was removed. Your other devices were signed out.')).toBeDefined();
     expect(card(view).queryByText('ada-gh')).toBeNull();
     expectFocusOn(card(view).getByRole('group', { name: 'How you sign in' }));
+    view.unmount();
+  });
+
+  test('the devices are read again, since the others are signed out', async () => {
+    let reads = 0;
+    const { view, dialog } = await asking(signIn(), done, {
+      mySessions: async () => {
+        reads += 1;
+        return await anApi().mySessions();
+      },
+    });
+    const before = reads;
+    await press(dialog(), 'Remove GitHub');
+    expect([before, reads]).toEqual([1, 2]);
     view.unmount();
   });
 

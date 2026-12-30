@@ -1,0 +1,74 @@
+# The Projects List's table
+
+What the List is made of, and where each part lives. How it behaves for a person, in full, is `UX.md` (Projects); why, the
+decisions named here. Paths are under `apps/web/src/features/projects/`.
+
+## Columns
+
+One model, `views/list-columns.ts` (D-433). Widths are px; a drag or Width… moves them in steps of 4 within the bounds, and a
+view keeps the ones changed (`w=` in the address). The standard widths are the `size-list-*` tokens.
+
+| Column (key) | Standard width | Bounds | Shown at first | Sorts |
+| --- | --- | --- | --- | --- |
+| the box that chooses a row | 36 | fixed | yes, always first | no |
+| Item (`title`) | 360; 312 beside Labels | 240–720 | yes, never hidden or moved | yes |
+| `status` | 128 | 96–240 | yes | yes |
+| `assignee` | 148 | 44–280 | yes | yes |
+| `start` | 96 | 80–160 | no | yes |
+| `due` | 96 | 80–160 | yes | yes |
+| `priority` | 96 | 44–180 | yes | yes |
+| `estimate` (drawn to the end edge) | 100 | 64–140 | yes | yes |
+| `labels` | 120 | 96–360 | no | no |
+| `createdBy` | 148 | 44–240 | no | yes |
+| `editedBy` | 148 | 44–240 | no | no |
+| `edited` | 96 | 80–160 | no | yes |
+
+- A person's column 64 px wide or less draws the face alone.
+- Item takes the room left over. Where the columns are wider than the frame, the rows scroll sideways and the box and Item
+  are pinned: Item at most 40 % of the frame, nothing pinned where the two would pass half of it (`columnTemplate`).
+- Grips stand on the edge that moves (`gripOf`, D-440). A head can also be dragged to another place; its menu moves, hides
+  and resizes it without a pointer.
+- Row height follows the view's density: 32, 40 (the default) or 48 (D-436).
+
+## Head, groups and totals
+
+- The head is a row of the tree grid, inside the scroller and sticky at its top; each name is a column header and the sorted
+  one says `aria-sort` (D-429, D-432). A phone draws none.
+- Group headings fold, and the one whose rows are under the head is held there as a copy a screen reader does not see
+  (D-445).
+- A row of totals is sticky at the foot: items, share done, people, late, estimate, and under each field its calculation
+  (D-445, D-457). A phone draws none.
+
+## Keyboard
+
+The APG tree grid (D-446), with one Tab stop among rows, heads, cells and totals.
+
+| Keys | Do |
+| --- | --- |
+| `↑` `↓`, the page keys | Walk the lines, keeping the cell's column |
+| `→` on a row, then `←` `→` `Home` `End` | Enter Item's cell and walk the row's cells; `←` on Item or `Esc` returns to the row |
+| `Ctrl/⌘` with `Home` or `End`, `⌘↑` `⌘↓` | First or last row |
+| `↑` from the first line, `↓` from the last | The head, the totals |
+| `Enter`, `F2` on a cell | Edit in place (D-448): Item, Estimate in a field; Status, Priority, Assignee, Start, Due, Labels in a picker; a field by its kind; elsewhere, and for a reader, open the item |
+| `Space` | Choose the row |
+| `Enter`, `Space` on a head; with `Shift` | Sort by it; add it to the sort (three keys at most) |
+| `Shift+F10`, the menu key, `Alt+↓` on a head | The column's menu |
+
+The whole list of keys is `UX.md`'s shortcut table.
+
+## Phone
+
+No head, no cells, no totals: a row is a card (D-458). The title has two lines at most (one in a windowed List), and under it
+one line holds the status pill, Blocked and Blocks, the due day, the face, the priority and the first label. A row is 64 px
+at every density. Holding a row chooses it (D-415).
+
+## Fields of a project
+
+Each field is a column keyed `f:<id>`, after the others (D-457; `fields/field-text.ts`). At rest it is as wide as its kind
+(select 132, multi-select 184, number 120, date 112, person 200, checkbox 112, text 176, URL and e-mail 184), or wider where
+its name needs it. Fields shows and hides each for the view, with the columns above; the "+" at the head's end adds one, for the
+project's lead, an owner or an admin.
+
+## Speed
+
+The List draws only the rows in view. It is held at 5 000 items by the lines in D-369.

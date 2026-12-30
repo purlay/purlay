@@ -55,6 +55,7 @@ second file is a number that will eventually disagree with itself.
 | Stack and accepted costs · required tests · protocol | `ARCHITECTURE.md` §2, §10, §5 |
 | Why each table, constraint and index exists; the invariants; the tables still to come | `SCHEMA.md` — its DDL for applied tables is bound to the migrations by `scripts/schema-document.test.ts` |
 | Layout, interaction, keyboard model, required states | `UX.md` |
+| What the Projects List's table is made of: its columns and their widths, its head, cell keys, phone card and fields, on one page | `design/list-table.md` |
 | Every visual value — colour in each theme, spacing, type styles, radius, shadow, stacking, motion, stroke, sizes — and which pairs of colours must be readable | `packages/tokens/tokens.json` and `packages/tokens/src/pairs.ts` (D-97). `UX.md` repeats a few widths and sizes, bound to the file by a test |
 | HTTP endpoints | `API.md` |
 | Environment variables | `CONFIG.md` |

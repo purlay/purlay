@@ -104,16 +104,18 @@ describe('an add line', () => {
     await leave(world);
   });
 
-  test('an id that is taken is not asked under again', async () => {
-    const { over, sent } = server(new ApiError(409, 'WORK_ITEM_ID_REUSED', 'taken'));
+  test('one whose first item is in the trash by now is made anew by the same press', async () => {
+    const { over, sent } = server(LOST, new ApiError(409, 'WORK_ITEM_ID_REUSED', 'taken'));
     const world = await open({ over });
     const field = await lineUnderPlan(world);
     await person().type(field, 'Boya{Enter}');
     await settle();
     await person().type(field, '{Enter}');
     await settle();
-    expect(sent).toHaveLength(2);
+    expect(sent.map(({ title }) => title)).toEqual(Array<string>(3).fill('Boya'));
+    expect(sent[1]?.id).toBe(sent[0]?.id);
     expect(ids(sent)).toBe(2);
+    expect(field.value).toBe('');
     await leave(world);
   });
 });

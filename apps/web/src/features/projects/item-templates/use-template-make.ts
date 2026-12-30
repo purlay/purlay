@@ -7,6 +7,7 @@ import { useRef } from 'react';
 import type { ItemTemplate, WorkItem } from '@purlay/types';
 import { newId } from '../../../data/server-time';
 import { useWorkspace } from '../../shell/workspace';
+import { underFreeId } from '../make-item';
 import { useProjectsApi } from '../projects-api';
 import type { MadeItem } from './made-words';
 import { choicesOver, type ItemWindowFields } from './template-fill';
@@ -62,14 +63,16 @@ export const useTemplateMake = (projectId: string, begun: Making | null): Templa
         making.current?.templateId === from.id
           ? making.current
           : { templateId: from.id, id: newId(), sent: [] };
-      making.current = { ...before, sent: [...before.sent, sent] };
       const {
         items: [item, ...under],
         left,
-      } = await api.makeFromItemTemplate(workspace.id, projectId, from.id, {
-        id: before.id,
-        ...choicesOver(from, shown, today, firstStatusId),
-        ...(shown.parentId === null ? {} : { parentId: shown.parentId }),
+      } = await underFreeId(before.id, async (id) => {
+        making.current = { ...before, id, sent: [...before.sent, sent] };
+        return await api.makeFromItemTemplate(workspace.id, projectId, from.id, {
+          id,
+          ...choicesOver(from, shown, today, firstStatusId),
+          ...(shown.parentId === null ? {} : { parentId: shown.parentId }),
+        });
       });
       if (item === undefined) throw new Error('a template makes an item');
       making.current = null;

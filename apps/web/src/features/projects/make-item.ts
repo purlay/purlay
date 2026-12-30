@@ -12,6 +12,22 @@ import { useProjectsApi } from './projects-api';
 
 export type MakeItem = (request: CreateWorkItemRequest) => Promise<WorkItem>;
 
+/**
+ * Sends it under the id, and where that is taken at once under a new one: what an earlier press had made may be in the trash by
+ * now, which keeps its id, and the person asks for the item all the same.
+ */
+export const underFreeId = async <Made>(
+  id: string,
+  send: (id: string) => Promise<Made>,
+): Promise<Made> => {
+  try {
+    return await send(id);
+  } catch (failure) {
+    if (codeOf(failure) !== 'WORK_ITEM_ID_REUSED') throw failure;
+    return await send(newId());
+  }
+};
+
 export const useMakeItem = (): MakeItem => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
@@ -20,14 +36,14 @@ export const useMakeItem = (): MakeItem => {
   const unanswered = useRef(new Map<string, string>());
   return async (request): Promise<WorkItem> => {
     const said = JSON.stringify(request);
-    const id = unanswered.current.get(said) ?? newId();
-    unanswered.current.delete(said);
-    try {
-      return await api.createWorkItem(workspace.id, { ...request, id });
-    } catch (failure) {
-      // An id that is taken makes nothing, however often it is sent.
-      if (codeOf(failure) !== 'WORK_ITEM_ID_REUSED') unanswered.current.set(said, id);
-      throw failure;
-    }
+    return await underFreeId(unanswered.current.get(said) ?? newId(), async (id) => {
+      unanswered.current.delete(said);
+      try {
+        return await api.createWorkItem(workspace.id, { ...request, id });
+      } catch (failure) {
+        unanswered.current.set(said, id);
+        throw failure;
+      }
+    });
   };
 };

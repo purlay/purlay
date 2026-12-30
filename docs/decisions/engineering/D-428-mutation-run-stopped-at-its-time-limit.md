@@ -24,6 +24,18 @@ it is printed (`apps/web/src/testing/element-words.ts`): a failed `toBeNull()` o
 on a project's List, which took one entry to its limit. `toEqual` and its like do not ask a value for its words and are as
 slow as before; three lines of the web's tests hand them an element, too few for a lint rule.
 
+**Amended (2026-12-30, #2976).** Three weekly runs left 874, 914 and 643 entries untried and said nothing of them: a test
+file that fell without a mutation ended its whole part, and two entries took the machine down with their memory. So:
+
+1. An entry whose test file does not pass unmutated is `untried`, each file is run for itself first, and the entries of the
+   other files go on. A run over 8 GB of memory is stopped and is `out-of-memory`: like a timeout, no test was seen failing.
+   Both fail the run.
+2. The report starts from the list and looks for each entry's verdict in the logs of the parts
+   (`scripts/mutation-report-run.ts`). What has none is untried and is named. A log outlives its machine; an uploaded file does not.
+3. The two entries filled the memory through `toEqual` on an element: 7 and 8 GB, and 0.32 and 0.44 GB once the assertion
+   named it in words. There were 37 such lines, most behind a function, not the three counted above, so lint refuses them by
+   the type of what `expect` was given (`purlay/element-by-value`).
+
 **Rejected.**
 
 - **Counting a timeout as caught, as before.** Any entry pointed at a file slower than the limit then passes whatever
@@ -32,7 +44,10 @@ slow as before; three lines of the web's tests hand them an element, too few for
   time or a hang, and a slow runner would report survivors a faster one catches.
 - **Reading a `(fail)` line from the killed run's partial output as caught.** It ties the verdict to the test runner's
   output format, and a hang that a test's own timeout notices still leaves a run that never ends.
+- **Trying a fallen test file once more.** One that falls now and then "catches" its mutations the same way, and the second
+  run hides what is to be mended.
+- **Starting a lost part again on another machine.** The entry that took the first one down takes the second.
 - **A per-entry time limit.** No entry needed one once its tests were focused; one would let a slow file hide behind it.
 
-**Cost of reversing.** One branch in `scripts/mutate.ts` and the weekly job's pattern; the entries fixed under it stay
-faster either way.
+**Cost of reversing.** One branch in `scripts/mutate.ts` for each outcome, and the weekly job's report; the entries fixed under
+it stay faster either way.

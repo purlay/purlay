@@ -23,6 +23,7 @@ export const runMutations = ({ mutations }: { readonly mutations: readonly Mutat
 };
 export const acceptable = (verdicts: readonly { outcome: string }[]) => verdicts.every((entry) => entry.outcome === 'caught');
 export const report = () => 'execution captured';
+export const verdictLine = () => '';
 `,
 );
 const git = (...args: string[]): string => {
@@ -45,7 +46,7 @@ const entry = (id: string, find = 'before'): Mutation => ({
 const keep = (entries: readonly Mutation[]): void => {
   writeFileSync(
     join(directory, 'scripts/mutations/index.ts'),
-    `export const MUTATIONS = ${JSON.stringify(entries)};\nexport const MUTATIONS_BY_AREA = { one: MUTATIONS };\n`,
+    `export const MUTATIONS = ${JSON.stringify(entries)};\nexport const MUTATIONS_BY_AREA = { one: MUTATIONS, two: [{ id: 'of-two' }] };\n`,
   );
   git('add', '.');
   git(
@@ -95,6 +96,14 @@ describe('the changed-mutation CLI with shards', () => {
       Math.max(...shards.map((shard) => shard.ids.length)) -
         Math.min(...shards.map((shard) => shard.ids.length)),
     ).toBeLessThanOrEqual(1);
+  });
+  test('the areas named are tried alone, a part with none of them ends well, and an unknown one is refused', () => {
+    expect(chosen(['--area=two'])).toEqual({ exit: 0, ids: ['of-two'] });
+    expect(chosen(['--area=two', '--shard=1/4'])).toEqual({ exit: 0, ids: ['of-two'] });
+    expect(chosen(['--area=two', '--shard=2/4'])).toEqual({ exit: 0, ids: [] });
+    const unknown = chosen(['--area=two,three']);
+    expect(unknown.exit).not.toBe(0);
+    expect(unknown.ids).toEqual([]);
   });
   test('an empty changed set executes nothing, while a malformed combined shard is refused', () => {
     expect(chosen([`--changed=${head}`, '--shard=1/4'])).toEqual({ exit: 0, ids: [] });

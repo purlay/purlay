@@ -7,13 +7,23 @@
 #
 # The list is divided by area file over the parallel jobs of the matrix (`bun run mutate --shard=<index>/<count>`), each
 # a copy of the repository and its own database. It is not a required check and does not run on pull requests.
-# On a survivor, an entry whose run was stopped at its time limit (`timed-out`: no test was seen failing), a stale
-# entry or a shard that failed to run, the run turns red and one tracking issue is opened (or its body replaced, when
-# it is open already); a clean run closes it. The title stays as it is, so the open issue is still the one found.
+#
+# What was not tried is said, and is never taken for caught: `scripts/mutation-report.ts` starts from the list and looks
+# for each entry's verdict in the logs of the parts, so that a part lost with its machine shows by what is missing.
+# On an entry to mend, one that was not tried or a part that ended red, the run turns red and one tracking issue is opened
+# (or its body replaced, when it is open already); a clean run closes it. The title stays as it is, so the open issue is
+# still the one found.
+#
+# Started by hand with `areas`, it tries those alone, writes its report in the run's summary and leaves the issue as it is.
 name: mutations
 
 on:
   workflow_dispatch:
+    inputs:
+      areas:
+        description: 'Only these files of scripts/mutations/, comma-separated without .ts; blank for the whole list'
+        type: string
+        default: ''
   schedule:
     # Weekly, Sunday morning UTC, when nothing else is queued.
     - cron: '17 3 * * 0'
@@ -37,8 +47,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        index: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+        index: ${{ fromJSON(inputs.areas && '[1, 2, 3, 4]' || '[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]') }}
     env:
+      AREAS: ${{ inputs.areas }}
       DATABASE_URL: postgres://purlay:purlay@localhost:5432/purlay
       REDIS_URL: redis://localhost:6379
     steps:
@@ -82,20 +93,9 @@ jobs:
         run: bun run db:up:tests
 
       - name: this shard's mutations
-        run: |
-          set -o pipefail
-          bun run mutate --shard=${{ matrix.index }}/${{ strategy.job-total }} 2>&1 | tee report.txt
+        run: bun run mutate ${AREAS:+--area="$AREAS"} --shard=${{ matrix.index }}/${{ strategy.job-total }}
 
-      - name: keep the report
-        if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: mutations-report-${{ matrix.index }}
-          path: report.txt
-          if-no-files-found: ignore
-          retention-days: 14
-
-  # Says so where somebody will see it: a red run, and one issue that lists what was not caught.
+  # Says so where somebody will see it: a red run, and one issue that lists what was not caught and what was not tried.
   report:
     needs: shard
     if: always()
@@ -104,52 +104,48 @@ jobs:
     permissions:
       contents: read
       issues: write
+      # The logs of the parts.
+      actions: read
     env:
       GH_TOKEN: ${{ github.token }}
-      RESULT: ${{ needs.shard.result }}
+      AREAS: ${{ inputs.areas }}
       RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
       TITLE: 'Weekly mutation run: a mutation survived, is stale or did not run'
     steps:
-      # For `file-issue.ts`, which imports nothing that has to be installed.
+      # For the scripts, which import nothing that has to be installed.
       - *checkout
       - *checkout-token
       - *checkout-again
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version-file: package.json
-      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          pattern: mutations-report-*
-          path: reports
-        continue-on-error: true
 
-      - name: open, update or close the tracking issue
+      - name: say what was found, and open, update or close the tracking issue
         run: |
+          clean=yes
+          bun run scripts/mutation-report.ts "$GITHUB_RUN_ID" "$AREAS" > body.md || clean=no
+          [ -s body.md ] || echo "The weekly run of every mutation ($RUN_URL) ended, and its report could not be made: see the run." > body.md
+          cat body.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -n "$AREAS" ]; then
+            [ "$clean" = yes ]
+            exit
+          fi
+
           number=$(gh issue list --repo "${GITHUB_REPOSITORY}" --state open --label testing \
             --search "\"$TITLE\" in:title" --json number,title \
             --jq "[.[] | select(.title == env.TITLE)][0].number // empty")
 
-          if [ "$RESULT" = success ]; then
-            echo "every mutation was caught"
+          if [ "$clean" = yes ]; then
+            echo "every mutation was tried and caught"
             [ -z "$number" ] || gh issue close "$number" --repo "${GITHUB_REPOSITORY}" \
-              --comment "Every mutation was caught in $RUN_URL."
+              --comment "Every mutation was tried and caught in $RUN_URL."
             exit 0
           fi
-
-          # Entries that are neither caught nor declared equivalent, and the shards that produced no report at all.
-          # A timed-out entry is its own line: its test file is too slow to say anything, not a test that stopped catching.
-          {
-            echo "The weekly run of every mutation ($RUN_URL) did not end clean. Fix the entry or the test that stopped catching it; \`bun run mutate <id>\` reproduces one."
-            echo
-            echo '```'
-            cat reports/*/report.txt 2>/dev/null | grep -E '^(survived|timed-out|stale) ' || echo '(no survivor, timed-out or stale entry in a report: a shard failed before it could report; see the run)'
-            echo '```'
-          } > body.md
 
           if [ -n "$number" ]; then
             gh issue edit "$number" --repo "${GITHUB_REPOSITORY}" --body-file body.md
           else
             bun run scripts/file-issue.ts "$TITLE" body.md Medium Low testing infra
           fi
-          echo "the run is red: $RESULT" >&2
+          echo "an entry is to be mended or was not tried: see the run's summary" >&2
           exit 1

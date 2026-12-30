@@ -657,9 +657,9 @@ until then it is a stated intent and not a guarantee.
 required — at two times, and only then is a claim that it holds a rule more than a claim. Every pull request that adds or
 changes an entry of `scripts/mutations/` runs exactly those entries (`ci.yml`'s `mutations-changed`, part of `verify`), so
 an entry that no test fails on cannot merge. Every other entry is applied by the weekly run of the whole list
-(`mutations.yml`, not a required check), which turns red and opens one tracking issue on a survivor or a stale entry. Between
-the two, a test weakened by a pull request that touches no entry is seen at the next weekly run, not on the pull
-request; `mutations.test.ts` on every `verify` only proves each entry still applies once and names tests that exist.
+(`mutations.yml`, not a required check), which turns red and opens one tracking issue on a survivor, a stale entry or one it
+could not try, and says how many of how many it tried. Between the two, a test weakened by a pull request that touches
+no entry is seen at the next weekly run, not on the pull request; `mutations.test.ts` on every `verify` only proves each entry still applies once and names tests that exist.
 The full or weekly run retains an existing declared equivalent with its recorded reason; the changed-entry job
 requires every selected entry to be caught, even if it declares equivalence.
 

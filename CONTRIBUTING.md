@@ -316,7 +316,10 @@ What belongs here is the discipline around them:
   non-zero on a survivor, on an entry that no longer applies, or on one whose run was stopped at its time limit
   (180 s): that is `timed-out`, not caught, since no test was seen failing. An entry's run stops at its first failed test,
   unless it names an integration test, whose database only its `afterAll` drops. The fix is a faster, focused test file
-  for the entry, or, when the mutation hangs its tests, a test that bounds its own wait (D-428). Add an entry for a guard whose
+  for the entry, or, when the mutation hangs its tests, a test that bounds its own wait (D-428). One stopped for its memory
+  (8 GB) is `out-of-memory`, and one whose test file falls without the mutation is `untried`; both fail the run, and the
+  other entries go on. An assertion that prints an element by value is what fills the memory: lint refuses it
+  (`purlay/element-by-value`), and `expectElements` compares elements. Add an entry for a guard whose
   removal no existing test would fail on, and run it before touching the code it names. It needs
   `DATABASE_URL` for the integration tests (D-47, amended). A new entry goes in the area file
   `areaOf` names for the file it mutates (`scripts/mutations/areas.ts`), at the place its id sorts,
@@ -329,8 +332,10 @@ What belongs here is the discipline around them:
   and each must be caught, so an equivalent or broken mutant fails the change that adds it; a pull request that
   touches no mutation file skips the job, and the gate accepts only that skip. The whole list is applied weekly by
   `mutations.yml`, sharded by area file (`bun run mutate --shard=2/12`), which is not a required check: a survivor, a
-  timed-out or a stale entry turns the run red and opens one tracking issue. In between, a test weakened by a change that
-  touches no entry is seen at the next weekly run. `bun run mutate --changed=origin/main` runs the pull request's job
+  timed-out, a stale or an untried entry turns the run red and opens one tracking issue, which says how many entries of how
+  many were tried, which parts broke off and what was not tried.
+  `gh workflow run mutations.yml -f areas=repo,web-core` tries those area files alone, and leaves the issue as it is.
+  In between, a test weakened by a change that touches no entry is seen at the next weekly run. `bun run mutate --changed=origin/main` runs the pull request's job
   locally. Declared equivalents already in the list remain accepted by a full or weekly run, with their recorded
   reason; a new or edited equivalent cannot satisfy the changed-entry job.
 - **A violation is fixed, never waived.** An accessibility failure, an isolation failure or a

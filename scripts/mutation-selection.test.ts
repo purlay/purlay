@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Mutation } from './mutate';
 import {
+  areasNamed,
   changedIds,
   comparedWith,
   mergeBase,
@@ -203,6 +204,12 @@ describe('the shards of the weekly run', () => {
       shardOf(MUTATIONS_BY_AREA, at + 1, count).map((m) => m.id),
     ).flat();
     expect(ids.sort()).toEqual(MUTATIONS.map((m) => m.id).sort());
+  });
+
+  test('divide only the areas that are named, and one the list does not have is refused', () => {
+    expect(Object.keys(areasNamed(areas, 'small, big'))).toEqual(['small', 'big']);
+    expect(shardOf(areasNamed(areas, 'small,big'), 2, 2).map((m) => m.id)).toEqual(['s1']);
+    expect(() => areasNamed(areas, 'small,gone')).toThrow('there is no area `gone`');
   });
 
   test('are named `index/count`, and nothing else is a shard', () => {

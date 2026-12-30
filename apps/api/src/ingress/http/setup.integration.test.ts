@@ -1095,7 +1095,6 @@ describe('integration: a try that fails saves nothing', () => {
 describe('integration: the letter again (D-179 §4.3)', () => {
   const RESEND = { resend: true, locale: 'en' } as const;
 
-  /** Through GitHub skipped, then the relay kept, with the first letter in its mailbox. */
   test('sends another letter through the relay that was kept: a new link, the old one no longer opens, nothing is saved again', async () => {
     const wizard = await aWizard();
     const relay = await aRelay();

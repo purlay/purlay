@@ -38,8 +38,12 @@ a storage key of its own, and three of them lost words in rare cases.
    takes that id as the others do (#2830), so nothing has to be looked for before it is asked again. So does an item's (#2850): sent
    again as it was, it is made once. In an add line other words are the next item, under an id of its own; in New item's window they
    are the same item's: the one made then is opened and said, and what was changed since stays New item's draft.
-   **New item closed while Create waits keeps the title it sent** until the answer: a refusal leaves it for the next opening, and once
-   the item is made only what was written since the press is left, in a window opened again too (`use-kept-new-item.ts`).
+   **New item keeps with its words what became of the ones sent**, in the window and in its draft alike, by one set of rules
+   (`new-item-making.ts`). An id is of one making. It goes when the outcome is known, or when the person lets those words go: emptied
+   and closed, cleared, or another template's; an id taken by one in the trash is changed there, so the next press knows it. A title
+   typed after a press is the next item's, the same words too. A title refused meanwhile waits behind it, is said by name, and is in
+   the window once the next one is made. Clear while Create waits takes the words in sight; the item on its way is there again if it
+   is refused. An item somebody moved since is said with the project it is in.
    An item in the trash keeps its id taken, and is refused as any other's: the page asks at once again under a new one, as the
    person asks for the item. A project has no trash, so a deleted one's id is free.
    **Items and projects are listed by their ids, so one from the future is refused** where it is about to be made: Chat's five seconds

@@ -729,6 +729,8 @@ export const tr = {
   'signIn.email.linkInstead': 'Bunun yerine bana oturum açma bağlantısı gönder',
   'signIn.email.sent':
     '{email} e-postayla oturum açabiliyorsa bağlantı yolda. Bir kez ve {minutes} dakika boyunca çalışır.',
+  'signIn.email.domains':
+    'Yeni hesaplar burada yalnızca şu alanlardaki adreslere açılıyor: {domains}. Henüz hesabınız yoksa bu adrese bağlantı gelmez.',
   'signIn.email.another': 'Başka bir adres kullan',
   'signIn.email.busy': 'Bağlantı gönderiliyor',
   'signIn.email.missing': 'E-posta adresinizi girin.',

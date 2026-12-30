@@ -79,6 +79,52 @@ describe('integration: asking for a link, as decided', () => {
   });
 });
 
+describe('integration: a server that admits only some domains (D-278)', () => {
+  test('an address no account may be made with is sent no link; an account there already is sent one all the same', async () => {
+    await withRollback(async (db) => {
+      const set = { allowed_email_domains: ['company.example'], updated_at: NOW };
+      await db
+        .insertInto('server_settings')
+        .values({ id: true, ...set })
+        .onConflict((conflict) => conflict.column('id').doUpdateSet(set))
+        .execute();
+      await anAccount(db, 'earlier@elsewhere.test', true);
+      const outbox = aRecordingOutbox();
+      const links = aTestAuth(db, {
+        mailer: outbox,
+        settings: { github: undefined, oidc: undefined, google: undefined, signUp: 'open' },
+      }).signInLinks;
+      for (const email of [
+        'new@elsewhere.test',
+        'new@sub.company.example',
+        'new@company.example',
+        'earlier@elsewhere.test',
+      ]) {
+        const later: (() => Promise<void>)[] = [];
+        await requestSignInLink(
+          {
+            database: db,
+            clock: fixedClock(NOW),
+            log: aRecordingLogger().log,
+            appUrl: 'https://purlay.test',
+            links,
+            later: (work) => {
+              later.push(work);
+            },
+          },
+          { email, locale: 'en' },
+          '203.0.113.8',
+        );
+        for (const work of later) await work();
+      }
+      expect(outbox.posted.map((message) => message.to)).toEqual([
+        'new@company.example',
+        'earlier@elsewhere.test',
+      ]);
+    });
+  });
+});
+
 describe('integration: a link asked for by the native application (D-191)', () => {
   const challenge = 'a'.repeat(43);
   const state = 'b'.repeat(22);

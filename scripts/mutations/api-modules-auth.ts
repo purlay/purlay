@@ -1857,6 +1857,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/magic-link.integration.test.ts'],
   },
   {
+    id: 'sign-in-link-sent-past-the-domains',
+    why: 'a link is mailed to an address the server would make no account with (D-278)',
+    file: 'apps/api/src/modules/auth/magic-link.ts',
+    find: "    if (!emailDomainAllowed(email, allowedEmailDomains)) return 'nothing';\n",
+    replace: '',
+    tests: ['apps/api/src/modules/auth/magic-link.integration.test.ts'],
+  },
+  {
     id: 'sign-in-link-shown-after-expiry',
     why: 'a link past its fifteen minutes is still shown as one that opens',
     file: 'apps/api/src/modules/auth/magic-link.ts',

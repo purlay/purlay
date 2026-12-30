@@ -12,6 +12,7 @@ import { cn } from '../../ui/cn';
 import { movementClass } from '../../ui/motion';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import { TextField } from '../../ui/text-field';
+import { LinkSentRule } from './link-sent-rule';
 import { heldAddress, releaseAddress } from './reset-handoff';
 import { useLinkRequest, type BeforeLink, type LinkRefusal } from './use-link-request';
 
@@ -71,6 +72,7 @@ export const EmailSignInForm = ({
         <p ref={said} tabIndex={-1} role="status" className="text-body text-ink">
           {t('signIn.email.sent', { email: sentTo, minutes: SIGN_IN_LINK_TTL_MINUTES })}
         </p>
+        <LinkSentRule email={sentTo} />
         <Button
           variant="ghost"
           onClick={() => {

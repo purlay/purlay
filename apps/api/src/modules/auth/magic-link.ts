@@ -32,6 +32,7 @@ import { passportAllows } from '../workspaces/invitation-passport';
 import { AppError } from '../../platform/errors';
 import type { Logger } from '../../platform/logging';
 import { tokenDigest } from '../../platform/tokens';
+import { emailDomainAllowed, readServerPreferences } from './admission';
 import { counted } from './counters';
 import type { SignInLinks, SpentLink } from './better-auth';
 import { OIDC_PROVIDER_ID } from './oidc';
@@ -144,6 +145,9 @@ const fateOf = async (
   // nothing the asker sent, so it is the same answer to everybody else; the sign-up itself spends the
   // passport (`better-auth.ts`), so a link is as good as the passport is at the moment it is spent.
   if (account === undefined) {
+    // First what the sign-up itself asks first, of the invited too: a link that could make no account is not sent (D-278).
+    const { allowedEmailDomains } = await readServerPreferences(executor);
+    if (!emailDomainAllowed(email, allowedEmailDomains)) return 'nothing';
     if (signUp === 'open') return 'link';
     return (await passportAllows(executor, clock, { email })) === undefined ? 'nothing' : 'link';
   }

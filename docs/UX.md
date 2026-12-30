@@ -2110,7 +2110,8 @@ stand a little further apart there, and never under the password field.
 
 Each way is offered only where the server connected it: GitHub, Google, single sign-on (at the size of **Sign in**), the
 company's door, and **Email me a sign-in link instead**, which asks for a link to the address typed, only where the server sends
-mail; while it is asked the link says *Sending the link* with the turning ring, once to a screen reader, and **Sign in** reads
+mail; where the server admits only some domains (D-278) and the address is of another, the words after it add that new accounts are
+only for those, the same whether or not the address has an account; while it is asked the link says *Sending the link* with the turning ring, once to a screen reader, and **Sign in** reads
 unavailable. **The password is
 offered** (R30) unless the server's administrator turned password sign-in off (D-239); then the card asks the address for a link,
 where mail is sent, and a password tried from a page opened before is told *This server no longer signs in with a password.*

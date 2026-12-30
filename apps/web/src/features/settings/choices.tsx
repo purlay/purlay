@@ -5,7 +5,7 @@
  * arrow keys move between them, one Tab stop for the group, the name read with the group's label —
  * and the radio stays visible, so the focus ring (`index.css`, the one every control shares) is
  * drawn on it rather than on a hidden input. The chosen card takes the accent's subtle tone and
- * edge; the choice applies as it is made.
+ * edge. An arrow key is a choice too: one's own look applies as it is made, a rule for everybody waits for a Save beside it.
  */
 import { useId } from 'react';
 import { Icon, type GlyphName } from '../../components/icon';

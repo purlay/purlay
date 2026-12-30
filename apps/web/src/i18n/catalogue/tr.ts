@@ -5734,6 +5734,26 @@ export const tr = {
   'settings.server.lifetime.weeks': { other: '{count} hafta' },
   'settings.server.passwordsOffLast':
     'Parolayla oturum açma kapalı ve bu, GitHub, Google ve tek oturum açmanın sonuncusu: kimse oturum açamaz. Önce parolaları açın.',
+  'settings.server.policy.save': 'Kaydet',
+  'settings.server.policy.waits': 'Henüz kaydedilmedi.',
+  'settings.server.policy.open.effect':
+    'Bir sonraki kayıttan itibaren bu sunucuya ulaşabilen herkes hesap açabilir. Hesabı olanlar için bir şey değişmez.',
+  'settings.server.policy.invite-only.effect':
+    'Bir sonraki kayıttan itibaren yalnızca davet edilenler hesap açabilir. Hesabı olanlar için bir şey değişmez.',
+  'settings.server.signIn.twoFactor.on.effect':
+    'Siz de dahil, parolası olan herkes için: şu an açık olan oturumlar kapanmaz, ama iki adımlı doğrulaması olmayan herkes başka bir şey yapmadan önce bunu açmak zorundadır.',
+  'settings.server.signIn.twoFactor.on.idle':
+    'Parolayla oturum açma kapalıyken iki adımlı doğrulamanın zorunlu olması kimseden bir şey istemez.',
+  'settings.server.signIn.twoFactor.off.effect':
+    'Parolası olan herkes için: isteyen iki adımlı doğrulamayı kapatabilir. Kimsenin oturumu kapanmaz.',
+  'settings.server.signIn.passwords.on.effect':
+    'Parolası olan herkes için: parolayla yeniden oturum açılabilir. Şu an açık olan oturumlar kapanmaz.',
+  'settings.server.signIn.passwords.off.effect':
+    'Siz de dahil herkes için: bir sonraki oturum açma GitHub, Google ya da tek oturum açmayla olur. Şu an açık olan oturumlar kapanmaz. Önce kendinizin de bu yolla oturum açabildiğinden emin olun.',
+  'settings.server.lifetime.shorter.effect':
+    'Siz de dahil herkes için: yeni süreyi şimdiden doldurmuş bir oturum bir sonraki isteğinde kapanır.',
+  'settings.server.lifetime.longer.effect':
+    'Siz de dahil herkes için: açık oturumlar yeni süreye kadar sürer.',
   'settings.server.creators.title': 'Kimler çalışma alanı açabilir',
   'settings.server.creators.description':
     'Oturum açma açık kalır: davet edilen biri bir çalışma alanına her zaman katılabilir.',

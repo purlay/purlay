@@ -4,6 +4,8 @@
 
 *Amended by D-517: passwords are let in again from a recent sign-in.*
 
+*Amended 2026-12-30 (#2983): on the page a choice waits for **Save**, which sends each changed rule as its own request; the server is as it was. An arrow key moves a choice, and these rules touch everybody.*
+
 **Decided (the owner gave the decision to the maintainer, 2026-11-01).** D-236 made two-step verification
 something each person with a password chooses; a server's administrator could not require it, and with single
 sign-on connected (D-200) could not stop a password from being a way in at all. Two rules join who may sign up on

@@ -5846,6 +5846,26 @@ export const en = {
   'settings.server.lifetime.weeks': { one: '{count} week', other: '{count} weeks' },
   'settings.server.passwordsOffLast':
     'Password sign-in is off, and this is the last of GitHub, Google and single sign-on: nobody could sign in. Turn passwords on first.',
+  'settings.server.policy.save': 'Save',
+  'settings.server.policy.waits': 'Not saved yet.',
+  'settings.server.policy.open.effect':
+    'From the next sign-up, anyone who can reach this server can create an account. Nothing changes for people who have one.',
+  'settings.server.policy.invite-only.effect':
+    'From the next sign-up, only people who are invited can create an account. Nothing changes for people who have one.',
+  'settings.server.signIn.twoFactor.on.effect':
+    'For everyone with a password, you included: nobody signed in now is signed out, but whoever has no two-step verification must turn it on before doing anything else.',
+  'settings.server.signIn.twoFactor.on.idle':
+    'While password sign-in is off, requiring two-step verification asks nothing of anyone.',
+  'settings.server.signIn.twoFactor.off.effect':
+    'For everyone with a password: each may turn two-step verification off. Nobody is signed out.',
+  'settings.server.signIn.passwords.on.effect':
+    'For everyone with a password: it signs them in again. Nobody signed in now is signed out.',
+  'settings.server.signIn.passwords.off.effect':
+    'For everyone, you included: the next sign-in needs GitHub, Google or single sign-on. Nobody signed in now is signed out. First make sure that you can sign in that way yourself.',
+  'settings.server.lifetime.shorter.effect':
+    'For everyone, you included: a session already past the new time is signed out at its next request.',
+  'settings.server.lifetime.longer.effect':
+    'For everyone, you included: sessions open now go on until the new time.',
   'settings.server.creators.title': 'Who can create workspaces',
   'settings.server.creators.description':
     'Signing in stays open: a person who is invited can always join a workspace.',

@@ -454,7 +454,7 @@ describe('Settings → Server', () => {
     view.unmount();
   });
 
-  test('the sign-up policy applies as it is chosen, with its one sentence', async () => {
+  test('the sign-up policy waits for Save and says what it will do, then applies with its one sentence', async () => {
     const asked: unknown[] = [];
     const view = await render(
       aClient({
@@ -466,14 +466,107 @@ describe('Settings → Server', () => {
     );
     const policy = card(view, 'Who can create an account');
     expect(policy.getByText(en['settings.server.policy.open.body'])).toBeDefined();
+    expect(policy.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
     await person().click(policy.getByRole('radio', { name: /Anyone/ }));
     await settle();
+    expect(asked).toEqual([]);
+    expect(policy.getByText('Not saved yet.')).toBeDefined();
+    expect(policy.getByText(en['settings.server.policy.open.effect'])).toBeDefined();
+    await person().click(policy.getByRole('button', { name: 'Save' }));
+    await settle();
     expect(asked).toEqual([{ signUp: 'open' }]);
+    expect(policy.queryByText(en['settings.server.policy.open.effect'])).toBeNull();
     expect(policy.getByText('Saved. This applies from the next sign-up.')).toBeDefined();
     view.unmount();
   });
 
-  test('how people sign in (D-239): each rule applies on its own as it is chosen, and the policy is read again', async () => {
+  test('arrow keys move through every policy without sending one; back at what is held there is nothing to save', async () => {
+    const asked: unknown[] = [];
+    const view = await render(
+      aClient({
+        settings: () => Promise.resolve(CONNECTED),
+        policy: (change) => {
+          asked.push(change);
+          return Promise.resolve();
+        },
+      }),
+    );
+    for (const [name, held, there, back] of [
+      ['Who can create an account', /Anyone/, '{ArrowUp}', '{ArrowDown}'],
+      ['How people sign in', /Optional/, '{ArrowDown}', '{ArrowUp}'],
+      ['How people sign in', /^On/, '{ArrowDown}', '{ArrowUp}'],
+    ] as const) {
+      const policy = card(view, name);
+      const radio = policy.getByRole('radio', { name: held });
+      act(() => {
+        radio.focus();
+      });
+      await person().keyboard(there);
+      await settle();
+      expect(radio).toHaveProperty('checked', false);
+      expect(policy.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', false);
+      await person().keyboard(back);
+      await settle();
+      expect(radio).toHaveProperty('checked', true);
+      expect(policy.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
+    }
+    expect(asked).toEqual([]);
+    view.unmount();
+  });
+
+  test.each([
+    [
+      'the two at once, the second step last: it may hold the administrator back',
+      { requireTwoFactor: false, passwordSignIn: false },
+      [/Required/, /^On/],
+      [{ passwordSignIn: true }, { requireTwoFactor: true }],
+      ['settings.server.signIn.passwords.on.effect', 'settings.server.signIn.twoFactor.on.effect'],
+    ],
+    [
+      'the second step first where it is let go: passwords would hold the administrator back',
+      { requireTwoFactor: true, passwordSignIn: false },
+      [/^On/, /Optional/],
+      [{ requireTwoFactor: false }, { passwordSignIn: true }],
+      ['settings.server.signIn.passwords.on.effect', 'settings.server.signIn.twoFactor.off.effect'],
+    ],
+    [
+      'passwords let in where the second step is required say that it is asked for',
+      { requireTwoFactor: true, passwordSignIn: false },
+      [/^On/],
+      [{ passwordSignIn: true }],
+      ['settings.server.signIn.passwords.on.effect', 'settings.server.signIn.twoFactor.on.effect'],
+    ],
+    [
+      'the second step required while passwords are off asks nothing yet',
+      { requireTwoFactor: false, passwordSignIn: false },
+      [/Required/],
+      [{ requireTwoFactor: true }],
+      ['settings.server.signIn.twoFactor.on.idle'],
+    ],
+  ] as const)('how people sign in, %s', async (_name, held, choices, sent, words) => {
+    const asked: unknown[] = [];
+    let now = anAnswer({ ...CONNECTED, settings: { ...CONNECTED.settings, ...held } });
+    const view = await render(
+      aClient({
+        settings: () => Promise.resolve(now),
+        policy: (change) => {
+          asked.push(change);
+          now = anAnswer({ ...now, settings: { ...now.settings, ...change } });
+          return Promise.resolve();
+        },
+      }),
+    );
+    const signIn = card(view, 'How people sign in');
+    for (const name of choices) await person().click(signIn.getByRole('radio', { name }));
+    expect(asked).toEqual([]);
+    for (const word of words) expect(signIn.getByText(en[word])).toBeDefined();
+    await person().click(signIn.getByRole('button', { name: 'Save' }));
+    await settle();
+    expect(asked).toEqual([...sent]);
+    view.unmount();
+  });
+
+  test('how people sign in (D-239): each rule waits for Save, and the policy is read again', async () => {
     const asked: unknown[] = [];
     let now = CONNECTED;
     const view = await render(
@@ -490,8 +583,13 @@ describe('Settings → Server', () => {
     expect(signIn.getByRole('radio', { name: /Optional/ })).toHaveProperty('checked', true);
     expect(signIn.getByRole('radio', { name: /^On/ })).toHaveProperty('checked', true);
     await person().click(signIn.getByRole('radio', { name: /Required/ }));
+    expect(signIn.getByText(en['settings.server.signIn.twoFactor.on.effect'])).toBeDefined();
+    await person().click(signIn.getByRole('button', { name: 'Save' }));
     await settle();
     await person().click(signIn.getByRole('radio', { name: /^Off/ }));
+    expect(signIn.getByText(en['settings.server.signIn.passwords.off.effect'])).toBeDefined();
+    await expectNoAxeViolations(view.container);
+    await person().click(signIn.getByRole('button', { name: 'Save' }));
     await settle();
     expect(asked).toEqual([{ requireTwoFactor: true }, { passwordSignIn: false }]);
     expect(signIn.getByRole('radio', { name: /Required/ })).toHaveProperty('checked', true);
@@ -514,10 +612,14 @@ describe('Settings → Server', () => {
     const needs = en['settings.server.signIn.passwords.needsProvider'];
     expect(signIn.getAllByText(needs)).toHaveLength(1);
     await person().click(signIn.getByRole('radio', { name: /^Off/ }));
+    await person().click(signIn.getByRole('button', { name: 'Save' }));
     await settle();
-    // The row's sentence, and the refusal's: the choice goes back to what the server holds.
+    // The row's sentence, and the refusal's: the choice waits on, not saved, and a new one takes the refusal away.
     expect(signIn.getAllByText(needs)).toHaveLength(2);
-    expect(signIn.getByRole('radio', { name: /^On/ })).toHaveProperty('checked', true);
+    expect(signIn.getByText('Not saved yet.')).toBeDefined();
+    await person().click(signIn.getByRole('radio', { name: /^On/ }));
+    expect(signIn.getAllByText(needs)).toHaveLength(1);
+    expect(signIn.getByRole('button', { name: 'Save' })).toHaveProperty('disabled', true);
     view.unmount();
   });
 
@@ -544,7 +646,7 @@ describe('Settings → Server', () => {
     view.unmount();
   });
 
-  test('how long a session lasts (D-244): each rule offers only what the server takes, and applies on its own as it is chosen', async () => {
+  test('how long a session lasts (D-244): each rule offers only what the server takes, and waits for Save', async () => {
     const asked: unknown[] = [];
     let now = anAnswer();
     const view = await render(
@@ -574,11 +676,16 @@ describe('Settings → Server', () => {
     ]);
     expect(idle).toHaveProperty('value', 'off');
 
+    await person().selectOptions(maxAge, '30 days');
     await person().selectOptions(idle, '8 hours');
     await settle();
-    await person().selectOptions(maxAge, '30 days');
+    expect(asked).toEqual([]);
+    expect(lifetime.getByText(en['settings.server.lifetime.shorter.effect'])).toBeDefined();
+    await person().click(lifetime.getByRole('button', { name: 'Save' }));
     await settle();
     await person().selectOptions(idle, 'Never');
+    expect(lifetime.getByText(en['settings.server.lifetime.longer.effect'])).toBeDefined();
+    await person().click(lifetime.getByRole('button', { name: 'Save' }));
     await settle();
     expect(asked).toEqual([
       { sessionIdleTimeoutHours: 8 },
@@ -592,7 +699,7 @@ describe('Settings → Server', () => {
     view.unmount();
   });
 
-  test('a session rule the server refuses is said on its card, and the choice goes back to what it holds', async () => {
+  test('a session rule the server refuses is said on its card, and the choice waits on, not saved', async () => {
     const view = await render(
       aClient({
         policy: () =>
@@ -612,10 +719,12 @@ describe('Settings → Server', () => {
     const lifetime = card(view, 'How long a session lasts');
     const idle = lifetime.getByRole('combobox', { name: 'Sign out when unused for' });
     await person().selectOptions(idle, '1 hour');
+    await person().click(lifetime.getByRole('button', { name: 'Save' }));
     await settle();
     expect(lifetime.queryByText(en['settings.server.signIn.saved'])).toBeNull();
     expect(lifetime.getByText(en['settings.server.setupUnfinished'])).toBeDefined();
-    expect(idle).toHaveProperty('value', 'off');
+    expect(lifetime.getByText('Not saved yet.')).toBeDefined();
+    expect(idle).toHaveProperty('value', '1');
     view.unmount();
   });
 
@@ -662,9 +771,9 @@ describe('Settings → Server', () => {
           ),
       }),
     );
-    await person().click(
-      card(view, 'Who can create an account').getByRole('radio', { name: /Anyone/ }),
-    );
+    const policy = card(view, 'Who can create an account');
+    await person().click(policy.getByRole('radio', { name: /Anyone/ }));
+    await person().click(policy.getByRole('button', { name: 'Save' }));
     await settle();
     expect(view.getByText(en['settings.server.setupUnfinished'])).toBeDefined();
     view.unmount();
@@ -1274,6 +1383,7 @@ describe('Settings → Server — Google (D-251)', () => {
     const signIn = card(view, 'How people sign in');
     expect(signIn.queryByText(en['settings.server.signIn.passwords.needsProvider'])).toBeNull();
     await person().click(signIn.getByRole('radio', { name: /^Off/ }));
+    await person().click(signIn.getByRole('button', { name: 'Save' }));
     await settle();
     expect(asked).toEqual([{ passwordSignIn: false }]);
     view.unmount();
@@ -1528,6 +1638,9 @@ describe('Settings → Server pending policies', () => {
     const unselected = radios.find((radio) => !radio.checked);
     if (unselected === undefined) throw new Error('no alternative policy');
     await person().click(unselected);
+    await person().click(
+      card(view, 'Who can create an account').getByRole('button', { name: 'Save' }),
+    );
     expect(radios.every((radio) => radio.disabled)).toBe(true);
     view.unmount();
   });
@@ -1535,6 +1648,7 @@ describe('Settings → Server pending policies', () => {
   test('a pending sign-in rule holds both related groups', async () => {
     const view = await render(aClient({ policy: () => new Promise(() => undefined) }));
     await person().click(card(view, 'How people sign in').getByRole('radio', { name: /Required/ }));
+    await person().click(card(view, 'How people sign in').getByRole('button', { name: 'Save' }));
     const radios = card(view, 'How people sign in').getAllByRole<HTMLInputElement>('radio');
     expect(radios.every((radio) => radio.disabled)).toBe(true);
     view.unmount();
@@ -1546,6 +1660,9 @@ describe('Settings → Server pending policies', () => {
       'Sign out when unused for',
     );
     await person().selectOptions(idle, '24');
+    await person().click(
+      card(view, 'How long a session lasts').getByRole('button', { name: 'Save' }),
+    );
     expect(idle.disabled).toBe(true);
     expect(
       card(view, 'How long a session lasts').getByLabelText<HTMLSelectElement>(
@@ -1577,6 +1694,9 @@ describe('Settings → Server pending policies', () => {
       .find((radio) => !radio.checked);
     if (unselected === undefined) throw new Error('no alternative policy');
     await person().click(unselected);
+    await person().click(
+      card(view, 'Who can create an account').getByRole('button', { name: 'Save' }),
+    );
     await settle();
     expect(unselected.checked).toBe(true);
     expect(main(view).queryByText('Nothing was changed. Try again.') === null).toBe(true);

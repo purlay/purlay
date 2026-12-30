@@ -62,6 +62,7 @@ test('an idle timeout chosen on the page signs out a session left unused, at its
   const idle = lifetime.getByRole('combobox', { name: 'Sign out when unused for' });
   await expect(idle).toHaveValue('off');
   await idle.selectOption({ label: '1 hour' });
+  await lifetime.getByRole('button', { name: 'Save' }).click();
   await expect(lifetime.getByText('Saved. It applies from the next request.')).toBeVisible();
   // Used a moment ago: the session goes on.
   expect((await page.request.get('/api/me')).status()).toBe(200);

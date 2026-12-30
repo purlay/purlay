@@ -2899,6 +2899,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/item-repeats/repeats-dialog.test.tsx'],
   },
   {
+    id: 'projects-item-window-opens-by-itself',
+    why: 'a window of an item that went opens by itself as the item comes back (D-522)',
+    file: 'apps/web/src/features/projects/project-dialogs.tsx',
+    find: 'if (gone) close();',
+    replace: 'if (gone) return;',
+    tests: ['apps/web/src/features/projects/item-reminders/remind-dialog.test.tsx'],
+  },
+  {
     id: 'projects-items-save-never-ends',
     why: 'a save of an item is never counted as ended, so no frame is read on that project again (D-514)',
     file: 'apps/web/src/features/projects/optimistic-change.ts',

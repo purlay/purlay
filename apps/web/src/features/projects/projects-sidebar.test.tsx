@@ -105,6 +105,9 @@ const visit = async (
     ...(locale === undefined ? {} : { locale }),
   });
   await settle();
+  // On a busy machine the turns end while the column is still changing hands, none there or two: the one is waited for.
+  if (path.startsWith('/w/acme/projects'))
+    await view.findByRole('navigation', { name: /^(Projects|Projeler)$/ });
   return view;
 };
 

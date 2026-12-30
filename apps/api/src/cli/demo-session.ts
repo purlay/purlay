@@ -21,7 +21,7 @@ const made = valueOf('--new');
 const url = process.env['DATABASE_URL'];
 if ((existing === undefined) === (made === undefined) || url === undefined) {
   process.stderr.write(
-    'usage: DATABASE_URL=… bun run apps/api/src/cli/demo-session.ts --as <name> | --new <name>\n',
+    'usage: DATABASE_URL=… bun run apps/api/src/cli/demo-session.ts --as <name> | --new <name> [--display <name shown>]\n',
   );
   process.exit(2);
 }
@@ -31,7 +31,14 @@ const secret = demoSecret();
 const database = createDatabase({ connectionString: url, poolSize: 1 });
 try {
   if (made !== undefined) {
-    const person = await freshPerson(database, systemClock, url, made, secret);
+    const person = await freshPerson(
+      database,
+      systemClock,
+      url,
+      made,
+      secret,
+      valueOf('--display'),
+    );
     process.stdout.write(`${person.userId} ${person.token}\n`);
   } else if (existing !== undefined) {
     process.stdout.write(`${await freshSession(database, systemClock, url, existing, secret)}\n`);

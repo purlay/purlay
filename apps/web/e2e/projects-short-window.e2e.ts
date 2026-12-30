@@ -8,6 +8,8 @@ import { expect, test, type Newcomer } from './fixtures';
 import { uniqueName, wallClock, type ApiClient, type Tenant } from './support';
 import { addItem, makeProject } from './projects-world';
 
+test.use({ ownPeople: { others: ['carol'] } });
+
 const FLOOR = 340;
 const PHONE_FLOOR = 280;
 /** Narrower than this a window is a phone's. */

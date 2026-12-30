@@ -20,6 +20,8 @@ import { admitGuest } from './guest-fixture';
 import { gripX, itemRow, makeProject, populate, projectReady, snapshotOf } from './projects-world';
 import { isNarrow, skipReleaseNotes, uniqueName } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'carol'] } });
+
 const WITH_ESTIMATE = '?cols=status,assignee,due,priority,estimate';
 
 /** Into a leaf row's Item cell by the keys, as a person comes to it: the row, then → (D-446). */

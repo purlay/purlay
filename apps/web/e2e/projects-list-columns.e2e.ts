@@ -13,6 +13,8 @@ import { expect, test } from './fixtures';
 import { uniqueName, wallClock, type ApiClient, type Tenant } from './support';
 import { makeProject, populate, projectReady } from './projects-world';
 
+test.use({ ownPeople: { others: ['alice'] } });
+
 const heads = (page: Page): Promise<readonly string[]> =>
   page.getByRole('main').getByRole('treegrid').getByRole('columnheader').allTextContents();
 const colsOf = (page: Page): string | null => new URL(page.url()).searchParams.get('cols');

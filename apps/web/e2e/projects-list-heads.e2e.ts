@@ -14,6 +14,8 @@ import { expect, test } from './fixtures';
 import { uniqueName, type ApiClient, type Tenant } from './support';
 import { makeProject, populate, projectReady } from './projects-world';
 
+test.use({ ownPeople: {} });
+
 const grid = (page: Page): Locator => page.getByRole('main').getByRole('treegrid');
 /** A head by the start of its name: a sorted head's name says its place too. */
 const head = (page: Page, name: string): Locator =>

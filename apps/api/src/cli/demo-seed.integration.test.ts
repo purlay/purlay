@@ -280,6 +280,22 @@ describe('integration: a fresh person, for a browser test that needs people nobo
       expect(me.user).toMatchObject({ id: person.userId, username: 'hana-test' });
       expect(me.memberships).toEqual([]);
 
+      // One who stands in a seeded person's place is called what they are (#3029): a longer name wraps a phone's head.
+      const named = await freshPerson(
+        db,
+        fixedClock(NOW),
+        config.DATABASE_URL,
+        'hana-second',
+        TEST_AUTH_SECRET,
+        'Carol Reyes',
+      );
+      const { display_name } = await db
+        .selectFrom('users')
+        .select('display_name')
+        .where('id', '=', named.userId)
+        .executeTakeFirstOrThrow();
+      expect(display_name).toBe('Carol Reyes');
+
       const refusal = await freshPerson(
         db,
         fixedClock(NOW),

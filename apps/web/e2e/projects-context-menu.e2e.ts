@@ -20,6 +20,8 @@ import {
 } from './projects-world';
 import { chooseInSubmenu, isNarrow, uniqueName } from './support';
 
+test.use({ ownPeople: { others: ['alice'] } });
+
 const toasts = (page: Page): Locator => page.locator('[data-work-toasts]');
 
 /** The box of what `locator` matches, or the test fails there. */

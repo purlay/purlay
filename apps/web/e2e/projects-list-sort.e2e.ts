@@ -15,6 +15,8 @@ import { expect, test } from './fixtures';
 import { uniqueName, type ApiClient, type Tenant } from './support';
 import { itemRow, makeProject, populate, projectReady } from './projects-world';
 
+test.use({ ownPeople: {} });
+
 const sortOf = (page: Page): string | null => new URL(page.url()).searchParams.get('sort');
 const headOf = (page: Page, name: string | RegExp): Locator =>
   page.getByRole('main').getByRole('treegrid').getByRole('columnheader', { name });

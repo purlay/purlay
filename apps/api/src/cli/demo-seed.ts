@@ -176,6 +176,7 @@ export const freshPerson = async (
   username: string,
   /** The server's: `deriveAuthSecret` of the key it runs with, or the cookie is refused. */
   secret: string,
+  displayName = username.charAt(0).toUpperCase() + username.slice(1),
 ): Promise<{ readonly userId: string; readonly token: string }> => {
   assertDemoDatabase(connectionString);
   const user = await database
@@ -183,7 +184,7 @@ export const freshPerson = async (
     .values({
       email: `${username}@elsewhere.example`,
       username,
-      display_name: username.charAt(0).toUpperCase() + username.slice(1),
+      display_name: displayName,
       github_id: null,
     })
     .returning('id')

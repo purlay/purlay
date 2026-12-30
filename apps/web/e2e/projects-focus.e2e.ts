@@ -26,6 +26,8 @@ import {
 import { overviewWorld, RING_SIZES, ringWalk, THEMES } from './ring-walk';
 import { isNarrow, shellReady, uniqueName, wallClock } from './support';
 
+test.use({ ownPeople: {} });
+
 type Theme = (typeof THEMES)[number];
 const NON_TEXT = 3;
 

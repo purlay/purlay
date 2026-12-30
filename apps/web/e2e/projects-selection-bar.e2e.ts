@@ -19,6 +19,8 @@ import {
 } from './projects-world';
 import { isNarrow, uniqueName, type ApiClient, type Tenant } from './support';
 
+test.use({ ownPeople: {} });
+
 const HEIGHT = 900;
 const WIDTHS = [721, 740, 900, 1024, 1440] as const;
 /** A finger's target (UX §13). */

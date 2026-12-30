@@ -1051,7 +1051,10 @@ line: *Enter again, as secrets are not kept: SMTP password*. Where an earlier pr
 said in place of *Created*, and what was written since stays. So far: Edit project, New project, New view, New
 idea, an idea's edit, an idea turned into work, a project's field, new or edited, the reason of Finish anyway, a
 message's edit, and in Settings and Administration the profile, the name, a workspace's name, the words to forbid, the quiet
-hours, a company's domain, connection and directory, the server's connections and its name (D-520).
+hours, a company's domain, connection and directory, the server's connections and its name; and in Chat New channel, a channel's
+name and topic, a channel group, a bookmark, a report, a forward's note, a reminder's time, a thread's question and decision, a
+GitHub issue and a link to one, a saved search's name, an incident's runbook link, a repository to hear from and a webhook,
+whose address is asked for again (D-520).
 
 Pasting an image uploads immediately and inserts a placeholder; the message can be sent while
 the upload is still in flight, and it goes when the files land **even if the person has moved to another

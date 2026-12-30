@@ -1481,7 +1481,8 @@ lies on a plate of its own and its ring is drawn on the plate.
   counted over the list too. Who may change one has a menu on it: Edit, Replace with an item, Pause or Resume, Delete, asked first.
   Edit takes the list's place in the same window, with a way back to the row. A replacement shows what goes and what comes, the place
   too; its days stay. An item that holds others is offered to the lead, an owner and an admin alone. Somebody else's other days
-  stand in no replacement's way; another copy of theirs is shown first. Where the row goes, the focus goes to the window's name. A guest
+  stand in no replacement's way; another copy is shown first. What comes is the item as it is now, not as the page last
+  read it. Where the row goes, the focus goes to the window's name. A guest
   and an archived project have no way in.
 - **A dialog whose buttons stay at its foot** keeps what the keyboard reaches clear of them, by the foot's own height. A
   pointer's press moves nothing.

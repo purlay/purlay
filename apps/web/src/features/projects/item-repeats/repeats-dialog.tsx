@@ -142,7 +142,7 @@ const RepeatsDialog = ({
   const reads = useListedReads(project.id);
   const repeats = read.data?.repeats ?? NO_REPEATS;
   const [edited, setEdited] = useState<ItemRepeat | null>(null);
-  const { reading, replacing, open, notReplaced } = useRepeatOpening(reads, setEdited);
+  const { reading, replacing, open, notReplaced } = useRepeatOpening(project.id, reads, setEdited);
   const title = useNameFocused(edited?.id ?? null);
   // One that holds others is made for its gatekeeper alone, so it is offered to nobody else.
   const itemPlaces = useMemo(() => {
@@ -240,10 +240,7 @@ const RepeatsDialog = ({
           key={replacing.repeat.id}
           project={project}
           repeat={replacing.repeat}
-          item={replacing.by}
-          described={replacing.described}
-          itemMadeAt={replacing.itemMadeAt}
-          has={has}
+          by={replacing.by}
           people={people}
           reads={reads.readsOf(replacing.repeat.id)}
           onGone={() => {

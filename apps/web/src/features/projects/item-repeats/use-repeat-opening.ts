@@ -2,19 +2,15 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ItemRepeat, SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { useWorkspace } from '../../shell/workspace';
+import { useItemToKeep, type ItemToKeep } from '../item-templates/use-item-to-keep';
 import { requestDetail, useWorkToast } from '../parts/work-toast';
-import { useDescribeWorkFailure, useProjectsApi } from '../projects-api';
+import { useDescribeWorkFailure } from '../projects-api';
 import type { ListedReads } from './repeats-query';
 
 /** One whose copy is to be replaced, and the item to replace it with. */
 interface Replacing {
   readonly repeat: ItemRepeat;
-  readonly by: SnapshotItem;
-  /** Whether the item has a description, which its row does not say. */
-  readonly described: boolean;
-  /** When the item was made, which its days are counted from where it has no start. */
-  readonly itemMadeAt: string;
+  readonly by: ItemToKeep;
 }
 
 export interface RepeatOpening {
@@ -30,12 +26,12 @@ export interface RepeatOpening {
 }
 
 export const useRepeatOpening = (
+  projectId: string,
   { readOne }: ListedReads,
   edit: (repeat: ItemRepeat) => void,
 ): RepeatOpening => {
   const { t } = useI18n();
-  const { workspace } = useWorkspace();
-  const api = useProjectsApi();
+  const itemToKeep = useItemToKeep(projectId);
   const describe = useDescribeWorkFailure();
   const { show } = useWorkToast();
   const [reading, setReading] = useState<string | null>(null);
@@ -54,21 +50,15 @@ export const useRepeatOpening = (
     const superseded = (): boolean => turn !== latest.current;
     setReading(id);
     try {
-      const [repeat, item] = await Promise.all([
+      const [repeat, comes] = await Promise.all([
         readOne(id),
-        by === null ? null : api.workItem(workspace.id, by.id),
+        by === null ? null : itemToKeep(by.id),
       ]);
       if (superseded()) return;
       if (repeat === null)
         show({ tone: 'error', message: t('projects.itemRepeats.list.gone', { title }) });
-      else if (by === null || item === null) edit(repeat);
-      else
-        setReplacing({
-          repeat,
-          by,
-          described: item.body.trim() !== '',
-          itemMadeAt: item.createdAt,
-        });
+      else if (comes === null) edit(repeat);
+      else setReplacing({ repeat, by: comes });
     } catch (failure) {
       if (superseded()) return;
       show({

@@ -155,7 +155,7 @@ export const itemRepeatsTr: Words = {
     'Günleri ve bugüne kadar açtığı işler olduğu gibi kalır. Sıradakinden başlayarak yeni kopya açılır.',
   'projects.itemRepeats.replaceConfirm': 'Kopyayı değiştir',
   'projects.itemRepeats.replaceChanged':
-    'Ne açılacağını bu sırada başka biri değiştirdi. Gidecek olan yukarıda yenilendi.',
+    'Ne açılacağı bu sırada değişti. Gidecek olan yukarıda yenilendi.',
   'projects.itemRepeats.madeUnder': '“{title}” altında',
   'projects.itemRepeats.atTop': 'Projenin en üstünde',
   'projects.itemRepeats.done.replaced': '“{title}” artık {key} işinden açılacak',

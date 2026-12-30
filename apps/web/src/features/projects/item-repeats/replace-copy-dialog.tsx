@@ -2,13 +2,12 @@
  * Replacing the copy a repeat keeps with an item (D-521), asked before it is done: what goes and what comes in its place, side by
  * side in the same words, the item each is made under among them, since that is replaced too. Its days stay as they are.
  */
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import {
   ITEM_TEMPLATE_ITEMS_UNDER_MAX,
   itemKeyOf,
   type ItemRepeat,
   type ProjectDetail,
-  type SnapshotItem,
   type User,
 } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -19,8 +18,8 @@ import {
   heldWords,
   valuesOfItem,
   valuesOfTemplate,
-  type ProjectItems,
 } from '../item-templates/template-facts';
+import type { ItemToKeep } from '../item-templates/use-item-to-keep';
 import { ActionButton, saveLabels } from '../parts/action-button';
 import { useActionCycle } from '../parts/action-cycle';
 import { WorkButton } from '../parts/work-button';
@@ -38,10 +37,7 @@ const same = (one: unknown, other: unknown): boolean =>
 export const ReplaceCopyDialog = ({
   project,
   repeat,
-  item,
-  described,
-  itemMadeAt,
-  has,
+  by: { item, has, described, madeAt },
   people,
   reads,
   onGone,
@@ -49,10 +45,8 @@ export const ReplaceCopyDialog = ({
 }: {
   readonly project: ProjectDetail;
   readonly repeat: ItemRepeat;
-  readonly item: SnapshotItem;
-  readonly described: boolean;
-  readonly itemMadeAt: string;
-  readonly has: ProjectItems;
+  /** The item that comes, as it was read when it was chosen. */
+  readonly by: ItemToKeep;
   readonly people: readonly User[];
   readonly reads: RepeatReads;
   /** Somebody deleted it meanwhile: there is no copy left to replace. */
@@ -67,8 +61,6 @@ export const ReplaceCopyDialog = ({
   // Read again where somebody else had changed it, so what goes is what is there.
   const [now, setNow] = useState(repeat);
   const [refusal, setRefusal] = useState<string | null>(null);
-  // A press whose answer did not come may have replaced it already.
-  const unanswered = useRef(false);
 
   const underWords = (parentId: string | null): string => {
     const parent = has.items.find(({ id }) => id === parentId);
@@ -83,8 +75,8 @@ export const ReplaceCopyDialog = ({
   const facts = factsOf(item, has, described);
   const contains = isContainer(project, item);
   const comes = [
-    ...heldWords(t, locale, facts, valuesOfItem(item, has, dayOf(itemMadeAt), people)),
-    underWords(contains ? null : item.parentId),
+    ...heldWords(t, locale, facts, valuesOfItem(item, has, dayOf(madeAt), people)),
+    underWords(item.parentId),
   ];
   const tooMany = facts.under > ITEM_TEMPLATE_ITEMS_UNDER_MAX;
   const key = itemKeyOf(project.key, item.number);
@@ -100,12 +92,11 @@ export const ReplaceCopyDialog = ({
     );
     if (answer.kind !== 'changed' || readAnew) return answer;
     const { now: theirs } = answer;
-    // Only what it makes is replaced: somebody's other days stand in nobody's way, nor does an earlier press of this person's.
+    // Only what it makes is replaced: somebody's other days stand in nobody's way. Any other copy is shown first, an earlier press's
+    // whose answer was lost too: nothing of the repeat says who put it there, and one that looks alike may be somebody else's.
     const copyStands =
       same(theirs.definition, over.definition) && theirs.parentId === over.parentId;
-    const isOwn =
-      unanswered.current && theirs.title === item.title && theirs.itemsUnder === facts.under;
-    return copyStands || isOwn ? await write(theirs, true) : answer;
+    return copyStands ? await write(theirs, true) : answer;
   };
   const replace = async (): Promise<void> => {
     setRefusal(null);
@@ -125,7 +116,6 @@ export const ReplaceCopyDialog = ({
         setRefusal(t('projects.itemRepeats.replaceChanged'));
         break;
       case 'refused':
-        unanswered.current = true;
         setRefusal(answer.refusal.words);
         break;
     }

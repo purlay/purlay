@@ -38,9 +38,9 @@ afterAll(async () => {
 
 /** In the writer's transaction: who is told. */
 const saysWhoIsTold = (text: string): boolean => text.includes('as "company_sign_in"');
-/** The first statement of the delivery's snapshot, which sees nothing committed after it. */
+/** The delivery's one question, which sees nothing committed after it began. */
 const beginsTheDelivery = (text: string): boolean =>
-  text.includes('from "workspaces" left join "workspace_members"');
+  text.includes('from "workspaces" inner join unnest(');
 /** The membership's guard of a request, with the company's proof in it. */
 const isTheGate = (text: string): boolean =>
   text.includes('workspace_identity_sessions') && text.includes('from "workspace_members"');

@@ -15,8 +15,8 @@ option that was gone (#2503).
   by the gate every frame of a workspace passes (its sign-in policy, a company sign-in's one workspace, a guest's modules: for
   this frame projects, not chat).
 - **Under a sign-in policy** a session is judged as for every other frame of a workspace (its age, the second step, a
-  suspended account, an admission ended or run out), and those waiting are asked together: one snapshot, however many they are,
-  a number of statements that does not grow with them (`readAdmittedSessions`). Asked session by session, 500 open screens
+  suspended account, an admission ended or run out), and those waiting are asked together, by a number of
+  statements that does not grow with them, the last of which asks for all of it again (`readAdmittedSessions`, D-266). Asked session by session, 500 open screens
   had writes refused, sockets closed to read again and `/api/me` seconds late. A session that is not admitted is told so,
   as for any frame, and nothing of the project. The frame says `readWithinMs` 5 000, and a client spreads the reads that
   follow over that long instead of two seconds: a read there asks more of the database, and in CI (500 screens, 20 changes)

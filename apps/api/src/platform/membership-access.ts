@@ -77,6 +77,19 @@ export const membershipReachesModule = (module: string): RawBuilder<boolean> => 
 )`;
 
 /**
+ * The same of a person and a workspace that the statement names for each of many. The one row is fetched by its key and not
+ * looked for with `exists`: that may be answered from a table of all members, which is what a planner without statistics does.
+ */
+export const reachesModuleOf = (
+  module: string,
+  userId: RawBuilder<unknown>,
+  workspaceId: RawBuilder<unknown>,
+): RawBuilder<boolean> => sql<boolean>`coalesce((
+  select ${membershipReachesModule(module)} from workspace_members
+  where workspace_members.workspace_id = ${workspaceId} and workspace_members.user_id = ${userId}
+), false)`;
+
+/**
  * Whether the workspace has a company sign-in in force. Of the workspace, not of a row: read once a statement. One that was
  * removed is never enabled, which the table itself holds.
  */

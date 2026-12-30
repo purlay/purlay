@@ -526,9 +526,9 @@ describe('integration: who may have a workspace’s frame under a sign-in policy
     }
     const three = await statementsFor(workspaceId, askers.slice(0, 3));
     expect(await statementsFor(workspaceId, askers)).toEqual(three);
-    // The same facts of a session each time. Of the channel, who sees it is asked first, and again in the snapshot of those
-    // facts once the workspace turns out to ask how people sign in; a company's sessions, below, go there at once.
-    expect(three).toEqual([8, 8, 10]);
+    // Who they are and that the workspace asks how people sign in, then the facts of their sessions, then all of it again with
+    // those facts held to stand.
+    expect(three).toEqual([9, 9, 9]);
   }, 60_000);
 
   test('asks as many statements for more than a hundred company sessions as for one, with a policy and without', async () => {
@@ -539,8 +539,8 @@ describe('integration: who may have a workspace’s frame under a sign-in policy
 
     const one = await statementsFor(workspaceId, askers.slice(0, 1));
     expect(await statementsFor(workspaceId, askers)).toEqual(one);
-    // Who is admitted and whose company sign-in stands; before them, who sees the channel.
-    expect(one).toEqual([2, 2, 3]);
+    // Whose company sign-in stands is read where the rest is.
+    expect(one).toEqual([1, 1, 1]);
 
     await enforce(workspaceId, {
       sign_in: 'company',
@@ -549,6 +549,176 @@ describe('integration: who may have a workspace’s frame under a sign-in policy
     for (const asker of askers) await admit(workspaceId, asker);
     const governed = await statementsFor(workspaceId, askers.slice(0, 1));
     expect(await statementsFor(workspaceId, askers)).toEqual(governed);
-    expect(governed).toEqual([8, 8, 9]);
+    expect(governed).toEqual([9, 9, 9]);
   }, 60_000);
+
+  /** What may be taken from one while a frame of theirs is being asked about. */
+  const TAKEN: Readonly<Record<string, (asker: Asker, workspaceId: string) => Promise<unknown>>> = {
+    'their place in the workspace': async ({ userId }) =>
+      await db.deleteFrom('workspace_members').where('user_id', '=', userId).execute(),
+    'their session': async (asker) => {
+      await setSession(asker, { revoked_at: systemClock.now(), expires_at: ago(1_000) });
+    },
+    'their account': async (asker) => {
+      await setUser(asker, { suspended_at: systemClock.now() });
+    },
+    'the workspace': async (_asker, workspaceId) =>
+      await db
+        .updateTable('workspaces')
+        .set({ deleted_at: systemClock.now() })
+        .where('id', '=', workspaceId)
+        .execute(),
+  };
+  /** The same, where a policy admits them. */
+  const TAKEN_UNDER_A_POLICY: typeof TAKEN = {
+    ...TAKEN,
+    'their admission': async (asker) => {
+      await setAdmission(asker, { ended_at: systemClock.now(), end_reason: 'source_revoked' });
+    },
+    'the sign-in they were admitted by': async ({ sessionId }) =>
+      await db
+        .deleteFrom('session_authentication_evidence')
+        .where('session_id', '=', sessionId)
+        .execute(),
+    'the policy they were admitted by': async (_asker, workspaceId) => {
+      await db
+        .updateTable('workspaces')
+        .set({ access_policy_epoch: '2' })
+        .where('id', '=', workspaceId)
+        .execute();
+    },
+    'the policy’s own words': async (_asker, workspaceId) =>
+      await db
+        .updateTable('workspace_access_policies')
+        .set({ revision: crypto.randomUUID() })
+        .where('workspace_id', '=', workspaceId)
+        .execute(),
+  };
+  const TAKEN_FROM_A_COMPANY: typeof TAKEN = {
+    'their place in the workspace': TAKEN['their place in the workspace']!,
+    'their company’s sign-in': async (_asker, workspaceId) =>
+      await db
+        .updateTable('workspace_identity_connections')
+        .set({ enabled: false })
+        .where('workspace_id', '=', workspaceId)
+        .execute(),
+  };
+
+  /**
+   * Takes it after each statement of the question in turn, a new person each time: whoever it was taken from before the last
+   * statement began is not told, for that one asks for all of it again.
+   */
+  const takenBeforeTheLast = async (
+    aPerson: () => Promise<{ readonly asker: Asker; readonly workspaceId: string }>,
+    take: (asker: Asker, workspaceId: string) => Promise<unknown>,
+    frameFor: (asker: Asker, workspaceId: string) => Promise<ServerFrame>,
+  ): Promise<{ readonly toldBefore: readonly number[]; readonly toldAfter: boolean }> => {
+    const toldBefore: number[] = [];
+    for (let after = 1; ; after += 1) {
+      const { asker, workspaceId } = await aPerson();
+      const frame = await frameFor(asker, workspaceId);
+      let asked = 0;
+      const watched = db.withPlugin({
+        transformQuery: (args) => args.node,
+        transformResult: async (args) => {
+          asked += 1;
+          if (asked === after) await take(asker, workspaceId);
+          return args.result;
+        },
+      });
+      const { one } = await answered(projectorOf(watched), { one: asker }, frame);
+      if (asked <= after) return { toldBefore, toldAfter: one === 'told' };
+      if (one === 'told') toldBefore.push(after);
+    }
+  };
+  const governed = async (): Promise<{ asker: Asker; workspaceId: string }> => {
+    const workspaceId = await aWorkspace();
+    await enforce(workspaceId);
+    const asker = await aMember(workspaceId);
+    await admit(workspaceId, asker);
+    return { asker, workspaceId };
+  };
+  /** One more of the same company each time, its sign-in in force again. */
+  const ofACompany = async (
+    policy: boolean,
+  ): Promise<() => Promise<{ asker: Asker; workspaceId: string }>> => {
+    const company = await signInCompanyNative(db);
+    const workspaceId = company.fixture.member.context.workspaceId;
+    if (policy)
+      await enforce(workspaceId, {
+        sign_in: 'company',
+        allowed_connection_ids: [company.connection.id],
+      });
+    return async () => {
+      await db
+        .updateTable('workspace_identity_connections')
+        .set({ enabled: true })
+        .where('workspace_id', '=', workspaceId)
+        .execute();
+      const asker = await aColleague(company);
+      if (policy) await admit(workspaceId, asker);
+      return { asker, workspaceId };
+    };
+  };
+
+  /** A frame of a private channel they are in. */
+  const aFrameOfTheirChannel = async (
+    { userId }: Asker,
+    workspaceId: string,
+  ): Promise<ServerFrame> => {
+    const { id: channelId } = await db
+      .insertInto('channels')
+      .values({ workspace_id: workspaceId, name: aUniqueSlug('closed'), type: 'private' })
+      .returning('id')
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto('channel_members')
+      .values({ channel_id: channelId, user_id: userId })
+      .execute();
+    return { event: 'PINS_UPDATED', data: { channelId }, ts: 1 };
+  };
+  const TAKEN_OF_THE_CHANNEL: typeof TAKEN = {
+    'their place in the channel': async ({ userId }) =>
+      await db.deleteFrom('channel_members').where('user_id', '=', userId).execute(),
+    'the channel': async (_asker, workspaceId) =>
+      await db
+        .updateTable('channels')
+        .set({ deleted_at: systemClock.now() })
+        .where('workspace_id', '=', workspaceId)
+        .execute(),
+  };
+  test.each(Object.entries(TAKEN_OF_THE_CHANNEL))(
+    '%s, taken before the last statement of the question, ends it under a policy',
+    async (_what, take) => {
+      expect(await takenBeforeTheLast(governed, take, aFrameOfTheirChannel)).toEqual({
+        toldBefore: [],
+        toldAfter: true,
+      });
+    },
+  );
+
+  for (const kind of ['channel', 'inbox', 'project'] as const) {
+    const frameOfKind = async (_asker: Asker, workspaceId: string): Promise<ServerFrame> =>
+      (await framesOf(workspaceId))[kind];
+    test.each(Object.entries(TAKEN_UNDER_A_POLICY))(
+      `%s, taken before the last statement of the question, ends it under a policy: ${kind}`,
+      async (_what, take) => {
+        expect(await takenBeforeTheLast(governed, take, frameOfKind)).toEqual({
+          toldBefore: [],
+          toldAfter: true,
+        });
+      },
+    );
+    test.each(Object.entries(TAKEN_FROM_A_COMPANY))(
+      `%s, taken before the last statement of the question, ends it for a company session: ${kind}`,
+      async (_what, take) => {
+        for (const policy of [false, true])
+          expect(await takenBeforeTheLast(await ofACompany(policy), take, frameOfKind)).toEqual({
+            toldBefore: [],
+            toldAfter: true,
+          });
+      },
+      30_000,
+    );
+  }
 });

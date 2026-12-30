@@ -1293,19 +1293,11 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/ws/live-receivers.integration.test.ts'],
   },
   {
-    id: 'live-channel-ignores-a-company-sign-in',
-    why: 'a company session that no longer stands hears its channels',
-    file: 'apps/api/src/features/chat/channels/channel-audience.ts',
-    find: 'if (!throughCompany) {',
-    replace: 'if (true) {',
-    tests: ['apps/api/src/features/chat/channels/workspace-audience-policy.integration.test.ts'],
-  },
-  {
     id: 'live-channel-ignores-the-sign-in-policy',
-    why: 'who the workspace’s sign-in policy does not admit hears its channels',
+    why: 'a channel’s words reach a session its workspace’s sign-in policy does not admit',
     file: 'apps/api/src/features/chat/channels/channel-audience.ts',
-    find: "if ((rows.get(0)?.policyEpoch ?? '0') === '0') return",
-    replace: 'return',
+    find: 'if (!row.admitted) return',
+    replace: 'if (false) return',
     tests: ['apps/api/src/features/chat/channels/workspace-audience-policy.integration.test.ts'],
   },
   {

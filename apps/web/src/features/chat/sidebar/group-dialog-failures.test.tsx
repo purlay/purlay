@@ -1,5 +1,6 @@
 /** Refusals retain input, and a failed group read can be retried without losing access to Channels. */
-import { expect, test } from 'bun:test';
+import { afterEach, expect, test } from 'bun:test';
+import { personLeft } from '../../../lib/page-person';
 import { act, fireEvent, within } from '@testing-library/react';
 import { useState } from 'react';
 import type { ChannelGroupPage, ErrorCode } from '@purlay/types';
@@ -15,6 +16,8 @@ import { ChannelGroupEditor, MoveChannelGroupDialog } from './group-dialogs';
 import { Outlet } from '../../../app/outlet';
 
 installDom();
+// What a form keeps for its person (D-520) is no other test's.
+afterEach(personLeft);
 const groupId = '00000000-0000-4000-8000-0000000000f1';
 const settle = async (): Promise<void> => {
   for (let turn = 0; turn < 4; turn += 1)
@@ -37,9 +40,15 @@ for (const code of [
 ] as const satisfies readonly ErrorCode[]) {
   test(`${code} preserves the name and identifies whether the field can fix the refusal`, async () => {
     let calls = 0;
+    const asked: boolean[] = [];
     const view = await renderApp(
       <Scope>
-        <ChannelGroupEditor open onOpenChange={() => undefined} />
+        <ChannelGroupEditor
+          open
+          onOpenChange={(open) => {
+            asked.push(open);
+          }}
+        />
       </Scope>,
       {
         api: aSignedInApi({
@@ -60,7 +69,7 @@ for (const code of [
     expect((field as HTMLInputElement).value).toBe('Satış');
     expect(field.getAttribute('aria-invalid') === 'true').toBe(code !== 'CHANNEL_GROUP_LIMIT');
     await person().click(view.getByRole('button', { name: 'Cancel' }));
-    expect((field as HTMLInputElement).value).toBe('');
+    expect(asked).toEqual([false]);
   });
 }
 

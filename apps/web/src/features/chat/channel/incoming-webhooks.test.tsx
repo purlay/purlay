@@ -5,7 +5,8 @@
  * hook posts, in the feed: under its name, with the word *webhook* beside it, its markdown drawn and its
  * markup never run.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { personLeft } from '../../../lib/page-person';
 import { within } from '@testing-library/react';
 import type { CreateIncomingWebhookRequest, IncomingWebhook, MeResponse } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
@@ -17,6 +18,8 @@ import { IDS, aMessage, aSession } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
 
 installDom();
+// What a form keeps for its person (D-520) is no other test's.
+afterEach(personLeft);
 
 const HOOK_ID = '0199155c-6200-7b7f-8c11-000000000a01';
 const SECRET = 'b'.repeat(64);

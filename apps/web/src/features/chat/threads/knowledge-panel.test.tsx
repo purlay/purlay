@@ -1,4 +1,5 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { personLeft } from '../../../lib/page-person';
 import { within } from '@testing-library/react';
 import type { Message, SetKnowledgeRequest } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
@@ -16,6 +17,8 @@ import { renderApp } from '../../../testing/render';
 import { aSignedInApi } from '../../../testing/fixtures';
 
 installDom();
+// What a form keeps for its person (D-520) is no other test's.
+afterEach(personLeft);
 const summary = { replyCount: 1, lastReplyAt: WHEN, resolvedAt: null, resolvedBy: null };
 
 describe('keeping a question’s answer and decision', () => {

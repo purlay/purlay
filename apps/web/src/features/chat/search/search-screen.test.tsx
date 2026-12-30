@@ -2,7 +2,8 @@
  * Search (D-105, `UX.md` §8): what is asked and when, what a found message says and where it goes,
  * the words kept in the address, and the states — progress in the field, nothing found, failed.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { personLeft } from '../../../lib/page-person';
 import { act, within } from '@testing-library/react';
 import {
   SEARCH_QUERY_MAX,
@@ -34,6 +35,8 @@ import { placeOf } from './search-screen';
 import { dayShown } from '../../../testing/date';
 
 installDom();
+// What a form keeps for its person (D-520) is no other test's.
+afterEach(personLeft);
 
 const page = (data: readonly Message[], nextCursor: string | null = null): MessagePage => ({
   data: [...data],

@@ -1,19 +1,22 @@
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { personLeft } from '../../../lib/page-person';
 import { act, within } from '@testing-library/react';
 import { useState } from 'react';
 import type { CreatedOutgoingWebhook } from '@purlay/types';
 import { OutgoingWebhooks } from './outgoing-webhooks';
 import { renderApp } from '../../../testing/render';
-import { anApi } from '../../../testing/fake-api';
+import { SessionGate } from '../../session/session';
 import type { OutgoingWebhook, WebhookDeliveryPage } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { mountChannel, page, settle, type ChannelView } from '../../../testing/channel-harness';
 import { installDom } from '../../../testing/dom';
-import { IDS } from '../../../testing/fixtures';
+import { IDS, aSignedInApi } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
 
 installDom();
+// What a form keeps for its person (D-520) is no other test's.
+afterEach(personLeft);
 const id = '0199155c-6200-7b7f-8c11-000000000a01';
 const secret = 'c'.repeat(64);
 const hook: OutgoingWebhook = {
@@ -118,9 +121,7 @@ describe('outgoing channel webhook management', () => {
     await person().click(within(region).getByRole('button', { name: 'Cancel' }));
     expect(within(region).queryByLabelText('Webhook name')).toBeNull();
     await person().click(within(region).getByRole('button', { name: 'Create outgoing webhook' }));
-    expect(within(region).getByLabelText<HTMLInputElement>('Webhook name').value).toBe(
-      'Another integration',
-    );
+    expect(within(region).getByLabelText<HTMLInputElement>('Webhook name').value).toBe('');
     view.unmountAll();
   });
   test('pause, resume, test, rotation confirmation and revoke operate on the selected hook', async () => {
@@ -451,15 +452,20 @@ test.each([false, true])(
       throw new Error('creation not started');
     };
     const answer = { webhook: hook, secret };
-    const view = await renderApp(<ChangingChannel />, {
-      api: anApi({
-        outgoingWebhooks: () => Promise.resolve([]),
-        createOutgoingWebhook: () =>
-          new Promise((resolve) => {
-            finish = resolve;
-          }),
-      }),
-    });
+    const view = await renderApp(
+      <SessionGate>
+        <ChangingChannel />
+      </SessionGate>,
+      {
+        api: aSignedInApi({
+          outgoingWebhooks: () => Promise.resolve([]),
+          createOutgoingWebhook: () =>
+            new Promise((resolve) => {
+              finish = resolve;
+            }),
+        }),
+      },
+    );
     await settle();
     await person().type(view.getByLabelText('Webhook name', { exact: true }), 'Channel A');
     await person().type(

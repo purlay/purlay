@@ -5,7 +5,8 @@
  * (D-172), and Leave and Archive — who
  * is offered each, that each asks first, and what a refusal says.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { personLeft } from '../../../lib/page-person';
 import { act, within } from '@testing-library/react';
 import type {
   Channel,
@@ -34,6 +35,8 @@ import {
 import { person } from '../../../testing/user';
 
 installDom();
+// What a form keeps for its person (D-520) is no other test's.
+afterEach(personLeft);
 
 const inChannel = (...users: (typeof ME)[]): ChannelMember[] =>
   users.map((user) => ({ user, joinedAt: WHEN }));

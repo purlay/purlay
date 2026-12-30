@@ -3,7 +3,8 @@
  * their own time zone, the mark a message with a reminder carries, painted at once, put back and said
  * when the server refuses. The fake clock is the feed's: 2026-09-09 12:00 UTC, and the page is in UTC.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { personLeft } from '../../../lib/page-person';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { MessageReminder } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
@@ -21,6 +22,8 @@ import { pressOnBar } from '../../../testing/row-bar';
 import { person } from '../../../testing/user';
 
 installDom();
+// What a form keeps for its person (D-520) is no other test's.
+afterEach(personLeft);
 
 /** A time as the page says it: the ICU of the machine decides how, so a test asks the same formatter. */
 const when = (iso: string): string => createFormatters('en', 'UTC').absolute(iso);
@@ -375,6 +378,34 @@ describe('Pick date and time…', () => {
       fireEvent.submit(form);
       await settle();
       expect(server.set).toEqual([`${first.id} 2026-09-10T09:00:00.000Z`]);
+    } finally {
+      view.unmountAll();
+    }
+  });
+
+  test('a time picked and left by Escape is there again until it is cleared', async () => {
+    const server = aServer();
+    const view = await mountChannel({ messages: page([first]), api: server.api });
+    const open = async (): Promise<void> => {
+      await openReminder(view, 'remember this one', 'Remind me…');
+      await person().click(view.getByRole('menuitem', { name: 'Pick date and time…' }));
+      await view.findByRole('dialog', { name: 'Remind me about this message' });
+    };
+    const back = 'The draft you closed is back';
+    try {
+      await open();
+      fireEvent.change(field(view), { target: { value: '2026-09-12T18:45' } });
+      await person().keyboard('{Escape}');
+      await settle();
+      await open();
+      expect(view.getByText(back)).toBeDefined();
+      expect(field(view).value).toBe('2026-09-12T18:45');
+      await person().click(view.getByRole('button', { name: 'Clear' }));
+      expect(field(view).value).toBe('2026-09-10T09:00');
+      fireEvent.change(field(view), { target: { value: '2026-09-13T08:00' } });
+      await person().click(view.getByRole('button', { name: 'Set reminder' }));
+      await settle();
+      expect(server.set).toEqual([`${first.id} 2026-09-13T08:00:00.000Z`]);
     } finally {
       view.unmountAll();
     }

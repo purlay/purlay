@@ -2,21 +2,26 @@
  * Pointing a thread at GitHub work that already exists (D-246 §3): an address on GitHub, taken as it is written
  * and judged by the server — one answer says the item does not exist or cannot be reached by this person and the
  * App both. Nothing is written to GitHub and nothing is resolved. Needs the person's own authorization, since
- * their own access decides whether they may point at it; asked for here when it is missing.
+ * their own access decides whether they may point at it; asked for here when it is missing. An address begun is there again
+ * (D-520); the server answers a second press about the same one as the first.
  */
 import { GitHubLink } from '@purlay/types';
 import { useQuery } from '@tanstack/react-query';
 import { Value } from '@sinclair/typebox/value';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
 import { codeOf, useDescribeFailure } from '../../../data/failure';
 import { isApiError } from '../../../data/errors';
 import { keys } from '../../../data/keys';
+import { begunDraft, useBegunDraft } from '../../../data/use-begun-draft';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { threadHref } from '../../../router/routes';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { Dialog } from '../../../ui/dialog';
+import { useStillHere } from '../../../ui/per-opening';
 import { TextField } from '../../../ui/text-field';
+import { useSession } from '../../session/session';
 import { Note } from '../../setup/parts';
 import { useWorkspace } from '../../shell/workspace';
 import { leave } from '../../sign-in/leave';
@@ -28,6 +33,10 @@ const wordsOfRefusal = (failure: unknown, t: ReturnType<typeof useI18n>['t']): s
     ? t('githubIssue.link.full')
     : t('githubIssue.link.unreachable');
 };
+
+/** An address begun and not linked, by the thread's first message. */
+const NEW_LINK = begunDraft<{ readonly url: string }>({ keeps: ['url'] });
+const EMPTY = { url: '' };
 
 export const GitHubLinkDialog = ({
   rootId,
@@ -42,7 +51,14 @@ export const GitHubLinkDialog = ({
   const api = useApi();
   const describe = useDescribeFailure();
   const { workspace } = useWorkspace();
-  const [url, setUrl] = useState('');
+  const begun = useBegunDraft(NEW_LINK, {
+    userId: useSession().user.id,
+    about: rootId,
+    empty: EMPTY,
+  });
+  const { url } = begun.draft;
+  const field = useRef<HTMLInputElement>(null);
+  const stillHere = useStillHere();
   const [busy, setBusy] = useState(false);
   const [words, setWords] = useState('');
   const status = useQuery({
@@ -58,9 +74,11 @@ export const GitHubLinkDialog = ({
     if (!wellFormed || busy) return;
     setBusy(true);
     setWords('');
+    const making = begun.press();
     try {
       await api.linkGitHubWork(rootId, { url: address });
-      onClose();
+      making.made();
+      if (stillHere()) onClose();
     } catch (failure) {
       if (codeOf(failure) === 'GITHUB_AUTHORIZATION_REQUIRED') {
         await status.refetch();
@@ -94,7 +112,13 @@ export const GitHubLinkDialog = ({
       closeLabel={t('common.close')}
       footer={
         <>
-          <Button disabled={busy} onClick={onClose}>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              begun.done();
+              onClose();
+            }}
+          >
             {t('common.cancel')}
           </Button>
           {authorized && (
@@ -137,6 +161,7 @@ export const GitHubLinkDialog = ({
           }}
         >
           <TextField
+            ref={field}
             label={t('githubIssue.link.label')}
             hint={t('githubIssue.link.hint')}
             type="url"
@@ -146,8 +171,16 @@ export const GitHubLinkDialog = ({
             disabled={busy}
             invalid={address !== '' && !wellFormed}
             onChange={(event) => {
-              setUrl(event.target.value);
+              begun.change({ url: event.target.value });
               setWords('');
+            }}
+          />
+          <BegunNotice
+            back={begun.back}
+            onClear={() => {
+              begun.clear();
+              setWords('');
+              field.current?.focus();
             }}
           />
           {address !== '' && !wellFormed && (

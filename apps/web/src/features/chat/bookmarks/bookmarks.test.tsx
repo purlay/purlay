@@ -4,7 +4,8 @@
  * at once with Undo, nothing to change for someone not in the channel and no row when there is nothing
  * to show them, and the frame that reads them again. Through the real channel screen.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { personLeft } from '../../../lib/page-person';
 import { act, fireEvent, within } from '@testing-library/react';
 import type { AddBookmarkRequest, BookmarkList, ChannelBookmark } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
@@ -18,6 +19,8 @@ import { person } from '../../../testing/user';
 import { bookmarkTitle, bookmarkUrl } from './bookmark-input';
 
 installDom();
+// What a form keeps for its person (D-520) is no other test's.
+afterEach(personLeft);
 
 let counter = 0;
 const aBookmark = (over: Partial<ChannelBookmark> = {}): ChannelBookmark => {

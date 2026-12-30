@@ -3,7 +3,8 @@
  * Every state of every section, every action, and the keyboard.
  */
 import { groupNameOf } from '../../../testing/group-name';
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { personLeft } from '../../../lib/page-person';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { Outlet } from '../../../app/outlet';
 import { OverlayProvider } from '../../shell/overlay';
@@ -40,6 +41,8 @@ import { en } from '../../../i18n/catalogue/en';
 import { expectFocusOn } from '../../../testing/focus';
 
 installDom();
+// What a form keeps for its person (D-520) is no other test's.
+afterEach(personLeft);
 
 const settle = async (): Promise<void> => {
   for (let turn = 0; turn < 4; turn++) {
@@ -1181,7 +1184,7 @@ describe('a new channel', () => {
     expectFocusOn(view.getByLabelText('Topic'));
   });
 
-  test('Escape closes it, forgets what was typed, and gives focus back to the button', async () => {
+  test('Escape closes it, keeps what was typed, and gives focus back to the button', async () => {
     const view = await open();
     const opener = view.getByRole('button', { name: 'New channel' });
     await fill(view, 'draft');
@@ -1193,7 +1196,7 @@ describe('a new channel', () => {
       expectFocusOn(opener);
     });
     await person().click(opener);
-    expect((view.getByLabelText('Name') as HTMLInputElement).value).toBe('');
+    expect((view.getByLabelText('Name') as HTMLInputElement).value).toBe('draft');
   });
 
   test('Cancel closes it too, and it passes the accessibility audit', async () => {

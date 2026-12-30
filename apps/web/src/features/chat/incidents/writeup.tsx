@@ -9,9 +9,10 @@
  * page, never longer.
  */
 import type { Incident } from '@purlay/types';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { focusOnArrival } from '../../../ui/ask-for-focus';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { renderContent } from '../../content/render-content';
 import { cn } from '../../../ui/cn';
@@ -19,10 +20,14 @@ import { fieldClasses, headingClasses, sectionClasses } from './section';
 import type { IncidentActions } from './use-incident';
 import { EXTERNAL_LINK } from '../../../ui/external-link';
 import { begunOnPage } from '../../../data/begun-words';
+import { begunForm, useBegunForm } from '../../../data/use-begun-form';
 import { useSession } from '../../session/session';
 
 /** Postmortem drafts by person and incident, with the version each began at: kept while the page is theirs. */
 const drafts = begunOnPage<{ readonly text: string; readonly from: number }>();
+
+/** A runbook's link being changed and not saved, by incident (D-520). */
+const RUNBOOK = begunForm<{ readonly link: string }>(['link']);
 
 const Runbook = ({
   incident,
@@ -35,10 +40,15 @@ const Runbook = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const [editing, setEditing] = useState(false);
-  const [value, setValue] = useState('');
-  const field = useId();
+  const field = useRef<HTMLInputElement>(null);
   const box = useRef<HTMLDivElement>(null);
   const url = incident.runbookUrl;
+  const now = { link: url ?? 'https://' };
+  const begun = useBegunForm(RUNBOOK, {
+    userId: useSession().user.id,
+    about: incident.id,
+    now,
+  });
   /** The form goes: the person's place is the section's link or first button, never nothing. */
   const returning = useRef(false);
   const back = (): void => {
@@ -50,12 +60,19 @@ const Runbook = ({
     returning.current = false;
     box.current?.querySelector<HTMLElement>('a, button')?.focus();
   }, [editing]);
-  const save = (runbookUrl: string | null): void => {
+  const remove = (): void => {
+    back();
+    void actions.change(incident, { runbookUrl: null });
+  };
+  const save = (): void => {
+    const runbookUrl = begun.values.link.trim();
+    const saving = begun.press()(now);
     setEditing(false);
     back();
     void actions.change(incident, { runbookUrl }).then((done) => {
+      if (done) saving.saved(['link'], { link: runbookUrl });
       // Refused: the form comes back with what was typed, to correct rather than type again.
-      if (!done && runbookUrl !== null) setEditing(true);
+      else setEditing(true);
     });
   };
   return (
@@ -66,26 +83,35 @@ const Runbook = ({
           className="flex flex-col gap-2"
           onSubmit={(event) => {
             event.preventDefault();
-            save(value.trim());
+            save();
           }}
         >
           <input
-            id={field}
+            ref={field}
             type="url"
             required
             pattern="https://.+"
             aria-label={t('incident.runbookLink')}
-            value={value}
+            value={begun.values.link}
             placeholder="https://"
             className={cn(fieldClasses, 'h-control max-narrow:h-touch')}
             onChange={(event) => {
-              setValue(event.target.value);
+              begun.change({ link: event.target.value });
+            }}
+          />
+          <BegunNotice
+            back={begun.back}
+            meanwhile={begun.meanwhile.map(() => t('incident.runbookLink'))}
+            onClear={() => {
+              begun.clear();
+              field.current?.focus();
             }}
           />
           <div className="flex justify-end gap-2">
             <Button
               variant="ghost"
               onClick={() => {
+                begun.clear();
                 setEditing(false);
                 back();
               }}
@@ -114,7 +140,6 @@ const Runbook = ({
             <div className="flex flex-wrap gap-2 pt-1">
               <Button
                 onClick={() => {
-                  setValue(url ?? 'https://');
                   setEditing(true);
                 }}
               >
@@ -124,7 +149,7 @@ const Runbook = ({
                 <Button
                   variant="dangerQuiet"
                   onClick={() => {
-                    save(null);
+                    remove();
                   }}
                 >
                   {t('incident.removeRunbook')}
@@ -284,7 +309,7 @@ export const WriteUp = (props: {
   readonly member: boolean;
 }): React.JSX.Element => (
   <>
-    <Runbook {...props} />
+    <Runbook key={props.incident.id} {...props} />
     <Postmortem {...props} />
   </>
 );

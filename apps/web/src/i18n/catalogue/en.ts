@@ -3867,6 +3867,7 @@ export const en = {
     'Send selected channel events to your HTTPS endpoint. Deliveries may repeat; deduplicate the event ID.',
   'outHooks.empty': 'No outgoing webhooks yet',
   'outHooks.url': 'Destination HTTPS URL',
+  'outHooks.urlNotKept': 'The destination URL was not kept: enter it again',
   'outHooks.events': 'Events',
   'outHooks.disclosure': 'Message content from this channel will be sent to this external address.',
   'outHooks.make': 'Create outgoing webhook',

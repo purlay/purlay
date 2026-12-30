@@ -4,8 +4,9 @@
  * for a retry, a change painted at once and put back when refused, Resolve asked first, the timeline
  * in words, the sidebar's mark, a visitor who reads and is offered nothing, and Turkish.
  */
-import { describe, expect, test } from 'bun:test';
-import { act, within } from '@testing-library/react';
+import { afterEach, describe, expect, test } from 'bun:test';
+import { personLeft } from '../../../lib/page-person';
+import { act, fireEvent, within } from '@testing-library/react';
 import type {
   ChangeIncidentRequest,
   DeclareIncidentRequest,
@@ -22,6 +23,8 @@ import { ALICE, BOB, IDS, ME, aChannel, aSession, someChannels } from '../../../
 import { person } from '../../../testing/user';
 
 installDom();
+// What a form keeps for its person (D-520) is no other test's.
+afterEach(personLeft);
 
 const DECLARED = '2026-09-09T11:00:00.000Z';
 const ID = '0199155c-6200-7b7f-8c11-0000000000f1';
@@ -959,9 +962,34 @@ describe('a channel’s incident', () => {
       view.unmountAll();
     });
 
+    test('a runbook link being changed is there again, over one somebody else set meanwhile; Cancel lets it go', async () => {
+      let current = fresh({ runbookUrl: 'https://runbooks.example.test/old' });
+      const api: Partial<Api> = { incident: () => Promise.resolve({ incident: current }) };
+      const open = async (panel: HTMLElement): Promise<HTMLInputElement> => {
+        await person().click(within(panel).getByRole('button', { name: 'Change' }));
+        return within(panel).getByRole<HTMLInputElement>('textbox', { name: 'Runbook link' });
+      };
+      const first = await mount(api);
+      fireEvent.change(await open(await openPanel(first)), {
+        target: { value: 'https://runbooks.example.test/mine' },
+      });
+      first.unmountAll();
+      current = { ...current, runbookUrl: 'https://runbooks.example.test/theirs' };
+      const view = await mount(api);
+      const panel = await openPanel(view);
+      expect((await open(panel)).value).toBe('https://runbooks.example.test/mine');
+      expect(
+        within(panel).getByText(/The draft you closed is back\. Changed meanwhile: Runbook link/),
+      ).toBeDefined();
+      await person().click(within(panel).getByRole('button', { name: 'Cancel' }));
+      expect((await open(panel)).value).toBe('https://runbooks.example.test/theirs');
+      view.unmountAll();
+    });
+
     test('a refused runbook link brings the form back with what was typed; Cancel gives focus back', async () => {
+      const current = fresh();
       const view = await mount({
-        incident: () => Promise.resolve({ incident: fresh() }),
+        incident: () => Promise.resolve({ incident: current }),
         changeIncident: () =>
           Promise.reject(
             new ApiError(400, 'VALIDATION_FAILED', 'no', { runbookUrl: 'must be an https link' }),

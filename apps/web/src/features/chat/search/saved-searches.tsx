@@ -1,17 +1,100 @@
 import { useFeedPorts } from '../channel/feed-ports';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { messageId, SAVED_SEARCH_NAME_MAX, type SearchCriteria } from '@purlay/types';
 import { useApi } from '../../../data/api-provider';
 import { keys } from '../../../data/keys';
 import { useDescribeFailure } from '../../../data/failure';
+import { begunDraft, useBegunDraft } from '../../../data/use-begun-draft';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useRoute } from '../../../router/router-provider';
 import { searchHref } from '../../../router/routes';
 import { Icon } from '../../../components/icon';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
+import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
+
+interface NewSearch {
+  readonly name: string;
+  /**
+   * What its last press was for, and the id it went under: the same search saved again after a lost answer goes under it, so
+   * it is there once; another one never does, for it would be written over the first.
+   */
+  readonly asked: { readonly id: string; readonly search: string } | null;
+}
+
+/** A search's name begun and not saved, by workspace (D-520). */
+const NEW_SEARCH = begunDraft<NewSearch>({
+  keeps: ['name', 'asked'],
+  typed: ({ name = '' }) => name.trim() !== '',
+});
+const EMPTY: NewSearch = { name: '', asked: null };
+
+const SaveSearchForm = ({
+  criteria,
+  busy,
+  run,
+}: {
+  readonly criteria: SearchCriteria;
+  readonly busy: boolean;
+  readonly run: (action: () => Promise<unknown>) => Promise<void>;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const { workspace } = useWorkspace();
+  const api = useApi();
+  const ports = useFeedPorts();
+  const begun = useBegunDraft(NEW_SEARCH, {
+    userId: useSession().user.id,
+    about: workspace.id,
+    empty: EMPTY,
+  });
+  const { name, asked } = begun.draft;
+  const field = useRef<HTMLInputElement>(null);
+  const save = async (): Promise<void> => {
+    const search = JSON.stringify(criteria);
+    const id = asked?.search === search ? asked.id : messageId(ports.clock.now());
+    begun.change({ asked: { id, search } });
+    const making = begun.press();
+    await api.saveSearch(workspace.id, id, { name: name.trim(), query: criteria });
+    making.made({ next: true });
+  };
+  return (
+    <form
+      className="flex flex-wrap items-end gap-2"
+      onSubmit={(event) => {
+        event.preventDefault();
+        void run(save);
+      }}
+    >
+      <div className="min-w-0 flex-1">
+        <TextField
+          ref={field}
+          disabled={busy}
+          label={t('search.saveName')}
+          maxLength={SAVED_SEARCH_NAME_MAX}
+          required
+          value={name}
+          onChange={(event) => {
+            begun.change({ name: event.target.value });
+          }}
+        />
+      </div>
+      <Button type="submit" busy={busy}>
+        {t('search.save')}
+      </Button>
+      <BegunNotice
+        back={begun.back}
+        className="w-full"
+        onClear={() => {
+          begun.clear();
+          field.current?.focus();
+        }}
+      />
+    </form>
+  );
+};
 
 export const SavedSearches = ({
   criteria,
@@ -24,15 +107,11 @@ export const SavedSearches = ({
   const { workspace } = useWorkspace();
   const { navigate } = useRoute();
   const api = useApi();
-  const ports = useFeedPorts();
   const client = useQueryClient();
   const describe = useDescribeFailure();
   const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
-  // Stable until a save succeeds: retrying after a lost response does not create a duplicate.
-  const [id, setId] = useState(() => messageId(ports.clock.now()));
   const query = useInfiniteQuery({
     queryKey: keys.savedSearches(workspace.id),
     queryFn: ({ pageParam, signal }) => api.savedSearches(workspace.id, pageParam, signal),
@@ -70,35 +149,7 @@ export const SavedSearches = ({
       </button>
       {open && (
         <>
-          {active && (
-            <form
-              className="flex flex-wrap items-end gap-2"
-              onSubmit={(event) => {
-                event.preventDefault();
-                void run(async () => {
-                  await api.saveSearch(workspace.id, id, { name: name.trim(), query: criteria });
-                  setName('');
-                  setId(messageId(ports.clock.now()));
-                });
-              }}
-            >
-              <div className="min-w-0 flex-1">
-                <TextField
-                  disabled={busy}
-                  label={t('search.saveName')}
-                  maxLength={SAVED_SEARCH_NAME_MAX}
-                  required
-                  value={name}
-                  onChange={(event) => {
-                    setName(event.target.value);
-                  }}
-                />
-              </div>
-              <Button type="submit" busy={busy}>
-                {t('search.save')}
-              </Button>
-            </form>
-          )}
+          {active && <SaveSearchForm criteria={criteria} busy={busy} run={run} />}
           {error !== '' && (
             <p role="alert" className="text-label text-danger-text">
               {error}

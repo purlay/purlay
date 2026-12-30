@@ -14,13 +14,7 @@
  */
 import { failureInPlace, putBack } from '../../../data/held-read';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  type Channel,
-  type ChannelMember,
-  type UpdateChannelRequest,
-  type UserRole,
-  searchFold,
-} from '@purlay/types';
+import { type Channel, type ChannelMember, type UserRole, searchFold } from '@purlay/types';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useActions } from '../../../data/actions-provider';
 import { useApi } from '../../../data/api-provider';
@@ -45,11 +39,10 @@ import { useWorkspace } from '../../shell/workspace';
 import { forgetChannel } from '../../../data/last-channel';
 import { AddPeopleDialog } from './add-people';
 import { GitHubFeeds } from './github-feeds';
+import { NameAndTopic } from './name-and-topic';
 import { OutgoingWebhooks } from './outgoing-webhooks';
 import { IncomingWebhooks } from './incoming-webhooks';
 import { ChannelRetentionSection } from './channel-retention';
-import { CHANNEL_NAME, finishedChannelName } from './channel-name';
-import { useChannelNameTyping } from './name-field';
 import { useLeaveRefusal } from './leave';
 import { useMayAddPeople } from './may-add-people';
 import { LEVELS, useChooseLevel } from './notification-level-menu';
@@ -61,119 +54,6 @@ const sectionTitle = 'text-label font-semibold text-ink';
 /** A row of the danger zone: what the act costs, and the act. */
 const dangerRow =
   'flex items-center gap-4 border-border-subtle px-4 py-3 not-first:border-t-hairline max-narrow:gap-3';
-
-/** The name and the topic: a form for a member, two lines for anybody else. */
-const NameAndTopic = ({ channel }: { readonly channel: Channel }): React.JSX.Element => {
-  const { t } = useI18n();
-  const describe = useDescribeFailure();
-  const { updateChannel } = useActions();
-  const formId = useId();
-  // Only what the person edits is theirs; a field they have not touched shows the channel as it is
-  // now, so a rename by somebody else appears here and is never sent back over it (D-123 §6).
-  const [editedName, setName] = useState<string | null>(null);
-  const [editedTopic, setTopic] = useState<string | null>(null);
-  const [problem, setProblem] = useState<{
-    field: 'name' | 'topic' | 'form';
-    message: string;
-  } | null>(null);
-  const [state, setState] = useState<'idle' | 'busy' | 'saved'>('idle');
-  const name = editedName ?? channel.name ?? '';
-  const nameTyping = useChannelNameTyping(name, (typed) => {
-    setName(typed);
-    setState('idle');
-  });
-  const topic = editedTopic ?? channel.topic ?? '';
-  const wanted: UpdateChannelRequest = {
-    ...(editedName === null ? {} : { name: finishedChannelName(editedName) }),
-    ...(editedTopic === null
-      ? {}
-      : { topic: editedTopic.trim() === '' ? null : editedTopic.trim() }),
-  };
-  const changed =
-    (wanted.name !== undefined && wanted.name !== channel.name) ||
-    (wanted.topic !== undefined && wanted.topic !== channel.topic);
-
-  if (channel.state === null) {
-    return (
-      <p className="text-body text-ink-muted">
-        {channel.topic ?? t('header.noTopic')} · {t('details.onlyMembers')}
-      </p>
-    );
-  }
-
-  const submit = async (event: React.SyntheticEvent): Promise<void> => {
-    event.preventDefault();
-    if (wanted.name !== undefined && !CHANNEL_NAME.test(wanted.name)) {
-      setProblem({ field: 'name', message: t('newChannel.invalid') });
-      return;
-    }
-    setState('busy');
-    setProblem(null);
-    try {
-      await updateChannel(channel.id, wanted);
-      setName(null);
-      setTopic(null);
-      setState('saved');
-    } catch (failure) {
-      setState('idle');
-      if (isApiError(failure) && failure.code === 'CHANNEL_NAME_TAKEN') {
-        setProblem({ field: 'name', message: t('newChannel.taken') });
-      } else if (isApiError(failure) && failure.code === 'VALIDATION_FAILED') {
-        setProblem(
-          'topic' in failure.fields
-            ? { field: 'topic', message: t('details.topicInvalid') }
-            : { field: 'name', message: t('newChannel.invalid') },
-        );
-      } else {
-        setProblem({ field: 'form', message: `${t('details.saveFailed')} ${describe(failure)}` });
-      }
-    }
-  };
-
-  return (
-    <form
-      id={formId}
-      onSubmit={(event) => {
-        void submit(event);
-      }}
-      className="flex flex-col gap-3"
-    >
-      <TextField
-        label={t('details.name')}
-        hint={t('newChannel.nameHint')}
-        value={name}
-        autoComplete="off"
-        spellCheck={false}
-        {...(problem?.field === 'name' ? { error: problem.message } : {})}
-        {...nameTyping}
-      />
-      <TextField
-        label={t('details.topic')}
-        hint={t('newChannel.topicHint')}
-        value={topic}
-        autoComplete="off"
-        {...(problem?.field === 'topic' ? { error: problem.message } : {})}
-        onChange={(event) => {
-          setTopic(event.target.value);
-          setState('idle');
-        }}
-      />
-      <div className="flex items-center justify-end gap-3">
-        <p role="status" className="min-w-0 flex-1 text-right text-label text-ink-muted">
-          {state === 'saved' ? t('details.saved') : ''}
-        </p>
-        {problem?.field === 'form' && (
-          <p role="alert" className="text-label text-danger-text">
-            {problem.message}
-          </p>
-        )}
-        <Button type="submit" variant="primary" busy={state === 'busy'} disabled={!changed}>
-          {t('details.save')}
-        </Button>
-      </div>
-    </form>
-  );
-};
 
 /** What the person is told about here, the level said in words and changed in place (D-107). */
 const Notifications = ({ channel }: { readonly channel: Channel }): React.JSX.Element | null => {

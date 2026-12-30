@@ -6,22 +6,29 @@
  * Nothing new is stored: the forward is a message, sent the way the composer sends one (through the
  * engine, so it paints at once and waits in the outbox when offline). The destinations are the channels
  * and conversations the person is in, found by name.
+ *
+ * Closed other than by Cancel, the note is there again (D-520); where it goes is chosen anew, so that nothing is sent to a
+ * place chosen some time ago.
  */
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { Channel, Message } from '@purlay/types';
 import { MESSAGE_CONTENT_MAX, searchFold } from '@purlay/types';
 import { Icon } from '../../../components/icon';
 import { useChannels } from '../../../data/queries';
+import { begunDraft, useBegunDraft } from '../../../data/use-begun-draft';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { href } from '../../../router/routes';
 import { useRoute } from '../../../router/router-provider';
 import { useEngine } from '../../../realtime/realtime-provider';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { cn } from '../../../ui/cn';
 import { Dialog } from '../../../ui/dialog';
+import { perOpening } from '../../../ui/per-opening';
 import { TextField } from '../../../ui/text-field';
 import { useToast } from '../../../ui/toast';
 import { useChannelTitle } from '../channel/channel-header';
+import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { messageUrl } from './message-link';
 
@@ -72,7 +79,11 @@ const Destination = ({
 const nameOf = (channel: Channel): string =>
   channel.name ?? channel.peers.map((peer) => peer.displayName).join(' ');
 
-export const ForwardDialog = ({
+/** A forward's note begun and not sent, by the message. */
+const FORWARD = begunDraft<{ readonly note: string }>({ keeps: ['note'] });
+const EMPTY = { note: '' };
+
+const ForwardForm = ({
   message,
   open,
   onOpenChange,
@@ -89,7 +100,13 @@ export const ForwardDialog = ({
   const channels = useChannels(workspace.id).data;
   const [find, setFind] = useState('');
   const [chosen, setChosen] = useState<string | null>(null);
-  const [note, setNote] = useState('');
+  const begun = useBegunDraft(FORWARD, {
+    userId: useSession().user.id,
+    about: message.id,
+    empty: EMPTY,
+  });
+  const { note } = begun.draft;
+  const noteField = useRef<HTMLInputElement>(null);
   const joined = useMemo(
     () => (channels ?? []).filter((channel) => channel.state !== null),
     [channels],
@@ -104,10 +121,8 @@ export const ForwardDialog = ({
   const tooLong = content.length > MESSAGE_CONTENT_MAX;
 
   const close = (): void => {
+    begun.done();
     onOpenChange(false);
-    setFind('');
-    setChosen(null);
-    setNote('');
   };
 
   const send = (): void => {
@@ -126,10 +141,7 @@ export const ForwardDialog = ({
   return (
     <Dialog
       open={open}
-      onOpenChange={(next) => {
-        if (!next) close();
-        else onOpenChange(true);
-      }}
+      onOpenChange={onOpenChange}
       title={t('forward.title')}
       description={t('forward.body')}
       closeLabel={t('common.close')}
@@ -153,6 +165,13 @@ export const ForwardDialog = ({
           setFind(event.target.value);
         }}
       />
+      <BegunNotice
+        back={begun.back}
+        onClear={() => {
+          begun.clear();
+          noteField.current?.focus();
+        }}
+      />
       <div
         role="radiogroup"
         aria-label={t('forward.to')}
@@ -174,13 +193,16 @@ export const ForwardDialog = ({
         )}
       </div>
       <TextField
+        ref={noteField}
         label={t('forward.note')}
         value={note}
         onChange={(event) => {
-          setNote(event.target.value);
+          begun.change({ note: event.target.value });
         }}
       />
       {tooLong && <p className="text-label text-danger-text">{t('forward.tooLong')}</p>}
     </Dialog>
   );
 };
+
+export const ForwardDialog = perOpening(ForwardForm);

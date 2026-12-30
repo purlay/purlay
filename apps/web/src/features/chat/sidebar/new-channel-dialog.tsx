@@ -7,20 +7,27 @@
  * "invalid", anything else as one line under the form. The form is left as it was on a
  * failure, so nothing typed is lost to a retry, and the focus goes to Name, unless the person has
  * gone on to another field: the button that sent it was busy, and a busy button holds no focus.
+ *
+ * Closed other than by Cancel, it opens again as it was left (D-520), Private with it: without the tick, a channel meant for a
+ * few would be made for everybody.
  */
 import { useDescribeFailure } from '../../../data/failure';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useActions } from '../../../data/actions-provider';
 import { isApiError } from '../../../data/errors';
+import { begunDraft, useBegunDraft } from '../../../data/use-begun-draft';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { href } from '../../../router/routes';
 import { useRoute } from '../../../router/router-provider';
+import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
 import { Icon } from '../../../components/icon';
 import { Dialog } from '../../../ui/dialog';
 import { focusStays } from '../../../ui/focus-home';
 import { fieldFocusFor } from '../../../ui/main';
+import { perOpening, useStillHere } from '../../../ui/per-opening';
 import { TextField } from '../../../ui/text-field';
+import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
 import { CHANNEL_NAME, finishedChannelName } from '../channel/channel-name';
 import { useChannelNameTyping } from '../channel/name-field';
@@ -31,7 +38,15 @@ interface Problem {
   readonly message: string;
 }
 
-export const NewChannelDialog = ({
+/** A channel begun and not made, by workspace. */
+const NEW_CHANNEL = begunDraft<{
+  readonly name: string;
+  readonly topic: string;
+  readonly secret: boolean;
+}>({ keeps: ['name', 'topic', 'secret'], choices: ['secret'] });
+const EMPTY = { name: '', topic: '', secret: false };
+
+const NewChannelForm = ({
   open,
   onOpenChange,
 }: {
@@ -44,10 +59,16 @@ export const NewChannelDialog = ({
   const { createChannel } = useActions();
   const { navigate } = useRoute();
   const formId = useId();
-  const [name, setName] = useState('');
-  const nameTyping = useChannelNameTyping(name, setName);
-  const [topic, setTopic] = useState('');
-  const [secret, setSecret] = useState(false);
+  const begun = useBegunDraft(NEW_CHANNEL, {
+    userId: useSession().user.id,
+    about: workspace.id,
+    empty: EMPTY,
+  });
+  const { name, topic, secret } = begun.draft;
+  const stillHere = useStillHere();
+  const nameTyping = useChannelNameTyping(name, (typed) => {
+    begun.change({ name: typed });
+  });
   const privateHint = useId();
   const [problem, setProblem] = useState<Problem | null>(null);
   const [busy, setBusy] = useState(false);
@@ -57,17 +78,6 @@ export const NewChannelDialog = ({
   useLayoutEffect(() => {
     if (problem !== null && mayMoveFocus.current?.() === true) nameField.current?.focus();
   }, [problem]);
-
-  const change = (next: boolean): void => {
-    if (!next) {
-      setName('');
-      setTopic('');
-      setSecret(false);
-      setProblem(null);
-      setBusy(false);
-    }
-    onOpenChange(next);
-  };
 
   const submit = async (event: React.SyntheticEvent): Promise<void> => {
     event.preventDefault();
@@ -79,13 +89,16 @@ export const NewChannelDialog = ({
     }
     setBusy(true);
     setProblem(null);
+    const making = begun.press();
     try {
       const channel = await createChannel(workspace.id, {
         name: wanted,
         ...(topic.trim() === '' ? {} : { topic: topic.trim() }),
         ...(secret ? { type: 'private' as const } : {}),
       });
-      change(false);
+      making.made();
+      if (!stillHere()) return;
+      onOpenChange(false);
       const address = href('channel', { slug: workspace.slug, channelId: channel.id });
       // The first message is what comes next, on a phone too.
       fieldFocusFor.current = address;
@@ -105,7 +118,7 @@ export const NewChannelDialog = ({
   return (
     <Dialog
       open={open}
-      onOpenChange={change}
+      onOpenChange={onOpenChange}
       title={t('newChannel.title')}
       description={t('newChannel.description')}
       closeLabel={t('common.close')}
@@ -113,7 +126,8 @@ export const NewChannelDialog = ({
         <>
           <Button
             onClick={() => {
-              change(false);
+              begun.done();
+              onOpenChange(false);
             }}
           >
             {t('common.cancel')}
@@ -142,13 +156,21 @@ export const NewChannelDialog = ({
           {...(problem?.field === 'name' ? { error: problem.message } : {})}
           {...nameTyping}
         />
+        <BegunNotice
+          back={begun.back}
+          onClear={() => {
+            begun.clear();
+            setProblem(null);
+            nameField.current?.focus();
+          }}
+        />
         <TextField
           label={t('newChannel.topic')}
           hint={t('newChannel.topicHint')}
           value={topic}
           autoComplete="off"
           onChange={(event) => {
-            setTopic(event.target.value);
+            begun.change({ topic: event.target.value });
           }}
         />
         <label className="flex items-start gap-2 text-body text-ink">
@@ -156,7 +178,7 @@ export const NewChannelDialog = ({
             checked={secret}
             aria-describedby={privateHint}
             onChange={(event) => {
-              setSecret(event.target.checked);
+              begun.change({ secret: event.target.checked });
             }}
           />
           <span className="flex flex-col">
@@ -178,3 +200,5 @@ export const NewChannelDialog = ({
     </Dialog>
   );
 };
+
+export const NewChannelDialog = perOpening(NewChannelForm);

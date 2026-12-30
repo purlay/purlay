@@ -1,10 +1,10 @@
 /** Outgoing hooks: explicit content sharing, one-time secrets and delivery evidence (D-312). */
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
-import type { CreatedOutgoingWebhook, OutgoingWebhook, WebhookEventType } from '@purlay/types';
+import type { CreatedOutgoingWebhook, OutgoingWebhook } from '@purlay/types';
 import { acceptWebhook } from './webhook-cache';
 import { IntegrationCard } from './integration-card';
-import { isApiError } from '../../../data/errors';
+import { NewOutgoingWebhook } from './new-outgoing-webhook';
 import { useApi } from '../../../data/api-provider';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -12,16 +12,8 @@ import { Icon } from '../../../components/icon';
 import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { cn } from '../../../ui/cn';
 import { Button } from '../../../ui/button';
-import { TextField } from '../../../ui/text-field';
-import { Checkbox } from '../../../ui/checkbox';
 import { useContentPorts } from '../../content/content-ports';
 import { failureInPlace } from '../../../data/held-read';
-
-const events: readonly WebhookEventType[] = [
-  'message.created',
-  'thread.resolved',
-  'thread.reopened',
-];
 
 const Attempts = ({
   channelId,
@@ -345,23 +337,16 @@ const ChannelOutgoingWebhooks = ({
   const { t } = useI18n();
   const describe = useDescribeFailure();
   const ports = useContentPorts();
-  const [name, setName] = useState('');
   const [adding, setAdding] = useState(false);
-  const nameInput = useRef<HTMLInputElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const wasEditing = useRef(false);
-  const [url, setUrl] = useState('');
-  const [selected, setSelected] = useState<readonly WebhookEventType[]>(['message.created']);
   const [created, setCreated] = useState<CreatedOutgoingWebhook | null>(null);
   useEffect(() => {
-    if (adding) nameInput.current?.focus();
-    else if (created === null && wasEditing.current) addButton.current?.focus();
+    if (!adding && created === null && wasEditing.current) addButton.current?.focus();
     wasEditing.current = adding || created !== null;
   }, [adding, created]);
-  const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
-  const [fields, setFields] = useState<Readonly<Record<string, string>>>({});
   const secretHeading = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     if (created !== null) focusOnArrival(secretHeading.current);
@@ -380,29 +365,6 @@ const ChannelOutgoingWebhooks = ({
         id,
         row === 'revoke' ? null : row,
       );
-  };
-  const make = async (event: React.SubmitEvent<HTMLFormElement>): Promise<void> => {
-    event.preventDefault();
-    setBusy(true);
-    setFailure(null);
-    setFields({});
-    try {
-      const result = await api.createOutgoingWebhook(channelId, {
-        name: name.trim(),
-        url: url.trim(),
-        events: [...selected],
-      });
-      setCreated(result);
-      setAdding(false);
-      setName('');
-      setUrl('');
-      await reread(result.webhook.id, result.webhook);
-    } catch (error) {
-      if (isApiError(error) && error.code === 'VALIDATION_FAILED') setFields(error.fields);
-      setFailure(describe(error));
-    } finally {
-      setBusy(false);
-    }
   };
   return (
     <IntegrationCard glyph="send" title={t('outHooks.title')} body={t('outHooks.body')}>
@@ -498,84 +460,19 @@ const ChannelOutgoingWebhooks = ({
           </Button>
         </div>
       ) : (
-        <form
-          onSubmit={(event) => {
-            void make(event);
+        <NewOutgoingWebhook
+          channelId={channelId}
+          adding={adding}
+          onFailure={setFailure}
+          onCancel={() => {
+            setAdding(false);
           }}
-          className="flex flex-col gap-4 border-t-hairline border-border-subtle pt-4"
-        >
-          <TextField
-            ref={nameInput}
-            label={t('outHooks.name')}
-            placeholder={t('outHooks.namePlaceholder')}
-            {...(fields['name'] === undefined ? {} : { error: t('hooks.nameInvalid') })}
-            value={name}
-            required
-            autoComplete="off"
-            onChange={(event) => {
-              setName(event.target.value);
-            }}
-          />
-          <TextField
-            label={t('outHooks.url')}
-            {...(fields['url'] === undefined ? {} : { error: t('outHooks.urlInvalid') })}
-            type="url"
-            placeholder="https://example.com/webhooks/purlay"
-            value={url}
-            required
-            autoComplete="off"
-            onChange={(event) => {
-              setUrl(event.target.value);
-            }}
-          />
-          <fieldset className="flex min-w-0 flex-col rounded-md border-hairline border-border-subtle">
-            <legend className="mx-3 px-1 text-label font-medium text-ink">
-              {t('outHooks.events')}
-            </legend>
-            {events.map((event) => (
-              <label
-                key={event}
-                className="flex min-h-control cursor-pointer items-start gap-3 px-3 py-2 text-label text-ink hover:bg-surface-050 max-narrow:min-h-touch"
-              >
-                <Checkbox
-                  checked={selected.includes(event)}
-                  onChange={(change) => {
-                    setSelected(
-                      change.target.checked
-                        ? [...selected, event]
-                        : selected.filter((value) => value !== event),
-                    );
-                  }}
-                />
-                {t(`outHooks.event.${event}`)}
-              </label>
-            ))}
-          </fieldset>
-          {fields['events'] !== undefined && (
-            <p role="alert" className="text-body text-danger-text">
-              {t('outHooks.eventsInvalid')}
-            </p>
-          )}
-          <p className="flex items-start gap-2 rounded-md bg-warning-subtle p-3 text-caption text-warning-text">
-            <Icon name="info" size="sm" />
-            {t('outHooks.disclosure')}
-          </p>
-          <div className="flex flex-wrap justify-end gap-2">
-            {adding && (
-              <Button
-                disabled={busy}
-                onClick={() => {
-                  setAdding(false);
-                }}
-              >
-                {t('common.cancel')}
-              </Button>
-            )}
-            <Button type="submit" glyph="add" busy={busy}>
-              {t('outHooks.make')}
-            </Button>
-          </div>
-        </form>
+          onMade={async (made) => {
+            setCreated(made);
+            setAdding(false);
+            await reread(made.webhook.id, made.webhook);
+          }}
+        />
       )}
       {failure !== null && (
         <p role="alert" className="text-body text-danger-text">

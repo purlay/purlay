@@ -3285,6 +3285,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/testing/project-world.test.tsx'],
   },
   {
+    id: 'projects-board-across-chosen-cards-left-behind',
+    why: 'chosen cards let go together take only what the held one lacks: one that stood in another column stays in it without a word (D-542)',
+    file: 'apps/web/src/features/projects/views/use-crossing.ts',
+    find: 'const lane = cards.every(inLane) ? null : over;',
+    replace: 'const lane = inLane(item) ? null : over;',
+    tests: ['apps/web/src/features/projects/views/board-across.test.tsx'],
+  },
+  {
     id: 'projects-board-across-dropped-under-the-held-heads',
     why: 'a card let go over the columns’ heads goes to a band scrolled out of sight under them (D-542)',
     file: 'apps/web/src/features/projects/views/board-place.ts',

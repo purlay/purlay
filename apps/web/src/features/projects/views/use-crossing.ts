@@ -46,6 +46,8 @@ interface HeldAt {
 export interface Crossings {
   /** The place held over; `null` over none, and over the card's own. */
   readonly crossingOf: (item: SnapshotItem, at: HeldAt) => Crossing | null;
+  /** What each card takes of the place. */
+  readonly stepOf: (to: Pick<Crossing, 'lane' | 'band'>) => StepOf;
   /** The band as a place to move a card to. */
   readonly bandMoveOf: (band: BoardBand) => BandMove;
   /** What the bands' values are read against; none where the view does not cut the Board across. */
@@ -89,15 +91,24 @@ export const useCrossings = ({
     },
     [asked],
   );
+  const stepOf = useCallback(
+    (to: Pick<Crossing, 'lane' | 'band'>): StepOf => stepAcross({ t, locale, work, people }, to),
+    [t, locale, work, people],
+  );
   const crossingOf = useCallback(
     (item: SnapshotItem, { laneId, fold, together }: HeldAt): Crossing | null => {
       const to = bands?.bands.find((each) => each.line.fold === fold);
       const over = lanes.find((each) => each.id === laneId);
       if (over === undefined || to === undefined) return null;
       // A folded band shows no column to let a card go in: it takes its own value alone.
-      const lane = over.id === laneOf(item) || !to.line.expanded ? null : over;
-      const band = bands?.bandOf(item.id)?.line.fold === fold ? null : bandMoveOf(to);
-      if (lane === null && band === null) return null;
+      const inLane = (card: SnapshotItem): boolean => !to.line.expanded || laneOf(card) === over.id;
+      const inBand = (card: SnapshotItem): boolean => bands?.bandOf(card.id)?.line.fold === fold;
+      // Over the held card's own place all of them are put back, wherever the others stand.
+      if (inLane(item) && inBand(item)) return null;
+      const cards = together ?? [item];
+      // Named where any of the cards is not in it yet: each takes what it lacks.
+      const lane = cards.every(inLane) ? null : over;
+      const band = cards.every(inBand) ? null : bandMoveOf(to);
       const cantGo = (reason: string): Crossing => ({
         lane,
         band,
@@ -111,12 +122,12 @@ export const useCrossings = ({
       });
       if (!work.rights.edit) return cantGo(t('projects.board.across.readOnly'));
       if (lane !== null && !laneTakesCards(lane)) return cantGo(t('projects.board.across.former'));
-      const step = stepAcross({ t, locale, work, people }, { lane, band });
-      const steps = (together ?? [item]).map(step);
-      // Of many, those that cannot go are named as they are left out: only where none can is the place refused.
-      const [first] = steps;
-      if (first?.kind === 'refuse' && steps.every((each) => each.kind === 'refuse'))
-        return cantGo(first.reason);
+      const step = stepOf({ lane, band });
+      const steps = cards.map(step);
+      // Of many, those that cannot go are named as they are left out: only where nothing would be written is the place refused.
+      const refused = steps.find((each) => each.kind === 'refuse');
+      if (refused !== undefined && !steps.some((each) => each.kind === 'change'))
+        return cantGo(refused.reason);
       const tooMany =
         together !== null &&
         steps.some(
@@ -126,9 +137,12 @@ export const useCrossings = ({
         );
       return tooMany ? cantGo(t('projects.board.across.oneField')) : { lane, band, refusal: null };
     },
-    [bands, lanes, laneOf, bandMoveOf, work, people, t, locale],
+    [bands, lanes, laneOf, bandMoveOf, stepOf, work.rights.edit, t],
   );
-  return useMemo(() => ({ crossingOf, bandMoveOf, asked }), [crossingOf, bandMoveOf, asked]);
+  return useMemo(
+    () => ({ crossingOf, stepOf, bandMoveOf, asked }),
+    [crossingOf, stepOf, bandMoveOf, asked],
+  );
 };
 
 /** What each card takes of the place it is moved to, as one change. */

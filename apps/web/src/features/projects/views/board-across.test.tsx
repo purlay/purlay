@@ -288,6 +288,135 @@ describe('a card let go in another band', () => {
   });
 });
 
+describe('chosen cards that stand in different places', () => {
+  const chosen = async (world: World, cards: readonly number[]): Promise<void> => {
+    for (const n of cards) fireEvent.click(card(world, n), { metaKey: true });
+    await settle();
+  };
+
+  test('all reach the cell the held one is let go in, those of another column too', async () => {
+    const world = await open({ path: BY_PERSON, items: ITEMS });
+    await chosen(world, [1, 4]);
+    await lift(world, 1, at(0, 0));
+    await letGo(at(0, 1));
+    expect(new Map(asked(world))).toEqual(
+      new Map<string, object>([
+        [id(1), { assigneeId: IDS.alice }],
+        [id(4), { status: TODO, assigneeId: IDS.alice }],
+      ]),
+    );
+    expect(cardsIn(cell(world, 'Ayşe Yılmaz', TODO)).toSorted()).toEqual([id(1), id(4)].toSorted());
+    await leave(world);
+  });
+
+  test('all reach it, those of another band too, by the mouse and by the keys', async () => {
+    const wanted = new Map<string, object>([
+      [id(1), { status: DOING }],
+      [id(2), { status: DOING, assigneeId: IDS.me }],
+    ]);
+    const world = await open({ path: BY_PERSON, items: ITEMS });
+    await chosen(world, [1, 2]);
+    await lift(world, 1, at(0, 0));
+    await letGo(at(1, 0));
+    expect(new Map(asked(world))).toEqual(wanted);
+    await leave(world);
+    await clearToasts();
+    const byKeys = await open({ path: BY_PERSON, items: ITEMS });
+    await chosen(byKeys, [1, 2]);
+    focus(card(byKeys, 1));
+    await press('m');
+    await press('ArrowRight');
+    await press('Enter');
+    expect(new Map(asked(byKeys))).toEqual(wanted);
+    await leave(byKeys);
+  });
+
+  test('a folded band gives each its value and no column', async () => {
+    const world = await open({ path: BY_PERSON, items: ITEMS });
+    await person().click(head(world, 'Ayşe Yılmaz'));
+    await chosen(world, [1, 4]);
+    await lift(world, 1, at(0, 0));
+    await letGo(at(0, 1));
+    expect(new Map(asked(world))).toEqual(
+      new Map([1, 4].map((n) => [id(n), { assigneeId: IDS.alice }])),
+    );
+    await leave(world);
+  });
+
+  test('let go over the held one’s own place, they all stay', async () => {
+    const world = await open({ path: BY_PERSON, items: ITEMS });
+    await chosen(world, [1, 4]);
+    await lift(world, 1, at(0, 0));
+    await letGo(at(0, 0));
+    expect(world.updated).toEqual([]);
+    await leave(world);
+  });
+});
+
+describe('chosen cards of which the held one wears several labels', () => {
+  /** 1 wears Acil and Depo, 2 Depo, 3 none; `now` is what the server holds. */
+  const labelled = async (): Promise<{
+    readonly world: World;
+    readonly unlabel: (n: number) => Promise<void>;
+  }> => {
+    let now = [
+      item(1, { rank: 'a', title: 'Kira', labelRefs: [0, 1] }),
+      item(2, { rank: 'b', title: 'Raf', labelRefs: [1] }),
+      item(3, { rank: 'c', title: 'Tabela' }),
+    ];
+    const world = await open({
+      path: '?view=board&subgroup=label',
+      items: now,
+      over: {
+        projectSnapshot: () =>
+          Promise.resolve({
+            projectId: PROJECT_ID,
+            items: now,
+            links: [],
+            linkedItems: [],
+            labels: [ACIL, DEPO],
+          }),
+      },
+    });
+    for (const n of [1, 2]) fireEvent.click(card(world, n), { metaKey: true });
+    await settle();
+    focus(card(world, 1));
+    await press('m');
+    await press('ArrowDown');
+    return {
+      world,
+      unlabel: async (n): Promise<void> => {
+        now = now.map((each) => (each.id === id(n) ? { ...each, labelRefs: [] } : each));
+        await world.elsewhere((items) => items);
+      },
+    };
+  };
+
+  test('over a band the other is in already, the place is refused: there is nothing it would write', async () => {
+    const { world } = await labelled();
+    expect(landings(world)[0]?.textContent).toContain('it has more than one label');
+    await press('Enter');
+    expect(world.updated).toEqual([]);
+    expect(landings(world)).toHaveLength(1);
+    await press('Escape');
+    await leave(world);
+  });
+
+  test('let go where only the other can go, it does not take the focus as somebody else moves it there later', async () => {
+    const { world, unlabel } = await labelled();
+    await press('ArrowDown');
+    await press('Enter');
+    expect(asked(world)).toEqual([[id(2), { labelIds: [] }]]);
+    const group = within(world.main()).getByRole('button', { name: /^Group/ });
+    focus(group);
+    await unlabel(1);
+    await settle();
+    expect(cardsIn(band(world, 'No label'))).toContain(id(1));
+    expectFocusOn(group);
+    await leave(world);
+  });
+});
+
 describe('many cards where the columns and the bands are both the project’s fields', () => {
   test('are refused as one change holds one field of each; a card alone is not', async () => {
     const options = [
@@ -414,6 +543,30 @@ describe('a card carried by the keys', () => {
     await press(' ');
     expect(asked(world)).toEqual([[id(1), { assigneeId: IDS.alice }]]);
     expectFocusOn(head(world, 'Ayşe Yılmaz'));
+    await leave(world);
+  });
+
+  test('a key of the browser or a screen reader is left to it, and the card stays where it is held', async () => {
+    const world = await open({ path: BY_PERSON, items: ITEMS });
+    focus(card(world, 1));
+    await press('m');
+    const passes = (init: KeyboardEventInit): boolean =>
+      fireEvent.keyDown(must(document.activeElement), init);
+    for (const init of [
+      { key: 'F5' },
+      { key: 'F12' },
+      { key: 'ArrowDown', altKey: true },
+      { key: 'ArrowRight', altKey: true },
+    ]) {
+      expect({ init, passes: passes(init) }).toEqual({ init, passes: true });
+      await settle();
+      expect(landings(world)).toHaveLength(0);
+    }
+    expect(world.updated).toEqual([]);
+    expect(passes({ key: 'x' })).toBe(false);
+    await press('ArrowDown');
+    expect(landings(world)).toHaveLength(1);
+    await press('Escape');
     await leave(world);
   });
 

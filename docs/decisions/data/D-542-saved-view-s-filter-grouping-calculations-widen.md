@@ -117,7 +117,7 @@ List's group heading, with a well per column.
   fields: two calls could leave half of it. No route was added.
 - **A place that takes none says why while the card is over it** and shows no landing place: a card of several labels (which one gives way is
   the person's to say), a former member's band, a stage (Move under… changes where an item belongs, which may be a task deep in one), no right to
-  edit. Of many, those that can't go are left out and named, and the place is refused only where none can.
+  edit. Of many, those that can't go are left out and named, and the place is refused only where nothing would be written.
 - **The band is the one at the pointer's height**, read just inside the held heads and the foot, so nothing lands in a band scrolled out of sight. The Board
   goes on up and down by itself at its edges, as it does sideways.
 - **A folded band takes the card by its head**, ringed, and stays folded, as a folded column does. It gives its own value alone: no column is shown there to

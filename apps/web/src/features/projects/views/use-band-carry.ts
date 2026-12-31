@@ -54,12 +54,15 @@ const STEPS: Readonly<Record<string, { readonly way: 'lane' | 'band'; readonly b
   ArrowDown: { way: 'band', by: 1 },
 };
 
-/**
- * A key the carrying leaves alone: a chord and a function key are the browser's, a screen reader's or the app's own, and Tab goes on,
- * the card put back as the focus leaves it.
- */
+/** A key the carrying leaves alone: a chord is the browser's or the app's own, and Tab goes on, the card put back as the focus leaves it. */
 const notCarrying = ({ key, metaKey, ctrlKey }: KeyboardEvent): boolean =>
-  metaKey || ctrlKey || key === 'Tab' || /^F\d+$/.test(key);
+  metaKey || ctrlKey || key === 'Tab';
+
+/**
+ * A key left to the browser, the system or a screen reader, but kept from the card, which answers to some of them itself: Alt ↑ ↓
+ * would put it in another place, F2 open its title's field and Shift F10 its menu while it is carried.
+ */
+const keptFromCard = ({ key, altKey }: KeyboardEvent): boolean => altKey || /^F\d+$/.test(key);
 
 /** The window's keys and the end of the carrying, for as long as a card is carried. */
 const useWhileCarrying = (
@@ -173,13 +176,9 @@ export const useBandCarry = ({
     () => (carry === null ? undefined : cards.current.get(carry.itemId)),
     (event) => {
       if (notCarrying(event)) return;
-      // With Alt it is the system's or a screen reader's, but not the Board's: there Alt ↑ ↓ would put the card in another place.
-      if (event.altKey) {
-        event.stopPropagation();
-        return;
-      }
-      event.preventDefault();
       event.stopPropagation();
+      if (keptFromCard(event)) return;
+      event.preventDefault();
       if (step(event.key)) return;
       if (event.repeat) return;
       if (event.key === 'Enter' || event.key === ' ') letGo();

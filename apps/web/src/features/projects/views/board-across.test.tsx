@@ -570,6 +570,38 @@ describe('a card carried by the keys', () => {
     await leave(world);
   });
 
+  test('a key the card itself answers to does nothing to it while it is carried', async () => {
+    const world = await open({ path: BY_PERSON, items: ITEMS });
+    focus(card(world, 1));
+    await press('m');
+    await press('ArrowDown');
+    for (const init of [
+      { key: 'F2' },
+      { key: 'F10', shiftKey: true },
+      { key: 'ContextMenu' },
+      { key: 'i' },
+      { key: 'd' },
+      { key: 'x' },
+      { key: '2' },
+    ]) {
+      act(() => {
+        fireEvent.keyDown(must(document.activeElement), init);
+      });
+      await settle();
+      expect({
+        init,
+        fields: within(card(world, 1)).queryAllByRole('textbox').length,
+        menus: world.view.queryAllByRole('menu').length,
+        carried: landings(world).length,
+      }).toEqual({ init, fields: 0, menus: 0, carried: 1 });
+      expectFocusOn(card(world, 1));
+    }
+    expect(world.updated).toEqual([]);
+    await press('Enter');
+    expect(asked(world)).toEqual([[id(1), { assigneeId: IDS.alice }]]);
+    await leave(world);
+  });
+
   test('refused by the server, the card and the focus are back where they were', async () => {
     const world = await open({ path: BY_PERSON, items: ITEMS, refuse: () => true });
     focus(card(world, 1));

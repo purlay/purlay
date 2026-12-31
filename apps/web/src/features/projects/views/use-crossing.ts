@@ -102,7 +102,8 @@ export const useCrossings = ({
       if (over === undefined || to === undefined) return null;
       // A folded band shows no column to let a card go in: it takes its own value alone.
       const inLane = (card: SnapshotItem): boolean => !to.line.expanded || laneOf(card) === over.id;
-      const inBand = (card: SnapshotItem): boolean => bands?.bandOf(card.id)?.line.fold === fold;
+      const there = new Set(to.cells.flat().map((card) => card.id));
+      const inBand = (card: SnapshotItem): boolean => there.has(card.id);
       // Over the held card's own place all of them are put back, wherever the others stand.
       if (inLane(item) && inBand(item)) return null;
       const cards = together ?? [item];

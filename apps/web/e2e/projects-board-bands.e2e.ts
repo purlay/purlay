@@ -188,7 +188,8 @@ test.describe('a Board cut across (D-542)', () => {
         await page.keyboard.press(key);
         await expect.poll(() => focusInSight(page)).toBe(true);
         await expect(end).toBeFocused({ timeout: 100 });
-      }).toPass();
+        // Each turn is a step, not a wait: the pauses of a retry, a second each, would come near the test's own limit.
+      }).toPass({ intervals: [0] });
     };
     await walk('ArrowDown', head(page, 2));
     await walk('ArrowUp', head(page, 0));

@@ -1622,6 +1622,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/mutations.test.ts'],
   },
   {
+    id: 'mutation-child-alone-is-ended',
+    why: 'a stopped run leaves the API nodes its test started, with their CPU and database sessions (#1859)',
+    file: 'scripts/mutate.ts',
+    find: 'process.kill(-leader,',
+    replace: 'process.kill(leader,',
+    tests: ['scripts/mutate-processes.test.ts'],
+  },
+  {
     id: 'mutation-command-changed-allows-declared-equivalence',
     why: 'a new or edited mutation can survive and pass CI by declaring equivalence instead of demonstrating a failing test',
     file: 'scripts/run-mutations.ts',
@@ -1644,6 +1652,22 @@ export const SCRIPTS: readonly Mutation[] = [
     find: "      if (why.length > 0) return { id: mutation.id, outcome: 'untried', detail: why.join('; ') };\n",
     replace: '',
     tests: ['scripts/mutate.test.ts'],
+  },
+  {
+    id: 'mutation-interrupted-runner-leaves-its-children',
+    why: 'Ctrl-C ends the runner and not what it started, which no terminal tells any more (#1859)',
+    file: 'scripts/mutate.ts',
+    find: 'for (const leader of groups) endGroup(leader);',
+    replace: '',
+    tests: ['scripts/mutate-processes.test.ts'],
+  },
+  {
+    id: 'mutation-leftovers-of-an-ended-run-stay',
+    why: 'a test that ends without stopping what it started leaves it running after the run (#1859)',
+    file: 'scripts/mutate.ts',
+    find: '    // Whatever a run that ended by itself left behind.\n    endGroup(child.pid);\n',
+    replace: '',
+    tests: ['scripts/mutate-processes.test.ts'],
   },
   {
     id: 'mutation-memory-unbounded',

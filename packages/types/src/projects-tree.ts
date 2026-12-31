@@ -136,17 +136,27 @@ export type DueBucket = (typeof DUE_BUCKETS)[number];
  * before it is Earlier (finished work is never late); the weeks run Monday to Sunday, for every viewer alike, as the day
  * picker's Next week does. None for an item with no due date.
  */
-export const dueBucketOf = (
-  item: { readonly state: WorkItemState; readonly dueOn: string | null },
-  today: string,
-): DueBucket | null => {
-  const due = item.dueOn;
-  if (due === null) return null;
-  if (due < today) return isOverdue(item, today) ? 'overdue' : 'earlier';
-  if (due === today) return 'today';
+export const dueBucketOf = (item: Due, today: string): DueBucket | null =>
+  dueBucketsOn(today)(item);
+
+/** What says when an item is due: its day, and whether it is done with. */
+interface Due {
+  readonly state: WorkItemState;
+  readonly dueOn: string | null;
+}
+
+/** `dueBucketOf` for a pass over many items: the weeks' ends are read off the calendar once. */
+const dueBucketsOn = (today: string): ((item: Due) => DueBucket | null) => {
   const sunday = addDays(mondayOf(today), 6);
-  if (due <= sunday) return 'this_week';
-  return due <= addDays(sunday, 7) ? 'next_week' : 'later';
+  const nextSunday = addDays(sunday, 7);
+  return (item) => {
+    const due = item.dueOn;
+    if (due === null) return null;
+    if (due < today) return isOverdue(item, today) ? 'overdue' : 'earlier';
+    if (due === today) return 'today';
+    if (due <= sunday) return 'this_week';
+    return due <= nextSunday ? 'next_week' : 'later';
+  };
 };
 
 /** Titles compared as a person reads them, in their language: `new Intl.Collator(locale).compare` in the browser. */
@@ -557,57 +567,93 @@ export const itemOrder = (
   return (a, b) => chain(a, b) || byPlace(a, b);
 };
 
+/** What a grouping reads its items by. */
+export interface GroupingOptions {
+  /** The groups' order: the statuses' positions, the people as the list shows them, `PRIORITY_GROUPS`, the labels' ids. */
+  readonly order: readonly string[];
+  /** Which items at the top are stages, by their type. */
+  readonly isStage: (item: SnapshotItem) => boolean;
+  /** The workspace's day, which the due groups are read on. */
+  readonly today: string;
+  /** Every item by its id, the stages among them: what an item's branch is walked up through. */
+  readonly byId: ReadonlyMap<string, SnapshotItem>;
+  /** The project's labels in its order, which the items' `labelRefs` count into: what the label groups are read from. */
+  readonly labels?: readonly Pick<ProjectLabel, 'id'>[];
+  readonly fields?: readonly ProjectField[];
+}
+
+/** One grouping, ready for a pass over many items: a List's first level, or the second under it (D-542). */
+export interface GroupReader {
+  /** The group an item stands in, `null` for the group of none; `undefined` for a stage, which heads its group and is in none. */
+  readonly keyOf: (item: SnapshotItem) => string | null | undefined;
+  /** The groups' order: as the grouping's, any key it does not name after those it does, the group of none last. */
+  readonly compareKeys: (a: string | null, b: string | null) => number;
+}
+
+const keyReader = (grouping: TreeGrouping, options: GroupingOptions): GroupReader['keyOf'] => {
+  if (isFieldRef(grouping)) return fieldGroupKeyOf(options.fields ?? [], grouping);
+  switch (grouping) {
+    case 'status':
+      return (item) => item.statusId;
+    case 'assignee':
+      return (item) => item.assigneeId;
+    case 'priority':
+      return (item) => (item.priority === 'none' ? null : item.priority);
+    case 'due':
+      return dueBucketsOn(options.today);
+    case 'label':
+      return (item) => firstLabelId(item, options.labels ?? []);
+    case 'stage':
+      return (item) => {
+        if (item.parentId === null && options.isStage(item)) return undefined;
+        const top = topOf(item, options.byId);
+        return top.id !== item.id && options.isStage(top) ? top.id : null;
+      };
+  }
+};
+
 /**
- * The items grouped across every level: by status, by assignee, by priority (none: no priority), by when they are due on
- * `today` (`dueBucketOf`; none: no due date), by their first label (`firstLabelId` in `labels`; none: no label), by a field of
- * the project's (`fieldGroupKeyOf` in the context's `fields`: an option's id, a person, yes or no; none: no value), or by the
- * stage at the top of their branch (an item at the top that is no stage, and everything under it, is in the group of none).
- * `isStage` says which items at the top are stages, by their type; `order` is the groups' order (the statuses' positions, the
- * people as the list shows them, `PRIORITY_GROUPS`, `DUE_BUCKETS`, the labels' ids in the project's order), with any key it
- * does not name after those it does and the group of none last. A stage itself is not in its own group.
+ * How a grouping reads its items: by status, by assignee, by priority (none: no priority), by when they are due on `today`
+ * (`dueBucketOf`; none: no due date), by their first label (`firstLabelId`; none: no label), by a field of the project's
+ * (`fieldGroupKeyOf`: an option's id, a person, yes or no; none: no value), or by the stage at the top of their branch (an item
+ * at the top that is no stage, and everything under it, is in the group of none).
  */
-export const groupItems = (
-  items: readonly SnapshotItem[],
-  grouping: TreeGrouping,
-  options: SortContext & {
-    readonly sort: TreeSort;
-    readonly order: readonly string[];
-    readonly isStage: (item: SnapshotItem) => boolean;
-    /** The workspace's day, which the due groups are read on. */
-    readonly today: string;
-    /** The project's labels in its order, which the items' `labelRefs` count into: what the label groups are read from. */
-    readonly labels?: readonly Pick<ProjectLabel, 'id'>[];
-  },
-): ItemGroup[] => {
-  const byId = new Map(items.map((item) => [item.id, item]));
+export const groupReader = (grouping: TreeGrouping, options: GroupingOptions): GroupReader => {
+  const rank = new Map(options.order.map((key, at) => [key, at]));
+  const placeOf = (key: string | null): number =>
+    key === null ? Number.POSITIVE_INFINITY : (rank.get(key) ?? options.order.length);
+  return {
+    keyOf: keyReader(grouping, options),
+    // The group of none is one, so two places are never both past every number.
+    compareKeys: (a, b) => (a === b ? 0 : placeOf(a) - placeOf(b) || byText(a ?? '', b ?? '')),
+  };
+};
+
+/** The items put into a grouping's groups, those in their order and each group's items in the order they came. */
+export const inGroups = (items: readonly SnapshotItem[], reader: GroupReader): ItemGroup[] => {
   const groups = new Map<string | null, SnapshotItem[]>();
-  // A field's group of an item, its field and options read once for the pass (`fieldGroupKeyOf`).
-  const fieldKey = isFieldRef(grouping) ? fieldGroupKeyOf(options.fields ?? [], grouping) : null;
   for (const item of items) {
-    let key: string | null;
-    if (fieldKey !== null) key = fieldKey(item);
-    else if (grouping === 'status') key = item.statusId;
-    else if (grouping === 'assignee') key = item.assigneeId;
-    else if (grouping === 'priority') key = item.priority === 'none' ? null : item.priority;
-    else if (grouping === 'due') key = dueBucketOf(item, options.today);
-    else if (grouping === 'label') key = firstLabelId(item, options.labels ?? []);
-    else {
-      if (item.parentId === null && options.isStage(item)) continue;
-      const top = topOf(item, byId);
-      key = top.id !== item.id && options.isStage(top) ? top.id : null;
-    }
+    const key = reader.keyOf(item);
+    if (key === undefined) continue;
     const group = groups.get(key);
     if (group === undefined) groups.set(key, [item]);
     else group.push(item);
   }
-  const compare = itemOrder(items, options.sort, options);
-  const rank = new Map(options.order.map((key, at) => [key, at]));
-  const placeOf = (key: string | null): number =>
-    key === null ? Number.POSITIVE_INFINITY : (rank.get(key) ?? options.order.length);
   return [...groups]
-    .sort(([a], [b]) => placeOf(a) - placeOf(b) || byText(a ?? '', b ?? ''))
-    .map(([key, grouped]) => ({ key, items: grouped.toSorted(compare) }));
+    .sort(([a], [b]) => reader.compareKeys(a, b))
+    .map(([key, grouped]) => ({ key, items: grouped }));
 };
+
+/** The items grouped across every level, each group's in `compare`'s order (`itemOrder`). */
+export const groupItems = (
+  items: readonly SnapshotItem[],
+  reader: GroupReader,
+  compare: Compare,
+): ItemGroup[] =>
+  inGroups(items, reader).map(({ key, items: grouped }) => ({
+    key,
+    items: grouped.toSorted(compare),
+  }));
 
 /** An item as blocking reads it: whether it is open. */
 interface Stated {

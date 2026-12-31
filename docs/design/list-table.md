@@ -39,6 +39,9 @@ view keeps the ones changed (`w=` in the address). The standard widths are the `
   one says `aria-sort` (D-429, D-432). A phone draws none.
 - Group headings fold, and the one whose rows are under the head is held there as a copy a screen reader does not see
   (D-445).
+- A second grouping cuts each group into sub-groups (D-542): their headings are 36 px at every density, a step (24 px) in, a mark and a name
+  without a pill; items stand one step further in, with no tree lines. The group's heading and the sub-group's are held
+  together. On a phone the group's heading is 48 px with no air above it, the sub-group's a step in, and items are not indented.
 - A row of totals is sticky at the foot: items, share done, people, late, estimate, and under every column past Item the
   calculation the view keeps (D-445, D-457, D-542); group headings say the same ones over their own items. An amount that
   does not fit is not drawn rather than cut ("…" at the foot), and is still said. A phone draws none.
@@ -51,6 +54,7 @@ The APG tree grid (D-446), with one Tab stop among rows, heads, cells and totals
 | --- | --- |
 | `↑` `↓`, the page keys | Walk the lines, keeping the cell's column |
 | `→` on a row, then `←` `→` `Home` `End` | Enter Item's cell and walk the row's cells; `←` on Item or `Esc` returns to the row |
+| `→` `←` on a group's heading | Open it, then go to the first line under it; fold it, then go from a sub-group to its group |
 | `Ctrl/⌘` with `Home` or `End`, `⌘↑` `⌘↓` | First or last row |
 | `↑` from the first line, `↓` from the last | The head, the totals |
 | `Enter`, `F2` on a cell | Edit in place (D-448): Item, Estimate in a field; Status, Priority, Assignee, Start, Due, Labels in a picker; a field by its kind; elsewhere, and for a reader, open the item |

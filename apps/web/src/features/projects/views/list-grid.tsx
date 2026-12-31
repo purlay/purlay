@@ -1,4 +1,5 @@
 /** The List's grid in its frame: the head, the window of rows, the foot, the held heading, and the cues of columns past an edge. */
+import { useMemo } from 'react';
 import { cn } from '../../../ui/cn';
 import { WindowedRows, type WindowedHead, type WindowedRowsProps } from '../../../ui/windowed-rows';
 import { BlockedTip } from '../parts/blocked-chip';
@@ -8,7 +9,7 @@ import { ListHeadRow } from './list-head';
 import { treeStep } from './list-moves';
 import type { ListRowParts } from './list-row-parts';
 import { drawRow } from './list-rows';
-import { headingAt } from './sticky-group';
+import { heldLevels } from './sticky-group';
 import { GroupCalcs, useGroupCalcs } from './group-calcs';
 import { keyOfLine, type Line } from './tree-lines';
 import { useCalcColumns } from './use-calc-columns';
@@ -46,6 +47,10 @@ export const ListGrid = ({
   // What each group's head says of the view's calculations (D-542); a phone draws no columns, so none.
   const calcColumns = useCalcColumns(columns, listColumns.fieldColumns, work.labels, view.calcs);
   const groupCalcs = useGroupCalcs(parts.list.groups, work.project, calcColumns);
+  const heldAt = useMemo(
+    () => heldLevels(shown, headings, heights),
+    [shown, headings, heights.heading, heights.subheading],
+  );
   // The box's head is drawn only where rows can be chosen and there is an item to choose.
   const boxDrawn = work.rights.edit && parts.list.lines.some((line) => line.kind === 'item');
   const listHead = (drawn: readonly string[]): WindowedHead => ({
@@ -113,8 +118,7 @@ export const ListGrid = ({
             columns === null
               ? undefined
               : {
-                  height: heights.heading,
-                  headOf: (index) => headingAt(headings, index),
+                  levels: heldAt,
                   render: heldHeading,
                 }
           }

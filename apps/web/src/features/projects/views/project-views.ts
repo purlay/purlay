@@ -236,6 +236,8 @@ export interface ProjectWork {
 /** How the address asks a view to show the items: grouped, sorted, and the item open in the panel. */
 export interface WorkView {
   readonly grouping: TreeGrouping | null;
+  /** What each group is grouped by again (D-542); left out, or beside no grouping, the List has one level. */
+  readonly subgrouping?: TreeGrouping | null;
   readonly sort: TreeSort;
   /** The item open in the panel, if one is. */
   readonly openId: string | null;

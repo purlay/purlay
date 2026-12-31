@@ -1167,8 +1167,7 @@ describe('a heading held under the head, and a foot (the List, D-445)', () => {
           </div>
         )}
         stuck={{
-          height: ROW,
-          headOf,
+          levels: [{ height: ROW, headOf }],
           render: (index) => <span>{`Held ${String(index + 1)}`}</span>,
         }}
         foot={{
@@ -1222,6 +1221,66 @@ describe('a heading held under the head, and a foot (the List, D-445)', () => {
     expect(held(view)?.textContent).toBe('');
     scrollTo(view, ROW * 10 + 1);
     expect(held(view)?.textContent).toBe('Held 11');
+  });
+
+  test('a second level is held under the first, pushed up by the next heading of either (D-542)', () => {
+    observeResizes();
+    // Every tenth row heads its group; the next and the fifth after it head its two parts.
+    const partOf = (index: number): number | null => {
+      const place = index % 10;
+      return place === 0 ? null : index - place + (place < 6 ? 1 : 6);
+    };
+    const view = render(
+      <WindowedRows
+        label="Items"
+        rows={rowsOf(5000)}
+        rowHeight={ROW}
+        rowKey={(row) => row}
+        renderRow={(row, attributes) => (
+          <div {...attributes} role="row">
+            {row}
+          </div>
+        )}
+        stuck={{
+          levels: [
+            { height: ROW, headOf },
+            { height: ROW, headOf: partOf },
+          ],
+          render: (index) => <span>{`Held ${String(index)}`}</span>,
+        }}
+      />,
+    );
+    const grid = view.getByRole('grid');
+    Object.defineProperty(grid, 'clientHeight', { configurable: true, value: 320 });
+    act(() => {
+      resized?.();
+    });
+    const copies = (): (readonly [string | null, string])[] =>
+      [...(held(view)?.querySelectorAll<HTMLElement>('.h-full') ?? [])].map((copy) => [
+        copy.textContent,
+        copy.style.transform,
+      ]);
+    scrollTo(view, ROW * 2);
+    expect(copies()).toEqual([
+      ['Held 0', ''],
+      ['Held 1', ''],
+    ]);
+    // The next part pushes the part's copy, not the group's.
+    scrollTo(view, ROW * 4.5);
+    expect(copies()).toEqual([
+      ['Held 0', ''],
+      ['Held 1', `translateY(${String(-ROW / 2)}px)`],
+    ]);
+    // The next group pushes the part out first, then the group's own copy.
+    scrollTo(view, ROW * 8.5);
+    expect(copies()).toEqual([
+      ['Held 0', ''],
+      ['Held 6', `translateY(${String(-ROW / 2)}px)`],
+    ]);
+    scrollTo(view, ROW * 9.5);
+    expect(copies()).toEqual([['Held 0', `translateY(${String(-ROW / 2)}px)`]]);
+    scrollTo(view, 0);
+    expect(copies()).toEqual([]);
   });
 
   test('a foot is the grid’s last row, counted in it', () => {

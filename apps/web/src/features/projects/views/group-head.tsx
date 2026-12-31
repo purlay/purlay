@@ -16,7 +16,8 @@ import { lookOf } from './row-parts';
 import { useHeadCalcs, type HeadCalc } from './group-calcs';
 import type { ProjectWork } from './project-views';
 import { SPANNING } from './row-look';
-import type { GroupLine } from './tree-lines';
+import { inTwoLevels, type GroupLine } from './group-lines';
+import { SubGroupName } from './sub-group-name';
 
 /**
  * The row every group and stage heading is at a desk (D-458, was a grey shelf): white as the rows, parted from
@@ -109,7 +110,8 @@ const Mark = ({
   const { mark } = line;
   if (mark === null) return null;
   if (mark.kind === 'status') return <StatusGlyph shape={lookOf(work, mark.statusId).shape} />;
-  if (mark.kind === 'glyph') return <WorkGlyph name={mark.glyph} size="xs" />;
+  if (mark.kind === 'person') return <WorkGlyph name="user" size="xs" />;
+  if (mark.kind === 'flag') return <WorkGlyph name="flag" size="xs" />;
   if (mark.kind === 'dot') return <LabelDot hue={line.hue} />;
   if (mark.priority === 'urgent') return <span aria-hidden="true">!</span>;
   return mark.priority === 'none' ? null : (
@@ -234,7 +236,8 @@ const HeadCalcsLine = ({
 };
 
 /**
- * A group's heading cell (memoised): its chevron and pill, which fold the group, then its numbers. `held` draws the copy held
+ * A group's heading cell (memoised): its chevron and pill, which fold the group, then its numbers; a sub-group's (D-542) is one
+ * step in and says its name in plain words, so the pills alone are the first level's. `held` draws the copy held
  * under the column heads: no cell of the grid, the chevron for the pointer alone.
  */
 export const GroupCell = memo(function GroupCell({
@@ -249,7 +252,7 @@ export const GroupCell = memo(function GroupCell({
   boxRef,
 }: {
   readonly line: GroupLine;
-  readonly work: Pick<ProjectWork, 'project'>;
+  readonly work: Pick<ProjectWork, 'project' | 'members'>;
   /** How many of the List's columns its one cell spans; none on a phone, whose List has no columns. */
   readonly span?: number | undefined;
   /** At a desk, on the group band (spec §6); a phone keeps its headings on the page, as before (plan PR 10). */
@@ -274,7 +277,10 @@ export const GroupCell = memo(function GroupCell({
       data-head-band={band && !held ? '' : undefined}
       style={span === undefined ? undefined : SPANNING}
       className={cn(
-        'flex h-full gap-3 pl-2',
+        'flex h-full gap-3',
+        line.level === 1 ? 'pl-2' : 'pl-8',
+        // As tall as the window reads them (`use-line-heights.ts`) in a phone's short List too, whose rows take their words' height.
+        inTwoLevels(line) && (line.level === 1 ? 'min-h-12' : 'min-h-9'),
         // A press anywhere on a heading's row folds it, so the pointer says so over all of it (#1965); the held copy folds
         // from its chevron and pill alone.
         !held && 'group/band cursor-pointer',
@@ -314,11 +320,15 @@ export const GroupCell = memo(function GroupCell({
             className="transition-transform duration-opening ease-standard"
           />
         </span>
-        <span data-group-pill="" className={cn(pillOf(line), 'min-w-0 gap-1-75')}>
-          <Mark line={line} work={work} />
-          <span className="truncate">{line.title}</span>
-          <span className="tabular-nums">{format.number(line.count)}</span>
-        </span>
+        {line.level === 2 ? (
+          <SubGroupName line={line} work={work} />
+        ) : (
+          <span data-group-pill="" className={cn(pillOf(line), 'min-w-0 gap-1-75')}>
+            <Mark line={line} work={work} />
+            <span className="truncate">{line.title}</span>
+            <span className="tabular-nums">{format.number(line.count)}</span>
+          </span>
+        )}
       </button>
       {summary === undefined && calcs.length === 0 ? null : (
         <HeadWords summary={summary} band={band} />

@@ -17,7 +17,7 @@ import { I18nProvider, useI18n } from '../../../i18n/i18n-provider';
 import { installDom } from '../../../testing/dom';
 import { memoryStorage } from '../../../testing/fakes';
 import { DoneBar, GroupCell, groupSpoken } from './group-head';
-import type { GroupLine } from './tree-lines';
+import type { GroupLine } from './group-lines';
 
 installDom();
 
@@ -34,6 +34,14 @@ const work = {
       },
     ],
   } as unknown as ProjectDetail,
+  members: [
+    {
+      user: { id: 'ada', username: 'ada', displayName: 'Ada Yıldız', avatarUrl: null },
+      role: 'member' as const,
+      joinedAt: '2026-11-01T09:00:00.000Z',
+      profile: { title: null, timeZone: null, status: null },
+    },
+  ],
 };
 
 /** A group's heading with no summary, as a due group's and the plan's loose heading are. */
@@ -41,6 +49,7 @@ const aBareGroup = (over: Partial<GroupLine> = {}): GroupLine => ({
   kind: 'group',
   key: 'group:todo',
   fold: 'todo',
+  level: 1,
   title: 'To do',
   count: 3,
   hue: 'neutral',
@@ -252,6 +261,58 @@ describe('a group’s heading cell', () => {
   });
 });
 
+describe('a sub-group’s heading (D-542)', () => {
+  const sub = async (over: Partial<GroupLine>): Promise<HTMLElement> => {
+    const { container } = await drawn(aGroup({ level: 2, ...over }));
+    expect(container.querySelector('[data-group-pill]')).toBeNull();
+    const name = container.querySelector<HTMLElement>('[data-group-name]');
+    if (name === null) throw new Error('no name');
+    return name;
+  };
+
+  test('says its name and count in plain words, no pill, and its work beside them', async () => {
+    const name = await sub({ mark: { kind: 'status', statusId: 'todo' } });
+    expect(name.textContent).toBe('To do3');
+    expect(name.querySelector('svg')).not.toBeNull();
+    expect(name.closest('[role="gridcell"]')?.textContent).toContain('2 late');
+  });
+
+  test('both levels keep their height in a phone’s short List, whose rows take their words’ height', async () => {
+    for (const [over, height] of [
+      [{ level: 2 }, 'min-h-9'],
+      [{ level: 1, subgroups: 2 }, 'min-h-12'],
+    ] as const) {
+      const { container } = await drawn(aGroup(over));
+      expect(container.querySelector('[role="gridcell"]')?.className).toContain(height);
+    }
+  });
+
+  test('a person is their face, nobody and one who left a quiet glyph', async () => {
+    const ada = await sub({ title: 'Ada Yıldız', mark: { kind: 'person', personId: 'ada' } });
+    expect(ada.querySelector('[data-initials]')?.getAttribute('data-initials')).toBe('AY');
+    for (const personId of [null, 'left']) {
+      const none = await sub({ title: 'Nobody', mark: { kind: 'person', personId } });
+      expect(none.querySelector('[data-initials]')).toBeNull();
+      expect(none.querySelector('svg')).not.toBeNull();
+    }
+  });
+
+  test('a stage, a label and a priority are marked as an item’s row marks them', async () => {
+    const flag = await sub({ title: 'Plan', mark: { kind: 'flag' } });
+    expect(flag.querySelector('svg')).not.toBeNull();
+    const dot = await sub({ title: 'Site', hue: 'teal', mark: { kind: 'dot' } });
+    expect(dot.querySelector('.rounded-pill')).not.toBeNull();
+    const high = await sub({
+      title: 'High',
+      hue: 'amber',
+      mark: { kind: 'priority', priority: 'high' },
+    });
+    expect(high.querySelectorAll('i')).toHaveLength(3);
+    const none = await sub({ title: 'No priority', mark: { kind: 'priority', priority: 'none' } });
+    expect(none.textContent).toBe('No priority3');
+  });
+});
+
 describe('what a group’s pill draws before its words', () => {
   const marked = async (over: Partial<GroupLine>): Promise<HTMLElement> => {
     const view = await drawn(aBareGroup(over));
@@ -262,9 +323,9 @@ describe('what a group’s pill draws before its words', () => {
     const status = await marked({ mark: { kind: 'status', statusId: 'todo' } });
     expect(status.querySelector('svg')).not.toBeNull();
     expect(status.textContent).toBe('To do3');
-    const person = await marked({ title: 'Ayşe', mark: { kind: 'glyph', glyph: 'user' } });
+    const person = await marked({ title: 'Ayşe', mark: { kind: 'person', personId: null } });
     expect(person.querySelector('svg')).not.toBeNull();
-    const stage = await marked({ title: 'Plan', mark: { kind: 'glyph', glyph: 'flag' } });
+    const stage = await marked({ title: 'Plan', mark: { kind: 'flag' } });
     expect(stage.querySelector('svg')).not.toBeNull();
   });
 

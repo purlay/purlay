@@ -1320,7 +1320,6 @@
       "complexity": [37]
     },
     "apps/web/src/features/projects/views/tree-lines.ts": {
-      "lines": [675],
       "complexity": [28, 22, 21]
     },
     "apps/web/src/features/projects/views/tree-view.tsx": {
@@ -1497,9 +1496,9 @@
       "waits": [3]
     },
     "apps/web/src/ui/windowed-rows.tsx": {
-      "lines": [750],
-      "functions": [575],
-      "complexity": [55, 49, 22]
+      "lines": [725],
+      "functions": [550],
+      "complexity": [51, 47, 22]
     },
     "packages/db/src/client.integration.test.ts": {
       "waits": [1],

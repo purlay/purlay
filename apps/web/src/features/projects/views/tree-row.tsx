@@ -24,6 +24,7 @@ const sameRow = (a: RowBodyProps, b: RowBodyProps): boolean =>
   a.line.item === b.line.item &&
   a.line.level === b.line.level &&
   a.line.depth === b.line.depth &&
+  a.line.inset === b.line.inset &&
   a.line.last === b.line.last &&
   a.line.hasChildren === b.line.hasChildren &&
   a.line.expanded === b.line.expanded &&

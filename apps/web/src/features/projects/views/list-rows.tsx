@@ -80,14 +80,15 @@ export const drawRow = (
     );
   // Under a group's heading — every heading when grouped, the plan's loose items' too — an item sits a level below it; under a
   // stage it is a level below already.
-  const underGroup = parts.shown[headingAt(parts.headings, index) ?? -1]?.kind === 'group';
+  const heading = parts.shown[headingAt(parts.headings, index) ?? -1];
+  const above = heading?.kind === 'group' ? heading.level : 0;
   return (
     <ItemRow
       line={line}
       attributes={attributes}
       placed={placed}
       dropLine={dropLine}
-      level={underGroup ? line.level + 1 : line.level}
+      level={line.level + above}
       stopCell={stopCell}
       parts={parts}
     />

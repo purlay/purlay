@@ -7,7 +7,7 @@ floor a server can be rolled back to ([the runbook](../../runbooks/saved-view-ro
 the screens. An "or" of one level and at most five sets is enough: sets in sets cannot be read on a screen.
 
 **What changed.** First the contract and what accepts it; then, in the same release, the filter as the web applies it ("The filter
-applied", below). The web draws no second level and no calculation under a built-in column yet, and writes neither.
+applied", below). The List draws a second level ("Two levels in the List", below); no screen chooses one yet, so the web writes none.
 
 1. **Still version 1, additive, no migration.** Every new clause is optional and every stored definition reads as it did, word for
    word. The bound stays 4 096 octets (D-377): five sets of five statuses, five people, a range and three options of a field fit
@@ -71,6 +71,21 @@ applied", below). The web draws no second level and no calculation under a built
   link or a view names them ("Former member"), but cannot be offered: the web does not know their name.
 - **A column's menu opens it on a condition** (Filter…, `WorkActions.filterBy` to `ToolbarFilter.ask`, #2273): the condition the lone group or every group holds,
   else a new one there, and the focus goes back to the head.
+
+**Two levels in the List.** The List cuts each group by a second grouping (#2286, `group-lines.ts`): a sub-group's heading under its group's, then its items.
+
+- **One model, two depths.** The items are put in order once, for the first level; the second only deals each group's out in that order.
+  Counts, late, estimate and the column calculations are of the heading's own items. The share done is left out at a status and under
+  one, the late count under a due group, where each would say what the heading above it says.
+- **Folds** are kept with the first grouping's. A sub-group's key names its group and its grouping, so a sub-group folded under one group is open
+  under another, and the group of none of one grouping is not that of another.
+- **A change of a few items** takes each out of the group and sub-group it stood in and puts it where it stands now (`group-patch.ts`),
+  with the same result as making the groups anew; every group no change touched stays the same object, so its rows are not drawn again. A
+  changed stage, a place in the sort that may move and more than a hundred items at once make them anew.
+- **Both headings are held** under the column heads while their rows scroll, each swapped on its own.
+- **The keys and a screen reader** read three levels: a group 1, a sub-group 2, an item 3, each with its place and count in its set, since the
+  grid draws only the lines in sight.
+- **No drag between sub-groups in the List**: a grouped List drags nothing (D-445), at one level or two.
 
 **Rollback.** Checked with the code of v0.20.2 and of main before this change: each reads every older definition and refuses every
 new one; its API leaves such a view out of the list, answers a reorder of its part `409`, holds its name, answers its rename and

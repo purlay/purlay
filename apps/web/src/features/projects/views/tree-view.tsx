@@ -51,7 +51,6 @@ import type { ListRowParts } from './list-row-parts';
 import { DraggedCopy } from './list-rows';
 import { listDrag } from './manual-order';
 import type { ProjectViewProps, ProjectWork } from './project-views';
-import { chainAddress } from './sort-chain';
 import { headingsOf } from './sticky-group';
 import { drawnOrderOf } from './tree-lines';
 import { useAddLines } from './use-add-lines';
@@ -139,7 +138,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const handle = useRef<WindowedRowsHandle>(null);
   const choice = useListChoice({ list, handle, edit: work.rights.edit, phone });
   const { selected, choosing } = choice;
-  const motion = useRowMotion(`${view.grouping ?? ''}:${chainAddress(view.sort) ?? ''}`, reduced);
+  const motion = useRowMotion(view, reduced);
   const { inner, measure } = motion;
   useListRefusalToasts(work, actions, inner);
   const indexOf = useListHandle({ work, actions, list, handle, measure });

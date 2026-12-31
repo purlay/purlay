@@ -348,6 +348,8 @@ const quickActions = (cell: RowCell): React.JSX.Element => {
 export const titleCell = (cell: RowCell): React.JSX.Element => {
   const { row, item, at, walked, editorOf } = cell;
   const { line, noted, opened, editing, ctx } = row;
+  // Under a sub-group a row stands one step in at a desk (D-542); a phone, whose titles need the width, keeps its edge.
+  const steps = line.depth - 1 + (line.inset === true && ctx.columns !== null ? 1 : 0);
   return (
     <div
       key="title"
@@ -362,7 +364,7 @@ export const titleCell = (cell: RowCell): React.JSX.Element => {
         PINNED_ITEM,
       )}
       style={{
-        paddingInlineStart: `calc(var(--space-6) * ${String(line.depth - 1)} + var(--space-1))`,
+        paddingInlineStart: `calc(var(--space-6) * ${String(steps)} + var(--space-1))`,
       }}
     >
       {Array.from({ length: line.depth - 1 }, (_, level) => (

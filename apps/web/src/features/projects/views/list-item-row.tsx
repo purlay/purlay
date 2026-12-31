@@ -85,6 +85,8 @@ export const ItemRow = ({
       {...attributes}
       role="row"
       aria-level={level}
+      aria-posinset={line.posInSet}
+      aria-setsize={line.setSize}
       aria-expanded={line.hasChildren ? line.expanded : undefined}
       // Selected is chosen (D-416), where rows can be chosen; the row open in the panel is the current one.
       aria-selected={work.rights.edit ? isChosen : undefined}

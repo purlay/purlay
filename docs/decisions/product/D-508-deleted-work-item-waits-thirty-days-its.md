@@ -18,7 +18,9 @@ now goes to a trash for thirty days, the same for everybody, and can be put back
   An archived project's trash is read and not written; the clock ends it all the same.
 - **Back where it was, or said.** Under the parent it left when that still takes it, else at the top of its project. A `blocks` link that
   would now close a circle of items waiting on each other is removed, and no other: links too tangled to be judged refuse the restore
-  in words, as they refuse a new link. The answer says both. Its number is its own throughout and
+  in words, as they refuse a new link. Where little waits on what comes back, a walk forward from it, within a bound on its steps
+  and items, shows that there is no circle and the links are not all read (#2632); a walk that cannot show it decides nothing, and
+  they are. The answer says both. Its number is its own throughout and
   is never given to another. A link to GitHub that an item in use took meanwhile stays there. It is an idea's work again unless
   the idea has been decided otherwise or has other work since.
 - **The limits.** What is in the trash counts towards neither the workspace's nor the project's items, nor a status's limit. A restore

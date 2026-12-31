@@ -29,7 +29,7 @@ import { isTouchOnly } from '../../../ui/touch-only';
 import { PinToggle } from '../pins/pin-toggle';
 import { BlockPersonDialog, useBlocking } from '../profile/block-person';
 import { SaveToggle } from '../saved/save-toggle';
-import { ROW, holdRow } from './active-row';
+import { ROW, holdRow, menuGivesBack } from './active-row';
 import { ListedActs, useActsWanted } from './listed-acts';
 import { MessageActs, BarActs, useMessageRights, type AskedAct } from './message-acts';
 import { ReactMenu, ReactRow } from './reactions';
@@ -285,12 +285,13 @@ const MoreMenu = ({
   const subject = t('message.actsOf', { name: authorOf(message, t('user.erased')).displayName });
   // A finger has no menu beside a button: the same list is a sheet under the thumb (D-539).
   const touch = isTouchOnly();
+  const more = useRef<HTMLButtonElement>(null);
   /** Once a menu has closed: whether focus goes back where it opened from, or to the composer a quote went to (D-213). */
   const goesBack = (): boolean => {
     const back = !focusMoved.current;
     focusMoved.current = false;
     if (!back) toComposer();
-    return back;
+    return back && menuGivesBack(more.current);
   };
 
   return (
@@ -306,7 +307,7 @@ const MoreMenu = ({
           returnFocus={goesBack}
           // Edit needs nothing to put focus in its editor: the bar is not drawn while a message is
           // edited, so the menu has no button to give focus back to, and the editor takes it.
-          trigger={<IconButton size="bar" glyph="more" label={t('message.more')} />}
+          trigger={<IconButton ref={more} size="bar" glyph="more" label={t('message.more')} />}
         >
           {acts(quoted)}
         </Menu>

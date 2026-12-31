@@ -96,9 +96,27 @@ const onFocus = (event: FocusEvent): void => {
  */
 export const focusRow = (row: HTMLElement): void => {
   givingBack = !state.keyboard;
-  row.focus({ preventScroll: true });
+  // By the mouse no ring either: without saying so, a browser draws one where the focus before it was a field (#3033).
+  const options: FocusOptions & { focusVisible?: boolean } = {
+    preventScroll: true,
+    ...(givingBack ? { focusVisible: false } : {}),
+  };
+  row.focus(options);
   givingBack = false;
 };
+/**
+ * Where focus goes once a row's menu has closed. By the keyboard, back to its button: true, and the menu does it. By the
+ * mouse to the row itself, here: its bar leaves once the pointer is over another row, and the focus on its button would
+ * go with it to nowhere (#3033). A field or a dialog the chosen act focused keeps it.
+ */
+export const menuGivesBack = (button: HTMLElement | null): boolean => {
+  if (state.keyboard) return true;
+  const at = document.activeElement;
+  const row = button?.closest<HTMLElement>(ROW);
+  if (row != null && (at === document.body || at?.closest('[role="menu"]') != null)) focusRow(row);
+  return false;
+};
+
 const onBlur = (event: FocusEvent): void => {
   // Focus moving within the same row is not a blur of the row.
   if (rowOf(event.relatedTarget) === null) decide({ focus: null, quiet: null });

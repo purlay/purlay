@@ -251,7 +251,7 @@ test.describe('a Board cut across (D-542)', () => {
     const { made, name, by } = await aProject({ signIn, api, tenant });
     await page.goto(`${made.path}?view=board&subgroup=${encodeURIComponent(by)}`);
     await projectReady(page, name);
-    // The first band folded away, the next two stand one over the other in sight.
+    // The first band folded away, the third still stands under the window's foot: held just inside it, the Board brings it.
     await head(page, 0).click();
     const card = cardOf(page, 1);
     const itemId = String(await card.getAttribute('data-item-id'));
@@ -259,11 +259,10 @@ test.describe('a Board cut across (D-542)', () => {
     const from = await card.boundingBox();
     const third = String(made.detail.statuses[2]?.id);
     const column = await page.locator(`section[data-board-column="${third}"]`).boundingBox();
-    const under = await head(page, 2).boundingBox();
-    if (from === null || column === null || under === null) throw new Error('nothing to carry');
+    if (from === null || column === null) throw new Error('nothing to carry');
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
-    await page.mouse.move(column.x + column.width / 2, under.y + 70, { steps: 12 });
+    await page.mouse.move(column.x + column.width / 2, DESK.height - 5, { steps: 12 });
     await expect(bands(page).nth(2).locator('[data-board-landing]')).toHaveCount(1);
     await expect(bands(page).nth(1).locator('[data-board-landing]')).toHaveCount(0);
     const changes: string[] = [];

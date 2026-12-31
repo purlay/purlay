@@ -217,6 +217,15 @@ describe('a card carried over the Board’s places', () => {
         for (const run of frames.splice(0)) run(now);
       });
     expect(latest().drag?.band).toBe('ali');
+    // Scrolled by something else, a wheel or the browser itself, it is over what stands there then.
+    scroller().scrollTop = 0;
+    send(new MouseEvent('pointermove', { clientX: 40, clientY: 200 }));
+    expect(latest().drag?.band).toBe('ayse');
+    scroller().scrollTop = 600;
+    act(() => {
+      for (const run of frames.splice(0)) run(5000);
+    });
+    expect(latest().drag).toMatchObject({ band: 'ali', y: 200 });
     leave();
     asked.mockRestore();
   });

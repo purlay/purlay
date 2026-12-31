@@ -3312,6 +3312,17 @@ export const WEB_FEATURES: readonly Mutation[] = [
     ],
   },
   {
+    id: 'projects-board-across-place-left-behind',
+    why: 'a card held still while the browser or a wheel scrolls the Board shows its landing where the pointer was, not where it is (D-542)',
+    file: 'apps/web/src/features/projects/views/use-edge-scroll.ts',
+    find: 'if (scrolled || scrolling) latest',
+    replace: 'if ((scrolled || scrolling) && (across !== 0 || down !== 0)) latest',
+    tests: [
+      'apps/web/src/features/projects/views/use-board-drag.test.tsx',
+      'apps/web/src/features/projects/views/use-edge-scroll.test.ts',
+    ],
+  },
+  {
     id: 'projects-board-across-refused-lane-takes-the-card',
     why: 'a card let go in a band that takes none, a former member’s, is sent all the same (D-542)',
     file: 'apps/web/src/features/projects/views/use-board-moves.ts',

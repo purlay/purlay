@@ -887,7 +887,7 @@ export const en = {
     'It has been used or replaced, has expired, or was sent for another account. You are signed in as {email}. You can ask for a new link in your account’s settings.',
   'signIn.first.already': 'This account has a password',
   'signIn.first.alreadyBody':
-    '{email} has a password already, so this link is not needed any more. You can change the password in your account’s settings.',
+    '{email} has a password already. If the link was sent for another account, sign out, sign in with that one and open the link again; if it was sent for this one, it is not needed any more.',
   'signIn.first.incompleteBody':
     'Open it from the email again. If it still does not open, ask for a new one in your account’s settings.',
   'signIn.first.signedOut': 'Sign in first',
@@ -1042,7 +1042,8 @@ export const en = {
   'invite.joinFailed': 'Could not join.',
   'invite.loading': 'Reading the invitation',
   'invite.gone.title': 'This invitation does not open',
-  'invite.gone.body': 'It may have expired or been revoked. Ask for a new one.',
+  'invite.gone.body':
+    'It may have expired or been revoked, or it was sent to another address: then open it again signed in with that one. Otherwise ask for a new one.',
   'invite.failed.title': 'Could not read the invitation',
   'invite.home': 'Go home',
   'invite.signedOut.title': 'You have been invited',
@@ -1053,6 +1054,8 @@ export const en = {
   'invite.signedOut.signIn': 'Sign in with your password',
   'invite.passport.tooMany':
     'This invitation is being opened a lot right now. Try again in a while.',
+  'invite.passport.notForAddress':
+    'This invitation did not open for this address. Write the address it was sent to; if this is that one, it has expired or been revoked: ask for a new one.',
   'invite.passport.failed': 'The invitation could not be checked.',
   'message.imageFrom': 'An image from {host}',
   'github.state.open': 'Open',
@@ -5615,8 +5618,7 @@ export const en = {
   'setup.reason.message-refused.fix1':
     'The relay’s policy refused it — often because of the sender’s domain (SPF, DKIM, DMARC).',
   'setup.reason.message-refused.fix2': 'Send from a domain the relay may send for.',
-  'setup.reason.unexpected-reply.what':
-    'The answer was not one a working GitHub or mail server gives.',
+  'setup.reason.unexpected-reply.what': 'The answer was not one a working server gives.',
   'setup.reason.unexpected-reply.fix1': 'Try again in a minute.',
   'setup.reason.unexpected-reply.fix2':
     'If it stays, check the address — the reply below says what answered.',

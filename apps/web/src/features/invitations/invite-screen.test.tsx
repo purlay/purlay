@@ -426,9 +426,41 @@ describe('an invitation, opened by somebody who is not signed in', () => {
     await person().click(view.getByRole('link', { name: 'Continue with GitHub' }));
     await settle();
     expect(view.getByRole('heading', { name: 'This invitation does not open' })).toBeDefined();
+    // It may also be somebody else's: one sentence for every reason, which says nothing of whose.
+    expect(view.container.textContent).toContain('or it was sent to another address');
     expect(window.sessionStorage.getItem(KEY)).toBeNull();
     expect(left).not.toHaveBeenCalled();
     left.mockRestore();
+  });
+
+  test('email: an address the invitation does not open for is said in place, and another may be written', async () => {
+    let asked = 0;
+    const view = await asSignedOut({
+      openInvitationPassport: async (input) => {
+        if (input.email !== 'guest@example.test')
+          throw new ApiError(404, 'INVITATION_NOT_FOUND', 'That invitation does not open.');
+        await Promise.resolve();
+      },
+      requestEmailSignIn: async () => {
+        asked += 1;
+        await Promise.resolve();
+      },
+    });
+    const user = person();
+    const field = view.getByRole('textbox', { name: 'Email address' });
+    await user.type(field, 'other@example.test');
+    await user.click(view.getByRole('button', { name: 'Email me a sign-in link' }));
+    await settle();
+    expect(view.getByRole('alert').textContent).toStartWith(
+      'This invitation did not open for this address.',
+    );
+    expect(window.sessionStorage.getItem(KEY)).toBe(TOKEN);
+    expect(asked).toBe(0);
+    await user.clear(field);
+    await user.type(field, 'guest@example.test');
+    await user.click(view.getByRole('button', { name: 'Email me a sign-in link' }));
+    await settle();
+    expect(asked).toBe(1);
   });
 
   test('email: the passport is for that address, then the link is asked for with the invitation', async () => {

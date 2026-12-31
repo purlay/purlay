@@ -782,7 +782,7 @@ export const tr = {
   'native.done.again.unnamed': 'Purlay uygulamasını yeniden aç',
   'native.gone.title': 'Bu oturum açma isteğinin süresi doldu',
   'native.gone.body': 'Purlay uygulamasından yeniden başlayın.',
-  'native.gone.back': 'Purlay’a git',
+  'native.gone.back': 'Purlay’e git',
   'signIn.password.form': 'Parolayla oturum aç',
   'signIn.password.label': 'Parola',
   'signIn.password.submit': 'Oturum aç',
@@ -896,7 +896,7 @@ export const tr = {
     'Kullanılmış, yenisiyle değiştirilmiş, süresi dolmuş ya da başka bir hesap için gönderilmiş. Şu an {email} olarak oturum açtınız. Hesap ayarlarınızdan yeni bir bağlantı isteyebilirsiniz.',
   'signIn.first.already': 'Bu hesabın parolası var',
   'signIn.first.alreadyBody':
-    '{email} hesabının zaten bir parolası var, bu bağlantıya artık gerek yok. Parolayı hesap ayarlarınızdan değiştirebilirsiniz.',
+    '{email} hesabının zaten bir parolası var. Bağlantı başka bir hesap için gönderildiyse çıkış yapıp o hesapla oturum açın ve bağlantıyı yeniden açın; bu hesap içinse artık gerek yok.',
   'signIn.first.incompleteBody':
     'E-postadan yeniden açın. Yine açılmazsa hesap ayarlarınızdan yenisini isteyin.',
   'signIn.first.signedOut': 'Önce oturum açın',
@@ -1047,7 +1047,8 @@ export const tr = {
   'invite.joinFailed': 'Katılınamadı.',
   'invite.loading': 'Davet okunuyor',
   'invite.gone.title': 'Bu davet açılmıyor',
-  'invite.gone.body': 'Süresi dolmuş ya da iptal edilmiş olabilir. Yenisini isteyin.',
+  'invite.gone.body':
+    'Süresi dolmuş ya da iptal edilmiş ya da başka bir adrese gönderilmiş olabilir. Başka adreseyse o adresle oturum açıp bağlantıyı yeniden açın; değilse yenisini isteyin.',
   'invite.failed.title': 'Davet okunamadı',
   'invite.home': 'Ana sayfaya dön',
   'invite.signedOut.title': 'Davet edildiniz',
@@ -1057,6 +1058,8 @@ export const tr = {
   'invite.signedOut.haveAccount': 'Zaten hesabınız var mı?',
   'invite.signedOut.signIn': 'Parolayla oturum aç',
   'invite.passport.tooMany': 'Bu davet şu an çok sık açılıyor. Biraz sonra yeniden deneyin.',
+  'invite.passport.notForAddress':
+    'Davet bu adresle açılmadı. Davetin gönderildiği adresi yazın; adres buysa davetin süresi dolmuş ya da davet iptal edilmiş demektir, yenisini isteyin.',
   'invite.passport.failed': 'Davet denetlenemedi.',
   'message.imageFrom': '{host} adresinden bir görsel',
   'github.state.open': 'Açık',
@@ -5500,8 +5503,7 @@ export const tr = {
   'setup.reason.message-refused.fix1':
     'Sunucunun politikası reddetti; çoğu zaman gönderenin alan adı yüzünden (SPF, DKIM, DMARC).',
   'setup.reason.message-refused.fix2': 'Sunucunun adına gönderebildiği bir alan adından gönderin.',
-  'setup.reason.unexpected-reply.what':
-    'Gelen yanıt, çalışan bir GitHub ya da posta sunucusunun vereceği türden değil.',
+  'setup.reason.unexpected-reply.what': 'Gelen yanıt, çalışan bir sunucunun vereceği türden değil.',
   'setup.reason.unexpected-reply.fix1': 'Bir dakika sonra yeniden deneyin.',
   'setup.reason.unexpected-reply.fix2':
     'Sürerse adresi kontrol edin; aşağıdaki yanıt neyin cevap verdiğini söyler.',
@@ -5975,7 +5977,7 @@ export const tr = {
   'admin.modules.alreadyStopped':
     'Zaten durdurulmuştu: {module}. Hiçbir şey değişmedi, ilk gerekçe kalır.',
   'admin.modules.alreadyRunning': 'Zaten çalışıyordu: {module}. Hiçbir şey değişmedi.',
-  'admin.back': 'Purlay’a dön',
+  'admin.back': 'Purlay’e dön',
   'admin.menu': 'Bölümler',
   'admin.loadError': 'Yönetim verileri okunamadı',
   'admin.loadError.body': 'Sunucunun güncel durumunu okumak için yeniden deneyin.',

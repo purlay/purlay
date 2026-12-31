@@ -200,6 +200,31 @@ describe('integration: inviting by e-mail over HTTP', () => {
     expect((await call(app, 'GET', `${root}/invalid/attempts`, owner)).status).toBe(400);
   });
 
+  test('each letter says when its link ends in the workspace’s zone, the first and a second sending', async () => {
+    const sent: string[] = [];
+    const box = outbox(async (message) => {
+      sent.push(message.text);
+      await Promise.resolve();
+    }, aRecordingLogger().log);
+    const app = anApp(box);
+    const { owner, id } = await aWorkspace(app, 'im-zone');
+    await cloned.db
+      .updateTable('workspaces')
+      .set({ time_zone: 'Europe/Istanbul' })
+      .where('id', '=', id)
+      .execute();
+    expect((await invite(app, owner, id, { emails: ['zed@example.test'] })).status).toBe(201);
+    await app.settled();
+    await box.flush();
+    const root = `/api/workspaces/${id}/invitation-recipients`;
+    const page = (await (await call(app, 'GET', root, owner)).json()) as InvitationRecipientPage;
+    const recipient = page.data[0]?.id ?? '';
+    expect((await call(app, 'POST', `${root}/${recipient}/resend`, owner)).status).toBe(204);
+    await app.settled();
+    await box.flush();
+    expect(sent.map((letter) => letter.includes(' GMT+3'))).toEqual([true, true]);
+  });
+
   test('201 with the link and, for each address, queued — and the letters follow, one link in each', async () => {
     const mail = aRecordingOutbox();
     const app = anApp(mail);
@@ -221,7 +246,7 @@ describe('integration: inviting by e-mail over HTTP', () => {
     ]);
     for (const letter of mail.posted) {
       expect(letter.text).not.toContain(`${ORIGIN}/invite#${made.token}`);
-      expect(letter.subject).toBe('Purlay’a davet edildiniz');
+      expect(letter.subject).toBe('Purlay’e davet edildiniz');
     }
     // A separate copy link and a link for each recipient.
     const links = await cloned.db

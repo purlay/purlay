@@ -375,7 +375,8 @@ chat the team already uses.
   and keeps them picked (D-132). A person not signed in
   signs in first and comes back to the same card. The token leaves the address bar as the page loads,
   so it is not left in the history or a screenshot. A link that does not open says so in one
-  sentence — expired, revoked, or never real look the same — and offers the way home.
+  sentence — expired, revoked, never real or sent to another address look the same, so it says to open
+  it again signed in with that address, or to ask for a new one — and offers the way home.
   A person who is **not signed in** is not bounced to sign-in: the page says *You have been invited* (the
   workspace's name is read only with a session, so it is not shown yet) and offers GitHub and, where the
   server sends mail, an email field with **Email me a sign-in link**, and under them *Already have an
@@ -384,7 +385,8 @@ chat the team already uses.
   server for the invitation's **passport** (`POST /api/invitations/passport`, R51; D-179 §5) — the answer
   sets the cookie GitHub's callback will present, or records the address a link may make an account for —
   and only when it is given does anything else happen. A link that does not open is the page's *does not
-  open* state; too many askings are *This invitation is being opened a lot right now. Try again in a
+  open* state, except where an email address was written: then it is said under the field that it did not
+  open for this address, the card stays and another may be written; too many askings are *This invitation is being opened a lot right now. Try again in a
   while.*; any other failure is said in words and nothing else happens. Signed in, the page skips the
   passport and joins as above.
 - **Making one** is an owner's or an admin's: **Invite people…** in the workspace menu opens a dialog
@@ -1979,7 +1981,7 @@ into the form taken out, at most 200 characters (D-179 §4.4). The wording of ev
 | `sender-refused` | The login worked and the sender address was refused | Send from an address this account is allowed to use |
 | `recipient-refused` | The mail server refused the administrator's address as a recipient | Check the address in the administrator step; some relays send only to their own domain |
 | `message-refused` | The mail server took both addresses and refused the message | The relay's policy refused it — often the sender's domain (SPF, DKIM, DMARC): send from a domain the relay may send for |
-| `unexpected-reply` | The answer was not one a working GitHub or mail server gives: an error or a busy reply from the service itself, a redirect, a reply too long to be one, or a web server, a proxy or another service at that address | Try again in a minute; if it stays, check the address — the reply shown says which it was |
+| `unexpected-reply` | The answer was not one a working server gives: an error or a busy reply from the service itself, a redirect, a reply too long to be one, or a web server, a proxy or another service at that address | Try again in a minute; if it stays, check the address — the reply shown says which it was |
 
 **An app or a relay that is only in the settings** — put there by the environment (`GITHUB_CLIENT_ID`, `SMTP_URL`
 and the others seed the settings on the first start, D-179 §6) and never tried — is **not called connected**: the

@@ -28,17 +28,22 @@ const PasswordSection = (): React.JSX.Element | null => {
   const signIn = useMySignIn();
   if (signIn.data === undefined) return null;
   const { email, hasPassword, canSetPassword, passwordAfterLetter } = signIn.data;
-  const { passwordByLink, twoFactor, twoFactorRequired } = signIn.data;
+  const { passwordByLink, twoFactor, twoFactorRequired, backupCodesLeft } = signIn.data;
   return hasPassword ? (
     <>
       <ChangePasswordCard email={email} byLink={passwordByLink} />
-      <TwoFactorCard email={email} enabled={twoFactor} required={twoFactorRequired} />
+      <TwoFactorCard
+        email={email}
+        enabled={twoFactor}
+        required={twoFactorRequired}
+        backupCodesLeft={backupCodesLeft}
+      />
     </>
   ) : (
     <>
       {canSetPassword === true && <SetPasswordCard email={email} />}
       {passwordAfterLetter === true && <PasswordLetterCard email={email} />}
-      {twoFactor && <TwoFactorWithoutPassword />}
+      {twoFactor && <TwoFactorWithoutPassword backupCodesLeft={backupCodesLeft} />}
     </>
   );
 };

@@ -2538,6 +2538,11 @@ export const MySignIn = Type.Object({
    */
   twoFactorRequired: Type.Boolean(),
   /**
+   * How many of the second step's backup codes are unused (#2533); `null` where the step is off, or where they cannot
+   * be opened. The number alone: no code is ever read back. Absent on a server older than that.
+   */
+  backupCodesLeft: Type.Optional(Type.Union([Type.Integer({ minimum: 0 }), Type.Null()])),
+  /**
    * How many seconds this session's sign-in stays within `SERVER_CHANGE_SIGN_IN_MINUTES`, for the acts of the server's
    * administrator that ask for it (D-517); `0` once it does not. Seconds and not a time, so a device whose clock is wrong
    * reads it right. Absent on a server older than that: a client then says it only when such an act is refused.

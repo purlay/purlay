@@ -118,7 +118,9 @@ export const SettingsCard = ({
 
 interface SettingsRowProps {
   readonly label: string;
-  readonly description?: string;
+  /** Beside the label: a short state of the row, such as a count. */
+  readonly tag?: React.ReactNode;
+  readonly description?: React.ReactNode;
   /** The control's id, when the label names a single field; otherwise the label is plain text. */
   readonly htmlFor?: string;
   /** The description's id, for the control to name it as its `aria-describedby` where the label alone does not say enough. */
@@ -135,8 +137,26 @@ interface SettingsRowProps {
   readonly children: React.ReactNode;
 }
 
+/** A row's label, with its tag beside it where it has one. */
+const TaggedLabel = ({
+  tag,
+  children,
+}: {
+  readonly tag: React.ReactNode;
+  readonly children: React.ReactNode;
+}): React.ReactNode =>
+  tag === undefined ? (
+    children
+  ) : (
+    <div className="flex flex-wrap items-center gap-2">
+      {children}
+      {tag}
+    </div>
+  );
+
 export const SettingsRow = ({
   label,
+  tag,
   description,
   htmlFor,
   descriptionId,
@@ -161,13 +181,15 @@ export const SettingsRow = ({
     )}
   >
     <div className="flex min-w-0 flex-1 flex-col gap-1">
-      {htmlFor === undefined ? (
-        <span className="text-label text-ink">{label}</span>
-      ) : (
-        <label htmlFor={htmlFor} className="text-label text-ink">
-          {label}
-        </label>
-      )}
+      <TaggedLabel tag={tag}>
+        {htmlFor === undefined ? (
+          <span className="text-label text-ink">{label}</span>
+        ) : (
+          <label htmlFor={htmlFor} className="text-label text-ink">
+            {label}
+          </label>
+        )}
+      </TaggedLabel>
       {description !== undefined && (
         <p id={descriptionId} className="text-label font-normal text-ink-muted">
           {description}

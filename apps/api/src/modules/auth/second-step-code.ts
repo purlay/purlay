@@ -80,6 +80,39 @@ export const isUsedPeriod = (
   counter: number | null,
 ): boolean => counter === null || (last !== null && BigInt(counter) <= BigInt(last));
 
+/** The unused backup codes as the row seals them: a JSON list under the library's seal. */
+const keptBackupCodes = async (key: LibrarySecret, sealed: string): Promise<readonly unknown[]> => {
+  const kept: unknown = JSON.parse(await symmetricDecrypt({ key, data: sealed }));
+  if (!Array.isArray(kept)) throw new TypeError('the backup codes are no list');
+  return kept as readonly unknown[];
+};
+
+/**
+ * How many backup codes of an account are unused (#2533); `null` where its step is off, or where they cannot be opened.
+ * The number leaves here and no code does. A plain read: what a sign-in spends at this moment is in the next one.
+ */
+export const backupCodesLeft = async (
+  { executor, secret, log }: CodeWeighing,
+  userId: string,
+): Promise<number | null> => {
+  const factor = await executor
+    .selectFrom('two_factors')
+    .innerJoin('users', 'users.id', 'two_factors.user_id')
+    .select('two_factors.backup_codes')
+    .where('two_factors.user_id', '=', userId)
+    // Begun and never confirmed leaves a row with codes, and no step.
+    .where('users.two_factor_enabled', '=', true)
+    .executeTakeFirst();
+  if (factor === undefined) return null;
+  try {
+    return (await keptBackupCodes(await secret(), factor.backup_codes)).length;
+  } catch {
+    // The log line says what happened, not the parser's text.
+    log.error('backup codes could not be opened, so their number is not told');
+    return null;
+  }
+};
+
 /** Whether `code` is one the person may use now; `undefined` for a wrong, an expired or a used one. */
 const weighedCode = async (
   key: LibrarySecret,
@@ -97,8 +130,8 @@ const weighedCode = async (
       ? undefined
       : { kind: 'app', counter };
   }
-  const kept: unknown = JSON.parse(await symmetricDecrypt({ key, data: factor.backup_codes }));
-  return Array.isArray(kept) && kept.includes(code)
+  const kept = await keptBackupCodes(key, factor.backup_codes);
+  return kept.includes(code)
     ? { kind: 'backup', left: kept.filter((each) => each !== code) }
     : undefined;
 };
@@ -122,9 +155,10 @@ export const weighedUnderLock = async (
   if (factor === undefined || typeof code !== 'string') return undefined;
   try {
     return await weighedCode(await secret(), factor, code, now);
-  } catch (error) {
+  } catch {
     // Sealed under another key (a rotated `ENCRYPTION_KEY`): no code is right, and an administrator is the way back.
-    log.error('a second step could not be opened, so no code is right for it', { err: error });
+    // The log line says what happened, not the parser's text.
+    log.error('a second step could not be opened, so no code is right for it');
     return undefined;
   }
 };

@@ -802,9 +802,19 @@ describe('integration: the proof a removal asks for (D-504, D-507)', () => {
     const [one = '', other = ''] = world.backupCodes;
     const tried = async (provider: Removable, code: string): Promise<Response> =>
       await remove(world.server, world.cookie, provider, { password: PASSWORD, code });
+    const left = async (): Promise<unknown> =>
+      (
+        (await (
+          await call(world.server, 'GET', '/api/me/sign-in', { cookie: world.cookie })
+        ).json()) as MySignIn
+      ).backupCodesLeft;
+    expect(await left()).toBe(world.backupCodes.length);
     expect((await tried('github', one)).status).toBe(204);
+    expect(await left()).toBe(world.backupCodes.length - 1);
     expect(await refusal(await tried('google', one))).toEqual([400, 'VALIDATION_FAILED', 'code']);
+    expect(await left()).toBe(world.backupCodes.length - 1);
     expect((await tried('google', other)).status).toBe(204);
+    expect(await left()).toBe(world.backupCodes.length - 2);
   });
 
   test('wrong codes are counted for the account, whichever client sends them', async () => {

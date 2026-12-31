@@ -6,7 +6,8 @@
  *   link, and a code from the app — nothing is on until that code is right. Then the backup codes, this once,
  *   with a button that copies them.
  * - **Turning it off** and **new backup codes** ask for the password and a code each time (D-504): the app's
- *   current one, or a backup code that was not used.
+ *   current one, or a backup code that was not used. While it is on, a row says how many backup codes are left
+ *   (`backup-codes-row.tsx`).
  *
  * A wrong password is said on its field and a wrong code on its; a wait is told in minutes. The session in
  * this tab is the same one before and after: nothing here signs anybody out.
@@ -30,6 +31,7 @@ import { useCopier } from '../../content/content-ports';
 import { CODE_FIELD_MAX, withoutSpaces } from '../../password/code-field';
 import { PASSWORD_FIELD_MAX } from '../../password/password-rules';
 import { SettingsCard, SettingsRow } from '../page';
+import { BackupCodesRow } from './backup-codes-row';
 import { TwoFactorQr } from './two-factor-qr';
 
 /** What the password is asked for. */
@@ -107,7 +109,11 @@ const BackupCodes = ({
  * The step on, for an account that has no password, as single sign-on linked to it leaves one (D-481 §3). Every change
  * asks for a password, so nothing is offered here, and the card says who can turn the step off.
  */
-export const TwoFactorWithoutPassword = (): React.JSX.Element => {
+export const TwoFactorWithoutPassword = ({
+  backupCodesLeft,
+}: {
+  readonly backupCodesLeft: number | null | undefined;
+}): React.JSX.Element => {
   const { t } = useI18n();
   return (
     <SettingsCard
@@ -120,6 +126,7 @@ export const TwoFactorWithoutPassword = (): React.JSX.Element => {
       >
         <span className="text-label text-ink">{t('settings.account.twoFactor.on')}</span>
       </SettingsRow>
+      {typeof backupCodesLeft === 'number' && <BackupCodesRow left={backupCodesLeft} />}
     </SettingsCard>
   );
 };
@@ -151,10 +158,84 @@ const StatusRow = ({
   );
 };
 
+/** The card's rows with no step under way: whether it is on and, while it is, the backup codes left. */
+const IdleRows = ({
+  enabled,
+  required,
+  backupCodesLeft,
+  onOpen,
+}: {
+  readonly enabled: boolean;
+  readonly required: boolean;
+  readonly backupCodesLeft: number | null | undefined;
+  readonly onOpen: (purpose: Purpose) => void;
+}): React.JSX.Element => (
+  <>
+    <StatusRow enabled={enabled} required={required} />
+    {enabled && (
+      <BackupCodesRow
+        left={backupCodesLeft}
+        onRenew={() => {
+          onOpen('codes');
+        }}
+      />
+    )}
+  </>
+);
+
+/** What can be begun from those rows, and what was just done. */
+const IdleFooter = ({
+  enabled,
+  required,
+  done,
+  onOpen,
+}: {
+  readonly enabled: boolean;
+  readonly required: boolean;
+  readonly done: PlainKey | null;
+  readonly onOpen: (purpose: Purpose) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <>
+      {done !== null && (
+        <p role="status" className="mr-auto text-label text-success-text">
+          {t(done)}
+        </p>
+      )}
+      {enabled ? (
+        !required && (
+          <Button
+            variant="dangerQuiet"
+            onClick={() => {
+              onOpen('stop');
+            }}
+          >
+            {t('settings.account.twoFactor.stop')}
+          </Button>
+        )
+      ) : (
+        // Its own key: React would else keep this element and make it the next step's submit within the press, and the
+        // browser, which reads the type after it, would send the empty form.
+        <Button
+          key="start"
+          variant="primary"
+          onClick={() => {
+            onOpen('start');
+          }}
+        >
+          {t('settings.account.twoFactor.start')}
+        </Button>
+      )}
+    </>
+  );
+};
+
 export const TwoFactorCard = ({
   email,
   enabled,
   required,
+  backupCodesLeft,
   onTurnedOn,
 }: {
   /** The account's address, for a password manager to file the password under. */
@@ -162,6 +243,8 @@ export const TwoFactorCard = ({
   readonly enabled: boolean;
   /** The server requires it of this account (D-239): it is not offered to be turned off. */
   readonly required: boolean;
+  /** How many backup codes are unused, where the server tells it (#2533). */
+  readonly backupCodesLeft?: number | null | undefined;
   /** Told once the person has turned it on and pressed Done on the backup codes. */
   readonly onTurnedOn?: () => void;
 }): React.JSX.Element => {
@@ -218,6 +301,7 @@ export const TwoFactorCard = ({
       } else if (purpose === 'codes') {
         const { backupCodes } = await api.newBackupCodes(proof);
         go({ kind: 'codes', codes: backupCodes, turnedOn: false });
+        await reread();
       } else {
         await api.stopTwoFactor(proof);
         go({ kind: 'idle' });
@@ -250,6 +334,11 @@ export const TwoFactorCard = ({
       {t('common.cancel')}
     </Button>
   );
+
+  const open = (purpose: Purpose): void => {
+    setDone(null);
+    go({ kind: 'password', purpose });
+  };
 
   const formProblem =
     said?.field === 'form' ? (
@@ -368,7 +457,14 @@ export const TwoFactorCard = ({
     if (step.kind === 'codes') {
       return <BackupCodes codes={step.codes} turnedOn={step.turnedOn} />;
     }
-    return <StatusRow enabled={enabled} required={required} />;
+    return (
+      <IdleRows
+        enabled={enabled}
+        required={required}
+        backupCodesLeft={backupCodesLeft}
+        onOpen={open}
+      />
+    );
   })();
 
   const footer = ((): React.ReactNode => {
@@ -411,59 +507,16 @@ export const TwoFactorCard = ({
         </>
       );
     }
-    const open = (purpose: Purpose): void => {
-      setDone(null);
-      go({ kind: 'password', purpose });
-    };
-    return (
-      <>
-        {done !== null && (
-          <p role="status" className="mr-auto text-label text-success-text">
-            {t(done)}
-          </p>
-        )}
-        {enabled ? (
-          <>
-            <Button
-              onClick={() => {
-                open('codes');
-              }}
-            >
-              {t('settings.account.twoFactor.newCodes')}
-            </Button>
-            {!required && (
-              <Button
-                variant="dangerQuiet"
-                onClick={() => {
-                  open('stop');
-                }}
-              >
-                {t('settings.account.twoFactor.stop')}
-              </Button>
-            )}
-          </>
-        ) : (
-          // Its own key: React would else keep this element and make it the next step's submit within the press, and the
-          // browser, which reads the type after it, would send the empty form.
-          <Button
-            key="start"
-            variant="primary"
-            onClick={() => {
-              open('start');
-            }}
-          >
-            {t('settings.account.twoFactor.start')}
-          </Button>
-        )}
-      </>
-    );
+    // On and required, with nothing just done, there is nothing to put under the rows.
+    if (enabled && required && done === null) return undefined;
+    return <IdleFooter enabled={enabled} required={required} done={done} onOpen={open} />;
   })();
 
   return (
     <SettingsCard
       title={t('settings.account.twoFactor.title')}
       description={t('settings.account.twoFactor.description')}
-      footer={footer}
+      {...(footer === undefined ? {} : { footer })}
     >
       {body}
     </SettingsCard>

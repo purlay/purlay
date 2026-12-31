@@ -64,6 +64,7 @@ describe('integration: how the caller signs in', () => {
         linked: [],
         twoFactor: false,
         twoFactorRequired: false,
+        backupCodesLeft: null,
         recentSignInSeconds: SERVER_CHANGE_SIGN_IN_MINUTES * 60,
       });
     });
@@ -125,6 +126,7 @@ describe('integration: how the caller signs in', () => {
         linked: [],
         twoFactor: false,
         twoFactorRequired: false,
+        backupCodesLeft: null,
         recentSignInSeconds: SERVER_CHANGE_SIGN_IN_MINUTES * 60,
       });
     });
@@ -155,6 +157,7 @@ describe('integration: how the caller signs in', () => {
         linked: [],
         twoFactor: false,
         twoFactorRequired: false,
+        backupCodesLeft: null,
         recentSignInSeconds: SERVER_CHANGE_SIGN_IN_MINUTES * 60,
       });
     });

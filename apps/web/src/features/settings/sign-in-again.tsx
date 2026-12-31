@@ -10,7 +10,8 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { systemClock } from '../../system-clock';
 import { Button } from '../../ui/button';
 import { isSetupFailure } from '../setup/client';
-import { useSignOut } from '../shell/sign-out';
+import type { ReturnAct } from '../shell/return-place';
+import { useSignInAgain } from '../shell/sign-out';
 
 /** Not translated: it is typed as it stands, with the address after it. */
 const WAY_BACK = 'bun run admin:reset-password';
@@ -35,14 +36,19 @@ export const useSignInAge = (): (() => SignInAge) => {
 export const isSignInTooOld = (failure: unknown): boolean =>
   isSetupFailure(failure) && failure.code === 'REAUTHENTICATION_REQUIRED';
 
-export const SignInAgainButton = (): React.JSX.Element => {
+/** `act`: what the person is asked for, which the page they come back to says (D-546). */
+export const SignInAgainButton = ({
+  act = 'change',
+}: {
+  readonly act?: ReturnAct;
+}): React.JSX.Element => {
   const { t } = useI18n();
-  const signOut = useSignOut();
+  const signInAgain = useSignInAgain();
   return (
     <Button
       variant="primary"
       onClick={() => {
-        signOut('here');
+        signInAgain(act);
       }}
     >
       {t('native.again.action')}
@@ -63,13 +69,19 @@ const WayBack = (): React.JSX.Element => {
 };
 
 /** Said before anything is typed or confirmed. */
-export const SignInAgainFirst = (): React.JSX.Element => {
+export const SignInAgainFirst = ({
+  act = 'change',
+}: {
+  readonly act?: ReturnAct;
+}): React.JSX.Element => {
   const { t } = useI18n();
   return (
     <div role="status" className="flex max-w-dialog flex-col gap-2">
       <p className="text-label text-ink">{t('signInAgain.title')}</p>
       <p className="text-pretty text-body text-ink-muted">
-        {t('signInAgain.body', { count: SERVER_CHANGE_SIGN_IN_MINUTES })}
+        {t(act === 'grant' ? 'signInAgain.body.grant' : 'signInAgain.body', {
+          count: SERVER_CHANGE_SIGN_IN_MINUTES,
+        })}
       </p>
       <WayBack />
     </div>

@@ -24,7 +24,7 @@ installDom();
 type View = Awaited<ReturnType<typeof renderAdministration>>;
 type Scope = BoundFunctions<typeof queries>;
 
-const TITLE = 'Sign in again to make this change';
+const TITLE = 'Confirm that it is you first';
 const REFUSED = /^Nothing was changed: you signed in more than 15 minutes ago/;
 const WAY_BACK = 'bun run admin:reset-password <your address>';
 

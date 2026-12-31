@@ -12,7 +12,9 @@ import { useEffect, useState } from 'react';
 import { LazyCreateWorkspace } from './create-workspace-load';
 import { useI18n } from '../../i18n/i18n-provider';
 import { href } from '../../router/routes';
-import { useRoute } from '../../router/router-provider';
+import { useLocationNow, useRoute } from '../../router/router-provider';
+import { announceArrival } from './arrival';
+import { browserReturnStorage, forgetReturnPlace } from './return-place';
 import { Button } from '../../ui/button';
 import { LogoMark } from '../../ui/notice';
 import { PasswordLinkNotice } from './password-link-notice';
@@ -26,17 +28,22 @@ export { SLUG, slugOf } from './workspace-slug';
 
 export const Home = (): React.JSX.Element | null => {
   const { t } = useI18n();
-  const { memberships, mayCreateWorkspace, isServerAdmin } = useSession();
+  const { user, memberships, mayCreateWorkspace, isServerAdmin } = useSession();
   const { navigate } = useRoute();
+  const locationNow = useLocationNow();
   const signOut = useSignOut();
   // Read once: what waits is taken up by the screen it leads to, and must not change the way there meanwhile.
-  const [waiting] = useState(waitingInThisTab);
+  const [waiting] = useState(() => waitingInThisTab(user.id));
   const target = frontDoorTarget(waiting, memberships);
   const leadsTo = target.to === 'stay' ? null : target.href;
+  const returnedFor = target.to === 'back' ? target.act : null;
 
   useEffect(() => {
-    if (leadsTo !== null) navigate(leadsTo, { replace: true });
-  }, [leadsTo, navigate]);
+    forgetReturnPlace(browserReturnStorage());
+    if (leadsTo === null) return;
+    navigate(leadsTo, { replace: true });
+    if (returnedFor !== null) announceArrival(locationNow().match, returnedFor);
+  }, [leadsTo, returnedFor, navigate, locationNow]);
 
   if (leadsTo !== null) return null;
   return (

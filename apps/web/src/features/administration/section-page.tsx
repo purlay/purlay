@@ -1,6 +1,7 @@
 /** A section's title and what it is for, with its one primary action beside them where it has one, above its cards. */
 import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
+import { ReturnedNotice } from '../shell/returned-notice';
 
 export const SectionPage = ({
   label,
@@ -26,7 +27,10 @@ export const SectionPage = ({
           <div className="flex shrink-0 max-narrow:w-full max-narrow:flex-col">{action}</div>
         )}
       </header>
-      <div className="flex flex-col gap-6">{children}</div>
+      <div className="flex flex-col gap-6">
+        <ReturnedNotice />
+        {children}
+      </div>
     </div>
   );
 };

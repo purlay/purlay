@@ -128,6 +128,8 @@ export const renderAdministration = async (
     readonly modules?: ('chat' | 'projects')[];
     readonly api?: Partial<Api>;
     readonly settings?: ServerSettingsAnswer;
+    /** Where the page starts instead of the section: the front door, say. */
+    readonly path?: string;
   } = {},
 ): Promise<Awaited<ReturnType<typeof renderApp>> & { calls: AdministrationCall[] }> => {
   const calls: AdministrationCall[] = [];
@@ -177,7 +179,7 @@ export const renderAdministration = async (
       </ServerClientProvider>
     </AdministrationClientProvider>,
     {
-      path: `/server/${section}`,
+      path: options.path ?? `/server/${section}`,
       api: aSignedInApi({
         me: () =>
           Promise.resolve({

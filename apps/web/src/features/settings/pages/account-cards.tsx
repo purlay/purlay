@@ -9,7 +9,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { Button } from '../../../ui/button';
 import { ConfirmDialog } from '../../../ui/confirm-dialog';
 import { EraseAccountDialog } from '../../shell/erase-account-dialog';
-import { useSignOut } from '../../shell/sign-out';
+import { useSignInAgain, useSignOut } from '../../shell/sign-out';
 import { SettingsCard, SettingsRow } from '../page';
 import { ChangePasswordCard } from './change-password-card';
 import { DevicesCard } from './devices-card';
@@ -59,6 +59,7 @@ export const AccountCards = ({
 }: AccountCardsProps): React.JSX.Element => {
   const { t } = useI18n();
   const leave = useSignOut();
+  const signInAgain = useSignInAgain();
   const [confirming, setConfirming] = useState(false);
   const [erasing, setErasing] = useState(false);
   return (
@@ -116,7 +117,7 @@ export const AccountCards = ({
         open={erasing}
         onOpenChange={setErasing}
         onSignOut={() => {
-          leave('here');
+          signInAgain('erase');
         }}
       />
       <ConfirmDialog

@@ -1924,7 +1924,7 @@ export const tr = {
   'erase.mismatch': 'Bu sizin kullanıcı adınız değil.',
   'erase.submit': 'Hesabımı sil',
   'erase.reauthenticate':
-    'Bunun için önce yeniden oturum açın: son birkaç dakika içinde oturum açmış olmanız gerekir.',
+    'Bunun için önce yeniden oturum açın: son birkaç dakika içinde oturum açmış olmanız gerekir. Bu sayfaya dönersiniz; hiçbir şey kendiliğinden yapılmaz.',
   'erase.signOut': 'Yeniden oturum açmak için oturumu kapat',
   'erase.lastOwner':
     'Oturum açabilen başka sahibi olmayan alanlar: {workspaces}. Her biri için önce başka birini sahip yapın, diğer üyeleri çıkarın ya da alanı silin.',
@@ -4914,7 +4914,7 @@ export const tr = {
   'settings.account.firstPassword.submit': 'Parolayı belirle',
   'settings.account.firstPassword.done': 'Parolanız belirlendi. Diğer oturumlarınız kapatıldı.',
   'settings.account.firstPassword.signInAgain':
-    'Parola belirlemek için önce yeniden oturum açın, sonra buraya dönün.',
+    'Parola belirlemek için önce yeniden oturum açın. Bu sayfaya dönersiniz.',
   'settings.account.firstPassword.failed': 'Parola belirlenmedi.',
   'settings.account.passwordLetter.description':
     '{email} adresi ve bir parolayla da oturum açabilirsiniz. Önce bu adrese bir bağlantı gönderilir.',
@@ -5627,9 +5627,25 @@ export const tr = {
   'settings.server.refreshError.body':
     'Bilinen son ayarlar gösteriliyor. Sunucudaki güncel değerleri kontrol etmek için yeniden deneyin.',
   'settings.server.reentry': 'Bu gizli değer şu anki anahtarla açılamadı — yeniden girin.',
-  'signInAgain.title': 'Bu değişiklik için yeniden oturum açın',
+  'signInAgain.title': 'Önce siz olduğunuzu doğrulayın',
   'signInAgain.body':
-    'Son {count} dakika içinde oturum açmış olmanız gerekir. Oturumunuz kapanır; yeniden açtıktan sonra bu sayfaya dönün.',
+    'Son oturum açışınızın üzerinden {count} dakikadan fazla geçti. Oturumunuz kapanır, yeniden açınca bu sayfaya dönersiniz. Hiçbir şey kendiliğinden yapılmaz: değişikliği orada siz yaparsınız.',
+  'signInAgain.body.grant':
+    'Son oturum açışınızın üzerinden {count} dakikadan fazla geçti. Oturumunuz kapanır, yeniden açınca bu sayfaya dönersiniz. Hiçbir şey kendiliğinden yapılmaz: yetkiyi orada siz verirsiniz.',
+  'returned.grant':
+    'Yeniden oturum açtınız. Henüz hiçbir şey yapılmadı: yönetici yetkisini {count} dakika içinde kişinin menüsünden verebilirsiniz.',
+  'returned.twoFactorOff':
+    'Yeniden oturum açtınız. Henüz hiçbir şey yapılmadı: iki adımlı doğrulamayı {count} dakika içinde kişinin menüsünden kapatabilirsiniz.',
+  'returned.passwordLink':
+    'Yeniden oturum açtınız. Henüz hiçbir şey yapılmadı: parola bağlantısını {count} dakika içinde oluşturabilirsiniz.',
+  'returned.change':
+    'Yeniden oturum açtınız. Henüz hiçbir şey yapılmadı: değişikliği {count} dakika içinde yapabilirsiniz.',
+  'returned.password':
+    'Yeniden oturum açtınız. Henüz hiçbir şey yapılmadı: parolayı {count} dakika içinde belirleyebilirsiniz.',
+  'returned.erase':
+    'Yeniden oturum açtınız. Hiçbir şey silinmedi: hesabınızı {count} dakika içinde silebilirsiniz.',
+  'returned.identity':
+    'Yeniden oturum açtınız. Henüz hiçbir şey yapılmadı: sağlayıcıyı {count} dakika içinde kaldırabilirsiniz.',
   'signInAgain.refused':
     'Hiçbir şey değişmedi: oturum açmanızın üzerinden {count} dakikadan fazla geçti. Yeniden oturum açın, sonra değişikliği yapın.',
   'signInAgain.typed':

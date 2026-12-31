@@ -11,6 +11,7 @@ import { Link } from '../../router/router-provider';
 import { buttonStyle } from '../../ui/button';
 import { NotFound } from '../shell/not-found';
 import { useSession } from '../session/session';
+import { ReturnedNotice } from '../shell/returned-notice';
 import { StandaloneScreen } from '../shell/standalone';
 import { AccountCards } from './pages/account-cards';
 
@@ -33,6 +34,7 @@ export const AccountScreen = (): React.JSX.Element => {
             <p className="text-body text-ink-muted">{t('settings.account.description')}</p>
           </div>
         </header>
+        <ReturnedNotice />
         <AccountCards />
       </div>
     </StandaloneScreen>

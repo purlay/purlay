@@ -129,7 +129,7 @@ describe('setting a first password', () => {
       },
     });
     await type(view, GOOD);
-    await view.findByText('To set a password, sign in again first, then come back here.');
+    await view.findByText('To set a password, sign in again first. You come back to this page.');
     await person().click(view.getByRole('button', { name: 'Sign out to sign in again' }));
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 0));

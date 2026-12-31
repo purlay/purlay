@@ -16,6 +16,7 @@ import { FailureNote, Note } from '../setup/parts';
 import { Dialog } from '../../ui/dialog';
 import { SERVER_SETTINGS_KEY, useServerClient } from './server-context';
 import { keys } from '../../data/keys';
+import { settleArrival } from '../shell/arrival';
 import {
   isSignInTooOld,
   SignInAgainButton,
@@ -28,6 +29,7 @@ import {
 export const useRefresh = (): ((saved?: Partial<ServerSettingsView>) => Promise<void>) => {
   const queries = useQueryClient();
   return async (saved): Promise<void> => {
+    settleArrival();
     // Only the public view of an accepted write belongs here, never its submitted credentials.
     if (saved !== undefined) {
       await queries.cancelQueries({ queryKey: SERVER_SETTINGS_KEY });

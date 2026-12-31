@@ -20,7 +20,12 @@ head row's end offered a new field alone: a hidden column came back only by way 
    which the kinds are as before. A column chosen is shown, said, and its head takes the focus. Where none is hidden it opens
    the kinds straight away, as before. It stays for who may add a field alone; everyone shows and hides columns in Fields.
 5. **The foot's hint** is "Drag" alone, so Show the default fields is drawn whole in Turkish too. The keys are still said to a
-   screen reader on each box.
+   screen reader on each shown column's box.
+6. **The foot stays on the window's bottom edge** while the rest scrolls above it (a short window, 200 % zoom), and a row the
+   keys bring into view stops above it.
+7. **A cut name is said whole** by the one tip for cut titles (`ui/clipped-title-tip.tsx`), from the pointer and from the
+   keys. The tip is now said again a frame after the keys' focus, so the scroll that brought the row into view does not take
+   it away.
 
 **Rejected.**
 

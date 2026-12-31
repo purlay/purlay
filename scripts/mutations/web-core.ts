@@ -314,6 +314,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/ui/checkbox.test.tsx'],
   },
   {
+    id: 'clipped-title-tip-lost-to-its-own-scroll',
+    why: 'the scroll that brings the keyboard’s row into view takes the tip of its cut name away a frame after it opened (D-545)',
+    file: 'apps/web/src/ui/clipped-title-tip.tsx',
+    find: 'if (row.contains(document.activeElement)) arm(row, title, 0);',
+    replace: '',
+    tests: ['apps/web/src/ui/clipped-title-tip.test.tsx'],
+  },
+  {
     id: 'counters-ask-the-inbox-again',
     why: 'one mention reads an open inbox twice, once for its frame and once for the count it moved',
     file: 'apps/web/src/data/cache.ts',

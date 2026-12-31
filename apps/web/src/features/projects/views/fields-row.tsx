@@ -6,6 +6,7 @@
 import { cssVar } from '@purlay/tokens';
 import { useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
+import type { ClippedTitleRow } from '../../../ui/clipped-title-tip';
 import { cn } from '../../../ui/cn';
 import { ContextAnchor, contextTrigger, useItemContextMenu } from '../parts/item-context-menu';
 import { WorkIconButton } from '../parts/work-button';
@@ -131,6 +132,7 @@ export const FieldsRow = ({
   shown,
   moves,
   drag,
+  nameEvents,
   onToggle,
   onBoxKey,
   width,
@@ -138,6 +140,8 @@ export const FieldsRow = ({
 }: {
   readonly columnKey: string;
   readonly name: string;
+  /** Says a cut name whole, over the box and the name (`clipped-title-tip.tsx`). */
+  readonly nameEvents: ClippedTitleRow;
   /** A field's kind; none for a column of the List's own. */
   readonly glyph?: WorkGlyphName | undefined;
   readonly shown: boolean;
@@ -183,27 +187,29 @@ export const FieldsRow = ({
     ) : (
       <Grip columnKey={columnKey} name={name} moves={moves} />
     )}
-    <button
-      type="button"
-      role="checkbox"
-      id={`${BOX_ID}-${columnKey}`}
-      data-field-box={columnKey}
-      aria-checked={shown}
-      aria-label={name}
-      aria-describedby={MOVE_HINT_ID}
-      onClick={onToggle}
-      onKeyDown={onBoxKey}
-      className={chooseBoxClasses(shown)}
-    >
-      {shown ? <WorkGlyph name="check" size="xs" /> : null}
-    </button>
-    {glyph === undefined ? null : (
-      <WorkGlyph name={glyph} size="sm" className="shrink-0 text-ink-tertiary" />
-    )}
-    {/* The box's label: a click on the name shows or hides the column, as a checkbox's label does. */}
-    <label htmlFor={`${BOX_ID}-${columnKey}`} className="min-w-0 cursor-pointer truncate">
-      {name}
-    </label>
+    <span className="flex min-w-0 items-center gap-2" {...nameEvents}>
+      <button
+        type="button"
+        role="checkbox"
+        id={`${BOX_ID}-${columnKey}`}
+        data-field-box={columnKey}
+        aria-checked={shown}
+        aria-label={name}
+        {...(moves === null ? {} : { 'aria-describedby': MOVE_HINT_ID })}
+        onClick={onToggle}
+        onKeyDown={onBoxKey}
+        className={cn(chooseBoxClasses(shown), 'shrink-0')}
+      >
+        {shown ? <WorkGlyph name="check" size="xs" /> : null}
+      </button>
+      {glyph === undefined ? null : (
+        <WorkGlyph name={glyph} size="sm" className="shrink-0 text-ink-tertiary" />
+      )}
+      {/* The box's label: a click on the name shows or hides the column, as a checkbox's label does. */}
+      <label htmlFor={`${BOX_ID}-${columnKey}`} className="min-w-0 cursor-pointer truncate">
+        {name}
+      </label>
+    </span>
     <span className="ml-auto flex shrink-0 items-center gap-1">
       {width}
       {menu}

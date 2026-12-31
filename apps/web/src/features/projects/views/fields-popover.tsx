@@ -12,6 +12,7 @@ import { isFieldRef, type ProjectField, type SavedViewDensity } from '@purlay/ty
 import * as Popover from '@radix-ui/react-popover';
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { useClippedTitleTip } from '../../../ui/clipped-title-tip';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useFieldManagement } from '../fields/field-management';
@@ -52,6 +53,39 @@ const HIDDEN_ID = 'fields-hidden';
 /** A change whose control is gone with it gives the focus to no box: to the window itself. */
 const DEFAULTS_FOCUS = '';
 
+/**
+ * The window's last line, the hint and the way back to the default fields: on its bottom edge, over its padding, while the
+ * rest scrolls above. Stuck over the padding (`-bottom-1 -mb-1`): a sticky box stops at the scroller's padding, and a row
+ * scrolled under it would show half cut in that strip.
+ */
+const FieldsFoot = ({
+  isDefault,
+  onReset,
+}: {
+  readonly isDefault: boolean;
+  readonly onReset: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <div
+      data-fields-foot
+      className="sticky -bottom-1 -mb-1 mt-1 flex shrink-0 flex-wrap items-center justify-between gap-x-2 border-t-hairline border-table-divider bg-table-surface px-2 py-1"
+    >
+      <span className="text-fine-loose whitespace-nowrap text-ink-tertiary">
+        {t('projects.toolbar.fieldsHint')}
+      </span>
+      <button
+        type="button"
+        disabled={isDefault}
+        onClick={onReset}
+        className="press-icon ml-auto inline-flex h-8 items-center rounded-md px-2 text-control whitespace-nowrap text-ink transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent"
+      >
+        {t('projects.toolbar.fieldsReset')}
+      </button>
+    </div>
+  );
+};
+
 export const FieldsPopover = ({
   hidden,
   order,
@@ -71,6 +105,7 @@ export const FieldsPopover = ({
   const content = useRef<HTMLDivElement>(null);
   const management = useFieldManagement();
   const [said, setSaid] = useState('');
+  const { rowEvents, tip } = useClippedTitleTip();
   const [dragging, setDragging] = useState<string | null>(null);
   const [drop, setDrop] = useState<RowDrop | null>(null);
   // The box to give the focus back to once a change is drawn: its row moves in the list, or to the other list.
@@ -244,6 +279,7 @@ export const FieldsPopover = ({
             setDrop(null);
           },
         }}
+        nameEvents={rowEvents(nameOf(key))}
         onToggle={() => {
           toggle(key);
         }}
@@ -299,10 +335,11 @@ export const FieldsPopover = ({
             (byPointer.current ? content.current : (box ?? content.current))?.focus();
           }}
           aria-label={t('projects.toolbar.fieldsLabel')}
-          // As tall as the window lets it be, scrolling inside past that (a short window, 200 % zoom), as More filters.
+          // As tall as the window lets it be, scrolling inside past that (a short window, 200 % zoom). The foot
+          // stays in sight over what scrolls: a row brought into view stops above it (`scroll-pb-12`).
           className={cn(
             workMenuContentClasses,
-            'flex max-h-popover-room w-filter-panel flex-col overflow-y-auto overscroll-contain outline-none',
+            'flex max-h-popover-room w-filter-panel scroll-pb-12 flex-col overflow-y-auto overscroll-contain outline-none',
           )}
         >
           <VisuallyHidden id={MOVE_HINT_ID}>{t('projects.toolbar.fieldsMove')}</VisuallyHidden>
@@ -347,36 +384,28 @@ export const FieldsPopover = ({
             <span className="text-ink-secondary">{t('projects.toolbar.fieldsRows')}</span>
             <ListDensitySwitch density={density} onChoose={onDensity} target="control" />
           </div>
-          <div className="mt-1 flex flex-wrap items-center justify-between gap-x-2 border-t-hairline border-table-divider px-2 pt-1">
-            <span className="text-fine-loose whitespace-nowrap text-ink-tertiary">
-              {t('projects.toolbar.fieldsHint')}
-            </span>
-            <button
-              type="button"
-              disabled={isDefault}
-              onClick={() => {
-                change(
-                  {
-                    hidden: [
-                      ...new Set([
-                        ...hidden.filter((key) => !LIST_COLUMNS.has(key) && !isFieldRef(key)),
-                        ...DEFAULT_HIDDEN,
-                      ]),
-                    ].toSorted(),
-                    order: STANDARD_ORDER,
-                    widths: [],
-                  },
-                  t('projects.toolbar.fieldsDefault'),
-                  // The button is disabled now: the focus goes to the window, not to the page.
-                  DEFAULTS_FOCUS,
-                );
-              }}
-              className="press-icon ml-auto inline-flex h-8 items-center rounded-md px-2 text-control whitespace-nowrap text-ink transition-colors duration-hover ease-standard hover:bg-table-hover focus-visible:-outline-offset-focus disabled:cursor-default disabled:text-ink-faint disabled:hover:bg-transparent"
-            >
-              {t('projects.toolbar.fieldsReset')}
-            </button>
-          </div>
+          <FieldsFoot
+            isDefault={isDefault}
+            onReset={() => {
+              change(
+                {
+                  hidden: [
+                    ...new Set([
+                      ...hidden.filter((key) => !LIST_COLUMNS.has(key) && !isFieldRef(key)),
+                      ...DEFAULT_HIDDEN,
+                    ]),
+                  ].toSorted(),
+                  order: STANDARD_ORDER,
+                  widths: [],
+                },
+                t('projects.toolbar.fieldsDefault'),
+                // The button is disabled now: the focus goes to the window, not to the page.
+                DEFAULTS_FOCUS,
+              );
+            }}
+          />
           <VisuallyHidden role="status">{said}</VisuallyHidden>
+          {tip}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

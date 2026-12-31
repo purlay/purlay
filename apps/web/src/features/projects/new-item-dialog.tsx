@@ -37,6 +37,7 @@ import { useProjectOverview } from './overview-query';
 import { ActionButton, createLabels } from './parts/action-button';
 import { AT_REST, useActionCycle } from './parts/action-cycle';
 import { NewItemDue } from './new-item-due';
+import { AnotherWords, KeyCaps } from './new-item-another';
 import {
   AssigneeField,
   NO_PROJECT,
@@ -84,20 +85,6 @@ import { useToday } from './today';
 import { useWindowMake } from './window-make';
 
 const NO_MEMBERS: readonly WorkspaceMember[] = [];
-
-/** The keys that press the button they stand on; a phone has none to press. */
-const KeyCaps = ({ caps }: { readonly caps: readonly string[] }): React.JSX.Element => (
-  <span aria-hidden="true" className="ml-1 inline-flex items-center gap-0-5 max-phone:hidden">
-    {caps.map((cap) => (
-      <kbd
-        key={cap}
-        className="inline-grid h-kbd min-w-kbd place-items-center rounded-check bg-surface-well px-1 font-sans text-door text-ink-tertiary"
-      >
-        {cap}
-      </kbd>
-    ))}
-  </span>
-);
 
 const NewItemDialog = ({
   onClose,
@@ -597,7 +584,7 @@ const NewItemDialog = ({
                       submit(true);
                     }}
                   >
-                    {t('projects.newItem.createAnother')}
+                    <AnotherWords />
                     <KeyCaps caps={anotherKeys} />
                   </WorkButton>
                   <ActionButton

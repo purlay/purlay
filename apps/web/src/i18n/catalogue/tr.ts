@@ -2833,6 +2833,7 @@ export const tr = {
   'projects.newItem.projectFailed': 'Bu proje okunamadı. Yeniden ya da başka bir proje seçin.',
   'projects.newItem.create': 'Oluştur',
   'projects.newItem.createAnother': 'Oluştur ve yeni ekle',
+  'projects.newItem.createAnotherShort': 'Yeni ekle',
   'projects.list.reordered': '{key} taşındı',
   'projects.list.edit.title': '{key} başlığı',
   'projects.list.edit.estimate': '{key} tahmini',

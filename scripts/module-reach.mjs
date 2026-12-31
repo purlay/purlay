@@ -43,6 +43,7 @@ const BASE = [
       'atomicallyAsCaller',
       'atomicallyIn',
       'atomicallyInAsCaller',
+      'atomicallyOfWhatIsDone',
       'requireLiveSession',
       'SessionAuth',
     ],

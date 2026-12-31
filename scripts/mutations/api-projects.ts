@@ -804,6 +804,15 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/work-item-github.integration.test.ts'],
   },
   {
+    id: 'projects-github-issue-lost-with-the-session',
+    why: 'an issue GitHub made is not linked to its item because the session it was asked for with ended meanwhile (D-454 §3)',
+    file: 'apps/api/src/features/projects/work-item-github.ts',
+    find: '  const done = await atomicallyOfWhatIsDone(database, async (transaction) => {\n',
+    replace:
+      "  const asker = { workspaceId: operation.workspace_id, userId: operation.actor_id ?? '', role: 'member' } as WorkspaceContext;\n  const done = await atomicallyInAsCaller(database, clock, asker, async (transaction) => {\n",
+    tests: ['apps/api/src/features/projects/http/work-item-github.integration.test.ts'],
+  },
+  {
     id: 'projects-github-linked-before-the-session-is-held',
     why: 'an issue linked to an item beside the erasure of the account is answered as a fault (D-139)',
     file: 'apps/api/src/features/projects/work-item-github.ts',

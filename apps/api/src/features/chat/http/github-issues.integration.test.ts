@@ -244,6 +244,37 @@ describe('integration: making an issue (D-246 §2)', () => {
     });
   });
 
+  test('who asked signs out while GitHub makes the issue: the thread has it, and the trail says who asked', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const theirs = db
+        .selectFrom('sessions')
+        .select('id')
+        .where('user_id', '=', world.owner.userId);
+      world.hold.after = async (call): Promise<void> => {
+        if (call === CREATE) await db.deleteFrom('sessions').where('id', 'in', theirs).execute();
+      };
+      const made = await create(world, request());
+      expect([made.status, outcomeOf(made.json).status]).toEqual([201, 'created']);
+      expect(
+        await db
+          .selectFrom('github_links')
+          .select(['root_id', 'number', 'origin'])
+          .where('workspace_id', '=', world.workspaceId)
+          .execute(),
+      ).toEqual([{ root_id: world.rootId, number: 1, origin: 'created' }]);
+      expect(
+        await db
+          .selectFrom('audit_log')
+          .select(['actor_user_id', 'session_id'])
+          .where('workspace_id', '=', world.workspaceId)
+          .where('action', '=', 'integration.issue_created')
+          .execute(),
+      ).toEqual([{ actor_user_id: world.owner.userId, session_id: null }]);
+      expect((await create(world, request())).status).toBe(401);
+    });
+  });
+
   test('an answer lost with nothing made stays unknown, is looked for a bounded number of times, and ends as not created', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db, { deadlineMs: 100 });

@@ -153,6 +153,14 @@ export const API_CHAT_INTEGRATIONS: readonly Mutation[] = [
     tests: [GITHUB_ISSUES_TESTS],
   },
   {
+    id: 'github-issue-lost-with-the-session',
+    why: 'an issue GitHub made is not linked to its thread because the session it was asked for with ended meanwhile (D-246 §4)',
+    file: GITHUB_ISSUES,
+    find: '  const done = await atomicallyOfWhatIsDone(database, async (transaction) => {\n',
+    replace: '  const done = await atomicallyAsCaller(database, clock, async (transaction) => {\n',
+    tests: [GITHUB_ISSUES_TESTS],
+  },
+  {
     id: 'github-issue-private-words-copied-silently',
     why: 'the words of a private conversation are copied to GitHub without the person saying so (D-246 §2)',
     file: GITHUB_ISSUES,

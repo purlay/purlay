@@ -3,7 +3,7 @@
  * field (F7), as the view groups them, without those it hides (D-464) and with those this person folded (addendum Q5).
  */
 import { useCallback, useMemo } from 'react';
-import type { SnapshotItem } from '@purlay/types';
+import type { SnapshotItem, SortContext } from '@purlay/types';
 import { itemOrder } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { isContainer } from '../project-work';
@@ -59,6 +59,7 @@ export interface BoardColumns {
   /** What a card's menu and the digits move it to, and the key of the one it is in. */
   readonly targets: readonly BoardLane[];
   readonly targetOf: (item: SnapshotItem) => string;
+  readonly sortContext: SortContext;
 }
 
 interface Asked {
@@ -157,6 +158,10 @@ export const useBoardColumns = (asked: Asked): BoardColumns => {
     () => open.map((lane) => columns.get(lane.id) ?? NO_CARDS),
     [open, columns],
   );
+  const cardsIn = useCallback(
+    (laneId: string): readonly SnapshotItem[] => columns.get(laneId) ?? NO_CARDS,
+    [columns],
+  );
   const drawnIds = useMemo(() => drawn.map((cards) => cards.map((card) => card.id)), [drawn]);
   return {
     grouping,
@@ -169,10 +174,11 @@ export const useBoardColumns = (asked: Asked): BoardColumns => {
     collapsed,
     setCollapsed,
     open,
-    cardsIn: (laneId) => columns.get(laneId) ?? NO_CARDS,
+    cardsIn,
     drawn,
     drawnIds,
     targets,
     targetOf: (item) => (grouping.kind === 'person' ? item.statusId : laneOf(item)),
+    sortContext,
   };
 };

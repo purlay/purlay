@@ -181,15 +181,28 @@ describe('Sub-group in the Group menu', () => {
     await leave(world);
   });
 
-  test('is not there where nothing groups the List, nor on a Board', async () => {
-    for (const path of ['', '?view=board&group=assignee&subgroup=status']) {
-      const world = await open({ path });
-      expect(groupButton(world).textContent).not.toContain('+1');
-      await person().click(groupButton(world));
-      await world.view.findByRole('menu');
-      expect(world.view.queryByRole('menuitem', { name: 'Sub-group' })).toBeNull();
-      await leave(world);
-    }
+  test('is not there where nothing groups the List', async () => {
+    const world = await open({ path: '' });
+    expect(groupButton(world).textContent).not.toContain('+1');
+    await person().click(groupButton(world));
+    await world.view.findByRole('menu');
+    expect(world.view.queryByRole('menuitem', { name: 'Sub-group' })).toBeNull();
+    await leave(world);
+  });
+
+  test('is on a Board always, its columns being the first: without a date or those columns, said on the button and politely', async () => {
+    const world = await open({ path: '?view=board' });
+    const menu = await subMenu(world);
+    const offered = words(within(menu).getAllByRole('menuitemradio'));
+    expect(offered).toContain('Assignee');
+    expect(offered).not.toContain('Status');
+    expect(offered).not.toContain('Due date');
+    await person().click(within(menu).getByRole('menuitemradio', { name: 'Assignee' }));
+    await settle();
+    expect(asked(world).toString()).toBe('view=board&subgroup=assignee');
+    expect(groupButton(world).textContent).toContain('+1');
+    await world.view.findByText(/^Grouped by Status, then Assignee/);
+    await leave(world);
   });
 
   test('another first grouping keeps it; its own as the first, or none, lets it go for good', async () => {

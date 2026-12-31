@@ -13,35 +13,42 @@
  *   `use-board-handle.ts` (what the screen around asks);
  * - **the drawing**: `board-columns-row.tsx`, `board-column.tsx`, `board-card-slot.tsx`, `board-lift-layer.tsx`.
  */
-import { useRef } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { cn } from '../../../ui/cn';
 import { SCROLLS_ROWS } from '../../../ui/rows-clear';
 import { BlockedTip } from '../parts/blocked-chip';
 import { SHEET_HEIGHT } from '../parts/selection-bar';
+import { BandsRow } from './board-bands-row';
 import { CardSlot } from './board-card-slot';
 import { ColumnsRow } from './board-columns-row';
 import { BoardContextMenu } from './board-context-menu';
 import { LiftLayer } from './board-lift-layer';
 import { BulkBar } from './bulk-bar';
 import { useColumnChange } from './column-change';
+import type { SetPlace } from './group-lines';
 import type { ProjectViewProps } from './project-views';
 import { useBoard } from './use-board';
 
 const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.Element => {
   const board = useBoard({ work, view, actions });
-  const { columns, menu, chosen, lanesChange, dragging, cards, inputs, settlingId, phone } = board;
+  const { columns, bands, menu, chosen, lanesChange, dragging, cards, inputs, settlingId, phone } =
+    board;
   const { choice } = chosen;
   const { drag } = dragging;
   const { focus, look } = cards;
   const changeColumn = useColumnChange(work);
   const latestCards = useRef(cards);
+  const onHeadKey = useCallback((fold: string, event: React.KeyboardEvent<HTMLElement>) => {
+    latestCards.current.focus.headKey(fold, event);
+  }, []);
   latestCards.current = cards;
-  const renderCard = (card: SnapshotItem, fixed: boolean): React.ReactNode => (
+  const renderCard = (card: SnapshotItem, fixed: boolean, place?: SetPlace): React.ReactNode => (
     <CardSlot
       key={card.id}
       card={card}
       fixed={fixed}
+      {...place}
       latest={latestCards}
       inputs={inputs}
       live={focus.at(card.id)}
@@ -52,6 +59,42 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       renaming={card.id === board.renamingId}
       settles={card.id === settlingId && drag === null}
     />
+  );
+  const latestRender = useRef(renderCard);
+  latestRender.current = renderCard;
+  const menuFor = menu.target?.open === true ? menu.target.subject.itemId : null;
+  const carriedId = drag?.itemId ?? null;
+  const carriedList = drag?.carried ?? null;
+  // Another function only where a card's own state may be another: a band none of it reaches is not drawn again, nor is any for a
+  // move of the pointer that carries one.
+  const renderInBand = useMemo(
+    () =>
+      (card: SnapshotItem, place: SetPlace): React.ReactNode =>
+        latestRender.current(card, false, place),
+    // What `renderCard` reads of a card's own state.
+    [
+      inputs,
+      focus.here,
+      focus.tabStop,
+      choice.selected,
+      carriedId,
+      carriedList,
+      menuFor,
+      board.renamingId,
+      settlingId,
+    ],
+  );
+  // Drawn wherever the Board is scrolled to: what has the focus, what Tab stops at, what is carried, and what is on its way to its
+  // place.
+  const { focused, tabStop, wanted } = focus;
+  const kept = useMemo(
+    () =>
+      new Set(
+        [focused, tabStop, wanted, carriedId, menuFor, board.renamingId, settlingId].filter(
+          (itemId) => itemId !== null,
+        ),
+      ),
+    [focused, tabStop, wanted, carriedId, menuFor, board.renamingId, settlingId],
   );
   // By status, a column with a limit draws a meter's line under its head, and so every head holds one (D-396).
   const wipRow =
@@ -77,26 +120,54 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       >
         <BlockedTip root={cards.elements.board} entryOf={(itemId) => work.blockedBy.get(itemId)} />
         <BoardContextMenu menu={menu} board={cards.menu} look={look} changes={chosen.changes} />
-        <ColumnsRow
-          work={work}
-          change={changeColumn}
-          columns={columns}
-          elements={cards.elements}
-          lanesChange={lanesChange}
-          hides={actions.lanesBy !== undefined}
-          onFold={board.fold}
-          drag={drag}
-          renderCard={renderCard}
-          density={inputs.density}
-          wipRow={wipRow}
-          holdsValues={look.holdsValues}
-        />
+        {/* With no card there is nothing to cut across: the columns stand as on any Board, and take the first one. */}
+        {bands !== null && bands.bands.length > 0 ? (
+          <BandsRow
+            work={work}
+            actions={actions}
+            columns={columns}
+            bands={bands}
+            elements={cards.elements}
+            lanesChange={lanesChange}
+            hides={actions.lanesBy !== undefined}
+            phone={phone}
+            density={inputs.density}
+            hidden={view.hidden}
+            drag={drag}
+            holdsValues={look.holdsValues}
+            wipRow={wipRow}
+            change={changeColumn}
+            onFold={board.fold}
+            renderCard={renderInBand}
+            kept={kept}
+            order={view.sort}
+            stop={focus.headStop}
+            onHeadKey={onHeadKey}
+            onHeadFocus={focus.setHead}
+          />
+        ) : (
+          <ColumnsRow
+            work={work}
+            change={changeColumn}
+            columns={columns}
+            elements={cards.elements}
+            lanesChange={lanesChange}
+            hides={actions.lanesBy !== undefined}
+            onFold={board.fold}
+            drag={drag}
+            renderCard={renderCard}
+            density={inputs.density}
+            wipRow={wipRow}
+            holdsValues={look.holdsValues}
+          />
+        )}
         <LiftLayer
           drag={drag}
           work={work}
           look={look}
           density={inputs.density}
           reduced={inputs.reduced}
+          staysIn={board.staysIn}
         />
       </div>
       {/* Outside the board's sideways scroller, so it stands at the foot of the view however far the columns are scrolled. */}

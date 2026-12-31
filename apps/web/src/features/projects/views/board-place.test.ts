@@ -51,6 +51,17 @@ describe('the place under the pointer', () => {
     expect(under(60, 30, id(1))).toEqual({ over: 'a', at: 0 });
   });
 
+  test('says where it is past what the card stays in, above or below it, and nothing where it stays in none', () => {
+    const inBand = { ...places, homeOf: (): HTMLElement => boxed(0, 100, 250, 100) };
+    expect(placeUnder({ x: 180, y: 90 }, inBand, id(1))).toEqual({ over: 'b', at: 0, away: true });
+    expect(placeUnder({ x: 180, y: 150 }, inBand, id(1))).toEqual({
+      over: 'b',
+      at: 0,
+      away: false,
+    });
+    expect(placeUnder({ x: 180, y: 210 }, inBand, id(1)).away).toBe(true);
+  });
+
   test('is none between two, nor past the board', () => {
     expect(under(125, 10)).toEqual({ over: null, at: 0 });
     expect(under(260, 10)).toEqual({ over: null, at: 0 });

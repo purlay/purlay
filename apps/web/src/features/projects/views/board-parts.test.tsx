@@ -1,7 +1,10 @@
 /** What the Board hands its parts (#2333), each asked through the screen: its menus, its marks' tip, the palette, a long column. */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, renderHook, within } from '@testing-library/react';
+import { en } from '../../../i18n/catalogue/en';
+import { I18nProvider } from '../../../i18n/i18n-provider';
 import { installDom } from '../../../testing/dom';
+import { memoryStorage } from '../../../testing/fakes';
 import { expectFocusOn } from '../../../testing/focus';
 import { person } from '../../../testing/user';
 import { WINDOW_ALL_BELOW, type WindowedRowsHandle } from '../../../ui/windowed-rows';
@@ -129,7 +132,7 @@ describe('the Board’s parts', () => {
     await leave(world);
   });
 
-  test('a card of a column drawn in a window is shown and focused as its row there', () => {
+  test('a card of a column drawn in a window is shown and focused as its row there', async () => {
     const long = Array.from({ length: WINDOW_ALL_BELOW }, (_none, at) => item(at + 1));
     const asked: string[] = [];
     const window = {
@@ -138,27 +141,40 @@ describe('the Board’s parts', () => {
     } as unknown as WindowedRowsHandle;
     const work = { items: long } as unknown as ProjectWork;
     const slot = viewSlot();
-    const { unmount } = renderHook(() => {
+    const ports = {
+      storage: memoryStorage(),
+      languages: ['en'],
+      load: (): Promise<typeof en> => Promise.resolve(en),
+      target: { setAttribute: (): void => undefined },
+    };
+    const wrapper = ({ children }: { readonly children: React.ReactNode }): React.JSX.Element => (
+      <I18nProvider ports={ports}>{children}</I18nProvider>
+    );
+    const drawnHandle = (): void => {
       useBoardHandle({
         work,
         latestWork: { current: work },
         actions: { view: slot } as unknown as WorkActions,
         columns: {
-          open: [],
+          drawnIds: [],
           cardsIn: () => long,
           laneOf: () => 'todo',
           shows: () => true,
           collapsed: new Set<string>(),
         } as unknown as BoardColumns,
+        bands: null,
         elements: {
           board: { current: null },
           columns: { current: new Map() },
           cards: { current: new Map() },
+          heads: { current: new Map() },
           windows: { current: new Map([['todo', window]]) },
         },
-        setFocused: (itemId) => asked.push(itemId),
+        focus: { setFocused: (itemId) => asked.push(itemId), reach: () => undefined },
       });
-    });
+    };
+    const { unmount } = renderHook(drawnHandle, { wrapper });
+    await settle();
     slot.current?.showItem?.(id(150), null);
     slot.current?.focusItem(id(7));
     expect(asked).toEqual(['show 149', 'focus 6']);

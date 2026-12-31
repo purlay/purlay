@@ -128,6 +128,27 @@ export const boardGroupingPart = (grouping: TreeGrouping | null): TreeGrouping |
     ? grouping
     : null;
 
+/** What a view's grouping makes a Board's columns of: the statuses too for a field of a kind it makes none of, its kind known. */
+const columnsBy = (
+  grouping: TreeGrouping | null,
+  fields: readonly ProjectField[] | null | undefined,
+): TreeGrouping => {
+  const part = boardGroupingPart(grouping) ?? 'status';
+  const field = fields?.find((each) => fieldColumnOf(each) === part);
+  return field === undefined || isSelectField(field) ? part : 'status';
+};
+
+/**
+ * Whether a Board whose columns are `grouping`'s may be cut across by `subgrouping` (D-542): by anything the List groups by but a
+ * day, as a card moved from one to another would have to guess which day it takes, and but what its columns are made of already.
+ * Until the project's `fields` are read, a field is taken for one that makes columns.
+ */
+export const boardSubgrouping = (
+  grouping: TreeGrouping | null,
+  subgrouping: TreeGrouping,
+  fields?: readonly ProjectField[] | null,
+): boolean => subgrouping !== 'due' && subgrouping !== columnsBy(grouping, fields);
+
 /**
  * How the Board groups its cards, from the view's one grouping (D-457, F6's `f:` grouping): by a single-select field of the
  * project (F7) while it is one; else by assignee, by priority (#2209) or by label (D-528), or by status for every other grouping a view may hold

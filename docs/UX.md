@@ -1364,7 +1364,16 @@ the view as its `lanes`; the Group menu's Hide empty columns (on a phone, the vi
 gives no card, a check that keeps the menu open. While a column is hidden by name, a ghost button ends the row of columns
 ("2 hidden columns"), its menu showing each again or all of them; the focus goes to it when a column is hidden (to the board's Show all columns
 when it was the last), and to the column shown again. A hidden column takes no drop and its cards are drawn nowhere, as filtered ones; a column a drop empties goes once
-the drop is taken; every column gone says so in the board's place with Show all columns, or Show empty columns. The strip is a lone control: its ring sits on it (offset 0), and the board gives its controls 2px of room so
+the drop is taken; every column gone says so in the board's place with Show all columns, or Show empty columns. A **Board is cut across its
+columns** (D-542) by the Group menu's **Sub-group**, in a phone's Display options too: None, Stage and every grouping but Due and what the columns
+are made of, a project's fields after them. The columns' heads then stand once, held at the top of the Board, and under them comes a
+band per group that has a card, the group of none last, each under the List's group heading (the pill, the share done, the late ones, the
+estimate and a currency's sum) and with a well per column; a band's heading is held too while its cards go by. A click on a heading, Enter,
+or ← → fold and open its band, on this device; Fold every group folds them all. ↑ ↓ walk a column's cards in the band, then
+the headings at its ends; ← → stay in the band. A band whose every card is in a hidden column is not drawn: the hidden columns' button is the
+way back to it. On a phone an empty well is as tall as a heading. A card carried moves to another column alone: its place shows in its own band,
+and past it the card says *Stays in Ayşe Yılmaz*, said politely too; let go in its own column it changes nothing. An item made at a column's
+head is brought into sight in the band it lands in, which opens, and is said (*Raf montajı is in the Nobody group*). The strip is a lone control: its ring sits on it (offset 0), and the board gives its controls 2px of room so
 the ring is never cut. The bulk bar
 sets **Priority** too (keys 1–4, 0), hidden on a phone with Due date and Move.
 
@@ -1634,7 +1643,7 @@ lies on a plate of its own and its ring is drawn on the plate.
   Fold every group folds both levels. A screen reader hears a group at level 1, a sub-group at 2 and an item at 3, each with its place in
   its set. It is chosen in the Group menu's **Sub-group**, whose menu has None, Stage and every grouping the List is not grouped by already,
   the project's fields after them; a phone has it in Display options. The item says what is chosen, and is not there while
-  nothing groups the List. The button says *Group Status +1*, its tip both names, and the choice is said politely (*Grouped by Status,
+  nothing groups the List (a Board always has it, its columns being the first level). The button says *Group Status +1*, its tip both names, and the choice is said politely (*Grouped by Status,
   then Assignee. 3 groups*). Another first grouping keeps the second; the second chosen as the first, or Stage, lets it go. It is in the
   address (`subgroup=`), kept by a saved view and brought back by Reset; an address or a view that names the same grouping twice opens by one
   level. While rows scroll, both headings are held. On a phone items are not indented. While a group's rows

@@ -46,14 +46,14 @@ describe('the rest of what a view may keep (D-542)', () => {
       subgroup: 'assignee',
       calcs: { estimate: 'average', [BUDGET]: 'max' },
     };
-    const state = stateOfDefinition(wide, true);
+    const state = stateOfDefinition(wide, 'list');
     expect(state).toMatchObject({ grouping: 'status', subgrouping: 'assignee' });
     expect(state.calcs).toEqual({ estimate: 'average', [BUDGET]: 'max' });
-    expect(definitionOf(state, true)).toMatchObject(wide);
+    expect(definitionOf(state, 'list')).toMatchObject(wide);
   });
 
   test('an address asks for no calculation a column cannot show', () => {
     // A sum of a column that holds no number, and a column the List has not.
-    expect(stateIn('?calc=status.sum,title.filled', PLAIN_STATE, true)).toEqual(PLAIN_STATE);
+    expect(stateIn('?calc=status.sum,title.filled', PLAIN_STATE, 'list')).toEqual(PLAIN_STATE);
   });
 });

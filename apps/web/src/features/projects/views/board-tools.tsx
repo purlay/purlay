@@ -5,8 +5,8 @@
  */
 import type { ProjectField, TreeGrouping } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import type { Translate } from '../../../i18n/types';
 import type { PlainKey } from '../../../i18n/types';
+import { fieldColumnOf } from '../fields/field-text';
 import { CardOptionsMenu } from '../parts/card-options-menu';
 import { BOARD_FIELDS } from '../parts/view-fields';
 import { WorkButton } from '../parts/work-button';
@@ -26,8 +26,10 @@ import {
   boardOwnGrouping,
 } from './board-field-group';
 import { cardPart } from './card-fields';
+import { boardGroupingWords } from './board-grouping-words';
 import { SortGroup } from './sort-menu';
 import { sortValue } from './sort-words';
+import { SubGroupMenu } from './sub-group-menu';
 import { lanesOf } from './view-state';
 
 /** Its columns by status (its own), by person (views gap V2), by priority (#2209), or by label (D-528). */
@@ -52,11 +54,12 @@ const NO_CARD: ReadonlySet<string> = new Set();
  * (#2210).
  */
 export const BoardColumnItems = ({
-  arrangement: { shown, fields, hiddenLanes, change, actions },
+  arrangement,
 }: {
   readonly arrangement: Arrangement;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const { shown, fields, hiddenLanes, change, actions } = arrangement;
   // The single-select field the columns are made of, while the view is grouped by one (F7).
   const laneField = boardLaneField(shown.grouping, fields);
   const grouping = boardOwnGrouping(shown.grouping, fields);
@@ -85,6 +88,11 @@ export const BoardColumnItems = ({
         ))}
         <BoardFieldGroupChoices fields={fields} chosen={laneField} onChoose={choose} />
       </WorkMenuGroup>
+      {/* Across by anything but a day, which a card let go in another band could not take (`boardSubgrouping`). */}
+      <SubGroupMenu
+        arrangement={arrangement}
+        without={['due', laneField === null ? (grouping ?? 'status') : fieldColumnOf(laneField)]}
+      />
       <WorkMenuSeparator />
       <WorkMenuChoice
         toggle
@@ -112,12 +120,7 @@ export const BoardColumnItems = ({
   );
 };
 
-/** What the Board’s columns are made of: a field’s name, or the grouping’s. */
-export const boardColumnsWord = (t: Translate, { shown, fields }: Arrangement): string =>
-  boardLaneField(shown.grouping, fields)?.name ??
-  t(`projects.work.group.${boardOwnGrouping(shown.grouping, fields) ?? 'status'}`);
-
-/** What the Group button says after its label on the Board: what its columns are, and how many are hidden. */
+/** What the Group button says after its label on the Board: what its columns are, that something cuts them across, how many are hidden. */
 export const BoardGroupWord = ({
   arrangement,
 }: {
@@ -125,10 +128,13 @@ export const BoardGroupWord = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { hiddenLanes } = arrangement;
-  const columns = boardColumnsWord(t, arrangement);
+  const { group, subgroup } = boardGroupingWords(t, arrangement);
   return (
     <>
-      <span className="font-normal text-ink-tertiary">{columns}</span>
+      <span className="font-normal text-ink-tertiary">{group}</span>
+      {subgroup === null ? null : (
+        <span className="font-normal text-ink-tertiary tabular-nums">+1</span>
+      )}
       {hiddenLanes > 0 ? (
         <span className="font-normal text-ink-tertiary tabular-nums">
           {t('projects.board.hiddenCount', { count: hiddenLanes })}

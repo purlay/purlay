@@ -3,7 +3,7 @@
  * themselves, each made again only from what it is made of (D-369). The deriving is `tree-lines.ts`'s; this keeps what the next
  * change starts from.
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { useMemo, useRef } from 'react';
 import {
   buildTree,
   updateTree,
@@ -13,13 +13,10 @@ import {
   type TreeSort,
 } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import type { Locale, Translate } from '../../../i18n/types';
 import {
   containerLabel,
   isContainer,
-  noContainerWords,
   stageProgress,
-  stageType,
   useExpanded,
   useFolds,
   type StageProgress,
@@ -29,8 +26,9 @@ import { groupingPhrase } from './grouping-choices';
 import type { ProjectWork, WorkActions, WorkView } from './project-views';
 import { useRevealed } from './revealed';
 import { useSortContext } from './sort-context';
-import { groupsOf, type DrawnGroup, type GroupWords, type GroupedWork } from './group-lines';
-import { regrouped, stepsBetween } from './group-patch';
+import type { DrawnGroup, GroupWords } from './group-lines';
+import type { GroupingSaid } from './use-grouping-said';
+import { useGroups, useGroupWords } from './use-groups';
 import {
   groupedLines,
   inListStageOrder,
@@ -64,37 +62,6 @@ export interface ListLines {
   readonly index: ReadonlyMap<string, number>;
 }
 
-/** What a group's heading is titled with, in the screen's language. */
-const groupWordsOf = (
-  t: Translate,
-  locale: Locale,
-  project: ProjectWork['project'],
-): GroupWords => ({
-  nobody: t('projects.items.nobody'),
-  noStage: noContainerWords(t, locale, stageType(project)),
-  noPriority: t('projects.priority.none'),
-  noDue: t('projects.list.due.none'),
-  noLabel: t('projects.work.group.noLabel'),
-  empty: t('projects.fields.value.none'),
-  yes: t('projects.fields.value.yes'),
-  no: t('projects.fields.value.no'),
-  former: t('projects.picker.former'),
-  priority: {
-    urgent: t('projects.priority.urgent'),
-    high: t('projects.priority.high'),
-    medium: t('projects.priority.medium'),
-    low: t('projects.priority.low'),
-  },
-  due: {
-    overdue: t('projects.list.due.overdue'),
-    today: t('projects.list.due.today'),
-    this_week: t('projects.list.due.thisWeek'),
-    next_week: t('projects.list.due.nextWeek'),
-    later: t('projects.list.due.later'),
-    earlier: t('projects.list.due.earlier'),
-  },
-});
-
 /** The project's items as a tree in the view's order. */
 const useItemTree = (
   work: ProjectWork,
@@ -124,72 +91,6 @@ const useItemTree = (
     built.current = { items: work.items, sort: view.sort, context: sortContext, tree: next };
     return inListStageOrder(next, view.sort, (item) => isContainer(work.project, item));
   }, [work.items, view.sort, sortContext, work.project]);
-};
-
-/** A grouped List's groups before any is folded; none when it is not grouped. */
-const useGroups = (
-  work: ProjectWork,
-  { grouping, subgrouping, sort }: Pick<WorkView, 'grouping' | 'subgrouping' | 'sort'>,
-  tree: ItemTree,
-  context: SortContext,
-  words: GroupWords,
-  me: string,
-): readonly DrawnGroup[] | null => {
-  const { project, items, members, today, labels, fields } = work;
-  const made = useRef<{
-    readonly items: readonly SnapshotItem[];
-    readonly shape: readonly unknown[];
-    readonly grouped: GroupedWork;
-  } | null>(null);
-  // Grouped and sorted again only when the items, the groupings or the sort change, so a fold at 5 000 items draws the lines
-  // again from them and sorts nothing (D-445); and a change of a few items puts right the groups they stand in alone (D-542).
-  return useMemo(() => {
-    if (grouping === null) return null;
-    const shape = [
-      grouping,
-      subgrouping,
-      sort,
-      project,
-      members,
-      today,
-      labels,
-      fields,
-      context,
-      words,
-      me,
-    ];
-    const was = made.current;
-    const steps =
-      was?.shape.every((each, at) => each === shape[at]) === true
-        ? (rowChangesBetween(was.items, items) ?? stepsBetween(was.items, items))
-        : null;
-    const grouped =
-      (was === null || steps === null ? null : regrouped(was.grouped, steps, project, sort)) ??
-      groupsOf({
-        work: { project, items, members, today, labels, fields },
-        view: { grouping, subgrouping: subgrouping ?? null, sort },
-        tree,
-        context,
-        words,
-        me,
-      });
-    made.current = { items, shape, grouped };
-    return grouped.groups;
-  }, [
-    grouping,
-    subgrouping,
-    sort,
-    project,
-    items,
-    members,
-    today,
-    labels,
-    fields,
-    tree,
-    context,
-    words,
-    me,
-  ]);
 };
 
 /** The lines the work makes, and where each item is among them. */
@@ -303,7 +204,7 @@ export const useListLines = ({
   readonly me: string;
   readonly addingUnder: readonly { readonly parentId: string }[];
 }): ListLines => {
-  const { t, locale } = useI18n();
+  const { locale } = useI18n();
   const collator = useMemo(() => new Intl.Collator(locale), [locale]);
   // What the sort reads besides the items: names in the screen's language, the statuses' order (D-432).
   const sortContext = useSortContext(collator, work.project.statuses, work.members, work.fields);
@@ -331,11 +232,7 @@ export const useListLines = ({
   );
   // The groups folded on this device, per person, project and grouping (D-445); the plan's are its heading of loose items.
   const { folded, fold } = useFolds(me, work.project.id, view.grouping ?? 'plan');
-  // Made once a language.
-  const groupWords = useMemo(
-    () => groupWordsOf(t, locale, work.project),
-    [t, locale, work.project],
-  );
+  const groupWords = useGroupWords(work.project);
   const groups = useGroups(work, view, tree, sortContext, groupWords, me);
   const { lines: treeLines, index: treeIndex } = useTreeLines({
     work,
@@ -360,39 +257,20 @@ export const useListLines = ({
   return { tree, filteredProgress, groups, expanded, toggle, fold, treeLines, lines, index };
 };
 
-/**
- * A new grouping, of one level or two, said politely with how many groups it makes (spec §11), from the Group menu and a column's menu alike. Said on
- * the next frame: a line said while the grouping is drawn would draw the whole screen twice before it is seen (D-445).
- */
-export const useGroupingSaid = (
-  { grouping, subgrouping = null }: Pick<WorkView, 'grouping' | 'subgrouping'>,
-  { groups, treeLines }: Pick<ListLines, 'groups' | 'treeLines'>,
-  work: Pick<ProjectWork, 'project' | 'fields'>,
-  say: WorkActions['say'],
-): void => {
-  const { t } = useI18n();
-  // Read when it is said, not counted on every render.
-  const grouped = useRef({ groups, lines: treeLines, say, t, work });
-  grouped.current = { groups, lines: treeLines, say, t, work };
-  const groupedAs = useRef({ grouping, subgrouping });
-  useEffect(() => {
-    const was = groupedAs.current;
-    if (was.grouping === grouping && was.subgrouping === subgrouping) return;
-    groupedAs.current = { grouping, subgrouping };
-    const frame = requestAnimationFrame(() => {
-      const { groups: made, lines: drawn, say: sayNow, t: words, work: of } = grouped.current;
-      const count =
-        made?.length ??
-        drawn.filter((line) => line.kind === 'stage' || line.kind === 'group').length;
-      const phrase = groupingPhrase(words, {
-        shown: { grouping, subgrouping },
-        container: containerLabel(words, of.project),
-        fields: of.fields,
-      });
-      sayNow?.(words('projects.list.grouped', { grouping: phrase, count }));
-    });
-    return (): void => {
-      cancelAnimationFrame(frame);
-    };
-  }, [grouping, subgrouping]);
-};
+/** What a List says of its grouping (`use-grouping-said.ts`): the stages', or its groups'. */
+export const listGroupingSaid =
+  (
+    { grouping, subgrouping = null }: Pick<WorkView, 'grouping' | 'subgrouping'>,
+    { groups, treeLines }: Pick<ListLines, 'groups' | 'treeLines'>,
+    { project, fields }: Pick<ProjectWork, 'project' | 'fields'>,
+  ): GroupingSaid =>
+  (t) => ({
+    grouping: groupingPhrase(t, {
+      shown: { grouping, subgrouping },
+      container: containerLabel(t, project),
+      fields,
+    }),
+    count:
+      groups?.length ??
+      treeLines.filter((line) => line.kind === 'stage' || line.kind === 'group').length,
+  });

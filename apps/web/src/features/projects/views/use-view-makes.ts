@@ -48,9 +48,7 @@ export const useViewMakes = ({
 
   const create = useCallback(
     async (ask: NewViewAsk): Promise<NewViewAnswer> => {
-      const definition = ask.fromCurrent
-        ? definitionOf(state, ask.kind === 'list')
-        : { v: 1 as const };
+      const definition = ask.fromCurrent ? definitionOf(state, ask.kind) : { v: 1 as const };
       // Over the bound the server would refuse it: the reason is said, nothing is cut to fit (spec §9.1).
       if (!definitionFits(definition)) return { kind: 'refused', why: t(tooBigWords(ask.kind)) };
       let made: SavedViewReceived;

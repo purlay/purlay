@@ -85,22 +85,24 @@ export const ListGroupItems = ({
           </WorkMenuGroup>
         </>
       )}
-      <SubGroupMenu arrangement={arrangement} />
+      {/* Only while something groups the List: the plan's tree is cut by nothing. */}
+      {shown.grouping === null ? null : (
+        <SubGroupMenu arrangement={arrangement} without={[shown.grouping]} />
+      )}
     </>
   );
 };
 
 /**
  * Every group folded or opened at once (spec §4.4, D-445), on this device as each fold is; the chevrons point as a heading's do.
- * A plan without stages has no heading to fold.
+ * There only where the view has headings to fold.
  */
 export const FoldItems = ({
-  arrangement: { shown, container, actions },
+  arrangement: { actions },
 }: {
   readonly arrangement: Arrangement;
-}): React.JSX.Element | null => {
+}): React.JSX.Element => {
   const { t } = useI18n();
-  if (shown.grouping === null && container === null) return null;
   return (
     <>
       <WorkMenuSeparator />

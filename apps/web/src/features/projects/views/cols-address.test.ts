@@ -29,7 +29,7 @@ const FIELDS: readonly ProjectField[] = [
   { id: CLIENT.slice(2), name: 'Müşteri', kind: 'text' },
   { id: BUDGET.slice(2), name: 'Bütçe', kind: 'text' },
 ];
-const LIST = true;
+const LIST = 'list';
 
 const shownIn = (state: ViewState): readonly string[] =>
   shownOrder(columnOrder(state.order), new Set(hiddenOf(state)));

@@ -12,7 +12,7 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { useSession } from '../../session/session';
 import type { KnownValues } from './more-filters';
-import type { BarView, ViewRights } from './saved-views';
+import { keepsMore, type BarView, type ViewRights } from './saved-views';
 import { useSavedViewWrites } from './saved-views-query';
 import type { ShippedViewKind } from './shipped-views';
 import { useAddressRepairs } from './use-address-repairs';
@@ -103,6 +103,7 @@ export const useViewBar = (inputs: ViewBarInputs): ViewBarModel => {
     failed,
     go,
     modified,
+    newer: current !== undefined && keepsMore(current, known?.fields),
     rights,
     mayAdd,
     onSaveAsNew,

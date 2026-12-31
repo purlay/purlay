@@ -60,6 +60,16 @@ export interface ListColumns {
   readonly layout: ReturnType<typeof columnTemplate> | null;
 }
 
+/**
+ * The project's own fields (D-457) as columns: each where the view places it, else after the List's in the project's order. What
+ * a group's head sums (D-542), on a List and over a Board's bands alike.
+ */
+export const useFieldColumns = (fields: readonly ProjectField[]): FieldColumns =>
+  useMemo(
+    () => new Map(fields.map((field, place) => [fieldColumnOf(field), { field, place }])),
+    [fields],
+  );
+
 export const useListColumns = (
   view: Pick<WorkView, 'hidden' | 'order' | 'widths'>,
   fields: readonly ProjectField[],
@@ -69,13 +79,8 @@ export const useListColumns = (
   // hidden ones out, so the grid's count of columns and each cell's place say what is drawn (D-429). A narrower frame keeps
   // every column at its width and scrolls sideways, Item pinned (spec §3.4).
   const hidden = view.hidden ?? DEFAULT_HIDDEN_SET;
-  // The project's own fields (D-457): each a column where the view places it, else after the List's in the project's order; the
-  // view hides any it names (F6).
-  const fieldColumns = useMemo(
-    (): FieldColumns =>
-      new Map(fields.map((field, place) => [fieldColumnOf(field), { field, place }])),
-    [fields],
-  );
+  // The view hides any of the fields it names (F6).
+  const fieldColumns = useFieldColumns(fields);
   // A phone's row is a title and a line under it, no table of columns: it has no head, and its cells name no column. Its card
   // shows no field; the panel does.
   const order = useMemo(

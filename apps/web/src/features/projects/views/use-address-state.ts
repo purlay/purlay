@@ -30,8 +30,8 @@ export interface AddressStateInputs {
 }
 
 export interface AddressState {
-  /** A List's columns are its own (`cols=`, `w=`, D-433). */
-  readonly list: boolean;
+  /** The kind of the view on screen, whose way its state is read and written (`view-state.ts`). */
+  readonly kind: ShippedViewKind;
   /** The view's own state, which a change is measured from. */
   readonly base: ViewState;
   /** What is on screen. */
@@ -53,10 +53,9 @@ export const useAddressState = ({
   known,
 }: AddressStateInputs): AddressState => {
   // A clause dropped is never a change. A List view saved before the column model keeps its new columns hidden.
-  const list = kind === 'list';
   const baseRaw =
-    current?.definition == null ? PLAIN_STATE : stateOfDefinition(current.definition, list);
-  const shownRaw = stateIn(search, baseRaw, list);
+    current?.definition == null ? PLAIN_STATE : stateOfDefinition(current.definition, kind);
+  const shownRaw = stateIn(search, baseRaw, kind);
   const knownOf = useCallback(
     (state: ViewState): { readonly state: ViewState; readonly dropped: boolean } => {
       if (known === null) return { state, dropped: false };
@@ -64,19 +63,19 @@ export const useAddressState = ({
       const fielded =
         known.fields === undefined || known.fields === null
           ? state
-          : knownFields(state, known.fields);
+          : knownFields(state, known.fields, kind);
       const kept = knownFilter(fielded.filter, known);
       return {
         state: kept.dropped ? { ...fielded, filter: kept.filter } : fielded,
         dropped: kept.dropped,
       };
     },
-    [known],
+    [known, kind],
   );
   const base = useStable(knownOf(baseRaw).state);
   const shownKnown = knownOf(shownRaw);
   const state = useStable(shownKnown.state);
-  const modified = !pending && isModified(base, state, list);
+  const modified = !pending && isModified(base, state, kind);
 
   const go = useCallback(
     (changes: Readonly<Record<string, string | null>>, replace = false): void => {
@@ -86,12 +85,12 @@ export const useAddressState = ({
   );
   const change = useCallback(
     (next: ViewState): void => {
-      go(addressOf(base, next, list), true);
+      go(addressOf(base, next, kind), true);
     },
-    [go, base, list],
+    [go, base, kind],
   );
 
-  return { list, base, state, modified, dropped: shownKnown.dropped, go, change };
+  return { kind, base, state, modified, dropped: shownKnown.dropped, go, change };
 };
 
 /**

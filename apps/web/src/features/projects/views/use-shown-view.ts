@@ -29,7 +29,7 @@ export const useShownView = (views: Views, openId: string | null): ShownView => 
   const { state, currentId: id } = views;
   const { sort, order: savedOrder, lanes, calcs } = state;
   const grouping = groupingOf(views);
-  // The List's alone, as its state reads it (`stateIn`).
+  // The List's and the Board's alone, as their state reads it (`stateIn`).
   const subgrouping = state.subgrouping ?? null;
   const hidden = useKeySet(hiddenOf(state).join(','));
   const density = densityOf(state);

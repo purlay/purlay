@@ -14,7 +14,7 @@ export type AddressRepairsInputs = Pick<
   OpenedView,
   'views' | 'opening' | 'pending' | 'unavailable' | 'unknown' | 'currentId'
 > &
-  Pick<AddressState, 'list' | 'base' | 'state' | 'dropped' | 'go'> & {
+  Pick<AddressState, 'kind' | 'base' | 'state' | 'dropped' | 'go'> & {
     readonly known: KnownValues | null;
     readonly search: string;
   };
@@ -26,7 +26,7 @@ export const useAddressRepairs = ({
   unavailable,
   unknown,
   currentId,
-  list,
+  kind,
   base,
   state,
   dropped,
@@ -48,8 +48,8 @@ export const useAddressRepairs = ({
     saidDropped.current = currentId;
     show({ tone: 'error', message: t('projects.toolbar.filterDropped') });
     if (known !== null && knownFilter(filterIn(search), known).dropped)
-      go(addressOf(base, state, list), true);
-  }, [dropped, currentId, known, search, base, state, show, t, go, list]);
+      go(addressOf(base, state, kind), true);
+  }, [dropped, currentId, known, search, base, state, show, t, go, kind]);
 
   // A view the person cannot open: the default instead, said once, its parameters gone with it.
   const openingName = nameOf(t, views, opening);

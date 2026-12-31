@@ -2878,6 +2878,7 @@ export const en = {
   'projects.newItem.projectFailed': 'This project couldn’t be read. Choose it again, or another.',
   'projects.newItem.create': 'Create',
   'projects.newItem.createAnother': 'Create and add another',
+  'projects.newItem.createAnotherShort': 'Add another',
   'projects.list.reordered': 'Moved {key}',
   'projects.list.edit.title': 'Title of {key}',
   'projects.list.edit.estimate': 'Estimate of {key}',

@@ -9,11 +9,11 @@ import {
   historyOf,
   judge,
   main,
-  MEASURES as SHARDED_MEASURES,
   measured,
   type Measured,
 } from './budget-browser';
 import { machineOf } from './budget-browser-machine';
+import { MEASURES as SHARDED_MEASURES } from './budget-browser-measures';
 import type { Bench } from './budget-browser-trials';
 import { judgeTrials } from './budget-in-turn';
 import { handOver } from './pipeline-answer';
@@ -1036,6 +1036,16 @@ describe('the measurements in shards (#1713)', () => {
   };
   // The third shard's files (`projects-performance-plan.e2e.ts`): `projects-board-column-` begins as the Board's does.
   const planFiles = {
+    // Its numbers of one level are there to be read beside, and are not judged.
+    'projects-list-two-levels-cpu4-chromium-light.json': {
+      scroll: { frames: { mean: 18, p50: 16.7 } },
+      grouping: { one: { toFrame: { p50: 88 } }, two: { toFrame: { p50: 90 } } },
+      fold: {
+        one: { toFrame: { p50: 60 } },
+        two: { toFrame: { p50: 61 } },
+        subGroup: { toFrame: { p50: 62 } },
+      },
+    },
     'projects-board-column-cpu4-chromium-light.json': {
       pickup: { toFrame: { p50: 30 } },
       cancel: { toPainted: { p50: 60 } },
@@ -1048,7 +1058,7 @@ describe('the measurements in shards (#1713)', () => {
   };
   const chatFiles = wide('chromium-light');
 
-  test('a shard reads only the files it owns: the projects’ List and Board are the second, their Timeline, Calendar and full Board column the third, the rest the first', async () => {
+  test('a shard reads only the files it owns: the projects’ List and Board are the second, their Timeline, Calendar, full Board column and List of two levels the third, the rest the first', async () => {
     const folder = folderWith({ ...chatFiles, ...projectsFiles, ...planFiles });
     expect(Object.keys(await measured(folder, 'chromium-light', 1))).toEqual([
       'cold load, median of five',
@@ -1077,6 +1087,10 @@ describe('the measurements in shards (#1713)', () => {
       'projects first Board at 1× CPU',
     ]);
     expect(Object.keys(await measured(folder, 'chromium-light', 3))).toEqual([
+      'projects List scroll of two levels at 4× CPU, frame mean',
+      'projects List scroll of two levels at 4× CPU, frame median',
+      'projects grouping of two levels at 4× CPU, to the frame, median',
+      'projects sub-group fold at 4× CPU, to the frame, median',
       'projects card picked up from a full column at 4× CPU, to the frame, median',
       'projects card put back with Escape on a full column at 4× CPU, to the frame painted, median',
       'projects card carried over a full column at 4× CPU, frame mean',
@@ -1086,7 +1100,7 @@ describe('the measurements in shards (#1713)', () => {
       'projects Timeline zoom at 4× CPU, frame mean',
       'projects Timeline zoom at 4× CPU, frame median',
     ]);
-    expect(Object.keys(await measured(folder, 'chromium-light'))).toHaveLength(30);
+    expect(Object.keys(await measured(folder, 'chromium-light'))).toHaveLength(34);
   });
 
   test('every measure belongs to exactly one shard, by the file it is read from', () => {
@@ -1101,6 +1115,7 @@ describe('the measurements in shards (#1713)', () => {
       'projects-timeline-links-cpu4',
       'projects-calendar-cpu4',
       'projects-list-labels-cpu4',
+      'projects-list-two-levels-cpu4',
     ])
       expect(shardOfFile(file), file).toBe(3);
     for (const measure of SHARDED_MEASURES)

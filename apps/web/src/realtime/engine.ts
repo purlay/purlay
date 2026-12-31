@@ -82,7 +82,7 @@ import {
   type OpenSocket,
 } from './connection';
 import { type Schedule } from '../lib/schedule';
-import { bodyOf, loadStored, saveStored, type StoredMessage } from './pending-store';
+import { bodyOf, dropStored, loadStored, storeChange } from './pending-store';
 import { createServerClock } from './server-clock';
 import { sessionCheck } from './session-check';
 import { createFreshIds } from './fresh-ids';
@@ -308,30 +308,17 @@ export const createEngine = (options: EngineOptions): Engine => {
   // send that was asked for again over HTTP, once it is settled.
   const reported = new Set<string>();
 
-  const persist = (pending: readonly PendingMessage[]): void => {
-    // A late ACK/refusal from an unmounted account cannot recreate keys cleared by sign-out/claim.
-    if (storage !== null && !isClaimedBy(storage, options.userId)) return;
-    const keep: StoredMessage[] = pending
-      .filter((p) => p.delivery !== 'sent')
-      .map(({ id, channelId, parentId, content, createdAt, attachments, priority }) => ({
-        id,
-        channelId,
-        parentId,
-        content,
-        createdAt,
-        attachments,
-        ...(priority === undefined ? {} : { priority }),
-      }));
-    saveStored(storage, options.userId, keep);
-  };
+  // A late ACK/refusal from an unmounted account cannot recreate keys cleared by sign-out/claim.
+  const mayStore = (): boolean => storage === null || isClaimedBy(storage, options.userId);
 
   const change = (
     edit: (pending: readonly PendingMessage[]) => readonly PendingMessage[],
   ): boolean => {
     if (!ownsAccount()) return false;
+    const before = store.getState().pending;
     store.setState((state) => ({ pending: edit(state.pending) }));
     if (!ownsAccount()) return false;
-    persist(store.getState().pending);
+    if (mayStore()) storeChange(storage, options.userId, before, store.getState().pending);
     return true;
   };
 
@@ -400,7 +387,9 @@ export const createEngine = (options: EngineOptions): Engine => {
     store.getState().pending.find((p) => p.id === id);
   const forget = (id: string): void => {
     carriers.release(id);
-    change((all) => all.filter((p) => p.id !== id));
+    // Kept by another tab as well, it may be, which was closed before it heard: the message is no less sent.
+    if (change((all) => all.filter((p) => p.id !== id)) && mayStore())
+      dropStored(storage, options.userId, id);
   };
   /**
    * A channel the person lost takes its unsent messages with it: nothing could send them, and kept
@@ -472,7 +461,8 @@ export const createEngine = (options: EngineOptions): Engine => {
         delivery: 'sending',
         reason: null,
       };
-      change((all) => all.map((p) => (p.id === oldId ? fresh : p)));
+      // Kept by the tab that took the id, it may stand here already under that one: it is the same message.
+      change((all) => all.filter((p) => p.id !== id).map((p) => (p.id === oldId ? fresh : p)));
       if (minted) {
         reminted.add(id);
         transmit(fresh);

@@ -9,6 +9,10 @@
  * sent and read back on boot as **failed**, with the Retry the row already has: the same
  * id, so a message that did reach the server comes back as itself and is not duplicated (D-8).
  *
+ * **An entry for each message.** Several tabs of a browser keep theirs in the one storage, and none knows what another holds. A tab
+ * therefore writes and removes the entries of the messages it acts on itself, and never a list of all that wait: that was
+ * the list as it knew it, and took away what another tab had kept (#3080).
+ *
  * **Per person.** The key carries the user id, so a different person signing in on the same
  * browser never sees, and never re-sends, what someone else wrote. Signing out removes them
  * all (`browser-storage.ts`).
@@ -79,38 +83,126 @@ const isStored = (value: unknown): value is StoredMessage =>
   'parentId' in value &&
   (value.parentId === null || typeof value.parentId === 'string');
 
+/** What was once one list for all that waited, an older page's, and begins the name of each message's own entry. */
+const entryKey = (userId: string, id: string): string => `${pendingKey(userId)}.${id}`;
+
+const parsed = (text: string | null): unknown => {
+  try {
+    return JSON.parse(text ?? 'null');
+  } catch {
+    noteStorageFailure('pending-read');
+    return null;
+  }
+};
+
+/** Every message kept for this person, by whichever tab, the oldest first: an id sorts by its time. */
+const entriesOf = (storage: ClientStorage, userId: string): readonly StoredMessage[] => {
+  const prefix = entryKey(userId, '');
+  const found: StoredMessage[] = [];
+  for (let index = 0; index < storage.length; index += 1) {
+    const key = storage.key(index);
+    if (key?.startsWith(prefix) !== true) continue;
+    const message = parsed(storage.getItem(key));
+    if (isStored(message) && key === entryKey(userId, message.id)) found.push(message);
+  }
+  return found.sort((a, b) => (a.id < b.id ? -1 : 1));
+};
+
+/** Gives each message of an older page's list an entry of its own. One that finds no place leaves the list for the next time. */
+const splitOlderList = (storage: ClientStorage, userId: string): readonly StoredMessage[] => {
+  const text = storage.getItem(pendingKey(userId));
+  if (text === null) return [];
+  const list = parsed(text);
+  const messages = Array.isArray(list) ? list.filter(isStored) : [];
+  try {
+    for (const message of messages)
+      storage.setItem(entryKey(userId, message.id), JSON.stringify(message));
+    storage.removeItem(pendingKey(userId));
+  } catch {
+    noteStorageFailure('pending-write');
+  }
+  return messages;
+};
+
 /** What was kept for this person; anything that is not what this wrote is ignored, not trusted. */
 export const loadStored = (storage: ClientStorage | null, userId: string): StoredMessage[] => {
+  if (storage === null) return [];
   try {
-    const raw = storage?.getItem(pendingKey(userId));
-    if (raw === null || raw === undefined) return [];
-    const parsed: unknown = JSON.parse(raw);
-    if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isStored).slice(-OUTBOX_MAX_MESSAGES);
+    const older = splitOlderList(storage, userId);
+    const own = entriesOf(storage, userId);
+    const known = new Set(own.map(({ id }) => id));
+    return [...older.filter(({ id }) => !known.has(id)), ...own].slice(-OUTBOX_MAX_MESSAGES);
   } catch {
     noteStorageFailure('pending-read');
     return [];
   }
 };
 
-/** The newest messages that fit; an empty list removes the entry, so a person with nothing in flight leaves nothing behind. */
-export const saveStored = (
+/** Keeps one message, and lets the oldest go that no longer fit beside it. The others' entries are left as they are. */
+export const keepStored = (
   storage: ClientStorage | null,
   userId: string,
-  messages: readonly StoredMessage[],
+  message: StoredMessage,
 ): void => {
+  if (storage === null) return;
   try {
-    const kept: StoredMessage[] = [];
+    const all = [...entriesOf(storage, userId).filter(({ id }) => id !== message.id), message];
     let chars = 0;
-    for (const message of [...messages].reverse()) {
-      chars += message.content.length;
-      if (kept.length >= OUTBOX_MAX_MESSAGES || chars > OUTBOX_MAX_CHARS) break;
-      kept.unshift(message);
+    let fit = 0;
+    for (const { content } of all.sort((a, b) => (a.id < b.id ? 1 : -1))) {
+      chars += content.length;
+      if (fit >= OUTBOX_MAX_MESSAGES || chars > OUTBOX_MAX_CHARS) break;
+      fit += 1;
     }
-    if (kept.length === 0) storage?.removeItem(pendingKey(userId));
-    else storage?.setItem(pendingKey(userId), JSON.stringify(kept));
+    for (const { id } of all.slice(fit)) storage.removeItem(entryKey(userId, id));
+    if (all.indexOf(message) < fit)
+      storage.setItem(entryKey(userId, message.id), JSON.stringify(message));
   } catch {
     // Not remembered (full, refused, missing); the send itself is unaffected.
     noteStorageFailure('pending-write');
+  }
+};
+
+/** Forgets one message: the server has it, or its person took it back. */
+export const dropStored = (storage: ClientStorage | null, userId: string, id: string): void => {
+  try {
+    storage?.removeItem(entryKey(userId, id));
+  } catch {
+    noteStorageFailure('pending-write');
+  }
+};
+
+/** A message as a tab holds it, as far as what is kept of it goes. */
+interface Held extends StoredMessage {
+  readonly delivery: 'sending' | 'sent' | 'failed';
+}
+
+/**
+ * Writes what a tab changed among the messages it holds, and nothing else: one it began to send is kept, one that was sent or let
+ * go is forgotten. One it only heard failed is not written again, since another tab may have deleted it meanwhile.
+ */
+export const storeChange = (
+  storage: ClientStorage | null,
+  userId: string,
+  before: readonly Held[],
+  after: readonly Held[],
+): void => {
+  const now = new Map(after.map((held) => [held.id, held]));
+  const was = new Map(before.map((held) => [held.id, held]));
+  for (const { id, delivery } of before)
+    if (delivery !== 'sent' && (now.get(id)?.delivery ?? 'sent') === 'sent')
+      dropStored(storage, userId, id);
+  for (const held of after) {
+    if (held.delivery !== 'sending' || was.get(held.id)?.delivery === 'sending') continue;
+    const { id, channelId, parentId, content, createdAt, attachments, priority } = held;
+    keepStored(storage, userId, {
+      id,
+      channelId,
+      parentId,
+      content,
+      createdAt,
+      ...(attachments === undefined ? {} : { attachments }),
+      ...(priority === undefined ? {} : { priority }),
+    });
   }
 };

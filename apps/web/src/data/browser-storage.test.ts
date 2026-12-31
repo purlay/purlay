@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, test } from 'bun:test';
 import { readDraft, writeDraft } from '../features/chat/composer/drafts';
 import { lastChannel, rememberChannel } from './last-channel';
-import { loadStored, pendingKey, saveStored } from '../realtime/pending-store';
+import { dropStored, keepStored, loadStored, pendingKey } from '../realtime/pending-store';
 import { installDom } from '../testing/dom';
 import { memoryStorage } from '../testing/fakes';
 import {
@@ -188,7 +188,14 @@ describe('the note that storage failed', () => {
     expect(readDraft(refusing(), 'k')).toBe('');
     writeDraft(refusing(), 'k', 'text');
     expect(loadStored(refusing(), 'u')).toEqual([]);
-    saveStored(refusing(), 'u', []);
+    keepStored(refusing(), 'u', {
+      id: '01a12088-d200-7348-8241-dfbba0e7cffa',
+      channelId: 'c',
+      parentId: null,
+      content: 'text',
+      createdAt: '2026-10-09T12:00:00.000Z',
+    });
+    dropStored(refusing(), 'u', '01a12088-d200-7348-8241-dfbba0e7cffa');
     expect(note()).toBe('draft-read draft-write pending-read pending-write');
   });
 
@@ -214,6 +221,58 @@ describe('unsent messages in storage', () => {
     createdAt: '2026-10-09T12:00:00.000Z',
   };
 
+  const entry = (id: string): string => `${pendingKey('u')}.${id}`;
+
+  test('only what this wrote is read back, from an entry of its own as from an older page’s list', () => {
+    const other = '01a12088-d200-7348-8241-dfbba0e7cffb';
+    const storage = memoryStorage({
+      [entry(stored.id)]: JSON.stringify(stored),
+      [entry(other)]: JSON.stringify(stored),
+      [entry('01a12088-d200-7348-8241-dfbba0e7cffc')]: '{broken',
+      [`${pendingKey('u2')}.${stored.id}`]: JSON.stringify({
+        ...stored,
+        content: 'another person',
+      }),
+    });
+    expect(loadStored(storage, 'u')).toEqual([stored]);
+  });
+
+  test('an older page’s list is found, and each of its messages then has an entry of its own', () => {
+    const second = { ...stored, id: '01a12088-d200-7348-8241-dfbba0e7cffb', content: 'again' };
+    const storage = memoryStorage({ [pendingKey('u')]: JSON.stringify([stored, second]) });
+    expect(loadStored(storage, 'u')).toEqual([stored, second]);
+    expect(Object.keys(storage.data).sort()).toEqual([entry(stored.id), entry(second.id)]);
+    expect(loadStored(storage, 'u')).toEqual([stored, second]);
+  });
+
+  test('a storage that is full takes nothing from what was kept, and an older list is found all the same', () => {
+    const kept = memoryStorage({ [entry(stored.id)]: JSON.stringify(stored) });
+    const older = memoryStorage({ [pendingKey('u')]: JSON.stringify([stored]) });
+    const full = (storage: ReturnType<typeof memoryStorage>): typeof storage => ({
+      ...storage,
+      get length(): number {
+        return storage.length;
+      },
+      setItem: (): void => {
+        throw new DOMException('full', 'QuotaExceededError');
+      },
+    });
+    keepStored(full(kept), 'u', { ...stored, id: '01a12088-d200-7348-8241-dfbba0e7cffb' });
+    expect(loadStored(kept, 'u')).toEqual([stored]);
+    expect(loadStored(full(older), 'u')).toEqual([stored]);
+    expect(Object.keys(older.data)).toEqual([pendingKey('u')]);
+    expect(note()).toBe('pending-write');
+  });
+
+  test('fifty are kept, the newest, whichever tab wrote them', () => {
+    const storage = memoryStorage();
+    const id = (n: number): string =>
+      `01a12088-d200-7348-8241-dfbba0e7c${String(n).padStart(3, '0')}`;
+    for (let n = 0; n < 51; n += 1) keepStored(storage, 'u', { ...stored, id: id(n) });
+    const kept = loadStored(storage, 'u').map((message) => message.id);
+    expect([kept.length, kept[0], kept[49]]).toEqual([50, id(1), id(50)]);
+  });
+
   test('only what this wrote is read back: junk, other shapes and empty text are ignored', () => {
     const storage = memoryStorage({
       [pendingKey('u')]: JSON.stringify([
@@ -236,17 +295,24 @@ describe('unsent messages in storage', () => {
   test('the character budget keeps the newest and drops the oldest', () => {
     const storage = memoryStorage();
     const big = 'x'.repeat(120_000);
-    saveStored(storage, 'u', [
-      { ...stored, id: '01a12088-d200-7348-8241-dfbba0e7cf01', content: big },
-      { ...stored, id: '01a12088-d200-7348-8241-dfbba0e7cf02', content: big },
-    ]);
+    keepStored(storage, 'u', {
+      ...stored,
+      id: '01a12088-d200-7348-8241-dfbba0e7cf01',
+      content: big,
+    });
+    keepStored(storage, 'u', {
+      ...stored,
+      id: '01a12088-d200-7348-8241-dfbba0e7cf02',
+      content: big,
+    });
     const kept = loadStored(storage, 'u');
     expect(kept.map((m) => m.id)).toEqual(['01a12088-d200-7348-8241-dfbba0e7cf02']);
   });
 
-  test('an empty list removes the entry', () => {
-    const storage = memoryStorage({ [pendingKey('u')]: '[]' });
-    saveStored(storage, 'u', []);
-    expect(storage.data[pendingKey('u')]).toBeUndefined();
+  test('a message that is forgotten leaves nothing behind', () => {
+    const storage = memoryStorage();
+    keepStored(storage, 'u', stored);
+    dropStored(storage, 'u', stored.id);
+    expect(storage.data).toEqual({});
   });
 });

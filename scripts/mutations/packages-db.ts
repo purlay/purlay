@@ -82,6 +82,14 @@ export const PACKAGES_DB: readonly Mutation[] = [
     tests: ['packages/db/src/upgrade.integration.test.ts'],
   },
   {
+    id: 'broken-connection-handed-on',
+    why: 'a connection the server ended goes back to the pool as a good one, and the next request fails for it',
+    file: 'packages/db/src/client.ts',
+    find: 'if (breaksTheConnection(error)) breaks(error);',
+    replace: 'void breaksTheConnection;',
+    tests: ['packages/db/src/after-the-deadline.integration.test.ts'],
+  },
+  {
     id: 'catch-up-scope-move-loses-known-history',
     why: 'Moving an applied development scope discards an explicit historical range and reply baseline.',
     file: 'packages/db/migrations/chat/0010_membership_read_scopes.sql',
@@ -182,6 +190,22 @@ export const PACKAGES_DB: readonly Mutation[] = [
       'packages/db/src/leasing.integration.test.ts',
       'apps/api/src/ingress/http/deadline.integration.test.ts',
     ],
+  },
+  {
+    id: 'deadline-lets-the-transaction-go-on',
+    why: 'a request that was given up goes on writing and commits, after its caller was told that it did not (D-82, D-270)',
+    file: 'packages/db/src/client.ts',
+    find: 'if (given[0] !== ROLLBACK) signal?.throwIfAborted();',
+    replace: 'void signal;',
+    tests: ['packages/db/src/after-the-deadline.integration.test.ts'],
+  },
+  {
+    id: 'deadline-refuses-the-rollback-too',
+    why: 'an expired transaction is not even rolled back, so its connection is thrown away each time and its locks stay until the server notices (D-270)',
+    file: 'packages/db/src/client.ts',
+    find: 'if (given[0] !== ROLLBACK) signal',
+    replace: 'signal',
+    tests: ['packages/db/src/after-the-deadline.integration.test.ts'],
   },
   {
     id: 'drop-kills-closing-connections',

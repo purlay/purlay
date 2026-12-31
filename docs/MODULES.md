@@ -558,7 +558,7 @@ In detail:
   hook runs the whole request against the deadline (`docs/spikes/elysia.md`), and `routeFrame` runs a frame, answering the
   frame that was sent. **The work stops with the answer**: the request's signal aborts, the lease cancels the statement each
   of its connections is running (`pg_cancel_backend` from a connection of its own, since at the deadline the pool is what
-  is full) and refuses it the next, so a handler that waited on a lock or a slow query does not run on unseen. A request
+  is full), sends nothing more on it but a `rollback`, and refuses it the next, so a handler that waited on a lock or a slow query does not run on unseen. A request
   that waits on something that is not the database (GitHub, storage) is answered at its deadline too, and keeps running
   until its own bound ends it: the answer is not held for it. The core's routes have none: uploads, downloads and exports
   are bounded as they are, and **no module route streams or waits long** — a module that adds one declares

@@ -106,8 +106,8 @@ took the connections of everybody else's reads.
 **Too old is not yet "not stored".** The server looks at an id's age as it begins on a copy, so one begun in time may be
 stored after the id is refused as `INVALID_MESSAGE_ID`, and a fresh id beside it would be the message twice. The fresh id
 is taken only `MESSAGE_SEND_LIFE_MS` (30 s) after the id aged out: at chat's deadline of 20 s (D-270) the server gives a
-send up on either door and asks the database to cancel it. That is no hard bound: a cancel that finds no free connection, or
-falls between two statements, leaves the transaction to its own statements' limits. Until then the send waits and asks under the same id. One that waited out an outage of 60 to
+send up on either door, asks the database to cancel it and sends nothing more for it but a `rollback` (#2661). What is left is a
+`commit` already on its way as the deadline passed, which the margin allows for. Until then the send waits and asks under the same id. One that waited out an outage of 60 to
 90 s may so arrive up to 30 s later.
 
 **The tabs of a browser agree on the fresh id (2026-12-31, #2660).** Every tab opened while a message waits holds it. Under

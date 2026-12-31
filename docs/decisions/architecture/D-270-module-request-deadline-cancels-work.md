@@ -23,7 +23,12 @@ no connection after it; what was missing was saying so, with a test, for a modul
    edge's headers are on the answer; a log line names the module.
 3. **The work stops with the answer.** The request's signal aborts, and the lease that holds each of its connections
    asks the database to cancel the statement running there, from a connection of its own, outside the pool (`pg_cancel_backend`:
-   at the deadline the pool is what is full), and refuses the request the next connection it asks for. A request that waits on
+   at the deadline the pool is what is full), and refuses the request the next connection it asks for. *Amended 2026-12-31
+   (#2661):* a connection it holds already sends nothing more but the `rollback` of its transaction, no further statement and no
+   `commit`, so what was begun is not committed after the answer, though the cancel finds no free connection or falls between
+   two statements. The database's own `transaction_timeout` was not taken: it counts from the transaction and not from the
+   request, ends the connection, and a server before PostgreSQL 17 refuses it. A connection that broke in somebody's hands
+   goes back to the pool with its error and is thrown away. A request that waits on
    something that is not the database is answered at its deadline too and left to its own bound: the answer is not held for
    it, and what it asks of the database after is refused. A cancellation can land on the statement that began in the
    milliseconds it took, which that request is told as the database being busy.

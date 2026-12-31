@@ -91,7 +91,10 @@ export const readCaFile = (path: string): string => {
 export interface ConnectionLease {
   /** The session's `statement_timeout` for this connection; the pool's own when absent. */
   readonly statementTimeoutMs?: number;
-  /** When it aborts, the statement the connection is running is cancelled by the database. */
+  /**
+   * When it aborts, the statement the connection is running is cancelled by the database, and the connection sends nothing more
+   * but the `rollback` of its transaction: no further statement, and no `commit`.
+   */
   readonly signal?: AbortSignal;
   /** Called once, when the connection goes back to the pool. */
   readonly release: () => void;
@@ -152,6 +155,47 @@ const cancelStatement = async (pool: PoolOfExecutor, client: pg.PoolClient): Pro
   }
 };
 
+/** What PostgreSQL says as it ends the connection: by an administrator, a crash, a limit of its own on idling or on a transaction. */
+const ENDS_THE_CONNECTION = new Set(['57P01', '57P02', '57P03', '57P05', '25P03', '25P04']);
+
+/** Whether the connection is of no more use after this: ended by the server, or failed without the server having said so. */
+const breaksTheConnection = (error: unknown): boolean =>
+  !(error instanceof pg.DatabaseError) || ENDS_THE_CONNECTION.has(error.code ?? '');
+
+/** How Kysely ends a transaction that failed. */
+const ROLLBACK = 'rollback';
+
+/**
+ * Watches over a connection while somebody holds it. Past the deadline of `signal` nothing goes out but a rollback: a cancel
+ * needs a connection of its own and stops only a statement that is running, so without this a transaction could still commit
+ * after its caller was told that it did not (#2661). Answers how to end the watch, which says what broke the connection.
+ */
+const watchOver = (client: pg.PoolClient, signal?: AbortSignal): (() => Error | undefined) => {
+  let broken: Error | undefined;
+  const breaks = (error: unknown): void => {
+    broken ??= error instanceof Error ? error : new Error(String(error));
+  };
+  // Put back as it was found, and not as a bound copy: a connection is held many times over.
+  const found: unknown = Reflect.get(client, 'query');
+  const send = client.query.bind(client) as (...given: unknown[]) => Promise<unknown>;
+  const watched = async (...given: unknown[]): Promise<unknown> => {
+    if (given[0] !== ROLLBACK) signal?.throwIfAborted();
+    try {
+      return await send(...given);
+    } catch (error) {
+      if (breaksTheConnection(error)) breaks(error);
+      throw error;
+    }
+  };
+  client.query = watched as typeof client.query;
+  client.on('error', breaks);
+  return () => {
+    Reflect.set(client, 'query', found);
+    client.off('error', breaks);
+    return broken;
+  };
+};
+
 /**
  * The pool as Kysely takes connections from it. Every failure to obtain one is the same fact to a caller: there was
  * none. With a `lease`, each connection is asked of it first and handed back to it; either way it arrives with the
@@ -181,8 +225,15 @@ const connectionsOf = (pool: PoolOfExecutor, lease?: LeaseConnection): PostgresP
       leased?.release();
       throw error;
     }
-    if (leased !== undefined) {
-      const giveBack = client.release.bind(client);
+    const endWatch = watchOver(client, leased?.signal);
+    const release = client.release.bind(client);
+    // With what broke it, so that the pool throws it away: handed on, it would fail whoever has it next.
+    const giveBack = (error?: Error | boolean): void => {
+      const broken = endWatch();
+      release(error === undefined || error === false ? broken : error);
+    };
+    if (leased === undefined) client.release = giveBack;
+    else {
       let released = false;
       // A connection with a cancellation in flight is not handed back until it has been delivered: it would reach the next
       // statement that connection runs, which is some other request's.

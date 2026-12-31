@@ -73,17 +73,18 @@ test('one tap on a status pill opens its menu and chooses nothing; while rows ar
   if (browserName === 'chromium') {
     const finger = await page.context().newCDPSession(page);
     const middle = await pointOn(pill);
-    // The press is dated, not waited for: it went down a while ago by its own stamp, and is lifted now.
+    // The press is dated, not waited for: it goes down now and is lifted a while on by its own stamp. Dated back, a press from
+    // before the page was opened is cut to the page's own beginning, and is a short one on a page just opened (#3116).
     const now = wallClock().getTime() / 1000;
     await finger.send('Input.dispatchTouchEvent', {
       type: 'touchStart',
       touchPoints: [middle],
-      timestamp: now - HELD_S,
+      timestamp: now,
     });
     await finger.send('Input.dispatchTouchEvent', {
       type: 'touchEnd',
       touchPoints: [],
-      timestamp: now,
+      timestamp: now + HELD_S,
     });
     await expect(menu).toBeHidden();
     await finger.send('Input.synthesizeScrollGesture', {

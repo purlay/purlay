@@ -92,6 +92,18 @@ export const rememberingStorage = (): {
   setItem(key: string, value: string): void;
 } => browserStorage() ?? { getItem: () => null, setItem: () => undefined };
 
+/**
+ * Takes away what is kept under `key` while it is still `known`, what this tab last read or wrote there. Another tab of the
+ * browser may have written since, and its words are not this one's to take away (#3089). Throws as the storage does.
+ */
+export const removeKnown = (
+  storage: Pick<ClientStorage, 'getItem' | 'removeItem'>,
+  key: string,
+  known: string | undefined,
+): void => {
+  if (storage.getItem(key) === known) storage.removeItem(key);
+};
+
 /** Whose the personal keys on this page are: the person who holds a session here now (#694). */
 export const PERSON_KEY = 'purlay.person';
 

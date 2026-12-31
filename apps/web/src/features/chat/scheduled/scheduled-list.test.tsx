@@ -509,6 +509,22 @@ describe('editing', () => {
     expect(view.world.history.stack.at(-1)).toBe('/w/acme/drafts');
   });
 
+  test('when the cancel is refused, words another tab wrote there meanwhile stay (#3089)', async () => {
+    const key = draftKey(ME, IDS.api, undefined);
+    const refused = Promise.withResolvers<never>();
+    const view = await visit([scheduled(FIRST, { content: 'Reword me' })], {
+      drafts: { [key]: 'Mine' },
+      api: { cancelScheduledMessage: () => refused.promise },
+    });
+    await openTab(view);
+    await person().click(view.getByRole('button', { name: 'Edit scheduled message' }));
+    expect(view.storage.getItem(key)).toBe('Mine\n\nReword me');
+    view.storage.setItem(key, 'written since');
+    refused.reject(new ApiError(409, 'SCHEDULED_MESSAGE_SENT', 'sent'));
+    await answered(view);
+    expect(view.storage.getItem(key)).toBe('written since');
+  });
+
   test('when this device cannot keep the draft, nothing is cancelled', async () => {
     const view = await visit([scheduled(FIRST)]);
     Reflect.set(view.storage, 'setItem', (): void => {

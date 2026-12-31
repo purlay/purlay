@@ -298,12 +298,12 @@ const useScheduledActions = (): {
         // The draft first: if this device cannot keep it, the message is still scheduled and nothing is lost.
         const words =
           before.trim() === '' ? item.content : `${before.trimEnd()}\n\n${item.content}`;
-        if (!writeDraft(storage, key, words)) {
+        if (!writeDraft(storage, key, words, before)) {
           show({ message: t('scheduled.draftFailed') });
           return;
         }
         if (!(await cancelled(item))) {
-          writeDraft(storage, key, before);
+          if (readDraft(storage, key) === words) writeDraft(storage, key, before, words);
           return;
         }
         without(item.id);

@@ -72,6 +72,21 @@ describe('drafts', () => {
     expect(view.getByText('Pool size to 20?')).toBeDefined();
   });
 
+  test('words written since in another tab are not deleted unseen, nor by Undo: the row shows them (#3089)', async () => {
+    const key = draftKey(ME.id, IDS.api, undefined);
+    const view = await visit({ [key]: 'as listed' });
+    view.storage.setItem(key, 'written since');
+    await person().click(view.getByRole('button', { name: 'Delete draft' }));
+    expect(view.storage.getItem(key)).toBe('written since');
+    expect(view.getByText('written since')).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Delete draft' }));
+    expect(view.storage.getItem(key)).toBeNull();
+    view.storage.setItem(key, 'written after');
+    await person().click(view.getByRole('button', { name: 'Undo' }));
+    expect(view.storage.getItem(key)).toBe('written after');
+    expect(view.getByText('written after')).toBeDefined();
+  });
+
   test('none says so', async () => {
     const view = await visit({});
     expect(view.getByText('No drafts')).toBeDefined();

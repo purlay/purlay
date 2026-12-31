@@ -52,31 +52,31 @@ describe('where a draft lives', () => {
 describe('remembering', () => {
   test('writes, reads back, and forgets when the text is empty', () => {
     const storage = memory();
-    writeDraft(storage, 'k', 'half a thought');
+    writeDraft(storage, 'k', 'half a thought', '');
     expect(readDraft(storage, 'k')).toBe('half a thought');
-    writeDraft(storage, 'k', '');
+    writeDraft(storage, 'k', '', 'half a thought');
     expect(storage.items.has('k')).toBe(false);
     expect(readDraft(storage, 'k')).toBe('');
   });
 
   test('a page with no storage remembers nothing and breaks nothing', () => {
-    writeDraft(null, 'k', 'text');
+    writeDraft(null, 'k', 'text', '');
     expect(readDraft(null, 'k')).toBe('');
   });
 
   test('storage that throws is a draft not remembered', () => {
     expect(readDraft(broken, 'k')).toBe('');
-    writeDraft(broken, 'k', 'text');
-    writeDraft(broken, 'k', '');
+    writeDraft(broken, 'k', 'text', '');
+    writeDraft(broken, 'k', '', 'text');
   });
 });
 
 describe('listing drafts (D-215)', () => {
   test('lists this person’s drafts — a channel’s and a thread’s — and nobody else’s or empty ones', () => {
     const storage = memory();
-    writeDraft(storage, draftKey('me', 'c1', undefined), 'half a thought');
-    writeDraft(storage, draftKey('me', 'c2', 'root9'), 'a reply');
-    writeDraft(storage, draftKey('someone-else', 'c1', undefined), 'not mine');
+    writeDraft(storage, draftKey('me', 'c1', undefined), 'half a thought', '');
+    writeDraft(storage, draftKey('me', 'c2', 'root9'), 'a reply', '');
+    writeDraft(storage, draftKey('someone-else', 'c1', undefined), 'not mine', '');
     storage.setItem(draftKey('me', 'c3', undefined), '   ');
     storage.setItem('purlay.theme', 'dark');
     expect(listDrafts(storage, 'me')).toEqual([
@@ -97,8 +97,8 @@ describe('listing drafts (D-215)', () => {
 
   test('a storage that has drafts but refuses to read them is no drafts, not some of them', () => {
     const storage = memory();
-    writeDraft(storage, draftKey('me', 'c1', undefined), 'half a thought');
-    writeDraft(storage, draftKey('me', 'c2', undefined), 'another');
+    writeDraft(storage, draftKey('me', 'c1', undefined), 'half a thought', '');
+    writeDraft(storage, draftKey('me', 'c2', undefined), 'another', '');
     let reads = 0;
     const refusesSecond: DraftStorage = {
       ...storage,

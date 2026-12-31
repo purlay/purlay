@@ -1089,6 +1089,54 @@ describe('drafts', () => {
     expect(storage.getItem(mine(IDS.api))).toBeNull();
     expect(view.queryByText(/old draft could not be cleared/)).toBeNull();
   });
+  test('a box nobody wrote in leaves what another tab kept there, whenever it would write (#3089)', async () => {
+    const storage = memory();
+    const { timers, view } = await mount({ storage });
+    storage.setItem(mine(IDS.api), 'from another tab');
+    act(() => {
+      timers.advance(DRAFT_DEBOUNCE_MS);
+      window.dispatchEvent(new Event('pagehide'));
+    });
+    view.unmount();
+    expect(storage.getItem(mine(IDS.api))).toBe('from another tab');
+  });
+
+  test('a box that still shows words does not bring them back once another tab sent or changed them (#3089)', async () => {
+    for (const since of [null, 'newer words']) {
+      const storage = drafted('older words');
+      const { box, timers, view } = await mount({ storage });
+      expect(box().value).toBe('older words');
+      if (since === null) storage.removeItem(mine(IDS.api));
+      else storage.setItem(mine(IDS.api), since);
+      act(() => {
+        timers.advance(DRAFT_DEBOUNCE_MS);
+      });
+      view.unmount();
+      expect(storage.getItem(mine(IDS.api))).toBe(since);
+    }
+  });
+
+  test('sent or emptied, a box takes away its own words and not newer ones of another tab (#3089)', async () => {
+    for (const ending of ['{Enter}', '{Control>}a{/Control}{Backspace}']) {
+      for (const since of [null, 'newer words']) {
+        const { box, timers, user, view, storage } = await mount();
+        await user.type(box(), 'my words');
+        act(() => {
+          timers.advance(DRAFT_DEBOUNCE_MS);
+        });
+        expect(storage?.getItem(mine(IDS.api))).toBe('my words');
+        if (since !== null) storage?.setItem(mine(IDS.api), since);
+        await user.type(box(), ending);
+        act(() => {
+          timers.advance(DRAFT_DEBOUNCE_MS);
+        });
+        expect(box().value).toBe('');
+        expect(storage?.getItem(mine(IDS.api)) ?? null).toBe(since);
+        view.unmount();
+      }
+    }
+  });
+
   test('are written a moment after typing stops, and not before', async () => {
     const { box, storage, timers, user } = await mount();
     await user.type(box(), 'half');
@@ -2683,6 +2731,19 @@ describe('attaching files (D-109, #370)', () => {
     expect(view.queryByText('a.txt')).toBeNull();
     expect(view.queryByText('Sends when the files finish uploading.')).toBeNull();
     expect(sent()).toHaveLength(1);
+  });
+
+  test('a send that waited on its files leaves words another tab wrote there meanwhile (#3089)', async () => {
+    const uploads = held();
+    const { box, sent, user, rerender, storage } = await mount({ api: aSignedInApi(uploads.api) });
+    paste(box(), [new File([new Uint8Array([1])], 'a.txt')]);
+    await user.type(box(), 'look{Enter}');
+    rerender({ channelId: IDS.deploys, channelName: 'deploys' });
+    storage?.setItem(mine(IDS.api), 'newer words');
+    uploads.finish(0);
+    await settle();
+    expect(sent()).toHaveLength(1);
+    expect(storage?.getItem(mine(IDS.api))).toBe('newer words');
   });
 
   test('a waiting send whose file fails while the person is away is not sent, is said, and is all there on coming back', async () => {

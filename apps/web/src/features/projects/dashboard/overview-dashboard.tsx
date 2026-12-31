@@ -407,14 +407,15 @@ const OverviewDashboard = ({
     },
     notes,
     discussed,
+    // Laid on what is kept now: another tab may have written of another project since this page opened (#3089).
     setNote: (projectId, note) => {
-      const next = { ...notes, [projectId]: note };
+      const next = { ...readStored(`${storeKey}.notes`, notes), [projectId]: note };
       setNotes(next);
       writeStored(`${storeKey}.notes`, next);
     },
     toggleDiscussed: (projectId) => {
-      const next = new Set(discussed);
-      if (next.has(projectId)) next.delete(projectId);
+      const next = new Set(readStored(`${storeKey}.discussed`, [...discussed]));
+      if (discussed.has(projectId)) next.delete(projectId);
       else next.add(projectId);
       setDiscussed(next);
       writeStored(`${storeKey}.discussed`, [...next]);

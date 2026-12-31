@@ -29,7 +29,7 @@ import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { useToast } from '../../../ui/toast';
 import { useFeedPorts } from '../channel/feed-ports';
 import { ComposerPortsContext, browserPorts } from '../composer/composer-ports';
-import { listDrafts, writeDraft, type Draft } from '../composer/drafts';
+import { listDrafts, readDraft, writeDraft, type Draft } from '../composer/drafts';
 import { useMessageText } from '../../content/github-event';
 import { useRunsIfAny, useSession } from '../../session/session';
 import { ListPage } from '../../shell/list-page';
@@ -162,13 +162,17 @@ const Drafts = ({ byId }: { readonly byId: ReadonlyMap<string, Channel> }): Reac
               );
             }}
             onDelete={() => {
-              writeDraft(storage, draft.key, '');
+              // Written on since in another tab, the row shows what it is now: words nobody has seen here are not deleted.
+              const asListed = readDraft(storage, draft.key) === draft.text;
+              writeDraft(storage, draft.key, '', draft.text);
               setSeen((n) => n + 1);
+              if (!asListed) return;
               show({
                 message: t('drafts.deleted'),
                 actionLabel: t('common.undo'),
                 onAction: () => {
-                  writeDraft(storage, draft.key, draft.text);
+                  if (readDraft(storage, draft.key) === '')
+                    writeDraft(storage, draft.key, draft.text, '');
                   setSeen((n) => n + 1);
                 },
               });

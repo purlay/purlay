@@ -35,6 +35,14 @@ export const WEB_FEATURES_COMPOSER: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/composer/composer.test.tsx'],
   },
   {
+    id: 'composer-draft-of-another-tab-written-over',
+    why: 'a tab that nobody wrote in puts its old or empty box over the words another tab kept (#3089)',
+    file: 'apps/web/src/features/chat/composer/drafts.ts',
+    find: 'const saved = words === known.current || writeDraft(',
+    replace: 'const saved = writeDraft(',
+    tests: ['apps/web/src/features/chat/composer/composer.test.tsx'],
+  },
+  {
     id: 'composer-draft-pagehide-loses-keystrokes',
     why: 'Reloading before the debounce expires must synchronously save the latest text.',
     file: 'apps/web/src/features/chat/composer/drafts.ts',
@@ -128,6 +136,14 @@ export const WEB_FEATURES_COMPOSER: readonly Mutation[] = [
     file: 'apps/web/src/features/chat/composer/uploads.tsx',
     find: 'file.size > ATTACHMENT_BYTES_MAX',
     replace: 'file.size < 0',
+    tests: ['apps/web/src/features/chat/composer/composer.test.tsx'],
+  },
+  {
+    id: 'composer-waiting-send-takes-newer-words',
+    why: 'a send that waited on its files takes away what another tab wrote there meanwhile (#3089)',
+    file: 'apps/web/src/features/chat/composer/outbox.ts',
+    find: "writeDraft(waiting.storage, key, '', waiting.content);",
+    replace: 'waiting.storage?.removeItem(key);',
     tests: ['apps/web/src/features/chat/composer/composer.test.tsx'],
   },
   {

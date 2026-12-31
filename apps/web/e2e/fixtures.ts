@@ -25,6 +25,7 @@ import { join } from 'node:path';
 import {
   apiAs,
   makeRoom,
+  quietRefusals,
   sessionApi,
   skipReleaseNotes,
   type ApiClient,
@@ -203,9 +204,9 @@ interface Fixtures {
   /** `null`, the default, is the seeded workspace and its people (`OwnPeople`). */
   readonly ownPeople: OwnPeople | null;
   /**
-   * Every answer `429` the server gave to a page of this test, named. The write budget is per
-   * person, and a test that is refused its budget fails in some unrelated assertion a few seconds
-   * later; this fails it first, saying what happened. (Automatic: every test has it.)
+   * The write budget is per person, and a test that is refused it fails in some unrelated assertion a few seconds later:
+   * this says so in one line. An answer `429` to a page the fixtures made fails the test; one that failed nothing where it
+   * was met (`quietRefusals`) is named only beside another failure. (Automatic: every test has it.)
    */
   readonly throttling: { readonly watch: (context: BrowserContext) => void };
   /**
@@ -308,18 +309,29 @@ export const test = base.extend<Fixtures>({
   },
 
   throttling: [
-    async ({ context }, use): Promise<void> => {
+    async ({ browser, context }, use, testInfo): Promise<void> => {
       const refused: string[] = [];
-      const watch = (watched: BrowserContext): void => {
+      quietRefusals.length = 0;
+      const watch = (watched: BrowserContext, into: string[] = refused): void => {
         watched.on('response', (response) => {
           if (response.status() === 429) {
-            refused.push(`${response.request().method()} ${new URL(response.url()).pathname}`);
+            into.push(`${response.request().method()} ${new URL(response.url()).pathname}`);
           }
         });
       };
+      // Every browser the test makes, the fixtures' own too (named once, below).
+      const hear = (made: BrowserContext): void => {
+        watch(made, quietRefusals);
+      };
       watch(context);
+      browser.on('context', hear);
       await use({ watch });
-      expect(refused, 'the server refused these for want of write budget (429)').toEqual([]);
+      browser.off('context', hear);
+      const failed = testInfo.status !== testInfo.expectedStatus;
+      const named = new Set(failed ? [...refused, ...quietRefusals] : refused);
+      if (named.size > 0) {
+        throw new Error(`refused for want of write budget (429): ${[...named].join(', ')}`);
+      }
     },
     { auto: true },
   ],

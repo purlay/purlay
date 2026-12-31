@@ -26,6 +26,8 @@ import {
 } from './projects-world';
 import { isNarrow, skipReleaseNotes, uniqueName } from './support';
 
+test.use({ ownPeople: {} });
+
 const EVERY_FIELD = '?cols=status,assignee,start,due,priority,estimate';
 
 /** Onto a row's cell by the keys, as a person comes to it: the row, then → until the cell (D-446). */

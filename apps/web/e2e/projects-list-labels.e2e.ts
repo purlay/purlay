@@ -29,6 +29,8 @@ import {
 } from './projects-world';
 import { isNarrow, uniqueName, wallClock, type ApiClient, type Tenant } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'carol'] } });
+
 const heads = (page: Page): Promise<readonly string[]> =>
   page.getByRole('main').getByRole('treegrid').getByRole('columnheader').allTextContents();
 

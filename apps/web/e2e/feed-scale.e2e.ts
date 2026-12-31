@@ -21,7 +21,16 @@
  */
 import { messageId, PAGE_LIMIT } from '@purlay/types';
 import { expect, test } from './fixtures';
-import { apiAs, isNarrow, onEngine, record, type Persona, type Tenant, wallClock } from './support';
+import {
+  apiAs,
+  isNarrow,
+  onEngine,
+  quietRefusals,
+  record,
+  type Persona,
+  type Tenant,
+  wallClock,
+} from './support';
 
 /** A 2×2 PNG: a real image the API decodes and re-encodes. */
 const PNG = Buffer.from(
@@ -127,6 +136,7 @@ const upload = async (tenant: Tenant, who: Persona): Promise<string> => {
       },
     );
     if (response.status === 429) {
+      quietRefusals.push(`POST an upload as ${who} (waited)`);
       await new Promise((resolve) => setTimeout(resolve, 1_000));
       continue;
     }

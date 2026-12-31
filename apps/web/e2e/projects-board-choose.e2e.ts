@@ -11,6 +11,8 @@ import { expect, test } from './fixtures';
 import { addItem, makeProject, projectReady } from './projects-world';
 import { isNarrow, uniqueName, type ApiClient, type Persona, type Tenant } from './support';
 
+test.use({ ownPeople: {} });
+
 const columnOf = (page: Page, status: string): Locator =>
   page.getByRole('main').getByRole('region', { name: new RegExp(`^${status}, `) });
 

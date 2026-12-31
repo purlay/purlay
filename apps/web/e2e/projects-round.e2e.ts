@@ -5,6 +5,8 @@ import { expect, test } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady, type MadeProject } from './projects-world';
 import { uniqueName, wallClock, type ApiClient } from './support';
 
+test.use({ ownPeople: {} });
+
 const project = async (
   owner: ApiClient,
   tenant: { readonly workspaceId: string; readonly slug: string },

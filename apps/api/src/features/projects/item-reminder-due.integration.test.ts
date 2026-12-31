@@ -18,7 +18,7 @@ import {
   type Transaction,
 } from '@purlay/db';
 import { momentBeforeDue } from '@purlay/types';
-import { mostRowsReadByANode, tablesReadBy } from '../../testing/plan';
+import { mostRowsReadByANode, tablesReadBy, timesRead } from '../../testing/plan';
 import {
   STATES_IN_ONE_TRANSACTION,
   analyzed,
@@ -102,6 +102,13 @@ describe('integration: what the worker of reminders reads (D-522)', () => {
       // Those at a moment to come are not listed either.
       expect(await statementsOf(db, workspaceId, BEFORE_ALL)).toHaveLength(1);
       expect(await statementsOf(db, workspaceId, AFTER_ALL)).toHaveLength(2);
+      // One before a due date is asked whether it is due, and only then is anything asked of projects and people (#2904).
+      const { workspaceId: dated } = await aWorkspace(db, 2);
+      const idle = await statementsOf(db, dated, BEFORE_ALL);
+      expect(idle).toHaveLength(2);
+      for (const table of ['"projects"', '"workspace_members"', '"users"'])
+        expect(idle.filter((text) => text.includes(table))).toEqual([]);
+      expect(await statementsOf(db, dated, AFTER_ALL)).toHaveLength(4);
       expect(await dueReminders(db, crypto.randomUUID(), AFTER_ALL)).toEqual([]);
     }, cloned.db);
   });
@@ -132,6 +139,39 @@ describe('integration: what the worker of reminders reads (D-522)', () => {
           idle: idle <= large.reminders || idle,
           all: all <= large.reminders || all,
         }).toEqual({ state, people: false, elsewhere: true, idle: true, all: true });
+      }
+    }, cloned.db);
+  });
+
+  test('a project and a person are asked for once for each reminder that is due, never for those that are not', async () => {
+    await withRollback(async (db: Transaction) => {
+      const { workspaceId, reminders } = await aWorkspace(db, 2);
+      const due = 3;
+      await db
+        .updateTable('work_items')
+        .set({ due_on: '2024-12-01' })
+        .where('id', 'in', (from) =>
+          from
+            .selectFrom('work_items')
+            .select('id')
+            .where('workspace_id', '=', workspaceId)
+            .where('state', '=', 'open')
+            .where('project_id', 'is not', null)
+            .limit(due),
+        )
+        .execute();
+      const list = async (watched: Executor): Promise<unknown> =>
+        await dueReminders(watched, workspaceId, BEFORE_ALL);
+      expect(await list(db)).toHaveLength(due);
+      expect(reminders).toBeGreaterThan(due);
+      for (const state of STATES_IN_ONE_TRANSACTION) {
+        for (const table of TABLES) await statisticsSay(db, cloned.db, table, state);
+        const asked = {
+          state,
+          projects: await timesRead(db, list, 'projects'),
+          members: await timesRead(db, list, 'workspace_members'),
+        };
+        expect(asked).toEqual({ state, projects: due, members: due });
       }
     }, cloned.db);
   });

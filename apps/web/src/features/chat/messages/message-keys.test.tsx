@@ -165,6 +165,19 @@ describe('the menu of the message in focus', () => {
     },
   );
 
+  test('an act chosen by the mouse leaves the focus on its message, not on the button of a bar that leaves (#3033)', async () => {
+    const view = await mount([aMessage(1, { sender: ALICE })]);
+    const row = view.getAllByRole('article')[0];
+    await pressOnBar(view.getByRole('button', { name: 'More' }), person());
+    await person().click(view.getByRole('menuitem', { name: 'Copy text' }));
+    await waitFor(() => {
+      expect(view.queryByRole('menu')).toBeNull();
+    });
+    await settle();
+    expect(copied).toHaveLength(1);
+    expectFocusOn(row ?? null);
+  });
+
   test('a link in the message, and the page elsewhere, keep the browser’s own', async () => {
     const view = await mount([
       aMessage(1, { sender: ALICE, content: 'see https://docs.example/a' }),

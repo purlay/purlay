@@ -632,7 +632,6 @@
     },
     "apps/api/src/modules/workspaces/invitation-mail.ts": {
       "lines": [525],
-      "functions": [155],
       "complexity": [21]
     },
     "apps/api/src/modules/workspaces/invitation-manager.ts": {

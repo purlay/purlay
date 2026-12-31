@@ -209,6 +209,30 @@ const fieldsAcross = async (
   return { sideways, carried, rowsChanged };
 };
 
+/** The List's head and the first group's stand over its first item: within so many rows of the top the first item is drawn. */
+const ROWS_AT_THE_TOP = 10;
+/**
+ * Scrolls the List to its top and waits until its first rows are drawn. Until then the rows of the place it left stand there, and
+ * the first of those would be taken for the List's first. Any row is asked for, not the page's first: the one with the focus
+ * stays drawn wherever the List scrolls, and comes before the others.
+ */
+const toTheTop = async (grid: Locator): Promise<void> => {
+  await grid.evaluate((element) => {
+    element.scrollTop = 0;
+  });
+  await expect
+    .poll(
+      () =>
+        grid
+          .locator('[data-item-row]')
+          .evaluateAll((rows) =>
+            Math.min(...rows.map((row) => Number(row.getAttribute('aria-rowindex')))),
+          ),
+      { message: 'the rows at the top of the List are drawn' },
+    )
+    .toBeLessThanOrEqual(ROWS_AT_THE_TOP);
+};
+
 /** The layout's shifts from the first paint, the ones a person's own input caused left out. */
 const watchShifts = async (page: Page): Promise<void> => {
   await page.addInitScript(() => {
@@ -497,9 +521,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         ['[data-item-row][aria-level="3"]', 6],
         ['[data-item-row][aria-expanded="true"]', 15],
       ] as const) {
-        await grid.evaluate((element) => {
-          element.scrollTop = 0;
-        });
+        await toTheTop(grid);
         const row = grid.locator(carried).first();
         const id = await row.getAttribute('data-item-id');
         if (id === null) throw new Error('drag source has no item id');
@@ -969,9 +991,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
 
         // A select field's cell, ten rows down its column: Enter opens its menu (to its frame), a digit chooses an option other
         // than the one the cell holds (in the document at once, before the server answers), the choice read back in the cell.
-        await grid.evaluate((element) => {
-          element.scrollTop = 0;
-        });
+        await toTheTop(grid);
         const firstRow = grid.locator('[data-item-row]').first();
         await firstRow.focus();
         const firstIndex = Number(await firstRow.getAttribute('aria-rowindex'));
@@ -1019,9 +1039,7 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
         const fieldGrouping: Latency[] = [];
         const priorityGrouping: Latency[] = [];
         // From the List's top, where the first group's heading is drawn: the walk above left it rows down.
-        await grid.evaluate((element) => {
-          element.scrollTop = 0;
-        });
+        await toTheTop(grid);
         const groupButton = page.getByRole('main').getByRole('button', { name: /^Group\b/ });
         await groupButton.click();
         await page.getByRole('menuitemradio', { name: 'Status' }).click();

@@ -43,6 +43,22 @@ export const PACKAGES_MARKDOWN: readonly Mutation[] = [
     tests: ['packages/markdown/src/corpus.test.ts'],
   },
   {
+    id: 'empty-link-address-keeps-its-escapes',
+    why: 'an address copied out of its wrapper carries backslashes, and leads elsewhere (#3048)',
+    file: 'packages/markdown/src/empty-links.ts',
+    find: "words: asTyped(source.slice(1, source.lastIndexOf(']('))),",
+    replace: "words: source.slice(1, source.lastIndexOf('](')),",
+    tests: ['packages/markdown/src/empty-links.test.ts'],
+  },
+  {
+    id: 'empty-link-unwraps-a-real-link',
+    why: 'a link that goes somewhere loses its destination in a copy (#3048)',
+    file: 'packages/markdown/src/empty-links.ts',
+    find: "node.type !== 'link' || node.url !== ''",
+    replace: "node.type !== 'link'",
+    tests: ['packages/markdown/src/empty-links.test.ts'],
+  },
+  {
     id: 'excerpt-list-inside-a-list-runs-on',
     why: 'the items of a list inside an item read as one sentence with it in an excerpt',
     file: 'packages/markdown/src/plain.ts',

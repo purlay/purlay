@@ -128,7 +128,7 @@ const run = (args: readonly string[], env: Record<string, string> = {}): Outcome
     stderr: 'pipe',
   });
   return {
-    code: result.exitCode,
+    code: result.exitCode ?? -1,
     stdout: result.stdout.toString(),
     stderr: result.stderr.toString(),
     calls: existsSync(log) ? readFileSync(log, 'utf8').trim().split('\n') : [],

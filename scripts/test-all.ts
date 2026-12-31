@@ -67,7 +67,7 @@ const run = (args: readonly string[], pooled = true): number =>
     env: { ...process.env, PURLAY_WORKSPACE_COHORT: 'functional' },
     stdout: 'inherit',
     stderr: 'inherit',
-  }).exitCode;
+  }).exitCode ?? 1;
 
 /** The pool leaves the solo suites to the run before it. */
 const SOLO_LEFT_OUT = ['--path-ignore-patterns', `**/*${SOLO_SUITE}`];

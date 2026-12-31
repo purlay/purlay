@@ -173,6 +173,7 @@ const proxy = async (
   }
   const answer = forwardedHeaders(upstream.headers);
   answer.delete('content-length');
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Bun 1.5.0 types `Headers` apart from undici's class (#2306)
   return new Response(upstream.body, { status: upstream.status, headers: answer });
 };
 
@@ -223,6 +224,7 @@ const traceDocumentBody = (
   return new Response(body, {
     status: response.status,
     statusText: response.statusText,
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Bun 1.5.0 types `Headers` apart from undici's class (#2306)
     headers: response.headers,
   });
 };

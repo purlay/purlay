@@ -37,7 +37,7 @@ const run = (url: string, args: readonly string[], env: Record<string, string> =
       ...env,
     },
   });
-  return { code: done.exitCode, out: done.stdout.toString(), err: done.stderr.toString() };
+  return { code: done.exitCode ?? -1, out: done.stdout.toString(), err: done.stderr.toString() };
 };
 
 const aServer = async (): Promise<{

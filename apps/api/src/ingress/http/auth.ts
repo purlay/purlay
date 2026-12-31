@@ -348,8 +348,10 @@ const failureForStatus = (log: Logger, status: number, provider: SignInProvider)
 const asResponse = (answer: AuthResponse, extraCookies: readonly string[] = []): Response => {
   const headers = new Headers();
   for (const cookie of [...extraCookies, ...answer.setCookie]) headers.append('set-cookie', cookie);
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Bun 1.5.0 types `Headers` apart from undici's class (#2306)
   if (answer.location === undefined) return new Response(null, { status: 204, headers });
   headers.set('location', answer.location);
+  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Bun 1.5.0 types `Headers` apart from undici's class (#2306)
   return new Response(null, { status: 302, headers });
 };
 
@@ -400,6 +402,7 @@ const callbackAnswer = (
       if (!sentRound) return answered;
       const headers = new Headers(answered.headers);
       headers.append('set-cookie', clearedRetryCookie());
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Bun 1.5.0 types `Headers` apart from undici's class (#2306)
       return new Response(answered.body, { status: answered.status, headers });
     }
     const failure = failureForLibraryCode(log, to.searchParams.get('error') ?? '', provider);

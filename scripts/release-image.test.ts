@@ -124,7 +124,7 @@ const release = (place: Sandbox, env: Record<string, string> = {}): Outcome => {
     },
   });
   return {
-    code: run.exitCode,
+    code: run.exitCode ?? -1,
     stdout: run.stdout.toString(),
     stderr: run.stderr.toString(),
     calls: existsSync(place.log) ? readFileSync(place.log, 'utf8').trim().split('\n') : [],

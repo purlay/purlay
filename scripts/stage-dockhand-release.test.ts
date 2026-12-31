@@ -299,7 +299,7 @@ exec /bin/mv "$@"
       const receipts = entries.filter((entry) => entry.endsWith('.receipt'));
       const receipt = receipts[0];
       return {
-        code: result.exitCode,
+        code: result.exitCode ?? -1,
         out: result.stdout.toString(),
         err: result.stderr.toString(),
         trace: readFileSync(join(fixture, 'trace'), 'utf8'),

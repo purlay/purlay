@@ -161,9 +161,10 @@ describe('what an address shows', () => {
     },
   );
 
+  // Said by the prop, not by `import.meta.env`: the test runner calls itself a development build (Bun 1.5).
   test('the gallery is not reachable in a build that does not have it', async () => {
-    const { getByRole } = await mounted('/__gallery');
-    expect(getByRole('heading', { level: 1, name: 'Nothing here' })).toBeDefined();
+    const { findByRole } = await renderApp(<Outlet gallery={null} />, { path: '/__gallery' });
+    expect(await findByRole('heading', { level: 1, name: 'Nothing here' })).toBeDefined();
   });
 });
 

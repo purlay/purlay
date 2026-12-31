@@ -43,7 +43,7 @@ const run = (...args: readonly string[]): { status: number; out: string } => {
     stdout: 'pipe',
     stderr: 'pipe',
   });
-  return { status: done.exitCode, out: done.stdout.toString() + done.stderr.toString() };
+  return { status: done.exitCode ?? -1, out: done.stdout.toString() + done.stderr.toString() };
 };
 
 const LAYER = {

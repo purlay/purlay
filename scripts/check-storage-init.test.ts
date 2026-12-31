@@ -88,7 +88,11 @@ esac
         timeout: HANG_GUARD_MS,
       },
     );
-    return { code: result.exitCode, out: result.stdout.toString(), err: result.stderr.toString() };
+    return {
+      code: result.exitCode ?? -1,
+      out: result.stdout.toString(),
+      err: result.stderr.toString(),
+    };
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

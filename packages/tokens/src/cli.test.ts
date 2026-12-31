@@ -34,7 +34,10 @@ const run = (root: string, ...flags: string[]): { status: number; out: string } 
     stdout: 'pipe',
     stderr: 'pipe',
   });
-  return { status: result.exitCode, out: result.stdout.toString() + result.stderr.toString() };
+  return {
+    status: result.exitCode ?? -1,
+    out: result.stdout.toString() + result.stderr.toString(),
+  };
 };
 
 describe('tokens:check', () => {

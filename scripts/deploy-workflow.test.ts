@@ -158,21 +158,22 @@ describe('what release publication is allowed', () => {
         writeFileSync(join(dir, 'step.sh'), `set -euo pipefail\n${script}\n`);
         writeFileSync(join(dir, 'output'), '');
         writeFileSync(join(dir, 'asked'), '');
-        const code = Bun.spawnSync(['bash', join(dir, 'step.sh')], {
-          stdout: 'pipe',
-          stderr: 'pipe',
-          env: {
-            PATH: `${dir}:${process.env['PATH'] ?? ''}`,
-            CI: ci,
-            IMAGE: image,
-            COMMIT: commit,
-            BY_HAND: String(byHand),
-            GH_TOKEN: 'x',
-            REPOSITORY: 'acme/purlay',
-            GITHUB_OUTPUT: join(dir, 'output'),
-            ASKED: join(dir, 'asked'),
-          },
-        }).exitCode;
+        const code =
+          Bun.spawnSync(['bash', join(dir, 'step.sh')], {
+            stdout: 'pipe',
+            stderr: 'pipe',
+            env: {
+              PATH: `${dir}:${process.env['PATH'] ?? ''}`,
+              CI: ci,
+              IMAGE: image,
+              COMMIT: commit,
+              BY_HAND: String(byHand),
+              GH_TOKEN: 'x',
+              REPOSITORY: 'acme/purlay',
+              GITHUB_OUTPUT: join(dir, 'output'),
+              ASKED: join(dir, 'asked'),
+            },
+          }).exitCode ?? -1;
         return {
           code,
           ready: readFileSync(join(dir, 'output'), 'utf8').trim(),
@@ -256,17 +257,19 @@ describe('what release publication is allowed', () => {
         writeFileSync(join(dir, 'gh'), `#!/usr/bin/env bash\necho "$STATUS"\n`);
         chmodSync(join(dir, 'gh'), 0o755);
         writeFileSync(join(dir, 'step.sh'), `set -euo pipefail\n${script}\n`);
-        return Bun.spawnSync(['bash', join(dir, 'step.sh')], {
-          stdout: 'pipe',
-          stderr: 'pipe',
-          env: {
-            PATH: `${dir}:${process.env['PATH'] ?? ''}`,
-            STATUS: status,
-            COMMIT: commit,
-            GH_TOKEN: 'x',
-            REPOSITORY: 'acme/purlay',
-          },
-        }).exitCode;
+        return (
+          Bun.spawnSync(['bash', join(dir, 'step.sh')], {
+            stdout: 'pipe',
+            stderr: 'pipe',
+            env: {
+              PATH: `${dir}:${process.env['PATH'] ?? ''}`,
+              STATUS: status,
+              COMMIT: commit,
+              GH_TOKEN: 'x',
+              REPOSITORY: 'acme/purlay',
+            },
+          }).exitCode ?? -1
+        );
       } finally {
         rmSync(dir, { recursive: true, force: true });
       }
@@ -337,7 +340,7 @@ describe('release image promotion', () => {
         },
       );
       return {
-        code: result.exitCode,
+        code: result.exitCode ?? -1,
         output: readFileSync(join(dir, 'output'), 'utf8').trim(),
       };
     } finally {

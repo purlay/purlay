@@ -255,7 +255,7 @@ const deploy = (
     env: environment(place, env),
   });
   return {
-    code: run.exitCode,
+    code: run.exitCode ?? -1,
     stdout: run.stdout.toString(),
     stderr: run.stderr.toString(),
     calls: callsOf(place),

@@ -175,6 +175,7 @@ describe('integration: company-reauth', () => {
     expect(spent?.secondStep).toBe(false);
     const headers = new Headers();
     for (const line of spent?.setCookie ?? []) headers.append('set-cookie', line);
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Bun 1.5.0 types `Headers` apart from undici's class (#2306)
     jar.accept(new Response(null, { headers }));
     expect(jar.has(COMPANY_SESSION_COOKIE)).toBe(false);
     const owner = await sessionFromHeaders(auth, jar.headers());

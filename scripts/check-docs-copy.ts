@@ -65,7 +65,7 @@ export const run = (
   args: readonly string[] = [],
 ): { status: number; output: string } => {
   const result = Bun.spawnSync(['python3', SCRIPT, ...args], { cwd: root });
-  return { status: result.exitCode, output: result.stdout.toString() };
+  return { status: result.exitCode ?? 1, output: result.stdout.toString() };
 };
 
 /** Written in two parts, so that this file does not itself cite a decision that does not exist. */

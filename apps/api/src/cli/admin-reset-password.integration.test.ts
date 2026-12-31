@@ -52,7 +52,7 @@ const run = (
     stdin: Buffer.from(stdin),
     env: { ...rest, ...(url === undefined ? {} : { DATABASE_URL: url }), ...env },
   });
-  return { code: done.exitCode, out: done.stdout.toString(), err: done.stderr.toString() };
+  return { code: done.exitCode ?? -1, out: done.stdout.toString(), err: done.stderr.toString() };
 };
 
 const anAdministrator = async (

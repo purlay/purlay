@@ -277,7 +277,11 @@ describe('the workflow', () => {
     );
     const read = (name: string): string =>
       existsSync(join(directory, name)) ? readFileSync(join(directory, name), 'utf8') : '';
-    return { code: exitCode, calls: read('calls').trim().split('\n'), summary: read('summary') };
+    return {
+      code: exitCode ?? -1,
+      calls: read('calls').trim().split('\n'),
+      summary: read('summary'),
+    };
   };
 
   test('a report that is not clean ends red and stands in the issue, the open one or a new one', () => {

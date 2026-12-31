@@ -181,7 +181,7 @@ const publish = (
     },
   });
   return {
-    code: run.exitCode,
+    code: run.exitCode ?? -1,
     stdout: run.stdout.toString(),
     stderr: run.stderr.toString(),
     output: existsSync(join(place.root, 'output'))

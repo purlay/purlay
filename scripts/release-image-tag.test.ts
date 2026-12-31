@@ -133,7 +133,7 @@ const run = (
     },
   );
   return {
-    code: result.exitCode,
+    code: result.exitCode ?? -1,
     stdout: result.stdout.toString(),
     stderr: result.stderr.toString(),
     calls: existsSync(place.log) ? readFileSync(place.log, 'utf8').trim().split('\n') : [],

@@ -92,7 +92,10 @@ const command = (root: string, ...flags: string[]): { code: number; output: stri
       timeout: 20_000,
     },
   );
-  return { code: result.exitCode, output: result.stdout.toString() + result.stderr.toString() };
+  return {
+    code: result.exitCode ?? -1,
+    output: result.stdout.toString() + result.stderr.toString(),
+  };
 };
 
 afterAll(() => {

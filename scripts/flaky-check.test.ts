@@ -86,7 +86,7 @@ const run = (
       },
     },
   );
-  return { code: done.exitCode, out: done.stdout.toString(), err: done.stderr.toString() };
+  return { code: done.exitCode ?? -1, out: done.stdout.toString(), err: done.stderr.toString() };
 };
 const writes = (): string => readFileSync(join(folder, 'writes'), 'utf8');
 

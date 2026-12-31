@@ -137,7 +137,7 @@ describe.each(['image.yml', 'restore-rehearsal.yml'])('%s deciding whether to ru
       },
     );
     return {
-      status: done.exitCode,
+      status: done.exitCode ?? -1,
       log: done.stdout.toString(),
       output: readFileSync(output, 'utf8').trim(),
     };

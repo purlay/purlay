@@ -76,7 +76,10 @@ const run = (args: string[], env: Record<string, string> = {}): Ran => {
     env: { ...process.env, DATABASE_URL: own.connectionString, ...env },
     stderr: 'pipe',
   });
-  return { code: done.exitCode, output: `${done.stdout.toString()}${done.stderr.toString()}` };
+  return {
+    code: done.exitCode ?? -1,
+    output: `${done.stdout.toString()}${done.stderr.toString()}`,
+  };
 };
 
 /** What is kept of a failed test's error: its first lines (the message) and its last (the frames that name the test's line). */

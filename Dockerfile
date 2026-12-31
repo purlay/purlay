@@ -15,11 +15,10 @@
 # (D-86); the owner moves it (D-219). The tag is kept
 # beside the digest so a reader can see what it is, and its version
 # is `packageManager`'s in package.json — scripts/environment.test.ts holds them equal.
-# Held at 1.4.4 on purpose: 1.4.5 raises the runtime's own resident memory by about 9 MiB (an empty `bun -e`
-# goes from 13.9 to 22.7 MiB; the API's idle RSS from 120 to 126-128 MiB against a 120 MiB budget), whatever
-# our dependencies do. Move it when a later Bun measures back under the budget (D-49, amended 2026-11-26).
+# A new Bun is taken only when `bun run budget:api` reads the idle API under its bound on Linux (128 MiB,
+# D-381): the runtime's own resident memory is part of that figure, and 1.4.5 was held back for it (D-49).
 
-FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4 AS dependencies
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS dependencies
 WORKDIR /app
 
 # The manifests alone first: this layer, and the install below it, are rebuilt only
@@ -41,7 +40,7 @@ RUN bun install --frozen-lockfile --production --filter @purlay/api
 # The client: the same lockfile, every manifest (the install validates them all), and
 # the sources the bundle is made of. Development dependencies are needed here and
 # nowhere after.
-FROM oven/bun:1.4.4-slim@sha256:1846adf22496bd711036aae8be147e57bdebbaea2e5264e3e0b5af1db187d9a4 AS client
+FROM oven/bun:1.5.0-slim@sha256:87bb0c95059d336a4f0eeb75385e4035a6027e7323ac0d91587c2fa83e44123d AS client
 WORKDIR /app
 COPY package.json bun.lock ./
 COPY apps/api/package.json apps/api/package.json
@@ -70,7 +69,7 @@ COPY docs/changelog ./docs/changelog
 COPY apps/web/worker ./apps/web/worker
 RUN bun run --cwd apps/web build
 
-FROM oven/bun:1.4.4-distroless@sha256:153a951ae40106e125898103e6e990ee0f38e6aee7f561029e26cf9fbed23470 AS runtime
+FROM oven/bun:1.5.0-distroless@sha256:68cb4fac8a13b70a8f4921ef471fef7978959debf5b7381210665a873b354df2 AS runtime
 WORKDIR /app
 
 ENV NODE_ENV=production \

@@ -46,7 +46,7 @@ export type Run = (command: readonly string[]) => {
 export const run: Run = (command) => {
   const done = Bun.spawnSync([...command]);
   return {
-    exitCode: done.exitCode,
+    exitCode: done.exitCode ?? 1,
     stdout: done.stdout.toString(),
     stderr: done.stderr.toString(),
   };

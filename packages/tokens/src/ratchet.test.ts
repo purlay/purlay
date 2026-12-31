@@ -116,7 +116,7 @@ describe('bun run scale:ratchet, run for real in a repository it may change', ()
       stdout: 'pipe',
       stderr: 'pipe',
     });
-    return { status: done.exitCode, out: done.stdout.toString() + done.stderr.toString() };
+    return { status: done.exitCode ?? -1, out: done.stdout.toString() + done.stderr.toString() };
   };
 
   test('passes lists that held against the base', () => {

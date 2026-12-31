@@ -107,7 +107,7 @@ describe('in a repository', () => {
       stderr: 'pipe',
       env: { PATH: process.env['PATH'] ?? '', HOME: root, ...env },
     });
-    return { code: ran.exitCode, out: `${ran.stdout.toString()}${ran.stderr.toString()}` };
+    return { code: ran.exitCode ?? -1, out: `${ran.stdout.toString()}${ran.stderr.toString()}` };
   };
 
   test('with no source file changed nothing runs', () => {

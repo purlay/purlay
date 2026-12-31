@@ -76,6 +76,20 @@ describe('choosing rows', () => {
   });
 });
 
+describe('Ctrl or ⌘ A with Shift held', () => {
+  test('is the browser’s, as on the Board and in My work: nothing is chosen', async () => {
+    const world = await open();
+    const row = rowOf(world, 'Kira sözleşmesi');
+    act(() => {
+      row.focus();
+    });
+    expect(fireEvent.keyDown(row, { key: 'A', ctrlKey: true, shiftKey: true })).toBe(true);
+    await settle();
+    expect(chosenCount(world)).toBeNull();
+    await leave(world);
+  });
+});
+
 describe('choosing rows by Shift+arrow', () => {
   test('grows a range row by row past the stages between, the focus going with it; Shift+↑ adds the row above', async () => {
     const world = await open();

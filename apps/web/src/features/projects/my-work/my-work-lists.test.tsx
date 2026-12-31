@@ -25,6 +25,8 @@ import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import { Announcer } from '../../../ui/announcer';
 import { paletteGroups, publishedNow } from '../palette-actions';
+import { LONG_PRESS_MS } from '../../../ui/long-press';
+import { holdRow } from '../testing/hold-row';
 import { broughtBack } from '../taken-away';
 import { manyChangesServer } from '../testing/many-server';
 import {
@@ -539,6 +541,32 @@ describe('My work’s lists', () => {
     fireEvent.keyDown(rowOf(view, 'Çay ısmarla'), { key: 'Enter' });
     await settle();
     expect(view.world.history.stack.at(-1)).toContain(id(4));
+  });
+
+  test('Escape on a row’s box lets the chosen rows go, the focus back on its row', async () => {
+    const { view } = await visit();
+    const box = within(rowOf(view, 'Çay ısmarla')).getByRole('checkbox');
+    fireEvent.click(box);
+    await settle();
+    fireEvent.keyDown(box, { key: 'Escape' });
+    await settle();
+    expect(view.queryByRole('toolbar', { name: 'Selected items' })).toBeNull();
+    expectFocusOn(rowOf(view, 'Çay ısmarla'));
+  });
+
+  test('on a phone a held row is chosen without its sheet (D-415), and a guest holds nothing', async () => {
+    await onPhone(async () => {
+      const { view } = await visit();
+      await holdRow(rowOf(view, 'Çay ısmarla'), LONG_PRESS_MS);
+      expect(view.getByRole('toolbar', { name: 'Selected items' }).textContent).toContain(
+        '1 selected',
+      );
+      expect(view.queryByRole('dialog')).toBeNull();
+      view.unmount();
+      const guest = await visit({ search: '?list=following', guest: true });
+      await holdRow(rowOf(guest.view, 'Çay ısmarla'), LONG_PRESS_MS);
+      expect(guest.view.queryByRole('toolbar', { name: 'Selected items' })).toBeNull();
+    });
   });
 
   test('⌘K finds a row of the list by its key and offers what its menu does', async () => {

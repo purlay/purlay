@@ -6,6 +6,7 @@ import { useReducedMotion } from '../../../ui/reduced-motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import type { RowAttributes } from '../../../ui/windowed-rows';
 import { pillLook } from '../parts/pill';
+import { isChooseAll } from '../parts/row-choice';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import type { Line } from './my-work-lines';
@@ -13,13 +14,6 @@ import { SectionMark } from './move-menu';
 import type { SectionKey } from './model';
 
 type HeadLine = Extract<Line, { kind: 'head' }>;
-
-/** Ctrl or ⌘ A, and nothing else held: every row of the focused section chosen. */
-export const isChooseAll = (event: React.KeyboardEvent): boolean =>
-  (event.key === 'a' || event.key === 'A') &&
-  (event.metaKey || event.ctrlKey) &&
-  !event.altKey &&
-  !event.shiftKey;
 
 export interface HeadRuns {
   readonly toggle: (section: SectionKey) => void;

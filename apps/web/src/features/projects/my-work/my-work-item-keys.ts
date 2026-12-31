@@ -1,8 +1,7 @@
 /** The keys of an item's row in the assigned work, in the order they are asked. */
 import type { WorkItem } from '@purlay/types';
 import { isMenuKey } from '../../../ui/menu';
-import { rangeStepOf } from '../parts/row-choice';
-import { isChooseAll } from './my-work-head-row';
+import { isChooseAll, letGoFromBox, rangeStepOf } from '../parts/row-choice';
 import type { SectionKey } from './model';
 
 type RowPress = React.KeyboardEvent<HTMLElement>;
@@ -80,7 +79,7 @@ export const onMyWorkItemKey = (
   section: SectionKey,
   runs: ItemKeyRuns,
 ): void => {
-  if (event.nativeEvent.isComposing) return;
+  if (event.nativeEvent.isComposing || letGoFromBox(event, runs.letAllGo)) return;
   const own = event.target === event.currentTarget;
   // A key on one of the row's own buttons (focus left on Due date by its picker) is still the row's move.
   const inRow =

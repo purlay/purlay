@@ -56,6 +56,8 @@ import { manyChangesServer } from '../testing/many-server';
 import { applyMove, type MyWorkData } from './model';
 import type { MyWorkRead } from './my-work-read';
 import { paletteGroups, publishedNow, type ActionGroup } from '../palette-actions';
+import { LONG_PRESS_MS } from '../../../ui/long-press';
+import { holdRow } from '../testing/hold-row';
 import { askedOf } from '../testing/asked-item';
 import { openCopies } from '../testing/open-copies';
 import { broughtBack } from '../taken-away';
@@ -2223,6 +2225,31 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     expect(sent.placedMany).toEqual([[{ itemId: id(1), section: 'today' }]]);
     expect(sent.updated).toEqual([]);
     view.unmount();
+  });
+
+  test('Escape on a row’s box lets the chosen rows go, the focus back on its row', async () => {
+    const { view } = await visit();
+    await choose(view, 'Sözleşme');
+    const box = within(rowOf(view, 'Sözleşme')).getByRole('checkbox');
+    fireEvent.keyDown(box, { key: 'Escape' });
+    await settle();
+    expect(noBar(view)).toBe(true);
+    expectFocusOn(rowOf(view, 'Sözleşme'));
+    view.unmount();
+  });
+
+  test('on a phone a held row is chosen without its sheet; a short press opens it (D-415)', async () => {
+    await onPhone(async () => {
+      const { view } = await visit();
+      await holdRow(rowOf(view, 'Sözleşme'), LONG_PRESS_MS - 100);
+      expect(noBar(view)).toBe(true);
+      fireEvent.keyDown(await view.findByRole('dialog', { name: 'IZM-1' }), { key: 'Escape' });
+      await settle();
+      await holdRow(rowOf(view, 'release notes'), LONG_PRESS_MS);
+      expect(within(bar(view)).getByRole('status').textContent).toBe('1 selected');
+      expect(view.queryByRole('dialog')).toBeNull();
+      view.unmount();
+    });
   });
 
   test('on a phone a row’s sheet chooses it; with a row chosen a tap chooses another, and the bar is a sheet of 44s', async () => {

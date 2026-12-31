@@ -186,7 +186,7 @@ describe('the note that storage failed', () => {
 
   test('is left by each place that keeps something, and none of them throws', () => {
     expect(readDraft(refusing(), 'k')).toBe('');
-    writeDraft(refusing(), 'k', 'text');
+    writeDraft(refusing(), 'k', 'text', '');
     expect(loadStored(refusing(), 'u')).toEqual([]);
     saveStored(refusing(), 'u', []);
     expect(note()).toBe('draft-read draft-write pending-read pending-write');

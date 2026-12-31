@@ -150,6 +150,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/ui/begun-notice.test.tsx'],
   },
   {
+    id: 'begun-words-of-another-tab-let-go',
+    why: 'words sent or emptied in one tab take away the newer ones of another (#3089)',
+    file: 'apps/web/src/data/browser-storage.ts',
+    find: '  if (storage.getItem(key) === known) storage.removeItem(key);',
+    replace: '  if (storage.getItem(key) !== null) storage.removeItem(key);',
+    tests: ['apps/web/src/data/begun-words.test.ts'],
+  },
+  {
     id: 'binary-read-abandoned-request-still-fetches',
     why: 'An already closed preview still contacts the server.',
     file: 'apps/web/src/data/http-binary.ts',

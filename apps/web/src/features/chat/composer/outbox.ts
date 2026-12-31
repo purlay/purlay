@@ -154,7 +154,7 @@ export const createOutbox = (ports: OutboxPorts): Outbox => {
       ports.refused(waiting.channelName, 'account');
       return;
     }
-    writeDraft(waiting.storage, key, '');
+    writeDraft(waiting.storage, key, '', waiting.content);
     write(key, EMPTY);
   };
 

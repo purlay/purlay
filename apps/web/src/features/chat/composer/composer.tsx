@@ -85,7 +85,7 @@ import {
 import { browserPorts, ComposerPortsContext, type ComposerPorts } from './composer-ports';
 import { isMacPlatform, keyLabels } from '../../shortcuts/platform';
 import { useClientStorage } from '../../../data/storage-provider';
-import { draftKey, readDraft, useDraftWriter, writeDraft } from './drafts';
+import { draftKey, readDraft, useDraftWriter } from './drafts';
 import { keepChoice, readChoice, useFormattingRow } from './formatting-row';
 import { useMentionCandidates } from './mention-candidates';
 import { shortcodeQuery } from './emoji-shortcodes';
@@ -556,7 +556,7 @@ const Inner = ({
       }
       latest.current = '';
       setText('');
-      writeDraft(ports.storage, key, '');
+      draft.save();
       if (outcome.said !== '') toast.show({ message: outcome.said });
     });
   };
@@ -595,7 +595,7 @@ const Inner = ({
     setText('');
     setError(null);
     setRefusedSend(null);
-    writeDraft(ports.storage, key, '');
+    draft.save();
     field.current?.focus();
   };
 

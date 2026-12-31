@@ -7,9 +7,12 @@
  * the language (D-41). Storage can be missing (a private window), full or refuse; none
  * of that is allowed to throw through the composer. Accesses are guarded; failures are
  * reported with retry while the text remains editable and sendable.
+ *
+ * Several tabs may show one place. A tab writes only words its person changed there, and removes only the words it knows, so
+ * the newest stay and none is emptied by a tab that never had them (#3089).
  */
-import { useCallback, useEffect, useState, type RefObject } from 'react';
-import { isClaimedBy, noteStorageFailure } from '../../../data/browser-storage';
+import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
+import { isClaimedBy, noteStorageFailure, removeKnown } from '../../../data/browser-storage';
 import type { Schedule } from '../../../lib/schedule';
 import type { KeyValueStorage } from '../../../theme/theme';
 
@@ -43,14 +46,20 @@ export const readDraft = (storage: DraftStorage | null, key: string): string => 
   }
 };
 
-/** An empty draft removes the entry: a person who sent what they wrote leaves nothing behind. */
-export const writeDraft = (storage: DraftStorage | null, key: string, text: string): boolean => {
+/**
+ * Keeps the words of a place over the `known` ones, those last read or written there by who asks. No words removes the entry (a
+ * person who sent what they wrote leaves nothing behind), unless another tab has written others since. Answers whether it could.
+ */
+export const writeDraft = (
+  storage: DraftStorage | null,
+  key: string,
+  text: string,
+  known: string,
+): boolean => {
   if (storage === null) return text === '';
   try {
-    if (text === '') {
-      if (storage.getItem(key) === null) return true;
-      storage.removeItem(key);
-    } else storage.setItem(key, text);
+    if (text === '') removeKnown(storage, key, known);
+    else storage.setItem(key, text);
     return true;
   } catch {
     // Not remembered; the composer carries on.
@@ -99,7 +108,8 @@ export const DRAFT_DEBOUNCE_MS = 300;
 
 /**
  * Keeps the draft of one place written while its text changes: a moment after typing stops, and for
- * certain as the composer goes. `latest` is the text at that moment, which a cleanup cannot read from a render.
+ * certain as the composer goes. `latest` is the text at that moment, which a cleanup cannot read from a render. The first
+ * `text` is the draft as it was read: until it is changed here, nothing is written.
  */
 export const useDraftWriter = (
   place: {
@@ -111,9 +121,16 @@ export const useDraftWriter = (
   },
   text: string,
   latest: RefObject<string>,
-): { readonly failed: boolean; readonly retry: () => void } => {
+): {
+  readonly failed: boolean;
+  readonly retry: () => void;
+  /** Writes now what `latest` holds: once a message is sent, a reload must not bring it back. */
+  readonly save: () => void;
+} => {
   const { storage, schedule, userId, key, isCurrent } = place;
   const [failed, setFailed] = useState(false);
+  // What storage holds of this place as far as this tab knows.
+  const known = useRef(text);
   const flush = useCallback(
     (notify: boolean): void => {
       // A closing page must obey exactly the same account/ownership boundary as a timer.
@@ -122,7 +139,9 @@ export const useDraftWriter = (
         if (notify) setFailed(latest.current !== '');
         return;
       }
-      const saved = writeDraft(storage, key, latest.current);
+      const words = latest.current;
+      const saved = words === known.current || writeDraft(storage, key, words, known.current);
+      if (saved) known.current = words;
       if (notify) setFailed(!saved);
     },
     [storage, userId, key, isCurrent, latest],
@@ -157,6 +176,9 @@ export const useDraftWriter = (
     failed,
     retry: (): void => {
       flush(true);
+    },
+    save: (): void => {
+      flush(false);
     },
   };
 };

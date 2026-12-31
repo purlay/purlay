@@ -93,6 +93,29 @@ describe('words begun in the browser', () => {
     expect(words.read('ayse', 'i1')).toBeUndefined();
   });
 
+  test('are let go only as this tab knows them: newer ones of another tab stay (#3089)', () => {
+    const storage = claimed();
+    const other = JSON.stringify(NEWEST);
+    const words = inBrowser(storage);
+    words.keep('ayse', 'i1', FIRST);
+    storage.setItem(KEY, other);
+    words.drop('ayse', 'i1');
+    expect(storage.data[KEY]).toBe(other);
+    // Read here, they are known, and may be let go.
+    expect(words.read('ayse', 'i1')).toEqual(NEWEST);
+    words.drop('ayse', 'i1');
+    expect(storage.data[KEY]).toBeUndefined();
+  });
+
+  test('a refused write leaves another tab’s record where it is (#3089)', () => {
+    const storage = claimed();
+    const other = JSON.stringify(FIRST);
+    storage.setItem(KEY, other);
+    inBrowser({ ...storage, setItem: refuse }).keep('ayse', 'i1', NEWEST);
+    expect(storage.data[KEY]).toBe(other);
+    expect(inBrowser(storage).read('ayse', 'i1')).toEqual(NEWEST);
+  });
+
   test('last the page’s life where there is no storage', () => {
     const words = inBrowser(null);
     words.keep('ayse', 'i1', FIRST);

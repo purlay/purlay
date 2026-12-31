@@ -201,7 +201,7 @@ describe('the single-value reads', () => {
       const current = aMessage(92, { sender: BOB, content: 'Fresh current account content' });
       view.world.client.setQueryData(keys.message(current.id), current);
       const draft = draftKey(BOB.id, IDS.api, undefined);
-      writeDraft(view.world.storage, draft, 'Current account unfinished message');
+      writeDraft(view.world.storage, draft, 'Current account unfinished message', '');
       expect(isClaimedBy(view.world.storage, BOB.id)).toBe(true);
       next.resolve(initial);
       await oldRead;

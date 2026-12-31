@@ -1398,6 +1398,32 @@ describe('the words stay true under a filter and through the screen', () => {
       if (key.endsWith('.notes')) localStorage.removeItem(key);
   });
 
+  test('a meeting note and a discussed mark leave what another tab wrote on other projects meanwhile (#3089)', async () => {
+    const review = await visit('/w/acme/projects?review=1');
+    const field = review.container.querySelector<HTMLTextAreaElement>(
+      '[data-d~="wr-side"] textarea',
+    );
+    const mark = review.getAllByRole('checkbox', { name: /[Dd]iscussed/ })[0];
+    if (field === null || mark === undefined) throw new Error('no meeting');
+    await person().type(field, 'a');
+    await person().click(mark);
+    const [notes, discussed] = ['.notes', '.discussed'].map((end) => {
+      const key = Object.keys(localStorage).find((each) => each.endsWith(end));
+      if (key === undefined) throw new Error(end);
+      return key;
+    }) as [string, string];
+    const read = (key: string): unknown => JSON.parse(localStorage.getItem(key) ?? 'null');
+    localStorage.setItem(notes, JSON.stringify({ ...(read(notes) as object), other: 'Şube' }));
+    localStorage.setItem(discussed, JSON.stringify([...(read(discussed) as string[]), 'other']));
+    await person().type(field, 'b');
+    await person().click(mark);
+    expect(read(notes)).toMatchObject({ other: 'Şube' });
+    expect(Object.values(read(notes) as object)).toContain('ab');
+    expect(read(discussed)).toEqual(['other']);
+    localStorage.removeItem(notes);
+    localStorage.removeItem(discussed);
+  });
+
   test('a meeting note and its discussed marks are the writer’s: the next person signed in on this browser finds neither (D-126)', async () => {
     const notesOf = (view: Awaited<ReturnType<typeof visit>>): HTMLTextAreaElement[] => [
       ...view.container.querySelectorAll<HTMLTextAreaElement>('[data-d~="wr-side"] textarea'),

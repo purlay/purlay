@@ -5,11 +5,14 @@
  * - **In the browser** (`begunInBrowser`): through a reload too, for the two that always were: a comment, and a decision sent
  *   and not taken. Where storage is missing or refuses, the page's own copy stands in.
  *
+ * **Several tabs share the browser's.** The newest words stay, and a tab lets go only of a record as it knows it, never of one
+ * another tab wrote since (#3089).
+ *
  * Both are forgotten when the person leaves the page or another signs in (`page-person.ts`, `browser-storage.ts`), and not by a
  * session that only ended. **Nothing secret is ever given to either**: a form names each field it keeps (`use-begun-form.ts`).
  */
 import { ofThePerson } from '../lib/page-person';
-import { PERSON_KEY, noteStorageFailure, type ClientStorage } from './browser-storage';
+import { PERSON_KEY, noteStorageFailure, removeKnown, type ClientStorage } from './browser-storage';
 
 export interface BegunWords<Kept> {
   /** `about`: what is being written on, by its id; what has none (something new) goes by the workspace it is made in. */
@@ -57,11 +60,14 @@ export const begunInBrowser = <Kept>({
   readonly readAs: (stored: Readonly<Record<string, unknown>>) => Kept | undefined;
 }): ((storage: ClientStorage | null) => BegunWords<Kept>) => {
   const unsaved = begunOnPage<Kept>();
+  /** Each record as this tab last read or wrote it, by its key. */
+  const known = ofThePerson(new Map<string, string>());
   return (storage) => {
     const keyOf = (userId: string, about: string): string => `${prefix}${userId}.${about}`;
     const forget = (userId: string, about: string): void => {
+      const key = keyOf(userId, about);
       try {
-        storage?.removeItem(keyOf(userId, about));
+        if (storage !== null) removeKnown(storage, key, known.get(key));
       } catch {
         noteStorageFailure(`${name}-write`);
       }
@@ -72,7 +78,11 @@ export const begunInBrowser = <Kept>({
         const held = unsaved.read(userId, about);
         if (held !== undefined) return held;
         try {
-          const stored = objectIn(storage?.getItem(keyOf(userId, about)) ?? 'null');
+          const key = keyOf(userId, about);
+          const record = storage?.getItem(key) ?? null;
+          if (record === null) return undefined;
+          known.set(key, record);
+          const stored = objectIn(record);
           return stored === undefined ? undefined : readAs(stored);
         } catch {
           noteStorageFailure(`${name}-read`);
@@ -87,12 +97,14 @@ export const begunInBrowser = <Kept>({
         }
         try {
           // No longer this person's page (signed out, or somebody else signed in in another tab): nothing is put back (#694).
-          if (storage.getItem(PERSON_KEY) === userId)
-            storage.setItem(keyOf(userId, about), JSON.stringify(kept));
+          if (storage.getItem(PERSON_KEY) !== userId) return;
+          const [key, record] = [keyOf(userId, about), JSON.stringify(kept)];
+          storage.setItem(key, record);
+          known.set(key, record);
         } catch {
           noteStorageFailure(`${name}-write`);
           unsaved.keep(userId, about, kept);
-          // The older record would come back after a reload, in place of what was written since.
+          // This tab's older record would come back after a reload, in place of what was written since.
           forget(userId, about);
         }
       },

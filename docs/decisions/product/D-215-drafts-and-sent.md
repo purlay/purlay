@@ -11,6 +11,12 @@ sent").
   and whether it is a thread's, opens its composer (which reads it back), and is deleted with Undo. A
   draft written in another tab arrives through the browser's `storage` event. One in a channel the person
   can no longer see is left out: there is nowhere to open it.
+- **With several tabs on one place** (2026-12-31, #3089) a tab writes only the words its person changed there, and removes only the
+  words it knows, those it last read or wrote. A tab nobody wrote in took away a closed one's draft as it was loaded again,
+  and one that still showed words brought them back after they were sent. Where two tabs hold different words the newest are
+  kept; an open tab goes on showing its own. The words kept by `begun-words.ts` (D-520) are removed by the same rule, and a
+  weekly review's notes are laid on those kept now. **Rejected:** one entry for each tab, since a closed tab's would have no box
+  to come back to; an open box that follows another tab's, since words would change under the person's hand.
 - **Sent** is search narrowed to the person — `senderId`, no words, which search already takes as a filter
   that stands alone (D-105) — so what is listed is exactly what they may still see, by the server's one
   rule, newest first, a page at a time. **No endpoint was added.**

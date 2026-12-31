@@ -21,12 +21,33 @@ export const workspaceGate = (workspaceId: string, hold: GateHold): RawBuilder<u
     ? sql`select pg_advisory_xact_lock(hashtextextended(${workspaceId}, ${WORKSPACE_GATE}))`
     : sql`select pg_advisory_xact_lock_shared(hashtextextended(${workspaceId}, ${WORKSPACE_GATE}))`;
 
-/** How a statement takes a workspace's gate, or nothing where it does not. */
-export const gateHoldOf = (
+/**
+ * The gate with others where nobody has it alone or waits to, as a condition of a statement that reads something else: it
+ * costs no round trip. What the statement reads is as old as its beginning. Whoever holds the gate already has it again.
+ */
+export const workspaceGateTried = (workspaceId: string): RawBuilder<boolean> =>
+  sql<boolean>`pg_try_advisory_xact_lock_shared(hashtextextended(${workspaceId}, ${WORKSPACE_GATE}))`;
+
+export interface GateAsked {
+  readonly workspace: unknown;
+  readonly hold: GateHold;
+  /** Whether the statement only tries, and does something else as well. */
+  readonly tried: boolean;
+}
+
+/** How a statement asks for a workspace's gate, or nothing where it does not. */
+export const gateAskedBy = (
   statement: string,
   parameters: readonly unknown[],
-): GateHold | undefined => {
-  if (!parameters.includes(WORKSPACE_GATE)) return undefined;
-  if (statement.includes('pg_advisory_xact_lock_shared(')) return 'with others';
-  return statement.includes('pg_advisory_xact_lock(') ? 'alone' : undefined;
+): GateAsked | undefined => {
+  const key = parameters.indexOf(WORKSPACE_GATE);
+  if (key < 1) return undefined;
+  const workspace = parameters[key - 1];
+  if (statement.includes('pg_try_advisory_xact_lock_shared('))
+    return { workspace, hold: 'with others', tried: true };
+  if (statement.includes('pg_advisory_xact_lock_shared('))
+    return { workspace, hold: 'with others', tried: false };
+  return statement.includes('pg_advisory_xact_lock(')
+    ? { workspace, hold: 'alone', tried: false }
+    : undefined;
 };

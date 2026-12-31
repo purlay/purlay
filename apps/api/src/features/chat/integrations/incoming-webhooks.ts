@@ -39,6 +39,7 @@ import { requireWorkspaceMembership } from '../../../platform/tenancy';
 import { digestsEqual, randomToken, tokenDigest } from '../../../platform/tokens';
 import { atomicallyOn } from '../../../platform/transactions';
 import { recordAudit } from '../../../modules/audit/audit';
+import { throughGate } from '../../../modules/auth/person-locks';
 import { countArrival } from '../messages/delivery';
 import { publishArrival } from '../messages/messages';
 import { readBuilt } from '../messages/reader';
@@ -349,13 +350,19 @@ export const receivePost = async (
     // send's message FK KEY SHARE before either can hold the other's counter rows (as guest admission
     // does). NO KEY UPDATE would invert the sender's member-then-channel order and deadlock.
     // Closure already committed wins; a later archive/deletion waits for this post.
-    const channel = await transaction
-      .selectFrom('channels')
-      .select('id')
-      .where('id', '=', hook.channel_id)
-      .where('deleted_at', 'is', null)
-      .forUpdate()
-      .executeTakeFirst();
+    const channel = await throughGate(
+      transaction,
+      hook.workspace_id,
+      async (gate) =>
+        await transaction
+          .selectFrom('channels')
+          .select('id')
+          .where('id', '=', hook.channel_id)
+          .where('deleted_at', 'is', null)
+          .where(gate)
+          .forUpdate()
+          .executeTakeFirst(),
+    );
     if (channel === undefined) return null;
     const workspace = await transaction
       .selectFrom('workspaces')

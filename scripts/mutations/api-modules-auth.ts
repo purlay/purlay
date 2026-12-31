@@ -1082,6 +1082,22 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },
   {
+    id: 'message-asks-for-the-gate-twice',
+    why: 'every message pays for the gate in a round trip or two of its own, though nobody waits for it (D-139)',
+    file: 'apps/api/src/modules/auth/person-locks.ts',
+    find: '  if (found !== undefined) return found;\n',
+    replace: '',
+    tests: ['apps/api/src/modules/auth/held-workspace.integration.test.ts'],
+  },
+  {
+    id: 'message-goes-on-without-the-gate',
+    why: 'a message that finds the gate taken is refused as if its channel were gone, instead of waiting its turn (D-139)',
+    file: 'apps/api/src/modules/auth/person-locks.ts',
+    find: "  await workspaceGate(workspaceId, 'with others').execute(executor);\n  return await read(gate, true);\n",
+    replace: '  return await read(gate, true);\n',
+    tests: ['apps/api/src/features/chat/messages/send-gate.integration.test.ts'],
+  },
+  {
     id: 'native-authorize-not-serialised',
     why: 'two authorisations by one person at once both count four and both add: the cap is five and there are six',
     file: 'apps/api/src/modules/auth/native-handoff.ts',

@@ -15,7 +15,8 @@
  */
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { Value } from '@sinclair/typebox/value';
-import type { ChatDb } from '../schema';
+import { sql } from '@purlay/db';
+import type { ChatDb, ChatTx } from '../schema';
 import {
   GitHubFeedEventName,
   Uuid,
@@ -29,6 +30,7 @@ import { AppError } from '../../../platform/errors';
 import type { EventBus } from '../../../platform/events';
 import type { Logger } from '../../../platform/logging';
 import { atomicallyOn } from '../../../platform/transactions';
+import { throughGate } from '../../../modules/auth/person-locks';
 import { countArrival } from '../messages/delivery';
 import { publishArrival } from '../messages/messages';
 import { readBuilt } from '../messages/reader';
@@ -118,6 +120,38 @@ export const requireFeed = async (executor: ChatDb, feedId: string): Promise<voi
   if (!Value.Check(Uuid, feedId) || (await feedOf(executor, feedId)) === undefined) {
     throw notFound();
   }
+};
+
+/** Records the delivery behind the workspace's gate (D-139); false where its id, or its body under another, is recorded. */
+const recordOnce = async (
+  transaction: ChatTx,
+  feed: FeedRow,
+  deliveryId: string,
+  bodyDigest: string,
+  now: Date,
+): Promise<boolean> => {
+  const recorded = await throughGate(transaction, feed.workspace_id, async (gate, waited) => {
+    if (waited) await requireFeed(transaction, feed.id);
+    return await transaction
+      .insertInto('github_deliveries')
+      .columns(['feed_id', 'delivery_id', 'body_digest', 'received_at'])
+      .expression((from) =>
+        from
+          .selectFrom('github_repo_feeds')
+          .select([
+            'id',
+            sql<string>`${deliveryId}`.as('delivery_id'),
+            sql<string>`${bodyDigest}`.as('body_digest'),
+            sql<Date>`${now}::timestamptz`.as('received_at'),
+          ])
+          .where('id', '=', feed.id)
+          .where(gate),
+      )
+      .onConflict((conflict) => conflict.doNothing())
+      .returning('delivery_id')
+      .executeTakeFirst();
+  });
+  return recorded !== undefined;
 };
 
 /** Said where the feed was set up, in a statement of its own: it stands whatever the answer is. */
@@ -276,18 +310,14 @@ export const receiveDelivery = async (
   const bodyDigest = createHash('sha256').update(delivery.body).digest('hex');
   const posted = await atomicallyOn(database)(async (transaction) => {
     // Either key taken is the same delivery: its id again, or its body under another id.
-    const recorded = await transaction
-      .insertInto('github_deliveries')
-      .values({
-        feed_id: feed.id,
-        delivery_id: delivery.deliveryId ?? '',
-        body_digest: bodyDigest,
-        received_at: now,
-      })
-      .onConflict((conflict) => conflict.doNothing())
-      .returning('delivery_id')
-      .executeTakeFirst();
-    if (recorded === undefined) return null;
+    const recorded = await recordOnce(
+      transaction,
+      feed,
+      delivery.deliveryId ?? '',
+      bodyDigest,
+      now,
+    );
+    if (!recorded) return null;
     const id = messageId(now);
     await transaction
       .insertInto('messages')

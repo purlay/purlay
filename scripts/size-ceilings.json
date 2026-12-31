@@ -194,7 +194,7 @@
       "functions": [240]
     },
     "apps/api/src/features/chat/integrations/webhook.ts": {
-      "functions": [190],
+      "functions": [185],
       "complexity": [21]
     },
     "apps/api/src/features/chat/messages/announcement.concurrency.integration.test.ts": {

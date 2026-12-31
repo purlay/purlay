@@ -46,6 +46,14 @@ export const API_CHAT_INTEGRATIONS: readonly Mutation[] = [
     tests: ['apps/api/src/features/chat/integrations/unfurl.integration.test.ts'],
   },
   {
+    id: 'feed-as-old-as-the-gates-wait',
+    why: 'a delivery that waited for the end of its workspace is posted into it all the same (D-139)',
+    file: 'apps/api/src/features/chat/integrations/webhook.ts',
+    find: '    if (waited) await requireFeed(transaction, feed.id);\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/messages/send-gate.integration.test.ts'],
+  },
+  {
     id: 'feed-secret-regenerated-by-a-member',
     why: 'a member replaces the secret GitHub signs a channel’s feed with (#884)',
     file: 'apps/api/src/features/chat/integrations/feeds.ts',
@@ -864,8 +872,8 @@ export const API_CHAT_INTEGRATIONS: readonly Mutation[] = [
     id: 'webhook-replayed-body-posts-again',
     why: 'anybody who saw one signed delivery sends its body again under an id made up, and it posts again',
     file: 'apps/api/src/features/chat/integrations/webhook.ts',
-    find: '        body_digest: bodyDigest,\n',
-    replace: '        body_digest: null,\n',
+    find: 'sql<string>`${bodyDigest}`',
+    replace: 'sql<string>`null`',
     tests: [
       'apps/api/src/features/chat/integrations/webhook.integration.test.ts',
       'apps/api/src/features/chat/integrations/webhook.concurrency.integration.test.ts',

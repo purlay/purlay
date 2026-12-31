@@ -35,7 +35,7 @@ const BASE = [
   ['platform/transactions'],
   ['modules/audit/audit'],
   // The workspace, held before anybody it names (D-139); how an account is erased stays the core's.
-  ['modules/auth/person-locks', ['holdWorkspace']],
+  ['modules/auth/person-locks', ['holdWorkspace', 'throughGate']],
   [
     'modules/auth/sessions',
     [

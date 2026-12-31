@@ -6,8 +6,9 @@ import {
   PostgresAdapter,
   PostgresIntrospector,
   PostgresQueryCompiler,
+  sql as statement,
 } from 'kysely';
-import { workspaceGate, type GateHold } from '../workspace-gate';
+import { workspaceGate, workspaceGateTried, type GateHold } from '../workspace-gate';
 import { asTheProgram, followStatement, watchStatement, watchTransaction } from './session-order';
 
 type Statement = readonly unknown[];
@@ -44,6 +45,13 @@ const gate = (hold: GateHold, workspace = 'w'): Statement => {
   const { sql, parameters } = workspaceGate(workspace, hold).compile(compiler);
   return [sql, parameters];
 };
+/** A row locked by a statement that tries the gate on the way. */
+const lockedWithATry = (table: string, workspace = 'w'): Statement => {
+  const tried = statement`select "id" from ${statement.table(table)} where "id" = ${'i'} and ${workspaceGateTried(workspace)} for update`;
+  const { sql, parameters } = tried.compile(compiler);
+  return [sql, parameters];
+};
+const MESSAGE = ['insert into "messages" ("id") values ($1)', ['m']] as const;
 const WRITE = ['update "channels" set "name" = $1', ['x']];
 const trail = (session: string | null, table = 'audit_log'): Statement => [
   `insert into "${table}" ("id", "actor_user_id", "session_id") values ($1, $2, $3)`,
@@ -99,7 +107,15 @@ describe('the trail and the session it names', () => {
   test.each([
     ['behind its gate, with others', [gate('with others'), ITEM, LINK]],
     ['behind its gate, alone', [gate('alone'), WORKSPACE, ITEM]],
-    ['of what is not projects’', [WRITE]],
+    [
+      'behind its gate, tried by the statement that locks the first',
+      [lockedWithATry('work_items'), LINK],
+    ],
+    [
+      'of a new message, behind the gate its first statement tried',
+      [lockedWithATry('channels'), MESSAGE],
+    ],
+    ['of what is neither projects’ nor a new message', [WRITE]],
     ['only read', [['select "id" from "work_items" where "id" = $1', ['i']]]],
     ['the gate of a second workspace', [gate('with others'), gate('alone', 'v')]],
     ['the gate held again as it is', [gate('alone'), gate('with others')]],
@@ -111,6 +127,7 @@ describe('the trail and the session it names', () => {
   test.each([
     ['written', [ITEM]],
     ['made', [LINK]],
+    ['of a new message made', [MESSAGE]],
     [
       'made by a part of a statement',
       [
@@ -139,6 +156,19 @@ describe('the trail and the session it names', () => {
   test('the gate is taken before the workspace’s row, and never alone after with others', () => {
     expect(judged(WORKSPACE, gate('alone'))).toContain('after its row');
     expect(judged(gate('with others'), gate('alone'))).toContain('in a circle');
+    // Tried or not, and by the workspace it names, wherever that stands among the parameters.
+    expect(judged(lockedWithATry('channels'), gate('alone'))).toContain('in a circle');
+    expect(judged(lockedWithATry('channels'), gate('alone', 'v'))).toBeUndefined();
+    expect(judged(lockedWithATry('workspaces'), gate('alone', 'v'))).toContain('after its row');
+  });
+
+  test('a test’s own transaction may end whom it wrote a message to before: no request does both in one', () => {
+    const watched = { ...watchTransaction(), testsOwn: true };
+    for (const [text, values] of [gate('with others'), gate('alone')])
+      expect(
+        followStatement(watched, text as string, values as readonly unknown[]),
+      ).toBeUndefined();
+    expect(watched.locks.gates.get('w')).toBe('alone');
   });
 
   test('what was taken after a savepoint is let go by the way back to it, and what was before is not', () => {

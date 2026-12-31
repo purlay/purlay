@@ -1261,9 +1261,9 @@ export const API_CHAT: readonly Mutation[] = [
     id: 'scheduled-send-now-skips-a-held-row',
     why: 'Send now gives up on a row a delivery holds and says it does not exist, instead of waiting to learn it was sent (D-324)',
     file: 'apps/api/src/features/chat/scheduled/delivery.ts',
-    find: "        .where('id', '=', scheduledId)\n        .forUpdate()\n        .executeTakeFirst();",
+    find: ".where('id', '=', scheduledId)\n            .where(gate)\n            .forUpdate()\n",
     replace:
-      "        .where('id', '=', scheduledId)\n        .forUpdate()\n        .skipLocked()\n        .executeTakeFirst();",
+      ".where('id', '=', scheduledId)\n            .where(gate)\n            .forUpdate()\n            .skipLocked()\n",
     tests: ['apps/api/src/features/chat/http/scheduled-send-now.integration.test.ts'],
   },
   {

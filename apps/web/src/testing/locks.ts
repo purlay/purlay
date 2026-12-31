@@ -20,10 +20,12 @@ export class TestLocks implements LockManager {
     if (run === undefined) throw new TypeError('Missing lock callback');
     const prior =
       settings.mode === 'shared' ? Promise.resolve() : (this.queues.get(name) ?? Promise.resolve());
+    let given = false;
     const next = prior
       .catch(() => undefined)
       .then(async (): Promise<T> => {
         if (settings.signal?.aborted === true) throw new DOMException('Aborted', 'AbortError');
+        given = true;
         const lock: Lock = { name, mode: settings.mode ?? 'exclusive' };
         this.held.add(lock);
         try {
@@ -33,6 +35,12 @@ export class TestLocks implements LockManager {
         }
       });
     if (settings.mode !== 'shared') this.queues.set(name, next);
-    return await next;
+    // One still waited for is given up at once, as the browser gives it up; one that was given is not taken back.
+    const givenUp = new Promise<never>((_, reject) => {
+      settings.signal?.addEventListener('abort', () => {
+        if (!given) reject(new DOMException('Aborted', 'AbortError'));
+      });
+    });
+    return await Promise.race([next, givenUp]);
   }
 }

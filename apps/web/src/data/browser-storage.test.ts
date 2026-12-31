@@ -52,6 +52,8 @@ describe('forgetting a person', () => {
       'purlay.draft.c': '3',
       'purlay.lastChannel.w': 'c',
       'purlay.pending.u': '[]',
+      // The ids a message of theirs took one after the other (#2660).
+      'purlay.fresh.u': '[]',
       // A comment begun on a work item and not sent (r2 F4).
       'purlay.comment.u1.i1': '{"text":"words","picked":[]}',
       // A Weekly review's meeting note and discussed marks (G9.6 W1).

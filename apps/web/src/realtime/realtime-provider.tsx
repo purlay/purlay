@@ -18,6 +18,7 @@ import { useStore } from 'zustand';
 import { useApi } from '../data/api-provider';
 import { keys } from '../data/keys';
 import { captureAccess } from '../data/access-revision';
+import { useLocks } from '../data/locks';
 import { useClientStorage } from '../data/storage-provider';
 import { useChannels } from '../data/queries';
 import { useSession } from '../features/session/session';
@@ -60,6 +61,7 @@ export const RealtimeProvider = ({
   const { workspace } = useWorkspace();
   const { user } = useSession();
   const storage = useClientStorage();
+  const locks = useLocks();
   const account = useRef<{
     readonly client: QueryClient;
     readonly isCurrent: () => boolean;
@@ -89,6 +91,7 @@ export const RealtimeProvider = ({
         clock: ports.clock ?? systemClock,
         userId: user.id,
         storage,
+        locks,
         // The identity answer is what says whether the session is still there.
         onSessionEnded: () => {
           void client.invalidateQueries({ queryKey: keys.me });
@@ -100,6 +103,7 @@ export const RealtimeProvider = ({
       accountLifetime,
       user.id,
       storage,
+      locks,
       ports.url,
       ports.openSocket,
       ports.schedule,

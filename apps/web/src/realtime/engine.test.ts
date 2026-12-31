@@ -27,6 +27,7 @@ import {
   ACK_DEADLINE_MS,
   OUTBOX_MAX_MESSAGES,
   REPLAY_RETRY_DELAYS_MS,
+  messageId,
 } from '@purlay/types';
 import { ApiError } from '../data/errors';
 import { families, keys } from '../data/keys';
@@ -38,6 +39,7 @@ import {
 import { anApi } from '../testing/fake-api';
 import { IDS, aSession, NO_PROFILE } from '../testing/fixtures';
 import { fakeSchedule, memoryStorage, type MemoryStorage } from '../testing/fakes';
+import { TestLocks } from '../testing/locks';
 import { createApi, type Api } from '../data/api';
 import { createHttp } from '../data/http';
 import { createActions } from '../data/actions';
@@ -45,6 +47,7 @@ import { advanceAccessRevision } from '../data/access-revision';
 import type { Clock } from '../lib/clock';
 import type { SocketHandlers } from './connection';
 import { UNNAMED, createEngine, type Engine, type PendingMessage } from './engine';
+import { freshIdsKey } from './fresh-ids';
 import { pendingKey, saveStored, loadStored } from './pending-store';
 import { claimFor, forgetPersonalData, PERSON_KEY } from '../data/browser-storage';
 
@@ -133,6 +136,7 @@ interface Extras {
   readonly storage?: MemoryStorage | null;
   readonly userId?: string;
   readonly clock?: Clock;
+  readonly locks?: LockManager;
 }
 
 const world = (api: Partial<Api> = {}, extras: Extras = {}): World => {
@@ -178,6 +182,7 @@ const world = (api: Partial<Api> = {}, extras: Extras = {}): World => {
     schedule: timers.schedule,
     random: () => 0.5,
     clock,
+    locks: extras.locks ?? null,
     onSessionEnded: () => {
       ended.count += 1;
     },
@@ -4088,6 +4093,200 @@ describe('a send whose id the server finds too old (D-33, D-8)', () => {
     );
     expect(SENT(w, 'refused')).toHaveLength(2);
     expect(w.pending()[0]?.reason).toBe('INTERNAL');
+  });
+});
+
+describe('one fresh id for all the tabs that hold a message (#2660)', () => {
+  /** An outage longer than an id's age, and than a copy sent in time may still be stored. */
+  const LONG_OUTAGE_MS = 95_000;
+  const AGED = messageId(new Date(T0));
+  const KEPT = {
+    id: AGED,
+    channelId: CH,
+    parentId: null,
+    content: 'held by both',
+    createdAt: new Date(T0).toISOString(),
+  };
+  const settled = async (): Promise<void> => {
+    for (let turn = 0; turn < 30; turn += 1) await Promise.resolve();
+  };
+  const tooOld = (refId: string): ServerFrame =>
+    frame({
+      event: 'ERROR',
+      data: { code: 'INVALID_MESSAGE_ID', message: 'That message id is not plausible.' },
+      refId,
+      ts: T0,
+    });
+
+  interface Tab {
+    readonly w: World;
+    /** The ids it sent the message under, by either door, in order. */
+    readonly sent: string[];
+    /** Answers what it asked over HTTP last with the stored message. */
+    readonly stored: () => Promise<void>;
+  }
+  /** A browser that kept one message, and each tab opened in it before any of them sent it. */
+  const aBrowser = (
+    locks: LockManager | null = new TestLocks(),
+  ): {
+    readonly storage: MemoryStorage;
+    readonly later: (ms: number) => void;
+    readonly aTab: () => Tab;
+  } => {
+    let at = T0 + LONG_OUTAGE_MS;
+    const storage = memoryStorage();
+    return {
+      storage,
+      later: (ms): void => {
+        at += ms;
+      },
+      aTab: (): Tab => {
+        saveStored(storage, ME.id, [KEPT]);
+        const sent: string[] = [];
+        let answer: () => void = () => undefined;
+        const w = world(
+          {
+            send: async (_channelId, { id }) =>
+              await new Promise((resolve) => {
+                sent.push(id);
+                answer = (): void => {
+                  resolve(echo(id, { content: KEPT.content }));
+                };
+              }),
+          },
+          { storage, clock: { now: () => new Date(at) }, ...(locks === null ? {} : { locks }) },
+        );
+        w.engine.start();
+        w.open();
+        const stored = async (): Promise<void> => {
+          answer();
+          await settled();
+        };
+        return { w, sent, stored };
+      },
+    };
+  };
+  const refused = async ({ w }: Tab, id: string): Promise<void> => {
+    w.deliver(tooOld(id));
+    await settled();
+  };
+  const retried = async (tab: Tab): Promise<void> => {
+    tab.w.engine.retry(AGED);
+    await refused(tab, AGED);
+  };
+  /** Every id the tab sent, the socket's first. */
+  const idsOf = ({ w, sent }: Tab): readonly string[] => [
+    ...w.sentOps('MESSAGE_SEND').map(({ id }) => id),
+    ...sent,
+  ];
+  /** The one id the message has in the tab. */
+  const idIn = ({ w }: Tab): string => {
+    const [held, ...others] = w.pending();
+    if (held === undefined || others.length > 0) throw new Error('not one message is held');
+    return held.id;
+  };
+
+  test('refused in both at once, both send the message under the same fresh id', async () => {
+    const { aTab } = aBrowser();
+    const tabs = [aTab(), aTab()] as const;
+    for (const { w } of tabs) {
+      w.engine.retry(AGED);
+      w.deliver(tooOld(AGED));
+    }
+    await settled();
+    const fresh = idIn(tabs[0]);
+    expect(fresh).not.toBe(AGED);
+    expect(idsOf(tabs[0])).toEqual([AGED, fresh]);
+    expect(idsOf(tabs[1])).toEqual([AGED, fresh]);
+  });
+
+  test('a tab closed as it had taken the id leaves nothing unsent: the other sends the message under that id', async () => {
+    const { aTab } = aBrowser();
+    const [closed, open] = [aTab(), aTab()];
+    await retried(closed);
+    const fresh = idIn(closed);
+    closed.w.engine.stop();
+    await retried(open);
+    expect(idsOf(open)).toEqual([AGED, fresh]);
+  });
+
+  test('stored by the other tab and heard of before this one is refused, the message is there once and nothing is left waiting', async () => {
+    const { aTab } = aBrowser();
+    const [first, second] = [aTab(), aTab()];
+    await retried(first);
+    const fresh = idIn(first);
+    second.w.deliver(frame({ event: 'MESSAGE_CREATED', data: echo(fresh), ts: T0 }));
+    await retried(second);
+    expect(idIn(second)).toBe(fresh);
+    await second.stored();
+    expect(second.w.pending()).toEqual([]);
+  });
+
+  test('an id another tab took and never sent ages too: it is asked for, for it may be stored, and then a new one is agreed on', async () => {
+    const { aTab, later } = aBrowser();
+    const [closed, open, last] = [aTab(), aTab(), aTab()];
+    await retried(closed);
+    const aged = idIn(closed);
+    closed.w.engine.stop();
+    later(LONG_OUTAGE_MS);
+    await retried(open);
+    expect(idsOf(open)).toEqual([AGED, aged]);
+    // Over HTTP, whose refusal is this one's too.
+    await refused(open, aged);
+    const fresh = idIn(open);
+    expect([AGED, aged]).not.toContain(fresh);
+    // Whoever comes after asks for the newest at once: the one before it was refused, and is stored nowhere.
+    await retried(last);
+    expect(idIn(last)).toBe(fresh);
+  });
+
+  test('a browser without the lock API, or one that refuses the lock, still sends, and the tabs still agree one after the other', async () => {
+    const refusing = new TestLocks();
+    refusing.request = (): Promise<never> =>
+      Promise.reject(new DOMException('No', 'SecurityError'));
+    for (const locks of [null, refusing]) {
+      const { aTab } = aBrowser(locks);
+      const [one, other] = [aTab(), aTab()];
+      await retried(one);
+      await retried(other);
+      const fresh = idIn(one);
+      expect(fresh).not.toBe(AGED);
+      expect(idsOf(other)).toEqual([AGED, fresh]);
+    }
+  });
+
+  test('a lock that is never given holds the message for three seconds, and no longer', async () => {
+    const locks = new TestLocks();
+    const { aTab } = aBrowser(locks);
+    const tab = aTab();
+    void locks.request(freshIdsKey(ME.id), () => new Promise(() => undefined));
+    await retried(tab);
+    tab.w.timers.advance(2_999);
+    await settled();
+    expect(idsOf(tab)).toEqual([AGED]);
+    tab.w.timers.advance(1);
+    await settled();
+    expect(idsOf(tab)).toEqual([AGED, idIn(tab)]);
+    expect(idIn(tab)).not.toBe(AGED);
+  });
+
+  test('taken back while the lock is waited for, the message is not sent', async () => {
+    const locks = new TestLocks();
+    const { aTab } = aBrowser(locks);
+    const tab = aTab();
+    const given = Promise.withResolvers<undefined>();
+    void locks.request(freshIdsKey(ME.id), () => given.promise);
+    tab.w.engine.retry(AGED);
+    // Three seconds without an answer: the row says it failed and offers Delete, and the send goes by HTTP behind it.
+    tab.w.timers.advance(ACK_DEADLINE_MS);
+    await settled();
+    await refused(tab, AGED);
+    tab.w.engine.discard(AGED);
+    given.resolve(undefined);
+    await settled();
+    tab.w.timers.advance(10_000);
+    expect(tab.w.pending()).toEqual([]);
+    expect(idsOf(tab)).toEqual([AGED, AGED]);
   });
 });
 

@@ -234,7 +234,9 @@ interface RecordChanges {
   readonly claim: (item: Pick<WorkItem, 'updatedAt' | 'body' | 'bodyFormat'>) => boolean;
   /**
    * With no text of theirs in it the field shows the item's description: every offer has given way to that one now, and chosen
-   * goes over it. Under a text in the field a later description is not seen, and an offer chosen then is refused (#3126).
+   * goes over it. Under a text in the field a later description is not seen, and an offer chosen then is refused (#3126). What
+   * the person had saved before stays what a chosen one sets aside; an offer that would have to set aside both that and what they
+   * saved in another tab does not move, and is asked about again.
    */
   readonly shown: (item: WorkItem, userId: string) => void;
 }
@@ -311,11 +313,15 @@ const changesOf = ({ read, set }: UnsavedStore): RecordChanges => {
     shown: (item, userId): void => {
       const { texts } = read();
       if (fieldText({ texts }) !== undefined) return;
-      const isBehind = ({ against, base }: UnsavedText): boolean =>
-        item.updatedAt > against && item.body !== base;
-      if (!texts.some(isBehind)) return;
       const next = gaveWayTo(item, userId);
-      set({ texts: texts.map((each) => (isBehind(each) ? { ...each, ...next } : each)) });
+      const isBehind = ({ against, base, over }: UnsavedText): boolean =>
+        item.updatedAt > against && item.body !== base && (over === null || next.over === null);
+      if (!texts.some(isBehind)) return;
+      set({
+        texts: texts.map((each) =>
+          isBehind(each) ? { ...each, ...next, over: next.over ?? each.over } : each,
+        ),
+      });
     },
   };
 };

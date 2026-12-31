@@ -2,8 +2,12 @@
 import { afterAll, describe, expect, jest, spyOn, test } from 'bun:test';
 import { sql } from 'kysely';
 import pg from 'pg';
-import { closeIntegrationDatabase, integrationDatabase } from '../testing';
-import { inLog, LOOK_AFTER_MS, stallWatch } from './stall-watch';
+import {
+  cloneIntegrationDatabase,
+  closeIntegrationDatabase,
+  integrationDatabase,
+} from '../testing';
+import { AGAIN_AFTER_MS, inLog, LOOK_AFTER_MS, stallWatch } from './stall-watch';
 
 /** Long enough for the wait to have begun, short enough for this file. */
 const SOON_MS = 150;
@@ -14,18 +18,27 @@ afterAll(async () => {
   await closeIntegrationDatabase();
 });
 
-/** What a look says: what this process knows, and the answers of the thread pool and of the server. */
-const PARTS = 3;
+/** What a look says: what this process knows, and the answers of the thread pool, the disk and the server. */
+const PARTS = 4;
+
+interface Look {
+  readonly url?: string;
+  /** One more where a connection is still opening: the server's second answer. */
+  readonly parts?: number;
+}
 
 /** What is said of a test that stands, after what `first` does, until all of the look has been said. */
-const saidOf = async (first = (): void => undefined, url = databaseUrl()): Promise<string> => {
+const saidOf = async (
+  first = (): void => undefined,
+  { url = databaseUrl(), parts = PARTS }: Look = {},
+): Promise<string> => {
   const said: string[] = [];
   const whole = Promise.withResolvers<undefined>();
   const watch = stallWatch(
     url,
     (seen) => {
       said.push(seen);
-      if (said.length === PARTS) whole.resolve(undefined);
+      if (said.length === parts) whole.resolve(undefined);
     },
     SOON_MS,
   );
@@ -58,6 +71,78 @@ describe('integration: a test that stands still', () => {
     );
   });
 
+  /**
+   * Runs `during` with a connection the server has begun and cannot finish: its database is being renamed in a transaction
+   * that stays open until `letGo`. A lock and no delay of the server's (`post_auth_delay`): that is one sleep, and any
+   * neighbour's CREATE or DROP DATABASE ends it, because it signals every connection.
+   */
+  const whileOneOpens = async (
+    during: (pid: string, letGo: () => Promise<void>) => Promise<void>,
+  ): Promise<void> => {
+    const cloned = await cloneIntegrationDatabase();
+    const database = new URL(cloned.connectionString).pathname.slice(1);
+    const holder = new pg.Client({ connectionString: databaseUrl() });
+    const client = new pg.Client({ connectionString: cloned.connectionString });
+    try {
+      await holder.connect();
+      await holder.query(`begin; alter database "${database}" rename to "${database}_held"`);
+      const opened = client.connect();
+      let pid: string | undefined;
+      while (pid === undefined) {
+        const { rows } = await holder.query<{ pid: string }>(
+          `select pid::text from pg_locks where locktype = 'object' and not granted
+              and pg_backend_pid() = any(pg_blocking_pids(pid))`,
+        );
+        pid = rows[0]?.pid;
+      }
+      const letGo = async (): Promise<void> => {
+        await holder.query('rollback');
+        await opened;
+      };
+      await during(pid, letGo);
+      await letGo();
+    } finally {
+      await holder.end();
+      await client.end();
+      await cloned.drop();
+    }
+  };
+
+  /** For how long that connection has been opening, at each look that saw it; the neighbours' are not asked for. */
+  const agesOf = (pid: string, said: string): number[] => {
+    const line = new RegExp(
+      `^  ${pid} on no database yet: starting for (\\d+) ms, Lock:object, behind \\d+: locks: .*object RowExclusiveLock waited for`,
+      'gm',
+    );
+    return [...said.matchAll(line)].map(([, ms]) => Number(ms));
+  };
+
+  test('for a connection that is still opening: since when, its locks, and that it is there half a second later', async () => {
+    await whileOneOpens(async (pid) => {
+      const said = await saidOf(undefined, { parts: PARTS + 1 });
+      expect(said).toMatch(/server, 500 ms later: [1-9]\d* of \d+ still opening/);
+      const [first = 0, second = 0, ...more] = agesOf(pid, said);
+      expect(first).toBeGreaterThan(0);
+      expect(second - first).toBeGreaterThanOrEqual(AGAIN_AFTER_MS - 1);
+      expect(more).toEqual([]);
+    });
+  });
+
+  test('a connection that was only passing is not there the second time', async () => {
+    await whileOneOpens(async (pid, letGo) => {
+      // The watch keeps the timers it finds when it is made: its pause before the second look ends when the connection is open.
+      const { setTimeout: later } = globalThis;
+      globalThis.setTimeout = ((run: () => void, ms: number) =>
+        ms === AGAIN_AFTER_MS ? letGo().then(run) : later(run, ms)) as unknown as typeof setTimeout;
+      const handBack = (): void => {
+        globalThis.setTimeout = later;
+      };
+      const said = await saidOf(handBack, { parts: PARTS + 1 }).finally(handBack);
+      expect(said).toMatch(/server, 500 ms later: \d+ of [1-9]\d* still opening/);
+      expect(agesOf(pid, said)).toHaveLength(1);
+    });
+  });
+
   test('for a connection of a pool that has lent them all', async () => {
     const { promise: enough, resolve: letGo } = Promise.withResolvers<undefined>();
     const lent = Array.from({ length: 4 }, async () => {
@@ -76,6 +161,7 @@ describe('integration: a test that stands still', () => {
     const said = await saidOf();
     expect(said).toContain('pools: nothing lent, opening or waited for');
     expect(said).toMatch(/thread pool: answered in \d+ ms/);
+    expect(said).toMatch(/disk: made and removed a directory in \d+ ms/);
     expect(said).toMatch(/^server:/m);
     expect(said).toMatch(/it ended \d+ ms after the look$/);
   });
@@ -90,21 +176,27 @@ describe('integration: a test that stands still', () => {
   });
 
   test('a server that cannot be asked is said, and fails nothing', async () => {
-    const said = await saidOf(undefined, 'postgres://nobody@127.0.0.1:1/none');
+    const said = await saidOf(undefined, { url: 'postgres://nobody@127.0.0.1:1/none' });
     expect(said).toContain('server: could not be asked');
+    // A name with two addresses fails with one error for both, whose own message is empty.
+    const named = await saidOf(undefined, { url: 'postgres://nobody@localhost:1/none' });
+    expect(named).toMatch(/server: could not be asked \(.*ECONNREFUSED/);
   });
 
   test('a connection of the look’s own that is lost after its answer ends nothing', async () => {
     const { end } = pg.Client.prototype as unknown as { end: () => Promise<void> };
+    const lost = Promise.withResolvers<undefined>();
     const ending = spyOn(pg.Client.prototype, 'end').mockImplementation(async function (
       this: pg.Client,
     ): Promise<void> {
       this.emit('error', new Error('terminating connection due to administrator command'));
+      lost.resolve(undefined);
       await end.call(this);
     });
     try {
       const said = await saidOf();
-      expect(ending).toHaveBeenCalledTimes(1);
+      // Later than the answer where a neighbour was opening one: the look then asks a second time.
+      await lost.promise;
       expect(said).toMatch(/^server:/m);
       expect(said).not.toContain('failed');
     } finally {

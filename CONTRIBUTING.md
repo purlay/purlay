@@ -596,6 +596,8 @@ Small enough to review is the line budget's job (D-74); this is about shape.
 it. Report a flaky test as a Bug under #2313: it has one working day to find an owner, and seven days to be fixed or deleted
 before it stops the next release (D-46). Of an integration test that ended at its five seconds, read the
 `stall-watch:` lines above it in the log first: they say, a second before the limit, what the process and the database waited for.
+A connection that is `starting`, `not waiting`, there again half a second later, waits for no lock: the first one to a fresh clone
+makes a file, and stands with the server's disk. The `disk:` line says whether the runner's own took a new entry then (#2937).
 
 **Out of scope is not out of mind.** A defect found outside the task is an issue with a
 reproduction, opened now. Fixing it inside the task breaks §7.3; ignoring it breaks §6.4.

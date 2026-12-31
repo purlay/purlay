@@ -53,10 +53,9 @@ import {
 import { Icon } from '../../../components/icon';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useEngine } from '../../../realtime/realtime-provider';
-import { useQueryClient } from '@tanstack/react-query';
 import { isApiError } from '../../../data/errors';
 import { useRunsIfAny, useSession } from '../../session/session';
-import { lastOwnMessage, useEditing } from '../messages/editing';
+import { useEditLast } from './use-edit-last';
 import { cn } from '../../../ui/cn';
 import { askForFocus } from '../../../ui/ask-for-focus';
 import { lateFocus } from '../../../ui/focus-home';
@@ -146,6 +145,11 @@ export interface ComposerProps {
   readonly autoFocus?: boolean;
   /** Called with the id of every message the person sends, as it is sent. */
   readonly onSent?: (id: string) => void;
+  /**
+   * Escape, once nothing of the box's own is open: what holds the composer closes (a thread's panel). Without it the box is
+   * left. Taken here because the formatted editor's own Escape (select the block) would mark the key handled (#3033).
+   */
+  readonly onEscape?: () => void;
 }
 
 const Inner = ({
@@ -154,15 +158,15 @@ const Inner = ({
   parentId,
   autoFocus = false,
   onSent,
+  onEscape,
   ports,
 }: ComposerProps & { readonly ports: ComposerPorts }): React.JSX.Element => {
   const { t } = useI18n();
   const engine = useEngine();
   const toast = useToast();
-  const client = useQueryClient();
   const session = useSession();
   const key = draftKey(session.user.id, channelId, parentId);
-  const editing = useEditing();
+  const editLast = useEditLast(channelId, parentId);
   const rawField = useRef<HTMLTextAreaElement>(null);
   const richField = useRef<RichInput | null>(null);
   const [richReady, setRichReady] = useState(false);
@@ -716,23 +720,7 @@ const Inner = ({
   const onKeyDown = (event: ComposerKeyEvent): void => {
     // The platform's "paste as plain text": the paste that follows is taken as it is (D-210).
     pasteHandler.noteKey(event);
-    if (
-      event.key === 'ArrowUp' &&
-      parentId === undefined &&
-      event.currentTarget.value === '' &&
-      !event.shiftKey &&
-      !event.metaKey &&
-      !event.ctrlKey &&
-      !event.altKey
-    ) {
-      // `↑` on an empty composer edits the last message of one's own (`UX.md` §5).
-      const last = lastOwnMessage(client, channelId, session.user.id);
-      if (last !== undefined) {
-        event.preventDefault();
-        editing.start(last.id);
-        return;
-      }
-    }
+    if (editLast(event)) return;
     // A key that ends an IME composition (a Japanese or Chinese candidate) is not the
     // person pressing Enter: the event says so itself, an engine that reports `Process`
     // says so with the key, and one that fires `compositionend` first (Safari) is covered
@@ -815,7 +803,11 @@ const Inner = ({
       return;
     }
     if (event.key === 'Escape') {
-      event.currentTarget.blur();
+      if (onEscape === undefined) event.currentTarget.blur();
+      else if (!event.nativeEvent.isComposing) {
+        event.preventDefault();
+        onEscape();
+      }
       return;
     }
     const box = event.currentTarget;

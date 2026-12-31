@@ -950,7 +950,7 @@
     "apps/web/src/features/chat/composer/composer.tsx": {
       "lines": [1200],
       "functions": [1100],
-      "complexity": [84, 65, 28]
+      "complexity": [84, 60, 28]
     },
     "apps/web/src/features/chat/composer/paste-handler.ts": {
       "complexity": [28]
@@ -1020,8 +1020,8 @@
       "complexity": [26]
     },
     "apps/web/src/features/chat/threads/thread.tsx": {
-      "functions": [340],
-      "complexity": [48]
+      "functions": [330],
+      "complexity": [44]
     },
     "apps/web/src/features/chat/unreads/unreads-screen.tsx": {
       "complexity": [23]

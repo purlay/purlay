@@ -43,6 +43,7 @@ import { IconButton } from '../../../ui/icon-button';
 import { Kbd } from '../../../ui/kbd';
 import { ariaKeyShortcuts } from '../../../ui/keys';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
+import { RootMissing } from './root-missing';
 import { useFeedPorts } from '../channel/feed-ports';
 import { useNowMinute } from '../channel/now-minute';
 import { STICK_TO_BOTTOM_PX } from '../channel/scroll';
@@ -266,32 +267,16 @@ const ThreadPanelView = ({
         </div>
       </div>
 
-      {root === undefined && rootFailed ? (
-        <div role="alert" className="flex items-center gap-2 p-4 text-label text-danger-text">
-          <Icon name="failed" size="sm" />
-          {t('thread.rootError')}
-          <span aria-hidden="true">·</span>
-          <button
-            type="button"
-            className="underline"
-            onClick={() => {
-              // No first page: read it again. A first page: go on reading back from where it stopped.
-              if (feed.data === undefined) void feed.refetch();
-              else void feed.fetchNextPage();
-            }}
-          >
-            {t('common.retry')}
-          </button>
-        </div>
-      ) : root === undefined && rootGone ? (
-        <p role="status" className="p-4 text-label text-ink-muted">
-          {t('thread.notHere')}
-        </p>
-      ) : root === undefined ? (
-        <LoadingStatus label={t('thread.loading')} className="flex flex-col gap-2 p-4">
-          <Skeleton className="w-members" />
-          <Skeleton className="w-sidebar" />
-        </LoadingStatus>
+      {root === undefined ? (
+        <RootMissing
+          failed={rootFailed}
+          gone={rootGone}
+          onRetry={() => {
+            // No first page: read it again. A first page: go on reading back from where it stopped.
+            if (feed.data === undefined) void feed.refetch();
+            else void feed.fetchNextPage();
+          }}
+        />
       ) : (
         <div
           ref={scroller}
@@ -426,6 +411,7 @@ const ThreadPanelView = ({
           channelId={channelId}
           channelName={t('thread.composerName', { channel: channelName })}
           parentId={rootId}
+          onEscape={threads.close}
         />
       )}
       {root?.replyAllowed === false && (

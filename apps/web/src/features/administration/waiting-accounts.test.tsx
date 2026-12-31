@@ -1,5 +1,6 @@
 /** The count of accounts waiting on the console's pages (D-560). */
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, setSystemTime, test } from 'bun:test';
+import { STALE_AFTER_MS } from '../../app/query-client';
 import { waitFor, within } from '@testing-library/react';
 import type { ServerUser } from '@purlay/types';
 import type { Api } from '../../data/api';
@@ -44,6 +45,22 @@ describe('accounts waiting, on every page of the console', () => {
     });
     await view.findByRole('link', { name: 'Users and administrators' });
     expect(view.queryAllByRole('img', { name: /waiting for approval/ })).toHaveLength(0);
+  });
+
+  test('an account that came to wait is counted on the next page, once the answer is old', async () => {
+    let waiting = 0;
+    const view = await renderAdministration('overview', undefined, {
+      api: { me: () => administrator(waiting)() },
+    });
+    const next = await view.findByRole('link', { name: 'Workspaces' });
+    waiting = 1;
+    setSystemTime(new Date(Date.now() + STALE_AFTER_MS + 1_000));
+    try {
+      await person().click(next);
+      expect(await view.findAllByRole('img', { name: ONE })).toHaveLength(2);
+    } finally {
+      setSystemTime();
+    }
   });
 
   test('an open menu says it once, on the entry', async () => {

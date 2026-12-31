@@ -33,7 +33,7 @@ import {
   type LibrarySecret,
   type RightCode,
 } from './second-step-code';
-import { accountLetter, type AccountDecision } from './account-letters';
+import { accountLetter, decisionStands, type AccountDecision } from './account-letters';
 import { identityLinkedLetter, identityRemovedLetter } from './identity-letters';
 import { secondStepLetter, type SecondStepChange } from './second-step-letters';
 import type { SignInLocale } from './sign-in-letters';
@@ -159,6 +159,13 @@ export interface SecondStepGuard {
   readonly tellRemoved: (userId: string, provider: RemovableProvider) => Promise<void>;
   /** The same for what an administrator decided about the account (D-560). */
   readonly tellDecision: (userId: string, decision: AccountDecision) => Promise<void>;
+}
+
+/** The recipient's account as a letter is about to be made. */
+interface AccountNow {
+  readonly admission_state: string;
+  readonly is_server_admin: boolean;
+  readonly suspended_at: Date | null;
 }
 
 /** What a request that was answered well did to the second step of the person who sent it. */
@@ -288,25 +295,31 @@ export const secondStepGuard = (deps: SecondStepDependencies): SecondStepGuard =
 
   /**
    * Tells the person by a letter what changed about their sign-in, once that is committed: in their language, to an
-   * address that was proven, and nothing where the server sends no mail. Never thrown: the change is made.
+   * address that was proven, and nothing where the server sends no mail. Never thrown: the change is made. `letter`
+   * sees the account as it is just before sending, and may find that there is nothing to say any more.
    */
   const write = async (
     userId: string,
-    letter: (to: string, locale: SignInLocale) => MailMessage,
+    letter: (to: string, locale: SignInLocale, account: AccountNow) => MailMessage | undefined,
+    told = {
+      purpose: 'second-step',
+      failed: 'a change of how a person signs in could not be told by mail',
+    },
   ): Promise<void> => {
     if (mailer === undefined) return;
     try {
       const person = await database
         .selectFrom('users')
-        .select(['email', 'locale'])
+        .select(['email', 'locale', 'admission_state', 'is_server_admin', 'suspended_at'])
         .where('id', '=', userId)
         .where('email_verified', '=', true)
         .where('deleted_at', 'is', null)
         .executeTakeFirst();
       if (person === undefined) return;
-      mailer.post(letter(person.email, person.locale === 'tr' ? 'tr' : 'en'), 'second-step');
+      const message = letter(person.email, person.locale === 'tr' ? 'tr' : 'en', person);
+      if (message !== undefined) mailer.post(message, told.purpose);
     } catch (error) {
-      log.error('a change of how a person signs in could not be told by mail', { err: error });
+      log.error(told.failed, { err: error });
     }
   };
 
@@ -340,8 +353,22 @@ export const secondStepGuard = (deps: SecondStepDependencies): SecondStepGuard =
     }
   };
 
+  /**
+   * Read just before the letter is made: a denial and an approval committed one after the other must not arrive the other
+   * way round, and a suspended person could not open what a letter offers (D-560).
+   */
   const tellDecision: SecondStepGuard['tellDecision'] = async (userId, decision) => {
-    await write(userId, (to, locale) => accountLetter(to, locale, decision, deps.baseUrl));
+    await write(
+      userId,
+      (to, locale, account) =>
+        account.suspended_at === null && decisionStands(decision, account)
+          ? accountLetter(to, locale, decision, deps.baseUrl)
+          : undefined,
+      {
+        purpose: 'account-decision',
+        failed: 'an administrator’s decision could not be told by mail',
+      },
+    );
   };
 
   return { count, weigh, answered, spend, settle, tell, tellRemoved, tellDecision };

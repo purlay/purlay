@@ -7,6 +7,8 @@ one letter, sent after the change is committed, in their language (D-533).
 
 - It goes as the other letters about an account go: to an address that was proven, and nowhere where the server sends no mail.
   A letter that cannot be made or sent is logged and never undoes the change.
+- A suspended account is written nothing, and neither is one whose decision no longer stands when the letter is made: a
+  denial taken back at once does not arrive after the approval.
 - A decision already made sends nothing: the change is found under the row's lock, so two requests at once write once.
 - It names nobody who decided, gives no reason, and holds nothing anybody typed.
 - One button at most (D-252). A denial has none: there is nowhere for the person to go. It says which server it was about.
@@ -16,7 +18,8 @@ console, so an administrator of a server without mail sees it too. It is the one
 warning's colours, since it asks for a decision and is not addressed to anybody. On a phone, where the sections are closed,
 it stands beside the button that opens them.
 
-- It travels on `GET /api/me` (`waitingAccounts`), which every page already reads, for administrators alone. No route.
+- It travels on `GET /api/me` (`waitingAccounts`), which every page already reads, for a session the console would let in: not a company session, not one that still owes its
+  second step. No route.
 - A decision made in the console reads it again at once. An account that comes to wait is counted when the console's page
   is changed, once the answer held is older than what is fresh.
 

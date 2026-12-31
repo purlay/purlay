@@ -29,6 +29,8 @@ export const NEW = 'a brand new passphrase 9';
 
 export interface LinkTestServer {
   readonly app: HttpApplication;
+  /** The sign-in library's instance, for what a test asks of it beside the routes. */
+  readonly auth: ReturnType<typeof aTestAuth>;
   readonly db: Executor;
   readonly clock: ReturnType<typeof aMovableClock>;
   /** The letters sent; nothing where the server cannot send mail. */
@@ -83,6 +85,7 @@ export const aLinkServer = (
   const config = testConfig({ APP_URL: ORIGIN, TRUST_PROXY: true });
   return {
     app: createApp(testDependencies({ database: db, config, auth, clock, backplane, log })),
+    auth,
     db,
     clock,
     letters: outbox.posted,

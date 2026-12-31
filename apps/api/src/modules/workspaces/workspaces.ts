@@ -287,17 +287,6 @@ export const membershipsOf = async (
   });
 };
 
-/** How many accounts wait for approval: what the console's list shows under that status (D-560). */
-const waitingAccountsOf = async (executor: Executor): Promise<number> => {
-  const { waiting } = await executor
-    .selectFrom('users')
-    .select((eb) => eb.fn.countAll<string>().as('waiting'))
-    .where('admission_state', '=', 'pending')
-    .where('deleted_at', 'is', null)
-    .executeTakeFirstOrThrow();
-  return Number(waiting);
-};
-
 /**
  * Who this user is, and what they belong to: the only shape that carries an
  * email address, and only ever to its owner (`models.ts`).
@@ -348,7 +337,6 @@ export const meOf = async (
     ],
     mayCreateWorkspace: await mayCreateWorkspace(executor, creators, userId),
     isServerAdmin: user.is_server_admin,
-    ...(user.is_server_admin ? { waitingAccounts: await waitingAccountsOf(executor) } : {}),
     nameFromGitHub: isNameGitHubs(user),
     scheduledDeletions: [...(await scheduledDeletionsOf(executor, userId))],
     awayChosen: user.away_chosen,

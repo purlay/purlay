@@ -137,6 +137,41 @@ describe('integration: letters about an administrator’s decision', () => {
     ]);
   });
 
+  test('a suspended account is told nothing: it could not open what the letter offers', async () => {
+    const server = aLinkServer(db);
+    const admin = await anAdmin(server);
+    const person = await anApplicant(server);
+    await db
+      .updateTable('users')
+      .set({ suspended_at: new Date() })
+      .where('id', '=', person.id)
+      .execute();
+    const response = await call(server, 'POST', `/api/server/users/${person.id}/admission`, {
+      body: { decision: 'approved' },
+      cookie: admin.cookie,
+    });
+    expect(response.status).toBe(204);
+    expect(lettersTo(server, person.email)).toEqual([]);
+  });
+
+  test('a decision that no longer stands when its letter is made is not sent', async () => {
+    const server = aLinkServer(db);
+    const person = await anApplicant(server);
+    const tell = async (decision: 'approved' | 'denied' | 'admin-granted'): Promise<void> => {
+      await server.auth.tellDecision(person.id, decision);
+    };
+    await db
+      .updateTable('users')
+      .set({ admission_state: 'approved' })
+      .where('id', '=', person.id)
+      .execute();
+    await tell('denied');
+    await tell('admin-granted');
+    expect(lettersTo(server, person.email)).toEqual([]);
+    await tell('approved');
+    expect(lettersTo(server, person.email)).toHaveLength(1);
+  });
+
   test('without mail, and to an address nobody proved, the decision stands and nothing is sent', async () => {
     const silent = aLinkServer(db, { mail: false });
     const spoken = aLinkServer(db);
@@ -178,11 +213,22 @@ describe('integration: letters about an administrator’s decision', () => {
       .where('id', '=', person.id)
       .executeTakeFirstOrThrow();
     expect(row.admission_state).toBe('approved');
-    expect(server.logged()).toContain('could not be told by mail');
+    expect(server.logged()).toContain('an administrator’s decision could not be told by mail');
   });
 });
 
 describe('integration: how many wait', () => {
+  test('an administrator still owing the second step is not told', async () => {
+    const server = aLinkServer(db, {
+      auth: { signInPolicy: { requireTwoFactor: true, passwordSignIn: true } },
+    });
+    const admin = await anAdmin(server);
+    const response = await call(server, 'GET', '/api/me', { cookie: admin.cookie });
+    const me = (await response.json()) as MeResponse;
+    expect(me.mustEnrolTwoFactor).toBe(true);
+    expect('waitingAccounts' in me).toBe(false);
+  });
+
   test('an administrator reads it with who they are, nobody else does, and a decision lowers it', async () => {
     const server = aLinkServer(db);
     const admin = await anAdmin(server);

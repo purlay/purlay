@@ -42,6 +42,9 @@ const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown']);
 export interface OptionWords {
   readonly title: string;
   readonly add: string;
+  /** How to reorder them, keys written `Alt+`: a phone has none, and is not told. */
+  readonly keys: string;
+  /** What their order does. */
   readonly hint: string;
   /** One with no name, by its place from 1. */
   readonly nameless: (at: number) => string;
@@ -59,6 +62,7 @@ export interface OptionWords {
 export const fieldOptionWords = (t: Translate): OptionWords => ({
   title: t('projects.fields.options.title'),
   add: t('projects.fields.options.add'),
+  keys: t('projects.fields.options.keys'),
   hint: t('projects.fields.options.hint'),
   nameless: (at) => t('projects.fields.option.nameless', { at }),
   row: (at, count) => t('projects.fields.option.label', { at, count }),
@@ -407,7 +411,10 @@ export const FieldOptions = ({
       >
         {words.add}
       </WorkButton>
-      <p className="mt-2 mb-0 text-meta text-ink-tertiary">{keysInWords(words.hint)}</p>
+      <p className="mt-2 mb-0 text-meta text-ink-tertiary">
+        <span className="max-phone:hidden">{keysInWords(words.keys)} </span>
+        {words.hint}
+      </p>
       <VisuallyHidden role="status">{said}</VisuallyHidden>
     </>
   );

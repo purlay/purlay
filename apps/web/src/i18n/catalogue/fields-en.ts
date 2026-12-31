@@ -79,8 +79,8 @@ export const fieldsEn = {
   'projects.fields.options.title': 'Options',
   'projects.fields.options.count': '{used}/{max}',
   'projects.fields.options.add': 'Add option',
-  'projects.fields.options.hint':
-    'Drag to reorder, or press Alt+↑ ↓ on an option. This order is used in grouping and sorting.',
+  'projects.fields.options.keys': 'Drag to reorder, or press Alt+↑ ↓ on an option.',
+  'projects.fields.options.hint': 'This order is used in grouping and sorting.',
   'projects.fields.option.label': 'Option {at} of {count}',
   'projects.fields.option.colour': 'Colour of {name}: {tone}',
   'projects.fields.option.colourMenu': 'Colour of {name}',

@@ -18,8 +18,8 @@ export const labelsEn = {
   'projects.labels.dialog.about': 'Everyone who edits this project’s items picks from these.',
   'projects.labels.dialog.list': 'This project’s labels',
   'projects.labels.dialog.add': 'Add label',
-  'projects.labels.dialog.hint':
-    'Drag to reorder, or press Alt+↑ ↓ on a label. The List and the Board group by label in this order.',
+  'projects.labels.dialog.keys': 'Drag to reorder, or press Alt+↑ ↓ on a label.',
+  'projects.labels.dialog.hint': 'The List and the Board group by label in this order.',
   'projects.labels.dialog.nameless': 'Label {at}',
   'projects.labels.dialog.row': 'Label {at} of {count}',
   'projects.labels.dialog.remove': 'Delete {name}',

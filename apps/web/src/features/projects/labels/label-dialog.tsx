@@ -40,6 +40,7 @@ const LABELS = begunForm<LabelValues>(['labels'], { labels: OPTION_LIST });
 const wordsOf = (t: Translate): OptionWords => ({
   title: t('projects.labels.dialog.list'),
   add: t('projects.labels.dialog.add'),
+  keys: t('projects.labels.dialog.keys'),
   hint: t('projects.labels.dialog.hint'),
   nameless: (at) => t('projects.labels.dialog.nameless', { at }),
   row: (at, count) => t('projects.labels.dialog.row', { at, count }),

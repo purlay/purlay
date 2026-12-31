@@ -20,8 +20,9 @@ export const labelsTr: Words = {
   'projects.labels.dialog.about': 'Bu projedeki işleri düzenleyen herkes bunlardan seçer.',
   'projects.labels.dialog.list': 'Projenin etiketleri',
   'projects.labels.dialog.add': 'Etiket ekle',
-  'projects.labels.dialog.hint':
-    'Sırayı tutup sürükleyerek ya da etiketteyken Alt+↑ ↓ ile değiştirin. Liste ve Pano, etikete göre bu sırayla gruplanır.',
+  'projects.labels.dialog.keys':
+    'Sırayı tutup sürükleyerek ya da etiketteyken Alt+↑ ↓ ile değiştirin.',
+  'projects.labels.dialog.hint': 'Liste ve Pano, etikete göre bu sırayla gruplanır.',
   'projects.labels.dialog.nameless': 'Etiket {at}',
   'projects.labels.dialog.row': 'Etiket {at} / {count}',
   'projects.labels.dialog.remove': '{name} etiketini sil',

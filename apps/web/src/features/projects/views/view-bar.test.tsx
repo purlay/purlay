@@ -369,6 +369,38 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('a second press of Save view while the first is being saved sends nothing', async () => {
+    const saves: UpdateSavedViewRequest[] = [];
+    let take = (): void => undefined;
+    const world = await open({
+      path: `?view=${MINE.id}&sort=due`,
+      over: {
+        projectViews: () => Promise.resolve(answer([MINE])),
+        updateSavedView: (_w, _p, _v, input) => {
+          saves.push(input);
+          return new Promise((resolve) => {
+            take = (): void => {
+              resolve({ ...MINE, definition: input.definition ?? MINE.definition });
+            };
+          });
+        },
+      },
+    });
+    const save = must(within(world.main()).getAllByRole('button', { name: 'Save view' })[0]);
+    // Both in one moment, before the button draws that it works, as a double click or a held Enter.
+    act(() => {
+      save.click();
+      save.click();
+    });
+    await settle();
+    expect(saves).toHaveLength(1);
+    await act(async () => {
+      take();
+      await settle();
+    });
+    await leave(world);
+  });
+
   test('a standard view changed offers Reset and Save as new view…, never Save', async () => {
     const world = await open({ path: '?sort=due' });
     const main = within(world.main());

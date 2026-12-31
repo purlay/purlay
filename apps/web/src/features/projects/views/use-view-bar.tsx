@@ -10,34 +10,20 @@
  * - **Rights**: a guest reads and keeps no view of their own (no saving, no default); an archived project's views only read.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  PERSONAL_VIEWS_PER_PERSON_MAX,
-  SHARED_VIEWS_PER_PROJECT_MAX,
-  isStandardViewName,
-  messageId,
-  savedViewNameKey,
-  type SavedViewReceived,
-  type SavedViewVisibility,
-} from '@purlay/types';
 import type { ShippedViewKind } from './shipped-views';
-import { codeOf } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { systemClock } from '../../../system-clock';
 import { useSession } from '../../session/session';
-import { useDescribeWorkFailure } from '../projects-api';
 import { addressWith } from '../screen-address';
 import { takeCarriedListDensity } from '../parts/density';
 import { useWorkCopier, useWorkToast } from '../parts/work-toast';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenuChoice, WorkMenuItem, WorkMenuSeparator } from '../parts/work-menu';
 
-import { NewView, type NewViewAnswer, type NewViewAsk } from './new-view';
+import { NewView } from './new-view';
 import { PROJECT_VIEWS, VIEW_PARAM, standardView } from './project-views';
 import { knownFields } from './known-fields';
-import { madeViewWords } from './made-view-words';
 import { knownFilter, filterIn, type KnownValues } from './more-filters';
 import {
-  freeName,
   mayChange,
   mayDefaultForProject,
   mayReorder,
@@ -47,7 +33,12 @@ import {
   type ViewRights,
 } from './saved-views';
 import { useProjectViews, useSavedViewWrites } from './saved-views-query';
-import { useDeleteView } from './use-delete-view';
+import { useMadeView } from './use-made-view';
+import { useViewMakes } from './use-view-makes';
+import { useViewPlacing } from './use-view-placing';
+import { useViewRefusals } from './use-view-refusals';
+import { useViewSave } from './use-view-save';
+import { isStandardId, nameOf } from './view-names';
 import {
   MenuOwner,
   type AddMode,
@@ -62,8 +53,6 @@ import {
   CLEARED_STATE,
   PLAIN_STATE,
   addressOf,
-  definitionFits,
-  definitionOf,
   isModified,
   stateIn,
   sharingParts,
@@ -74,16 +63,8 @@ import {
 /** The parameters a view's address may hold beyond its state: which view, and the item open in the panel. */
 const ITEM = 'item';
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const isStandardId = (id: string): id is ShippedViewKind =>
-  PROJECT_VIEWS.some((view) => view.id === id);
 /** Where the once-only first-use hint is remembered as seen, per person. */
 const HINT_SEEN = 'purlay.projects.viewsHintSeen';
-
-/** Why a view over the bound is refused: a List's columns crowded out, or another view's filter alone, as it keeps no columns. */
-const tooBigWords = (
-  kind: ShippedViewKind,
-): 'projects.views.tooBig' | 'projects.views.tooBigBoard' =>
-  kind === 'list' ? 'projects.views.tooBig' : 'projects.views.tooBigBoard';
 
 export interface ViewBarInputs {
   readonly projectId: string;
@@ -154,9 +135,8 @@ export const useViewBar = ({
 }: ViewBarInputs): ViewBarModel => {
   const { t } = useI18n();
   const { user } = useSession();
-  const { show, dismiss, whenGone } = useWorkToast();
+  const { show } = useWorkToast();
   const copy = useWorkCopier();
-  const describe = useDescribeWorkFailure();
   const query = useProjectViews(projectId, !noProject);
   const writes = useSavedViewWrites(projectId);
   const read = query.data;
@@ -304,317 +284,42 @@ export const useViewBar = ({
     [onLeave, currentId, navigate, hrefOf],
   );
 
-  // Failures already said: a delete's refusal reaches both its toast's end and the write it held up, and is said once.
-  const saidFailures = useRef(new WeakSet<object>());
-  /** Says a failed write; `into` is the part a write that adds a view adds it to, whose limit a full part names. */
-  const failed = useCallback(
-    (failure: unknown, into?: SavedViewVisibility): void => {
-      if (typeof failure === 'object' && failure !== null) {
-        if (saidFailures.current.has(failure)) return;
-        saidFailures.current.add(failure);
-      }
-      const code = codeOf(failure);
-      const message =
-        code === 'SAVED_VIEWS_LIMIT' && into === 'shared'
-          ? t('projects.views.limitShared', { max: SHARED_VIEWS_PER_PROJECT_MAX })
-          : code === 'SAVED_VIEWS_LIMIT' && into === 'personal'
-            ? t('projects.views.limitPersonal', { max: PERSONAL_VIEWS_PER_PERSON_MAX })
-            : code === 'SAVED_VIEW_CHANGED'
-              ? t('projects.views.changed')
-              : code === 'SAVED_VIEW_NOT_FOUND'
-                ? t('projects.views.gone')
-                : describe(failure);
-      show({ tone: 'error', message });
-    },
-    [t, describe, show],
-  );
-
-  /** Why a name is refused among the views it would sit beside, or null. */
-  const nameProblem = useCallback(
-    (name: string, visibility: SavedViewVisibility, except: string | null): string | null => {
-      const trimmed = name.trim();
-      if (trimmed === '') return t('projects.views.nameRequired');
-      if (isStandardViewName(trimmed)) return t('projects.views.nameStandard');
-      const key = savedViewNameKey(trimmed);
-      const taken = views.some(
-        (view) =>
-          view.id !== except &&
-          view.visibility === visibility &&
-          (visibility === 'shared' || view.createdBy === user.id) &&
-          savedViewNameKey(view.name) === key,
-      );
-      if (!taken) return null;
-      return t(
-        visibility === 'shared' ? 'projects.views.nameTakenShared' : 'projects.views.nameTaken',
-      );
-    },
-    [t, views, user.id],
-  );
-
   const viewOf = useCallback(
     (id: string): BarView | undefined => views.find((view) => view.id === id),
     [views],
   );
-
-  const create = useCallback(
-    async (ask: NewViewAsk): Promise<NewViewAnswer> => {
-      const definition = ask.fromCurrent
-        ? definitionOf(state, ask.kind === 'list')
-        : { v: 1 as const };
-      // Over the bound the server would refuse it: the reason is said, nothing is cut to fit (spec §9.1).
-      if (!definitionFits(definition)) return { kind: 'refused', why: t(tooBigWords(ask.kind)) };
-      let made: SavedViewReceived;
-      try {
-        made = await writes.create({
-          id: ask.id,
-          name: ask.name,
-          kind: ask.kind,
-          visibility: ask.visibility,
-          definition,
-        });
-      } catch (failure) {
-        if (codeOf(failure) === 'SAVED_VIEW_NAME_TAKEN')
-          return {
-            kind: 'refused',
-            why: t(
-              ask.visibility === 'shared'
-                ? 'projects.views.nameTakenShared'
-                : 'projects.views.nameTaken',
-            ),
-          };
-        failed(failure, ask.visibility);
-        // Thrown, not answered: the form's button then shows Try again, and Created is never said for a view not made.
-        throw failure;
-      }
-      // Left open for Create view to show Created: its form closes itself after that.
-      show({ glyph: 'check', ...madeViewWords(t, ask, made) });
-      goTo(made.id);
-      return { kind: 'made', name: made.name };
-    },
-    [state, current, writes, t, failed, show, goTo],
-  );
-
+  const { failed, nameProblem } = useViewRefusals(views);
   const reset = useCallback((): void => {
     go(CLEARED_STATE, true);
   }, [go]);
-
-  // The view just saved, whose bar stays while Saved shows: what it saved no longer reads as modified, but the bar is not yet gone.
-  const [settling, setSettling] = useState<string | null>(null);
-  const save = useCallback(async (): Promise<void> => {
-    if (current?.definition == null) return;
-    const definition = definitionOf(state, current.kind === 'list');
-    if (!definitionFits(definition)) {
-      const refused = new Error('saved view definition over its bound');
-      show({ tone: 'error', message: t(tooBigWords(current.kind)) });
-      // Thrown, so Saved is never said for a view not saved; said here, not again by `failed`.
-      throw refused;
-    }
-    try {
-      await writes.update(current.id, {
-        definition,
-        expectedUpdatedAt: current.updatedAt,
-      });
-    } catch (failure) {
-      failed(failure);
-      // Thrown, not answered: the button then shows Try again, and Saved is never said for a view not saved.
-      throw failure;
-    }
-    show({ glyph: 'check', message: t('projects.views.saved', { name: current.name }) });
-    setSettling(current.id);
-  }, [current, writes, state, failed, show, t]);
-  const afterSave = useCallback((): void => {
-    setSettling(null);
-    go(CLEARED_STATE, true);
-  }, [go]);
-  // A bar left for another view is not held for the one it was saved on.
-  useEffect(() => {
-    if (settling !== null && settling !== currentId) setSettling(null);
-  }, [settling, currentId]);
-
-  /** The toast of the view just made from + View's menu: said again under the name its rename gives it. */
-  const madeToast = useRef<{ readonly viewId: string; readonly toast: number } | null>(null);
-  const sayMade = useCallback(
-    (viewId: string, name: string): void => {
-      const toast = show({
-        glyph: 'check',
-        message: t('projects.views.createdPersonal', { name }),
-        actionLabel: t('projects.views.shareShort'),
-        onAction: (): void => {
-          // Shared, it is no longer the view "only you see": a rename after says nothing of it.
-          madeToast.current = null;
-          writes.share(viewId, true).then(
-            () => {
-              show({ glyph: 'people', message: t('projects.views.sharedDone', { name }) });
-            },
-            (failure: unknown) => {
-              failed(failure, 'shared');
-            },
-          );
-        },
-      });
-      madeToast.current = { viewId, toast };
-      // Gone (its time up, dismissed or shared), it is not said again under a later name.
-      whenGone(toast, () => {
-        if (madeToast.current?.toast === toast) madeToast.current = null;
-      });
-    },
-    [show, t, writes, failed, whenGone],
-  );
-
-  const finishRename = useCallback(
-    (id: string, name: string | null): void => {
-      setRenaming(null);
-      const view = viewOf(id);
-      if (name === null || view === undefined) return;
-      writes.update(id, { name, expectedUpdatedAt: view.updatedAt }).then(() => {
-        // The view just made, renamed while its toast stands: the toast says the name it has now.
-        if (madeToast.current?.viewId !== id) return;
-        dismiss(madeToast.current.toast);
-        sayMade(id, name);
-      }, failed);
-    },
-    [viewOf, writes, failed, dismiss, sayMade],
-  );
-
-  /** A personal copy, put in rename: of a saved view by the server, of a standard view as a new plain view of its kind. */
-  const duplicate = useCallback(
-    async (id: string): Promise<void> => {
-      const view = viewOf(id);
-      const from = view?.name ?? nameOf(t, views, id);
-      const mine = views.filter((each) => each.visibility === 'personal').map((each) => each.name);
-      const name = freeName(
-        (n) =>
-          n === 1
-            ? t('projects.views.copyName', { name: from })
-            : t('projects.views.copyNameN', { name: from, n }),
-        mine,
-      );
-      const made = messageId(systemClock.now());
-      try {
-        if (view !== undefined) await writes.duplicate(view.id, { id: made, name });
-        else if (isStandardId(id))
-          await writes.create({
-            id: made,
-            name,
-            kind: id,
-            visibility: 'personal',
-            definition: { v: 1 },
-          });
-      } catch (failure) {
-        failed(failure, 'personal');
-        return;
-      }
-      goTo(made);
-      setRenaming(made);
-    },
-    [viewOf, views, t, writes, failed, goTo],
-  );
-
-  /**
-   * A view of a built type made from + View's menu (D-389): the person's own, plain, named for its type ("My board", then
-   * "My board 2", so it never reads as the standard Board beside it), opened and put in rename; the toast says only the person
-   * sees it, offers to share it, and says it again under the name the rename gives it.
-   */
-  const make = useCallback(
-    (kind: ShippedViewKind): void => {
-      const first = t(`projects.views.newName.${kind}`);
-      const mine = views.filter((each) => each.visibility === 'personal').map((each) => each.name);
-      const name = freeName(
-        (n) => (n === 1 ? first : t('projects.views.newNameN', { name: first, n })),
-        mine,
-      );
-      const made = messageId(systemClock.now());
-      writes.create({ id: made, name, kind, visibility: 'personal', definition: { v: 1 } }).then(
-        () => {
-          sayMade(made, name);
-          goTo(made);
-          setRenaming(made);
-        },
-        (failure: unknown) => {
-          failed(failure, 'personal');
-        },
-      );
-    },
-    [t, views, writes, sayMade, failed, goTo],
-  );
-
-  const setDefault = useCallback(
-    (scope: 'me' | 'project', id: string, on: boolean): void => {
-      const choice = !on ? {} : isStandardId(id) ? { kind: id } : { viewId: id };
-      writes.setDefault({ scope, ...choice }).then(() => {
-        if (!on) return;
-        const name = nameOf(t, views, id);
-        show({
-          glyph: 'check',
-          message: t(
-            scope === 'me' ? 'projects.views.defaultSet' : 'projects.views.projectDefaultSet',
-            { name },
-          ),
-        });
-      }, failed);
-    },
-    [writes, t, views, show, failed],
-  );
-
-  const share = useCallback(
-    (view: BarView): void => {
-      const sharing = view.visibility === 'personal';
-      writes.share(view.id, sharing).then(
-        () => {
-          show({
-            glyph: sharing ? 'people' : 'eye',
-            message: t(sharing ? 'projects.views.sharedDone' : 'projects.views.unsharedDone', {
-              name: view.name,
-            }),
-          });
-        },
-        (failure: unknown) => {
-          failed(failure, sharing ? 'shared' : 'personal');
-        },
-      );
-    },
-    [writes, show, t, failed],
-  );
-
-  const partIds = useCallback(
-    (part: SavedViewVisibility): string[] =>
-      views
-        .filter(
-          (view) => view.visibility === part && (part === 'shared' || view.createdBy === user.id),
-        )
-        .map((view) => view.id),
-    [views, user.id],
-  );
-  const reorder = useCallback(
-    (part: SavedViewVisibility, ids: readonly string[]): void => {
-      writes.reorder({ visibility: part, ids: [...ids] }).catch(failed);
-    },
-    [writes, failed],
-  );
-  const move = useCallback(
-    (view: BarView, by: -1 | 1): void => {
-      const ids = partIds(view.visibility);
-      const at = ids.indexOf(view.id);
-      const to = at + by;
-      if (at === -1 || to < 0 || to >= ids.length) return;
-      [ids[at], ids[to]] = [ids[to] ?? view.id, view.id];
-      reorder(view.visibility, ids);
-    },
-    [partIds, reorder],
-  );
-
-  const deleteView = useDeleteView(writes, failed);
-  const remove = useCallback(
-    (view: BarView): void => {
-      // The tab beside it takes the focus, which its menu would hand back to a tab that is gone (D-389).
-      const order = orderRef.current;
-      const at = order.indexOf(view.id);
-      focusAfterDelete(order[at - 1] ?? order[at + 1] ?? null);
-      if (view.id === currentId) navigate(addressWith(pathname, '', {}), { replace: true });
-      deleteView(view);
-    },
-    [deleteView, currentId, navigate, pathname],
-  );
+  const { save, afterSave, settling } = useViewSave({
+    current,
+    currentId,
+    state,
+    writes,
+    failed,
+    go,
+  });
+  const { sayMade, finishRename } = useMadeView({ viewOf, writes, failed, setRenaming });
+  const { create, duplicate, make } = useViewMakes({
+    views,
+    viewOf,
+    state,
+    writes,
+    failed,
+    goTo,
+    setRenaming,
+    sayMade,
+  });
+  const { setDefault, share, partIds, reorder, move, remove } = useViewPlacing({
+    views,
+    currentId,
+    pathname,
+    navigate,
+    orderRef,
+    writes,
+    failed,
+  });
 
   const tabs = useMemo(
     (): readonly BarTab[] => [
@@ -951,37 +656,6 @@ export const useViewBar = ({
 
   return { pending, kind, currentId, state, change, bar, changes, emptyHint };
 };
-
-/** While a menu that closed over a deleted tab may still hand its focus back, how long the tab beside it waits to take it. */
-const FOCUS_SETTLE_MS = [0, 150, 300] as const;
-
-/**
- * Puts the focus on a tab of the bar (or + View, with none), once the deleted tab's menu has closed: each try leaves a focus that
- * has landed somewhere real alone, so it takes only what would otherwise fall to the page.
- */
-const focusAfterDelete = (tabId: string | null): void => {
-  for (const wait of FOCUS_SETTLE_MS)
-    window.setTimeout(() => {
-      const active = document.activeElement;
-      if (active !== null && active !== document.body && active.isConnected) return;
-      const bar = document.querySelector('[data-view-bar]');
-      const tab =
-        tabId === null
-          ? null
-          : bar?.querySelector<HTMLElement>(`[data-tab="${CSS.escape(tabId)}"]`);
-      (tab ?? bar?.querySelector<HTMLElement>('[data-add-view]'))?.focus();
-    }, wait);
-};
-
-/** A view's name by its id: a standard view's words, or a saved view's name. */
-const nameOf = (
-  t: ReturnType<typeof useI18n>['t'],
-  views: readonly BarView[],
-  id: string,
-): string =>
-  isStandardId(id)
-    ? t(standardView(id).label)
-    : (views.find((view) => view.id === id)?.name ?? t(standardView('list').label));
 
 /**
  * The same object while its value is the same: what the screen memoises its toolbar on. A new value keeps each part that did

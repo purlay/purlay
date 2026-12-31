@@ -1362,8 +1362,8 @@
       "functions": [250]
     },
     "apps/web/src/features/projects/views/use-view-bar.tsx": {
-      "lines": [900],
-      "functions": [750, 165],
+      "lines": [600],
+      "functions": [500, 165],
       "complexity": [40, 36]
     },
     "apps/web/src/features/projects/views/view-bar.tsx": {

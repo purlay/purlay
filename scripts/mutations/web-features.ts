@@ -4053,7 +4053,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'projects-saved-view-newer-saved-over',
     why: 'a tab of this build saves over a view a later build made with a chain of sorts and columns, and Save writes only what it shows, so the chain, the columns and the grouping are lost (D-431)',
-    file: 'apps/web/src/features/projects/views/use-view-bar.tsx',
+    file: 'apps/web/src/features/projects/views/use-view-changes.ts',
     find: '    const ownable = current?.definition != null && !current.newer && mayChange(current, rights);',
     replace: '    const ownable = current?.definition != null && mayChange(current, rights);',
     tests: ['apps/web/src/features/projects/views/view-bar.test.tsx'],

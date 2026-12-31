@@ -44,19 +44,16 @@ import type { Only } from '../project-work';
 import type { ViewLanes } from './board-lanes';
 import { cardAddress, cardIn, cardOfDefinition, savedCardOf } from './card-fields';
 import { DEFAULT_HIDDEN, canonicalHidden, sameHidden } from '../parts/view-fields';
+import { NONE, colsAddress, colsIn } from './cols-address';
 import {
-  ITEM_COLUMN,
-  LIST_COLUMNS,
   STANDARD_ORDER,
   columnOrder,
   hiddenInLegacy,
   hiddenSinceSaved,
-  shownOrder,
   widthsAddress,
   widthsIn,
   widthsOf,
   widthsRecord,
-  withShownOrder,
   type ColumnWidths,
 } from './list-columns';
 import { calcsAddress, calcsIn, calcsPart, drawnCalcs } from './calcs-address';
@@ -146,8 +143,6 @@ const densityIn = (search: string): { readonly density?: SavedViewDensity } => {
 export const hiddenOf = (state: ViewState): readonly string[] =>
   canonicalHidden(state.hidden ?? DEFAULT_HIDDEN);
 
-/** Every field shown, as the address writes it: a field's key never is `-`. */
-const NONE_HIDDEN = '-';
 const FIELD_KEY = /^[a-z][A-Za-z]{0,31}$/;
 
 /** A standard view: nothing filtered, the stage tree, manual order. */
@@ -233,13 +228,13 @@ const canonical = (param: StateParam, value: string | null): string | null =>
 
 /** The hidden fields as the address writes them: nothing for the default set, `-` for none hidden. */
 const fieldsAddress = (hidden: readonly string[]): string | null =>
-  sameHidden(hidden, DEFAULT_HIDDEN) ? null : hidden.length === 0 ? NONE_HIDDEN : hidden.join(LIST);
+  sameHidden(hidden, DEFAULT_HIDDEN) ? null : hidden.length === 0 ? NONE : hidden.join(LIST);
 
 /** The hidden fields an address names: left out for the default set, keys that cannot be a field's dropped. */
 const fieldsIn = (search: string): { readonly hidden?: readonly string[] } => {
   const named = new URLSearchParams(search).get('fields');
   if (named === null || named === '') return {};
-  if (named === NONE_HIDDEN) return { hidden: [] };
+  if (named === NONE) return { hidden: [] };
   // At most what a saved view keeps: a longer list would be a definition the server refuses on Save.
   const hidden = canonicalHidden(
     named.split(LIST).filter((key) => FIELD_KEY.test(key) || isFieldRef(key)),
@@ -258,39 +253,6 @@ const hideIn = (read: string): readonly string[] =>
   canonicalHidden(
     (new URLSearchParams(read).get('hide') ?? '').split(LIST).filter((key) => isFieldRef(key)),
   ).slice(0, SAVED_VIEW_HIDDEN_FIELDS_MAX);
-
-/** The List's shown columns as `cols=` writes them: nothing for the standard List's, `-` for none past Item. */
-const colsAddress = (state: ViewState): string | null => {
-  const shown = shownOrder(orderOf(state), new Set(hiddenOf(state)));
-  const standard = shownOrder(STANDARD_ORDER, new Set(DEFAULT_HIDDEN));
-  if (sameList(shown, standard)) return null;
-  return shown.length === 0 ? NONE_HIDDEN : shown.join(LIST);
-};
-
-/**
- * The List's columns `cols=` asks over `base`: the shown ones in the order it names, each hidden column keeping its place in the
- * base's order (so a move never shuffles what is out of sight), and the base's hidden fields that are no List column kept.
- * `null` where it names no column this build has (a later build's, a mistyped link): no ask, rather than Item alone.
- */
-const colsIn = (
-  written: string,
-  base: ViewState,
-): { readonly order?: readonly string[]; readonly hidden?: readonly string[] } | null => {
-  const asked =
-    written === NONE_HIDDEN
-      ? []
-      : [...new Set(written.split(LIST))].filter(
-          (key) => key !== ITEM_COLUMN && LIST_COLUMNS.has(key),
-        );
-  if (written !== NONE_HIDDEN && asked.length === 0) return null;
-  const shown = new Set(asked);
-  const order = withShownOrder(orderOf(base), asked);
-  const hidden = [
-    ...hiddenOf(base).filter((key) => !LIST_COLUMNS.has(key)),
-    ...STANDARD_ORDER.filter((key) => !shown.has(key)),
-  ];
-  return { ...orderPart(order), ...hiddenPart(hidden) };
-};
 
 /** A state as its parameters, `null` for each default, lists in their canonical order. */
 const paramsOf = (state: ViewState, list: boolean): StateAddress => {

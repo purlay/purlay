@@ -428,7 +428,8 @@ describe('integration: native directory provisioning', () => {
         transformQuery: (
           args,
         ): ReturnType<Parameters<Executor['withPlugin']>[0]['transformQuery']> => {
-          if (args.node.kind === 'SelectQueryNode') selects++;
+          // Who the page is about is one statement written whole.
+          if (args.node.kind === 'SelectQueryNode' || args.node.kind === 'RawNode') selects++;
           return args.node;
         },
         transformResult: (

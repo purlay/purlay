@@ -4,11 +4,12 @@ import { liveJoinedCompanySessionProof } from './company-session';
 import { snapshotOn } from './transactions';
 import type { WorkspaceAccessFacts, WorkspaceAccessLifetime } from './workspace-access-facts';
 import { accountMaySignIn } from './may-sign-in';
+import {
+  readWorkspacePolicyAnchors,
+  type WorkspacePolicyPreviewCursor,
+} from './workspace-policy-anchors';
 
-export interface WorkspacePolicyPreviewCursor {
-  readonly userId: string;
-  readonly sessionId: string | null;
-}
+export type { WorkspacePolicyPreviewCursor };
 export interface WorkspacePolicyPreviewRead {
   readonly workspaceId: string;
   readonly after?: WorkspacePolicyPreviewCursor;
@@ -38,7 +39,6 @@ const pageLimitOf = ({ limit, sessionIds }: WorkspacePolicyPreviewRead): number 
     throw new Error('Workspace preview page limit must be between 1 and 100');
   return rows;
 };
-const ZERO = '00000000-0000-0000-0000-000000000000';
 
 /** The administrative caller owns authorization; this read primitive mints no content capability. */
 export const readWorkspacePolicyPreviewPage = async (
@@ -48,57 +48,7 @@ export const readWorkspacePolicyPreviewPage = async (
   if (input.sessionIds?.length === 0) return { rows: [], next: null };
   const limit = pageLimitOf(input);
   return await snapshotOn(executor)(async (transaction) => {
-    let anchors = transaction
-      .selectFrom('workspace_members')
-      .innerJoin('users', 'users.id', 'workspace_members.user_id')
-      .innerJoin('workspaces', 'workspaces.id', 'workspace_members.workspace_id')
-      .leftJoin('sessions', (join) =>
-        join
-          .onRef('sessions.user_id', '=', 'users.id')
-          .on('sessions.expires_at', '>', input.now)
-          .on('sessions.revoked_at', 'is', null)
-          .on((eb) =>
-            eb.or([
-              eb('sessions.company_workspace_id', 'is', null),
-              eb('sessions.company_workspace_id', '=', input.workspaceId),
-            ]),
-          ),
-      )
-      .select([
-        'users.id as userId',
-        'users.display_name as displayName',
-        'workspace_members.access_kind as accessKind',
-        'workspace_members.guest_since as guestSince',
-        'workspace_members.guest_expires_at as guestExpiresAt',
-        'workspaces.access_policy_epoch as epoch',
-        'sessions.id as sessionId',
-      ])
-      .where('workspace_members.workspace_id', '=', input.workspaceId)
-      .where('workspaces.deleted_at', 'is', null)
-      .where('users.deleted_at', 'is', null)
-      .where((eb) =>
-        eb.or([
-          eb('workspace_members.access_kind', '=', 'member'),
-          eb.and([
-            eb('workspace_members.access_kind', '=', 'guest'),
-            eb('workspace_members.guest_since', '<=', input.now),
-            eb.or([
-              eb('workspace_members.guest_expires_at', 'is', null),
-              eb('workspace_members.guest_expires_at', '>', input.now),
-            ]),
-          ]),
-        ]),
-      )
-      .orderBy('users.id')
-      .orderBy('sessions.id')
-      .limit(limit + 1);
-    if (input.after !== undefined)
-      anchors = anchors.where(
-        sql<boolean>`(users.id,coalesce(sessions.id,${ZERO}::uuid)) > (${input.after.userId}::uuid,${input.after.sessionId ?? ZERO}::uuid)`,
-      );
-    if (input.sessionIds !== undefined)
-      anchors = anchors.where('sessions.id', '=', anyOf(input.sessionIds));
-    const found = await anchors.execute();
+    const found = await readWorkspacePolicyAnchors(transaction, { ...input, limit });
     const page = found.slice(0, limit);
     const ids = page.flatMap((row) => (row.sessionId === null ? [] : [row.sessionId]));
     const users = [...new Set(page.map((row) => row.userId))];
@@ -112,12 +62,12 @@ export const readWorkspacePolicyPreviewPage = async (
         ? Promise.resolve([])
         : transaction
             .selectFrom('sessions')
-            .innerJoin('users', 'users.id', 'sessions.user_id')
             .selectAll('sessions')
             .where('sessions.id', '=', anyOf(ids))
-            // Whose they are, for a planner without statistics: it starts from everybody who may sign in.
-            .where('users.id', '=', anyOf(users))
-            .where(accountMaySignIn())
+            // Whose they are, asked of each by their key: a join starts, without statistics, from everybody who may sign in.
+            .where(
+              sql<boolean>`exists (select 1 from users where users.id = sessions.user_id and ${accountMaySignIn()} offset 0)`,
+            )
             .execute(),
       ids.length === 0
         ? Promise.resolve([])

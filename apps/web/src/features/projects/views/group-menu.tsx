@@ -6,7 +6,8 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { WorkButton } from '../parts/work-button';
 import { WorkMenu } from '../parts/work-menu';
 import type { Arrangement } from './arrangement';
-import { BoardColumnItems, BoardGroupWord } from './board-tools';
+import { BoardColumnItems, BoardGroupWord, boardColumnsWord } from './board-tools';
+import { groupingPhrase } from './grouping-choices';
 import { FoldItems, ListGroupItems, ListGroupWord } from './list-tools';
 
 export const GroupMenu = ({
@@ -18,10 +19,13 @@ export const GroupMenu = ({
   readonly arrangement: Arrangement;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const groups = board ? boardColumnsWord(t, arrangement) : groupingPhrase(t, arrangement);
   return (
     <WorkMenu
       align="end"
       label={t('projects.toolbar.groupLabel')}
+      // Always there, whatever it says: a button that gained or lost its tip would be another button, and lose the focus.
+      tip={t('projects.toolbar.groupNamed', { groups })}
       trigger={
         <WorkButton glyph="group" className="max-phone:hidden">
           {t('projects.toolbar.group')}

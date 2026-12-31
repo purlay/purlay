@@ -6,8 +6,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import {
   buildTree,
-  fieldOfRef,
-  isFieldRef,
   updateTree,
   type ItemTree,
   type SnapshotItem,
@@ -17,6 +15,7 @@ import {
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Locale, Translate } from '../../../i18n/types';
 import {
+  containerLabel,
   isContainer,
   noContainerWords,
   stageProgress,
@@ -26,6 +25,7 @@ import {
   type StageProgress,
 } from '../project-work';
 import { rowChangesBetween } from '../project-store';
+import { groupingPhrase } from './grouping-choices';
 import type { ProjectWork, WorkActions, WorkView } from './project-views';
 import { useRevealed } from './revealed';
 import { useSortContext } from './sort-context';
@@ -361,38 +361,38 @@ export const useListLines = ({
 };
 
 /**
- * A new grouping said politely with how many groups it makes (spec §11), from the Group menu and a column's menu alike. Said on
+ * A new grouping, of one level or two, said politely with how many groups it makes (spec §11), from the Group menu and a column's menu alike. Said on
  * the next frame: a line said while the grouping is drawn would draw the whole screen twice before it is seen (D-445).
  */
 export const useGroupingSaid = (
-  grouping: WorkView['grouping'],
+  { grouping, subgrouping = null }: Pick<WorkView, 'grouping' | 'subgrouping'>,
   { groups, treeLines }: Pick<ListLines, 'groups' | 'treeLines'>,
-  fields: ProjectWork['fields'],
+  work: Pick<ProjectWork, 'project' | 'fields'>,
   say: WorkActions['say'],
 ): void => {
   const { t } = useI18n();
   // Read when it is said, not counted on every render.
-  const grouped = useRef({ groups, lines: treeLines, say, t, fields });
-  grouped.current = { groups, lines: treeLines, say, t, fields };
-  const groupedAs = useRef(grouping);
+  const grouped = useRef({ groups, lines: treeLines, say, t, work });
+  grouped.current = { groups, lines: treeLines, say, t, work };
+  const groupedAs = useRef({ grouping, subgrouping });
   useEffect(() => {
-    if (groupedAs.current === grouping) return;
-    groupedAs.current = grouping;
+    const was = groupedAs.current;
+    if (was.grouping === grouping && was.subgrouping === subgrouping) return;
+    groupedAs.current = { grouping, subgrouping };
     const frame = requestAnimationFrame(() => {
-      const { groups: made, lines: drawn, say: sayNow, t: words, fields: known } = grouped.current;
+      const { groups: made, lines: drawn, say: sayNow, t: words, work: of } = grouped.current;
       const count =
         made?.length ??
         drawn.filter((line) => line.kind === 'stage' || line.kind === 'group').length;
-      const name =
-        grouping === null
-          ? words('projects.toolbar.groupStage')
-          : isFieldRef(grouping)
-            ? (fieldOfRef(known, grouping)?.name ?? words('projects.work.field.fields'))
-            : words(`projects.work.group.${grouping}`);
-      sayNow?.(words('projects.list.grouped', { grouping: name, count }));
+      const phrase = groupingPhrase(words, {
+        shown: { grouping, subgrouping },
+        container: containerLabel(words, of.project),
+        fields: of.fields,
+      });
+      sayNow?.(words('projects.list.grouped', { grouping: phrase, count }));
     });
     return (): void => {
       cancelAnimationFrame(frame);
     };
-  }, [grouping]);
+  }, [grouping, subgrouping]);
 };

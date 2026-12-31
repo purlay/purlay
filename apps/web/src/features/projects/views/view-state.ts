@@ -58,14 +58,16 @@ import {
 } from './list-columns';
 import { calcsAddress, calcsIn, calcsPart } from './calcs-address';
 import { FILTER_LISTS, filterAddress, filterIn, inOneOrder } from './more-filters';
-import { groupingIn, onlyIn, sortIn } from './project-views';
-import { treeGroupingOf, treeSortOf } from './saved-sort';
+import { groupingIn, groupingOf, onlyIn, sortIn } from './project-views';
+import { subgroupOf, treeGroupingOf, treeSortOf } from './saved-sort';
 import { chainAddress, definitionSort } from './sort-chain';
 
 export interface ViewState {
   readonly only: Only | null;
   readonly filter: ItemFilter;
   readonly grouping: TreeGrouping | null;
+  /** What a List cuts each group by again (D-542), beside a grouping alone (`subgroupPart`); left out, one level. */
+  readonly subgrouping?: TreeGrouping | undefined;
   readonly sort: TreeSort;
   /** The fields it hides (`parts/view-fields.ts`); left out, the default set. Read through `hiddenOf`. */
   readonly hidden?: readonly string[];
@@ -106,6 +108,27 @@ export const lanesOf = (
       ...(emptyHidden ? { empty: 'hidden' as const } : {}),
     },
   };
+};
+
+/** The second level that stands beside a first: none without one, nor one that repeats it (D-542, as the server holds). */
+export const subgroupPart = (
+  grouping: TreeGrouping | null,
+  subgrouping: TreeGrouping | null | undefined,
+): { readonly subgrouping?: TreeGrouping } =>
+  grouping === null || !subgrouping || subgrouping === grouping ? {} : { subgrouping };
+
+/** The second level as an address or a definition writes it: a List's alone, since no other view draws one. */
+const writtenSubgroup = (state: ViewState, list: boolean): TreeGrouping | undefined =>
+  list ? subgroupPart(state.grouping, state.subgrouping).subgrouping : undefined;
+
+/** A state's groupings as a definition keeps them. */
+const savedGroupingsOf = (
+  state: ViewState,
+  list: boolean,
+): { group?: TreeGrouping; subgroup?: TreeGrouping } => {
+  if (state.grouping === null) return {};
+  const subgroup = writtenSubgroup(state, list);
+  return { group: state.grouping, ...(subgroup === undefined ? {} : { subgroup }) };
 };
 
 /** A state's List column order past Item, the standard one where it says none. */
@@ -157,6 +180,7 @@ export const PLAIN_STATE: ViewState = {
 const STATE_PARAMS = [
   'only',
   'group',
+  'subgroup',
   'sort',
   'status',
   'assignee',
@@ -188,6 +212,7 @@ export type StateAddress = Readonly<Record<StateParam, string | null>>;
 export const CLEARED_STATE: StateAddress = {
   only: null,
   group: null,
+  subgroup: null,
   sort: null,
   status: null,
   assignee: null,
@@ -259,6 +284,7 @@ const paramsOf = (state: ViewState, list: boolean): StateAddress => {
   const written: Record<StateParam, string | null> = {
     only: state.only,
     group: state.grouping,
+    subgroup: writtenSubgroup(state, list) ?? null,
     sort: chainAddress(state.sort),
     ...filterAddress(state.filter),
     fields: list ? null : fieldsAddress(hiddenOf(state)),
@@ -316,6 +342,9 @@ export const stateIn = (search: string, base: ViewState, list = false): ViewStat
     only: onlyIn(read),
     filter: filterIn(read),
     grouping: groupingIn(read),
+    ...(list
+      ? subgroupPart(groupingIn(read), groupingOf(new URLSearchParams(read).get('subgroup')))
+      : {}),
     sort: sortIn(read),
     ...(list ? columnsIn(asked, read, base) : { ...fieldsIn(read), ...cardIn(read) }),
     ...densityIn(read),
@@ -363,7 +392,7 @@ export const definitionOf = (state: ViewState, list = false): SavedViewDefinitio
     v: 1,
     ...(state.only === null ? {} : { only: state.only }),
     ...(hasClauses(state.filter) ? { filter: savedFilterOf(state.filter) } : {}),
-    ...(state.grouping === null ? {} : { group: state.grouping }),
+    ...savedGroupingsOf(state, list),
     ...definitionSort(state.sort),
     ...(sameHidden(hidden, DEFAULT_HIDDEN) ? {} : { fields: { hidden: [...hidden] } }),
     ...(list ? savedColumnsOf(state) : savedCardOf(state.card)),
@@ -400,6 +429,7 @@ export const stateOfDefinition = (definition: SavedViewDefinition, list = false)
     only: definition.only ?? null,
     filter: settledFilter(definition.filter ?? {}),
     grouping: treeGroupingOf(definition),
+    ...(list ? subgroupPart(treeGroupingOf(definition), subgroupOf(definition)) : {}),
     sort: treeSortOf(definition),
     ...hiddenPart(hidden),
     // The List's alone: a Board keeps there the fields its cards show (`card-fields.ts`).

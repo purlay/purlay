@@ -27,7 +27,7 @@ import {
 } from './menu-beside';
 import { InWorkDialog } from './work-button';
 import { CellKey, MenuKey } from './work-menu-keys';
-import { MenuTrail, ONE_LINE, useWords, type ItemWords } from './work-menu-words';
+import { ONE_LINE, SubWords, useWords, type ItemWords } from './work-menu-words';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
 // Forced colours drop the shadow that sets it apart: its edge is drawn there instead, and nowhere else (#1981).
@@ -487,6 +487,7 @@ export const WorkMenuSub = ({
   glyph,
   label,
   trail,
+  trailGives = false,
   className,
   onKeyDown,
   children,
@@ -495,6 +496,8 @@ export const WorkMenuSub = ({
   readonly label: string;
   /** What is set there now, quietly before the chevron (a column's width): said after the item's name, never run into it. */
   readonly trail?: string;
+  /** Its trail is cut short rather than its label: what is set there may be a name a person wrote. */
+  readonly trailGives?: boolean;
   readonly className?: string;
   /** A key inside the open submenu: a priority menu's number keys. */
   readonly onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
@@ -512,8 +515,7 @@ export const WorkMenuSub = ({
         className={cn(workMenuItemClasses, 'group text-ink data-[state=open]:bg-surface-well')}
       >
         <WorkGlyph name={glyph} className="text-ink-tertiary" />
-        <span className="min-w-0 flex-1 truncate">{label}</span>
-        {trail === undefined ? null : <MenuTrail id={trailId}>{trail}</MenuTrail>}
+        <SubWords label={label} trail={trail} trailId={trailId} trailGives={trailGives} />
         <WorkGlyph
           name="chevron-right"
           size="sm"

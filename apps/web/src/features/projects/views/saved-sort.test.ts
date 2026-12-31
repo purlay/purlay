@@ -5,7 +5,7 @@ import {
   naturalDirection,
   type SavedViewDefinition,
 } from '@purlay/types';
-import { keepsMoreThanDrawn, treeGroupingOf, treeSortOf } from './saved-sort';
+import { keepsMoreThanDrawn, subgroupOf, treeGroupingOf, treeSortOf } from './saved-sort';
 
 describe('a saved view’s sort and grouping as this build draws them (D-431, D-432)', () => {
   test('every stored sort key is drawn as itself in its natural direction; manual order is no key', () => {
@@ -113,16 +113,22 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
     expect(keepsMoreThanDrawn({ v: 1, fields: { hidden: [field] } })).toBe(false);
   });
 
-  test('each clause this build does not draw yet makes a view keep more, on a List and on a Board (D-542)', () => {
+  test('a second level is the List’s to draw: a view of another kind that keeps one is never saved over (D-542)', () => {
     const id = '0199155c-9400-7b7f-8c11-2a4d3f9e1b70';
-    const wider: SavedViewDefinition[] = [{ v: 1, group: 'status', subgroup: 'assignee' }];
-    for (const definition of wider)
+    const twoLevels: SavedViewDefinition[] = [
+      { v: 1, group: 'status', subgroup: 'assignee' },
+      { v: 1, group: 'due', subgroup: `f:${id}` },
+    ];
+    for (const definition of twoLevels) {
       for (const list of [true, false])
         expect({ definition, list, more: keepsMoreThanDrawn(definition, list) }).toEqual({
           definition,
           list,
-          more: true,
+          more: !list,
         });
+    }
+    expect(twoLevels.map(subgroupOf)).toEqual(['assignee', `f:${id}`]);
+    expect(subgroupOf({ v: 1, group: 'status' })).toBeNull();
     // The List draws every column's calculation, a built-in one's too.
     expect(keepsMoreThanDrawn({ v: 1, calcs: { [`f:${id}`]: 'sum', estimate: 'average' } })).toBe(
       false,

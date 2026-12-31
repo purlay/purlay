@@ -1,5 +1,6 @@
 /** A menu item's words (`work-menu.tsx`): one line, a second under it, or a name that goes on; what stands at their end; their height. */
 import { useId } from 'react';
+import { cn } from '../../../ui/cn';
 
 /** One line: 32 tall, 44 in a narrow window and wherever the pointer is a finger (#2535). */
 export const ONE_LINE = 'h-control max-narrow:h-touch coarse:h-touch';
@@ -17,21 +18,51 @@ export interface ItemWords {
   readonly wraps?: boolean | undefined;
 }
 
-/** A few quiet words at an item's end, whole however long its own are: said after its name (`aria-describedby`), never in it. */
-export const MenuTrail = ({
+/**
+ * A few quiet words at an item's end, said after its name (`aria-describedby`), never in it: whole however long its own are, or
+ * giving way to them (`gives`) where they are what a person wrote, a field's name.
+ */
+const MenuTrail = ({
   id,
+  gives = false,
   children,
 }: {
   readonly id: string;
+  readonly gives?: boolean;
   readonly children: string;
 }): React.JSX.Element => (
   <span
     id={id}
     aria-hidden="true"
-    className="ml-auto shrink-0 pl-2 text-meta text-ink-tertiary tabular-nums"
+    className={cn(
+      'ml-auto pl-2 text-meta text-ink-tertiary tabular-nums',
+      gives ? 'min-w-0 truncate' : 'shrink-0',
+    )}
   >
     {children}
   </span>
+);
+
+/** A submenu's words: its label and what is set there, one of the two cut where both do not fit. */
+export const SubWords = ({
+  label,
+  trail,
+  trailId,
+  trailGives,
+}: {
+  readonly label: string;
+  readonly trail: string | undefined;
+  readonly trailId: string;
+  readonly trailGives: boolean;
+}): React.JSX.Element => (
+  <>
+    <span className={trailGives ? 'shrink-0' : 'min-w-0 flex-1 truncate'}>{label}</span>
+    {trail === undefined ? null : (
+      <MenuTrail id={trailId} gives={trailGives}>
+        {trail}
+      </MenuTrail>
+    )}
+  </>
 );
 
 /**

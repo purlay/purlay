@@ -42,6 +42,8 @@ view keeps the ones changed (`w=` in the address). The standard widths are the `
 - A second grouping cuts each group into sub-groups (D-542): their headings are 36 px at every density, a step (24 px) in, a mark and a name
   without a pill; items stand one step further in, with no tree lines. The group's heading and the sub-group's are held
   together. On a phone the group's heading is 48 px with no air above it, the sub-group's a step in, and items are not indented.
+  Sub-group in the Group menu chooses it: an item with the layers mark and what is chosen, a long name of a field cut before the
+  item's own words, and a menu of its own beside it, over it on a phone.
 - A row of totals is sticky at the foot: items, share done, people, late, estimate, and under every column past Item the
   calculation the view keeps (D-445, D-457, D-542); group headings say the same ones over their own items. An amount that
   does not fit is not drawn rather than cut ("…" at the foot), and is still said. A phone draws none.

@@ -7,7 +7,7 @@ floor a server can be rolled back to ([the runbook](../../runbooks/saved-view-ro
 the screens. An "or" of one level and at most five sets is enough: sets in sets cannot be read on a screen.
 
 **What changed.** First the contract and what accepts it; then, in the same release, the filter as the web applies it ("The filter
-applied", below). The List draws a second level ("Two levels in the List", below); no screen chooses one yet, so the web writes none.
+applied", below). The List draws a second level, and its Group menu chooses it ("Two levels in the List", below).
 
 1. **Still version 1, additive, no migration.** Every new clause is optional and every stored definition reads as it did, word for
    word. The bound stays 4 096 octets (D-377): five sets of five statuses, five people, a range and three options of a field fit
@@ -85,6 +85,13 @@ applied", below). The List draws a second level ("Two levels in the List", below
 - **Both headings are held** under the column heads while their rows scroll, each swapped on its own.
 - **The keys and a screen reader** read three levels: a group 1, a sub-group 2, an item 3, each with its place and count in its set, since the
   grid draws only the lines in sight.
+- **Chosen in the Group menu** (Sub-group, there only while something groups the List) and held as `subgroup=` in the address. One rule
+  (`subgroupPart`, `view-state.ts`) says what may stand beside a first level, for the address, a definition, a deleted field and the
+  menu's change alike: none without a first, none equal to it, as the server holds. What breaks it is dropped where it is read, without
+  a word: nothing is hidden by it. Another first level keeps the second; the second chosen as the first is let go rather than
+  the two changing places, which nobody asked for.
+- **The List's alone.** Another kind of view neither reads nor writes one, so a Board made from a List keeps the first level only. A Board
+  that already keeps one opens without it, says so and is never saved over.
 - **No drag between sub-groups in the List**: a grouped List drags nothing (D-445), at one level or two.
 
 **Rollback.** Checked with the code of v0.20.2 and of main before this change: each reads every older definition and refuses every

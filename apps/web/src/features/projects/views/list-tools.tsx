@@ -3,20 +3,10 @@
  * every group folded or opened; `group-menu.tsx` holds the button), Sort, Fields and the density. A phone's options
  * (`phone-options.tsx`) hold the same choices of grouping.
  */
-import {
-  fieldOfRef,
-  groupsByKind,
-  isFieldRef,
-  type ItemGrouping,
-  type SavedViewDensity,
-  type TreeGrouping,
-} from '@purlay/types';
+import type { SavedViewDensity, TreeGrouping } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import type { PlainKey, Translate } from '../../../i18n/types';
-import { glyphOf } from '../fields/field-kinds';
-import { fieldColumnOf } from '../fields/field-text';
 import { ListDensitySwitch } from '../parts/density-switch';
-import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
+import { WorkGlyph } from '../parts/work-glyph';
 import {
   WorkMenuChoice,
   WorkMenuGroup,
@@ -26,102 +16,47 @@ import {
 } from '../parts/work-menu';
 import type { Arrangement } from './arrangement';
 import { FieldsPopover } from './fields-popover';
-import { GROUPINGS } from './project-views';
+import {
+  FieldChoices,
+  ProductChoices,
+  groupingFields,
+  groupingWords,
+  ungroupedWord,
+} from './grouping-choices';
 import { SortMenu } from './sort-menu';
+import { SubGroupMenu } from './sub-group-menu';
 
-/** The product's groupings across levels; the stages' tree is no grouping. */
-type AcrossLevels = Exclude<ItemGrouping, 'stage'>;
-
-/** Each grouping's mark in the group menu. */
-const GROUP_GLYPH: Readonly<Record<AcrossLevels, WorkGlyphName>> = {
-  status: 'task',
-  assignee: 'user',
-  priority: 'signal',
-  due: 'calendar',
-  label: 'tag',
-};
-
-/** The group menu's choices after the stages' tree. */
-const GROUP_CHOICES: readonly {
-  readonly value: AcrossLevels;
-  readonly glyph: WorkGlyphName;
-  readonly label: PlainKey;
-}[] = GROUPINGS.filter((grouping) => grouping !== 'stage').map((grouping) => ({
-  value: grouping,
-  glyph: GROUP_GLYPH[grouping],
-  label: `projects.work.group.${grouping}` as const,
-}));
-
-/** What the List ungrouped is called: the project's container, whose tree it draws, or no grouping. */
-const ungroupedWord = (t: Translate, container: string | null): string =>
-  container ?? t('projects.work.group.none');
-
-/** The grouping's name, a field's own (D-457, F6), or the stages'. */
-export const groupWord = (t: Translate, { shown, container, fields }: Arrangement): string => {
-  const { grouping } = shown;
-  if (grouping === null || grouping === 'stage') return ungroupedWord(t, container);
-  return isFieldRef(grouping)
-    ? (fieldOfRef(fields, grouping)?.name ?? t('projects.work.group.none'))
-    : t(`projects.work.group.${grouping}`);
-};
-
-/** What the Group button says after its label on the List. */
+/**
+ * What the Group button says after its label on the List: its grouping, and that a second follows it (D-542). As Sort's does, its
+ * tip names both, and a name too long for a view's label is cut.
+ */
 export const ListGroupWord = ({
   arrangement,
 }: {
   readonly arrangement: Arrangement;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  return <span className="font-normal text-ink-tertiary">{groupWord(t, arrangement)}</span>;
-};
-
-/**
- * The project's own fields a List groups by, after its own groupings (D-457, F6): a select, a person, a checkbox, one value an
- * item, so every item stands in one group; why the others are not here is said under them.
- */
-const FieldGroupItems = ({
-  shown,
-  fields,
-  onChoose,
-}: Pick<Arrangement, 'shown' | 'fields'> & {
-  readonly onChoose: (grouping: TreeGrouping) => void;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  const grouped = fields.filter((field) => groupsByKind(field.kind));
+  const { group, subgroup } = groupingWords(t, arrangement);
   return (
     <>
-      <WorkMenuSeparator />
-      <WorkMenuGroup label={t('projects.fieldViews.heading')}>
-        {grouped.map((field) => {
-          const ref = fieldColumnOf(field);
-          return (
-            <WorkMenuChoice
-              key={field.id}
-              checked={shown.grouping === ref}
-              mark={<WorkGlyph name={glyphOf(field)} className="text-ink-tertiary" />}
-              onSelect={() => {
-                onChoose(ref);
-              }}
-            >
-              {field.name}
-            </WorkMenuChoice>
-          );
-        })}
-        {grouped.length === fields.length ? null : (
-          <WorkMenuNote>{t('projects.fieldViews.groupNote')}</WorkMenuNote>
-        )}
-      </WorkMenuGroup>
+      <span className="max-w-view-label min-w-0 truncate font-normal text-ink-tertiary">
+        {group}
+      </span>
+      {subgroup === null ? null : (
+        <span className="font-normal text-ink-tertiary tabular-nums">+1</span>
+      )}
     </>
   );
 };
 
-/** What a List may be grouped by, in the Group menu and in a phone's options. */
+/** What a List may be grouped by, in the Group menu and in a phone's options, and what cuts its groups (`sub-group-menu.tsx`). */
 export const ListGroupItems = ({
-  arrangement: { shown, fields, container, actions },
+  arrangement,
 }: {
   readonly arrangement: Arrangement;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const { shown, fields, container, actions } = arrangement;
   const choose = (grouping: TreeGrouping | null): void => {
     actions.groupBy?.(grouping);
   };
@@ -137,24 +72,20 @@ export const ListGroupItems = ({
         >
           {ungroupedWord(t, container)}
         </WorkMenuChoice>
-        {GROUP_CHOICES.map(({ value, glyph, label }) => (
-          <WorkMenuChoice
-            key={value}
-            checked={shown.grouping === value}
-            mark={<WorkGlyph name={glyph} className="text-ink-tertiary" />}
-            // Grouped by label, an item stands once, under its first (spec §4.4): said where the choice is made.
-            {...(value === 'label' ? { description: t('projects.toolbar.groupLabelFirst') } : {})}
-            onSelect={() => {
-              choose(value);
-            }}
-          >
-            {t(label)}
-          </WorkMenuChoice>
-        ))}
+        <ProductChoices chosen={shown.grouping} onChoose={choose} />
       </WorkMenuGroup>
       {fields.length === 0 ? null : (
-        <FieldGroupItems shown={shown} fields={fields} onChoose={choose} />
+        <>
+          <WorkMenuSeparator />
+          <WorkMenuGroup label={t('projects.fieldViews.heading')}>
+            <FieldChoices fields={fields} chosen={shown.grouping} onChoose={choose} />
+            {groupingFields(fields).length === fields.length ? null : (
+              <WorkMenuNote>{t('projects.fieldViews.groupNote')}</WorkMenuNote>
+            )}
+          </WorkMenuGroup>
+        </>
       )}
+      <SubGroupMenu arrangement={arrangement} />
     </>
   );
 };

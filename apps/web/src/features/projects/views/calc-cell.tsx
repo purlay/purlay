@@ -71,12 +71,27 @@ const useSaid = (
 };
 
 /**
+ * Words drawn whole or as "…", never cut to read as others. The ellipsis takes a whole inline box out of its line only where
+ * something stands before it, so an empty box is drawn there, by the style alone: no text of the page holds it.
+ */
+const Whole = ({
+  className,
+  children,
+}: {
+  readonly className?: string | undefined;
+  readonly children: React.ReactNode;
+}): React.JSX.Element => (
+  <span className={cn("min-w-0 truncate before:inline-block before:content-['']", className)}>
+    <span className="inline-block">{children}</span>
+  </span>
+);
+
+/**
  * What the cell shows: the calculation's name, then its number, or a dash for a calculation of nothing (heard as no value).
  * Where the column is too narrow for both, the name gives way whole rather than cut to a letter ("T."), and the number is
  * never cut: the line is one line high and wraps, the number laid first from the line's end, so a name that does not fit
- * falls to the hidden second line. A number wider than the column itself falls there whole too, past the empty first item,
- * rather than be read as another; the cell's name and its menu still say it. The words stay in reading order for a screen
- * reader; only the drawing is reversed.
+ * falls to the hidden second line. A number wider than the column itself is drawn as "…"; the cell's name and its menu still
+ * say it. The words stay in reading order for a screen reader; only the drawing is reversed.
  */
 const Shown = ({
   said,
@@ -88,9 +103,9 @@ const Shown = ({
   const { t } = useI18n();
   if (said.name === null)
     return (
-      <span className={cn('truncate', said.late && 'font-medium text-pill-red-ink')}>
+      <Whole className={said.late ? 'font-medium text-pill-red-ink' : undefined}>
         {said.value}
-      </span>
+      </Whole>
     );
   return (
     <span
@@ -99,18 +114,15 @@ const Shown = ({
         !end && 'justify-end',
       )}
     >
-      {/* Lets the number itself wrap: an item wider than an empty line would otherwise stay on it, cut. The margin takes back
-          the gap after it. */}
-      <span aria-hidden="true" className="order-first -ml-1 h-lh w-0" />
       <span className="text-ink-tertiary">{said.name}</span>
-      <span className="order-first">
+      <Whole className="order-first max-w-full">
         {said.value ?? (
           <>
             <span aria-hidden="true">–</span>
             <VisuallyHidden>{t('projects.fields.calc.noValue')}</VisuallyHidden>
           </>
         )}
-      </span>
+      </Whole>
     </span>
   );
 };

@@ -48,10 +48,14 @@ export const groupSummariesOf = (
   );
 };
 
-/** One calculation of a group's head: as it is drawn, and as it is heard where a dash stands for no value. */
+/**
+ * One calculation of a group's head: its column's name, which gives way where it is long, then what it says of it, which is
+ * never cut; and as it is heard where a dash stands for no value.
+ */
 export interface HeadCalc {
   readonly key: string;
-  readonly shown: string;
+  readonly name: string;
+  readonly said: string;
   readonly spoken: string;
 }
 
@@ -79,12 +83,13 @@ export const useGroupCalcs = (
         said.map(({ column, calc, value }): HeadCalc => {
           const name = calcColumnName(column, i18n);
           // A sum is the column's name and its number, as the approved screens draw it; any other says which it is.
-          const label = calc === 'sum' ? name : `${name} ${t(`projects.fields.calc.${calc}`)}`;
+          const word = calc === 'sum' ? '' : `${t(`projects.fields.calc.${calc}`)} `;
           const amount = value === null ? null : amountWords(column, calc, value, i18n);
           return {
             key: column.key,
-            shown: `${label} ${amount ?? '–'}`,
-            spoken: `${label} ${amount ?? t('projects.fields.calc.noValue')}`,
+            name,
+            said: `${word}${amount ?? '–'}`,
+            spoken: `${name} ${word}${amount ?? t('projects.fields.calc.noValue')}`,
           };
         }),
       ]),

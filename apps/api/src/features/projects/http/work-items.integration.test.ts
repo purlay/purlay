@@ -953,19 +953,32 @@ describe('integration: what projects leaves on the audit trail', () => {
   });
 });
 
+/**
+ * So many items for the workspace, which whatever reads `work_items` finds there, made in a twelfth of the time.
+ *
+ * They stand in a table that inherits from `work_items`: its columns, defaults and checks, and every read of it, a count too,
+ * takes them in. What it does not have is what made fifty thousand rows slow: twenty-one indexes, and nine keys checked a row.
+ * It goes with the test's transaction. An item the test itself changes or deletes is made through the route instead.
+ */
+const heldAlready = async (db: Executor, workspaceId: string, count: number): Promise<void> => {
+  await sql`create table work_items_held () inherits (work_items)`.execute(db);
+  await sql`
+    insert into work_items_held (id, workspace_id, title)
+    select gen_random_uuid(), ${workspaceId}, 'filler' from generate_series(1, ${count}::int)`.execute(
+    db,
+  );
+};
+
 describe('integration: how many work items a workspace may hold', () => {
-  test('at the cap a new item is refused with WORK_ITEMS_LIMIT, one deleted makes room, and another workspace is its own count', async () => {
+  test('one below the cap the last item is made, at it a new one is refused with WORK_ITEMS_LIMIT, one deleted makes room, and another workspace is its own count', async () => {
     await withRollback(async (db) => {
       const call = caller(db);
       const w = await aWorkspace(db, { ada: 'owner' });
       const other = await aWorkspace(db, { bob: 'owner' });
       const ada = person(w, 'ada');
-      // Up to the cap in one statement, ids in the order they would have been made.
-      await sql`
-        insert into work_items (id, workspace_id, title, created_by)
-        select ('0199155c-' || lpad(to_hex(n / 65536), 4, '0') || '-7b7f-8c11-' || lpad(to_hex(n % 65536), 12, '0'))::uuid,
-               ${w.id}, 'filler', ${ada.userId}
-        from generate_series(1, ${WORK_ITEMS_PER_WORKSPACE_MAX}) as n`.execute(db);
+      await heldAlready(db, w.id, WORK_ITEMS_PER_WORKSPACE_MAX - 1);
+      const last = await call('POST', w.path, ada, { title: 'the last one' });
+      expect(last.status).toBe(201);
       const refused = await call('POST', w.path, ada, { title: 'one too many' });
       expect({ status: refused.status, code: code(refused) }).toEqual({
         status: 409,
@@ -978,13 +991,8 @@ describe('integration: how many work items a workspace may hold', () => {
       expect((await call('POST', other.path, person(other, 'bob'), { title: 'mine' })).status).toBe(
         201,
       );
-      const gone = await db
-        .selectFrom('work_items')
-        .select('id')
-        .where('workspace_id', '=', w.id)
-        .limit(1)
-        .executeTakeFirstOrThrow();
-      expect((await call('DELETE', `${w.path}/${gone.id}`, ada)).status).toBe(200);
+      const { id } = last.body as WorkItem;
+      expect((await call('DELETE', `${w.path}/${id}`, ada)).status).toBe(200);
       expect((await call('POST', w.path, ada, { title: 'room again' })).status).toBe(201);
     });
   });
@@ -1039,11 +1047,7 @@ describe('integration: the operator’s limit of work items for one workspace (#
       const roomy = await aWorkspace(db, { bob: 'owner' });
       await setLimit(db, roomy.id, WORK_ITEMS_PER_WORKSPACE_MAX * 2);
       const bob = person(roomy, 'bob');
-      await sql`
-        insert into work_items (id, workspace_id, title, created_by)
-        select ('0199155c-' || lpad(to_hex(n / 65536), 4, '0') || '-7b7f-8c11-' || lpad(to_hex(n % 65536), 12, '0'))::uuid,
-               ${roomy.id}, 'filler', ${bob.userId}
-        from generate_series(1, ${WORK_ITEMS_PER_WORKSPACE_MAX}) as n`.execute(db);
+      await heldAlready(db, roomy.id, WORK_ITEMS_PER_WORKSPACE_MAX);
       expect((await call('POST', roomy.path, bob, { title: 'past the default' })).status).toBe(201);
     });
   });

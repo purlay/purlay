@@ -49,6 +49,7 @@ describe('the files of the browser measurements, in this repository', () => {
       'apps/web/e2e/projects-performance.e2e.ts',
       'apps/web/e2e/projects-performance-plan.e2e.ts',
       'apps/web/e2e/projects-performance-groups.e2e.ts',
+      'apps/web/e2e/projects-performance-bands.e2e.ts',
       'apps/web/e2e/projects-measuring.ts',
       'apps/web/e2e/projects-world.ts',
       'apps/web/e2e/fixtures.ts',

@@ -104,6 +104,7 @@ const MEASURING = [
   'chat-feed-motion.e2e.ts',
   'feed-scale.e2e.ts',
   'performance.e2e.ts',
+  'projects-performance-bands.e2e.ts',
   'projects-performance-groups.e2e.ts',
   'projects-performance-plan.e2e.ts',
   'projects-performance.e2e.ts',
@@ -125,6 +126,7 @@ describe('PURLAY_E2E_PERFORMANCE', () => {
     const third = chosen('only', '3');
     expect(second).toEqual(['projects-performance.e2e.ts']);
     expect(third).toEqual([
+      'projects-performance-bands.e2e.ts',
       'projects-performance-groups.e2e.ts',
       'projects-performance-plan.e2e.ts',
     ]);

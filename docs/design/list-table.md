@@ -83,3 +83,11 @@ project's lead, an owner or an admin.
 ## Speed
 
 The List draws only the rows in view. It is held at 5 000 items by the lines in D-369.
+
+## The Items list over every project
+
+The Overview's Items view (D-550) is this table without its editing: Item, Project, Status, Assignee, Due date, Priority and
+Estimate, 40 px rows, the column types in the head, priority as mark and word. The first column is left empty, as wide as the
+box that will choose rows, so nothing moves when the bulk bar comes. On a phone a row is up to two lines of the title, then
+the project, the due day and who has it, as in My work. It draws only the rows in view from 200 rows on and reads a page of 100
+as the end comes near.

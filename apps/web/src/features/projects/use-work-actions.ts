@@ -25,40 +25,41 @@ type ViewActions = Required<
 
 /** Changes of the view on screen from inside it, each said politely as the toolbar's own are. */
 const useViewActions = (
-  views: ScreenViews,
+  views: ScreenViews | null,
   askFilter: Narrowing['ask'],
   fields: readonly ProjectField[],
   say: LiveLine['say'],
 ): ViewActions => {
   const { t } = useI18n();
-  const latest = useRef({ change: views.change, fields, t });
-  latest.current = { change: views.change, fields, t };
+  // A panel over another screen's list has no view of the project's to change.
+  const latest = useRef({ change: views?.change, fields, t });
+  latest.current = { change: views?.change, fields, t };
   return useMemo(
     () => ({
       say,
       sortBy: (sort): void => {
-        latest.current.change({ sort });
+        latest.current.change?.({ sort });
         // The new order is said politely (spec §11), from the heads and from Sort alike.
         say(sortSentence(latest.current.t, sort, latest.current.fields));
       },
       columnsBy: (columns, words): void => {
-        latest.current.change(columns);
+        latest.current.change?.(columns);
         // A column moved, hidden or resized from its head is said politely, as Fields says its own (D-440).
         say(words);
       },
       groupBy: (grouping): void => {
-        latest.current.change({ grouping });
+        latest.current.change?.({ grouping });
       },
       filterBy: (on, from): void => {
         askFilter({ on, from });
       },
       lanesBy: (lanes, words): void => {
-        latest.current.change({ lanes });
+        latest.current.change?.({ lanes });
         // A column hidden or shown again is said politely, as a column of the List is (D-440).
         say(words);
       },
       calcsBy: (calcs, words): void => {
-        latest.current.change({ calcs });
+        latest.current.change?.({ calcs });
         // A calculation chosen under a field is said politely, as a column changed from its head is (D-440).
         say(words);
       },
@@ -79,10 +80,11 @@ export const useWorkActions = ({
   remind,
   newItems: { kind, container, row, dialog },
 }: {
+  /** `views` is null for a panel drawn over another list, which shows no view of the project's. */
   readonly screen: Pick<
     ScreenWork,
-    'projectId' | 'held' | 'views' | 'narrowing' | 'change' | 'noteRefused' | 'notes' | 'changing'
-  >;
+    'projectId' | 'held' | 'narrowing' | 'change' | 'noteRefused' | 'notes' | 'changing'
+  > & { readonly views: ScreenWork['views'] | null };
   /** The same slot at every drawing. */
   readonly view: WorkActions['view'];
   readonly say: LiveLine['say'];

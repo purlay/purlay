@@ -1,0 +1,137 @@
+/**
+ * The Overview's Items (#2386) in the browser: the items of every project in one list, filtered from a chip, kept over a reload,
+ * saved as a view, opened in its panel; and the same list on a phone.
+ */
+import { messageId } from '@purlay/types';
+import { expect, test } from './fixtures';
+import { addItem, makeProject } from './projects-world';
+
+// A workspace of the test's own: the list is of every project there is, and the seeded one has many.
+test.use({ ownPeople: {} });
+
+test('lists every project’s open items, filters from a chip, saves the view and opens an item @look', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+  expectNoAxe,
+}) => {
+  test.setTimeout(60_000);
+  const owner = api('dogancan');
+  const workspace = { id: tenant.workspaceId, slug: tenant.slug };
+  for (const [name, title, priority] of [
+    ['Bandırma depo', 'Raf kurulumu', 'high'],
+    ['Gebze hattı', 'Forklift eğitimi', 'low'],
+  ] as const) {
+    const made = await makeProject(owner, workspace, name, { templateId: 'blank' });
+    await addItem(owner, tenant.workspaceId, made.detail.id, title, { priority });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn();
+  await page.goto(`/w/${tenant.slug}/projects?view=items`);
+  const main = page.getByRole('main');
+  const rows = main.locator('[data-item-row]');
+  await expect(rows).toHaveCount(2);
+  await expect(main.locator('[data-d="sub"]')).toContainText('2 open items');
+  await expectNoAxe(main);
+
+  await main.getByRole('button', { name: /^Priority/ }).click();
+  await page.getByRole('checkbox', { name: 'High' }).click();
+  await page.keyboard.press('Escape');
+  await expect(rows).toHaveCount(1);
+  await page.reload();
+  await expect(rows).toHaveCount(1);
+
+  await main.getByRole('button', { name: /^View / }).click();
+  await page.getByRole('menuitem', { name: 'Save as a new view…' }).click();
+  await page.getByRole('textbox', { name: 'Name' }).fill('Acil olanlar');
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(main.getByRole('button', { name: /^View Acil olanlar/ })).toBeVisible();
+
+  await rows.first().click();
+  const panel = page.locator('[data-item-panel]');
+  await expect(panel.getByText('Raf kurulumu').first()).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(panel).toHaveCount(0);
+  await expect(rows.first()).toBeFocused();
+});
+
+test('scrolls its own rows and reads a further page only as their end comes near', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  const owner = api('dogancan');
+  const made = await makeProject(
+    owner,
+    { id: tenant.workspaceId, slug: tenant.slug },
+    'Bandırma depo',
+    { templateId: 'blank' },
+  );
+  for (const from of [0, 80]) {
+    await owner.post(`/api/workspaces/${tenant.workspaceId}/work-items/batch`, {
+      items: Array.from({ length: 80 }, (_, at) => ({
+        // Any moment: the id's own random part keeps them apart.
+        id: messageId(new Date('2026-12-01T00:00:00Z')),
+        title: `Koli ${String(from + at + 1)}`,
+        projectId: made.detail.id,
+      })),
+    });
+  }
+  const pages: string[] = [];
+  page.on('request', (request) => {
+    if (request.url().includes('/all-items?')) pages.push(request.url());
+  });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn();
+  await page.goto(`/w/${tenant.slug}/projects?view=items`);
+  const main = page.getByRole('main');
+  await expect(main.locator('[data-item-row]').first()).toBeVisible();
+  // The first page is shorter than what a list draws in windows, so it is drawn whole; nothing more is asked while its end is
+  // far off.
+  await expect(main.locator('[data-d="sub"]')).not.toContainText('160');
+  expect(pages).toHaveLength(1);
+  await main.getByRole('grid').evaluate((grid) => {
+    grid.scrollTop = grid.scrollHeight;
+  });
+  await expect(main.locator('[data-d="sub"]')).toContainText('160 open items');
+  expect(pages).toHaveLength(2);
+});
+
+test('keeps inside a phone’s window, a row in two lines @look', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+  expectNoAxe,
+}) => {
+  const owner = api('dogancan');
+  const made = await makeProject(
+    owner,
+    { id: tenant.workspaceId, slug: tenant.slug },
+    'Bandırma depo',
+    { templateId: 'blank' },
+  );
+  await addItem(
+    owner,
+    tenant.workspaceId,
+    made.detail.id,
+    'Sorumlulukların kararlaştırılamayanlarının yeniden değerlendirilmesi',
+  );
+  await page.setViewportSize({ width: 390, height: 844 });
+  await signIn();
+  await page.goto(`/w/${tenant.slug}/projects?view=items`);
+  const row = page.getByRole('main').locator('[data-item-row]');
+  await expect(row).toHaveCount(1);
+  await expect(row.getByText('Bandırma depo').first()).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  // A title of long words takes its second line, and the row still holds all of it.
+  const title = row.getByText(/^Sorumlulukların/).first();
+  const lines = await title.evaluate(
+    (element) => element.clientHeight / Number.parseFloat(getComputedStyle(element).lineHeight),
+  );
+  expect(Math.round(lines)).toBe(2);
+  expect(await row.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+  await expectNoAxe(page.getByRole('main'));
+});

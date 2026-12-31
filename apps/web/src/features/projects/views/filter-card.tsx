@@ -57,6 +57,7 @@ const Standing = ({
   <button
     type="button"
     role="checkbox"
+    data-filter-standing=""
     aria-checked={checked}
     onClick={onToggle}
     className="flex h-small cursor-pointer items-center gap-2 self-start rounded-md pr-2 text-control text-ink-secondary hover:text-ink max-phone:-mt-2 max-phone:h-touch"
@@ -211,14 +212,18 @@ export const FilterCard = ({
   shown,
   total,
   onCloseAutoFocus,
+  standing = false,
 }: {
   /** What to open on a condition of, added where there is none; `null` opens the card alone. */
   readonly on: ClauseKey | null;
+  /** Opened on the first check under the groups (the finished hidden), which is no condition. */
+  readonly standing?: boolean;
   readonly choices: FilterChoices;
   readonly filter: ItemFilter;
   readonly onFilter: (filter: ItemFilter) => void;
-  readonly shown: number;
-  readonly total: number;
+  /** How many items are shown of all; left out where nothing knows them (a list read a page at a time): then it says none. */
+  readonly shown?: number;
+  readonly total?: number;
   readonly onCloseAutoFocus: (event: Event) => void;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
@@ -250,6 +255,10 @@ export const FilterCard = ({
         onOpenAutoFocus={(event) => {
           // Asked for on a condition, its values have the focus.
           if (asked !== null) event.preventDefault();
+          else if (standing) {
+            event.preventDefault();
+            card.current?.querySelector<HTMLElement>('[data-filter-standing]')?.focus();
+          }
         }}
         onCloseAutoFocus={onCloseAutoFocus}
         className={cn(
@@ -301,11 +310,13 @@ export const FilterCard = ({
           >
             {t('projects.filter.clear')}
           </WorkButton>
-          <span role="status">
-            {shown === total
-              ? t('projects.filter.allShown', { count: total })
-              : t('projects.filter.shown', { shown, count: total })}
-          </span>
+          {shown === undefined || total === undefined ? null : (
+            <span role="status">
+              {shown === total
+                ? t('projects.filter.allShown', { count: total })
+                : t('projects.filter.shown', { shown, count: total })}
+            </span>
+          )}
         </div>
       </Popover.Content>
     </Popover.Portal>

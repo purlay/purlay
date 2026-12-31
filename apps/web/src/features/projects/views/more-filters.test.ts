@@ -62,6 +62,7 @@ describe('More filters in the address (design §6.34)', () => {
       type: null,
       label: null,
       maker: null,
+      in: null,
       due: null,
       start: null,
       estimate: null,

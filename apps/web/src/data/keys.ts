@@ -274,6 +274,14 @@ export const keys = {
   /** A project's saved views and its defaults (D-377): not in the items' family, as no change to an item touches them. */
   projectViews: (workspaceId: string, projectId: string) =>
     ['project-views', workspaceId, projectId] as const,
+  /**
+   * The list over every project (D-550), one entry per thing asked of it, in the items' family: a change to any item reads it
+   * again. Without `asked`, every one of them.
+   */
+  allItems: (workspaceId: string, asked?: object) =>
+    ['work-items', workspaceId, 'all-items', ...(asked === undefined ? [] : [asked])] as const,
+  /** The workspace's own saved views (D-547): not in the items' family, as no change to an item touches them. */
+  workspaceViews: (workspaceId: string) => ['workspace-views', workspaceId] as const,
   /** A project's item templates (D-516): not in the items' family, as no change to an item touches them. */
   projectItemTemplates: (workspaceId: string, projectId: string) =>
     ['project-item-templates', workspaceId, projectId] as const,

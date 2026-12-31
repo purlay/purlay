@@ -28,6 +28,7 @@ import {
 const SHOWN = [
   'title',
   'body',
+  'bodyFormat',
   'priority',
   'assigneeId',
   'dueOn',

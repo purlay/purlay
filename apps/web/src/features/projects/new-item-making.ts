@@ -86,8 +86,10 @@ export type AsPressed = Pick<Making, 'sent' | 'shown'>;
 
 const lastOf = ({ sent }: AsPressed): SentItem => sent.at(-1) ?? sent[0];
 
-const said = (item: Pick<SentItem, (typeof FIELDS)[number]>, field: keyof SentItem): unknown =>
-  field === 'body' ? item.body.trim() : item[field];
+const said = (
+  item: Pick<SentItem, (typeof FIELDS)[number]>,
+  field: (typeof FIELDS)[number],
+): unknown => (field === 'body' ? item.body.trim() : item[field]);
 
 /** What was changed between an earlier press, which made the item, and the last, and so is not in it. */
 export type NotInIt = 'words' | 'choices';
@@ -118,6 +120,7 @@ const putBack = (held: Held, { shown }: Making): Held => ({
   ...held,
   ...shown,
   body: held.body === bareWords(held.template).body ? shown.body : held.body,
+  bodyFormat: held.body === bareWords(held.template).body ? shown.bodyFormat : held.bodyFormat,
 });
 
 /** The next one's words: the description of the item sent goes with it. */
@@ -127,6 +130,7 @@ const nextWords = (held: Held, sent: ItemWords): Held => {
     ...held,
     title: held.title === '' ? bare.title : held.title,
     body: held.body === sent.body ? bare.body : held.body,
+    bodyFormat: held.body === sent.body ? bare.bodyFormat : held.bodyFormat,
   };
 };
 

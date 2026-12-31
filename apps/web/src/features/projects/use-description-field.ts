@@ -173,7 +173,7 @@ export const useDescriptionField = ({
       emit({ text, format: 'markdown' }, surface.clean);
     },
     writtenInField: (text): void => {
-      emit({ text, format: source.format }, source.text);
+      emit({ text, format: draft?.format ?? source.format }, source.text);
     },
     showSource: (): void => {
       setSourceOnly(true);

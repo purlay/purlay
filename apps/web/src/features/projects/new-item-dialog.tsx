@@ -55,7 +55,12 @@ import { WorkGlyph } from './parts/work-glyph';
 import { TemplateChoice } from './item-templates/template-choice';
 import { TemplateNote } from './item-templates/template-note';
 import { useTemplateFill } from './item-templates/use-template-fill';
-import { startPast, type ItemWindowFields } from './item-templates/template-fill';
+import {
+  bareWords,
+  startPast,
+  type ItemWindowFields,
+  type ItemWords,
+} from './item-templates/template-fill';
 import { failedWords, madeWords, placeOf, type MadeItem } from './item-templates/made-words';
 import { requestDetail, useWorkToast } from './parts/work-toast';
 import { projectSnapshotQuery } from './project-store';
@@ -153,10 +158,12 @@ const NewItemDialog = ({
   const [dueOn, setDueOn] = useState(begun.dueOn);
   const [priority, setPriority] = useState(begun.priority);
   const [place, setPlace] = useState(begun.place);
-  const [body, setBody] = useState(begun.body);
+  // The text and how it is written change together.
+  const [{ body, bodyFormat }, setDescription] = useState<Omit<ItemWords, 'title'>>(begun);
   const fieldsNow: ItemWindowFields = {
     title: title.title,
     body,
+    bodyFormat,
     priority,
     assigneeId,
     dueOn,
@@ -166,8 +173,7 @@ const NewItemDialog = ({
   const filling = useTemplateFill({
     projectId,
     opened: {
-      title: '',
-      body: EMPTY.body,
+      ...bareWords(null),
       priority: EMPTY.priority,
       assigneeId: askedAssignee ?? EMPTY.assigneeId,
       dueOn: EMPTY.dueOn,
@@ -179,7 +185,7 @@ const NewItemDialog = ({
     now: fieldsNow,
     fill: (next) => {
       title.change(next.title);
-      setBody(next.body);
+      setDescription(next);
       setPriority(next.priority);
       setAssigneeId(next.assigneeId);
       setDueOn(next.dueOn);
@@ -253,7 +259,7 @@ const NewItemDialog = ({
   const requestOf = (asked: string): CreateWorkItemRequest => {
     const chosen: CreateWorkItemRequest = {
       title: asked,
-      ...(body.trim() === '' ? {} : { body, bodyFormat: 'markdown' as const }),
+      ...(body.trim() === '' ? {} : { body, bodyFormat }),
       ...(priority === 'none' ? {} : { priority }),
       ...(assigneeId === null ? {} : { assigneeId }),
       ...(dueOn === null ? {} : { dueOn }),
@@ -446,11 +452,12 @@ const NewItemDialog = ({
                         {t('projects.panel.description')}
                       </span>
                     }
-                    // A new item's description is written in the editor: Markdown from the start (D-384).
+                    // A new item's description is written in the editor: Markdown from the start (D-384). A plain template's
+                    // words the editor cannot hold are written, and sent, as plain text (#3028).
                     key={template?.id ?? ''}
                     source={filling.description}
                     draft={
-                      body === filling.description.text ? null : { text: body, format: 'markdown' }
+                      body === filling.description.text ? null : { text: body, format: bodyFormat }
                     }
                     maxLength={WORK_ITEM_BODY_MAX}
                     label={t('projects.panel.description')}
@@ -458,7 +465,8 @@ const NewItemDialog = ({
                     invalid={bodyTooLong}
                     describedBy={bodyTooLong ? bodyId : undefined}
                     onChange={(written) => {
-                      setBody(written?.text ?? filling.description.text);
+                      const { text, format } = written ?? filling.description;
+                      setDescription({ body: text, bodyFormat: format });
                     }}
                     onLeave={() => undefined}
                     // Escape in the text closes the dialog as anywhere in it, keeping what was begun.

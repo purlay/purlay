@@ -172,6 +172,73 @@ describe('what New item shows is what is made', () => {
   });
 });
 
+describe('a plain description the editor cannot hold, changed (#3028)', () => {
+  const words = 'Adımlar:\n    1_kes_2 *değil*\n# kural';
+  const PLAIN = template(5, 'Düz', [{ title: 'Düz', body: words, bodyFormat: 'plain' }]);
+  const changed = { body: `${words} x`, bodyFormat: 'plain' };
+
+  const changedIn = async (): Promise<{
+    server: ReturnType<typeof itemTemplatesServer>;
+    world: Awaited<ReturnType<typeof open>>;
+    dialog: HTMLElement;
+  }> => {
+    const server = itemTemplatesServer([PLAIN]);
+    const world = await open({ over: server.api });
+    const dialog = await windowOf(world);
+    await choose(world, dialog, 'Düz');
+    const field = (): HTMLTextAreaElement =>
+      within(dialog).getByRole<HTMLTextAreaElement>('textbox', { name: 'Description' });
+    fireEvent.focus(field());
+    fireEvent.change(field(), { target: { value: `${words} x` } });
+    await settle();
+    return { server, world, dialog };
+  };
+
+  test('is sent as the plain text it was written as, not as Markdown', async () => {
+    const { server, world, dialog } = await changedIn();
+    await press(dialog, 'Create');
+    expect(server.used[0]?.input).toMatchObject(changed);
+    await leave(world);
+  });
+
+  test('stays plain for a plain item once the template is taken out', async () => {
+    const asked: CreateWorkItemRequest[] = [];
+    const server = itemTemplatesServer([PLAIN]);
+    const world = await open({
+      over: {
+        ...server.api,
+        createWorkItem: (_workspace, input): Promise<WorkItem> => {
+          asked.push(input);
+          return Promise.resolve(recordOf(item(61, { title: input.title })));
+        },
+      },
+    });
+    const dialog = await windowOf(world);
+    await choose(world, dialog, 'Düz');
+    fireEvent.focus(within(dialog).getByRole('textbox', { name: 'Description' }));
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Description' }), {
+      target: { value: `${words} x` },
+    });
+    await choose(world, dialog, 'No template');
+    fireEvent.change(within(dialog).getByRole('textbox', { name: 'Description' }), {
+      target: { value: `${words} x y` },
+    });
+    await person().type(titleIn(dialog), 'Ayrı');
+    await press(dialog, 'Create');
+    expect(asked[0]).toMatchObject({ body: `${words} x y`, bodyFormat: 'plain' });
+    await leave(world);
+  });
+
+  test('is still plain once the window is closed and opened again', async () => {
+    const { server, world, dialog } = await changedIn();
+    fireEvent.keyDown(within(dialog).getByRole('textbox', { name: 'Title' }), { key: 'Escape' });
+    await settle();
+    await press(await windowOf(world), 'Create');
+    expect(server.used[0]?.input).toMatchObject(changed);
+    await leave(world);
+  });
+});
+
 describe('what is written while an answer is on its way', () => {
   test('is the next one’s: Create and add another fills only what stands empty', async () => {
     let answer = (): void => undefined;

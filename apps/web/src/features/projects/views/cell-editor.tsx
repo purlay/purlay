@@ -1,9 +1,8 @@
 /**
  * The List's cells edited in place (D-448, spec §7): the title in a field over the title — from where the title starts, its
  * glyph and key left in sight — with its keys under it as keycaps, and the estimate in a 200px popover under its cell, the
- * Priority beside it left whole. Enter saves, Tab saves and moves on, Escape cancels; leaving the title saves what may be saved
- * and puts back what may not, and a press outside the estimate's popover cancels it, as a menu's does (the focus taken from
- * it otherwise saves it, as the title's does).
+ * Priority beside it left whole. Enter saves, Tab saves and moves on, Escape cancels; leaving either, by a press outside or by
+ * the focus going elsewhere, saves what may be saved and puts back what may not, saying so (D-549).
  *
  * Every key typed in an editor is the editor's: none reaches the row (which would move it on Alt+↑/↓) or the List's grid. Only
  * the page's own chords go on — the next unread conversation (Alt+↑/↓), the palette (⌘/Ctrl K), the shortcuts (⌘/Ctrl /) and
@@ -66,7 +65,7 @@ export interface CellEditorProps {
 }
 
 /** The page's own chords, which an editor lets go on to the page (`global-keys.tsx`). */
-export const leftToPage = (event: React.KeyboardEvent): boolean => {
+const leftToPage = (event: React.KeyboardEvent): boolean => {
   const command = event.metaKey || event.ctrlKey;
   if (event.altKey && !command && !event.shiftKey)
     return event.key === 'ArrowUp' || event.key === 'ArrowDown';
@@ -79,7 +78,7 @@ export const leftToPage = (event: React.KeyboardEvent): boolean => {
 };
 
 /** What a key in an editor asks: the editor's end, or nothing (typed into it). */
-export const endOf = (event: React.KeyboardEvent): Exclude<EditEnd, 'away'> | null => {
+const endOf = (event: React.KeyboardEvent): Exclude<EditEnd, 'away'> | null => {
   if (event.nativeEvent.isComposing) return null;
   if (event.key === 'Escape') return 'escape';
   if (event.altKey || event.ctrlKey || event.metaKey) return null;
@@ -91,20 +90,6 @@ export const endOf = (event: React.KeyboardEvent): Exclude<EditEnd, 'away'> | nu
 /** Where an editor's card stands: a step off the cell, two steps in from the window's edge, as a menu does. */
 export const CARD_GAP_PX = lengthPx['space-1'];
 export const CARD_EDGE_PX = lengthPx['space-2'];
-
-/**
- * A press outside an editor's card cancels it before what the press does: a click that takes the cell away must not save it
- * on the way. The card takes what this gives.
- */
-export const useCancelledByPress = (
-  finish: (how: EditEnd) => void,
-): React.RefObject<HTMLDivElement | null> => {
-  const card = useRef<HTMLDivElement>(null);
-  useOutsidePress(true, card, () => {
-    finish('away');
-  });
-  return card;
-};
 
 /** A press in an editor stays in it: not a drag, a choice, a click that opens the item, or the row's menu. */
 export const keepPress = {
@@ -146,7 +131,7 @@ export const EditorScope = ({
  * Saves or says an edit an editor leaves behind when it is taken away unsettled (its row scrolled out of the window, another
  * screen opened): `exit` is what it would do as last drawn.
  */
-export const useExitOnUnmount = (exit: () => void): void => {
+const useExitOnUnmount = (exit: () => void): void => {
   const latest = useRef(exit);
   latest.current = exit;
   useEffect(
@@ -155,6 +140,92 @@ export const useExitOnUnmount = (exit: () => void): void => {
     },
     [],
   );
+};
+
+interface TypedCard {
+  /** The card itself: what is outside it is known by this. */
+  readonly card: React.RefObject<HTMLDivElement | null>;
+  /** The ways out of the card, for its `Popover.Content`. */
+  readonly waysOut: Pick<
+    React.ComponentProps<typeof Popover.Content>,
+    'onEscapeKeyDown' | 'onFocusOutside' | 'onKeyDown'
+  >;
+  /** Enter or Tab tried to save what may not be saved, and nothing was typed since: its reason is said. */
+  readonly tried: boolean;
+  /** Something was typed. */
+  readonly typing: () => void;
+}
+
+/**
+ * How the card of a typed value ends, the one rule for each of them (D-549): the Estimate's and those of a project's fields.
+ * Escape puts the value back. Enter and Tab save it, or keep the card open on why it may not be saved. Left any other way, by a
+ * press outside, by the focus taken elsewhere or by its cell going, it is saved, or put back and said not to be saved; a press
+ * does so before what it does itself, so a click that takes the cell away finds it saved.
+ */
+export const useTypedCard = ({
+  changed,
+  valid,
+  save,
+  onEnd,
+  onDropped,
+}: {
+  /** Whether what is typed is not what the card opened with. */
+  readonly changed: boolean;
+  /** Whether the server would take it. */
+  readonly valid: boolean;
+  /** Saves what is typed, where it is another value than the item's. */
+  readonly save: () => void;
+  readonly onEnd: (how: EditEnd) => void;
+  readonly onDropped: () => void;
+}): TypedCard => {
+  const card = useRef<HTMLDivElement>(null);
+  const settled = useRef(false);
+  const [tried, setTried] = useState(false);
+  const settle = (): void => {
+    if (settled.current) return;
+    settled.current = true;
+    if (!changed) return;
+    if (valid) save();
+    else onDropped();
+  };
+  const finish = (how: EditEnd): void => {
+    if (settled.current) return;
+    if (how === 'escape') settled.current = true;
+    else if (how !== 'away' && changed && !valid) {
+      setTried(true);
+      return;
+    } else settle();
+    onEnd(how);
+  };
+  const leave = (): void => {
+    finish('away');
+  };
+  useExitOnUnmount(settle);
+  useOutsidePress(true, card, leave);
+  return {
+    card,
+    waysOut: {
+      // Escape is the field's key below.
+      onEscapeKeyDown: (event): void => {
+        event.preventDefault();
+      },
+      onFocusOutside: leave,
+      onKeyDown: (event): void => {
+        const end = endOf(event);
+        if (end !== null) {
+          event.preventDefault();
+          event.stopPropagation();
+          finish(end);
+          return;
+        }
+        if (!leftToPage(event)) event.stopPropagation();
+      },
+    },
+    tried,
+    typing: (): void => {
+      setTried(false);
+    },
+  };
 };
 
 /** A keycap and the words for what it does, as a line of the editor's hints. */
@@ -335,10 +406,18 @@ export const EstimateEditor = ({
     seen.estimateMinutes === null ? '' : timeWords(t, seen.estimateMinutes),
   );
   const [typed, setTyped] = useState(original);
-  // Said once Enter or Tab tried to save what cannot be read; typing again lets it go.
-  const [tried, setTried] = useState(false);
-  const settled = useRef(false);
   const read = readEstimateDraft(typed);
+  const { card, waysOut, tried, typing } = useTypedCard({
+    // Untouched, nothing is read back: "0m" shown is not the empty field that clears.
+    changed: typed !== original,
+    valid: read.kind !== 'invalid',
+    save: () => {
+      if (read.kind === 'minutes' && read.minutes !== item.estimateMinutes)
+        onSave({ column: 'estimate', minutes: read.minutes }, seen);
+    },
+    onEnd,
+    onDropped,
+  });
   const reason =
     !tried || read.kind !== 'invalid'
       ? null
@@ -348,41 +427,6 @@ export const EstimateEditor = ({
             : 'projects.panel.estimate.unreadable',
         );
   const label = t('projects.list.edit.estimate', { key: itemKey });
-
-  const finish = (how: EditEnd): void => {
-    if (settled.current) return;
-    if (how === 'escape' || how === 'away') {
-      settled.current = true;
-      onEnd(how);
-      return;
-    }
-    // Untouched, nothing is read back: "0m" shown is not the empty field that clears.
-    if (typed === original) {
-      settled.current = true;
-      onEnd(how);
-      return;
-    }
-    if (read.kind === 'invalid') {
-      setTried(true);
-      return;
-    }
-    settled.current = true;
-    if (read.minutes !== item.estimateMinutes)
-      onSave({ column: 'estimate', minutes: read.minutes }, seen);
-    onEnd(how);
-  };
-
-  /** Left without a key (the focus taken by the palette or another screen): saved where it may be, else said. */
-  const leave = (): void => {
-    if (settled.current || typed === original) return;
-    settled.current = true;
-    if (read.kind === 'invalid') onDropped();
-    else if (read.minutes !== item.estimateMinutes)
-      onSave({ column: 'estimate', minutes: read.minutes }, seen);
-  };
-
-  useExitOnUnmount(leave);
-  const card = useCancelledByPress(finish);
 
   return (
     <Popover.Root open>
@@ -406,30 +450,7 @@ export const EstimateEditor = ({
           onCloseAutoFocus={(event) => {
             event.preventDefault();
           }}
-          // Escape is the field's key below; a press outside cancels, as a menu's does (spec §7.9); the focus taken by what a
-          // page chord opened (⌘K) keeps the words, as the title's field does.
-          onEscapeKeyDown={(event) => {
-            event.preventDefault();
-          }}
-          onPointerDownOutside={() => {
-            finish('away');
-          }}
-          onFocusOutside={() => {
-            if (settled.current) return;
-            leave();
-            settled.current = true;
-            onEnd('away');
-          }}
-          onKeyDown={(event) => {
-            const end = endOf(event);
-            if (end !== null) {
-              event.preventDefault();
-              event.stopPropagation();
-              finish(end);
-              return;
-            }
-            if (!leftToPage(event)) event.stopPropagation();
-          }}
+          {...waysOut}
           className={cn(workMenuContentClasses, 'flex w-menu flex-col gap-1-5 p-2')}
         >
           <label id={labelId} htmlFor={fieldId} className="px-0-5 text-meta text-ink-tertiary">
@@ -446,7 +467,7 @@ export const EstimateEditor = ({
             aria-invalid={reason === null ? undefined : true}
             onChange={(event) => {
               setTyped(event.target.value);
-              setTried(false);
+              typing();
             }}
             className={cn(popoverFieldClasses, 'text-right tabular-nums')}
           />

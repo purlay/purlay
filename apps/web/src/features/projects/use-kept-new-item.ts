@@ -74,6 +74,8 @@ export interface KeptNewItem {
   readonly notice: { readonly back: boolean; readonly said?: string };
   /** Lets the words go; the choices stay. */
   readonly clear: () => void;
+  /** Cancelled: nothing of it comes back, what is on its way or waits behind it neither. The window shows it until it closes. */
+  readonly done: () => void;
   /** The title was taken out of its field and is sent, with everything else as it stands. */
   readonly press: (sent: SentItem) => PressedItem;
 }
@@ -103,6 +105,8 @@ export const useKeptNewItem = ({
   // Made, and the window goes now or once Created was read: it is emptied as it goes, not under the person's eyes.
   const atClose = useRef<Change | null>(null);
 
+  const cancelled = useRef(false);
+
   const store = (left: Draft | null): void => {
     if (left === null) drafts.drop(user.id, workspace.id);
     else drafts.keep(user.id, workspace.id, left);
@@ -131,7 +135,7 @@ export const useKeptNewItem = ({
   };
   const leaves = useEffectEvent((): void => {
     // They have left and their drafts are forgotten: closing puts nothing back.
-    if (!opensFor()) return;
+    if (cancelled.current || !opensFor()) return;
     store(closed(atClose.current?.(held()) ?? held()));
   });
   // What was kept is the window's while it is open. However it goes: closed, or left for another page by a press on a message's
@@ -158,6 +162,9 @@ export const useKeptNewItem = ({
     clear: (): void => {
       changeHere(cleared);
       setBack(false);
+    },
+    done: (): void => {
+      cancelled.current = true;
     },
     press: (sent): PressedItem => {
       const { held: after, making } = pressed(held(), sent, newId());

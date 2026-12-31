@@ -15,6 +15,7 @@ import { OPTION_LIST } from '../fields/field-form';
 import { FieldOptions, type OptionWords } from '../fields/field-options';
 import { optionProblemsOf, type DraftOption } from '../fields/field-rules';
 import { WorkButton } from '../parts/work-button';
+import { WorkCancel } from '../parts/work-cancel';
 import { WorkDialog } from '../parts/work-dialog';
 import { FieldError } from '../parts/work-field';
 
@@ -101,16 +102,7 @@ const LabelDialog = ({
       onClose={onClose}
       footer={
         <>
-          <WorkButton
-            height="primary"
-            className={PRESS_AREA}
-            onClick={() => {
-              form.done();
-              onClose();
-            }}
-          >
-            {t('common.cancel')}
-          </WorkButton>
+          <WorkCancel className={PRESS_AREA} begun={form} onClose={onClose} />
           <WorkButton
             tier="primary"
             height="primary"

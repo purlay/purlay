@@ -8,6 +8,7 @@ import { useBegunDraft } from '../../../data/use-begun-draft';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
+import { CancelBegun } from '../../../ui/cancel-begun';
 import { TextField } from '../../../ui/text-field';
 import { useSession } from '../../session/session';
 import { connectionDraft } from '../../settings/connection-keeping';
@@ -117,17 +118,7 @@ export const NewIncomingWebhook = ({
         }}
       />
       <div className="flex flex-wrap justify-end gap-2">
-        {adding && (
-          <Button
-            disabled={busy}
-            onClick={() => {
-              begun.done();
-              onCancel();
-            }}
-          >
-            {t('common.cancel')}
-          </Button>
-        )}
+        {adding && <CancelBegun disabled={busy} begun={begun} onClose={onCancel} />}
         <Button type="submit" glyph="add" busy={busy}>
           {t('hooks.make')}
         </Button>

@@ -20,6 +20,7 @@ import type { PlainKey } from '../../../i18n/types';
 import { threadHref } from '../../../router/routes';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
+import { CancelBegun } from '../../../ui/cancel-begun';
 import { Dialog } from '../../../ui/dialog';
 import { useStillHere } from '../../../ui/per-opening';
 import { TextField } from '../../../ui/text-field';
@@ -120,15 +121,7 @@ export const GitHubLinkDialog = ({
       closeLabel={t('common.close')}
       footer={
         <>
-          <Button
-            disabled={busy}
-            onClick={() => {
-              begun.done();
-              onClose();
-            }}
-          >
-            {t('common.cancel')}
-          </Button>
+          <CancelBegun disabled={busy} begun={begun} onClose={onClose} />
           {authorized && (
             <Button
               variant="primary"

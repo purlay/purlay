@@ -8,10 +8,14 @@
  *
  * The click and not the press's start: a finger that goes down and scrolls gives no click, which is why the library waits too,
  * and nothing under the pointer moves between the press and its click. A press that began in the card is no press outside,
- * wherever it ends. Other buttons give no click: the library tells of those as they go down, and its caller answers them.
+ * wherever it ends. Another button gives no click, but the menu it asks for (`contextmenu`) or `auxclick`: heard here too, as the
+ * library does not tell of a press outside after one in a card that keeps its presses to itself (#3025).
  */
 import { useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
+
+/** What the browser tells of a whole press: the main button's, another's, and the menu asked for by one or by a long touch. */
+const PRESSED = ['click', 'auxclick', 'contextmenu'] as const;
 
 /** Whether `pressed` is in the button that opens `card`, whose own press closes it. */
 const onOpener = (card: Element, pressed: Element): boolean =>
@@ -30,9 +34,9 @@ export const useOutsidePress = (
     const outside = (target: EventTarget | null): target is Element =>
       target instanceof Element && card.current !== null && !card.current.contains(target);
     const onPointerDown = (event: PointerEvent): void => {
-      began = event.button === 0 && outside(event.target);
+      began = outside(event.target);
     };
-    const onClick = (event: MouseEvent): void => {
+    const onPressed = (event: MouseEvent): void => {
       const pressed = event.target;
       const ours = began;
       began = false;
@@ -43,10 +47,10 @@ export const useOutsidePress = (
       });
     };
     document.addEventListener('pointerdown', onPointerDown, true);
-    document.addEventListener('click', onClick, true);
+    for (const pressed of PRESSED) document.addEventListener(pressed, onPressed, true);
     return (): void => {
       document.removeEventListener('pointerdown', onPointerDown, true);
-      document.removeEventListener('click', onClick, true);
+      for (const pressed of PRESSED) document.removeEventListener(pressed, onPressed, true);
     };
   }, [open, card]);
 };

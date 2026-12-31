@@ -28,6 +28,7 @@ import { Face } from '../parts/face';
 import { PILL_HUE, pillLook, type Hue } from '../parts/pill';
 import { SegmentTrack } from '../parts/segment-track';
 import { WorkButton } from '../parts/work-button';
+import { WorkCancel } from '../parts/work-cancel';
 import { FieldError, areaClasses } from '../parts/work-field';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
 import { characters } from '../work-item-text';
@@ -182,14 +183,16 @@ export const DecisionBar = ({
   const decisionForm = useRef<HTMLDivElement>(null);
   const saveButton = useRef<HTMLButtonElement>(null);
 
-  const reset = (): void => {
+  /** Saved or cancelled: nothing of it comes back. */
+  const letGo = (): void => {
+    drafts.drop();
     setReason('');
     setRevisitIn(REVISIT_IN_DEFAULT);
     setTried(false);
   };
 
   // Cancel or Escape folds the form away with the field the focus was in: it goes back to what opened it, never to the page.
-  // The reason typed stays for this idea's next choice (the bar is keyed by the idea and its decision): Escape loses no words.
+  // After Escape the reason typed stays for this idea's next choice (the bar is keyed by the idea and its decision).
   const close = (): void => {
     const was = choosing;
     setTried(false);
@@ -227,8 +230,7 @@ export const DecisionBar = ({
     });
     setSaving(false);
     if (!saved) return;
-    drafts.drop();
-    reset();
+    letGo();
     // A window the person closed or left while it was asked does not come back to close again.
     if (form.openAsTaken) moment?.();
   };
@@ -437,16 +439,7 @@ export const DecisionBar = ({
                   : 'projects.ideas.decision.note',
               )}
             </span>
-            <WorkButton
-              tier="ghost"
-              onClick={() => {
-                // Cancelled with the earlier words in view: they have been seen, and are let go. Escape keeps them.
-                if (unsent !== '') drafts.drop();
-                close();
-              }}
-            >
-              {t('projects.ideas.cancel')}
-            </WorkButton>
+            <WorkCancel tier="ghost" height="control" begun={{ done: letGo }} onClose={close} />
             <WorkButton
               ref={saveButton}
               tier="primary"

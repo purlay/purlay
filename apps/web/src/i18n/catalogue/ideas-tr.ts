@@ -15,7 +15,6 @@ export const ideasTr: Words = {
   'projects.ideas.navCount': { other: '{count} yeni fikir' },
   'projects.ideas.new': 'Yeni fikir',
   'projects.ideas.close': 'Kapat',
-  'projects.ideas.cancel': 'Vazgeç',
   'projects.ideas.tabs': 'Karara göre fikirler',
   'projects.ideas.tab.awaiting': 'Bekleyen',
   'projects.ideas.tab.decided': 'Kararlar',

@@ -1012,7 +1012,7 @@
       "waits": [2]
     },
     "apps/web/src/features/chat/threads/github-issue.tsx": {
-      "functions": [220],
+      "functions": [210],
       "complexity": [28]
     },
     "apps/web/src/features/chat/threads/thread-context.tsx": {
@@ -1140,22 +1140,22 @@
       "complexity": [26]
     },
     "apps/web/src/features/projects/edit-project-dialog.tsx": {
-      "functions": [170]
+      "functions": [165]
     },
     "apps/web/src/features/projects/fields/field-dialog.tsx": {
-      "functions": [190],
+      "functions": [185],
       "complexity": [27]
     },
     "apps/web/src/features/projects/fields/field-editors.tsx": {
-      "lines": [600],
-      "functions": [180, 165]
+      "lines": [550],
+      "functions": [165]
     },
     "apps/web/src/features/projects/health-words.ts": {
       "complexity": [23]
     },
     "apps/web/src/features/projects/ideas/convert-dialog.tsx": {
-      "lines": [975],
-      "functions": [350],
+      "lines": [950],
+      "functions": [340],
       "complexity": [45]
     },
     "apps/web/src/features/projects/ideas/idea-capture.tsx": {
@@ -1210,12 +1210,12 @@
       "depth": [4]
     },
     "apps/web/src/features/projects/new-item-dialog.tsx": {
-      "lines": [575],
+      "lines": [550],
       "functions": [480],
-      "complexity": [58]
+      "complexity": [57]
     },
     "apps/web/src/features/projects/new-project-dialog.tsx": {
-      "functions": [240],
+      "functions": [230],
       "complexity": [30]
     },
     "apps/web/src/features/projects/optimistic-change.ts": {
@@ -1301,7 +1301,7 @@
       "functions": [230, 160]
     },
     "apps/web/src/features/projects/views/new-view.tsx": {
-      "functions": [170]
+      "functions": [160]
     },
     "apps/web/src/features/projects/views/stage-cell.tsx": {
       "functions": [175],
@@ -1370,7 +1370,7 @@
       "complexity": [86, 25]
     },
     "apps/web/src/features/settings/pages/company-connection-editor.tsx": {
-      "functions": [195],
+      "functions": [190],
       "complexity": [23]
     },
     "apps/web/src/features/settings/pages/company-identities.tsx": {

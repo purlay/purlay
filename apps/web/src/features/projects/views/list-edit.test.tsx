@@ -1,6 +1,6 @@
 /**
  * The List's cells edited in place (D-448) on the project's screen: F2, Enter or a double click edits a title, a click the
- * estimate; Enter and Tab save, Escape puts it back, the focus comes back to the cell; Tab walks the cells this person edits
+ * estimate; Enter, Tab and a press outside save (D-549), Escape puts it back, the focus comes back to the cell; Tab walks the cells this person edits
  * across rows; an edit that never reached the server comes back with Try again; and a person who may not change items edits none.
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
@@ -296,19 +296,53 @@ describe('an estimate edited in place', () => {
     await leave(world);
   });
 
-  test('a click away puts it back', async () => {
+  test('a press outside saves it, by either button, whether or not its field was pressed first (#3025)', async () => {
+    for (const pressedFirst of [false, true])
+      for (const button of ['[MouseLeft]', '[MouseRight]']) {
+        const world = await open({ path: WITH_ESTIMATE });
+        await person().click(cellOf(rowOf(world, 'Raf montajı'), 'estimate'));
+        await settle();
+        if (pressedFirst) await person().click(field('Estimate of IZM-6'));
+        await typeOver('4h');
+        // The page's own ground: it takes no focus, so nothing but the press tells the card.
+        await person().pointer({ keys: button, target: document.body });
+        await settle();
+        expect(document.querySelector('[data-cell-editor]')).toBeNull();
+        expect(world.updated.map((each) => each.request.estimateMinutes)).toEqual([240]);
+        await leave(world);
+        await clearToasts();
+      }
+  });
+
+  test('Escape puts it back, whether or not its field was pressed first', async () => {
+    for (const pressedFirst of [false, true]) {
+      const world = await open({ path: WITH_ESTIMATE });
+      await person().click(cellOf(rowOf(world, 'Raf montajı'), 'estimate'));
+      await settle();
+      if (pressedFirst) await person().click(field('Estimate of IZM-6'));
+      await typeOver('4h');
+      await press('{Escape}');
+      expect(document.querySelector('[data-cell-editor]')).toBeNull();
+      expect(world.updated).toEqual([]);
+      expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'estimate'));
+      await leave(world);
+    }
+  });
+
+  test('one that cannot be read, left by a press outside, is put back and said not to be saved', async () => {
     const world = await open({ path: WITH_ESTIMATE });
     await person().click(cellOf(rowOf(world, 'Raf montajı'), 'estimate'));
     await settle();
-    await typeOver('4h');
+    await typeOver('2d');
     await person().click(world.main());
     await settle();
-    expect(world.updated).toEqual([]);
     expect(document.querySelector('[data-cell-editor]')).toBeNull();
+    expect(world.updated).toEqual([]);
+    expect(await world.view.findByText('Estimate of IZM-6 not saved')).toBeDefined();
     await leave(world);
   });
 
-  test('a press on a part that stops it, or that takes the screen away, puts it back as any press outside does', async () => {
+  test('a press on a part that stops it, or that takes the screen away, saves it once as any press outside does', async () => {
     const world = await open({ path: WITH_ESTIMATE });
     const estimate = (): HTMLElement => cellOf(rowOf(world, 'Raf montajı'), 'estimate');
     await person().click(estimate());
@@ -319,16 +353,17 @@ describe('an estimate edited in place', () => {
     stubborn.remove();
     await settle();
     expect(document.querySelector('[data-cell-editor]')).toBeNull();
+    expect(world.updated.map((each) => each.request.estimateMinutes)).toEqual([240]);
     await person().click(estimate());
     await settle();
-    await typeOver('4h');
+    await typeOver('5h');
     const leaving = pressedPart(() => {
       world.view.unmount();
     });
     await person().click(leaving);
     leaving.remove();
     await settle();
-    expect(world.updated).toEqual([]);
+    expect(world.updated.map((each) => each.request.estimateMinutes)).toEqual([240, 300]);
     await leave(world);
   });
 

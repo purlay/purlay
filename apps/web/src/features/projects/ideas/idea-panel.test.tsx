@@ -346,15 +346,20 @@ describe('the decision a person with the right makes', () => {
     await leave({ view });
   });
 
-  test('Cancel closes the form but keeps what was written for the idea’s next choice; a choice pressed again lets go', async () => {
+  test('Cancel lets go of what was written; Escape keeps it for the idea’s next choice, and a choice pressed again folds the form away', async () => {
     const idea = anIdea();
     const { view } = await openIdeas([idea], {}, `?idea=${idea.id}`);
     await press('h');
     fireEvent.change(reasonOf(), { target: { value: 'Sonra bakarız' } });
-    await click(button('Cancel'));
+    fireEvent.keyDown(reasonOf(), { key: 'Escape' });
+    await settle();
     expect(panelOf().querySelector('textarea[id$="-reason"]')).toBeNull();
     await click(button('No'));
     expect(reasonOf().value).toBe('Sonra bakarız');
+    await click(button('Cancel'));
+    expect(panelOf().querySelector('textarea[id$="-reason"]')).toBeNull();
+    await click(button('No'));
+    expect(reasonOf().value).toBe('');
     await click(button('No'));
     expect(panelOf().querySelector('textarea[id$="-reason"]')).toBeNull();
     await leave({ view });

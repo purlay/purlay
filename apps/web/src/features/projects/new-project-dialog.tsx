@@ -24,6 +24,7 @@ import { WorkDialog } from './parts/work-dialog';
 import { ActionButton, createLabels } from './parts/action-button';
 import { useActionCycle } from './parts/action-cycle';
 import { WorkButton } from './parts/work-button';
+import { WorkCancel } from './parts/work-cancel';
 import { WorkGlyph } from './parts/work-glyph';
 import { WorkMenu, WorkMenuChoice } from './parts/work-menu';
 import { useCanEditProjects, useDescribeWorkFailure } from './projects-api';
@@ -281,15 +282,7 @@ const NewProjectForm = ({ onClose }: { readonly onClose: () => void }): React.JS
       note={template === 'staged-delivery' ? t('projects.newProject.stagesNote') : null}
       footer={
         <>
-          <WorkButton
-            height="primary"
-            onClick={() => {
-              begun.done();
-              onClose();
-            }}
-          >
-            {t('common.cancel')}
-          </WorkButton>
+          <WorkCancel begun={begun} onClose={onClose} />
           <ActionButton
             cycle={cycle}
             disabled={!ready}

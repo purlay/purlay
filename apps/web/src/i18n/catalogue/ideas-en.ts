@@ -7,7 +7,6 @@ export const ideasEn = {
   'projects.ideas.navCount': { one: '{count} new idea', other: '{count} new ideas' },
   'projects.ideas.new': 'New idea',
   'projects.ideas.close': 'Close',
-  'projects.ideas.cancel': 'Cancel',
   'projects.ideas.tabs': 'Ideas by decision',
   'projects.ideas.tab.awaiting': 'Awaiting',
   'projects.ideas.tab.decided': 'Decisions',

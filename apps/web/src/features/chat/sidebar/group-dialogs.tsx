@@ -7,6 +7,7 @@ import { begunForm, useBegunForm } from '../../../data/use-begun-form';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
+import { CancelBegun } from '../../../ui/cancel-begun';
 import { Dialog } from '../../../ui/dialog';
 import { useStillHere } from '../../../ui/per-opening';
 import { Select } from '../../../ui/select';
@@ -96,14 +97,12 @@ const GroupForm = ({
       closeLabel={t('common.close')}
       footer={
         <>
-          <Button
-            onClick={() => {
-              words.done();
+          <CancelBegun
+            begun={words}
+            onClose={() => {
               onOpenChange(false);
             }}
-          >
-            {t('common.cancel')}
-          </Button>
+          />
           <Button type="submit" form={form} variant="primary" busy={busy}>
             {t(renaming ? 'channelGroups.save' : 'channelGroups.createButton')}
           </Button>

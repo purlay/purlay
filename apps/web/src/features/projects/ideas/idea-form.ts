@@ -39,6 +39,8 @@ export interface IdeaForm {
   readonly meanwhile: readonly string[];
   readonly change: (patch: Partial<CaptureDraft>) => void;
   readonly clear: () => void;
+  /** Cancelled: nothing of it comes back. */
+  readonly done: () => void;
   /** Saves what the form holds, which has no problem; `stay` where the dialog is for the next one. Rejects where it was not. */
   readonly save: (stay: boolean) => Promise<void>;
   /** Why a save was not taken, in words. */
@@ -93,8 +95,6 @@ class ChangedMeanwhile extends Error {}
 export interface EditedIdeaForm extends IdeaForm {
   /** Whether it holds a change that is not saved. */
   readonly changed: boolean;
-  /** Cancelled: the change is let go. */
-  readonly done: () => void;
 }
 
 export const useEditedIdea = (opened: Idea, onSaved: (idea: Idea) => void): EditedIdeaForm => {

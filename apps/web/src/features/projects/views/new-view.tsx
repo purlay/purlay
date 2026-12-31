@@ -15,7 +15,7 @@ import { cn } from '../../../ui/cn';
 import { useSession } from '../../session/session';
 import { ActionButton, createLabels } from '../parts/action-button';
 import { useActionCycle } from '../parts/action-cycle';
-import { WorkButton } from '../parts/work-button';
+import { WorkCancel } from '../parts/work-cancel';
 import { FieldError, WorkInput } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
 import type { AddMode } from './view-bar';
@@ -288,15 +288,7 @@ export const NewView = ({
             <span className="mt-0-5">{t('projects.views.fromCurrent')}</span>
           </label>
           <div className="mt-4 flex justify-end gap-2">
-            <WorkButton
-              height="primary"
-              onClick={() => {
-                begun.done();
-                onClose();
-              }}
-            >
-              {t('common.cancel')}
-            </WorkButton>
+            <WorkCancel begun={begun} onClose={onClose} />
             <ActionButton
               type="submit"
               cycle={cycle}

@@ -1,5 +1,7 @@
 # D-520. What was begun in a form is kept until the person lets it go
 
+*Amended by D-549: Cancel in New item and New idea lets the draft go too, as in every other form.*
+
 **Decided 2026-12-29, under the owner's mandate for v0.21 (#2483, with #2400).** A form with something typed in it lost it when the
 person left without meaning to: by a toast's Open, a press outside, Escape or Back. Seven places already kept a draft, each by a map or
 a storage key of its own, and three of them lost words in rare cases.

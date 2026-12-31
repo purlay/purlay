@@ -2,7 +2,7 @@
  * Writing an idea down (D-450 §3, D-451, approved design): the Projects dialog, a sheet from the bottom on a phone. Fikir or
  * Hata at its head; a title, the one thing asked for; a note; for a bug its severity, environment and steps, all optional.
  * Enter in the title saves and closes, ⌘↵ (Ctrl+Enter) saves and keeps the dialog for the next one. Closed unsaved, the draft is
- * kept and comes back the next time, saying so, with Clear. A capture is sent under an id made here, so sending it again
+ * kept and comes back the next time, saying so, with Clear; Cancel lets it go (D-549). A capture is sent under an id made here, so sending it again
  * after a failure makes one idea, not two. The same dialog edits an idea already saved (Düzenle, `editing`).
  */
 import {
@@ -25,6 +25,7 @@ import { useStillHere } from '../../../ui/still-here';
 import { segmentLook } from '../parts/density-switch';
 import { SegmentTrack } from '../parts/segment-track';
 import { WorkButton } from '../parts/work-button';
+import { WorkCancel } from '../parts/work-cancel';
 import { WorkDialog } from '../parts/work-dialog';
 import { FieldError, areaClasses, fieldLabelClasses, WorkInput } from '../parts/work-field';
 import { SEVERITY_CHOICES } from './idea-marks';
@@ -90,7 +91,7 @@ const NewIdea = ({
   announce,
 }: Extract<IdeaCaptureProps, { readonly editing?: never }>): React.JSX.Element => {
   const form = useNewIdea(onOpen, announce);
-  return <IdeaDialog form={form} onClose={onClose} onCancel={onClose} returnFocus={returnFocus} />;
+  return <IdeaDialog form={form} onClose={onClose} returnFocus={returnFocus} />;
 };
 
 const EditedIdea = ({
@@ -105,14 +106,10 @@ const EditedIdea = ({
     <IdeaDialog
       form={form}
       editing={editing}
-      onSaved={onClose}
+      onSettled={onClose}
       onClose={() => {
         onClose();
         if (form.changed) onLeft();
-      }}
-      onCancel={() => {
-        form.done();
-        onClose();
       }}
       returnFocus={returnFocus}
     />
@@ -123,15 +120,15 @@ const IdeaDialog = ({
   form,
   editing,
   onClose,
-  onSaved = onClose,
-  onCancel,
+  onSettled = onClose,
   returnFocus,
 }: {
   readonly form: IdeaForm;
   readonly editing?: Idea;
+  /** Closed with its words kept. */
   readonly onClose: () => void;
-  readonly onSaved?: () => void;
-  readonly onCancel: () => void;
+  /** Closed with nothing left to keep: saved, or cancelled. */
+  readonly onSettled?: () => void;
   readonly returnFocus: (() => void) | undefined;
 }): React.JSX.Element => {
   const { t } = useI18n();
@@ -168,7 +165,7 @@ const IdeaDialog = ({
       // Closed meanwhile, there is nothing here to close: another may be open by now.
       if (!here()) return;
       if (!stay) {
-        onSaved();
+        onSettled();
         return;
       }
       setTried(false);
@@ -221,9 +218,7 @@ const IdeaDialog = ({
       }
       footer={
         <>
-          <WorkButton height="primary" className={PRESS_AREA} onClick={onCancel}>
-            {t('projects.ideas.cancel')}
-          </WorkButton>
+          <WorkCancel className={PRESS_AREA} begun={form} onClose={onSettled} />
           <WorkButton
             tier="primary"
             className={PRESS_AREA}

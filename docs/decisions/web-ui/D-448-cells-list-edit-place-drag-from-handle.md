@@ -1,5 +1,7 @@
 # D-448. Cells in the List edit in place; drag from the handle — amends D-366, D-446
 
+*Amended by D-549: a press outside the estimate's card, and a field's, saves what was typed (point 4).*
+
 *Amended by D-458: under the pointer a cell that edits in place shows one rounded well in the table's surface under its words, not a 1px frame (points 2 and 9); in forced colours a 1px line in the system's text colour.*
 
 *Amended by D-458 (point 11): the Status and Priority menus open 4px under the whole cell, on the chosen value, named by their column, each digit a keycap said as `aria-keyshortcuts` (points 9 and 10).*

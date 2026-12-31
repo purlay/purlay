@@ -44,6 +44,7 @@ import {
 } from '../parts/item-pickers';
 import { DOT_TEXT, hueOfTone, pillLook } from '../parts/pill';
 import { WorkButton, WorkIconButton } from '../parts/work-button';
+import { WorkCancel } from '../parts/work-cancel';
 import { WorkDialog } from '../parts/work-dialog';
 import { FieldError, fieldLabelClasses, WorkInput } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -459,15 +460,7 @@ const ConvertSteps = ({
       note={t('projects.ideas.convert.createdHere')}
       footer={
         <div className={FOOT_BUTTONS}>
-          <WorkButton
-            height="primary"
-            onClick={() => {
-              begun.done();
-              onClose();
-            }}
-          >
-            {t('projects.ideas.cancel')}
-          </WorkButton>
+          <WorkCancel begun={begun} onClose={onClose} />
           <WorkButton tier="primary" aria-disabled={!ready || undefined} onClick={toPreview}>
             {t('projects.ideas.convert.preview')}
           </WorkButton>

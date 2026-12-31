@@ -626,7 +626,7 @@ describe('an editor’s other keys and ways out', () => {
     await leave(world);
   });
 
-  test('a press on a part that stops it ends a typed card, with nothing sent', async () => {
+  test('a press on a part that stops it ends a typed card and saves what was typed (D-549)', async () => {
     const { server, world } = await editing(COUNT_FIELD);
     await world.view.findByRole('textbox', { name: /Adet/ });
     // Typed as it opens, its field focused: no press into the card first.
@@ -636,8 +636,26 @@ describe('an editor’s other keys and ways out', () => {
     part.remove();
     await settle();
     expect(world.view.queryByRole('textbox', { name: /Adet/ })).toBeNull();
-    expect(server.sent).toHaveLength(0);
+    expect(server.sent.map((each) => each.request.fieldValues)).toEqual([{ [COUNT_FIELD.id]: 12 }]);
     await leave(world);
+  });
+
+  test('a press outside after one inside the card saves too; Escape after one sends nothing (#3025)', async () => {
+    for (const [way, sent] of [
+      ['outside', [{ [COUNT_FIELD.id]: 12 }]],
+      ['Escape', []],
+    ] as const) {
+      const { server, world } = await editing(COUNT_FIELD);
+      const box = await world.view.findByRole('textbox', { name: /Adet/ });
+      await person().click(box);
+      await person().type(box, '12');
+      if (way === 'Escape') await person().keyboard('{Escape}');
+      else await person().click(world.main());
+      await settle();
+      expect(world.view.queryByRole('textbox', { name: /Adet/ })).toBeNull();
+      expect(server.sent.map((each) => each.request.fieldValues)).toEqual([...sent]);
+      await leave(world);
+    }
   });
 
   test('a typed card whose focus is taken elsewhere ends, saving what was typed as a field saves on leaving', async () => {
@@ -733,6 +751,29 @@ describe('the item panel’s Fields', () => {
     // The row's value cell (`dd`) wraps what it holds on purpose; the link and its action are held apart from that.
     expect(group.tagName).not.toBe('DD');
     expect(within(group).getByRole('button', { name: /^Site: / })).toBeDefined();
+    await leave(world);
+  });
+
+  test('an amount typed is saved by a press outside its card; one that cannot be read is said not to be (D-549)', async () => {
+    const server = serving();
+    const world = await open({ path: `?item=${id(6)}`, over: server.over });
+    const section = await panelOf(world);
+    const typed = async (words: string): Promise<void> => {
+      await person().click(within(section).getByRole('button', { name: /^Bedel: / }));
+      const box = await world.view.findByRole('textbox', { name: /Bedel/ });
+      await person().clear(box);
+      await person().type(box, words);
+      await person().click(within(section).getByRole('heading', { name: /^Fields/ }));
+      await settle();
+      expect(world.view.queryByRole('textbox', { name: /Bedel/ })).toBeNull();
+    };
+    await typed('on iki');
+    expect(server.sent).toHaveLength(0);
+    expect(await world.view.findByText('Bedel of IZM-6 wasn’t saved')).toBeDefined();
+    await typed('12');
+    expect(server.sent.map((each) => each.request.fieldValues)).toEqual([
+      { [AMOUNT_FIELD.id]: 12 },
+    ]);
     await leave(world);
   });
 

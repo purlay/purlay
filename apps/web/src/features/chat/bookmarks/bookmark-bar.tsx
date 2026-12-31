@@ -26,6 +26,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { useArrivals, type ArrivalProps } from '../../../ui/arrival';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
+import { CancelBegun } from '../../../ui/cancel-begun';
 import { cn } from '../../../ui/cn';
 import { Dialog } from '../../../ui/dialog';
 import { perOpening, useStillHere } from '../../../ui/per-opening';
@@ -109,14 +110,12 @@ const AddBookmarkForm = ({
       closeLabel={t('common.close')}
       footer={
         <>
-          <Button
-            onClick={() => {
-              begun.done();
+          <CancelBegun
+            begun={begun}
+            onClose={() => {
               onOpenChange(false);
             }}
-          >
-            {t('common.cancel')}
-          </Button>
+          />
           <Button type="submit" form={formId} variant="primary" busy={busy}>
             {t('bookmarks.add')}
           </Button>

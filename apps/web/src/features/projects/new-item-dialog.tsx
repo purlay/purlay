@@ -5,7 +5,7 @@
  * by), which keeps the dialog and every choice for the next one, emptying the title and the description. Only what the person chose is sent: a project's first open status, nobody, no date and no priority are the
  * server's own. The item made is said with Open, and where it went (No project by name), and the person stays where they were.
  * In a project its work goes into the current stage unless another place is chosen. Whatever was begun and closed unmade
- * (Escape, Cancel, a click outside) is back when the dialog opens again (r5 R7).
+ * (Escape, a click outside) is back when the dialog opens again (r5 R7); Cancel lets it go (D-549).
  *
  * The quick ways stay quick: C on a project's screen and a row's add line add by title alone (`tree-add-item.tsx`).
  */
@@ -26,7 +26,6 @@ import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { BegunNotice } from '../../ui/begun-notice';
 import { cn } from '../../ui/cn';
-import { currentPlatformIsMac, formatShortcut } from '../../ui/keys';
 import { roomOverFoot } from '../../ui/room-over-foot';
 import { SHEET_BUTTONS, sheetAtFoot } from '../../ui/window-foot';
 import { useSession } from '../session/session';
@@ -37,7 +36,7 @@ import { useProjectOverview } from './overview-query';
 import { ActionButton, createLabels } from './parts/action-button';
 import { AT_REST, useActionCycle } from './parts/action-cycle';
 import { NewItemDue } from './new-item-due';
-import { AnotherWords, KeyCaps } from './new-item-another';
+import { CreateAnother } from './new-item-another';
 import {
   AssigneeField,
   NO_PROJECT,
@@ -49,7 +48,8 @@ import {
   TypePicker,
 } from './parts/item-pickers';
 import { PlacePicker } from './parts/place-picker';
-import { InWorkDialog, WorkButton } from './parts/work-button';
+import { InWorkDialog } from './parts/work-button';
+import { WorkCancel } from './parts/work-cancel';
 import { workDialogOverlayClasses } from './parts/work-dialog';
 import { FieldError, compactFieldClasses } from './parts/work-field';
 import { WorkGlyph } from './parts/work-glyph';
@@ -352,9 +352,6 @@ const NewItemDialog = ({
     cycle.press(() => make(keepOpen), keepOpen ? undefined : onClose);
   };
 
-  const mac = currentPlatformIsMac();
-  const anotherKeys = formatShortcut('Mod+Enter', mac);
-
   return (
     <RadixDialog.Root
       open
@@ -567,26 +564,20 @@ const NewItemDialog = ({
                   ref={roomOverFoot}
                   className="flex flex-wrap items-center justify-end gap-2 border-t-hairline border-table-divider pt-4 max-phone:sticky max-phone:bottom-0 max-phone:bg-table-surface max-phone:pb-4"
                 >
-                  <RadixDialog.Close asChild>
-                    <WorkButton tier="ghost" height="primary" phone="touch" className="mr-auto">
-                      {t('common.cancel')}
-                    </WorkButton>
-                  </RadixDialog.Close>
-                  <WorkButton
-                    tier="secondary"
-                    height="primary"
+                  <WorkCancel
+                    tier="ghost"
                     phone="touch"
-                    // Not while an item is on its way: a second press would make it twice (the cycle ignores it unsaid).
+                    className="mr-auto"
+                    begun={kept}
+                    onClose={onClose}
+                  />
+                  <CreateAnother
                     disabled={!ready}
                     waiting={cycle.phase === 'waiting' || cycle.phase === 'pending'}
-                    aria-keyshortcuts={mac ? 'Meta+Enter' : 'Control+Enter'}
-                    onClick={() => {
+                    onPress={() => {
                       submit(true);
                     }}
-                  >
-                    <AnotherWords />
-                    <KeyCaps caps={anotherKeys} />
-                  </WorkButton>
+                  />
                   <ActionButton
                     type="submit"
                     phone="touch"

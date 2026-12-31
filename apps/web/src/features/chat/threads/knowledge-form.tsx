@@ -15,6 +15,7 @@ import { begunForm, useBegunForm, type BegunFields } from '../../../data/use-beg
 import { useI18n } from '../../../i18n/i18n-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
+import { CancelBegun } from '../../../ui/cancel-begun';
 import { Checkbox } from '../../../ui/checkbox';
 import { Select } from '../../../ui/select';
 import { TextField } from '../../../ui/text-field';
@@ -315,16 +316,7 @@ export const KnowledgeForm = ({
         />
       )}
       <div className="flex flex-wrap justify-end gap-2">
-        <Button
-          variant="ghost"
-          disabled={busy}
-          onClick={() => {
-            begun.done();
-            onClose();
-          }}
-        >
-          {t('common.cancel')}
-        </Button>
+        <CancelBegun variant="ghost" disabled={busy} begun={begun} onClose={onClose} />
         {/* The form's one commit, primary as the message editor's Save and the issue dialog's are. */}
         <Button type="submit" variant="primary" busy={busy}>
           {t('knowledge.save')}

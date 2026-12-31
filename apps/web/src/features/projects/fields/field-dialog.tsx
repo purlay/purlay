@@ -24,6 +24,7 @@ import { segmentLook } from '../parts/density-switch';
 import { keepCaret } from '../parts/keep-caret';
 import { SegmentTrack } from '../parts/segment-track';
 import { WorkButton } from '../parts/work-button';
+import { WorkCancel } from '../parts/work-cancel';
 import { WorkDialog } from '../parts/work-dialog';
 import { FieldError, WorkInput, compactFieldClasses, fieldLabelClasses } from '../parts/work-field';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -365,15 +366,7 @@ const FieldFormDialog = ({
       }
       footer={
         <>
-          <WorkButton
-            height="primary"
-            onClick={() => {
-              form.done();
-              onClose();
-            }}
-          >
-            {t('common.cancel')}
-          </WorkButton>
+          <WorkCancel begun={form} onClose={onClose} />
           <WorkButton
             tier="primary"
             height="primary"

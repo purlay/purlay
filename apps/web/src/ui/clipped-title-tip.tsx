@@ -80,7 +80,13 @@ export const useClippedTitleTip = (): {
     if (delay === 0) show();
     else timer.current = setTimeout(show, delay);
   }, []);
-  useEffect(() => close, [close]);
+  // The frame after the keyboard's focus, when the scroll that brought the row into view has been heard.
+  const settled = useRef(0);
+  const leave = useCallback((): void => {
+    cancelAnimationFrame(settled.current);
+    close();
+  }, [close]);
+  useEffect(() => leave, [leave]);
   // A key, a press or a scroll takes the tip away, as Radix's would.
   useEffect(() => {
     if (open === null) return;
@@ -108,13 +114,20 @@ export const useClippedTitleTip = (): {
         if (event.pointerType !== 'touch') arm(event.currentTarget, title, OPEN_DELAY_MS);
       },
       onPointerLeave: close,
-      // Only the keyboard's focus: a press focuses the row too, and the pointer's own path says it.
+      // Only the keyboard's focus: a press focuses the row too, and the pointer's own path says it. The focused control is
+      // the row itself, or the one inside it.
       onFocus: (event: React.FocusEvent<HTMLElement>): void => {
-        if (event.currentTarget.matches(':focus-visible')) arm(event.currentTarget, title, 0);
+        if (!event.target.matches(':focus-visible')) return;
+        const row = event.currentTarget;
+        arm(row, title, 0);
+        // Said again after that frame: the scroll into view took the tip away, or left it where the row was.
+        settled.current = requestAnimationFrame(() => {
+          if (row.contains(document.activeElement)) arm(row, title, 0);
+        });
       },
-      onBlur: close,
+      onBlur: leave,
     }),
-    [arm, close],
+    [arm, close, leave],
   );
   const tip = open === null ? null : createPortal(<TipView tip={open} />, document.body);
   return { rowEvents, tip };

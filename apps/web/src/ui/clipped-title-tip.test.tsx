@@ -58,6 +58,21 @@ describe('the clipped title tip', () => {
     view.unmount();
   });
 
+  // A Tab to a row below the fold scrolls it into view, and that scroll is heard a frame after the focus.
+  test('the scroll that brings the keyboard’s row into view does not lose its tip', async () => {
+    const view = render(<List />);
+    cut(view, 'long', 120, 60);
+    act(() => {
+      row(view, 'long').focus();
+    });
+    fireEvent.scroll(document.body);
+    await act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+    expect(document.body.querySelector('[role="tooltip"]')?.textContent).toBe('A long title');
+    view.unmount();
+  });
+
   test('a row whose title fits says nothing', async () => {
     const view = render(<List />);
     cut(view, 'short', 60, 60);

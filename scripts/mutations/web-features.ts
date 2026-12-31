@@ -3972,6 +3972,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/fields-window.test.tsx'],
   },
   {
+    id: 'projects-list-fields-window-hidden-row-told-to-move',
+    why: 'a hidden column’s box says how to move it, which does nothing there (D-545)',
+    file: 'apps/web/src/features/projects/views/fields-row.tsx',
+    find: "{...(moves === null ? {} : { 'aria-describedby': MOVE_HINT_ID })}",
+    replace: 'aria-describedby={MOVE_HINT_ID}',
+    tests: ['apps/web/src/features/projects/views/fields-window.test.tsx'],
+  },
+  {
     id: 'projects-list-head-key-click-moved-to-old-press',
     why: 'a finger’s press that ended with no click stays in mind, so a key’s or a screen reader’s click on another head sorts the column the finger had left (#2245)',
     file: 'apps/web/src/features/projects/views/use-head-grip.ts',

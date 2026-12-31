@@ -4,7 +4,7 @@
  * heads use; and the head row's "+" offers the hidden columns before a new field (#2273).
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { createEvent, fireEvent, within } from '@testing-library/react';
+import { act, createEvent, fireEvent, within } from '@testing-library/react';
 import type { ProjectField, ProjectSnapshot } from '@purlay/types';
 import type { Api } from '../../../data/api';
 import { expectNoAxeViolations } from '../../../testing/axe';
@@ -220,6 +220,33 @@ describe('the window’s columns', () => {
     await person().click(box(dialog, 'Müşteri'));
     await settle();
     expect(headKeys(world)).not.toContain(CLIENT);
+    await leave(world);
+  });
+
+  test('only a row that can move says how: a hidden one’s box does not', async () => {
+    const world = await open({ over: serving() });
+    const dialog = await openWindow(world);
+    const hint = box(dialog, 'Müşteri').getAttribute('aria-describedby');
+    expect(document.getElementById(hint ?? '')?.textContent).toBeTruthy();
+    expect(box(dialog, 'Start').getAttribute('aria-describedby')).toBeNull();
+    await leave(world);
+  });
+
+  test('a cut name is said whole under the keys, and one Escape still closes the window', async () => {
+    const world = await open({ over: serving() });
+    const dialog = await openWindow(world);
+    const label = must(row(dialog, 'Müşteri').querySelector('label'));
+    label.style.textOverflow = 'ellipsis';
+    Object.defineProperty(label, 'scrollWidth', { configurable: true, value: 240 });
+    Object.defineProperty(label, 'clientWidth', { configurable: true, value: 120 });
+    act(() => {
+      box(dialog, 'Müşteri').focus();
+    });
+    expect(world.view.getByRole('tooltip').textContent).toBe('Müşteri');
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(world.view.queryByRole('dialog')).toBeNull();
+    expect(world.view.queryByRole('tooltip')).toBeNull();
     await leave(world);
   });
 

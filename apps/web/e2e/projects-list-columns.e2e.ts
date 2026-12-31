@@ -334,13 +334,81 @@ test.describe('the List’s columns (D-433)', () => {
     await expect(main.getByRole('button', { name: /^Fields/ })).toBeHidden();
   });
 
+  test('Fields keeps its foot in sight and every box whole, and says a cut name whole to the keys (D-545)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    const long = 'Sözleşmeyi onaylayacak kişinin soyadı';
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { path, name, projectId } = await aProject({ signIn, api, tenant });
+    await api('dogancan').post(
+      `/api/workspaces/${tenant.workspaceId}/projects/${projectId}/fields`,
+      { id: messageId(wallClock()), name: long, kind: 'person' },
+    );
+    await page.goto(path);
+    await projectReady(page, name);
+    const button = page.getByRole('main').getByRole('button', { name: /^Fields/ });
+    const fields = fieldsOf(page);
+    const reset = fields.getByRole('button', { name: 'Show the default fields' });
+    const edgeOf = async (locator: Locator): Promise<number> => {
+      const box = await locator.boundingBox();
+      return box === null ? Number.NaN : box.y + box.height;
+    };
+    // A desk's window, then the same at 200 % zoom and a low one: the foot on the window's edge, rows to see above it.
+    for (const size of [
+      { width: 1440, height: 900 },
+      { width: 720, height: 450 },
+      { width: 1440, height: 390 },
+    ]) {
+      await page.setViewportSize(size);
+      await button.focus();
+      await page.keyboard.press('Enter');
+      await expect(reset).toBeInViewport({ ratio: 1 });
+      expect((await edgeOf(fields)) - (await edgeOf(reset))).toBeLessThan(8);
+      const above = await fields.evaluate((each) => {
+        const foot = each.querySelector('[data-fields-foot]');
+        return foot === null
+          ? 0
+          : foot.getBoundingClientRect().top - each.getBoundingClientRect().top;
+      });
+      // Three rows at the least.
+      expect(above).toBeGreaterThanOrEqual(108);
+      const widths = await fields
+        .getByRole('checkbox')
+        .evaluateAll((boxes) => boxes.map((box) => box.getBoundingClientRect().width));
+      expect(new Set(widths).size).toBe(1);
+      // The keys bring a row below the fold into view above the foot, and its cut name is said whole after the scroll.
+      const box = fields.getByRole('checkbox', { name: long });
+      for (let step = 0; step < 40; step++) {
+        if (await box.evaluate((each) => each === document.activeElement)) break;
+        await page.keyboard.press('Tab');
+      }
+      await expect(box).toBeFocused();
+      const foot = await fields.locator('[data-fields-foot]').boundingBox();
+      expect(await edgeOf(box)).toBeLessThanOrEqual(foot?.y ?? 0);
+      await expect(page.getByRole('tooltip')).toHaveText(long);
+      // Still there once the scroll has been heard, not a tip on its way out.
+      await page.evaluate(
+        () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))),
+      );
+      await expect(page.getByRole('tooltip')).toHaveText(long);
+      await page.keyboard.press('Escape');
+      await expect(fields).toHaveCount(0);
+      await expect(page.getByRole('tooltip')).toHaveCount(0);
+    }
+  });
+
   test('one Escape closes Fields also with the tip of its focused control open', async ({
     page,
     signIn,
     api,
     tenant,
   }) => {
-    await page.setViewportSize({ width: 1180, height: 800 });
+    // Tall enough that the window holds all of itself: Radix closes a tip when what holds its control scrolls, so a
+    // window that scrolled the focused control into view took the tip away a frame after opening it.
+    await page.setViewportSize({ width: 1180, height: 1000 });
     const { path, name } = await aProject({ signIn, api, tenant });
     await page.goto(path);
     await projectReady(page, name);
@@ -349,6 +417,9 @@ test.describe('the List’s columns (D-433)', () => {
       .getByRole('button', { name: /^Fields/ })
       .focus();
     await page.keyboard.press('Enter');
+    await expect
+      .poll(() => fieldsOf(page).evaluate((each) => each.scrollHeight - each.clientHeight))
+      .toBe(0);
     const density = fieldsOf(page).getByRole('group', { name: 'Row density' });
     // The keys, not `focus()`: the tip is for the keyboard's focus (#1874).
     for (let step = 0; step < 40; step++) {

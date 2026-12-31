@@ -55,7 +55,7 @@ const ORIGIN = 'https://purlay.test';
 const clock = fixedClock(NOW);
 const silent = createLogger({ level: 'silent' });
 
-type Caller = (method: 'GET' | 'POST', path: string) => Promise<Response>;
+type Caller = (method: 'GET' | 'HEAD' | 'POST', path: string) => Promise<Response>;
 
 interface World {
   readonly room: Room;
@@ -226,6 +226,21 @@ describe('integration: an owner’s export', () => {
       { action: 'workspace.export_requested', actor_user_id: ada.userId },
       { action: 'workspace.exported', actor_user_id: ada.userId },
     ]);
+  });
+
+  test('HEAD takes no archive and says which method does; the download after it is whole', async () => {
+    const world = await aWorld();
+    const ask = await world.as('ada');
+    const ready = await made(ask, world);
+    const path = `${world.exports}/${ready.id}/download`;
+
+    const headers = await ask('HEAD', path);
+    expect([headers.status, headers.headers.get('allow')]).toEqual([405, 'GET']);
+    expect((await listOf(ask, world)).find((each) => each.id === ready.id)?.status).toBe('ready');
+
+    const download = await ask('GET', path);
+    expect(download.status).toBe(200);
+    expect((await download.arrayBuffer()).byteLength).toBe(ready.sizeBytes ?? -1);
   });
 
   test('another workspace’s export, asked through the owner’s own workspace: not found', async () => {

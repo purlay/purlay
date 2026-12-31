@@ -2,7 +2,7 @@
  * A workspace and what belongs to it in the core: the person's workspaces, its members, invitations, exports, retention,
  * storage, search, audit trail, deletion, deep work and inbox. A module's own routes are the module's (`module-routes.ts`).
  */
-import { askForExport, downloadExport, readExports } from '../exports';
+import { archiveAnswer, askForExport, downloadExport, readExports } from '../exports';
 import { convertWorkspaceGuest, editWorkspaceGuest, readWorkspaceGuests } from '../guests';
 import {
   createMyWorkspace,
@@ -45,6 +45,17 @@ import {
 import { listInbox, readInbox } from '../inbox';
 import { Elysia, type AnyElysia } from 'elysia';
 import { creatingOf, sendingOf, type RouteContext } from '../route-context';
+
+const exportAnswer = async (
+  dependencies: RouteContext['dependencies'],
+  request: Request,
+  params: { readonly workspaceId: string; readonly exportId: string },
+): Promise<Response> =>
+  await archiveAnswer(
+    request,
+    'GET',
+    async () => await downloadExport(dependencies, request, params.workspaceId, params.exportId),
+  );
 
 export const workspaceRoutes = (
   context: RouteContext,
@@ -216,17 +227,10 @@ export const workspaceRoutes = (
       '/api/workspaces/:workspaceId/exports',
       async ({ request, params }) => await readExports(dependencies, request, params.workspaceId),
     )
-    .get('/api/workspaces/:workspaceId/exports/:exportId/download', async ({ request, params }) => {
-      const { body, headers } = await downloadExport(
-        dependencies,
-        request,
-        params.workspaceId,
-        params.exportId,
-      );
-      // A Response of our own: a bare stream Elysia would wrap, and a browser that goes away would
-      // cancel the wrapper, never reaching the archive's `cancel` that spends it.
-      return new Response(body, { headers });
-    })
+    .get(
+      '/api/workspaces/:workspaceId/exports/:exportId/download',
+      async ({ request, params }) => await exportAnswer(dependencies, request, params),
+    )
     .get(
       '/api/workspaces/:workspaceId/retention',
       async ({ request, params }) =>

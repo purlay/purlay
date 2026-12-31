@@ -153,6 +153,26 @@ export const downloadMyExport = async (
 };
 
 /**
+ * The answer of a download's route, a Response of our own: a bare stream the router would wrap, and a browser that goes
+ * away would cancel the wrapper, never reaching the archive's `cancel` that removes it.
+ *
+ * The router serves a `HEAD` by the route of its `GET`. It has no body to hand an archive over in, so it claims none.
+ */
+export const archiveAnswer = async (
+  request: Request,
+  allowed: 'GET' | 'GET, POST',
+  download: () => Promise<{
+    readonly body: ReadableStream<Uint8Array>;
+    readonly headers: Record<string, string>;
+  }>,
+): Promise<Response> => {
+  if (request.method === 'HEAD')
+    return new Response(null, { status: 405, headers: { allow: allowed } });
+  const { body, headers } = await download();
+  return new Response(body, { headers });
+};
+
+/**
  * Serves a claimed archive once: streamed from the store to the browser, and taken out of the store
  * when the download ends, whole, cut off or failed.
  */

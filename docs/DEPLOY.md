@@ -323,8 +323,12 @@ and pin `PURLAY_IMAGE` to the previous release's tag:
 
 ```bash
 docker exec <stack>-backup-1 ls -1t /backups                      # newest first
-docker exec <stack>-backup-1 pg_restore --clean --if-exists --no-owner -d purlay /backups/purlay-<time>.dump
+docker exec <stack>-postgres-1 psql -U purlay -d purlay -v ON_ERROR_STOP=1 -c 'drop schema public cascade' -c 'create schema public'
+docker exec <stack>-backup-1 pg_restore --no-owner --no-acl --single-transaction --exit-on-error -d purlay /backups/<dump>
 ```
+
+The schema is emptied first because `pg_restore --clean` drops only what the dump holds: a newer release's tables would stay, and that
+release could not migrate the database again.
 
 A restore loses what was written after the dump. Attachments live in the stack's `garage-data` volume; back it
 and `backups` up off the server with the server's volume backups. Point-in-time recovery (WAL archiving,

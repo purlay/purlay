@@ -11,7 +11,7 @@ copy rules of D-348 (short strings end without a period, buttons keep the bare v
 
 | Language | Rule |
 |---|---|
-| Turkish | **siz** everywhere (D-350). A command on a control keeps the bare verb (*Kaydet*, *Oturum aç*); everything said to the person is *siz* (*oturum açın*, *yapabilirsiniz*) and *your* is *-iniz* (*Profiliniz*). *Sen* forms are not used. |
+| Turkish | **siz** everywhere (D-350). A command on a control keeps the bare verb (*Kaydet*, *Oturum aç*); everything said to the person is *siz* (*oturum açın*, *yapabilirsiniz*) and *your* is *-iniz* (*Profiliniz*). *Sen* forms are not used. The product's name takes front-vowel endings: *Purlay’e*, *Purlay’i*, *Purlay’de*, *Purlay’den*, *Purlay’in*. |
 | English | Second person, plain: *you*, *your*. British spelling and typographic apostrophes (D-351). |
 
 ## Terms

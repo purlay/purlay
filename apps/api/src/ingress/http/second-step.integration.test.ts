@@ -1019,16 +1019,16 @@ describe('integration: the person is told by a letter (D-504)', () => {
     await post(server, VERIFY_APP, { code: aWrongCode(key, now()) }, cookie);
     expect(server.mail.posted).toEqual([]);
     await post(server, VERIFY_APP, { code: codeAt(key, now()) }, cookie);
-    expect(subjectsTo(server, user)).toEqual(['Purlay’da iki adımlı doğrulama açıldı']);
+    expect(subjectsTo(server, user)).toEqual(['Purlay’de iki adımlı doğrulama açıldı']);
     const used = backupCodes[0] ?? '';
     const renewed = await post(server, NEW_CODES, { password: PASSWORD, code: used }, cookie);
     const { backupCodes: fresh } = (await renewed.json()) as { backupCodes: string[] };
     const last = fresh[0] ?? '';
     await post(server, DISABLE, { password: PASSWORD, code: last }, cookie);
     expect(subjectsTo(server, user)).toEqual([
-      'Purlay’da iki adımlı doğrulama açıldı',
+      'Purlay’de iki adımlı doğrulama açıldı',
       'Purlay yedek kodlarınız yenilendi',
-      'Purlay’da iki adımlı doğrulama kapatıldı',
+      'Purlay’de iki adımlı doğrulama kapatıldı',
     ]);
     const secret = new URL(totpURI).searchParams.get('secret') ?? '';
     const everything = JSON.stringify([server.mail.posted, server.lines]);

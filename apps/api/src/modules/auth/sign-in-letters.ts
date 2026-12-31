@@ -27,15 +27,15 @@ const WORDS = {
   },
   tr: {
     linkSubject: 'Purlay oturum açma bağlantınız',
-    link: `Purlay’da oturum açmak için aşağıdaki düğmeye basın. Bağlantı bir kez ve ${MINUTES} dakika boyunca çalışır.`,
-    linkButton: 'Purlay’da oturum aç',
+    link: `Purlay’de oturum açmak için aşağıdaki düğmeye basın. Bağlantı bir kez ve ${MINUTES} dakika boyunca çalışır.`,
+    linkButton: 'Purlay’de oturum aç',
     linkIgnore:
       'Siz istemediyseniz bu e-postayı görmezden gelebilirsiniz: bu posta kutusu olmadan bağlantıyı kimse kullanamaz.',
-    providerSubject: 'Purlay’da oturum açma',
+    providerSubject: 'Purlay’de oturum açma',
     provider: (name: string): string =>
-      `Biri bu adresle Purlay’da oturum açmak istedi. Bu adres ${name} ile oturum açan bir hesaba ait, ` +
+      `Biri bu adresle Purlay’de oturum açmak istedi. Bu adres ${name} ile oturum açan bir hesaba ait, ` +
       `bu yüzden bağlantı gönderilmedi: oturum açma sayfasında “${name} ile devam et” düğmesini kullanın.`,
-    providerButton: 'Purlay’ı aç',
+    providerButton: 'Purlay’i aç',
     providerIgnore: 'Siz değilseniz bu e-postayı görmezden gelebilirsiniz.',
   },
 } as const;

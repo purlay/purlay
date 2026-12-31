@@ -6,7 +6,7 @@ Tarih: 2026-11-06. İncelenen yerel commit: `268b9651`. Bu çalışma, önceki f
 
 Mevcut Sunucu ekranı tam bir işletim ve yönetim konsolu değil; esas olarak kimlik sağlayıcıları, SMTP ve birkaç erişim politikasından oluşuyor. Önceki inceleme bu formların doğru çalışmasını doğruladı, fakat sunucu yöneticisinin günlük işlerini tamamlayıp tamamlayamadığını yeterince sorgulamadı.
 
-Eksikleri ikiye ayırmak gerekiyor: Purlay'da servisi/CLI'ı/verisi olan fakat yönetici ekranı bulunmayan işler ve henüz ürün davranışı olarak tanımlanmamış yeni yetenekler. İlk grupta bile yeni yetkili okuma/yazma API'leri gerekebilir; bir CLI'ın bulunması, tarayıcıya doğrudan bağlanabilen bir API'ın bulunduğu anlamına gelmiyor.
+Eksikleri ikiye ayırmak gerekiyor: Purlay'de servisi/CLI'ı/verisi olan fakat yönetici ekranı bulunmayan işler ve henüz ürün davranışı olarak tanımlanmamış yeni yetenekler. İlk grupta bile yeni yetkili okuma/yazma API'leri gerekebilir; bir CLI'ın bulunması, tarayıcıya doğrudan bağlanabilen bir API'ın bulunduğu anlamına gelmiyor.
 
 ## Kanıt ve yöntem
 
@@ -14,7 +14,7 @@ Eksikleri ikiye ayırmak gerekiyor: Purlay'da servisi/CLI'ı/verisi olan fakat y
 - Oturum açıkken gerçek `GET /api/server/settings` yanıtının alanları kontrol edildi. Genel durum, görevler, kota yönetimi veya sunucu denetim kaydı bu yanıtta yok.
 - Sayfanın ve gezinmenin kaynakları: `apps/web/src/features/settings/pages/server.tsx`, `apps/web/src/features/settings/sections.ts`. Sunucu yönetimi tek bir sayfa; kullanıcı ve çalışma alanı ayarları ayrı yetki gruplarında.
 - API yüzeyi `apps/api/src/platform/module-kit/core-claims.ts` ve `apps/api/src/ingress/http/app.ts` üzerinden incelendi. Mevcut `/api/server/*` yolları sağlayıcılar, politikalar, hesap arama ve askıya almayla sınırlı.
-- Resmî Mattermost, Rocket.Chat ve Zulip belgeleriyle karşılaştırıldı. Bir ürünün özelliğinin bulunması Purlay'a otomatik olarak ekleme gerekçesi sayılmadı; mevcut kapsam ve mimari kararlar ayrıca kontrol edildi.
+- Resmî Mattermost, Rocket.Chat ve Zulip belgeleriyle karşılaştırıldı. Bir ürünün özelliğinin bulunması Purlay'e otomatik olarak ekleme gerekçesi sayılmadı; mevcut kapsam ve mimari kararlar ayrıca kontrol edildi.
 
 ## Karşılaştırmadan çıkan tasarım ilkeleri
 
@@ -26,7 +26,7 @@ Eksikleri ikiye ayırmak gerekiyor: Purlay'da servisi/CLI'ı/verisi olan fakat y
 
 ## Eksik matrisi
 
-| Alan | Purlay'daki durum ve kanıt | Gerekli yönetim işi | Öncelik / ek iş |
+| Alan | Purlay'deki durum ve kanıt | Gerekli yönetim işi | Öncelik / ek iş |
 |---|---|---|---|
 | Sunucu özeti ve sağlık | `platform/readiness.ts`, `/health/ready`, `platform/metrics.ts` ve korumalı `/metrics` var; yönetici özeti yok. Genel sağlık yanıtı ayrıntıları bilerek gizliyor. | Sürüm, etkin modüller, veritabanı/migrasyon durumu, depolama ve bildirim yapılandırması, son kontroller ve eylem gerektiren sorunlar. | İlk aşama. Mevcut servislerden sınırlı ve gizli değer içermeyen yönetici yanıtı oluşturulmalı. Tek bir yeşil sağlık kontrolü bütün bileşenler sağlıklıymış gibi sunulmamalı. |
 | Sunucu denetim kaydı | `modules/audit/server-audit.ts` işlemleri `server_audit_log` tablosuna ve yapılandırılmış günlüğe yazıyor; üretim kaynaklarında bu tabloyu okuyan yönetici ekranı/API'ı yok. Mevcut Ayarlar → Denetim kaydı çalışma alanına ait. | Kimin, hangi sunucu ayarını veya hesabı, ne zaman değiştirdiği; aktör/eylem/tarih filtreleri ve sayfalama. | İlk aşama. Kayıt üretimi var; yetkili okuma servisi, sözleşme ve ekran yeni. Gizli ayar değerleri gösterilmemeli. |

@@ -27,7 +27,7 @@ describe('the word that a provider was linked (D-506)', () => {
     const tr = identityLinkedLetter(TO, 'tr', { ...linked, link: GOOGLE }, APP_URL);
     expect(tr.subject).toBe('Purlay hesabınıza artık Google ile giriş yapılabiliyor');
     expect(tr.text).toContain(`Google (${TO})`);
-    expect(tr.text).toContain(`Purlay’ı aç:\n${APP_URL}`);
+    expect(tr.text).toContain(`Purlay’i aç:\n${APP_URL}`);
     expect(tr.text).toContain(
       'Siz yapmadıysanız Ayarlar’daki Oturumlar ve hesap bölümünden Google',
     );

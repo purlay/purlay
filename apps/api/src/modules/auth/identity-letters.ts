@@ -64,7 +64,7 @@ const WORDS = {
       `${provider}, hesabınızda oturumu açık olan bir cihazdan az önce Purlay hesabınızdan kaldırıldı. Artık bu yolla giriş yapılamaz ve diğer cihazlarınızdaki oturumlar kapatıldı. ${provider} ile yeniden giriş yaparsanız yeniden bağlanır.`,
     removedIgnore:
       'Siz yapmadıysanız Ayarlar’dan her yerde oturumu kapatın ve sunucunuzun yöneticisine hemen haber verin.',
-    button: 'Purlay’ı aç',
+    button: 'Purlay’i aç',
   },
 } as const;
 

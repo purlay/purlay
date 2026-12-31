@@ -360,7 +360,7 @@ const TEST_WORDS = {
     subject: 'Purlay sunucunuzdan bir deneme',
     text: (server: string): string =>
       `Bu, ${server} adresindeki Purlay sunucusundan bir deneme: bir yönetici bir e-posta sunucusunu denedi, e-posta çalışıyor. Yapacak bir şey yok.`,
-    button: 'Purlay’ı aç',
+    button: 'Purlay’i aç',
   },
 } as const;
 

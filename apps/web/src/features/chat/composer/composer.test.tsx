@@ -696,6 +696,24 @@ describe('keys that are not a send', () => {
     expect(document.activeElement === box()).toBe(false);
   });
 
+  test('Escape goes to what holds the composer where that asked for it, marked handled (#3033)', async () => {
+    let left = 0;
+    const { box } = await mount({
+      props: {
+        onEscape: () => {
+          left++;
+        },
+      },
+    });
+    act(() => {
+      box().focus();
+    });
+    // `false`: the key was marked handled, so the formatted editor's own Escape is not run and nothing closes twice.
+    expect(fireEvent.keyDown(box(), { key: 'Escape' })).toBe(false);
+    expect(left).toBe(1);
+    expectFocusOn(box());
+  });
+
   test('other keys, with or without a modifier, do nothing special', async () => {
     const { box, sent, user } = await mount();
     await user.type(box(), 'a');

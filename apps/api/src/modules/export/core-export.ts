@@ -83,6 +83,7 @@ const head = [
       // Whether a server administrator is mailed that accounts wait, and when last (D-559): their own setting.
       waiting_letters: 'omit',
       waiting_letter_at: 'omit',
+      waiting_told_until: 'omit',
       locale: 'omit',
       last_seen_at: 'omit',
       updated_at: 'omit',

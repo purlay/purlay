@@ -75,7 +75,8 @@ describe('the page of a person who was denied', () => {
       await view.world.client.invalidateQueries();
     });
     expect(view.getByRole('heading', { name: TITLE })).toBeDefined();
-    expect(server.asked()).toBe(1);
+    // Asked again, the server says nothing of it, and what it said first stands.
+    expect(server.asked()).toBe(2);
     expect(view.world.history.stack.at(-1)).toBe('/');
     await person().click(view.getByRole('button', { name: 'Go to sign-in' }));
     expect(view.world.history.stack.at(-1)).toBe('/sign-in');
@@ -184,6 +185,27 @@ describe('the page of a person who was denied', () => {
     await waitFor(() => {
       expect(view.world.client.getQueryData(['own-admission'])).toBeUndefined();
     });
+  });
+
+  test('another person who waits, signed in from another tab, is not shown the denial of the one before', async () => {
+    let other = false;
+    const view = await renderApp(gate, {
+      path: '/',
+      api: {
+        ...aServer().api,
+        ownAdmission: () => Promise.resolve(other ? { state: 'pending' } : TOLD),
+      },
+    });
+    await view.findByRole('heading', { name: TITLE });
+    other = true;
+    await act(async () => {
+      await view.world.client.invalidateQueries();
+    });
+    expect(
+      await view.findByRole('heading', { name: 'Your account is awaiting approval' }),
+    ).toBeDefined();
+    expect(view.queryByRole('heading', { name: TITLE })).toBeNull();
+    view.unmount();
   });
 
   test('let in after all from another tab, a later end of the session is not called a denial', async () => {

@@ -236,56 +236,59 @@ describe('integration — the letter that accounts wait', () => {
     expect(post.letters[0]?.text).toContain(person.email);
   });
 
-  // As nodemailer says them: the relay may have the letter, and nothing tells.
+  // As nodemailer says them: the relay may have the letter or never saw it, and nothing tells.
   test.each([
     ['timed out waiting for the answer', { code: 'ETIMEDOUT', timeoutType: 'SOCKET_TIMEOUT' }],
-    ['closed after the letter', { code: 'ECONNECTION', command: 'CONN' }],
+    [
+      'was dropped, before the greeting as after the letter',
+      { code: 'ECONNECTION', command: 'CONN' },
+    ],
     ['failed in a way nobody named', {}],
-  ])('one an hour also where the connection %s', async (_how, said) => {
-    const post = aPost();
-    const admin = await anAdministrator();
-    const first = await someoneWaits(post.clock);
-    let sent = 0;
-    const takesAndFails: SendMail = () => {
-      sent += 1;
-      return Promise.reject(Object.assign(new Error('Timeout'), said));
-    };
-    expect(await post.run(takesAndFails)).toEqual({ mailed: 0, failed: 1 });
-    for (let quarter = 1; quarter < 4; quarter += 1) {
-      post.clock.advance(15 * MINUTE);
-      expect(await post.run(takesAndFails)).toEqual({ mailed: 0, failed: 0 });
-    }
-    expect(sent).toBe(1);
-    expect(await markOf(admin.userId)).toEqual(START);
-    // Then the next holds who came since.
-    const second = await someoneWaits(post.clock);
-    post.clock.advance(15 * MINUTE);
-    expect(await post.run()).toEqual({ mailed: 1, failed: 0 });
-    expect(post.letters[0]?.text).toContain(second.email);
-    expect(post.letters[0]?.text).not.toContain(first.email);
-  });
-
-  test('a letter sent again carries the same Message-ID, the next one and another administrator’s their own', async () => {
-    const post = aPost();
-    await anAdministrator();
-    await someoneWaits(post.clock);
-    const ids: (string | undefined)[] = [];
-    const notes =
-      (then: SendMail): SendMail =>
-      async (message) => {
-        ids.push(message.messageId);
-        await then(message);
+  ])(
+    'where the connection %s: one try an hour, and nobody is left out of the next',
+    async (_how, said) => {
+      const post = aPost();
+      const admin = await anAdministrator();
+      const first = await someoneWaits(post.clock);
+      let sent = 0;
+      const takesAndFails: SendMail = () => {
+        sent += 1;
+        return Promise.reject(Object.assign(new Error('Timeout'), said));
       };
-    await post.run(notes(refuses));
-    post.clock.advance(15 * MINUTE);
-    await post.run(notes(() => Promise.resolve()));
-    expect(ids[0]).toMatch(/^<waiting-[0-9a-f]{32}@purlay\.test>$/);
-    expect(ids[1]).toBe(ids[0]);
-    post.clock.advance(HOUR_MS);
-    await someoneWaits(post.clock);
+      expect(await post.run(takesAndFails)).toEqual({ mailed: 0, failed: 1 });
+      for (let quarter = 1; quarter < 4; quarter += 1) {
+        post.clock.advance(15 * MINUTE);
+        expect(await post.run(takesAndFails)).toEqual({ mailed: 0, failed: 0 });
+      }
+      expect(sent).toBe(1);
+      expect(await markOf(admin.userId)).toEqual(START);
+      // An hour after the try, the same people again, with who came since; then nobody twice.
+      const second = await someoneWaits(post.clock);
+      post.clock.advance(15 * MINUTE);
+      expect(await post.run()).toEqual({ mailed: 1, failed: 0 });
+      expect(post.letters[0]?.text).toContain(second.email);
+      expect(post.letters[0]?.text).toContain(first.email);
+      post.clock.advance(HOUR_MS);
+      expect(await post.run()).toEqual({ mailed: 0, failed: 0 });
+    },
+  );
+
+  test('a day of a relay that drops every connection: a try an hour, and the first that is taken holds everybody', async () => {
+    const post = aPost();
     await anAdministrator();
-    await post.run(notes(() => Promise.resolve()));
-    expect(new Set(ids).size).toBe(3);
+    const person = await someoneWaits(post.clock);
+    const tries: number[] = [];
+    for (let quarter = 0; quarter < 96; quarter += 1) {
+      await post.run(() => {
+        tries.push(post.clock.now().getTime());
+        return Promise.reject(Object.assign(new Error('closed'), { code: 'ECONNECTION' }));
+      });
+      post.clock.advance(15 * MINUTE);
+    }
+    expect(tries).toHaveLength(24);
+    expect(tries.slice(1).every((at, index) => at - (tries[index] ?? 0) >= HOUR_MS)).toBe(true);
+    expect(await post.run()).toEqual({ mailed: 1, failed: 0 });
+    expect(post.letters[0]?.text).toContain(person.email);
   });
 
   test.each([
@@ -316,6 +319,14 @@ describe('integration — the letter that accounts wait', () => {
       );
     });
     expect(to).toHaveLength(1);
+  });
+
+  test('one more than a letter names is counted, in English too', async () => {
+    const post = aPost();
+    await anAdministrator();
+    for (let made = 0; made <= WAITING_NAMED_MAX; made += 1) await someoneWaits(post.clock);
+    await post.run();
+    expect(post.letters[0]?.text).toContain('and 1 more');
   });
 
   test('three thousand waiting are one letter that names a few and counts the rest', async () => {

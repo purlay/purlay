@@ -265,6 +265,7 @@ const NOTICES_FORGOTTEN = {
   // An administrator's own letters that accounts wait, and when the last one went (D-559).
   waiting_letters: true,
   waiting_letter_at: null,
+  waiting_told_until: null,
 } as const;
 
 export const eraseAccount = async (

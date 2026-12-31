@@ -1203,6 +1203,7 @@ const ALONE: Readonly<Record<string, string>> = {
   'administration/waiting-letters.ts#chooseWaitingLetters': 'the person, in a statement of its own',
   'administration/waiting-letters.ts#takeLetter':
     'the person alone, stepped over where somebody else holds them',
+  'administration/waiting-letters.ts#noteTold': 'the person, in a statement of its own',
   'administration/waiting-letters.ts#putBack': 'the person, in a statement of its own',
   'setup/admin.ts#createAdmin': 'an account it has just made, which nobody else knows of yet',
 };

@@ -1,6 +1,6 @@
 /**
- * A view that keeps what D-542 let it, as the state reads it: every clause of its filter applied and saved again as it was; a
- * second level and a built-in column's calculation, which this build does not draw yet, left out of what it shows and saves.
+ * A view that keeps what D-542 let it, as the state reads it: every clause of its filter, its second level and the calculations
+ * under its columns applied, and saved again as they were.
  */
 import { describe, expect, test } from 'bun:test';
 import type { SavedFilter, SavedViewDefinition } from '@purlay/types';
@@ -38,8 +38,8 @@ describe('a view with a wider filter (D-542)', () => {
   });
 });
 
-describe('the nearest view of one this build cannot draw whole (D-542)', () => {
-  test('groups by the first level, and keeps the calculations under built-in columns and fields', () => {
+describe('the rest of what a view may keep (D-542)', () => {
+  test('groups by both levels, and keeps the calculations under built-in columns and fields', () => {
     const wide: SavedViewDefinition = {
       v: 1,
       group: 'status',
@@ -47,12 +47,9 @@ describe('the nearest view of one this build cannot draw whole (D-542)', () => {
       calcs: { estimate: 'average', [BUDGET]: 'max' },
     };
     const state = stateOfDefinition(wide, true);
-    expect(state.grouping).toBe('status');
+    expect(state).toMatchObject({ grouping: 'status', subgrouping: 'assignee' });
     expect(state.calcs).toEqual({ estimate: 'average', [BUDGET]: 'max' });
-    // Save as new keeps what is shown, so its definition holds no level the List did not draw.
-    const saved = definitionOf(state, true);
-    expect(saved).toMatchObject({ v: 1, group: 'status', calcs: state.calcs ?? {} });
-    expect(saved).not.toHaveProperty('subgroup');
+    expect(definitionOf(state, true)).toMatchObject(wide);
   });
 
   test('an address asks for no calculation a column cannot show', () => {

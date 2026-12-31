@@ -98,6 +98,25 @@ describe('the rows drawn again', () => {
     await leave(world);
   });
 
+  test('in a List of two levels too: a change draws its own row, and a sub-group folded or opened no row that stays', async () => {
+    const world = await open({ path: '?group=status&subgroup=assignee' });
+    expect([...(await drawnBy(() => rename(world, RAF, 'Raf montajı bitti')))]).toEqual([
+      idOf(RAF),
+    ]);
+    const heading = (): HTMLElement =>
+      must(world.main().querySelector<HTMLElement>('[data-group-row][aria-level="2"]'));
+    const drawnRows = (): number => world.main().querySelectorAll('[data-item-row]').length;
+    const all = drawnRows();
+    const press = (): void => {
+      fireEvent.click(heading());
+    };
+    expect([...(await drawnBy(press))]).toEqual([]);
+    const under = all - drawnRows();
+    expect(under).toBeGreaterThan(0);
+    expect((await drawnBy(press)).size).toBe(under);
+    await leave(world);
+  });
+
   test('the List drawn again with nothing changed draws no row', async () => {
     const world = await open();
     const drawn = await drawnBy(() => world.elsewhere((items) => [...items]));

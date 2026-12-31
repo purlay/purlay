@@ -1,6 +1,6 @@
 /**
  * A saved view's sort and grouping as this build's List draws them (D-431, D-432, D-433, D-445). The definition may keep more than
- * the List groups by yet, so a view a later build saved opens here rather than reading as unreadable: a grouping it cannot draw is
+ * the List groups by, so a view a later build saved opens here rather than reading as unreadable: a grouping it cannot draw is
  * the stage tree. The List sorts by every key a view keeps; only a chain the web never writes (one holding `manual`) is drawn up
  * to that link. The List's groupings widen in later builds, and this mapping shrinks with them.
  */
@@ -18,6 +18,10 @@ export const treeSortOf = (definition: SavedViewDefinition): TreeSort =>
 export const treeGroupingOf = (definition: SavedViewDefinition): TreeGrouping | null =>
   groupingOf(definition.group);
 
+/** The second level a view groups by, as the List draws it; none where it keeps none, or one it cannot draw. */
+export const subgroupOf = (definition: SavedViewDefinition): TreeGrouping | null =>
+  'subgroup' in definition ? groupingOf(definition.subgroup) : null;
+
 /**
  * Whether a view keeps more than this build draws: a column this build has no key for (a later build's), a grouping the List
  * lacks, or a chain it cuts short. Such a view opens as the nearest view this build can show, and is never saved over, since
@@ -25,11 +29,11 @@ export const treeGroupingOf = (definition: SavedViewDefinition): TreeGrouping | 
  * with columns this build saved opens and saves as any other; a view grouped or filtered by labels too (D-439), and one that
  * sorts, groups, filters by or hides a project's own field (D-457, F6), or that places or sizes one among the List's columns
  * (#2273). Any view but the List (`list`) keeps in its columns the fields a Board's cards show (`card-fields.ts`, F7), which it
- * draws; anything else there is a later build's. Of what D-542 let a view keep, every clause of a filter and every column's
- * calculation is applied; a second level of grouping is drawn by later builds, on every kind of view.
+ * draws; anything else there is a later build's. All that D-542 let a view keep is applied; its second level of grouping by the
+ * List alone, so a view of another kind that keeps one is never saved over.
  */
 export const keepsMoreThanDrawn = (definition: SavedViewDefinition, list = true): boolean =>
   (list ? keepsUnknownColumns(definition.columns) : !drawsCardColumns(definition.columns)) ||
   !drawsWholeSort(definition) ||
   treeGroupingOf(definition) !== (definition.group ?? null) ||
-  'subgroup' in definition;
+  ('subgroup' in definition && (!list || subgroupOf(definition) !== definition.subgroup));

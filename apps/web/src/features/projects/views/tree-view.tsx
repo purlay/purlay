@@ -121,7 +121,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const adds = useAddLines();
   const list = useListLines({ work, view, actions, me: user.id, addingUnder: adds.under });
   const { tree, treeLines, lines } = list;
-  useGroupingSaid(view.grouping, list, work.fields, actions.say);
+  useGroupingSaid(view, list, work, actions.say);
   // Whether a phone's List holds a row that opens: only then do its rows keep a chevron's room, so a flat List's cards start
   // on one edge (D-458). Not read at a desk, whose rows always keep it.
   const nested = useMemo(

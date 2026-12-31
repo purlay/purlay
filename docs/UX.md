@@ -1632,7 +1632,12 @@ lies on a plate of its own and its ring is drawn on the plate.
   over the sub-group's items (no share done under a status, no late count under a due group), its items 24 px further in. ← on a
   folded sub-group goes to its group, → on an open group to its first sub-group; a sub-group folds under its own group alone, and
   Fold every group folds both levels. A screen reader hears a group at level 1, a sub-group at 2 and an item at 3, each with its place in
-  its set. While rows scroll, both headings are held. On a phone items are not indented. While a group's rows
+  its set. It is chosen in the Group menu's **Sub-group**, whose menu has None, Stage and every grouping the List is not grouped by already,
+  the project's fields after them; a phone has it in Display options. The item says what is chosen, and is not there while
+  nothing groups the List. The button says *Group Status +1*, its tip both names, and the choice is said politely (*Grouped by Status,
+  then Assignee. 3 groups*). Another first grouping keeps the second; the second chosen as the first, or Stage, lets it go. It is in the
+  address (`subgroup=`), kept by a saved view and brought back by Reset; an address or a view that names the same grouping twice opens by one
+  level. While rows scroll, both headings are held. On a phone items are not indented. While a group's rows
   scroll under the column heads, a copy of its heading is held there (hidden from a screen reader, out of the tab order, its
   chevron folding by pointer); the real heading row stays in its place for the keys. Under the rows, sticky at the frame's foot,
   a row of **totals** of the work shown, folded or not, in the cells' voice (13/400, the secondary ink; D-458): items shown,

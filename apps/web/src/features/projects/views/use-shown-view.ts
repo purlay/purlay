@@ -29,6 +29,8 @@ export const useShownView = (views: Views, openId: string | null): ShownView => 
   const { state, currentId: id } = views;
   const { sort, order: savedOrder, lanes, calcs } = state;
   const grouping = groupingOf(views);
+  // The List's alone, as its state reads it (`stateIn`).
+  const subgrouping = state.subgrouping ?? null;
   const hidden = useKeySet(hiddenOf(state).join(','));
   const density = densityOf(state);
   // The List's columns (D-433).
@@ -39,6 +41,7 @@ export const useShownView = (views: Views, openId: string | null): ShownView => 
   return useMemo(
     () => ({
       grouping,
+      subgrouping,
       sort,
       openId,
       hidden,
@@ -50,7 +53,7 @@ export const useShownView = (views: Views, openId: string | null): ShownView => 
       ...(card.size === 0 ? {} : { card }),
       id,
     }),
-    [grouping, sort, openId, hidden, order, widths, density, lanes, calcs, card, id],
+    [grouping, subgrouping, sort, openId, hidden, order, widths, density, lanes, calcs, card, id],
   );
 };
 

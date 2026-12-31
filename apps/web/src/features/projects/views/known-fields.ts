@@ -18,7 +18,7 @@ import {
   type ProjectField,
 } from '@purlay/types';
 import { STANDARD_ORDER } from './list-columns';
-import type { ViewState } from './view-state';
+import { subgroupPart, type ViewState } from './view-state';
 
 const sameList = <Value>(a: readonly Value[], b: readonly Value[]): boolean =>
   a.length === b.length && a.every((each, at) => each === b[at]);
@@ -74,6 +74,7 @@ export const knownFields = (state: ViewState, fields: readonly ProjectField[]): 
   const holds = (key: string): boolean => !isFieldRef(key) || fieldOfRef(fields, key) !== undefined;
   const sort = state.sort.filter((link) => holds(link.key));
   const grouping = knownGrouping(state.grouping, fields);
+  const subgrouping = knownGrouping(state.subgrouping ?? null, fields) ?? undefined;
   const hidden = state.hidden?.filter(holds);
   const filter = fittedFilter(state.filter, fields);
   const sortKept = sort.length === state.sort.length;
@@ -81,13 +82,21 @@ export const knownFields = (state: ViewState, fields: readonly ProjectField[]): 
   const { order, widths, ...others } = state;
   const columnsKept = [...(order ?? []), ...(widths ?? []).map(([key]) => key)].every(holds);
   const filterKept = filter === state.filter;
-  if (sortKept && grouping === state.grouping && hiddenKept && columnsKept && filterKept)
+  if (
+    sortKept &&
+    grouping === state.grouping &&
+    subgrouping === state.subgrouping &&
+    hiddenKept &&
+    columnsKept &&
+    filterKept
+  )
     return state;
   return {
     ...others,
     ...knownColumns(state, holds),
     sort: sortKept ? state.sort : sort,
     grouping,
+    subgrouping: subgroupPart(grouping, subgrouping).subgrouping,
     ...(hidden === undefined ? {} : { hidden }),
     filter,
   };

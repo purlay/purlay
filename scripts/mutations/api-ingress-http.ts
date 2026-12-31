@@ -779,6 +779,22 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/budget.integration.test.ts'],
   },
   {
+    id: 'nul-in-a-name-of-a-field-accepted',
+    why: 'a NUL in the name of a field, which is kept as text where the fields are the person’s own, is refused by the database and answered 500 (#2768)',
+    file: 'apps/api/src/ingress/http/validate.ts',
+    find: 'key.includes(NUL) ? path : pathOfNul(',
+    replace: 'pathOfNul(',
+    tests: ['apps/api/src/ingress/http/validate.test.ts'],
+  },
+  {
+    id: 'nul-in-a-text-accepted',
+    why: 'a text with a NUL passes the boundary and PostgreSQL refuses it: a mistake of the client’s is answered 500 (D-78, #2768)',
+    file: 'apps/api/src/ingress/http/validate.ts',
+    find: '    if (nul === undefined) return body;\n    throw mismatch(',
+    replace: '    if (nul !== null) return body;\n    throw mismatch(',
+    tests: ['apps/api/src/ingress/http/validate.test.ts'],
+  },
+  {
     id: 'ordinary-assets-get-worker-csp',
     why: 'Ordinary static files receive script and fetch permissions reserved for explicitly built workers.',
     file: 'apps/api/src/ingress/http/client.ts',

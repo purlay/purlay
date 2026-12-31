@@ -38,6 +38,8 @@ never accepted. (D-8) A query the route does not know, a parameter given twice, 
 is not plain digits (`0x10`, `1e1`, `1.0`, blank) are `400 VALIDATION_FAILED`, never read as a first
 page.
 
+**No text holds a NUL** (U+0000), in a body or a query, whatever its field: `400 VALIDATION_FAILED`, naming the field. (D-78)
+
 **`after` is a cursor, not a watermark** (D-65). A message sent while its author was offline is
 accepted up to a minute behind the server clock (D-33) and so can sort *below* the newest id a client
 holds; `?after=<newest id>` never returns it. A client that catches up over HTTP for what it may

@@ -31,7 +31,8 @@ import {
 } from './item-reminders';
 import { reminderNotice } from './item-trail';
 import type { ProjectsSchema, ProjectsTx } from './schema';
-import { gaveWay, isAway } from './worker-failures';
+import { isAway } from '../../platform/errors';
+import { gaveWay } from './worker-failures';
 
 /** Reminders told in one transaction: the people it holds wait for no more than this. */
 const BATCH_MAX = 200;

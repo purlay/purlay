@@ -14,6 +14,7 @@
  * disagree about the status of the same code is a class of bug this removes
  * rather than tests for.
  */
+import { DatabaseUnavailableError } from '@purlay/db';
 import { statusFor, type AppErrorBody, type ErrorResponse, type HttpStatus } from '@purlay/types';
 
 export class AppError extends Error {
@@ -47,3 +48,8 @@ export const attachmentNotFound = (): AppError =>
  */
 export const routeNotFound = (): AppError =>
   new AppError({ code: 'ROUTE_NOT_FOUND', message: 'No such route.' });
+
+/** The database, or a module's share of it, is not to be had: no other step of a worker would fare better. */
+export const isAway = (error: unknown): boolean =>
+  error instanceof DatabaseUnavailableError ||
+  (error instanceof AppError && error.body.code === 'DATABASE_UNAVAILABLE');

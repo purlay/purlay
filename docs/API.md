@@ -1165,7 +1165,7 @@ follow ordinary send validation. PUT is a full replacement; `SCHEDULED_MESSAGE_L
 when the caller has 100 pending/failed drafts in the workspace. Other owners’ IDs return
 `SCHEDULED_MESSAGE_NOT_FOUND`. Sent IDs cannot be edited, cancelled or sent again.
 
-The API claims due rows every 15 seconds with `FOR UPDATE SKIP LOCKED`. It rechecks membership and the
+The API claims due rows every 15 seconds with `FOR UPDATE SKIP LOCKED` and sends all that are due, the workspaces taking turns. It rechecks membership and the
 reply target, creates a UUIDv7 at delivery time, and atomically writes the message and sent marker.
 Reserved uploads cannot be discarded, swept or claimed by immediate sends. A domain refusal leaves
 `state: failed` with `failureCode`, editable for retry; transient database failures leave it pending.

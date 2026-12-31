@@ -1,9 +1,10 @@
 import type { ChatDb, ChatTx } from '../schema';
+import { sql } from '@purlay/db';
 import { Value } from '@sinclair/typebox/value';
 import { messageId, Uuid, type Message } from '@purlay/types';
 import { requireChannelById, type ChannelContext } from '../channels/guard';
 import { DAY_MS, type Clock } from '../../../platform/clock';
-import { AppError } from '../../../platform/errors';
+import { AppError, isAway } from '../../../platform/errors';
 import { inboxPublications, publishAfterCommit, type EventBus } from '../../../platform/events';
 import type { Logger } from '../../../platform/logging';
 import { atomicallyOn } from '../../../platform/transactions';
@@ -29,6 +30,12 @@ interface Dependencies {
   readonly sessionLifetime?: () => WorkspaceAccessLifetime;
   /** The ports chat `uses`: a scheduled message's references are asked at delivery, as its author may see then (D-391). */
   readonly ports?: ModulePorts;
+  /** Whether to begin no further one (`WorkerContext`). */
+  readonly stopping?: () => boolean;
+  /** Aborted when the pass is cut off: what fails then is no fault of the message's. */
+  readonly signal?: AbortSignal | undefined;
+  /** Counts one that failed in a pass that went on. */
+  readonly countFailure?: () => void;
 }
 
 /** Rolls the send back before recording a domain refusal in a new transaction. */
@@ -126,73 +133,161 @@ const markFailed = async (dependencies: Dependencies, refused: RefusedDelivery):
     .execute();
 };
 
-/** Each claimed row and its actual message commit together, across all API processes. */
-export const deliverScheduled = async (dependencies: Dependencies): Promise<number> => {
-  const { database, clock } = dependencies;
-  let delivered = 0;
-  const skipped = new Set<string>();
-  for (let count = 0; count < 100; count += 1) {
+/** How many due messages a pass reads at a time: what falls due meanwhile waits for these at most, and few are read in vain. */
+const DUE_BATCH = 100;
+
+type DueMessage = Pick<ScheduledRow, 'id' | 'user_id' | 'revision' | 'source_session_id'>;
+
+/**
+ * The next messages that are due, the workspaces taking turns: each one's first, then each one's second. By time alone a
+ * workspace where thousands chose nine in the morning would keep every other one's waiting behind them. Without those the
+ * pass has set aside, or a hundred of them would be all it ever reads.
+ */
+const nextDue = async (
+  database: ChatDb,
+  clock: Clock,
+  setAside: readonly string[],
+): Promise<readonly DueMessage[]> =>
+  await database
+    .selectFrom((from) =>
+      from
+        .selectFrom('scheduled_messages')
+        .select(['id', 'user_id', 'revision', 'source_session_id', 'send_at'])
+        .select(
+          sql<number>`row_number() over (partition by workspace_id order by send_at, id)`.as(
+            'turn',
+          ),
+        )
+        .where('state', '=', 'pending')
+        .where('send_at', '<=', clock.now())
+        .where(sql<boolean>`id <> all(${setAside}::uuid[])`)
+        .as('due'),
+    )
+    .select(['id', 'user_id', 'revision', 'source_session_id'])
+    .orderBy('turn')
+    .orderBy('send_at')
+    .orderBy('id')
+    .limit(DUE_BATCH)
+    .execute();
+
+/** Sends one due message in a transaction of its own, or answers `undefined` for one that is no longer this pass's to send. */
+const deliverDue = async (
+  dependencies: Dependencies,
+  due: DueMessage,
+): Promise<Delivered | undefined> =>
+  await atomicallyOn(dependencies.database)(async (transaction) => {
     try {
-      const result = await atomicallyOn(database)(async (transaction) => {
-        let candidates = transaction
-          .selectFrom('scheduled_messages')
-          .selectAll()
-          .where('state', '=', 'pending')
-          .where('send_at', '<=', clock.now())
-          .orderBy('send_at')
-          .orderBy('id')
-          .limit(1);
-        if (skipped.size > 0) candidates = candidates.where('id', 'not in', [...skipped]);
-        const candidate = await candidates.executeTakeFirst();
-        if (candidate === undefined) return undefined;
-        try {
-          return await withinDeferredSource(
-            { ...dependencies, database: transaction },
-            { userId: candidate.user_id, sessionId: candidate.source_session_id },
-            async () => {
-              // Skipped, not waited for: a row another node, or its author's Send now, holds is theirs to send.
-              const row = await transaction
-                .selectFrom('scheduled_messages')
-                .selectAll()
-                .where('id', '=', candidate.id)
-                .where('revision', '=', candidate.revision)
-                .where('state', '=', 'pending')
-                .where(
-                  'source_session_id',
-                  candidate.source_session_id === null ? 'is' : '=',
-                  candidate.source_session_id,
-                )
-                .forUpdate()
-                .skipLocked()
-                .executeTakeFirst();
-              if (row === undefined) return { skipped: candidate.id };
-              return await deliverRow(
-                transaction,
-                clock,
-                row,
-                dependencies.push?.capture,
-                dependencies.ports,
-              );
-            },
+      return await withinDeferredSource(
+        { ...dependencies, database: transaction },
+        { userId: due.user_id, sessionId: due.source_session_id },
+        async () => {
+          // Skipped, not waited for: a row another node, or its author's Send now, holds is theirs to send.
+          const row = await transaction
+            .selectFrom('scheduled_messages')
+            .selectAll()
+            .where('id', '=', due.id)
+            .where('revision', '=', due.revision)
+            .where('state', '=', 'pending')
+            .where(
+              'source_session_id',
+              due.source_session_id === null ? 'is' : '=',
+              due.source_session_id,
+            )
+            .forUpdate()
+            .skipLocked()
+            .executeTakeFirst();
+          if (row === undefined) return undefined;
+          return await deliverRow(
+            transaction,
+            dependencies.clock,
+            row,
+            dependencies.push?.capture,
+            dependencies.ports,
           );
-        } catch (error) {
-          // The author's original session that ended is refused here, before any row is touched.
-          if (error instanceof AppError)
-            throw new RefusedDelivery(candidate.id, candidate.revision, error);
-          throw error;
-        }
-      });
-      if (result === undefined) break;
-      if ('skipped' in result) {
-        skipped.add(result.skipped);
-        continue;
-      }
-      delivered += 1;
-      await announce(dependencies, result);
+        },
+      );
     } catch (error) {
-      if (!(error instanceof RefusedDelivery)) throw error;
-      await markFailed(dependencies, error);
+      // The author's original session that ended is refused here, before any row is touched.
+      if (error instanceof AppError) throw new RefusedDelivery(due.id, due.revision, error);
+      throw error;
     }
+  });
+
+/** The messages of a pass that failed for no reason of theirs we know, and the first one's error. */
+interface SetAside {
+  readonly ids: string[];
+  first?: unknown;
+}
+
+/**
+ * What became of one due message: sent and told, refused with the reason on its row, left to whoever holds it, or set aside for
+ * this pass where it failed unexpectedly, so that it holds up none behind it. A database that is lost ends the pass instead.
+ */
+const settleDue = async (
+  dependencies: Dependencies,
+  due: DueMessage,
+  setAside: SetAside,
+): Promise<'sent' | 'refused' | 'left' | 'set aside'> => {
+  try {
+    const delivered = await deliverDue(dependencies, due);
+    if (delivered === undefined) return 'left';
+    await announce(dependencies, delivered);
+    return 'sent';
+  } catch (error) {
+    if (error instanceof RefusedDelivery) {
+      await markFailed(dependencies, error);
+      return 'refused';
+    }
+    dependencies.signal?.throwIfAborted();
+    if (isAway(error)) throw error;
+    dependencies.countFailure?.();
+    if (setAside.ids.length === 0) setAside.first = error;
+    setAside.ids.push(due.id);
+    return 'set aside';
+  }
+};
+
+/** How many of those set aside a log line names: enough to look at, and no page of ids where everything fails. */
+const NAMED_IN_LOG = 10;
+
+/** Sends what is due, a batch after another, until nothing is left but what others hold or the pass is to end. */
+const sendAllDue = async (dependencies: Dependencies, setAside: SetAside): Promise<number> => {
+  const { database, clock, stopping = (): boolean => false } = dependencies;
+  let delivered = 0;
+  let left: ReadonlySet<string> = new Set();
+  while (!stopping()) {
+    const batch = await nextDue(database, clock, setAside.ids);
+    if (batch.every(({ id }) => left.has(id))) break;
+    const leftNow = new Set<string>();
+    for (const due of batch) {
+      if (stopping()) break;
+      const outcome = await settleDue(dependencies, due, setAside);
+      if (outcome === 'sent') delivered += 1;
+      if (outcome === 'left') leftNow.add(due.id);
+    }
+    left = leftNow;
+  }
+  return delivered;
+};
+
+/**
+ * One pass sends all that is due, until nothing is left but what others hold or the pass is to end: many people choose the
+ * same minute, nine in the morning. Each claimed row and its actual message commit together, across all API processes. One that
+ * fails unexpectedly is tried again by the next pass, and said here once, however many they are and however the pass ends.
+ */
+export const deliverScheduled = async (dependencies: Dependencies): Promise<number> => {
+  const { database, clock, log } = dependencies;
+  const setAside: SetAside = { ids: [] };
+  let delivered: number;
+  try {
+    delivered = await sendAllDue(dependencies, setAside);
+  } finally {
+    if (setAside.ids.length > 0)
+      log.error('scheduled messages could not be sent; they are tried again', {
+        messages: setAside.ids.length,
+        scheduledIds: setAside.ids.slice(0, NAMED_IN_LOG),
+        err: setAside.first,
+      });
   }
   await database
     .deleteFrom('scheduled_messages')

@@ -40,7 +40,8 @@ import { lockWorkspace } from './lock-order';
 import { createWorkItems } from './make-items';
 import { gathered } from './many/notices';
 import type { ProjectsTx } from './schema';
-import { gaveWay, isAway } from './worker-failures';
+import { isAway } from '../../platform/errors';
+import { gaveWay } from './worker-failures';
 
 /** The rows it needed were held too long by somebody else: kept as a refusal so that it waits its turn, and said to nobody. */
 const BUSY = 'BUSY';

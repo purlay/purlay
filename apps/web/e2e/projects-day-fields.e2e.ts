@@ -1,6 +1,6 @@
 /**
  * One day picker for every day of Projects (F9, UX §13), in the browser: New project's and Edit project's start and due date
- * and More filters' Before… are the item panel's picker, typed as a person types a day, kept by the server and read back after
+ * and the filter card's Before… are the item panel's picker, typed as a person types a day, kept by the server and read back after
  * a reload; a start after the due date is refused in the picker with the reason; in Turkish the day reads as Turkish writes it;
  * and Today is the workspace's day, past its midnight while the browser's is not. The bar's Due date for chosen rows is driven by
  * `projects-item-actions.e2e.ts`.
@@ -8,7 +8,14 @@
 import type { Locator, Page } from '@playwright/test';
 import type { ProjectDetail } from '@purlay/types';
 import { expect, test } from './fixtures';
-import { addItem, itemRow, makeProject, projectReady } from './projects-world';
+import {
+  addCondition,
+  addItem,
+  itemRow,
+  makeProject,
+  openFilterCard,
+  projectReady,
+} from './projects-world';
 import { wallClock } from './support';
 
 /** A day `days` after `day`. */
@@ -160,7 +167,7 @@ test.describe('a project’s days and a filter’s, picked with the item’s day
     await expect(dialog.getByRole('button', { name: /^Due: / })).toHaveText('Sep 30, 2027');
   });
 
-  test('More filters’ Before… takes a day typed in the picker, keeps it in the address and shows it again after a reload', async ({
+  test('the filter card’s Before… takes a day typed in the picker, keeps it in the address and shows it again after a reload', async ({
     newcomer,
   }) => {
     test.setTimeout(90_000);
@@ -180,28 +187,22 @@ test.describe('a project’s days and a filter’s, picked with the item’s day
     const page = await person.page();
     await page.goto(made.path);
     await projectReady(page, name);
-    // The view's own Filter, not the account button whose name holds the newcomer's.
-    const filter = page.getByRole('main').getByRole('button', { name: /^Filter/ });
-    await filter.click();
-    await page.getByRole('menuitem', { name: 'More filters…' }).click();
-    const panel = page.getByRole('dialog', { name: 'More filters' });
-    await panel.getByRole('button', { name: 'Before…' }).click();
+    const card = await openFilterCard(page);
+    const due = await addCondition(page, card, 'Due');
+    await due.getByRole('radio', { name: 'Before…' }).click();
     await typeDay(page, 'Due before', '1.2.2027');
     await expect(page).toHaveURL(/due=before%3A2027-02-01/);
-    // The picker closed, the panel under it still open.
-    await expect(panel).toBeVisible();
+    // The picker closed, the values and the card under it still open.
+    await expect(due).toBeVisible();
+    await expect(card).toBeVisible();
     await expect(itemRow(page, 'Erken iş')).toBeVisible();
     await expect(itemRow(page, 'Geç iş')).toHaveCount(0);
     await page.reload();
     await projectReady(page, name);
     await expect(itemRow(page, 'Geç iş')).toHaveCount(0);
-    await filter.click();
-    await page.getByRole('menuitem', { name: 'More filters…' }).click();
-    await expect(
-      page
-        .getByRole('dialog', { name: 'More filters' })
-        .getByRole('button', { name: /^Due before: / }),
-    ).toHaveText('Feb 1, 2027');
+    const again = await openFilterCard(page);
+    await again.getByRole('button', { name: 'Due: Before Feb 1' }).click();
+    await expect(page.getByRole('button', { name: /^Due before: / })).toHaveText('Feb 1, 2027');
   });
 
   test('on a phone the picker stays inside the window, wherever its field sits, and scrolls inside to its first row (D-401)', async ({
@@ -230,7 +231,7 @@ test.describe('a project’s days and a filter’s, picked with the item’s day
     }
   });
 
-  test('on a phone More filters’ Between… days are a finger’s height, and their pickers stay inside the window (D-401)', async ({
+  test('on a phone the filter card’s date range’s days are a finger’s height, and their pickers stay inside the window (D-401)', async ({
     newcomer,
   }) => {
     const person = await newcomer('day-fields-phone-filter');
@@ -249,16 +250,11 @@ test.describe('a project’s days and a filter’s, picked with the item’s day
     await page.setViewportSize({ width: 390, height: 640 });
     await page.goto(made.path);
     await projectReady(page, name);
-    // A phone's Filter is in Display options.
-    await page
-      .getByRole('button', { name: /Display options/ })
-      .first()
-      .click();
-    await page.getByRole('menuitem', { name: 'More filters…' }).click();
-    const panel = page.getByRole('dialog', { name: 'More filters' });
-    await panel.getByRole('button', { name: 'Between…' }).click();
+    const card = await openFilterCard(page);
+    const due = await addCondition(page, card, 'Due');
+    await due.getByRole('radio', { name: 'Date range…' }).click();
     for (const label of ['Due from', 'Due until']) {
-      const field = panel.getByRole('button', { name: new RegExp(`^${label}: `) });
+      const field = due.getByRole('button', { name: new RegExp(`^${label}: `) });
       expect(
         (await field.boundingBox())?.height ?? 0,
         `${label}: a finger’s height`,
@@ -269,7 +265,7 @@ test.describe('a project’s days and a filter’s, picked with the item’s day
       await expectWithinWindow(picker, label, 640);
       await page.keyboard.press('Escape');
       await expect(picker).toHaveCount(0);
-      await expect(panel).toBeVisible();
+      await expect(due).toBeVisible();
     }
   });
 

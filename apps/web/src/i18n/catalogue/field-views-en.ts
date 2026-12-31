@@ -15,6 +15,8 @@ export const fieldViewsEn = {
   'projects.fieldViews.atMostOf': '{field}: at most',
   'projects.fieldViews.reversed': 'The least cannot be greater than the most',
   'projects.fieldViews.date.past': 'Past',
+  'projects.fieldViews.date.today': 'Today',
   'projects.fieldViews.date.this_week': 'This week',
+  'projects.fieldViews.date.next_week': 'Next week',
   'projects.fieldViews.date.this_month': 'This month',
 } as const;

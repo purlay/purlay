@@ -1326,11 +1326,19 @@ the List's first key; the Board's Sort menu and a phone's options choose one key
 chosen key its direction and each kept key's are drawn with their arrows and said with it, and Group by, Sort and Show only are
 labelled groups. Filter
 offers Assigned to me, Overdue and **Hide finished** (`done=hide`, also said in the summary line as "18 finished hidden · Show");
-**More filters…** opens a popover on Filter (status, assignee with Nobody, priority, types of work, labels, due before / between / none;
-each choice applied at once, Clear and the live count in its footer). Its clauses live in the address (`status=`, `assignee=`,
+**More filters…** opens the **filter card** under Filter (D-542): a line for each condition — what it is on (Status, Assignee,
+Due, Start, Priority, Labels, Type, Estimate, Created by, then the project's fields; pressing it turns the condition to another), its
+values, its ✕ — all of which an item passes ("and"), and up to five groups with "or" between them, of which it passes one whole.
+**Add condition** and **Add "or" group** ask for the field first, and its values open at once; every change applies at once. A group goes with
+its last condition. A day is a range read on the workspace's day (past, today, this week, next week, this month, each with today's
+dates beside it), before a day, a range of two days, or none. More than eight values get a field to find one by name. The head says
+whether every condition or any group is to match; Hide finished holds in every group; the foot has Clear and the live count.
+Conditions beside "or" groups (a link's, or a column head's) stand first, named "In every group". After a removal the focus is on the next
+condition's ✕, else the one before's, else Add condition; Escape closes the values, then the card, back to the button. At 390 the card is as wide as
+the window allows and every control 44px. Its clauses live in the address (`status=`, `assignee=`,
 `priority=`, `type=`, `label=`, `due=`), counted on the Filter button, and one naming what the project no longer holds is dropped and said.
-A link or a saved view may ask more than the popover offers yet (D-542): `start=`, `maker=`, `estimate=`, a range of days
-(`due=range:this_week`), `label=none` and "or" sets (`or=`); each is applied, counted and cleared with the rest.
+So do `start=`, `maker=`, `estimate=`, a range of days (`due=range:this_week`), `label=none` and the "or" groups (`or=`), each
+counted and cleared with the rest.
 A search or a filter shows what it finds inside folded stages and parents. In Manual order, ungrouped and unfiltered, a row is
 **dragged** among its siblings of its kind — an item row from its grip, shown under the pointer between its box and Item
 (`cursor: grab`; D-458), since a press on its cells edits or opens them (D-448); a stage's heading from anywhere on it: the rows part as it is carried — it and its open branch leave the List, its place (the
@@ -1693,7 +1701,7 @@ lies on a plate of its own and its ring is drawn on the plate.
   list; a taken name, a full project (100) and a name over 40 are said there too. **Done** (Mod+Enter) or Tab saves the whole
   list once, nothing sent when it is unchanged; Escape sends nothing. The change is said in a toast with Undo ("Labels of
   OM-12 set to İzmir, Acil") and meets another's write as the other cells do. Group: **Label** puts each item under its first
-  label, the project's order, No label last. More filters lists the labels (six, then "N more labels"); an item is kept if it
+  label, the project's order, No label last. The filter card offers the labels and No label; an item is kept if it
   wears any chosen (`label=`). A view saved before Labels keeps it hidden. A phone's second line shows the first label while
   the view shows Labels.
 - **Labels managed** (D-528). **Manage labels…**, the picker's last row while nothing is typed, in the Labels column's menu and in
@@ -2621,8 +2629,8 @@ the days from start to due drawn, and a start after the due date refused in plac
 saved before what the press does, so the form sent or the panel closed by that press has it, and the picker closes even where
 the pressed part keeps the press to itself; a finger that scrolls presses nothing, and Escape puts the day back. The same picker is every day of
 Projects: a project's start and due date in New project and Edit (shown with the year), the bar's Due date for chosen rows
-and More filters' Before… and Between…, whose first day after the last is refused the same way. The bar's picker shows no
-day chosen and takes a typed day by Enter only; a filter's No date is Clear day, and a Between… with one day says to pick both
+and the filter card's Before… and Date range…, whose first day after the last is refused the same way. The bar's picker shows no
+day chosen and takes a typed day by Enter only; a filter's No date is Clear day, and a Date range… with one day says to pick both
 (D-456). A field saves where it is changed; a change someone else made while it was being edited is
 shown with **Use mine**. **J** and **K** walk the view's order. A comment mentions people (at most twenty), may be edited by its
 author and is deleted for good; a follower is told of comments and of the item being finished or reopened. The item's

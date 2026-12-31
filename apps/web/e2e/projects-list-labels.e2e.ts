@@ -3,7 +3,7 @@
  *
  * - a label made in the cell's picker with a Turkish name, ticked with one the project had, saved once as the item's whole
  *   list; "IZMIR" finds İzmir and offers no second one;
- * - the List grouped by label, an item under its first, No label last; More filters keeps the items wearing a label;
+ * - the List grouped by label, an item under its first, No label last; the filter card keeps the items wearing a label;
  * - another person's write of the labels while the picker is open is asked under the cell;
  * - an item wearing ten labels: the others are off, said why;
  * - saved views made before Labels keep it hidden, and one saved with Labels shown keeps it.
@@ -18,7 +18,15 @@ import {
   type WorkItem,
 } from '@purlay/types';
 import { expect, test } from './fixtures';
-import { addItem, keyOf, makeProject, projectReady, type MadeProject } from './projects-world';
+import {
+  addCondition,
+  addItem,
+  keyOf,
+  makeProject,
+  openFilterCard,
+  projectReady,
+  type MadeProject,
+} from './projects-world';
 import { isNarrow, uniqueName, wallClock, type ApiClient, type Tenant } from './support';
 
 const heads = (page: Page): Promise<readonly string[]> =>
@@ -250,19 +258,11 @@ test.describe('an item’s labels in the List (D-439)', () => {
     ]);
     await expectNoAxe(page.getByRole('main'));
 
-    // More filters keeps the items wearing İzmir, in the address.
+    // The filter card keeps the items wearing İzmir, in the address.
     await page.goto(made.path);
     await projectReady(page, name);
-    await page
-      .getByRole('main')
-      .getByRole('button', { name: /^Filter/ })
-      .click();
-    await page.getByRole('menuitem', { name: 'More filters…' }).click();
-    const panel = page.getByRole('dialog', { name: 'More filters' });
-    await panel
-      .getByRole('group', { name: 'Labels' })
-      .getByRole('checkbox', { name: 'İzmir' })
-      .click();
+    const labels = await addCondition(page, await openFilterCard(page), 'Labels');
+    await labels.getByRole('checkbox', { name: 'İzmir' }).click();
     await expect(page).toHaveURL(new RegExp(`label=${izmir.id}`));
     await expect(page.locator(`[data-item-id="${bare.id}"]`)).toBeVisible();
     await expect(page.locator(`[data-item-id="${world.worn.id}"]`)).toHaveCount(0);

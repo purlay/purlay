@@ -1,6 +1,6 @@
 /**
- * What a view finds, from the toolbar (design §6.34): Mine or Overdue, Blocked only, the finished hidden, and More filters…, a
- * panel that opens once the menu has gone. A desk's Filter button and a phone's one options button (`phone-options.tsx`) hold
+ * What a view finds, from the toolbar (design §6.34): Mine or Overdue, Blocked only, the finished hidden, and More filters…, the
+ * filter card (D-542), which opens once the menu has gone. A desk's Filter button and a phone's one options button (`phone-options.tsx`) hold
  * the same choices.
  */
 import * as Popover from '@radix-ui/react-popover';
@@ -21,7 +21,15 @@ import {
 } from '../parts/work-menu';
 import type { Only } from '../project-work';
 import type { ChangeView } from './arrangement';
-import { MoreFiltersPanel, type FilterChoices } from './more-filters-panel';
+import { FilterCard } from './filter-card';
+import type { FilterChoices } from './filter-choices';
+import { withBlocked, type ClauseKey } from './filter-draft';
+
+/** A condition asked for from outside the card (a column's head, #2273), and what the focus goes back to once it closes. */
+export interface AskedCondition {
+  readonly on: ClauseKey;
+  readonly from: HTMLElement | null;
+}
 
 export interface ToolbarFilter {
   readonly only: Only | null;
@@ -36,6 +44,9 @@ export interface ToolbarFilter {
   /** How many items the filters leave, of all of them: More filters' live count. */
   readonly shownCount: number;
   readonly totalCount: number;
+  /** The condition the card is asked to open on, while it is: a desk's Filter button opens it. */
+  readonly asked: AskedCondition | null;
+  readonly ask: (asked: AskedCondition | null) => void;
 }
 
 type Filtering = Pick<ToolbarFilter, 'only' | 'filter'>;
@@ -46,14 +57,6 @@ export const NO_FILTER: Filtering = { only: null, filter: {} };
 /** How many filters hold, `only` and the finished hidden among them: what the Filter button counts (design §6.34). */
 export const filterCountOf = ({ only, filter }: Filtering): number =>
   (only === null ? 0 : 1) + filterClauses(filter);
-
-/** The filter with Blocked only chosen, or without it: left out rather than `false`, so a plain view's state stays plain. */
-const withBlocked = (filter: ItemFilter, blocked: boolean): ItemFilter =>
-  Object.fromEntries(
-    Object.entries({ ...filter, blocked: blocked || undefined }).filter(
-      ([, value]) => value !== undefined,
-    ),
-  );
 
 /**
  * What the Filter button says beside its name: the one filter that holds, in its words, or how many hold when there are more
@@ -152,18 +155,22 @@ const FilterItems = ({
   );
 };
 
-/** A button whose menu begins with the filter's choices, and the More filters panel that menu opens over the same button. */
+/** A button whose menu begins with the filter's choices, and the filter card that menu opens under the same button. */
 export const FilterMenu = ({
   filter,
   label,
   trigger,
   className,
+  asked = null,
   children,
 }: {
   readonly filter: ToolbarFilter;
   readonly label: string;
-  readonly trigger: React.JSX.Element;
+  /** The button, told while the card is open under it: it looks pressed then, as it does under its menu. */
+  readonly trigger: (cardOpen: { readonly 'aria-expanded'?: true }) => React.JSX.Element;
   readonly className: string;
+  /** The condition asked for from outside, where this button's card answers it. */
+  readonly asked?: AskedCondition | null;
   /** What the menu holds after the filter's choices. */
   readonly children?: React.ReactNode;
 }): React.JSX.Element => {
@@ -171,11 +178,17 @@ export const FilterMenu = ({
   // More filters… opens once the menu has gone.
   const moreNext = useRef(false);
   const anchor = useRef<HTMLSpanElement>(null);
+  // Where the focus goes once the card has gone: what asked for it, else the button.
+  const backTo = useRef<HTMLElement | null>(null);
+  const open = moreOpen || asked !== null;
   return (
     <Popover.Root
-      open={moreOpen}
-      onOpenChange={(open) => {
-        if (!open) setMoreOpen(false);
+      open={open}
+      onOpenChange={(opens) => {
+        if (opens) return;
+        backTo.current = asked?.from ?? null;
+        setMoreOpen(false);
+        if (asked !== null) filter.ask(null);
       }}
     >
       <Popover.Anchor asChild>
@@ -183,7 +196,7 @@ export const FilterMenu = ({
           <WorkMenu
             align="end"
             label={label}
-            trigger={trigger}
+            trigger={trigger(open ? { 'aria-expanded': true } : {})}
             onCloseAutoFocus={(event) => {
               if (!moreNext.current) return;
               moreNext.current = false;
@@ -201,8 +214,9 @@ export const FilterMenu = ({
           </WorkMenu>
         </span>
       </Popover.Anchor>
-      {moreOpen ? (
-        <MoreFiltersPanel
+      {open ? (
+        <FilterCard
+          on={asked?.on ?? null}
           choices={filter.choices}
           filter={filter.filter}
           onFilter={(next) => {
@@ -211,9 +225,10 @@ export const FilterMenu = ({
           shown={filter.shownCount}
           total={filter.totalCount}
           onCloseAutoFocus={(event) => {
-            // Back to the button it was opened from: it has no trigger of its own to go back to.
+            // It has no trigger of its own to go back to.
             event.preventDefault();
-            anchor.current?.querySelector('button')?.focus();
+            const from = backTo.current;
+            (from?.isConnected === true ? from : anchor.current?.querySelector('button'))?.focus();
           }}
         />
       ) : null}
@@ -230,14 +245,15 @@ export const FilterButton = ({ filter }: { readonly filter: ToolbarFilter }): Re
       filter={filter}
       label={t('projects.toolbar.filterLabel')}
       className="max-phone:hidden"
-      trigger={
-        <WorkButton glyph="filter" data-filter-button="" aria-pressed={filtered}>
+      asked={filter.asked}
+      trigger={(cardOpen) => (
+        <WorkButton glyph="filter" data-filter-button="" aria-pressed={filtered} {...cardOpen}>
           {t('projects.toolbar.filter')}
           {filtered ? (
             <span className="font-normal text-ink-tertiary">{filterWord(filter, t, format)}</span>
           ) : null}
         </WorkButton>
-      }
+      )}
     />
   );
 };

@@ -19,6 +19,8 @@ export const fieldViewsTr: Words = {
   'projects.fieldViews.atMostOf': '{field}: en çok',
   'projects.fieldViews.reversed': 'En az, en çoktan büyük olamaz',
   'projects.fieldViews.date.past': 'Geçmiş',
+  'projects.fieldViews.date.today': 'Bugün',
   'projects.fieldViews.date.this_week': 'Bu hafta',
+  'projects.fieldViews.date.next_week': 'Gelecek hafta',
   'projects.fieldViews.date.this_month': 'Bu ay',
 };

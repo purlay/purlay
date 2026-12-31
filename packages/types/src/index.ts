@@ -48,6 +48,7 @@ export * from './projects-dashboard';
 export * from './projects-events';
 export * from './projects-field-views';
 export * from './projects-fields';
+export { daysOfRange } from './projects-date-ranges';
 export * from './projects-filter';
 export * from './projects-field-calcs';
 export * from './projects-github';

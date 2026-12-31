@@ -1,6 +1,6 @@
 /**
  * The G1 addendum, end to end (left menu v1 §11, Q1, Q5, Q6, A2–A5): the bulk bar's Priority, a Board column collapsed and kept,
- * More filters and the finished hidden said in the summary, the New item dialog on the Overview, a List row dragged among its
+ * the filter card and the finished hidden said in the summary, the New item dialog on the Overview, a List row dragged among its
  * siblings with one Undo, and Alt+↓ on a row's own box. Every claim of the page is held against the server's snapshot; the
  * keyboard's ring is measured on each new control — 2px, on the control, never outside its scroller — at 1440, 1280 and 390,
  * light and dark by the run's projects.
@@ -16,11 +16,13 @@ import {
   startedMotion,
 } from './motion';
 import {
+  addCondition,
   addItem,
   gripX,
   itemRow,
   keyOf,
   makeProject,
+  openFilterCard,
   projectReady,
   snapshotOf,
 } from './projects-world';
@@ -222,7 +224,7 @@ for (const width of [1440, 1280] as const) {
       await expect(column.getByRole('button', { name: `More for ${done.name}` })).toBeFocused();
     });
 
-    test('More filters narrows the List from Filter, kept in the address, counted live; the summary says what Hide finished keeps out @look', async ({
+    test('the filter card narrows the List from Filter, kept in the address, counted live; the summary says what Hide finished keeps out @look', async ({
       page,
       signIn,
       api,
@@ -241,7 +243,7 @@ for (const width of [1440, 1280] as const) {
       await projectReady(page, made.detail.name);
       const summary = page.getByRole('group', { name: 'Project in numbers' });
       await expect(summary).toContainText('1 finished hidden');
-      // Opened from the keyboard: Filter, its menu, More filters…; the panel takes the focus on its first choice.
+      // Opened from the keyboard: Filter, its menu, More filters…; the card takes the focus on Add condition.
       await page
         .getByRole('main')
         .getByRole('button', { name: /^Filter/ })
@@ -249,20 +251,28 @@ for (const width of [1440, 1280] as const) {
       await page.keyboard.press('Enter');
       await page.getByRole('menuitem', { name: 'More filters…' }).focus();
       await page.keyboard.press('Enter');
-      const panel = page.getByRole('dialog', { name: 'More filters' });
-      await expect(panel).toBeVisible();
-      await expect(panel.getByText('2 of 3 items shown')).toBeVisible();
-      await expectRing(page, 'the first choice of More filters', 'packed');
-      // ↓ walks the choices: the statuses, then Nobody (a bounded walk, so a regression fails here, not by timing out).
-      const nobody = panel.getByRole('checkbox', { name: 'Nobody' });
-      for (let step = 0; step < 20; step++) {
-        if (await nobody.evaluate((each) => each === document.activeElement)) break;
-        await page.keyboard.press('ArrowDown');
-      }
+      const card = page.getByRole('dialog', { name: 'Filter', exact: true });
+      await expect(card).toBeVisible();
+      await expect(card.getByText('2 of 3 items shown')).toBeVisible();
+      await expect(card.getByRole('button', { name: 'Add condition' })).toBeFocused();
+      await expectRing(page, 'Add condition', 'control');
+      await page.keyboard.press('Enter');
+      await page.getByRole('menuitem', { name: 'Assignee' }).focus();
+      await page.keyboard.press('Enter');
+      // The condition's values open with it, the focus on the first; ↓ walks them and wraps.
+      const values = page.getByRole('dialog', { name: 'Assignee', exact: true });
+      const nobody = values.getByRole('checkbox', { name: 'Nobody' });
+      await expect(nobody).toBeFocused();
+      await page.keyboard.press('ArrowUp');
+      await expect(values.getByRole('checkbox').last()).toBeFocused();
+      await page.keyboard.press('ArrowDown');
       await expect(nobody).toBeFocused();
       await expectRing(page, 'Nobody', 'packed');
       await page.keyboard.press('Space');
       await expect(page).toHaveURL(/assignee=none/);
+      await page.keyboard.press('Escape');
+      await expect(card.getByRole('button', { name: 'Assignee: Nobody' })).toBeFocused();
+      await expectRing(page, 'the condition’s value', 'control');
       await page.keyboard.press('Escape');
       await expect(page.getByRole('main').getByRole('button', { name: /^Filter/ })).toBeFocused();
       await summary.getByRole('button', { name: 'Show' }).click();
@@ -666,7 +676,7 @@ test('the New item dialog on the Overview: C opens it in place, ⌘/Ctrl Enter k
   await expect(page).toHaveURL(/\/projects$/);
 });
 
-test('on a phone the bulk bar folds Priority away and More filters opens from the options button @look', async ({
+test('on a phone the bulk bar folds Priority away and the filter card opens from the options button @look', async ({
   page,
   signIn,
   api,
@@ -684,55 +694,52 @@ test('on a phone the bulk bar folds Priority away and More filters opens from th
     .getByRole('button', { name: 'Display options', exact: true })
     .click();
   await page.getByRole('menuitem', { name: 'More filters…' }).click();
-  const panel = page.getByRole('dialog', { name: 'More filters' });
+  const panel = page.getByRole('dialog', { name: 'Filter', exact: true });
   await expect(panel).toBeVisible();
   const box = await panel.boundingBox();
   expect(box !== null && box.x >= 0 && box.x + box.width <= 390).toBe(true);
   // Reached from the keyboard, as the ring is drawn for it.
   await page.keyboard.press('Shift+Tab');
   await page.keyboard.press('Tab');
-  await expectRing(page, 'a choice on a phone', 'packed');
+  await expectRing(page, 'Add condition on a phone', 'control');
 });
 
-test('More filters too tall for its room scrolls under a footer that sits on the panel’s bottom edge, no choice showing below it', async ({
+test('a filter card too tall for its room scrolls over a footer that stays on its bottom edge', async ({
   page,
   signIn,
   api,
   tenant,
 }) => {
   test.setTimeout(60_000);
-  // Short enough that the panel scrolls, as it does at 1440×900 with a team's people listed.
-  await page.setViewportSize({ width: 1440, height: 560 });
+  await page.setViewportSize({ width: 1440, height: 520 });
   const owner = api('dogancan');
   const { made } = await threeTasks(owner, tenant, 'Filtre altlığı');
   await signIn();
   await page.goto(made.path);
   await projectReady(page, made.detail.name);
-  await page
-    .getByRole('main')
-    .getByRole('button', { name: /^Filter/ })
-    .click();
-  await page.getByRole('menuitem', { name: 'More filters…' }).click();
-  const panel = page.getByRole('dialog', { name: 'More filters' });
-  await expect(panel).toBeVisible();
-  for (const at of ['top', 'end'] as const) {
-    const measured = await panel.evaluate((element, where) => {
-      if (where === 'end') element.scrollTop = element.scrollHeight;
-      // The footer is the panel's last child: Clear and the live count.
-      const foot = element.lastElementChild;
-      return {
-        scrolls: element.scrollHeight > element.clientHeight,
-        panel: element.getBoundingClientRect().bottom,
-        footer: foot?.getBoundingClientRect().bottom ?? 0,
-      };
-    }, at);
-    expect(measured.scrolls, 'the panel scrolls at this height').toBe(true);
-    // Flush on the edge: no strip under the footer where a scrolled choice shows, half cut.
-    expect(Math.abs(measured.panel - measured.footer), `footer at the ${at}`).toBeLessThanOrEqual(
-      0.5,
-    );
+  const card = await openFilterCard(page);
+  for (const field of ['Status', 'Priority', 'Due', 'Start']) {
+    await addCondition(page, card, field);
+    await page.keyboard.press('Escape');
   }
-  await expect(panel.getByRole('button', { name: 'Clear' })).toBeInViewport();
+  for (const where of ['top', 'end'] as const) {
+    const measured = await card.evaluate((element, at) => {
+      const [body, foot] = element.children;
+      if (body === undefined || foot === undefined) throw new Error('no body or footer');
+      if (at === 'end') body.scrollTop = body.scrollHeight;
+      const edge = element.getBoundingClientRect().bottom;
+      return {
+        scrolls: body.scrollHeight > body.clientHeight,
+        // Nothing scrolled shows under the footer, half cut.
+        gap: foot.getBoundingClientRect().top - body.getBoundingClientRect().bottom,
+        inside: foot.getBoundingClientRect().bottom <= edge && edge <= innerHeight,
+      };
+    }, where);
+    expect(measured.scrolls, 'the card scrolls at this height').toBe(true);
+    expect(Math.abs(measured.gap), `footer at the ${where}`).toBeLessThanOrEqual(0.5);
+    expect(measured.inside).toBe(true);
+  }
+  await expect(card.getByRole('button', { name: 'Clear' })).toBeInViewport();
 });
 
 test('at 390 a collapsed column’s strip and the New item dialog’s buttons take the ring whole @look', async ({

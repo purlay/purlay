@@ -826,11 +826,13 @@ describe('integration: item templates, a definition', () => {
         ['email', 'a\0b@purlay.test'],
       ] as const)
         await refused([aNode(world, { fieldValues: { [fields.get(kind) ?? '']: value } })]);
-      // In a field the project does not have it is left out with the field, and never reaches the table.
+      // Nor in a field the project does not have: no text of a request holds a NUL, whatever its field (D-78).
+      await refused([aNode(world, { fieldValues: { [anId()]: 'a\0b' } })]);
+      // Any other value of such a field is left out with it, and never reaches the table.
       const kept = await madeOf(
         world,
         'Alansız',
-        holding([aNode(world, { fieldValues: { [anId()]: 'a\0b' } })]),
+        holding([aNode(world, { fieldValues: { [anId()]: 'a b' } })]),
       );
       expect(kept.left).toEqual([{ kind: 'field', count: 1 }]);
     });

@@ -42,7 +42,8 @@ empty becomes `user-<id>`; an email address with one is not an address and is ne
 stripping would make it someone else's.*
 
 *Amended 2026-12-31 (#2768): PostgreSQL refuses a NUL in any text, so a request that carries one is refused for every route
-in one place, `validated`, whatever the field's schema says: `400 VALIDATION_FAILED`, naming the field. A test lists the
-few places that read a request another way, and why each may (`ingress/http/validate.test.ts`).*
+in one place, `validated`, whatever the field's schema says: `400 VALIDATION_FAILED`, naming the field. So is one in
+a value that would have been left out, as an item template's for a field its project does not have. A test lists the few
+places that read a request another way, and why each may (`ingress/http/validate.test.ts`).*
 
 **Reversibility:** free. A table and a function.

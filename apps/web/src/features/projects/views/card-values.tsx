@@ -48,7 +48,7 @@ const cardValueOf = (
         <span className="min-w-0 truncate">{field.name}</span>
       </>
     ) : (
-      fieldValueOf(t, locale, field, value, people, CHOICES_SHOWN)
+      fieldValueOf(t, locale, field, value, people, { choices: CHOICES_SHOWN })
     );
   if (shown === null || words === null) return null;
   return (

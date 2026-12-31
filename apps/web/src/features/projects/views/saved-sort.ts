@@ -24,9 +24,8 @@ export const treeGroupingOf = (definition: SavedViewDefinition): TreeGrouping | 
  * lacks, or a chain it cuts short. Such a view opens as the nearest view this build can show, and is never saved over, since
  * Save writes only what is shown and would drop the rest (D-431). The List draws every column it knows since D-433, so a view
  * with columns this build saved opens and saves as any other; a view grouped or filtered by labels too (D-439), and one that
- * sorts, groups, filters by or hides a project's own field (D-457, F6). A field's place or width among the List's columns is not
- * drawn per view: the fields stand after the List's own in the project's order, so a List view that orders or sizes one keeps
- * more. Any view but the List (`list`) keeps in its columns the fields a Board's cards show (`card-fields.ts`, F7), which it
+ * sorts, groups, filters by or hides a project's own field (D-457, F6), or that places or sizes one among the List's columns
+ * (#2273). Any view but the List (`list`) keeps in its columns the fields a Board's cards show (`card-fields.ts`, F7), which it
  * draws; anything else there is a later build's. Of what D-542 let a view keep, every clause of a filter is applied; a second
  * level of grouping and a calculation under a built-in column are drawn by later builds, on every kind of view.
  */

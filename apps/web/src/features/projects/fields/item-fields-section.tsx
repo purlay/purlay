@@ -76,7 +76,7 @@ const FieldRow = ({
   const shown =
     (value === undefined
       ? null
-      : fieldValueOf(t, locale, field, value, valuePeople, PANEL_CHOICES)) ?? none;
+      : fieldValueOf(t, locale, field, value, valuePeople, { choices: PANEL_CHOICES })) ?? none;
   const href = value === undefined ? null : openAddressOf(field, value);
   /*
    * A link's or an address's value and its open action are one line (#2198): the row's value cell wraps what it holds, and

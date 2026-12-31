@@ -5,7 +5,7 @@ decisions named here. Paths are under `apps/web/src/features/projects/`.
 
 ## Columns
 
-One model, `views/list-columns.ts` (D-433). Widths are px; a drag or Width… moves them in steps of 4 within the bounds, and a
+One model, `views/list-columns.ts` (D-433). Widths are px; a drag or the arrow keys move them in steps of 4 within the bounds, and a
 view keeps the ones changed (`w=` in the address). The standard widths are the `size-list-*` tokens.
 
 | Column (key) | Standard width | Bounds | Shown at first | Sorts |
@@ -22,12 +22,15 @@ view keeps the ones changed (`w=` in the address). The standard widths are the `
 | `createdBy` | 148 | 44–240 | no | yes |
 | `editedBy` | 148 | 44–240 | no | no |
 | `edited` | 96 | 80–160 | no | yes |
+| a project's field (`f:<field id>`, D-543) | by its kind and name | 80–480 | yes, after the others | yes |
 
 - A person's column 64 px wide or less draws the face alone.
 - Item takes the room left over. Where the columns are wider than the frame, the rows scroll sideways and the box and Item
   are pinned: Item at most 40 % of the frame, nothing pinned where the two would pass half of it (`columnTemplate`).
 - Grips stand on the edge that moves (`gripOf`, D-440). A head can also be dragged to another place; its menu moves, hides
   and resizes it without a pointer.
+- A project's fields stand after the columns in the project's order until one is moved; a view names only those moved
+  (`withoutStandingFields`), so a new field comes at the end of every view.
 - Row height follows the view's density: 32, 40 (the default) or 48 (D-436).
 
 ## Head, groups and totals
@@ -53,6 +56,7 @@ The APG tree grid (D-446), with one Tab stop among rows, heads, cells and totals
 | `Space` | Choose the row |
 | `Enter`, `Space` on a head; with `Shift` | Sort by it; add it to the sort (three keys at most) |
 | `Shift+F10`, the menu key, `Alt+↓` on a head | The column's menu |
+| `Alt+←` `Alt+→` on a head | Move the column a place |
 
 The whole list of keys is `UX.md`'s shortcut table.
 

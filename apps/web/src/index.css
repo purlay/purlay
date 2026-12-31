@@ -573,7 +573,7 @@
     background-color: Highlight;
   }
 }
-/* A List column's grip in forced colours (D-440): its line in the text's colour, the highlight while held or in Width…. */
+/* A List column's grip in forced colours (D-440): its line in the text's colour, the highlight while held or in the width mode. */
 @utility grip-forced {
   @media (forced-colors: active) {
     &::after {

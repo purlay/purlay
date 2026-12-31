@@ -313,7 +313,7 @@ describe('the saved definition (D-377, version 1)', () => {
     const read = readDefinition(table);
     if (read === null)
       throw new Error('a definition with sorts and columns is one this build reads');
-    const state = stateOfDefinition(read);
+    const state = stateOfDefinition(read, true);
     const chain: TreeSort = [
       { key: 'due', dir: 'desc' },
       { key: 'title', dir: 'asc' },
@@ -572,7 +572,7 @@ describe('the List’s columns in the address and the definition (D-433)', () =>
       ),
     );
     if (kept === null) throw new Error('the pattern lets these keys through (D-431)');
-    const state = stateOfDefinition(kept);
+    const state = stateOfDefinition(kept, LIST);
     expect(state.widths).toEqual([['due', 120]]);
     expect(state.order?.[0]).toBe('due');
   });

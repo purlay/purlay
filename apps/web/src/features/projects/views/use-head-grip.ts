@@ -7,7 +7,7 @@ import type { SortKey } from '@purlay/types';
 import { useRef } from 'react';
 import { DRAG_SLOP } from './list-drag';
 import { draggedWidth, gripOf, withWidth, type ColumnWidths, type OwnWidths } from './list-columns';
-import { SORT_KEY_OF_COLUMN } from './sort-chain';
+import { sortKeyOfColumn } from './sort-chain';
 
 export interface HeadGripInput {
   readonly drawn: readonly string[];
@@ -16,7 +16,7 @@ export interface HeadGripInput {
   readonly headOf: (key: string) => HTMLElement | null;
   readonly openMenu: (head: HTMLElement, key: string) => void;
   readonly onSortHead: ((key: SortKey, add: boolean) => void) | undefined;
-  /** Ends a Width… under way, keeping what it says, before a drag reads the widths. */
+  /** Ends a width mode under way, keeping what it says, before a drag reads the widths. */
   readonly keepWidthMode: () => void;
   readonly widthsNow: () => ColumnWidths;
   /** Writes widths to the frame alone: no row is drawn again. */
@@ -79,7 +79,7 @@ export const useHeadGrip = ({
       if (head !== null) openMenu(head, under);
       return;
     }
-    const sortKey = SORT_KEY_OF_COLUMN.get(under);
+    const sortKey = sortKeyOfColumn(under);
     if (sortKey !== undefined) onSortHead?.(sortKey, false);
   };
 
@@ -89,7 +89,7 @@ export const useHeadGrip = ({
     event.stopPropagation();
     stopDrag.current?.();
     keepWidthMode();
-    // Read once Width… has kept its width: the drag works from the columns as they now are.
+    // Read once the width mode has kept its width: the drag works from the columns as they now are.
     const widths = widthsNow();
     const grip = gripOf(drawn, widths, frame, key, own);
     if (grip === null) return;
@@ -108,7 +108,7 @@ export const useHeadGrip = ({
       const next = draggedWidth(grip, moved.clientX - x);
       if (next === width) return;
       width = next;
-      drawWidths(withWidth(widths, key, next));
+      drawWidths(withWidth(widths, key, next, own));
     };
     const stop = (): void => {
       window.removeEventListener('pointermove', move);

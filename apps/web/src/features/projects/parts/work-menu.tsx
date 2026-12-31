@@ -21,7 +21,7 @@ import { OVER_TOASTS } from '../../../ui/over-toasts';
 import { MENU_EDGE_PX, MENU_GAP_PX, useMenuBeside } from './menu-beside';
 import { InWorkDialog } from './work-button';
 import { CellKey, MenuKey } from './work-menu-keys';
-import { ONE_LINE, useWords, type ItemWords } from './work-menu-words';
+import { MenuTrail, ONE_LINE, useWords, type ItemWords } from './work-menu-words';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
 // Forced colours drop the shadow that sets it apart: its edge is drawn there instead, and nowhere else (#1981).
@@ -492,12 +492,15 @@ export const CheckMark = ({ checked }: { readonly checked: boolean }): React.JSX
 export const WorkMenuSub = ({
   glyph,
   label,
+  trail,
   className,
   onKeyDown,
   children,
 }: {
   readonly glyph: WorkGlyphName;
   readonly label: string;
+  /** What is set there now, quietly before the chevron (a column's width): said after the item's name, never run into it. */
+  readonly trail?: string;
   readonly className?: string;
   /** A key inside the open submenu: a priority menu's number keys. */
   readonly onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
@@ -506,14 +509,17 @@ export const WorkMenuSub = ({
   const { item, open, onOpenChange, placement } = useSubMenu();
   const closeMenu = use(CloseMenu);
   const card = useWorkMenuContentClasses();
+  const trailId = useId();
   return (
     <RadixMenu.Sub open={open} onOpenChange={onOpenChange}>
       <RadixMenu.SubTrigger
         ref={item}
+        {...(trail === undefined ? {} : { textValue: label, 'aria-describedby': trailId })}
         className={cn(workMenuItemClasses, 'group text-ink data-[state=open]:bg-surface-well')}
       >
         <WorkGlyph name={glyph} className="text-ink-tertiary" />
         <span className="min-w-0 flex-1 truncate">{label}</span>
+        {trail === undefined ? null : <MenuTrail id={trailId}>{trail}</MenuTrail>}
         <WorkGlyph
           name="chevron-right"
           size="sm"

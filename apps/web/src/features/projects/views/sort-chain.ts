@@ -44,6 +44,10 @@ export const SORT_KEY_OF_COLUMN: ReadonlyMap<string, SortKey> = new Map(
   ),
 );
 
+/** The key any column of the List sorts by, a project's field by its own (D-457, F6), or none. */
+export const sortKeyOfColumn = (column: string): SortKey | undefined =>
+  isFieldRef(column) ? column : SORT_KEY_OF_COLUMN.get(column);
+
 /**
  * A key the List sorts by: one of its own, or any project's field by `f:` and its id (D-457, F6). Whether the field is still the
  * project's is the screen's to read (`known-fields.ts`), as a filter's statuses are: the chain itself knows no project.

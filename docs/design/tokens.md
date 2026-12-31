@@ -211,7 +211,7 @@ moves toward the scale. A use of one is reported by `bun run design:report`, not
 
 ## Named exceptions
 
-51 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
+50 exceptions in `packages/tokens/exceptions.json`, the only way past a hard design gate (D-401): a raw
 value, a place the scanner cannot read, a contrast under its floor. Each names its sites by content, its value, why, and the
 record that allows it and names it.
 
@@ -261,8 +261,7 @@ record that allows it and names it.
 | `timeline-zoom-presets` | constant | 4, 16, 48 px a day | A day’s width at the Timeline’s Day, Week and Month presets (D-398); the zoom between them is continuous. | D-401 | 6 |
 | `soft-control-edge` | contrast | 1.67–1.89:1 in light (3:1 and over in dark and midnight) | A control’s resting edge in the light theme is soft by design (D-247): the field’s fill and its label say it is a control, which WCAG 1.4.11 accepts when the boundary is not the only cue. It was held to 1.6 in pairs.ts; the floor is 3:1 now, so the soft edge is a decision the owner sees here instead of a lower number in a table. | D-401 | 6 |
 | `calendar-week-columns` | calc-factor | one seventh of a week's width | A Calendar week has seven days (D-406): the divisor is a count of columns, not a length. A chip placed across the week counts its days in this width, so its place follows the week's width without a measurement. | D-406 | 1 |
-| `list-column-bounds` | constant | each column's least and most width in px; Item's 40 % of the frame; Item's 312 px beside Labels | The List table spec's resize bounds per column (its defaults are the size-list-* tokens) and the pinned Item's cap: limits a width is clamped to, not drawn lengths. Item's standard width while Labels is shown (D-439) is the spec's figure that keeps the launch set and Labels inside a 1440 window's frame. | D-433 | 3 |
-| `list-column-width-step-large` | constant | 32 px, a bigger step of a column's width | Shift+← → in Width… and the column menu's Narrower and Wider change a width by eight of the 4 px steps a width snaps to: an amount a width is changed by, not a drawn length. | D-440 | 1 |
+| `list-column-bounds` | constant | each column's least and most width in px, a project's field's among them; Item's 40 % of the frame; Item's 312 px beside Labels | The List table spec's resize bounds per column (its defaults are the size-list-* tokens) and the pinned Item's cap: limits a width is clamped to, not drawn lengths. Item's standard width while Labels is shown (D-439) is the spec's figure that keeps the launch set and Labels inside a 1440 window's frame. | D-433 | 4 |
 | `fields-word-below-desk` | raw-value | the word Fields out of sight below a desk | Below 1360 px the Fields button draws its glyph and count alone; its word stays its accessible name's start (WCAG 2.5.3), so it is clipped, not removed. | D-433 | 1 |
 | `list-key-on-phone` | raw-value | an item's key out of sight on a phone's List row | The approved phone card shows no key; the key stays the first word of the row's spoken name, so it is clipped below the phone line, not removed, and drawn as it was at a desk. | D-458 | 1 |
 | `page-title-under-the-bar` | raw-value | a page's title out of sight on a narrow window | Below 900 px the bar over the page says its name; the heading stays the page's one h1 for a screen reader and takes the focus a screen gives it, so it is clipped, not removed; paper has no bar and shows it. | D-487 | 1 |
@@ -581,13 +580,10 @@ record that allows it and names it.
 
 ### `list-column-bounds`
 
+- `FIELD_BOUNDS holds 80 480 in columnTemplate`
 - `COLUMNS holds 44 64 80 96 140 160 180 240 280 360 720 in columnTemplate`
 - `ITEM_PINNED_SHARE = 0.4 in columnTemplate`
 - `ITEM_WIDTH_BESIDE_LABELS = 312 in columnTemplate`
-
-### `list-column-width-step-large`
-
-- `WIDTH_STEP_LARGE = 32 in ColumnHeads`
 
 ### `fields-word-below-desk`
 

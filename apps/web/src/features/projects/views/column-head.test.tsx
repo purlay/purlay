@@ -65,6 +65,12 @@ const press = async (key: string, init: Partial<KeyboardEventInit> = {}): Promis
   await settle();
 };
 
+/** The width's part of the open menu of a column. */
+const widthMenu = async (world: World, column: string): Promise<HTMLElement> => {
+  await person().click(within(theMenu(world, column)).getByRole('menuitem', { name: 'Width' }));
+  return await world.view.findByRole('menu', { name: 'Width' });
+};
+
 describe('the column menu', () => {
   test('Shift+F10 on a focused head opens it under the head; Escape gives the focus back to the head', async () => {
     const world = await open();
@@ -78,10 +84,21 @@ describe('the column menu', () => {
       'Move left',
       'Move right',
       'Hide column',
+      'Width',
+    ]);
+    // The width as it is stands beside the word, and is said after it; what changes it is one level in.
+    const width = within(menu).getByRole('menuitem', { name: 'Width' });
+    expect(width.textContent).toBe('Width96px');
+    expect(
+      world.view.container.ownerDocument.getElementById(
+        must(width.getAttribute('aria-describedby')),
+      )?.textContent,
+    ).toBe('96px');
+    expect(items(await widthMenu(world, 'Due'))).toEqual([
       'Narrower',
       'Wider',
       'Reset width (off)',
-      'Width…',
+      'Set with the arrow keys',
     ]);
     await person().keyboard('{Escape}');
     await settle();
@@ -118,8 +135,10 @@ describe('the column menu', () => {
     // No `aria-haspopup`: Enter on the head sorts.
     expect(chevron.getAttribute('aria-hidden')).toBe('true');
     expect(head(world, 'Estimate').getAttribute('aria-keyshortcuts')).toBe(
-      'Shift+F10 Alt+ArrowDown',
+      'Shift+F10 Alt+ArrowDown Alt+ArrowLeft Alt+ArrowRight',
     );
+    // Item has the menu, and is never moved.
+    expect(head(world, 'Item').getAttribute('aria-keyshortcuts')).toBe('Shift+F10 Alt+ArrowDown');
     expect(head(world, 'Estimate').hasAttribute('aria-haspopup')).toBe(false);
     // A drag the browser would begin of its own, over selected text, is refused: the pointer's events carry a head.
     expect(fireEvent.dragStart(chevron)).toBe(false);
@@ -218,14 +237,7 @@ describe('the column menu', () => {
     const world = await open();
     head(world, 'Item').focus();
     await press('F10', { shiftKey: true });
-    expect(items(theMenu(world, 'Item'))).toEqual([
-      'Sort ascending',
-      'Sort descending',
-      'Narrower',
-      'Wider',
-      'Reset width (off)',
-      'Width…',
-    ]);
+    expect(items(theMenu(world, 'Item'))).toEqual(['Sort ascending', 'Sort descending', 'Width']);
     await leave(world);
   });
 
@@ -239,11 +251,15 @@ describe('the column menu', () => {
   });
 });
 
-describe('Width… from the keyboard', () => {
+describe('the width from the keyboard', () => {
   const widthMode = async (world: World, column: string): Promise<void> => {
     head(world, column).focus();
     await press('F10', { shiftKey: true });
-    await person().click(within(theMenu(world, column)).getByRole('menuitem', { name: 'Width…' }));
+    await person().click(
+      within(await widthMenu(world, column)).getByRole('menuitem', {
+        name: 'Set with the arrow keys',
+      }),
+    );
     await settle();
   };
 
@@ -303,7 +319,7 @@ describe('Width… from the keyboard', () => {
     await leave(world);
   });
 
-  test('a grip pressed during Width… keeps its width, and the drag works from it: neither writes the other back', async () => {
+  test('a grip pressed in the width mode keeps its width, and the drag works from it: neither writes the other back', async () => {
     const world = await open();
     await widthMode(world, 'Due');
     await press('ArrowRight');
@@ -323,7 +339,7 @@ describe('Width… from the keyboard', () => {
     const world = await open();
     head(world, 'Due').focus();
     await press('F10', { shiftKey: true });
-    const menu = theMenu(world, 'Due');
+    const menu = await widthMenu(world, 'Due');
     await person().click(within(menu).getByRole('menuitem', { name: 'Wider' }));
     await settle();
     expect(param(world, 'w')).toBe('due.128');
@@ -334,7 +350,7 @@ describe('Width… from the keyboard', () => {
     await settle();
     // 96 is Due's standard, so the address drops it; 64 is under its least, 80.
     expect(param(world, 'w')).toBe('due.80');
-    const narrower = within(theMenu(world, 'Due')).getByRole('menuitem', {
+    const narrower = within(menu).getByRole('menuitem', {
       name: /^Narrower/,
     });
     expect(narrower.getAttribute('aria-disabled')).toBe('true');
@@ -347,7 +363,7 @@ describe('Width… from the keyboard', () => {
     head(world, 'Due').focus();
     await press('F10', { shiftKey: true });
     await person().click(
-      within(theMenu(world, 'Due')).getByRole('menuitem', { name: 'Reset width' }),
+      within(await widthMenu(world, 'Due')).getByRole('menuitem', { name: 'Reset width' }),
     );
     await settle();
     expect(param(world, 'w')).toBeNull();

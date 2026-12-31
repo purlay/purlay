@@ -7,13 +7,12 @@ import type { SortKey } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import type { HeadCellAttributes } from '../../../ui/windowed-rows';
-import { FieldHeads } from '../fields/field-heads';
 import { AddFieldHead } from '../fields/field-menus';
 import { TABLE_HEAD } from '../parts/table-frame';
 import { WorkGlyph } from '../parts/work-glyph';
 import { useWorkToast } from '../parts/work-toast';
 import { ColumnHeads } from './column-head';
-import { ADD_FIELD } from './list-columns';
+import { ADD_FIELD, withoutStandingFields, type ListColumnsState } from './list-columns';
 import type { ProjectViewProps } from './project-views';
 import { PINNED_BOX, ROW_GRID, chooseBoxClasses } from './row-look';
 import { headSort } from './sort-chain';
@@ -77,8 +76,15 @@ export const ListHeadRow = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { show } = useWorkToast();
-  const { shownFields } = columns;
-  const { sortBy } = actions;
+  const { sortBy, columnsBy } = actions;
+  // The heads move the fields among the columns; the view keeps only those that left the place they stand in by themselves.
+  const keepColumns = (next: ListColumnsState, words: string): void => {
+    const fields = [...columns.fieldColumns.keys()];
+    columnsBy?.(
+      { ...next, order: withoutStandingFields(next.order, new Set(next.hidden), fields) },
+      words,
+    );
+  };
   const sortFromHead = (key: SortKey, add: boolean): void => {
     if (sortBy === undefined) return;
     const asked = headSort(view.sort, key, add);
@@ -111,7 +117,7 @@ export const ListHeadRow = ({
           </div>
         ),
       )}
-      {/* Item and the columns after it: each sorts, resizes, moves and opens its menu (D-432, D-440). */}
+      {/* Item and the columns after it, the project's fields among them: each sorts, resizes, moves and opens its menu (D-432, D-440). */}
       <ColumnHeads
         drawn={columns.tracks ?? drawn}
         columns={columns.headColumns}
@@ -123,15 +129,12 @@ export const ListHeadRow = ({
         chain={view.sort}
         onSortHead={sortBy === undefined ? undefined : sortFromHead}
         sortBy={sortBy}
-        columnsBy={actions.columnsBy}
+        fields={columns.fieldColumns}
+        pinnedWidth={columns.layout?.pinnedWidth ?? 0}
+        columnsBy={columnsBy === undefined ? undefined : keepColumns}
         say={actions.say}
         grouping={view.grouping}
         groupBy={actions.groupBy}
-      />
-      <FieldHeads
-        fields={shownFields}
-        firstColIndex={drawn.length - shownFields.length + 1}
-        cell={cell}
       />
       <AddFieldHead cell={cell(ADD_FIELD)} colIndex={drawn.length + 1} />
     </div>

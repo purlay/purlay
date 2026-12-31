@@ -473,6 +473,7 @@ const ownFieldCell = (column: string, cell: RowCell): React.JSX.Element | null =
     cell: { ...cell.walked(column) },
     edits: cell.editsHere(column),
     people: ctx.valuePeople,
+    columnWidth: ctx.choiceWidths.get(column) ?? 0,
     editor:
       editing === column ? (
         <FieldCellEditor

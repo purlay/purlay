@@ -35,6 +35,26 @@ export interface StoredMessage {
   readonly priority?: 'important' | 'urgent';
 }
 
+/** What a send says beside its id and its channel, on either door; what it does not carry is left out. */
+export const bodyOf = ({
+  content,
+  parentId,
+  attachments = [],
+  priority,
+}: Pick<StoredMessage, 'content' | 'parentId' | 'attachments' | 'priority'>): {
+  content: string;
+  parentId?: string;
+  attachmentIds?: string[];
+  priority?: 'important' | 'urgent';
+} => ({
+  content,
+  ...(parentId === null ? {} : { parentId }),
+  ...(attachments.length === 0
+    ? {}
+    : { attachmentIds: attachments.map((attachment) => attachment.id) }),
+  ...(priority === undefined ? {} : { priority }),
+});
+
 export const pendingKey = (userId: string): string => `purlay.pending.${userId}`;
 
 const isStored = (value: unknown): value is StoredMessage =>

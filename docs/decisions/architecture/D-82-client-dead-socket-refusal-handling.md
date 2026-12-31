@@ -110,6 +110,17 @@ send up on either door and asks the database to cancel it. That is no hard bound
 falls between two statements, leaves the transaction to its own statements' limits. Until then the send waits and asks under the same id. One that waited out an outage of 60 to
 90 s may so arrive up to 30 s later.
 
+**The tabs of a browser agree on the fresh id (2026-12-31, #2660).** Every tab opened while a message waits holds it. Under
+one id that is harmless (D-8); each taking a fresh id for itself made as many messages. The first tab to need one now writes
+in the browser's storage which id came after which, and the others take that one, reading and writing being one step under a
+lock of the browser's (Web Locks). Every tab still sends, so one that is closed leaves nothing unsent. An id another tab took
+goes over HTTP, whose answer settles the row whether its echo came before or not. If that id has aged too it was perhaps never
+sent: it is asked for once, and the next one is agreed on in the same way. Without the lock API, or when the lock is not
+given in three seconds, a tab does without it: the message is sent, and only two tabs that ask in the same instant
+may differ. What is written is one person's, the newest two hundred, and goes at a sign-out. **Rejected:** one tab that sends for
+all, since the others cannot tell a tab that is slow from one that is gone; a fresh id worked out from the old one, since it
+carries the time, and two tabs refused at different times would work out two.
+
 **A waiting message is sent only by the account that wrote it.** A browser's tabs share one cookie, so a tab may hold what
 one person wrote when another has signed in since. The client cannot rule it out: whatever it checks, it checks before the
 cookie leaves. So a send says whose it is, and the server refuses it with `UNAUTHENTICATED` when the session of that same

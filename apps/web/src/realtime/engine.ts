@@ -34,6 +34,7 @@ import { createStore, type StoreApi } from 'zustand/vanilla';
 import {
   isPlausibleMessageId,
   messageId,
+  messageIdTime,
   SOCKET_PERSON_PARAM,
   TYPING_TTL_MS,
   ACTIVE_EVERY_MS,
@@ -81,9 +82,10 @@ import {
   type OpenSocket,
 } from './connection';
 import { type Schedule } from '../lib/schedule';
-import { loadStored, saveStored, type StoredMessage } from './pending-store';
+import { bodyOf, loadStored, saveStored, type StoredMessage } from './pending-store';
 import { createServerClock } from './server-clock';
 import { sessionCheck } from './session-check';
+import { createFreshIds } from './fresh-ids';
 import { createCarriers, createTurns, isUnanswered, untilNoCopyIsStored } from './unanswered-sends';
 
 /** Refused for a reason waiting will not change: the channel is gone, or the person lost it. */
@@ -188,6 +190,8 @@ export interface EngineOptions {
   readonly userId: string;
   /** Where unsent messages are kept; absent, nothing is. */
   readonly storage?: ClientStorage | null;
+  /** The browser's locks, by which its tabs agree on a fresh id; absent, they are not asked. */
+  readonly locks?: LockManager | null;
 }
 
 export interface Engine {
@@ -267,6 +271,13 @@ export const createEngine = (options: EngineOptions): Engine => {
   const serverClock = createServerClock(options.clock);
   const carriers = createCarriers(schedule);
   const inTurn = createTurns();
+  const agreeOnFreshId = createFreshIds({
+    storage,
+    locks: options.locks ?? null,
+    userId: options.userId,
+    schedule,
+    now: serverClock.now,
+  });
   const watched = new Set<string>();
   // The newest version of each whole state a frame has taught the cache, by kind and thing.
   // Frames are published after their commits and from different requests, so a late one can
@@ -422,7 +433,7 @@ export const createEngine = (options: EngineOptions): Engine => {
       });
   };
 
-  // Ids made by `remint`: a second refusal of one of these is a failure for the person, never another try.
+  // Ids this tab made for `remint`: a second refusal of one of these is a failure for the person, never another try.
   const reminted = new Set<string>();
   /**
    * A message the server refused as `INVALID_MESSAGE_ID` that has simply aged out — more than the
@@ -435,6 +446,9 @@ export const createEngine = (options: EngineOptions): Engine => {
    *
    * Not while a copy the server began on in time may still be stored: the send waits that out, and then asks under
    * the same id, which is answered with the message if there is one.
+   *
+   * Every tab that holds the message sends it under the one id they agree on (`fresh-ids.ts`). An id another tab took goes over HTTP,
+   * whose answer settles the row: the echo that would may have come before the row had that id.
    */
   const remint = (oldId: string): boolean => {
     const pending = find(oldId);
@@ -448,18 +462,25 @@ export const createEngine = (options: EngineOptions): Engine => {
       });
       return true;
     }
-    const id = messageId(serverClock.now());
-    reminted.add(id);
-    carriers.release(oldId);
-    const fresh: PendingMessage = {
-      ...pending,
-      id,
-      createdAt: serverClock.now().toISOString(),
-      delivery: 'sending',
-      reason: null,
-    };
-    change((all) => all.map((p) => (p.id === oldId ? fresh : p)));
-    transmit(fresh);
+    agreeOnFreshId(oldId, carriers.request(oldId), ({ id, minted }) => {
+      carriers.release(oldId);
+      const createdAt = new Date(messageIdTime(id)).toISOString();
+      const fresh: PendingMessage = {
+        ...pending,
+        id,
+        createdAt,
+        delivery: 'sending',
+        reason: null,
+      };
+      change((all) => all.map((p) => (p.id === oldId ? fresh : p)));
+      if (minted) {
+        reminted.add(id);
+        transmit(fresh);
+        return;
+      }
+      const signal = carriers.request(id);
+      inTurn(() => overHttp(fresh, false, signal), signal);
+    });
     return true;
   };
   const refuseSend = (id: string, code: FailureCode, forbiddenWord?: string): void => {
@@ -467,16 +488,6 @@ export const createEngine = (options: EngineOptions): Engine => {
     // Nobody is signed in, or somebody else is: the page asks who, and is theirs from then on.
     if (code === 'UNAUTHENTICATED') options.onSessionEnded();
   };
-
-  /** The ids a send names, on either door; none when it carries nothing. */
-  const carried = (
-    pending: PendingMessage,
-  ): { attachmentIds?: string[]; priority?: 'important' | 'urgent' } => ({
-    ...(pending.attachments.length === 0
-      ? {}
-      : { attachmentIds: pending.attachments.map((attachment) => attachment.id) }),
-    ...(pending.priority === undefined ? {} : { priority: pending.priority }),
-  });
 
   /** Track access even before the first feed mounts, using its ordinary, empty Query identity. */
   const channelAccess = (channelId: string): (() => boolean) => {
@@ -498,12 +509,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     try {
       const message = await api.send(
         pending.channelId,
-        {
-          id: pending.id,
-          content: pending.content,
-          ...(pending.parentId === null ? {} : { parentId: pending.parentId }),
-          ...carried(pending),
-        },
+        { id: pending.id, ...bodyOf(pending) },
         options.userId,
         foreground,
         signal,
@@ -550,12 +556,7 @@ export const createEngine = (options: EngineOptions): Engine => {
     const frame: ClientFrame = {
       id: pending.id,
       op: 'MESSAGE_SEND',
-      payload: {
-        channelId: pending.channelId,
-        content: pending.content,
-        ...(pending.parentId === null ? {} : { parentId: pending.parentId }),
-        ...carried(pending),
-      },
+      payload: { channelId: pending.channelId, ...bodyOf(pending) },
     };
     if (connection?.send(frame) !== true) {
       void overHttp(pending, foreground, carriers.request(pending.id));

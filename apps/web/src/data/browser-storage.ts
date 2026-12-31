@@ -39,6 +39,8 @@ const PERSONAL_PREFIXES = [
   'purlay.projects.review.',
   'purlay.lastChannel.',
   'purlay.pending.',
+  // Which id a message of theirs took after another (`realtime/fresh-ids.ts`).
+  'purlay.fresh.',
   'purlay.push.',
 ] as const;
 

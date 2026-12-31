@@ -338,6 +338,11 @@ it already holds by id. **The acknowledgement says where each channel's replay s
 `nextCursor` of `null` means it reached the present; anything else means it was one page, and the
 client continues over HTTP with `?after=` from there. (D-65)
 
+**The replay does not cover a long outage of Redis by itself.** While the nodes cannot hear each other, a page still hears its
+own node, so the newest id it holds moves on past what the other nodes wrote. Once that is more than `REPLAY_OVERLAP_MS` ago
+the replay begins above it. The web client is whole after any outage because it reads the history it holds again on every
+acknowledgement of a `SUBSCRIBE`; a client that does not must read the changes (`GET /api/channels/:id/changes`, below). (D-201)
+
 **The replay is of new root messages only; what else happened is read from the changes.** `SUBSCRIBE` replays
 the root messages after the cursor that are not deleted. It does not replay an edit, a deletion, a reaction, a thread
 reply, a resolved thread or a redaction made while the client was away. A client asks for those: for each channel it

@@ -1723,6 +1723,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/administration/modules.test.tsx'],
   },
   {
+    id: 'mouse-act-leaves-focus-on-its-bar',
+    why: 'an act chosen by the mouse gives focus to a button of a bar that leaves, and it lands nowhere (#3033)',
+    file: 'apps/web/src/features/chat/messages/active-row.ts',
+    find: '  if (state.keyboard) return true;\n',
+    replace: '  return true;\n',
+    tests: ['apps/web/src/features/chat/messages/message-keys.test.tsx'],
+  },
+  {
     id: 'my-work-done-lately-unbounded',
     why: 'Done lately draws every finish of the week, however many, instead of the newest ten and a count.',
     file: 'apps/web/src/features/projects/my-work/done-lately.tsx',
@@ -4725,6 +4733,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: "dataset['rowKey']",
     replace: "dataset['messageId']",
     tests: ['apps/web/src/features/chat/messages/message-row.test.tsx'],
+  },
+  {
+    id: 'undecided-thread-offers-to-edit',
+    why: 'a thread with no decision offers to edit one (#3033)',
+    file: 'apps/web/src/features/chat/threads/knowledge-panel.tsx',
+    find: "{t(decided ? 'knowledge.edit' : 'knowledge.add')}",
+    replace: "{t('knowledge.edit')}",
+    tests: ['apps/web/src/features/chat/threads/knowledge-panel.test.tsx'],
   },
   {
     id: 'undo-in-an-emptied-project-sent',

@@ -427,6 +427,14 @@ export const WEB_FEATURES_COMPOSER: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/threads/thread.test.tsx'],
   },
   {
+    id: 'thread-reply-escape-not-handed-on',
+    why: 'Escape in a thread’s reply box is left to the editor, and the thread stays open with the focus nowhere (#3033)',
+    file: 'apps/web/src/features/chat/composer/composer.tsx',
+    find: '      if (onEscape === undefined) event.currentTarget.blur();\n',
+    replace: '      if (true) event.currentTarget.blur();\n',
+    tests: ['apps/web/src/features/chat/composer/composer.test.tsx'],
+  },
+  {
     id: 'upload-progress-unreadable',
     why: 'the percent is drawn but a screen reader is not told it is a progress, or how far',
     file: 'apps/web/src/features/chat/composer/uploads.tsx',

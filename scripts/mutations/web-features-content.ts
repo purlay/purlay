@@ -148,6 +148,14 @@ export const WEB_FEATURES_CONTENT: readonly Mutation[] = [
     tests: ['apps/web/src/features/content/render-content.test.tsx'],
   },
   {
+    id: 'numbered-list-past-nine-unroomed',
+    why: 'a numbered list loses the first digit from ten on (#3033)',
+    file: 'apps/web/src/features/content/render-content.tsx',
+    find: '  return digits === 1 ? undefined : ',
+    replace: '  return digits > 0 ? undefined : ',
+    tests: ['apps/web/src/features/content/render-content.test.tsx'],
+  },
+  {
     id: 'picture-from-its-own-host',
     why: "a picture link is loaded from its own host, which learns every reader's address",
     file: 'apps/web/src/features/content/image-links.tsx',

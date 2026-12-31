@@ -1648,6 +1648,15 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/password-reset.integration.test.ts'],
   },
   {
+    id: 'password-row-of-another-id-stays',
+    why: 'a new password leaves an older row of one beside it, so an account holds two (D-179 §3)',
+    file: 'apps/api/src/modules/auth/chosen-password.ts',
+    find: "    .where('provider_id', '=', 'credential')\n",
+    replace:
+      "    .where('provider_id', '=', 'credential')\n    .where('account_id', '=', userId)\n",
+    tests: ['apps/api/src/modules/setup/reset-password.integration.test.ts'],
+  },
+  {
     id: 'password-sign-in-unthrottled-per-address',
     why: 'an address can be guessed at without end from one client',
     file: 'apps/api/src/modules/auth/password-attempts.ts',

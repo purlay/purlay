@@ -4,9 +4,9 @@
  * can reset it — a password is reset where the server runs, by whoever runs it — and this is **not a
  * general reset**: it refuses every account that is not the server's administrator.
  *
- * - **The row as the library reads it** (Ruling R10, `admin.ts`): one `accounts` row with `provider_id`
- *   `credential`, `account_id` the user's id, and the library's own scrypt (`hashPassword`); updated if
- *   the administrator has one, made if not (an administrator who came in through GitHub only).
+ * - **The row as the library reads it** (Ruling R10, `writePassword`): one `accounts` row with `provider_id`
+ *   `credential`, `account_id` the user's id, and the library's own scrypt (`hashPassword`), whether the
+ *   administrator had a password or not (one who came in through GitHub only).
  * - **The policy applies** (`passwordProblem`, with the address and the name), said by the rule's name.
  * - **One transaction, and every session ends in it**: the password is no longer theirs alone, so a
  *   session somebody stole dies with it. Nothing is published: this is another process, with no bus.
@@ -28,6 +28,7 @@ import type { Executor } from '@purlay/db';
 import { normalisedMailbox, passwordProblem, type PasswordProblem } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { recordServerAudit } from '../audit/server-audit';
+import { writePassword } from '../auth/chosen-password';
 import { endWhatItOpened, holdForNewPassword } from '../auth/new-password';
 import { atomicallyOn } from '../../platform/transactions';
 
@@ -72,21 +73,7 @@ export const resetAdministratorPassword = async (
     const problem = passwordProblem(input.password, { email, name: administrator.display_name });
     if (problem !== undefined) return { ok: false, reason: 'weak-password', problem };
     const hash = await hashPassword(input.password);
-    await transaction
-      .insertInto('accounts')
-      .values({
-        user_id: administrator.id,
-        provider_id: 'credential',
-        account_id: administrator.id,
-        password: hash,
-      })
-      .onConflict((conflict) =>
-        conflict.columns(['provider_id', 'account_id']).doUpdateSet({
-          password: hash,
-          updated_at: clock.now(),
-        }),
-      )
-      .execute();
+    await writePassword(transaction, clock, administrator.id, hash);
     const ended = await endWhatItOpened(transaction, { id: administrator.id, email });
     const secondStep = await transaction
       .deleteFrom('two_factors')

@@ -82,7 +82,9 @@ export const requireAllowedPassword = (
 
 /**
  * The account's password, whether it had one or not, as the library reads it. A credential row without a hash is not a
- * password: it is replaced, never left beside the new one. The person's row is held by the caller.
+ * password: it is replaced, never left beside the new one. The person's row is held by the caller. The row gets a new id:
+ * the library's change of a password writes to the id it read before, and `libraryPassword` refuses it there first
+ * (`changes`, `new-password.ts`), since the hash it weighed is not the account's any more.
  */
 export const writePassword = async (
   transaction: Transaction,

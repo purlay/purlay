@@ -42,6 +42,7 @@ import {
   requireAllowedPassword,
   RESET_LINK_PREFIX,
   storedUnder,
+  writePassword,
 } from './chosen-password';
 import { counted } from './counters';
 import { HOLDS_PASSWORD } from './held-password';
@@ -276,12 +277,7 @@ export const consumePasswordReset = async (
       .returning('id')
       .executeTakeFirst();
     if (current === undefined || spent === undefined) throw notFound();
-    await transaction
-      .updateTable('accounts')
-      .set({ password: hash, updated_at: clock.now() })
-      .where('user_id', '=', owner.id)
-      .where('provider_id', '=', 'credential')
-      .execute();
+    await writePassword(transaction, clock, owner.id, hash);
     const sessions = await endWhatItOpened(transaction, current);
     await recordServerAudit(transaction, clock, {
       actorUserId: owner.id,

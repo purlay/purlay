@@ -1,10 +1,10 @@
 /** What the item panel's description says of a save that did not land (`use-description-draft.ts`), each in the Projects toast. */
 import { useQueryClient } from '@tanstack/react-query';
-import { excerptOf } from '@purlay/markdown';
 import { WORK_ITEM_BODY_MAX, type User, type WorkItem } from '@purlay/types';
 import { isPersonHere, isPersonLast, watchPerson } from '../../data/person-here';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useSession } from '../session/session';
+import { offerWordsOf } from './description-offer-words';
 import type { DescriptionTools } from './description-writer';
 import {
   ACTION_TOAST_MS,
@@ -20,39 +20,24 @@ import { characters } from './work-item-text';
 /** How long the toast saying somebody else's change of a field stays: long enough to read it and reach Use mine. */
 export const CONFLICT_TOAST_MS = 7000;
 
-/** How much of an offered text its toast shows: some three lines at 390. */
-const OFFER_WORDS_MAX = 60;
-
-/** How a text begins, on one line without the marks of its writing: two offers of one item are told apart by it. */
-const beginningOf = ({ written: { text, format } }: UnsavedText): string => {
-  const asWritten = text.replace(/\s+/gu, ' ').trim();
-  // A text of marks alone (a divider, an empty heading) has no words, and is not empty: it is shown as written.
-  const words = (format === 'markdown' ? excerptOf(text) : '') || asWritten;
-  const signs = Array.from(words);
-  if (signs.length <= OFFER_WORDS_MAX) return words;
-  const cut = signs.slice(0, OFFER_WORDS_MAX + 1).join('');
-  // At the end of a word, or within one longer than all there is room for.
-  const end = cut.lastIndexOf(' ');
-  const kept = end > 0 ? cut.slice(0, end) : signs.slice(0, OFFER_WORDS_MAX).join('');
-  return `${kept.replace(/[\s.,;:]+$/u, '')}…`;
-};
-
 /** The text as it is now, wherever it is; each toast speaks of its own. */
 const textIn = (store: UnsavedStore, id: number): UnsavedText | undefined =>
   store.read().texts.find((each) => each.id === id);
 
 /**
  * Shows the offer of a text for as long as the text is offered: taken away with a session that ends by itself, and shown again
- * when they are back. Closed, the text is dropped.
+ * when they are back. Closed, the text is dropped. `said` words it anew as the item's other offers come and go, in the toast
+ * that is there.
  */
 const useStandingOffer = (store: UnsavedStore) => {
   const { show, dismiss, whenGone } = useWorkToast();
   const client = useQueryClient();
   const userId = useSession().user.id;
-  return (id: number, input: WorkToastInput, act: () => void, close: () => void): void => {
+  return (id: number, said: () => WorkToastInput, act: () => void, close: () => void): void => {
     if (!isPersonLast(client, userId)) return;
     const refused = textIn(store, id)?.refused;
     let drawn: number | null = null;
+    let words: string | undefined;
     const hide = (): void => {
       const toast = drawn;
       drawn = null;
@@ -67,8 +52,14 @@ const useStandingOffer = (store: UnsavedStore) => {
       hide();
     };
     const draw = (): void => {
+      const input = said();
+      words = input.detail;
+      const was = drawn;
+      // Of one tag, so that new words take the place of the old in the same toast.
       const toast = show({
         ...input,
+        group: `description-offers:${store.key}`,
+        tag: `description-offer:${String(id)}`,
         onAction: (): void => {
           if (input.staysOnAction !== true) {
             // From here the text is not this toast's, which goes by itself.
@@ -79,6 +70,7 @@ const useStandingOffer = (store: UnsavedStore) => {
         },
       });
       drawn = toast;
+      if (toast === was) return;
       // Gone by its Close or Escape, neither hidden while they are away nor taken.
       whenGone(toast, () => {
         if (drawn !== toast) return;
@@ -91,6 +83,7 @@ const useStandingOffer = (store: UnsavedStore) => {
       const text = textIn(store, id);
       // Refused for good since, it is offered in another toast, to be copied.
       if (text?.state !== 'offered' || text.refused !== refused) end();
+      else if (drawn !== null && said().detail !== words) draw();
     });
     if (isPersonHere(client, userId)) draw();
   };
@@ -126,8 +119,12 @@ export const useDescriptionToasts = ({
   };
   /** Over the words of an offer, which may stand beside another item's: which item. */
   const itemName = itemKey === '' ? title : `${itemKey} · ${title}`;
-  const beginning = (text: UnsavedText): string => {
-    const words = beginningOf(text);
+  const excerpt = (text: UnsavedText): string => {
+    const offered = store.read().texts.filter(({ state }) => state === 'offered');
+    const words = offerWordsOf(
+      text.written,
+      offered.map(({ written }) => written),
+    );
     return words === ''
       ? t('projects.panel.description.offerEmpty')
       : t('projects.panel.description.offerWords', { words });
@@ -183,17 +180,17 @@ export const useDescriptionToasts = ({
           : people.find((person) => person.id === theirs?.updatedBy);
       offer(
         id,
-        {
+        () => ({
           title: itemName,
           message: offerMessage(text, by),
-          detail: beginning(text),
+          detail: excerpt(text),
           ...(by === undefined ? {} : { face: { name: by.displayName, username: by.username } }),
           // The only place the text is now, so no time takes it away.
           closeLabel: t('common.close'),
           actionLabel: holdsTheOneBefore(text)
             ? t('projects.panel.description.useElsewhere')
             : t('projects.panel.useMine'),
-        },
+        }),
         use,
         close,
       );
@@ -202,15 +199,15 @@ export const useDescriptionToasts = ({
       const { id, written } = text;
       offer(
         id,
-        {
+        () => ({
           title: itemName,
           tone: 'error',
           message: t('projects.panel.description.refusedKept'),
-          detail: beginning(text),
+          detail: excerpt(text),
           closeLabel: t('common.close'),
           actionLabel: t('projects.panel.description.copy'),
           staysOnAction: true,
-        },
+        }),
         () => {
           copy(written.text, t('common.copied'));
         },

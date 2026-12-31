@@ -562,6 +562,13 @@ describe('a stack with little room', () => {
     expect([drawn(), waiting()]).toEqual([['One', 'Two', 'Three', 'Four'], []]);
   });
 
+  test('those of one group take the room of one card, and another waits behind them (#2591)', () => {
+    const { store, drawn, waiting } = low(1);
+    for (const message of ['One', 'Two']) store.getState().show({ message, group: 'offers' });
+    store.getState().show({ message: 'Other' });
+    expect([drawn(), waiting()]).toEqual([['One', 'Two'], ['Other']]);
+  });
+
   test('an error waits for nothing, nor does a waiting one that turned into an error', () => {
     const { store, drawn, waiting } = low(1);
     store.getState().show({ message: 'One' });

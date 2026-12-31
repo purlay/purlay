@@ -37,6 +37,7 @@ import type { Translate } from '../../../i18n/types';
 import { isApiError } from '../../../data/errors';
 import { useContentPorts } from '../../content/content-ports';
 import { Face } from './face';
+import { useDrawnToasts } from './toast-cards';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
 export interface WorkToastInput {
@@ -61,6 +62,8 @@ export interface WorkToastInput {
   readonly staysOnAction?: boolean;
   /** A toast of the same tag replaces the one before rather than piling up. */
   readonly tag?: string;
+  /** On a narrow window, toasts of one group share one card (`toast-cards.ts`). */
+  readonly group?: string;
 }
 
 export interface WorkToast {
@@ -263,6 +266,7 @@ const ToastActions = ({
   action,
   undoes,
   describedBy,
+  beneath,
   onAction,
 }: {
   readonly first: ToastWay | null;
@@ -270,6 +274,8 @@ const ToastActions = ({
   /** Whether its action is the Undo that Cmd/Ctrl+Z does next. */
   readonly undoes: boolean;
   readonly describedBy: string | undefined;
+  /** Whether the toast also has a Close, which keeps the top corner: the row of two is drawn under it, in its Tab order. */
+  readonly beneath: boolean;
   readonly onAction: (run: () => void) => void;
 }): React.JSX.Element | null => {
   const last =
@@ -285,7 +291,7 @@ const ToastActions = ({
     );
   if (first === null) return last;
   return (
-    <span className="flex basis-full justify-end gap-3">
+    <span className={cn('flex basis-full justify-end gap-3', beneath && 'order-last')}>
       <ToastActionButton label={first.label} describedBy={describedBy} onPress={first.run} />
       {last}
     </span>
@@ -334,20 +340,6 @@ const ToastWords = ({
   </>
 );
 
-interface Drawn {
-  readonly toast: Toast;
-  readonly out: boolean;
-}
-
-/**
- * As they came, those that wait for the person last, at the foot: what comes and goes over them moves none of them, and in a
- * window too low for all it is they that go under its foot until the others have gone, never an Undo or an error.
- */
-const inOrder = (drawn: readonly Drawn[]): readonly Drawn[] => [
-  ...drawn.filter(({ toast }) => !waitsForPerson(toast)),
-  ...drawn.filter(({ toast }) => waitsForPerson(toast)),
-];
-
 /** The Projects toasts, bottom centre; one stack, mounted once by the Projects page. */
 export const WorkToaster = ({
   hoverHoldMs = HOVER_HOLD_MS,
@@ -359,10 +351,11 @@ export const WorkToaster = ({
   const live = useStore(workStore, (state) => state.toasts);
   // Over the shell's toasts too, which stand in the same place.
   const foot = useAboveFoot(['bar', 'toasts'], 'var(--space-6)');
-  const { foot: footNarrow, fits } = useToastsPlace(
-    ['bar', 'composer', 'sheet', 'toasts'],
-    'var(--space-6)',
-  );
+  const {
+    foot: footNarrow,
+    fits,
+    narrow,
+  } = useToastsPlace(['bar', 'composer', 'sheet', 'toasts'], 'var(--space-6)');
   const { pause, resume, release, hold, fit } = workStore.getState();
   useEffect(() => {
     drawnStacks += 1;
@@ -412,7 +405,12 @@ export const WorkToaster = ({
   useEffect(() => {
     fit(fits);
   }, [fit, fits]);
-  useEffect(keepFocusClearSoon, [live, leaving, footNarrow]);
+  const drawn = useDrawnToasts(live, leaving, narrow, (at, total) =>
+    t('projects.toast.next', { at, total }),
+  );
+  // A card that shows another of its group is another height.
+  const carded = drawn.map(({ toast }) => toast.id).join(' ');
+  useEffect(keepFocusClearSoon, [live, leaving, footNarrow, carded]);
   useRowsClear(live, leaving);
   // Two that wait for the person have buttons of the same names: each is described by its own toast's words.
   const stackId = useId();
@@ -420,10 +418,6 @@ export const WorkToaster = ({
     waitsForPerson(toast) ? `${stackId}-${String(toast.id)}` : undefined;
   // The key takes back the newest change alone, so an older toast's Undo does not name it.
   const lastUndo = live.findLast(({ action }) => action?.label === t('common.undo'))?.id;
-  const drawn = inOrder([
-    ...leaving.map((toast) => ({ toast, out: true })),
-    ...live.map((toast) => ({ toast, out: false })),
-  ]);
   return (
     <div
       ref={stack}
@@ -434,70 +428,73 @@ export const WorkToaster = ({
       className={cn(TOAST_STACK_CLASSES, 'empty:hidden')}
       style={{ '--toasts-foot': foot, '--toasts-foot-narrow': footNarrow } as React.CSSProperties}
     >
-      {drawn.map(({ toast, toast: { action, firstAction }, out }) => (
-        <div
-          key={toast.id}
-          {...aToast(toast.id)}
-          {...(toast.tone === 'error' ? { role: 'alert' } : {})}
-          className={cn(
-            TOAST_CLASSES,
-            firstAction !== null && 'flex-wrap',
-            out ? 'animate-work-toast-out' : 'animate-work-toast-in',
-          )}
-          onPointerEnter={(event) => {
-            pause(toast.id);
-            endHold(toast.id);
-            const held = event.currentTarget;
-            holds.current.set(
-              toast.id,
-              browserSchedule(() => {
-                holds.current.delete(toast.id);
-                if (!held.contains(document.activeElement)) resume(toast.id);
-              }, hoverHoldMs),
-            );
-          }}
-          onPointerLeave={(event) => {
-            endHold(toast.id);
-            if (!event.currentTarget.contains(document.activeElement)) resume(toast.id);
-          }}
-          onFocus={() => {
-            pause(toast.id);
-          }}
-          onBlur={(event) => {
-            // A pointer still on it holds it only while its hold lasts.
-            if (
-              !event.currentTarget.contains(event.relatedTarget) &&
-              !(event.currentTarget.matches(':hover') && holds.current.has(toast.id))
-            )
-              resume(toast.id);
-          }}
-        >
-          <ToastWords toast={toast} id={wordsId(toast)} />
-          {out ? null : (
-            <ToastActions
-              first={firstAction}
-              action={action}
-              undoes={toast.id === lastUndo}
-              describedBy={wordsId(toast)}
-              onAction={(run) => {
-                if (toast.staysOnAction === true) run();
-                else act(toast.id, run);
-              }}
-            />
-          )}
-          {toast.closeLabel === undefined || out ? null : (
-            <ToastClose
-              label={toast.closeLabel}
-              describedBy={wordsId(toast)}
-              onClose={() => {
-                leave(toast.id);
-              }}
-            >
-              <WorkGlyph name="close" size="sm" />
-            </ToastClose>
-          )}
-        </div>
-      ))}
+      {drawn.map(({ toast, toast: { action }, key, first, out }) => {
+        return (
+          <div
+            key={key}
+            {...aToast(toast.id)}
+            {...(toast.tone === 'error' ? { role: 'alert' } : {})}
+            className={cn(
+              TOAST_CLASSES,
+              first !== null && 'flex-wrap',
+              out ? 'animate-work-toast-out' : 'animate-work-toast-in',
+            )}
+            onPointerEnter={(event) => {
+              pause(toast.id);
+              endHold(toast.id);
+              const held = event.currentTarget;
+              holds.current.set(
+                toast.id,
+                browserSchedule(() => {
+                  holds.current.delete(toast.id);
+                  if (!held.contains(document.activeElement)) resume(toast.id);
+                }, hoverHoldMs),
+              );
+            }}
+            onPointerLeave={(event) => {
+              endHold(toast.id);
+              if (!event.currentTarget.contains(document.activeElement)) resume(toast.id);
+            }}
+            onFocus={() => {
+              pause(toast.id);
+            }}
+            onBlur={(event) => {
+              // A pointer still on it holds it only while its hold lasts.
+              if (
+                !event.currentTarget.contains(event.relatedTarget) &&
+                !(event.currentTarget.matches(':hover') && holds.current.has(toast.id))
+              )
+                resume(toast.id);
+            }}
+          >
+            <ToastWords toast={toast} id={wordsId(toast)} />
+            {out ? null : (
+              <ToastActions
+                first={first}
+                action={action}
+                undoes={toast.id === lastUndo}
+                describedBy={wordsId(toast)}
+                beneath={toast.closeLabel !== undefined}
+                onAction={(run) => {
+                  if (toast.staysOnAction === true) run();
+                  else act(toast.id, run);
+                }}
+              />
+            )}
+            {toast.closeLabel === undefined || out ? null : (
+              <ToastClose
+                label={toast.closeLabel}
+                describedBy={wordsId(toast)}
+                onClose={() => {
+                  leave(toast.id);
+                }}
+              >
+                <WorkGlyph name="close" size="sm" />
+              </ToastClose>
+            )}
+          </div>
+        );
+      })}
     </div>
   );
 };

@@ -15,6 +15,7 @@ import { person } from '../../../testing/user';
 import { TooltipProvider } from '../../../ui/tooltip';
 import { barRoom, type BarRoom } from '../testing/bar-room';
 import type { BarAction } from './selection-actions';
+import { NarrowPortContext, type NarrowPort } from '../../shell/narrow';
 import { SelectionBar } from './selection-bar';
 import type { BarFailure, BarWait } from './selection-said';
 import { WorkToaster } from './work-toast';
@@ -91,6 +92,15 @@ const STATUS: BarAction = {
   onPress: () => undefined,
 };
 
+const windowOf =
+  (matches: boolean): NarrowPort =>
+  () => ({
+    matches,
+    addEventListener: () => undefined,
+    removeEventListener: () => undefined,
+  });
+const DESK_WINDOW = windowOf(false);
+
 const CHANGING: BarWait = { count: 2, words: 'projects.bulk.changing' };
 
 const mount = async (
@@ -99,6 +109,7 @@ const mount = async (
     readonly failure?: BarFailure;
     readonly waiting?: BarWait;
     readonly actions?: readonly BarAction[];
+    readonly port?: NarrowPort;
   } = {},
 ): Promise<Mounted> => {
   const drawn = (beside: boolean): React.JSX.Element => (
@@ -110,20 +121,22 @@ const mount = async (
         target: { setAttribute: () => undefined },
       }}
     >
-      <TooltipProvider>
-        <WorkToaster />
-        <div data-list-box="">
-          <SelectionBar
-            count={2}
-            label="Selected items"
-            onClear={bar.onClear ?? ((): undefined => undefined)}
-            failure={bar.failure ?? null}
-            waiting={bar.waiting ?? null}
-            beside={beside}
-            actions={bar.actions ?? [STATUS]}
-          />
-        </div>
-      </TooltipProvider>
+      <NarrowPortContext.Provider value={bar.port ?? DESK_WINDOW}>
+        <TooltipProvider>
+          <WorkToaster />
+          <div data-list-box="">
+            <SelectionBar
+              count={2}
+              label="Selected items"
+              onClear={bar.onClear ?? ((): undefined => undefined)}
+              failure={bar.failure ?? null}
+              waiting={bar.waiting ?? null}
+              beside={beside}
+              actions={bar.actions ?? [STATUS]}
+            />
+          </div>
+        </TooltipProvider>
+      </NarrowPortContext.Provider>
     </I18nProvider>
   );
   const view = render(drawn(false));
@@ -305,6 +318,19 @@ describe('the bar fits its list (#2520)', () => {
     view
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label') ?? button.textContent);
+
+  test('on a phone “⋯” and Clear draw no tip to lie over each other; at a desk the keys find one (#2772)', async () => {
+    for (const phone of [false, true]) {
+      const { view } = await mount({ port: windowOf(phone) });
+      const clear = view.getByRole('button', { name: 'Clear selection' });
+      act(() => {
+        clear.focus();
+      });
+      if (phone) expect(view.queryByRole('tooltip')).toBeNull();
+      else expect(await view.findByRole('tooltip')).toBeTruthy();
+      view.unmount();
+    }
+  });
 
   test('with room for all nothing is in “⋯”; a pixel less, the last action goes in, and comes back with the room', async () => {
     room = barRoom(ROOM_FOR_ALL);

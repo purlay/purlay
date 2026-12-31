@@ -24,6 +24,11 @@ long name.
    another of its kind does, where there is little room. It is drawn at the foot, under the others, so it does not move as they come
    and go, and in a window too low for all it is the one that is cut until they have gone. Its Close gives the focus back as
    Escape does (#2490).
+   **Below 900 wide the offers of one item share one card** (amended, #2591): three covered the field being chosen between on a
+   phone. Each stays a toast of its own, and together they count as one against the room. The card shows the first; **Next
+   (1 of 3)** goes round them, and its action and Close are for the one shown. One that arrives does not take the place of the one
+   shown, so a press never takes another text than the one read. Refused: a list in a sheet, a new surface for what a toast
+   already does, and a sheet over the field.
 2. **A toast is used without leaving what covers the page**, in one place for both stacks and every dialog (`ui/toast-round`): a
    press or a focus in a toast is not one outside the dialog, Tab goes round the dialog and the toasts, and Escape in a toast puts
    that toast away and gives the focus back. This holds at a desk too.

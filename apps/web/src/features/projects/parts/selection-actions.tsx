@@ -169,9 +169,12 @@ export const BarMore = ({
   waiting,
   head,
   onRetry,
+  tipless,
 }: {
   readonly actions: readonly BarAction[];
   readonly waiting: boolean;
+  /** On a phone's sheet a tip of "⋯", given the focus back, would lie over Clear above it (#2772). */
+  readonly tipless: boolean;
   /** How many are chosen, or what could not be changed; `null` where the bar says it. */
   readonly head: string | null;
   /** The last change again for those it left undone, where the bar has no room for its button. */
@@ -261,6 +264,7 @@ export const BarMore = ({
             ref={button}
             glyph="more"
             label={label}
+            tipless={tipless}
             data-bar-more=""
             data-picking={picking?.id}
             aria-disabled={waiting ? true : undefined}

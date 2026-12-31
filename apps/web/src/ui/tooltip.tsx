@@ -90,6 +90,8 @@ interface TooltipProps {
   readonly layer?: 'page' | 'dialog';
   /** How far in from the edge of a surface as dark as the slip (a toast) the control stands, in px: the tip opens clear of it. */
   readonly within?: number;
+  /** No tip opens: where it could only lie over a neighbouring control (#2772). The trigger keeps its own name. */
+  readonly muted?: boolean;
 }
 
 export const slipClasses =
@@ -103,6 +105,7 @@ export const Tooltip = ({
   look = 'card',
   layer = 'page',
   within = 0,
+  muted = false,
 }: TooltipProps): React.JSX.Element => {
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -124,10 +127,10 @@ export const Tooltip = ({
   };
   return (
     <RadixTooltip.Root
-      open={open}
+      open={open && !muted}
       onOpenChange={(next) => {
         if (next) setGone(false);
-        setOpen(next && mayOpen(trigger.current));
+        setOpen(next && !muted && mayOpen(trigger.current));
       }}
     >
       <RadixTooltip.Trigger

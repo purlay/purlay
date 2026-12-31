@@ -89,6 +89,8 @@ export const forgetUnsavedDescriptions = (): void => {
 };
 
 export interface UnsavedStore {
+  /** Which record it is: one person's, of one item. */
+  readonly key: string;
   readonly read: () => Unsaved;
   /** Changes it; nothing once this person has signed out or another has signed in. */
   readonly set: (change: Partial<Unsaved>) => void;
@@ -106,6 +108,7 @@ export const unsavedDescriptionOf = (
   const key = `${userId}.${workspaceId}.${itemId}`;
   const read = (): Unsaved => entries.get(key)?.unsaved ?? NOTHING;
   return {
+    key,
     read,
     set: (change): void => {
       const entry = entries.get(key);

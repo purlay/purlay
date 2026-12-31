@@ -3,7 +3,7 @@
  * quieter line and one action; an error said at once; at most three, the oldest not being read sinking away when a fourth comes.
  */
 import { afterEach, describe, expect, jest, mock, test } from 'bun:test';
-import { act, fireEvent, render } from '@testing-library/react';
+import { act, fireEvent, render, within } from '@testing-library/react';
 import { keys } from '../../../data/keys';
 import { en } from '../../../i18n/catalogue/en';
 import { I18nProvider, type I18nPorts } from '../../../i18n/i18n-provider';
@@ -108,6 +108,77 @@ describe('the Projects toast', () => {
         for (const id of ids) toast().dismiss(id);
       });
       expect(gone).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(root, 'clientWidth');
+      Reflect.deleteProperty(root, 'clientHeight');
+    }
+  });
+
+  test('on a narrow window a group shares one card: Next goes round it, what arrives waits its turn, and each is closed by itself', async () => {
+    const root = document.documentElement;
+    Object.defineProperty(root, 'clientWidth', { configurable: true, value: 390 });
+    Object.defineProperty(root, 'clientHeight', { configurable: true, value: 844 });
+    try {
+      const { container, toast } = await mount();
+      const used: string[] = [];
+      const offered: number[] = [];
+      const offer = (words: string, group = 'one'): void => {
+        offered.push(
+          toast().show({
+            message: words,
+            group,
+            closeLabel: 'Close',
+            actionLabel: 'Use mine',
+            onAction: () => used.push(words),
+          }),
+        );
+      };
+      const words = (): (string | null)[] =>
+        stack(container)
+          .filter((card) => !card.classList.contains('animate-work-toast-out'))
+          .map((card) => card.querySelector('span')?.textContent ?? null);
+      const press = (name: string | RegExp): void => {
+        fireEvent.click(within(container).getByRole('button', { name }));
+      };
+      act(() => {
+        offer('First');
+      });
+      expect(within(container).queryByRole('button', { name: /^Next/ })).toBeNull();
+      act(() => {
+        offer('Second');
+        offer('Third');
+        // Another group has a card of its own, though three of the first are waiting for the person.
+        offer('Elsewhere', 'two');
+      });
+      expect(words()).toEqual(['First', 'Elsewhere']);
+      press('Next (1 of 3)');
+      expect(words()).toEqual(['Second', 'Elsewhere']);
+      act(() => {
+        offer('Fourth');
+      });
+      expect(words()).toEqual(['Second', 'Elsewhere']);
+      const card = stack(container)[0];
+      press('Next (2 of 4)');
+      // The card is the same one, so a focus on Next stays.
+      expect(stack(container)[0]).toBe(card);
+      fireEvent.click(within(card as HTMLElement).getByRole('button', { name: 'Use mine' }));
+      expect(used).toEqual(['Third']);
+      expect(words()).toEqual(['First', 'Elsewhere']);
+      press('Next (1 of 3)');
+      fireEvent.click(within(card as HTMLElement).getByRole('button', { name: 'Close' }));
+      expect(words()).toEqual(['First', 'Elsewhere']);
+      expect(within(container).getByRole('button', { name: 'Next (1 of 2)' })).toBeDefined();
+      // A desk's window draws each, in the order they were said.
+      Object.defineProperty(root, 'clientWidth', { configurable: true, value: 1440 });
+      act(() => {
+        window.dispatchEvent(new Event('resize'));
+      });
+      expect(words()).toEqual(['First', 'Elsewhere', 'Fourth']);
+      expect(within(container).queryByRole('button', { name: /^Next/ })).toBeNull();
+      // The store outlives the test.
+      act(() => {
+        for (const id of offered) toast().dismiss(id);
+      });
     } finally {
       Reflect.deleteProperty(root, 'clientWidth');
       Reflect.deleteProperty(root, 'clientHeight');

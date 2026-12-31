@@ -3679,6 +3679,7 @@ export const tr = {
   'projects.follow.following': 'Takip ediliyor',
   'projects.follow.failed': 'Takip değiştirilemedi.',
   'projects.requestId': 'İstek kimliği {id}',
+  'projects.toast.next': 'Sonraki ({at}/{total})',
   'projects.requestId.copy': 'İstek kimliği {id}: kimliğin tamamını kopyala',
   'projects.requestId.copied': 'İstek kimliği kopyalandı',
   'projects.follow.on': 'Yorumlar geldiğinde ve bu iş bittiğinde size haber verilecek',

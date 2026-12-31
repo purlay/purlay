@@ -80,6 +80,11 @@ interface ToastInput {
   readonly closeLabel?: string;
   /** Its action takes nothing away: the toast stays for it to be done again, as a text only here is copied again (#2554). */
   readonly staysOnAction?: boolean;
+  /**
+   * Toasts of one group count as one against the room, as the Projects toaster draws them in one card on a narrow window
+   * (#2591).
+   */
+  readonly group?: string;
 }
 
 interface ToastWay {
@@ -107,6 +112,7 @@ export interface Toast {
   readonly durationMs: number;
   readonly closeLabel?: string;
   readonly staysOnAction?: boolean;
+  readonly group?: string;
 }
 
 const actionOf = (label: string | undefined, run: (() => void) | undefined): ToastWay | null =>
@@ -200,8 +206,14 @@ export const createToastStore = (schedule: Schedule): StoreApi<ToastState> => {
       );
     };
     /** Each kind has the room to itself: one that waits for the person would keep every Undo after it waiting unseen. */
-    const hasRoom = (toast: Toast): boolean =>
-      get().toasts.filter((drawn) => waitsForPerson(drawn) === waitsForPerson(toast)).length < room;
+    const hasRoom = (toast: Toast): boolean => {
+      const cards = new Set(
+        get()
+          .toasts.filter((drawn) => waitsForPerson(drawn) === waitsForPerson(toast))
+          .map((drawn) => drawn.group ?? drawn.id),
+      );
+      return cards.has(toast.group ?? toast.id) || cards.size < room;
+    };
     const fillRoom = (): void => {
       for (;;) {
         const { toasts, waiting } = get();

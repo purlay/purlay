@@ -225,6 +225,7 @@ export const SelectionBar = ({
   readonly actions: readonly BarAction[];
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const phone = usePhone(useContext(NarrowPortContext));
   const said = useSaid(count, failure, waiting);
   const isWaiting = waiting !== null;
   const bar = useRef<HTMLDivElement>(null);
@@ -286,6 +287,7 @@ export const SelectionBar = ({
             <BarMore
               actions={folded}
               waiting={isWaiting}
+              tipless={phone}
               // What the bar has no room to say.
               head={fit.tight === null ? null : (said.failed ?? said.counted)}
               onRetry={fit.tight === null ? undefined : failure?.onRetry}
@@ -307,6 +309,7 @@ export const SelectionBar = ({
         glyph="close"
         label={t('projects.list.clearSelection')}
         onClick={onClear}
+        tipless={phone}
         className={cn('max-phone:size-touch', FINGER_ICON)}
       />
       <VisuallyHidden>

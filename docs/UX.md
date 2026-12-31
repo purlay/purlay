@@ -2497,7 +2497,9 @@ head and on a phone beside the search, opens the person's reminders on items (D-
 List's row over an item of any project (key, title, project with its health, status, due, priority). An item moves by a
 drag (straight, a drop line, a collapsed or empty section takes it whole, Escape cancels), by **M** (the Move to menu, whose
 first line says only the person sees it), by **Alt+↑/↓** one place and across a section's edge (refused in To plan, which
-says "Move to a section first"), and on a phone by the row's ⋯ sheet; a move to another section is said with Undo. A right
+says "Move to a section first"), and on a phone by the row's ⋯ sheet; a move to another section is said with Undo. On a screen of
+nothing but touch wider than a phone's, where no pointer shows the quick actions, each row draws that ⋯ at rest, in room of its own,
+44 across for a finger, and it opens the same sheet; a section's Add button is drawn at rest too (#2663). A right
 click on a row, or Shift+F10 at a desk, opens its menu (D-417): Open, Mark done, Copy ID (an item in no project has none), Copy
 link, Copy branch name (as Copy ID), Copy as Markdown (D-524), Remind me… (D-522; in the phone's sheet too) and Move to, which opens the sections as M does; on a row among several chosen, Mark done, Copy IDs and Copy links. ⌘K on a row offers the same, Move to going on to the sections in the palette; the whole key typed finds a row (D-420). The quick
 actions are Mark done (the project's first done status), Due date (whose first line says the date changes for everyone on
@@ -2593,7 +2595,8 @@ they stay the statuses (D-527).
 Choosing rows opens the **bulk bar** (status, assignee or Nobody, due date, priority, move, delete), which says what it changed
 and what it refused, with one Undo. A change made to all of them leaves them chosen for the next; one that some were left out of,
 a delete too, lets the changed ones go and keeps those left chosen, with Retry, and each of their rows a **Not changed** whose tip,
-by the pointer or a Tab from the row, is the reason, for as long as the bar says so. While it runs the bar says it (*Changing 6 items…*), a screen reader hears it, and its
+by the pointer or a Tab from the row, is the reason, for as long as the bar says so (on a screen of nothing but touch the mark is
+pressed for it, over a finger's 44, and the item is not opened, #2772). On a phone the bar's ⋯ and Clear draw no tip, which would lie over its other buttons. While it runs the bar says it (*Changing 6 items…*), a screen reader hears it, and its
 buttons are faint and do nothing; Retry keeps the focus through it, and once nothing is left the bar's first action has it. **Many items go together** (D-511), five hundred in a request: every row is as asked at once, one
 that was refused goes back and is named with why, those of one reason together, and past five hundred the toast says how far it is.
 An item somebody else changed meanwhile keeps what they wrote where it is the same field, and is named; so it does in an Undo, which
@@ -2659,7 +2662,9 @@ Projects: a project's start and due date in New project and Edit (shown with the
 and the filter card's Before… and Date range…, whose first day after the last is refused the same way. The bar's picker shows no
 day chosen and takes a typed day by Enter only; a filter's No date is Clear day, and a Date range… with one day says to pick both
 (D-456). A field saves where it is changed; a change someone else made while it was being edited is
-shown with **Use mine**. **J** and **K** walk the view's order. A comment mentions people (at most twenty), may be edited by its
+shown with **Use mine**. A description that gave way is offered in a toast with the first words of its text; where two of one item
+begin alike, each shows its words from where they part, marked as cut at the start, and below 900 wide the offers of one item share
+one card with **Next (1 of 3)**, so the field stays in sight (#2590, #2591). **J** and **K** walk the view's order. A comment mentions people (at most twenty), may be edited by its
 author and is deleted for good; a follower is told of comments and of the item being finished or reopened. The item's
 **Discuss** thread is not in this release.
 

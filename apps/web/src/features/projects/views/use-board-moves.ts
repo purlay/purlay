@@ -210,11 +210,13 @@ export const useBoardMoves = ({
       });
     },
     crossByKeys: (item, crossing, together): void => {
-      following.current = {
-        itemId: item.id,
-        laneId: crossing.lane?.id ?? laneOf(item),
-        fold: crossing.band?.fold ?? null,
-      };
+      // One left out where the others go stays where it is, and the focus with it: awaited nowhere.
+      if (crossings.stepOf(crossing)(item).kind === 'change')
+        following.current = {
+          itemId: item.id,
+          laneId: crossing.lane?.id ?? laneOf(item),
+          fold: crossing.band?.fold ?? null,
+        };
       if (together === null) keyed.current = item.id;
       cross(item, crossing, together);
     },

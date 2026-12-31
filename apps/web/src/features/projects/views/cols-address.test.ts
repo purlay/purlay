@@ -4,10 +4,12 @@
  * field for never costs the others their places.
  */
 import { describe, expect, test } from 'bun:test';
-import type { ProjectField, SavedViewDefinition } from '@purlay/types';
+import { Value } from '@sinclair/typebox/value';
+import { SavedViewDefinition, type ProjectField } from '@purlay/types';
 import { colsAddress, colsIn } from './cols-address';
 import { knownFields } from './known-fields';
 import { STANDARD_ORDER, columnOrder, shownOrder } from './list-columns';
+import { keepsMoreThanDrawn } from './saved-sort';
 import {
   PLAIN_STATE,
   addressOf,
@@ -22,6 +24,7 @@ import {
 const CLIENT = 'f:0199155c-7301-7b7f-8c11-2a4d3f9e1b70';
 const BUDGET = 'f:0199155c-7302-7b7f-8c11-2a4d3f9e1b70';
 const GONE = 'f:0199155c-7399-7b7f-8c11-2a4d3f9e1b70';
+const TO_DO = '0199155c-7401-7b7f-8c11-2a4d3f9e1b70';
 const FIELDS: readonly ProjectField[] = [
   { id: CLIENT.slice(2), name: 'Müşteri', kind: 'text' },
   { id: BUDGET.slice(2), name: 'Bütçe', kind: 'text' },
@@ -173,6 +176,81 @@ describe('a key with no field behind it', () => {
     );
     expect(known).toEqual(PLAIN_STATE);
     expect(isModified(PLAIN_STATE, known, LIST)).toBe(false);
+  });
+});
+
+describe('a view that places and sizes a field and asks "or" sets and relative days (#2273, #2285, #2387)', () => {
+  const clientIs = { field: CLIENT.slice(2), options: [GONE.slice(2)] };
+  const saved: SavedViewDefinition = {
+    v: 1,
+    columns: {
+      // The whole order, as this build writes it, each hidden column where the standard List has it.
+      order: [
+        'status',
+        CLIENT,
+        'assignee',
+        BUDGET,
+        'start',
+        'due',
+        'priority',
+        'estimate',
+        'labels',
+        'createdBy',
+        'editedBy',
+        'edited',
+      ],
+      widths: { [CLIENT]: 200, [BUDGET]: 120 },
+    },
+    filter: {
+      statuses: [TO_DO],
+      due: { kind: 'range', range: 'next_week' },
+      any: [{ priorities: ['urgent'] }, { fields: [clientIs] }],
+    },
+  };
+
+  test('is read whole, kept in the address, and saved as it was', () => {
+    expect(Value.Check(SavedViewDefinition, saved)).toBe(true);
+    const base = stateOfDefinition(saved, LIST);
+    expect(keepsMoreThanDrawn(saved)).toBe(false);
+    expect(shownIn(base).slice(0, 4)).toEqual(['status', CLIENT, 'assignee', BUDGET]);
+    expect(base.widths).toEqual([
+      [CLIENT, 200],
+      [BUDGET, 120],
+    ]);
+    expect(base.filter).toEqual(saved.filter ?? {});
+    // Asked by a link alone, with no view under it, it is the same view.
+    const linked = again(PLAIN_STATE, base);
+    expect(isModified(base, linked, LIST)).toBe(false);
+    for (const state of [base, linked]) {
+      const kept = definitionOf(state, LIST);
+      expect(kept.columns).toEqual(saved.columns);
+      expect(kept.filter).toEqual(saved.filter);
+    }
+  });
+
+  test('changed in one, keeps the other', () => {
+    const base = stateOfDefinition(saved, LIST);
+    const moved = again(base, { ...base, order: [BUDGET, CLIENT, ...STANDARD_ORDER] });
+    expect(shownIn(moved).slice(0, 2)).toEqual([BUDGET, CLIENT]);
+    expect(moved.filter).toEqual(base.filter);
+    const asks = again(base, { ...base, filter: { due: { kind: 'range', range: 'today' } } });
+    expect(asks.filter).toEqual({ due: { kind: 'range', range: 'today' } });
+    expect([asks.order, asks.widths]).toEqual([base.order, base.widths]);
+  });
+
+  test('loses a deleted field from its columns and from its "or" at once, the rest in place', () => {
+    const base = stateOfDefinition(saved, LIST);
+    const left = knownFields(base, FIELDS.slice(1));
+    expect(shownIn(left).slice(0, 3)).toEqual(['status', 'assignee', BUDGET]);
+    expect(left.widths).toEqual([[BUDGET, 120]]);
+    expect(JSON.stringify(left.filter)).not.toContain(CLIENT.slice(2));
+    expect(left.filter).toMatchObject({
+      statuses: [TO_DO],
+      due: { kind: 'range', range: 'next_week' },
+    });
+    // The field gone from the columns alone, the filter is the very same.
+    const filter = { due: { kind: 'range', range: 'today' } } as const;
+    expect(knownFields({ ...base, filter }, FIELDS.slice(1)).filter).toBe(filter);
   });
 });
 

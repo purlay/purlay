@@ -40,8 +40,9 @@ export interface FieldManagement {
   /** The project holds `FIELDS_PER_PROJECT_MAX`: no kind is offered, and why is said. */
   readonly full: boolean;
   readonly addField: (kind: FieldKind) => void;
-  readonly editField: (field: ProjectField) => void;
-  readonly deleteField: (field: ProjectField) => void;
+  /** `opener`: what the focus goes back to once the dialog closes, where it stays on the page (a field's head). */
+  readonly editField: (field: ProjectField, opener?: HTMLElement) => void;
+  readonly deleteField: (field: ProjectField, opener?: HTMLElement) => void;
   /** Fetches the dialog's code, ahead of its use: what pointing at the "+" does. */
   readonly preload: () => void;
   /** The Fields popover, open or not: "Manage fields…" opens it from the kind menu. */
@@ -57,6 +58,57 @@ export const useFieldManagement = (): FieldManagement | null => useContext(Field
 /** Where the focus goes when what opened a dialog has gone from the page: the "+" if it is there. */
 const focusAddButton = (): void => {
   document.querySelector<HTMLElement>('[data-add-field]')?.focus();
+};
+
+/** Asked before a field goes, with how many items lose a value (`losing`). */
+const DeleteFieldConfirm = ({
+  field,
+  losing,
+  returnFocus,
+  onClose,
+  onConfirm,
+}: {
+  readonly field: ProjectField;
+  readonly losing: number;
+  readonly returnFocus: () => void;
+  readonly onClose: () => void;
+  readonly onConfirm: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <WorkConfirmDialog
+      open
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+      title={t('projects.fields.deleteTitle', { name: field.name })}
+      description={
+        losing === 0
+          ? t('projects.fields.deleteNone')
+          : t('projects.fields.deleteSome', { count: losing })
+      }
+      confirmLabel={t('projects.fields.deleteConfirm')}
+      confirmGlyph="trash"
+      returnFocus={returnFocus}
+      onConfirm={onConfirm}
+    />
+  );
+};
+
+/** What asked for a dialog, and where the focus goes as it closes: back there while it is on the page, else to the "+". */
+const useOpener = (): {
+  readonly openedFrom: React.RefObject<HTMLElement | null>;
+  readonly returnFocus: () => void;
+} => {
+  const openedFrom = useRef<HTMLElement | null>(null);
+  return {
+    openedFrom,
+    returnFocus: (): void => {
+      const opener = openedFrom.current;
+      if (opener?.isConnected === true) opener.focus();
+      else focusAddButton();
+    },
+  };
 };
 
 export const FieldManagementProvider = ({
@@ -83,6 +135,7 @@ export const FieldManagementProvider = ({
   const [dialog, setDialog] = useState<FieldDialogTarget | null>(null);
   const [deleting, setDeleting] = useState<ProjectField | null>(null);
   const [popoverOpen, setPopoverOpen] = useState(false);
+  const { openedFrom, returnFocus } = useOpener();
   // The dialog that is open now: a refusal that comes for another one (closed, or since replaced) is not said there.
   const openDialog = useRef<FieldDialogTarget | null>(null);
   useEffect(() => {
@@ -144,12 +197,17 @@ export const FieldManagementProvider = ({
       canManage,
       full: fields.length >= FIELDS_PER_PROJECT_MAX,
       addField: (kind): void => {
+        openedFrom.current = null;
         void open({ mode: 'create', kind });
       },
-      editField: (field): void => {
+      editField: (field, opener): void => {
+        openedFrom.current = opener ?? null;
         void open({ mode: 'edit', field });
       },
-      deleteField: setDeleting,
+      deleteField: (field, opener): void => {
+        openedFrom.current = opener ?? null;
+        setDeleting(field);
+      },
       preload,
       popoverOpen,
       setPopoverOpen,
@@ -188,7 +246,7 @@ export const FieldManagementProvider = ({
           onClose={() => {
             setDialog(null);
           }}
-          returnFocus={focusAddButton}
+          returnFocus={returnFocus}
           {...(editing === null
             ? {}
             : {
@@ -200,20 +258,13 @@ export const FieldManagementProvider = ({
         />
       ) : null}
       {canManage && deleting !== null ? (
-        <WorkConfirmDialog
-          open
-          onOpenChange={(next) => {
-            if (!next) setDeleting(null);
+        <DeleteFieldConfirm
+          field={deleting}
+          losing={losing}
+          returnFocus={returnFocus}
+          onClose={() => {
+            setDeleting(null);
           }}
-          title={t('projects.fields.deleteTitle', { name: deleting.name })}
-          description={
-            losing === 0
-              ? t('projects.fields.deleteNone')
-              : t('projects.fields.deleteSome', { count: losing })
-          }
-          confirmLabel={t('projects.fields.deleteConfirm')}
-          confirmGlyph="trash"
-          returnFocus={focusAddButton}
           onConfirm={() => {
             void remove(deleting);
           }}

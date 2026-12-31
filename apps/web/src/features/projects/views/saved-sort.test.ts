@@ -147,9 +147,9 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
       expect(keepsMoreThanDrawn({ v: 1, filter }, list)).toBe(false);
   });
 
-  test('a field’s place or width among the columns is not drawn per view: a view keeping one keeps more', () => {
+  test('a field’s place and width among the columns are the view’s, drawn as it keeps them (#2273)', () => {
     const field = 'f:0199155c-9400-7b7f-8c11-2a4d3f9e1b70' as const;
-    expect(keepsMoreThanDrawn({ v: 1, columns: { order: [field, 'due'] } })).toBe(true);
-    expect(keepsMoreThanDrawn({ v: 1, columns: { widths: { [field]: 200 } } })).toBe(true);
+    expect(keepsMoreThanDrawn({ v: 1, columns: { order: [field, 'due'] } })).toBe(false);
+    expect(keepsMoreThanDrawn({ v: 1, columns: { widths: { [field]: 200 } } })).toBe(false);
   });
 });

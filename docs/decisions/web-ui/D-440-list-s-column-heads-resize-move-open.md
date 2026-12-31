@@ -1,5 +1,7 @@
 # D-440. The List's column heads resize, move and open a menu — amends D-433
 
+*Amended by D-543: a project's fields are heads like the others; Narrower, Wider, Reset width and Set with the arrow keys (once Width…) are one level in, under Width; Alt+← and Alt+→ move the focused head; a head carried to the frame's edge scrolls the columns.*
+
 *Amended by D-445: the column menu of Status, Assignee, Priority and Due holds Group by that column, off with its reason where the List is grouped by it already.*
 
 *Amended (#2245), points 1 and 4: the chevron stands over the column's type, before its name, at every width and on number

@@ -1,7 +1,7 @@
 /**
  * The menus a project's fields are reached through (D-457): the kind menu of the List's "+" (at the limit it says why there is no
  * kind to choose, and leads to the Fields popover), and the Edit and Delete a field's menu offers, which the Fields popover's
- * rows and a field column's head share.
+ * rows and a field column's menu (`column-menu.tsx`) share.
  */
 import { useRef } from 'react';
 import { FIELDS_PER_PROJECT_MAX, type FieldKind, type ProjectField } from '@purlay/types';

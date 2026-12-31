@@ -31,17 +31,18 @@ export const edgePull = (x: number, left: number, right: number): number => {
   return depth(x - (right - EDGE_PX)) - depth(left + EDGE_PX - x);
 };
 
-/** `carried` is null while nothing is carried. */
+/** `carried` is null while nothing is carried. `startInset`: what is pinned over the scroller's start, its edge past it. */
 export const useEdgeScroll = (
   scroller: React.RefObject<HTMLElement | null>,
   carried: Carried | null,
   onScrolled: () => void,
+  startInset = 0,
 ): void => {
-  const latest = useRef({ carried, onScrolled });
+  const latest = useRef({ carried, onScrolled, startInset });
   /** The furthest the pointer has been each way since the thing was picked up. */
   const reach = useRef<{ low: number; high: number } | null>(null);
   useLayoutEffect(() => {
-    latest.current = { carried, onScrolled };
+    latest.current = { carried, onScrolled, startInset };
     if (carried === null) {
       reach.current = null;
       return;
@@ -56,16 +57,17 @@ export const useEdgeScroll = (
     // A scroller keeps whole pixels: what a slow pull has not yet moved is kept for the next frame.
     let owed = 0;
     const pullOn = (element: HTMLElement): number => {
-      const { carried: at } = latest.current;
+      const { carried: at, startInset: inset } = latest.current;
       const far = reach.current;
       // Nothing stands past the edges of one whose content fits.
       if (at === null || far === null || element.scrollWidth <= element.clientWidth) return 0;
       const box = element.getBoundingClientRect();
       // Above or below it, the pointer is at none of its edges.
       if (at.y < box.top || at.y > box.bottom) return 0;
-      const pull = edgePull(at.x, box.left, box.right);
+      const left = box.left + inset;
+      const pull = edgePull(at.x, left, box.right);
       const came = pull > 0 ? at.x - far.low : far.high - at.x;
-      const within = pull > 0 ? at.fromX > box.right - EDGE_PX : at.fromX < box.left + EDGE_PX;
+      const within = pull > 0 ? at.fromX > box.right - EDGE_PX : at.fromX < left + EDGE_PX;
       return came >= (within ? TOWARD_FROM_WITHIN_PX : TOWARD_PX) ? pull : 0;
     };
     const step = (now: number): void => {

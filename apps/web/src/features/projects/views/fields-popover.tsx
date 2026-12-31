@@ -84,7 +84,7 @@ export const FieldsPopover = ({
   // The project's own fields are columns of the List too (D-457, F6): counted with its own, each shown unless the view hides it.
   const fields = management?.fields ?? NO_FIELDS;
   const fieldsShown = fields.filter((field) => !hiddenSet.has(fieldColumnOf(field))).length;
-  const shown = shownOrder(order, hiddenSet).length + fieldsShown;
+  const shown = shownOrder(order, hiddenSet).filter((key) => !isFieldRef(key)).length + fieldsShown;
   const total = STANDARD_ORDER.length + fields.length;
   const nameOf = (key: string): string => {
     const column = columnOf(key);

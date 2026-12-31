@@ -402,7 +402,8 @@ export const stateOfDefinition = (definition: SavedViewDefinition, list = false)
     grouping: treeGroupingOf(definition),
     sort: treeSortOf(definition),
     ...hiddenPart(hidden),
-    ...orderPart(columnOrder(definition.columns?.order)),
+    // The List's alone: a Board keeps there the fields its cards show (`card-fields.ts`).
+    ...(list ? orderPart(columnOrder(definition.columns?.order)) : {}),
     ...widthsPart(widthsOf(definition.columns?.widths)),
     ...(definition.density === undefined || definition.density === DEFAULT_DENSITY
       ? {}

@@ -104,8 +104,8 @@ export const fieldValueOf = (
   field: ProjectField,
   value: SnapshotFieldValue,
   people: readonly User[],
-  /** How many of a multi-select's choices are shown, wrapping (the panel's); a List cell's are what its column fits. */
-  fit?: number,
+  /** How a multi-select's choices are shown: so many, wrapping (the panel's), or what a List column of a width fits. */
+  room: { readonly choices: number } | { readonly columnWidth: number },
 ): React.JSX.Element | null => {
   switch (field.kind) {
     case 'select': {
@@ -117,19 +117,20 @@ export const fieldValueOf = (
       if (chosen.length === 0) return null;
       const shown = chosen.slice(
         0,
-        fit ??
-          choicesInCell(
-            field,
-            chosen.map((option) => option.name),
-            controlTextWidth,
-          ),
+        'choices' in room
+          ? room.choices
+          : choicesInCell(
+              room.columnWidth,
+              chosen.map((option) => option.name),
+              controlTextWidth,
+            ),
       );
       const more = chosen.length - shown.length;
       return (
         <span
           className={cn(
             'flex min-w-0 items-center gap-x-2',
-            fit !== undefined && 'flex-wrap gap-y-1',
+            'choices' in room && 'flex-wrap gap-y-1',
           )}
         >
           {shown.map((option, at) => optionMark(option, at === 0))}
@@ -247,15 +248,18 @@ export interface FieldCellOptions {
   /** Whether this person fills it here: its hint shows. */
   readonly edits: boolean;
   readonly people: readonly User[];
+  /** How wide the column is drawn, which says how many of a multi-select's choices it shows. */
+  readonly columnWidth: number;
   /** The editor over the cell while it is edited (`FieldEditor`). */
   readonly editor: React.ReactNode;
 }
 
 /** A field's cell in a List row, keyed by its column (drawn with its row, which is memoised): one node while empty. */
 export const fieldCellOf = (key: string, options: FieldCellOptions): React.JSX.Element => {
-  const { t, locale, field, value, colIndex, cell, edits, people, editor } = options;
+  const { t, locale, field, value, colIndex, cell, edits, people, columnWidth, editor } = options;
   // A value the field no longer reads (its options gone since) is drawn, named and hinted as an empty cell.
-  const shown = value === undefined ? null : fieldValueOf(t, locale, field, value, people);
+  const shown =
+    value === undefined ? null : fieldValueOf(t, locale, field, value, people, { columnWidth });
   const empty = shown === null;
   const href = value === undefined ? null : openAddressOf(field, value);
   return (

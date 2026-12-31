@@ -8,6 +8,7 @@ import {
   FIELD_NUMBER_MAX,
   FIELD_TEXT_MAX,
   fieldValueFits,
+  SAVED_VIEW_COLUMN_WIDTH_STEP,
   isErased,
   type FieldKind,
   type FieldNumberFormat,
@@ -43,11 +44,17 @@ const KIND_WIDTH: Readonly<Record<FieldKind, number>> = {
 const NAME_PX_PER_CHARACTER = 7.2;
 const HEAD_ROOM_BESIDE_NAME = 78;
 
-/** A field's column width: its kind's, or wider where its head's name needs more, so no name is cut at rest. */
+/**
+ * A field's standard column width: its kind's, or wider where its head's name needs more, so no name is cut at rest, on the step
+ * every column's width stands on.
+ */
 export const fieldColumnWidth = (field: Pick<ProjectField, 'kind' | 'name'>): number =>
   Math.max(
     KIND_WIDTH[field.kind],
-    Math.ceil(field.name.length * NAME_PX_PER_CHARACTER + HEAD_ROOM_BESIDE_NAME),
+    Math.ceil(
+      (field.name.length * NAME_PX_PER_CHARACTER + HEAD_ROOM_BESIDE_NAME) /
+        SAVED_VIEW_COLUMN_WIDTH_STEP,
+    ) * SAVED_VIEW_COLUMN_WIDTH_STEP,
   );
 
 /** How many of a multi-select's choices a cell shows at most before "+n": the approved screens' two. */
@@ -72,14 +79,14 @@ export const estimatedWidth: TextWidth = (text) => text.length * NAME_PX_PER_CHA
 /**
  * How many of a multi-select's chosen names its List cell shows: the first always, as much of it as fits; a later one only
  * whole, and with room after it for the "+n" of those left. A choice that would be cut to a letter is counted in the "+n"
- * instead. The column's width is fixed (it is never resized), so the names' widths alone decide it.
+ * instead. Known from the column's width as the view says it, never measured.
  */
 export const choicesInCell = (
-  field: Pick<ProjectField, 'kind' | 'name'>,
+  columnWidth: number,
   names: readonly string[],
   widthOf: TextWidth,
 ): number => {
-  const room = fieldColumnWidth(field) - CELL_PADDING - MEASURE_SLACK;
+  const room = columnWidth - CELL_PADDING - MEASURE_SLACK;
   const markWidth = (name: string): number => CHOICE_DOT_ROOM + widthOf(name);
   let shown = Math.min(names.length, 1);
   let used = names[0] === undefined ? 0 : markWidth(names[0]);

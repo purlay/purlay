@@ -28,8 +28,10 @@ import {
   widthsIn,
   widthsOf,
   widthsRecord,
+  withFields,
   withShownOrder,
   withWidth,
+  withoutStandingFields,
 } from './list-columns';
 import { DEFAULT_HIDDEN } from '../parts/view-fields';
 import { SORT_KEY_OF_COLUMN } from './sort-chain';
@@ -344,9 +346,12 @@ describe('the frame', () => {
       width: 1132,
       pinnedWidth: 396,
     });
-    // The last List column's grip runs to the frame, the fields after it counted.
+    // Every column's grip runs to the frame, the fields after it counted; a field's stands as any other's.
     expect(gripOf(fielded, [], 1038, 'due', own)?.edge).toBe('end');
-    expect(gripOf(fielded, [], 1038, 'f:0199155c-7302-7b7f-8c11-2a4d3f9e1b70', own)).toBeNull();
+    expect(gripOf(fielded, [], 1038, 'f:0199155c-7302-7b7f-8c11-2a4d3f9e1b70', own)).toMatchObject({
+      edge: 'end',
+      from: 132,
+    });
   });
 
   test('a kept width is drawn', () => {
@@ -493,5 +498,84 @@ describe('saved views', () => {
     expect(keepsUnknownColumns({ order: ['stickers'] })).toBe(true);
     expect(keepsUnknownColumns({ widths: { stickers: 200 } })).toBe(true);
     expect(keepsUnknownColumns({ widths: { constructor: 200 } })).toBe(true);
+  });
+});
+
+describe('a project’s own fields among the columns (D-457, #2273)', () => {
+  const A = 'f:0199155c-7301-7b7f-8c11-2a4d3f9e1b70';
+  const B = 'f:0199155c-7302-7b7f-8c11-2a4d3f9e1b70';
+  const C = 'f:0199155c-7303-7b7f-8c11-2a4d3f9e1b70';
+  const FIELDS = [A, B, C];
+  const NONE: ReadonlySet<string> = new Set();
+
+  test('a view that places none draws them after every column, in the project’s order; a placed one stands where it was put', () => {
+    expect(withFields(STANDARD_ORDER, FIELDS)).toEqual([...STANDARD_ORDER, A, B, C]);
+    expect(withFields(['status', B, 'due'], FIELDS)).toEqual(['status', B, 'due', A, C]);
+    // A field since deleted has no column, and costs no other its place.
+    expect(withFields(['status', A, 'due'], [B])).toEqual(['status', 'due', B]);
+  });
+
+  test('an order keeps only the fields that left their standing place, and comes back whole', () => {
+    const full = withFields(STANDARD_ORDER, FIELDS);
+    expect(withoutStandingFields(full, NONE, FIELDS)).toEqual([...STANDARD_ORDER]);
+    for (const [key, step] of [
+      [B, -1],
+      [C, -1],
+      [A, 1],
+      ['estimate', 1],
+    ] as const) {
+      const moved = movedAmongShown(full, NONE, key, step);
+      const kept = withoutStandingFields(moved, NONE, FIELDS);
+      expect(withFields(kept, FIELDS)).toEqual([...moved]);
+      expect(kept.length).toBeLessThan(moved.length);
+      // Moved back, the view says nothing of it.
+      const back = movedAmongShown(moved, NONE, key, step === 1 ? -1 : 1);
+      expect(withoutStandingFields(back, NONE, FIELDS)).toEqual([...STANDARD_ORDER]);
+    }
+    // Only hidden columns after it: to the eye it stands last, so the view need not say so.
+    const hidden = new Set(['labels', 'edited']);
+    expect(withoutStandingFields(['status', A, 'labels', B, 'edited', C], hidden, FIELDS)).toEqual([
+      'status',
+      'labels',
+      'edited',
+    ]);
+    expect(withoutStandingFields(['status', B, 'labels', A, C], hidden, FIELDS)).toEqual([
+      'status',
+      B,
+      'labels',
+    ]);
+  });
+
+  test('a field’s width is on the step, within a field’s bounds, and dropped at the standard its own track says', () => {
+    const own = new Map([[A, 132]]);
+    expect(widthOf([], A, undefined, own)).toBe(132);
+    expect(widthOf([[A, 200]], A, undefined, own)).toBe(200);
+    expect(snapWidth(A, 30)).toBe(80);
+    expect(snapWidth(A, 9000)).toBe(480);
+    expect(withWidth([], A, 161, own)).toEqual([[A, 160]]);
+    expect(withWidth([[A, 160]], A, 132, own)).toEqual([]);
+    expect(widthsIn(`${A}.161,f:x.200,due.120`)).toEqual([
+      ['due', 120],
+      [A, 160],
+    ]);
+  });
+
+  test('a field’s track takes the view’s width, and its grip stands as any column’s', () => {
+    const own = new Map([[A, 132]]);
+    const drawn = ['check', 'title', 'status', A];
+    expect(columnTemplate(drawn, [], 0, own).template).toEndWith(' 132px');
+    expect(columnTemplate(drawn, [[A, 200]], 0, own).template).toEndWith(' 200px');
+    // No room to spare: the grip is on the end edge, within the field's bounds.
+    expect(gripOf(drawn, [[A, 200]], 300, A, own)).toMatchObject({
+      edge: 'end',
+      from: 200,
+      least: 80,
+      most: 480,
+    });
+  });
+
+  test('a view that places or sizes a field keeps nothing this build does not draw', () => {
+    expect(keepsUnknownColumns({ order: ['status', A], widths: { [A]: 200 } })).toBe(false);
+    expect(keepsUnknownColumns({ order: ['status', 'stickers'] })).toBe(true);
   });
 });

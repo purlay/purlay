@@ -29,7 +29,7 @@ const SORT_ZONE = 'flex h-full min-w-0 flex-1 items-center gap-1';
  * A head's column type (D-458): 14 px in the tertiary ink whether the head is sorted or hovered, 6 px from its words. Hidden
  * from a screen reader: the head's name is its column's.
  */
-export const HeadGlyph = ({ name }: { readonly name: WorkGlyphName }): React.JSX.Element => (
+const HeadGlyph = ({ name }: { readonly name: WorkGlyphName }): React.JSX.Element => (
   <WorkGlyph name={name} size="head" className="mr-0-5 text-ink-tertiary" />
 );
 
@@ -131,7 +131,7 @@ export const SortHead = ({
       }}
       onKeyDown={(event) => {
         onKeyDown?.(event);
-        // A key the head's owner took (Enter keeping a width in Width…, D-440) is no sort.
+        // A key the head's owner took (Enter keeping a width in the width mode, D-440) is no sort.
         if (event.defaultPrevented) return;
         if (event.key !== 'Enter' && event.key !== ' ') return;
         if (event.altKey || event.ctrlKey || event.metaKey) return;

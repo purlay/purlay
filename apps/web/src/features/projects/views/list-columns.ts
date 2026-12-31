@@ -5,6 +5,10 @@
  * - **Item is first and locked**: it is never hidden or moved, so no order names it; its width may change, and it takes the slack.
  * - **Keys come from outside** (an address, a saved view a later build wrote), and `constructor`, `toString` and `valueOf` match
  *   the key pattern (D-431): every lookup goes through a `Map` or `Object.hasOwn`, never `record[key]` on a plain object.
+ * - **A project's own field is a column like these** (D-457, #2273): its key is `f:` and its id, its bounds every field's
+ *   (`FIELD_BOUNDS`), its standard width its own (`OwnWidths`, by kind and name). An order names only the fields that left the
+ *   place they stand in by themselves, after every other column in the project's order (`withFields`), so a view that never moved
+ *   one says nothing of it, and a field made later stands last.
  * - **Merge rule** (review S16): keys missing from a kept order are appended at its end; a key no column has is ignored, never
  *   "unreadable"; a List view saved without `columns` was saved before this model, and the columns added with it stay hidden in
  *   it (`hiddenInLegacy`). Structural, never by time: a rename, a share or a copy changes a view's time, not what it says.
@@ -13,6 +17,7 @@ import {
   SAVED_VIEW_COLUMN_WIDTH_MAX,
   SAVED_VIEW_COLUMN_WIDTH_MIN,
   SAVED_VIEW_COLUMN_WIDTH_STEP,
+  isFieldRef,
 } from '@purlay/types';
 import type { SortKey } from '@purlay/types';
 import { lengthPx } from '@purlay/tokens';
@@ -185,8 +190,18 @@ export const LIST_COLUMNS: ReadonlyMap<string, ListColumn> = new Map(
   COLUMNS.map((column) => [column.key, column]),
 );
 
+/** Whether a key can be a column's: the List's own, or a project's field, whether or not the project still has it. */
+export const isColumnKey = (key: string): boolean => LIST_COLUMNS.has(key) || isFieldRef(key);
+
 /** A column by a key from outside, or none: a key no column has (an inherited name among them) is no column. */
 export const columnOf = (key: string): ListColumn | undefined => LIST_COLUMNS.get(key);
+
+/** How narrow and how wide a project's field may be drawn, whatever its kind: narrow still shows the start of its name. */
+const FIELD_BOUNDS: Pick<ListColumn, 'min' | 'max'> = { min: 80, max: 480 };
+
+/** How narrow and how wide a column may be: its own bounds, or a field's; none for a key that can be no column. */
+export const boundsOf = (key: string): Pick<ListColumn, 'min' | 'max'> | undefined =>
+  isFieldRef(key) ? FIELD_BOUNDS : columnOf(key);
 
 /** The columns that draw a person, in the standard order. */
 export const PERSON_COLUMNS: readonly string[] = COLUMNS.filter((column) => column.person).map(
@@ -201,11 +216,46 @@ export const LEGACY_ADDED: readonly string[] = COLUMNS.filter((column) => column
   .map((column) => column.key)
   .toSorted();
 
-/** A kept order as the List draws it: its known keys once each, Item left out, then every column it lacks, in the standard order. */
+/**
+ * A kept order as the List draws it: its known keys and the fields it places once each, Item left out, then every column it lacks,
+ * in the standard order.
+ */
 export const columnOrder = (asked: readonly string[] | undefined): readonly string[] => {
   if (asked === undefined) return STANDARD_ORDER;
-  const kept = [...new Set(asked)].filter((key) => key !== ITEM_COLUMN && LIST_COLUMNS.has(key));
+  const kept = [...new Set(asked)].filter((key) => key !== ITEM_COLUMN && isColumnKey(key));
   return [...kept, ...STANDARD_ORDER.filter((key) => !kept.includes(key))];
+};
+
+/**
+ * An order with every field of the project in it (`fields`, their columns' keys in the project's order): those it places where it
+ * places them, the rest after every column. A field the project no longer has is left out.
+ */
+export const withFields = (
+  order: readonly string[],
+  fields: readonly string[],
+): readonly string[] => [
+  ...order.filter((key) => !isFieldRef(key) || fields.includes(key)),
+  ...fields.filter((key) => !order.includes(key)),
+];
+
+/**
+ * What a view keeps of an order (`withFields`): the fields after its last shown column that would stand there by themselves left
+ * out, so a field moved and moved back leaves no trace. A hidden column after them is out of sight, and counts for nothing.
+ */
+export const withoutStandingFields = (
+  order: readonly string[],
+  hidden: ReadonlySet<string>,
+  fields: readonly string[],
+): readonly string[] => {
+  const seen = order.filter((key) => isFieldRef(key) || !hidden.has(key));
+  let kept = seen.length;
+  while (
+    isFieldRef(seen[kept - 1] ?? '') &&
+    withFields(seen.slice(0, kept - 1), fields).every((key, at) => key === seen[at])
+  )
+    kept -= 1;
+  const standing = new Set(seen.slice(kept));
+  return order.filter((key) => !standing.has(key));
 };
 
 /** The shown columns past Item, in order. */
@@ -325,7 +375,7 @@ const snap = (px: number): number => Math.round(px / STEP) * STEP;
 
 /** A width for a column, on the step and within its bounds; none for a key no column has. */
 export const snapWidth = (key: string, px: number): number | null => {
-  const column = columnOf(key);
+  const column = boundsOf(key);
   if (column === undefined || !Number.isFinite(px)) return null;
   const within = Math.min(
     Math.max(snap(px), column.min, SAVED_VIEW_COLUMN_WIDTH_MIN),
@@ -338,12 +388,22 @@ export const snapWidth = (key: string, px: number): number | null => {
 const sortedWidths = (pairs: Iterable<readonly [string, number]>): ColumnWidths =>
   [...pairs].toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
 
-/** Width pairs as the List keeps them: known keys once, snapped, those at their default dropped. */
-const keptWidths = (pairs: Iterable<readonly [string, number]>): ColumnWidths => {
+/** The standard widths of drawn tracks that are no List column, by key: a project's fields, the head's "+" (`columnTemplate`). */
+export type OwnWidths = ReadonlyMap<string, number>;
+export const NO_OWN_WIDTHS: OwnWidths = new Map();
+
+/**
+ * Width pairs as the List keeps them: known keys once, snapped, those at their default dropped; a field's only where `own` says
+ * its standard, which an address and a definition do not know.
+ */
+const keptWidths = (
+  pairs: Iterable<readonly [string, number]>,
+  own: OwnWidths = NO_OWN_WIDTHS,
+): ColumnWidths => {
   const kept = new Map<string, number>();
   for (const [key, px] of pairs) {
     const width = snapWidth(key, px);
-    if (width !== null && width !== columnOf(key)?.width) kept.set(key, width);
+    if (width !== null && width !== (own.get(key) ?? columnOf(key)?.width)) kept.set(key, width);
   }
   return sortedWidths(kept);
 };
@@ -364,15 +424,25 @@ export const standardWidthOf = (key: string, drawn: readonly string[] = []): num
     ? ITEM_WIDTH_BESIDE_LABELS
     : (columnOf(key)?.width ?? 0);
 
-/** A column's width among the columns `drawn`: the view's, else its standard one there. */
-export const widthOf = (widths: ColumnWidths, key: string, drawn?: readonly string[]): number =>
-  widths.find(([each]) => each === key)?.[1] ?? standardWidthOf(key, drawn);
+/** A column's width among the columns `drawn`: the view's, else its standard one there (a field's in `own`). */
+export const widthOf = (
+  widths: ColumnWidths,
+  key: string,
+  drawn?: readonly string[],
+  own: OwnWidths = NO_OWN_WIDTHS,
+): number =>
+  widths.find(([each]) => each === key)?.[1] ?? own.get(key) ?? standardWidthOf(key, drawn);
 
 /** The widths with one column's changed, or back to its default (`null`). */
-export const withWidth = (widths: ColumnWidths, key: string, px: number | null): ColumnWidths => {
-  if (columnOf(key) === undefined) return widths;
+export const withWidth = (
+  widths: ColumnWidths,
+  key: string,
+  px: number | null,
+  own: OwnWidths = NO_OWN_WIDTHS,
+): ColumnWidths => {
+  if (!isColumnKey(key)) return widths;
   const others = widths.filter(([each]) => each !== key);
-  return px === null ? others : keptWidths([...others, [key, px]]);
+  return px === null ? others : keptWidths([...others, [key, px]], own);
 };
 
 /** The widths as a definition keeps them (`columns.widths`), or none where nothing changed. */
@@ -397,10 +467,6 @@ export const widthsIn = (written: string): ColumnWidths =>
     }),
   );
 
-/** The widths of drawn tracks that are no List column, by key: a project's fields, the head's "+" (`columnTemplate`). */
-export type OwnWidths = ReadonlyMap<string, number>;
-export const NO_OWN_WIDTHS: OwnWidths = new Map();
-
 /** Item's share of a frame its pinned width may take, and the pinned columns' share above which nothing is pinned (review S8). */
 const ITEM_PINNED_SHARE = 0.4;
 const PINNED_MAX_SHARE = 0.5;
@@ -411,9 +477,9 @@ const pinnedItemCap = (frame: number): number =>
 
 /**
  * The grid's columns as one CSS value (`--cols`) and whether the box and Item are pinned: only when the columns are wider than the
- * frame, Item then at most 40 % of it, and never when the pinned columns would take more than half of it. `own` holds the widths of
- * the drawn tracks no List column is (a project's fields and the head's "+" that adds one, D-457), counted in the room the
- * columns take.
+ * frame, Item then at most 40 % of it, and never when the pinned columns would take more than half of it. `own` holds the
+ * standard widths of the drawn tracks no List column is (a project's fields and the head's "+" that adds one, D-457), counted in
+ * the room the columns take.
  */
 export const columnTemplate = (
   drawn: readonly string[],
@@ -429,7 +495,7 @@ export const columnTemplate = (
 } => {
   const item = widthOf(widths, ITEM_COLUMN, drawn);
   const trackOf = (key: string): number =>
-    key === BOX_COLUMN ? BOX_WIDTH : (own.get(key) ?? widthOf(widths, key, drawn));
+    key === BOX_COLUMN ? BOX_WIDTH : widthOf(widths, key, drawn, own);
   const total = drawn.reduce((sum, key) => sum + trackOf(key), 0);
   const capped = Math.min(item, pinnedItemCap(frame));
   const pinned = frame > 0 && total > frame && BOX_WIDTH + capped <= frame * PINNED_MAX_SHARE;
@@ -455,7 +521,7 @@ export const columnTemplate = (
  * - **Room to spare** (the columns narrower than the frame): Item takes the slack, so every column after it is held against the
  *   frame's right edge and its *start* edge moves. Its grip is there, and a drag grows it only by the slack: past that Item would
  *   be at its own width and the columns would run on past the frame, the edge no longer under the pointer. Item has no grip then:
- *   it is as wide as the room left, whatever its width says. Width… still sets it.
+ *   it is as wide as the room left, whatever its width says. The width mode still sets it.
  * - **No room** (the columns as wide as the frame or wider, Item at its width or pinned): the columns stand from the left, so the
  *   grip is on the *end* edge, Item's too, and a drag narrows a column only until the columns fit; a pinned Item widens only to
  *   its pinned cap (40 % of the frame).
@@ -480,10 +546,10 @@ export const gripOf = (
   key: string,
   own: OwnWidths = NO_OWN_WIDTHS,
 ): ColumnGrip | null => {
-  const column = columnOf(key);
+  const column = boundsOf(key);
   if (column === undefined || !drawn.includes(key)) return null;
   const { width: total, pinned } = columnTemplate(drawn, widths, frame, own);
-  const set = widthOf(widths, key, drawn);
+  const set = widthOf(widths, key, drawn, own);
   if (frame > total) {
     if (key === ITEM_COLUMN) return null;
     return {
@@ -520,7 +586,7 @@ const LABELS_CELL_ROOM = 24;
 export const labelChipsFit = (width: number): number =>
   Math.max(1, Math.floor((width - LABELS_CELL_ROOM) / LABEL_CHIP_ROOM));
 
-/** One step of Width… from the keyboard (D-440): 4 px, or 32 with Shift, within the column's bounds. */
+/** One step of the width mode from the keyboard (D-440): 4 px, or 32 with Shift, within the column's bounds. */
 export const WIDTH_STEP = STEP;
 export const WIDTH_STEP_LARGE = 32;
 
@@ -555,6 +621,4 @@ export const keepsUnknownColumns = (
     | undefined,
 ): boolean =>
   columns !== undefined &&
-  [...(columns.order ?? []), ...Object.keys(columns.widths ?? {})].some(
-    (key) => !LIST_COLUMNS.has(key),
-  );
+  [...(columns.order ?? []), ...Object.keys(columns.widths ?? {})].some((key) => !isColumnKey(key));

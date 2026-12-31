@@ -17,6 +17,23 @@ export interface ItemWords {
   readonly wraps?: boolean | undefined;
 }
 
+/** A few quiet words at an item's end, whole however long its own are: said after its name (`aria-describedby`), never in it. */
+export const MenuTrail = ({
+  id,
+  children,
+}: {
+  readonly id: string;
+  readonly children: string;
+}): React.JSX.Element => (
+  <span
+    id={id}
+    aria-hidden="true"
+    className="ml-auto shrink-0 pl-2 text-meta text-ink-tertiary tabular-nums"
+  >
+    {children}
+  </span>
+);
+
 /**
  * An item's words and, under them, its second line. The words alone are its name (its content, everything else hidden): the
  * line and the trail are said after it as its description, never run into it. Never an `aria-labelledby` at the words: axe
@@ -61,15 +78,7 @@ export const useWords = (
             </span>
           )}
         </span>
-        {trail === undefined ? null : (
-          <span
-            id={trailId}
-            aria-hidden="true"
-            className="ml-auto shrink-0 pl-2 text-meta text-ink-tertiary"
-          >
-            {trail}
-          </span>
-        )}
+        {trail === undefined ? null : <MenuTrail id={trailId}>{trail}</MenuTrail>}
       </>
     ),
   };

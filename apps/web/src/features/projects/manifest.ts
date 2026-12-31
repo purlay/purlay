@@ -213,7 +213,7 @@ export const projects = defineModule({
       [k.shift, k.enter],
       [k.shift, 'Space'],
     ]),
-    // A focused List column head's menu, and Width… from it (D-440).
+    // A focused List column head's menu, and the width mode from it (D-440).
     shortcut('shortcuts.group.projects', 'shortcuts.projects.columnMenu', (k) => [
       [k.shift, 'F10'],
       [k.alt, '↓'],

@@ -21,6 +21,7 @@ import {
   NO_WIDTHS,
   PERSON_COLUMNS,
   widthOf,
+  withFields,
   type ListColumnsState,
   type OwnWidths,
 } from './list-columns';
@@ -34,8 +35,6 @@ export interface ListColumns {
   readonly hidden: ReadonlySet<string>;
   /** Every field of the project by its column's key, hidden or not. */
   readonly fieldColumns: FieldColumns;
-  /** The fields the view shows, in the project's order. */
-  readonly shownFields: readonly ProjectField[];
   /** The columns drawn, in order; none on a phone, whose row is no table of columns. */
   readonly columns: readonly string[] | null;
   /** The columns whose cells the keys walk in an item's row (D-446); none on a phone. */
@@ -44,6 +43,8 @@ export interface ListColumns {
   readonly headColumns: ListColumnsState;
   /** The person columns narrowed to their faces. */
   readonly facesOnly: ReadonlySet<string>;
+  /** How wide each multi-select field's column is: its cells show the choices that fit. */
+  readonly choiceWidths: ReadonlyMap<string, number>;
   /** How many label chips a row's Labels cell draws before "+n". */
   readonly labelsFit: number;
   /** The List's frame, as wide as it is drawn. */
@@ -53,7 +54,7 @@ export interface ListColumns {
   readonly addsField: boolean;
   /** The tracks the grid draws: the columns, and the "+" after them. */
   readonly tracks: readonly string[] | null;
-  /** The widths that are a column's own: a field's, by its kind and name, and the "+"'s. */
+  /** The standard widths no List column has: a field's, by its kind and name, and the "+"'s. */
   readonly ownWidths: OwnWidths;
   /** The columns as one CSS value, and how much of them is pinned; none on a phone. */
   readonly layout: ReturnType<typeof columnTemplate> | null;
@@ -68,7 +69,8 @@ export const useListColumns = (
   // hidden ones out, so the grid's count of columns and each cell's place say what is drawn (D-429). A narrower frame keeps
   // every column at its width and scrolls sideways, Item pinned (spec §3.4).
   const hidden = view.hidden ?? DEFAULT_HIDDEN_SET;
-  // The project's own fields, each a column after the List's, in the project's order (D-457); the view hides any it names (F6).
+  // The project's own fields (D-457): each a column where the view places it, else after the List's in the project's order; the
+  // view hides any it names (F6).
   const fieldColumns = useMemo(
     (): FieldColumns =>
       new Map(fields.map((field, place) => [fieldColumnOf(field), { field, place }])),
@@ -76,28 +78,21 @@ export const useListColumns = (
   );
   // A phone's row is a title and a line under it, no table of columns: it has no head, and its cells name no column. Its card
   // shows no field; the panel does.
-  const shownFields = useMemo(
-    () => fields.filter((field) => !hidden.has(fieldColumnOf(field))),
-    [fields, hidden],
+  const order = useMemo(
+    () => withFields(columnOrder(view.order), [...fieldColumns.keys()]),
+    [view.order, fieldColumns],
   );
   const columns = useMemo(
-    () =>
-      phone
-        ? null
-        : [...drawnColumns(columnOrder(view.order), hidden), ...shownFields.map(fieldColumnOf)],
-    [phone, hidden, view.order, shownFields],
+    () => (phone ? null : drawnColumns(order, hidden)),
+    [phone, hidden, order],
   );
   // The columns whose cells the keys walk in an item's row (D-446); none on a phone.
   const cellColumns = useMemo(() => (columns === null ? null : cellColumnsOf(columns)), [columns]);
   const widths = view.widths ?? NO_WIDTHS;
   // The columns as the heads change them (D-440): the same object while the view says the same.
   const headColumns = useMemo(
-    (): ListColumnsState => ({
-      hidden: [...hidden].toSorted(),
-      order: columnOrder(view.order),
-      widths,
-    }),
-    [hidden, view.order, widths],
+    (): ListColumnsState => ({ hidden: [...hidden].toSorted(), order, widths }),
+    [hidden, order, widths],
   );
   // A person's column narrowed to 64 px or less shows faces alone (spec §3.2): known from the view's widths, not measured.
   const facesOnly = useMemo(
@@ -111,7 +106,7 @@ export const useListColumns = (
   const [frame, setFrame] = useState(0);
   // The "+" that adds a field is a track after the last column, for who may add one (D-457); the columns are counted with it.
   const addsField = useFieldManagement()?.canManage === true;
-  // The tracks the grid draws: the columns, and the "+" after them; a field's width is its own, by its kind and name.
+  // The tracks the grid draws: the columns, and the "+" after them.
   const tracks = useMemo(
     () => (columns === null ? null : addsField ? [...columns, ADD_FIELD] : columns),
     [columns, addsField],
@@ -124,6 +119,17 @@ export const useListColumns = (
       ]),
     [fieldColumns],
   );
+  const choiceWidths = useMemo(
+    () =>
+      new Map(
+        [...fieldColumns].flatMap(([key, { field }]) =>
+          field.kind === 'multi_select'
+            ? [[key, widthOf(widths, key, undefined, ownWidths)] as const]
+            : [],
+        ),
+      ),
+    [fieldColumns, widths, ownWidths],
+  );
   const layout = useMemo(
     () => (tracks === null ? null : columnTemplate(tracks, widths, frame, ownWidths)),
     [tracks, widths, frame, ownWidths],
@@ -131,11 +137,11 @@ export const useListColumns = (
   return {
     hidden,
     fieldColumns,
-    shownFields,
     columns,
     cellColumns,
     headColumns,
     facesOnly,
+    choiceWidths,
     labelsFit,
     frame,
     setFrame,

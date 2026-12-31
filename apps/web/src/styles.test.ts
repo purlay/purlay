@@ -172,9 +172,9 @@ describe('the coarse-pointer variant (D-440)', () => {
     expect(css).not.toMatch(/^\s*\(pointer: coarse\)\s*\{/m);
   });
 
-  // A head's own padding, a coarse pointer's too, would put an end-aligned head's words under Width…'s width: the room is
+  // A head's own padding, a coarse pointer's too, would put an end-aligned head's words under the width mode's width: the room is
   // important, so what is built is read.
-  test('keeps an end-aligned column head’s room for Width…’s width over its own padding', async () => {
+  test('keeps an end-aligned column head’s room for the width mode’s width over its own padding', async () => {
     const source = readFileSync(join(root, 'features/projects/views/column-head.tsx'), 'utf8');
     const classes = /const YIELDS =\s+'([^'\n]+)';/.exec(source)?.[1]?.split(' ') ?? [];
     expect(classes).toEqual([

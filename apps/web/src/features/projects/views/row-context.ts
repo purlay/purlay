@@ -65,6 +65,8 @@ export interface RowContext extends RowActs {
   readonly cellEdit: CellEdits;
   /** The project's fields by their columns' keys (D-457): a row draws a cell for each of them that is drawn. */
   readonly fieldColumns: FieldColumns;
+  /** How wide each multi-select's column is, which says how many choices its cells show; no other field's cell reads its own. */
+  readonly choiceWidths: ReadonlyMap<string, number>;
   /** The people a row names and a picker offers from: the members, and the people the project tells a guest of. */
   readonly people: readonly User[];
   /** Who a person field's value is named from: `people`, and those its fields still name who have left. */

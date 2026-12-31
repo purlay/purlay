@@ -81,7 +81,7 @@ const Whole = ({
   readonly className?: string | undefined;
   readonly children: React.ReactNode;
 }): React.JSX.Element => (
-  <span className={cn("min-w-0 truncate before:inline-block before:content-['']", className)}>
+  <span className={cn('min-w-0 truncate before:inline-block', className)}>
     <span className="inline-block">{children}</span>
   </span>
 );

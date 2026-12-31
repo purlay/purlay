@@ -215,7 +215,8 @@ describe('a field moved', () => {
     expect(said(world, 'Müşteri moved to place 5')).toBe(true);
     expectFocusOn(headAt(world, CLIENT));
     // The grid's one tab stop went with it.
-    expect([...grid(world).querySelectorAll('[tabindex="0"]')]).toEqual([headAt(world, CLIENT)]);
+    expect(grid(world).querySelectorAll('[tabindex="0"]')).toHaveLength(1);
+    expect(headAt(world, CLIENT).tabIndex).toBe(0);
     expect(param(world, 'cols')).toBe(`status,assignee,due,${CLIENT},priority,estimate`);
     // Every cell and head names the place it is drawn at.
     const place = headAt(world, CLIENT).getAttribute('aria-colindex');

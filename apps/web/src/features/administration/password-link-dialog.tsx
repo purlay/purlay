@@ -30,6 +30,7 @@ import {
   SignInAgainFirst,
   useSignInAge,
 } from '../settings/sign-in-again';
+import { settleArrival } from '../shell/arrival';
 import { isSetupFailure } from '../setup/client';
 import { useAdministrationClient } from './context';
 import { addressRefusal, linkLimit, linkRefusal } from './password-link-refusal';
@@ -196,6 +197,7 @@ const useQuestion = ({
         target.kind === 'account'
           ? await client.makePasswordLink(target.id, locale)
           : await client.addPerson({ email, locale, ...(name === '' ? {} : { name }) });
+      settleArrival();
       onMade({ email, link });
     } catch (caught) {
       setFailure(caught);
@@ -225,7 +227,7 @@ const useQuestion = ({
           {t('common.cancel')}
         </Button>
         {signInFirst ? (
-          <SignInAgainButton />
+          <SignInAgainButton act="passwordLink" />
         ) : joined ? (
           <Button
             variant="primary"
@@ -277,7 +279,7 @@ const useQuestion = ({
             {t('admin.passwordLink.terms', { hours: PASSWORD_LINK_TTL_HOURS })}
           </p>
         </form>
-        {asksFirst && <SignInAgainFirst />}
+        {asksFirst && <SignInAgainFirst act="passwordLink" />}
         {joined && (
           <p role="alert" className="text-pretty text-label text-ink">
             {t('admin.passwordLink.joined')}

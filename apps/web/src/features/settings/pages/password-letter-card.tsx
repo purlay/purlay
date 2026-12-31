@@ -13,6 +13,7 @@ import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { waitMinutes } from '../../../lib/wait-minutes';
 import { Button } from '../../../ui/button';
+import { settleArrival } from '../../shell/arrival';
 import { SettingsCard } from '../page';
 import { SignInAgain } from './set-password-card';
 
@@ -43,6 +44,7 @@ export const PasswordLetterCard = ({ email }: { readonly email: string }): React
     setSaid(null);
     try {
       await api.askFirstPasswordLetter();
+      settleArrival();
       setAsked(true);
       setSaid('sent');
     } catch (caught) {

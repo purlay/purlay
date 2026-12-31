@@ -7,6 +7,7 @@ import { Button } from '../../ui/button';
 import { Dialog } from '../../ui/dialog';
 import { ChangeFailure } from '../settings/server-parts';
 import { isSignInTooOld, SignInAgainButton, SignInAgainFirst } from '../settings/sign-in-again';
+import type { ReturnAct } from '../shell/return-place';
 import type { AccountAction } from './account-actions';
 import { useSuspensionEffect } from './suspension-effect';
 
@@ -68,6 +69,10 @@ const QUESTIONS = {
   },
 } as const satisfies Record<AccountAction, QuestionWords>;
 
+/** The two of these that ask a recent sign-in (D-517), by the name the page they come back to knows them under. */
+const actOf = (action: AccountAction | undefined): ReturnAct =>
+  action === 'grant' || action === 'twoFactorOff' ? action : 'change';
+
 const saysOf = (t: Translate, { user, action }: Question, own: boolean): string =>
   own ? t('admin.confirmSessions.own') : t(QUESTIONS[action].says, { name: user.displayName });
 
@@ -109,7 +114,7 @@ export const AccountQuestion = ({
             {t('common.cancel')}
           </Button>
           {asking?.signInFirst === true || isSignInTooOld(failure) ? (
-            <SignInAgainButton />
+            <SignInAgainButton act={actOf(drawn?.action)} />
           ) : (
             <Button
               variant={words?.weight ?? 'danger'}
@@ -126,7 +131,7 @@ export const AccountQuestion = ({
       }
     >
       {!busy && effect.said}
-      {asking?.signInFirst === true && <SignInAgainFirst />}
+      {asking?.signInFirst === true && <SignInAgainFirst act={actOf(asking.action)} />}
       {failure !== null && <ChangeFailure failure={failure} />}
     </Dialog>
   );

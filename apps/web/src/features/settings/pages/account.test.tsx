@@ -3,7 +3,7 @@
  * out here, signing out everywhere — which asks first — and erasing the account, which asks for the
  * username.
  */
-import { describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, within } from '@testing-library/react';
 import type { BoundFunctions, queries } from '@testing-library/react';
 import type { MySignIn, PasswordByLink } from '@purlay/types';
@@ -21,6 +21,10 @@ import { person } from '../../../testing/user';
 import { Toaster } from '../../../ui/toast';
 
 installDom();
+// A page kept to come back to after signing in again (D-546) lives in the tab, which the tests here share.
+afterEach(() => {
+  window.sessionStorage.clear();
+});
 
 /** What `within` answers: the queries, bound to one part of the page. */
 type Scope = BoundFunctions<typeof queries>;

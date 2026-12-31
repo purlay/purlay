@@ -15,6 +15,7 @@ import { Icon } from '../../components/icon';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
 import { NavToggle } from '../shell/nav';
+import { ReturnedNotice } from '../shell/returned-notice';
 
 interface SettingsPageProps {
   readonly title: string;
@@ -47,6 +48,7 @@ export const SettingsPage = ({
             </div>
             {action !== undefined && <div className="shrink-0">{action}</div>}
           </header>
+          <ReturnedNotice />
           {children}
         </div>
       </div>

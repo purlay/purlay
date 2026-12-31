@@ -25,6 +25,7 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { CODE_FIELD_MAX, withoutSpaces } from '../../password/code-field';
 import { PASSWORD_FIELD_MAX } from '../../password/password-rules';
 import { useRuns } from '../../session/session';
+import { settleArrival } from '../../shell/arrival';
 import { useCreatesIssuesAsMe } from './github-issues';
 
 export type RemovableProvider = RemoveIdentityRequest['provider'];
@@ -219,6 +220,7 @@ export const RemoveIdentityDialog = ({
       // This request signed no device out, so it does not say it did.
       removedNow = false;
     }
+    settleArrival();
     await Promise.all([
       client.invalidateQueries({ queryKey: keys.mySignIn }),
       client.invalidateQueries({ queryKey: keys.mySessions }),

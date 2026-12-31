@@ -26,7 +26,8 @@ import {
   PasswordRules,
 } from '../../password/password-rules';
 import { useSession } from '../../session/session';
-import { useSignOut } from '../../shell/sign-out';
+import { settleArrival } from '../../shell/arrival';
+import { useSignInAgain } from '../../shell/sign-out';
 import { SettingsCard } from '../page';
 
 type Said = { readonly field: 'next' | 'form'; readonly message: string } | 'stale';
@@ -34,7 +35,7 @@ type Said = { readonly field: 'next' | 'form'; readonly message: string } | 'sta
 /** A sign-in too long ago for a password: said, with the way to a fresh one. */
 export const SignInAgain = (): React.JSX.Element => {
   const { t } = useI18n();
-  const signOut = useSignOut();
+  const signInAgain = useSignInAgain();
   return (
     <div role="alert" className="flex flex-col items-start gap-2">
       <p className="text-label text-danger-text">
@@ -42,7 +43,7 @@ export const SignInAgain = (): React.JSX.Element => {
       </p>
       <Button
         onClick={() => {
-          signOut('here');
+          signInAgain('password');
         }}
       >
         {t('erase.signOut')}
@@ -92,6 +93,7 @@ export const SetPasswordCard = ({ email }: { readonly email: string }): React.JS
     setSaid(null);
     try {
       await api.setFirstPassword(next);
+      settleArrival();
       show({ message: t('settings.account.firstPassword.done') });
     } catch (caught) {
       setSaid(refusalOf(caught));

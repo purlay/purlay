@@ -33,6 +33,8 @@ import { useAuthMethods, useMe } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import { href, workspaceAccessHref } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
+import { useReturnTo } from '../shell/arrival';
+import { browserReturnStorage, forgetReturnPlace } from '../shell/return-place';
 import { Disclosure } from '../../ui/disclosure';
 import { cn } from '../../ui/cn';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
@@ -138,6 +140,7 @@ const Or = (): React.JSX.Element => {
 export const SignInScreen = (): React.JSX.Element => {
   const { t } = useI18n();
   const { search, navigate } = useRoute();
+  const returnTo = useReturnTo();
   const me = useMe();
   const methods = useAuthMethods();
   const parameters = new URLSearchParams(search);
@@ -219,6 +222,7 @@ export const SignInScreen = (): React.JSX.Element => {
     const pressed = card.current?.querySelector<HTMLElement>(PRESSED);
     if (card.current !== null && pressed != null) playSignInMoment(pressed, card.current);
     if (workspace !== '') {
+      forgetReturnPlace(browserReturnStorage());
       navigate(workspaceAccessHref(workspace), { replace: true });
       return;
     }
@@ -226,7 +230,8 @@ export const SignInScreen = (): React.JSX.Element => {
     const target =
       who === undefined || who.mustEnrolTwoFactor || who.companyWorkspaceId !== undefined
         ? null
-        : frontDoorTarget(waitingInThisTab(), who.memberships);
+        : frontDoorTarget(waitingInThisTab(who.user.id), who.memberships);
+    if (returnTo(target)) return;
     if (target?.to !== 'workspace') {
       navigate(href('home'), { replace: true });
       return;

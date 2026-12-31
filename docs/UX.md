@@ -646,7 +646,8 @@ it. On a narrow window the navigation opens as the sidebar does.
   gives — this address and the password sign in too, beside a link — and what follows: the other sessions are signed
   out, an email tells, and where the server requires a second step it is turned on next. One field, *New password*, with
   the same rules, and **Set password**. A session signed in too long ago is told so with *Sign out to sign in again*, as
-  deleting the account is; set, a toast says so and the two cards of an account with a password take its place. An account
+  deleting the account is; signing in again from either, and from removing a provider, comes back to this page (D-546). Set, a toast
+  says so and the two cards of an account with a password take its place. An account
   GitHub or Google made has the same card without a field (`passwordAfterLetter`, D-540): one line, that a password is
   possible and that a link comes first, and **Email me a link**, a quiet button. Sent, the card says where to and for how long, and the button is
   **Send another link**. It is an option: no other screen, badge or reminder speaks of it, least of all on the way in. Not
@@ -2092,9 +2093,10 @@ into that question, and nothing was taken.
 **These changes ask for a recent sign-in** (D-517): GitHub, Google, single sign-on and the mail server, connected, changed or
 disconnected, and on the Users page *Grant administrator access*, *Turn off two-step verification*, and a link to choose a password
 where the server sends no mail. With a sign-in older than
-fifteen minutes the form opens to *Sign in again to make this change* in place of its fields, with **Sign in again** and **Cancel**,
+fifteen minutes the form opens to *Confirm that it is you first* in place of its fields, with **Sign in again** and **Cancel**,
 and a question has **Sign in again** in place of its button. *Password sign-in* asks when **On** is chosen
-where it is off: the same words and buttons stand under the choice, which stays as it was. It says that this session ends and to come back to the page, and names
+where it is off: the same words and buttons stand under the choice, which stays as it was. It says that this session ends and that signing
+in again comes back to this page, where nothing is done by itself (D-546): the page says once that nothing was done yet. It names
 the command that sets a password on the server for whoever cannot sign in, to be run before signing out. When the time runs out while
 somebody types, the refusal stands over the buttons and the form stays as it is: *Nothing was changed…*, that signing in clears what
 was typed, **Sign in again** as the main button, and the saving one unavailable. A server that does not say how old the sign-in is, or

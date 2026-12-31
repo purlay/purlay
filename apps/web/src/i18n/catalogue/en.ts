@@ -1908,7 +1908,7 @@ export const en = {
   'erase.mismatch': 'That is not your username.',
   'erase.submit': 'Delete my account',
   'erase.reauthenticate':
-    'For this, sign in again first: it needs a sign-in from the last minutes.',
+    'For this, sign in again first: it needs a sign-in from the last minutes. You come back to this page, and nothing is done by itself.',
   'erase.signOut': 'Sign out to sign in again',
   'erase.lastOwner':
     'No other owner can sign in to: {workspaces}. For each, first make somebody else an owner, remove the other members, or delete the workspace.',
@@ -5027,7 +5027,7 @@ export const en = {
   'settings.account.firstPassword.done':
     'Your password is set. Your other sessions were signed out.',
   'settings.account.firstPassword.signInAgain':
-    'To set a password, sign in again first, then come back here.',
+    'To set a password, sign in again first. You come back to this page.',
   'settings.account.firstPassword.failed': 'The password was not set.',
   'settings.account.passwordLetter.description':
     'You can sign in with {email} and a password too. A link is sent to that address first.',
@@ -5743,9 +5743,25 @@ export const en = {
     'Showing the last known settings. Retry to check the server’s current values.',
   'settings.server.reentry':
     'This secret could not be opened with the current key — enter it again.',
-  'signInAgain.title': 'Sign in again to make this change',
+  'signInAgain.title': 'Confirm that it is you first',
   'signInAgain.body':
-    'It asks for a sign-in from the last {count} minutes. Signing in again ends this session; come back to this page after it.',
+    'You signed in more than {count} minutes ago. You will be signed out, and back on this page once you sign in again. Nothing is done by itself: you make the change there.',
+  'signInAgain.body.grant':
+    'You signed in more than {count} minutes ago. You will be signed out, and back on this page once you sign in again. Nothing is done by itself: you give the access there.',
+  'returned.grant':
+    'You signed in again. Nothing has been done yet: within {count} minutes you can grant administrator access from the person’s menu.',
+  'returned.twoFactorOff':
+    'You signed in again. Nothing has been done yet: within {count} minutes you can turn two-step verification off from the person’s menu.',
+  'returned.passwordLink':
+    'You signed in again. Nothing has been done yet: you can make the password link within {count} minutes.',
+  'returned.change':
+    'You signed in again. Nothing has been done yet: you can make the change within {count} minutes.',
+  'returned.password':
+    'You signed in again. Nothing has been done yet: you can set the password within {count} minutes.',
+  'returned.erase':
+    'You signed in again. Nothing has been deleted: you can delete your account within {count} minutes.',
+  'returned.identity':
+    'You signed in again. Nothing has been done yet: you can remove the provider within {count} minutes.',
   'signInAgain.refused':
     'Nothing was changed: you signed in more than {count} minutes ago. Sign in again, then make the change.',
   'signInAgain.typed':

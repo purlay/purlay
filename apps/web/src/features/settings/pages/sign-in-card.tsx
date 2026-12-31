@@ -16,7 +16,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import type { PlainKey } from '../../../i18n/types';
 import { Button } from '../../../ui/button';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
-import { useSignOut } from '../../shell/sign-out';
+import { useSignInAgain } from '../../shell/sign-out';
 import { SettingsCard, SettingsRow } from '../page';
 import { RemoveIdentityDialog, type RemovableProvider } from './remove-identity-dialog';
 
@@ -85,7 +85,7 @@ const ProviderRow = ({
 
 const SignInRows = ({ signIn }: { readonly signIn: MySignIn }): React.JSX.Element => {
   const { t } = useI18n();
-  const signOut = useSignOut();
+  const signInAgain = useSignInAgain();
   const rows = useRef<HTMLDivElement>(null);
   const [removing, setRemoving] = useState<RemovableProvider>('github');
   const [asking, setAsking] = useState(false);
@@ -136,7 +136,7 @@ const SignInRows = ({ signIn }: { readonly signIn: MySignIn }): React.JSX.Elemen
         open={asking}
         onOpenChange={setAsking}
         onSignOut={() => {
-          signOut('here');
+          signInAgain('identity');
         }}
         returnFocus={() => rows.current}
       />

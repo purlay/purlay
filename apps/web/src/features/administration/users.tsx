@@ -11,6 +11,7 @@ import { SettingsCard } from '../settings/page';
 import { ChangeFailure } from '../settings/server-parts';
 import { useServerClient } from '../settings/server-context';
 import { useSignInAge } from '../settings/sign-in-again';
+import { settleArrival } from '../shell/arrival';
 import { useSession } from '../session/session';
 import { keys } from '../../data/keys';
 import { AccountQuestion, type Question } from './account-question';
@@ -275,8 +276,6 @@ const UserList = ({
   const change = async (user: ServerUser, action: AccountAction | 'restore'): Promise<void> => {
     if (busy) return;
     working(true);
-    setFailure(null);
-    setOutcome(false);
     try {
       if (action === 'approve' || action === 'deny')
         await client.admission(user.id, action === 'approve' ? 'approved' : 'denied');
@@ -288,6 +287,7 @@ const UserList = ({
       else await providers.suspend(user.id);
       setAsking(null);
       setOutcome(true);
+      settleArrival();
     } catch (error) {
       setFailure(error);
     } finally {

@@ -66,6 +66,11 @@ interface HeadCalcsSeen {
   /** The drawn ones' places among all of the head's calculations. */
   readonly drawn: readonly number[];
   readonly cut: readonly string[];
+  /** Whether the first one's amount has room beside today's words, by the widths as laid out. */
+  readonly firstFits: boolean;
+  /** How wide the first one's column name is drawn, and whether it is cut. */
+  readonly nameWidth: number;
+  readonly nameCut: boolean;
   readonly wordsCut: boolean;
   readonly nameLeft: number;
   readonly frameLeft: number;
@@ -76,12 +81,16 @@ const seen = async (head: Locator): Promise<HeadCalcsSeen> =>
   await head.evaluate((row) => {
     const frame = row.closest('.contain-strict');
     const calcs = [...row.querySelectorAll<HTMLElement>('[data-head-calc]')];
-    const box = calcs[0]?.parentElement;
-    if (!(frame instanceof HTMLElement) || box === null || box === undefined)
+    const [name, amount] = [...(calcs[0]?.children ?? [])];
+    const box = row.querySelector('[data-head-calcs]');
+    if (!(frame instanceof HTMLElement) || !box || !calcs[0] || !name || !amount)
       throw new Error('the head draws no calculation');
     const clip = box.getBoundingClientRect();
     const view = frame.getBoundingClientRect();
-    const right = Math.min(clip.right, view.left + frame.clientWidth);
+    // Clear of the fade over the columns cut at the right edge, which would take an amount's last figures.
+    const fade = frame.parentElement?.querySelector('[data-edge-cue="more"]');
+    if (!fade) throw new Error('the List draws no edge');
+    const right = Math.min(clip.right, fade.getBoundingClientRect().left);
     const drawn = calcs.flatMap((calc, at) =>
       calc.getBoundingClientRect().top < clip.bottom - 1 ? [at] : [],
     );
@@ -97,19 +106,28 @@ const seen = async (head: Locator): Promise<HeadCalcsSeen> =>
       return whole ? [] : [calc.textContent];
     });
     const words = box.previousElementSibling;
+    // The least the first asks for is its gap and its amount.
+    const gap = name.getBoundingClientRect().left - calcs[0].getBoundingClientRect().left;
+    const least = gap + amount.getBoundingClientRect().width;
     return {
       drawn,
       cut,
+      firstFits: least <= right - clip.left,
+      nameWidth: name.getBoundingClientRect().width,
+      nameCut: name.scrollWidth > name.clientWidth,
       wordsCut: words !== null && words.scrollWidth > words.clientWidth + 1,
       nameLeft: row.querySelector('[data-group-pill]')?.getBoundingClientRect().left ?? Number.NaN,
       frameLeft: view.left,
     };
   });
 
+/** From where every calculation fits down to where not even the first amount does, in steps smaller than a name. */
+const WIDTHS = [1920, 1440, ...Array.from({ length: 24 }, (_, step) => 1320 - step * 24)];
+
 const headOf = (page: Page): Locator =>
   page.getByRole('main').locator('[data-group-row]', { hasText: SUPPLIER });
 
-test('a group’s calculations that do not fit fall away whole, the last first', async ({
+test('a group’s calculations fall away whole, the last first, the first one only once its amount has no room', async ({
   page,
   signIn,
   api,
@@ -143,7 +161,9 @@ test('a group’s calculations that do not fit fall away whole, the last first',
   );
   await projectReady(page, name);
 
-  for (const width of [1440, 1180]) {
+  // Step by step, as a person draws a window narrower: what fits at one width is not the same on every machine, the rule is.
+  const met = { every: false, some: false, nameGivesWay: false, none: false };
+  for (const width of WIDTHS) {
     await page.setViewportSize({ width, height: 900 });
     const head = headOf(page);
     // Six calculations in the columns' own order: the field's sum, chosen by no one, and the five asked for.
@@ -152,24 +172,24 @@ test('a group’s calculations that do not fit fall away whole, the last first',
       .poll(async () => (await seen(head)).cut, { message: `cut at ${String(width)}` })
       .toEqual([]);
     const at = await seen(head);
-    expect(at.drawn.length, 'some calculation is drawn').toBeGreaterThan(0);
-    expect(at.drawn, 'the last fall away first').toEqual(at.drawn.map((_, index) => index));
-    if (width === 1180) expect(at.drawn.length, 'not all of them fit').toBeLessThan(6);
-    expect(at.wordsCut, 'today’s words keep their place').toBe(false);
+    const where = `at ${String(width)}`;
+    expect(at.drawn, `the last fall away first ${where}`).toEqual(at.drawn.map((_, i) => i));
+    expect(at.drawn.includes(0), `the first is drawn while its amount fits ${where}`).toBe(
+      at.firstFits,
+    );
+    // Its name gives way below its 128 only where nothing else is drawn that could have.
+    if (at.firstFits && at.nameWidth < 127) expect(at.drawn, where).toEqual([0]);
+    met.every ||= at.drawn.length === 6;
+    met.some ||= at.drawn.length > 1 && at.drawn.length < 6;
+    met.nameGivesWay ||= at.firstFits && at.nameWidth < 127;
+    met.none ||= at.drawn.length === 0;
+    if (at.firstFits) {
+      expect(at.wordsCut, `today’s words keep their place ${where}`).toBe(false);
+      expect(at.nameCut, `the long name is cut, never its amount ${where}`).toBe(true);
+    }
     // What is not drawn is still said.
     await expect(head).toHaveAccessibleName(new RegExp(`${SUM_SAID}.*Tahmin Ortalama 40 sa`));
-    // A long column name gives way, its amount whole: the first one is drawn all the same.
-    const sum = head.locator('[data-head-calc]').first();
-    await expect(sum).toHaveText(`${BUDGET} ₺598.000`);
-    expect(at.drawn, 'the long name takes nothing away').toContain(0);
-    expect(
-      await sum.evaluate((calc) => {
-        const [name, said] = [...calc.children];
-        if (name === undefined || said === undefined) throw new Error('no name and amount');
-        return [name.scrollWidth > name.clientWidth, said.scrollWidth > said.clientWidth];
-      }),
-      'the name is cut, the amount is not',
-    ).toEqual([true, false]);
+    await expect(head.locator('[data-head-calc]').first()).toHaveText(`${BUDGET} ₺598.000`);
 
     // Scrolled sideways under the pinned columns, the head stays where it was.
     await page
@@ -184,6 +204,12 @@ test('a group’s calculations that do not fit fall away whole, the last first',
     expect(scrolled.drawn).toEqual(at.drawn);
     expect(scrolled.nameLeft).toBeGreaterThanOrEqual(scrolled.frameLeft);
   }
+  expect(met, 'the widths pass through every case').toEqual({
+    every: true,
+    some: true,
+    nameGivesWay: true,
+    none: true,
+  });
 });
 
 test('a column at its least width draws “…” for a foot’s amount it cannot draw whole @look', async ({

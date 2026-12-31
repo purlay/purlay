@@ -40,7 +40,7 @@ import {
 import { requireChannelMember, requireMessageById, type VisibleMessage } from '../channels/guard';
 import { AppError } from '../../../platform/errors';
 import type { EventBus } from '../../../platform/events';
-import { atomicallyAsCaller } from '../../../modules/auth/sessions';
+import { atomicallyAsCaller, atomicallyOfWhatIsDone } from '../../../modules/auth/sessions';
 import { recordAudit } from '../../../modules/audit/audit';
 import { requireApp, type GitHubAppDependencies } from '../../../modules/github/app';
 import {
@@ -122,7 +122,8 @@ export const finishOperation = async (
   issue: IssueOnGitHub,
 ): Promise<Created> => {
   const { database, clock } = dependencies;
-  const done = await atomicallyAsCaller(database, clock, async (transaction) => {
+  // The issue is on GitHub, whatever became of the session it was asked for with.
+  const done = await atomicallyOfWhatIsDone(database, async (transaction) => {
     const now = clock.now();
     await transaction
       .updateTable('github_operations')

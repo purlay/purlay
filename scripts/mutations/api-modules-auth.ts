@@ -1787,6 +1787,23 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: [SESSIONS_TESTS],
   },
   {
+    id: 'session-ended-is-named-by-the-trail',
+    why: 'what GitHub made is not recorded, because the trail names a session whose row is gone (D-116)',
+    file: SESSIONS,
+    find: '    if (session !== undefined) return await body(transaction);\n',
+    replace:
+      '    if (session === undefined || request.sessionId !== undefined) return await body(transaction);\n',
+    tests: ['apps/api/src/features/projects/http/work-item-github.integration.test.ts'],
+  },
+  {
+    id: 'session-expired-is-named-without-holding-it',
+    why: 'what is recorded of an act that is done names a session an erasure may hold (D-139)',
+    file: SESSIONS,
+    find: '      .forShare()\n      .executeTakeFirst();\n    if (session !== undefined)',
+    replace: '      .executeTakeFirst();\n    if (session !== undefined)',
+    tests: ['apps/api/src/features/projects/http/work-item-github.integration.test.ts'],
+  },
+  {
     id: 'session-last-used-written-every-request',
     why: 'every request writes to sessions, an UPDATE on the hottest path (D-60)',
     file: SESSIONS,

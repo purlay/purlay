@@ -26,7 +26,7 @@ import { isAPIError } from 'better-auth/api';
 import { sessionTokenDigest, type Executor, type Transaction } from '@purlay/db';
 import { systemClock, type Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
-import { currentRequest } from '../../platform/logging';
+import { currentRequest, withinRequest } from '../../platform/logging';
 import { requireStillAtWork, type MemberAtWork } from '../../platform/tenancy';
 import { atomicallyOn } from '../../platform/transactions';
 import { readCookie, SESSION_COOKIE, COMPANY_SESSION_COOKIE } from '../../platform/cookies';
@@ -419,6 +419,30 @@ export const atomicallyAsCaller = async <T>(
     ? await atomicallyOn(database)(body)
     : await atomicallyAs(database, clock, sessionId, body);
 };
+
+/**
+ * `atomicallyAsCaller` for what is written of an act that is done already where nothing here undoes it: an issue GitHub made.
+ * It asks nothing of the caller again, so their session may have ended meanwhile. The trail names the session as long as its
+ * row is there, held as `atomicallyAs` holds it, and none once it is gone.
+ */
+export const atomicallyOfWhatIsDone = async <T>(
+  database: Executor,
+  body: (transaction: Transaction) => Promise<T>,
+): Promise<T> =>
+  await atomicallyOn(database)(async (transaction) => {
+    const request = currentRequest();
+    if (request?.sessionId === undefined) return await body(transaction);
+    const session = await transaction
+      .selectFrom('sessions')
+      .select('id')
+      .where('id', '=', request.sessionId)
+      .forShare()
+      .executeTakeFirst();
+    if (session !== undefined) return await body(transaction);
+    const without = { ...request };
+    delete without.sessionId;
+    return await withinRequest(without, async () => await body(transaction));
+  });
 
 /** `atomicallyIn` for such a service. */
 export const atomicallyInAsCaller = async <T>(

@@ -65,7 +65,7 @@ import { DAY_MS, type Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { holdWorkspace } from '../../modules/auth/person-locks';
-import { atomicallyAsCaller, atomicallyInAsCaller } from '../../modules/auth/sessions';
+import { atomicallyInAsCaller, atomicallyOfWhatIsDone } from '../../modules/auth/sessions';
 import { atomicallyOn } from '../../platform/transactions';
 import { cutAt, ideaSections, wordsOf } from './ideas/idea-convert';
 import { ideaWorkOf, reachesGitHub, type IdeaWork } from './ideas/idea-work';
@@ -382,7 +382,7 @@ const finish = async (
 ): Promise<Created> => {
   const { database, clock } = dependencies;
   // Through the gate, asking nothing of the caller again: the issue is on GitHub, whatever became of who asked for it.
-  const done = await atomicallyAsCaller(database, clock, async (transaction) => {
+  const done = await atomicallyOfWhatIsDone(database, async (transaction) => {
     await holdWorkspace(transaction, operation.workspace_id);
     const item = await transaction
       .selectFrom(liveItems())

@@ -771,6 +771,63 @@ describe('integration: a decider opens the item’s issue', () => {
     });
   });
 
+  /** How the session of who asked ends while GitHub makes the issue, and whether the trail can still name it. */
+  const ENDED: Readonly<
+    Record<string, { end: (world: World) => Promise<unknown>; named: boolean }>
+  > = {
+    'signed out': {
+      end: async (world) =>
+        await world.db.deleteFrom('sessions').where('user_id', '=', world.oz.userId).execute(),
+      named: false,
+    },
+    expired: {
+      end: async (world) =>
+        await world.db
+          .updateTable('sessions')
+          .set({ expires_at: new Date(NOW.getTime() - 1) })
+          .where('user_id', '=', world.oz.userId)
+          .execute(),
+      named: true,
+    },
+  };
+
+  test.each(Object.entries(ENDED))(
+    'who asked is %s while GitHub makes the issue: it is the item’s, and the trail says who asked',
+    async (_how, { end, named }) => {
+      await withRollback(async (db) => {
+        const world = await aWorld(db);
+        const item = firstOf((await aConverted(world)).items);
+        world.hold.after = async (call): Promise<void> => {
+          if (call === CREATE) await end(world);
+        };
+        const made = await open(world, item.id, request());
+        expect([made.status, outcomeOf(made).status]).toEqual([201, 'created']);
+        expect((await operationsOf(world)).map((row) => row.status)).toEqual(['created']);
+        expect((await githubOf(world, item.id, world.ada)).link).toMatchObject({
+          number: 1,
+          origin: 'created',
+        });
+        const trail = await db
+          .selectFrom('audit_log')
+          .select(['actor_user_id', 'target_id', 'session_id'])
+          .where('workspace_id', '=', world.workspaceId)
+          .where('action', '=', 'work_item.issue_created')
+          .execute();
+        expect(
+          trail.map(({ session_id, ...line }) => ({ ...line, named: session_id !== null })),
+        ).toEqual([
+          {
+            actor_user_id: world.oz.userId,
+            target_id: item.id,
+            named,
+          },
+        ]);
+        // Nothing else is theirs to do any more.
+        expect((await open(world, item.id, request())).status).toBe(401);
+      });
+    },
+  );
+
   test('GitHub answering after the request’s deadline: 504, the issue made but its write refused and the attempt left pending; two minutes on, the same request finds it by its marker, posted once', async () => {
     const { world, answer, refused } = await aLateWorld();
     const item = firstOf((await aConverted(world)).items);

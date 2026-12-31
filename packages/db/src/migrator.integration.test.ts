@@ -18,7 +18,13 @@ import {
   pendingMigrations,
   readMigrationFiles,
 } from './migrator';
-import { closeIntegrationDatabase, DROP_HOOK_MS, integrationDatabase } from './testing';
+import { onDatabase, scratchDatabaseName } from './scratch-databases';
+import {
+  closeIntegrationDatabase,
+  DROP_HOOK_MS,
+  dropDatabases,
+  integrationDatabase,
+} from './testing';
 
 /**
  * A pool whose connections see one schema and nothing else.
@@ -29,13 +35,19 @@ import { closeIntegrationDatabase, DROP_HOOK_MS, integrationDatabase } from './t
  * hook's five seconds in `afterAll` on a slow disk (the runner's: "a beforeEach/
  * afterEach hook timed out"). A schema costs a catalogue row. What the tests
  * check — the migrations table, the lock, the DDL — is the same in either; the
- * advisory lock is per database, and the tests run one after another.
+ * advisory lock is per database, and the tests run one after another. A test that builds an
+ * index concurrently opens `ownDatabase` instead: see there.
  */
-const open = (schema: string, max = 1, settings = ''): Kysely<unknown> =>
+const open = (
+  schema: string,
+  max = 1,
+  settings = '',
+  connectionString = process.env['DATABASE_URL'] ?? '',
+): Kysely<unknown> =>
   new Kysely<unknown>({
     dialect: new PostgresDialect({
       pool: new pg.Pool({
-        connectionString: process.env['DATABASE_URL'] ?? '',
+        connectionString,
         options: `-c search_path=${schema} ${settings}`.trim(),
         max,
       }),
@@ -60,6 +72,19 @@ const freshSchema = async (): Promise<string> => {
   return name;
 };
 
+const ownDatabases: string[] = [];
+
+/**
+ * An empty database of this file's own, by its address. `CREATE INDEX CONCURRENTLY` waits for every older snapshot
+ * held in its database, whatever schema it reads: in the shared one, those of the files that run beside this one.
+ */
+const ownDatabase = async (): Promise<string> => {
+  const name = scratchDatabaseName(`purlay_mig_${crypto.randomUUID().slice(0, 8)}`);
+  await sql`create database ${sql.id(name)}`.execute(integrationDatabase());
+  ownDatabases.push(name);
+  return onDatabase(process.env['DATABASE_URL'] ?? '', name);
+};
+
 beforeAll(() => {
   integrationDatabase();
 });
@@ -68,13 +93,13 @@ afterAll(async () => {
   for (const directory of directories) rmSync(directory, { recursive: true, force: true });
   for (const name of schemas)
     await sql`drop schema ${sql.id(name)} cascade`.execute(integrationDatabase());
+  await dropDatabases(ownDatabases);
   await closeIntegrationDatabase();
 }, DROP_HOOK_MS);
 
 describe('integration: a migration that leaves its transaction', () => {
   test('can create an index concurrently, which a transactional migration cannot', async () => {
-    const name = await freshSchema();
-    const db = open(name);
+    const db = open('public', 1, '', await ownDatabase());
     try {
       const directory = migrationsDirectory({
         '0001_t.sql': 'CREATE TABLE t (id int);',
@@ -331,7 +356,7 @@ describe('integration: concurrent starters', () => {
    * second starter to be waiting for the lock by then.
    */
   test('a starter waiting for the lock does not deadlock an index built concurrently', async () => {
-    const name = await freshSchema();
+    const url = await ownDatabase();
     const directory = migrationsDirectory({
       '0001_table.sql':
         'CREATE TABLE t (n int);\nINSERT INTO t SELECT g FROM generate_series(1, 1000) g;',
@@ -339,8 +364,14 @@ describe('integration: concurrent starters', () => {
         '-- purlay: no-transaction\nSELECT pg_sleep(0.5);\n' +
         'DROP INDEX CONCURRENTLY IF EXISTS t_n;\nCREATE INDEX CONCURRENTLY t_n ON t (n);',
     });
-    const pools = [open(name), open(name)];
+    const pools = [open('public', 1, '', url), open('public', 1, '', url)];
+    // What a test file beside this one does in the database they share: a transaction that holds a snapshot.
+    const beside = await integrationDatabase()
+      .startTransaction()
+      .setIsolationLevel('repeatable read')
+      .execute();
     try {
+      await sql`select 1`.execute(beside);
       const outcomes = await Promise.all(pools.map((pool) => migrateToLatest(pool, directory)));
       expect(outcomes.map((o) => (o.error instanceof Error ? o.error.message : 'none'))).toEqual([
         'none',
@@ -349,6 +380,7 @@ describe('integration: concurrent starters', () => {
       const applied = outcomes.flatMap((o) => (o.results ?? []).map((r) => r.migrationName));
       expect(applied.toSorted()).toEqual(['0001_table', '0002_index']);
     } finally {
+      await beside.rollback().execute();
       for (const pool of pools) await pool.destroy();
     }
   });

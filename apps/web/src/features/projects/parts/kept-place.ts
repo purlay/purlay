@@ -40,6 +40,9 @@ const FIELD = 'input, textarea, [contenteditable="true"]';
 /** The page's heading, which takes the focus where no item is left to take it (`UX.md` §2). */
 const HEADING = 'main h1[tabindex="-1"]';
 
+/** The page's heading, which takes the focus where a view went with the last of its items. */
+export const pageHeading = (): HTMLElement | null => document.querySelector<HTMLElement>(HEADING);
+
 /**
  * The item nearest to `gone` in the order drawn before it went (`before`, by column) that is still drawn (`now`): the next in
  * its column, else the one before; else the next in the whole order, else the one before; `null` where none is left, or where
@@ -214,7 +217,7 @@ export const useKeptPlace = ({
     () => (): void => {
       const waiting = held.current;
       const focused = source.current;
-      const heading = document.querySelector<HTMLElement>(HEADING);
+      const heading = pageHeading();
       if (heading === null) return;
       queueMicrotask(() => {
         if (!heading.isConnected || !focusLost()) return;

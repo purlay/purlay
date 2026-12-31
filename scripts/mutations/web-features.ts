@@ -3194,6 +3194,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/board-draws.test.tsx'],
   },
   {
+    id: 'projects-bulk-delete-none-left-to-the-page',
+    why: 'with every chosen item deleted and none left, the focus is on the heading or on the page’s ground, by which of two rules came first (#2992, D-417)',
+    file: 'apps/web/src/features/projects/views/bulk-delete.ts',
+    find: '  if (covering() === null) pageHeading()?.focus();\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/views/place-after-delete.test.ts'],
+  },
+  {
     id: 'projects-context-menu-chosen-ignored',
     why: 'a right click on a List row among several chosen acts on that row alone, not on the rows chosen (D-417)',
     file: 'apps/web/src/features/projects/views/chosen-menu.tsx',

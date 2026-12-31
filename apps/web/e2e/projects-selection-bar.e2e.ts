@@ -592,7 +592,7 @@ test.describe('what the bar keeps in “⋯” at 900', () => {
   });
 
   for (const view of ['list', 'board'] as const)
-    test(`with every item deleted from the bar, the page takes the focus (${view})`, async ({
+    test(`with every item deleted from the bar, the page’s heading takes the focus (${view})`, async ({
       page,
       signIn,
       api,
@@ -611,7 +611,7 @@ test.describe('what the bar keeps in “⋯” at 900', () => {
             .click({ modifiers: ['ControlOrMeta'] });
       await barOf(page, ENGLISH).getByRole('button', { name: 'Delete', exact: true }).click();
       await expect.poll(async () => (await made.held()).length).toBe(0);
-      await expectFocused(page, page.getByRole('main'));
+      await expectFocused(page, page.getByRole('heading', { level: 1 }));
     });
 
   test('a finger has 44 on every button of the bar and every entry of “⋯”', async ({

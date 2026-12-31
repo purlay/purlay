@@ -33,7 +33,9 @@ export const useOwnAdmission = ({
     queryFn: async ({ signal }) => {
       // A session that a denial ended is told so once (D-559): asked again, the server would say nothing of it.
       const held = queries.getQueryData<OwnAdmission>(OWN_ADMISSION);
-      return held?.sessionEnded === true ? held : await api.ownAdmission(signal);
+      const said = await api.ownAdmission(signal);
+      // Nobody's again: it stands. Somebody else who waits, signed in from another tab: it is not theirs.
+      return held?.sessionEnded === true && said.state === null ? held : said;
     },
     enabled,
     // Gone with the gate: said to nobody, it would otherwise be read for whoever signs in next.

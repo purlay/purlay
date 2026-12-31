@@ -11,7 +11,7 @@ that adds a migration to this release adds its row here.
 
 | Migration | What it does | Locks |
 | --- | --- | --- |
-| `0144_waiting_accounts` (D-559) | adds three columns to `users`: two nullable, one with a constant default; no row is rewritten | `ACCESS EXCLUSIVE` on `users`, for milliseconds, waiting at most ten seconds |
+| `0144_waiting_accounts` (D-559) | adds four columns to `users`: three nullable, one with a constant default; no row is rewritten | `ACCESS EXCLUSIVE` on `users`, for milliseconds, waiting at most ten seconds |
 | `projects/0038_projects_workspace_views` (D-547) | makes `workspace_saved_views`, empty, with its keys and indexes; no existing table changes | `SHARE ROW EXCLUSIVE` on `workspaces` and `users`, for milliseconds, waiting at most ten seconds for each |
 | `projects/0039_projects_due_order_index` (D-550) | `CREATE INDEX CONCURRENTLY` of `idx_work_items_workspace_due` over every item; no row changes | `SHARE UPDATE EXCLUSIVE` on `work_items`: reads and writes go on |
 
@@ -56,6 +56,7 @@ docker exec <stack>-postgres-1 psql -U purlay -v ON_ERROR_STOP=1 -c "begin;
   drop index if exists idx_work_items_workspace_due;
   drop table if exists workspace_saved_views;
   alter table users drop column if exists waiting_letters, drop column if exists waiting_letter_at,
+    drop column if exists waiting_told_until,
     drop column if exists admission_decided_at;
   delete from kysely_migration where name in ('0144_waiting_accounts', 'projects/0039_projects_due_order_index', 'projects/0038_projects_workspace_views');
   commit;"

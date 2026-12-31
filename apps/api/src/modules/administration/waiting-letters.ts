@@ -4,8 +4,9 @@
  *
  * An administrator is taken in a transaction of their own, under their row's lock, and marked before the letter is sent: two
  * nodes at once send one letter. A relay that refuses it puts the mark back, so the next run tries again. A failure that may
- * have come after the relay took it leaves the mark, since one an hour is promised: where it was not taken after all, as where
- * a node ends between the two, those people are left out of the letters, and the console still shows them.
+ * have come after the relay took it leaves the mark, since one an hour is promised. Whom a letter told of is kept apart from
+ * when it was tried, and written once the relay has it: after a try whose end nobody knows, as after a node that ended in the
+ * middle of one, the next hour's letter holds the same people again.
  */
 import { sql, type Executor, type RawBuilder, type Transaction } from '@purlay/db';
 import { isOwnAddress, type ServerWaitingLetters } from '@purlay/types';
@@ -14,7 +15,6 @@ import { composeLetter } from '../../platform/letter';
 import type { Logger } from '../../platform/logging';
 import { codeOf, mayHaveBeenTaken, type MailMessage, type SendMail } from '../../platform/mail';
 import { accountMaySignIn } from '../../platform/may-sign-in';
-import { tokenDigest } from '../../platform/tokens';
 import { atomicallyOn } from '../../platform/transactions';
 import { readServerPreferences } from '../auth/admission';
 import type { ServerAdminSession } from '../auth/server-administrator';
@@ -163,10 +163,10 @@ const letterIsDue = (now: Date): RawBuilder<boolean> => sql<boolean>`(
 
 const settledBy = (at: Date): Date => new Date(at.getTime() - WAITING_SETTLES_MS);
 
-/** Who came since the letter before and still waits. */
+/** Who came since those the administrator was told of, and still waits. */
 const waitingSince = async (
   transaction: Transaction,
-  before: Date | null,
+  toldUntil: Date | null,
   now: Date,
 ): Promise<WaitingAccounts> => {
   let statement = transaction
@@ -177,7 +177,7 @@ const waitingSince = async (
     // Approved, a suspended one would still enter nothing: there is nothing to decide yet.
     .where('suspended_at', 'is', null)
     .where('created_at', '<=', settledBy(now));
-  if (before !== null) statement = statement.where('created_at', '>', settledBy(before));
+  if (toldUntil !== null) statement = statement.where('created_at', '>', toldUntil);
   const rows = await statement
     .orderBy('created_at')
     .orderBy('id')
@@ -194,19 +194,6 @@ interface Taken {
   readonly before: Date | null;
 }
 
-/**
- * The letter's `Message-ID`: the same for all that is sent to the administrator after one mark, so that a letter sent again
- * reads as the copy it is (as in D-297). The host is the server's own.
- */
-const messageIdFor = async (
-  userId: string,
-  before: Date | null,
-  appUrl: string,
-): Promise<string> => {
-  const digest = await tokenDigest(`${userId},${before?.toISOString() ?? 'none'}`);
-  return `<waiting-${digest.slice(0, 32)}@${new URL(appUrl).hostname}>`;
-};
-
 /** One administrator's letter, marked; null where nothing is due to them now, or another node has them. */
 const takeLetter = async (
   transaction: Transaction,
@@ -216,14 +203,14 @@ const takeLetter = async (
 ): Promise<Taken | null> => {
   const admin = await transaction
     .selectFrom('users')
-    .select(['email', 'locale', 'waiting_letter_at'])
+    .select(['email', 'locale', 'waiting_letter_at', 'waiting_told_until'])
     .where('id', '=', userId)
     .where(letterIsDue(now))
     .forNoKeyUpdate()
     .skipLocked()
     .executeTakeFirst();
   if (admin === undefined || isOwnAddress(admin.email)) return null;
-  const waiting = await waitingSince(transaction, admin.waiting_letter_at, now);
+  const waiting = await waitingSince(transaction, admin.waiting_told_until, now);
   if (waiting.count === 0) return null;
   await transaction
     .updateTable('users')
@@ -231,12 +218,19 @@ const takeLetter = async (
     .where('id', '=', userId)
     .execute();
   return {
-    letter: {
-      ...waitingLetter(admin.email, admin.locale === 'tr' ? 'tr' : 'en', appUrl, waiting),
-      messageId: await messageIdFor(userId, admin.waiting_letter_at, appUrl),
-    },
+    letter: waitingLetter(admin.email, admin.locale === 'tr' ? 'tr' : 'en', appUrl, waiting),
     before: admin.waiting_letter_at,
   };
+};
+
+/** Those the letter was about need not be told of again, unless somebody marked the administrator since. */
+const noteTold = async (database: Executor, userId: string, now: Date): Promise<void> => {
+  await database
+    .updateTable('users')
+    .set({ waiting_told_until: settledBy(now) })
+    .where('id', '=', userId)
+    .where('waiting_letter_at', '=', now)
+    .execute();
 };
 
 /** Puts the mark back as it was, unless somebody marked the administrator since. */
@@ -278,16 +272,17 @@ export const mailWaitingAccounts = async ({
     if (taken === null) continue;
     try {
       await send(taken.letter);
+      await noteTold(database, id, now);
       mailed += 1;
     } catch (error) {
       failed += 1;
-      const sentAgain = !mayHaveBeenTaken(error);
-      if (sentAgain) await putBack(database, id, now, taken.before);
+      const triedAtOnce = !mayHaveBeenTaken(error);
+      if (triedAtOnce) await putBack(database, id, now, taken.before);
       // The relay's code alone: its words can quote the recipient back.
       log.warn('a letter about waiting accounts failed', {
         userId: id,
         reason: codeOf(error),
-        sentAgain,
+        triedAgain: triedAtOnce ? 'next run' : 'in an hour',
       });
     }
   }

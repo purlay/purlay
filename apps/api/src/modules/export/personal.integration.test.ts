@@ -1204,6 +1204,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
         'username',
         'waiting_letter_at',
         'waiting_letters',
+        'waiting_told_until',
       ],
     },
     workspaces: {

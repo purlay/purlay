@@ -298,6 +298,7 @@ describe('integration: erasing an account', () => {
           admission_decided_at: NOW,
           waiting_letters: false,
           waiting_letter_at: NOW,
+          waiting_told_until: NOW,
         })
         .where('id', '=', ada.userId)
         .execute();
@@ -437,6 +438,7 @@ describe('integration: erasing an account', () => {
         admission_decided_at: null,
         waiting_letters: true,
         waiting_letter_at: null,
+        waiting_told_until: null,
         deleted_at: NOW,
       });
       expect(isErased({ username: row.username })).toBe(true);

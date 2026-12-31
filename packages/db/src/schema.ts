@@ -1288,6 +1288,7 @@ export interface Users {
   username: string;
   waiting_letter_at: Timestamp | null;
   waiting_letters: Generated<boolean>;
+  waiting_told_until: Timestamp | null;
 }
 
 export interface Verifications {

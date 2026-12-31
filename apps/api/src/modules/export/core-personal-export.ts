@@ -46,6 +46,7 @@ const head = [
       // Whether they are mailed, as a server administrator, that accounts wait, and when last (D-559).
       waiting_letters: 'export',
       waiting_letter_at: 'export',
+      waiting_told_until: 'export',
       two_factor_enabled: 'export',
       is_server_admin: 'export',
       suspended_at: 'export',

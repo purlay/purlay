@@ -156,9 +156,11 @@ CREATE TABLE users (
     admission_decided_at TIMESTAMPTZ,
 
     -- A server administrator's own letters that accounts wait (D-559): whether they want them, and when the last one was
-    -- sent, by which two nodes never both send one. Written for everybody, read for administrators alone. (0144)
+    -- tried, by which two nodes never both send one; and up to when accounts were made that a letter the relay took told
+    -- them of. Written for everybody, read for administrators alone. (0144)
     waiting_letters   BOOLEAN NOT NULL DEFAULT TRUE,
     waiting_letter_at TIMESTAMPTZ,
+    waiting_told_until TIMESTAMPTZ,
 
     -- The stable identity anchor across auth methods. Normalised to lowercase ASCII by the
     -- application; COLLATE "C" so comparison is byte-wise and identical everywhere. (D-40)
@@ -5720,7 +5722,7 @@ file that leaves its transaction runs statement by statement and must be safe to
 0141_channel_name_key.sql    purlay_channel_name_key and idx_channels_unique_name built on it, channels.kept_name for a pair of one name already there, which is not renamed; one lock of a third of a second for 100 000 channels; the way back in its header  (D-509)
 0142_password_link_notice.sql  users.password_link_used_at and password_link_seen_at: the notice that an administrator's link gave the account a password; nullable, undone by dropping both  (D-503)
 0143_mail_failing.sql  server_operational_status.mail_failing_since and mail_failure_reason: letters failing to leave, for the console; nullable, undone by dropping both  (D-278)
-0144_waiting_accounts.sql  users.admission_decided_at, waiting_letters and waiting_letter_at: when an account was decided on, and an administrator's letters that accounts wait; undone by dropping the three  (D-559)
+0144_waiting_accounts.sql  users.admission_decided_at, waiting_letters, waiting_letter_at and waiting_told_until: when an account was decided on, and an administrator's letters that accounts wait; undone by dropping the four  (D-559)
 chat/0001_message_attachments.sql  chat's set: message_attachments, the link of a file to its message  (D-250)
 chat/0002_scheduled_messages.sql  scheduled_messages, scheduled_message_attachments: durable personal scheduled messages and the files they reserve
 chat/0003_message_reminders.sql   message_reminders; notification_type gains reminder

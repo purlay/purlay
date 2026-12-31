@@ -1,5 +1,5 @@
-/** The hold for a browser without scroll anchoring (#2560); that each engine agrees is the browser suite's (`unreads.e2e.ts`). */
-import { afterEach, describe, expect, spyOn, test } from 'bun:test';
+/** The hold of the page's place (#2560, #3091); that each engine agrees is the browser suite's (`unreads.e2e.ts`). */
+import { afterEach, describe, expect, test } from 'bun:test';
 import { cleanup, render } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { TO_COME, useHeldPlace } from './held-place';
@@ -8,11 +8,9 @@ installDom();
 
 const LINE = 100;
 const realObserver = globalThis.ResizeObserver;
-let supports: { mockRestore: () => void } | undefined;
 afterEach(() => {
   cleanup();
   globalThis.ResizeObserver = realObserver;
-  supports?.mockRestore();
 });
 
 const Cards = ({ lines }: { readonly lines: readonly string[] }): React.JSX.Element => (
@@ -31,52 +29,59 @@ const Cards = ({ lines }: { readonly lines: readonly string[] }): React.JSX.Elem
   </div>
 );
 
+/** Under a head as tall as the first line says. */
+const Headed = ({ lines }: { readonly lines: readonly string[] }): React.JSX.Element => (
+  <div data-testid="box" style={{ overflowY: 'auto' }}>
+    <header data-tall={lines[0]} />
+    <div ref={useHeldPlace()}>
+      <ul>
+        {lines.slice(1).map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </div>
+  </div>
+);
+
 const pageOf = (
   lines: readonly string[],
-  {
-    anchors = false,
-    under = Cards,
-    tall = LINE,
-  }: { anchors?: boolean; under?: typeof Cards; tall?: number } = {},
+  { under = Cards, tall = LINE }: { under?: typeof Cards; tall?: number } = {},
 ): {
   readonly box: HTMLElement;
   readonly draw: (next: readonly string[]) => void;
   readonly laidOut: () => void;
   readonly scroll: (to: number) => void;
   readonly leave: () => void;
-  readonly watched: () => number;
+  readonly watched: () => readonly Element[];
 } => {
-  const watching = new Set<() => void>();
+  const watching = new Map<() => void, Element[]>();
   globalThis.ResizeObserver = class {
     readonly #changed: () => void;
     constructor(changed: () => void) {
       this.#changed = changed;
     }
-    observe(): void {
-      watching.add(this.#changed);
-    }
-    unobserve(): void {
-      watching.delete(this.#changed);
+    observe(part: Element): void {
+      watching.set(this.#changed, [...(watching.get(this.#changed) ?? []), part]);
     }
     disconnect(): void {
       watching.delete(this.#changed);
     }
   } as unknown as typeof ResizeObserver;
-  supports?.mockRestore();
-  // The test DOM makes a new `CSS` each time it is read, so the answer is given on its class.
-  supports = spyOn(Object.getPrototypeOf(CSS) as typeof CSS, 'supports').mockReturnValue(anchors);
   const Page = under;
   const view = render(<Page lines={lines} />);
   const box = view.getByTestId('box');
   // Lines of one height, one under the other: what a browser lays out.
   box.getBoundingClientRect = (): DOMRect => new DOMRect(0, 0, 300, 3 * LINE);
   const lay = (): void => {
+    const head = Number(box.querySelector('header')?.dataset['tall'] ?? 0);
     [...box.querySelectorAll('li')].forEach((line, index) => {
       line.getBoundingClientRect = (): DOMRect =>
-        new DOMRect(0, index * tall - box.scrollTop, 300, tall);
+        new DOMRect(0, head + index * tall - box.scrollTop, 300, tall);
     });
   };
   lay();
+  // As a browser does once it watches.
+  for (const changed of watching.keys()) changed();
   return {
     box,
     draw: (next): void => {
@@ -84,7 +89,7 @@ const pageOf = (
       lay();
     },
     laidOut: (): void => {
-      for (const changed of watching) changed();
+      for (const changed of watching.keys()) changed();
     },
     scroll: (to): void => {
       box.scrollTop = to;
@@ -93,7 +98,7 @@ const pageOf = (
     leave: (): void => {
       view.unmount();
     },
-    watched: () => watching.size,
+    watched: () => [...watching.values()].flat(),
   };
 };
 
@@ -114,9 +119,26 @@ describe('the line a person reads', () => {
     page.scroll(250);
     page.draw(['a', 'a2', 'b', 'c', 'd']);
     page.scroll(270);
-    expect(page.box.scrollTop).toBe(370);
     page.laidOut();
     expect(page.box.scrollTop).toBe(370);
+  });
+
+  test('is the one just scrolled to, though a line comes before the browser has told of the scroll (#3091)', () => {
+    const page = pageOf(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+    page.scroll(0);
+    page.box.scrollTop = 350;
+    page.draw(['a', 'a2', 'b', 'c', 'd', 'e', 'f', 'g']);
+    page.laidOut();
+    expect(page.box.scrollTop).toBe(450);
+  });
+
+  test('stays where it is when the head over the cards gets another height', () => {
+    const page = pageOf(['60', 'a', 'b', 'c', 'd', 'e'], { under: Headed });
+    expect(page.watched()).toContain(page.box.querySelector('header') as Element);
+    page.scroll(200);
+    page.draw(['20', 'a', 'b', 'c', 'd', 'e']);
+    page.laidOut();
+    expect(page.box.scrollTop).toBe(160);
   });
 
   test('is not held at the top of the page, nor after a change under it', () => {
@@ -142,32 +164,23 @@ describe('the line a person reads', () => {
     expect(page.box.scrollTop).toBe(250);
   });
 
-  test('is the browser’s to hold where it can, and is let go with the screen', () => {
-    const left = pageOf(['a', 'b', 'c', 'd'], { anchors: true });
-    left.scroll(150);
-    left.draw(['a', 'a2', 'b', 'c', 'd']);
-    left.laidOut();
-    expect(left.box.scrollTop).toBe(150);
-    expect(left.box.style.overflowAnchor).not.toBe('none');
-    cleanup();
+  test('is the page’s alone to hold, and is let go with the screen', () => {
     const page = pageOf(['a', 'b']);
-    expect(page.watched()).toBe(1);
+    // Never both at once, or a card that grows would move the page twice.
+    expect(page.box.style.overflowAnchor).toBe('none');
+    expect(page.watched()).toHaveLength(1);
     page.leave();
-    expect(page.watched()).toBe(0);
+    expect(page.box.style.overflowAnchor).not.toBe('none');
+    expect(page.watched()).toHaveLength(0);
   });
 
-  test.each([true, false])(
-    'is the next one while the first in view is only the shape of what comes, in a browser that anchors: %p',
-    (anchors) => {
-      const page = pageOf(['a', '… b', 'c', 'd'], { anchors });
-      page.scroll(150);
-      page.draw(['a', 'b', 'b2', 'c', 'd']);
-      page.laidOut();
-      expect(page.box.scrollTop).toBe(250);
-      // The messages are there: the browser’s again, where it can.
-      if (anchors) expect(page.box.style.overflowAnchor).not.toBe('none');
-    },
-  );
+  test('is the next one while the first in view is only the shape of what comes', () => {
+    const page = pageOf(['a', '… b', 'c', 'd']);
+    page.scroll(150);
+    page.draw(['a', 'b', 'b2', 'c', 'd']);
+    page.laidOut();
+    expect(page.box.scrollTop).toBe(250);
+  });
 
   test('is left alone where nothing scrolls', () => {
     const Still = ({ lines }: { readonly lines: readonly string[] }): React.JSX.Element => (
@@ -175,11 +188,11 @@ describe('the line a person reads', () => {
         {lines.join(' ')}
       </div>
     );
-    expect(pageOf(['a'], { under: Still }).watched()).toBe(0);
+    expect(pageOf(['a'], { under: Still }).watched()).toHaveLength(0);
   });
 });
 
-describe.each([true, false])('what has the focus, in a browser that anchors: %p', (anchors) => {
+describe('what has the focus', () => {
   const focus = (page: ReturnType<typeof pageOf>, line: string): HTMLElement => {
     const found = [...page.box.querySelectorAll('li')].find((each) => each.textContent === line);
     if (found === undefined) throw new Error(`no line ${line}`);
@@ -187,12 +200,11 @@ describe.each([true, false])('what has the focus, in a browser that anchors: %p'
     return found;
   };
 
-  test('stays where it is while lines above it come, in view too, and the browser holds nothing meanwhile', () => {
-    const page = pageOf(['a', 'b', 'c', 'd', 'e'], { anchors });
+  test('stays where it is while lines above it come, in view too', () => {
+    const page = pageOf(['a', 'b', 'c', 'd', 'e']);
     page.scroll(150);
     const line = focus(page, 'd');
     const before = line.getBoundingClientRect().top;
-    expect(page.box.style.overflowAnchor).toBe('none');
     // Between the first line in view and the focus: holding that line would push the focus down.
     page.draw(['a', 'b', 'c', 'c2', 'c3', 'c4', 'd', 'e']);
     page.laidOut();
@@ -201,7 +213,7 @@ describe.each([true, false])('what has the focus, in a browser that anchors: %p'
   });
 
   test('does not drift by the parts of a pixel a browser does not scroll by', () => {
-    const page = pageOf(['a', 'b', 'c'], { anchors, tall: 100.3 });
+    const page = pageOf(['a', 'b', 'c'], { tall: 100.3 });
     let at = 0;
     Object.defineProperty(page.box, 'scrollTop', {
       get: () => at,
@@ -222,7 +234,7 @@ describe.each([true, false])('what has the focus, in a browser that anchors: %p'
   });
 
   test('is held at the very top too', () => {
-    const page = pageOf(['a', 'b', 'c'], { anchors });
+    const page = pageOf(['a', 'b', 'c']);
     page.scroll(0);
     const line = focus(page, 'b');
     page.draw(['new', 'a', 'b', 'c']);
@@ -231,7 +243,7 @@ describe.each([true, false])('what has the focus, in a browser that anchors: %p'
   });
 
   test('left by a jump, does not pull the page after it when a line comes in the same moment', () => {
-    const page = pageOf(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'], { anchors });
+    const page = pageOf(['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j']);
     page.scroll(700);
     focus(page, 'j');
     // The box has moved, its scroll event has not come, and a line comes between the new place and the old one.
@@ -242,21 +254,12 @@ describe.each([true, false])('what has the focus, in a browser that anchors: %p'
   });
 
   test('scrolled out of view by the person, no longer decides', () => {
-    const page = pageOf(['a', 'b', 'c', 'd', 'e', 'f'], { anchors });
+    const page = pageOf(['a', 'b', 'c', 'd', 'e', 'f']);
     page.scroll(0);
     focus(page, 'a');
     page.scroll(250);
-    if (anchors) expect(page.box.style.overflowAnchor).not.toBe('none');
     page.draw(['a', 'b', 'c', 'c2', 'd', 'e', 'f']);
     page.laidOut();
     expect(page.box.scrollTop).toBe(250);
-  });
-
-  test('lets the browser hold again once the screen is left', () => {
-    const page = pageOf(['a', 'b'], { anchors });
-    focus(page, 'a');
-    page.leave();
-    expect(page.box.style.overflowAnchor).not.toBe('none');
-    expect(page.watched()).toBe(0);
   });
 });

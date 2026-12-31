@@ -178,7 +178,6 @@ for (const theme of ['light', 'dark']) {
 const twoCards = async (
   newcomer: (label: string) => Promise<Newcomer>,
   words: number,
-  prepare: (page: Page) => Promise<void> = () => Promise.resolve(),
 ): Promise<{
   readonly page: Page;
   readonly above: Locator;
@@ -202,7 +201,6 @@ const twoCards = async (
   const first = await channel('aksam-vardiyasi', words);
   await channel('sabah-vardiyasi', 12);
   const page = await viewer.page();
-  await prepare(page);
   let held: Promise<void> | undefined;
   await page.route(`**/api/channels/${first}/unreads*`, async (route) => {
     await held;
@@ -292,43 +290,133 @@ test('Retry keeps the focus while it waits, and hands it to the message it broug
   await expect(line.getByRole('link', { name: 'Open message' })).toBeFocused();
 });
 
-for (const anchors of [true, false])
-  test(`a message arriving over what is in view leaves the page where the person reads, ${anchors ? 'with' : 'without'} the browser’s own scroll anchoring (#2560)`, async ({
-    newcomer,
-  }) => {
-    const { page, above, below, topOf, say } = await twoCards(newcomer, 12, async (opened) => {
-      if (anchors) return;
-      // As a browser without scroll anchoring answers and does: the property is unknown, and nothing is held.
-      await opened.addInitScript(() => {
-        const supports = CSS.supports.bind(CSS);
-        CSS.supports = (...asked: [string, string?]): boolean =>
-          asked[0] !== 'overflow-anchor' && supports(...(asked as [string, string]));
-        addEventListener('DOMContentLoaded', () => {
-          const rule = new CSSStyleSheet();
-          rule.replaceSync('* { overflow-anchor: none }');
-          document.adoptedStyleSheets = [...document.adoptedStyleSheets, rule];
-        });
-      });
-    });
-    const read = below.getByText('sabah-vardiyasi 6', { exact: true });
-    await read.evaluate((line) => {
-      line.scrollIntoView({ block: 'center' });
-    });
-    await expect(above.getByRole('button', { name: 'Mark read' })).not.toBeInViewport();
-    const before = await topOf(read);
-    const height = async (): Promise<number> => (await above.boundingBox())?.height ?? 0;
-    const short = await height();
-    await say('Kamyon yolda');
-    await expect(above.getByText('Kamyon yolda', { exact: true })).toBeAttached();
-    expect(await height()).toBeGreaterThan(short);
-    await page.evaluate(
-      () =>
-        new Promise((resolve) => {
-          requestAnimationFrame(() => requestAnimationFrame(resolve));
-        }),
-    );
-    expect(await topOf(read)).toBe(before);
+test('a message arriving over what is in view leaves the page where the person reads, in every frame (#2560, #3091)', async ({
+  newcomer,
+}) => {
+  const { above, below, topOf, say } = await twoCards(newcomer, 12);
+  const read = below.getByText('sabah-vardiyasi 6', { exact: true });
+  await read.evaluate((line) => {
+    line.scrollIntoView({ block: 'center' });
   });
+  await expect(above.getByRole('button', { name: 'Mark read' })).not.toBeInViewport();
+  const before = await topOf(read);
+  // Told after the page's own observer and before the frame is painted: where the line is then is what the person sees.
+  const painted = await above.evaluateHandle((card) => {
+    const seen: { height: number; top: number }[] = [];
+    const line = [...document.querySelectorAll('li')].find((each) =>
+      each.textContent.includes('sabah-vardiyasi 6'),
+    );
+    new ResizeObserver(() => {
+      seen.push({
+        height: card.clientHeight,
+        top: line?.getBoundingClientRect().top ?? Number.NaN,
+      });
+    }).observe(card);
+    return seen;
+  });
+  await expect.poll(() => painted.evaluate((seen) => seen.length)).toBe(1);
+  await say('Kamyon yolda');
+  await expect(above.getByText('Kamyon yolda', { exact: true })).toBeAttached();
+  await expect.poll(() => painted.evaluate((seen) => seen.length)).toBeGreaterThan(1);
+  const frames = await painted.jsonValue();
+  const [first] = frames;
+  expect(frames.at(-1)?.height).toBeGreaterThan(first?.height ?? Number.NaN);
+  for (const { top } of frames) expect(Math.abs(top - (first?.top ?? Number.NaN))).toBeLessThan(1);
+  expect(await topOf(read)).toBe(before);
+});
+
+interface Frame {
+  readonly top: number;
+  /** The card above: taller by each message that is drawn. */
+  readonly height: number;
+}
+
+/** What the person sees of a line, frame by frame, from now on: read after the layout and before the paint. */
+const framesOf = async (line: Locator, card: Locator): Promise<() => Promise<readonly Frame[]>> => {
+  const over = await card.evaluateHandle((element) => element);
+  const seen = await line.evaluateHandle((element, over) => {
+    const frames: { top: number; height: number }[] = [];
+    // A size that changes each frame has the observer told in each, after the page's own, which is older.
+    const beat = document.createElement('div');
+    beat.style.cssText =
+      'position:fixed;inset:auto 0 0 auto;width:1px;height:1px;visibility:hidden';
+    document.body.append(beat);
+    new ResizeObserver(() => {
+      frames.push({ top: element.getBoundingClientRect().top, height: over.clientHeight });
+    }).observe(beat);
+    const next = (): void => {
+      beat.style.height = beat.style.height === '1px' ? '2px' : '1px';
+      requestAnimationFrame(next);
+    };
+    requestAnimationFrame(next);
+    return frames;
+  }, over);
+  return async () => await seen.jsonValue();
+};
+
+test('messages arriving over a wheel that turns neither add to its way nor take from it (#3091)', async ({
+  newcomer,
+  browserName,
+}) => {
+  test.skip(browserName !== 'chromium', 'the wheel is turned as a person’s only by this driver');
+  const { page, above, below, say } = await twoCards(newcomer, 12);
+  const read = below.getByText('sabah-vardiyasi 12', { exact: true });
+  await read.evaluate((line) => {
+    line.scrollIntoView({ block: 'end' });
+  });
+  await expect(above.getByRole('button', { name: 'Mark read' })).not.toBeInViewport();
+  const box = await below.boundingBox();
+  await page.mouse.move((box?.x ?? 0) + 200, 400);
+  const topNow = async (): Promise<number> => (await read.boundingBox())?.y ?? Number.NaN;
+  const frames = await framesOf(read, above);
+  const before = await topNow();
+  // No further than the card below: a message under a line in view moves what is under it, as it should.
+  const [TURNS, UP] = [12, 15];
+  for (let turn = 1; turn <= TURNS; turn += 1) {
+    await page.mouse.wheel(0, -UP);
+    if (turn % 3 === 0) await say(`Kamyon ${String(turn)}`);
+  }
+  await expect(above.getByText('Kamyon 12', { exact: true })).toBeAttached();
+  const end = before + TURNS * UP;
+  await expect(above.getByRole('listitem').last()).not.toBeInViewport();
+  await expect.poll(async () => Math.round((await topNow()) - end)).toBe(0);
+  const seen = await frames();
+  // Drawn while the wheel was still under way, or the test shows nothing.
+  const [first] = seen;
+  expect(seen.some(({ top, height }) => height > (first?.height ?? height) && top < end - UP)).toBe(
+    true,
+  );
+  for (const [index, { top }] of seen.entries())
+    expect(top).toBeGreaterThan((seen[index - 1]?.top ?? top) - 1);
+});
+
+test('a window made narrow leaves the page where the person reads, though the head gets another height (#3091)', async ({
+  newcomer,
+}) => {
+  const { page, above, below } = await twoCards(newcomer, 12);
+  await below.getByText('sabah-vardiyasi 6', { exact: true }).evaluate((line) => {
+    line.scrollIntoView({ block: 'center' });
+  });
+  await expect(above.getByRole('button', { name: 'Mark read' })).not.toBeInViewport();
+  const place = async (): Promise<{ readonly line: string; readonly from: number }> =>
+    await below.evaluate((card) => {
+      let box = card.parentElement;
+      while (box?.scrollTop === 0) box = box.parentElement;
+      const edge = box?.getBoundingClientRect().top ?? Number.NaN;
+      const line = [...document.querySelectorAll('h2, li')].find(
+        (each) => box?.contains(each) === true && each.getBoundingClientRect().bottom > edge,
+      );
+      return {
+        line: line?.textContent ?? '',
+        from: Math.round((line?.getBoundingClientRect().top ?? Number.NaN) - edge),
+      };
+    });
+  const before = await place();
+  expect(before.line).toContain('vardiyasi');
+  await page.setViewportSize({ width: 600, height: 900 });
+  await expect(page.getByRole('button', { name: 'Open navigation' })).toBeVisible();
+  await expect.poll(place).toEqual(before);
+});
 
 test('joining after history shows only subsequent unread messages', async ({
   page,

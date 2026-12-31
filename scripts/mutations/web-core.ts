@@ -1087,6 +1087,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/channel/notification-level-menu.test.tsx'],
   },
   {
+    id: 'list-place-read-after-the-rows-changed',
+    why: 'rows that go have cut the scroll short by then, and the list is moved from the wrong place (#2995)',
+    file: 'apps/web/src/ui/windowed-place.ts',
+    find: '    element.scrollTop = top + shift;\n',
+    replace: '    element.scrollTop += shift;\n',
+    tests: ['apps/web/src/ui/windowed-rows.test.tsx'],
+  },
+  {
     id: 'locale-remembered-before-it-arrives',
     why: 'a language whose words never came is the one the next visit starts in, and the page is left on its skeleton',
     file: 'apps/web/src/i18n/i18n-provider.tsx',

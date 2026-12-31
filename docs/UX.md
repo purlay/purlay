@@ -2637,7 +2637,7 @@ that was refused goes back and is named with why, those of one reason together, 
 An item somebody else changed meanwhile keeps what they wrote where it is the same field, and is named; so it does in an Undo, which
 puts back the rest. An item refused over open work also keeps its line under the row, or on its card, with the way to the blocker and
 Finish anyway, as after a change of it alone; where it is the only one left out the toast offers the same, before Undo. The row at the
-top of the view stays where it is as such lines come and go above it. The toast alone is announced. A lost connection is said once, naming the items nobody knows of, and so is a server that failed,
+top of the view stays where it is as such lines come and go above it, counted from where the list stands at that moment, a scroll made by hand just then included. The toast alone is announced. A lost connection is said once, naming the items nobody knows of, and so is a server that failed,
 in words of its own; leaving the page asks first while a run is out.
 **A delete is not asked about** (D-508): from a row's or a card's menu, the bar, the panel or the
 palette the item goes to the trash at once, and the toast names it, says how many went with it and has Undo, which brings all of

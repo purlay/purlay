@@ -12,6 +12,7 @@ export * from './mentions';
 export * from './prose';
 export * from './plain';
 export * from './excerpt-around';
+export * from './empty-links';
 export * from './corpus';
 export * from './code-references';
 export { endsInOpenCode } from './engine';

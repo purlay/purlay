@@ -1322,7 +1322,7 @@
       "functions": [250]
     },
     "apps/web/src/features/projects/views/view-bar.tsx": {
-      "lines": [1050],
+      "lines": [1000],
       "functions": [525],
       "complexity": [23]
     },

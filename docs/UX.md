@@ -1902,8 +1902,9 @@ and Turkish addresses the person as *siz*, with a control's command left as the 
   `ui/flip.ts`). The interface moves so a person sees **where things went and what caused it**, and it
   stays fast: motion follows the change, never delays it.
   - **What moves, and how long.** Feedback on the control itself — hover, focus, a press — in 100ms. What opens from a
-    control — a menu, a submenu, a tip — grows out of it in 150ms and leaves in 100ms (D-211); a submenu stays open for
-    a pointer on its way to it, in one stroke too, whichever way it went before; the palette and a dialog in
+    control — a menu (Chat's and Projects' alike; a List cell's editor menu goes with its editor, at once), a submenu, a tip —
+    grows out of it in 150ms and leaves in 100ms (D-211); a submenu stays open for a pointer on its way to it, in one stroke
+    too, whichever way it went before; the palette and a dialog in
     150ms with the backdrop fading alongside; a toast rises into the page's middle, the dark strip, over the composer and whatever else
     stands at the foot (D-211, D-541, which left the corner of D-322). A panel that slides in beside a list (an item, a thread) in 250ms. **Layout moves** — a row or a
     card changing place after a drag, a sort, a filter or an arrival; a tree branch opening or closing; a bar on a timeline

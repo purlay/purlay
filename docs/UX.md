@@ -1637,7 +1637,9 @@ lies on a plate of its own and its ring is drawn on the plate.
   the one in use ticked); its name says the column and what it shows, an empty one hints Calculate on hover and focus alone,
   and a choice is said politely and kept with the view (`calc=` in the address, `calcs` when saved; Reset takes it back).
   A grouped List's headings say the calculations the foot shows after their words of today, each over the group's own items
-  ("Budget TRY 598,000", "Estimate Average 8h"); the estimate's sum is not said twice. The chosen
+  ("Budget TRY 598,000", "Estimate Average 8h"); the estimate's sum is not said twice. No amount is ever cut: a heading's
+  calculation that does not fit beside its name and words falls away whole, the last first, and a column too narrow for its
+  foot's number draws nothing there; the heading's and the cell's names, and the menu, still say them. The chosen
   rows' bar stands above it. ↓ from the last line reaches the totals as ↑ from the first reaches the head (D-446), and goes
   no further: a menu there opens with Enter or Space. Home, End and the jumps stay among the rows. A phone keeps its
   headings as they were and draws no totals.

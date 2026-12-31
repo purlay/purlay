@@ -1,0 +1,201 @@
+/**
+ * A calculation that does not fit (D-542), end to end: a group's head lets the ones past its room fall away whole, the last
+ * first, and a column at its least width lets its foot's number fall away whole. No amount is ever cut and read as another
+ * number; the row and the cell still say it.
+ */
+import type { Locator, Page } from '@playwright/test';
+import { messageId, type ProjectField } from '@purlay/types';
+import { expect, test } from './fixtures';
+import { addItem, makeProject, projectReady, type MadeProject } from './projects-world';
+import { uniqueName, wallClock, type ApiClient, type Tenant } from './support';
+
+test.use({ ownPeople: {}, locale: 'tr-TR' });
+
+/** A group's name as long as a person makes one. */
+const SUPPLIER = 'Çekmeköy Soğuk Hava Deposu Tedarikçisi';
+
+interface Depot {
+  readonly made: MadeProject;
+  readonly name: string;
+  /** The column keys of its two fields. */
+  readonly budget: string;
+  readonly supplier: string;
+}
+
+/** A project of two items under one supplier, with a budget that sums to ₺598.000. */
+const depot = async (owner: ApiClient, tenant: Tenant): Promise<Depot> => {
+  const name = uniqueName('Soğuk depo');
+  const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+    leadId: tenant.userIds.dogancan,
+  });
+  const base = `/api/workspaces/${tenant.workspaceId}/projects/${made.detail.id}`;
+  const add = async (body: object): Promise<ProjectField> =>
+    await owner.post<ProjectField>(`${base}/fields`, { id: messageId(wallClock()), ...body });
+  const supplier = await add({
+    name: 'Tedarikçi',
+    kind: 'select',
+    options: [{ id: messageId(wallClock()), name: SUPPLIER, tone: 'blue' }],
+  });
+  const budget = await add({
+    name: 'Onaylanan bütçe',
+    kind: 'number',
+    number: { style: 'currency', currency: 'TRY', decimals: 0 },
+  });
+  if (supplier.kind !== 'select') throw new Error('not a select field');
+  for (const [title, amount] of [
+    ['Raf sistemi kurulumu', 480_000],
+    ['Işıklandırma keşfi', 118_000],
+  ] as const) {
+    const item = await addItem(owner, tenant.workspaceId, made.detail.id, title, {
+      dueOn: '2027-01-08',
+      priority: 'urgent',
+    });
+    await owner.patch(`/api/workspaces/${tenant.workspaceId}/work-items/${item.id}`, {
+      estimateMinutes: 2400,
+      fieldValues: { [supplier.id]: supplier.options[0]?.id, [budget.id]: amount },
+    });
+  }
+  return { made, name, budget: `f:${budget.id}`, supplier: `f:${supplier.id}` };
+};
+
+interface HeadCalcsSeen {
+  /** The drawn ones' places among all of the head's calculations. */
+  readonly drawn: readonly number[];
+  readonly cut: readonly string[];
+  readonly wordsCut: boolean;
+  readonly nameLeft: number;
+  readonly frameLeft: number;
+}
+
+/** What one head draws of its calculations, against the box that clips them and the frame they are seen through. */
+const seen = async (head: Locator): Promise<HeadCalcsSeen> =>
+  await head.evaluate((row) => {
+    const frame = row.closest('.contain-strict');
+    const calcs = [...row.querySelectorAll<HTMLElement>('[data-head-calc]')];
+    const box = calcs[0]?.parentElement;
+    if (!(frame instanceof HTMLElement) || box === null || box === undefined)
+      throw new Error('the head draws no calculation');
+    const clip = box.getBoundingClientRect();
+    const view = frame.getBoundingClientRect();
+    const right = Math.min(clip.right, view.left + frame.clientWidth);
+    const drawn = calcs.flatMap((calc, at) =>
+      calc.getBoundingClientRect().top < clip.bottom - 1 ? [at] : [],
+    );
+    const cut = drawn.flatMap((at) => {
+      const calc = calcs[at];
+      if (calc === undefined) return [];
+      const own = calc.getBoundingClientRect();
+      const whole =
+        own.left >= view.left - 0.5 &&
+        own.right <= right + 0.5 &&
+        own.bottom <= clip.bottom + 0.5 &&
+        calc.scrollWidth <= calc.clientWidth + 1;
+      return whole ? [] : [calc.textContent];
+    });
+    const words = box.previousElementSibling;
+    return {
+      drawn,
+      cut,
+      wordsCut: words !== null && words.scrollWidth > words.clientWidth + 1,
+      nameLeft: row.querySelector('[data-group-pill]')?.getBoundingClientRect().left ?? Number.NaN,
+      frameLeft: view.left,
+    };
+  });
+
+const headOf = (page: Page): Locator =>
+  page.getByRole('main').locator('[data-group-row]', { hasText: SUPPLIER });
+
+test('a group’s calculations that do not fit fall away whole, the last first', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 768, 'a phone’s List has no columns');
+  const { made, name, budget, supplier } = await depot(api('dogancan'), tenant);
+  await signIn();
+  const columns = [
+    budget,
+    supplier,
+    'assignee',
+    'due',
+    'priority',
+    'estimate',
+    'labels',
+    'status',
+    'start',
+    'createdBy',
+  ];
+  const calcs = [
+    'assignee.empty',
+    'due.filled',
+    'estimate.average',
+    'priority.filled',
+    'labels.empty',
+  ];
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto(
+    `${made.path}?cols=${columns.join(',')}&group=${supplier}&calc=${calcs.join(',')}`,
+  );
+  await projectReady(page, name);
+
+  for (const width of [1440, 1180]) {
+    await page.setViewportSize({ width, height: 900 });
+    const head = headOf(page);
+    // Six calculations in the columns' own order: the field's sum, chosen by no one, and the five asked for.
+    await expect(head.locator('[data-head-calc]')).toHaveCount(6);
+    await expect
+      .poll(async () => (await seen(head)).cut, { message: `cut at ${String(width)}` })
+      .toEqual([]);
+    const at = await seen(head);
+    expect(at.drawn.length, 'some calculation is drawn').toBeGreaterThan(0);
+    expect(at.drawn, 'the last fall away first').toEqual(at.drawn.map((_, index) => index));
+    if (width === 1180) expect(at.drawn.length, 'not all of them fit').toBeLessThan(6);
+    expect(at.wordsCut, 'today’s words keep their place').toBe(false);
+    // What is not drawn is still said.
+    await expect(head).toHaveAccessibleName(/Onaylanan bütçe ₺598\.000.*Tahmin Ortalama 40 sa/);
+
+    // Scrolled sideways under the pinned columns, the head stays where it was.
+    await page
+      .getByRole('main')
+      .locator('.contain-strict:has([role="treegrid"]), [role="treegrid"].contain-strict')
+      .first()
+      .evaluate((element) => {
+        element.scrollLeft = element.scrollWidth;
+      });
+    const scrolled = await seen(head);
+    expect(scrolled.cut).toEqual([]);
+    expect(scrolled.drawn).toEqual(at.drawn);
+    expect(scrolled.nameLeft).toBeGreaterThanOrEqual(scrolled.frameLeft);
+  }
+});
+
+test('a column at its least width draws its foot’s amount whole or not at all', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 768, 'a phone’s List has no columns');
+  const { made, name, budget } = await depot(api('dogancan'), tenant);
+  await signIn();
+  await page.setViewportSize({ width: 1180, height: 700 });
+  // A width below the least one is drawn at the least one.
+  await page.goto(`${made.path}?cols=${budget},assignee,due&w=${budget}.1`);
+  await projectReady(page, name);
+  const foot = page.getByRole('main').locator(`[data-list-totals] [data-total="${budget}"] button`);
+  await expect(foot).toHaveAccessibleName(/Onaylanan bütçe: Toplam ₺598\.000/);
+  const cut = await foot.evaluate((button) => {
+    const amount = [...button.querySelectorAll('span')].find(
+      (span) => span.textContent === '₺598.000',
+    );
+    const line = amount?.parentElement;
+    if (amount === undefined || line === null || line === undefined)
+      throw new Error('the foot says no amount');
+    const clip = line.getBoundingClientRect();
+    const own = amount.getBoundingClientRect();
+    const drawn = own.top < clip.bottom - 1;
+    return drawn && (own.left < clip.left - 0.5 || own.right > clip.right + 0.5);
+  });
+  expect(cut, 'the amount is cut').toBe(false);
+});

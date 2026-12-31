@@ -40,6 +40,14 @@ moves both together. The order is therefore by release, not by process:
    with a calculation chosen: an older API leaves every view holding `calcs` out of the list, with the effects below. A
    currency field's sum is the default and is never written, so a view that only keeps it holds no `calcs`. A field deleted
    since, or one whose kind no longer offers the calculation, is stored as written: the List draws the field's default.
+7. The wider filter, the second level of grouping and the calculations under built-in columns (D-542) extend it once for all of
+   them: `any`, `start`, `makers` and `estimate` in the filter, a due day by a range's name, no label (`null` among the
+   labels), today and next week of a date field, `subgroup`, and a built-in column's key in `calcs`. **The API that
+   accepts them ships in v0.22.0, and no web before it writes one**, so from the first view saved with one **the floor is
+   v0.22.0**: one set of clauses is written as the filter's own, never as `any`, so a view without an "or" does not need the floor for
+   it. An older API leaves every other out of the list, with the effects below. A field's place and width among the List's
+   columns (`f:<field id>` in `columns`) are no new clause: v0.19.0 and later read them, and open such a List view as the
+   nearest one, with Save as new alone.
 
 ## What a rollback below the D-431 release does, once views hold the new clauses
 
@@ -107,8 +115,23 @@ WHERE definition ? 'calcs'
 GROUP BY visibility;
 ```
 
+Before choosing a target older than v0.22.0, the views that hold what D-542 let a view keep (a test runs this query against
+each of them, `saved-views.integration.test.ts`):
+
+```sql
+SELECT visibility, count(*)
+FROM project_saved_views
+WHERE definition ? 'subgroup'
+   OR definition -> 'filter' ?| ARRAY['any', 'start', 'makers', 'estimate']
+   OR definition #>> '{filter,due,kind}' = 'range'
+   OR definition #> '{filter,labels}' @> '[null]'
+   OR jsonb_path_exists(definition, '$.filter.fields[*].dates[*] ? (@ == "today" || @ == "next_week")')
+   OR EXISTS (SELECT FROM jsonb_object_keys(definition -> 'calcs') AS key WHERE key NOT LIKE 'f:%')
+GROUP BY visibility;
+```
+
 No rows: the rollback hides nothing. Any rows: roll back only to the release named above (the D-431 release for the first
-query, v0.19.0 for the second, the D-464 release for the third, the F8 release for the fourth) or later. If the older image
+query, v0.19.0 for the second, the D-464 release for the third, the F8 release for the fourth, v0.22.0 for the fifth) or later. If the older image
 is unavoidable,
 for example because a later release's migration must be undone by restoring a backup (ARCHITECTURE.md, step 6), expect the
 effects above until the server is rolled forward. Do not edit the stored definitions by hand to make them readable; rolling

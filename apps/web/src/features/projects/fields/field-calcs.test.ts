@@ -18,6 +18,7 @@ import {
   type CountedSummaries,
   type FieldSummary,
 } from './field-calcs';
+import { fieldColumnOf } from './field-text';
 
 const STAGE = 'type-stage';
 const TASK = 'type-task';
@@ -75,13 +76,13 @@ const row = (
   }) as SnapshotItem;
 
 const ALL: SavedCalcs = {
-  [`f:${BUDGET.id}`]: 'sum',
-  [`f:${SCORE.id}`]: 'average',
-  [`f:${PHASE.id}`]: 'empty',
-  [`f:${TAGS.id}`]: 'filled',
-  [`f:${LEGAL.id}`]: 'filled',
-  [`f:${OWNER.id}`]: 'empty',
-  [`f:${NOTE.id}`]: 'filled',
+  [fieldColumnOf(BUDGET)]: 'sum',
+  [fieldColumnOf(SCORE)]: 'average',
+  [fieldColumnOf(PHASE)]: 'empty',
+  [fieldColumnOf(TAGS)]: 'filled',
+  [fieldColumnOf(LEGAL)]: 'filled',
+  [fieldColumnOf(OWNER)]: 'empty',
+  [fieldColumnOf(NOTE)]: 'filled',
 };
 
 /** The hand count: each summary made from the rows alone, by `reduce`, with the cell's own rule of an empty value. */
@@ -93,7 +94,7 @@ const byHand = (
   const work = items.filter((each) => each.typeId !== STAGE);
   const result: Record<string, FieldSummary> = {};
   fields.forEach((field, place) => {
-    const calc = calcs[`f:${field.id}`];
+    const calc = calcs[fieldColumnOf(field)];
     if (calc === undefined || calc === 'none') return;
     const values = work.map((each) => each.values?.[String(place)]);
     const drawn = values.filter((value) => {
@@ -123,7 +124,7 @@ const byHand = (
               : calc === 'filled'
                 ? drawn.length
                 : work.length - drawn.length;
-    result[`f:${field.id}`] = { calc, value };
+    result[fieldColumnOf(field)] = { calc, value };
   });
   return result;
 };
@@ -153,22 +154,22 @@ describe('the List’s calculations under its fields (F8)', () => {
     expect(plain(counted)).toEqual(byHand(FIELDS, items, ALL));
     // Written out, so the hand count is checked too.
     expect(plain(counted)).toEqual({
-      [`f:${BUDGET.id}`]: { calc: 'sum', value: 500_000 },
-      [`f:${SCORE.id}`]: { calc: 'average', value: 11.5 / 3 },
-      [`f:${PHASE.id}`]: { calc: 'empty', value: 3 },
-      [`f:${TAGS.id}`]: { calc: 'filled', value: 1 },
-      [`f:${LEGAL.id}`]: { calc: 'filled', value: 1 },
-      [`f:${OWNER.id}`]: { calc: 'empty', value: 2 },
-      [`f:${NOTE.id}`]: { calc: 'filled', value: 1 },
+      [fieldColumnOf(BUDGET)]: { calc: 'sum', value: 500_000 },
+      [fieldColumnOf(SCORE)]: { calc: 'average', value: 11.5 / 3 },
+      [fieldColumnOf(PHASE)]: { calc: 'empty', value: 3 },
+      [fieldColumnOf(TAGS)]: { calc: 'filled', value: 1 },
+      [fieldColumnOf(LEGAL)]: { calc: 'filled', value: 1 },
+      [fieldColumnOf(OWNER)]: { calc: 'empty', value: 2 },
+      [fieldColumnOf(NOTE)]: { calc: 'filled', value: 1 },
     });
   });
 
   test('counted on after each change, they equal a hand count made whole', () => {
     const calcs: SavedCalcs = {
-      [`f:${BUDGET.id}`]: 'min',
-      [`f:${SCORE.id}`]: 'max',
-      [`f:${PHASE.id}`]: 'filled',
-      [`f:${TAGS.id}`]: 'empty',
+      [fieldColumnOf(BUDGET)]: 'min',
+      [fieldColumnOf(SCORE)]: 'max',
+      [fieldColumnOf(PHASE)]: 'filled',
+      [fieldColumnOf(TAGS)]: 'empty',
     };
     const first = [
       row('a', { '0': 10, '1': 3, '2': 0 }),
@@ -216,7 +217,7 @@ describe('the List’s calculations under its fields (F8)', () => {
   });
 
   test('a sum summed on and taken off is exact, and stays exact at the largest values', () => {
-    const calcs: SavedCalcs = { [`f:${BUDGET.id}`]: 'sum', [`f:${SCORE.id}`]: 'average' };
+    const calcs: SavedCalcs = { [fieldColumnOf(BUDGET)]: 'sum', [fieldColumnOf(SCORE)]: 'average' };
     const steps = [
       [row('a', { '0': 0.1 }), row('b', { '0': 0.2 })],
       [row('a'), row('b', { '0': 0.2 })],
@@ -238,7 +239,7 @@ describe('the List’s calculations under its fields (F8)', () => {
   });
 
   test('a change weighs the changed items alone, and the same summaries keep their object', () => {
-    const calcs: SavedCalcs = { [`f:${BUDGET.id}`]: 'sum', [`f:${NOTE.id}`]: 'filled' };
+    const calcs: SavedCalcs = { [fieldColumnOf(BUDGET)]: 'sum', [fieldColumnOf(NOTE)]: 'filled' };
     let reads = 0;
     const watched = (key: string, amount: number): SnapshotItem => {
       const one = row(key);
@@ -269,14 +270,14 @@ describe('the List’s calculations under its fields (F8)', () => {
 
   test('another field list, another calculation or other items in their places is a whole count', () => {
     const items = [row('a', { '0': 5, '1': 2 }), row('b', { '0': 7 })];
-    const calcs: SavedCalcs = { [`f:${BUDGET.id}`]: 'sum' };
+    const calcs: SavedCalcs = { [fieldColumnOf(BUDGET)]: 'sum' };
     const kept = fieldSummariesOf(null, workOf(items), calcs);
     // The fields reordered: the values are by place, so Puan is now place 0.
     const swapped = [SCORE, BUDGET];
     const recounted = fieldSummariesOf(kept, workOf(items, swapped), calcs);
     expect(recounted.summaries.get(`f:${BUDGET.id}`)?.value).toBe(2);
     expect(recounted.tallies).not.toBe(kept.tallies);
-    const averaged: SavedCalcs = { [`f:${BUDGET.id}`]: 'average' };
+    const averaged: SavedCalcs = { [fieldColumnOf(BUDGET)]: 'average' };
     expect(fieldSummariesOf(kept, workOf(items), averaged).summaries.get(`f:${BUDGET.id}`)).toEqual(
       { calc: 'average', value: 6 },
     );
@@ -285,7 +286,7 @@ describe('the List’s calculations under its fields (F8)', () => {
       fieldSummariesOf(kept, workOf(other), calcs).summaries.get(`f:${BUDGET.id}`)?.value,
     ).toBe(12);
     // A view whose calculations are new objects but say the same counts on from the last count.
-    const sameWords: SavedCalcs = { [`f:${BUDGET.id}`]: 'sum' };
+    const sameWords: SavedCalcs = { [fieldColumnOf(BUDGET)]: 'sum' };
     expect(fieldSummariesOf(kept, workOf(items), sameWords).tallies).toBe(kept.tallies);
   });
 });
@@ -294,11 +295,11 @@ describe('a field’s calculation as a view keeps it (F8)', () => {
   test('the view’s where it fits the kind, else the default: a currency’s sum, else none', () => {
     expect(calcOf(BUDGET, undefined)).toBe('sum');
     expect(calcOf(SCORE, undefined)).toBe('none');
-    expect(calcOf(BUDGET, { [`f:${BUDGET.id}`]: 'none' })).toBe('none');
-    expect(calcOf(SCORE, { [`f:${SCORE.id}`]: 'max' })).toBe('max');
+    expect(calcOf(BUDGET, { [fieldColumnOf(BUDGET)]: 'none' })).toBe('none');
+    expect(calcOf(SCORE, { [fieldColumnOf(SCORE)]: 'max' })).toBe('max');
     // A number's calculation kept for a field that is no number reads as its default.
-    expect(calcOf(NOTE, { [`f:${NOTE.id}`]: 'sum' })).toBe('none');
-    expect(calcOf(NOTE, { [`f:${NOTE.id}`]: 'empty' })).toBe('empty');
+    expect(calcOf(NOTE, { [fieldColumnOf(NOTE)]: 'sum' })).toBe('none');
+    expect(calcOf(NOTE, { [fieldColumnOf(NOTE)]: 'empty' })).toBe('empty');
   });
 
   test('set, it keeps only what differs from the default, in the order of the keys', () => {
@@ -308,10 +309,10 @@ describe('a field’s calculation as a view keeps it (F8)', () => {
       calc: FieldCalc,
     ): SavedCalcs | undefined => calcsWith(calcs, field, calc);
     expect(set(undefined, BUDGET, 'sum')).toBeUndefined();
-    expect(set(undefined, BUDGET, 'none')).toEqual({ [`f:${BUDGET.id}`]: 'none' });
+    expect(set(undefined, BUDGET, 'none')).toEqual({ [fieldColumnOf(BUDGET)]: 'none' });
     const two = set(set(undefined, NOTE, 'filled'), SCORE, 'min');
     expect(Object.keys(two ?? {})).toEqual([`f:${SCORE.id}`, `f:${NOTE.id}`]);
-    expect(set(two, SCORE, 'none')).toEqual({ [`f:${NOTE.id}`]: 'filled' });
+    expect(set(two, SCORE, 'none')).toEqual({ [fieldColumnOf(NOTE)]: 'filled' });
     expect(set(set(two, SCORE, 'none'), NOTE, 'none')).toBeUndefined();
   });
 });

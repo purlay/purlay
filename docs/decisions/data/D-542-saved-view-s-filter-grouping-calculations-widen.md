@@ -1,0 +1,55 @@
+# D-542. A saved view's filter, grouping and calculations widen once — amends D-377, D-431, D-457
+
+**Decided (the owner, 2026-12-31: the six answers to the List plan of v0.22.0, issues #2285, #2387, #2286 and #2273).** Four pieces
+of work each need a saved view (D-377) to keep more: "or" in a filter; relative days, who made an item and items without a label;
+a second level of grouping, a Board's rows across its columns; and a calculation under a built-in column. Every widening moves the
+floor a server can be rolled back to ([the runbook](../../runbooks/saved-view-rollback.md)), so the contract widens once, ahead of
+the screens. An "or" of one level and at most five sets is enough: sets in sets cannot be read on a screen.
+
+**What changed.** The contract and what accepts it. The web draws none of it yet, and writes none of it.
+
+1. **Still version 1, additive, no migration.** Every new clause is optional and every stored definition reads as it did, word for
+   word. The bound stays 4 096 octets (D-377): five sets of five statuses, five people, a range and three options of a field fit
+   it, and a view past it is refused with the reason it had.
+2. **"Or" sets.** `filter.any` holds two to five sets, each the filter's own clauses (`statuses`, `assignees`, `priorities`,
+   `types`, `labels`, `due`, `start`, `makers`, `estimate`, `fields`). An item passes when it passes every clause of the filter's
+   own **and** at least one set. `hideFinished` and `blocked` are the filter's own alone, so they hold for every set. One set is
+   written as the filter's own clauses, never as `any`: a view without an "or" stays readable by an older release.
+3. **A set always says something.** A set with no clause, or with an empty list, would let every item through and undo the sets
+   beside it; both are refused. An empty list among the filter's own clauses stays accepted, as it was.
+4. **Days.** `due` and the new `start` take one shape: before a day, between two days, none, or `{ kind: 'range', range }` with
+   `past`, `today`, `this_week`, `next_week` or `this_month`. A date field's `dates` take the same five names. A range is kept by
+   its name and read on the day the view is opened, in the workspace's day; a week runs Monday to Sunday (D-375, D-422, D-445).
+5. **Nobody and nothing.** `null` among `labels` is an item without a label, and among `makers` an account since deleted.
+   `estimate` is minutes at least, at most or both, or `{ none: true }`.
+6. **A second level.** `subgroup` takes what `group` takes. It exists only in the shapes that also require `group`, so a second
+   level without a first cannot be written.
+7. **Calculations.** `calcs` also takes a built-in column's key: every column past Item (`CALC_COLUMNS`). The estimate takes every
+   calculation, the rest `none`, `filled` or `empty`. A project's own field stays unchecked, as the server knows no field's kind.
+8. **Refused on a write, by name, on `definition`** (`savedViewDefinitionFault`): a second level that is the first again, a day
+   range or an estimate range the wrong way round, a set with an empty list, and a sum of a built-in column that holds no number.
+   The shape refuses the rest. **A due range the wrong way round was accepted before;** a view that keeps one still reads,
+   and is refused only when its definition is sent again. The web never wrote one.
+9. **A web that does not draw a clause** opens the view as the nearest one it can (D-431) and offers no Save over it. A clause it
+   cannot apply is left out whole: "this label or none" drawn as "this label" would hide items the view keeps, so the
+   nearest view shows too many items, never too few. The later pull requests take each clause out of that mapping
+   (`saved-filter.ts`, `saved-sort.ts`, `calcs-address.ts`) as they draw it.
+
+**Rollback.** Checked with the code of v0.20.2 and of main before this change: each reads every older definition and refuses every
+new one; its API leaves such a view out of the list, answers a reorder of its part `409`, holds its name, answers its rename and
+its copy `500` with nothing changed, and leaves what is stored as it was. The floor for a view that holds a new clause is v0.22.0.
+A test runs the runbook's query against each new clause.
+
+**Rejected.**
+
+- **Widening with each feature:** four floors in one release line, each with its own query and its own effects.
+- **Version 2:** every older server and tab would lose every view saved after it, those that hold nothing new among them (D-431).
+- **Sets within sets, or a tree of "and" and "or":** no screen here can show one, and every later change would carry it.
+- **`hideFinished` in a set:** "finished ones hidden, but only for Ayşe" is a filter nobody asked for and no line can say.
+- **Storing a range as its days:** a view called This week would show the week it was saved in.
+- **The second level as `groups: [first, second]`:** `group` would then be said in two ways, and an older release would read none
+  of them.
+- **Leaving a second level without a first to the check of a write:** the type would then allow what the server refuses.
+
+**Cost of reversing.** Narrowing the contract makes every view that holds a new clause unreadable (left out of the list, with the
+effects above) until its stored definition is changed.

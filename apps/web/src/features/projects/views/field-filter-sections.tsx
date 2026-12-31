@@ -13,13 +13,7 @@
  * Every choice applies at once; the clauses are the address's (`field-filters.ts`) and a saved view's.
  */
 import { useId, useState } from 'react';
-import {
-  FIELD_DATE_RANGES,
-  type FieldClause,
-  type FieldDateRange,
-  type ProjectField,
-  type User,
-} from '@purlay/types';
+import { type FieldClause, type ProjectField, type User } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Locale } from '../../../i18n/types';
 import { cn } from '../../../ui/cn';
@@ -30,13 +24,14 @@ import { LabelDot } from '../parts/label-chip';
 import { hueOfTone } from '../parts/pill';
 import { WorkGlyph } from '../parts/work-glyph';
 import { popoverFieldClasses } from '../parts/work-field';
+import { OFFERED_DATE_RANGES, type OfferedDateRange } from './field-filters';
 import { Check, Section, rowClasses, toggled } from './filter-rows';
 
 /** People shown before "N more", as the Assignee section (addendum A2). */
 const PEOPLE_AT_FIRST = 4;
 
 /** A day's quick ranges, then no day. */
-const DATE_CHOICES: readonly (FieldDateRange | null)[] = [...FIELD_DATE_RANGES, null];
+const DATE_CHOICES: readonly (OfferedDateRange | null)[] = [...OFFERED_DATE_RANGES, null];
 
 /** The clauses with the field's set anew in its place, or put after the others; `null` takes it away. */
 const withFieldClause = (

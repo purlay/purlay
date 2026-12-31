@@ -440,6 +440,37 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('a view with an “or”, a relative day and a second level opens without them, says so, and is saved only as new (D-542)', async () => {
+    const wide = view(6, {
+      name: 'Bu hafta kim ne yapıyor',
+      definition: {
+        v: 1,
+        group: 'status',
+        subgroup: 'assignee',
+        filter: {
+          hideFinished: true,
+          due: { kind: 'range', range: 'this_week' },
+          any: [{ makers: [null] }, { estimate: { none: true } }],
+        },
+      },
+    });
+    const world = await open({
+      path: `?view=${wide.id}&sort=title`,
+      over: { projectViews: () => Promise.resolve(answer([wide])) },
+    });
+    expect(currentOf(world)).toBe('Bu hafta kim ne yapıyor, Modified');
+    const main = within(world.main());
+    expect(main.queryByRole('button', { name: 'Save view' })).toBeNull();
+    const modified = main.getAllByText('Modified').find((word) => word.tabIndex === 0);
+    if (modified === undefined) throw new Error('the Modified word is shown');
+    await person().hover(modified);
+    await world.view.findByText(
+      'This view uses options this version can’t show. Save your changes as a new view.',
+    );
+    expect(main.getAllByRole('button', { name: 'Save as new view…' }).length).toBeGreaterThan(0);
+    await leave(world);
+  });
+
   test('a view keeping a chain of sorts opens as itself, its heads marked, and a change to the chain is saved over it (D-432)', async () => {
     const chained = view(5, {
       name: 'Acil',

@@ -153,7 +153,6 @@ describe('a saved view’s definition (version 1)', () => {
       { v: 1, sort: 'remaining' },
       { v: 1, group: 'labels' },
       { v: 1, filter: { labels: [ID, ID] } },
-      { v: 1, filter: { labels: [null] } },
       { v: 1, filter: { statuses: [ID, ID] } },
       { v: 1, filter: { due: { kind: 'before' } } },
       { v: 1, filter: { blocked: 'yes' } },

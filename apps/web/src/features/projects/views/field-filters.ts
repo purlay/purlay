@@ -10,15 +10,24 @@
  * read; whether its field is still the project's is the screen's to read (`known-fields.ts`).
  */
 import {
-  FIELD_DATE_RANGES,
   FIELD_NUMBER_MAX,
   FIELD_OPTIONS_MAX,
   FIELDS_PER_PROJECT_MAX,
   SAVED_VIEW_ASSIGNEES_MAX,
   fieldRangeReversed,
+  type DateRange,
   type FieldClause,
-  type FieldDateRange,
 } from '@purlay/types';
+
+/** The ranges of days More filters offers on a date field: today and next week are the contract's (D-542), not offered yet. */
+export const OFFERED_DATE_RANGES = [
+  'past',
+  'this_week',
+  'this_month',
+] as const satisfies readonly DateRange[];
+export type OfferedDateRange = (typeof OFFERED_DATE_RANGES)[number];
+export const isOfferedRange = (value: string): value is OfferedDateRange =>
+  (OFFERED_DATE_RANGES as readonly string[]).includes(value);
 
 const ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const CLAUSES = ',';
@@ -69,14 +78,11 @@ const idsIn = (written: string, most: number): (string | null)[] | null => {
   return values.map((value) => (value === NONE ? null : value));
 };
 
-const isRange = (value: string): value is FieldDateRange =>
-  (FIELD_DATE_RANGES as readonly string[]).includes(value);
-
-const datesIn = (written: string): (FieldDateRange | null)[] | null => {
-  const dates: (FieldDateRange | null)[] = [];
+const datesIn = (written: string): (OfferedDateRange | null)[] | null => {
+  const dates: (OfferedDateRange | null)[] = [];
   for (const value of new Set(written.split(VALUES))) {
     if (value === NONE) dates.push(null);
-    else if (isRange(value)) dates.push(value);
+    else if (isOfferedRange(value)) dates.push(value);
     else return null;
   }
   return dates;

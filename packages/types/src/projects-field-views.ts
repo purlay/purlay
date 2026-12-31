@@ -16,7 +16,7 @@
 import type { SnapshotItem } from './projects';
 import { addDays, mondayOf } from './projects-dashboard';
 import type { FieldKind, ProjectField, SnapshotFieldValue } from './projects-fields';
-import type { FieldClause, FieldDateRange, FieldRef } from './projects-views';
+import type { DateRange, FieldClause, FieldRef } from './projects-views';
 
 /** The field a reference names: its id, after `f:`. */
 export const fieldIdOfRef = (ref: FieldRef): string => ref.slice(2);
@@ -186,15 +186,21 @@ export const fieldGroupKeyOf = (
   }
 };
 
+/** Whether a day falls in the week that begins on `monday`. */
+const inWeekOf = (day: string, monday: string): boolean =>
+  day >= monday && day <= addDays(monday, 6);
+
 /** Whether a day falls in a quick range on `today`. */
-const inRange = (day: string, range: FieldDateRange, today: string): boolean => {
+const inRange = (day: string, range: DateRange, today: string): boolean => {
   switch (range) {
     case 'past':
       return day < today;
-    case 'this_week': {
-      const monday = mondayOf(today);
-      return day >= monday && day <= addDays(monday, 6);
-    }
+    case 'today':
+      return day === today;
+    case 'this_week':
+      return inWeekOf(day, mondayOf(today));
+    case 'next_week':
+      return inWeekOf(day, addDays(mondayOf(today), 7));
     case 'this_month':
       return day.slice(0, 7) === today.slice(0, 7);
   }

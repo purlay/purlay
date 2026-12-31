@@ -10,6 +10,8 @@
 
 *Amended by D-439: `SAVED_VIEW_GROUPS` gains `label` (by each item's first label) and the filter gains `labels`; a build that draws neither keeps such a view and never saves over it.*
 
+*Amended by D-542: a definition groups by one level or two (`subgroup`) and its filter widens; a view that holds what the web does not draw yet opens as the nearest view with Save as new alone, a clause it cannot apply left out whole.*
+
 **Decided (the owner, 2026-12-16: the List table design and its plan v2, issue #1858; this is its third pull request).** The List
 becomes a data table: sorting by up to three columns, columns that a person orders, sizes and hides, and grouping by priority and
 due. A saved view (D-377) must keep all of that, or a view would open as something other than what was saved. The definition held

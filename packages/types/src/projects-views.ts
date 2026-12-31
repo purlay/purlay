@@ -13,6 +13,7 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { FromClient, Timestamp, Uuid } from './models';
 import {
+  ESTIMATE_MAX_MINUTES,
   LABELS_PER_PROJECT_MAX,
   STATUSES_PER_PROJECT_MAX,
   TYPES_PER_PROJECT_MAX,
@@ -24,7 +25,7 @@ import {
   FIELD_OPTIONS_MAX,
   FIELDS_PER_PROJECT_MAX,
 } from './projects-fields';
-import { SavedCalcs } from './projects-field-calcs';
+import { CALC_COLUMNS, SavedCalcs, calcFitsColumn } from './projects-field-calcs';
 import { savedViewNameKey } from './projects-names';
 
 /**
@@ -135,8 +136,19 @@ export type SavedViewDensity = (typeof SAVED_VIEW_DENSITIES)[number];
 
 const Day = /* @__PURE__ */ Type.String({ format: 'date' });
 
-/** A due-day clause, as More filters keeps it (`DueClause`). */
-const SavedDue = /* @__PURE__ */ Type.Union([
+/**
+ * The ranges of days a view filters by (D-457, D-542), named rather than resolved, so a saved view reads them on the day it is
+ * opened: before today, today, this week and the next (Monday to Sunday, as the due groups), this calendar month.
+ */
+export const DATE_RANGES = ['past', 'today', 'this_week', 'next_week', 'this_month'] as const;
+export type DateRange = (typeof DATE_RANGES)[number];
+
+const DateRangeName = /* @__PURE__ */ Type.Union(
+  DATE_RANGES.map((range) => /* @__PURE__ */ Type.Literal(range)),
+);
+
+/** A clause on an item's due or start day: before a day, between two (both kept), none, or a range by name (D-542). */
+const SavedDay = /* @__PURE__ */ Type.Union([
   /* @__PURE__ */ FromClient({ kind: /* @__PURE__ */ Type.Literal('before'), day: Day }),
   /* @__PURE__ */ FromClient({
     kind: /* @__PURE__ */ Type.Literal('between'),
@@ -144,14 +156,25 @@ const SavedDue = /* @__PURE__ */ Type.Union([
     to: Day,
   }),
   /* @__PURE__ */ FromClient({ kind: /* @__PURE__ */ Type.Literal('none') }),
+  /* @__PURE__ */ FromClient({
+    kind: /* @__PURE__ */ Type.Literal('range'),
+    range: DateRangeName,
+  }),
 ]);
+type SavedDay = Static<typeof SavedDay>;
 
-/**
- * The quick ranges a date field is filtered by (D-457), named rather than resolved, so a saved view reads them on the day it is
- * opened: before today, this week (Monday to Sunday, as the due groups), this calendar month.
- */
-export const FIELD_DATE_RANGES = ['past', 'this_week', 'this_month'] as const;
-export type FieldDateRange = (typeof FIELD_DATE_RANGES)[number];
+const Minutes = /* @__PURE__ */ Type.Integer({ minimum: 0, maximum: ESTIMATE_MAX_MINUTES });
+
+/** A clause on an item's estimate, in minutes (D-542): at least, at most or both, or no estimate. */
+const SavedEstimate = /* @__PURE__ */ Type.Union([
+  /* @__PURE__ */ FromClient({
+    atLeast: Minutes,
+    atMost: /* @__PURE__ */ Type.Optional(Minutes),
+  }),
+  /* @__PURE__ */ FromClient({ atMost: Minutes }),
+  /* @__PURE__ */ FromClient({ none: /* @__PURE__ */ Type.Literal(true) }),
+]);
+type SavedEstimate = Static<typeof SavedEstimate>;
 
 const FieldBound = /* @__PURE__ */ Type.Number({
   minimum: -FIELD_NUMBER_MAX,
@@ -202,24 +225,28 @@ const SavedFieldClause = /* @__PURE__ */ Type.Union([
   /* @__PURE__ */ FromClient({
     field: Uuid,
     dates: /* @__PURE__ */ Type.Array(
-      /* @__PURE__ */ Type.Union([
-        ...FIELD_DATE_RANGES.map((range) => /* @__PURE__ */ Type.Literal(range)),
-        /* @__PURE__ */ Type.Null(),
-      ]),
-      { minItems: 1, maxItems: FIELD_DATE_RANGES.length + 1, uniqueItems: true },
+      /* @__PURE__ */ Type.Union([DateRangeName, /* @__PURE__ */ Type.Null()]),
+      { minItems: 1, maxItems: DATE_RANGES.length + 1, uniqueItems: true },
     ),
   }),
 ]);
 /** One clause on a project's own field, as More filters and a saved view keep it. */
 export type FieldClause = Static<typeof SavedFieldClause>;
 
-/** The filter a view keeps, clause for clause More filters' (`ItemFilter`); `null` among the assignees is nobody. */
-const SavedFilter = /* @__PURE__ */ FromClient({
+/** An id, or `null` for none: nobody, no label, an account since deleted. */
+const IdOrNone = /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]);
+
+/**
+ * The clauses that say which items are kept, every one at once, each any of its values. An empty list of before D-542 keeps every
+ * item, so it may stand among the filter's own clauses, never in an "or" set (`set-clause-empty`); a newer clause is never empty.
+ */
+const FILTER_CLAUSES = {
   statuses: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Array(Uuid, { maxItems: STATUSES_PER_PROJECT_MAX, uniqueItems: true }),
   ),
+  /** `null` is nobody. */
   assignees: /* @__PURE__ */ Type.Optional(
-    /* @__PURE__ */ Type.Array(/* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]), {
+    /* @__PURE__ */ Type.Array(IdOrNone, {
       maxItems: SAVED_VIEW_ASSIGNEES_MAX,
       uniqueItems: true,
     }),
@@ -230,17 +257,28 @@ const SavedFilter = /* @__PURE__ */ FromClient({
   types: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Array(Uuid, { maxItems: TYPES_PER_PROJECT_MAX, uniqueItems: true }),
   ),
-  due: /* @__PURE__ */ Type.Optional(SavedDue),
-  hideFinished: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Boolean()),
-  /** Only the items that wait on open work (plan G2.6): additive, so a view saved before it reads as it did. */
-  blocked: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Boolean()),
-  /** The items that wear any of these labels of the project (D-439): additive, as `blocked`. */
+  due: /* @__PURE__ */ Type.Optional(SavedDay),
+  /** The day the item starts (D-542). */
+  start: /* @__PURE__ */ Type.Optional(SavedDay),
+  /** The items that wear any of these labels of the project (D-439); `null` is an item that wears none (D-542). */
   labels: /* @__PURE__ */ Type.Optional(
-    /* @__PURE__ */ Type.Array(Uuid, { maxItems: LABELS_PER_PROJECT_MAX, uniqueItems: true }),
+    /* @__PURE__ */ Type.Array(IdOrNone, {
+      maxItems: LABELS_PER_PROJECT_MAX + 1,
+      uniqueItems: true,
+    }),
   ),
+  /** Who made the item (D-542); `null` is an account since deleted. */
+  makers: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Array(IdOrNone, {
+      minItems: 1,
+      maxItems: SAVED_VIEW_ASSIGNEES_MAX,
+      uniqueItems: true,
+    }),
+  ),
+  estimate: /* @__PURE__ */ Type.Optional(SavedEstimate),
   /**
-   * Clauses on the project's own fields (D-457), each narrowing the last, a field at most once: additive, as `blocked`. A clause
-   * naming a field since deleted reads as no clause.
+   * Clauses on the project's own fields (D-457), each narrowing the last, a field at most once. A clause naming a field since
+   * deleted reads as no clause.
    */
   fields: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Array(SavedFieldClause, {
@@ -249,7 +287,45 @@ const SavedFilter = /* @__PURE__ */ FromClient({
       description: 'Each field at most once; a field twice is 400 VALIDATION_FAILED on definition.',
     }),
   ),
+};
+
+/** The fewest and the most "or" sets a filter holds (D-542): one alone is written as the filter's own clauses. */
+export const SAVED_VIEW_SETS_MIN = 2;
+export const SAVED_VIEW_SETS_MAX = 5;
+
+/** One "or" set (D-542): clauses as the filter's own, at least one, each saying something. No set stands in a set. */
+const SavedClauseSet = /* @__PURE__ */ FromClient(FILTER_CLAUSES, {
+  minProperties: 1,
 });
+type SavedClauseSet = Static<typeof SavedClauseSet>;
+
+/**
+ * The filter a view keeps: an item passes when it passes every clause of the filter's own and, where there are "or" sets
+ * (`any`, D-542), at least one of them. `hideFinished` and `blocked` (only the items that wait on open work, plan G2.6) are
+ * the filter's own alone, so they hold for every set.
+ */
+const FILTER_SHAPE = /* @__PURE__ */ FromClient({
+  ...FILTER_CLAUSES,
+  hideFinished: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Boolean()),
+  blocked: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Boolean()),
+  any: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Array(SavedClauseSet, {
+      minItems: SAVED_VIEW_SETS_MIN,
+      maxItems: SAVED_VIEW_SETS_MAX,
+      description:
+        'No clause of a set is an empty list; one that is, is 400 VALIDATION_FAILED on definition.',
+    }),
+  ),
+});
+/**
+ * An interface, and the schema typed by it: `ENDPOINTS` repeats the type of every request and answer that names a view, where an
+ * interface stays a name and the clauses spelled out, twice in each of a definition's shapes, are past what the compiler writes
+ * (TS7056).
+ */
+export interface SavedFilter extends Static<typeof FILTER_SHAPE> {
+  any?: SavedClauseSet[];
+}
+const SavedFilter = /* @__PURE__ */ Type.Unsafe<SavedFilter>(FILTER_SHAPE);
 
 /**
  * A field a view hides, orders or sizes, by the key the web gives its column or card field, or a project's own field by `f:` and
@@ -337,7 +413,13 @@ const SavedLanes = /* @__PURE__ */ FromClient(
   { minProperties: 1 },
 );
 
-/** The clauses every definition may hold, whichever way it sorts. */
+/** A grouping: one of the List's own, or a project's own field (D-457). */
+const SavedGrouping = /* @__PURE__ */ Type.Union([
+  ...SAVED_VIEW_GROUPS.map((group) => /* @__PURE__ */ Type.Literal(group)),
+  FieldRefKey,
+]);
+
+/** The clauses every definition may hold, whichever way it sorts and groups. */
 const DEFINITION_CLAUSES = {
   v: /* @__PURE__ */ Type.Literal(1),
   only: /* @__PURE__ */ Type.Optional(
@@ -347,12 +429,6 @@ const DEFINITION_CLAUSES = {
     ]),
   ),
   filter: /* @__PURE__ */ Type.Optional(SavedFilter),
-  group: /* @__PURE__ */ Type.Optional(
-    /* @__PURE__ */ Type.Union([
-      ...SAVED_VIEW_GROUPS.map((group) => /* @__PURE__ */ Type.Literal(group)),
-      FieldRefKey,
-    ]),
-  ),
   fields: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ FromClient({
       hidden: /* @__PURE__ */ Type.Array(FieldKey, {
@@ -368,54 +444,91 @@ const DEFINITION_CLAUSES = {
     ),
   ),
   lanes: /* @__PURE__ */ Type.Optional(SavedLanes),
-  /** The List's bottom row under the project's own fields (F8, `projects-field-calcs.ts`): additive, as `lanes`. */
+  /** The List's bottom row under its columns (F8, `projects-field-calcs.ts`): additive, as `lanes`. */
   calcs: /* @__PURE__ */ Type.Optional(SavedCalcs),
+};
+
+/** One level of grouping, or none. */
+const ONE_LEVEL = { group: /* @__PURE__ */ Type.Optional(SavedGrouping) };
+/** A second level under the first (D-542): the List's groups in groups, a Board's rows across its columns. */
+const TWO_LEVELS = { group: SavedGrouping, subgroup: SavedGrouping };
+/** One key in its natural direction, or manual order. */
+const ONE_SORT = { sort: /* @__PURE__ */ Type.Optional(SavedSortKey) };
+const SORT_CHAIN = {
+  sorts: /* @__PURE__ */ Type.Array(SavedSort, {
+    minItems: 1,
+    maxItems: SAVED_VIEW_SORTS_MAX,
+    uniqueItems: true,
+    description: 'Each key at most once; a key twice is 400 VALIDATION_FAILED on definition.',
+  }),
 };
 
 /**
  * What a saved view holds besides its name and type, version 1: the quick filter (`only`), More filters, the grouping, the sort,
  * the fields it hides, the List table's columns, its cards' density, a Board's hidden columns (`lanes`) and the List's
- * calculations under its fields (`calcs`). A clause left out is
+ * calculations under its columns (`calcs`). A clause left out is
  * the view type's default. Nothing else is taken (`additionalProperties: false`).
  *
  * It sorts one of two ways, never both (D-431): `sort`, one key in its natural direction, what a view kept before chains and
  * what an older tab reads; or `sorts`, a chain of one to `SAVED_VIEW_SORTS_MAX` keys with their directions. Both at once could
- * say two different orders, so the shape refuses it. Each key at most once in a chain, and the widths on their step and
- * bounded in number, are `savedViewDefinitionFault`'s.
+ * say two different orders, so the shape refuses it. It groups by one level or by two (`subgroup`, D-542), so a second level
+ * without a first is no definition either. What the shapes cannot say is `savedViewDefinitionFault`'s.
  */
 export const SavedViewDefinition = /* @__PURE__ */ Type.Union([
-  /* @__PURE__ */ FromClient({
-    ...DEFINITION_CLAUSES,
-    sort: /* @__PURE__ */ Type.Optional(SavedSortKey),
-  }),
-  /* @__PURE__ */ FromClient({
-    ...DEFINITION_CLAUSES,
-    sorts: /* @__PURE__ */ Type.Array(SavedSort, {
-      minItems: 1,
-      maxItems: SAVED_VIEW_SORTS_MAX,
-      uniqueItems: true,
-      description: 'Each key at most once; a key twice is 400 VALIDATION_FAILED on definition.',
-    }),
-  }),
+  /* @__PURE__ */ FromClient({ ...DEFINITION_CLAUSES, ...ONE_LEVEL, ...ONE_SORT }),
+  /* @__PURE__ */ FromClient({ ...DEFINITION_CLAUSES, ...ONE_LEVEL, ...SORT_CHAIN }),
+  /* @__PURE__ */ FromClient({ ...DEFINITION_CLAUSES, ...TWO_LEVELS, ...ONE_SORT }),
+  /* @__PURE__ */ FromClient({ ...DEFINITION_CLAUSES, ...TWO_LEVELS, ...SORT_CHAIN }),
 ]);
 export type SavedViewDefinition = Static<typeof SavedViewDefinition>;
 
 /**
  * What a definition's shape cannot say, each refused `400` on `definition`: a chain of sorts that names a key twice (no order
- * follows both), a width off the 4 px step, more widths than `SAVED_VIEW_COLUMNS_MAX`. The shape is the contract a native client
- * is generated from, whose vocabulary has no `multipleOf` or `maxProperties` (`apps/api/src/contract/bundle.ts`), and
- * `uniqueItems` compares whole objects, so `due asc` beside `due desc` passes it.
+ * follows both), a width off the 4 px step, more widths than `SAVED_VIEW_COLUMNS_MAX`, a range the wrong way round (nothing is
+ * in it), a second level of grouping that is the first again, a sum of a column that holds no number. The shape is the contract a
+ * native client is generated from, whose vocabulary has no `multipleOf` or `maxProperties` (`apps/api/src/contract/bundle.ts`),
+ * and `uniqueItems` compares whole objects, so `due asc` beside `due desc` passes it. Asked of a write, never of a read: a view
+ * stored before a rule reads as it did.
  */
 export type SavedViewDefinitionFault =
   | 'sort-repeated'
   | 'width-off-step'
   | 'too-many-widths'
   | 'field-clause-repeated'
-  | 'field-range-reversed';
+  | 'field-range-reversed'
+  | 'day-range-reversed'
+  | 'estimate-range-reversed'
+  | 'set-clause-empty'
+  | 'subgroup-repeats-group'
+  | 'calc-unfit';
 
 /** Whether a number clause asks for at least more than at most: no number is both. */
 export const fieldRangeReversed = (clause: FieldClause): boolean =>
   'atLeast' in clause && 'atMost' in clause && clause.atLeast > clause.atMost;
+
+const dayRangeReversed = (day: SavedDay | undefined): boolean =>
+  day?.kind === 'between' && day.from > day.to;
+
+const estimateRangeReversed = (estimate: SavedEstimate | undefined): boolean =>
+  estimate !== undefined &&
+  'atLeast' in estimate &&
+  estimate.atMost !== undefined &&
+  estimate.atLeast > estimate.atMost;
+
+/** Whether an "or" set holds an empty list: a clause that keeps every item, so the sets beside it would say nothing. */
+const holdsEmptyList = (set: SavedClauseSet): boolean =>
+  Object.values(set).some((clause) => Array.isArray(clause) && clause.length === 0);
+
+/** What the shape cannot say of the filter's own clauses, or of one "or" set. */
+const clausesFault = (clauses: SavedClauseSet): SavedViewDefinitionFault | null => {
+  // One clause a field (D-457): two would say two filters of one field, which the shape's `uniqueItems` (whole objects) passes.
+  const fields = clauses.fields ?? [];
+  if (new Set(fields.map((clause) => clause.field)).size !== fields.length)
+    return 'field-clause-repeated';
+  if (fields.some(fieldRangeReversed)) return 'field-range-reversed';
+  if (dayRangeReversed(clauses.due) || dayRangeReversed(clauses.start)) return 'day-range-reversed';
+  return estimateRangeReversed(clauses.estimate) ? 'estimate-range-reversed' : null;
+};
 
 export const savedViewDefinitionFault = (
   definition: SavedViewDefinition,
@@ -428,11 +541,24 @@ export const savedViewDefinitionFault = (
   const widths = Object.values(definition.columns?.widths ?? {});
   if (widths.some((width) => width % SAVED_VIEW_COLUMN_WIDTH_STEP !== 0)) return 'width-off-step';
   if (widths.length > SAVED_VIEW_COLUMNS_MAX) return 'too-many-widths';
-  // One clause a field (D-457): two would say two filters of one field, which the shape's `uniqueItems` (whole objects) passes.
-  const clauses = definition.filter?.fields ?? [];
-  if (new Set(clauses.map((clause) => clause.field)).size !== clauses.length)
-    return 'field-clause-repeated';
-  if (clauses.some(fieldRangeReversed)) return 'field-range-reversed';
+  if ('subgroup' in definition && definition.subgroup === definition.group)
+    return 'subgroup-repeats-group';
+  const calcs = definition.calcs ?? {};
+  if (
+    CALC_COLUMNS.some((column) => {
+      const calc = calcs[column];
+      return calc !== undefined && !calcFitsColumn(column, calc);
+    })
+  )
+    return 'calc-unfit';
+  const { filter } = definition;
+  if (filter === undefined) return null;
+  const sets = filter.any ?? [];
+  if (sets.some(holdsEmptyList)) return 'set-clause-empty';
+  for (const clauses of [filter, ...sets]) {
+    const fault = clausesFault(clauses);
+    if (fault !== null) return fault;
+  }
   return null;
 };
 

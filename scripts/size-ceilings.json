@@ -744,9 +744,6 @@
     "apps/api/src/platform/workspace-access.ts": {
       "complexity": [77, 22, 21]
     },
-    "apps/api/src/platform/workspace-policy-preview.ts": {
-      "functions": [190, 185]
-    },
     "apps/api/src/realtime/hub.ts": {
       "lines": [850],
       "functions": [700]

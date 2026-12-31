@@ -655,7 +655,10 @@ it. On a narrow window the navigation opens as the sidebar does.
   Then **Two-step verification** (D-236), for an account with a password only — other ways in say their
   provider keeps them: off, *Turn on* asks for the password, then shows the key as a QR code, as text and as
   an `otpauth://` link, and is on only after a right code from the app; the ten backup codes are shown once,
-  with **Copy**. On, *New backup codes* and *Turn off* each ask for the password and a code (D-504), from the app or a backup
+  with **Copy**. On, a row *Backup codes* says how many are left, never which, with *New backup codes* beside it; at
+  three or fewer the number is in the warning tone, one line with its mark says what running out means, and the button
+  is the primary one (none left has its own words). No number is drawn where the server tells none. An account with no
+  password, which cannot make new ones, sees the number and no suggestion. *New backup codes* and *Turn off* each ask for the password and a code (D-504), from the app or a backup
   code, in one field; what was wrong is said at its field — where the server requires it
   (D-239), there is no *Turn off*, and the card says the server requires it. At sign-in, after a right
   password, the form asks for the app's code, or a backup code instead; a wrong code is one sentence, a spent

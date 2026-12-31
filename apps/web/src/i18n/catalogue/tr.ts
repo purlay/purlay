@@ -4962,6 +4962,15 @@ export const tr = {
   'settings.account.twoFactor.codesTitle': 'Yedek kodlar',
   'settings.account.twoFactor.codesHint':
     'Telefonunuzu kaybederseniz her kod bir kez oturum açmanızı sağlar. Yalnızca şimdi gösteriliyor: güvenli bir yere kopyalayın.',
+  'settings.account.twoFactor.codesLeft': {
+    other: '{count} kod kaldı',
+  },
+  'settings.account.twoFactor.codesPlain':
+    'Telefonunuz yanınızda değilken her kod bir kez işe yarar.',
+  'settings.account.twoFactor.codesLow':
+    'Kodlar bitince, telefonunuz olmadan parolanızla oturum açamazsınız. Yeni kodlar alın; eskileri o anda geçersiz olur.',
+  'settings.account.twoFactor.codesNone':
+    'Yedek kodunuz kalmadı: telefonunuz olmadan parolanızla oturum açamazsınız. Yeni kodlar alın.',
   'settings.account.twoFactor.copyCodes': 'Kodları kopyala',
   'settings.account.twoFactor.done': 'Tamam',
   'settings.account.twoFactor.onNow': 'İki adımlı doğrulama açık.',

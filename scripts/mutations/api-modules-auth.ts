@@ -122,6 +122,31 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/password-sign-in.integration.test.ts'],
   },
   {
+    id: 'backup-codes-counted-of-anybody',
+    why: 'the number told is of whichever account the database answers first (#2533)',
+    file: 'apps/api/src/modules/auth/second-step-code.ts',
+    find: ".where('two_factors.user_id', '=', userId)\n",
+    replace: '\n',
+    tests: ['apps/api/src/ingress/http/backup-codes-left.integration.test.ts'],
+  },
+  {
+    id: 'backup-codes-counted-with-the-step-off',
+    why: 'a step begun and never confirmed is told as having ten codes left (#2533)',
+    file: 'apps/api/src/modules/auth/second-step-code.ts',
+    find: ".where('users.two_factor_enabled', '=', true)\n",
+    replace: '\n',
+    tests: ['apps/api/src/ingress/http/backup-codes-left.integration.test.ts'],
+  },
+  {
+    id: 'backup-codes-unreadable-quoted-in-the-log',
+    why: 'the log line says the parser’s text, not what happened (#2533)',
+    file: 'apps/api/src/modules/auth/second-step-code.ts',
+    find: "  } catch {\n    // The log line says what happened, not the parser's text.\n    log.error('backup codes could not be opened, so their number is not told');",
+    replace:
+      "  } catch (error) {\n    log.error('backup codes could not be opened, so their number is not told', { err: error });",
+    tests: ['apps/api/src/ingress/http/backup-codes-left.integration.test.ts'],
+  },
+  {
     id: 'caller-past-its-end',
     why: 'the end of a session is not read',
     file: 'apps/api/src/modules/auth/caller.ts',
@@ -1935,6 +1960,15 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     find: 'matcher: (context) => context.path === linkSpendPath || asks.matcher(context),',
     replace: 'matcher: (context) => context.path !== linkSpendPath && asks.matcher(context),',
     tests: ['apps/api/src/ingress/http/second-step.integration.test.ts'],
+  },
+  {
+    id: 'second-step-unopened-says-the-parser-text',
+    why: 'the log line of a weighed code says the parser’s text, not what happened (#2533)',
+    file: 'apps/api/src/modules/auth/second-step-code.ts',
+    find: "  } catch {\n    // Sealed under another key (a rotated `ENCRYPTION_KEY`): no code is right, and an administrator is the way back.\n    // The log line says what happened, not the parser's text.\n    log.error('a second step could not be opened, so no code is right for it');",
+    replace:
+      "  } catch (error) {\n    log.error('a second step could not be opened, so no code is right for it', { err: error });",
+    tests: ['apps/api/src/ingress/http/backup-codes-left.integration.test.ts'],
   },
   {
     id: 'second-step-wrong-codes-uncounted',

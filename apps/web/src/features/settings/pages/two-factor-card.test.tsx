@@ -38,6 +38,9 @@ const ENROLMENT: TwoFactorEnrolment = {
 };
 
 const EITHER_CODE = 'Code from the app, or a backup code';
+const PLAIN_HINT = 'Each code works once, when you do not have your phone.';
+const LOW_HINT =
+  'When they run out, you cannot sign in with your password without your phone. Make new codes; the old ones stop working then.';
 
 const signIn = (overrides: Partial<MySignIn> = {}): MySignIn => ({
   email: 'admin@example.test',
@@ -300,6 +303,85 @@ describe('two-step verification', () => {
     await press(here, 'Done');
     expect(here.queryByRole('status')).toBeNull();
     expect(here.getByText('On')).toBeDefined();
+  });
+
+  test.each([
+    [10, '10 codes left', PLAIN_HINT],
+    [4, '4 codes left', PLAIN_HINT],
+    [3, '3 codes left', LOW_HINT],
+    [1, '1 code left', LOW_HINT],
+    [
+      0,
+      '0 codes left',
+      'No backup code is left: without your phone you cannot sign in with your password. Make new codes.',
+    ],
+  ])('%i backup codes left: the number, and what to do about it', async (left, said, hint) => {
+    const view = await open({
+      mySignIn: () => Promise.resolve(signIn({ twoFactor: true, backupCodesLeft: left })),
+    });
+    const here = card(view);
+    const warned = left <= 3;
+    expect(here.getByText(said).className).toContain(
+      warned ? 'text-warning-text' : 'text-ink-muted',
+    );
+    const words = here.getByText(hint);
+    // Not by colour alone: a warning has its mark, and the calm line has none.
+    expect(words.querySelector('svg') !== null).toBe(warned);
+    const renew = here.getByRole('button', { name: 'New backup codes…' });
+    expect(renew.className.includes('bg-primary')).toBe(warned);
+    await expectNoAxeViolations(view.container);
+  });
+
+  test.each([{ backupCodesLeft: null }, {}])(
+    'with no number told (%o), none is said and new codes are still offered',
+    async (answer) => {
+      const view = await open({
+        mySignIn: () => Promise.resolve(signIn({ twoFactor: true, ...answer })),
+      });
+      const here = card(view);
+      expect(here.queryByText(/left$/)).toBeNull();
+      expect(here.getByText(PLAIN_HINT)).toBeDefined();
+      expect(here.getByRole('button', { name: 'New backup codes…' })).toBeDefined();
+    },
+  );
+
+  test('new codes put the number back, read again from the server', async () => {
+    let left = 2;
+    const view = await open({
+      mySignIn: () => Promise.resolve(signIn({ twoFactor: true, backupCodesLeft: left })),
+      newBackupCodes: () => {
+        left = 10;
+        return Promise.resolve({ backupCodes: ['fresh-00001'] });
+      },
+    });
+    const here = card(view);
+    expect(here.getByText('2 codes left')).toBeDefined();
+    await press(here, 'New backup codes…');
+    await typeInto(here, 'Your password', 'the right one 123');
+    await typeInto(here, EITHER_CODE, 'abcde-fghij');
+    await press(here, 'Continue');
+    await press(here, 'Done');
+    expect(here.getByText('10 codes left')).toBeDefined();
+  });
+
+  test('without a password the number is said, and nothing this account cannot do is suggested', async () => {
+    const view = await open({
+      mySignIn: () =>
+        Promise.resolve(signIn({ hasPassword: false, twoFactor: true, backupCodesLeft: 1 })),
+    });
+    const here = card(view);
+    expect(here.getByText('1 code left')).toBeDefined();
+    expect(here.getByText(PLAIN_HINT)).toBeDefined();
+    expect(here.queryByRole('button')).toBeNull();
+    expect(here.queryByText(/new codes/i)).toBeNull();
+  });
+
+  test('the number is said in Turkish', async () => {
+    const view = await open(
+      { mySignIn: () => Promise.resolve(signIn({ twoFactor: true, backupCodesLeft: 2 })) },
+      'tr',
+    );
+    expect(view.getByText('2 kod kaldı')).toBeDefined();
   });
 
   test('a clipboard that refuses is said, and the codes stay on the page', async () => {

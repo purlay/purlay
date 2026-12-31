@@ -5075,6 +5075,15 @@ export const en = {
   'settings.account.twoFactor.codesTitle': 'Backup codes',
   'settings.account.twoFactor.codesHint':
     'If you lose your phone, each code signs you in once. They are shown only now: copy them somewhere safe.',
+  'settings.account.twoFactor.codesLeft': {
+    one: '{count} code left',
+    other: '{count} codes left',
+  },
+  'settings.account.twoFactor.codesPlain': 'Each code works once, when you do not have your phone.',
+  'settings.account.twoFactor.codesLow':
+    'When they run out, you cannot sign in with your password without your phone. Make new codes; the old ones stop working then.',
+  'settings.account.twoFactor.codesNone':
+    'No backup code is left: without your phone you cannot sign in with your password. Make new codes.',
   'settings.account.twoFactor.copyCodes': 'Copy codes',
   'settings.account.twoFactor.done': 'Done',
   'settings.account.twoFactor.onNow': 'Two-step verification is on.',

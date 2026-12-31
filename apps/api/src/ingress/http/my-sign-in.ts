@@ -16,6 +16,7 @@ import {
 import { mySignIn } from '../../modules/auth/my-sign-in';
 import { recentSignInSeconds } from '../../modules/auth/recent-sign-in';
 import { removeIdentity } from '../../modules/auth/remove-identity';
+import { backupCodesLeft } from '../../modules/auth/second-step-code';
 import type { Network } from '../../platform/client-key';
 import type { AuthDependencies, SignOutDependencies } from './auth';
 import { lastingPasswordLink } from './password-link-notice';
@@ -24,7 +25,7 @@ import { validated } from './validate';
 
 /** `GET /api/me/sign-in` — the ways the caller signs in, their own only (D-176). */
 export const readMySignIn = async (
-  { auth, database, clock }: Pick<AuthDependencies, 'auth' | 'database' | 'clock'>,
+  { auth, database, clock, log }: Pick<AuthDependencies, 'auth' | 'database' | 'clock' | 'log'>,
   request: Request,
 ): Promise<MySignIn> => {
   const caller = await requireIndependentSession(auth, request, 'enrolment');
@@ -37,6 +38,11 @@ export const readMySignIn = async (
       auth.passwordReset,
     )),
     ...(await lastingPasswordLink({ auth, database }, caller.userId)),
+    // The caller's own, as everything here is: no route says it of anybody else.
+    backupCodesLeft: await backupCodesLeft(
+      { executor: database, secret: auth.librarySecret, log },
+      caller.userId,
+    ),
     // Of the session that asks and not of the account: what the console says before a form is filled (D-517).
     recentSignInSeconds: await recentSignInSeconds(
       database,

@@ -9,7 +9,7 @@ import { isServerAdmin } from '../../platform/tenancy';
 import type { Auth } from '../auth/better-auth';
 
 /** What the console's list shows under the status *pending*. */
-const waitingAccounts = async (executor: Executor): Promise<number> => {
+export const waitingAccounts = async (executor: Executor): Promise<number> => {
   const { waiting } = await executor
     .selectFrom('users')
     .select((eb) => eb.fn.countAll<string>().as('waiting'))

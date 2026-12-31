@@ -539,6 +539,8 @@ describe('somebody else’s change', () => {
     });
     await person().clear(title);
     await person().type(title, 'Aynı başlık{Enter}');
+    // Enter saves and leaves the person where they were (#3048).
+    expectFocusOn(title);
     await settle();
     expect(asked).toHaveLength(1);
     expect(title.value).toBe('Aynı başlık');

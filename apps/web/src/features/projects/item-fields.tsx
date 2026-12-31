@@ -103,12 +103,18 @@ export const TitleField = ({
     takenFrom.current = item.title;
     setTitle(item.title);
   }, [item.title]);
+  // Enter saved and the field kept the focus: what is typed next is a new edit, made against the item as it is by then.
+  const saved = useRef(false);
   const problem = titleProblem(title);
   const save = (): void => {
     if (problem !== null || title.trim() === item.title) {
       if (problem !== null) setTitle(item.title);
       return;
     }
+    // Clean again: a refusal, or somebody else's write, is then shown in the field as to anyone who has typed nothing.
+    takenFrom.current = title.trim();
+    setTitle(title.trim());
+    saved.current = true;
     onChange(title.trim());
   };
   return (
@@ -119,10 +125,15 @@ export const TitleField = ({
         value={title}
         spellCheck={false}
         onChange={(event) => {
+          if (saved.current) {
+            saved.current = false;
+            onBegin();
+          }
           setTitle(event.target.value.replace(/[\r\n]+/g, ' '));
         }}
         onFocus={() => {
           focused.current = true;
+          saved.current = false;
           onBegin();
         }}
         onBlur={() => {
@@ -134,7 +145,7 @@ export const TitleField = ({
           if (event.nativeEvent.isComposing) return;
           if (event.key === 'Enter') {
             event.preventDefault();
-            event.currentTarget.blur();
+            save();
           } else if (event.key === 'Escape' && title !== item.title) {
             event.stopPropagation();
             takenFrom.current = item.title;

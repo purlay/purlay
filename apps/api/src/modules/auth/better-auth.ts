@@ -793,8 +793,8 @@ const libraryRoute = (routes: readonly string[], pathname: string): string => {
  * first, at most a hundred (`defaultFindManyLimit`), and a failure of that read is swallowed while the
  * delete goes ahead: past either, sessions were ended and nobody told their sockets (D-85).
  * `/change-password` is not here: it ends nothing itself (`revokeOtherSessions` is forced off, so the
- * caller's own session is never replaced) and the person's others are ended by `endOtherSessions`
- * after it, which tells exactly the ids it deleted.
+ * caller's own session is never replaced) and the person's others end in the transaction that writes
+ * the password (`new-password.ts`), which tells exactly the ids it deleted once that is committed.
  */
 const ENDING_PATHS: ReadonlySet<string> = new Set([
   '/sign-out',
@@ -1358,8 +1358,6 @@ export const createAuth = (deps: AuthDependencies): Auth => {
 
   /** A password that became another ends what the one before opened, and what was checked against that one is refused. */
   const password = libraryPassword({
-    database: deps.database,
-    log,
     round: () => signInRounds.getStore(),
     sessionsEnded: async (ended) => {
       await sessionsEnded(ended);
@@ -1830,11 +1828,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
             });
           }
         }
-        const keeping = round?.keeping;
-        if (round !== undefined && keeping !== undefined) {
-          round.keeping = undefined;
-          if (!isAPIError(ctx.context.returned)) await password.changed(keeping);
-        }
+        if (round !== undefined) round.keeping = undefined;
         const unrotated = round?.unrotated;
         if (round !== undefined && unrotated !== undefined) {
           round.unrotated = undefined;
@@ -1961,6 +1955,10 @@ export const createAuth = (deps: AuthDependencies): Auth => {
           before: async (account) => {
             await password.changes(heldTransaction(), account);
             return { data: withoutTokens(account) };
+          },
+          // The library runs it once the transaction is committed, and never for one that was not.
+          after: async () => {
+            await password.changed();
           },
         },
         delete: {

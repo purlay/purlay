@@ -8,8 +8,18 @@
  * These write and commit, because the schema check needs a connection and not a transaction (the
  * library refuses a Kysely `Transaction`), and delete what they made by the address they made it under.
  */
-import { afterAll, afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
+import {
+  afterAll,
+  afterEach,
+  beforeEach,
+  describe,
+  expect,
+  setSystemTime,
+  spyOn,
+  test,
+} from 'bun:test';
 import { betterAuth } from 'better-auth';
+import { APIError } from 'better-auth/api';
 import {
   cloneIntegrationDatabase,
   closeIntegrationDatabase,
@@ -341,7 +351,12 @@ describe('integration: a session the library ends is told to its sockets (D-85)'
   /** A person with a password, and two sessions the library knows. */
   const aPersonWithTwoSessions = async (
     auth: Auth,
-  ): Promise<{ userId: string; here: string; there: { id: string; token: string } }> => {
+  ): Promise<{
+    userId: string;
+    email: string;
+    here: string;
+    there: { id: string; token: string };
+  }> => {
     const context = await auth.$context;
     const email = `ba-ended-${unique()}@example.test`;
     made.push(email);
@@ -360,6 +375,7 @@ describe('integration: a session the library ends is told to its sockets (D-85)'
     const signed = await makeSignature(here.token, deriveAuthSecret(DEVELOPMENT_ENCRYPTION_KEY));
     return {
       userId: user.id,
+      email,
       here: `__Host-purlay_session=${encodeURIComponent(`${here.token}.${signed}`)}`,
       there: { id: there.id, token: there.token },
     };
@@ -515,37 +531,73 @@ describe('integration: a session the library ends is told to its sockets (D-85)'
     expect(lines.join('\n')).toContain('publish failed after commit');
   });
 
-  test('a change of password whose step that ends the others fails announces nothing, and says so', async () => {
-    // A clone of its own: a trigger on `sessions` must not be seen by any other test.
+  test.each([
+    ['the ending of the others', 'delete on sessions'],
+    ['the writing of it', 'update on accounts'],
+  ])(
+    'a change of password in which %s fails changes nothing, and announces nothing',
+    async (_what, act) => {
+      // A clone of its own: a trigger on `sessions` must not be seen by any other test.
+      const clone = await cloneIntegrationDatabase();
+      try {
+        const bus = aRecordingBus();
+        const auth = authWith({ bus, database: clone.db });
+        const person = await aPersonWithTwoSessions(auth);
+        await sql`create function refuse_delete_here() returns trigger language plpgsql as $$ begin raise exception 'frozen for this test'; end $$`.execute(
+          clone.db,
+        );
+        await sql`create trigger refuse_delete_here before ${sql.raw(act)} for each row execute function refuse_delete_here()`.execute(
+          clone.db,
+        );
+        const changing = post(auth, '/change-password', person.here, {
+          currentPassword: 'the old password',
+          newPassword: 'a new password, long enough',
+        });
+        const fault = await changing.catch((error: unknown) => error);
+        expect(String(fault)).toContain('frozen for this test');
+        expect(bus.ended).toEqual([]);
+        const { rows } = await sql<{ n: number }>`
+        select count(*)::int as n from sessions where user_id = ${person.userId}`.execute(clone.db);
+        expect(rows[0]?.n).toBe(2);
+        const again = await auth.passwordSignIn(person.email, 'the old password', new Headers());
+        expect(again.status).toBe(200);
+      } finally {
+        await clone.drop();
+      }
+    },
+  );
+
+  test('a change of password the library refuses once it is written changes nothing, and announces nothing', async () => {
     const clone = await cloneIntegrationDatabase();
     try {
       const bus = aRecordingBus();
-      const lines: string[] = [];
-      const auth = authWith({
-        bus,
-        database: clone.db,
-        log: createLogger({ level: 'debug', write: (line) => lines.push(line) }),
-      });
+      const auth = authWith({ bus, database: clone.db });
       const person = await aPersonWithTwoSessions(auth);
-      await sql`create function refuse_delete_here() returns trigger language plpgsql as $$ begin raise exception 'frozen for this test'; end $$`.execute(
-        clone.db,
+      const { internalAdapter } = await auth.$context;
+      const write = internalAdapter.updateAccount.bind(internalAdapter);
+      let written = 0;
+      const refusing = spyOn(internalAdapter, 'updateAccount').mockImplementation(
+        async (id, data) => {
+          await write(id, data);
+          written += 1;
+          throw new APIError('CONFLICT', { code: 'REFUSED_AFTER_THE_WRITE' });
+        },
       );
-      await sql`create trigger refuse_delete_here before delete on sessions for each row execute function refuse_delete_here()`.execute(
-        clone.db,
-      );
-      const changed = await post(auth, '/change-password', person.here, {
-        currentPassword: 'the old password',
-        newPassword: 'a new password, long enough',
-      });
-      expect(changed.status).toBe(500);
-      expect(await changed.json()).toMatchObject({ code: 'OTHER_SESSIONS_NOT_ENDED' });
-      expect(lines.join('\n')).toContain(
-        'the password changed but the other sessions could not be ended',
-      );
-      expect(bus.ended).toEqual([]);
+      try {
+        const refused = await post(auth, '/change-password', person.here, {
+          currentPassword: 'the old password',
+          newPassword: 'a new password, long enough',
+        });
+        expect([written, refused.status]).toEqual([1, 409]);
+      } finally {
+        refusing.mockRestore();
+      }
       const { rows } = await sql<{ n: number }>`
         select count(*)::int as n from sessions where user_id = ${person.userId}`.execute(clone.db);
       expect(rows[0]?.n).toBe(2);
+      const again = await auth.passwordSignIn(person.email, 'the old password', new Headers());
+      expect(again.status).toBe(200);
+      expect(bus.ended).toEqual([]);
     } finally {
       await clone.drop();
     }

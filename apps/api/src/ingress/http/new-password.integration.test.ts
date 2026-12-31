@@ -199,6 +199,29 @@ for (const { way, keeps, ready } of WAYS) {
 }
 
 describe('integration: the person’s own change', () => {
+  test('one whose ending of the other sessions fails is a fault, and changes nothing', async () => {
+    const scene = await aScene();
+    const { server, person } = scene;
+    await signingIn(scene);
+    await sql`create function refuse_the_ending() returns trigger language plpgsql as $$ begin raise exception 'frozen for this test'; end $$`.execute(
+      pool,
+    );
+    await sql`create trigger refuse_the_ending before delete on sessions for each row execute function refuse_the_ending()`.execute(
+      pool,
+    );
+    let failed: Response;
+    try {
+      failed = await changing(scene)();
+    } finally {
+      await sql`drop trigger refuse_the_ending on sessions`.execute(pool);
+      await sql`drop function refuse_the_ending()`.execute(pool);
+    }
+    expect(failed.status).toBe(500);
+    expect(await sessionsOf(scene)).toBe(2);
+    expect(await signsIn(server, person.email, NEW)).toBe(false);
+    expect(await signsIn(server, person.email, OLD)).toBe(true);
+  });
+
   test('leaves the code their own session made for the native application', async () => {
     const scene = await aScene();
     const { server, person } = scene;
@@ -319,17 +342,15 @@ for (const { way, keeps, ready } of WAYS) {
       expect(await signsIn(scene.server, scene.person.email, CHANGED)).toBe(false);
     });
 
-    test('the change first: one password is the password, and no other session is left', async () => {
+    test('the change first: it is the password, and what the one before opened ends with it', async () => {
       const scene = await aScene();
       const act = await ready(scene);
       const [changed, second] = await inTurn(scene, changing(scene, CHANGED), act);
-      expect(changed.status).toBe(200);
-      // Two changes checked the same password: the second is refused. A reset and a link ask for no password.
-      const own = keeps === 1;
-      expect(second.ok).toBe(!own);
-      expect(await sessionsOf(scene)).toBe(keeps);
-      expect(await signsIn(scene.server, scene.person.email, NEW)).toBe(!own);
-      expect(await signsIn(scene.server, scene.person.email, CHANGED)).toBe(own);
+      // The second checked the password before, or is a reset or a link that was open, and is there no more.
+      expect([changed.status, second.status]).toEqual([200, keeps === 1 ? 400 : 404]);
+      expect(await sessionsOf(scene)).toBe(1);
+      expect(await signsIn(scene.server, scene.person.email, NEW)).toBe(false);
+      expect(await signsIn(scene.server, scene.person.email, CHANGED)).toBe(true);
     });
   });
 }

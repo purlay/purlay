@@ -276,12 +276,12 @@ nothing merged; its report is the record of every number below).
       works for the unverified address: `requireEmailVerification` stays off, and a change of password
       always ends the person's other sessions — but not the caller's own: the hook forces the library's
       `revokeOtherSessions` **off** (on, the library deletes and replaces the caller's session, and the
-      open page is told its session ended before the new cookie reaches it), and an `after` hook, on a
-      success only, deletes the person's other sessions by row id, in one transaction with every sign-in that waits
-      for its code and every open link to choose a password (`auth/new-password.ts`, as a reset and D-503's link do),
-      and tells exactly those ids to their sockets (§3). If that step fails after the password changed, the answer is
-      `500 OTHER_SESSIONS_NOT_ENDED`, written down redacted: the password did change, the other sessions
-      stand, and the page says to use *Sign out everywhere*. **No enumeration:** an unknown address, an account with no password and
+      open page is told its session ended before the new cookie reaches it), and the hook before the password is
+      written deletes the person's other sessions by row id, in that same transaction with every sign-in that waits
+      for its code and every open link to choose a password (`auth/new-password.ts`, as a reset and D-503's link do).
+      Once it is committed, and only then,
+      exactly those ids are told to their sockets (§3). If a part of it fails, the answer is `500` and nothing
+      changed: neither the password nor a session. **No enumeration:** an unknown address, an account with no password and
       a wrong password are one answer — `401 INVALID_EMAIL_OR_PASSWORD`, body and headers alike — and one
       cost: the library hashes the password it was given for an address it does not know (1.7.12,
       `sign-in.mjs`), measured over sixty interleaved samples each at a median of 32.91 ms for a known

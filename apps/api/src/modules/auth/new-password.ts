@@ -10,13 +10,12 @@
  *   held, whether what it checked is still the account's (`isStillThePassword`): so it is before the new password, and
  *   ended with the rest, or after it, and refused.
  *
- * The order is that of `person-locks.ts`: `holdForNewPassword` first, then the new password, then `endWhatItOpened`.
+ * The order is that of `person-locks.ts`: `holdForNewPassword` first, then the new password, then `endWhatItOpened`. The
+ * library writes the password last, in the same transaction.
  */
 import { APIError } from 'better-auth/api';
 import { verifyPassword } from 'better-auth/crypto';
 import type { Executor, Transaction } from '@purlay/db';
-import type { Logger } from '../../platform/logging';
-import { atomicallyOn } from '../../platform/transactions';
 import { forgetWaitingSteps } from './authentication-evidence';
 import {
   forgetAdministratorLinks,
@@ -79,6 +78,8 @@ const isStillThePassword = async (
 export interface PasswordRound {
   weighedHash?: string | undefined;
   keeping?: { readonly userId: string; readonly sessionId: string } | undefined;
+  /** The sessions a change ended, in the transaction that writes the password. */
+  ended?: readonly string[] | undefined;
 }
 
 export interface LibraryPassword {
@@ -89,23 +90,22 @@ export interface LibraryPassword {
   }) => Promise<boolean>;
   /** Whether a session may be made: not by a password that was changed since it was checked. The person's row is held. */
   readonly opens: (executor: Executor, userId: string) => Promise<boolean>;
-  /** Before the library writes a credential: a change stands on the password it checked, or is refused as a wrong one. */
+  /**
+   * Before the library writes a credential, and in its transaction: a change stands on the password it checked, or is refused
+   * as a wrong one, and what that one opened ends with it. Both are there, or neither.
+   */
   readonly changes: (
     transaction: Transaction | undefined,
     account: { readonly password?: string | null | undefined },
   ) => Promise<void>;
-  /** After a change is committed. A failure is written down and answered with what is true: the password did change. */
-  readonly changed: (by: { readonly userId: string; readonly sessionId: string }) => Promise<void>;
+  /** Once a change is committed: the sessions it ended are told. */
+  readonly changed: () => Promise<void>;
 }
 
 export const libraryPassword = ({
-  database,
-  log,
   round,
   sessionsEnded,
 }: {
-  readonly database: Executor;
-  readonly log: Logger;
   readonly round: () => PasswordRound | undefined;
   readonly sessionsEnded: (sessionIds: readonly string[]) => Promise<void>;
 }): LibraryPassword => ({
@@ -120,39 +120,29 @@ export const libraryPassword = ({
     return hash === undefined || (await isStillThePassword(executor, userId, hash));
   },
   changes: async (transaction, { password }): Promise<void> => {
-    const { weighedHash, keeping } = round() ?? {};
+    const current = round();
+    const { weighedHash, keeping } = current ?? {};
     // Only a change by the person stands on a password: `keeping` is there for one, and for nothing else.
-    if (password === undefined || password === null || keeping === undefined) return;
+    if (password === undefined || password === null) return;
+    if (current === undefined || keeping === undefined) return;
     // The library writes it in a transaction of its own; without one the answer below could be old by the write.
     if (transaction === undefined) throw new Error('A password is changed in a transaction');
-    await holdPersonRow(transaction, keeping.userId);
-    if (
-      weighedHash !== undefined &&
-      (await isStillThePassword(transaction, keeping.userId, weighedHash))
-    )
-      return;
-    throw new APIError('BAD_REQUEST', { code: 'INVALID_PASSWORD', message: 'Invalid password' });
+    const { userId, sessionId } = keeping;
+    await holdForNewPassword(transaction, userId, sessionId);
+    if (weighedHash === undefined || !(await isStillThePassword(transaction, userId, weighedHash)))
+      throw new APIError('BAD_REQUEST', { code: 'INVALID_PASSWORD', message: 'Invalid password' });
+    const person = await transaction
+      .selectFrom('users')
+      .select(['id', 'email'])
+      .where('id', '=', userId)
+      .executeTakeFirstOrThrow();
+    current.ended = await endWhatItOpened(transaction, person, sessionId);
   },
-  changed: async ({ userId, sessionId }): Promise<void> => {
-    let ended: readonly string[];
-    try {
-      ended = await atomicallyOn(database)(async (transaction) => {
-        await holdForNewPassword(transaction, userId, sessionId);
-        const person = await transaction
-          .selectFrom('users')
-          .select(['id', 'email'])
-          .where('id', '=', userId)
-          .executeTakeFirstOrThrow();
-        return await endWhatItOpened(transaction, person, sessionId);
-      });
-    } catch (error) {
-      log.error('the password changed but the other sessions could not be ended', { err: error });
-      throw new APIError('INTERNAL_SERVER_ERROR', {
-        code: 'OTHER_SESSIONS_NOT_ENDED',
-        message:
-          'Your password changed, but your other sessions could not be signed out. Use "Sign out everywhere".',
-      });
-    }
+  changed: async (): Promise<void> => {
+    const current = round();
+    if (current?.ended === undefined) return;
+    const { ended } = current;
+    current.ended = undefined;
     await sessionsEnded(ended);
   },
 });

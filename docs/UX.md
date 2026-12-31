@@ -640,7 +640,7 @@ it. On a narrow window the navigation opens as the sidebar does.
   Next, **Password** — only for an account that has one (`hasPassword`):
   *Current password* and *New password*, with the policy's rules shown as met, broken or not yet known as
   the new one is typed (the same `passwordProblem` the server runs, §11), and **Change password**. A
-  success says *Your other sessions were signed out.* and keeps this one — the page stays on Settings, the session is the same row; if signing the others out failed after the password changed, it says so and points to *Sign out everywhere*; a wrong current password is one
+  success says *Your other sessions were signed out.* and keeps this one — the page stays on Settings, the session is the same row; a wrong current password is one
   sentence, a refused new one is named by rule, and a wait is told in minutes.
   In its place, for an account that has none and may choose one (`canSetPassword`, D-481), **Set a password**: what it
   gives — this address and the password sign in too, beside a link — and what follows: the other sessions are signed

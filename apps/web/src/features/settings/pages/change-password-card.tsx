@@ -43,9 +43,6 @@ const refusalOf = (caught: unknown): Said => {
   if (caught.status === 429) {
     return { field: 'form', minutes: waitMinutes(caught.retryAfter) };
   }
-  if (caught.code === 'OTHER_SESSIONS_NOT_ENDED') {
-    return { field: 'form', key: 'settings.account.password.othersStay' };
-  }
   if (caught.code === 'INVALID_PASSWORD') {
     return { field: 'current', key: 'settings.account.password.wrong' };
   }
@@ -105,8 +102,6 @@ export const ChangePasswordCard = ({
       changed();
       setDone(true);
     } catch (caught) {
-      // The password did change, whatever the other sessions' fate: the fields are not kept.
-      if (isLibraryFailure(caught) && caught.code === 'OTHER_SESSIONS_NOT_ENDED') changed();
       setSaid(refusalOf(caught));
     } finally {
       setBusy(false);

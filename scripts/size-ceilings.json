@@ -519,7 +519,7 @@
     "apps/api/src/modules/auth/better-auth.ts": {
       "lines": [1700],
       "functions": [900],
-      "complexity": [22, 21]
+      "complexity": [21]
     },
     "apps/api/src/modules/auth/native-handoff.ts": {
       "functions": [240, 220],

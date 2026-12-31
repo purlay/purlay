@@ -4992,8 +4992,6 @@ export const en = {
   },
   'settings.account.password.unreachable':
     'Purlay could not be reached. Check your connection and try again.',
-  'settings.account.password.othersStay':
-    'Your password changed, but your other sessions could not be signed out. Use "Sign out everywhere".',
   'settings.account.password.failed': 'The password was not changed. Try again in a moment.',
   'settings.account.firstPassword.title': 'Set a password',
   'settings.account.firstPassword.description':

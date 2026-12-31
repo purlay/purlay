@@ -426,7 +426,8 @@ test.describe('the List’s columns (D-433)', () => {
       if (await density.evaluate((each) => each.contains(document.activeElement))) break;
       await page.keyboard.press('Tab');
     }
-    await expect(page.getByRole('tooltip')).toBeVisible();
+    // The tips the walk passed may still be fading out beside it.
+    await expect(page.locator('[role="tooltip"]:not([data-state="closed"])')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(fieldsOf(page)).toHaveCount(0);
     await expect(page.getByRole('tooltip')).toHaveCount(0);

@@ -109,8 +109,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'auth-revoke-other-sessions-leaves-sockets-open',
     why: '“sign out my other devices” deletes their sessions and leaves their sockets open (D-85)',
     file: 'apps/api/src/modules/auth/revoke-other-sessions.ts',
-    find: '        await ended(await endSessionsOf(database, session.userId, session.id));\n',
-    replace: '        await endSessionsOf(database, session.userId, session.id);\n',
+    find: '        await ended(await signOutDevices(database, session.userId, session.id));\n',
+    replace: '        await signOutDevices(database, session.userId, session.id);\n',
     tests: ['apps/api/src/modules/auth/better-auth.integration.test.ts'],
   },
   {
@@ -328,6 +328,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     file: 'apps/api/src/modules/auth/recent-sign-in.ts',
     find: '    now.getTime() - issued.getTime() > recent ||\n',
     replace: '    now.getTime() - issued.getTime() > recent * 10_000 ||\n',
+    tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
+  },
+  {
+    id: 'erasure-takes-a-near-miss',
+    why: 'erasing a@b.co deletes the links of aa@b.co, someone else’s',
+    file: 'apps/api/src/modules/auth/chosen-password.ts',
+    find: '        = (select email from users where id = ${userId})',
+    replace: "        like '%' || (select email from users where id = ${userId})",
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },
   {
@@ -1242,8 +1250,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'new-password-leaves-a-native-code',
     why: 'a code without a session it came from still becomes one',
     file: 'apps/api/src/modules/auth/new-password.ts',
-    find: '  ).execute();\n  await holdPersonRow',
-    replace: '  ).compile();\n  await holdPersonRow',
+    find: '  ).execute();\n  await forgetSignInLetters',
+    replace: '  ).compile();\n  await forgetSignInLetters',
     tests: ['apps/api/src/ingress/http/new-password.integration.test.ts'],
   },
   {
@@ -1668,8 +1676,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'revoke-other-sessions-ends-the-current-one',
     why: '“sign out my other devices” signs out this one too',
     file: 'apps/api/src/modules/auth/revoke-other-sessions.ts',
-    find: 'await endSessionsOf(database, session.userId, session.id)',
-    replace: 'await endSessionsOf(database, session.userId)',
+    find: 'await signOutDevices(database, session.userId, session.id)',
+    replace: 'await signOutDevices(database, session.userId)',
     tests: [SESSIONS_TESTS],
   },
   {

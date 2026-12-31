@@ -193,7 +193,7 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     id: 'erasure-leaves-pending-links',
     why: 'a sign-in link sent to the old address still opens a new account in that name (D-138 §9)',
     file: 'apps/api/src/modules/users/erasure.ts',
-    find: '  await forgetMailedLinks(executor, person.email);\n',
+    find: '  await forgetSignInLetters(executor, person.id);\n',
     replace: '',
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },
@@ -241,9 +241,9 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     id: 'erasure-locks-one-time-rows-before-the-person',
     why: 'an erasure and a code of the same person each hold what the other waits for, and one of them answers 500 (#2600)',
     file: 'apps/api/src/modules/users/erasure.ts',
-    find: '  await forgetMailedLinks(executor, person.email);\n',
+    find: '  await forgetSignInLetters(executor, person.id);\n',
     replace:
-      '  await forgetMailedLinks(executor, person.email);\n  await forgetOneTimeRows(executor, person);\n',
+      '  await forgetSignInLetters(executor, person.id);\n  await forgetOneTimeRows(executor, person);\n',
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {
@@ -269,14 +269,6 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     file: 'apps/api/src/modules/users/erasure.ts',
     find: '    if (Number(others.members) > 0) blocking.push(membership.id);\n',
     replace: '    if (Number(others.members) < 0) blocking.push(membership.id);\n',
-    tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
-  },
-  {
-    id: 'erasure-takes-a-near-miss',
-    why: 'erasing a@b.co deletes the links of aa@b.co, someone else’s',
-    file: 'apps/api/src/modules/users/erasure.ts',
-    find: "then lower((value::jsonb) ->> 'email') end = ${email}",
-    replace: "then lower((value::jsonb) ->> 'email') end like ${`%${email}`}",
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },
   {

@@ -5,6 +5,15 @@ import { BRANCH_NAME_MAX, branchNameOf, itemMarkdown } from './item-words';
 const OTHER = '01938a6e-0000-7000-8000-000000000001';
 const addressOf = (itemId: string): string => `https://team.example/i/${itemId}`;
 
+test('a description’s bare address is copied as words, not as a link to nowhere (#3048)', () => {
+  expect(
+    itemMarkdown(
+      { key: 'KMY-7', title: 'Belge', body: '[Belge https://example.com/a burada]()' },
+      addressOf,
+    ),
+  ).toBe('# KMY-7 Belge\n\nBelge https://example.com/a burada');
+});
+
 describe('an item’s branch name', () => {
   test('is its key and its title in plain small letters, Turkish ones included', () => {
     expect(branchNameOf('KMY-7', 'Ödeme ekranı IĞDIR’da açılmıyor: çöküş!')).toBe(

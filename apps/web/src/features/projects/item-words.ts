@@ -2,7 +2,12 @@
  * An item's words made for elsewhere (D-524): the name of the git branch it is worked on, and the item as Markdown. Pure: what is
  * read for them and the clipboard are `use-copy-item-words.ts`'.
  */
-import { itemReferencesOf, itemReferenceUrl, parseMarkdown } from '@purlay/markdown';
+import {
+  itemReferencesOf,
+  itemReferenceUrl,
+  parseMarkdown,
+  unwrapEmptyLinks,
+} from '@purlay/markdown';
 import { searchFold } from '@purlay/types';
 
 /** The longest branch name made: short enough to be read whole in a terminal and in a list of branches. */
@@ -66,7 +71,7 @@ export const itemMarkdown = (
   if (body === '') return heading;
   const words = itemReferencesOf(parseMarkdown(body)).reduce(
     (text, itemId) => text.replaceAll(`](${itemReferenceUrl(itemId)})`, `](${addressOf(itemId)})`),
-    body,
+    unwrapEmptyLinks(body),
   );
   return `${heading}\n\n${words}`;
 };

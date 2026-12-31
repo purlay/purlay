@@ -77,6 +77,7 @@
       "routes": [
         "/api/workspaces/:workspaceId/ideas",
         "/api/workspaces/:workspaceId/ideas/**",
+        "/api/workspaces/:workspaceId/item-reminders",
         "/api/workspaces/:workspaceId/my-work",
         "/api/workspaces/:workspaceId/my-work/**",
         "/api/workspaces/:workspaceId/project-dashboard",
@@ -85,6 +86,8 @@
         "/api/workspaces/:workspaceId/project-overview",
         "/api/workspaces/:workspaceId/projects",
         "/api/workspaces/:workspaceId/projects/**",
+        "/api/workspaces/:workspaceId/trash",
+        "/api/workspaces/:workspaceId/trash/**",
         "/api/workspaces/:workspaceId/work-item-comments/**",
         "/api/workspaces/:workspaceId/work-item-links/**",
         "/api/workspaces/:workspaceId/work-item-reference-candidates",
@@ -102,7 +105,9 @@
         "projects.item-status-changed"
       ],
       "entitlement": "grant",
-      "retention": []
+      "retention": [
+        "purge:trash"
+      ]
     }
   ],
   "facts": [

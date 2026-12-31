@@ -18,7 +18,8 @@ import {
   type EndedSpan,
   type Tracer,
 } from '../../platform/tracing';
-import { NOW, testDependencies } from '../../testing/doubles';
+import { eventually } from '../../testing/cluster-node';
+import { NOW, aRecordingLogger, testDependencies } from '../../testing/doubles';
 import { createApp, type HttpApplication } from './app';
 
 const TRACE = '4bf92f3577b34da6a3ce929d0e0e4736';
@@ -26,9 +27,12 @@ const PARENT = '00f067aa0ba902b7';
 
 let cloned: ClonedDatabase;
 let app: HttpApplication;
+const logged = aRecordingLogger();
 beforeAll(async () => {
   cloned = await cloneIntegrationDatabase();
-  app = createApp(testDependencies({ database: cloned.db, clock: fixedClock(NOW) }));
+  app = createApp(
+    testDependencies({ database: cloned.db, clock: fixedClock(NOW), log: logged.log }),
+  );
 }, CLONE_HOOK_MS);
 afterAll(async () => {
   await cloned.drop();
@@ -51,6 +55,7 @@ const tracingOn = (ratio = 1): void => {
 };
 beforeEach(() => {
   ended = [];
+  logged.lines.length = 0;
 });
 afterEach(() => {
   useTracer(before);
@@ -59,16 +64,24 @@ afterEach(() => {
 const get = async (path: string, headers: Record<string, string> = {}): Promise<Response> =>
   await app.handle(new Request(`https://purlay.test${path}`, { headers }));
 
-/** The response is on its way before its after-response hook has run: give it a turn. */
-const settled = async (): Promise<void> => {
-  await Bun.sleep(20);
+/**
+ * A span ends in the after-response hook, which runs after `handle` has answered. The same hook writes the request's line, after
+ * the span (a request turned away at the edge has both written before its answer): with a line for every request, each span that
+ * will come has come. So it is waited for as a condition, and a test that expects no span has something certain to wait for too.
+ */
+const afterResponses = async (requests: number): Promise<void> => {
+  await eventually(
+    `${String(requests)} requests have written their line`,
+    () => logged.lines.filter((line) => line['msg'] === 'request').length >= requests,
+    2_000,
+  );
 };
 
 describe('integration: the span of a request', () => {
   test('joins the trace the caller sent, as its child, with the route’s pattern and the status', async () => {
     tracingOn();
     const response = await get('/api/me', { traceparent: `00-${TRACE}-${PARENT}-01` });
-    await settled();
+    await afterResponses(1);
     expect(response.status).toBe(401);
     expect(ended).toHaveLength(1);
     const [span] = ended;
@@ -89,7 +102,7 @@ describe('integration: the span of a request', () => {
     tracingOn();
     await get('/api/me');
     await get('/api/me', { traceparent: 'garbage' });
-    await settled();
+    await afterResponses(2);
     expect(ended).toHaveLength(2);
     for (const span of ended) {
       expect(span.parentSpanId).toBeUndefined();
@@ -104,7 +117,7 @@ describe('integration: the span of a request', () => {
     await get(`/api/workspaces/${workspaceId}/work-items?secret=hunter2`, {
       traceparent: `00-${TRACE}-${PARENT}-01`,
     });
-    await settled();
+    await afterResponses(1);
     const sent = JSON.stringify([...(ended[0]?.attributes ?? [])]);
     expect(sent).not.toContain(workspaceId);
     expect(sent).not.toContain('hunter2');
@@ -115,7 +128,7 @@ describe('integration: the span of a request', () => {
   test('a caller’s decision not to record is kept: no span, whatever the ratio', async () => {
     tracingOn(1);
     await get('/api/me', { traceparent: `00-${TRACE}-${PARENT}-00` });
-    await settled();
+    await afterResponses(1);
     expect(ended).toEqual([]);
   });
 
@@ -123,14 +136,14 @@ describe('integration: the span of a request', () => {
     tracingOn(0);
     await get('/api/me');
     await get('/api/me', { traceparent: `00-${TRACE}-${PARENT}-01` });
-    await settled();
+    await afterResponses(2);
     expect(ended).toHaveLength(1);
     expect(ended[0]?.traceId).toBe(TRACE);
   });
 
   test('where tracing is off, nothing is recorded and the response carries no trace', async () => {
     const response = await get('/api/me', { traceparent: `00-${TRACE}-${PARENT}-01` });
-    await settled();
+    await afterResponses(1);
     expect(ended).toEqual([]);
     expect(response.headers.get('traceparent')).toBeNull();
   });
@@ -148,7 +161,7 @@ describe('integration: the span of a request', () => {
         body: 'x',
       }),
     );
-    await settled();
+    await afterResponses(1);
     expect(refused.status).toBeGreaterThanOrEqual(400);
     expect(ended).toHaveLength(1);
     expect(Object.fromEntries(ended[0]?.attributes ?? [])['http.response.status_code']).toBe(

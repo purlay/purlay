@@ -252,19 +252,33 @@ describe('integration: a test that stands still', () => {
     expect(written).toEqual(['stall-watch: pools: none\nstall-watch: server: idle\n']);
   });
 
-  test('the preload puts the watch around every test: a run with one that never ends has it in its log', () => {
-    const run = Bun.spawnSync(
-      ['bun', '--no-env-file', 'test', 'packages/db/src/testing/stall-watch-probe.test.ts'],
-      {
-        cwd: new URL('../../../..', import.meta.url).pathname,
-        env: { ...process.env, PURLAY_STALL_PROBE: '1' },
-      },
-    );
-    const said = run.stdout.toString() + run.stderr.toString();
-    expect(run.exitCode).toBe(1);
-    expect(said).toContain('this test timed out after 5000ms');
-    expect(said).toContain('stall-watch: a test has not ended after');
-    expect(said).toContain('running, 0 behind it: select pg_sleep(7)');
-    expect(said).toMatch(/stall-watch: it ended \d+ ms after the look/);
+  test('the preload puts the watch around every test: a run with one that never ends has it in its log', async () => {
+    // In a database of its own: the statement that stands holds a snapshot for its seven seconds, and a neighbour's
+    // CREATE INDEX CONCURRENTLY in the same database waits for that to end.
+    const cloned = await cloneIntegrationDatabase();
+    try {
+      const run = Bun.spawnSync(
+        ['bun', '--no-env-file', 'test', 'packages/db/src/testing/stall-watch-probe.test.ts'],
+        {
+          cwd: new URL('../../../..', import.meta.url).pathname,
+          env: {
+            ...process.env,
+            PURLAY_STALL_PROBE: '1',
+            DATABASE_URL: cloned.connectionString,
+          },
+        },
+      );
+      const said = run.stdout.toString() + run.stderr.toString();
+      expect(run.exitCode).toBe(1);
+      expect(said).toContain('this test timed out after 5000ms');
+      expect(said).toContain('stall-watch: a test has not ended after');
+      expect(said).toContain('running, 0 behind it: select pg_sleep(7)');
+      expect(said).toContain(
+        `on ${new URL(cloned.connectionString).pathname.slice(1)}: active for`,
+      );
+      expect(said).toMatch(/stall-watch: it ended \d+ ms after the look/);
+    } finally {
+      await cloned.drop();
+    }
   }, 60_000);
 });

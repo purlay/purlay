@@ -428,6 +428,17 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/exports.integration.test.ts'],
   },
   {
+    id: 'export-claimed-by-a-head-request',
+    why: 'a download manager that asks for the headers first spends the archive, and its download finds nothing',
+    file: 'apps/api/src/ingress/http/exports.ts',
+    find: "  if (request.method === 'HEAD')\n    return new Response(null, { status: 405, headers: { allow: allowed } });\n",
+    replace: '',
+    tests: [
+      'apps/api/src/ingress/http/exports.integration.test.ts',
+      'apps/api/src/ingress/http/personal-exports.integration.test.ts',
+    ],
+  },
+  {
     id: 'export-handoff-after-read-check-omitted',
     why: 'an asynchronous stream read releases archive bytes after its source proof ends',
     file: 'apps/api/src/ingress/http/exports.ts',

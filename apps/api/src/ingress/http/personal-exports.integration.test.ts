@@ -55,7 +55,7 @@ const ORIGIN = 'https://purlay.test';
 const MINE = '/api/me/exports';
 const silent = createLogger({ level: 'silent' });
 
-type Caller = (method: 'GET' | 'POST', path: string, body?: unknown) => Promise<Response>;
+type Caller = (method: 'GET' | 'HEAD' | 'POST', path: string, body?: unknown) => Promise<Response>;
 
 interface World {
   readonly room: Room;
@@ -259,6 +259,21 @@ describe('integration: a person’s export of their own data', () => {
     expect(await codeOf(await native('GET', path))).toEqual([404, 'EXPORT_NOT_FOUND']);
     expect(world.store.keys()).toEqual([]);
     expect((await listOf(native)).find((each) => each.id === ready.id)?.status).toBe('downloaded');
+  });
+
+  test('HEAD takes no archive and says which methods do; the download after it is whole', async () => {
+    const world = await aWorld();
+    const ask = await world.as('ada');
+    const ready = await made(ask, world);
+    const path = `${MINE}/${ready.id}/download`;
+
+    const headers = await ask('HEAD', path);
+    expect([headers.status, headers.headers.get('allow')]).toEqual([405, 'GET, POST']);
+    expect((await listOf(ask)).find((each) => each.id === ready.id)?.status).toBe('ready');
+
+    const download = await ask('GET', path);
+    expect(download.status).toBe(200);
+    expect((await download.arrayBuffer()).byteLength).toBe(ready.sizeBytes ?? -1);
   });
 
   test('signed out: refused, and nothing asked for', async () => {

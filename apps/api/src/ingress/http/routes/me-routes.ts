@@ -3,7 +3,7 @@
  * are told of what needs them, and the release this server runs.
  */
 import type { pushConfiguration } from '../../../modules/push/settings';
-import { askForMyExport, downloadMyExport, readMyExports } from '../exports';
+import { archiveAnswer, askForMyExport, downloadMyExport, readMyExports } from '../exports';
 import { readLatestRelease } from '../releases';
 import {
   readMySignIn,
@@ -53,15 +53,17 @@ export const meRoutes = (
   }: {
     request: Request;
     params: { exportId: string };
-  }): Promise<Response> => {
-    const { body, headers } = await downloadMyExport(
-      { ...dependencies, personalCatalogue: context.modules.personalExportCatalogue },
+  }): Promise<Response> =>
+    await archiveAnswer(
       request,
-      params.exportId,
+      'GET, POST',
+      async () =>
+        await downloadMyExport(
+          { ...dependencies, personalCatalogue: context.modules.personalExportCatalogue },
+          request,
+          params.exportId,
+        ),
     );
-    // A cancel must reach the archive's stream so the spent archive is removed.
-    return new Response(body, { headers });
-  };
 
   return (
     new Elysia()

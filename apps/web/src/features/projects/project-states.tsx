@@ -2,11 +2,14 @@
  * A project's screen while there is no project to draw, or not yet: waiting in the shape its view will have, failed with Retry
  * where the items would be, or gone, with the way back to the Overview.
  */
+import { useLayoutEffect, useRef } from 'react';
 import type { ProjectStatus } from '@purlay/types';
 import { useDescribeFailure } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Link } from '../../router/router-provider';
 import { cn } from '../../ui/cn';
+import { isNowhere, takesGround } from '../../ui/focus-home';
+import { MAIN_ID } from '../../ui/main';
 import { PageTitle, pageTitleClasses } from '../../ui/page-head';
 import { useWorkspace } from '../shell/workspace';
 import { hueOfTone } from './parts/pill';
@@ -68,16 +71,51 @@ export const ProjectError = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const describe = useDescribeFailure();
+  const box = useHandFocusToHeading();
   return (
-    <WorkError
-      className="mt-6"
-      title={t('projects.work.error.title')}
-      body={describe(failure)}
-      failure={failure}
-      retryLabel={t('common.retry')}
-      onRetry={retry}
-    />
+    <div ref={box} className="contents">
+      <WorkError
+        className="mt-6"
+        title={t('projects.work.error.title')}
+        body={describe(failure)}
+        failure={failure}
+        retryLabel={t('common.retry')}
+        onRetry={retry}
+      />
+    </div>
   );
+};
+
+/** A Retry that succeeds takes its own button away: a focus that was in here goes to the page's heading (#3048). */
+const useHandFocusToHeading = (): React.RefObject<HTMLDivElement | null> => {
+  const box = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const leaving = box.current;
+    return (): void => {
+      if (leaving?.contains(document.activeElement) !== true) return;
+      // Once what comes in its place is drawn.
+      queueMicrotask(focusHeading);
+    };
+  }, []);
+  return box;
+};
+
+/** To the page's heading, or to the page until its heading is drawn, and then on to it if the person has not gone elsewhere. */
+const focusHeading = (): void => {
+  const main = document.getElementById(MAIN_ID);
+  if (main === null || !isNowhere()) return;
+  const taken = (): boolean => {
+    const heading = main.querySelector<HTMLElement>('h1[tabindex]');
+    heading?.focus();
+    return heading !== null;
+  };
+  if (taken()) return;
+  takesGround();
+  const arrival = new MutationObserver(() => {
+    const stayed = isNowhere() || document.activeElement === main;
+    if (!stayed || taken() || !main.isConnected) arrival.disconnect();
+  });
+  arrival.observe(main, { childList: true, subtree: true });
 };
 
 /** A project of another workspace, or deleted. */

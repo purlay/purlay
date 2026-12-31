@@ -21,7 +21,9 @@ import {
 import { createApp, type HttpApplication } from './app';
 import { JSON_BODY_MAX_BYTES } from './edge';
 import { SESSION_COOKIE } from '../../platform/cookies';
+import { limitKeyFor } from '../../platform/client-key';
 import type { Clock } from '../../platform/clock';
+import { tokenDigest } from '../../platform/tokens';
 import { testConfig, testDependencies } from '../../testing/doubles';
 import { aTestAuth } from '../../testing/signed-in';
 import { aUserRow, type TestUser } from '../../testing/users';
@@ -127,6 +129,17 @@ const signIn = async (
   password: string,
   client: string,
 ): Promise<Response> => await post(server, '/sign-in/email', { email, password }, { client });
+
+/** So many wrong passwords counted for the client's network, in a window that opens now. */
+const countedFrom = async (client: string, count: number): Promise<void> => {
+  const key = `purlay:password:client:${await tokenDigest(limitKeyFor(client))}`;
+  const row = { count, last_request: String(Date.now() + PASSWORD_FAILURE_WINDOW_MS) };
+  await db
+    .insertInto('rate_limits')
+    .values({ key, ...row })
+    .onConflict((conflict) => conflict.column('key').doUpdateSet(row))
+    .execute();
+};
 
 const sessionCookieOf = (response: Response): string | undefined =>
   response.headers
@@ -358,10 +371,13 @@ describe('integration: the throttle on wrong passwords is not a lockout (D-179 �
     expect(sessionCookieOf(answered)).toBeDefined();
   });
 
-  test('twenty wrong from a client across addresses, then 429 for any address', async () => {
+  test('a hundred wrong from a client across addresses, then 429 for any address', async () => {
     const server = aServer();
     const client = aClient();
-    for (let n = 0; n < PASSWORD_FAILURES_PER_CLIENT; n += 1) {
+    // All but the last ten stand already, as the same attempts leave them.
+    await signIn(server, 'someone@example.com', 'a wrong one 123', client);
+    await countedFrom(client, PASSWORD_FAILURES_PER_CLIENT - 10);
+    for (let n = 0; n < 10; n += 1) {
       expect(
         (await signIn(server, `someone-${String(n)}@example.com`, 'a wrong one 123', client))
           .status,
@@ -389,7 +405,7 @@ describe('integration: the throttle on wrong passwords is not a lockout (D-179 �
     const admin = await aPasswordAccount();
     const client = aClient();
     // The library's rule for /sign-in would refuse the fourth in ten seconds; ours counts no success.
-    for (let n = 0; n < PASSWORD_FAILURES_PER_CLIENT + 5; n += 1) {
+    for (let n = 0; n < PASSWORD_FAILURES_PER_ADDRESS_AND_CLIENT + 5; n += 1) {
       expect((await signIn(server, admin.email, PASSWORD, client)).status).toBe(200);
     }
   });
@@ -687,7 +703,7 @@ describe('integration: the throttle counts a network, not a host (D-179 §4)', (
     expect((await signIn(server, admin.email, PASSWORD, '2001:db8:1:3::1')).status).toBe(200);
   });
 
-  test('hosts inside one /64 share the client’s budget across addresses: the twenty-first is refused', async () => {
+  test('hosts inside one /64 share the client’s budget across addresses: past a hundred it is refused', async () => {
     const server = aServer();
     const statusAt = async (host: number): Promise<number> =>
       (
@@ -702,6 +718,7 @@ describe('integration: the throttle counts a network, not a host (D-179 §4)', (
     // Drain the batch before asserting so a failure cannot leave requests writing across tests.
     const allowedAttempts = 20;
     const batchSize = 4;
+    await countedFrom('2001:db8:9:9::1', PASSWORD_FAILURES_PER_CLIENT - allowedAttempts);
     for (let first = 1; first <= allowedAttempts; first += batchSize) {
       const size = Math.min(batchSize, allowedAttempts - first + 1);
       const answers = await Promise.allSettled(

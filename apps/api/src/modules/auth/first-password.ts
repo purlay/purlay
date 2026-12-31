@@ -18,7 +18,6 @@
  *   leave one password; the second is told there is one.
  * - **Counted** per account, before anything is hashed: ten in fifteen minutes, then `429` with `Retry-After`.
  */
-import { hashPassword } from 'better-auth/crypto';
 import type { Executor } from '@purlay/db';
 import {
   FIRST_PASSWORD_SIGN_IN_MINUTES,
@@ -31,6 +30,7 @@ import { randomToken } from '../../platform/tokens';
 import { atomicallyOn } from '../../platform/transactions';
 import { recordServerAudit } from '../audit/server-audit';
 import type { PasswordResets } from './better-auth';
+import { hashedInTurn, type Asker, type PasswordTurns } from './password-turns';
 import {
   forgetMailboxProofs,
   MAILBOX_PROOF_PREFIX,
@@ -144,6 +144,7 @@ export interface FirstPasswordDependencies {
   readonly passwordsOn: boolean;
   /** The relay's outbox and the word to the sockets; absent where the server cannot send mail. */
   readonly resets: PasswordResets | undefined;
+  readonly turns: PasswordTurns;
 }
 
 interface Caller {
@@ -254,6 +255,7 @@ export const setFirstPassword = async (
   dependencies: FirstPasswordDependencies,
   caller: Caller,
   { password, proof }: { readonly password: string; readonly proof?: string | undefined },
+  asker: Asker,
 ): Promise<void> => {
   const { database, clock, appUrl, resets } = dependencies;
   const permitted = async (executor: Executor, forUpdate: boolean): Promise<Account> => {
@@ -277,7 +279,7 @@ export const setFirstPassword = async (
   );
   if (attempt.count > FIRST_PASSWORD_TRIES)
     throw tooMany(attempt, now, 'Too many tries. Wait a little and try again.');
-  const hash = await hashPassword(password);
+  const hash = await hashedInTurn(dependencies.turns, asker, password);
   const ended = await atomicallyOn(database)(async (transaction) => {
     // The sessions first, all of them in one order, then the person's row: as an erasure and every write of the
     // person's take them, so two of these from two devices wait for each other and never cross.

@@ -22,7 +22,7 @@ import { testConfig, testDependencies } from '../testing/doubles';
 import { aSession, aSignedInUser, type SignedInUser } from '../testing/signed-in';
 import { aUserRow } from '../testing/users';
 import { untilOpen } from '../testing/socket-open';
-import type { Timers } from './hub';
+import type { Timers } from '../platform/timers';
 import { startLivenessSweep, SWEEP_BATCH_MAX } from './liveness';
 import { NO_SESSION_LIFETIME, type SessionLifetime } from '../modules/auth/session-lifetime';
 import { NO_SIGN_IN_POLICY, type SignInPolicy } from '../modules/auth/sign-in-policy';

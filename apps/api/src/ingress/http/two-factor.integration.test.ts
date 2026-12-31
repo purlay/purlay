@@ -34,6 +34,7 @@ import {
   type Topic,
 } from '@purlay/types';
 import { createApp, type HttpApplication } from './app';
+import { COSTLY_READ_BUDGET, WRITE_BUDGET, type HttpBudgets } from './rate-limit';
 import { SESSION_COOKIE, TWO_FACTOR_COOKIE } from '../../platform/cookies';
 import { sessionTopic } from '../../platform/events';
 import { inProcessBackplane, type Backplane } from '../../realtime/bus';
@@ -73,7 +74,7 @@ interface Server {
   readonly published: [Topic, ServerFrame][];
 }
 
-const aServer = (): Server => {
+const aServer = (rateBudgets?: HttpBudgets): Server => {
   const inner = inProcessBackplane();
   const published: [Topic, ServerFrame][] = [];
   const backplane: Backplane = {
@@ -89,11 +90,18 @@ const aServer = (): Server => {
     },
   };
   const auth = aTestAuth(db, { baseUrl: ORIGIN });
-  // Behind a proxy, so each request names the client it comes from: the library allows three requests to
-  // its two-factor routes from one client in ten seconds, and the tests below make more on purpose.
+  // Behind a proxy, so each request names the client it comes from: what is counted for one is not for another.
   const config = testConfig({ APP_URL: ORIGIN, TRUST_PROXY: true });
   return {
-    app: createApp(testDependencies({ database: db, config, auth, backplane })),
+    app: createApp(
+      testDependencies({
+        database: db,
+        config,
+        auth,
+        backplane,
+        ...(rateBudgets === undefined ? {} : { rateBudgets }),
+      }),
+    ),
     published,
   };
 };
@@ -502,13 +510,15 @@ describe('integration: signing in with the second step (D-236)', () => {
   test('wrong codes lock the step: five spend a challenge, ten in a row lock it, the right code included', async () => {
     const server = aServer();
     const { user, key, backupCodes } = await anEnrolledAccount(server, 'tf-lock');
+    // One network all along: what holds the person are these two counts, not how fast the codes come.
+    const client = aClient();
     const wrongTimes = async (challenge: string, times: number): Promise<void> => {
       for (let n = 0; n < times; n += 1) {
         const wrong = await post(
           server,
           '/auth/two-factor/verify-totp',
           { code: aWrongCode(key, now()) },
-          { cookie: challenge },
+          { cookie: challenge, client },
         );
         expect(wrong.status).toBe(401);
       }
@@ -520,7 +530,7 @@ describe('integration: signing in with the second step (D-236)', () => {
       server,
       '/auth/two-factor/verify-totp',
       { code: unusedCode({ key }) },
-      { cookie: first },
+      { cookie: first, client },
     );
     expect(spent.status).toBe(400);
     expect(await bodyOf(spent)).toMatchObject({ code: 'TOO_MANY_ATTEMPTS_REQUEST_NEW_CODE' });
@@ -540,7 +550,7 @@ describe('integration: signing in with the second step (D-236)', () => {
         server,
         `/auth/two-factor/${path}`,
         { code },
-        { cookie: challenge },
+        { cookie: challenge, client },
       );
       expect({ path, status: locked.status }).toEqual({ path, status: 429 });
       expect(await bodyOf(locked)).toMatchObject({ code: 'ACCOUNT_TEMPORARILY_LOCKED' });
@@ -683,6 +693,24 @@ describe('integration: turning it off and new backup codes need the password (D-
     expect(used.status).toBe(200);
   });
 
+  test('an office sends its codes at once from one address, and the general limit still holds them together', async () => {
+    const auth = { perSecond: 0.001, burst: 9 };
+    const server = aServer({ auth, writes: WRITE_BUDGET, costlyReads: COSTLY_READ_BUDGET });
+    const client = aClient();
+    const statuses: number[] = [];
+    for (let n = 0; n < auth.burst; n += 1) {
+      const path = n % 2 === 0 ? 'verify-totp' : 'verify-backup-code';
+      statuses.push(
+        (await post(server, `/auth/two-factor/${path}`, { code: '123456' }, { client })).status,
+      );
+    }
+    // Nobody's challenge: each was looked at, and none held back for how many came before it.
+    expect(statuses).toEqual(Array<number>(auth.burst).fill(401));
+    const past = await post(server, '/auth/two-factor/verify-totp', { code: '123456' }, { client });
+    expect(past.status).toBe(429);
+    expect(past.headers.get('retry-after')).not.toBeNull();
+  });
+
   test('a wrong password on these routes is a guess like a sign-in’s, from the same client: the tenth is refused', async () => {
     const server = aServer();
     const { user, cookie, backupCodes } = await anEnrolledAccount(server, 'tf-count');
@@ -694,8 +722,6 @@ describe('integration: turning it off and new backup codes need the password (D-
     const paths = ['disable', 'generate-backup-codes'];
     const beginning = aClient();
     for (let n = 0; n < PASSWORD_FAILURES_PER_ADDRESS_AND_CLIENT; n += 1) {
-      // Past the library's own three a client in ten seconds on these routes: counted all the same.
-      await sql`delete from rate_limits where key not like 'purlay:%'`.execute(db);
       const wrong = await post(
         server,
         `/auth/two-factor/${paths[n % paths.length] ?? 'disable'}`,
@@ -726,7 +752,6 @@ describe('integration: turning it off and new backup codes need the password (D-
       { client },
     );
     expect(refused.status).toBe(429);
-    await sql`delete from rate_limits where key not like 'purlay:%'`.execute(db);
     const disable = await post(
       server,
       '/auth/two-factor/disable',

@@ -5,6 +5,14 @@
  */
 import { isIP } from 'node:net';
 
+declare const keyed: unique symbol;
+
+/**
+ * An address already turned into the key its limits are held under. Only `limitKeyFor` makes one, and it takes an
+ * address: a key given to it again would be no address, and share the one bucket of those.
+ */
+export type Network = string & { readonly [keyed]: true };
+
 /** `::ffff:203.0.113.9` is the IPv4 address `203.0.113.9` as a dual-stack socket reports it. */
 export const unmappedAddress = (address: string): string => {
   const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i.exec(address);
@@ -20,14 +28,7 @@ const hextets = (address: string): string[] => {
   return [...front, ...fill, ...back].map((group) => group.toLowerCase().replace(/^0+(?=.)/, ''));
 };
 
-/**
- * The key a limit is held under. An IPv6 subscriber is given a whole /64, so a
- * budget per address would be a budget per request; every address in one /64
- * shares a key. An IPv4 address mapped into IPv6 is the IPv4 address. No address
- * at all — or something that is not one — shares one bucket: a stricter limit is
- * the safe way for this to fail.
- */
-export const limitKeyFor = (address: string | undefined): string => {
+const keyOf = (address: string | undefined): string => {
   if (address === undefined) return 'unknown';
   const plain = unmappedAddress(address.trim());
   const family = isIP(plain);
@@ -35,3 +36,12 @@ export const limitKeyFor = (address: string | undefined): string => {
   if (family === 0) return 'unknown';
   return `${hextets(plain).slice(0, 4).join(':')}::/64`;
 };
+
+/**
+ * The key a limit is held under. An IPv6 subscriber is given a whole /64, so a
+ * budget per address would be a budget per request; every address in one /64
+ * shares a key. An IPv4 address mapped into IPv6 is the IPv4 address. No address
+ * at all — or something that is not one — shares one bucket: a stricter limit is
+ * the safe way for this to fail.
+ */
+export const limitKeyFor = (address: string | undefined): Network => keyOf(address) as Network;

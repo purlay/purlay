@@ -30,7 +30,7 @@ import type { Deliver, Topic } from '../platform/events';
 import { systemClock, type Clock } from '../platform/clock';
 import type { Logger } from '../platform/logging';
 import type { RedisLink } from '../platform/redis';
-import { systemTimers, type Timers } from './hub';
+import { systemTimers, type Timers } from '../platform/timers';
 import { subscriptionsOf, type Backplane, type InspectableEventBus } from './bus';
 
 interface Envelope {

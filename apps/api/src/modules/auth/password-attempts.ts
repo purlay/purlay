@@ -9,8 +9,11 @@
  *   attempts at once cannot all pass a count that has not moved yet — and given back when it was not a
  *   wrong guess: a sign-in that worked, a request the library refused for its shape. A successful
  *   sign-in spends nothing.
- * - **Ten for an address from one client, twenty from one client whatever the addresses, in fifteen
- *   minutes**; past either, `429 RATE_LIMITED` with `Retry-After`, and the password is not weighed.
+ * - **Ten for an address from one client, a hundred from one client whatever the addresses, in fifteen
+ *   minutes**: the first is a person's, the second an office's behind one address. Past either, `429
+ *   RATE_LIMITED` with `Retry-After`, and the password is not weighed.
+ * - **Counted as it is weighed, not as it arrives.** A password waits its turn first (`password-turns.ts`); one
+ *   that has no attempt left is told so before it waits (`spentAlready`).
  * - **Never a lockout of the account.** A count for the address alone — whoever sends it — would let a
  *   stranger spend the administrator's guesses from anywhere and keep them out with the right
  *   password. So the address is counted *with* the client: a stranger's wrong guesses use up the
@@ -27,15 +30,15 @@
  */
 import type { Executor } from '@purlay/db';
 import type { Clock } from '../../platform/clock';
-import { limitKeyFor } from '../../platform/client-key';
+import type { Network } from '../../platform/client-key';
 import { tokenDigest } from '../../platform/tokens';
-import { counted, uncounted } from './counters';
+import { counted, openCounts, uncounted } from './counters';
 import { atomicallyOn } from '../../platform/transactions';
 
 /** Wrong passwords for one address from one client in a window. */
 export const PASSWORD_FAILURES_PER_ADDRESS_AND_CLIENT = 10;
 /** Wrong passwords from one client in a window, whatever the addresses. */
-export const PASSWORD_FAILURES_PER_CLIENT = 20;
+export const PASSWORD_FAILURES_PER_CLIENT = 100;
 /** The window, opened by the first wrong guess. */
 export const PASSWORD_FAILURE_WINDOW_MS = 15 * 60 * 1000;
 
@@ -53,8 +56,47 @@ export interface Throttled {
   readonly retryAfterSeconds: number;
 }
 
+/** The counters an attempt spends. The network, never the host: an IPv6 /64, an IPv4 address; none, one shared bucket. */
+const attemptKeys = async (
+  address: string,
+  network: Network,
+): Promise<{ readonly pairKey: string; readonly clientKey: string }> => {
+  const from = await tokenDigest(network);
+  return {
+    pairKey: `${await addressAttemptsPrefix(address)}client:${from}`,
+    clientKey: `purlay:password:client:${from}`,
+  };
+};
+
+const waitUntil = (closes: readonly number[], now: Date): Throttled => ({
+  retryAfterSeconds: Math.max(1, Math.ceil((Math.max(...closes) - now.getTime()) / 1000)),
+});
+
 /**
- * One attempt at the password of `address` from `client`, counted now. Past either limit nothing is
+ * Whether `address` from `network` has no attempt left now, and how long until it does. One read that counts nothing:
+ * what it lets past is still counted, and may still be refused, by `countAttempt`.
+ */
+export const spentAlready = async (
+  database: Executor,
+  clock: Clock,
+  address: string,
+  network: Network,
+): Promise<Throttled | undefined> => {
+  const now = clock.now();
+  const { pairKey, clientKey } = await attemptKeys(address, network);
+  const open = await openCounts(database, [pairKey, clientKey], now);
+  const over = open
+    .filter(
+      ({ key, count }) =>
+        count >=
+        (key === pairKey ? PASSWORD_FAILURES_PER_ADDRESS_AND_CLIENT : PASSWORD_FAILURES_PER_CLIENT),
+    )
+    .map(({ closes }) => closes);
+  return over.length === 0 ? undefined : waitUntil(over, now);
+};
+
+/**
+ * One attempt at the password of `address` from `network`, counted now. Past either limit nothing is
  * kept counted for it and it is refused; otherwise it is the caller's to give back (`giveBack`) unless
  * the password turned out wrong.
  */
@@ -62,13 +104,10 @@ export const countAttempt = async (
   database: Executor,
   clock: Clock,
   address: string,
-  client: string | undefined,
+  network: Network,
 ): Promise<Attempt | Throttled> => {
   const now = clock.now();
-  // The network, never the host: an IPv6 /64, an IPv4 address; none, one shared bucket.
-  const from = await tokenDigest(limitKeyFor(client));
-  const pairKey = `${await addressAttemptsPrefix(address)}client:${from}`;
-  const clientKey = `purlay:password:client:${from}`;
+  const { pairKey, clientKey } = await attemptKeys(address, network);
   // Both budgets and a refusal's refund commit together, before native authentication starts.
   // Otherwise a pair-rejected burst can temporarily spend the shared client allowance and refuse
   // an admissible attempt whose pair count was already accepted on another connection.
@@ -83,8 +122,7 @@ export const countAttempt = async (
     if (over.length === 0) return attempt;
     // Refused, not weighed: no guess was made, so nothing stays counted for it.
     await giveBack(transaction, clock, attempt);
-    const waitMs = Math.max(...over) - now.getTime();
-    return { retryAfterSeconds: Math.max(1, Math.ceil(waitMs / 1000)) };
+    return waitUntil(over, now);
   });
 };
 

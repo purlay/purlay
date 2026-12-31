@@ -8,7 +8,7 @@ import { describe, expect, test } from 'bun:test';
 import { AWAY_AFTER_MS, PRESENCE_GRACE_MS, type PresenceChange } from '@purlay/types';
 import type { Clock } from '../platform/clock';
 import { aRecordingLogger } from '../testing/doubles';
-import type { Timers } from './hub';
+import type { Timers } from '../platform/timers';
 import { offlinePresence, onlinePresence } from './online';
 
 const timersRecorded = (): Timers & {

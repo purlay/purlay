@@ -24,7 +24,8 @@ import { channelTopic, sessionTopic, userTopic, type EventBus } from '../../plat
 import { withinRequest, type Logger } from '../../platform/logging';
 import { atomicallyOn, type Atomically } from '../../platform/transactions';
 import { inProcessBackplane, type Backplane } from '../../realtime/bus';
-import { createSocketHub, systemTimers, type Timers } from '../../realtime/hub';
+import { createSocketHub } from '../../realtime/hub';
+import { systemTimers, type Timers } from '../../platform/timers';
 import { startLivenessSweep } from '../../realtime/liveness';
 import { offlinePresence, onlinePresence, type OnlinePresence } from '../../realtime/online';
 import type { PresenceAnnouncer } from '../../platform/ports/presence';

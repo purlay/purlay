@@ -61,7 +61,7 @@ describe('the client address', () => {
 
 describe('the key a limit is held under', () => {
   test('an IPv4 address is its own key', () => {
-    expect(limitKeyFor('203.0.113.9')).toBe('203.0.113.9');
+    expect<string>(limitKeyFor('203.0.113.9')).toBe('203.0.113.9');
   });
 
   /** A single subscriber holds a /64: per-address buckets would be unlimited. */
@@ -77,11 +77,11 @@ describe('the key a limit is held under', () => {
   });
 
   test('an unknown address shares one bucket: the safe failure is a stricter limit', () => {
-    expect(limitKeyFor(undefined)).toBe('unknown');
-    expect(limitKeyFor('not an address')).toBe('unknown');
+    expect<string>(limitKeyFor(undefined)).toBe('unknown');
+    expect<string>(limitKeyFor('not an address')).toBe('unknown');
   });
 
   test('an IPv4 address mapped into IPv6 is the IPv4 address’s key', () => {
-    expect(limitKeyFor('::ffff:203.0.113.9')).toBe('203.0.113.9');
+    expect<string>(limitKeyFor('::ffff:203.0.113.9')).toBe('203.0.113.9');
   });
 });

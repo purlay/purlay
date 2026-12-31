@@ -18,7 +18,7 @@ import {
   workspaceAccessPeersBehind,
   workspaceProvisioningPeersBehind,
 } from './entitlement-peers';
-import type { Timers } from './hub';
+import type { Timers } from '../platform/timers';
 import { ANNOUNCE_RETRY_MS, NODE_TTL_MS } from './module-set';
 
 const names = redisNames();

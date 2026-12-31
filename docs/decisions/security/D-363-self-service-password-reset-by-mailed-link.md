@@ -1,5 +1,7 @@
 # D-363. Self-service password reset by a mailed link, owned by Purlay — amends D-179
 
+*Amended by D-544: a network asks for a hundred resets an hour (§4); what one address is sent stays.*
+
 *Amends D-179 §4: a password is no longer reset only on the server. The server's `bun run admin:reset-password` stays the way back where no mail can be sent.*
 
 *D-481 lets a person signed in to an account without a password choose its first; from then on this reset serves it. A reset still never makes one (§2).*

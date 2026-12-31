@@ -446,8 +446,8 @@ and the requests for them go to `GITHUB_API_URL`, the address a sign-in uses, so
 A GitHub Enterprise Server's links are not recognised as cards (unsupported), and pointing `GITHUB_API_URL` at one
 asks its API about github.com links, which it does not have; run Enterprise Server for sign-in only.
 
-> **HTTP limits are not configurable here either, and the writes' budget is the socket's (D-81, D-198).** Sign-in: 30
-> requests per client address at once, then one every two seconds. Writes: 10 a second with a burst
+> **HTTP limits are not configurable here either, and the writes' budget is the socket's (D-81, D-198).** Sign-in: 200
+> requests per client address at once, then two a second (D-544). Writes: 10 a second with a burst
 > of 60 per signed-in user, the socket's own budget. A refusal is `429` with `Retry-After`. The
 > numbers live in `apps/api/src/ingress/http/rate-limit.ts`. Two reads that fan out have buckets of their own, per signed-in
 > user and before the workspace is looked at: the workspace find (`FIND_BUDGET`, 20 at once then 5 a second) and the inbox

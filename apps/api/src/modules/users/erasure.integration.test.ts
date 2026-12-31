@@ -8,8 +8,10 @@ import { makeAndMailInvitation } from '../workspaces/invitation-mail';
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, sql, withRollback, type Transaction } from '@purlay/db';
 import { ERASURE_SIGN_IN_MINUTES, isErased, messageId } from '@purlay/types';
+import { limitKeyFor } from '../../platform/client-key';
 import { DAY_MS, fixedClock } from '../../platform/clock';
 import { aRecordingLogger, aRecordingOutbox } from '../../testing/doubles';
+import { passwordTurns } from '../auth/password-turns';
 import { afterAnswer } from '../../platform/after-answer';
 import { attempt } from '../../testing/attempt';
 import { aRoom, type Room } from '../../testing/rooms';
@@ -363,7 +365,7 @@ describe('integration: erasing an account', () => {
           later: after.run,
         },
         { email: adaEmail, locale: 'en' },
-        '203.0.113.7',
+        limitKeyFor('203.0.113.7'),
       );
       await after.settled();
       // Two counters: the address's, and the address's from that client (D-231 §2).
@@ -387,8 +389,8 @@ describe('integration: erasing an account', () => {
 
       // And the wrong passwords counted for her address, from a client; bob's is the control.
       const bobEmail = await emailOf(db, member(room, 'bob').userId);
-      await countAttempt(db, clock, adaEmail, '203.0.113.7');
-      await countAttempt(db, clock, bobEmail, '203.0.113.7');
+      await countAttempt(db, clock, adaEmail, limitKeyFor('203.0.113.7'));
+      await countAttempt(db, clock, bobEmail, limitKeyFor('203.0.113.7'));
       const attemptsOf = async (email: string): Promise<number> =>
         (
           await db
@@ -767,6 +769,7 @@ describe('integration: erasing an account', () => {
         log: aRecordingLogger().log,
         appUrl: 'https://purlay.test',
         resets,
+        turns: passwordTurns(),
         later: after.run,
       };
       const emails: Record<string, string> = {};
@@ -790,7 +793,7 @@ describe('integration: erasing an account', () => {
         await requestPasswordReset(
           dependencies,
           { email: emails[name] ?? '', locale: 'en' },
-          '203.0.113.7',
+          limitKeyFor('203.0.113.7'),
         );
       }
       await after.settled();
@@ -885,7 +888,11 @@ describe('integration: erasing an account', () => {
         links,
         later: after.run,
       };
-      await requestSignInLink(dependencies, { email: ada.email, locale: 'en' }, '203.0.113.7');
+      await requestSignInLink(
+        dependencies,
+        { email: ada.email, locale: 'en' },
+        limitKeyFor('203.0.113.7'),
+      );
       await after.settled();
       const token = /#([0-9a-f]{64})/.exec(links.outbox.posted[0]?.text ?? '')?.[1] ?? '';
       expect(token).toHaveLength(64);

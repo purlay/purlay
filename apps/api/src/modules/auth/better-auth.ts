@@ -18,7 +18,7 @@ import { recordInvitationApplicant } from '../workspaces/invitation-delivery';
  * place kept for the one request (`signInRounds`): the library hands its hooks no profile, so the
  * provider's call writes it there and the session hook reads it back (`recordGitHubSignIn`).
  */
-import { addressToWeigh, readServerPreferences, emailDomainAllowed } from './admission';
+import { readServerPreferences, emailDomainAllowed } from './admission';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { hkdfSync } from 'node:crypto';
 import {
@@ -45,16 +45,15 @@ import {
   normalisedMailbox,
   PASSWORD_MAX_LENGTH,
   PASSWORD_MIN_LENGTH,
-  passwordProblem,
   SIGN_IN_LINK_TTL_MINUTES,
   SIGN_IN_PATH,
   FIRST_LINK_ROUTE,
   type LinkedProvider,
-  type PasswordOwner,
 } from '@purlay/types';
 import { isTransaction, sessionTokenHashing, sql, type Executor } from '@purlay/db';
 import { readCapped } from '../../platform/http-body';
 import type { Clock } from '../../platform/clock';
+import { limitKeyFor, type Network } from '../../platform/client-key';
 import {
   INVITE_COOKIE,
   COMPANY_SESSION_COOKIE,
@@ -95,7 +94,17 @@ import {
   shapedUsername,
   usernameFrom,
 } from './identity';
-import { countAttempt, giveBack } from './password-attempts';
+import { giveBack } from './password-attempts';
+import { passwordTurns, type PasswordTurns } from './password-turns';
+import {
+  CHANGE_PASSWORD,
+  DISABLE_TWO_FACTOR,
+  NEW_BACKUP_CODES,
+  passwordWeighing,
+  SIGN_IN_WITH_PASSWORD,
+  wasWrongGuess,
+  type WeighingRound,
+} from './password-weighing';
 import { stillLinked } from './removed-identity';
 import { revokeSessionsById } from './revoke-other-sessions';
 import {
@@ -121,7 +130,6 @@ import type { WorkspaceChannels } from '../workspaces/channels-port';
 import type { MemberDepartures } from '../workspaces/member-departures';
 import { COMPANY_PROVIDER_PREFIX } from '../workspaces/identity/catalogue';
 import { BEGIN_SECOND_STEP, nativeAuthenticationEvidence } from './authentication-evidence-native';
-import { fieldOf } from './request-field';
 import {
   secondStepGuard,
   twoFactorPlugin,
@@ -210,6 +218,11 @@ export interface AuthDependencies {
    */
   readonly bus: EventBus;
   readonly clock: Clock;
+  /**
+   * The turns passwords are weighed in (D-179 §4), one set for the process: an instance built for changed settings goes on
+   * with it (`RuntimeBase` asks for it). Absent, the instance has its own.
+   */
+  readonly passwordTurns?: PasswordTurns | undefined;
   /** What reaches GitHub; a test passes its own. Unset is the platform's `fetch`. */
   readonly fetch?: GithubFetch;
   /**
@@ -300,7 +313,7 @@ export const deriveAuthSecret = (encryptionKey: string): string =>
  * One request through the library, as far as Purlay's own columns care: the GitHub account the
  * provider's call vouched for, and whether the library made an account for it.
  */
-interface SignInRound extends SecondStepRound, PasswordRound {
+interface SignInRound extends SecondStepRound, PasswordRound, WeighingRound {
   admissionRefused?: boolean;
   browserInvitationId?: string | undefined;
   emailInvitation?: string | undefined;
@@ -985,29 +998,8 @@ const refusedWhileSpendingALink = (context: { readonly path?: string } | null): 
   }
 };
 
-/**
- * The library's routes left open that weigh or set a password: an attempt at one is counted
- * (`password-attempts.ts`), a new one is held to the policy. The rest are closed (`CLOSED_PATHS`).
- */
-const SIGN_IN_WITH_PASSWORD = '/sign-in/email';
-const CHANGE_PASSWORD = '/change-password';
 /** The code of the answer to a password sign-in where the server turned passwords off (D-239). */
 const PASSWORD_SIGN_IN_DISABLED = 'PASSWORD_SIGN_IN_DISABLED';
-
-/** Two-step verification's routes (D-236), as the library's hooks see them named. */
-const DISABLE_TWO_FACTOR = '/two-factor/disable';
-const NEW_BACKUP_CODES = '/two-factor/generate-backup-codes';
-
-/**
- * The routes that weigh the password of the person a session names: each attempt counted with the sign-in's
- * wrong guesses for the same address and client (D-179 §4, D-236).
- */
-const SESSION_PASSWORD_PATHS: ReadonlySet<string> = new Set([
-  CHANGE_PASSWORD,
-  BEGIN_SECOND_STEP,
-  DISABLE_TWO_FACTOR,
-  NEW_BACKUP_CODES,
-]);
 
 /**
  * The routes on which the library replaces the caller's session with a new one: the code that turns two-step
@@ -1016,44 +1008,6 @@ const SESSION_PASSWORD_PATHS: ReadonlySet<string> = new Set([
  * gone with its row, its lifetime started again (D-60). So the old one is kept and the new one undone (D-236).
  */
 const ROTATING_PATHS: ReadonlySet<string> = new Set([VERIFY_CODE, DISABLE_TWO_FACTOR]);
-
-/** What the library answers a wrong password with, on each route that weighs one: a guess, counted. */
-const WRONG_GUESSES: ReadonlySet<string> = new Set([
-  'INVALID_EMAIL_OR_PASSWORD',
-  'INVALID_PASSWORD',
-]);
-
-/**
- * Whose password a request sets: the caller (a change), as their address and name — what the policy says a
- * password may not contain.
- */
-const ownerSetting = async (
-  database: Executor,
-  { userId }: Caller,
-): Promise<(PasswordOwner & { readonly id: string }) | undefined> => {
-  const row = await database
-    .selectFrom('users')
-    .select(['id', 'email', 'display_name'])
-    .where('id', '=', userId)
-    .executeTakeFirst();
-  return row === undefined ? undefined : { id: row.id, email: row.email, name: row.display_name };
-};
-
-/**
- * A new password the policy refuses (`passwordProblem`, D-179 §4), on the routes that set one. Its
- * length is the library's to refuse, by the same numbers (`minPasswordLength`, `maxPasswordLength`),
- * with its own codes; the rest is ours. Said to the account's own holder, so the reason is no secret.
- */
-const refusedPassword = (password: unknown, owner: PasswordOwner): APIError | undefined => {
-  if (typeof password !== 'string') return undefined;
-  const problem = passwordProblem(password, owner);
-  if (problem === undefined || problem === 'too-short' || problem === 'too-long') return undefined;
-  return new APIError('BAD_REQUEST', {
-    code: 'PASSWORD_TOO_WEAK',
-    message: 'Choose another password: that one is too easy to guess.',
-    reason: problem,
-  });
-};
 
 /**
  * What a client does not choose about two-step verification (D-236), set here whatever it sent: a code from an
@@ -1191,6 +1145,10 @@ type LinkApi = InferAPI<ReturnType<typeof magicLink>['endpoints']>;
  */
 export const CLIENT_ADDRESS_HEADER = 'x-purlay-client-address';
 
+/** The network of the client a request to the library carries. */
+const carriedNetwork = (headers: Headers | undefined): Network =>
+  limitKeyFor(headers?.get(CLIENT_ADDRESS_HEADER) ?? undefined);
+
 /** The library's response, and what Purlay's answer to a provider's callback goes by beside it. */
 export interface AuthAnswer {
   readonly response: Response;
@@ -1260,6 +1218,8 @@ export type Auth = ReturnType<typeof betterAuth> & {
    * client's address under `CLIENT_ADDRESS_HEADER`, as ingress sets it.
    */
   readonly passwordSignIn: (email: string, password: string, headers: Headers) => Promise<Response>;
+  /** The turns every password of this process is weighed and made in. */
+  readonly passwordTurns: PasswordTurns;
   /** The sign-in policy this instance was built with (D-239). */
   readonly signInPolicy: SignInPolicy;
   /**
@@ -1294,6 +1254,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     throw new Error(`the auth secret must be at least ${String(SECRET_BYTES)} bytes`);
   }
   const { settings, log, mailer } = deps;
+  const turns = deps.passwordTurns ?? passwordTurns();
   const companyCookies = companySessionCookies(deps.database, deps.secret);
   const directoryNative = workspaceDirectoryNative({
     database: deps.database,
@@ -1419,73 +1380,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       throw new APIError('UNAUTHORIZED', { message: 'Sign in again to continue.' });
   };
 
-  /**
-   * Before a route that weighs or sets a password (D-179 §4): a new one held to the policy, and an
-   * attempt at the current one counted — refused with `429` and `Retry-After` past the throttle, before
-   * the library hashes anything. Turning two-step verification on or off and new backup codes weigh the
-   * session holder's password as a change does, and are counted with it (D-236). A change of password
-   * always ends the person's other sessions: the
-   * library's `revokeOtherSessions`, set here whatever the client sent. Only through a round
-   * (`answer`, `passwordSignIn`), which carries the attempt to the hook after; outside one it refuses,
-   * so nothing weighs a password uncounted.
-   */
-  const passwordWeighed = async (
-    path: string,
-    headers: Headers | undefined,
-    body: unknown,
-    weighing: SignInRound | undefined,
-    readCaller: () => Promise<Caller | undefined>,
-  ): Promise<{ context: { body: Record<string, unknown> } } | undefined> => {
-    if (path !== SIGN_IN_WITH_PASSWORD && !SESSION_PASSWORD_PATHS.has(path)) {
-      return undefined;
-    }
-    let address: string;
-    if (path === SIGN_IN_WITH_PASSWORD) {
-      const email = fieldOf(body, 'email');
-      const password = fieldOf(body, 'password');
-      // Not a guess the library will weigh: its own refusal, before any hashing, and nothing counted.
-      if (typeof email !== 'string' || typeof password !== 'string') return undefined;
-      if (password.length > PASSWORD_MAX_LENGTH) return undefined;
-      // As the library looks the account up.
-      address = email.toLowerCase();
-    } else {
-      // A route for a session's holder alone: with none, nothing is weighed and the route is not reached.
-      const caller = await readCaller();
-      const owner = caller === undefined ? undefined : await ownerSetting(deps.database, caller);
-      if (owner === undefined) throw nobody();
-      const refused = refusedPassword(fieldOf(body, 'newPassword'), owner);
-      if (refused !== undefined) throw refused;
-      address = owner.email;
-    }
-    if (weighing === undefined) {
-      throw new APIError('INTERNAL_SERVER_ERROR', {
-        message: 'A password is weighed only through the handler.',
-      });
-    }
-    const attempt = await countAttempt(
-      deps.database,
-      deps.clock,
-      address,
-      headers?.get(CLIENT_ADDRESS_HEADER) ?? undefined,
-    );
-    if ('retryAfterSeconds' in attempt) {
-      throw new APIError(
-        'TOO_MANY_REQUESTS',
-        { code: 'RATE_LIMITED', message: 'Too many wrong passwords. Wait, then try again.' },
-        { 'Retry-After': String(attempt.retryAfterSeconds) },
-      );
-    }
-    weighing.attempt = attempt;
-    const sent = body as Readonly<Record<string, unknown>>;
-    if (path === SIGN_IN_WITH_PASSWORD) {
-      return {
-        context: { body: { ...sent, email: await addressToWeigh(deps.database, address) } },
-      };
-    }
-    return path === CHANGE_PASSWORD
-      ? { context: { body: { ...sent, revokeOtherSessions: false } } }
-      : undefined;
-  };
+  const passwordWeighed = passwordWeighing({ database: deps.database, clock: deps.clock, turns });
 
   const librarySecret = async (): Promise<LibrarySecret> => (await instance.$context).secretConfig;
 
@@ -1730,11 +1625,18 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       storage: 'database',
       modelName: 'rate_limits',
       fields: { lastRequest: 'last_request' },
-      // The two routes that weigh a password have one throttle, ours (`password-attempts.ts`): wrong
-      // guesses by address and client, a `429` with `Retry-After`. The library's own rule for them —
-      // three requests in ten seconds from an address, successes counted, answered with
-      // `X-Retry-After` — would be a second limit with another answer.
-      customRules: { [SIGN_IN_WITH_PASSWORD]: false, [CHANGE_PASSWORD]: false },
+      // Every route that weighs a password or a code has Purlay's own limits: wrong passwords by address and
+      // network (`password-attempts.ts`), wrong codes by the person (D-236). The library's rule for them, three
+      // requests in ten seconds from a network with successes counted, would hold up an office that signs in together.
+      customRules: {
+        [SIGN_IN_WITH_PASSWORD]: false,
+        [CHANGE_PASSWORD]: false,
+        [BEGIN_SECOND_STEP]: false,
+        [DISABLE_TWO_FACTOR]: false,
+        [NEW_BACKUP_CODES]: false,
+        [VERIFY_CODE]: false,
+        [VERIFY_BACKUP_CODE]: false,
+      },
     },
     emailAndPassword: {
       enabled: true,
@@ -1769,7 +1671,13 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         await lapsedCallerEnded(readCaller, database);
         const round = signInRounds.getStore();
         await secondStep.count(round, ctx, readCaller);
-        const changed = await passwordWeighed(ctx.path, ctx.headers, ctx.body, round, readCaller);
+        const changed = await passwordWeighed({
+          path: ctx.path,
+          network: carriedNetwork(ctx.headers),
+          body: ctx.body,
+          round,
+          readCaller,
+        });
         if (round !== undefined && ctx.path === CHANGE_PASSWORD) {
           const caller = await readCaller();
           if (caller === undefined) throw nobody();
@@ -1814,9 +1722,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         secondStep.answered(round, ctx.context.returned);
         if (round !== undefined && attempt !== undefined) {
           round.attempt = undefined;
-          const returned: unknown = ctx.context.returned;
-          const code = isAPIError(returned) ? fieldOf(returned.body, 'code') : undefined;
-          if (typeof code !== 'string' || !WRONG_GUESSES.has(code)) {
+          if (!wasWrongGuess(ctx.context.returned)) {
             await authenticationEvidence.afterTransaction(async () => {
               try {
                 await giveBack(deps.database, deps.clock, attempt);
@@ -2198,10 +2104,19 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     return won !== undefined;
   };
 
+  /** `body` in a round of its own; the turn a password took in it is given back however it ends. */
+  const inRound = async <T>(round: SignInRound, body: () => Promise<T>): Promise<T> => {
+    try {
+      return await signInRounds.run(round, body);
+    } finally {
+      round.turn?.release();
+    }
+  };
+
   // Each request in a round of its own, so what one GitHub sign-in learnt is never another's.
   const answer = async (request: Request): Promise<AuthAnswer> => {
-    const round: SignInRound = { profile: undefined, made: false };
-    return await signInRounds.run(round, async () => {
+    const round: SignInRound = { profile: undefined, made: false, signal: request.signal };
+    return await inRound(round, async () => {
       const companyPresented =
         readCookie(request.headers.get('cookie'), COMPANY_SESSION_COOKIE) !== undefined;
       const path = new URL(request.url).pathname.slice(AUTH_BASE_PATH.length);
@@ -2353,9 +2268,10 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         .executeTakeFirstOrThrow();
       return owing.owes;
     },
+    passwordTurns: turns,
     passwordSignIn: async (email, password, headers): Promise<Response> => {
       const round: SignInRound = { profile: undefined, made: false };
-      return await signInRounds.run(
+      return await inRound(
         round,
         async () =>
           await authenticationEvidence.around(

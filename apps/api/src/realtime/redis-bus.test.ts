@@ -8,7 +8,7 @@ import type { ServerFrame } from '@purlay/types';
 import { redisNames } from '../platform/redis-names';
 import { aRecordingLogger } from '../testing/doubles';
 import { aFakeLink, type FakeLink } from '../testing/redis';
-import type { Timers } from './hub';
+import type { Timers } from '../platform/timers';
 import { GAP_REPLAY_MIN_MS, redisBackplane } from './redis-bus';
 
 const names = redisNames();

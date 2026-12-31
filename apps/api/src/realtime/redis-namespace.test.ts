@@ -9,7 +9,7 @@ import { fixedClock } from '../platform/clock';
 import { channelTopic } from '../platform/events';
 import { aRecordingLogger } from '../testing/doubles';
 import { aFakeLink } from '../testing/redis';
-import type { Timers } from './hub';
+import type { Timers } from '../platform/timers';
 import { watchModuleSet } from './module-set';
 import { inMemoryPresenceRegistry } from './presence';
 import { inProcessRateLimiter } from './rate-limiter';

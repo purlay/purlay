@@ -11,7 +11,7 @@
  * the client, and the header is ignored.
  */
 import { isIP } from 'node:net';
-import { unmappedAddress } from '../../platform/client-key';
+import { limitKeyFor, unmappedAddress, type Network } from '../../platform/client-key';
 
 /** The part of the server this needs: the framework's `server`, which is `null` under `handle`. */
 export interface PeerSource {
@@ -47,3 +47,10 @@ export const clientAddress = (
   }
   return valid(peer);
 };
+
+/** The network a request comes from, which every limit of a client is kept under. */
+export const networkOf = (
+  request: Request,
+  server: PeerSource | null,
+  trustProxy: boolean,
+): Network => limitKeyFor(clientAddress(peerOf(server, request), request.headers, trustProxy));

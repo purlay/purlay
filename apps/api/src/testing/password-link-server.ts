@@ -7,6 +7,7 @@ import { hashPassword } from 'better-auth/crypto';
 import { sql, type Executor } from '@purlay/db';
 import type { ServerFrame, Topic } from '@purlay/types';
 import { createApp, type HttpApplication } from '../ingress/http/app';
+import type { AuthDependencies } from '../modules/auth/better-auth';
 import { serializeServerAdministrators } from '../modules/auth/server-administrator';
 import { systemClock } from '../platform/clock';
 import { SESSION_COOKIE } from '../platform/cookies';
@@ -43,10 +44,13 @@ export const aLinkServer = (
     mail = true,
     passwords = true,
     signUp = 'invite-only',
+    auth: given = {},
   }: {
     readonly mail?: boolean;
     readonly passwords?: boolean;
     readonly signUp?: 'invite-only' | 'open';
+    /** What a test hands the sign-in library's instance besides. */
+    readonly auth?: Partial<Omit<AuthDependencies, 'database'>>;
   } = {},
 ): LinkTestServer => {
   const clock = aMovableClock(systemClock.now());
@@ -74,6 +78,7 @@ export const aLinkServer = (
     bus: backplane.node(() => undefined, log),
     settings: { github: undefined, oidc: undefined, google: undefined, signUp },
     signInPolicy: { requireTwoFactor: false, passwordSignIn: passwords },
+    ...given,
   });
   const config = testConfig({ APP_URL: ORIGIN, TRUST_PROXY: true });
   return {

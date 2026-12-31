@@ -162,10 +162,15 @@ describe('createAuth', () => {
     expect(auth.options.disabledPaths).toContain('/request-password-reset');
   });
 
-  test('throttles the password routes once, by our count: the library’s own rule for them is off', () => {
+  test('throttles the routes of a password or a code once, by our count: the library’s own rule for them is off', () => {
     expect(createAuth(deps()).options.rateLimit?.customRules).toEqual({
       '/sign-in/email': false,
       '/change-password': false,
+      '/two-factor/enable': false,
+      '/two-factor/disable': false,
+      '/two-factor/generate-backup-codes': false,
+      '/two-factor/verify-totp': false,
+      '/two-factor/verify-backup-code': false,
     });
   });
 

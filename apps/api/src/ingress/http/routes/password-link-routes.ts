@@ -3,8 +3,8 @@
  * opens and uses it. The two under `/auth/` are Purlay's own: a whole path wins over the sign-in library's `/auth/*`.
  */
 import { Elysia, type AnyElysia } from 'elysia';
-import { limitKeyFor } from '../../../platform/client-key';
-import { clientAddress, peerOf, type PeerSource } from '../client-address';
+import type { Network } from '../../../platform/client-key';
+import { networkOf, type PeerSource } from '../client-address';
 import {
   addPerson,
   consumeLink,
@@ -18,11 +18,8 @@ import type { RouteContext } from '../route-context';
 
 export const passwordLinkRoutes = ({ dependencies, sockets }: RouteContext): AnyElysia => {
   const links: PasswordLinkRouteDependencies = { ...dependencies, bus: sockets.bus };
-  /** The asker as the edge keys it: an IPv6 client by its /64 (`limitKeyFor`). */
-  const clientOf = (request: Request, server: PeerSource | null): string =>
-    limitKeyFor(
-      clientAddress(peerOf(server, request), request.headers, dependencies.config.TRUST_PROXY),
-    );
+  const network = (request: Request, server: PeerSource | null): Network =>
+    networkOf(request, server, dependencies.config.TRUST_PROXY);
 
   return new Elysia()
     .post('/api/server/users/:userId/password-link', async ({ request, params, body, set }) => {
@@ -46,11 +43,13 @@ export const passwordLinkRoutes = ({ dependencies, sockets }: RouteContext): Any
     })
     .post(
       '/auth/password-link/preview',
-      async ({ request, body, server }) =>
-        await previewLink(links, body, clientOf(request, server)),
+      async ({ request, body, server }) => await previewLink(links, body, network(request, server)),
     )
     .post('/auth/password-link/consume', async ({ request, body, set, server }) => {
-      await consumeLink(links, body, clientOf(request, server));
+      await consumeLink(links, body, {
+        network: network(request, server),
+        signal: request.signal,
+      });
       set.status = 204;
       return '';
     });

@@ -35,7 +35,7 @@ import {
 } from '../testing/redis';
 import { aSignedInUser, type SignedInUser } from '../testing/signed-in';
 import { aUniqueSlug } from '../testing/users';
-import type { Timers } from './hub';
+import type { Timers } from '../platform/timers';
 import { onlinePresence, type OnlinePresence } from './online';
 import { redisPresenceDirectory } from './redis-presence';
 import { PRESENCE_WINDOW_MS } from './presence-telling';

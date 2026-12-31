@@ -335,10 +335,10 @@ const CLAIMS: readonly Claim[] = [
   {
     doc: 'config',
     pattern:
-      /Sign-in: (\d+) requests per client address at once, then one every (\w+) seconds\. Writes: (\d+) a second with a burst of (\d+)/,
+      /Sign-in: (\d+) requests per client address at once, then (\w+) a second \(D-544\)\. Writes: (\d+) a second with a burst of (\d+)/,
     expected: [
       AUTH_BUDGET.burst,
-      1 / AUTH_BUDGET.perSecond,
+      AUTH_BUDGET.perSecond,
       WRITE_BUDGET.perSecond,
       WRITE_BUDGET.burst,
     ],

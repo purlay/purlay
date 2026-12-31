@@ -809,6 +809,30 @@ describe('integration: limits, counted in the database', () => {
     expect((await consume(server, unknown, NEW, client)).status).toBe(429);
     expect((await preview(server, unknown)).status).toBe(404);
   });
+
+  test.each([
+    ['password-link/preview', {}],
+    ['password-link/consume', { password: NEW }],
+    ['password-reset/preview', {}],
+    ['password-reset/consume', { password: NEW }],
+  ])(
+    '%s: the addresses of one IPv6 network are counted together, two networks apart',
+    async (path, rest) => {
+      const server = aLinkServer(db);
+      const sentFrom = async (client: string): Promise<number> =>
+        (
+          await call(server, 'POST', `/auth/${path}`, {
+            body: { token: 'c'.repeat(64), ...rest },
+            client,
+          })
+        ).status;
+      for (let tried = 0; tried < PASSWORD_LINK_TRIES_PER_CLIENT; tried += 1) {
+        expect(await sentFrom(`2001:db8:0:1::${String((tried % 2) + 1)}`)).toBe(404);
+      }
+      expect(await sentFrom('2001:db8:0:1::3')).toBe(429);
+      expect(await sentFrom('2001:db8:0:2::1')).toBe(404);
+    },
+  );
 });
 
 describe('integration: the open links', () => {

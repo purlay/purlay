@@ -47,6 +47,7 @@ import {
   type SettingsChange,
 } from '../../modules/setup/runtime';
 import { AUTH_BUDGET, SETUP_BUDGET, SETUP_SECRET_BUDGET } from './rate-limit';
+import { passwordTurns } from '../../modules/auth/password-turns';
 import { testNeeding } from '../../testing/needs';
 
 const ORIGIN = 'https://purlay.test';
@@ -148,6 +149,7 @@ const aWizard = async (
         sessionTtlDays: 30,
         bus: inProcessEventBus(() => undefined, NO_LOG),
         clock,
+        passwordTurns: passwordTurns(),
       },
       needsReentry,
       holder.sends,

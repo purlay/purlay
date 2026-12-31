@@ -26,7 +26,7 @@ import type { Clock } from '../platform/clock';
 import type { Logger } from '../platform/logging';
 import { lapsed, type SessionLifetime } from '../modules/auth/session-lifetime';
 import { twoFactorOwed, type SignInPolicy } from '../modules/auth/sign-in-policy';
-import type { Timers } from './hub';
+import type { Timers } from '../platform/timers';
 
 /** How often open sockets' sessions are checked: an end by SQL is seen within about half a minute. */
 const SWEEP_INTERVAL_MS = 30_000;

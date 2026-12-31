@@ -10,9 +10,9 @@
  *   codes, the account, then the one-time rows.
  * - **It signs nobody in and leaves the second step on**: whoever only holds the link is asked for the code.
  */
-import { hashPassword } from 'better-auth/crypto';
 import type { Executor, Transaction } from '@purlay/db';
 import type { PasswordLinkConsume, PasswordLinkPreview } from '@purlay/types';
+import type { Network } from '../../platform/client-key';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import type { Logger } from '../../platform/logging';
@@ -28,6 +28,7 @@ import {
   writePassword,
 } from '../auth/chosen-password';
 import { endWhatItOpened, holdForNewPassword } from '../auth/new-password';
+import { hashedInTurn, type Asker } from '../auth/password-turns';
 import { makePasswordAccount, takenMeanwhile } from '../auth/password-account';
 import { serializeServerAdministrators } from '../auth/server-administrator';
 import { accountMadeLetter, passwordChosenLetter } from './password-link-letters';
@@ -69,7 +70,7 @@ const opened = async (
 export const previewPasswordLink = async (
   dependencies: PasswordLinkUseDependencies,
   token: string,
-  client: string,
+  client: Network,
 ): Promise<PasswordLinkPreview> => {
   const { database, clock, passwordsOn } = dependencies;
   await countedTry(dependencies, client);
@@ -180,17 +181,17 @@ const addPerson = async (
 export const consumePasswordLink = async (
   dependencies: PasswordLinkUseDependencies,
   input: PasswordLinkConsume,
-  client: string,
+  asker: Asker,
 ): Promise<void> => {
-  const { database, clock, passwordsOn, appUrl, outbox } = dependencies;
-  await countedTry(dependencies, client);
+  const { auth, database, clock, passwordsOn, appUrl, outbox } = dependencies;
+  await countedTry(dependencies, asker.network);
   const identifier = await storedUnder(ADMINISTRATOR_LINK_PREFIX, input.token);
   const { kept, account } = await opened(database, clock, passwordsOn, identifier);
   // An account there is keeps its name; a new person says theirs, or has the one the administrator gave.
   const name = account === undefined ? (input.name?.trim() ?? kept.name ?? '') : account.name;
   // Before the link is touched: a password the policy refuses costs the person nothing.
   requireAllowedPassword(input.password, { email: kept.email, name });
-  const passwordHash = await hashPassword(input.password);
+  const passwordHash = await hashedInTurn(auth.passwordTurns, asker, input.password);
   if (account !== undefined) {
     await setPassword(dependencies, identifier, account, passwordHash);
     return;

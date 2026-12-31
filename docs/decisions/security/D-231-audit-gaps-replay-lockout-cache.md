@@ -1,5 +1,7 @@
 # D-231. Three gaps an audit found: a replayed delivery, a sign-in lockout, a year-long cached file — amends D-109, D-134, D-138
 
+*Amended by D-544: a network asks for a hundred links an hour; what one address is sent stays.*
+
 **Decided (the owner, 2026-10-31).** Three low-severity findings, each closed where it was, none by a new
 moving part.
 

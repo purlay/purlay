@@ -27,6 +27,7 @@ import { aGitHubPerson, cookiesFrom } from '../../testing/github-sign-in';
 import { aGitHubStub, GITHUB_STUB_CREDENTIALS, type GitHubStub } from '../../testing/github-stub';
 import { aRelay } from '../../testing/relay';
 import { readSettings, readSettingsToBoot, saveSettings } from '../../modules/setup/settings';
+import { passwordTurns } from '../../modules/auth/password-turns';
 import { runtimeServicesFrom, type RuntimeServices } from '../../modules/setup/runtime';
 
 const ORIGIN = 'https://purlay.test';
@@ -54,6 +55,7 @@ const servicesFromTheDatabase = async (githubUrl: string): Promise<RuntimeServic
     sessionTtlDays: 30,
     bus: inProcessEventBus(() => undefined, NO_LOG),
     clock: systemClock,
+    passwordTurns: passwordTurns(),
   });
 
 /** The button, GitHub's Authorize, and the callback, as a browser makes them: where it lands. */
@@ -231,6 +233,7 @@ describe('integration: a server built from its settings', () => {
         sessionTtlDays: 30,
         bus: inProcessEventBus(() => undefined, NO_LOG),
         clock: systemClock,
+        passwordTurns: passwordTurns(),
       },
       needsReentry,
     );

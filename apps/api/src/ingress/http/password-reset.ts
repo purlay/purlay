@@ -16,13 +16,15 @@ import {
   requestPasswordReset,
   type PasswordResetDependencies,
 } from '../../modules/auth/password-reset';
+import type { Asker } from '../../modules/auth/password-turns';
+import type { Network } from '../../platform/client-key';
 import { validated } from './validate';
 
 /** `POST /auth/password-reset` — a link asked for; `client` is the asker's address as the edge keys it. */
 export const askForPasswordReset = async (
   dependencies: PasswordResetDependencies,
   body: unknown,
-  client: string,
+  client: Network,
 ): Promise<void> => {
   await requestPasswordReset(dependencies, validated(PasswordResetRequest, body), client);
 };
@@ -31,7 +33,7 @@ export const askForPasswordReset = async (
 export const previewReset = async (
   dependencies: PasswordResetDependencies,
   body: unknown,
-  client: string,
+  client: Network,
 ): Promise<PasswordResetPreview> =>
   await previewPasswordReset(dependencies, validated(PasswordResetToken, body).token, client);
 
@@ -39,8 +41,8 @@ export const previewReset = async (
 export const consumeReset = async (
   dependencies: PasswordResetDependencies,
   body: unknown,
-  client: string,
+  asker: Asker,
 ): Promise<void> => {
   const { token, password } = validated(PasswordResetConsume, body);
-  await consumePasswordReset(dependencies, { token, password }, client);
+  await consumePasswordReset(dependencies, { token, password }, asker);
 };

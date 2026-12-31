@@ -1,5 +1,7 @@
 # D-179. Identity moves to Better Auth, and a server is set up in the browser — amends D-11
 
+*Amended by D-544: a hundred wrong passwords from a network, not twenty (§4); passwords are weighed two at a time, and networks take turns.*
+
 *Amended by D-506: an account with two-step verification on gives its code before a provider is linked to it.*
 
 *Amended by D-507: a person removes GitHub or Google from their account in Settings, unless nothing else signs in to it.*

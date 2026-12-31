@@ -170,7 +170,7 @@ export const API_INGRESS_HTTP_AUTH: readonly Mutation[] = [
   {
     id: 'first-password-letter-by-a-company-session',
     why: 'a session limited to one company has the letter sent that gives the account a password (D-540)',
-    file: 'apps/api/src/ingress/http/auth.ts',
+    file: 'apps/api/src/ingress/http/my-sign-in.ts',
     find: '  const caller = await requireIndependentSession(dependencies.auth, request);\n  await requestFirstPasswordLetter(',
     replace:
       '  const caller = await requireSession(dependencies.auth, request);\n  await requestFirstPasswordLetter(',

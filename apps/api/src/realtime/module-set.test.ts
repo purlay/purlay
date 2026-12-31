@@ -8,7 +8,7 @@ import { redisNames } from '../platform/redis-names';
 import { aRecordingLogger } from '../testing/doubles';
 import { aFakeLink, type FakeLink } from '../testing/redis';
 import type { EntitlementMode } from '../platform/module-kit/entitlement';
-import type { Timers } from './hub';
+import type { Timers } from '../platform/timers';
 import {
   ANNOUNCE_RETRY_MS,
   moduleSetOf,

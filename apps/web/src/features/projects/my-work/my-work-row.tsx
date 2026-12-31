@@ -17,6 +17,7 @@ import { itemKeyOf, type WorkItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { Locale, Translate } from '../../../i18n/types';
 import { cn } from '../../../ui/cn';
+import { PRESS_AREA_SQUARE } from '../../../ui/press-area';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { daysFrom, shortDay } from '../health-words';
 import { BlockedChip, blockedSentence } from '../parts/blocked-chip';
@@ -441,11 +442,17 @@ export const MyWorkRow = memo(function MyWorkRow({
           moveAsked={moveAsked}
           actions={actions}
         />
-        {/* A phone's way to the row's actions: the sheet. Hidden at a desk, where the quick actions are. */}
-        <span className="hidden self-center max-phone:-mr-2 max-phone:inline-flex">
+        {/* A phone's way to the row's actions, and a wide touch screen's (#2663), which has no pointer to show the quick
+            actions: the sheet. Hidden under a mouse at a desk, where they are. */}
+        <span className="hidden self-center max-phone:-mr-2 max-phone:inline-flex touch-only:inline-flex not-max-phone:touch-only:-mr-2 not-max-phone:touch-only:w-4 not-max-phone:touch-only:justify-center">
           <WorkIconButton
             glyph="more"
             tabIndex={-1}
+            // A wide screen gives it its glyph's room alone: its 44 start in the gap before it, never over the title.
+            className={cn(
+              PRESS_AREA_SQUARE,
+              'not-max-phone:coarse:after:left-0 not-max-phone:coarse:after:translate-x-0',
+            )}
             label={t('projects.mine.moreFor', { key: name })}
             onClick={(event) => {
               stop(event);

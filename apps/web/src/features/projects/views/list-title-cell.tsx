@@ -9,12 +9,12 @@ import { BlockedChip, BlocksChip, blockedSentence, blocksSentence } from '../par
 import { ITEM_MENU_TRIGGER, ItemMenu } from '../parts/item-menu';
 import { LabelMark } from '../parts/label-chip';
 import { PriorityWord, pillLook } from '../parts/pill';
-import { Tooltip } from '../../../ui/tooltip';
 import { WorkIconButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { isOverdue } from '../project-work';
 import { TitleEditor } from './cell-editor';
 import { DueDay } from './due-day';
+import { LeftOutMark } from './left-out-mark';
 import { doneAmong, type RowCell } from './row-cell';
 import { PINNED_ITEM } from './row-look';
 import { Assignee, StatusMenu } from './row-parts';
@@ -91,23 +91,6 @@ const refusalOf = (noted: RowCell['row']['noted']): RowCell['row']['noted'] =>
     ? noted
     : undefined;
 
-/**
- * An item a change of many left out: a mark, as the run's toast has said why, so the title keeps its room. Its reason is its tip,
- * under the pointer or, a Tab from the row, the keyboard's focus; pressed, it is the row's own click.
- */
-const notChanged = (words: string, { row: { stop }, t }: RowCell): React.JSX.Element => (
-  <Tooltip look="slip" side="bottom" content={words}>
-    <button
-      type="button"
-      tabIndex={stop}
-      className="-mx-1 shrink-0 cursor-default rounded-check px-1 text-fine-loose text-pill-red-ink"
-    >
-      <span aria-hidden="true">{t('projects.bulk.notChanged')}</span>
-      <VisuallyHidden>{words}</VisuallyHidden>
-    </button>
-  </Tooltip>
-);
-
 /** What stands beside the title: its blocks, its sub-items done, its comments, and a refusal or how much is late below. */
 const marks = (cell: RowCell): React.JSX.Element => {
   const { row, item, t, format } = cell;
@@ -154,7 +137,7 @@ const marks = (cell: RowCell): React.JSX.Element => {
       {/* Another person's change said meanwhile is the note line under the row, never cut here (D-458, #2026). */}
       {refusal !== undefined ? (
         refusal.said === true ? (
-          notChanged(refusal.words, cell)
+          <LeftOutMark words={refusal.words} tabIndex={row.stop} />
         ) : (
           <span
             className="min-w-0 truncate text-fine-loose text-pill-red-ink"

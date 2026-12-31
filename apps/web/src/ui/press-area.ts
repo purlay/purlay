@@ -7,6 +7,10 @@
 export const PRESS_AREA =
   'coarse:relative coarse:after:absolute coarse:after:z-raised coarse:after:h-touch coarse:after:inset-x-0 coarse:after:top-1/2 coarse:after:-translate-y-1/2';
 
+/** A finger's square round the control's middle, for a glyph narrower than a finger (#2663). */
+export const PRESS_AREA_SQUARE =
+  'coarse:relative coarse:after:absolute coarse:after:z-raised coarse:after:size-touch coarse:after:left-1/2 coarse:after:top-1/2 coarse:after:-translate-1/2';
+
 /**
  * In a card's head, which clips what reaches above it: from just over the control, downwards. `SQUARE` is for a glyph
  * narrower than a finger.

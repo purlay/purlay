@@ -297,6 +297,8 @@ export interface WorkIconButtonProps extends Omit<
   readonly glyphSize?: 'sm' | 'md';
   /** Its press area grown to a control's 32 where it is drawn smaller and its neighbours leave room. */
   readonly press?: IconPressArea;
+  /** No tip, where it could only lie over a neighbouring control: the name is still said. */
+  readonly tipless?: boolean;
 }
 
 export const WorkIconButton = forwardRef<HTMLButtonElement, WorkIconButtonProps>(
@@ -309,6 +311,7 @@ export const WorkIconButton = forwardRef<HTMLButtonElement, WorkIconButtonProps>
       inNav = false,
       glyphSize = 'md',
       press,
+      tipless = false,
       type = 'button',
       className,
       onFocus,
@@ -320,6 +323,7 @@ export const WorkIconButton = forwardRef<HTMLButtonElement, WorkIconButtonProps>
       look="slip"
       side="bottom"
       content={label}
+      muted={tipless}
       layer={useContext(InWorkDialog) ? 'dialog' : 'page'}
       {...(shortcut === undefined ? {} : { shortcut })}
     >

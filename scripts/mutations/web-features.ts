@@ -117,6 +117,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/messages/editing.test.tsx'],
   },
   {
+    id: 'bar-tip-over-clear-on-a-phone',
+    why: 'on a phone the tip of a button of the bar for chosen items lies over Clear, its focus given back (#2772)',
+    file: 'apps/web/src/features/projects/parts/work-button.tsx',
+    find: 'muted={tipless}',
+    replace: 'muted={false}',
+    tests: ['apps/web/src/features/projects/parts/selection-bar.test.tsx'],
+  },
+  {
     id: 'begun-issue-allowed-out-by-itself',
     why: "A private channel's words would be allowed out days later by a tick nobody set in that opening.",
     file: 'apps/web/src/features/chat/threads/new-issue.ts',
@@ -524,6 +532,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '{ away: hide, back: draw, gone: end }',
     replace: '{ away: end, gone: end }',
     tests: ['apps/web/src/features/projects/description-stale-kept.test.tsx'],
+  },
+  {
+    id: 'description-offers-alike-shown-alike',
+    why: 'offered descriptions that begin alike show the same words and cannot be told apart (#2590)',
+    file: 'apps/web/src/features/projects/description-offer-words.ts',
+    find: 'return start === 0 ? beginning :',
+    replace: 'return start >= 0 ? beginning :',
+    tests: ['apps/web/src/features/projects/description-offer-words.test.ts'],
   },
   {
     id: 'description-old-read-counted-as-landed',
@@ -1624,6 +1640,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: 'itemIds.some(asDrawn) ? null :',
     replace: '(false as boolean) ? null :',
     tests: ['apps/web/src/features/projects/parts/focused-row-gone.test.tsx'],
+  },
+  {
+    id: 'left-out-mark-press-opens-the-item',
+    why: 'a finger that presses why an item was left out opens the item instead (#2772)',
+    file: 'apps/web/src/features/projects/views/left-out-mark.tsx',
+    find: "        // The row's click opens the item.\n        onClick={(event) => {\n          event.stopPropagation();\n        }}\n",
+    replace: '',
+    tests: ['apps/web/src/features/projects/views/left-out-mark.test.tsx'],
   },
   {
     id: 'link-page-does-not-say-an-account-is-made',
@@ -3035,6 +3059,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '          opened.close();\n',
     replace: '',
     tests: ['apps/web/src/features/chat/messages/pdf-preview.test.tsx'],
+  },
+  {
+    id: 'phone-offers-each-a-card',
+    why: 'on a phone each offered description has a card of its own, and three cover the description field (#2591)',
+    file: 'apps/web/src/features/projects/parts/work-toast.tsx',
+    find: 'useDrawnToasts(live, leaving, narrow,',
+    replace: 'useDrawnToasts(live, leaving, false,',
+    tests: ['apps/web/src/features/projects/parts/work-toast.test.tsx'],
   },
   {
     id: 'presence-is-read-before-the-socket-opens',

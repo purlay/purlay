@@ -1543,6 +1543,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/parts/selection-bar.test.tsx'],
   },
   {
+    id: 'toast-group-takes-room-each',
+    why: 'toasts that share a card take a place each, and another waits for room that is free (#2591)',
+    file: 'apps/web/src/ui/toast.tsx',
+    find: 'return cards.has(toast.group ?? toast.id) || cards.size < room;',
+    replace: 'return cards.size < room;',
+    tests: ['apps/web/src/ui/toast.test.tsx'],
+  },
+  {
     id: 'toast-replacement-restarts-a-reading-timer',
     why: 'An updated message dismisses its card while the person reads or uses it.',
     file: 'apps/web/src/ui/toast.tsx',

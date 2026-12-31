@@ -3766,6 +3766,7 @@ export const en = {
   'projects.follow.following': 'Following',
   'projects.follow.failed': 'Following was not changed.',
   'projects.requestId': 'Request ID {id}',
+  'projects.toast.next': 'Next ({at} of {total})',
   'projects.requestId.copy': 'Request ID {id}: copy the whole ID',
   'projects.requestId.copied': 'Request ID copied',
   'projects.follow.on': 'You’ll be told about comments and when this item finishes',

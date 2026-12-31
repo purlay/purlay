@@ -1,6 +1,7 @@
 /** A section's heading row: its mark, name and count, the chevron that folds it and, for who may add, the plus. */
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { PRESS_AREA_IN_HEAD_SQUARE } from '../../../ui/press-area';
 import { useReducedMotion } from '../../../ui/reduced-motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import type { RowAttributes } from '../../../ui/windowed-rows';
@@ -151,7 +152,13 @@ export const SectionHeadRow = ({
               if (line.collapsed) toggle();
               runs.add(line.section);
             }}
-            className="ml-auto self-center opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 max-phone:opacity-100"
+            // With nothing but touch no pointer comes to show it (#2663).
+            className={cn(
+              'ml-auto self-center opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 group-focus-within:opacity-100 max-phone:opacity-100 touch-only:opacity-100',
+              // Its 44 from just over it, as the head's line clips what reaches higher; a phone's button is 44 as it is.
+              PRESS_AREA_IN_HEAD_SQUARE,
+              'max-phone:after:hidden',
+            )}
           />
         ) : null}
       </div>

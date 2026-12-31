@@ -1345,6 +1345,43 @@ describe('what a description’s toasts say and hold (#2490)', () => {
     await done(server, first);
   });
 
+  test('two that begin alike say where they part, the earlier one anew as the later comes, and back as it is closed (#2590)', async () => {
+    const server = aServer();
+    const first = await givenWay(server);
+    const shared = `Şube ${'ölçü alındı, '.repeat(8)}sonra`;
+    const offerNext = async (tail: string): Promise<void> => {
+      await person().click(first.field());
+      fireEvent.change(first.field(), { target: { value: `${shared} ${tail}` } });
+      server.theirs(id(6), `onların ${tail}`);
+      await first.moveOn();
+    };
+    await offerNext('Iğdır dosyalandı');
+    const begins = `“Şube${' ölçü alındı,'.repeat(3)} ölçü alındı…”`;
+    expect(offersIn(first.view).at(-1)).toContain(begins);
+    await offerNext('imzalandı');
+    const [, one, two] = offersIn(first.view);
+    expect(offersIn(first.view)).toHaveLength(3);
+    expect(one).toContain('“…Iğdır dosyalandı”');
+    expect(two).toContain('“…imzalandı”');
+    // The button says the same words to a screen reader.
+    const describedBy = first.view
+      .getAllByRole('button', { name: 'Use mine' })
+      .at(-1)
+      ?.getAttribute('aria-describedby');
+    expect(document.getElementById(describedBy ?? '')?.textContent).toContain('“…imzalandı”');
+    fireEvent.click(
+      must(
+        first.view
+          .getAllByRole('button', { name: 'Close' })
+          .find((button) => button.closest('[data-toast]')?.textContent.includes('imzalandı')),
+      ),
+    );
+    await settle();
+    expect(offersIn(first.view)).toHaveLength(2);
+    expect(offersIn(first.view).at(-1)).toContain(begins);
+    await done(server, first);
+  });
+
   test('set aside while its save was out, and that refused for good, its offer turns from Use mine to Copy', async () => {
     const server = aServer();
     const first = await givenWay(server);

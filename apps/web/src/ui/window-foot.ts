@@ -312,12 +312,12 @@ export const isNarrow = (): boolean => {
 export const useToastsPlace = (
   layers: readonly Layer[],
   rest: string,
-): { readonly foot: string; readonly fits: number } => {
+): { readonly foot: string; readonly fits: number; readonly narrow: boolean } => {
   const top = useHighest(layers);
   const height = useSyncExternalStore(onResize, windowHeight);
   const narrow = useSyncExternalStore(onResize, isNarrow);
   const fits = narrow
     ? Math.min(TOASTS_MAX, Math.max(1, Math.floor((height - top) / TOAST_ROOM_PX)))
     : Infinity;
-  return { foot: above(top, rest), fits };
+  return { foot: above(top, rest), fits, narrow };
 };

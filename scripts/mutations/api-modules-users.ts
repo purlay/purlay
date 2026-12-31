@@ -385,6 +385,14 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     tests: ['apps/api/src/modules/users/profile.integration.test.ts'],
   },
   {
+    id: 'suspension-keeps-sign-in-letters',
+    why: 'a sign-in letter sent before still signs in once a suspension is lifted (#3044)',
+    file: 'apps/api/src/modules/users/suspension.ts',
+    find: '  await forgetSignInLetters(executor, userId);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/sign-in-letter-retired.integration.test.ts'],
+  },
+  {
     id: 'suspension-keeps-the-sessions',
     why: 'the person suspended stays signed in on every device they had (D-233)',
     file: 'apps/api/src/modules/users/suspension.ts',

@@ -33,7 +33,8 @@ import { readCookie, SESSION_COOKIE, COMPANY_SESSION_COOKIE } from '../../platfo
 import { capturedCompanySessionProof } from '../../platform/company-session';
 import { randomToken } from '../../platform/tokens';
 import type { Auth } from './better-auth';
-import { endSessionsOf, holdWorkspace } from './person-locks';
+import { forgetSignInLetters } from './chosen-password';
+import { endSessionsOf, holdSessionsOf, holdWorkspace } from './person-locks';
 import { ACTIVITY_STALE_AFTER_MS, fixedEnd } from './session-lifetime';
 import { accountMaySignIn } from '../../platform/may-sign-in';
 
@@ -442,6 +443,21 @@ export const revokeSession = async (
     .executeTakeFirst();
   return revoked?.id;
 };
+
+/**
+ * A person signing their devices out, all of them or all but `keeping`: the sign-in letters sent before go in the same
+ * transaction, and the sessions that ended are answered.
+ */
+export const signOutDevices = async (
+  database: Executor,
+  userId: string,
+  keeping?: string,
+): Promise<readonly string[]> =>
+  await atomicallyOn(database)(async (transaction) => {
+    await holdSessionsOf(transaction, userId);
+    await forgetSignInLetters(transaction, userId);
+    return await endSessionsOf(transaction, userId, keeping);
+  });
 
 /**
  * Sign out everywhere. Returns the ids of the sessions that were live, so the caller can end the

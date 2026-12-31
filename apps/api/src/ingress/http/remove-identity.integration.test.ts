@@ -451,6 +451,42 @@ describe('integration: a provider is removed', () => {
     expect((await call(world.server, 'GET', '/api/me', { cookie: world.cookie })).status).toBe(200);
   });
 
+  test('the sign-in letters sent before go with the sessions, and nobody else’s', async () => {
+    const world = await aWorld();
+    const other = await aWorld();
+    const emailOf = async (userId: string): Promise<string> =>
+      (
+        await db
+          .selectFrom('users')
+          .select('email')
+          .where('id', '=', userId)
+          .executeTakeFirstOrThrow()
+      ).email;
+    const letters = async (userId: string): Promise<string[]> => {
+      const email = await emailOf(userId);
+      const rows = await db
+        .selectFrom('verifications')
+        .select('identifier')
+        .where('value', 'like', `%"${email}"%`)
+        .execute();
+      return rows.map((row) => row.identifier);
+    };
+    for (const userId of [world.userId, other.userId]) {
+      const email = await emailOf(userId);
+      await db
+        .insertInto('verifications')
+        .values({
+          identifier: `magic-link:${crypto.randomUUID()}`,
+          value: JSON.stringify({ type: 'magic-link', email }),
+          expires_at: new Date(now() + 60_000),
+        })
+        .execute();
+    }
+    expect((await remove(world.server, world.cookie, 'github')).status).toBe(204);
+    expect(await letters(world.userId)).toEqual([]);
+    expect(await letters(other.userId)).toHaveLength(1);
+  });
+
   test('the native application’s code that was not traded goes with it', async () => {
     const world = await aWorld();
     await authorizeNative(db, systemClock, {

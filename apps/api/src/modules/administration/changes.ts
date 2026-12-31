@@ -9,6 +9,7 @@ import {
   lockServerAdministratorFor,
   type ServerAdminSession,
 } from '../auth/server-administrator';
+import { forgetSignInLetters } from '../auth/chosen-password';
 import { revokeAllSessions } from '../auth/sessions';
 import { administratorCandidates } from './administrator-candidate';
 import { operateQuota } from '../attachments/quota';
@@ -84,6 +85,7 @@ export const revokeServerUserSessions = async (
   userId: string,
 ): Promise<readonly string[]> => {
   await lockServerAdministrator(tx, admin, userId);
+  await forgetSignInLetters(tx, userId);
   const user = await tx
     .selectFrom('users')
     .select('id')

@@ -6,6 +6,7 @@ import { AppError } from '../../platform/errors';
 import { recordServerAudit } from '../audit/server-audit';
 import { readServerPreferences } from '../auth/admission';
 import { lockServerAdministrator, type ServerAdminSession } from '../auth/server-administrator';
+import { forgetSignInLetters } from '../auth/chosen-password';
 import { revokeAllSessions } from '../auth/sessions';
 import { setupStatus } from '../setup/setup';
 
@@ -117,6 +118,15 @@ export const changeServerPreferences = async (
     });
 };
 
+/** A denial ends the account's sessions, and the sign-in letters sent before go with them: taken before its row. */
+const forgetLettersOfDenied = async (
+  tx: Transaction,
+  userId: string,
+  decision: 'approved' | 'denied',
+): Promise<void> => {
+  if (decision === 'denied') await forgetSignInLetters(tx, userId);
+};
+
 export const decideAdmission = async (
   tx: Transaction,
   clock: Clock,
@@ -127,6 +137,7 @@ export const decideAdmission = async (
 ): Promise<readonly string[]> => {
   // Sessions before the account row, as content writers lock them (D-85).
   await lockServerAdministrator(tx, admin, userId);
+  await forgetLettersOfDenied(tx, userId, decision);
   const user = await tx
     .selectFrom('users')
     .select(['admission_state', 'is_server_admin'])

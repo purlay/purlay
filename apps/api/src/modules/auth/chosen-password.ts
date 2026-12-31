@@ -121,6 +121,23 @@ export const forgetMailboxProofs = async (
 };
 
 /**
+ * The sign-in letters sent to the person's address: they sign nobody in any more. Whatever ends the person's sessions
+ * takes these with it, and an erasure too. The library keeps no address in `identifier` (`magic-link:<digest>`): it is
+ * read out of the `value`'s JSON and compared whole, and a value that is not JSON is stepped over, never cast. Before
+ * the person's row is held: whoever spends a letter holds it and then makes a session, which waits for that row.
+ */
+export const forgetSignInLetters = async (
+  transaction: Transaction,
+  userId: string,
+): Promise<void> => {
+  await sql`delete from verifications
+    where identifier like 'magic-link:%'
+      and case when pg_input_is_valid(value, 'jsonb')
+               then lower((value::jsonb) ->> 'email') end
+        = (select email from users where id = ${userId})`.execute(transaction);
+};
+
+/**
  * The administrators' links that are open for the person, by the account and by the address: gone. The person's row is
  * held by the caller, as whoever makes or spends one holds it. Somebody with no account yet goes by the address alone, and
  * has no row: whoever makes or spends a link holds the administrators' lock.

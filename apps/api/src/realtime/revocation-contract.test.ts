@@ -139,10 +139,15 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
     publishes: 'publishSessionsEnded',
     calledFrom: 'apps/api/src/modules/auth/better-auth.ts',
   },
-  // Sign out everywhere.
-  'apps/api/src/modules/auth/sessions.ts#revokeAllSessions': {
+  // A person signing devices out, by our route and by the two the sign-in library had (D-179 §3, #3044): it says which it
+  // ended, and each caller announces them.
+  'apps/api/src/modules/auth/sessions.ts#signOutDevices': {
     publishes: 'publishSessionsEnded',
     calledFrom: 'apps/api/src/modules/auth/sign-in.ts',
+  },
+  // Every session of a person, for an administrator, a denial, a suspension or an erasure.
+  'apps/api/src/modules/auth/sessions.ts#revokeAllSessions': {
+    none: 'says which it ended to the caller, who tells their sockets',
   },
   // Moves a read position and recounts what is unread. It changes what a person has
   // read, not what they may see, so no socket's access is affected (D-99 §4, #25).
@@ -306,12 +311,6 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
   'apps/api/src/modules/auth/remove-identity.ts#removeIdentity': {
     publishes: 'publishSessionsEnded',
     calledFrom: 'apps/api/src/modules/auth/remove-identity.ts',
-  },
-  // The sign-in library ends sessions itself (D-179). Ending the other sessions, or every one, is our endpoint,
-  // with a statement of its own, so it announces what it ended through the publisher `createAuth` hands it (#194).
-  'apps/api/src/modules/auth/revoke-other-sessions.ts#revokeSessionsById': {
-    publishes: 'publishSessionsEnded',
-    calledFrom: 'apps/api/src/modules/auth/better-auth.ts',
   },
   // Everything else the library ends — /sign-out, /revoke-session, a password reset — goes through its delete hooks, which run after the
   // commit and never for a rolled-back one, and announce each session (#194).

@@ -19,7 +19,11 @@ import { Value } from '@sinclair/typebox/value';
 import { SERVER_ACCOUNTS_MAX, Uuid, type ServerAccount } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
-import { forgetAdministratorLinks, forgetMailboxProofs } from '../auth/chosen-password';
+import {
+  forgetAdministratorLinks,
+  forgetMailboxProofs,
+  forgetSignInLetters,
+} from '../auth/chosen-password';
 import { revokeAllSessions } from '../auth/sessions';
 import { recordServerAudit } from '../audit/server-audit';
 import { literalPattern } from '../../platform/like-pattern';
@@ -99,6 +103,7 @@ export const suspendAccount = async (
 ): Promise<readonly string[]> => {
   if (!Value.Check(Uuid, userId)) throw accountNotFound();
   await lockServerAdministrator(executor, admin, userId);
+  await forgetSignInLetters(executor, userId);
   const account = await lockAccount(executor, userId);
   if (userId === admin.userId || account.isServerAdmin) {
     throw new AppError({

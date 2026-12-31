@@ -67,6 +67,14 @@ export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/server-audit-names.integration.test.ts'],
   },
   {
+    id: 'denial-keeps-sign-in-letters',
+    why: 'a sign-in letter sent before still signs in once a denial is taken back (#3044)',
+    file: 'apps/api/src/modules/administration/admission.ts',
+    find: "  if (decision === 'denied') await forgetSignInLetters(tx, userId);\n",
+    replace: '  await Promise.resolve();\n',
+    tests: ['apps/api/src/ingress/http/sign-in-letter-retired.integration.test.ts'],
+  },
+  {
     id: 'last-seen-finer-than-the-hour',
     why: 'the console names a minute nobody recorded: a use is written once an hour (D-60)',
     file: 'apps/api/src/modules/administration/inventory.ts',
@@ -394,6 +402,14 @@ export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
     find: "admission_state: 'approved'",
     replace: "admission_state: 'pending'",
     tests: ['apps/api/src/ingress/http/person-links.integration.test.ts'],
+  },
+  {
+    id: 'sessions-ended-by-an-administrator-keep-sign-in-letters',
+    why: 'a sign-in letter sent before still signs in after an administrator ended every session (#3044)',
+    file: 'apps/api/src/modules/administration/changes.ts',
+    find: '  await forgetSignInLetters(tx, userId);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/sign-in-letter-retired.integration.test.ts'],
   },
   {
     id: 'sole-ownership-ignores-a-suspension',

@@ -986,7 +986,7 @@ const WRITERS: readonly Writer[] = [
   },
   {
     name: 'signing out everywhere',
-    writes: ['auth/sessions.ts#revokeAllSessions'],
+    writes: ['auth/sessions.ts#signOutDevices'],
     ready:
       ({ other }) =>
       () =>
@@ -1001,7 +1001,6 @@ const WRITERS: readonly Writer[] = [
   },
   {
     name: 'signing out every device, by the library',
-    writes: ['auth/revoke-other-sessions.ts#revokeSessionsById'],
     ready:
       ({ other }) =>
       () =>
@@ -1035,6 +1034,7 @@ const WRITERS: readonly Writer[] = [
   },
   {
     name: 'an administrator ending the sessions of the account',
+    writes: ['auth/sessions.ts#revokeAllSessions'],
     ready: async ({ userId }) => {
       const { cookie } = await aServerAdministrator();
       return () => answered(post(`/api/server/users/${userId}/revoke-sessions`, {}, cookie));
@@ -1176,7 +1176,7 @@ const WRITERS: readonly Writer[] = [
     name: 'the account erased from another device',
     writes: [
       'users/erasure.ts#eraseAccount',
-      'users/erasure.ts#forgetMailedLinks',
+      'auth/chosen-password.ts#forgetSignInLetters',
       'users/erasure.ts#forgetOneTimeRows',
     ],
     ready: ({ username, other }) => erasing({ username, ending: other }),

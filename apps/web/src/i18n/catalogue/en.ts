@@ -785,6 +785,19 @@ export const en = {
     one: 'Too many attempts. Try again in {count} minute.',
     other: 'Too many attempts. Try again in {count} minutes.',
   },
+  'signIn.password.tooManySeconds': {
+    one: 'Too many attempts. Try again in {count} second.',
+    other: 'Too many attempts. Try again in {count} seconds.',
+  },
+  // The server weighs a few passwords at a time, and its line is full: nobody's mistake.
+  'signIn.lineFull': {
+    one: 'Many people are signing in right now. Try again in {count} minute.',
+    other: 'Many people are signing in right now. Try again in {count} minutes.',
+  },
+  'signIn.lineFullSeconds': {
+    one: 'Many people are signing in right now. Try again in {count} second.',
+    other: 'Many people are signing in right now. Try again in {count} seconds.',
+  },
   'signIn.password.unreachable':
     'Purlay could not be reached. Check your connection and try again.',
   'signIn.password.off':
@@ -916,6 +929,10 @@ export const en = {
   'signIn.code.locked': {
     one: 'Too many wrong codes. Try again in {count} minute.',
     other: 'Too many wrong codes. Try again in {count} minutes.',
+  },
+  'signIn.code.lockedSeconds': {
+    one: 'Too many wrong codes. Try again in {count} second.',
+    other: 'Too many wrong codes. Try again in {count} seconds.',
   },
   // What the code links, by the name GitHub knows the person by, and by an address at the other providers.
   'signIn.firstLink.named':

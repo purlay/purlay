@@ -975,6 +975,10 @@ describe('change password', () => {
       'Too many attempts. Try again in 15 minutes.',
     ],
     [
+      new LibraryFailure(429, 'RATE_LIMITED', 'many-signing-in', 15),
+      'Many people are signing in right now. Try again in 15 seconds.',
+    ],
+    [
       new LibraryFailure(500, 'INTERNAL_SERVER_ERROR'),
       'The password was not changed. Try again in a moment.',
     ],

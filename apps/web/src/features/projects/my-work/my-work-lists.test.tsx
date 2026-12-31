@@ -23,6 +23,7 @@ import { IDS, WHEN, aSession, aSignedInApi } from '../../../testing/fixtures';
 import { expectFocusOn } from '../../../testing/focus';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
+import { Announcer } from '../../../ui/announcer';
 import { paletteGroups, publishedNow } from '../palette-actions';
 import { broughtBack } from '../taken-away';
 import { manyChangesServer } from '../testing/many-server';
@@ -167,55 +168,63 @@ const visit = async ({
     world = world.map((each) => (each.id === itemId ? now : each));
     return Promise.resolve({ ...now, previousUpdatedBy: null } satisfies ChangedWorkItem);
   };
-  const view = await renderApp(<Outlet />, {
-    path: `/w/acme/projects/mine${search}`,
-    ...(locale === undefined ? {} : { locale }),
-    api: aSignedInApi({
-      me: () => Promise.resolve(me),
-      members: () => Promise.resolve([...MEMBERS]),
-      project: () => Promise.resolve(PROJECT),
-      projects: () => Promise.resolve({ data: [], nextCursor: null }),
-      projectOverview: () =>
-        Promise.resolve({ rows: [ROW], noProjectCount: 0, myOpenCount: world.length }),
-      myWork: (_workspace, query) =>
-        Promise.resolve({
-          data: world.filter(
-            (each) => each.assigneeId === IDS.me && (query.state ?? each.state) === each.state,
-          ),
-          nextCursor: null,
-          placements: {},
-          blocked: {},
-        }),
-      myWorkItems: (_workspace, query) => {
-        asked.push(query);
-        const shown = world.filter((each) => each.state === query.state);
-        const from =
-          query.before === undefined ? 0 : shown.findIndex((each) => each.id === query.before) + 1;
-        const data = shown.slice(from, from + pageSize);
-        const page: WorkItemPage = {
-          data,
-          nextCursor: from + pageSize < shown.length ? must(data.at(-1)).id : null,
-          blocked: data.some((each) => each.id === id(5))
-            ? { [id(5)]: { count: 1, first: { id: id(8), key: 'IZM-8', title: 'Kira' } } }
-            : {},
-        };
-        return Promise.resolve(page);
-      },
-      updateWorkItem,
-      changeWorkItems: manyChangesServer({
-        rowOf: (itemId) => world.find((each) => each.id === itemId),
-        update: (itemId, request) => updateWorkItem(IDS.workspace, itemId, request),
-        keep: () => {
-          const was = world;
-          return (): void => {
-            world = was;
+  const view = await renderApp(
+    <>
+      <Outlet />
+      <Announcer />
+    </>,
+    {
+      path: `/w/acme/projects/mine${search}`,
+      ...(locale === undefined ? {} : { locale }),
+      api: aSignedInApi({
+        me: () => Promise.resolve(me),
+        members: () => Promise.resolve([...MEMBERS]),
+        project: () => Promise.resolve(PROJECT),
+        projects: () => Promise.resolve({ data: [], nextCursor: null }),
+        projectOverview: () =>
+          Promise.resolve({ rows: [ROW], noProjectCount: 0, myOpenCount: world.length }),
+        myWork: (_workspace, query) =>
+          Promise.resolve({
+            data: world.filter(
+              (each) => each.assigneeId === IDS.me && (query.state ?? each.state) === each.state,
+            ),
+            nextCursor: null,
+            placements: {},
+            blocked: {},
+          }),
+        myWorkItems: (_workspace, query) => {
+          asked.push(query);
+          const shown = world.filter((each) => each.state === query.state);
+          const from =
+            query.before === undefined
+              ? 0
+              : shown.findIndex((each) => each.id === query.before) + 1;
+          const data = shown.slice(from, from + pageSize);
+          const page: WorkItemPage = {
+            data,
+            nextCursor: from + pageSize < shown.length ? must(data.at(-1)).id : null,
+            blocked: data.some((each) => each.id === id(5))
+              ? { [id(5)]: { count: 1, first: { id: id(8), key: 'IZM-8', title: 'Kira' } } }
+              : {},
           };
+          return Promise.resolve(page);
         },
-        onRequest: () => undefined,
+        updateWorkItem,
+        changeWorkItems: manyChangesServer({
+          rowOf: (itemId) => world.find((each) => each.id === itemId),
+          update: (itemId, request) => updateWorkItem(IDS.workspace, itemId, request),
+          keep: () => {
+            const was = world;
+            return (): void => {
+              world = was;
+            };
+          },
+          onRequest: () => undefined,
+        }),
+        ...over,
       }),
-      ...over,
-    }),
-  });
+    },
+  );
   await settle();
   await waitFor(() => {
     if (view.getByRole('main').querySelector('nav') === null)
@@ -726,6 +735,23 @@ describe('My work’s lists', () => {
       view.getByRole('main').textContent.split('IZM-3 is no longer in this list'),
     ).toHaveLength(2);
     expect(document.activeElement?.closest('[data-item-row]') === null).toBe(false);
+    view.unmount();
+  });
+
+  test('the last row of a list, in focus, gone by somebody else’s act: said once, the focus on the heading (#2992)', async () => {
+    const { view, elsewhere } = await visit({ search: '?list=following' });
+    await elsewhere((items) => items.filter((item) => item.id === id(3)));
+    act(() => {
+      rowOf(view, 'Eski üyenin işi').focus();
+    });
+    await elsewhere(() => []);
+    expect(view.getByText('You follow no open items')).toBeDefined();
+    expectFocusOn(view.getByRole('heading', { level: 1 }));
+    await settle();
+    const said = [...document.querySelectorAll('[role="status"], [aria-live="polite"]')].map(
+      (line) => line.textContent,
+    );
+    expect(said.join(' | ').split('IZM-3 is no longer in this list')).toHaveLength(2);
     view.unmount();
   });
 

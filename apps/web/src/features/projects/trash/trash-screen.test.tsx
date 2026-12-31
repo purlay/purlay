@@ -287,7 +287,6 @@ describe('Restore', () => {
   test.each([
     ['WORK_ITEM_NOT_FOUND', 404, /no longer in the trash: somebody restored it/],
     ['PROJECT_ARCHIVED', 409, /archive/],
-    ['NETWORK', 0, /connection/],
   ] as const)('refused with %s says why, and the row stays', async (code, status, words) => {
     const { view } = await open({
       over: { restoreFromTrash: () => Promise.reject(new ApiError(status, code, 'no')) },
@@ -405,7 +404,21 @@ describe('an answer that is lost', () => {
     await leave({ view });
   });
 
-  test('of an emptying that went to its end is said as any other', async () => {
+  test('with the item still in the trash is not said to have failed: the server may be at work on it yet (#2664)', async () => {
+    const { view } = await open({ over: { restoreFromTrash: lost, purgeFromTrash: lost } });
+    await person().click(restoreOf(view, 'Işık planı'));
+    await settle();
+    expect(await view.findByText(/not known whether the item was restored/)).toBeDefined();
+    expect(view.queryByText(/^Not restored/)).toBeNull();
+    await clearToasts();
+    await purge(view);
+    expect(await view.findByText(/not known whether the item was deleted for good/)).toBeDefined();
+    expect(view.queryByText(/^Not deleted/)).toBeNull();
+    expect(rowOf(view, 'Işık planı')).toBeDefined();
+    await leave({ view });
+  });
+
+  test('of an emptying that went to its end says the trash is empty, with no number: somebody else may have taken a part (#2664)', async () => {
     const { view } = await open({
       over: ({ end }): Partial<Api> => ({
         emptyTrash: (): Promise<never> => {
@@ -419,9 +432,8 @@ describe('an answer that is lost', () => {
       within(view.getByRole('dialog')).getByRole('button', { name: 'Empty the trash' }),
     );
     await settle();
-    expect(
-      await view.findByText('The trash is empty: 5 items were deleted for good'),
-    ).toBeDefined();
+    expect(view.getAllByText('The trash is empty').length).toBeGreaterThan(1);
+    expect(view.queryByText(/were deleted for good/)).toBeNull();
     expect(view.queryByText(/not emptied/)).toBeNull();
     await leave({ view });
   });
@@ -568,14 +580,15 @@ describe('Empty the trash', () => {
     await leave({ view });
   });
 
-  test('broken off half way, says so and leaves what is left to be emptied again', async () => {
+  test('its answer lost with some of it left, says that nobody knows and leaves it to be emptied again (#2664)', async () => {
     const { view } = await open({
       over: { emptyTrash: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')) },
     });
     const question = await ask(view);
     await person().click(within(question).getByRole('button', { name: 'Empty the trash' }));
     await settle();
-    expect(await view.findByText(/^The trash was not emptied to the end\./)).toBeDefined();
+    expect(await view.findByText(/not known whether the trash was emptied/)).toBeDefined();
+    expect(view.queryByText(/not emptied to the end/)).toBeNull();
     expect(view.getByRole('button', { name: 'Empty the trash' })).toBeDefined();
     await leave({ view });
   });

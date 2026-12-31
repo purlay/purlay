@@ -33,6 +33,7 @@ import { PASSWORD_FIELD_MAX } from '../../password/password-rules';
 import { SettingsCard, SettingsRow } from '../page';
 import { BackupCodesRow } from './backup-codes-row';
 import { TwoFactorQr } from './two-factor-qr';
+import { refusedWait, type WaitWords } from '../../sign-in/wait-words';
 
 /** What the password is asked for. */
 type Purpose = 'start' | 'stop' | 'codes';
@@ -45,8 +46,8 @@ type Step =
 
 type Said =
   | { readonly field: 'password' | 'code' | 'form'; readonly key: PlainKey }
-  /** Too many tries: the minutes `Retry-After` asked for. */
-  | { readonly field: 'form'; readonly minutes: number };
+  /** Too many tries, or many people at once: how long `Retry-After` asked for. */
+  | { readonly field: 'form'; readonly wait: WaitWords };
 
 const HINTS: Readonly<Record<Purpose, PlainKey>> = {
   start: 'settings.account.twoFactor.startHint',
@@ -58,7 +59,7 @@ const HINTS: Readonly<Record<Purpose, PlainKey>> = {
 const refusalOf = (caught: unknown, wrongCode: PlainKey): Said => {
   if (!isLibraryFailure(caught)) return { field: 'form', key: 'settings.account.twoFactor.failed' };
   if (caught.status === 429) {
-    return { field: 'form', minutes: Math.max(1, Math.ceil((caught.retryAfter ?? 60) / 60)) };
+    return { field: 'form', wait: refusedWait(caught, 'settings.account.twoFactor.tooMany') };
   }
   if (caught.code === 'INVALID_PASSWORD') {
     return { field: 'password', key: 'settings.account.twoFactor.wrongPassword' };
@@ -261,7 +262,7 @@ export const TwoFactorCard = ({
   const [done, setDone] = useState<PlainKey | null>(null);
 
   const sentence = (one: Said): string =>
-    'minutes' in one ? t('settings.account.twoFactor.tooMany', { count: one.minutes }) : t(one.key);
+    'wait' in one ? t(one.wait.key, { count: one.wait.count }) : t(one.key);
   const words = (about: Said['field']): { error: string } | Record<string, never> =>
     said?.field === about ? { error: sentence(said) } : {};
 

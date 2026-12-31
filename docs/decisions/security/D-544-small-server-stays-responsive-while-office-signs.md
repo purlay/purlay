@@ -1,5 +1,7 @@
 # D-544. A small server stays responsive while an office signs in — amends D-81, D-138, D-179, D-231, D-236, D-363
 
+*Amended by D-551: a full line says that it is full (point 3).*
+
 **Decided (the owner, 2026-12-31; #3058).** An office shares one address, and on a Monday morning it signs in together. A limit meant for
 one person should count a person, and a limit for an address should leave room for everybody behind it. A password's hash is slow on
 purpose, so how many are weighed at once is what keeps a small server answering everybody else meanwhile.

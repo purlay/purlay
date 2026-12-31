@@ -34,6 +34,7 @@ import { IDS, WHEN, aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { memoryStorage } from '../../../testing/fakes';
 import { person } from '../../../testing/user';
+import { Announcer } from '../../../ui/announcer';
 import { spokenWords } from '../../../testing/spoken-words';
 import type { ClientStorage } from '../../../data/browser-storage';
 import { singleKeysKey } from '../../shortcuts/single-keys';
@@ -211,115 +212,121 @@ const visit = async ({
   };
   // What a test says of one item's route holds for one of many, and such a test keeps no items of its own to look at.
   const updateWorkItem = over.updateWorkItem ?? updateHere;
-  const view = await renderApp(<Outlet />, {
-    path: '/w/acme/projects/mine',
-    ...(locale === undefined ? {} : { locale }),
-    ...(storage === undefined ? {} : { storage }),
-    api: aSignedInApi({
-      me: () => Promise.resolve(me),
-      project: () => Promise.resolve(PROJECT),
-      projects: () => Promise.resolve({ data: [], nextCursor: null }),
-      projectOverview: () =>
-        Promise.resolve({
-          rows: [ROW],
-          noProjectCount: 0,
-          myOpenCount: world.items.filter((each) => each.state === 'open').length,
-        }),
-      myWork: (_workspace, query) => {
-        sent.asked.push({ ...query });
-        if (isOffline) return Promise.reject(new ApiError(0, 'NETWORK', 'offline'));
-        const shown = world.items.filter(
-          (each) => query.state === undefined || each.state === query.state,
-        );
-        const page: MyWorkPage = {
-          data: query.limit === 1 ? (hadWork ? [record(9, { state: 'done' })] : []) : shown,
-          nextCursor: null,
-          placements: Object.fromEntries(
-            shown.map((each) => [each.id, world.placements[each.id] ?? null]),
-          ),
-          blocked,
-        };
-        return Promise.resolve(page);
-      },
-      placeMyWorkItem: (_workspace, itemId, request) => {
-        sent.placed.push({ itemId, request });
-        world = applyMove(world, { kind: 'place', itemId, request });
-        return Promise.resolve({ itemId, placement: world.placements[itemId] ?? null });
-      },
-      placeMyWorkItems: (_workspace, { placements }) => {
-        sent.placedMany.push(placements);
-        // In the order given, each last of its section or unplaced, as the server does.
-        for (const each of placements)
-          world = applyMove(
-            world,
-            each.section === null
-              ? { kind: 'unplace', itemId: each.itemId }
-              : { kind: 'place', itemId: each.itemId, request: { section: each.section } },
+  const view = await renderApp(
+    <>
+      <Outlet />
+      <Announcer />
+    </>,
+    {
+      path: '/w/acme/projects/mine',
+      ...(locale === undefined ? {} : { locale }),
+      ...(storage === undefined ? {} : { storage }),
+      api: aSignedInApi({
+        me: () => Promise.resolve(me),
+        project: () => Promise.resolve(PROJECT),
+        projects: () => Promise.resolve({ data: [], nextCursor: null }),
+        projectOverview: () =>
+          Promise.resolve({
+            rows: [ROW],
+            noProjectCount: 0,
+            myOpenCount: world.items.filter((each) => each.state === 'open').length,
+          }),
+        myWork: (_workspace, query) => {
+          sent.asked.push({ ...query });
+          if (isOffline) return Promise.reject(new ApiError(0, 'NETWORK', 'offline'));
+          const shown = world.items.filter(
+            (each) => query.state === undefined || each.state === query.state,
           );
-        return Promise.resolve({
-          placements: placements.map((each) => ({
-            itemId: each.itemId,
-            placement: world.placements[each.itemId] ?? null,
-          })),
-        });
-      },
-      unplaceMyWorkItem: (_workspace, itemId) => {
-        sent.unplaced.push(itemId);
-        world = applyMove(world, { kind: 'unplace', itemId });
-        return Promise.resolve();
-      },
-      updateWorkItem,
-      changeWorkItems: manyChangesServer({
-        rowOf: (itemId) =>
-          updateWorkItem === updateHere
-            ? world.items.find((each) => each.id === itemId)
-            : undefined,
-        update: (itemId, request) => updateWorkItem(IDS.workspace, itemId, request),
-        keep: () => {
-          const was = world;
-          return (): void => {
-            world = was;
+          const page: MyWorkPage = {
+            data: query.limit === 1 ? (hadWork ? [record(9, { state: 'done' })] : []) : shown,
+            nextCursor: null,
+            placements: Object.fromEntries(
+              shown.map((each) => [each.id, world.placements[each.id] ?? null]),
+            ),
+            blocked,
           };
+          return Promise.resolve(page);
         },
-        onRequest: (count) => sent.manyRequests.push(count),
-      }),
-      createWorkItems: (_workspace, { items }) => {
-        const made = items.map((asked, at) => {
-          sent.created.push(askedOf(asked));
-          return record(70 + at, {
-            id: asked.id,
-            title: asked.title,
-            projectId: null,
-            number: null,
+        placeMyWorkItem: (_workspace, itemId, request) => {
+          sent.placed.push({ itemId, request });
+          world = applyMove(world, { kind: 'place', itemId, request });
+          return Promise.resolve({ itemId, placement: world.placements[itemId] ?? null });
+        },
+        placeMyWorkItems: (_workspace, { placements }) => {
+          sent.placedMany.push(placements);
+          // In the order given, each last of its section or unplaced, as the server does.
+          for (const each of placements)
+            world = applyMove(
+              world,
+              each.section === null
+                ? { kind: 'unplace', itemId: each.itemId }
+                : { kind: 'place', itemId: each.itemId, request: { section: each.section } },
+            );
+          return Promise.resolve({
+            placements: placements.map((each) => ({
+              itemId: each.itemId,
+              placement: world.placements[each.itemId] ?? null,
+            })),
           });
-        });
-        world = {
-          ...world,
-          items: [...world.items, ...made],
-          placements: {
-            ...world.placements,
-            ...Object.fromEntries(made.map((each) => [each.id, null])),
+        },
+        unplaceMyWorkItem: (_workspace, itemId) => {
+          sent.unplaced.push(itemId);
+          world = applyMove(world, { kind: 'unplace', itemId });
+          return Promise.resolve();
+        },
+        updateWorkItem,
+        changeWorkItems: manyChangesServer({
+          rowOf: (itemId) =>
+            updateWorkItem === updateHere
+              ? world.items.find((each) => each.id === itemId)
+              : undefined,
+          update: (itemId, request) => updateWorkItem(IDS.workspace, itemId, request),
+          keep: () => {
+            const was = world;
+            return (): void => {
+              world = was;
+            };
           },
-        };
-        return Promise.resolve({ items: made });
-      },
-      createWorkItem: (_workspace, input) => {
-        sent.created.push(askedOf(input));
-        const made = record(50 + sent.created.length, {
-          title: input.title,
-          projectId: input.projectId ?? null,
-          number: input.projectId === undefined ? null : 50 + sent.created.length,
-        });
-        world = {
-          ...world,
-          items: [...world.items, made],
-          placements: { ...world.placements, [made.id]: null },
-        };
-        return Promise.resolve(made);
-      },
-      ...over,
-    }),
-  });
+          onRequest: (count) => sent.manyRequests.push(count),
+        }),
+        createWorkItems: (_workspace, { items }) => {
+          const made = items.map((asked, at) => {
+            sent.created.push(askedOf(asked));
+            return record(70 + at, {
+              id: asked.id,
+              title: asked.title,
+              projectId: null,
+              number: null,
+            });
+          });
+          world = {
+            ...world,
+            items: [...world.items, ...made],
+            placements: {
+              ...world.placements,
+              ...Object.fromEntries(made.map((each) => [each.id, null])),
+            },
+          };
+          return Promise.resolve({ items: made });
+        },
+        createWorkItem: (_workspace, input) => {
+          sent.created.push(askedOf(input));
+          const made = record(50 + sent.created.length, {
+            title: input.title,
+            projectId: input.projectId ?? null,
+            number: input.projectId === undefined ? null : 50 + sent.created.length,
+          });
+          world = {
+            ...world,
+            items: [...world.items, made],
+            placements: { ...world.placements, [made.id]: null },
+          };
+          return Promise.resolve(made);
+        },
+        ...over,
+      }),
+    },
+  );
   await settle();
   // The screen is a chunk of its own: on a cold run it may take longer than a few turns to arrive and read.
   await waitFor(() => {
@@ -2839,6 +2846,22 @@ describe('My work’s context menu (D-417)', () => {
     expect(view.queryByRole('menu')).toBeNull();
     expectFocusOn(rowOf(view, 'Taşıma'));
     expect(main(view).textContent).toContain('That item was removed');
+    view.unmount();
+  });
+
+  test('the last row, in focus, taken away by someone else is said by its key, the focus on the heading (#2992)', async () => {
+    const { view, elsewhere } = await visit();
+    await elsewhere((items) => items.filter((each) => each.id === id(2)));
+    act(() => {
+      rowOf(view, 'release notes').focus();
+    });
+    await elsewhere(() => []);
+    expectFocusOn(view.getByRole('heading', { level: 1 }));
+    await settle();
+    const said = [...document.querySelectorAll('[role="status"], [aria-live="polite"]')]
+      .map((line) => line.textContent)
+      .join(' | ');
+    expect(said.split('IZM-2 is no longer among your open items')).toHaveLength(2);
     view.unmount();
   });
 

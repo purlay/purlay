@@ -426,6 +426,23 @@ describe('removing one (D-507)', () => {
       readAgain: true,
     },
     {
+      name: 'many people signing in at once',
+      failure: new ApiError(
+        429,
+        'RATE_LIMITED',
+        'no',
+        {},
+        undefined,
+        [],
+        null,
+        null,
+        'many-signing-in',
+        15,
+      ),
+      words: 'Many people are signing in right now. Try again in 15 seconds.',
+      readAgain: true,
+    },
+    {
       name: 'the server failed',
       failure: refused('INTERNAL', 500),
       words: 'GitHub was not removed.',

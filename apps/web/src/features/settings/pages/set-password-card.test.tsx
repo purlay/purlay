@@ -158,6 +158,21 @@ describe('setting a first password', () => {
         new ApiError(429, 'RATE_LIMITED', 'wait', {}, undefined, [], null, null, null, 120),
         /Too many .* 2 minutes/,
       ],
+      [
+        new ApiError(
+          429,
+          'RATE_LIMITED',
+          'no',
+          {},
+          undefined,
+          [],
+          null,
+          null,
+          'many-signing-in',
+          15,
+        ),
+        /^Many people are signing in right now\. Try again in 15 seconds\.$/,
+      ],
       [new ApiError(503, 'DATABASE_UNAVAILABLE', 'down'), /^The password was not set\. /],
     ] as const) {
       const view = await open({

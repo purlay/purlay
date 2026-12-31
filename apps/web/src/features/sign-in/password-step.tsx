@@ -3,7 +3,7 @@
  *
  * **The password** is the library's route, answered in one sentence that never says whether the address exists: a wrong
  * address, a wrong password and an account with no password are the same "wrong email or password". Too many attempts are a
- * wait, not an error: told in minutes from `Retry-After`, counted down, and the form is held until it is over or the address
+ * wait, not an error: told in minutes, or in seconds below one, from `Retry-After`, counted down, and the form is held until it is over or the address
  * changes, since the allowance is the address's. **Where passwords are off** (D-239) the address asks for a link alone, and
  * with no mail either there is no form.
  *
@@ -32,6 +32,7 @@ import { pointsFinely } from './pointer';
 import { holdAddress } from './reset-handoff';
 import { useLinkRequest } from './use-link-request';
 import { useWait } from './use-wait';
+import { waitedFor } from './wait-words';
 
 /** What was typed, kept while another step is on the card. */
 export interface Typed {
@@ -134,9 +135,11 @@ export const PasswordStep = ({
   const passwordRefused = (caught: unknown, address: string): void => {
     if (isLibraryFailure(caught)) {
       if (caught.status === 429) {
-        // The allowance is the address's: one typed while this was asked is not held by it.
-        if (read().email !== address) return;
-        announce('polite', t('signIn.password.tooMany', { count: wait.start(caught.retryAfter) }));
+        const what = waitedFor(caught);
+        // The allowance is the address's: one typed while this was asked is not held by it. A full line is everybody's.
+        if (what === 'attempts' && read().email !== address) return;
+        const { key, count } = wait.start(what, caught.retryAfter);
+        announce('polite', t(key, { count }));
         return;
       }
       if (caught.code === 'NETWORK') {
@@ -161,7 +164,7 @@ export const PasswordStep = ({
   };
 
   const signIn = async (): Promise<void> => {
-    if (working.current || wait.minutes !== null) return;
+    if (working.current || wait.told !== null) return;
     announce('assertive', '');
     setRefusal(null);
     const sent = read();
@@ -239,16 +242,13 @@ export const PasswordStep = ({
 
   // A refusal while a wait holds the step is said before it, and the wait stays in view, since Sign in is still held.
   const words =
-    [
-      refusal?.words,
-      wait.minutes === null ? undefined : t('signIn.password.tooMany', { count: wait.minutes }),
-    ]
+    [refusal?.words, wait.told === null ? undefined : t(wait.told.key, { count: wait.told.count })]
       .filter((sentence) => sentence !== undefined)
       .join(' ') || null;
   const answer = (
     <AnswerLine
       id={answerId}
-      tone={refusal === null && wait.minutes !== null ? 'wait' : 'refused'}
+      tone={refusal === null && wait.told !== null ? 'wait' : 'refused'}
       words={words}
       capsLock={capsLock ? t('signIn.capsLock') : null}
     />
@@ -333,7 +333,7 @@ export const PasswordStep = ({
           <div data-glides="">
             <SubmitButton
               phase={phase}
-              held={wait.minutes !== null || asking}
+              held={wait.told !== null || asking}
               busyLabel={t('signIn.password.busy')}
               doneLabel={t('signIn.password.done')}
             >

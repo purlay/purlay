@@ -2194,10 +2194,11 @@ created by invitation.*; and what the server says of joining it.
 **What it answers.** One line is kept under the password for an answer, so the usual sentence moves nothing. A wrong address, a
 wrong password and an account with no password get the one sentence *Wrong email or password.*, so the screen never says
 which accounts exist; the password is marked, selected and focused. Ten wrong passwords for an address from this browser's
-network, or twenty for any addresses, in fifteen minutes, and it says *Too many attempts. Try again in N minutes.* from
-`Retry-After`: a wait, not a fault, in the warning tone, with the button held and the minutes counting down, let go by another
+network, or a hundred for any addresses, in fifteen minutes, and it says *Too many attempts. Try again in N minutes.* from
+`Retry-After`, or in seconds below a minute: a wait, not a fault, in the warning tone, with the button held and the time counting down, let go by another
 address — never that the account is locked, for it is not (D-179 §4); an answer to an address changed while it was asked holds
-nothing. A link refused during the wait is said in the same line, before the wait. A server that did not answer is not blamed on
+nothing. Where more people sign in at once than the server weighs, it says *Many people are signing in right now. Try again in N
+seconds.* in the same place, as nobody's mistake (D-551); so does every other form that sends a password. A link refused during the wait is said in the same line, before the wait. A server that did not answer is not blamed on
 the person. Offline, a line at the top says so and nothing is sent; when the connection is back, focus that was on that line goes
 to the field the person was in, or the step's first. Each answer is read once: by the focus that moves to its field, or else by a
 live region, which the card empties as it leaves (the hand-off's sentence a few seconds after).
@@ -2631,7 +2632,8 @@ menu for it is open (deleted by someone else, filtered out) closes it, and the f
 one before (a card's own column first), else the page's heading, never the page, said politely as "That item was removed"; what
 the person chose themselves is not said as removed, but keeps the same place; a dialog left open over it gives the focus there once it closes. With no menu open,
 the row or card in focus that somebody else takes away is said once by its key, as the focus moves: "IZM-3 was removed", "IZM-3 no longer matches the filters",
-"IZM-3 is no longer in this view", in My work "IZM-3 is no longer among your open items". A field, a link and a stage's heading keep the browser's own menu, and a long press on a touch
+"IZM-3 is no longer in this view", in My work "IZM-3 is no longer among your open items". The last item of a view is said too, as the screen that says there is none takes the view's place, and the
+page's heading takes the focus (#2992). A field, a link and a stage's heading keep the browser's own menu, and a long press on a touch
 screen keeps what it does (on a phone the List chooses the row, D-415). The entries are one list (`item-actions.ts`) that every
 item menu draws from. **⌘K on an item** (D-420): with a row, card or bar focused, items chosen or an item open in the panel, the
 palette's first group is "Actions for KMY-7" (or the bar's "2 selected"), the same list: an action that is off stays, dimmed,

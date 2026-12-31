@@ -7,12 +7,13 @@
  * - **Networks take turns.** The one that waits longest for a turn goes next, and gives it up after one password: a
  *   single person is weighed soon however many wait from an office. A network is the limits' own (`limitKeyFor`).
  * - **The line is bounded**: for one network, so it cannot take every place; in all, so nobody can make it endless; and
- *   in time. Past any of them it is a `429` with `Retry-After`.
+ *   in time. Past any of them it is a `429` with `Retry-After` and `MANY_SIGNING_IN` for its reason: no attempt was made.
  * - **Whoever hangs up is gone from it**, neither counted nor weighed, and a server that stops lets everybody waiting go.
  *
  * One request takes one turn. A second one taken while the first is held would wait for itself where every other holder
  * does the same, so a turn is taken in the outermost place that needs it and nowhere below.
  */
+import { MANY_SIGNING_IN } from '@purlay/types';
 import { hashPassword } from 'better-auth/crypto';
 import type { Network } from '../../platform/client-key';
 import { AppError } from '../../platform/errors';
@@ -136,7 +137,7 @@ export const takenTurn = async (turns: PasswordTurns, asker: Asker): Promise<Tur
   const turn = await turns.take(asker);
   if ('retryAfterSeconds' in turn) {
     throw new AppError(
-      { code: 'RATE_LIMITED', message: NO_TURN },
+      { code: 'RATE_LIMITED', message: NO_TURN, details: { reason: MANY_SIGNING_IN } },
       { retryAfterSeconds: turn.retryAfterSeconds },
     );
   }

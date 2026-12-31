@@ -105,6 +105,8 @@ interface KeptPlaceInput extends ItemView {
   readonly chosen: ReadonlySet<string>;
   /** Says a line politely: the screen's own live line. */
   readonly say: (words: string) => void;
+  /** Says it as the view goes with the last of its items, where `say`'s line goes with the view; `say` where it stays. */
+  readonly sayLast?: (words: string) => void;
   /** The items waited on are gone: what the view still holds for them (its context menu's subject) is let go. */
   readonly onGone: () => void;
   /**
@@ -112,6 +114,17 @@ interface KeptPlaceInput extends ItemView {
    * status the filter hides, a bulk change) or someone else's: the view's words for why, or none to say nothing (D-446).
    */
   readonly leftWords?: (itemIds: readonly string[]) => string | null;
+  /**
+   * The same asked as the view itself goes, with the last of its items: whether the rows in focus are what went, and the words for
+   * it. None where the view goes for another reason, such as another view chosen.
+   */
+  readonly leftWithView?: (itemIds: readonly string[]) => LeftWithView | null;
+}
+
+/** The rows in focus went, and their view with them. */
+export interface LeftWithView {
+  /** What somebody else made of them; none for the person's own act, which has words of its own. */
+  readonly words: string | null;
 }
 
 /** Keeps the keyboard's place in a view when the item an open menu waits on leaves it. */
@@ -120,16 +133,27 @@ export const useKeptPlace = ({
   chosen,
   focusItem,
   say,
+  sayLast = say,
   onGone,
   leftWords,
+  leftWithView,
 }: KeptPlaceInput): void => {
   const { t } = useI18n();
   // What the focus was last on in the page itself: an item's row, or the bar with the items it holds.
   const source = useRef<readonly string[] | null>(null);
   // What an open menu, picker or sheet waits on, or nothing.
   const held = useRef<readonly string[] | null>(null);
-  const latest = useRef({ chosen, focusItem, say, onGone, leftWords, t });
-  latest.current = { chosen, focusItem, say, onGone, leftWords, t };
+  const latest = useRef({
+    chosen,
+    focusItem,
+    say,
+    sayLast,
+    onGone,
+    leftWords,
+    leftWithView,
+    t,
+  });
+  latest.current = { chosen, focusItem, say, sayLast, onGone, leftWords, leftWithView, t };
   const before = useRef(drawn);
   // Where the focus goes once a dialog closes (`undefined`: nowhere kept). An item that left while the focus was in a dialog
   // about it (its Delete question) leaves the focus there, and its place is kept for when the dialog closes.
@@ -184,17 +208,26 @@ export const useKeptPlace = ({
   }, []);
 
   // The view goes with the last of its items (an empty project draws its own screen in its place, under the same heading):
-  // once that is drawn, the heading takes the focus. A view left for another page (Back, a link), whose heading goes too, keeps
-  // nothing.
+  // once that is drawn, the heading takes the focus, from an open menu or from the row itself (#2992). A view left for another
+  // page (Back, a link), whose heading goes too, keeps nothing.
   useLayoutEffect(
     () => (): void => {
       const waiting = held.current;
+      const focused = source.current;
       const heading = document.querySelector<HTMLElement>(HEADING);
-      if (waiting === null || heading === null) return;
+      if (heading === null) return;
       queueMicrotask(() => {
         if (!heading.isConnected || !focusLost()) return;
+        const { leftWithView, sayLast, t } = latest.current;
+        const left =
+          waiting !== null
+            ? { words: t('projects.menu.itemGone', { count: waiting.length }) }
+            : focused === null
+              ? null
+              : (leftWithView?.(focused) ?? null);
+        if (left === null) return;
         heading.focus();
-        latest.current.say(latest.current.t('projects.menu.itemGone', { count: waiting.length }));
+        if (left.words !== null) sayLast(left.words);
       });
     },
     [],

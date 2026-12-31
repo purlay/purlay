@@ -410,6 +410,10 @@ describe('two-step verification', () => {
       new LibraryFailure(429, 'RATE_LIMITED', null, 600),
       'Too many attempts. Try again in 10 minutes.',
     ],
+    [
+      new LibraryFailure(429, 'RATE_LIMITED', 'many-signing-in', 15),
+      'Many people are signing in right now. Try again in 15 seconds.',
+    ],
     [new LibraryFailure(429, 'MALFORMED'), 'Too many attempts. Try again in 1 minute.'],
     [
       new LibraryFailure(0, 'NETWORK'),

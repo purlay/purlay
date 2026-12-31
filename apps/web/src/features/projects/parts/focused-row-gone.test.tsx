@@ -140,6 +140,73 @@ describe('the row in focus, taken away by someone else', () => {
   });
 });
 
+/** The page's heading, which stands over the view and over what is drawn in its place. */
+const heading = (world: World): HTMLElement => world.view.getByRole('heading', { level: 1 });
+
+describe('the row in focus, the last of its view (#2992)', () => {
+  test.each([
+    ['the List', '', (world: World): HTMLElement => rowOf(world, KIRA)],
+    ['the Board', '?view=board', (world: World): HTMLElement => card(world, /Kira sözleşmesi/)],
+    [
+      'the Timeline',
+      '?view=timeline',
+      (world: World): HTMLElement => world.view.getByRole('row', { name: /^IZM-3 / }),
+    ],
+  ] as const)(
+    '%s: the project empty now, it is said once and the heading has the focus',
+    async (_, path, at) => {
+      await import('../views/timeline-view');
+      const world = await open({ path });
+      await world.elsewhere((items) => items.filter((each) => each.id === id(3)));
+      focus(at(world));
+      await world.elsewhere(() => []);
+      expect(world.view.queryByRole('grid')).toBeNull();
+      expectFocusOn(heading(world));
+      expect(times('IZM-3 was removed')).toBe(1);
+      await leave(world);
+    },
+  );
+
+  test('finished by someone else with the finished hidden: nothing is left to find, and it says so', async () => {
+    const world = await open({ path: '?view=board&done=hide' });
+    await world.elsewhere((items) => items.filter((each) => each.id === id(6)));
+    focus(card(world, /Raf montajı/));
+    await world.elsewhere(finished(id(6)));
+    expect(world.view.queryByRole('listitem', { name: /Raf montajı/ })).toBeNull();
+    expectFocusOn(heading(world));
+    expect(times('IZM-6 no longer matches the filters')).toBe(1);
+    await leave(world);
+  });
+
+  test('deleted by the person, it says itself; the focus is on the heading', async () => {
+    const world = await open();
+    await world.elsewhere((items) => items.filter((each) => each.id === id(3)));
+    focus(rowOf(world, KIRA));
+    await person().keyboard('{Shift>}{F10}{/Shift}');
+    await person().click(await world.view.findByRole('menuitem', { name: 'Delete' }));
+    await settle();
+    await world.elsewhere(without(id(3)));
+    expectFocusOn(heading(world));
+    expect(spoken()).not.toMatch(WENT);
+    await leave(world);
+  });
+
+  test('the view left by Back for another takes nothing away: nothing is said, and the heading takes no focus', async () => {
+    const world = await open();
+    await person().click(world.view.getByRole('link', { name: 'Board' }));
+    await settle();
+    focus(card(world, /Kira sözleşmesi/));
+    act(() => {
+      world.view.world.history.back();
+    });
+    await settle();
+    expect(rowOf(world, KIRA)).toBeDefined();
+    expect(spoken()).not.toMatch(WENT);
+    expect(document.activeElement?.tagName).not.toBe('H1');
+    await leave(world);
+  });
+});
+
 describe('the row in focus, taken away by the person', () => {
   test('its Delete says itself, whether the server answers first or the items are read again before', async () => {
     const answer = Promise.withResolvers<null>();

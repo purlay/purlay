@@ -910,6 +910,15 @@ export const PasswordLinkLimitDetails = Type.Object({
 export type PasswordLinkLimitDetails = Static<typeof PasswordLinkLimitDetails>;
 
 /**
+ * Why a password was not weighed or made: more people sign in at once than the server weighs, and the person made no attempt
+ * (D-544, D-551). In the `details` of a `429 RATE_LIMITED`, and as the `reason` of the sign-in library's own routes.
+ */
+export const MANY_SIGNING_IN = 'many-signing-in';
+
+export const PasswordLineDetails = Type.Object({ reason: Type.Literal(MANY_SIGNING_IN) });
+export type PasswordLineDetails = Static<typeof PasswordLineDetails>;
+
+/**
  * Why a server administrator's role was not taken (`403 FORBIDDEN` on `POST /api/server/users/:userId/admin`), nor their account
  * erased (on `POST /api/me/erase`): they are the last active one. Absent from every other `FORBIDDEN`.
  */
@@ -1106,7 +1115,7 @@ export const AppErrorBody = Type.Union([
   Type.Object({
     code: Type.Literal('RATE_LIMITED'),
     message: Type.String(),
-    details: Type.Optional(PasswordLinkLimitDetails),
+    details: Type.Optional(Type.Union([PasswordLinkLimitDetails, PasswordLineDetails])),
   }),
   Type.Object({
     code: Type.Literal('FORBIDDEN'),

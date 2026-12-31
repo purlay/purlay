@@ -12,7 +12,6 @@ import { useApi } from '../../../data/api-provider';
 import { isLibraryFailure } from '../../../data/errors';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { waitMinutes } from '../../../lib/wait-minutes';
 import type { PlainKey } from '../../../i18n/types';
 import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
@@ -26,11 +25,12 @@ import {
 import { useSession } from '../../session/session';
 import { SettingsCard } from '../page';
 import { PasswordByLinkLine } from './password-by-link';
+import { refusedWait, type WaitWords } from '../../sign-in/wait-words';
 
 type Said =
   | { readonly field: 'current' | 'next' | 'form'; readonly key: PlainKey }
-  /** Too many tries: the minutes `Retry-After` asked for. */
-  | { readonly field: 'form'; readonly minutes: number };
+  /** Too many tries, or many people at once: how long `Retry-After` asked for. */
+  | { readonly field: 'form'; readonly wait: WaitWords };
 
 /** The library's own codes for a length it refuses, by the policy's names. */
 const LENGTH_CODES: Readonly<Record<string, PasswordProblem>> = {
@@ -41,7 +41,7 @@ const LENGTH_CODES: Readonly<Record<string, PasswordProblem>> = {
 const refusalOf = (caught: unknown): Said => {
   if (!isLibraryFailure(caught)) return { field: 'form', key: 'settings.account.password.failed' };
   if (caught.status === 429) {
-    return { field: 'form', minutes: waitMinutes(caught.retryAfter) };
+    return { field: 'form', wait: refusedWait(caught, 'settings.account.password.tooMany') };
   }
   if (caught.code === 'INVALID_PASSWORD') {
     return { field: 'current', key: 'settings.account.password.wrong' };
@@ -78,7 +78,7 @@ export const ChangePasswordCard = ({
 
   const problem = passwordProblem(next, { email, name: user.displayName });
   const sentence = (one: Said): string =>
-    'minutes' in one ? t('settings.account.password.tooMany', { count: one.minutes }) : t(one.key);
+    'wait' in one ? t(one.wait.key, { count: one.wait.count }) : t(one.key);
   const words = (about: Said['field']): { error: string } | Record<string, never> =>
     said?.field === about ? { error: sentence(said) } : {};
 

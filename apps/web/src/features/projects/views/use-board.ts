@@ -134,7 +134,7 @@ export const useBoard = ({ work, view, actions }: BoardInput): Board => {
   useBoardRefusals(work, actions, reduced);
   useBoardHandle({ work, latestWork, actions, columns, elements, setFocused: focus.setFocused });
   // A card gone from under its open menu, the bar's or a picker's: the focus to the card beside it in its column (#1812).
-  const leftWords = useProjectLeftWords(work);
+  const left = useProjectLeftWords(work);
   useKeptPlace({
     drawn: columns.drawnIds,
     chosen: choice.selected,
@@ -144,7 +144,7 @@ export const useBoard = ({ work, view, actions }: BoardInput): Board => {
     say: (words) => {
       actions.say?.(words);
     },
-    leftWords,
+    ...left,
     onGone: menu.dismiss,
   });
   const moves = useBoardMoves({

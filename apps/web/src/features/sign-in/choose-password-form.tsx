@@ -12,7 +12,6 @@ import { Icon } from '../../components/icon';
 import { isApiError } from '../../data/errors';
 import { useDescribeFailure } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
-import { waitMinutes } from '../../lib/wait-minutes';
 import { Button } from '../../ui/button';
 import { cn } from '../../ui/cn';
 import { movementClass } from '../../ui/motion';
@@ -24,6 +23,7 @@ import {
   PASSWORD_PROBLEMS,
   PasswordRules,
 } from '../password/password-rules';
+import { refusedWait } from './wait-words';
 
 type Field = 'name' | 'next' | 'again';
 
@@ -60,11 +60,10 @@ const useRefusal = (notDone: string, asksName: boolean): ((caught: unknown) => S
         return { field: 'next', message: t(PASSWORD_PROBLEMS[caught.reason]) };
       if (caught.code === 'VALIDATION_FAILED' && asksName)
         return { field: 'name', message: t('signIn.choose.nameInvalid') };
-      if (caught.code === 'RATE_LIMITED')
-        return {
-          field: 'form',
-          message: t('signIn.reset.tooMany', { count: waitMinutes(caught.retryAfter) }),
-        };
+      if (caught.code === 'RATE_LIMITED') {
+        const { key, count } = refusedWait(caught, 'signIn.reset.tooMany');
+        return { field: 'form', message: t(key, { count }) };
+      }
       if (caught.code === 'NETWORK')
         return { field: 'form', message: t('signIn.password.unreachable') };
     }

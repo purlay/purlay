@@ -422,6 +422,10 @@ describe('the page a link opens', () => {
 
   test.each([
     [fail('RATE_LIMITED', 429, 120), 'Too many requests. Try again in 2 minutes.'],
+    [
+      new ApiError(429, 'RATE_LIMITED', 'no', {}, undefined, [], null, null, 'many-signing-in', 15),
+      'Many people are signing in right now. Try again in 15 seconds.',
+    ],
     [new ApiError(0, 'NETWORK', 'offline'), 'Purlay could not be reached.'],
     [fail('INTERNAL', 500), 'Your password was not changed.'],
   ])('%s is said above the button, and what was typed stays', async (failure, words) => {

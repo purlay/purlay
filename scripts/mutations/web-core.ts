@@ -1591,6 +1591,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/data/api.test.ts'],
   },
   {
+    id: 'wait-of-seconds-told-as-a-minute',
+    why: 'A wait of seconds is told as a whole minute (D-551).',
+    file: 'apps/web/src/lib/wait-minutes.ts',
+    find: '  seconds < SECONDS_IN_MINUTE\n',
+    replace: '  seconds < 0\n',
+    tests: ['apps/web/src/features/sign-in/password-sign-in.test.tsx'],
+  },
+  {
     id: 'web-chat-screen-imported-statically',
     why: 'a chat screen is imported at the top of the outlet again, so the shell carries chat whether or not the server runs it (D-250)',
     file: 'apps/web/src/app/outlet.tsx',

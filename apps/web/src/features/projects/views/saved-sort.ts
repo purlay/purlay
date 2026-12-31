@@ -7,7 +7,6 @@
 import type { SavedViewDefinition, TreeGrouping, TreeSort } from '@purlay/types';
 import { groupingOf } from './project-views';
 import { keepsUnknownColumns } from './list-columns';
-import { drawsEveryCalc } from './calcs-address';
 import { drawsCardColumns } from './card-fields';
 import { chainOfDefinition, drawsWholeSort } from './sort-chain';
 
@@ -26,12 +25,11 @@ export const treeGroupingOf = (definition: SavedViewDefinition): TreeGrouping | 
  * with columns this build saved opens and saves as any other; a view grouped or filtered by labels too (D-439), and one that
  * sorts, groups, filters by or hides a project's own field (D-457, F6), or that places or sizes one among the List's columns
  * (#2273). Any view but the List (`list`) keeps in its columns the fields a Board's cards show (`card-fields.ts`, F7), which it
- * draws; anything else there is a later build's. Of what D-542 let a view keep, every clause of a filter is applied; a second
- * level of grouping and a calculation under a built-in column are drawn by later builds, on every kind of view.
+ * draws; anything else there is a later build's. Of what D-542 let a view keep, every clause of a filter and every column's
+ * calculation is applied; a second level of grouping is drawn by later builds, on every kind of view.
  */
 export const keepsMoreThanDrawn = (definition: SavedViewDefinition, list = true): boolean =>
   (list ? keepsUnknownColumns(definition.columns) : !drawsCardColumns(definition.columns)) ||
   !drawsWholeSort(definition) ||
   treeGroupingOf(definition) !== (definition.group ?? null) ||
-  'subgroup' in definition ||
-  !drawsEveryCalc(definition.calcs ?? {});
+  'subgroup' in definition;

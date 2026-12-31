@@ -1142,9 +1142,6 @@
     "apps/web/src/features/projects/edit-project-dialog.tsx": {
       "functions": [170]
     },
-    "apps/web/src/features/projects/fields/field-calcs.ts": {
-      "complexity": [21]
-    },
     "apps/web/src/features/projects/fields/field-dialog.tsx": {
       "functions": [190],
       "complexity": [27]

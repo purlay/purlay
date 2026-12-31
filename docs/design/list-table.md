@@ -39,8 +39,9 @@ view keeps the ones changed (`w=` in the address). The standard widths are the `
   one says `aria-sort` (D-429, D-432). A phone draws none.
 - Group headings fold, and the one whose rows are under the head is held there as a copy a screen reader does not see
   (D-445).
-- A row of totals is sticky at the foot: items, share done, people, late, estimate, and under each field its calculation
-  (D-445, D-457). A phone draws none.
+- A row of totals is sticky at the foot: items, share done, people, late, estimate, and under every column past Item the
+  calculation the view keeps (D-445, D-457, D-542); group headings say the same ones over their own items. A phone draws
+  none.
 
 ## Keyboard
 

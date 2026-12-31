@@ -1,6 +1,7 @@
 /** The List's headings as rows: a group's of a grouped List, a stage's of the plan. What each shows is its cell's. */
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { useHeadCalcs } from './group-calcs';
 import { GroupCell, groupSpoken } from './group-head';
 import { onRowEnter, type ListRowParts, type RowAttributes } from './list-row-parts';
 import { StageCell } from './stage-cell';
@@ -29,6 +30,7 @@ export const GroupRow = ({
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const { folds, handle } = parts;
+  const calcs = useHeadCalcs(line.fold);
   return (
     <div
       {...attributes}
@@ -36,7 +38,7 @@ export const GroupRow = ({
       aria-level={1}
       // Its items are a level under it, shown or folded (D-445).
       aria-expanded={line.expanded}
-      aria-label={groupSpoken(line, t, format.percent)}
+      aria-label={groupSpoken(line, t, format.percent, calcs)}
       data-group-row={line.fold}
       onClick={() => {
         folds.toggleGroup(line, !line.expanded);

@@ -3823,6 +3823,23 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/parts/focused-row-gone.test.tsx'],
   },
   {
+    id: 'projects-list-calc-empty-counted-as-zero',
+    why: 'an item with no estimate is counted as zero minutes, so the average and the least are of items nobody estimated (D-542)',
+    file: 'apps/web/src/features/projects/views/calc-columns.ts',
+    find: '  estimate: () => (item) => item.estimateMinutes ?? undefined,',
+    replace: '  estimate: () => (item) => item.estimateMinutes ?? 0,',
+    tests: ['apps/web/src/features/projects/views/column-calcs.test.ts'],
+  },
+  {
+    id: 'projects-list-calc-group-counts-every-group',
+    why: "a group's head calculates over every group's items instead of its own, so each says the whole List's number (D-542)",
+    file: 'apps/web/src/features/projects/views/group-calcs.tsx',
+    find: '        group.items.filter((item) => isWork(project, item)),',
+    replace:
+      '        groups.flatMap((each) => each.items).filter((item) => isWork(project, item)),',
+    tests: ['apps/web/src/features/projects/views/column-calcs.test.ts'],
+  },
+  {
     id: 'projects-list-cols-field-place-dropped',
     why: 'a field moved among the columns is not named in the address, so the view saved with it opens with the field back at the end (D-543)',
     file: 'apps/web/src/features/projects/views/cols-address.ts',
@@ -4245,8 +4262,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'projects-saved-view-second-level-saved-over',
     why: 'a view with a second level of grouping is not marked as keeping more than this build draws, so Save is offered over it and drops the level (D-542)',
     file: 'apps/web/src/features/projects/views/saved-sort.ts',
-    find: "  'subgroup' in definition ||\n",
-    replace: '',
+    find: "  'subgroup' in definition;\n",
+    replace: '  false;\n',
     tests: ['apps/web/src/features/projects/views/saved-sort.test.ts'],
   },
   {

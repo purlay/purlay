@@ -1735,7 +1735,8 @@ lies on a plate of its own and its ring is drawn on the plate.
   the view shows Labels.
 - **Labels managed** (D-528). **Manage labels…**, the picker's last row while nothing is typed, in the Labels column's menu and in
   a label's column on the Board, opens the **Labels** dialog for the project's lead, an owner or an admin; nobody else is
-  offered it. A line a label: its grip (or Alt+↑ ↓), its colour of the eight, its name, and ✕, which asks first where items
+  offered it. A line a label: its grip (or Alt+↑ ↓, or its **Move up** and **Move down** buttons, off at an end; the focus
+  stays with the move), its colour of the eight, its name, and ✕, which asks first where items
   wear it, with how many; Add label under them. One Save sends it all, and nothing before; closed any way but Cancel, the
   dialog opens again as it was left. A name another label has is said under its line, a refusal above the buttons, and what
   somebody else changed meanwhile before anything is sent. **The item panel's Labels row**, after Priority, at the desk and on
@@ -2665,6 +2666,9 @@ Type, Status, Assignee, Priority, Start, Due, Estimate, Stage and the project's 
 under…), its description in markdown, written formatted with Chat's editor and a toolbar while it is written (D-384),
 **Sub-items** with their progress, **Dependencies**, **Activity** and **Comments**, with **Follow** at its head. Escape or a
 click on the view's empty space closes it (a row or a card opens its item instead; an open add row takes that click first).
+To a screen reader it is complementary content beside the page and a dialog over it, its item's title the heading its
+sections are under; a date and an estimate are named with all they show, and the comment box is a text box that opens a
+list of people, as Chat's composer is (D-110 §8).
 A day (Due, Start) is picked from a month grid with Today, Tomorrow, Next week and No date, typed as 24.12, today marked,
 the days from start to due drawn, and a start after the due date refused in place. A typed day left by a press outside is
 saved before what the press does, so the form sent or the panel closed by that press has it, and the picker closes even where

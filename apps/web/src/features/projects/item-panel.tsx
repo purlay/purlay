@@ -127,7 +127,7 @@ const ItemPanel = ({
   const canEdit = useCanEditProjects() && work.project.archivedAt === null;
   const { user } = useSession();
   const heading = useRef<HTMLDivElement>(null);
-  const panel = useRef<HTMLElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   // What it was asked to open on waits until it stands in its place; the focus is on its heading meanwhile.
   const ask = useOnceEntered(panel, asked);
   const neighbours = useNeighbours(itemId, work.items, actions.view);
@@ -368,12 +368,14 @@ const ItemPanel = ({
   }
 
   return (
-    <aside
+    <div
       ref={panel}
       aria-labelledby={`panel-${itemId}`}
       data-item-panel=""
-      // On a phone it covers the page: a dialog, and the page under it out of reach (r2 M3). Beside the page it is not.
-      {...(phone ? { role: 'dialog', 'aria-modal': true } : {})}
+      // On a phone it covers the page: a dialog, and the page under it out of reach (r2 M3). Beside the page it is
+      // complementary content, as an `aside` is: a `div` because an `aside` may not be given the dialog's role, and one
+      // element so that a window's width changing keeps what is typed in it.
+      {...(phone ? { role: 'dialog', 'aria-modal': true } : { role: 'complementary' })}
       // A tip the keyboard left showing (More's, Close's) is the newest layer, so Radix gives it the Escape and the panel stayed
       // open; one Escape closes both, as in a dialog (`work-dialog.tsx`). A menu or a list the panel opened keeps its own, and
       // so does a field being typed in (a comment's first Escape leaves it), under a tip the pointer merely rests on.
@@ -449,7 +451,7 @@ const ItemPanel = ({
         onClose={close}
       />
       <div className={PANEL_BODY}>{body}</div>
-    </aside>
+    </div>
   );
 };
 

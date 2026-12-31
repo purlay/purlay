@@ -126,7 +126,7 @@ test('a comment sent in one tab leaves the newer one begun on the same item in a
   });
   await signIn();
   const comment = (tab: Page): Locator =>
-    panelOf(tab).getByRole('combobox', { name: 'Comment', exact: true });
+    panelOf(tab).getByRole('textbox', { name: 'Comment', exact: true });
   const path = `${made.path}?item=${task.id}`;
   const first = await aTab(page.context(), path, comment);
   const second = await aTab(page.context(), path, comment);

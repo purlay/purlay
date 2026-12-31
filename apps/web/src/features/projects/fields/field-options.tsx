@@ -38,6 +38,16 @@ const TONE_WORD = {
 } as const satisfies Record<StatusTone, string>;
 
 const MOVE_KEYS = new Set(['ArrowUp', 'ArrowDown']);
+const STEPS = [
+  [-1, 'up', 'chevron-up'],
+  [1, 'down', 'chevron'],
+] as const;
+
+/** Where the focus goes once a move or a removal is drawn: an option's name, or the button that moved it. */
+interface Landing {
+  readonly id: string;
+  readonly by?: -1 | 1;
+}
 
 /** What the lines call what they hold. */
 export interface OptionWords {
@@ -55,6 +65,11 @@ export interface OptionWords {
   /** Asked before one that items hold is taken out. */
   readonly used: (name: string, count: number) => string;
   readonly confirmRemove: string;
+  /** Its Move up and Move down buttons, where its lines have them beside the grip. */
+  readonly move?: {
+    readonly up: (name: string) => string;
+    readonly down: (name: string) => string;
+  };
   readonly empty: string;
   readonly repeated: string;
 }
@@ -134,6 +149,7 @@ const OptionLine = ({
   onAsk,
   onCancelAsk,
   onMove,
+  onStep,
   onDragStart,
   onDragEnd,
   onDragOver,
@@ -156,6 +172,8 @@ const OptionLine = ({
   readonly onAsk: () => void;
   readonly onCancelAsk: () => void;
   readonly onMove: (by: -1 | 1) => void;
+  /** Its move button pressed: the focus stays with that move. */
+  readonly onStep: (by: -1 | 1) => void;
   readonly onDragStart: () => void;
   readonly onDragEnd: () => void;
   readonly onDragOver: () => void;
@@ -244,6 +262,21 @@ const OptionLine = ({
             'h-control min-w-0 flex-1 px-2 text-control max-phone:h-touch',
           )}
         />
+        {words.move === undefined
+          ? null
+          : STEPS.map(([by, way, glyph]) => (
+              <WorkIconButton
+                key={way}
+                glyph={glyph}
+                label={words.move?.[way](shown) ?? ''}
+                disabled={by === -1 ? at === 0 : at === count - 1}
+                data-option-step={`${option.id}:${String(by)}`}
+                onClick={() => {
+                  onStep(by);
+                }}
+                className="text-ink-tertiary hover:text-ink max-phone:size-touch"
+              />
+            ))}
         <WorkIconButton
           glyph="close"
           label={words.remove(shown)}
@@ -298,20 +331,31 @@ export const FieldOptions = ({
   const [said, setSaid] = useState('');
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
-  // The option input to give the focus to once a move or a removal is drawn: a moved row loses it in the page.
-  const [focusAfter, setFocusAfter] = useState<string | null>(null);
+  // What to give the focus to once a move or a removal is drawn: a moved row loses it in the page.
+  const [focusAfter, setFocusAfter] = useState<Landing | null>(null);
   useEffect(() => {
     if (focusAfter === null) return;
     setFocusAfter(null);
-    optionsRef.current?.querySelector<HTMLElement>(`[data-option-input="${focusAfter}"]`)?.focus();
+    const { id, by } = focusAfter;
+    const found = (selector: string): HTMLElement | null =>
+      optionsRef.current?.querySelector<HTMLElement>(selector) ?? null;
+    if (by === undefined) {
+      found(`[data-option-input="${id}"]`)?.focus();
+      return;
+    }
+    // Moved to an end, the button pressed is off: the other one takes the focus.
+    (
+      found(`[data-option-step="${id}:${String(by)}"]:not([disabled])`) ??
+      found(`[data-option-step="${id}:${String(-by)}"]`)
+    )?.focus();
   }, [focusAfter, options]);
 
-  const moveOption = (at: number, by: -1 | 1): void => {
+  const moveOption = (at: number, by: -1 | 1, button?: -1 | 1): void => {
     const option = options[at];
     const moved = movedOption(options, at, by);
     if (option === undefined || moved === options) return;
     onChange(moved);
-    setFocusAfter(option.id);
+    setFocusAfter({ id: option.id, ...(button === undefined ? {} : { by: button }) });
     setSaid(
       t('projects.fields.option.moved', {
         name: option.name.trim() === '' ? words.nameless(at + 1) : `“${option.name}”`,
@@ -323,7 +367,7 @@ export const FieldOptions = ({
     const neighbour = options[at + 1] ?? options[at - 1];
     setAsking(null);
     onChange(options.filter((_, place) => place !== at));
-    if (neighbour !== undefined) setFocusAfter(neighbour.id);
+    if (neighbour !== undefined) setFocusAfter({ id: neighbour.id });
   };
 
   return (
@@ -366,6 +410,9 @@ export const FieldOptions = ({
               onMove={(by) => {
                 moveOption(at, by);
               }}
+              onStep={(by) => {
+                moveOption(at, by, by);
+              }}
               onAsk={() => {
                 setAsking(option.id);
               }}
@@ -407,7 +454,7 @@ export const FieldOptions = ({
           const tone = STATUS_TONES[(options.length + 1) % STATUS_TONES.length] ?? 'neutral';
           const added = { id: messageId(systemClock.now()), name: '', tone };
           onChange([...options, added]);
-          setFocusAfter(added.id);
+          setFocusAfter({ id: added.id });
         }}
       >
         {words.add}

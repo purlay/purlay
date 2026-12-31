@@ -2259,6 +2259,8 @@ describe('waiting and failing', () => {
     expect(main.queryByRole('heading', { level: 1 })).toBeNull();
     // The way back is there from the first frame, and so are the views and the toolbar the project will have.
     expect(main.getByRole('link', { name: 'Projects' })).toBeDefined();
+    // Not named "Projects" as the sidebar's landmark is (#3049).
+    expect(main.getByRole('navigation', { name: 'Where it is' })).toBeDefined();
     expect(main.getByRole('link', { name: 'List' })).toBeDefined();
     expect(main.getByRole('searchbox')).toBeDefined();
     // In the order the project draws them, so none of them moves when it lands.

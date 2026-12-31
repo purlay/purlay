@@ -318,9 +318,9 @@ const Composer = ({
         value={text}
         readOnly={busy}
         placeholder={t('projects.comments.placeholder')}
-        role="combobox"
-        aria-expanded={listing}
-        aria-controls={`${id}-people`}
+        // A text box, as Chat's: a `textarea` may not carry `combobox` (D-110 §8).
+        aria-haspopup="listbox"
+        aria-controls={listing ? `${id}-people` : undefined}
         aria-autocomplete="list"
         aria-activedescendant={
           listing && chosen !== undefined ? `${id}-${chosen.user.id}` : undefined

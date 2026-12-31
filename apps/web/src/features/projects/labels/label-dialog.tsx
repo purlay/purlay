@@ -49,6 +49,10 @@ const wordsOf = (t: Translate): OptionWords => ({
   remove: (name) => t('projects.labels.dialog.remove', { name }),
   used: (name, count) => t('projects.labels.dialog.used', { name, count }),
   confirmRemove: t('projects.labels.dialog.confirmRemove'),
+  move: {
+    up: (name) => t('projects.labels.dialog.up', { name }),
+    down: (name) => t('projects.labels.dialog.down', { name }),
+  },
   empty: t('projects.labels.problem.empty'),
   repeated: t('projects.labels.problem.repeated'),
 });

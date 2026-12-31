@@ -27,6 +27,8 @@ export const labelsTr: Words = {
   'projects.labels.dialog.row': 'Etiket {at} / {count}',
   'projects.labels.dialog.remove': '{name} etiketini sil',
   'projects.labels.dialog.confirmRemove': 'Etiketi sil',
+  'projects.labels.dialog.up': '{name} etiketini yukarı taşı',
+  'projects.labels.dialog.down': '{name} etiketini aşağı taşı',
   'projects.labels.dialog.used': {
     other: '“{name}” {count} işte var. Kaydedince silinir, bu işlerden de kalkar, geri alınamaz.',
   },

@@ -39,6 +39,7 @@ import { plainAsMarkdown } from '../content/editing/plain-text';
 import { WorkToaster } from './parts/work-toast';
 import { useOptimisticChanges } from './optimistic-change';
 import { projectSnapshotKey } from './project-store';
+import { onPhone } from './testing/idea-screen-world';
 import { blockedRefusal, blockingLeadRefusal } from './testing/project-world';
 import type { ProjectWork, WorkActions } from './views/project-views';
 import { viewSlot, type ViewHandle, type ViewSlot } from './views/view-handle';
@@ -1219,7 +1220,7 @@ describe('a click outside the panel', () => {
     const storage = memoryStorage();
     const first = await draw({ storage });
     await person().type(
-      await within(panelOf(first.view)).findByRole('combobox', { name: 'Comment' }),
+      await within(panelOf(first.view)).findByRole('textbox', { name: 'Comment' }),
       'Cumaya kadar',
     );
     await clickCanvas(first.view);
@@ -1227,7 +1228,7 @@ describe('a click outside the panel', () => {
     const back = await draw({ storage });
     expect(
       (
-        await within(panelOf(back.view)).findByRole<HTMLTextAreaElement>('combobox', {
+        await within(panelOf(back.view)).findByRole<HTMLTextAreaElement>('textbox', {
           name: 'Comment',
         })
       ).value,
@@ -1242,7 +1243,7 @@ describe('a guest', () => {
     const { view } = await draw({ guest: true });
     const panel = within(panelOf(view));
     expect(panel.getByText('Tadilat firması seçimi', { selector: 'p' })).toBeDefined();
-    expect(panel.queryByRole('combobox', { name: 'Comment' })).toBeNull();
+    expect(panel.queryByRole('textbox', { name: 'Comment' })).toBeNull();
     expect(panel.queryByRole('textbox', { name: 'Title' })).toBeNull();
     expect(panel.queryByRole('button', { name: /^Due:/ })).toBeNull();
     expect(panel.queryByRole('button', { name: /^Start:/ })).toBeNull();
@@ -1320,6 +1321,41 @@ const SUB_LATE: SnapshotItem = {
 };
 const PLACE = [STAGE, TASK, SUB_DONE, SUB_LATE];
 
+describe('what a screen reader is told (#3049)', () => {
+  test('the item’s title heads the sections under it, one level above them', async () => {
+    const { view } = await draw();
+    const panel = within(panelOf(view));
+    expect(panel.getByRole('heading', { level: 2, name: ROW.title })).toBeDefined();
+  });
+
+  test('beside the page it is complementary content; over it, on a phone, a dialog', async () => {
+    const beside = await draw();
+    expect(panelOf(beside.view).getAttribute('role')).toBe('complementary');
+    beside.view.unmount();
+    await onPhone(async () => {
+      const { view } = await draw();
+      expect(panelOf(view).getAttribute('role')).toBe('dialog');
+      // An `aside` may not be given the role.
+      expect(panelOf(view).tagName).toBe('DIV');
+    });
+  });
+
+  test('a date and an estimate are named with all they show, what is said after them included', async () => {
+    const { view } = await draw({
+      items: PLACE.map((each) => (each.id === TASK.id ? { ...each, dueOn: '2026-11-20' } : each)),
+      openId: TASK.id,
+    });
+    const panel = within(panelOf(view));
+    for (const start of [/^Due: Nov 20, /, /^Estimate: 6h, /]) {
+      const button = panel.getByRole('button', { name: start });
+      const note = button.lastElementChild?.textContent ?? '';
+      expect(note).not.toBe('');
+      expect(button.getAttribute('aria-label')?.endsWith(`, ${note}`)).toBe(true);
+      expect(button.textContent.endsWith(` ${note}`)).toBe(true);
+    }
+  });
+});
+
 describe('where the item is and what is under it', () => {
   test('its stage leads back, its sub-items say how many are done and what their estimates add to, and each opens', async () => {
     const opened: string[] = [];
@@ -1329,7 +1365,7 @@ describe('where the item is and what is under it', () => {
       onOpen: (itemId) => opened.push(itemId),
     });
     const panel = within(panelOf(view));
-    expect(panel.getByRole('button', { name: 'Estimate: 6h' })).toBeDefined();
+    expect(panel.getByRole('button', { name: 'Estimate: 6h, sub-items add to 2h' })).toBeDefined();
     expect(panel.getByText('sub-items add to 2h')).toBeDefined();
     expect(panel.getByText('1 of 2 done')).toBeDefined();
     await person().click(panel.getByRole('button', { name: 'Kira ve tadilat' }));
@@ -2231,7 +2267,7 @@ describe('a comment being written (r2 M2)', () => {
   });
   const OTHER: SnapshotItem = { ...ROW, id: id(15), number: 15, title: 'Kira sözleşmesi' };
   const commentOf = (view: Awaited<ReturnType<typeof renderApp>>): Promise<HTMLTextAreaElement> =>
-    within(panelOf(view)).findByRole<HTMLTextAreaElement>('combobox', { name: 'Comment' });
+    within(panelOf(view)).findByRole<HTMLTextAreaElement>('textbox', { name: 'Comment' });
 
   test('Escape leaves a box that holds words, not the panel, focus staying in it; the next Escape closes it', async () => {
     let closed = 0;

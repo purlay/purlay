@@ -24,6 +24,8 @@ export const labelsEn = {
   'projects.labels.dialog.row': 'Label {at} of {count}',
   'projects.labels.dialog.remove': 'Delete {name}',
   'projects.labels.dialog.confirmRemove': 'Delete label',
+  'projects.labels.dialog.up': 'Move {name} up',
+  'projects.labels.dialog.down': 'Move {name} down',
   'projects.labels.dialog.used': {
     one: '“{name}” is on {count} item. Saving deletes it and takes it off that item, and this cannot be undone.',
     other:

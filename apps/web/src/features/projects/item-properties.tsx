@@ -276,13 +276,7 @@ export const DayProperties = ({
           shortcut={shown('D')}
           readOnly={!canEdit}
           late={overdue > 0}
-          after={
-            overdue > 0 ? (
-              <span className="font-normal text-ink-tertiary">
-                {t('projects.panel.overdueDays', { count: overdue })}
-              </span>
-            ) : null
-          }
+          note={overdue > 0 ? t('projects.panel.overdueDays', { count: overdue }) : null}
           onBegin={() => {
             edits.begin('dueOn');
           }}
@@ -309,7 +303,7 @@ export const DayProperties = ({
           refusal={t('projects.panel.startAfterDue')}
           readOnly={!canEdit}
           late={false}
-          after={null}
+          note={null}
           onBegin={() => {
             edits.begin('startsOn');
           }}
@@ -349,17 +343,15 @@ export const EstimateProperty = ({
         minutes={item.estimateMinutes}
         readOnly={!canEdit}
         asked={asked}
-        after={
-          under.length > 0 ? (
-            <span className="text-ink-tertiary">
-              {t('projects.panel.subItemsAdd', {
+        note={
+          under.length > 0
+            ? t('projects.panel.subItemsAdd', {
                 time: timeWords(
                   t,
                   under.reduce((sum, each) => sum + each, 0),
                 ),
-              })}
-            </span>
-          ) : null
+              })
+            : null
         }
         onBegin={() => {
           edits.begin('estimateMinutes');

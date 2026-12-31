@@ -203,6 +203,7 @@ describe('the platform', () => {
       [en['shortcuts.projects.newItem'], ['C']],
       [en['shortcuts.projects.undo'], ['Ctrl', 'Z']],
       [en['shortcuts.projects.reorder'], ['Alt', '↑', 'Alt', '↓']],
+      [en['shortcuts.projects.carry'], ['M']],
       [en['shortcuts.projects.moveTo'], ['M']],
     ]);
     expect(rowsOf('shortcuts.group.projectIdeas')).toEqual([

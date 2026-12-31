@@ -2,8 +2,8 @@
  * A card carried over the Board by the pointer: from the press, through every move and the board's own scrolling, to where it is
  * let go. It draws nothing and changes nothing: the view draws `drag`, and is told of a drop (`onDrop`), whose meaning is its own.
  *
- * It knows the places a card can stand in by their keys alone (`board-place.ts`), and only ever compares them. So a Board whose
- * columns are cut into lanes gives a key for each crossing, and reads the crossing back out of the key it is handed at the drop.
+ * It knows the places a card can stand in by their keys alone (`board-place.ts`), and only ever compares them: a column, and on a
+ * Board cut across (D-542) the band too.
  */
 import { useEffect, useMemo, useRef } from 'react';
 import type { SnapshotItem } from '@purlay/types';
@@ -26,8 +26,9 @@ export interface BoardDrag extends PlaceUnder {
   readonly height: number;
   readonly x: number;
   readonly y: number;
-  /** Where across the pointer was pressed. */
+  /** Where the pointer was pressed. */
   readonly fromX: number;
+  readonly fromY: number;
   /** The chosen cards carried with it (D-416), it among them; none when it goes alone. */
   readonly carried: readonly SnapshotItem[] | null;
 }
@@ -38,6 +39,8 @@ export interface BoardDrop {
   readonly item: SnapshotItem;
   /** The key of the place it was let go over, null over none. */
   readonly to: string | null;
+  /** The key of the band it was let go over, where the Board is cut across (D-542). */
+  readonly band: string | null;
   /** Where the card was as it was let go. */
   readonly box: DOMRect;
   /** The cards that went with it, it among them; none when it went alone. */
@@ -80,10 +83,17 @@ export const useBoardDrag = ({
   );
 
   // A card held by the board's edge brings the columns past it, and is then over the one now under the pointer.
-  useEdgeScroll(places.board, drag, () => {
-    const held = heldDrag.current;
-    if (held !== null) setDrag({ ...held, ...placeUnder(held, places, held.itemId) });
-  });
+  const { bands } = places;
+  useEdgeScroll(
+    places.board,
+    drag,
+    () => {
+      const held = heldDrag.current;
+      if (held !== null) setDrag({ ...held, ...placeUnder(held, places, held.itemId) });
+    },
+    // One that nothing cuts goes on with the page: only a Board of bands scrolls down by itself.
+    bands === null ? {} : { down: (): number => bands.held()?.offsetHeight ?? 0 },
+  );
 
   // While a press may become a drag, the window's pointer is followed: a drag goes where the pointer goes, off the card too.
   useEffect(() => {
@@ -109,6 +119,7 @@ export const useBoardDrag = ({
         height: pressed.box.height,
         ...pointer,
         fromX: pressed.x,
+        fromY: pressed.y,
         ...placeUnder(pointer, places, item.id),
         carried: onPickUp(item.id),
       });
@@ -123,7 +134,7 @@ export const useBoardDrag = ({
       setDrag(null);
       if (item === undefined) return;
       const box = new DOMRect(held.x - held.dx, held.y - held.dy, held.width, held.height);
-      onDrop({ item, to: held.over, box, together: held.carried });
+      onDrop({ item, to: held.over, band: held.band, box, together: held.carried });
     };
     // Taken by the system, or Escape: it goes back.
     const putBack = (): void => {

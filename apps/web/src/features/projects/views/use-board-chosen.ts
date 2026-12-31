@@ -3,8 +3,7 @@
  * digit pressed on one of them, and where the focus goes once they are deleted or let go.
  */
 import type { SnapshotItem } from '@purlay/types';
-import { useBoardChoice, useCarryMany, type BoardChoice } from './board-choice';
-import type { BoardLane } from './board-lanes';
+import { useBoardChoice, useCarryMany, type BoardChoice, type CarriedTo } from './board-choice';
 import { useChosenChanges, type ChosenChanges } from './chosen-changes';
 import { useChosenKeys, type ChosenKeys } from './chosen-keys';
 import type { ProjectWork, WorkActions } from './project-views';
@@ -14,7 +13,7 @@ export interface BoardChosen {
   readonly choice: BoardChoice;
   readonly changes: ChosenChanges;
   readonly keys: ChosenKeys;
-  readonly carryMany: (cards: readonly SnapshotItem[], to: BoardLane) => void;
+  readonly carryMany: (cards: readonly SnapshotItem[], to: CarriedTo) => void;
   /** Lets every card go: the focus back to a chosen one, this card where it is one of them. */
   readonly clear: (focused: string | null) => void;
 }
@@ -59,7 +58,7 @@ export const useBoardChosen = ({
     changes,
     onDigit: (items, index) => {
       const to = targets[index];
-      if (to !== undefined) carryMany(items, to);
+      if (to !== undefined) carryMany(items, { lane: to, band: null });
     },
   });
   return {

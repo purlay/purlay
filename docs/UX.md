@@ -1372,8 +1372,13 @@ band per group that has a card, the group of none last, each under the List's gr
 estimate and a currency's sum) and with a well per column; a band's heading is held too while its cards go by. A click on a heading, Enter,
 or ← → fold and open its band, on this device; Fold every group folds them all. ↑ ↓ walk a column's cards in the band, then
 the headings at its ends; ← → stay in the band. A band whose every card is in a hidden column is not drawn: the hidden columns' button is the
-way back to it. On a phone an empty well is as tall as a heading. A card carried moves to another column alone: its place shows in its own band,
-and past it the card says *Stays in Ayşe Yılmaz*, said politely too; let go in its own column it changes nothing. An item made at a column's
+way back to it. On a phone an empty well is as tall as a heading. A card carried into
+another band takes its value, and the column's with it, as one change with one Undo (*Moved OM-4 to Waiting in the Ayşe Yılmaz group*). Over a place that takes no
+such card it shows no place and says why under itself, said politely too (*Can’t go to Depo: it has more than one label*); let go there it settles back.
+A folded band takes a card on its heading, ringed, and stays folded; the card keeps its column. The Board goes on up and down under a card held at its edges. `M` carries the
+focused card, or the chosen ones: the arrows hold it over the next column or band, its place there saying what Enter and Esc do or why it is
+refused; Escape, a press or the focus elsewhere puts it back. The card's menu has **Move to group**, which is how touch moves it. A band's **+** opens a line under its
+heading for an item that starts with the band's value. An item made at a column's
 head is brought into sight in the band it lands in, which opens, and is said (*Raf montajı is in the Nobody group*). The strip is a lone control: its ring sits on it (offset 0), and the board gives its controls 2px of room so
 the ring is never cut. The bulk bar
 sets **Priority** too (keys 1–4, 0), hidden on a phone with Due date and Move.

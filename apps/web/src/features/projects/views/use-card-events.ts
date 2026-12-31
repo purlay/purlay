@@ -57,6 +57,7 @@ export const useCardEvents = ({
   settle,
   moves,
   dragging,
+  beginCarry,
 }: {
   readonly work: ProjectWork;
   readonly actions: WorkActions;
@@ -69,6 +70,8 @@ export const useCardEvents = ({
   readonly settle: CardSettle;
   readonly moves: BoardMoves;
   readonly dragging: BoardDragging;
+  /** Picks a card up by the keys, on a Board cut across (D-542); whether it did. */
+  readonly beginCarry: (card: SnapshotItem) => boolean;
 }): {
   /** The card whose title is being changed in place, null for none. */
   readonly renamingId: string | null;
@@ -107,6 +110,10 @@ export const useCardEvents = ({
     }
     // A number moves the card to that column, as its menu's keys say: the module's one layer of keys reads it (`keys.ts`).
     const asked = itemKeyFrom(pressOf(event), 'card', allowed);
+    if (asked?.kind === 'carry') {
+      if (beginCarry(item)) event.preventDefault();
+      return;
+    }
     const to = edit && asked?.kind === 'status' ? targets[asked.index] : undefined;
     if (to === undefined || to.id === targetOf(item)) return;
     event.preventDefault();

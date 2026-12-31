@@ -3,11 +3,13 @@
  * in sight, each at the place worked out for it (`band-layout.ts`). Drawn again only for its own change: a scroll, a drag or a
  * change elsewhere on the Board leaves it as it is.
  */
-import { memo, useLayoutEffect, useRef } from 'react';
+import { memo, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { lengthPx } from '@purlay/tokens';
-import type { SnapshotItem } from '@purlay/types';
+import type { SnapshotItem, WorkItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { BandAdd } from './band-add';
+import { bandTakes, type BandsAsked } from './band-value';
 import { laneHue } from './board-column-head';
 import type { BoardBand } from './board-bands';
 import type { BandSizes } from './band-layout';
@@ -22,16 +24,13 @@ import {
 import { GroupHeadParts, groupSpoken } from './group-head';
 import { useHeadCalcs } from './group-calcs';
 import type { SetPlace } from './group-lines';
+import type { HeldOver } from './held-over';
+import { PlaceWords } from './place-words';
 import type { ProjectWork } from './project-views';
 import type { BandWindow, DrawnBand, PlacedCard } from './use-band-window';
 
-/** Where a carried card would land in this band: always its own, as a drag changes its column alone. */
-export interface BandLanding {
-  /** The column under the pointer. */
-  readonly laneId: string;
-  readonly at: number;
-  readonly height: number;
-}
+/** Where a carried card would land in this band. */
+export type BandLanding = Omit<HeldOver, 'fold'>;
 
 export type RenderBandCard = (card: SnapshotItem, place: SetPlace) => React.ReactNode;
 
@@ -88,12 +87,14 @@ const Cell = ({
   readonly watch: BandWindow['watch'];
   readonly renderCard: RenderBandCard;
 }): React.JSX.Element => {
-  const over = landing !== null;
+  const over = landing?.refusal === null;
   // A folded column takes the card without showing its place, as its strip does on a Board that nothing cuts.
   const place = folded ? null : landing;
   const room = place === null ? 0 : place.height + sizes.gap;
-  // The gap opens before the first card drawn at or past the place, else after the last one.
+  // The gap opens before the first card drawn at or past the place, else after the last one; the first place is where it is
+  // however few of the cards are drawn.
   const next = place === null ? undefined : drawn.find(({ index }) => index >= place.at);
+  const landsAt = place?.at === 0 ? sizes.pad : (next?.top ?? end);
   return (
     <div
       data-board-cell={lane.id}
@@ -104,7 +105,7 @@ const Cell = ({
         COLUMN_WELL,
         over ? cn(COLUMN_HUE[laneHue(work, lane)].drop, COLUMN_DROP_RING) : COLUMN_GROUND,
         // On a phone an empty well is as tall as a heading, not as the band's fullest: nothing to scroll past.
-        cards.length === 0 && !over && 'max-phone:max-h-9',
+        cards.length === 0 && landing === null && 'max-phone:max-h-9',
       )}
       style={{ height: Math.max(height, place === null ? 0 : end + place.height + sizes.pad) }}
     >
@@ -122,12 +123,17 @@ const Cell = ({
         <div
           aria-hidden="true"
           data-board-landing=""
-          className="absolute inset-x-2 rounded-2 border-check border-dashed border-drop-edge bg-accent-soft"
+          className={cn(
+            'absolute inset-x-2 grid scroll-mt-28 scroll-mb-2 place-items-center rounded-2 border-check border-dashed p-2',
+            over ? 'border-drop-edge bg-accent-soft' : 'border-edge-strong bg-table-surface',
+          )}
           style={{
-            top: next?.top ?? end,
+            top: landsAt,
             height: place.height,
           }}
-        />
+        >
+          {place.byKeys ? <PlaceWords refusal={place.refusal} /> : null}
+        </div>
       )}
     </div>
   );
@@ -140,6 +146,9 @@ export interface BandProps {
   readonly lanes: readonly BoardLane[];
   readonly open: readonly boolean[];
   readonly landing: BandLanding | null;
+  /** What the bands' values are read against, for its +. */
+  readonly asked: BandsAsked | null;
+  readonly onMade: (item: WorkItem) => Promise<void>;
   readonly sizes: BandSizes;
   /** How wide the part of the Board in sight is: its head's words stay in it however far the columns are scrolled. */
   readonly seen: number;
@@ -162,6 +171,8 @@ export const Band = memo(function Band({
   lanes,
   open,
   landing,
+  asked,
+  onMade,
   sizes,
   seen,
   stop,
@@ -185,16 +196,31 @@ export const Band = memo(function Band({
       if (head?.contains(document.activeElement) === true) onHeadGone(fold);
     };
   }, [fold, onHeadGone]);
+  const [adding, setAdding] = useState(false);
+  const mayAdd = work.rights.edit;
+  const takes = useMemo(
+    () => (asked === null || !mayAdd ? null : bandTakes(asked, band.id)),
+    [asked, mayAdd, band.id],
+  );
+  // Folded, it takes a carried card as it is: opened under the pointer, everything below would move away from it.
+  const onHead = !line.expanded && landing?.refusal === null;
+  // Where no well shows the place, the head says what the keys do.
+  const wordsOnHead =
+    landing?.byKeys === true &&
+    (!line.expanded || open[lanes.findIndex((lane) => lane.id === landing.laneId)] !== true);
   return (
     <section aria-label={line.title} data-board-band={line.fold}>
       <div
         ref={held}
-        className="sticky z-raised bg-table-page pt-3"
+        className={cn('sticky bg-table-page pt-3', adding ? 'z-sticky' : 'z-raised')}
         style={{ top: 'var(--board-heads, 0px)' }}
       >
         <div
           data-band-head=""
-          className="group/band sticky left-2 flex h-11 items-center gap-3 pl-2"
+          className={cn(
+            'group/band sticky left-2 flex h-11 items-center gap-3 rounded-2 pl-2 transition-colors duration-hover ease-standard',
+            onHead && cn(COLUMN_HUE[line.hue].drop, COLUMN_DROP_RING),
+          )}
           style={{ maxWidth: seen - 2 * lengthPx['space-2'] }}
         >
           <GroupHeadParts
@@ -219,6 +245,17 @@ export const Band = memo(function Band({
               },
             }}
           />
+          {wordsOnHead ? <PlaceWords refusal={landing.refusal} /> : null}
+          {takes === null ? null : (
+            <BandAdd
+              work={work}
+              title={line.title}
+              takes={takes}
+              adding={adding}
+              onAdding={setAdding}
+              onMade={onMade}
+            />
+          )}
         </div>
       </div>
       {!line.expanded ? null : (

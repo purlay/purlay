@@ -107,7 +107,8 @@ export const useScreenKeys = (keys: ScreenKeys): void => {
         onNewItem();
         return;
       }
-      if (itemId === null) return;
+      // A card's own (`use-card-events.ts`): one the Board did not pick up is carried nowhere.
+      if (itemId === null || asked.kind === 'carry') return;
       if (asked.kind === 'step') {
         event.preventDefault();
         openNext(actions, itemId, asked.by);

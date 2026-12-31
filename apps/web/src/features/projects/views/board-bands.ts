@@ -10,6 +10,8 @@ import type { DrawnGroup, GroupLine } from './group-lines';
 type Cards = readonly SnapshotItem[];
 
 export interface BoardBand {
+  /** What its cards share, by the grouping's key; `null` for the band of none. */
+  readonly id: string | null;
   /** Its head, as a List's group has it, folded or not. */
   readonly line: GroupLine;
   /** Its cards in each column the Board draws, one entry a column, in the columns' order. */
@@ -60,7 +62,7 @@ export const bandsOf = (
       held.cells.length === cells.length &&
       held.cells.every((cards, column) => cards === cells[column]) &&
       JSON.stringify(held.line) === JSON.stringify(line);
-    return kept ? held : { line, cells };
+    return kept ? held : { id: group.id, line, cells };
   });
 };
 

@@ -1,7 +1,6 @@
 /** The card carried over the Board, drawn under the pointer. */
 import { useCallback } from 'react';
 import type { SavedViewDensity, SnapshotItem } from '@purlay/types';
-import { useI18n } from '../../../i18n/i18n-provider';
 import { layoutMotion } from '../../../ui/flip';
 import { blockedProps } from '../blocking';
 import { BoardCard } from '../parts/board-card';
@@ -24,7 +23,7 @@ const LiftedCard = ({
   look,
   density,
   reduced,
-  staysIn,
+  cantGo,
 }: {
   readonly drag: BoardDrag;
   readonly card: SnapshotItem;
@@ -32,10 +31,9 @@ const LiftedCard = ({
   readonly look: CardLook;
   readonly density: SavedViewDensity;
   readonly reduced: boolean;
-  /** The band it stays in, while the pointer is past it: it would land there, not under the pointer (D-542). */
-  readonly staysIn: string | null;
+  /** Why it can't be let go where the pointer is, on a Board cut across (D-542). */
+  readonly cantGo: string | null;
 }): React.JSX.Element => {
-  const { t } = useI18n();
   // Picked up, the carried card grows to its lift on the layout spring from the size it was, rather than jumping to it: once, as
   // it is drawn, the ref being the same function on every move of the pointer.
   const liftIn = useCallback(
@@ -73,13 +71,15 @@ const LiftedCard = ({
           className="cursor-grabbing border-edge-strong"
         />
       </div>
-      {staysIn === null ? null : (
+      {cantGo === null ? null : (
         <p
-          data-stays-in=""
-          className="mt-3 flex w-fit max-w-full items-center gap-1 rounded-2 border-hairline border-edge-strong bg-table-surface px-2 py-1 text-fine-loose text-ink"
+          data-cant-go=""
+          className="mt-3 flex w-fit max-w-full items-start gap-1 rounded-2 border-hairline border-edge-strong bg-table-surface px-2 py-1 text-fine-loose text-ink"
         >
-          <WorkGlyph name="layers" size="xs" className="shrink-0 text-ink-tertiary" />
-          <span className="truncate">{t('projects.board.staysIn', { group: staysIn })}</span>
+          <span className="inline-flex h-lh shrink-0 items-center text-pill-red-ink">
+            <WorkGlyph name="ban" size="xs" />
+          </span>
+          <span className="min-w-0 break-words">{cantGo}</span>
         </p>
       )}
     </div>

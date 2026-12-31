@@ -9,6 +9,8 @@ import type { SavedViewDensity, SnapshotItem } from '@purlay/types';
 import type { BoardBand } from './board-bands';
 import { Band, type BandLanding, type RenderBandCard } from './board-band';
 import { keptUnder, type BoardElements } from './board-elements';
+import type { BandsAsked } from './band-value';
+import type { HeldOver } from './held-over';
 import { HiddenLanes } from './board-hidden-lanes';
 import { LaneHeads } from './board-lane-heads';
 import { useMadeHere } from './board-made-here';
@@ -22,7 +24,6 @@ import type { BandSizes } from './band-layout';
 import { useBandWindow } from './use-band-window';
 import type { BoardBands } from './use-board-bands';
 import type { BoardColumns } from './use-board-columns';
-import type { BoardDrag } from './use-board-drag';
 import type { LanesChange } from './use-lanes-change';
 
 /** A band's head: 44, and 12 over it. */
@@ -73,22 +74,17 @@ const useBandCalcs = (
   );
 };
 
-/** The carried card's own band and where it would land in it; nowhere over the column it came from. */
-const useLanding = (
-  drag: BoardDrag | null,
-  bandOf: BoardBands['bandOf'],
-): { readonly own: BoardBand | undefined; readonly landing: BandLanding | null } => {
-  const over = drag === null || drag.over === drag.from ? null : drag.over;
-  const at = drag?.at ?? 0;
-  const height = drag?.height ?? 0;
-  return {
-    own: drag === null ? undefined : bandOf(drag.itemId),
-    // The same object while it says the same: a move of the pointer draws no band again.
-    landing: useMemo(
-      () => (over === null ? null : { laneId: over, at, height }),
-      [over, at, height],
-    ),
-  };
+/** Where the carried card would land in the band it is held over; the pointer's card says itself why it can't. */
+const useLanding = (over: HeldOver | null): BandLanding | null => {
+  const { laneId = null, at = 0, height = 0, refusal = null, byKeys = false } = over ?? {};
+  // The same object while it says the same: a move of the pointer draws no band again.
+  return useMemo(
+    () =>
+      laneId === null || (refusal !== null && !byKeys)
+        ? null
+        : { laneId, at, height, refusal, byKeys },
+    [laneId, at, height, refusal, byKeys],
+  );
 };
 
 /** A band gone with the focus on its head hands it to the head now in its place, or to the last. Answers what a band says going. */
@@ -124,7 +120,9 @@ interface BandsRowProps {
   readonly phone: boolean;
   readonly density: SavedViewDensity;
   readonly hidden: ReadonlySet<string> | undefined;
-  readonly drag: BoardDrag | null;
+  /** Where a carried card is held; none over its own place. */
+  readonly over: HeldOver | null;
+  readonly asked: BandsAsked | null;
   readonly holdsValues: (card: SnapshotItem) => boolean;
   readonly wipRow: boolean;
   readonly change: (statusId: string, change: ColumnChange) => void;
@@ -142,14 +140,15 @@ export const BandsRow = ({
   work,
   actions,
   columns,
-  bands: { groups, bands, open, bandOf, fold },
+  bands: { groups, bands, open, fold },
   elements,
   lanesChange,
   hides,
   phone,
   density,
   hidden,
-  drag,
+  over,
+  asked,
   holdsValues,
   wipRow,
   change,
@@ -201,7 +200,7 @@ export const BandsRow = ({
     [fold],
   );
   const onHeadGone = useHeadsGone(bands, elements.heads);
-  const { own, landing } = useLanding(drag, bandOf);
+  const landing = useLanding(over);
   const openColumn = phone ? lengthPx['size-board-column-narrow'] : lengthPx['size-board-column'];
   const least =
     lanes.reduce(
@@ -245,7 +244,9 @@ export const BandsRow = ({
                 drawn={placed}
                 lanes={lanes}
                 open={open}
-                landing={band === own ? landing : null}
+                landing={band.line.fold === over?.fold ? landing : null}
+                asked={asked}
+                onMade={made.onMade}
                 sizes={sizes}
                 seen={wide}
                 stop={stop === band.line.fold}

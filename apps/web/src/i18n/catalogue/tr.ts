@@ -22,6 +22,7 @@ import { fieldCellsTr } from './field-cells-tr';
 import { fieldViewsTr } from './field-views-tr';
 import { fieldCalcsTr } from './field-calcs-tr';
 import { fieldBoardTr } from './field-board-tr';
+import { boardAcrossTr } from './board-across-tr';
 import { itemFieldsTr } from './item-fields-tr';
 import { labelsTr } from './labels-tr';
 import { allItemsTr } from './all-items-tr';
@@ -3453,7 +3454,6 @@ export const tr = {
   'projects.board.under': '{key} {title} içinde',
   'projects.board.move': '{title} işini taşı',
   'projects.board.moved': '{title}, {status} sütununa taşındı',
-  'projects.board.staysIn': '{group} grubunda kalır',
   'projects.board.landedIn': '{title}, {group} grubunda',
   'projects.priority.urgent': 'Acil',
   'projects.priority.high': 'Yüksek',
@@ -6555,4 +6555,5 @@ export const tr = {
   ...fieldBoardTr,
   ...labelsTr,
   ...itemFieldsTr,
+  ...boardAcrossTr,
 } as const satisfies Catalogue;

@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import type { SnapshotItem, WorkItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
-import { AddCard } from './board-add-card';
+import { AddCard, addedTo } from './board-add-card';
 import { useWip } from './board-column';
 import { ColumnCount, ColumnHead, ColumnMark, laneHue } from './board-column-head';
 import { keptUnder, type BoardElements } from './board-elements';
@@ -97,7 +97,7 @@ const LaneHead = ({
       {!adding ? null : (
         <AddCard
           work={work}
-          lane={lane}
+          takes={addedTo(lane)}
           onMade={onMade}
           onDone={() => {
             setAdding(false);

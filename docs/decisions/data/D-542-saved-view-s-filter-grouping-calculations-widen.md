@@ -110,9 +110,23 @@ List's group heading, with a well per column.
 - **Always windowed** (`band-layout.ts`, `use-band-window.ts`): every card has a place by arithmetic, from its height once drawn and a guess before. A line at 200
   cards, as a column has, would change what is drawn and move the scroll as somebody else's card came or went across it. What stands
   at the top stays there as cards above it come, go or are measured.
-- **A drag changes the column alone.** The place and the ring show in the card's own band, wherever the pointer is; past it the carried card says that it
-  stays, and a screen reader hears it.
-- **An item made at a column's head** takes the column and no band's value, so it lands in the group of none, which opens and is brought into sight.
+- **A card let go in another band takes the band's value**, and the column's with it where that differs: a label (in its only one's place), a person, a
+  priority, a choice, a tick; none of it in the group of none. One item is one `PATCH` with both in it, which the API writes in one transaction, so it is
+  shown at once, has one Undo and is put back whole when refused or in conflict. Many carried together are the bulk change they were, each item's
+  two values in its one entry. That entry holds one of a project's own fields (D-511), so many are refused where both the columns and the bands are such
+  fields: two calls could leave half of it. No route was added.
+- **A place that takes none says why while the card is over it** and shows no landing place: a card of several labels (which one gives way is
+  the person's to say), a former member's band, a stage (Move under… changes where an item belongs, which may be a task deep in one), no right to
+  edit. Of many, those that can't go are left out and named, and the place is refused only where none can.
+- **The band is the one at the pointer's height**, read just inside the held heads and the foot, so nothing lands in a band scrolled out of sight. The Board
+  goes on up and down by itself at its edges, as it does sideways.
+- **A folded band takes the card by its head**, ringed, and stays folded, as a folded column does. It gives its own value alone: no column is shown there to
+  let a card go in, so its status would change unseen. Opened under a held card it would move everything
+  below away from the pointer, and be left open by a card that only passed.
+- **By the keys, M carries the focused card** (or the chosen ones): arrows, Enter, Escape, each step said politely. Not Space, which chooses, nor an arrow with
+  a modifier, which a screen reader or the system takes. Touch has the card menu's Move to group, as it has Move to status.
+- **An item made by a band's +** starts with its value in the first status; a former member's band has none. One made at a column's head takes the column and no
+  band's value, so it lands in the group of none, which opens and is brought into sight.
 
 **Rollback.** Checked with the code of v0.20.2 and of main before this change: each reads every older definition and refuses every
 new one; its API leaves such a view out of the list, answers a reorder of its part `409`, holds its name, answers its rename and

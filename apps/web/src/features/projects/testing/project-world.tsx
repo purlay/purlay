@@ -599,6 +599,7 @@ export const open = async ({
             typeId: input.typeId ?? TASK,
             parentId: input.parentId ?? null,
             depth: input.parentId === undefined ? 1 : 2,
+            ...(input.assigneeId === undefined ? {} : { assigneeId: input.assigneeId }),
             ...(input.priority === undefined ? {} : { priority: input.priority }),
           });
           snapshot = [...snapshot, made];

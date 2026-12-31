@@ -52,6 +52,13 @@ describe('a single key', () => {
     expect(itemKeyFrom(press('d'), 'screen')).toBeNull();
   });
 
+  test('M picks up a card, and asks nothing of a row, the panel or the screen', () => {
+    expect(itemKeyFrom(press('m'), 'card')).toEqual({ kind: 'carry' });
+    expect(itemKeyFrom(press('M', { shiftKey: true }), 'card')).toEqual({ kind: 'carry' });
+    for (const on of ['row', 'panel', 'screen'] as const)
+      expect(itemKeyFrom(press('m'), on)).toBeNull();
+  });
+
   test('the Turkish layout’s I key, which types ı, assigns too', () => {
     expect(itemKeyFrom(press('ı'), 'row')).toEqual({ kind: 'assign-me' });
     expect(itemKeyFrom(press('İ', { shiftKey: true }), 'row')).toEqual({ kind: 'assign-me' });

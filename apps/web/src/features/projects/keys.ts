@@ -1,7 +1,8 @@
 /**
  * The module's one layer of single keys (design §6.34, G1.3): I assigns the item to me, D opens its due date, C makes an item, a
  * number 1–9 sets the status by the order its menus show, J and K go to the next and the previous item while the panel is open.
- * W, P, A, L and G open one of its fields to be changed (D-531). T is kept for the timer (G3) and binds nothing yet. In Fikirler the keys follow the place (D-452, `ideaKeyFrom`): C captures
+ * W, P, A, L and G open one of its fields to be changed (D-531). M picks up a card of a Board cut across, for the arrows to carry
+ * (D-542), as in My work it moves a row. T is kept for the timer (G3) and binds nothing yet. In Fikirler the keys follow the place (D-452, `ideaKeyFrom`): C captures
  * an idea there, and a digit on an idea's row or in its open panel is a step of its score.
  *
  * The target is the focused List row or Board card, or the open panel; C needs none. No key fires while a field, a menu, a list
@@ -33,6 +34,8 @@ export type ItemKey =
   | { readonly kind: 'new-item' }
   /** The status at this place in the project's order (0 for the first). */
   | { readonly kind: 'status'; readonly index: number }
+  /** A card picked up, on a Board cut across (D-542). */
+  | { readonly kind: 'carry' }
   | { readonly kind: 'step'; readonly by: 1 | -1 };
 
 /** Where the focus is: an item's row, its card, the open panel, or elsewhere on a Projects screen. */
@@ -83,6 +86,12 @@ const LETTERS: Readonly<Record<string, ItemKey>> = {
   ),
 };
 
+/** The letters of one place alone. */
+const PLACE_LETTERS: Partial<Readonly<Record<KeyPlace, Readonly<Record<string, ItemKey>>>>> = {
+  card: { m: { kind: 'carry' } },
+  panel: { j: { kind: 'step', by: 1 }, k: { kind: 'step', by: -1 } },
+};
+
 export const itemKeyFrom = (
   press: KeyPress,
   place: KeyPlace,
@@ -98,9 +107,7 @@ export const itemKeyFrom = (
   if (letter !== undefined) return letter;
   if (/^[1-9]$/.test(key) && (place === 'row' || place === 'card'))
     return { kind: 'status', index: Number(key) - 1 };
-  if (place === 'panel' && (key === 'j' || key === 'k'))
-    return { kind: 'step', by: key === 'j' ? 1 : -1 };
-  return null;
+  return PLACE_LETTERS[place]?.[key] ?? null;
 };
 
 /**

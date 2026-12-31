@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act } from '@testing-library/react';
 import { person } from '../../../testing/user';
 import { installDom } from '../../../testing/dom';
+import { IDS } from '../../../testing/fixtures';
 import { anAnimation, holdingAnimations } from '../../../testing/moments';
 import { ApiError } from '../../../data/errors';
 import { endMoment, momentPlaying } from '../../../ui/moment';
@@ -14,6 +15,7 @@ import {
   DONE,
   clearToasts,
   id,
+  item,
   leave,
   must,
   open,
@@ -89,6 +91,22 @@ describe('work made done is marked', () => {
     expect(placeOf(RAF).getAttribute('data-moment')).toBe('done');
     act(endMoment);
     nothingLeft();
+    await leave(world);
+  });
+
+  test('on its card in the band it was carried to with the column', async () => {
+    const world = await open({
+      path: '?view=board&subgroup=assignee',
+      items: [
+        item(5, { title: 'Kira', assigneeId: IDS.me }),
+        item(6, { title: 'Raf', assigneeId: IDS.alice }),
+      ],
+    });
+    for (const key of ['m', '{ArrowUp}', '{ArrowRight}', '{ArrowRight}', '{Enter}'])
+      await press(RAF, key);
+    expect(world.updated[0]?.request).toMatchObject({ assigneeId: IDS.me });
+    expect(marks()).toEqual(['card-tick', 'disc', 'done']);
+    expect(placeOf(RAF).getAttribute('data-moment')).toBe('done');
     await leave(world);
   });
 

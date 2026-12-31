@@ -18,12 +18,17 @@ export const useMadeHere = (
   const shown = useCallback((): void => {
     setItem(null);
   }, []);
-  const landed = item !== null && work.items.some((each) => each.id === item.id);
-  return {
-    onMade: async (made): Promise<void> => {
+  // The same function however often the Board is drawn: each band is given it.
+  const onMade = useCallback(
+    async (made: WorkItem): Promise<void> => {
       await client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
       setItem(made);
     },
+    [client, workspace.id],
+  );
+  const landed = item !== null && work.items.some((each) => each.id === item.id);
+  return {
+    onMade,
     reveal: landed ? <RevealCreatedItem item={item} view={actions.view} onShown={shown} /> : null,
   };
 };

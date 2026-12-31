@@ -13,8 +13,10 @@ import type { BoardLane } from './board-lanes';
 import type { ChosenSubject } from './chosen-menu';
 import { MoveToLanes } from './lane-move';
 import { livelyIconClasses } from './lively-icon';
+import { MoveToBands, type BandChoice } from './move-to-bands';
 import type { ListDrag } from './manual-order';
 import type { ProjectWork, WorkActions } from './project-views';
+import type { BandMove } from './use-crossing';
 
 /** What every card's menu is given alike by the Board, which outlives a menu drawn anew at each opening. */
 export interface CardMenuBoard {
@@ -27,13 +29,30 @@ export interface CardMenuBoard {
   readonly targets: readonly BoardLane[];
   readonly targetOf: (card: SnapshotItem) => string;
   readonly onMove: (card: SnapshotItem, to: BoardLane) => void;
+  /** The bands of a Board cut across (D-542) a card can move to; none on any other. */
+  readonly across: {
+    readonly choicesOf: (card: SnapshotItem) => readonly BandChoice[];
+    readonly onMove: (card: SnapshotItem, to: BandMove) => void;
+  } | null;
   readonly onMoveUnder: (card: SnapshotItem, parent: SnapshotItem | null) => void;
   readonly onDelete: (card: SnapshotItem) => void;
   readonly onAssignMe: (card: SnapshotItem) => void;
 }
 
 export const CardMenu = ({
-  board: { work, actions, me, order, targets, targetOf, onMove, onMoveUnder, onDelete, onAssignMe },
+  board: {
+    work,
+    actions,
+    me,
+    order,
+    targets,
+    targetOf,
+    onMove,
+    across,
+    onMoveUnder,
+    onDelete,
+    onAssignMe,
+  },
   item,
   facts,
   context,
@@ -101,6 +120,14 @@ export const CardMenu = ({
       }}
     >
       {!work.rights.edit ? null : <WorkMenuSeparator />}
+      {!work.rights.edit || across === null ? null : (
+        <MoveToBands
+          choicesOf={() => across.choicesOf(item)}
+          onMove={(to) => {
+            across.onMove(item, to);
+          }}
+        />
+      )}
       {!work.rights.edit ? null : (
         <MoveToLanes
           work={work}

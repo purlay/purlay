@@ -532,6 +532,48 @@ describe('My work’s lists', () => {
     expect(view.world.history.stack.at(-1)).toContain(id(4));
   });
 
+  test('⌘K finds a row of the list by its key and offers what its menu does', async () => {
+    await visit();
+    const [group] = paletteGroups(publishedNow(), { query: 'IZM-5', from: null });
+    expect(must(group).actions.map((action) => action.id)).toContain('open');
+  });
+
+  test('a phone’s sheet closes with Escape, and the list is as it was', async () => {
+    await onPhone(async () => {
+      const { view } = await visit();
+      fireEvent.click(
+        within(rowOf(view, 'Iğdır şubesini aç')).getByRole('button', { name: /^More for/ }),
+      );
+      await settle();
+      fireEvent.keyDown(view.getByRole('dialog'), { key: 'Escape' });
+      await waitFor(() => {
+        expect(view.queryByRole('dialog')).toBeNull();
+      });
+    });
+  });
+
+  test('Shift with a box chooses every row from the last one chosen to it', async () => {
+    const { view } = await visit();
+    fireEvent.click(within(rowOf(view, 'Iğdır şubesini aç')).getByRole('checkbox'));
+    await settle();
+    fireEvent.click(within(rowOf(view, 'Eski üyenin işi')).getByRole('checkbox'), {
+      shiftKey: true,
+    });
+    await settle();
+    const bar = view.getByRole('toolbar', { name: 'Selected items' });
+    expect(within(bar).getByRole('status').textContent).toBe('3 selected');
+  });
+
+  test('Clear gives the focus to the first row when it was on no chosen one', async () => {
+    const { view } = await visit();
+    fireEvent.click(within(rowOf(view, 'Çay ısmarla')).getByRole('checkbox'));
+    await settle();
+    const bar = view.getByRole('toolbar', { name: 'Selected items' });
+    fireEvent.click(within(bar).getByRole('button', { name: 'Clear selection' }));
+    await settle();
+    expectFocusOn(rowOf(view, 'Iğdır şubesini aç'));
+  });
+
   test('a row’s menu, by the menu key and a right click, says what it does and nothing of sections', async () => {
     const { view } = await visit();
     const first = rowOf(view, 'Iğdır şubesini aç');

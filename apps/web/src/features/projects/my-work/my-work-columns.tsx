@@ -1,6 +1,7 @@
 /** My work's column names over its rows (spec §2), and the box that chooses every row drawn. */
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import type { RowChoice } from '../parts/row-choice';
 import { TABLE_HEAD } from '../parts/table-frame';
 import { WorkGlyph } from '../parts/work-glyph';
 import { chooseBoxClasses } from '../views/row-look';
@@ -10,6 +11,22 @@ export interface ChooseAll {
   readonly chosen: 'all' | 'some' | 'none';
   readonly onToggle: () => void;
 }
+
+/** The box over every row drawn: empty, mixed while some are chosen, checked while all are. */
+export const chooseAllOf = (
+  chosen: ReadonlySet<string>,
+  drawn: readonly string[],
+  choice: Pick<RowChoice, 'chooseOnly' | 'clear'>,
+): ChooseAll => {
+  const all = chosen.size > 0 && chosen.size === drawn.length;
+  return {
+    chosen: all ? 'all' : chosen.size > 0 ? 'some' : 'none',
+    onToggle: (): void => {
+      if (all) choice.clear();
+      else choice.chooseOnly(drawn);
+    },
+  };
+};
 
 export const MyWorkColumns = ({
   choose,

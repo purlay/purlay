@@ -17,7 +17,7 @@ import { BlockedTip } from '../parts/blocked-chip';
 import { useItemContextMenu } from '../parts/item-context-menu';
 import { useKeptPlace } from '../parts/kept-place';
 import { useLeftWords } from '../parts/left-words';
-import { chosenShown, useRowChoice } from '../parts/row-choice';
+import { chosenShown, useRowChoice, useRowReturn } from '../parts/row-choice';
 import { SHEET_HEIGHT, barRoomPixels } from '../parts/selection-bar';
 import { TABLE_FRAME } from '../parts/table-frame';
 import { viewRoomClasses } from '../parts/work-page';
@@ -27,9 +27,9 @@ import { tokenPixels } from '../views/row-parts';
 import { useProjectHealth } from './done-lately';
 import { useKeyColumn } from './key-probe';
 import { NO_SECTIONS, blockedEntryOf } from './model';
-import { MyWorkBar } from './my-work-bar';
+import { MyWorkBar, settledOf } from './my-work-bar';
 import { useMyWorkBulk } from './my-work-bulk';
-import { MyWorkColumns, type ChooseAll } from './my-work-columns';
+import { MyWorkColumns, chooseAllOf } from './my-work-columns';
 import { MyWorkContextMenu, mineSubject, type MineSubject } from './my-work-context-menu';
 import { useMyWorkItemChanges, type ItemChanges } from './item-changes';
 import { type MyWorkMoves, type MyWorkProjects, type RowProject } from './my-work-data';
@@ -41,6 +41,7 @@ import { useMineViewActions } from './my-work-palette';
 import { useMyReminders } from './my-work-reminders';
 import { MyWorkRow, itemName, rowKeyOf, type RowActions } from './my-work-row';
 import type { RowAssignee } from './my-work-row-parts';
+import { useFollowFocus } from './use-follow-focus';
 
 /** These items are in none of the person's sections: no row, menu, key or bar here offers a move to one. */
 const NO_MOVES: Pick<MyWorkMoves, 'moveMany'> = {
@@ -128,10 +129,12 @@ type Pages = ReturnType<typeof useMineList>['read'];
 
 interface ListFocus {
   readonly handle: React.RefObject<WindowedRowsHandle | null>;
+  /** The items drawn, by id, in their order. */
+  readonly order: readonly string[];
   readonly choice: ReturnType<typeof useRowChoice>;
   readonly chosen: ReadonlySet<string>;
   readonly focusRow: (itemId: string) => void;
-  readonly extendFrom: (itemId: string, step: 'up' | 'down') => void;
+  readonly extendFrom: (itemId: string, step: 1 | -1) => void;
   readonly focused: (itemId: string) => void;
   readonly settled: (sent: readonly string[], failed: readonly string[], hadFocus: boolean) => void;
   readonly clear: () => void;
@@ -148,19 +151,16 @@ const useListFocus = (
   const { t } = useI18n();
   const handle = useRef<WindowedRowsHandle>(null);
   const [said, setSaid] = useState('');
-  const [follow, setFollow] = useState<string | null>(null);
   // The place the focus goes to when a change lets every chosen row go from the bar it was on.
   const [refocusAt, setRefocusAt] = useState<number | null>(null);
-  const lastFocused = useRef<string | null>(null);
   const order = useMemo(() => items.map((item) => item.id), [items]);
   const choice = useRowChoice(() => order);
   const chosen = useMemo(() => chosenShown(choice.chosen, order), [choice.chosen, order]);
-  useLayoutEffect(() => {
-    if (follow === null) return;
-    setFollow(null);
-    const at = order.indexOf(follow);
-    if (at !== -1) handle.current?.focusRow(at);
-  }, [follow, order]);
+  const returns = useRowReturn(chosen, () => order[0]);
+  const { focusItem } = useFollowFocus(
+    handle,
+    useCallback((itemId: string) => order.indexOf(itemId), [order]),
+  );
   useLayoutEffect(() => {
     if (refocusAt === null) return;
     setRefocusAt(null);
@@ -175,29 +175,23 @@ const useListFocus = (
   const leftWords = useLeftWords(items, (item) =>
     t('projects.mine.leftList', { key: nameOf(item) }),
   );
-  useKeptPlace({ drawn, chosen, focusItem: setFollow, say, onGone: dismissMenu, leftWords });
+  useKeptPlace({ drawn, chosen, focusItem, say, onGone: dismissMenu, leftWords });
   return {
     handle,
+    order,
     choice,
     chosen,
-    focusRow: setFollow,
+    focusRow: focusItem,
     extendFrom: (itemId, step): void => {
-      const to = order[order.indexOf(itemId) + (step === 'up' ? -1 : 1)];
+      const to = order[order.indexOf(itemId) + step];
       if (to === undefined) return;
       choice.extend(itemId, to);
-      setFollow(to);
+      focusItem(to);
     },
-    focused: (itemId): void => {
-      lastFocused.current = itemId;
-    },
+    focused: returns.focusedOn,
     settled: (sent, failed, hadFocus): void => {
-      const changed = sent.filter((itemId) => !failed.includes(itemId));
-      const left = [...chosen].filter((itemId) => !changed.includes(itemId));
-      const focus = document.activeElement;
-      // A focus the person moved elsewhere meanwhile is left where it is.
-      const lost =
-        focus === null || focus === document.body || focus.closest('[data-selection-bar]') !== null;
-      if (hadFocus && left.length === 0 && lost)
+      const { changed, refocus } = settledOf(chosen, sent, failed, hadFocus);
+      if (refocus)
         setRefocusAt(
           Math.max(
             0,
@@ -207,23 +201,12 @@ const useListFocus = (
       choice.letGo(changed);
     },
     clear: (): void => {
-      const last = lastFocused.current;
-      const back = last !== null && chosen.has(last) ? last : (order[0] ?? null);
+      const back = returns.backTo();
       choice.clear();
-      setFollow(back);
+      if (back !== undefined) focusItem(back);
     },
     said,
     say,
-  };
-};
-
-const chooseAllOf = ({ choice, chosen }: ListFocus, items: readonly WorkItem[]): ChooseAll => {
-  const all = chosen.size > 0 && chosen.size === items.length;
-  return {
-    chosen: all ? 'all' : chosen.size > 0 ? 'some' : 'none',
-    onToggle: (): void => {
-      choice.chooseOnly(all ? [] : items.map((item) => item.id));
-    },
   };
 };
 
@@ -365,7 +348,10 @@ export const MineListRows = ({
           // On a phone the bar is a sheet over the page's foot: the list ends above it while it is up.
           style={phone && chosen.size > 0 ? { marginBottom: SHEET_HEIGHT } : undefined}
         >
-          <MyWorkColumns assignee choose={canEdit ? chooseAllOf(focus, items) : null} />
+          <MyWorkColumns
+            assignee
+            choose={canEdit ? chooseAllOf(chosen, focus.order, choice) : null}
+          />
           <div ref={listBox} className="relative flex min-h-0 flex-col">
             {keyColumn.probe}
             <WindowedRows

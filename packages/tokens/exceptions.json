@@ -250,8 +250,8 @@
       "id": "drag-transform",
       "gate": "not-understood",
       "sites": [
-        "style ...attributes.style in MyWorkList",
-        "style attributes.style in MyWorkList",
+        "style ...attributes.style in ItemRow",
+        "style attributes.style in ItemRow",
         "style ...attributes.style in TimelineList"
       ],
       "value": "the drag library’s transform",

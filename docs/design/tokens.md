@@ -398,8 +398,8 @@ record that allows it and names it.
 
 ### `drag-transform`
 
-- `style ...attributes.style in MyWorkList`
-- `style attributes.style in MyWorkList`
+- `style ...attributes.style in ItemRow`
+- `style attributes.style in ItemRow`
 - `style ...attributes.style in TimelineList`
 
 ### `measured-positions`

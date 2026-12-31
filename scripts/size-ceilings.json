@@ -1209,24 +1209,8 @@
     "apps/web/src/features/projects/item-sub-items.tsx": {
       "functions": [180]
     },
-    "apps/web/src/features/projects/my-work/my-work-bulk.ts": {
-      "functions": [260]
-    },
     "apps/web/src/features/projects/my-work/my-work-data.ts": {
       "depth": [4]
-    },
-    "apps/web/src/features/projects/my-work/my-work-drag.ts": {
-      "functions": [160],
-      "complexity": [21]
-    },
-    "apps/web/src/features/projects/my-work/my-work-row.tsx": {
-      "functions": [230],
-      "complexity": [30]
-    },
-    "apps/web/src/features/projects/my-work/my-work-screen.tsx": {
-      "lines": [1350],
-      "functions": [1000, 440],
-      "complexity": [44, 36, 36]
     },
     "apps/web/src/features/projects/new-item-dialog.tsx": {
       "lines": [575],

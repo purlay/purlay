@@ -13,9 +13,13 @@ import {
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
+import { EMAIL_MAX } from '@purlay/types';
 import type { AuthDependencies } from '../../modules/auth/better-auth';
 import {
+  countAttempt,
+  giveBack,
   PASSWORD_FAILURES_PER_ADDRESS_AND_CLIENT,
+  spentAlready,
   type Throttled,
 } from '../../modules/auth/password-attempts';
 import {
@@ -39,6 +43,7 @@ import {
   type LinkTestServer,
 } from '../../testing/password-link-server';
 import { limitKeyFor } from '../../platform/client-key';
+import { systemClock } from '../../platform/clock';
 import { codeAt, withDistinctCodes } from '../../testing/totp';
 import { OIDC_STUB_CREDENTIALS } from '../../testing/oidc-stub';
 
@@ -350,6 +355,58 @@ describe('integration: a password is weighed or made in turn', () => {
       // A command: a process of its own.
       'modules/setup/reset-password.ts',
     ]);
+  });
+});
+
+/** What is sent as an address and is none. */
+const NO_ADDRESSES: readonly (readonly [what: string, sent: string])[] = [
+  ['words', 'no address'],
+  ['nothing', ''],
+  ['a NUL', 'a\u0000b@example.com'],
+  ['a NUL at the server’s own domain', 'a\u0000@erased.invalid'],
+  ['half of a character', 'a\ud800b@example.com'],
+  ['a space before it', ' a@example.com'],
+  ['more letters than an address has', `${'a'.repeat(250)}@example.com`],
+];
+
+describe('integration: an address that is none is refused before it is looked up', () => {
+  test.each(NO_ADDRESSES)(
+    '%s: as the library refuses it, no turn taken, nothing counted',
+    async (_what, sent) => {
+      const turns = watched();
+      const server = aServer(turns);
+      const before = server.logged();
+      const refused = await signIn(server, sent, OLD);
+      expect([refused.status, await refused.json()]).toEqual([
+        400,
+        { code: 'INVALID_EMAIL', message: 'Invalid email' },
+      ]);
+      expect(turns.asked()).toBe(0);
+      expect(await attempts()).toEqual([]);
+      expect(server.logged().slice(before.length - 1)).not.toMatch(/"level":"(warn|error|fatal)"/);
+    },
+  );
+
+  test('an address is one as it is typed, in capitals too, up to the longest there is', async () => {
+    const turns = watched();
+    const server = aServer(turns);
+    const { email } = await aPerson(server);
+    expect((await signIn(server, email.toUpperCase(), OLD)).status).toBe(200);
+    const longest = `${'a'.repeat(EMAIL_MAX - '@example.com'.length)}@example.com`;
+    expect((await signIn(server, longest, OLD)).status).toBe(401);
+    expect(turns.asked()).toBe(2);
+  });
+
+  test('the counters of an attempt hold a digest of the address, whatever is in it', async () => {
+    const network = limitKeyFor('192.0.2.2');
+    const address = 'a\u0000b@example.com';
+    expect(await spentAlready(cloned.db, systemClock, address, network)).toBeUndefined();
+    const counted = await countAttempt(cloned.db, systemClock, address, network);
+    if (!('keys' in counted)) throw new Error('not counted');
+    for (const key of counted.keys)
+      expect(key).toMatch(/^[a-z:]+[0-9a-f]{64}(:client:[0-9a-f]{64})?$/);
+    expect(await attempts()).toEqual([1, 1]);
+    await giveBack(cloned.db, systemClock, counted);
   });
 });
 

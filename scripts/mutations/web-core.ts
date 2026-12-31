@@ -51,12 +51,28 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/modules/registry.test.tsx'],
   },
   {
+    id: 'begun-address-of-a-port-lost',
+    why: 'A page on a port with an @ in it is lost from a form that was left, as if it held a password (#2483).',
+    file: 'apps/web/src/data/address-with-password.ts',
+    find: '(?!\\d{1,5}[/?#\\\\])',
+    replace: '',
+    tests: ['apps/web/src/data/address-with-password.test.ts'],
+  },
+  {
     id: 'begun-address-with-a-password-kept',
     why: 'A bookmark’s or another link’s address pasted with its password is still on the page after the form was left (#2483).',
     file: 'apps/web/src/data/address-with-password.ts',
     find: "typeof value !== 'string' || !holdsPassword(value);",
     replace: "typeof value !== 'string' || !holdsPassword('');",
     tests: ['apps/web/src/features/chat/begun-chat.test.tsx'],
+  },
+  {
+    id: 'begun-address-with-a-slash-in-its-password-kept',
+    why: 'An address pasted with a password that has a / in it is still on the page after the form was left (#2483).',
+    file: 'apps/web/src/data/address-with-password.ts',
+    find: '|[^/?#\\\\:[]*:(?!\\d{1,5}[/?#\\\\])',
+    replace: '',
+    tests: ['apps/web/src/data/address-with-password.test.ts'],
   },
   {
     id: 'begun-draft-late-words-lost',

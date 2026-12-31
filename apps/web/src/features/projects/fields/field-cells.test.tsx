@@ -217,6 +217,11 @@ describe('setting a value in the List', () => {
     await person().keyboard('{Enter}');
     await settle();
     expect(server.sent.at(-1)?.request.fieldValues).toEqual({ [AMOUNT_FIELD.id]: 1250.5 });
+    // Drawn as one box of its line, which an ellipsis takes out whole: an amount cut among its digits reads as another.
+    const amount = [...cell.querySelectorAll('span')].find((span) => span.children.length === 0);
+    expect(amount?.textContent).toContain('1,250.50');
+    expect(amount?.className.split(' ')).toContain('inline-block');
+    expect(amount?.parentElement?.className.split(' ')).toContain('before:inline-block');
     await leave(world);
   });
 

@@ -215,7 +215,10 @@ const OptionLine = ({
           className="pointer-events-none absolute inset-x-0 top-0 h-0-5 -translate-y-1/2 rounded-pill bg-focus-ring mark-forced"
         />
       ) : null}
-      <span className="flex items-center gap-1">
+      {/* A phone’s line holds two buttons more where they are: what is between the targets goes to the name. */}
+      <span
+        className={cn('flex items-center gap-1', words.move !== undefined && 'max-phone:gap-0')}
+      >
         <span
           aria-hidden="true"
           // Only the grip drags, so the name beside it can be selected with the mouse; the row is the picture of what is carried.

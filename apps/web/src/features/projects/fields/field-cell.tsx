@@ -23,6 +23,7 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { shortDay } from '../health-words';
 import { Face } from '../parts/face';
 import { DOT_TEXT, hueOfTone } from '../parts/pill';
+import { Whole } from '../parts/whole';
 import { WorkGlyph } from '../parts/work-glyph';
 import { controlTextWidth } from './control-text-width';
 import {
@@ -145,7 +146,8 @@ export const fieldValueOf = (
     }
     case 'number':
       return typeof value === 'number' ? (
-        <span className="truncate tabular-nums">{numberShown(value, field.number, locale)}</span>
+        // An amount cut in the middle of its digits reads as another one.
+        <Whole className="tabular-nums">{numberShown(value, field.number, locale)}</Whole>
       ) : null;
     case 'date':
       return typeof value === 'string' ? (

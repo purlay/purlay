@@ -265,3 +265,33 @@ test('a column at its least width draws “…” for a foot’s amount it canno
     before: 'inline-block',
   });
 });
+
+test('a column at its least width draws “…” for a row’s amount it cannot draw whole, the cell still naming it @look', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  test.skip((page.viewportSize()?.width ?? 0) < 768, 'a phone’s List has no columns');
+  const { made, name, budget } = await depot(api('dogancan'), tenant);
+  await signIn();
+  await page.setViewportSize({ width: 1180, height: 900 });
+  await page.goto(`${made.path}?cols=${budget},assignee,due&w=${budget}.1`);
+  await projectReady(page, name);
+  const cell = page.getByRole('main').locator(`[data-item-id] [data-cell="${budget}"]`).first();
+  await expect(cell).toContainText('₺480.000');
+  const drawn = await cell.evaluate((host) => {
+    const amount = [...host.querySelectorAll('span')].find(
+      (span) =>
+        span.textContent === '₺480.000' && getComputedStyle(span).display === 'inline-block',
+    );
+    const words = amount?.parentElement;
+    if (amount === undefined || !words) throw new Error('the amount is not one box');
+    return {
+      tooNarrow: words.scrollWidth > words.clientWidth,
+      ellipsis: getComputedStyle(words).textOverflow,
+      before: getComputedStyle(words, '::before').display,
+    };
+  });
+  expect(drawn).toEqual({ tooNarrow: true, ellipsis: 'ellipsis', before: 'inline-block' });
+});

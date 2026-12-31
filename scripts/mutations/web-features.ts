@@ -3423,6 +3423,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/list-edit.test.tsx'],
   },
   {
+    id: 'projects-fields-amount-cut-among-digits',
+    why: 'A row’s amount is cut among its digits by the ellipsis, and reads as another number (#3114)',
+    file: 'apps/web/src/features/projects/fields/field-cell.tsx',
+    find: '<Whole className="tabular-nums">{numberShown(value, field.number, locale)}</Whole>',
+    replace: '<span className="truncate tabular-nums">{numberShown(value, field.number, locale)}</span>',
+    tests: ['apps/web/src/features/projects/fields/field-cells.test.tsx'],
+  },
+  {
     id: 'projects-filter-address-sets-cut',
     why: 'an address with more "or" sets than a view keeps is read by its first five, so it hides what the others keep, and nobody is told (D-542)',
     file: 'apps/web/src/features/projects/views/more-filters.ts',

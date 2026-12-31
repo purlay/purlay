@@ -36,6 +36,7 @@ import {
 } from '../composer/composer-text';
 import { isTouchOnly } from '../../../ui/touch-only';
 import { ComposerPortsContext } from '../composer/composer-ports';
+import { useComposerSize, type FieldBounds } from '../composer/use-composer-size';
 import { duringComposition, useComposition } from '../../../ui/ime-composition';
 import { isMacPlatform, keyLabels } from '../../shortcuts/platform';
 import { isMine } from '../../../lib/author';
@@ -231,6 +232,12 @@ const EditorFoot = ({
  * open code fence, where it is a new line and Ctrl/Meta+Enter saves — Shift+Enter is a new line that
  * carries a list on, the formatting keys format, Esc closes it and keeps what was typed.
  */
+/** A message being edited shows from two of its lines to eight, wrapped ones counted (#3033). */
+const editBounds: FieldBounds = (line, _viewport, around) => ({
+  minimum: 2 * line + around,
+  maximum: 8 * line + around,
+});
+
 export const MessageEditor = ({ message }: { readonly message: Message }): React.JSX.Element => {
   const { t } = useI18n();
   const { refused, openedFrom, stop } = useEditing();
@@ -242,6 +249,7 @@ export const MessageEditor = ({ message }: { readonly message: Message }): React
   const placed = useRef(false);
   const field = useRef<HTMLTextAreaElement | null>(null);
   const composing = useComposition(field);
+  useComposerSize(field, draft, true, editBounds);
   const touchOnly = useContext(ComposerPortsContext)?.touchOnly ?? isTouchOnly;
   const [caretAt, setCaretAt] = useState(draft.length);
   /** Where the caret goes once the text a key changed is in the box. */
@@ -377,7 +385,6 @@ export const MessageEditor = ({ message }: { readonly message: Message }): React
             }
           }
         }}
-        rows={Math.min(8, draft.split('\n').length + 1)}
         className="w-full resize-none rounded-md border-hairline border-field-edge border-b-field-edge-bottom bg-surface-100 px-2 py-1 text-body text-ink"
       />
       <EditorFoot saveKey={keysOffered ? saveKey : null} onCancel={cancel} onSave={save} />

@@ -5353,6 +5353,75 @@ describe('integration: a workspace’s own saved views (projects/0038, D-547)', 
   );
 });
 
+describe('integration: the index of a workspace’s items in due order (projects/0039, D-550)', () => {
+  const NAME = 'idx_work_items_workspace_due';
+  const FILE = join(import.meta.dir, '../migrations/projects/0039_projects_due_order_index.sql');
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** The projects set as the workspace's views left it: its files up to `0038`, under the set's own id. */
+  const atViews = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0038-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00([0-2]\d|3[0-8])_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+
+  const indexAsItIs = async (db: Kysely<unknown>): Promise<unknown> =>
+    (
+      await sql<{ valid: boolean; line: string }>`
+        select i.indisvalid as valid, substring(pg_get_indexdef(i.indexrelid) from 'USING (.*)$') as line
+        from pg_index i join pg_class c on c.oid = i.indexrelid where c.relname = ${NAME}`.execute(
+        db,
+      )
+    ).rows;
+
+  const BUILT = [{ valid: true, line: 'btree (workspace_id, due_on, id)' }];
+
+  test(
+    'a build cut off half way is built again by the next start, and the way back and forward again leave it as it was',
+    async () => {
+      const db = await withChat();
+      try {
+        await migrated(db, [...setsNamedBy('chat'), atViews()]);
+        const workspace = crypto.randomUUID();
+        await sql`insert into workspaces (id, name, slug) values (${workspace}, 'Acme', 'acme-0039')`.execute(
+          db,
+        );
+        await sql`insert into work_items (id, workspace_id, title) select uuidv7(), ${workspace}, 'İş ' || n
+          from generate_series(1, 2) as n`.execute(db);
+        // What a build that fails on the way leaves under the name: an index that is there and not valid.
+        const cutOff = sql.raw(
+          `create unique index concurrently ${NAME} on work_items (workspace_id)`,
+        );
+        expect(
+          await cutOff.execute(db).then(
+            () => 'built',
+            () => 'cut off',
+          ),
+        ).toBe('cut off');
+        expect(await indexAsItIs(db)).toEqual([{ valid: false, line: 'btree (workspace_id)' }]);
+
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await indexAsItIs(db)).toEqual(BUILT);
+
+        await sql.raw(`drop index concurrently if exists ${NAME}`).execute(db);
+        expect(await indexAsItIs(db)).toEqual([]);
+        for (const statement of splitStatements(readFileSync(FILE, 'utf8')))
+          await sql.raw(statement).execute(db);
+        expect(await indexAsItIs(db)).toEqual(BUILT);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
 /** What projects/0033 adds to every item, empty: left out where a test asks that an earlier file changes none. */
 const TRASH_COLUMNS = sql`'{deleted_at,deleted_by,deletion_id,deleted_from_parent_id}'::text[]`;
 const CHECK_VIOLATION_CODE = '23514';

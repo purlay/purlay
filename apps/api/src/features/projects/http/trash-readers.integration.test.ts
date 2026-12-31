@@ -292,6 +292,7 @@ const TRASH = 'GET /api/workspaces/:workspaceId/projects/:projectId/trash';
 
 /** The reads the walk must have seen the words in before the delete, or it proves nothing by not seeing them after. */
 const SHOWS_THE_WORDS = [
+  'GET /api/workspaces/:workspaceId/all-items',
   'GET /api/workspaces/:workspaceId/find',
   'GET /api/workspaces/:workspaceId/inbox',
   'GET /api/workspaces/:workspaceId/item-reminders',

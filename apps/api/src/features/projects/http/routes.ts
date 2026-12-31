@@ -47,6 +47,7 @@ import {
   removeIdea,
 } from './ideas';
 import {
+  listAllItems,
   listMyWork,
   listMyWorkItems,
   putMyWorkPlacement,
@@ -555,6 +556,10 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
     .get(
       '/api/workspaces/:workspaceId/my-work',
       async ({ request, params }) => await listMyWork(context, request, params.workspaceId),
+    )
+    .get(
+      '/api/workspaces/:workspaceId/all-items',
+      async ({ request, params }) => await listAllItems(context, request, params.workspaceId),
     )
     .get(
       '/api/workspaces/:workspaceId/my-work/items',

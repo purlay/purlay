@@ -25,9 +25,9 @@ export const daysOfRange = (range: DateRange, today: string): DaySpan => {
     case 'next_week':
       return weekFrom(addDays(mondayOf(today), 7));
     case 'this_month': {
-      const month = today.slice(0, 7);
-      // No day of a month reads after its 31st, however short the month is.
-      return { from: `${month}-01`, to: `${month}-31` };
+      const first = `${today.slice(0, 7)}-01`;
+      // The day before the next month's first: a real day, for the database reads it as one (D-550).
+      return { from: first, to: addDays(`${addDays(first, 31).slice(0, 7)}-01`, -1) };
     }
   }
 };

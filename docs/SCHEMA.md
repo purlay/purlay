@@ -3388,6 +3388,8 @@ CREATE UNIQUE INDEX idx_work_items_project_item_depth ON work_items (project_id,
 -- projects/0034, the rows in the trash alone; built CONCURRENTLY
 CREATE INDEX idx_work_items_trash      ON work_items (workspace_id, deletion_id) WHERE deletion_id IS NOT NULL;
 CREATE INDEX idx_work_items_deleted_by ON work_items (deleted_by) WHERE deleted_by IS NOT NULL;
+-- projects/0039, a workspace's items in due order (D-550); built CONCURRENTLY. Not partial: the migration says why
+CREATE INDEX idx_work_items_workspace_due ON work_items (workspace_id, due_on, id);
 CREATE UNIQUE INDEX idx_work_items_workspace_item     ON work_items (workspace_id, id);
 CREATE INDEX idx_work_items_project_status_due        ON work_items (project_id, status_id, due_on, id)
     WHERE project_id IS NOT NULL;
@@ -5771,6 +5773,7 @@ projects/0035_projects_item_templates.sql  project_item_templates, its keys and 
 projects/0036_projects_item_repeats.sql    project_item_repeats and project_item_repeat_runs, their keys (the repeat and its day the runs' primary key) and indexes; new tables, no existing table changed, no backfill; the way back (which deletes every repeat) in its header and docs/runbooks/migrations-0.21.0.md  (D-521)
 projects/0037_projects_item_reminders.sql  work_item_reminders, its keys (the person, the workspace and the id the primary one) and two partial indexes; a new table, no existing table changed, no backfill; the way back (which deletes every reminder) in its header and docs/runbooks/migrations-0.21.0.md  (D-522)
 projects/0038_projects_workspace_views.sql workspace_saved_views, its keys (the workspace and the id the primary one) and indexes; a new table, no existing table changed, no backfill; the way back (which deletes every workspace view) in its header and docs/runbooks/migrations-0.22.0.md  (D-547)
+projects/0039_projects_due_order_index.sql idx_work_items_workspace_due, a workspace's items in due order; CONCURRENTLY; nothing is lost by undoing it  (D-550)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

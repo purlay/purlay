@@ -607,6 +607,22 @@ export const PACKAGES_DB: readonly Mutation[] = [
     tests: ['apps/api/src/platform/outbox-report.integration.test.ts'],
   },
   {
+    id: 'projects-due-order-index-keeps-a-cut-off-build',
+    why: 'an index a build left invalid stands in the way of the next start, which never comes up (D-550)',
+    file: 'packages/db/migrations/projects/0039_projects_due_order_index.sql',
+    find: 'DROP INDEX CONCURRENTLY IF EXISTS idx_work_items_workspace_due;\nCREATE',
+    replace: 'CREATE',
+    tests: ['packages/db/src/projects-migration.integration.test.ts'],
+  },
+  {
+    id: 'projects-due-order-index-partial',
+    why: 'the index holds the items in use alone, and with no statistics every look-up of one item by its id walks the workspace by it (D-550, #2837)',
+    file: 'packages/db/migrations/projects/0039_projects_due_order_index.sql',
+    find: '(workspace_id, due_on, id);',
+    replace: '(workspace_id, due_on, id) WHERE deleted_at IS NULL;',
+    tests: ['packages/db/src/projects-migration.integration.test.ts'],
+  },
+  {
     id: 'projects-item-reminder-both-kinds-at-once',
     why: 'a reminder is kept at a moment and before a due date at once, or at neither (D-522)',
     file: 'packages/db/migrations/projects/0037_projects_item_reminders.sql',

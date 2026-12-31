@@ -367,7 +367,7 @@
       "lines": [675]
     },
     "apps/api/src/features/projects/list.ts": {
-      "complexity": [29]
+      "complexity": [28]
     },
     "apps/api/src/features/projects/projects.ts": {
       "lines": [825],

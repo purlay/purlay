@@ -1658,6 +1658,13 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
       reason: 'the caller’s own work items; no channel is named or listed',
     },
   },
+  'GET /api/workspaces/:workspaceId/all-items': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the work items of the workspace’s projects; no channel is named or listed',
+    },
+  },
   'GET /api/workspaces/:workspaceId/my-work/items': {
     refusal: 'WORKSPACE_NOT_FOUND',
     query: 'list=following',

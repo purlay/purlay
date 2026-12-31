@@ -194,6 +194,7 @@ import {
   MyItemRemindersQuery,
   SetItemReminderRequest,
 } from './projects-item-reminders';
+import { AllItemsQuery } from './projects-all-items';
 import {
   CreateWorkspaceViewRequest,
   UpdateWorkspaceViewRequest,
@@ -1849,6 +1850,14 @@ export const ENDPOINTS = [
     auth: 'session',
     query: MyWorkQuery,
     responses: { 200: MyWorkPage },
+  }),
+  read({
+    id: 'listAllItems',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/all-items',
+    auth: 'session',
+    query: AllItemsQuery,
+    responses: { 200: WorkItemPage },
   }),
   read({
     id: 'listMyWorkItems',

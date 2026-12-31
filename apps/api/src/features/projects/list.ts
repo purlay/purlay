@@ -2,7 +2,7 @@
  * The keyset lists of work items (D-364): a workspace's items newest first, or in due order for My work and the calendar, each
  * filter narrowing the last; and one item by its id. A project's own views read its snapshot instead (D-366, design §6.25).
  */
-import type { Expression, SqlBool } from '@purlay/db';
+import { expressionBuilder, type Expression, type SqlBool } from '@purlay/db';
 import {
   isIsoDate,
   parseItemKey,
@@ -22,15 +22,9 @@ import {
   toWorkItem,
   type ItemRow,
 } from './item-row';
+import { rowsInDueOrder } from './due-order';
 import { liveItems } from './live-items';
-import type { ProjectsDb } from './schema';
-
-/** Where a page in due order goes on from: the day (`null` for an undated item) and the id of the last item of the one before. */
-const dueCursorOf = (after: string): { readonly day: string | null; readonly id: string } => {
-  const [day = '', id = ''] = after.split('.');
-  if (day !== 'none' && !isIsoDate(day)) throw invalid('after', 'Not a cursor this list gave.');
-  return { day: day === 'none' ? null : day, id };
-};
+import type { ProjectsDb, ProjectsSchema } from './schema';
 
 /** An instant with its offset, its parts taken apart: the day, the hour, the minute, the second, the offset's hours and minutes. */
 const INSTANT = /^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d+)?(?:Z|[+-](\d{2}):(\d{2}))$/;
@@ -59,12 +53,54 @@ const completedFromOf = (value: string): string => {
   return value;
 };
 
+const items = expressionBuilder<ProjectsSchema, 'work_items'>();
+
+/**
+ * Neither of the two asks row by row (`not exists`): a workspace's archived projects and its types that contain are a few rows, read
+ * once. No statistics tell the planner so of a table that small, which is never analysed by itself; it then took a join to them to
+ * leave next to nothing, and sorted fifty thousand items for a page of a hundred (D-550).
+ */
+
+/** Of no archived project, but for the ones the list names itself. */
+const isInUse = (workspaceId: string, archivedToo: readonly string[]): Expression<SqlBool> => {
+  const archived = items
+    .selectFrom('projects')
+    .select('projects.id')
+    .where('projects.workspace_id', '=', workspaceId)
+    .where('projects.archived_at', 'is not', null);
+  return items.or([
+    items('project_id', 'is', null),
+    items(
+      'project_id',
+      'not in',
+      archivedToo.length === 0 ? archived : archived.where('projects.id', 'not in', archivedToo),
+    ),
+  ]);
+};
+
+/** No container: of no type, or of one that may not contain other items. */
+const isWork = (workspaceId: string): Expression<SqlBool> =>
+  items.or([
+    items('type_id', 'is', null),
+    items(
+      'type_id',
+      'not in',
+      items
+        .selectFrom('project_types')
+        .select('project_types.id')
+        .where('project_types.workspace_id', '=', workspaceId)
+        .where('project_types.contains', '=', true),
+    ),
+  ]);
+
 /** What a list of the caller's own holds beside its request's filters: nothing a request to the plain list may ask. */
 interface Narrowing {
   /** No container (a stage), as the sidebar's count of the caller's work leaves them out (My work, D-386). */
   readonly onlyWork?: boolean;
   /** One condition more on the item: whose it is (`my-work-lists.ts`, D-532). */
   readonly also?: Expression<SqlBool>;
+  /** The projects the list's own filter names, whose items are read though they are archived (`all-items.ts`, D-550). */
+  readonly archivedToo?: readonly string[];
 }
 
 /**
@@ -77,7 +113,7 @@ export const workItemPage = async (
   executor: ProjectsDb,
   context: WorkspaceContext,
   query: WorkItemQuery,
-  { onlyWork = false, also }: Narrowing = {},
+  { onlyWork = false, also, archivedToo = [] }: Narrowing = {},
 ): Promise<WorkItemPage> => {
   const inDueOrder = query.order === 'due';
   if (inDueOrder && query.before !== undefined)
@@ -108,18 +144,7 @@ export const workItemPage = async (
     statement = statement.where('project_id', '=', query.project);
   // An archived project's items drop out of every list that does not name it, as they drop out of every count (design §6.4).
   // In the query and not after it, so a page is as long as it says.
-  else if (named === null)
-    statement = statement.where((where) =>
-      where.not(
-        where.exists(
-          where
-            .selectFrom('projects')
-            .select('projects.id')
-            .whereRef('projects.id', '=', 'work_items.project_id')
-            .where('projects.archived_at', 'is not', null),
-        ),
-      ),
-    );
+  else if (named === null) statement = statement.where(isInUse(context.workspaceId, archivedToo));
   if (query.state !== undefined) statement = statement.where('state', '=', query.state);
   if (query.status !== undefined) statement = statement.where('status_id', '=', query.status);
   if (query.priority !== undefined) statement = statement.where('priority', '=', query.priority);
@@ -130,18 +155,7 @@ export const workItemPage = async (
       query.assignee === 'me' ? context.userId : query.assignee,
     );
   if (query.parent !== undefined) statement = statement.where('parent_id', '=', query.parent);
-  if (onlyWork)
-    statement = statement.where((where) =>
-      where.not(
-        where.exists(
-          where
-            .selectFrom('project_types')
-            .select('project_types.id')
-            .whereRef('project_types.id', '=', 'work_items.type_id')
-            .where('project_types.contains', '=', true),
-        ),
-      ),
-    );
+  if (onlyWork) statement = statement.where(isWork(context.workspaceId));
   // Blocked: open, with an open blocker (plan G2, design §6.12): any item, a stage too (`blocked.ts`).
   if (query.blocked === true) {
     const hasOpenBlocker = await openBlockerTest(executor);
@@ -164,32 +178,10 @@ export const workItemPage = async (
       where('completed_at', '>=', where.cast<Date>(where.val(from), 'timestamptz')),
     );
   }
-  if (inDueOrder) {
-    statement = statement
-      .orderBy('due_on', (order) => order.asc().nullsLast())
-      .orderBy('id', 'asc');
-    if (query.after !== undefined) {
-      const { day, id } = dueCursorOf(query.after);
-      // A row compared with an undated one is unknown, not after it: the undated rows are a branch of their own.
-      statement =
-        day === null
-          ? statement.where('due_on', 'is', null).where('id', '>', id)
-          : statement.where((where) =>
-              where.or([
-                where('due_on', '>', where.cast<Date>(where.val(day), 'date')),
-                where.and([
-                  where('due_on', '=', where.cast<Date>(where.val(day), 'date')),
-                  where('id', '>', id),
-                ]),
-                where('due_on', 'is', null),
-              ]),
-            );
-    }
-  } else {
-    statement = statement.orderBy('id', 'desc');
-    if (query.before !== undefined) statement = statement.where('id', '<', query.before);
-  }
-  const rows = await statement.execute();
+  if (query.before !== undefined) statement = statement.where('id', '<', query.before);
+  const rows = inDueOrder
+    ? await rowsInDueOrder(executor, statement, query.after, limit + 1)
+    : await statement.orderBy('id', 'desc').execute();
   const page = rows.slice(0, limit);
   const last = page[page.length - 1];
   const cursorOf = (item: ItemRow): string =>

@@ -77,6 +77,7 @@ export {
 } from './projects-view-columns';
 export * from './projects-views';
 export * from './projects-workspace-views';
+export * from './projects-all-items';
 export * from './time-zone';
 export * from './find';
 export * from './forbidden-words';

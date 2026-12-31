@@ -46,7 +46,7 @@ const WORDS: Readonly<Record<SignInLocale, Readonly<Record<AccountDecision, Word
   tr: {
     approved: {
       subject: 'Purlay hesabınız onaylandı',
-      text: 'Hesabınız onaylandı. Purlay’ı artık açabilirsiniz.',
+      text: 'Hesabınız onaylandı. Purlay’i artık açabilirsiniz.',
     },
     denied: {
       subject: 'Purlay hesabınız onaylanmadı',
@@ -63,7 +63,7 @@ const WORDS: Readonly<Record<SignInLocale, Readonly<Record<AccountDecision, Word
   },
 };
 
-const BUTTON: Readonly<Record<SignInLocale, string>> = { en: 'Open Purlay', tr: 'Purlay’ı aç' };
+const BUTTON: Readonly<Record<SignInLocale, string>> = { en: 'Open Purlay', tr: 'Purlay’i aç' };
 
 /** Under a denial, which has no button: which server this was about. */
 const ABOUT_SERVER: Readonly<Record<SignInLocale, string>> = {

@@ -14,11 +14,11 @@ test('a question is tracked before its first reply, keeps its decision, and forg
   await signIn();
   await page.goto(`${made.path}?thread=${root.id}`);
   const panel = page.locator(`[data-thread-root="${root.id}"]`);
-  await panel.getByRole('button', { name: 'Edit decision' }).click();
+  await panel.getByRole('button', { name: 'Add decision' }).click();
   await panel.getByLabel('Track as a question').check();
   await panel.getByLabel('Responsible person').selectOption(tenant.userIds.dogancan);
   await panel.getByRole('button', { name: 'Save decision' }).click();
-  await expect(panel.getByRole('button', { name: 'Edit decision' })).toBeVisible();
+  await expect(panel.getByRole('button', { name: 'Add decision' })).toBeVisible();
   await page.goto(`/w/${tenant.slug}/questions?show=unanswered&order=oldest`);
   await expect(
     page.getByRole('button', { name: new RegExp(`Retry policy ${made.name}`) }),
@@ -31,7 +31,7 @@ test('a question is tracked before its first reply, keeps its decision, and forg
     { parentId: root.id },
   );
   await page.goto(`${made.path}?thread=${root.id}`);
-  await panel.getByRole('button', { name: 'Edit decision' }).click();
+  await panel.getByRole('button', { name: 'Add decision' }).click();
   await panel.getByLabel('Selected answer').selectOption(answer.id);
   await panel.getByLabel('Decision note', { exact: true }).fill(`Avoid retry storms ${made.name}`);
   await panel.getByLabel('Related link').fill('https://github.com/acme/api/pull/42');

@@ -552,6 +552,7 @@ export const en = {
   'shared.stale': 'The list could not be refreshed. These are the last loaded items.',
   'shared.unavailableChannel': 'Unavailable conversation',
   'knowledge.title': 'Question and decision',
+  'knowledge.add': 'Add decision',
   'knowledge.edit': 'Edit decision',
   'knowledge.accepted': 'Accepted answer',
   'knowledge.source': 'Read the full answer',

@@ -10,6 +10,15 @@ import type { SignInLocale } from './sign-in-letters';
 /** What an administrator decided about an account. */
 export type AccountDecision = 'approved' | 'denied' | 'admin-granted' | 'admin-revoked';
 
+/** Whether the account is still as the decision left it. */
+export const decisionStands = (
+  decision: AccountDecision,
+  account: { readonly admission_state: string; readonly is_server_admin: boolean },
+): boolean => {
+  if (decision === 'approved' || decision === 'denied') return account.admission_state === decision;
+  return account.is_server_admin === (decision === 'admin-granted');
+};
+
 interface Words {
   readonly subject: string;
   readonly text: string;

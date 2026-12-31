@@ -251,6 +251,7 @@ describe('integration: company session authority', () => {
     const me: unknown = await (await read('/api/me')).json();
     if (!Value.Check(MeResponse, me)) throw new Error('Invalid current person');
     expect(me.isServerAdmin).toBe(false);
+    expect(me).not.toHaveProperty('waitingAccounts');
     expect(me.mayCreateWorkspace).toBe(false);
     expect(me.companyWorkspaceId).toBe(fixture.member.context.workspaceId);
     expect(me.companySignInAvailable).toBe(true);

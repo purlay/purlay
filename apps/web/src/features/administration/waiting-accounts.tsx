@@ -23,6 +23,7 @@ export const WaitingAccounts = (): React.JSX.Element | null => {
 export const useWaitingReadAgain = (section: string): void => {
   const queries = useQueryClient();
   useEffect(() => {
-    void queries.refetchQueries({ queryKey: keys.me, stale: true });
+    // `exact`: the other reads under the person's own key are no business of the console.
+    void queries.refetchQueries({ queryKey: keys.me, exact: true, stale: true });
   }, [queries, section]);
 };

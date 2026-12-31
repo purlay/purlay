@@ -39,6 +39,7 @@ import {
 } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { requireDeletionMembership, requireWorkspaceMembership } from '../../platform/tenancy';
+import { standingOf } from '../../modules/administration/waiting-accounts';
 import { atomicallyOn } from '../../platform/transactions';
 import {
   createWorkspace,
@@ -153,7 +154,7 @@ export const readMe = async (
           mayCreateWorkspace: false,
           scheduledDeletions: [],
         }),
-    mustEnrolTwoFactor: await dependencies.auth.owesTwoFactor(userId),
+    ...(await standingOf(database, dependencies.auth, { userId, companyWorkspaceId })),
     modules: dependencies.modules.filter((id) => dependencies.suspended?.().has(id) !== true),
   };
 };

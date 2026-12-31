@@ -39,7 +39,7 @@ const run = (url: string, args: readonly string[]): Ran => {
       DATABASE_URL: url,
     },
   });
-  return { code: done.exitCode, out: done.stdout.toString(), err: done.stderr.toString() };
+  return { code: done.exitCode ?? -1, out: done.stdout.toString(), err: done.stderr.toString() };
 };
 
 /** A day ago: the facts died a while before the operator looks. */

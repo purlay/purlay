@@ -79,7 +79,7 @@ const chosen = (flags: readonly string[]): { readonly exit: number; readonly ids
     },
   );
   return {
-    exit: result.exitCode,
+    exit: result.exitCode ?? -1,
     ids: existsSync(file) ? (JSON.parse(readFileSync(file, 'utf8')) as string[]) : [],
   };
 };

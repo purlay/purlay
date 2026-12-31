@@ -2236,6 +2236,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         url.searchParams.set('error', 'email_domain_not_allowed');
         const headers = new Headers(response.headers);
         headers.set('location', url.toString());
+        // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Bun 1.5.0 types `Headers` apart from undici's class (#2306)
         response = new Response(response.body, { status: response.status, headers });
       }
       response = await companyCookies.publicResponse(response, companyPresented, independent);
@@ -2287,6 +2288,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
                     }),
                 );
                 const shown = await companyCookies.publicResponse(
+                  // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Bun 1.5.0 types `Headers` apart from undici's class (#2306)
                   new Response(null, { headers: answered }),
                   readCookie(headers.get('cookie'), COMPANY_SESSION_COOKIE) !== undefined,
                   true,

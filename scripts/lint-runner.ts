@@ -50,10 +50,12 @@ export const lintMain = (
   }
   return runLint(lintGroups(root, workspaces), flags, (args) => {
     console.log('Linting ' + args.join(' '));
-    return Bun.spawnSync([join(root, 'node_modules/.bin/eslint'), ...args], {
-      cwd: root,
-      stdout: 'inherit',
-      stderr: 'inherit',
-    }).exitCode;
+    return (
+      Bun.spawnSync([join(root, 'node_modules/.bin/eslint'), ...args], {
+        cwd: root,
+        stdout: 'inherit',
+        stderr: 'inherit',
+      }).exitCode ?? 1
+    );
   });
 };

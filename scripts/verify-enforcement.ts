@@ -983,7 +983,7 @@ const knipReport = (): { readonly code: number; readonly report: string } => {
     stdout: 'pipe',
     stderr: 'pipe',
   });
-  return { code: result.exitCode, report: result.stdout.toString() };
+  return { code: result.exitCode ?? 1, report: result.stdout.toString() };
 };
 try {
   writeFileSync(knipModule, 'export const used = 1;\n');

@@ -397,7 +397,7 @@ describe('the command', () => {
   const exitOf = (needs: string | undefined): number =>
     Bun.spawnSync(['bun', '--no-env-file', 'scripts/ci-gate.ts'], {
       env: { PATH: process.env['PATH'] ?? '', ...(needs === undefined ? {} : { NEEDS: needs }) },
-    }).exitCode;
+    }).exitCode ?? -1;
 
   test('exits 1 as a process on a failure, a skip and no results, and 0 on a pass', () => {
     expect(exitOf(results({ static: 'failure' }))).toBe(1);

@@ -19,7 +19,7 @@ const run = (...args: string[]): { exitCode: number; printed: string } => {
   const done = Bun.spawnSync(['bash', SCRIPT, ...args], {
     env: { ...process.env, PATH: `${bin}:${process.env['PATH'] ?? ''}` },
   });
-  return { exitCode: done.exitCode, printed: done.stdout.toString() };
+  return { exitCode: done.exitCode ?? -1, printed: done.stdout.toString() };
 };
 
 describe('the browser’s processes', () => {

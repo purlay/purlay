@@ -77,7 +77,7 @@ exit "$DOWNLOAD"
     },
   });
   return {
-    code: done.exitCode,
+    code: done.exitCode ?? -1,
     output: readFileSync(join(folder, 'output'), 'utf8').trim(),
     kept: existsSync(join(folder, 'sarif-results/javascript.sarif')),
     asked: readFileSync(join(folder, 'asked'), 'utf8'),

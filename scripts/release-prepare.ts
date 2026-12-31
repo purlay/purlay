@@ -327,7 +327,11 @@ export const spawnIn =
   (cwd: string): Exec =>
   (command, args) => {
     const run = Bun.spawnSync([command, ...args], { cwd, stdout: 'pipe', stderr: 'pipe' });
-    return { code: run.exitCode, stdout: run.stdout.toString(), stderr: run.stderr.toString() };
+    return {
+      code: run.exitCode ?? 1,
+      stdout: run.stdout.toString(),
+      stderr: run.stderr.toString(),
+    };
   };
 
 export interface CliIo {

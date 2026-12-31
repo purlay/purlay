@@ -182,6 +182,7 @@ export const companySessionCookies = (
     return new Response(response.body, {
       status: response.status,
       statusText: response.statusText,
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Bun 1.5.0 types `Headers` apart from undici's class (#2306)
       headers,
     });
   };

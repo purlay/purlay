@@ -29,7 +29,7 @@ gate loses credibility.
 | Budget | Why it can block |
 |---|---|
 | Initial JS bundle, gzipped < 250 KB | A single deterministic number from a build. It does not vary between runs. |
-| API idle RSS < 120 MB | Measured by starting the process and reading it. Stable enough to threshold. *Since 2026-10-12, `bun run budget:api` (#73): 80.6 MiB on its first run.* |
+| API idle RSS < 128 MiB (D-381; 120 MB at first) | Measured by starting the process and reading it. Stable enough to threshold. *Since 2026-10-12, `bun run budget:api` (#73): 80.6 MiB on its first run.* |
 
 *Amended 2026-11-13 (the API runtime):* every API launcher, including the production image,
 development, demo, restore rehearsal and budget processes, uses Bun's default heap policy.
@@ -153,3 +153,8 @@ which loosens what a regression is to hide a comparison that should not be made;
 browser budgets keep, which narrows but does not remove the gap between runners; and re-running until a quick runner
 comes, D-49's re-run habit. The browser budgets still compare with numbers kept from other runners (the last five
 passing runs); that is not changed here.
+
+*Amended 2026-12-31 (#2306): the Bun runtime moves to 1.5.0.* The bound is D-381's 128 MiB, unchanged. On Linux CI,
+50 readings of each version as `budget:api` takes them, the idle API read 124.9 / 126.6 / 128.2 MiB (least, median,
+most) on 1.4.4 and 123.8 / 125.2 / 127.5 MiB on 1.5.0. The room is under 3 MiB at the median: `budget:api` judges
+every change as before, and the next release of Bun is measured before it is taken.

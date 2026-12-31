@@ -53,7 +53,7 @@ const run = (url: string, args: readonly string[], env: Record<string, string> =
   });
   if (done.exitedDueToTimeout)
     throw new Error(`entitlements:apply exceeded its ${String(CLI_PROCESS_MS)}ms process deadline`);
-  return { code: done.exitCode, out: done.stdout.toString(), err: done.stderr.toString() };
+  return { code: done.exitCode ?? -1, out: done.stdout.toString(), err: done.stderr.toString() };
 };
 
 const aFile = (content: unknown): string => {

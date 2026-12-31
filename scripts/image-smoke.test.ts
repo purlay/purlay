@@ -119,7 +119,7 @@ exit 0`,
         },
       );
       return {
-        code: result.exitCode,
+        code: result.exitCode ?? -1,
         stderr: result.stderr.toString(),
         started: existsSync(join(dir, 'api-started')),
       };

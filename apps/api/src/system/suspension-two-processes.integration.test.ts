@@ -165,7 +165,7 @@ describe('integration: two API processes on one database', () => {
           },
         },
       );
-      return { code: done.exitCode, out: done.stdout.toString() };
+      return { code: done.exitCode ?? -1, out: done.stdout.toString() };
     };
     expect(command('suspend', 'projects', '--reason', 'stopped from the command').code).toBe(0);
     await believes(one, workspaceId, operator, 404);

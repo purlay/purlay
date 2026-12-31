@@ -51,7 +51,7 @@ describe('numbers held by pull requests open at the same time (D-423)', () => {
       cwd: root,
       env: { ...process.env, ...environment },
     });
-    return { status: result.exitCode, output: result.stdout.toString() };
+    return { status: result.exitCode ?? -1, output: result.stdout.toString() };
   };
 
   test('passes a gap: the number between is one another pull request holds, or one that never landed', () => {

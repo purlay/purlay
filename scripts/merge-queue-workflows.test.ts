@@ -496,7 +496,7 @@ describe('the scripts on a merge_group event', () => {
         GITHUB_EVENT_NAME: 'merge_group',
       },
     });
-    return { status: done.exitCode, out: done.stdout.toString() + done.stderr.toString() };
+    return { status: done.exitCode ?? -1, out: done.stdout.toString() + done.stderr.toString() };
   };
 
   test('the branch check judges a queue branch as the queue, and still refuses a badly named one', () => {
@@ -517,7 +517,7 @@ describe('the scripts on a merge_group event', () => {
           BRANCH: 'gh-readonly-queue/main/pr-1-a',
           GITHUB_EVENT_NAME: event,
         },
-      }).exitCode;
+      }).exitCode ?? -1;
     expect(named('merge_group')).toBe(0);
     expect(named('pull_request')).toBe(1);
     expect(named('push')).toBe(1);

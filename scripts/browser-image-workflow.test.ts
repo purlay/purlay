@@ -64,7 +64,7 @@ esac
     },
   );
   return {
-    exitCode: done.exitCode,
+    exitCode: done.exitCode ?? -1,
     output: done.stdout.toString() + done.stderr.toString(),
     calls: readFileSync(calls, 'utf8'),
   };

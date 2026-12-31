@@ -56,7 +56,7 @@ const run = (
 ): Outcome => {
   const result = Bun.spawnSync([...command], { cwd, env, stdout: 'pipe', stderr: 'pipe' });
   return {
-    code: result.exitCode,
+    code: result.exitCode ?? -1,
     stdout: result.stdout.toString(),
     stderr: result.stderr.toString(),
   };

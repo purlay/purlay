@@ -100,7 +100,11 @@ const resolve = (
       ['docker', 'compose', '-f', compose, '--env-file', file, 'config', '--format', 'json'],
       { stdout: 'pipe', stderr: 'pipe', env: inherited },
     );
-    return { code: run.exitCode, stdout: run.stdout.toString(), stderr: run.stderr.toString() };
+    return {
+      code: run.exitCode ?? -1,
+      stdout: run.stdout.toString(),
+      stderr: run.stderr.toString(),
+    };
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }

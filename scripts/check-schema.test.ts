@@ -10,7 +10,7 @@ const check = (environment: Record<string, string>): { code: number; error: stri
     stderr: 'pipe',
     stdout: 'pipe',
   });
-  return { code: result.exitCode, error: result.stderr.toString() };
+  return { code: result.exitCode ?? -1, error: result.stderr.toString() };
 };
 
 describe('db:check refuses a database that is not a throwaway one', () => {

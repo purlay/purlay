@@ -82,6 +82,9 @@ const signInButton = (view: View): HTMLElement => view.getByRole('button', { nam
 const region = (view: View, tone: 'polite' | 'assertive'): string =>
   view.container.querySelector(`[aria-live="${tone}"][data-announcer]`)?.textContent ?? 'no region';
 
+/** Longer than one animation frame. */
+const FRAME_MS = 20;
+
 /** What a screen reader reads with the field, after its name. */
 const describedBy = (field: HTMLElement): string =>
   (field.getAttribute('aria-describedby') ?? '')
@@ -549,6 +552,10 @@ describe('too many attempts', () => {
     try {
       fireEvent.submit(view.getByRole('form', { name: 'Sign in with a password' }));
       for (let turn = 0; turn < 20; turn++) await act(() => Promise.resolve());
+      // The region is written on the next frame (ui/announcer), which a stopped clock has to be moved to.
+      act(() => {
+        jest.advanceTimersByTime(FRAME_MS);
+      });
       expect(region(view, 'polite')).toBe('Too many attempts. Try again in 1 minute.');
       for (const [seconds, held] of [
         [58, true],

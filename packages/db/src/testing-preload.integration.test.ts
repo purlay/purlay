@@ -42,7 +42,7 @@ const probedRun = async (modules: string | undefined): Promise<{ code: number; s
       },
     );
     return {
-      code: run.exitCode,
+      code: run.exitCode ?? -1,
       said: run.exitCode === 0 ? '' : run.stdout.toString() + run.stderr.toString(),
     };
   } finally {

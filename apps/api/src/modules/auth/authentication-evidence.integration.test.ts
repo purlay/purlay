@@ -682,6 +682,7 @@ describe('integration: native authentication evidence', () => {
       callback.searchParams.set('code', granted.code);
       callback.searchParams.set('state', location.searchParams.get('state') ?? '');
       const browser = jar();
+      // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Bun 1.5.0 types `Headers` apart from undici's class (#2306)
       const headerResponse = new Response(null, { headers: started.headers });
       browser.accept(headerResponse);
       const returned = await auth.handler(
@@ -719,6 +720,7 @@ describe('integration: native authentication evidence', () => {
     expect(spent?.secondStep).toBe(false);
     const headers = new Headers();
     for (const cookie of spent?.setCookie ?? []) headers.append('set-cookie', cookie);
+    // eslint-disable-next-line @typescript-eslint/no-unsafe-class-instance-assignment -- Bun 1.5.0 types `Headers` apart from undici's class (#2306)
     browser.accept(new Response(null, { headers }));
     expect(
       (await evidenceFor((await sessionFromHeaders(auth, browser.headers()))?.sessionId ?? ''))

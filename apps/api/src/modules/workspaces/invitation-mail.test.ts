@@ -51,9 +51,11 @@ describe('the invitation letter', () => {
     },
   );
 
+  // The zone's name is the ICU's the runtime carries. Turkish calls Istanbul's TSİ from CLDR 49, which Bun carries on
+  // Linux, where the server runs; Bun on macOS reads the system's older one, which says GMT+3.
   test.each([
-    ['en', 'October 28, 2026 at 12:30 PM GMT+3'],
-    ['tr', '28 Ekim 2026 12:30 GMT+3'],
+    ['en', /October 28, 2026 at 12:30 PM GMT\+3/],
+    ['tr', /28 Ekim 2026 12:30 (?:TSİ|GMT\+3)/],
   ] as const)(
     'says when the link ends in the workspace’s zone, and names it, in %s',
     (locale, when) => {
@@ -61,7 +63,7 @@ describe('the invitation letter', () => {
         'bob@example.test',
         head({ locale, timeZone: 'Europe/Istanbul' }),
       );
-      expect(letter.text).toContain(when);
+      expect(letter.text).toMatch(when);
       expect(letter.text).not.toContain('UTC');
     },
   );

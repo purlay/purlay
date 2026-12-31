@@ -16,7 +16,10 @@ const testAll = (environment: Record<string, string>): { exitCode: number; outpu
     env: { PATH: process.env['PATH'] ?? '', HOME: process.env['HOME'] ?? '', ...environment },
     timeout: 20_000,
   });
-  return { exitCode: done.exitCode, output: `${done.stdout.toString()}${done.stderr.toString()}` };
+  return {
+    exitCode: done.exitCode ?? -1,
+    output: `${done.stdout.toString()}${done.stderr.toString()}`,
+  };
 };
 
 describe('test:all in CI', () => {

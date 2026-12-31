@@ -22,7 +22,8 @@
   that says the channel is closed to the person (403, 404) takes them out of the cache, until an answer brings some again; another read position starts anew. **Mark read** goes by
   the messages drawn, never by the count, which can be ahead of them for a moment.
 - **The page keeps its place** when a card above what is read grows or goes, or the page's head gets another height: the screen does it in every
-  browser (`held-place.ts`), after a layout and before it is painted, and the browser's own scroll anchoring is off here.
+  browser (`held-place.ts`), at once for what the page draws and otherwise after a layout and before it is painted, so that a jump
+  made as a card above loads is not moved on by what that card grew, and the browser's own scroll anchoring is off here.
   It was left to the browser where `CSS.supports` knew of it, until WebKit 27.2 once painted the page a message lower on a
   busy machine (#3091). Safari before 27 has none by MDN's data, and the client supports 17.2 on (D-113).
 - **A channel is asked for as its card comes near what is in view** (#2619): within half a screen's height, and once. Every

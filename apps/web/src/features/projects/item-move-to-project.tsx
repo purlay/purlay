@@ -14,7 +14,8 @@ import { patchSnapshot, removeFromSnapshot, snapshotItemOf } from './project-sto
 import { moveRefusalWords } from './move-refusal';
 import { linksOf } from './project-work';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
-import type { ProjectWork, WorkActions } from './views/project-views';
+import type { ProjectWork } from './views/project-views';
+import type { DrawnView } from './views/view-handle';
 
 interface Destination {
   readonly projectId: string;
@@ -28,7 +29,7 @@ interface Destination {
 export const useMoveToProject = (
   work: ProjectWork,
   row: SnapshotItem | undefined,
-  focusItem: WorkActions['focusItem'],
+  view: DrawnView,
 ): ((to: Destination) => void) => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -37,7 +38,7 @@ export const useMoveToProject = (
   const client = useQueryClient();
   const describe = useDescribeWorkFailure();
   const { show } = useWorkToast();
-  const leave = useLeaveItem(work, focusItem);
+  const leave = useLeaveItem(work, view);
 
   /** Where it went, in words: with its type and status there, or the project alone when that cannot be read. */
   const wordsOf = async (item: SnapshotItem, done: WorkItem, to: Destination): Promise<string> => {

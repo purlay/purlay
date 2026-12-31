@@ -11,6 +11,7 @@ import { WorkspaceScopeProvider } from '../../shell/workspace';
 import { ITEMS, PROJECT, id, must, settle } from '../testing/project-world';
 import { usePriorityMove, type PriorityMove } from './priority-move';
 import type { ChangeEnd, ProjectWork, WorkActions } from './project-views';
+import { viewSlot } from './view-handle';
 
 installDom();
 
@@ -52,7 +53,7 @@ describe('a priority asked of a card', () => {
       noteRefused: () => undefined,
       dismissNote: () => undefined,
       keepNotes: () => undefined,
-      focusItem: { current: null },
+      view: viewSlot(),
     };
     const held: { move: PriorityMove | null } = { move: null };
     const Asker = (): null => {

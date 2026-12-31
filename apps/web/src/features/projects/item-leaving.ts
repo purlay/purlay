@@ -4,7 +4,8 @@ import { itemInSearch, withoutItem } from '../../router/project-addresses';
 import { useLocationNow, useRoute } from '../../router/router-provider';
 import { focusAfterClosing, takingItsPlace } from './panel-focus';
 import { ancestorsOf } from './project-work';
-import type { ProjectWork, WorkActions } from './views/project-views';
+import type { ProjectWork } from './views/project-views';
+import type { DrawnView } from './views/view-handle';
 
 /**
  * Closes the panel of an item that has left, one of those `gone`, whichever panel shows it now: the person may have closed it, opened it again or gone
@@ -13,7 +14,7 @@ import type { ProjectWork, WorkActions } from './views/project-views';
  */
 export const useLeaveItem = (
   work: ProjectWork,
-  focusItem: WorkActions['focusItem'],
+  view: DrawnView,
 ): ((gone: readonly SnapshotItem[]) => void) => {
   const { navigate, pathname } = useRoute();
   const locationNow = useLocationNow();
@@ -24,9 +25,6 @@ export const useLeaveItem = (
     if (here.pathname !== pathname || item === undefined) return;
     navigate(`${pathname}${withoutItem(here.search)}`, { replace: true });
     const parents = ancestorsOf(work.items, item).map((each) => each.id);
-    void focusAfterClosing(focusItem, [
-      ...takingItsPlace(work.items, item),
-      ...parents.toReversed(),
-    ]);
+    void focusAfterClosing(view, [...takingItsPlace(work.items, item), ...parents.toReversed()]);
   };
 };

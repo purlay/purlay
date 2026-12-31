@@ -21,6 +21,7 @@ import TimelineView from './timeline-view';
 import { timelinePrefsKey } from './timeline-prefs';
 import { perDayOf } from './timeline-model';
 import type { ProjectViewProps, ProjectWork, WorkActions } from './project-views';
+import { viewSlot } from './view-handle';
 import { openCopies } from '../testing/open-copies';
 
 installDom();
@@ -212,8 +213,7 @@ const draw = async (
     keepNotes: () => undefined,
     openLinked: () => undefined,
     finishAnyway: () => undefined,
-    focusItem: { current: null },
-    stepItem: { current: null },
+    view: viewSlot(),
   };
   const props: ProjectViewProps = {
     work,
@@ -809,16 +809,16 @@ describe('the Timeline', () => {
 
   test('the panel gives the focus back to a row, and J and K step through the rows', async () => {
     const drawn = await draw();
-    expect(drawn.actions.stepItem?.current?.(id(2), 1)).toBe(id(3));
-    expect(drawn.actions.stepItem?.current?.(id(1), -1)).toBeNull();
-    expect(drawn.actions.stepItem?.current?.('gone', 1)).toBeNull();
+    expect(drawn.actions.view.current?.stepItem(id(2), 1)).toBe(id(3));
+    expect(drawn.actions.view.current?.stepItem(id(1), -1)).toBeNull();
+    expect(drawn.actions.view.current?.stepItem('gone', 1)).toBeNull();
     act(() => {
-      drawn.actions.focusItem.current?.(id(4));
+      drawn.actions.view.current?.focusItem(id(4));
     });
     await wait(20);
     expect(document.activeElement?.getAttribute('aria-label')).toMatch(/^WEB-4 /);
     drawn.view.unmount();
-    expect(drawn.actions.focusItem.current).toBeNull();
+    expect(drawn.actions.view.current).toBeNull();
   });
 
   test('a bar under the pointer shows its card after a moment, and Escape or leaving takes it away', async () => {

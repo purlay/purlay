@@ -13,7 +13,7 @@
  *
  * Not drawn yet: moving and making items on the grid (next).
  */
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useMemo, useRef, useState } from 'react';
 import { buildTree, type SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
@@ -53,6 +53,7 @@ import { timelinePrefsKey, useTimelinePrefs } from './timeline-prefs';
 import { useTimelinePlan } from './timeline-plan';
 import { TimelineList, TimelineTray } from './timeline-tray';
 import { timelineWords } from './timeline-words';
+import { useViewHandle } from './view-handle';
 import { useItemLooks } from './item-looks';
 import { useSortContext } from './sort-context';
 
@@ -104,7 +105,7 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
     drawn: drawnIds,
     chosen: NOTHING_CHOSEN,
     focusItem: (itemId) => {
-      actions.focusItem.current?.(itemId);
+      actions.view.current?.focusItem(itemId);
     },
     say: (words) => {
       actions.say?.(words);
@@ -178,21 +179,19 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
   );
 
   // The panel gives the focus back to the item's row, and J and K step through the rows in the order they are drawn.
-  useEffect(() => {
-    actions.focusItem.current = (itemId): void => {
+  useViewHandle(actions.view, {
+    focusItem: (itemId) => {
       grid.current?.focusItem(itemId);
-    };
-    if (actions.stepItem !== undefined)
-      actions.stepItem.current = (itemId, by): string | null => {
-        const at = rows.findIndex((row) => row.item.id === itemId);
-        if (at === -1) return null;
-        return rows[at + by]?.item.id ?? null;
-      };
-    return (): void => {
-      actions.focusItem.current = null;
-      if (actions.stepItem !== undefined) actions.stepItem.current = null;
-    };
-  }, [actions, rows]);
+    },
+    stepItem: (itemId, by) => {
+      const at = rows.findIndex((row) => row.item.id === itemId);
+      if (at === -1) return null;
+      return rows[at + by]?.item.id ?? null;
+    },
+    showItem: null,
+    revealItem: null,
+    foldGroups: null,
+  });
 
   const dated = spans.size > 0;
   const zooms = phone ? ZOOMS.filter((each) => PHONE_ZOOMS.includes(each.id)) : ZOOMS;

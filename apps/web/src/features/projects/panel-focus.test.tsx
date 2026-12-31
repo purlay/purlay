@@ -4,6 +4,7 @@ import { render } from '@testing-library/react';
 import { useLayoutEffect, useRef, useState } from 'react';
 import { installDom } from '../../testing/dom';
 import { focusAfterClosing } from './panel-focus';
+import type { ItemView } from './views/view-handle';
 
 installDom();
 
@@ -19,17 +20,19 @@ afterEach(() => {
   globalThis.requestAnimationFrame = realFrame;
 });
 
-type FocusItem = React.RefObject<((itemId: string) => void) | null>;
+type Drawn = React.RefObject<ItemView | null>;
 
 /** Rows as the List's: one asked for takes the focus once it is drawn, and one that is not here takes nothing. */
-const Rows = ({ focusItem }: { readonly focusItem: FocusItem }): React.JSX.Element => {
+const Rows = ({ view }: { readonly view: Drawn }): React.JSX.Element => {
   const [asked, setAsked] = useState<string | null>(null);
   const list = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
-    focusItem.current = (itemId): void => {
-      if (itemId !== 'gone') setAsked(itemId);
+    view.current = {
+      focusItem: (itemId): void => {
+        if (itemId !== 'gone') setAsked(itemId);
+      },
     };
-  }, [focusItem]);
+  }, [view]);
   useLayoutEffect(() => {
     if (asked !== null) list.current?.querySelector<HTMLElement>(`#${asked}`)?.focus();
   }, [asked]);
@@ -42,34 +45,34 @@ const Rows = ({ focusItem }: { readonly focusItem: FocusItem }): React.JSX.Eleme
 };
 
 test('with no panel closing, the focus stays in the one that is open (#2729)', async () => {
-  const focusItem: FocusItem = { current: null };
+  const view: Drawn = { current: null };
   const { container } = render(
     <>
-      <Rows focusItem={focusItem} />
+      <Rows view={view} />
       <aside data-item-panel="">
         <button type="button" id="in-panel" />
       </aside>
     </>,
   );
   container.querySelector<HTMLElement>('#in-panel')?.focus();
-  await focusAfterClosing(focusItem, ['next'], null);
+  await focusAfterClosing(view, ['next'], null);
   expect(document.activeElement?.id).toBe('in-panel');
 });
 
 test('the first candidate on screen keeps the focus, however late the page draws: the one after it is not asked too', async () => {
-  const focusItem: FocusItem = { current: null };
-  render(<Rows focusItem={focusItem} />);
-  await focusAfterClosing(focusItem, ['next', 'stage']);
+  const view: Drawn = { current: null };
+  render(<Rows view={view} />);
+  await focusAfterClosing(view, ['next', 'stage']);
   expect(document.activeElement?.id).toBe('next');
 });
 
 test('a panel closed again before the page drew a frame is the one that says where the focus goes', async () => {
   const waiting: FrameRequestCallback[] = [];
   globalThis.requestAnimationFrame = (callback): number => waiting.push(callback);
-  const focusItem: FocusItem = { current: null };
-  render(<Rows focusItem={focusItem} />);
-  const first = focusAfterClosing(focusItem, ['stage']);
-  const second = focusAfterClosing(focusItem, ['next', 'stage']);
+  const view: Drawn = { current: null };
+  render(<Rows view={view} />);
+  const first = focusAfterClosing(view, ['stage']);
+  const second = focusAfterClosing(view, ['next', 'stage']);
   const both = Promise.all([first, second]);
   // The frames come at last, each to both closes in the order they asked: more of them than the two closes can wait for.
   for (let frames = 0; frames < 20; frames += 1) {
@@ -81,9 +84,9 @@ test('a panel closed again before the page drew a frame is the one that says whe
 });
 
 test('a candidate that is not on screen is passed over for the one after it', async () => {
-  const focusItem: FocusItem = { current: null };
-  render(<Rows focusItem={focusItem} />);
-  await focusAfterClosing(focusItem, ['gone', 'stage']);
+  const view: Drawn = { current: null };
+  render(<Rows view={view} />);
+  await focusAfterClosing(view, ['gone', 'stage']);
   expect(document.activeElement?.id).toBe('stage');
 });
 
@@ -104,7 +107,7 @@ const closeSlowly = async (
       <button id="elsewhere" type="button" />
     </div>,
   );
-  const closed = focusAfterClosing({ current: focusItem }, ['gone', 'parent']);
+  const closed = focusAfterClosing({ current: { focusItem } }, ['gone', 'parent']);
   await draw();
   await draw();
   meanwhile();

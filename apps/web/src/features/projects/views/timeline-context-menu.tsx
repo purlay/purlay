@@ -77,7 +77,7 @@ export const TimelineContextMenu = ({
         }}
         onClosed={() => {
           menu.closed(target.n, () => {
-            actions.focusItem.current?.(item.id);
+            actions.view.current?.focusItem(item.id);
           });
         }}
         order={order}

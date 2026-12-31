@@ -16,6 +16,7 @@ import {
 import { isApiError } from '../../../data/errors';
 import type { ShippedViewKind } from './shipped-views';
 import type { ViewLanes } from './board-lanes';
+import type { ViewSlot } from './view-handle';
 import { chainIn } from './sort-chain';
 import type { PlainKey } from '../../../i18n/types';
 import type { WorkGlyphName } from '../parts/work-glyph';
@@ -297,8 +298,8 @@ export interface WorkActions {
   readonly addContainer?: () => void;
   /** Opens New item's window, on the kind it makes; absent where the viewer may make no item. */
   readonly newItem?: () => void;
-  /** Where the view puts focus on an item's row or card when the panel closes; set by the view once it is drawn. */
-  readonly focusItem: { current: ((itemId: string) => void) | null };
+  /** What the view on screen answers whoever stands around it (`view-handle.ts`): given by the view once it is drawn. */
+  readonly view: ViewSlot;
   /**
    * Sorts the view by a chain (D-432), as the Sort menu does: the address changes, and the new order is said politely. Absent
    * where the view's sort cannot be changed from inside it.
@@ -324,25 +325,8 @@ export interface WorkActions {
    * politely. Absent where the view cannot be changed from inside it.
    */
   readonly calcsBy?: (calcs: SavedCalcs | undefined, words: string) => void;
-  /** Folds (`true`) or opens every group the List draws, on this device: the Group menu's Fold every group. Set by the view. */
-  readonly foldGroups?: { current: ((fold: boolean) => void) | null };
   /** Says a line politely, on the screen's own live line: an item that left the view under an open menu (`kept-place.ts`). */
   readonly say?: (words: string) => void;
-  /** Opens the view down to an item that moved, without taking the focus (the List unfolds its stage); set by the view. */
-  readonly revealItem?: { current: ((itemId: string) => void) | null };
-  /**
-   * The item after (`1`) or before (`-1`) this one in the view's order, as it is drawn — what J and K open in the panel; `null`
-   * at an end. Set by the view.
-   */
-  readonly stepItem?: { current: ((itemId: string, by: 1 | -1) => string | null) | null };
-  /**
-   * Brings an item into sight where the view draws it, opening what holds it (from `parentId`, as the item may be newer than
-   * the view's last drawing), without taking the focus: an item just made elsewhere (New item) is shown where it landed. Set
-   * by the view.
-   */
-  readonly showItem?: {
-    current: ((itemId: string, parentId: string | null) => void) | null;
-  };
 }
 
 export interface ProjectViewProps {

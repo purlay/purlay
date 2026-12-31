@@ -3,7 +3,7 @@ import { flushSync } from 'react-dom';
 import type { SnapshotItem } from '@purlay/types';
 import { isNowhere, personGoneOn } from '../../ui/focus-home';
 import { CELL_EDITOR, DRAFT_ROW } from '../../ui/grid-focus';
-import type { WorkActions } from './views/project-views';
+import type { DrawnView } from './views/view-handle';
 
 /** Where focus goes when the item's own row is not on screen to take it: the view's tab stop, a row or a card. */
 const VIEW_TAB_STOP =
@@ -55,7 +55,7 @@ let lastClose = 0;
  * that fell to the page is then placed, and a panel that is open keeps its own (#2729).
  */
 export const focusAfterClosing = async (
-  focusItem: WorkActions['focusItem'],
+  view: DrawnView,
   candidates: readonly string[],
   closing: Element | null = document.querySelector('[data-item-panel]'),
 ): Promise<void> => {
@@ -75,7 +75,7 @@ export const focusAfterClosing = async (
     // Drawn now, not when React next draws: were the two frames to pass before that, this candidate would look absent, the next
     // would be asked too, and the last one asked would keep the focus.
     flushSync(() => {
-      focusItem.current?.(candidate);
+      view.current?.focusItem(candidate);
     });
     await frame();
   }

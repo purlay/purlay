@@ -308,7 +308,7 @@ export const useStageClose = ({
     const first = rest[0];
     if (first !== undefined) {
       window.requestAnimationFrame(() => {
-        actions.focusItem.current?.(first.id);
+        actions.view.current?.focusItem(first.id);
       });
     }
   };

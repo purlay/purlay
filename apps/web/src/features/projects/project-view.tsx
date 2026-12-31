@@ -77,13 +77,12 @@ export const ProjectView = ({
       />
     );
   const View = componentOf<ProjectViewProps>(standardView(kind));
-  const { showItem } = actions;
   const landed = items.some((each) => each.id === madeItem.item?.id);
   return (
     <Suspense fallback={skeleton}>
       <View work={work} view={shown} actions={actions} items={items} label={project.name} />
-      {landed && madeItem.item !== null && showItem !== undefined ? (
-        <RevealCreatedItem item={madeItem.item} showItem={showItem} onShown={madeItem.shown} />
+      {landed && madeItem.item !== null ? (
+        <RevealCreatedItem item={madeItem.item} view={actions.view} onShown={madeItem.shown} />
       ) : null}
     </Suspense>
   );

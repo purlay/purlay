@@ -46,7 +46,7 @@ export const ListContextMenu = ({
   };
   const onClosed = (): void => {
     menu.closed(target.n, () => {
-      ctx.actions.focusItem.current?.(itemId);
+      ctx.actions.view.current?.focusItem(itemId);
     });
   };
   if (chosen.length > 0) {

@@ -130,7 +130,7 @@ const ItemPanel = ({
   const panel = useRef<HTMLElement>(null);
   // What it was asked to open on waits until it stands in its place; the focus is on its heading meanwhile.
   const ask = useOnceEntered(panel, asked);
-  const neighbours = useNeighbours(itemId, work.items, actions.stepItem);
+  const neighbours = useNeighbours(itemId, work.items, actions.view);
   const [leaving, setLeaving] = useState(false);
   const [statusOpen, setStatusOpen] = useState(false);
   const refusal = usePanelRefusal();
@@ -163,7 +163,7 @@ const ItemPanel = ({
   const finish = (): void => {
     onClose();
     // Its ancestors, nearest first: where focus goes when its own row is folded away.
-    void focusAfterClosing(actions.focusItem, ancestors.map((each) => each.id).reverse());
+    void focusAfterClosing(actions.view, ancestors.map((each) => each.id).reverse());
   };
   const close = (): void => {
     if (reduced) finish();
@@ -177,7 +177,7 @@ const ItemPanel = ({
     if (!statusOpen) edits.end('statusId');
   }, [statusOpen]);
 
-  const moveTo = useMoveToProject(work, row, actions.focusItem);
+  const moveTo = useMoveToProject(work, row, actions.view);
   const pillNow = (): HTMLElement | null | undefined =>
     panel.current?.querySelector<HTMLElement>(STATUS_PILL);
   /** A status set here, said with its Undo as everywhere (`status-moves.ts`); a refusal is said here. */
@@ -199,7 +199,7 @@ const ItemPanel = ({
   const link = (): void => {
     copyLink(itemId);
   };
-  const deleteItem = useDeleteItem(work, actions.focusItem);
+  const deleteItem = useDeleteItem(work, actions.view);
   // The palette offers what the More menu does, for the open item (D-420).
   usePanelActions({
     work,

@@ -17,19 +17,20 @@ import { removeFromSnapshot } from './project-store';
 import { branchOf, deleteRefusalWords, linksOf } from './project-work';
 import { useDescribeWorkFailure, useProjectsApi } from './projects-api';
 import { useReadItemsAgain, useSayDeleteOutcome } from './trash-acts';
-import type { ProjectWork, WorkActions } from './views/project-views';
+import type { ProjectWork } from './views/project-views';
+import type { DrawnView } from './views/view-handle';
 
 /** Deletes the item given, resolving with what became of it; null where its delete is on its way already. */
 export const useDeleteItem = (
   work: ProjectWork,
-  focusItem: WorkActions['focusItem'],
+  view: DrawnView,
 ): ((item: SnapshotItem) => Promise<DeleteOutcome['state'] | null>) => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const client = useQueryClient();
   const describe = useDescribeWorkFailure();
-  const leave = useLeaveItem(work, focusItem);
+  const leave = useLeaveItem(work, view);
   const say = useSayDeleteOutcome();
   const readAgain = useReadItemsAgain();
   return async (item) => {
@@ -54,7 +55,7 @@ export const useDeleteItem = (
               deleteRefusalWords(t, describe, failure, work.project, item, linksOf(work)),
             () => {
               // Only a focus that has nowhere to be: the toast gives it back to where it came from, the row beside (`toast-round.ts`).
-              void focusAfterClosing(focusItem, [item.id], null);
+              void focusAfterClosing(view, [item.id], null);
             },
           );
         });

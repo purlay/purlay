@@ -18,6 +18,7 @@
  */
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
+import type { ItemView } from '../views/view-handle';
 
 /** What waits on an item drawn apart from its row: a menu, a picker, a sheet or a dialog. */
 const LAYER =
@@ -97,13 +98,11 @@ const focusLost = (): boolean => {
   );
 };
 
-interface KeptPlaceInput {
+interface KeptPlaceInput extends ItemView {
   /** The items as the view draws them now, by column (the List, the Timeline and My work have one). Kept the same while unchanged. */
   readonly drawn: readonly (readonly string[])[];
   /** The items chosen, which the bar acts on. */
   readonly chosen: ReadonlySet<string>;
-  /** Puts the focus on an item's row or card (`WorkActions.focusItem`). */
-  readonly focusItem: (itemId: string) => void;
   /** Says a line politely: the screen's own live line. */
   readonly say: (words: string) => void;
   /** The items waited on are gone: what the view still holds for them (its context menu's subject) is let go. */

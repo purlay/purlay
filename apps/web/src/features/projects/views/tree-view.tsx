@@ -63,7 +63,7 @@ import { useListChoice } from './use-list-choice';
 import { useListColumns, useMeasuredFrame } from './use-list-columns';
 import { useListFolds } from './use-list-folds';
 import { useListFoot } from './use-list-foot';
-import { useListHandles } from './use-list-handles';
+import { useListHandle } from './use-list-handle';
 import { useGroupingSaid, useListLines, type ListLines } from './use-list-lines';
 import { useListCarry, useReorderByKey } from './use-list-reorder';
 import { useRowActs } from './use-row-acts';
@@ -142,7 +142,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const motion = useRowMotion(`${view.grouping ?? ''}:${chainAddress(view.sort) ?? ''}`, reduced);
   const { inner, measure } = motion;
   useListRefusalToasts(work, actions, inner);
-  const indexOf = useListHandles({ work, actions, list, handle, measure });
+  const indexOf = useListHandle({ work, actions, list, handle, measure });
   const folds = useListFolds(list, motion, handle, actions.say);
   const { open, toggleGroup } = folds;
   const reorderByKey = useReorderByKey(work, actions, order, motion);
@@ -178,7 +178,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     itemsNow,
     focusBack,
   });
-  const deleteItem = useDeleteItem(work, actions.focusItem);
+  const deleteItem = useDeleteItem(work, actions.view);
   const chosenChanges = useChosenChanges({
     work,
     actions,
@@ -220,7 +220,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     drawn: drawnOrderOf(lines, list.index),
     chosen: selected,
     focusItem: (itemId) => {
-      actions.focusItem.current?.(itemId);
+      actions.view.current?.focusItem(itemId);
     },
     say: (words) => {
       actions.say?.(words);
@@ -357,7 +357,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
             // The bar goes with the choice: the focus goes back to the chosen row it was last on, else to the first row.
             const back = choice.backTo();
             choice.clear();
-            if (back !== undefined) actions.focusItem.current?.(back);
+            if (back !== undefined) actions.view.current?.focusItem(back);
           }}
         />
       )}

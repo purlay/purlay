@@ -161,7 +161,7 @@ CREATE TABLE users (
     display_name  VARCHAR(128) NOT NULL,
     avatar_url    TEXT,
 
-    -- Never written and no longer read (#2530): the console reads the open sessions' last_used_at. Dropped by a later release (#2644).
+    -- Never written and never read: the console reads the open sessions' last_used_at. Dropped once the release before this one reads it no longer (#2644).
     last_seen_at  TIMESTAMPTZ,
 
     -- The language this person's notifications and letters are written in, set by their client (D-41, D-533).

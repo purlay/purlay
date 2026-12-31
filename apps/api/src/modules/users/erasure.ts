@@ -392,7 +392,6 @@ export const eraseAccount = async (
       status_text: null,
       status_emoji: null,
       status_until: null,
-      last_seen_at: null,
       github_id: null,
       github_login: null,
       github_connected_at: null,

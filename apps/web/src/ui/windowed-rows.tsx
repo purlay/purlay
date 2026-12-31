@@ -43,7 +43,7 @@ import {
 } from './grid-focus';
 import { HeldHeadings, stuckHeightOf, type WindowedStuck } from './held-headings';
 import { SCROLLS_ROWS } from './rows-clear';
-import { usePlaceKept } from './windowed-place';
+import { PlaceKept } from './windowed-place';
 
 /** Below this many rows every row is drawn: windowing a short list buys nothing and costs the browser's own find. */
 export const WINDOW_ALL_BELOW = 200;
@@ -518,15 +518,6 @@ export const WindowedRows = <Row,>({
   const rowsBox = useRef<HTMLDivElement>(null);
   const measureFlow = fit && flowing;
   const flowedHeight = useFlowedHeight(rowsBox, measureFlow);
-  const scrolledTo = usePlaceKept({
-    viewport,
-    rows,
-    offsets,
-    flowing,
-    rowKey,
-    isAside,
-    moved: setScrollTop,
-  });
   // The rows start below the head: the window is found from where the scroll is among them.
   const windowAt = (top: number): { readonly start: number; readonly end: number } => {
     const among = Math.max(0, top - headHeight);
@@ -560,10 +551,9 @@ export const WindowedRows = <Row,>({
       else if (bottom + coverBottom > to + element.clientHeight)
         to = bottom + coverBottom - element.clientHeight;
       element.scrollTop = Math.max(0, to);
-      scrolledTo(element.scrollTop);
       setScrollTop(element.scrollTop);
     },
-    [topOf, heightAt, flowing, headHeight, coverTop, coverBottom, scrolledTo],
+    [topOf, heightAt, flowing, headHeight, coverTop, coverBottom],
   );
   /**
    * Scrolls `next` into sight, makes it the tab stop and focuses it once it is drawn. The stop leaves the head or the foot now,
@@ -842,7 +832,6 @@ export const WindowedRows = <Row,>({
         // Drawn again only when the scroll changes which rows are in the window: most scroll events of a fling stay
         // inside it, and drawing the window's rows on each of them was the List's whole cost of scrolling.
         const top = event.currentTarget.scrollTop;
-        scrolledTo(top);
         const next = windowAt(top);
         if (next.start !== start || next.end !== end) setScrollTop(top);
         if (head !== undefined && top > 0 !== scrolled) setScrolled(top > 0);
@@ -855,6 +844,15 @@ export const WindowedRows = <Row,>({
       style={{ scrollPaddingLeft: pinnedWidth, height: fittedHeight }}
       className={cn('relative overflow-auto contain-strict', fit ? 'min-h-0' : 'h-full')}
     >
+      <PlaceKept
+        viewport={viewport}
+        rows={rows}
+        offsets={offsets}
+        flowing={flowing}
+        rowKey={rowKey}
+        isAside={isAside}
+        moved={setScrollTop}
+      />
       {head === undefined ? null : (
         <div
           ref={headGroup}

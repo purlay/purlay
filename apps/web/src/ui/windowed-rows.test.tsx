@@ -182,6 +182,55 @@ describe('lines that come and go under the rows', () => {
     view.rerender(list(['Row 0', ...withLines(EVEN)]));
     expect(view.getByRole('grid').scrollTop).toBe(199 * ROW);
   });
+
+  /**
+   * The viewport's scroll as a browser has it: never past the end of the rows as they are in the page, so rows that go cut it
+   * short.
+   */
+  const scrollsWithinItsRows = (viewport: HTMLElement): void => {
+    let top = viewport.scrollTop;
+    const end = (): number =>
+      Number.parseFloat(viewport.querySelector<HTMLElement>('[data-rows]')?.style.height ?? '') -
+      viewport.clientHeight;
+    Object.defineProperty(viewport, 'scrollTop', {
+      configurable: true,
+      get: () => Math.min(top, end()),
+      set: (to: number) => {
+        top = Math.max(0, Math.min(to, end()));
+      },
+    });
+  };
+
+  test('scrolled by hand with no scroll told yet, the lines keep the row the hand reached, not the one before (#2995)', () => {
+    const view = scrolledTo(rowsOf(300), 199 * ROW);
+    const viewport = view.getByRole('grid');
+    scrollsWithinItsRows(viewport);
+    // Down, then up: in the very frame the lines come, before the browser has said so.
+    viewport.scrollTop = 209 * ROW;
+    view.rerender(list(withLines(EVEN)));
+    expect(placeOf(view, 'Row 210')).toBe(0);
+    // Ten rows up, and the five lines among them: row 200, which the lines then leave.
+    viewport.scrollTop -= 10 * ROW + 5 * LINE;
+    view.rerender(list(rowsOf(300)));
+    expect(placeOf(view, 'Row 200')).toBe(0);
+    // To the very top: nothing is above, and nothing takes the hand back down.
+    viewport.scrollTop = 0;
+    view.rerender(list(withLines(EVEN)));
+    expect(viewport.scrollTop).toBe(0);
+  });
+
+  test('lines that go at the list’s end cut the scroll short, and the row in sight still stays', () => {
+    const view = scrolledTo(rowsOf(300), 0);
+    const viewport = view.getByRole('grid');
+    scrollsWithinItsRows(viewport);
+    view.rerender(list(withLines(EVEN)));
+    viewport.scrollTop = Number.MAX_SAFE_INTEGER;
+    fireEvent.scroll(viewport);
+    const before = placeOf(view, 'Row 300');
+    view.rerender(list(rowsOf(300)));
+    // Its own line went from under it, which the end of the list makes up for.
+    expect(placeOf(view, 'Row 300')).toBe((before ?? 0) + LINE);
+  });
 });
 
 describe('the layout after the rows change', () => {

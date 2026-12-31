@@ -3,8 +3,11 @@
  * put a hundred lines under their rows, and the row in the middle of the screen is still the one that was there. A window's rows
  * are placed by arithmetic, so no browser's own scroll anchoring sees them move. Only lines that come and go by themselves are
  * made up for: a sort, a group folded or a row made moves the rows as the person asked.
+ *
+ * A class, for the one thing no hook does: reading where the list stands as its rows are about to change (#2995). A scroll
+ * kept from its events is a frame behind a hand, and one read after the change is already cut short by the rows that went.
  */
-import { useCallback, useLayoutEffect, useRef } from 'react';
+import { Component } from 'react';
 
 /** Rows and where each starts, in px: `offsets[index]`, the total after the last. */
 interface Placed<Row> {
@@ -54,19 +57,7 @@ const asideShift = <Row>(
   return after.asides - before.asides;
 };
 
-/**
- * Scrolls by `asideShift` as the rows change, before the frame is drawn, and tells `moved` where the scroll is then. Gives back
- * what the window says each scroll with: read after the rows changed, the scroll may be cut short by rows that went.
- */
-export const usePlaceKept = <Row>({
-  viewport,
-  rows,
-  offsets,
-  flowing,
-  rowKey,
-  isAside,
-  moved,
-}: {
+interface PlaceKeptProps<Row> {
   readonly viewport: React.RefObject<HTMLElement | null>;
   readonly rows: readonly Row[];
   /** None where every row is as tall as the next: no line comes and goes there. */
@@ -75,24 +66,40 @@ export const usePlaceKept = <Row>({
   readonly flowing: boolean;
   readonly rowKey: (row: Row) => string;
   readonly isAside: ((row: Row) => boolean) | undefined;
+  /** Told where the scroll is once it has been moved. */
   readonly moved: (top: number) => void;
-}): ((top: number) => void) => {
-  const scrolledTo = useRef(0);
-  const placed = useRef<Placed<Row> | null>(null);
-  useLayoutEffect(() => {
-    const was = placed.current;
-    const now = flowing || offsets === null ? null : { rows, offsets };
-    placed.current = now;
+}
+
+const placedOf = <Row>({ rows, offsets, flowing }: PlaceKeptProps<Row>): Placed<Row> | null =>
+  flowing || offsets === null ? null : { rows, offsets };
+
+/** Draws nothing: scrolls by `asideShift` as the rows change, before the frame is drawn. */
+export class PlaceKept<Row> extends Component<PlaceKeptProps<Row>> {
+  /** Where the list stands, read before the new rows are in the page; nothing is read where no row moved. */
+  override getSnapshotBeforeUpdate(was: PlaceKeptProps<Row>): number | null {
+    const { viewport, offsets, isAside } = this.props;
+    if (isAside === undefined || was.offsets === offsets) return null;
+    return viewport.current?.scrollTop ?? null;
+  }
+
+  override componentDidUpdate(
+    previous: PlaceKeptProps<Row>,
+    _state: unknown,
+    top: number | null,
+  ): void {
+    const { viewport, rowKey, isAside, moved } = this.props;
     const element = viewport.current;
-    if (element === null || isAside === undefined || was === null || now === null) return;
-    if (was.offsets === now.offsets) return;
-    const shift = asideShift(was, now, scrolledTo.current, { rowKey, isAside });
+    const was = placedOf(previous);
+    const now = placedOf(this.props);
+    if (top === null || element === null || isAside === undefined) return;
+    if (was === null || now === null) return;
+    const shift = asideShift(was, now, top, { rowKey, isAside });
     if (shift === 0) return;
-    element.scrollTop = scrolledTo.current + shift;
-    scrolledTo.current = element.scrollTop;
+    element.scrollTop = top + shift;
     moved(element.scrollTop);
-  }, [viewport, rows, offsets, flowing, rowKey, isAside, moved]);
-  return useCallback((top: number): void => {
-    scrolledTo.current = top;
-  }, []);
-};
+  }
+
+  override render(): null {
+    return null;
+  }
+}

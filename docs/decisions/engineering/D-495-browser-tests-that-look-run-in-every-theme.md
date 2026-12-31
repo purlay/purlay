@@ -16,6 +16,11 @@ screenshots and the accessibility checks it took.
 - **Overflow is behaviour.** It depends on the width, which both kinds meet. Tests that set a phone's 390 px themselves are untouched.
 - The suite's eight jobs are divided again, three, two, one and two for a project, so that the longest is shorter too.
 
+*Amended 2026-12-31 (#3071): the two projects that take everything are divided further, `chromium-light-narrow` into three since #2799 and
+`chromium-dark` into four. In the last 40 runs of the workflow, 26 of which ran them, the three dark legs took 10.4 to 15.2, 11.7 to
+17.8 and 10.0 to 13.7 minutes of their 20, so a runner at half speed cut one off with every test passed. The limit stays 20: a leg that
+nears it is divided, never given more time. Ten jobs, by `SUITE_SHARDS` in `ci.yml`.*
+
 **What is lost, and what the record says of it.** A behaviour test no longer meets light at 1440 px or dark at 820 px. In the reports
 kept from 16 to 23 December, of 97 runs with a failed suite job, the two themes of a width failed together 154 times and one alone
 20 times. Of those 20, 15 were read:

@@ -12,6 +12,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import type { PlainKey } from '../../../i18n/types';
 import { whilePersonHere } from '../../../lib/page-person';
 import { isNowhere, takesGround } from '../../../ui/focus-home';
+import { covering } from '../../../ui/layers';
 import { useWorkspace } from '../../shell/workspace';
 
 import { useLeaveItem } from '../item-leaving';
@@ -20,6 +21,7 @@ import { isOnItsWay, itemMoveOf, settleItemMove, startItemMove } from '../moves-
 import { useProjectsApi } from '../projects-api';
 import { branchOf, deleteRefusalWords, linksOf } from '../project-work';
 import type { Undone } from '../parts/chosen-run';
+import { pageHeading } from '../parts/kept-place';
 import { duringChange } from '../parts/last-changes';
 import { useUndoable } from '../parts/undoable';
 import { useWorkToast } from '../parts/work-toast';
@@ -51,10 +53,17 @@ interface Gone {
 export const focusWithBar = (): boolean =>
   isNowhere() || document.activeElement?.closest('[data-selection-bar]') != null;
 
-/** Once the chosen are gone: the focus to what takes their place, and with no item left to the page itself. */
+/**
+ * Once the chosen are gone: the focus to what takes their place, and with no item left to the page's heading, as wherever a view
+ * goes with the last of its items (`useKeptPlace`): the two act in either order. Under a panel it is the panel's.
+ */
 export const placeAfterDelete = (next: string | undefined, view: DrawnView): void => {
-  if (next === undefined) takesGround();
-  else view.current?.focusItem(next);
+  if (next !== undefined) {
+    view.current?.focusItem(next);
+    return;
+  }
+  if (covering() === null) pageHeading()?.focus();
+  if (focusWithBar()) takesGround();
 };
 
 /** Nobody here knows of it: its request went out twice and no answer came. */

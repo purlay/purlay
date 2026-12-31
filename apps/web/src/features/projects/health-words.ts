@@ -38,6 +38,15 @@ const asUtcDay = (day: string): number => {
 export const shortDay = (locale: Locale, day: string): string =>
   dayFormat(locale, false).format(asUtcDay(day));
 
+/**
+ * Days from one to another as their language joins them ("4–10 Oca"), a shared month said once. Over the turn of a year the
+ * language would add both years; the days are said without, as every short day is ("28 Ara – 3 Oca").
+ */
+export const dayRangeWords = (locale: Locale, from: string, to: string): string =>
+  from.slice(0, 4) === to.slice(0, 4)
+    ? dayFormat(locale, false).formatRange(asUtcDay(from), asUtcDay(to))
+    : `${shortDay(locale, from)} – ${shortDay(locale, to)}`;
+
 /** A day with its month in full ("December 17", "17 Aralık"), as a sentence names it, with its year where that is asked for. */
 export const longDay = (locale: Locale, day: string, withYear = false): string =>
   dayFormat(locale, withYear, 'long').format(asUtcDay(day));

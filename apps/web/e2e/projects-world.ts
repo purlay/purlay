@@ -219,6 +219,29 @@ export const stageRow = (page: Page, title: string): Locator =>
       }),
     });
 
+/** The filter card (D-542), opened from Filter, or from Display options on a phone. */
+export const openFilterCard = async (page: Page): Promise<Locator> => {
+  await page.getByRole('main').locator('[data-filter-button]:visible').click();
+  await page.getByRole('menuitem', { name: 'More filters…' }).click();
+  const card = page.getByRole('dialog', { name: 'Filter', exact: true });
+  await expect(card).toBeVisible();
+  return card;
+};
+
+/** A condition on `field` added from `button` in the card, or in one of its groups; its values, which open with it. */
+export const addCondition = async (
+  page: Page,
+  within: Locator,
+  field: string,
+  button = 'Add condition',
+): Promise<Locator> => {
+  await within.getByRole('button', { name: button }).click();
+  await page.getByRole('menuitem', { name: field, exact: true }).click();
+  const values = page.getByRole('dialog', { name: field, exact: true });
+  await expect(values).toBeVisible();
+  return values;
+};
+
 /** Switches a project's view as a person does: the head's switch, at every width (D-379). It writes `?view=`. */
 export const chooseView = async (
   page: Page,

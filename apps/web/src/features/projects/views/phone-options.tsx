@@ -64,7 +64,7 @@ export const PhoneOptions = ({
         filter={filter}
         label={t('projects.toolbar.viewOptions')}
         className="phone:hidden"
-        trigger={
+        trigger={(cardOpen) => (
           <WorkButton
             glyph="filter"
             press="grown"
@@ -73,10 +73,11 @@ export const PhoneOptions = ({
             data-filter-button=""
             aria-pressed={filterCountOf(filter) > 0}
             className="w-10 px-0 aria-pressed:border-accent aria-pressed:text-accent-text"
+            {...cardOpen}
           >
             {null}
           </WorkButton>
-        }
+        )}
       >
         {list || kind === 'board' ? (
           <>

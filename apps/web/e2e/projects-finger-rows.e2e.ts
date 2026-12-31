@@ -5,7 +5,7 @@
 import type { Locator, Page } from '@playwright/test';
 import { messageId } from '@purlay/types';
 import { expect, test } from './fixtures';
-import { addItem, itemRow, makeProject, projectReady } from './projects-world';
+import { addCondition, addItem, itemRow, makeProject, projectReady } from './projects-world';
 import { isNarrow, uniqueName, wallClock } from './support';
 
 const WIDTHS = [1024, 1440] as const;
@@ -83,10 +83,12 @@ const measure = async (page: Page, title: string, side: 32 | 44): Promise<void> 
   menu = page.getByRole('menu');
   await expectSize(menu.getByRole('menuitem'), side, 'the filter menu’s rows');
   await menu.getByRole('menuitem', { name: 'More filters…' }).click();
-  const more = page.getByRole('dialog', { name: 'More filters' });
-  await expectSize(more.getByRole('checkbox'), side, 'More filters’ rows');
+  const card = page.getByRole('dialog', { name: 'Filter', exact: true });
+  const statuses = await addCondition(page, card, 'Status');
+  await expectSize(statuses.getByRole('checkbox'), side, 'a condition’s values');
   await page.keyboard.press('Escape');
-  await expect(more).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
 };
 
 /** The fields that search, and the rows of what a search or an "@" finds. */

@@ -13,6 +13,7 @@ import type {
 import { installDom } from '../../../testing/dom';
 import { IDS } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
+import { openFilterCard, valueButton } from '../testing/filter-card';
 import {
   ITEMS,
   PROJECT_ID,
@@ -124,28 +125,20 @@ describe('a view with “or” sets (D-542, #2285)', () => {
     await leave(world);
   });
 
-  test('More filters opens beside a clause it has no words for, and its Clear takes that away too', async () => {
-    const soon = view({
-      definition: {
-        v: 1,
-        filter: { due: { kind: 'range', range: 'today' }, start: { kind: 'none' } },
-      },
-    });
+  test('its groups are read in the filter card, and a change there is a change of the view', async () => {
     const world = await open({
-      path: `?view=${soon.id}`,
-      over: { projectViews: holding(soon) },
+      path: `?view=${either.id}`,
+      over: { projectViews: holding(either) },
     });
-    const filter = within(world.main()).getByRole('button', { name: /^Filter/ });
-    expect(filter.textContent).toBe('Filter2');
-    expect(titles(world)).toEqual([]);
-    await person().click(filter);
-    await person().click(await world.view.findByRole('menuitem', { name: 'More filters…' }));
-    const panel = await world.view.findByRole('dialog', { name: 'More filters' });
-    // No day field stands open for a range, which is neither Before… nor Between….
-    expect(within(panel).queryByRole('button', { name: /^Due/ })).toBeNull();
-    await person().click(within(panel).getByRole('button', { name: 'Clear' }));
+    const card = await openFilterCard(world);
+    const [first, second] = within(card).getAllByRole('group', { name: /^Group/ });
+    if (first === undefined || second === undefined) throw new Error('no groups');
+    expect(valueButton(first, 'Due').textContent).toBe('Before Dec 1');
+    expect(valueButton(second, 'Priority').textContent).toBe('High');
+    await person().click(within(first).getByRole('button', { name: 'Remove condition: Assignee' }));
     await settle();
-    expectUnfiltered(world);
+    expect(world.here()).toContain('or=');
+    expect(within(world.main()).getAllByRole('button', { name: 'Save view' })[0]).toBeDefined();
     await leave(world);
   });
 });

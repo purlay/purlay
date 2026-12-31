@@ -1294,9 +1294,6 @@
       "functions": [430],
       "complexity": [22]
     },
-    "apps/web/src/features/projects/views/field-filter-sections.tsx": {
-      "functions": [195, 170]
-    },
     "apps/web/src/features/projects/views/fields-popover.tsx": {
       "functions": [330]
     },
@@ -1305,10 +1302,6 @@
     },
     "apps/web/src/features/projects/views/list-drag.ts": {
       "functions": [230, 160]
-    },
-    "apps/web/src/features/projects/views/more-filters-panel.tsx": {
-      "functions": [330],
-      "complexity": [26]
     },
     "apps/web/src/features/projects/views/new-view.tsx": {
       "functions": [170]

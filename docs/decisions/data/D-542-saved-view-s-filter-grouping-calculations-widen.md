@@ -51,9 +51,26 @@ applied", below). The web draws no second level and no calculation under a built
   written and read by the code of the filter's own. One parameter rather than one a set: the view's state is a fixed set of
   parameters, each left out, given or cleared (`or=`) as one. What cannot be read is dropped; more than five sets are read as none,
   as the first five alone would hide what the others keep.
-- **Counted**, every clause of every set, and cleared with the rest. The card that makes and edits sets is a later change.
+- **Counted**, every clause of every set, and cleared with the rest. The card (below) makes and edits them.
 - **A view that keeps more than is drawn says so as it opens**, in a line under the bar, not only on Modified's tip once changed.
 - **Who made an item is not judged against the members**: what a person made stays when they have left.
+
+**The filter card (2026-12-31, the owner's approved pictures).**
+
+- **It takes More filters' place**, opened by the same entry of the Filter menu and of a phone's Display options. The quick choices stay in
+  that menu.
+- **A group is made with its first condition and goes with its last**, so no group stands empty but the only one: an empty "or" group
+  would say "everything" on the screen and nothing in the filter.
+- **A condition that asks nothing yet is the card's alone.** The filter cannot say it, so it is not in the address and does not
+  narrow; it is gone when the card closes.
+- **Conditions beside "or" groups are drawn as a group of their own, "In every group".** The pictures have no such group, but a link, a
+  saved view and a column's Filter by can make one. Folding it into each group would change what the view keeps.
+- **Before a day stays** beside the ranges, which the pictures leave out: views and links from before the card hold it.
+- **Blocked only is shown in the card only where it holds as it opens**, since it narrows the list and Clear lets it go.
+- **Deleted account is a maker to choose only where one made an item here.** Someone who left the workspace is still filtered by where a
+  link or a view names them ("Former member"), but cannot be offered: the web does not know their name.
+- **A column's head opens it on a condition** through `ToolbarFilter.ask` (#2273): the condition the lone group or every group holds,
+  else a new one there, and the focus goes back to the head.
 
 **Rollback.** Checked with the code of v0.20.2 and of main before this change: each reads every older definition and refuses every
 new one; its API leaves such a view out of the list, answers a reorder of its part `409`, holds its name, answers its rename and

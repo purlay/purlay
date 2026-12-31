@@ -1,15 +1,16 @@
 /**
  * The List filtered, grouped, sorted and shown by a project's own fields (D-457, F6), as a guest sees it: who may not manage the
- * fields still narrows, groups, sorts and hides them, since a view is the person's own. More filters' section a field, the Group
- * menu's groupable fields, the Sort menu's fields and the Fields menu's box a field.
+ * fields still narrows, groups, sorts and hides them, since a view is the person's own. The filter card's condition a field, the
+ * Group menu's groupable fields, the Sort menu's fields and the Fields menu's box a field.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { fireEvent, within, type BoundFunctions, type queries } from '@testing-library/react';
+import { fireEvent, within } from '@testing-library/react';
 import type { ProjectField, ProjectSnapshot, SnapshotItem, WorkspaceMember } from '@purlay/types';
 import type { Api } from '../../../data/api';
 import { installDom } from '../../../testing/dom';
 import { IDS, NO_PROFILE, aUser } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
+import { addCondition, openFilterCard, valueButton, valuesOf } from '../testing/filter-card';
 import {
   ITEMS,
   MEMBERS,
@@ -76,18 +77,23 @@ const serving: Partial<Api> = {
 const asGuest = async (path = ''): Promise<World> =>
   await open({ guest: true, path, items: ITEMS_VALUED, over: serving });
 
-const moreFilters = async (world: World): Promise<HTMLElement> => {
-  await person().click(within(world.main()).getByRole('button', { name: /^Filter/ }));
-  await person().click(await world.view.findByRole('menuitem', { name: 'More filters…' }));
-  return await world.view.findByRole('dialog', { name: 'More filters' });
+/** The card opened, and a condition on `field` in it, its values open. */
+const asking = async (
+  world: World,
+  field: string,
+): Promise<{ readonly card: HTMLElement; readonly values: HTMLElement }> => {
+  const card = await openFilterCard(world);
+  return { card, values: await addCondition(world, card, field) };
 };
 
-type BoundQueries = BoundFunctions<typeof queries>;
+const boxes = (values: HTMLElement): string[] =>
+  within(values)
+    .getAllByRole('checkbox')
+    .map((each) => each.textContent);
 
-const sectionOf = (panel: HTMLElement, name: string): HTMLElement => {
-  const found = panel.querySelector<HTMLElement>(`[data-filter-section][aria-label="${name}"]`);
-  if (found === null) throw new Error(`No section ${name}`);
-  return found;
+const tick = async (values: HTMLElement, name: string | RegExp): Promise<void> => {
+  await person().click(within(values).getByRole('checkbox', { name }));
+  await settle();
 };
 
 const shownTitles = (world: World): string[] =>
@@ -96,31 +102,22 @@ const shownTitles = (world: World): string[] =>
 const shows = (world: World, title: string): boolean =>
   shownTitles(world).some((text) => text.includes(title));
 
-describe('More filters on a project’s fields, for a guest', () => {
-  test('a section a field after the List’s own; an option narrows the List and the address keeps it', async () => {
+describe('the filter card on a project’s fields, for a guest', () => {
+  test('every field is offered after the item’s own facts; an option narrows the List and the address keeps it', async () => {
     const world = await asGuest();
-    const panel = await moreFilters(world);
-    const sections = [...panel.querySelectorAll('[data-filter-section]')].map((section) =>
-      section.getAttribute('aria-label'),
-    );
-    expect(sections.slice(-4)).toEqual(['Segment', 'Bedel', 'Hukuk onayı', 'Not']);
-    expect(
-      within(sectionOf(panel, 'Segment'))
-        .getAllByRole('checkbox')
-        .map((each) => each.textContent),
-    ).toEqual(['Kurumsal', 'KOBİ', 'Empty']);
-    await person().click(
-      within(sectionOf(panel, 'Segment')).getByRole('checkbox', { name: 'KOBİ' }),
-    );
-    await settle();
+    const card = await openFilterCard(world);
+    await person().click(within(card).getByRole('button', { name: 'Add condition' }));
+    const offered = (await world.view.findAllByRole('menuitem')).map((each) => each.textContent);
+    expect(offered.slice(-5)).toEqual(['Created by', 'Segment', 'Bedel', 'Hukuk onayı', 'Not']);
+    await person().click(world.view.getByRole('menuitem', { name: 'Segment' }));
+    const values = await valuesOf(world, 'Segment');
+    expect(boxes(values)).toEqual(['Kurumsal', 'KOBİ', 'Empty']);
+    await tick(values, 'KOBİ');
     expect(decodeURIComponent(world.here())).toContain(`field=${SEGMENT}.o.`);
     expect(shows(world, 'Tadilat firması seçimi')).toBe(true);
     expect(shows(world, 'Raf montajı')).toBe(false);
-    // Empty is OR'ed in the same section: the work with no segment comes back too.
-    await person().click(
-      within(sectionOf(panel, 'Segment')).getByRole('checkbox', { name: 'Empty' }),
-    );
-    await settle();
+    // Empty is OR'ed in the same condition: the work with no segment comes back too.
+    await tick(values, 'Empty');
     expect(shows(world, 'Açılış daveti')).toBe(true);
     expect(shows(world, 'Raf montajı')).toBe(false);
     await leave(world);
@@ -128,46 +125,50 @@ describe('More filters on a project’s fields, for a guest', () => {
 
   test('a number’s least narrows at once; a least above the most is refused with why and filters nothing', async () => {
     const world = await asGuest();
-    const panel = await moreFilters(world);
-    const least = within(panel).getByRole('textbox', { name: 'Bedel: at least' });
-    const most = within(panel).getByRole('textbox', { name: 'Bedel: at most' });
+    const { card, values } = await asking(world, 'Bedel');
+    const least = within(values).getByRole('textbox', { name: 'Bedel: at least' });
+    const most = within(values).getByRole('textbox', { name: 'Bedel: at most' });
     fireEvent.change(least, { target: { value: '1000' } });
     await settle();
     expect(shows(world, 'Tadilat firması seçimi')).toBe(true);
     expect(shows(world, 'Raf montajı')).toBe(false);
+    expect(valueButton(card, 'Bedel').textContent).toBe('At least 1,000');
     fireEvent.change(most, { target: { value: '500' } });
     await settle();
-    expect(within(panel).getByRole('alert').textContent).toBe(
+    expect(within(values).getByRole('alert').textContent).toBe(
       'The least cannot be greater than the most',
     );
     expect(least.getAttribute('aria-invalid')).toBe('true');
-    expect(least.getAttribute('aria-describedby')).toBe(within(panel).getByRole('alert').id);
+    expect(least.getAttribute('aria-describedby')).toBe(within(values).getByRole('alert').id);
     expect(world.here()).not.toContain('field=');
     expect(shows(world, 'Raf montajı')).toBe(true);
     fireEvent.change(most, { target: { value: '' } });
     await settle();
-    expect(within(panel).queryByRole('alert')).toBeNull();
+    expect(within(values).queryByRole('alert')).toBeNull();
     expect(shows(world, 'Raf montajı')).toBe(false);
     await leave(world);
   });
 
-  test('Yes and No are one at a time, and so are Filled and Empty; choosing one again lets it go', async () => {
+  test('Yes and No are one of two, and so are Filled and Empty; choosing one closes the values', async () => {
     const world = await asGuest();
-    const panel = await moreFilters(world);
-    const legal = within(sectionOf(panel, 'Hukuk onayı'));
-    await person().click(legal.getByRole('checkbox', { name: 'Yes' }));
+    const { card, values } = await asking(world, 'Hukuk onayı');
+    await person().click(within(values).getByRole('radio', { name: 'Yes' }));
     await settle();
     expect(shows(world, 'Raf montajı')).toBe(false);
-    await person().click(legal.getByRole('checkbox', { name: 'No' }));
+    expect(values.isConnected).toBe(false);
+    await person().click(valueButton(card, 'Hukuk onayı'));
+    const again = await valuesOf(world, 'Hukuk onayı');
+    expect(within(again).getByRole('radio', { name: 'Yes' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    await person().click(within(again).getByRole('radio', { name: 'No' }));
     await settle();
-    expect(legal.getByRole('checkbox', { name: 'Yes' }).getAttribute('aria-checked')).toBe('false');
-    expect(legal.getByRole('checkbox', { name: 'No' }).getAttribute('aria-checked')).toBe('true');
     expect(shows(world, 'Raf montajı')).toBe(true);
-    await person().click(legal.getByRole('checkbox', { name: 'No' }));
-    await settle();
-    expect(world.here()).not.toContain('field=');
-    const note = within(sectionOf(panel, 'Not'));
-    await person().click(note.getByRole('checkbox', { name: 'Filled' }));
+    await person().click(
+      within(card).getByRole('button', { name: 'Remove condition: Hukuk onayı' }),
+    );
+    const note = await addCondition(world, card, 'Not');
+    await person().click(within(note).getByRole('radio', { name: 'Filled' }));
     await settle();
     expect(shownTitles(world).filter((text) => text.includes('Açılış daveti'))).toHaveLength(1);
     expect(shows(world, 'Raf montajı')).toBe(false);
@@ -183,7 +184,7 @@ describe('More filters on a project’s fields, for a guest', () => {
   });
 });
 
-describe('More filters on a day, a person and a multi-select field', () => {
+describe('the filter card on a day, a person and a multi-select field', () => {
   const REVIEW = '0199155c-8100-7b7f-8c11-2a4d3f9e1c05';
   const APPROVER = '0199155c-8100-7b7f-8c11-2a4d3f9e1c06';
   const UNITS = '0199155c-8100-7b7f-8c11-2a4d3f9e1c07';
@@ -217,8 +218,8 @@ describe('More filters on a day, a person and a multi-select field', () => {
       profile: NO_PROFILE,
     })),
   ];
-  const opened = async (): Promise<{ world: World; panel: HTMLElement }> => {
-    const world = await open({
+  const opened = async (): Promise<World> =>
+    await open({
       items: valued,
       over: {
         members: () => Promise.resolve(people),
@@ -232,63 +233,44 @@ describe('More filters on a day, a person and a multi-select field', () => {
           }),
       },
     });
-    return { world, panel: await moreFilters(world) };
-  };
 
-  test('a day: the past, this week, this month or none, either-or', async () => {
-    const { world, panel } = await opened();
-    const review = within(sectionOf(panel, 'Denetim'));
-    expect(review.getAllByRole('checkbox').map((each) => each.textContent)).toEqual([
-      'Past',
-      'This week',
-      'This month',
-      'Empty',
-    ]);
-    await person().click(review.getByRole('checkbox', { name: 'Past' }));
-    await settle();
+  test('a day: the ranges or none, either-or', async () => {
+    const world = await opened();
+    const { values } = await asking(world, 'Denetim');
+    expect(
+      within(values)
+        .getAllByRole('checkbox')
+        .map((each) => each.querySelector('.flex-1')?.textContent),
+    ).toEqual(['Past', 'Today', 'This week', 'Next week', 'This month', 'Empty']);
+    await tick(values, 'Past');
     expect(shows(world, 'Tadilat firması seçimi')).toBe(true);
     expect(shows(world, 'Raf montajı')).toBe(false);
-    await person().click(review.getByRole('checkbox', { name: 'Empty' }));
-    await settle();
+    await tick(values, 'Empty');
     expect(shows(world, 'Raf montajı')).toBe(true);
-    await person().click(review.getByRole('checkbox', { name: 'Past' }));
-    await person().click(review.getByRole('checkbox', { name: 'Empty' }));
-    await settle();
+    await tick(values, 'Past');
+    await tick(values, 'Empty');
     expect(world.here()).not.toContain('field=');
     await leave(world);
   });
 
-  test('a person: Nobody first, four people and the rest behind “more”; a choice narrows', async () => {
-    const { world, panel } = await opened();
-    const approver = (): BoundQueries => within(sectionOf(panel, 'Onaylayan'));
-    expect(approver().getAllByRole('checkbox')).toHaveLength(5);
-    expect(approver().getAllByRole('checkbox')[0]?.textContent).toContain('Nobody');
-    await person().click(approver().getByRole('button', { name: '2 more people' }));
-    expect(approver().getAllByRole('checkbox')).toHaveLength(7);
-    await person().click(approver().getByRole('checkbox', { name: /Ayşe Yılmaz/ }));
-    await settle();
+  test('a person: Nobody first, then everyone; a choice narrows', async () => {
+    const world = await opened();
+    const { values } = await asking(world, 'Onaylayan');
+    expect(boxes(values)).toHaveLength(7);
+    expect(boxes(values)[0]).toBe('Nobody');
+    await tick(values, /Ayşe Yılmaz/);
     expect(shows(world, 'Raf montajı')).toBe(true);
     expect(shows(world, 'Tadilat firması seçimi')).toBe(false);
-    await person().click(approver().getByRole('checkbox', { name: /Nobody/ }));
-    await settle();
+    await tick(values, 'Nobody');
     expect(shows(world, 'Tadilat firması seçimi')).toBe(true);
-    await person().click(approver().getByRole('checkbox', { name: /Ayşe Yılmaz/ }));
-    await person().click(approver().getByRole('checkbox', { name: /Nobody/ }));
-    await settle();
-    expect(world.here()).not.toContain('field=');
     await leave(world);
   });
 
   test('a multi-select: its options and Empty; an item with any option chosen passes', async () => {
-    const { world, panel } = await opened();
-    const units = within(sectionOf(panel, 'Birimler'));
-    expect(units.getAllByRole('checkbox').map((each) => each.textContent)).toEqual([
-      'Finans',
-      'Hukuk',
-      'Empty',
-    ]);
-    await person().click(units.getByRole('checkbox', { name: 'Finans' }));
-    await settle();
+    const world = await opened();
+    const { values } = await asking(world, 'Birimler');
+    expect(boxes(values)).toEqual(['Finans', 'Hukuk', 'Empty']);
+    await tick(values, 'Finans');
     expect(shows(world, 'Tadilat firması seçimi')).toBe(true);
     expect(shows(world, 'Raf montajı')).toBe(false);
     await leave(world);

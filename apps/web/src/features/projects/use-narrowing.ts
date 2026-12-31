@@ -8,7 +8,7 @@ import { isWork, itemsShown } from './project-work';
 import type { ProjectPeople } from './use-project-people';
 import type { ScreenViews } from './use-screen-views';
 import type { ToolbarFilter } from './views/filter-menu';
-import type { FilterChoices } from './views/more-filters-panel';
+import type { FilterChoices } from './views/filter-choices';
 import type { ToolbarSearch } from './views/view-row';
 
 export interface Narrowing {
@@ -96,7 +96,7 @@ export const useShowFinished = ({
 
 /** What the Filter button and its menu show and change, the same object while they do. */
 export const useToolbarFilter = ({
-  held: { project, labels, fields },
+  held: { project, items: allItems, labels, fields },
   people: { known },
   views: {
     state: { only, filter },
@@ -111,8 +111,13 @@ export const useToolbarFilter = ({
   readonly narrowing: Narrowing;
   readonly tallies: ProjectTallies;
 }): ToolbarFilter => {
-  // What More filters offers (addendum A2): the statuses, the types of work (a container is never what a filter finds) and the
-  // people an item can be given to, and the project's labels (D-439).
+  // An account deleted for good is a maker to choose only where one made an item here (D-542).
+  const orphans = useMemo(
+    () => allItems?.some((item) => item.createdBy === null) === true,
+    [allItems],
+  );
+  // What the filter card offers (D-542): the statuses, the types of work (a container is never what a filter finds) and the
+  // people an item can be given to, the project's labels (D-439) and its own fields (D-457).
   const choices = useMemo(
     (): FilterChoices => ({
       statuses: project?.statuses ?? [],
@@ -120,8 +125,9 @@ export const useToolbarFilter = ({
       people: known ?? [],
       labels,
       fields,
+      orphans,
     }),
-    [project, known, labels, fields],
+    [project, known, labels, fields, orphans],
   );
   const totalCount = progress.total;
   // How many items the filters leave: counted only while something narrows the List.
@@ -132,8 +138,20 @@ export const useToolbarFilter = ({
         : items.filter((each) => isWork(project, each)).length,
     [items, narrowed, project, totalCount],
   );
+  const [asked, ask] = useState<ToolbarFilter['asked']>(null);
   return useMemo(
-    () => ({ only, filter, change, overdueCount, blockedCount, choices, shownCount, totalCount }),
-    [only, filter, change, overdueCount, blockedCount, choices, shownCount, totalCount],
+    () => ({
+      only,
+      filter,
+      change,
+      overdueCount,
+      blockedCount,
+      choices,
+      shownCount,
+      totalCount,
+      asked,
+      ask,
+    }),
+    [only, filter, change, overdueCount, blockedCount, choices, shownCount, totalCount, asked],
   );
 };

@@ -2,7 +2,7 @@
  * The element of a Projects menu's card (`work-menu.tsx`): the menu and its portal both hold it, and it is asked whether it
  * is on its way out.
  */
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /**
  * The card, and the `ref` it is drawn with. Its portal learns of the closing fade from the `ref` it gives its child, so the
@@ -56,24 +56,53 @@ const refuseFocusWhileClosing =
 interface ClosingHandlers {
   readonly onKeyDownCapture: (event: React.KeyboardEvent) => void;
   readonly onFocusCapture: (event: React.FocusEvent) => void;
+  readonly onPointerDownOutside: () => void;
   readonly onCloseAutoFocus: (event: Event) => void;
 }
 
 /**
  * What the card does from its closing on: no key and no focus is taken by it, and, its fade ended, the focus goes back to its
- * button only while nothing else has it (#3124); `closed` is the menu's own word on that, asked first.
+ * button unless the person has taken it elsewhere since (#3124). The focus is not theirs where it only fell: to what holds the
+ * button (a dialog, the page's main part), or to what the press that closed the menu landed on. `closed` is the menu's own word
+ * on where it goes, asked first.
  */
-export const whileClosing = (
+export const useClosing = (
   card: React.RefObject<HTMLElement | null>,
   closed: ((event: Event) => void) | undefined,
-): ClosingHandlers => ({
-  onKeyDownCapture: muteWhileClosing(card),
-  onFocusCapture: refuseFocusWhileClosing(card),
-  onCloseAutoFocus: (event): void => {
-    closed?.(event);
-    if (document.activeElement !== document.body) event.preventDefault();
-  },
-});
+): ClosingHandlers => {
+  const button = useRef<Element | null>(null);
+  const landedOn = useRef<EventTarget | null>(null);
+  // The button says which card is its own only while the menu is open.
+  useEffect(() => {
+    button.current = document.querySelector(`[aria-controls="${card.current?.id ?? ''}"]`);
+  }, [card]);
+  return {
+    onKeyDownCapture: muteWhileClosing(card),
+    onFocusCapture: refuseFocusWhileClosing(card),
+    onPointerDownOutside: (): void => {
+      const press = new AbortController();
+      const { signal } = press;
+      const lift = (): void => {
+        press.abort();
+      };
+      document.addEventListener(
+        'focusin',
+        ({ target }) => {
+          landedOn.current = target;
+        },
+        { signal },
+      );
+      document.addEventListener('pointerup', lift, { signal });
+      document.addEventListener('pointercancel', lift, { signal });
+    },
+    onCloseAutoFocus: (event): void => {
+      closed?.(event);
+      const focused = document.activeElement;
+      if (focused === null || button.current === null || focused === landedOn.current) return;
+      if (!focused.contains(button.current)) event.preventDefault();
+    },
+  };
+};
 
 /**
  * A List cell's menu opens on the choice the item has, so ↓ and ↑ step from it (#2025): Radix would put the focus on the card,

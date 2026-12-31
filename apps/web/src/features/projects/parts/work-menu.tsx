@@ -26,7 +26,7 @@ import {
   type MenuOffsets,
 } from './menu-beside';
 import { InWorkDialog } from './work-button';
-import { focusChosen, useCard, whileClosing } from './work-menu-card';
+import { focusChosen, useCard, useClosing } from './work-menu-card';
 import { CellKey, MenuKey } from './work-menu-keys';
 import { ONE_LINE, SubWords, useWords, type ItemWords } from './work-menu-words';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
@@ -183,7 +183,7 @@ export const WorkMenuContent = ({
             },
           }
         : {})}
-      {...whileClosing(card, onCloseAutoFocus)}
+      {...useClosing(card, onCloseAutoFocus)}
       onKeyDown={(event) => {
         onKeyDown?.(event);
         // Radix keeps Tab inside; a menu button's menu closes on it, and the focus goes back to the button (or where the

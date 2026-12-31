@@ -225,6 +225,111 @@ test('a field another person deletes takes its open menu, and its head under the
   await expect.poll(() => param(page, 'sort')).toBe('due');
 });
 
+/**
+ * Where the open menu stands: what is wrong with it against its column's head, nothing where it hangs under the head's lower edge,
+ * from the edge of the column in sight or, short of room, from the frame's, whole inside the frame's sides.
+ */
+const menuAstray = (page: Page, key: string): Promise<readonly string[]> =>
+  page.evaluate((column) => {
+    const rectOf = (selector: string): DOMRect => {
+      const found = document.querySelector(selector);
+      if (found === null) throw new Error(`no ${selector}`);
+      return found.getBoundingClientRect();
+    };
+    const [menu, frame] = [rectOf('[role="menu"]'), rectOf('[data-list-frame]')];
+    const [own, item] = [rectOf(`[data-head-col="${column}"]`), rectOf('[data-head-col="title"]')];
+    const pinned = column !== 'title' && document.querySelector('[data-pinned]') !== null;
+    const start = Math.max(own.left, pinned ? item.right : frame.left);
+    const wanted = Math.min(start, frame.right - menu.width);
+    return [
+      ...(menu.top >= own.bottom && menu.top <= own.bottom + 8 ? [] : [`top ${String(menu.top)}`]),
+      ...(Math.abs(menu.left - wanted) <= 1.5 ? [] : [`left ${String(menu.left - wanted)}`]),
+      ...(menu.left >= frame.left - 1 && menu.right <= frame.right + 1 ? [] : ['out of the frame']),
+    ];
+  }, key);
+
+test('a column’s menu hangs under its head however it is opened, and covers no head: first, last, pinned, scrolled', async ({
+  browser,
+  page,
+  signIn,
+  api,
+  tenant,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { path, name, client } = await aProject({ api, tenant }, 6);
+  await signIn();
+  await page.goto(path);
+  await projectReady(page, name);
+  const last = (await heads(page)).at(-1) ?? '';
+  const menu = page.getByRole('menu');
+  // Closed, its head has the focus back, which the keys then open it from.
+  const closed = async (key: string): Promise<void> => {
+    await page.keyboard.press('Escape');
+    await expect(menu).toHaveCount(0);
+    await expect.poll(() => focusedHead(page)).toBe(key);
+  };
+  const scrollTo = async (left: number): Promise<void> => {
+    await grid(page).evaluate((element, to) => {
+      element.scrollLeft = to;
+    }, left);
+  };
+  for (const [key, left] of [
+    ['title', 0],
+    ['status', 0],
+    // Half of it under the pinned Item.
+    ['status', 64],
+    ['title', 640],
+    [client, 640],
+    [last, 9999],
+  ] as const) {
+    const at = `${key} at ${String(left)}`;
+    await scrollTo(left);
+    // The part of the head in sight, a few px in from its end.
+    const box = await head(page, key).boundingBox();
+    const frame = await grid(page).boundingBox();
+    if (box === null || frame === null) throw new Error('no head');
+    const x = Math.min(box.x + box.width, frame.x + frame.width) - 24;
+    await page.mouse.click(x, box.y + box.height / 2, { button: 'right' });
+    await expect(menu).toBeVisible();
+    await expect.poll(() => menuAstray(page, key), `${at}, a right press`).toEqual([]);
+    await closed(key);
+    await scrollTo(left);
+    await page.keyboard.press('Shift+F10');
+    await expect(menu).toBeVisible();
+    await expect.poll(() => menuAstray(page, key), `${at}, the keys`).toEqual([]);
+    await closed(key);
+    await scrollTo(left);
+    await head(page, key).locator('[data-head-menu]').click();
+    await expect(menu).toBeVisible();
+    await expect.poll(() => menuAstray(page, key), `${at}, its button`).toEqual([]);
+    await closed(key);
+  }
+
+  const { baseURL } = test.info().project.use;
+  const context = await browser.newContext({
+    storageState: await page.context().storageState(),
+    ...(baseURL === undefined ? {} : { baseURL }),
+    viewport: { width: 1180, height: 820 },
+    hasTouch: true,
+    locale: 'en-US',
+  });
+  try {
+    const tablet = await context.newPage();
+    await tablet.goto(path);
+    await projectReady(tablet, name);
+    for (const key of ['title', 'assignee', client, last]) {
+      await head(tablet, key).scrollIntoViewIfNeeded();
+      await head(tablet, key).locator('[data-head-menu]').tap();
+      await expect(tablet.getByRole('menu')).toBeVisible();
+      await expect.poll(() => menuAstray(tablet, key), `${key}, a finger`).toEqual([]);
+      await tablet.keyboard.press('Escape');
+      await expect(tablet.getByRole('menu')).toHaveCount(0);
+    }
+  } finally {
+    await context.close();
+  }
+});
+
 test('a finger moves a field and sets its width from the menu, on targets of 44 px', async ({
   browser,
   page,

@@ -18,7 +18,13 @@ import { useSubMenu } from '../../../ui/menu';
 import { MenuTrigger } from '../../../ui/menu-trigger';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
 import { OVER_TOASTS } from '../../../ui/over-toasts';
-import { MENU_EDGE_PX, MENU_GAP_PX, useMenuBeside } from './menu-beside';
+import {
+  MENU_EDGE_PX,
+  MENU_GAP_PX,
+  edgesWithin,
+  useMenuBeside,
+  type MenuOffsets,
+} from './menu-beside';
 import { InWorkDialog } from './work-button';
 import { CellKey, MenuKey } from './work-menu-keys';
 import { MenuTrail, ONE_LINE, useWords, type ItemWords } from './work-menu-words';
@@ -96,9 +102,14 @@ interface WorkMenuContentProps {
   readonly className?: string;
   /** Closes the menu: Tab leaves it. */
   readonly onClose: () => void;
+  /** A key inside the open menu: a status menu's number keys. */
   readonly onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
+  /**
+   * Once the menu has gone, its exit motion ended, before it gives the focus back to its button: what an entry that opens
+   * something else (a picker) needs, to open it then and keep the focus there (`event.preventDefault()`).
+   */
   readonly onCloseAutoFocus?: (event: Event) => void;
-  /** Escape, heard before the menu closes on it. */
+  /** Escape, heard before the menu closes on it: how a List cell's menu ended. */
   readonly onEscapeKeyDown?: (event: KeyboardEvent) => void;
   /** Opened as a List cell's editor (D-448): marked so, a key or a press in it is the editor's alone. */
   readonly cellEditor?: boolean;
@@ -111,13 +122,9 @@ interface WorkMenuContentProps {
   readonly placeOnOpen?: () => MenuOffsets | null;
   /** Too long for the room above and below its button, it goes beside it, seen whole (D-529). */
   readonly besideWhereLong?: boolean;
+  /** What it keeps between the sides of, measured as it opens (`edgesWithin`): a List column's menu, the frame. */
+  readonly within?: () => Element | null;
   readonly children: React.ReactNode;
-}
-
-/** How far a menu opens from its button's edges. */
-export interface MenuOffsets {
-  readonly side: number;
-  readonly align: number;
 }
 
 /**
@@ -150,11 +157,13 @@ export const WorkMenuContent = ({
   inCell = false,
   placeOnOpen,
   besideWhereLong = false,
+  within,
   children,
 }: WorkMenuContentProps): React.JSX.Element => {
   const card = useRef<HTMLDivElement>(null);
   // Read before the card is first placed, as the page stands then: no second draw to move it (D-369's budget).
   const [placed] = useState(() => placeOnOpen?.() ?? null);
+  const [edges] = useState(() => edgesWithin(within?.() ?? null));
   const beside = useMenuBeside(card, align, besideWhereLong);
   return (
     <RadixMenu.Content
@@ -166,7 +175,7 @@ export const WorkMenuContent = ({
       alignOffset={placed?.align ?? alignOffset}
       sideOffset={placed?.side ?? sideOffset}
       {...(beside === null ? {} : { ...beside, align: 'start' })}
-      collisionPadding={MENU_EDGE_PX}
+      collisionPadding={edges}
       loop
       {...(label === undefined ? {} : { 'aria-label': label })}
       // Radix names a menu by its button, over its own label: a List cell's menu is named by its column alone, not by the
@@ -203,34 +212,17 @@ export const WorkMenuContent = ({
   );
 };
 
-interface WorkMenuProps {
+/** The card's own, but for what the menu itself says of it. */
+interface WorkMenuProps extends Omit<
+  WorkMenuContentProps,
+  'alignOffset' | 'sideOffset' | 'onClose' | 'className'
+> {
   readonly trigger: React.ReactElement;
-  readonly align?: 'start' | 'center' | 'end';
-  readonly side?: 'top' | 'right' | 'bottom' | 'left';
-  readonly children: React.ReactNode;
-  readonly label?: string;
   /** What its button's tip says, as the view bar's other buttons do: a button whose words are cut short. */
   readonly tip?: string;
   readonly onOpenChange?: (open: boolean) => void;
   readonly open?: boolean;
   readonly modal?: boolean;
-  /** A key inside the open menu: a status menu's number keys. */
-  readonly onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
-  /**
-   * Once the menu has gone, its exit motion ended, before it gives the focus back to its button: what an entry that opens
-   * something else (a picker) needs, to open it then and keep the focus there (`event.preventDefault()`).
-   */
-  readonly onCloseAutoFocus?: (event: Event) => void;
-  /** Escape, heard before the menu closes on it: how a List cell's menu ended. */
-  readonly onEscapeKeyDown?: (event: KeyboardEvent) => void;
-  /** Opened as a List cell's editor (D-448): its card is marked so. */
-  readonly cellEditor?: boolean;
-  /** A List cell's menu, however it opened (D-458): see `InCell`. */
-  readonly inCell?: boolean;
-  /** Where it opens from, measured as it opens, when that is not its button's edge: see `WorkMenuContent`'s. */
-  readonly placeOnOpen?: () => MenuOffsets | null;
-  /** Too long for the room above and below its button, it goes beside it: see `WorkMenuContent`'s. */
-  readonly besideWhereLong?: boolean;
   readonly className?: string | undefined;
 }
 
@@ -251,6 +243,7 @@ export const WorkMenu = ({
   inCell = false,
   placeOnOpen,
   besideWhereLong = false,
+  within,
   className,
 }: WorkMenuProps): React.JSX.Element => {
   // Its own state unless its owner keeps it, so that Tab can close it either way.
@@ -280,6 +273,7 @@ export const WorkMenu = ({
           {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
           {...(onEscapeKeyDown === undefined ? {} : { onEscapeKeyDown })}
           {...(placeOnOpen === undefined ? {} : { placeOnOpen })}
+          {...(within === undefined ? {} : { within })}
           {...(className === undefined ? {} : { className })}
           cellEditor={cellEditor}
           inCell={inCell}

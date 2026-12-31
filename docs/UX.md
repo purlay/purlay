@@ -1731,7 +1731,8 @@ lies on a plate of its own and its ring is drawn on the plate.
   said once let go, and Escape puts it back; a double click gives the standard width back. A head dragged among the others
   (not Item, not the box) leaves itself faint and shows a 2px line in the focus colour where it would land; Escape puts it
   back. The chevron (on hover and focus; always for a coarse pointer; out of the head's name and the tab order), a right click,
-  or Shift+F10, the menu key or Alt+↓ on the focused head open the column's menu (keys above); Width there says the width and, one level in,
+  or Shift+F10, the menu key or Alt+↓ on the focused head open the column's menu (keys above), always
+  under the head's lower edge, so its name stays in sight; Width there says the width and, one level in,
   Narrower and Wider change it a press at a time, with no drag or key; Set with the arrow keys resizes from the keyboard, the
   width beside the head's name while it does. Item's has its sorts and its width alone. A head carried to the frame's edge
   scrolls the columns. A project's own field is a column like the others (D-543): it sorts, moves among them, resizes and hides

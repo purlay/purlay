@@ -51,6 +51,7 @@ import {
 } from './list-columns';
 import { HeadSlot, SortHead } from './sort-head';
 import { PINNED_ITEM } from './row-look';
+import { headInSight } from './head-menu-place';
 import { useHeadCarry } from './use-head-carry';
 import { useHeadInUse } from './use-head-in-use';
 import { useHeadGrip } from './use-head-grip';
@@ -190,7 +191,7 @@ export const ColumnHeads = ({
   const { order, hidden, widths } = columns;
   const hiddenSet = new Set(hidden);
   const shown = shownOrder(order, hiddenSet);
-  const menu = useItemContextMenu<string>();
+  const menu = useItemContextMenu<string>(headInSight);
   const [widthMode, setWidthMode] = useState<WidthMode | null>(null);
   // Read by the listeners of a drag and by a blur, which outlive the render that set them up.
   const widthModeNow = useRef<WidthMode | null>(null);
@@ -583,6 +584,7 @@ export const ColumnHeads = ({
             grouping={grouping}
             groupBy={groupBy}
             shapes={columnsBy !== undefined}
+            within={() => frameElement.current}
             onOpenChange={(open) => {
               if (!open) menu.close(target.n);
             }}
@@ -620,11 +622,10 @@ export const ColumnHeads = ({
               keepWidth(key, from, snapWidth(key, from + by) ?? from);
             }}
             onWidth={() => {
-              const key = target.subject;
               afterMenu.current = {
-                key,
+                key: target.subject,
                 then: (): void => {
-                  startWidthMode(key);
+                  startWidthMode(target.subject);
                 },
               };
             }}

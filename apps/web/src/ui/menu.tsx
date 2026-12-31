@@ -403,15 +403,42 @@ export const subPlacement = (menu: Box, item: Box, viewportWidth: number): SubPl
 
 const BESIDE: SubPlacement = { sideOffset: GAP_PX, alignOffset: 0 };
 
+/**
+ * The pointer has left a submenu's item. The library keeps the submenu open for a pointer on its way to it, and knows the way from
+ * the menu's last `pointermove`; the browser says "left" before that move, so one step out of the item was judged by the way the
+ * pointer went before it, and a quick hand lost the submenu on the way. So the menu hears of this move first. A pointer in the
+ * submenu already is on no way at all, whichever side it came from: over its own menu, a submenu has none.
+ */
+const keepForThePointer = (event: React.PointerEvent<HTMLElement>): void => {
+  if (event.pointerType !== 'mouse') return;
+  const submenu = document.getElementById(event.currentTarget.getAttribute('aria-controls') ?? '');
+  if (event.relatedTarget instanceof Node && submenu?.contains(event.relatedTarget) === true) {
+    // The library leaves the submenu as it is.
+    event.preventDefault();
+    return;
+  }
+  const { clientX, clientY, pointerType } = event;
+  event.currentTarget
+    .closest('[role="menu"]')
+    // On the menu itself, so none of its items takes it for its own.
+    ?.dispatchEvent(
+      new PointerEvent('pointermove', { bubbles: true, clientX, clientY, pointerType }),
+    );
+};
+
 /** A submenu's open state and its place, worked out by `subPlacement` from the item that opens it, as it opens. */
 export interface SubMenuState {
-  readonly item: React.RefObject<HTMLDivElement | null>;
+  /** For the item that opens it. */
+  readonly trigger: {
+    readonly ref: React.RefObject<HTMLDivElement | null>;
+    readonly onPointerLeave: (event: React.PointerEvent<HTMLElement>) => void;
+  };
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   readonly placement: SubPlacement;
 }
 
-/** The one way every submenu (Chat's and Projects') decides where it opens. */
+/** The one way every submenu (Chat's and Projects') decides where it opens, and is reached by the pointer. */
 export const useSubMenu = (): SubMenuState => {
   const item = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -430,7 +457,12 @@ export const useSubMenu = (): SubMenuState => {
     }
     setOpen(next);
   };
-  return { item, open, onOpenChange, placement };
+  return {
+    trigger: { ref: item, onPointerLeave: keepForThePointer },
+    open,
+    onOpenChange,
+    placement,
+  };
 };
 
 /**
@@ -440,11 +472,11 @@ export const useSubMenu = (): SubMenuState => {
  * follow where it came from. It never leaves the window: `subPlacement` decides, as it opens.
  */
 const SubMenu = ({ glyph, label, children }: MenuSubProps): React.JSX.Element => {
-  const { item, open, onOpenChange, placement } = useSubMenu();
+  const { trigger, open, onOpenChange, placement } = useSubMenu();
   return (
     <RadixMenu.Sub open={open} onOpenChange={onOpenChange}>
       <RadixMenu.SubTrigger
-        ref={item}
+        {...trigger}
         className={cn(
           itemClasses,
           ONE_LINE,

@@ -4,7 +4,7 @@
  * menu scrolls in. Overlays render into a portal, so queries run on the whole document and the audit on the menu itself.
  */
 import { describe, expect, spyOn, test } from 'bun:test';
-import { waitFor } from '@testing-library/react';
+import { act, fireEvent, waitFor } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { expectFocusOn } from '../../../testing/focus';
@@ -170,6 +170,67 @@ describe('the Projects menu', () => {
     await person().keyboard('{ArrowRight}');
     await person().keyboard('{Enter}');
     expect(moved).toBe('Website');
+  });
+
+  describe('a pointer that goes to a submenu in one step', () => {
+    /** The menu on the right with its item, the submenu to its left, a step between them. */
+    const crossing = async (): Promise<{
+      readonly opener: HTMLElement;
+      readonly website: HTMLElement;
+      readonly step: (to: { readonly x: number; readonly into?: Element }) => Promise<void>;
+    }> => {
+      const view = await draw(
+        <WorkMenuSub glyph="arrow-right" label="Move to project">
+          <WorkMenuItem onSelect={nothing}>Website</WorkMenuItem>
+        </WorkMenuSub>,
+      );
+      await openByKeyboard(view);
+      const opener = view.getByRole('menuitem', { name: 'Move to project' });
+      // By the press alone: the pointer's own moves are the test's.
+      fireEvent.click(opener);
+      const website = await view.findByRole('menuitem', { name: 'Website' });
+      const card = website.closest<HTMLElement>('[role="menu"]');
+      if (card === null) throw new Error('no submenu');
+      card.dataset['side'] = 'left';
+      spyOn(card, 'getBoundingClientRect').mockReturnValue(new DOMRect(100, 0, 200, 300));
+      const at = (x: number): PointerEventInit => ({
+        bubbles: true,
+        pointerType: 'mouse',
+        clientX: x,
+        clientY: 20,
+      });
+      // The way before it: to the right.
+      fireEvent(opener, new PointerEvent('pointermove', at(390)));
+      fireEvent(opener, new PointerEvent('pointermove', at(400)));
+      return {
+        opener,
+        website,
+        step: async ({ x, into = document.body }): Promise<void> => {
+          await act(async () => {
+            opener.dispatchEvent(new PointerEvent('pointerout', { ...at(x), relatedTarget: into }));
+            await Promise.resolve();
+          });
+        },
+      };
+    };
+
+    test('and is on its way to it finds it open, though it went the other way before', async () => {
+      const { opener, step } = await crossing();
+      await step({ x: 320 });
+      expect(opener.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    test('and goes away from it closes it', async () => {
+      const { opener, step } = await crossing();
+      await step({ x: 480 });
+      expect(opener.getAttribute('aria-expanded')).toBe('false');
+    });
+
+    test('and is in it already finds it open, whichever side it came from', async () => {
+      const { opener, website, step } = await crossing();
+      await step({ x: 480, into: website });
+      expect(opener.getAttribute('aria-expanded')).toBe('true');
+    });
   });
 
   test('Tab in a submenu leaves the whole menu, as it does the menu: both close and the focus is on the button', async () => {

@@ -1170,6 +1170,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     users: {
       rows: 1,
       columns: [
+        'admission_decided_at',
         'admission_requires_verified_email',
         'admission_state',
         'avatar_url',
@@ -1201,6 +1202,8 @@ const FROZEN_SHAPE: Record<string, unknown> = {
         'two_factor_enabled',
         'updated_at',
         'username',
+        'waiting_letter_at',
+        'waiting_letters',
       ],
     },
     workspaces: {

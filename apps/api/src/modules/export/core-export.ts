@@ -51,6 +51,7 @@ const head = [
       email: 'operator',
       admission_state: 'omit',
       admission_requires_verified_email: 'omit',
+      admission_decided_at: 'omit',
       title: 'members',
       time_zone: 'members',
       status_text: 'members',
@@ -79,6 +80,9 @@ const head = [
       // When an administrator's link last gave the account a password (D-503): a credential's neighbour.
       password_link_used_at: 'omit',
       password_link_seen_at: 'omit',
+      // Whether a server administrator is mailed that accounts wait, and when last (D-559): their own setting.
+      waiting_letters: 'omit',
+      waiting_letter_at: 'omit',
       locale: 'omit',
       last_seen_at: 'omit',
       updated_at: 'omit',

@@ -254,6 +254,19 @@ const leftWithNobody = async (
   return unowned;
 };
 
+/** What the account was told by mail or on the page, and when, as a new account has it. */
+const NOTICES_FORGOTTEN = {
+  admission_decided_at: null,
+  // Nothing is mailed to an erased account, and its address is gone (D-240).
+  missed_mail_since: null,
+  // When a link last gave the account a password, and when its person was told (D-503).
+  password_link_used_at: null,
+  password_link_seen_at: null,
+  // An administrator's own letters that accounts wait, and when the last one went (D-559).
+  waiting_letters: true,
+  waiting_letter_at: null,
+} as const;
+
 export const eraseAccount = async (
   executor: Transaction,
   clock: Clock,
@@ -402,11 +415,7 @@ export const eraseAccount = async (
       admission_state: 'approved',
       admission_requires_verified_email: false,
       two_factor_enabled: false,
-      // Nothing is mailed to an erased account, and its address is gone (D-240).
-      missed_mail_since: null,
-      // When a link last gave the account a password, and when its person was told (D-503).
-      password_link_used_at: null,
-      password_link_seen_at: null,
+      ...NOTICES_FORGOTTEN,
       updated_at: now,
     })
     .where('id', '=', person.id)

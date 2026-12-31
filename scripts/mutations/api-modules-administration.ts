@@ -238,8 +238,9 @@ export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
     id: 'password-link-notice-to-a-new-person',
     why: 'somebody who has just made their account is told that another chose its password (D-503)',
     file: 'apps/api/src/modules/administration/password-link-use.ts',
-    find: ".set({ admission_state: 'approved' })",
-    replace: ".set({ admission_state: 'approved', password_link_used_at: clock.now() })",
+    find: ".set({ admission_state: 'approved', admission_decided_at: clock.now() })",
+    replace:
+      ".set({ admission_state: 'approved', admission_decided_at: clock.now(), password_link_used_at: clock.now() })",
     tests: ['apps/api/src/ingress/http/password-link-notice.integration.test.ts'],
   },
   {
@@ -426,6 +427,14 @@ export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
     find: "            .where('o.role', '=', 'owner')\n            .where(accountMaySignIn('u')),\n",
     replace: "            .where('o.role', '=', 'owner'),\n",
     tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
+  },
+  {
+    id: 'waiting-letter-sent-every-run',
+    why: 'an administrator is mailed every quarter hour that accounts wait, and by each node (D-559)',
+    file: 'apps/api/src/modules/administration/waiting-letters.ts',
+    find: '    .set({ waiting_letter_at: now })\n',
+    replace: '    .set({ waiting_letter_at: null })\n',
+    tests: ['apps/api/src/modules/administration/waiting-letters.integration.test.ts'],
   },
   {
     id: 'workspace-list-shows-a-row-that-has-run-out',

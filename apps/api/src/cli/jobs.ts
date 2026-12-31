@@ -15,6 +15,7 @@
  *   sweep:deletions    objects whose rows are gone, tried again until the store lets them go (D-141)
  *   sweep:guest-expiry  expired guests' pending sends, reservations, reminders and unread attention (D-300)
  *   mail:missed        one letter to each person who asked, about what waited unread for them (D-240)
+ *   mail:waiting       one letter to each administrator who wants it, that accounts wait for approval (D-559)
  *   jobs:status        what each job last did; exits non-zero when one is overdue or never ran
  *   jobs:first         each job that has never succeeded, once; what the scheduler runs as it starts
  *
@@ -31,6 +32,7 @@ import { sweepLedger } from '../platform/outbox-ledger';
 import { sweepObjectDeletions } from '../modules/attachments/deletions';
 import { sweepExports } from '../modules/export/requests';
 import { compositionFor } from '../composition';
+import { mailWaitingAccounts } from '../modules/administration/waiting-letters';
 import { purgeWorkspaces } from '../modules/workspaces/deletion-purge';
 import { createDatabase, purgeDeadSessions } from '@purlay/db';
 import {
@@ -162,6 +164,11 @@ const coreJobs: Readonly<Record<CoreJobName, Work>> = {
       log,
       storage: storeFor(config),
     }),
+  'mail:waiting': async () =>
+    await withMailer(
+      async (send) =>
+        await mailWaitingAccounts({ database, clock, log, send, appUrl: config.APP_URL }),
+    ),
 };
 
 const moduleJobs: Readonly<Record<string, Work>> = Object.fromEntries(

@@ -140,7 +140,7 @@ const makeAccount = async (
   // another chose: neither of its columns is written (`password-link-notice.ts`).
   await transaction
     .updateTable('users')
-    .set({ admission_state: 'approved' })
+    .set({ admission_state: 'approved', admission_decided_at: clock.now() })
     .where('id', '=', userId)
     .execute();
   await forgetAdministratorLinks(transaction, { id: userId, email: kept.email });

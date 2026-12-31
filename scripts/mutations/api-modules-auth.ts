@@ -158,9 +158,9 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'company-cookie-mac-not-verified',
     why: 'A forged explicit company cookie must never be translated into a valid native credential.',
     file: 'apps/api/src/modules/auth/company-sessions.ts',
-    find: '    const companyValid = expected.length === actual.length && timingSafeEqual(expected, actual);',
+    find: '    const companyValid = signedUnder(decoded, companySecret);',
     replace:
-      '    const companyValid = explicit !== undefined || (expected.length === actual.length && timingSafeEqual(expected, actual));',
+      '    const companyValid = explicit !== undefined || signedUnder(decoded, companySecret);',
     tests: ['apps/api/src/ingress/http/company-session.integration.test.ts'],
   },
   {
@@ -258,6 +258,22 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     find: '}): boolean => account.github_id !== null && account.github_connected_at === null;\n',
     replace: '}): boolean => account.github_id !== null;\n',
     tests: ['apps/api/src/ingress/http/me-sign-in.integration.test.ts'],
+  },
+  {
+    id: 'denied-session-told-after-being-let-in',
+    why: 'a person approved since is told that they were denied (D-559)',
+    file: 'apps/api/src/modules/auth/ended-by-denial.ts',
+    find: "    .where('admission_state', '=', 'denied')\n",
+    replace: '',
+    tests: ['apps/api/src/ingress/http/denied-session.integration.test.ts'],
+  },
+  {
+    id: 'denied-session-told-without-our-signature',
+    why: 'whoever holds a bare token, without the signature of this server, learns of a denial and uses the answer up (D-559)',
+    file: 'apps/api/src/modules/auth/company-sessions.ts',
+    find: '[secret, company, directory].some((key) => signedUnder(value, key))',
+    replace: "[secret, company, directory].some((key) => key !== '')",
+    tests: ['apps/api/src/ingress/http/denied-session.integration.test.ts'],
   },
   {
     id: 'device-list-shows-lapsed',

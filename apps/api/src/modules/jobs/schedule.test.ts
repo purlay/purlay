@@ -62,6 +62,7 @@ describe('the next run of a slot', () => {
       'deliver:webhooks',
       'mail:missed',
       'mail:reports',
+      'mail:waiting',
       'purge:retention',
       'purge:trash',
       'purge:workspaces',
@@ -137,7 +138,7 @@ describe('the loop', () => {
       },
       run: (job) => {
         ran.push(`${now.toISOString()} ${job}`);
-        if (ran.length === 13) stop = true;
+        if (ran.length === 16) stop = true;
         return Promise.resolve(job === 'reconcile:storage' ? 1 : 0);
       },
       stopped: () => stop,
@@ -151,15 +152,18 @@ describe('the loop', () => {
       '2026-09-09T02:50:00.000Z jobs:first',
       '2026-09-09T02:52:00.000Z mail:missed',
       '2026-09-09T02:56:00.000Z mail:reports',
+      '2026-09-09T02:58:00.000Z mail:waiting',
       '2026-09-09T03:00:00.000Z sweep:orphans',
       '2026-09-09T03:03:00.000Z sweep:guest-expiry',
       '2026-09-09T03:07:00.000Z mail:missed',
       '2026-09-09T03:11:00.000Z mail:reports',
+      '2026-09-09T03:13:00.000Z mail:waiting',
       '2026-09-09T03:15:00.000Z sweep:sessions',
       '2026-09-09T03:18:00.000Z sweep:guest-expiry',
       '2026-09-09T03:22:00.000Z mail:missed',
       '2026-09-09T03:25:00.000Z purge:trash',
       '2026-09-09T03:26:00.000Z mail:reports',
+      '2026-09-09T03:28:00.000Z mail:waiting',
       '2026-09-09T03:30:00.000Z reconcile:storage',
     ]);
     expect(said.find((s) => s.fields['job'] === 'reconcile:storage')).toMatchObject({

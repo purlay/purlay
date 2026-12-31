@@ -50,6 +50,7 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/instance',
   '/api/server/preferences',
   '/api/server/users/:userId/admission',
+  '/api/server/waiting-letters',
   '/api/server/backups',
   '/api/server/mail-test',
   '/api/server/push',
@@ -210,6 +211,7 @@ export const CORE_JOBS = [
   'sweep:deletions',
   'sweep:inbox',
   'sweep:outbox',
+  'mail:waiting',
 ] as const;
 export type CoreJobName = (typeof CORE_JOBS)[number];
 

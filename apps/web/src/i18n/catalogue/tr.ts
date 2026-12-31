@@ -6304,6 +6304,17 @@ export const tr = {
   'admission.verify-email.body':
     'Bu sunucu, oturum açma sağlayıcınızın e-posta adresinizi doğrulamasını gerektiriyor. Sağlayıcınızda adresinizi doğrulayın, oturumu kapatın ve yeniden oturum açın. Doğrulama seçeneği yoksa sunucu yöneticisine başvurun.',
   'admission.signOutFailed': 'Oturum kapatılamadı. Yeniden deneyin.',
+  // Bekleyen sayfa, ret oturumunu kapatınca; ve yöneticinin bekleyen hesaplar için kendi e-postaları (D-559).
+  'admission.ended.title': 'Katılma isteğiniz kabul edilmedi',
+  'admission.ended.body':
+    '{server} sunucusunun bir yöneticisi isteğinizi {date} tarihinde geri çevirdi. Oturumunuz bu yüzden kapandı.',
+  'admission.ended.mistake': 'Bunun bir yanlışlık olduğunu düşünüyorsanız onlara yazın.',
+  'admission.ended.signIn': 'Oturum açma sayfasına git',
+  'admin.waitingLetters': 'Hesap onay beklediğinde bana e-posta gönder',
+  'admin.waitingLetters.body':
+    'Saatte en çok bir e-posta; o arada gelenlerin hepsi içinde. Yalnız sizin için geçerlidir.',
+  'admin.waitingLetters.noMail':
+    'Bu sunucu e-posta gönderemiyor; hesap onay beklediğinde kimseye haber gitmez. Bekleyenlere buradan bakın.',
   'admin.identity': 'Sunucu kimliği',
   'admin.identity.body':
     'Oturum açma ve hesap kabul ekranlarında gösterilir. Kurulum adresini operatör yönetir.',

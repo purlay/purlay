@@ -9,11 +9,9 @@ import {
   ServerBatchApprovalRequest,
   type ServerBatchApprovalResponse,
   type ServerPreferences,
-  type OwnAdmission,
 } from '@purlay/types';
 import { changeServerPreferences, decideAdmission } from '../../modules/administration/admission';
-import { admissionStateOf, readServerPreferences } from '../../modules/auth/admission';
-import { sessionFromHeaders } from '../../modules/auth/sessions';
+import { readServerPreferences } from '../../modules/auth/admission';
 import {
   ServerAdminRequest,
   ServerAuditQuery,
@@ -465,30 +463,6 @@ export const writeAdministrationAdmission = async (
   ]);
   if (changed) await deps.auth.tellDecision(id, input.decision);
 };
-/** A restricted session may discover only its own admission state. It cannot obtain a workspace context. */
-export const readOwnAdmission = async (
-  deps: AccountDependencies,
-  request: Request,
-): Promise<OwnAdmission> => {
-  const owner = await sessionFromHeaders(deps.auth, request.headers, {
-    allowPending: true,
-    recordActivity: false,
-  });
-  if (owner === undefined) return { state: null };
-  const row = await deps.database
-    .selectFrom('users')
-    .select(['admission_state', 'admission_requires_verified_email', 'email_verified'])
-    .where('id', '=', owner.userId)
-    .executeTakeFirstOrThrow();
-  return {
-    state: admissionStateOf({
-      admissionState: row.admission_state,
-      admissionRequiresVerifiedEmail: row.admission_requires_verified_email,
-      emailVerified: row.email_verified,
-    }),
-  };
-};
-
 export const readAdministrationBackups = async (
   deps: AdministrationDependencies,
   request: Request,

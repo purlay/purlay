@@ -52,6 +52,8 @@ export const PLAN: readonly Slot[] = [
   { job: 'mail:missed', every: 'quarter-hour', minute: 7 },
   // Every quarter hour, clear of the letters before it: a person's first letter about a report is soon, the next a day later (D-479).
   { job: 'mail:reports', every: 'quarter-hour', minute: 11 },
+  // Every quarter hour, clear of the two before it: an administrator hears soon that an account waits, then once an hour (D-559).
+  { job: 'mail:waiting', every: 'quarter-hour', minute: 13 },
   // Daily: what was decided long ago, and what nobody decided on (D-479).
   { job: 'sweep:reports', every: 'day', hour: 4, minute: 55 },
 ];

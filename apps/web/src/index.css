@@ -2068,6 +2068,19 @@ body:has(.over-toasts, .covers-toasts) .toasts-layer {
 [data-moment='done']::after {
   background-color: var(--pill-green-bg);
 }
+/*
+ * A row just made is washed over its pinned box and name too: their own surface paints over the row's layer (#3048). Before the
+ * rule below, so a row made done there is green.
+ */
+[data-pinned] [data-row-box] [data-row-ground='pinned']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: calc(var(--z-index-raised) * -1);
+  pointer-events: none;
+  opacity: 0;
+  background-color: var(--table-selected);
+}
 /* What paints the row's fill again over its tint layer takes the green too: the quick actions' fade, and the box and Item while pinned. */
 [data-moment='done'] .row-quick-fade::before,
 [data-pinned] [data-moment='done'] [data-row-ground='pinned']::before {

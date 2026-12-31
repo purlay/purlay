@@ -118,11 +118,13 @@ export const useNewRowTint = (
     for (const item of everyItem) {
       const row = inner.current.get(item.id);
       if (was.has(item.id) || item.createdBy !== me || typeof row?.animate !== 'function') continue;
-      row.animate(reduced ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }], {
-        duration: NEW_ROW_TINT_MS,
-        easing: 'ease-out',
-        pseudoElement: '::after',
-      });
+      const fade = reduced ? [{ opacity: 1 }, { opacity: 1 }] : [{ opacity: 1 }, { opacity: 0 }];
+      const tint = { duration: NEW_ROW_TINT_MS, easing: 'ease-out' };
+      row.animate(fade, { ...tint, pseudoElement: '::after' });
+      // Pinned, the box and Item paint the row's surface again over that layer: each is washed on its own (`index.css`).
+      if (row.closest('[data-pinned]') !== null)
+        for (const ground of row.querySelectorAll('[data-row-ground="pinned"]'))
+          ground.animate(fade, { ...tint, pseudoElement: '::before' });
     }
   });
 };

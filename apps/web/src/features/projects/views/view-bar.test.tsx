@@ -32,7 +32,7 @@ import {
   type World,
 } from '../testing/project-world';
 import { useWorkToast } from '../parts/work-toast';
-import { tabMenuPlacement } from './view-bar';
+import { tabMenuPlacement } from './view-tab-menu';
 import { STANDARD_ORDER } from './list-columns';
 
 installDom();
@@ -1472,6 +1472,30 @@ describe('the views bar (G1.V)', () => {
     ).toBeDefined();
     await person().keyboard('{Escape}');
     await leave(world);
+  });
+
+  test('another view’s menu stays drawn until its closing fade has ended (#2624)', async () => {
+    // The test DOM runs no animation: the stylesheet's one is named here and its end is said here.
+    const motion = document.createElement('style');
+    motion.textContent = '[role="menu"][data-state="closed"] { animation-name: pop-out; }';
+    document.head.append(motion);
+    try {
+      const world = await open({});
+      fireEvent.contextMenu(within(barOf(world)).getByRole('link', { name: 'Board' }));
+      const menu = await world.view.findByRole('menu', { name: 'Board: view options' });
+      await person().keyboard('{Escape}');
+      expect(menu.isConnected).toBe(true);
+      expect(menu.getAttribute('data-state')).toBe('closed');
+      act(() => {
+        menu.dispatchEvent(
+          Object.assign(new Event('animationend', { bubbles: true }), { animationName: 'pop-out' }),
+        );
+      });
+      expect(menu.isConnected).toBe(false);
+      await leave(world);
+    } finally {
+      motion.remove();
+    }
   });
 
   describe('a view’s menu and what the server refuses', () => {

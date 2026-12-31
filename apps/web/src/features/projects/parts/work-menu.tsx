@@ -26,6 +26,7 @@ import {
   type MenuOffsets,
 } from './menu-beside';
 import { InWorkDialog } from './work-button';
+import { focusChosen, muteWhileClosing, useCard } from './work-menu-card';
 import { CellKey, MenuKey } from './work-menu-keys';
 import { ONE_LINE, SubWords, useWords, type ItemWords } from './work-menu-words';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
@@ -62,9 +63,11 @@ export const useWorkMenuContentClasses = (): string => cn(useWorkPopoverLayer(),
 
 /**
  * What a dropdown's card adds: it scrolls inside the room the window leaves it, never past the window's edge, and is never
- * wider than a tip, so a long name (a project's) ends in an ellipsis rather than drawing the menu across the screen.
+ * wider than a tip, so a long name (a project's) ends in an ellipsis rather than drawing the menu across the screen. Fading
+ * out, it is pressed through: a second click must not choose its item again (#2624).
  */
-const ROOM = 'max-h-menu-room max-w-tip overflow-y-auto overscroll-contain';
+const ROOM =
+  'max-h-menu-room max-w-tip overflow-y-auto overscroll-contain data-[state=closed]:pointer-events-none';
 /** A menu with a group that scrolls by itself (`fills`): the group takes the room the rest leaves, so its end is in sight. */
 export const WORK_MENU_OF_A_FILLING_GROUP = 'flex flex-col';
 
@@ -93,6 +96,8 @@ export const workMenuSearchClasses =
 const InCell = createContext(false);
 
 interface WorkMenuContentProps {
+  /** The portal's, which holds the card drawn until its closing fade has ended. */
+  readonly ref?: React.Ref<HTMLDivElement>;
   readonly label?: string;
   readonly align?: 'start' | 'center' | 'end';
   readonly side?: 'top' | 'right' | 'bottom' | 'left';
@@ -127,22 +132,12 @@ interface WorkMenuContentProps {
   readonly children: React.ReactNode;
 }
 
-/**
- * A List cell's menu opens on the choice the item has, so ↓ and ↑ step from it (#2025): Radix would put the focus on the card,
- * or on its first item when a key opened it. A menu with nothing chosen keeps Radix's.
- */
-const focusChosen = (card: HTMLElement | null, event: Event): void => {
-  const chosen = card?.querySelector<HTMLElement>('[role^="menuitem"][aria-checked="true"]');
-  if (chosen === null || chosen === undefined) return;
-  event.preventDefault();
-  chosen.focus({ preventScroll: true });
-};
-
 /** What closes the whole menu, for a submenu inside it: Tab there leaves the menu as it does from the menu itself. */
 const CloseMenu = createContext<() => void>(() => undefined);
 
 /** The menu's card with its keys and its room, for a menu whose root is its own (a view's tab, the Move to menu). */
 export const WorkMenuContent = ({
+  ref,
   label,
   align = 'start',
   side = 'bottom',
@@ -160,14 +155,14 @@ export const WorkMenuContent = ({
   within,
   children,
 }: WorkMenuContentProps): React.JSX.Element => {
-  const card = useRef<HTMLDivElement>(null);
+  const [card, attach] = useCard(ref);
   // Read before the card is first placed, as the page stands then: no second draw to move it (D-369's budget).
   const [placed] = useState(() => placeOnOpen?.() ?? null);
   const [edges] = useState(() => edgesWithin(within?.() ?? null));
   const beside = useMenuBeside(card, align, besideWhereLong);
   return (
     <RadixMenu.Content
-      ref={card}
+      ref={attach}
       {...(cellEditor ? { [CELL_EDITOR]: '' } : {})}
       className={cn(useWorkMenuContentClasses(), ROOM, className)}
       align={align}
@@ -188,6 +183,7 @@ export const WorkMenuContent = ({
             },
           }
         : {})}
+      onKeyDownCapture={muteWhileClosing(card)}
       onKeyDown={(event) => {
         onKeyDown?.(event);
         // Radix keeps Tab inside; a menu button's menu closes on it, and the focus goes back to the button (or where the
@@ -215,7 +211,7 @@ export const WorkMenuContent = ({
 /** The card's own, but for what the menu itself says of it. */
 interface WorkMenuProps extends Omit<
   WorkMenuContentProps,
-  'alignOffset' | 'sideOffset' | 'onClose' | 'className'
+  'ref' | 'alignOffset' | 'sideOffset' | 'onClose' | 'className'
 > {
   readonly trigger: React.ReactElement;
   /** What its button's tip says, as the view bar's other buttons do: a button whose words are cut short. */

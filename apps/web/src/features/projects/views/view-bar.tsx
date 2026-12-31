@@ -16,9 +16,7 @@
  */
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ShippedViewKind } from './shipped-views';
-import { lengthPx } from '@purlay/tokens';
 import * as Popover from '@radix-ui/react-popover';
-import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { isNowhere } from '../../../ui/focus-home';
@@ -26,7 +24,7 @@ import { parseDuration } from '../../../ui/motion';
 import { prefersReducedMotion } from '../../../ui/reduced-motion';
 import { useSlidingStrip } from '../../../ui/sliding-strip';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
-import { MenuTrigger } from '../../../ui/menu-trigger';
+import { TabMenu, tabMenuPlacement, UNDER_TRIGGER, type TabMenuPlacement } from './view-tab-menu';
 import { PRESS_AREA } from '../../../ui/press-area';
 import { Tooltip } from '../../../ui/tooltip';
 import { freeze } from '../../shell/nav-motion';
@@ -35,7 +33,7 @@ import { useActionCycle } from '../parts/action-cycle';
 import { useBoxResize } from '../parts/measured-fit';
 import { WorkButton, workButtonClasses } from '../parts/work-button';
 import { WorkGlyph, type WorkGlyphName } from '../parts/work-glyph';
-import { WorkMenu, WorkMenuContent, WorkMenuItem, WorkMenuLabel } from '../parts/work-menu';
+import { WorkMenu, WorkMenuItem, WorkMenuLabel } from '../parts/work-menu';
 import { fitBar, type BarFit, type BarMeasures } from './view-fit';
 import { AddViewMenu } from './add-view-menu';
 import { focusInStrip, focusTabOnceDrawn } from './tab-focus';
@@ -130,33 +128,6 @@ const isRove = (element: Element): element is HTMLElement =>
 /** The words of "N more" at their widest: the most views that could go there. */
 const widestMoreCount = (tabs: readonly BarTab[]): number => Math.max(1, tabs.length - 1);
 
-/** How far below the bar's line a view's menu opens. */
-const MENU_STEP_PX = lengthPx['space-1'];
-
-/** The part of a box a view's menu is placed from. */
-interface Edge {
-  readonly left: number;
-  readonly bottom: number;
-}
-
-/** Where a view's menu opens, as Radix's offsets from the button that opens it. */
-export interface TabMenuPlacement {
-  readonly alignOffset: number;
-  readonly sideOffset: number;
-}
-
-/**
- * A view's menu opens from its tab, as Asana's does and as a right-click on the tab opens it: its left edge under the tab's, a
- * step below the bar. Radix places it from the chevron, at the tab's far end and above the bar's line, so the offsets bring
- * it back; measured as it opens (D-388).
- */
-export const tabMenuPlacement = (tab: Edge, trigger: Edge): TabMenuPlacement => ({
-  alignOffset: tab.left - trigger.left,
-  sideOffset: tab.bottom - trigger.bottom + MENU_STEP_PX,
-});
-
-const UNDER_TRIGGER: TabMenuPlacement = { alignOffset: 0, sideOffset: MENU_STEP_PX };
-
 export const ViewBar = memo(function ViewBar({
   tabs,
   currentId,
@@ -191,6 +162,8 @@ export const ViewBar = memo(function ViewBar({
   const [fit, setFit] = useState<BarFit>({ hidden: new Set(), compact: new Set(), tight: false });
   const [menuFor, setMenuFor] = useState<string | null>(null);
   const [placement, setPlacement] = useState<TabMenuPlacement>(UNDER_TRIGGER);
+  // Another view's menu, shut and fading: it stays drawn until it has gone (#2624).
+  const [shut, setShut] = useState(false);
   const withMenu = menuOf !== null;
   const standard = useMemo(() => tabs.filter((tab) => tab.part === 'standard'), [tabs]);
   const savedTabs = useMemo(() => tabs.filter((tab) => tab.part !== 'standard'), [tabs]);
@@ -316,6 +289,7 @@ export const ViewBar = memo(function ViewBar({
         : tabMenuPlacement(tab.getBoundingClientRect(), chevron.getBoundingClientRect()),
     );
     setMenuFor(id);
+    setShut(false);
   };
 
   const focusTab = (id: string): void => {
@@ -471,7 +445,7 @@ export const ViewBar = memo(function ViewBar({
         <span key={tab.id} className="contents">
           {wrapped}
           <TabMenu
-            open={menuFor === tab.id}
+            open={menuFor === tab.id && !shut}
             onOpenChange={(open) => {
               if (open) openMenu(tab.id);
               else setMenuFor(null);
@@ -497,15 +471,24 @@ export const ViewBar = memo(function ViewBar({
         </span>
       );
     }
-    if (menuFor !== tab.id) return wrapped;
-    // Another view's menu, asked for from the keyboard or a right-click: drawn from its tab.
+    return withItsMenu(tab, wrapped, renaming);
+  };
+
+  /** Another view's tab with its menu, where the keyboard or a right-click asked for it: drawn from the tab. */
+  const withItsMenu = (
+    tab: BarTab,
+    wrapped: React.JSX.Element,
+    renaming: boolean,
+  ): React.JSX.Element => {
+    // Renaming from it draws the tab anew, so the menu goes with the old one at once.
+    if (menuOf === null || menuFor !== tab.id || renaming) return wrapped;
     return (
       <span key={tab.id} className="relative inline-flex shrink-0">
         {wrapped}
         <TabMenu
-          open
+          open={!shut}
           onOpenChange={(open) => {
-            if (!open) setMenuFor(null);
+            if (!open) setShut(true);
           }}
           placement={UNDER_TRIGGER}
           label={t('projects.views.options', { name: tab.label })}
@@ -518,6 +501,7 @@ export const ViewBar = memo(function ViewBar({
             />
           }
           onClosed={() => {
+            setMenuFor((was) => (was === tab.id ? null : was));
             focusTab(tab.id);
           }}
         >
@@ -729,53 +713,6 @@ const SMALL =
  */
 const ADD =
   'inline-flex h-view-tab shrink-0 items-center gap-1 rounded-md px-2 text-control whitespace-nowrap text-ink-secondary transition-colors duration-hover ease-standard hover:bg-button-hover hover:text-ink aria-expanded:bg-button-press aria-expanded:text-ink max-phone:relative max-phone:h-10 max-phone:after:absolute max-phone:after:-inset-1';
-
-/** A view's menu, opened from its chevron or, for another view, from its tab; either way it opens under the tab. */
-const TabMenu = ({
-  open,
-  onOpenChange,
-  placement,
-  label,
-  trigger,
-  tip,
-  onClosed,
-  children,
-}: {
-  readonly open: boolean;
-  readonly onOpenChange: (open: boolean) => void;
-  readonly placement: TabMenuPlacement;
-  readonly label: string;
-  readonly trigger: React.ReactElement;
-  readonly tip?: string;
-  readonly onClosed?: () => void;
-  readonly children: React.ReactNode;
-}): React.JSX.Element => (
-  <RadixMenu.Root open={open} onOpenChange={onOpenChange}>
-    <MenuTrigger open={open} onOpenChange={onOpenChange} tip={tip}>
-      {trigger}
-    </MenuTrigger>
-    <RadixMenu.Portal>
-      <WorkMenuContent
-        label={label}
-        alignOffset={placement.alignOffset}
-        sideOffset={placement.sideOffset}
-        onClose={() => {
-          onOpenChange(false);
-        }}
-        {...(onClosed === undefined
-          ? {}
-          : {
-              onCloseAutoFocus: (event: Event): void => {
-                event.preventDefault();
-                onClosed();
-              },
-            })}
-      >
-        {children}
-      </WorkMenuContent>
-    </RadixMenu.Portal>
-  </RadixMenu.Root>
-);
 
 /** The label at the head of a view's menu that says whose it is, its glyph in the items' column. */
 export const MenuOwner = ({

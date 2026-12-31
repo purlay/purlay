@@ -3427,7 +3427,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     why: 'A row’s amount is cut among its digits by the ellipsis, and reads as another number (#3114)',
     file: 'apps/web/src/features/projects/fields/field-cell.tsx',
     find: '<Whole className="tabular-nums">{numberShown(value, field.number, locale)}</Whole>',
-    replace: '<span className="truncate tabular-nums">{numberShown(value, field.number, locale)}</span>',
+    replace:
+      '<span className="truncate tabular-nums">{numberShown(value, field.number, locale)}</span>',
     tests: ['apps/web/src/features/projects/fields/field-cells.test.tsx'],
   },
   {

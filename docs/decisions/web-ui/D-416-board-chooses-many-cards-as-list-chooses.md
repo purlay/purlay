@@ -1,5 +1,7 @@
 # D-416. The Board chooses many cards as the List chooses rows, and a chosen card carries the rest
 
+*Amended by D-556: My work chooses its rows as the List does, held rows and Escape on a box included.*
+
 **Decided (2026-12-15: the builder's choice, within the owner's standing "work without asking" and the roadmap's "strong
 controls" item; issue #1802).** The List and My work could choose many rows for the bulk bar. The Board could only move one
 card at a time, by its drag, its menu or a number key. Moving six cards to Review meant six drags and six toasts with six

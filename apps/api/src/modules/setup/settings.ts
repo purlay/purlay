@@ -38,6 +38,7 @@ import { githubAppKeyProblem, normalisedKey } from '../../platform/github-app-ke
 import { oidcIssuerProblem, oidcNameProblem } from '../../platform/oidc-address';
 import { smtpUrlProblem } from '../../platform/smtp-address';
 import { atomicallyOn } from '../../platform/transactions';
+import { clearRelayFailure } from './mail-health';
 
 /** The relay mail is sent through (D-138 §6). */
 export interface SmtpSettings {
@@ -567,6 +568,8 @@ export const saveSettings = async (
     .values({ id: true, ...written })
     .onConflict((conflict) => conflict.column('id').doUpdateSet(written))
     .execute();
+  // What was failing was the relay that is no longer set (#3045).
+  if (patch.smtp !== undefined) await clearRelayFailure(executor);
 };
 
 /** Where the relay is — scheme, host and port — and nothing of who signs in to it. */

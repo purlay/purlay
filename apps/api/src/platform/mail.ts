@@ -50,6 +50,8 @@ export interface Mailer {
    * letters — each opens its own and closes it — so a letter posted after this is still sent.
    */
   readonly close: () => void;
+  /** Reports nothing from here on (`RelayReport`): what a relay the settings replaced meets is not the new one's. */
+  readonly silence?: () => void;
 }
 
 /** How long a relay may take, connecting and answering, before a send is given up. */
@@ -105,23 +107,48 @@ export type SmtpTransportFactory = (options: SMTPTransport.Options) => SmtpTrans
 /** Nodemailer's transport, the one every relay is spoken to through. */
 export const smtpTransport: SmtpTransportFactory = (options) => createTransport(options);
 
+/**
+ * Told how the relay took a letter — null, or the error it failed with — and that it failed the start's check
+ * (#3045). Never rejects: what becomes of a letter is not for this to change.
+ */
+export type RelayReport = (error: unknown) => Promise<void>;
+
 /** The relay this server is configured with, sending from `MAIL_FROM`. */
 export const smtpMailer = (
   config: Pick<Config, 'SMTP_ALLOW_PLAINTEXT'> & {
     readonly SMTP_URL: string;
     readonly MAIL_FROM: string;
   },
+  report?: RelayReport,
 ): Mailer => {
   const transport = createTransport(transportOptions(config));
+  let silent = false;
+  const told = async (error: unknown): Promise<void> => {
+    if (!silent) await report?.(error);
+  };
   return {
     send: async (message): Promise<void> => {
-      await transport.sendMail(letter(message, config.MAIL_FROM));
+      try {
+        await transport.sendMail(letter(message, config.MAIL_FROM));
+      } catch (error) {
+        await told(error);
+        throw error;
+      }
+      await told(null);
     },
     verify: async (): Promise<void> => {
-      await transport.verify();
+      try {
+        await transport.verify();
+      } catch (error) {
+        await told(error);
+        throw error;
+      }
     },
     close: (): void => {
       transport.close();
+    },
+    silence: (): void => {
+      silent = true;
     },
   };
 };

@@ -7,12 +7,13 @@
  */
 import { NO_RELAY, relayAddress, serverOf, SmtpFields, type RelayFields } from '../smtp-fields';
 import { EMAIL_MAX, GITHUB_CLIENT_ID_MAX, GITHUB_CLIENT_SECRET_MAX } from '@purlay/types';
-import type { ServerSettingsAnswer } from '@purlay/types';
+import type { ServerMailFailing, ServerSettingsAnswer } from '@purlay/types';
 import { useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
 import { REASONS } from '../../setup/errors';
+import { RelayState } from './relay-state';
 import { CopyField, Note } from '../../setup/parts';
 import { SaveOutcome, SettingsCard, SettingsRow } from '../page';
 import { useServerClient } from '../server-context';
@@ -221,7 +222,14 @@ export const GitHubCard = ({
   );
 };
 
-export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): React.JSX.Element => {
+export const EmailCard = ({
+  view,
+  failing = null,
+}: {
+  readonly view: ServerSettingsAnswer;
+  /** Letters failing to leave since a moment, as the console's status read says it (#3045). */
+  readonly failing?: ServerMailFailing | null;
+}): React.JSX.Element => {
   const { t } = useI18n();
   const client = useServerClient();
   const smtp = view.settings.smtp;
@@ -275,25 +283,7 @@ export const EmailCard = ({ view }: { readonly view: ServerSettingsAnswer }): Re
           <Note tone="warn">{t('settings.server.reentry')}</Note>
         </Inset>
       )}
-      <SettingsRow label={t('settings.server.status')}>
-        {smtp === null ? (
-          <span className="text-label font-normal text-ink-muted">
-            {t('settings.server.notConnected')}
-          </span>
-        ) : (
-          <span className="flex flex-col items-end gap-1 max-narrow:items-start">
-            <span className="text-label text-ink">{t('settings.server.connected')}</span>
-            <span className="font-mono text-caption text-ink-muted">
-              {t('settings.server.email.relay', { host: smtp.address.host })}
-            </span>
-          </span>
-        )}
-      </SettingsRow>
-      {smtp !== null && (
-        <SettingsRow label={t('settings.server.email.sender')}>
-          <span className="text-label font-normal text-ink">{smtp.from}</span>
-        </SettingsRow>
-      )}
+      <RelayState smtp={smtp} failing={failing} />
       {smtp === null && !lost && (
         <Inset>
           <p className="text-label font-normal text-ink-muted">

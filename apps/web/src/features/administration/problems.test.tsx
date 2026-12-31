@@ -244,7 +244,12 @@ describe('server overview problem summary', () => {
     expect(card.queryByText('No problems reported by these checks.')).toBeNull();
     const reads = view.calls.slice(before).filter((call) => call.path.startsWith('/api/server/'));
     expect(new Set(reads.map((call) => call.path))).toEqual(
-      new Set(['/api/server/overview', '/api/server/operations', '/api/server/backups']),
+      new Set([
+        '/api/server/overview',
+        '/api/server/operations',
+        '/api/server/backups',
+        '/api/server/mail-test',
+      ]),
     );
     fail = false;
     await person().click(card.getByRole('button', { name: 'Retry' }));

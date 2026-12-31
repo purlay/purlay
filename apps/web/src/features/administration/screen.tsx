@@ -16,7 +16,7 @@ import { loadedPage } from '../settings/settings-screen';
 import { navRowAwayClasses, navRowClasses, navRowHereClasses } from '../../ui/nav-row';
 import { useSession } from '../session/session';
 import { NotFound } from '../shell/not-found';
-import { GitHubCard, EmailCard } from '../settings/pages/server-channels';
+import { GitHubCard } from '../settings/pages/server-channels';
 import { GoogleCard } from '../settings/pages/server-google';
 import { OidcCard } from '../settings/pages/server-oidc';
 import { GitHubAppCard } from '../settings/pages/server-github-app';
@@ -27,7 +27,7 @@ import {
   SignInPolicyCard,
 } from '../settings/pages/server-policies';
 import { ServerSettingsState } from '../settings/pages/server';
-import { SavedMailTest } from './email';
+import { EmailSection } from './email';
 import { Audit } from './audit';
 import { Overview, Operations, DeploymentInventory } from './status';
 import { SectionPage } from './section-page';
@@ -97,10 +97,7 @@ const Configuration = ({
             <CreatorsCard view={view} />
           </>
         ) : section === 'email' ? (
-          <>
-            <EmailCard view={view} />
-            <SavedMailTest enabled={view.settings.smtp !== null} email={view.adminEmail} />
-          </>
+          <EmailSection view={view} />
         ) : (
           <>
             {runsChat ? (

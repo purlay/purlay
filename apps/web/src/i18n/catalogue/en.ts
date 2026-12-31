@@ -6013,6 +6013,13 @@ export const en = {
   'admin.problems.readError': 'Could not read {source}.',
   'admin.problems.openOperations': 'View operations',
   'admin.problems.openData': 'View data management',
+  'admin.problems.openEmail': 'View email settings',
+  'admin.problems.mail': 'Email sending',
+  'admin.mail.failing': 'Emails are not being sent',
+  'admin.mail.firstFailed': 'First email that could not be sent: {when}.',
+  'admin.mail.noneSince': 'None has gone since.',
+  'admin.mail.repair':
+    'Once it is fixed, send a test email below; this warning goes with the first email that gets out.',
   'admin.problems.exportFailures': 'Failed exports: {count}',
   'admin.problems.outbox': 'Facts between modules',
   'admin.problems.outboxDead': 'Given up on after their tries: {count}',

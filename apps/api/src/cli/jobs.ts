@@ -41,6 +41,7 @@ import {
 } from '../modules/jobs/jobs';
 import { jobReport, neverSucceeded } from '../modules/jobs/report';
 import { scheduledJobRunner, type JobWorkOn } from '../modules/jobs/module-shares';
+import { relayReport } from '../modules/setup/mail-health';
 import { readSettingsToBoot } from '../modules/setup/settings';
 import { credentialCipher } from '../platform/crypto';
 import { smtpMailer } from '../platform/mail';
@@ -85,11 +86,14 @@ const withMailer: JobContext['withMailer'] = async (use) => {
   const mailer =
     settings.smtp === undefined
       ? undefined
-      : smtpMailer({
-          SMTP_URL: settings.smtp.smtpUrl,
-          MAIL_FROM: settings.smtp.from,
-          SMTP_ALLOW_PLAINTEXT: settings.smtp.allowPlaintext,
-        });
+      : smtpMailer(
+          {
+            SMTP_URL: settings.smtp.smtpUrl,
+            MAIL_FROM: settings.smtp.from,
+            SMTP_ALLOW_PLAINTEXT: settings.smtp.allowPlaintext,
+          },
+          relayReport(database, clock, log),
+        );
   try {
     return await use(mailer?.send);
   } finally {

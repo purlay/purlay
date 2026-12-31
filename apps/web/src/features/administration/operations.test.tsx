@@ -200,6 +200,9 @@ describe('administration operational evidence', () => {
           expect(call.body).toEqual({});
           return tests === 1 ? adminJson(receipt) : adminError();
         }
+        // The status is read again after a test: the server says what it kept.
+        if (call.path === '/api/server/mail-test')
+          return adminJson({ lastTest: tests === 0 ? null : receipt });
         return undefined;
       },
       { settings },

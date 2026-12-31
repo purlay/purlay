@@ -2070,7 +2070,11 @@ choices follow refreshed settings until an unsaved edit is made.
 - **E-mail** — the relay's host (never its user or password), the sender, **Replace mail server**, and
   **Disconnect**. Under the fields it says where the test goes: *We will send a test message to
   ⟨your address⟩* — a plain letter, no link; **Send a test message and save** is the one button, and the
-  failure is the wizard's, with the same reasons.
+  failure is the wizard's, with the same reasons. While letters are **failing to leave**, the state reads
+  *Emails are not being sent* instead of *Connected*, over a note saying since when, why and what to do; the
+  server overview lists it among **Server problems** with a way to these settings. The next letter the relay
+  takes, or a changed relay, ends it; one refused recipient does not begin it. The person who asked for a
+  letter is told nothing new (D-138).
 - **Who can create an account** — *Only people who are invited* or *Anyone*, each with its one sentence,
   which waits for **Save** (*Saved. This applies from the next sign-up.*). So do the two cards after it: an arrow key
   moves a choice, and each of these rules touches everybody, so choosing sends nothing. The card says *Not saved yet.*,

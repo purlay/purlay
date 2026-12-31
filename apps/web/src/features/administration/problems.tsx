@@ -6,6 +6,9 @@ import { Button } from '../../ui/button';
 import { Disclosure } from '../../ui/disclosure';
 import { SettingsCard } from '../settings/page';
 import { useAdministrationClient } from './context';
+import { failingOf, useMailStatus } from './mail-status';
+import { CheckedAt, ReadErrors } from './report-states';
+import { reasonWords } from '../setup/errors';
 import { keys } from '../../data/keys';
 
 /** Read-only operational reports: server policy decides job and backup freshness. */
@@ -26,11 +29,14 @@ export const ServerProblems = ({
     queryFn: async ({ signal }) => await client.backups(signal),
     retry: false,
   });
-  const sources = [
+  const mail = useMailStatus();
+  /** The reads that say when they were taken. */
+  const reports = [
     { name: t('admin.problems.exports'), query: overview },
     { name: t('admin.jobs'), query: operations },
     { name: t('admin.problems.backups'), query: backups },
   ];
+  const sources = [...reports, { name: t('admin.problems.mail'), query: mail }];
   const checking = sources.some(({ query }) => query.isFetching);
   const incomplete = sources.some(({ query }) => query.isError || query.isPending);
   const problems: React.JSX.Element[] = [];
@@ -39,7 +45,7 @@ export const ServerProblems = ({
     key: string,
     title: string,
     detail: React.ReactNode,
-    section: 'operations' | 'data',
+    section: 'operations' | 'data' | 'email',
     label: string,
     size = 1,
   ): void => {
@@ -87,6 +93,16 @@ export const ServerProblems = ({
       'operations',
       t('admin.problems.openOperations'),
       jobs.length,
+    );
+  }
+  const failing = failingOf(mail.data);
+  if (failing !== null) {
+    entry(
+      'mail',
+      t('admin.mail.failing'),
+      `${t('admin.mail.firstFailed', { when: format.absolute(failing.since) })} ${t(reasonWords(failing.reason, undefined).what)}`,
+      'email',
+      t('admin.problems.openEmail'),
     );
   }
   if (backups.data !== undefined && backups.data.state !== 'current') {
@@ -154,37 +170,11 @@ export const ServerProblems = ({
           { count },
         )}
       </p>
-      {sources.map(
-        ({ name, query }) =>
-          query.isError && (
-            <div key={name} className="flex flex-wrap items-center gap-3 px-6 py-3 max-narrow:px-4">
-              <p role="alert" className="text-body text-danger-text">
-                {t('admin.problems.readError', { source: name })}
-              </p>
-              <Button
-                busy={query.isFetching}
-                onClick={() => {
-                  void query.refetch();
-                }}
-              >
-                {t('common.retry')}
-              </Button>
-            </div>
-          ),
-      )}
+      <ReadErrors sources={sources} />
       {problems.length > 0 && (
         <ul className="border-t-hairline border-border-subtle">{problems}</ul>
       )}
-      <div className="flex flex-col gap-1 border-t-hairline border-border-subtle px-6 py-4 max-narrow:px-4">
-        {sources.map(
-          ({ name, query }) =>
-            query.data !== undefined && (
-              <p key={name} className="text-caption text-ink-muted">
-                {name} · {t('admin.checked', { when: format.absolute(query.data.checkedAt) })}
-              </p>
-            ),
-        )}
-      </div>
+      <CheckedAt reports={reports} />
     </SettingsCard>
   );
 };

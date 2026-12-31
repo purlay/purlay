@@ -2,6 +2,7 @@ import { sql, type Executor } from '@purlay/db';
 import type { ServerMailStatus, ServerOperations, ServerOverview } from '@purlay/types';
 import type { ServerAdminSession } from '../auth/server-administrator';
 import { jobStatus, STALE_AFTER_MS } from '../jobs/report';
+import { readRelayFailure } from '../setup/mail-health';
 import { SERVER_VERSION } from '../../platform/server-version';
 import type { Config } from '../../platform/config';
 import {
@@ -119,6 +120,7 @@ export const serverMailStatus = async (
     .where('id', '=', true)
     .executeTakeFirstOrThrow();
   return {
+    failing: await readRelayFailure(db),
     lastTest:
       row.smtp_tested_at === null || row.smtp_accepted === null || row.smtp_host === null
         ? null

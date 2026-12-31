@@ -44,6 +44,7 @@ import {
   type Mailer,
   type Outbox,
 } from '../../platform/mail';
+import { relayReport } from './mail-health';
 import {
   readSettingsToBoot,
   saveSettings,
@@ -92,11 +93,14 @@ export const runtimeServicesFrom = (
   const mailer =
     settings.smtp === undefined
       ? undefined
-      : smtpMailer({
-          SMTP_URL: settings.smtp.smtpUrl,
-          MAIL_FROM: settings.smtp.from,
-          SMTP_ALLOW_PLAINTEXT: settings.smtp.allowPlaintext,
-        });
+      : smtpMailer(
+          {
+            SMTP_URL: settings.smtp.smtpUrl,
+            MAIL_FROM: settings.smtp.from,
+            SMTP_ALLOW_PLAINTEXT: settings.smtp.allowPlaintext,
+          },
+          relayReport(base.database, base.clock, base.log),
+        );
   const mail = mailer === undefined ? undefined : outbox(mailer.send, base.log, sends);
   const auth = createAuth({
     ...base,
@@ -208,6 +212,8 @@ export const runtimeServicesHolder = (
 
   /** The replaced pair let go: its letters waited for, within a bound, then its transport closed. */
   const retire = async (old: RuntimeServices, next: RuntimeServices): Promise<void> => {
+    // First: what its letters meet from here on is not said of the relay that took its place (#3045).
+    if (old.mailer !== next.mailer) old.mailer?.silence?.();
     if (old.mail !== undefined && old.mail !== next.mail) {
       // A send past the bound goes on, and so does one that work pinned to the old pair posts later
       // (after its answer): the transport is unpooled — a connection per letter, `close` closes nothing

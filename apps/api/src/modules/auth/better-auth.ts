@@ -138,6 +138,7 @@ import {
   type SecondStepRound,
 } from './second-step';
 import type { LibrarySecret } from './second-step-code';
+import type { AccountDecision } from './account-letters';
 import type { SecondStepChange } from './second-step-letters';
 import { linkLetter, type SignInLocale } from './sign-in-letters';
 import {
@@ -1236,6 +1237,8 @@ export type Auth = ReturnType<typeof betterAuth> & {
   readonly tellSecondStep: (userId: string, change: SecondStepChange) => Promise<void>;
   /** The same for a provider the person removed from their account (D-507). */
   readonly tellIdentityRemoved: (userId: string, provider: RemovableProvider) => Promise<void>;
+  /** The same for what an administrator of the server decided about the account (D-560). */
+  readonly tellDecision: (userId: string, decision: AccountDecision) => Promise<void>;
   /** The outside providers connected on this instance, and which identities of theirs sign in (D-507). */
   readonly providers: ConnectedProviders;
   /** What the library seals its rows with. */
@@ -2257,6 +2260,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     signInPolicy: policy,
     tellSecondStep: secondStep.tell,
     tellIdentityRemoved: secondStep.tellRemoved,
+    tellDecision: secondStep.tellDecision,
     providers,
     librarySecret,
     sessionLifetime: lifetime,

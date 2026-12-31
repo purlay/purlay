@@ -186,11 +186,12 @@ const AccountRow = ({
       {selection === null && selectColumn && (
         <span aria-hidden="true" className="size-icon-md shrink-0" />
       )}
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
+      {/* What can be done stands at the row's end, and under the person on a phone. */}
+      <div className="flex min-w-0 flex-1 items-center gap-4 max-narrow:flex-col max-narrow:items-stretch max-narrow:gap-3">
         {/* Room for the menu that stands beside the name on a phone. */}
         <div
           className={cn(
-            'flex min-w-0 flex-col',
+            'flex min-w-0 flex-1 flex-col',
             user.admissionState === 'pending' && 'max-narrow:pr-10',
           )}
         >

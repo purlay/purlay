@@ -5945,6 +5945,11 @@ export const tr = {
   'admin.problems.outboxDead': 'Denemelerden sonra vazgeçilen: {count}',
   'admin.problems.outboxStale': 'En eskisi {minutes} dakikadır bekliyor',
   'admin.users': 'Kullanıcılar ve yöneticiler',
+  // The count beside it (D-560).
+  'admin.users.waiting': {
+    one: '{count} hesap onay bekliyor',
+    other: '{count} hesap onay bekliyor',
+  },
   'admin.workspaces': 'Çalışma alanları',
   'admin.security': 'Kimlik ve güvenlik',
   'admin.email': 'Bildirimler',

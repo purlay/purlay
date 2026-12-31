@@ -14,6 +14,8 @@ export const approvePendingAccounts = async (
   log: Logger,
   userIds: readonly string[],
   authorize: () => Promise<ServerAdminSession>,
+  // Told after each account's commit, and never able to fail it (D-560).
+  approved: (userId: string) => Promise<void>,
   signal?: AbortSignal,
 ): Promise<ServerBatchApprovalResponse> => {
   const results: ServerBatchApprovalResponse['results'] = [];
@@ -30,10 +32,11 @@ export const approvePendingAccounts = async (
         stopped = true;
         continue;
       }
-      await atomicallyOn(db)(async (tx) => {
-        await decideAdmission(tx, clock, admin, userId, 'approved', true);
-      });
+      const { changed } = await atomicallyOn(db)(
+        async (tx) => await decideAdmission(tx, clock, admin, userId, 'approved', true),
+      );
       results.push({ userId, outcome: 'approved' });
+      if (changed) await approved(userId);
     } catch (failure) {
       if (
         failure instanceof AppError &&

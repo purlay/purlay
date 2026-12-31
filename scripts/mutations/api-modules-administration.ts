@@ -67,6 +67,14 @@ export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/server-audit-names.integration.test.ts'],
   },
   {
+    id: 'decision-already-made-counts-as-new',
+    why: 'a decision sent twice writes to the person twice (D-560)',
+    file: 'apps/api/src/modules/administration/admission.ts',
+    find: '  if (user.admission_state === decision) return { changed: false, ended: [] };\n',
+    replace: '  if (user.admission_state === decision) return { changed: true, ended: [] };\n',
+    tests: ['apps/api/src/ingress/http/account-decisions.integration.test.ts'],
+  },
+  {
     id: 'denial-keeps-sign-in-letters',
     why: 'a sign-in letter sent before still signs in once a denial is taken back (#3044)',
     file: 'apps/api/src/modules/administration/admission.ts',

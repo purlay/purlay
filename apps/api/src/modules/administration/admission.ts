@@ -134,7 +134,8 @@ export const decideAdmission = async (
   userId: string,
   decision: 'approved' | 'denied',
   pendingOnly = false,
-): Promise<readonly string[]> => {
+  // `changed` is false for a decision already made: the person is told of it once (D-560).
+): Promise<{ readonly changed: boolean; readonly ended: readonly string[] }> => {
   // Sessions before the account row, as content writers lock them (D-85).
   await lockServerAdministrator(tx, admin, userId);
   await forgetLettersOfDenied(tx, userId, decision);
@@ -147,7 +148,7 @@ export const decideAdmission = async (
     .executeTakeFirst();
   if (user === undefined)
     throw new AppError({ code: 'USER_NOT_FOUND', message: 'No such account.' });
-  if (user.admission_state === decision) return [];
+  if (user.admission_state === decision) return { changed: false, ended: [] };
   if (pendingOnly && user.admission_state !== 'pending')
     throw new AppError({
       code: 'FORBIDDEN',
@@ -166,5 +167,5 @@ export const decideAdmission = async (
     action: decision === 'approved' ? 'server.account_approved' : 'server.account_denied',
     targetUserId: userId,
   });
-  return ended;
+  return { changed: true, ended };
 };

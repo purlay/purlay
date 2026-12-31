@@ -98,7 +98,8 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   which reads **Set yourself as active** ("Etkin görün") while it is on and keeps the person away on every device until they turn it
   off — the card's own ring or dot follows it on every page of theirs (D-257); **Theme ▸** and **Language ▸**, each a short list of radio choices with the one in use checked, applied as it is chosen and kept per device, as in Settings → Preferences (D-331); **Settings** (`Cmd/Ctrl+,`); the shortcut reference;
   and **Sign out**. Unread channels are bold, and one set to tell nothing carries a struck-through bell after its name, said as *muted* (D-107);
-  unread **mentions** carry a count badge. Nothing else gets a badge; a channel with an incident open
+  unread **mentions** carry a count badge. Nothing else gets a badge but the server console's *Users* entry, which counts
+  the accounts that wait for approval (D-560); a channel with an incident open
   carries its severity after the name, **SEV1** to **SEV4** — a state, not a count — said with its status
   to a screen reader (D-137). A person has an avatar, and a
   dot in its corner while they have Purlay open (D-136), said as "online" beside the name to a screen

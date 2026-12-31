@@ -6060,6 +6060,11 @@ export const en = {
   'admin.problems.outboxDead': 'Given up on after their tries: {count}',
   'admin.problems.outboxStale': 'The oldest has waited {minutes} minutes',
   'admin.users': 'Users and administrators',
+  // The count beside it (D-560).
+  'admin.users.waiting': {
+    one: '{count} account is waiting for approval',
+    other: '{count} accounts are waiting for approval',
+  },
   'admin.workspaces': 'Workspaces',
   'admin.security': 'Identity and security',
   'admin.email': 'Notifications',

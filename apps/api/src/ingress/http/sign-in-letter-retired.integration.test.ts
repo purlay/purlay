@@ -1,6 +1,5 @@
 /**
- * Whatever ends a person's sessions takes the sign-in letters sent before with it (#3044): such a letter is a way to open
- * one more. A letter asked for afterwards signs in as ever.
+ * Whatever ends a person's sessions takes the sign-in letters sent before with it (#3044). A letter asked for afterwards signs in as ever.
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { hashPassword } from 'better-auth/crypto';

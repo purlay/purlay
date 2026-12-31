@@ -687,6 +687,14 @@ export const PACKAGES_DB: readonly Mutation[] = [
     tests: ['packages/db/src/projects-migration.integration.test.ts'],
   },
   {
+    id: 'projects-workspace-view-id-of-every-workspace',
+    why: 'an id another workspace’s view has is refused, which says that there is one (D-547)',
+    file: 'packages/db/migrations/projects/0038_projects_workspace_views.sql',
+    find: 'PRIMARY KEY (workspace_id, id),',
+    replace: 'PRIMARY KEY (id),',
+    tests: ['packages/db/src/projects-migration.integration.test.ts'],
+  },
+  {
     id: 'query-scan-callback-borrows-unrelated-builder',
     why: 'An unrelated builder inside a join callback borrows another statement’s indexed columns, hiding an unindexed read (#1429).',
     file: 'packages/db/src/query-columns.ts',

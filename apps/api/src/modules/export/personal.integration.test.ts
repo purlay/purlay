@@ -533,6 +533,23 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
     ])
     .execute();
   await db
+    .insertInto('workspace_saved_views')
+    .values(
+      [pat, ann].map((who) => ({
+        id: messageId(next()),
+        workspace_id: a.workspaceId,
+        visibility: 'personal',
+        owner_id: who.userId,
+        created_by: who.userId,
+        name: who === pat ? 'pat’s own' : 'ann’s own',
+        name_key: who === pat ? 'pat’s own' : 'ann’s own',
+        kind: 'list',
+        definition: JSON.stringify({ v: 1 }),
+        position: 0,
+      })),
+    )
+    .execute();
+  await db
     .insertInto('project_view_prefs')
     .values(
       [pat, ann].map((who) => ({
@@ -804,6 +821,9 @@ describe('integration: exporting a person’s own data', () => {
           table,
           [pat.userId],
         ]);
+      expect((await lines(target, 'workspace_saved_views')).map((row) => row['name'])).toEqual([
+        'pat’s own',
+      ]);
       expect((await lines(target, 'project_saved_views')).map((row) => row['definition'])).toEqual([
         PATS_VIEW_DEFINITION,
       ]);
@@ -1038,6 +1058,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'work_item_comments',
     'work_item_followers',
     'project_saved_views',
+    'workspace_saved_views',
     'project_view_prefs',
     'my_work_placements',
     'work_item_reminders',
@@ -1102,6 +1123,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'workspace_invitation_mail_attempts.ndjson',
     'workspace_invitation_recipients.ndjson',
     'workspace_members.ndjson',
+    'workspace_saved_views.ndjson',
     'workspaces.ndjson',
   ],
   tables: {
@@ -1351,6 +1373,23 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     work_item_followers: {
       rows: 2,
       columns: ['created_at', 'item_id', 'user_id', 'workspace_id'],
+    },
+    workspace_saved_views: {
+      rows: 1,
+      columns: [
+        'created_at',
+        'created_by',
+        'definition',
+        'id',
+        'kind',
+        'name',
+        'name_key',
+        'owner_id',
+        'position',
+        'updated_at',
+        'visibility',
+        'workspace_id',
+      ],
     },
     project_saved_views: {
       rows: 1,

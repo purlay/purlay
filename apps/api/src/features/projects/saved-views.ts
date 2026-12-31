@@ -20,18 +20,11 @@ import { Value } from '@sinclair/typebox/value';
 import {
   BUILT_PROJECT_VIEW_KINDS,
   PERSONAL_VIEWS_PER_PERSON_MAX,
-  SAVED_VIEW_COLUMNS_MAX,
-  SAVED_VIEW_COLUMN_WIDTH_STEP,
-  SAVED_VIEW_DEFINITION_MAX_BYTES,
-  SAVED_VIEW_NAME_KEY_MAX,
   SHARED_VIEWS_PER_PROJECT_MAX,
   SavedViewDefinition,
   Uuid,
-  isStandardViewName,
   savedViewName,
-  savedViewDefinitionBytes,
   savedViewNameKey,
-  savedViewDefinitionFault,
   type CreateSavedViewRequest,
   type DuplicateSavedViewRequest,
   type ProjectViewKind,
@@ -39,7 +32,6 @@ import {
   type PutViewDefaultRequest,
   type ReorderSavedViewsRequest,
   type SavedView,
-  type SavedViewDefinitionFault,
   type SavedViewVisibility,
   type UpdateSavedViewRequest,
   type ViewChoice,
@@ -47,31 +39,23 @@ import {
 import type { Expression, ExpressionBuilder, SqlBool } from '@purlay/db';
 import { recordAudit, type AuditEntry } from '../../modules/audit/audit';
 import type { Clock } from '../../platform/clock';
-import { AppError } from '../../platform/errors';
 import type { PermissionTable } from '../../platform/module-kit/permissions';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { invalid } from './item-row';
+import {
+  requireDefinitionFits,
+  requireReadSince,
+  viewForbidden,
+  viewIdTaken,
+  viewNameKey,
+  viewNameTaken,
+  viewNotFound,
+  viewsChangedSince,
+  viewsLimit,
+} from './saved-view-rules';
 import type { ProjectsDb, ProjectsSchema, ProjectsTx } from './schema';
 import { holdProjectInUse, projectNotFound, type ProjectHeld } from './settings-hold';
 import { steersProject } from './steering';
-
-const viewNotFound = (): AppError =>
-  new AppError({ code: 'SAVED_VIEW_NOT_FOUND', message: 'Saved view not found.' });
-
-const forbidden = (message: string): AppError => new AppError({ code: 'FORBIDDEN', message });
-
-const nameTaken = (): AppError =>
-  new AppError({
-    code: 'SAVED_VIEW_NAME_TAKEN',
-    message:
-      'Another view here is already called that, or it is a standard view’s name: choose another.',
-  });
-
-const changedSince = (): AppError =>
-  new AppError({
-    code: 'SAVED_VIEW_CHANGED',
-    message: 'Somebody changed these views since you read them: read them again.',
-  });
 
 const VIEW_COLUMNS = [
   'id',
@@ -248,16 +232,14 @@ const requireNameFree = async (
   name: string,
   except?: string,
 ): Promise<void> => {
-  if (savedViewNameKey(name).length > SAVED_VIEW_NAME_KEY_MAX)
-    throw invalid('name', 'This name is too long once its letters are spelled out: shorten it.');
-  if (isStandardViewName(name)) throw nameTaken();
+  const key = viewNameKey(name);
   let holder = transaction
     .selectFrom('project_saved_views')
     .select('id')
     .where(inPart(projectId, part))
-    .where('name_key', '=', savedViewNameKey(name));
+    .where('name_key', '=', key);
   if (except !== undefined) holder = holder.where('id', '<>', except);
-  if ((await holder.executeTakeFirst()) !== undefined) throw nameTaken();
+  if ((await holder.executeTakeFirst()) !== undefined) throw viewNameTaken();
 };
 
 /** Room for one more view in the part, counted under the project's row; answers the place after its last. */
@@ -276,44 +258,13 @@ const requireRoomIn = async (
     .executeTakeFirstOrThrow();
   const max = 'ownerId' in part ? PERSONAL_VIEWS_PER_PERSON_MAX : SHARED_VIEWS_PER_PROJECT_MAX;
   if (Number(held.count) >= max) {
-    throw new AppError({
-      code: 'SAVED_VIEWS_LIMIT',
-      message:
-        'ownerId' in part
-          ? `A person keeps at most ${String(max)} views of their own on a project; delete one first.`
-          : `A project shares at most ${String(max)} views; delete one first.`,
-    });
+    throw viewsLimit(
+      'ownerId' in part
+        ? `A person keeps at most ${String(max)} views of their own on a project; delete one first.`
+        : `A project shares at most ${String(max)} views; delete one first.`,
+    );
   }
   return held.last === null ? 0 : held.last + 1;
-};
-
-/** How each fault of a definition (`savedViewDefinitionFault`) is said on `definition`. */
-const FAULT_WORDS: Readonly<Record<SavedViewDefinitionFault, string>> = {
-  'sort-repeated': 'A view sorts by each column once: remove the repeated sort.',
-  'width-off-step': `A column's width is a multiple of ${String(SAVED_VIEW_COLUMN_WIDTH_STEP)} pixels.`,
-  'too-many-widths': `A view keeps the widths of at most ${String(SAVED_VIEW_COLUMNS_MAX)} columns.`,
-  'field-clause-repeated': 'A view filters by each field once: remove the repeated clause.',
-  'field-range-reversed': "A number filter's least value is at most its greatest.",
-  'day-range-reversed': "A date filter's first day is on or before its last.",
-  'estimate-range-reversed': "An estimate filter's least time is at most its greatest.",
-  'set-clause-empty':
-    'Each filter in an "or" group names at least one value: fill it in or remove it.',
-  'subgroup-repeats-group': 'A view groups by two different columns: choose another second one.',
-  'calc-unfit': 'Only a column of numbers is summed or averaged: count this one instead.',
-};
-
-/**
- * What the shape cannot say of a definition, refused by name on `definition` (D-431), and a definition over its bound, before
- * the table's own check would answer it as a 500.
- */
-const requireDefinitionFits = (definition: SavedViewDefinition): void => {
-  const fault = savedViewDefinitionFault(definition);
-  if (fault !== null) throw invalid('definition', FAULT_WORDS[fault]);
-  if (savedViewDefinitionBytes(definition) > SAVED_VIEW_DEFINITION_MAX_BYTES)
-    throw invalid(
-      'definition',
-      `A view's definition is at most ${String(SAVED_VIEW_DEFINITION_MAX_BYTES)} bytes: remove some people from its filter, or some columns.`,
-    );
 };
 
 /** What the trail says of a shared view: who, which project, which view and its name, the project's words (D-377). */
@@ -368,7 +319,7 @@ const madeBefore = async (
     existing.project_id !== projectId ||
     (existing.visibility !== 'shared' && existing.owner_id !== context.userId)
   )
-    throw invalid('id', 'This id names another view: make the view under a new id.');
+    throw viewIdTaken();
   return { view: written(existing), made: false };
 };
 
@@ -411,8 +362,7 @@ const makeView = async (
     .executeTakeFirst();
   if (row === undefined) {
     const raced = await madeBefore(transaction, context, projectId, wanted.id);
-    if (raced === null)
-      throw invalid('id', 'This id names another view: make the view under a new id.');
+    if (raced === null) throw viewIdTaken();
     return raced;
   }
   if (row.visibility === 'shared')
@@ -471,14 +421,10 @@ export const updateSavedView = async (
   const project = await holdProjectInUse(transaction, context, projectId);
   const before = await visibleView(transaction, context, projectId, viewId);
   if (before.visibility === 'shared' && !changesShared(permissions, context, project, before))
-    throw forbidden(
+    throw viewForbidden(
       'Only the one who shared a view, the project’s lead, or an owner or an admin, can change it.',
     );
-  if (
-    input.expectedUpdatedAt !== undefined &&
-    Date.parse(input.expectedUpdatedAt) !== before.updated_at.getTime()
-  )
-    throw changedSince();
+  requireReadSince(input.expectedUpdatedAt, before.updated_at);
   if (input.definition !== undefined) requireDefinitionFits(input.definition);
   const name = input.name === undefined ? undefined : savedViewName(input.name);
   const renamed = name !== undefined && name !== before.name;
@@ -561,7 +507,7 @@ export const unshareSavedView = async (
   const view = await visibleView(transaction, context, projectId, viewId);
   if (view.visibility === 'shared') {
     if (view.created_by !== context.userId)
-      throw forbidden(
+      throw viewForbidden(
         'Only the one who shared a view can make it personal; the project’s lead or an admin can delete it.',
       );
     const ownerId = context.userId;
@@ -607,7 +553,7 @@ export const deleteSavedView = async (
   const project = await holdProjectInUse(transaction, context, projectId);
   const view = await visibleView(transaction, context, projectId, viewId);
   if (view.visibility === 'shared' && !changesShared(permissions, context, project, view))
-    throw forbidden(
+    throw viewForbidden(
       'Only the one who shared a view, the project’s lead, or an owner or an admin, can delete it.',
     );
   await transaction.deleteFrom('project_saved_views').where('id', '=', view.id).execute();
@@ -628,7 +574,7 @@ export const reorderSavedViews = async (
 ): Promise<ProjectViews> => {
   const project = await holdProjectInUse(transaction, context, projectId);
   if (input.visibility === 'shared' && !steersProject(permissions, context, project.lead_id))
-    throw forbidden(
+    throw viewForbidden(
       'Only the project’s lead, or an owner or an admin, can change the order of its shared views.',
     );
   const part = partOf(input.visibility, context.userId);
@@ -639,7 +585,8 @@ export const reorderSavedViews = async (
     .forUpdate()
     .execute();
   const given = new Set(input.ids);
-  if (held.length !== given.size || held.some((row) => !given.has(row.id))) throw changedSince();
+  if (held.length !== given.size || held.some((row) => !given.has(row.id)))
+    throw viewsChangedSince();
   const [first, ...rest] = input.ids;
   if (first !== undefined)
     // One statement for the part, by id: its rows are this transaction's, locked above.
@@ -688,7 +635,9 @@ export const putViewDefault = async (
 ): Promise<ProjectViews> => {
   const project = await holdProjectInUse(transaction, context, projectId);
   if (input.scope === 'project' && !steersProject(permissions, context, project.lead_id))
-    throw forbidden('Only the project’s lead, or an owner or an admin, can set its default view.');
+    throw viewForbidden(
+      'Only the project’s lead, or an owner or an admin, can set its default view.',
+    );
   const columns = await defaultColumns(transaction, context, projectId, input);
   if (input.scope === 'project') {
     await transaction.updateTable('projects').set(columns).where('id', '=', projectId).execute();

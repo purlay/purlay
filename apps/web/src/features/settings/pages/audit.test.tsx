@@ -1194,6 +1194,43 @@ describe('the audit log', () => {
     ]);
   });
 
+  test('a view shared with the workspace is said to be the workspace’s, no project’s (D-547)', async () => {
+    const view = { targetType: 'workspace' as const, targetId: entryId(70) };
+    const shown = await openPage({
+      audit: () =>
+        Promise.resolve(
+          page([
+            anEntry(6, { action: 'saved_view.created', ...view, metadata: { name: 'Bu hafta' } }),
+            anEntry(5, { action: 'saved_view.updated', ...view, metadata: { name: 'Bu hafta' } }),
+            anEntry(4, {
+              action: 'saved_view.updated',
+              ...view,
+              metadata: { name: 'Hafta', from: 'Bu hafta' },
+            }),
+            anEntry(3, {
+              action: 'saved_view.shared',
+              ...view,
+              metadata: { name: 'Hafta', to: 'true' },
+            }),
+            anEntry(2, {
+              action: 'saved_view.shared',
+              ...view,
+              metadata: { name: 'Hafta', to: 'false' },
+            }),
+            anEntry(1, { action: 'saved_view.deleted', ...view, metadata: { name: 'Hafta' } }),
+          ]),
+        ),
+    });
+    expect(lines(shown)).toEqual([
+      `${ME.displayName} shared a new view with the workspace: “Bu hafta”`,
+      `${ME.displayName} changed the workspace’s shared view “Bu hafta”`,
+      `${ME.displayName} renamed the workspace’s shared view from “Bu hafta” to “Hafta”`,
+      `${ME.displayName} shared the view “Hafta” with the workspace`,
+      `${ME.displayName} made the workspace’s shared view “Hafta” personal`,
+      `${ME.displayName} deleted the workspace’s shared view “Hafta”`,
+    ]);
+  });
+
   test('an action this client does not know is said by its name; an erased actor or a gone channel is said as such', async () => {
     const view = await openPage({
       audit: () =>

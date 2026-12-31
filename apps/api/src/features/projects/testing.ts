@@ -187,6 +187,20 @@ export const seedLifecycle = async (
       position: 0,
     })
     .execute();
+  // A view shared with the workspace (D-547), made by nobody known.
+  await transaction
+    .insertInto('workspace_saved_views')
+    .values({
+      id: newId(SEEDED_AT),
+      ...inWorkspace,
+      visibility: 'shared',
+      name: 'seeded for the lifecycle',
+      name_key: 'seeded for the lifecycle',
+      kind: 'list',
+      definition: JSON.stringify({ v: 1 }),
+      position: 0,
+    })
+    .execute();
   // An item template of the project (D-516), made by nobody known.
   await transaction
     .insertInto('project_item_templates')

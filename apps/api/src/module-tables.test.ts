@@ -210,6 +210,7 @@ describe('the tables a module names', () => {
       'project_events_since',
       'project_saved_views',
       'project_view_prefs',
+      'workspace_saved_views',
       'work_item_links',
       'work_item_references',
       'project_labels',

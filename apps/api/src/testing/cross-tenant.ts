@@ -98,6 +98,8 @@ export interface Ids extends Partial<CompanyCatalogueIds> {
   readonly commentId?: string;
   /** A view of the project shared with it: what changing, sharing, ordering and deleting one act on (D-377). */
   readonly viewId?: string;
+  /** The workspace's own saved view (D-547). */
+  readonly workspaceViewId?: string;
   /** A label of the project: what renaming, ordering and deleting one act on (D-439). */
   readonly labelId?: string;
   /** A select field of the project and one of its options: what changing, ordering and deleting them act on (D-457). */
@@ -169,6 +171,7 @@ export const pathFor = (path: string, ids: Ids): string =>
     if (name === 'commentId') return ids.commentId ?? crypto.randomUUID();
     // A saved view of the project (D-377); a crossing made of ids that never existed names a fresh one.
     if (name === 'viewId') return ids.viewId ?? crypto.randomUUID();
+    if (name === 'workspaceViewId') return ids.workspaceViewId ?? crypto.randomUUID();
     // A label of the project (D-439); a crossing made of ids that never existed names a fresh one.
     if (name === 'labelId') return ids.labelId ?? crypto.randomUUID();
     // A field of the project and an option of it (D-457); a crossing made of ids that never existed names fresh ones.
@@ -237,6 +240,8 @@ export interface OwnerIds extends Partial<CompanyCatalogueIds> {
   /** The workspace's project: what a convert makes work in (plan PR 5). */
   readonly projectId?: string;
   readonly viewId?: string;
+  /** The workspace's own saved view (D-547). */
+  readonly workspaceViewId?: string;
   readonly labelId?: string;
   readonly fieldId?: string;
   readonly templateId?: string;
@@ -1323,6 +1328,65 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     visibility: {
       kind: 'none',
       reason: 'the workspace’s own project’s saved views; no channel is named or listed',
+    },
+  },
+  // A workspace's own saved views (D-547): a stranger is refused before a view is read. The seeded one is the owner's, shared.
+  'GET /api/workspaces/:workspaceId/item-views': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own saved views over its items; no channel is named or listed',
+    },
+  },
+  'POST /api/workspaces/:workspaceId/item-views': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({
+      id: crypto.randomUUID(),
+      name: 'Crossing',
+      kind: 'list',
+      visibility: 'personal',
+      definition: { v: 1 },
+    }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own saved views over its items; no channel is named or listed',
+    },
+  },
+  'PUT /api/workspaces/:workspaceId/item-views/order': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: (_now, owner) => ({ visibility: 'shared', ids: [owner.workspaceViewId] }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own saved views over its items; no channel is named or listed',
+    },
+  },
+  'PATCH /api/workspaces/:workspaceId/item-views/:workspaceViewId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    body: () => ({ name: 'Crossed' }),
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own saved views over its items; no channel is named or listed',
+    },
+  },
+  'DELETE /api/workspaces/:workspaceId/item-views/:workspaceViewId': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own saved views over its items; no channel is named or listed',
+    },
+  },
+  'PUT /api/workspaces/:workspaceId/item-views/:workspaceViewId/shared': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own saved views over its items; no channel is named or listed',
+    },
+  },
+  'DELETE /api/workspaces/:workspaceId/item-views/:workspaceViewId/shared': {
+    refusal: 'WORKSPACE_NOT_FOUND',
+    visibility: {
+      kind: 'none',
+      reason: 'the workspace’s own saved views over its items; no channel is named or listed',
     },
   },
   // A project's labels (D-439): a stranger is refused before the project or the label is read.

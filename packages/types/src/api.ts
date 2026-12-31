@@ -1088,6 +1088,7 @@ export const AUDIT_ACTIONS = [
   /**
    * A project's shared view made, saved again or renamed, shared or made personal (`to`: `true` or `false`), or deleted
    * (D-377): `view` its id and `name` its name, the project's words. A personal view is nobody else's and is never recorded.
+   * On the workspace instead of a project, a view over the items of all its projects (D-547).
    */
   'saved_view.created',
   'saved_view.updated',

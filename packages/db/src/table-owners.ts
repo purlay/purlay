@@ -170,6 +170,8 @@ export const TABLE_OWNERS = {
   // Saved views, and each person's default view on a project (D-377, `projects/0023`).
   project_saved_views: 'projects',
   project_view_prefs: 'projects',
+  // A workspace's own saved views, over the items of all its projects (D-547, `projects/0038`).
+  workspace_saved_views: 'projects',
   // Links between items, blocking or related (plan G2, `projects/0024`).
   work_item_links: 'projects',
   // References between items, from a description or a comment (D-391, `projects/0027`).

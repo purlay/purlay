@@ -317,6 +317,9 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   project_saved_views: decided('anonymised', 'until-removed'),
   // A person's default view on a project: theirs, so it goes with them, and with the project.
   project_view_prefs: decided('deleted', 'with-parent'),
+  // A workspace's own view, as a project's: a shared one is the workspace's and stays under an erased person who shared it; a
+  // personal one is deleted by the erasure hook and a departure (D-547).
+  workspace_saved_views: decided('anonymised', 'until-removed'),
   // A link between two items is the work's, not its maker's: it stays under an erased maker, naming the anonymised account, and
   // goes with either of its items (plan G2, `projects/0024`).
   work_item_links: decided('anonymised', 'with-parent'),

@@ -1457,6 +1457,17 @@ export const tr = {
   'audit.action.saved_view.unshared':
     '{actor} bir projenin paylaşılan “{name}” görünümünü kişisel yaptı',
   'audit.action.saved_view.deleted': '{actor} bir projenin paylaşılan “{name}” görünümünü sildi',
+  'audit.action.workspace_view.created':
+    '{actor} çalışma alanıyla yeni bir görünüm paylaştı: “{name}”',
+  'audit.action.workspace_view.updated':
+    '{actor} çalışma alanının paylaşılan “{name}” görünümünü değiştirdi',
+  'audit.action.workspace_view.renamed':
+    '{actor} çalışma alanının paylaşılan görünümünün adını “{from}” yerine “{name}” yaptı',
+  'audit.action.workspace_view.shared': '{actor} “{name}” görünümünü çalışma alanıyla paylaştı',
+  'audit.action.workspace_view.unshared':
+    '{actor} çalışma alanının paylaşılan “{name}” görünümünü kişisel yaptı',
+  'audit.action.workspace_view.deleted':
+    '{actor} çalışma alanının paylaşılan “{name}” görünümünü sildi',
   'audit.kind.issue.created': 'Sorun açıldı',
   'audit.kind.issue.status_changed': 'Sorun bitirildi ya da yeniden açıldı',
   'audit.kind.issue.assigned': 'Sorun atandı ya da geri alındı',

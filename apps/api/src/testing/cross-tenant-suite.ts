@@ -403,6 +403,22 @@ const aTenant = async (
   );
   expect(view.status).toBe(201);
   const { id: viewId } = (await view.json()) as { id: string };
+  // A view shared with the workspace (D-547), for the crossings of the workspace's own views.
+  const workspaceView = await call(
+    db,
+    'POST',
+    `/api/workspaces/${workspaceId}/item-views`,
+    cookie,
+    {
+      id: messageId(NOW),
+      name: 'Crossing',
+      kind: 'list',
+      visibility: 'shared',
+      definition: { v: 1 },
+    },
+  );
+  expect(workspaceView.status).toBe(201);
+  const { id: workspaceViewId } = (await workspaceView.json()) as { id: string };
   // A label of the project (D-439), which renaming, ordering and deleting one act on.
   const label = await call(
     db,
@@ -711,6 +727,7 @@ const aTenant = async (
     projectDoneId: projectDone.id,
     commentId,
     viewId,
+    workspaceViewId,
     labelId,
     fieldId,
     optionId,

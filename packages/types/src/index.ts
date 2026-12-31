@@ -68,7 +68,15 @@ export * from './projects-names';
 export * from './projects-rank';
 export * from './projects-trash';
 export * from './projects-tree';
+export {
+  SAVED_VIEW_COLUMNS_MAX,
+  SAVED_VIEW_COLUMN_WIDTH_MAX,
+  SAVED_VIEW_COLUMN_WIDTH_MIN,
+  SAVED_VIEW_COLUMN_WIDTH_STEP,
+  SAVED_VIEW_HIDDEN_FIELDS_MAX,
+} from './projects-view-columns';
 export * from './projects-views';
+export * from './projects-workspace-views';
 export * from './time-zone';
 export * from './find';
 export * from './forbidden-words';

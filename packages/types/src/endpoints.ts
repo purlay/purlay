@@ -195,6 +195,12 @@ import {
   SetItemReminderRequest,
 } from './projects-item-reminders';
 import {
+  CreateWorkspaceViewRequest,
+  UpdateWorkspaceViewRequest,
+  WorkspaceView,
+  WorkspaceViews,
+} from './projects-workspace-views';
+import {
   CreateItemRepeatRequest,
   ItemRepeat,
   ItemRepeats,
@@ -1627,6 +1633,59 @@ export const ENDPOINTS = [
     auth: 'session',
     body: PutViewDefaultRequest,
     responses: { 200: ProjectViews },
+  }),
+  // A workspace's own saved views, over the items of all its projects (D-547). A read answers `304` as a project's views' does.
+  read({
+    id: 'listWorkspaceViews',
+    method: 'GET',
+    path: '/api/workspaces/:workspaceId/item-views',
+    auth: 'session',
+    responses: { 200: WorkspaceViews },
+  }),
+  read({
+    id: 'createWorkspaceView',
+    method: 'POST',
+    path: '/api/workspaces/:workspaceId/item-views',
+    auth: 'session',
+    body: CreateWorkspaceViewRequest,
+    responses: { 201: WorkspaceView, 200: WorkspaceView },
+  }),
+  read({
+    id: 'reorderWorkspaceViews',
+    method: 'PUT',
+    path: '/api/workspaces/:workspaceId/item-views/order',
+    auth: 'session',
+    body: ReorderSavedViewsRequest,
+    responses: { 200: WorkspaceViews },
+  }),
+  read({
+    id: 'updateWorkspaceView',
+    method: 'PATCH',
+    path: '/api/workspaces/:workspaceId/item-views/:workspaceViewId',
+    auth: 'session',
+    body: UpdateWorkspaceViewRequest,
+    responses: { 200: WorkspaceView },
+  }),
+  read({
+    id: 'deleteWorkspaceView',
+    method: 'DELETE',
+    path: '/api/workspaces/:workspaceId/item-views/:workspaceViewId',
+    auth: 'session',
+    responses: { 204: null },
+  }),
+  read({
+    id: 'shareWorkspaceView',
+    method: 'PUT',
+    path: '/api/workspaces/:workspaceId/item-views/:workspaceViewId/shared',
+    auth: 'session',
+    responses: { 200: WorkspaceViews },
+  }),
+  read({
+    id: 'unshareWorkspaceView',
+    method: 'DELETE',
+    path: '/api/workspaces/:workspaceId/item-views/:workspaceViewId/shared',
+    auth: 'session',
+    responses: { 200: WorkspaceViews },
   }),
   read({
     id: 'listProjectTrash',

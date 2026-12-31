@@ -5197,6 +5197,162 @@ describe('integration: reminders on an item (projects/0037, D-522)', () => {
   );
 });
 
+describe('integration: a workspace’s own saved views (projects/0038, D-547)', () => {
+  const WORKSPACE = '00000000-0000-7000-8000-00000000b381';
+  const OTHER_WORKSPACE = '00000000-0000-7000-8000-00000000b382';
+  const AYSE = '00000000-0000-7000-8000-00000000a381';
+  const BORA = '00000000-0000-7000-8000-00000000a382';
+  const ONE = '00000000-0000-7000-8000-00000000e381';
+  const FILE = join(import.meta.dir, '../migrations/projects/0038_projects_workspace_views.sql');
+  const made: string[] = [];
+  afterAll(() => {
+    for (const directory of made.splice(0)) rmSync(directory, { recursive: true, force: true });
+  });
+
+  /** The projects set as the reminders left it: its files up to `0037`, under the set's own id. */
+  const atReminders = (): MigrationSet => {
+    const directory = mkdtempSync(join(tmpdir(), 'projects-0037-'));
+    const source = join(import.meta.dir, '../migrations/projects');
+    for (const file of readdirSync(source).filter((name) => /^00([0-2]\d|3[0-7])_/.test(name)))
+      copyFileSync(join(source, file), join(directory, file));
+    made.push(directory);
+    return { id: 'projects', directory };
+  };
+
+  /** The header's way back, as written in the file: the statements indented under its "Undone by" paragraph. */
+  const downOf = (text: string): string =>
+    text
+      .slice(text.indexOf('Undone by'))
+      .split('\n')
+      .filter((line) => /^-- {3}/.test(line))
+      .map((line) => line.replace(/^-- {3}/, ''))
+      .join('\n');
+
+  const refusal = async (attempt: Promise<unknown>): Promise<string> => {
+    try {
+      await attempt;
+      return 'none';
+    } catch (error) {
+      return (error as { code?: string }).code ?? 'unknown';
+    }
+  };
+
+  /** Every row of what the new table points at, whole. */
+  const rowsBefore = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select to_jsonb(u)::text as line from users u
+        union all select to_jsonb(w)::text from workspaces w order by 1`.execute(db)
+    ).rows.map((row) => row.line);
+
+  const isThere = async (db: Kysely<unknown>): Promise<boolean> =>
+    (
+      await sql<{ there: boolean }>`
+        select to_regclass('workspace_saved_views') is not null as there`.execute(db)
+    ).rows[0]?.there ?? false;
+
+  interface View {
+    readonly id?: string;
+    readonly workspace?: string;
+    readonly visibility?: string;
+    readonly owner?: string | null;
+    readonly by?: string;
+    readonly name: string;
+    readonly definition?: string;
+  }
+
+  const keep = (db: Kysely<unknown>, view: View): Promise<unknown> =>
+    sql`insert into workspace_saved_views
+          (id, workspace_id, visibility, owner_id, created_by, name, name_key, kind, definition, position)
+        values (${view.id ?? crypto.randomUUID()}, ${view.workspace ?? WORKSPACE},
+                ${view.visibility ?? 'personal'}, ${view.owner === undefined ? AYSE : view.owner},
+                ${view.by ?? AYSE}, ${view.name}, ${view.name}, 'list',
+                ${view.definition ?? '{"v":1}'}::jsonb, 0)`.execute(db);
+
+  const shared = (db: Kysely<unknown>, view: View): Promise<unknown> =>
+    keep(db, { visibility: 'shared', owner: null, ...view });
+
+  /** Which views are there, and who made each. */
+  const views = async (db: Kysely<unknown>): Promise<readonly string[]> =>
+    (
+      await sql<{ line: string }>`
+        select name || ' ' || coalesce(created_by::text, 'nobody') as line
+        from workspace_saved_views order by 1`.execute(db)
+    ).rows.map((row) => row.line);
+
+  test(
+    'nothing there before changes; a view is one person’s or the workspace’s; a name is one in its part, an id in its workspace; a person’s own go with them and a shared one stays; and the way back rehearses',
+    async () => {
+      const db = await withChat();
+      try {
+        await migrated(db, [...setsNamedBy('chat'), atReminders()]);
+        await sql`insert into users (id, email, username, display_name) values
+            (${AYSE}, 'ayse-0038@example.test', 'ayse0038', 'Ayşe Yılmaz'),
+            (${BORA}, 'bora-0038@example.test', 'bora0038', 'Bora Işık')`.execute(db);
+        await sql`insert into workspaces (id, name, slug) values
+            (${WORKSPACE}, 'Acme', 'acme-0038'), (${OTHER_WORKSPACE}, 'Başka', 'baska-0038')`.execute(
+          db,
+        );
+        const before = await rowsBefore(db);
+        expect(before).toHaveLength(4);
+        expect(await isThere(db)).toBe(false);
+
+        await migrated(db, setsNamedBy('chat,projects'));
+        expect(await rowsBefore(db)).toEqual(before);
+        expect(await views(db)).toEqual([]);
+
+        // Personal with whose it is, shared with nobody's; and never the one shaped as the other.
+        await keep(db, { id: ONE, name: 'hafta' });
+        await shared(db, { name: 'hafta' });
+        expect(await refusal(keep(db, { name: 'a', owner: null }))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(shared(db, { name: 'a', owner: AYSE }))).toBe(CHECK_VIOLATION_CODE);
+        expect(await refusal(shared(db, { name: 'a', definition: '[]' }))).toBe(
+          CHECK_VIOLATION_CODE,
+        );
+
+        // A name is one in a person's own views and in the shared ones; another person and another workspace have their own.
+        expect(await refusal(keep(db, { name: 'hafta' }))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(await refusal(shared(db, { name: 'hafta', by: BORA }))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(await refusal(keep(db, { name: 'hafta', owner: BORA, by: BORA }))).toBe('none');
+        expect(await refusal(shared(db, { name: 'hafta', workspace: OTHER_WORKSPACE }))).toBe(
+          'none',
+        );
+        // An id is one workspace's: free to another, so nobody is told that it is taken there.
+        expect(await refusal(keep(db, { id: ONE, name: 'başka' }))).toBe(UNIQUE_VIOLATION_CODE);
+        expect(
+          await refusal(keep(db, { id: ONE, name: 'başka', workspace: OTHER_WORKSPACE })),
+        ).toBe('none');
+
+        // The way back the header gives, with views there: the table goes, and nothing else.
+        const text = readFileSync(FILE, 'utf8');
+        for (const statement of splitStatements(downOf(text))) await sql.raw(statement).execute(db);
+        expect(await isThere(db)).toBe(false);
+        expect(await rowsBefore(db)).toEqual(before);
+        // And forward again, in a transaction as the migrator runs it.
+        await db.transaction().execute(async (transaction) => {
+          for (const statement of splitStatements(text))
+            await sql.raw(statement).execute(transaction);
+        });
+        expect(await rowsBefore(db)).toEqual(before);
+        expect(await views(db)).toEqual([]);
+
+        // A person's own go with them; what they shared stays, made by nobody; a workspace's go with it.
+        await keep(db, { name: 'benim' });
+        await shared(db, { name: 'ekip' });
+        await keep(db, { name: 'boranın', owner: BORA, by: BORA });
+        await shared(db, { name: 'orada', workspace: OTHER_WORKSPACE, by: BORA });
+        await sql`delete from users where id = ${AYSE}`.execute(db);
+        expect(await views(db)).toEqual([`boranın ${BORA}`, 'ekip nobody', `orada ${BORA}`]);
+        await sql`delete from workspaces where id = ${OTHER_WORKSPACE}`.execute(db);
+        expect(await views(db)).toEqual([`boranın ${BORA}`, 'ekip nobody']);
+      } finally {
+        await db.destroy();
+      }
+    },
+    MIGRATING_MS,
+  );
+});
+
 /** What projects/0033 adds to every item, empty: left out where a test asks that an earlier file changes none. */
 const TRASH_COLUMNS = sql`'{deleted_at,deleted_by,deletion_id,deleted_from_parent_id}'::text[]`;
 const CHECK_VIOLATION_CODE = '23514';

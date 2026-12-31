@@ -81,6 +81,7 @@ import { getProjectOverview, OVERVIEW_CACHE_CONTROL } from './overview';
 import { snapshotRoutes } from './snapshot';
 import { manyItemsRoutes } from './many';
 import { trashRoutes } from './trash';
+import { workspaceViewRoutes } from './workspace-views';
 import {
   getProjectViews,
   patchSavedView,
@@ -703,4 +704,5 @@ export const projectsRoutes = (context: ModuleRouteDependencies<ProjectsDb>): An
     .use(itemRepeatRoutes(context))
     .use(itemBatchRoutes(context))
     .use(itemCopyRoutes(context))
-    .use(itemReminderRoutes(context));
+    .use(itemReminderRoutes(context))
+    .use(workspaceViewRoutes(context));

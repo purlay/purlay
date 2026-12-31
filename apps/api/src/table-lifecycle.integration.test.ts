@@ -1756,6 +1756,23 @@ const KEPT_PROBES: Readonly<Record<Table, Probe>> = {
       })
       .execute();
   }),
+  // A view ada shared with the workspace stays the workspace's, under the anonymised account (D-547); her own go.
+  workspace_saved_views: by('workspace_saved_views', 'created_by', adas, async (db, world) => {
+    await db
+      .insertInto('workspace_saved_views')
+      .values({
+        id: anId(),
+        workspace_id: world.workspaceId,
+        visibility: 'shared',
+        created_by: world.adaId,
+        name: 'Ada’s shared view',
+        name_key: 'ada’s shared view',
+        kind: 'list',
+        definition: JSON.stringify({ v: 1 }),
+        position: 0,
+      })
+      .execute();
+  }),
   // An item template ada made stays the project's, under the anonymised account (D-516, `projects/0035`).
   project_item_templates: by('project_item_templates', 'created_by', adas, async (db, world) => {
     await db

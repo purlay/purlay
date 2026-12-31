@@ -4129,6 +4129,30 @@ CREATE TABLE work_item_reminders (
 );
 CREATE INDEX idx_work_item_reminders_due ON work_item_reminders(workspace_id, remind_at) WHERE remind_at IS NOT NULL;
 CREATE INDEX idx_work_item_reminders_before ON work_item_reminders(workspace_id) WHERE days_before IS NOT NULL;
+
+-- projects/0038 (D-547): a workspace's own saved views, over the items of all its projects; personal (owner_id: whose) or shared with
+-- the workspace (owner_id NULL), as `project_saved_views` are with a project. An id is one workspace's.
+CREATE TABLE workspace_saved_views (
+    id           UUID NOT NULL,                         -- UUIDv7 made by the client: a repeated create names it
+    workspace_id UUID NOT NULL REFERENCES workspaces(id) ON DELETE CASCADE,
+    visibility   TEXT NOT NULL CHECK (visibility IN ('personal', 'shared')),
+    owner_id     UUID REFERENCES users(id) ON DELETE CASCADE,
+    created_by   UUID REFERENCES users(id) ON DELETE SET NULL,
+    name         TEXT NOT NULL CHECK (char_length(name) BETWEEN 1 AND 60),
+    name_key     TEXT NOT NULL CHECK (char_length(name_key) BETWEEN 1 AND 240),
+    kind         TEXT NOT NULL CHECK (kind IN ('list', 'board', 'timeline', 'calendar', 'workload')),
+    definition   JSONB NOT NULL CHECK (jsonb_typeof(definition) = 'object' AND octet_length(definition::text) <= 8192),
+    position     INTEGER NOT NULL CHECK (position >= 0),
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    updated_at   TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+    PRIMARY KEY (workspace_id, id),
+    CONSTRAINT workspace_saved_views_owner_shape CHECK ((visibility = 'personal') = (owner_id IS NOT NULL))
+);
+CREATE UNIQUE INDEX uq_workspace_saved_views_shared_name ON workspace_saved_views(workspace_id, name_key)
+    WHERE visibility = 'shared';
+CREATE UNIQUE INDEX uq_workspace_saved_views_personal_name ON workspace_saved_views(owner_id, workspace_id, name_key)
+    WHERE owner_id IS NOT NULL;
+CREATE INDEX idx_workspace_saved_views_created_by ON workspace_saved_views(created_by) WHERE created_by IS NOT NULL;
 ```
 
 ## 8. GitHub Integration
@@ -5746,6 +5770,7 @@ projects/0034_projects_trash_indexes.sql   idx_work_items_trash and idx_work_ite
 projects/0035_projects_item_templates.sql  project_item_templates, its keys and indexes; a new table, no existing table changed, no backfill; the way back (which deletes every template) in its header and docs/runbooks/migrations-0.21.0.md  (D-516)
 projects/0036_projects_item_repeats.sql    project_item_repeats and project_item_repeat_runs, their keys (the repeat and its day the runs' primary key) and indexes; new tables, no existing table changed, no backfill; the way back (which deletes every repeat) in its header and docs/runbooks/migrations-0.21.0.md  (D-521)
 projects/0037_projects_item_reminders.sql  work_item_reminders, its keys (the person, the workspace and the id the primary one) and two partial indexes; a new table, no existing table changed, no backfill; the way back (which deletes every reminder) in its header and docs/runbooks/migrations-0.21.0.md  (D-522)
+projects/0038_projects_workspace_views.sql workspace_saved_views, its keys (the workspace and the id the primary one) and indexes; a new table, no existing table changed, no backfill; the way back (which deletes every workspace view) in its header and docs/runbooks/migrations-0.22.0.md  (D-547)
 ```
 
 Unapplied numbers have moved several times: up by one when the administration migration was inserted,

@@ -27,7 +27,7 @@ import {
   isOptionFieldKind,
   type FieldKind,
 } from './projects-fields';
-import { SAVED_VIEW_COLUMNS_MAX } from './projects-views';
+import { SAVED_VIEW_COLUMNS_MAX } from './projects-view-columns';
 import { STATUS_TONES } from './projects-tones';
 import { WORK_ITEM_TITLE_MAX } from './projects';
 

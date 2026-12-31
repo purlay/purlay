@@ -29,6 +29,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
 import { Icon } from '../../../components/icon';
 import { projectPartSentence } from './audit-project-parts';
+import { savedViewSentence } from './audit-saved-views';
 import { Avatar } from '../../../ui/avatar';
 import { Button, buttonStyle } from '../../../ui/button';
 import { Select } from '../../../ui/select';
@@ -540,25 +541,11 @@ export const AuditPage = (): React.JSX.Element => {
       case 'project.item_templates_changed':
       case 'project.item_repeats_changed':
         return projectPartSentence(t, action, actor, entry.metadata);
-      // A project's shared view (D-377), named by the project's own words; a personal view is never recorded.
       case 'saved_view.created':
-      case 'saved_view.deleted':
-        return t(`audit.action.${action}`, { actor, name: entry.metadata['name'] ?? '' });
       case 'saved_view.updated':
-        return entry.metadata['from'] === undefined
-          ? t('audit.action.saved_view.updated', { actor, name: entry.metadata['name'] ?? '' })
-          : t('audit.action.saved_view.renamed', {
-              actor,
-              name: entry.metadata['name'] ?? '',
-              from: entry.metadata['from'],
-            });
       case 'saved_view.shared':
-        return t(
-          entry.metadata['to'] === 'false'
-            ? 'audit.action.saved_view.unshared'
-            : 'audit.action.saved_view.shared',
-          { actor, name: entry.metadata['name'] ?? '' },
-        );
+      case 'saved_view.deleted':
+        return savedViewSentence(t, action, actor, entry);
       case undefined:
         return t('audit.unknown', { actor, action: entry.action });
     }

@@ -730,12 +730,13 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/modules/auth/admitted-by-passport.integration.test.ts'],
   },
   {
-    id: 'password-change-ends-others-though-refused',
-    why: 'a wrong current password, or a weak new one, signs the other devices out all the same',
+    id: 'password-change-announced-though-undone',
+    why: 'the other devices are told their session ended by a change the library refused after its write, which left them all',
     file: BETTER_AUTH,
-    find: '          if (!isAPIError(ctx.context.returned)) await password.changed(keeping);\n',
-    replace: '          await password.changed(keeping);\n',
-    tests: [SESSIONS_TESTS],
+    find: '        if (round !== undefined) round.keeping = undefined;\n',
+    replace:
+      '        if (round !== undefined) round.keeping = undefined;\n        await password.changed();\n',
+    tests: ['apps/api/src/modules/auth/better-auth.integration.test.ts'],
   },
   {
     id: 'password-change-lets-the-library-replace-the-session',

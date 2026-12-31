@@ -4881,8 +4881,6 @@ export const tr = {
   },
   'settings.account.password.unreachable':
     'Purlay’e ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.',
-  'settings.account.password.othersStay':
-    'Parolanız değişti ama diğer oturumlarınız kapatılamadı. "Her yerde oturumu kapat"ı kullanın.',
   'settings.account.password.failed': 'Parola değiştirilmedi. Biraz sonra yeniden deneyin.',
   'settings.account.firstPassword.title': 'Parola belirleyin',
   'settings.account.firstPassword.description':

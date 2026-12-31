@@ -470,7 +470,7 @@ describe('integration: every way the library ends a session', () => {
     expect((await auth.passwordSignIn(person.email, PASSWORD, new Headers())).status).toBe(200);
   });
 
-  test('when the other sessions cannot be ended the answer says so, and the password did change', async () => {
+  test('when the other sessions cannot be ended the password did not change either', async () => {
     const person = await aPerson('change-fails', 2);
     const [a = ''] = person.devices;
     await sql`create function refuse_session_delete() returns trigger language plpgsql as $$ begin raise exception 'sessions are frozen'; end $$`.execute(
@@ -479,19 +479,17 @@ describe('integration: every way the library ends a session', () => {
     await sql`create trigger refuse_session_delete before delete on sessions for each row execute function refuse_session_delete()`.execute(
       cloned.db,
     );
-    let failed: Response;
     try {
-      failed = await changePassword(a, { currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
+      const changing = changePassword(a, { currentPassword: PASSWORD, newPassword: NEW_PASSWORD });
+      const fault = await changing.catch((error: unknown) => error);
+      expect(String(fault)).toContain('sessions are frozen');
     } finally {
       await sql`drop trigger refuse_session_delete on sessions`.execute(cloned.db);
       await sql`drop function refuse_session_delete()`.execute(cloned.db);
     }
-    expect(failed.status).toBe(500);
-    const answer = (await failed.json()) as { code?: string; message?: string };
-    expect(answer.code).toBe('OTHER_SESSIONS_NOT_ENDED');
-    expect(answer.message).toContain('Sign out everywhere');
-    // The truth behind the answer: the password changed, the caller's session lives, the other stays.
-    expect((await auth.passwordSignIn(person.email, NEW_PASSWORD, new Headers())).status).toBe(200);
+    // One transaction: the password before is the password, and every session is the one it was.
+    expect((await auth.passwordSignIn(person.email, NEW_PASSWORD, new Headers())).status).toBe(401);
+    expect((await auth.passwordSignIn(person.email, PASSWORD, new Headers())).status).toBe(200);
     expect(await alive(a)).toBe(true);
     expect((await rowsOf(person.userId)).length).toBeGreaterThanOrEqual(3);
   });

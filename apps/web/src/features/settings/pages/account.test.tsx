@@ -846,26 +846,20 @@ describe('change password', () => {
       expect(within(card).queryByRole('link')).toBeNull();
     });
 
-    test('is said no more once they have changed it, also where the other sessions could not be ended', async () => {
-      for (const outcome of [
-        (): Promise<void> => Promise.resolve(),
-        (): Promise<void> => Promise.reject(new LibraryFailure(500, 'OTHER_SESSIONS_NOT_ENDED')),
-      ]) {
-        let own = false;
-        const view = await open({
-          mySignIn: async () => await chosen(own ? undefined : BY_LINK),
-          changePassword: async () => {
-            own = true;
-            await outcome();
-          },
-        });
-        expect(view.getByText(/through a link from Ayşe Yılmaz/)).toBeDefined();
-        await fill(view, 'the-old-one-1', 'a-fine-long-passphrase-7');
-        await person().click(view.getByRole('button', { name: 'Change password' }));
-        await settle();
-        expect(view.queryByText(/through a link from/)).toBeNull();
-        view.unmount();
-      }
+    test('is said no more once they have changed it', async () => {
+      let own = false;
+      const view = await open({
+        mySignIn: async () => await chosen(own ? undefined : BY_LINK),
+        changePassword: () => {
+          own = true;
+          return Promise.resolve();
+        },
+      });
+      expect(view.getByText(/through a link from Ayşe Yılmaz/)).toBeDefined();
+      await fill(view, 'the-old-one-1', 'a-fine-long-passphrase-7');
+      await person().click(view.getByRole('button', { name: 'Change password' }));
+      await settle();
+      expect(view.queryByText(/through a link from/)).toBeNull();
     });
 
     test('is not said of one they chose themselves, nor by an older server', async () => {
@@ -975,10 +969,6 @@ describe('change password', () => {
     [
       new LibraryFailure(429, 'RATE_LIMITED', null, 900),
       'Too many attempts. Try again in 15 minutes.',
-    ],
-    [
-      new LibraryFailure(500, 'OTHER_SESSIONS_NOT_ENDED'),
-      en['settings.account.password.othersStay'],
     ],
     [
       new LibraryFailure(500, 'INTERNAL_SERVER_ERROR'),

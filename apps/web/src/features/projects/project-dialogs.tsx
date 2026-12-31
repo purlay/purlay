@@ -123,7 +123,7 @@ const FinishAnyway = ({
       }}
       onClose={onClose}
       returnFocus={() => {
-        actions.focusItem.current?.(item.id);
+        actions.view.current?.focusItem(item.id);
       }}
     />
   );

@@ -100,7 +100,7 @@ export const BulkMove = ({
       },
       (count) => t('projects.bulk.movedUnder', { count, place: placeWords }),
     ).then(() => {
-      if (parentId !== null) actions.revealItem?.current?.(moved[0]?.id ?? parentId);
+      if (parentId !== null) actions.view.current?.revealItem?.(moved[0]?.id ?? parentId);
     });
   };
   return (

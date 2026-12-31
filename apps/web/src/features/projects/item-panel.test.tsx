@@ -41,9 +41,27 @@ import { useOptimisticChanges } from './optimistic-change';
 import { projectSnapshotKey } from './project-store';
 import { blockedRefusal, blockingLeadRefusal } from './testing/project-world';
 import type { ProjectWork, WorkActions } from './views/project-views';
+import { viewSlot, type ViewHandle, type ViewSlot } from './views/view-handle';
 import { forgetUnsavedDescriptions } from './unsaved-descriptions';
 
 installDom();
+
+/** The rows beside the panel, as the view that draws them answers for them; `over` is what a test has it answer. */
+const drawnView = (over: Partial<ViewHandle> = {}): ViewSlot => {
+  const slot = viewSlot();
+  slot.give({
+    focusItem: (itemId) => {
+      document.querySelector<HTMLElement>(`[data-row="${itemId}"]`)?.focus();
+    },
+    stepItem: () => null,
+    showItem: null,
+    revealItem: null,
+    foldGroups: null,
+    ...over,
+  });
+  return slot;
+};
+const ROWS = drawnView();
 
 /*
  * The description's formatted surface needs a browser's contenteditable input to be typed into (as Chat's composer suite
@@ -239,11 +257,7 @@ const Harness = ({
     noteRefused: () => undefined,
     dismissNote: () => undefined,
     keepNotes: () => undefined,
-    focusItem: {
-      current: (itemId) => {
-        document.querySelector<HTMLElement>(`[data-row="${itemId}"]`)?.focus();
-      },
-    },
+    view: ROWS,
     ...does,
   };
   // What the screen says the viewer may change, beside the rest (the panel reads a guest from the session itself).
@@ -1033,7 +1047,7 @@ describe('its head', () => {
       onOpen: (itemId) => {
         opened.push(itemId);
       },
-      does: { stepItem: { current: (_itemId, by) => (by === 1 ? id(16) : null) } },
+      does: { view: drawnView({ stepItem: (_itemId, by) => (by === 1 ? id(16) : null) }) },
     });
     const panel = within(panelOf(view));
     expect(panel.getByRole<HTMLButtonElement>('button', { name: 'Previous item' }).disabled).toBe(

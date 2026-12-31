@@ -21,6 +21,7 @@ import { WorkToaster } from '../parts/work-toast';
 import CalendarView from './calendar-view';
 import { calendarPrefsKey } from './calendar-prefs';
 import type { ChangeEnd, ProjectViewProps, ProjectWork, WorkActions } from './project-views';
+import { viewSlot } from './view-handle';
 import { askedOf } from '../testing/asked-item';
 installDom();
 
@@ -204,8 +205,7 @@ const draw = async (
     keepNotes: () => undefined,
     openLinked: () => undefined,
     finishAnyway: () => undefined,
-    focusItem: { current: null },
-    stepItem: { current: null },
+    view: viewSlot(),
   };
   const props: ProjectViewProps = {
     work,
@@ -1005,19 +1005,19 @@ describe('what the Calendar tells', () => {
   test('the panel gets the focus back on the item’s chip, and J and K step through the items in the order they fall', async () => {
     const drawn = await draw();
     act(() => {
-      drawn.actions.focusItem.current?.(id(4));
+      drawn.actions.view.current?.focusItem(id(4));
     });
     expectFocusOn(chip(drawn.view, 'WEB-4'));
     act(() => {
-      drawn.actions.focusItem.current?.(id(8));
+      drawn.actions.view.current?.focusItem(id(8));
     });
     expectFocusOn(cell(drawn.view, '2026-12-12'));
-    const step = drawn.actions.stepItem?.current;
+    const step = drawn.actions.view.current?.stepItem;
     expect(step?.(id(2), 1)).toBe(id(3));
     expect(step?.(id(2), -1)).toBeNull();
     expect(step?.(id(8), 1)).toBeNull();
     drawn.view.unmount();
-    expect(drawn.actions.focusItem.current).toBeNull();
+    expect(drawn.actions.view.current).toBeNull();
   });
 
   test('a Calendar of its own per view: another view draws its own month, spans and tray', async () => {

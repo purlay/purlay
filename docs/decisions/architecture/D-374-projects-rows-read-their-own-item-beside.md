@@ -1,5 +1,11 @@
 # D-374. Projects rows read their own item beside the snapshot cache
 
+*Amended (#2333): the five focus handles in `WorkActions`, each a slot any code could fill and a view could leave empty, are one
+handle in `WorkActions.view` (`views/view-handle.ts`). A view gives it whole at each drawing, saying `null` for what it does not
+do, and it is taken back as the view goes; before, the List's stayed after a switch to another view and was asked still. Who
+asks is given a `DrawnView`, which can only be read. My work, which has no panel, needs its first part alone (`ItemView`). The
+slot is one object while the screen shows the project, so a new handle draws no row.*
+
 **Decided (the pre-G1 architecture refactor, 2026-12-03, from the architecture audit's first finding; the owner reviews it).**
 A status change at 5 000 items was drawn top-down: the snapshot patch replaced the cached snapshot, the project's screen and
 the List rendered again for one row, and four places walked all 5 000 items by identity to find which row had changed. The

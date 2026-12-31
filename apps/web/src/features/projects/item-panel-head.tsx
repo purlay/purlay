@@ -17,6 +17,7 @@ import type { ItemEdits } from './use-item-edits';
 import type { ItemPlaces } from './use-item-places';
 import type { ListDrag } from './views/manual-order';
 import type { ProjectWork, WorkActions } from './views/project-views';
+import type { DrawnView, ViewHandle } from './views/view-handle';
 
 interface Neighbours {
   readonly previousId: string | null;
@@ -27,16 +28,16 @@ interface Neighbours {
 export const useNeighbours = (
   itemId: string,
   items: readonly SnapshotItem[],
-  stepItem: WorkActions['stepItem'],
+  view: DrawnView<ViewHandle>,
 ): Neighbours => {
   const [neighbours, setNeighbours] = useState<Neighbours>({ previousId: null, nextId: null });
   useEffect(() => {
-    const step = stepItem?.current;
+    const drawn = view.current;
     setNeighbours({
-      previousId: step?.(itemId, -1) ?? null,
-      nextId: step?.(itemId, 1) ?? null,
+      previousId: drawn?.stepItem(itemId, -1) ?? null,
+      nextId: drawn?.stepItem(itemId, 1) ?? null,
     });
-  }, [stepItem, itemId, items]);
+  }, [view, itemId, items]);
   return neighbours;
 };
 
@@ -269,7 +270,7 @@ export const ItemPanelHead = ({
         shortcut={shown('K')}
         disabled={previousId === null}
         onClick={() => {
-          const previous = actions.stepItem?.current?.(itemId, -1) ?? null;
+          const previous = actions.view.current?.stepItem(itemId, -1) ?? null;
           if (previous !== null) actions.open(previous);
         }}
       />
@@ -279,7 +280,7 @@ export const ItemPanelHead = ({
         shortcut={shown('J')}
         disabled={nextId === null}
         onClick={() => {
-          const next = actions.stepItem?.current?.(itemId, 1) ?? null;
+          const next = actions.view.current?.stepItem(itemId, 1) ?? null;
           if (next !== null) actions.open(next);
         }}
       />

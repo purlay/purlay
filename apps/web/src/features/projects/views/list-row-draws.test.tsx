@@ -1,7 +1,7 @@
 /**
  * Which rows of the List are drawn again (D-366, D-369): a change of one item draws that item's row and no other, since at 5 000
  * items the window's every row drawn for each change is what made a status change slow. Counted by the labels a row's cells read
- * once in every drawing of it.
+ * once in every drawing of it, and by the cells it draws.
  */
 import { afterEach, beforeEach, describe, expect, spyOn, test } from 'bun:test';
 import { fireEvent } from '@testing-library/react';
@@ -19,6 +19,7 @@ import {
   tallViewports,
   type World,
 } from '../testing/project-world';
+import * as cells from './list-cells';
 
 installDom();
 tallViewports();
@@ -34,22 +35,35 @@ afterEach(async () => {
 const RAF = 'Raf montajı';
 const idOf = (title: string): string => must(ITEMS.find((item) => item.title === title)).id;
 
-/** The items whose rows are drawn while `act` runs, each once. */
-const drawnBy = async (act: () => Promise<void> | void): Promise<ReadonlySet<string>> => {
-  const drawn = new Set<string>();
-  const real = types.labelsWorn;
+/** The items whose rows are drawn while `act` runs, one entry a drawing, and the columns of the cells drawn, likewise. */
+const drawingsBy = async (
+  act: () => Promise<void> | void,
+): Promise<{ readonly rows: readonly string[]; readonly cells: readonly string[] }> => {
+  const rows: string[] = [];
+  const columns: string[] = [];
+  const realLabels = types.labelsWorn;
+  const realCell = cells.drawCell;
   const reads = spyOn(types, 'labelsWorn').mockImplementation((item, labels) => {
-    if ('id' in item && typeof item.id === 'string') drawn.add(item.id);
-    return real(item, labels);
+    if ('id' in item && typeof item.id === 'string') rows.push(item.id);
+    return realLabels(item, labels);
+  });
+  const draws = spyOn(cells, 'drawCell').mockImplementation((column, cell) => {
+    columns.push(column);
+    return realCell(column, cell);
   });
   try {
     await act();
     await settle();
   } finally {
     reads.mockRestore();
+    draws.mockRestore();
   }
-  return drawn;
+  return { rows, cells: columns };
 };
+
+/** The items whose rows are drawn while `act` runs, each once. */
+const drawnBy = async (act: () => Promise<void> | void): Promise<ReadonlySet<string>> =>
+  new Set((await drawingsBy(act)).rows);
 
 const rename = (world: World, title: string, to: string): Promise<void> =>
   world.elsewhere((items) =>
@@ -62,6 +76,15 @@ describe('the rows drawn again', () => {
     const drawn = await drawnBy(() => rename(world, RAF, 'Raf montajı bitti'));
     expect([...drawn]).toEqual([idOf(RAF)]);
     expect(rowOf(world, 'Raf montajı bitti')).toBeDefined();
+    await leave(world);
+  });
+
+  test('an item changed draws its row once, and each of its cells once', async () => {
+    const world = await open();
+    const { rows, cells: drawn } = await drawingsBy(() => rename(world, RAF, 'Raf montajı bitti'));
+    expect(rows).toEqual([idOf(RAF)]);
+    expect(drawn.length).toBeGreaterThan(0);
+    expect(drawn.length).toBe(new Set(drawn).size);
     await leave(world);
   });
 

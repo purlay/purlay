@@ -53,7 +53,7 @@ export const useChosenChanges = ({
   readonly focusAfter: () => string | undefined;
 }): ChosenChanges => {
   const bulk = useBulkChange(work, actions);
-  const deleteMany = useBulkDelete(work, actions.focusItem);
+  const deleteMany = useBulkDelete(work, actions.view);
   // Retry comes after the project was drawn anew: it asks what is held then.
   const latest = useRef({ bulk, deleteMany, focusAfter });
   latest.current = { bulk, deleteMany, focusAfter };
@@ -76,7 +76,7 @@ export const useChosenChanges = ({
     if (end.ids.length > 0) return end;
     const placed = !focusWithBar();
     letGo(ids);
-    if (!placed) placeAfterDelete(next, actions.focusItem);
+    if (!placed) placeAfterDelete(next, actions.view);
     return end;
   };
   return {

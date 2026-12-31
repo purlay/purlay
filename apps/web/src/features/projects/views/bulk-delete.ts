@@ -37,7 +37,8 @@ import {
   useRunOfMany,
   type LeftOut,
 } from './many-said';
-import type { ProjectWork, WorkActions } from './project-views';
+import type { ProjectWork } from './project-views';
+import type { DrawnView } from './view-handle';
 
 /** An item in the trash, with what puts it back. */
 interface Gone {
@@ -51,12 +52,9 @@ export const focusWithBar = (): boolean =>
   isNowhere() || document.activeElement?.closest('[data-selection-bar]') != null;
 
 /** Once the chosen are gone: the focus to what takes their place, and with no item left to the page itself. */
-export const placeAfterDelete = (
-  next: string | undefined,
-  focusItem: WorkActions['focusItem'],
-): void => {
+export const placeAfterDelete = (next: string | undefined, view: DrawnView): void => {
   if (next === undefined) takesGround();
-  else focusItem.current?.(next);
+  else view.current?.focusItem(next);
 };
 
 /** Nobody here knows of it: its request went out twice and no answer came. */
@@ -167,7 +165,7 @@ const ALL_DONE: Undone = { ids: [], unsure: false };
 /** Deletes the chosen items, resolving once the items are read again, with those it could not delete. */
 export const useBulkDelete = (
   work: ProjectWork,
-  focusItem: WorkActions['focusItem'],
+  view: DrawnView,
 ): ((chosen: ReadonlySet<string>) => Promise<Undone>) => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
@@ -179,8 +177,8 @@ export const useBulkDelete = (
   const undoable = useUndoable();
   const listed = useListed();
   const run = useRunOfMany();
-  const deleteOne = useDeleteItem(work, focusItem);
-  const leave = useLeaveItem(work, focusItem);
+  const deleteOne = useDeleteItem(work, view);
+  const leave = useLeaveItem(work, view);
   const keyOf = useKeyOf(work.project);
   const restoreMany = useRestoreMany(keyOf);
   /** What the toast says first: what was deleted, else what somebody else had, else that nothing was, as far as is known. */

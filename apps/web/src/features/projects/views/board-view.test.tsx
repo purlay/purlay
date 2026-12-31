@@ -26,6 +26,7 @@ import { hiddenOf, stateOfDefinition } from './view-state';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
 import type { ChangeEnd, ProjectViewProps, ProjectWork, WorkActions } from './project-views';
+import { viewSlot } from './view-handle';
 import { askedOf } from '../testing/asked-item';
 
 installDom();
@@ -234,7 +235,7 @@ const draw = async (
     keepNotes: () => undefined,
     openLinked: () => undefined,
     finishAnyway: () => undefined,
-    focusItem: { current: null },
+    view: viewSlot(),
     ...extra,
   };
   // The screen's work, held as the screen holds it: a change from elsewhere (another person, the socket) draws the board anew.
@@ -1010,28 +1011,26 @@ describe('the board, its order and its hand-offs to the screen', () => {
 
   test('the screen can bring a card into view, step to the next or the previous card across the columns, and focus one even in a folded column', async () => {
     localStorage.clear();
-    const showItem: NonNullable<WorkActions['showItem']> = { current: null };
-    const stepItem: NonNullable<WorkActions['stepItem']> = { current: null };
-    const focusItem: WorkActions['focusItem'] = { current: null };
-    const { view } = await draw({}, {}, { showItem, stepItem, focusItem });
+    const board = viewSlot();
+    const { view } = await draw({}, {}, { view: board });
     const shown: string[] = [];
     const target = card(view, 'IZM-19');
     target.scrollIntoView = (): void => {
       shown.push('IZM-19');
     };
-    showItem.current?.(id(19), id(1));
-    showItem.current?.(id(999), null);
+    board.current?.showItem?.(id(19), id(1));
+    board.current?.showItem?.(id(999), null);
     expect(shown).toEqual(['IZM-19']);
     // To do holds IZM-14 then IZM-19, In progress IZM-16, Done IZM-15: J and K walk them in that order and stop at the ends.
-    expect(stepItem.current?.(id(14), 1)).toBe(id(19));
-    expect(stepItem.current?.(id(19), 1)).toBe(id(16));
-    expect(stepItem.current?.(id(16), 1)).toBe(id(15));
-    expect(stepItem.current?.(id(15), 1)).toBeNull();
-    expect(stepItem.current?.(id(19), -1)).toBe(id(14));
-    expect(stepItem.current?.(id(14), -1)).toBeNull();
-    expect(stepItem.current?.(id(999), 1)).toBeNull();
+    expect(board.current?.stepItem(id(14), 1)).toBe(id(19));
+    expect(board.current?.stepItem(id(19), 1)).toBe(id(16));
+    expect(board.current?.stepItem(id(16), 1)).toBe(id(15));
+    expect(board.current?.stepItem(id(15), 1)).toBeNull();
+    expect(board.current?.stepItem(id(19), -1)).toBe(id(14));
+    expect(board.current?.stepItem(id(14), -1)).toBeNull();
+    expect(board.current?.stepItem(id(999), 1)).toBeNull();
     act(() => {
-      focusItem.current?.(id(16));
+      board.current?.focusItem(id(16));
     });
     expect(document.activeElement === card(view, 'IZM-16')).toBe(true);
     const done = columns(view)[2];
@@ -1040,7 +1039,7 @@ describe('the board, its order and its hand-offs to the screen', () => {
     await person().click(await view.findByRole('menuitem', { name: 'Collapse column' }));
     await settle();
     act(() => {
-      focusItem.current?.(id(15));
+      board.current?.focusItem(id(15));
     });
     expect(
       document.activeElement ===
@@ -1051,11 +1050,11 @@ describe('the board, its order and its hand-offs to the screen', () => {
   });
 
   test('the screen asking the focus for an item with no card (a stage) leaves the tab stop on a card (#1948)', async () => {
-    const focusItem: WorkActions['focusItem'] = { current: null };
-    const { view } = await draw({}, {}, { focusItem });
+    const board = viewSlot();
+    const { view } = await draw({}, {}, { view: board });
     // A panel closed on a task gives the focus to its row, else to its stage: on the Board the stage has no card to take it.
     act(() => {
-      focusItem.current?.(id(1));
+      board.current?.focusItem(id(1));
     });
     expect(card(view, 'IZM-14').tabIndex).toBe(0);
     view.unmount();

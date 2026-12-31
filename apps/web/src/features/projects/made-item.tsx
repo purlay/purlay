@@ -6,6 +6,7 @@ import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkspace } from '../shell/workspace';
 import { useWorkToast } from './parts/work-toast';
+import type { DrawnView, ViewHandle } from './views/view-handle';
 
 export interface MadeItem {
   /** The item made last, until its row was shown. */
@@ -68,17 +69,16 @@ export const useMadeItem = ({
 /** Reveal a created item after its lazy view has mounted and received the refreshed rows. */
 export const RevealCreatedItem = ({
   item,
-  showItem,
+  view,
   onShown,
 }: {
   readonly item: WorkItem;
-  /** The view's own way to its rows, set once it is drawn (`WorkActions.showItem`). */
-  readonly showItem: { readonly current: ((id: string, parentId: string | null) => void) | null };
+  readonly view: DrawnView<ViewHandle>;
   readonly onShown: () => void;
 }): null => {
   useEffect(() => {
-    showItem.current?.(item.id, item.parentId);
+    view.current?.showItem?.(item.id, item.parentId);
     onShown();
-  }, [item, showItem, onShown]);
+  }, [item, view, onShown]);
   return null;
 };

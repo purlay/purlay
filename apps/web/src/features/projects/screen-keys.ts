@@ -60,7 +60,7 @@ const openIn = (actions: WorkActions, itemId: string, what: PanelAsk, noProject:
 
 /** Opens the item before (-1) or after (1) this one in the view's order; none at its ends. */
 const openNext = (actions: WorkActions, itemId: string, by: -1 | 1): void => {
-  const next = actions.stepItem?.current?.(itemId, by) ?? null;
+  const next = actions.view.current?.stepItem(itemId, by) ?? null;
   if (next !== null) actions.open(next);
 };
 

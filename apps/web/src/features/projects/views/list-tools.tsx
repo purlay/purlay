@@ -176,7 +176,7 @@ export const FoldItems = ({
       <WorkMenuItem
         glyph="chevron-right"
         onSelect={() => {
-          actions.foldGroups?.current?.(true);
+          actions.view.current?.foldGroups?.(true);
         }}
       >
         {t('projects.toolbar.foldAll')}
@@ -184,7 +184,7 @@ export const FoldItems = ({
       <WorkMenuItem
         glyph="chevron"
         onSelect={() => {
-          actions.foldGroups?.current?.(false);
+          actions.view.current?.foldGroups?.(false);
         }}
       >
         {t('projects.toolbar.openAll')}

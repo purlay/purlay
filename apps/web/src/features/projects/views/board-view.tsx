@@ -85,6 +85,7 @@ import {
 import { MoveToLanes, useLaneMove } from './lane-move';
 import { HiddenLanes, NoLanes } from './board-hidden-lanes';
 import { useLanesChange } from './use-lanes-change';
+import { useViewHandle } from './view-handle';
 import { useAssigneeMove } from './assignee-move';
 import { columnSummary } from './column-summary';
 import { wipCards, wipState } from './wip-meter';
@@ -968,7 +969,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
   const phone = usePhone(useContext(NarrowPortContext));
   const drawn = useMemo(() => open.map((lane) => columns.get(lane.id) ?? []), [open, columns]);
   const choice = useBoardChoice({ drawn, edit: work.rights.edit, phone });
-  const deleteItem = useDeleteItem(work, actions.focusItem);
+  const deleteItem = useDeleteItem(work, actions.view);
   /**
    * The focus goes to the first card left in the first chosen card's column, else the board's first: never the page's start. A
    * card under a chosen one goes with it, at any depth.
@@ -1148,7 +1149,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
         cards.current.get(item.id)?.isConnected === true
       ) {
         following.current = null;
-        actions.focusItem.current?.(item.id);
+        actions.view.current?.focusItem(item.id);
       } else following.current = { itemId: item.id, laneId: laneOf(item) };
     });
   };
@@ -1164,31 +1165,29 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     move(item, to);
   };
 
-  // The screen's handle to this view, set once it is drawn: focus a card as the panel closes.
-  useLayoutEffect(() => {
-    if (actions.showItem !== undefined) {
-      actions.showItem.current = (itemId): void => {
-        const item = latestWork.current.items.find((each) => each.id === itemId);
-        // In a column the view hides, a card is drawn nowhere, as a filtered one (D-464).
-        if (item === undefined || !shownIds.has(laneOf(item))) return;
-        const column = columns.get(laneOf(item)) ?? [];
-        if (column.length >= WINDOW_ALL_BELOW) {
-          // A column of thousands draws a window: the card is its row there.
-          handles.current.get(laneOf(item))?.showRow(column.indexOf(item));
-          return;
-        }
-        cards.current.get(itemId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-      };
-    }
-    if (actions.stepItem !== undefined) {
-      // J and K in the panel: the next or the previous card, down a column and on into the next.
-      actions.stepItem.current = (itemId, by): string | null => {
-        const order = open.flatMap((lane) => columns.get(lane.id) ?? []);
-        const at = order.findIndex((card) => card.id === itemId);
-        return at === -1 ? null : (order[at + by]?.id ?? null);
-      };
-    }
-    actions.focusItem.current = (itemId): void => {
+  useViewHandle(actions.view, {
+    showItem: (itemId) => {
+      const item = latestWork.current.items.find((each) => each.id === itemId);
+      // In a column the view hides, a card is drawn nowhere, as a filtered one (D-464).
+      if (item === undefined || !shownIds.has(laneOf(item))) return;
+      const column = columns.get(laneOf(item)) ?? [];
+      if (column.length >= WINDOW_ALL_BELOW) {
+        // A column of thousands draws a window: the card is its row there.
+        handles.current.get(laneOf(item))?.showRow(column.indexOf(item));
+        return;
+      }
+      cards.current.get(itemId)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+    },
+    // The next or the previous card, down a column and on into the next.
+    stepItem: (itemId, by) => {
+      const order = open.flatMap((lane) => columns.get(lane.id) ?? []);
+      const at = order.findIndex((card) => card.id === itemId);
+      return at === -1 ? null : (order[at + by]?.id ?? null);
+    },
+    // A column shows its cards whole: nothing above a card is folded, and no group of them.
+    revealItem: null,
+    foldGroups: null,
+    focusItem: (itemId) => {
       const item = work.items.find((each) => each.id === itemId);
       if (item === undefined) return;
       const laneId = laneOf(item);
@@ -1205,7 +1204,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
       }
       setFocused(itemId);
       cards.current.get(itemId)?.focus();
-    };
+    },
   });
 
   // A card gone from under its open menu, the bar's or a picker's: the focus to the card beside it in its column (#1812).
@@ -1216,7 +1215,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     drawn: drawnIds,
     chosen: choice.selected,
     focusItem: (itemId) => {
-      actions.focusItem.current?.(itemId);
+      actions.view.current?.focusItem(itemId);
     },
     say: (words) => {
       actions.say?.(words);
@@ -1248,7 +1247,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     const drawn = columns.get(moved.laneId)?.some((card) => card.id === moved.itemId) ?? false;
     if (!drawn) return;
     following.current = null;
-    actions.focusItem.current?.(moved.itemId);
+    actions.view.current?.focusItem(moved.itemId);
   });
 
   // The roving tab stop: the focused card, or the first card of the board.
@@ -1821,7 +1820,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
     const back =
       focused !== null && choice.selected.has(focused) ? focused : [...choice.selected][0];
     choice.clear();
-    if (back !== undefined) actions.focusItem.current?.(back);
+    if (back !== undefined) actions.view.current?.focusItem(back);
   };
 
   return (
@@ -1858,7 +1857,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
             }}
             onClosed={() => {
               menu.closed(opening, () => {
-                actions.focusItem.current?.(contextCard.id);
+                actions.view.current?.focusItem(contextCard.id);
               });
             }}
           />
@@ -1873,7 +1872,7 @@ const BoardView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.
                 },
                 onClosed: () => {
                   menu.closed(opening, () => {
-                    actions.focusItem.current?.(contextCard.id);
+                    actions.view.current?.focusItem(contextCard.id);
                   });
                 },
               })}

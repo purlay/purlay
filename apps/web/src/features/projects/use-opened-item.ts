@@ -3,6 +3,7 @@ import { useCallback, useRef, useState } from 'react';
 import { useRoute } from '../../router/router-provider';
 import { useGo } from './screen-address';
 import type { PanelAsk } from './views/project-views';
+import type { DrawnView } from './views/view-handle';
 
 export const ITEM_PARAM = 'item';
 
@@ -22,7 +23,7 @@ export interface OpenedItem {
 
 export const useOpenedItem = (
   /** Where the focus goes once the panel closes: the item's row or card, in the view drawn. */
-  focusItem: { readonly current: ((itemId: string) => void) | null },
+  view: DrawnView,
 ): OpenedItem => {
   const { search } = useRoute();
   const go = useGo();
@@ -47,8 +48,8 @@ export const useOpenedItem = (
     // What the panel was asked to open on goes with it: Back to the item does not open its date field again.
     setAsk(null);
     go({ [ITEM_PARAM]: null });
-    if (id !== null) focusItem.current?.(id);
-  }, [go, id, focusItem]);
+    if (id !== null) view.current?.focusItem(id);
+  }, [go, id, view]);
   return {
     id,
     arrived: id !== null && id === arrivedWith,

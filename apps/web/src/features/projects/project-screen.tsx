@@ -11,6 +11,7 @@
  * The screen puts its parts together: its state is hooks of one concern each (`use-*.ts`), its drawing components that read them.
  * A chunk of its own, loaded by the project's address; each view, the panel and the dialogs are chunks of theirs.
  */
+import { useState } from 'react';
 import { codeOf, failureKey } from '../../data/failure';
 import { useI18n } from '../../i18n/i18n-provider';
 import { VisuallyHidden } from '../../ui/visually-hidden';
@@ -47,10 +48,11 @@ import { useLiveLine } from './use-live-line';
 import { useNewItems } from './use-new-items';
 import { useOpenedItem } from './use-opened-item';
 import { useScreenWork } from './use-screen-work';
-import { useViewHandles, useWorkActions } from './use-work-actions';
+import { useWorkActions } from './use-work-actions';
 import { PROJECT_VIEWS } from './views/project-views';
 import { ViewBar } from './views/view-bar';
 import { preloadView } from './views/view-chunks';
+import { viewSlot } from './views/view-handle';
 import { ViewRoom } from './views/view-room';
 import { ViewsTop } from './views/views-top';
 
@@ -83,8 +85,8 @@ const WorkScreen = ({
   const { user } = useSession();
   usePreloadWhenIdle(NEXT_CHUNKS);
   const source = useSource(projectId);
-  const handles = useViewHandles();
-  const opened = useOpenedItem(handles.focusItem);
+  const [view] = useState(viewSlot);
+  const opened = useOpenedItem(view);
   const { words, say } = useLiveLine();
   const screen = useScreenWork({ projectId, noProject }, source, opened.id, say);
   const { held, rights, views, work, order } = screen;
@@ -99,7 +101,7 @@ const WorkScreen = ({
   });
   const actions = useWorkActions({
     screen,
-    handles,
+    view,
     say,
     open: opened.open,
     finishAnyway: dialogs.finishAnyway,

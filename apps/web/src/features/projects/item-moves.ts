@@ -40,7 +40,7 @@ const followWithFocus = (actions: WorkActions, itemId: string): void => {
   window.requestAnimationFrame(() => {
     window.requestAnimationFrame(() => {
       const active = document.activeElement;
-      if (active === null || active === document.body) actions.focusItem.current?.(itemId);
+      if (active === null || active === document.body) actions.view.current?.focusItem(itemId);
     });
   });
 };
@@ -60,7 +60,7 @@ export const useMoveUnder = (
     const to = parent?.id ?? null;
     const before = siblingBefore(work.allItems ?? work.items, item);
     change(item, { parentId: to }, { parentId: to }, (taken) => {
-      actions.revealItem?.current?.(item.id);
+      actions.view.current?.revealItem?.(item.id);
       followWithFocus(actions, item.id);
       const said = {
         glyph: 'check',
@@ -96,7 +96,7 @@ export const useMoveUnder = (
             };
           },
           onBack: () => {
-            actions.revealItem?.current?.(item.id);
+            actions.view.current?.revealItem?.(item.id);
           },
         }),
       );

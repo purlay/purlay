@@ -54,6 +54,7 @@ import { AddItem } from './tree-add-item';
 import { DAYS_IN_WEEK, dayName, dayNumber, undatedOf, weekOf, weekStartOf } from './timeline-model';
 import { TimelineTray } from './timeline-tray';
 import { timelineWords } from './timeline-words';
+import { useViewHandle } from './view-handle';
 
 /** The tray is open at first from this width of the window on; narrower, the grid keeps the room. */
 const TRAY_FROM_WIDTH = 1200;
@@ -282,23 +283,21 @@ const CalendarBody = ({ work, view, actions, label }: ProjectViewProps): React.J
         .map((entry) => entry.item.id),
     [entries],
   );
-  useEffect(() => {
-    actions.focusItem.current = (itemId): void => {
+  useViewHandle(actions.view, {
+    focusItem: (itemId) => {
       const chips = frame.current?.querySelectorAll<HTMLElement>('[data-calendar-chip]') ?? [];
       const chip = [...chips].find((each) => each.dataset['itemId'] === itemId);
       if (chip !== undefined) chip.focus();
       else grid.current?.focusDay(chosen);
-    };
-    if (actions.stepItem !== undefined)
-      actions.stepItem.current = (itemId, by): string | null => {
-        const at = order.indexOf(itemId);
-        return at === -1 ? null : (order[at + by] ?? null);
-      };
-    return (): void => {
-      actions.focusItem.current = null;
-      if (actions.stepItem !== undefined) actions.stepItem.current = null;
-    };
-  }, [actions, order, chosen]);
+    },
+    stepItem: (itemId, by) => {
+      const at = order.indexOf(itemId);
+      return at === -1 ? null : (order[at + by] ?? null);
+    },
+    showItem: null,
+    revealItem: null,
+    foldGroups: null,
+  });
 
   const shownFirst = weeks[0] ?? chosen;
   const shownLast = (weeks.at(-1) ?? chosen) + DAYS_IN_WEEK - 1;

@@ -18,20 +18,6 @@ import type { ScreenWork } from './use-screen-work';
 import type { WorkActions } from './views/project-views';
 import { sortSentence } from './views/sort-words';
 
-/** The view's own ways to its rows and groups, each set by the view once it is drawn. */
-export type ViewHandles = Required<
-  Pick<WorkActions, 'focusItem' | 'revealItem' | 'foldGroups' | 'stepItem' | 'showItem'>
->;
-
-export const useViewHandles = (): ViewHandles => {
-  const focusItem = useRef<ViewHandles['focusItem']['current']>(null);
-  const revealItem = useRef<ViewHandles['revealItem']['current']>(null);
-  const foldGroups = useRef<ViewHandles['foldGroups']['current']>(null);
-  const stepItem = useRef<ViewHandles['stepItem']['current']>(null);
-  const showItem = useRef<ViewHandles['showItem']['current']>(null);
-  return useMemo(() => ({ focusItem, revealItem, foldGroups, stepItem, showItem }), []);
-};
-
 type ViewActions = Required<
   Pick<WorkActions, 'sortBy' | 'columnsBy' | 'groupBy' | 'lanesBy' | 'calcsBy' | 'say'>
 >;
@@ -78,7 +64,7 @@ const useViewActions = (
 
 export const useWorkActions = ({
   screen: { projectId, held, views, change, noteRefused, notes, changing },
-  handles,
+  view,
   say,
   open,
   finishAnyway,
@@ -92,7 +78,8 @@ export const useWorkActions = ({
     ScreenWork,
     'projectId' | 'held' | 'views' | 'change' | 'noteRefused' | 'notes' | 'changing'
   >;
-  readonly handles: ViewHandles;
+  /** The same slot at every drawing. */
+  readonly view: WorkActions['view'];
   readonly say: LiveLine['say'];
   readonly open: OpenedItem['open'];
   /** The same function at every drawing. */
@@ -131,7 +118,7 @@ export const useWorkActions = ({
   return useMemo(
     () => ({
       ...viewActions,
-      ...handles,
+      view,
       open,
       openLinked: (itemId, linkedProjectId): void => {
         if (linkedProjectId === projectId) {
@@ -177,7 +164,7 @@ export const useWorkActions = ({
     }),
     [
       viewActions,
-      handles,
+      view,
       open,
       projectId,
       finishAnyway,

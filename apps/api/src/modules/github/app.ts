@@ -34,7 +34,7 @@ import { AppError } from '../../platform/errors';
 import type { Logger } from '../../platform/logging';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { randomToken, tokenDigest } from '../../platform/tokens';
-import { atomicallyAsCaller } from '../auth/sessions';
+import { atomicallyAsCaller, atomicallyInAsCaller } from '../auth/sessions';
 import { atomicallyOn } from '../../platform/transactions';
 import { recordAudit } from '../audit/audit';
 import type { GitHubAppSettings } from '../setup/settings';
@@ -341,7 +341,7 @@ export const disconnectInstallation = async (
   context: WorkspaceContext,
 ): Promise<void> => {
   mayConnect(context);
-  await atomicallyAsCaller(database, clock, async (transaction) => {
+  await atomicallyInAsCaller(database, clock, context, async (transaction) => {
     const removed = await transaction
       .deleteFrom('github_app_installations')
       .where('workspace_id', '=', context.workspaceId)

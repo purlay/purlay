@@ -17,6 +17,8 @@ import { expect, test } from './fixtures';
 import { itemRow, makeProject, populate, projectReady } from './projects-world';
 import { isNarrow, onEngine, shellReady, uniqueName } from './support';
 
+test.use({ ownPeople: {} });
+
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];
 /** In light the page is white, as its containers are (D-400): they stand off it by their hairline and shadow. */

@@ -16,6 +16,8 @@ import {
 } from './projects-world';
 import { isNarrow, onEngine, uniqueName } from './support';
 
+test.use({ ownPeople: { others: ['alice'] } });
+
 const LIST = '- Iğdır şubesi\r\n- [ ] İzmir çatısı\r\n\r\n- Şube açılışı\r\n';
 const TITLES = ['Iğdır şubesi', 'İzmir çatısı', 'Şube açılışı'];
 const ASKS = '3 lines pasted. Make 3 items?';

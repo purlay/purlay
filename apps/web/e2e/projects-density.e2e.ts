@@ -11,6 +11,8 @@ import { expect, test } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady, stageRow } from './projects-world';
 import { isNarrow, uniqueName, wallClock } from './support';
 
+test.use({ ownPeople: {} });
+
 /** The summary strip's measures (dashboard spec v1.7 §8), the same in both densities and on the List and the Board. */
 const strip = async (
   page: Page,

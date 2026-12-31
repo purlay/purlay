@@ -20,6 +20,8 @@ import {
   type ShellRing,
 } from './support';
 
+test.use({ ownPeople: {} });
+
 const sidebarOf = (page: Page): Locator => page.getByRole('complementary', { name: 'Workspace' });
 /** A project's row in the sidebar, by its name (a screen reader hears its health after it). */
 const rowOf = (scope: Page | Locator, name: string): Locator =>

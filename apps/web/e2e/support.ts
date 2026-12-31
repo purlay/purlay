@@ -139,6 +139,12 @@ export interface ApiClient {
   } | null>;
 }
 
+/**
+ * Refusals for want of write budget that failed nothing where they were met: waited out by a client of the API, or
+ * answered to a browser the spec made itself. The fixtures name them when their test fails, and only then.
+ */
+export const quietRefusals: string[] = [];
+
 export const apiAs = (tenant: Tenant, persona: Persona): ApiClient =>
   sessionApi({
     baseURL: tenant.baseURL,
@@ -167,6 +173,7 @@ export const sessionApi = (session: {
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       });
       if (response.status === 429) {
+        quietRefusals.push(`${method} ${path} as ${who} (waited)`);
         const wait = Number(response.headers.get('retry-after') ?? '1');
         await sleep(Math.max(wait, 1) * 1000);
         continue;
@@ -177,7 +184,7 @@ export const sessionApi = (session: {
       }
       return (text === '' ? null : JSON.parse(text)) as T;
     }
-    throw new Error(`${method} ${path} as ${who} stayed rate limited`);
+    throw new Error(`${method} ${path} as ${who} stayed refused for want of write budget (429)`);
   };
 
   const client: ApiClient = {

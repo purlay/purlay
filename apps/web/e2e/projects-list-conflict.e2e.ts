@@ -18,6 +18,8 @@ import { addItem, makeProject, projectReady } from './projects-world';
 import { STILL } from '../screenshot-tolerance';
 import { isNarrow, uniqueName } from './support';
 
+test.use({ ownPeople: { others: ['alice'] } });
+
 const EVERY_FIELD = '?cols=status,assignee,start,due,priority,estimate';
 
 /** Onto a row's cell by the keys, as a person comes to it: the row, then → until the cell (D-446). */

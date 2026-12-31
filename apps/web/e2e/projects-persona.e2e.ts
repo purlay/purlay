@@ -19,6 +19,8 @@ import {
 } from './projects-world';
 import { shellReady, uniqueName } from './support';
 
+test.use({ ownPeople: {} });
+
 /** Every write waits 300 ms before it reaches the server: a deployment over the internet or a VPN. */
 const slowWrites = async (page: Page): Promise<void> => {
   await page.route('**/api/workspaces/**', async (route) => {

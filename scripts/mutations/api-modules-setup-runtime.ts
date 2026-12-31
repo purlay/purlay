@@ -214,18 +214,16 @@ export const API_MODULES_SETUP_RUNTIME: readonly Mutation[] = [
     id: 'setup-github-saved-after-a-failed-try',
     why: 'a GitHub app GitHub refused is saved and served: nobody can sign in with it, and the finish counts it',
     file: SETUP_WIZARD,
-    find: '  if (!result.ok || !save) return result;\n  await applySettings(database, { github: candidate }, change);\n',
-    replace:
-      '  if (!save) return result;\n  await applySettings(database, { github: candidate }, change);\n',
+    find: '  if (!result.ok || !save) return result;\n  await keep(\n    dependencies,\n',
+    replace: '  if (!save) return result;\n  await keep(\n    dependencies,\n',
     tests: [SETUP_HTTP_TESTS],
   },
   {
     id: 'setup-github-saved-without-save',
     why: 'a try the operator only wanted to see is kept and served',
     file: SETUP_WIZARD,
-    find: '  if (!result.ok || !save) return result;\n  await applySettings(database, { github: candidate }, change);\n',
-    replace:
-      '  if (!result.ok) return result;\n  await applySettings(database, { github: candidate }, change);\n',
+    find: '  if (!result.ok || !save) return result;\n  await keep(\n    dependencies,\n',
+    replace: '  if (!result.ok) return result;\n  await keep(\n    dependencies,\n',
     tests: [SETUP_HTTP_TESTS],
   },
   {
@@ -233,6 +231,22 @@ export const API_MODULES_SETUP_RUNTIME: readonly Mutation[] = [
     why: 'GitHub is called, and its app saved, before the steps before it are passed',
     file: SETUP_WIZARD,
     find: "  await inTurn(database, session, 'github', clock);\n",
+    replace: '',
+    tests: [SETUP_HTTP_TESTS],
+  },
+  {
+    id: 'setup-keeps-a-setting-after-its-finish',
+    why: 'a try that ends after the finish still saves its setting and serves it, though setup is over',
+    file: SETUP_WIZARD,
+    find: '          administrator = (await held(transaction, session)).admin_user_id;\n',
+    replace: '',
+    tests: [SETUP_HTTP_TESTS],
+  },
+  {
+    id: 'setup-keeps-a-setting-without-a-line-on-the-trail',
+    why: 'a way in connected by the setup is on no trail: the audit log starts with a server nobody configured (D-26)',
+    file: SETUP_WIZARD,
+    find: '        await recordServerAudit(transaction, clock, { actorUserId: administrator, action });\n',
     replace: '',
     tests: [SETUP_HTTP_TESTS],
   },
@@ -280,9 +294,8 @@ export const API_MODULES_SETUP_RUNTIME: readonly Mutation[] = [
     id: 'setup-relay-saved-after-a-failed-try',
     why: 'a relay that refused the login is saved and served: no letter goes, and the finish counts it',
     file: SETUP_WIZARD,
-    find: '  if (!result.ok || !save) return result;\n  await applySettings(database, { smtp: candidate }, change);\n',
-    replace:
-      '  if (!save) return result;\n  await applySettings(database, { smtp: candidate }, change);\n',
+    find: '  if (!result.ok || !save) return result;\n  await keep(\n    { database, clock, change },\n',
+    replace: '  if (!save) return result;\n  await keep(\n    { database, clock, change },\n',
     tests: [SETUP_HTTP_TESTS],
   },
   {

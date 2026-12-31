@@ -7,11 +7,14 @@ import { useCanEditProjects } from './projects-api';
 import type { ProjectPeople } from './use-project-people';
 import type { ChangeView } from './views/arrangement';
 import type { KnownValues } from './views/more-filters';
+import { useProjectViews } from './views/saved-views-query';
 import { useViewBar, type ViewBarModel } from './views/use-view-bar';
 import { useViewArrival, useViewMotion, type ViewMotion } from './views/view-motion';
 
 export interface ScreenViews extends Omit<ViewBarModel, 'change'> {
   readonly motion: ViewMotion;
+  /** The saved view on screen keeps more than this build shows, or is one it cannot read: said while it is open. */
+  readonly keepsMore: boolean;
   /** Changes a part of what the current view shows. */
   readonly change: ChangeView;
 }
@@ -66,6 +69,11 @@ export const useScreenViews = ({
     onLeave: motion.leave,
   });
   useViewArrival(motion, views.currentId);
+  // The read the bar holds already, looked at again for the view it opened.
+  const opened = useProjectViews(projectId, !noProject).data?.views.find(
+    (view) => view.id === views.currentId,
+  );
+  const keepsMore = opened !== undefined && (opened.newer || opened.definition === null);
   const { state } = views;
   const changePart: ChangeView = useCallback(
     (part): void => {
@@ -73,5 +81,5 @@ export const useScreenViews = ({
     },
     [change, state],
   );
-  return { ...views, motion, change: changePart };
+  return { ...views, keepsMore, motion, change: changePart };
 };

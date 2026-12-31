@@ -13,10 +13,10 @@ import {
   groupsByKind,
 } from './projects-field-views';
 import type { ProjectField } from './projects-fields';
+import { filterClauses } from './projects-filter';
 import {
   buildTree,
   compareBy,
-  filterClauses,
   groupItems,
   updateTree,
   type SortContext,

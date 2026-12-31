@@ -594,6 +594,22 @@ describe('what the search and the filter leave', () => {
     expect(shown({ only: 'mine', filter: { hideFinished: true } }, list)).toEqual([]);
   });
 
+  test('“or” sets keep the work any of them keeps, with its containers and beside Mine and a search (D-542)', () => {
+    const list = [
+      item('stage-a', null, 1),
+      item('task-1', 'stage-a', 2, { priority: 'urgent', assigneeId: 'me' }),
+      item('task-2', 'stage-a', 2, { dueOn: '2026-12-01', title: 'Kira' }),
+      item('stage-b', null, 1, { priority: 'urgent' }),
+      item('task-3', 'stage-b', 2),
+    ];
+    const filter: ItemFilter = {
+      any: [{ priorities: ['urgent'] }, { due: { kind: 'range', range: 'today' } }],
+    };
+    expect(shown({ filter }, list)).toEqual(['stage-a', 'task-1', 'task-2']);
+    expect(shown({ filter, only: 'mine' }, list)).toEqual(['stage-a', 'task-1']);
+    expect(shown({ filter, query: 'kira' }, list)).toEqual(['stage-a', 'task-2']);
+  });
+
   test('a clause on a project’s own field keeps the work whose value passes it, with the other clauses (D-457, F6)', () => {
     const budget = '0199155c-8100-7b7f-8c11-2a4d3f9e1c02';
     const fields: readonly ProjectField[] = [

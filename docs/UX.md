@@ -142,7 +142,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   column taking its priority) and Sort, both kept by a saved Board view. A change of
   filter, grouping or sort is the person's own until saved: a dot on the tab and **Modified · Reset · Save view** (Save as
   new view… where the person may not change the view, or where the view keeps options this version cannot show, which
-  Modified's tip then says, D-431), held in the address as what differs from the view (an empty value
+  a line under the bar says as it opens and Modified's tip once it is changed, D-431, D-542), held in the address as what differs from the view (an empty value
   clears a clause the view has). A guest reads every view and keeps none of their own: no +, no Save, no default, Reset
   only. Saved views that fail to load say so with Retry beside the standard views, which keep working; a link to a view the
   person cannot open opens the default and says so once. The bar is **one Tab stop** (→ ← Home End, Enter or Space opens,
@@ -1328,6 +1328,8 @@ offers Assigned to me, Overdue and **Hide finished** (`done=hide`, also said in 
 **More filters…** opens a popover on Filter (status, assignee with Nobody, priority, types of work, labels, due before / between / none;
 each choice applied at once, Clear and the live count in its footer). Its clauses live in the address (`status=`, `assignee=`,
 `priority=`, `type=`, `label=`, `due=`), counted on the Filter button, and one naming what the project no longer holds is dropped and said.
+A link or a saved view may ask more than the popover offers yet (D-542): `start=`, `maker=`, `estimate=`, a range of days
+(`due=range:this_week`), `label=none` and "or" sets (`or=`); each is applied, counted and cleared with the rest.
 A search or a filter shows what it finds inside folded stages and parents. In Manual order, ungrouped and unfiltered, a row is
 **dragged** among its siblings of its kind — an item row from its grip, shown under the pointer between its box and Item
 (`cursor: grab`; D-458), since a press on its cells edits or opens them (D-448); a stage's heading from anywhere on it: the rows part as it is carried — it and its open branch leave the List, its place (the

@@ -48,6 +48,7 @@ export * from './projects-dashboard';
 export * from './projects-events';
 export * from './projects-field-views';
 export * from './projects-fields';
+export * from './projects-filter';
 export * from './projects-field-calcs';
 export * from './projects-github';
 export * from './projects-health';

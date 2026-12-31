@@ -119,13 +119,6 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
       { v: 1, group: 'status', subgroup: 'assignee' },
       { v: 1, calcs: { estimate: 'average' } },
       { v: 1, calcs: { [`f:${id}`]: 'sum', status: 'none' } },
-      { v: 1, filter: { any: [{ assignees: [id] }, { priorities: ['urgent'] }] } },
-      { v: 1, filter: { start: { kind: 'none' } } },
-      { v: 1, filter: { makers: [id] } },
-      { v: 1, filter: { estimate: { none: true } } },
-      { v: 1, filter: { due: { kind: 'range', range: 'today' } } },
-      { v: 1, filter: { labels: [id, null] } },
-      { v: 1, filter: { fields: [{ field: id, dates: ['past', 'next_week'] }] } },
     ];
     for (const definition of wider)
       for (const list of [true, false])
@@ -135,15 +128,23 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
           more: true,
         });
     expect(keepsMoreThanDrawn({ v: 1, calcs: { [`f:${id}`]: 'sum' } })).toBe(false);
-    expect(
-      keepsMoreThanDrawn({
-        v: 1,
-        filter: {
-          due: { kind: 'before', day: '2026-12-31' },
-          fields: [{ field: id, dates: ['past', 'this_week', 'this_month', null] }],
-        },
-      }),
-    ).toBe(false);
+  });
+
+  test('every clause of a filter is applied, so a view that keeps any opens and saves as any other (#2285, #2387)', () => {
+    const id = '0199155c-9400-7b7f-8c11-2a4d3f9e1b70';
+    const filter: SavedViewDefinition['filter'] = {
+      start: { kind: 'none' },
+      makers: [id, null],
+      estimate: { none: true },
+      due: { kind: 'range', range: 'today' },
+      labels: [id, null],
+      any: [
+        { assignees: [id] },
+        { fields: [{ field: id, dates: ['past', 'today', 'next_week', null] }] },
+      ],
+    };
+    for (const list of [true, false])
+      expect(keepsMoreThanDrawn({ v: 1, filter }, list)).toBe(false);
   });
 
   test('a field’s place or width among the columns is not drawn per view: a view keeping one keeps more', () => {

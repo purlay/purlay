@@ -2544,6 +2544,7 @@ export const tr = {
   'projects.views.delete': 'Görünümü sil',
   'projects.views.modified': 'Değiştirildi',
   'projects.views.modifiedTip': 'Bu değişiklikleri kaydedene kadar yalnız siz görürsünüz',
+  'projects.views.keepsMore': 'Bu görünüm, bu sürümün gösteremediği seçenekler kullanıyor.',
   'projects.views.newerTip':
     'Bu görünüm, bu sürümün gösteremediği seçenekler kullanıyor. Değişikliklerinizi yeni bir görünüm olarak kaydedin.',
   'projects.views.reset': 'Sıfırla',

@@ -6,7 +6,8 @@ a second level of grouping, a Board's rows across its columns; and a calculation
 floor a server can be rolled back to ([the runbook](../../runbooks/saved-view-rollback.md)), so the contract widens once, ahead of
 the screens. An "or" of one level and at most five sets is enough: sets in sets cannot be read on a screen.
 
-**What changed.** The contract and what accepts it. The web draws none of it yet, and writes none of it.
+**What changed.** First the contract and what accepts it; then, in the same release, the filter as the web applies it ("The filter
+applied", below). The web draws no second level and no calculation under a built-in column yet, and writes neither.
 
 1. **Still version 1, additive, no migration.** Every new clause is optional and every stored definition reads as it did, word for
    word. The bound stays 4 096 octets (D-377): five sets of five statuses, five people, a range and three options of a field fit
@@ -20,7 +21,8 @@ the screens. An "or" of one level and at most five sets is enough: sets in sets 
 4. **Days.** `due` and the new `start` take one shape: before a day, between two days, none, or `{ kind: 'range', range }` with
    `past`, `today`, `this_week`, `next_week` or `this_month`. A date field's `dates` take the same five names. A range is kept by
    its name and read on the day the view is opened, in the workspace's day; a week runs Monday to Sunday (D-375, D-422, D-445).
-5. **Nobody and nothing.** `null` among `labels` is an item without a label, and among `makers` an account since deleted.
+5. **Nobody and nothing.** `null` among `labels` is an item without a label, and among `makers` an account deleted for good
+   (`createdBy` is `null`); an erased, anonymised account keeps its id (D-256) and is not nobody.
    `estimate` is minutes at least, at most or both, or `{ none: true }`.
 6. **A second level.** `subgroup` takes what `group` takes. It exists only in the shapes that also require `group`, so a second
    level without a first cannot be written.
@@ -33,7 +35,25 @@ the screens. An "or" of one level and at most five sets is enough: sets in sets 
 9. **A web that does not draw a clause** opens the view as the nearest one it can (D-431) and offers no Save over it. A clause it
    cannot apply is left out whole: "this label or none" drawn as "this label" would hide items the view keeps, so the
    nearest view shows too many items, never too few. The later pull requests take each clause out of that mapping
-   (`saved-filter.ts`, `saved-sort.ts`, `calcs-address.ts`) as they draw it.
+   (`saved-sort.ts`, `calcs-address.ts`) as they draw it; the filter's are out of it.
+
+**The filter applied (2026-12-31, #2285, #2387).**
+
+- **One rule**, `filterMatcher` (`packages/types/src/projects-filter.ts`), says whether an item passes, for every view, the count on
+  the Filter button and a saved view. A range becomes its days once a pass, on the workspace's day (D-375), for the due day, the
+  start and a date field alike (`projects-date-ranges.ts`).
+- **A set that asks nothing falls out of the "or"**: one whose every clause names a field since deleted, or a value the project
+  lost, never passes every item. One set left is written as the filter's own clauses. Where the filter asks the same thing already
+  (its own assignees and the set's), one clause cannot say both, so the "or" stays, of that one set; a definition, which takes two
+  sets or more, then keeps it twice, and it reads back as one.
+- **The address** says each clause as the older ones: `start=` as `due=`, both also `range:this_week`; `maker=` ids and `none`;
+  `label=none`; `estimate=60~480`. The sets are one parameter, `or=`, with `|` between the sets and `;` between a set's clauses, each
+  written and read by the code of the filter's own. One parameter rather than one a set: the view's state is a fixed set of
+  parameters, each left out, given or cleared (`or=`) as one. What cannot be read is dropped; more than five sets are read as none,
+  as the first five alone would hide what the others keep.
+- **Counted**, every clause of every set, and cleared with the rest. The card that makes and edits sets is a later change.
+- **A view that keeps more than is drawn says so as it opens**, in a line under the bar, not only on Modified's tip once changed.
+- **Who made an item is not judged against the members**: what a person made stays when they have left.
 
 **Rollback.** Checked with the code of v0.20.2 and of main before this change: each reads every older definition and refuses every
 new one; its API leaves such a view out of the list, answers a reorder of its part `409`, holds its name, answers its rename and

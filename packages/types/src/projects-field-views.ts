@@ -14,9 +14,9 @@
  *   longer has, or of another kind than its field's, keeps every item (the screen leaves such clauses out first).
  */
 import type { SnapshotItem } from './projects';
-import { addDays, mondayOf } from './projects-dashboard';
+import { daysOfRange, isWithin } from './projects-date-ranges';
 import type { FieldKind, ProjectField, SnapshotFieldValue } from './projects-fields';
-import type { DateRange, FieldClause, FieldRef } from './projects-views';
+import type { FieldClause, FieldRef } from './projects-views';
 
 /** The field a reference names: its id, after `f:`. */
 export const fieldIdOfRef = (ref: FieldRef): string => ref.slice(2);
@@ -186,26 +186,6 @@ export const fieldGroupKeyOf = (
   }
 };
 
-/** Whether a day falls in the week that begins on `monday`. */
-const inWeekOf = (day: string, monday: string): boolean =>
-  day >= monday && day <= addDays(monday, 6);
-
-/** Whether a day falls in a quick range on `today`. */
-const inRange = (day: string, range: DateRange, today: string): boolean => {
-  switch (range) {
-    case 'past':
-      return day < today;
-    case 'today':
-      return day === today;
-    case 'this_week':
-      return inWeekOf(day, mondayOf(today));
-    case 'next_week':
-      return inWeekOf(day, addDays(mondayOf(today), 7));
-    case 'this_month':
-      return day.slice(0, 7) === today.slice(0, 7);
-  }
-};
-
 type Test = (value: SnapshotFieldValue | undefined) => boolean;
 
 /** Whether a value holds nothing its field reads, as its cell draws it: a choice whose options are all gone since is empty. */
@@ -257,12 +237,13 @@ const clauseTest = (clause: FieldClause, field: ProjectField, today: string): Te
   }
   if ('dates' in clause) {
     if (field.kind !== 'date') return null;
-    const ranges = clause.dates;
+    const none = clause.dates.includes(null);
+    const spans = clause.dates.flatMap((range) =>
+      range === null ? [] : [daysOfRange(range, today)],
+    );
     return (value) => {
       const day = textIn(value);
-      return ranges.some((range) =>
-        range === null ? day === null : day !== null && inRange(day, range, today),
-      );
+      return day === null ? none : spans.some((span) => isWithin(day, span));
     };
   }
   if (field.kind !== 'number') return null;

@@ -472,7 +472,7 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
-  test('a view with an “or”, a relative day and a second level opens without them, says so, and is saved only as new (D-542)', async () => {
+  test('a view with an “or”, a relative day and a second level opens without the level, says so, and is saved only as new (D-542)', async () => {
     const wide = view(6, {
       name: 'Bu hafta kim ne yapıyor',
       definition: {

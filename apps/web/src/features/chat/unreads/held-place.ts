@@ -80,11 +80,17 @@ export const useHeldPlace = (): RefObject<HTMLDivElement | null> => {
     };
     // Never both at once, or a card that grows would move the page twice.
     box.style.overflowAnchor = 'none';
-    // Told after a layout and before it is painted, so the person never sees the page moved.
+    // What the page draws is held for at once, before anything else can scroll: a jump made between it and the next frame is
+    // measured on the page as it is by then, and would be moved again by what grew before it.
+    const drawn = new MutationObserver(hold);
+    drawn.observe(cards, { childList: true, subtree: true, characterData: true });
+    // The rest (a picture, a font, the window) is told after a layout and before it is painted, so the person never sees the
+    // page moved.
     const observer = new ResizeObserver(hold);
     for (const part of box.children) observer.observe(part);
     cards.addEventListener('focusin', hold);
     return (): void => {
+      drawn.disconnect();
       observer.disconnect();
       cards.removeEventListener('focusin', hold);
       box.style.overflowAnchor = '';

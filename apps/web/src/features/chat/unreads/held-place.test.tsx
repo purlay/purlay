@@ -132,6 +132,16 @@ describe('the line a person reads', () => {
     expect(page.box.scrollTop).toBe(450);
   });
 
+  test('is where a jump put it, though a card above grew just before and no layout has been told of yet', async () => {
+    const page = pageOf(['a', 'b', 'c', 'd', 'e', 'f', 'g']);
+    page.draw(['a', 'a2', 'a3', 'b', 'c', 'd', 'e', 'f', 'g']);
+    // What a script does next, a key's jump among it, comes after what the change itself set off.
+    await Promise.resolve();
+    page.scroll(500);
+    page.laidOut();
+    expect(page.box.scrollTop).toBe(500);
+  });
+
   test('stays where it is when the head over the cards gets another height', () => {
     const page = pageOf(['60', 'a', 'b', 'c', 'd', 'e'], { under: Headed });
     expect(page.watched()).toContain(page.box.querySelector('header') as Element);

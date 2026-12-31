@@ -5175,6 +5175,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/unreads/held-place.test.tsx'],
   },
   {
+    id: 'unreads-jump-moved-by-what-grew-before',
+    why: 'a jump made just as a card above has grown is moved on by what it grew, and the person lands where they did not mean to',
+    file: 'apps/web/src/features/chat/unreads/held-place.ts',
+    find: 'drawn.observe(cards, { childList: true, subtree: true, characterData: true });',
+    replace: '',
+    tests: ['apps/web/src/features/chat/unreads/held-place.test.tsx'],
+  },
+  {
     id: 'unreads-jump-pulled-after-the-old-place',
     why: 'a card that loads just as the person jumps away moves the page by what grew above the place they left',
     file: 'apps/web/src/features/chat/unreads/held-place.ts',

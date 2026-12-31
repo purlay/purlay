@@ -325,6 +325,35 @@ test('a message arriving over what is in view leaves the page where the person r
   expect(await topOf(read)).toBe(before);
 });
 
+test('a jump made just as a card above grows ends where it was made to', async ({ newcomer }) => {
+  const { page, above, below, say } = await twoCards(newcomer, 12);
+  await expect(above.getByRole('heading')).toBeInViewport();
+  // In the moment between the message's coming into the page and the next frame, as a key or a link can.
+  const jumped = await below.getByRole('heading').evaluateHandle((heading) => {
+    const landed: number[] = [];
+    const watcher = new MutationObserver(() => {
+      if (!document.body.textContent.includes('Kamyon yolda')) return;
+      watcher.disconnect();
+      heading.scrollIntoView({ block: 'start' });
+      landed.push(heading.getBoundingClientRect().top);
+    });
+    watcher.observe(document.body, { childList: true, subtree: true });
+    return landed;
+  });
+  await say('Kamyon yolda');
+  await expect.poll(() => jumped.evaluate((landed) => landed.length)).toBe(1);
+  // Whatever moves the page after the jump does so in the frame that follows it.
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => {
+        requestAnimationFrame(() => requestAnimationFrame(resolve));
+      }),
+  );
+  const [landed] = await jumped.jsonValue();
+  const now = (await below.getByRole('heading').boundingBox())?.y ?? Number.NaN;
+  expect(Math.abs(now - (landed ?? Number.NaN))).toBeLessThan(1);
+});
+
 interface Frame {
   readonly top: number;
   /** The card above: taller by each message that is drawn. */

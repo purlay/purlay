@@ -27,6 +27,7 @@ import { useEffect, useState } from 'react';
 import { Icon } from '../../components/icon';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
+import { PRESS_AREA_IN_HEAD, PRESS_AREA_IN_HEAD_SQUARE } from '../../ui/press-area';
 import { Tooltip } from '../../ui/tooltip';
 import { useContentPorts, useCopier } from './content-ports';
 import type { HighlightToken } from './highlight';
@@ -189,6 +190,7 @@ export const CodeBlock = ({
                 }}
                 className={cn(
                   'chosen-forced inline-flex size-6 shrink-0 items-center justify-center rounded-md transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink',
+                  PRESS_AREA_IN_HEAD_SQUARE,
                   wrapped ? 'bg-surface-200 text-ink' : 'text-ink-muted',
                 )}
               >
@@ -199,7 +201,10 @@ export const CodeBlock = ({
           <button
             type="button"
             onClick={copy}
-            className="inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-2 text-ink-muted transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink"
+            className={cn(
+              'inline-flex h-6 shrink-0 items-center gap-1 rounded-md px-2 text-ink-muted transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink',
+              PRESS_AREA_IN_HEAD,
+            )}
           >
             <Icon name="copy" size="sm" />
             <span>{t('message.code.copy')}</span>

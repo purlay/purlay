@@ -25,6 +25,7 @@ import { cn } from '../../../ui/cn';
 import { Kbd } from '../../../ui/kbd';
 import { ariaKeyShortcuts } from '../../../ui/keys';
 import { useToast } from '../../../ui/toast';
+import { PRESS_AREA } from '../../../ui/press-area';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { useThreads } from './thread-context';
@@ -176,6 +177,7 @@ const ThreadSummaryView = ({ root, nowMinute, open }: ThreadSummaryProps): React
           'group/thread -ml-2 mt-2 flex h-control w-fit max-w-full items-center gap-3 rounded-md px-2 text-label font-medium text-accent-text transition-colors duration-hover ease-standard hover:bg-accent-subtle',
           // The one open in the panel is marked as such, so the eye finds where it came from.
           open && 'bg-accent-subtle',
+          PRESS_AREA,
         )}
       >
         <ThreadStatus root={root} nowMinute={nowMinute} />

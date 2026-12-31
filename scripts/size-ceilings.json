@@ -1285,11 +1285,6 @@
       "functions": [210],
       "complexity": [22]
     },
-    "apps/web/src/features/projects/views/board-view.tsx": {
-      "lines": [1750],
-      "functions": [1100, 200],
-      "complexity": [34, 25, 23]
-    },
     "apps/web/src/features/projects/views/calendar-day-list.tsx": {
       "functions": [170]
     },

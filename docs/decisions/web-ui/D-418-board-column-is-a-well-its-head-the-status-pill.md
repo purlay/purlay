@@ -69,6 +69,6 @@ card sits darker than its well and light weakens to 1.09:1; the edge does the wo
 in the head*: it cut names the head had room for (D-405); the menu already folds the column. *The hue line beside the pill*: one hue
 said twice. *Hiding the empty late and estimate line*: the skeleton cannot know it, so the head would move when the cards arrive.
 
-**Cost of reversing.** Class changes in `column-hues.ts`, `board-column-head.tsx`, `board-view.tsx`, `board-skeleton.tsx` and
+**Cost of reversing.** Class changes in `column-hues.ts`, `board-column-head.tsx`, `board-column.tsx`, `board-skeleton.tsx` and
 `board-card.tsx`, the head's Collapse button and its label, one field key in `view-fields.ts` and two catalogue lines; no data, address or contract depends on it. The Board's
 screenshot baselines move with it.

@@ -40,6 +40,6 @@ limit), the copy in English and Turkish.
 between a drop target and its status). *A line shade of its own per hue*: the dots already hold 3:1 on the page in every
 theme, so a custom status colour needs no new token.
 
-**Cost of reversing.** Return the band and the tint at rest (`column-hues.ts`, `board-column-head.tsx`, `board-view.tsx`,
+**Cost of reversing.** Return the band and the tint at rest (`column-hues.ts`, `board-column-head.tsx`, `board-column.tsx`,
 `board-skeleton.tsx`) and bring back the `column-edge-*` tokens and the band pairs from D-392 and D-400; no data or server
 contract depends on it.

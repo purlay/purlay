@@ -363,13 +363,13 @@ describe('a field somebody else deletes', () => {
     const server = serving();
     const world = await open({ over: server.over });
     layOut(world);
-    take(world, CLIENT, 650, 130);
+    take(world, CLIENT, 650, 230);
     await settle();
-    expect(headAt(world, 'status').querySelector('.bg-focus-ring')).not.toBeNull();
+    expect(headAt(world, 'assignee').querySelector('.bg-focus-ring')).not.toBeNull();
     await without(world, server, SEGMENT);
     expect(headKeys(world)).toEqual([...STANDARD, MONEY, AREAS]);
     expect(grid(world).querySelector('.bg-focus-ring')).toBeNull();
-    fireEvent.pointerUp(window, { clientX: 130, clientY: 10, pointerId: 1 });
+    fireEvent.pointerUp(window, { clientX: 230, clientY: 10, pointerId: 1 });
     await settle();
     expect(param(world, 'cols')).toBeNull();
     await leave(world);

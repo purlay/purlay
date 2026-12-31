@@ -244,7 +244,10 @@ export const ColumnHeads = ({
   useLayoutEffect(() => {
     const key = moved.current;
     moved.current = null;
-    if (key !== null) headOf(key)?.focus();
+    const head = key === null ? null : headOf(key);
+    head?.focus();
+    // Asked for by itself: a head whose neighbour was moved in its stead kept the focus, and is not scrolled to by it.
+    head?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [order]);
   /** The order with a column at its new place, said by it; nothing where it stands there already. */
   const moveTo = (key: string, next: readonly string[]): boolean => {
@@ -493,7 +496,11 @@ export const ColumnHeads = ({
       onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>): void => {
         onHeadKey(event, key);
       },
-      style: carry?.key === key ? { opacity: CARRIED } : undefined,
+      style: {
+        // Focused from under the pinned columns, it is scrolled to beside them.
+        scrollMarginInlineStart: item ? 0 : pinnedWidth,
+        ...(carry?.key === key ? { opacity: CARRIED } : {}),
+      },
     };
     const look = cn(
       HEAD_BOX,

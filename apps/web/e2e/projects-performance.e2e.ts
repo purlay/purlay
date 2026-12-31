@@ -139,9 +139,75 @@ const watchItemAnswers = async (page: Page): Promise<void> => {
 const RESIZE_STEPS = 36;
 const RESIZE_STEP_PX = 4;
 const RESIZE_TURNS = 4;
+/** A head carried across its neighbours: far enough to pass several, short of the frame's edge, which would scroll. */
+const CARRY_STEPS = 60;
+const CARRY_STEP_PX = 6;
+const CARRY_TURNS = 4;
 /** At least this much room to scroll sideways, or the measure would be of a few frames. */
 const SIDEWAYS_ROOM_PX = 1_000;
 const CLS_LINE = 0.01;
+
+/** Counts what changes in the List's rows from here on: an attribute, a word, an element. */
+const watchRows = (page: Page): Promise<void> =>
+  page.evaluate(() => {
+    const seen = { changes: 0 };
+    (window as unknown as { __rows: typeof seen }).__rows = seen;
+    const watcher = new MutationObserver((changes) => {
+      seen.changes += changes.length;
+    });
+    for (const row of document.querySelectorAll('[data-item-row]'))
+      watcher.observe(row, {
+        attributes: true,
+        characterData: true,
+        childList: true,
+        subtree: true,
+      });
+  });
+const rowsSeen = (page: Page): Promise<number> =>
+  page.evaluate(() => (window as unknown as { __rows: { changes: number } }).__rows.changes);
+
+type Frames = Awaited<ReturnType<typeof framesWhile>>;
+/**
+ * The List of eight fields flung right over them and back, four times, then a head carried across its neighbours and back
+ * (D-543), at 1× alone as the List's own are: a head carried draws the head row, and no row under it.
+ */
+const fieldsAcross = async (
+  page: Page,
+  grid: Locator,
+): Promise<{
+  readonly sideways: Frames;
+  readonly carried: Frames;
+  readonly rowsChanged: number;
+}> => {
+  const room = await grid.evaluate((element) => {
+    element.scrollTop = element.scrollHeight / 2;
+    element.scrollLeft = 0;
+    return element.scrollWidth - element.clientWidth;
+  });
+  expect(room).toBeGreaterThan(SIDEWAYS_ROOM_PX);
+  const sideways = await framesWhile(page, async () => {
+    for (let turn = 0; turn < SIDEWAYS_TURNS; turn++)
+      await flingAcross(page, '[role="treegrid"]', room / SCROLL_PX_PER_SECOND);
+  });
+  const box = await grid.locator('[data-head-col="status"]').boundingBox();
+  if (box === null) throw new Error('Status has no head');
+  const from = box.x + box.width / 2;
+  const y = box.y + box.height / 2;
+  await watchRows(page);
+  await page.mouse.move(from, y);
+  await page.mouse.down();
+  const carried = await framesWhile(page, async () => {
+    for (let turn = 0; turn < CARRY_TURNS; turn++)
+      for (let step = 1; step <= CARRY_STEPS; step++) {
+        const out = turn % 2 === 0 ? step : CARRY_STEPS - step;
+        await page.mouse.move(from + out * CARRY_STEP_PX, y);
+      }
+  });
+  const rowsChanged = await rowsSeen(page);
+  await page.keyboard.press('Escape');
+  await page.mouse.up();
+  return { sideways, carried, rowsChanged };
+};
 
 /** The layout's shifts from the first paint, the ones a person's own input caused left out. */
 const watchShifts = async (page: Page): Promise<void> => {
@@ -896,6 +962,11 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           await fling(page, '[role="treegrid"]');
         });
 
+        const across = profile.cpu === 1 ? await fieldsAcross(page, grid) : null;
+        await grid.evaluate((element) => {
+          element.scrollLeft = 0;
+        });
+
         // A select field's cell, ten rows down its column: Enter opens its menu (to its frame), a digit chooses an option other
         // than the one the cell holds (in the document at once, before the server answers), the choice read back in the cell.
         await grid.evaluate((element) => {
@@ -994,6 +1065,13 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           cpuSlowdown: profile.cpu,
           refreshIntervalMs: refresh,
           scroll: framesOf(scrolled.frames, scrolled.long),
+          ...(across === null
+            ? {}
+            : {
+                sideways: framesOf(across.sideways.frames, across.sideways.long),
+                carried: framesOf(across.carried.frames, across.carried.long),
+                rowsChangedWhileCarried: across.rowsChanged,
+              }),
           editorOpen: {
             toDocument: summary(editorOpen.map((one) => one.toDocument)),
             toFrame: summary(editorOpen.map((one) => one.toFrame)),
@@ -1023,6 +1101,19 @@ test.describe('a project of 5 000 items (design §6.23)', () => {
           'elements styled again as the Group menu closes, against the List’s own',
         ).toBeLessThan(numbers.listElements);
         framesUnderTheLine(numbers.scroll, profile, 'List scroll, eight fields');
+        if (across !== null) {
+          expect(across.rowsChanged, 'rows touched while a head is carried').toBe(0);
+          framesUnderTheLine(
+            framesOf(across.sideways.frames, across.sideways.long),
+            profile,
+            'List sideways scroll, eight fields',
+          );
+          framesUnderTheLine(
+            framesOf(across.carried.frames, across.carried.long),
+            profile,
+            'List column head carried',
+          );
+        }
         if (profile.cpu === 1) return;
         underTheLine(numbers.editorOpen.toFrame.p95, EDITOR_MS, 'a field’s editor: to its frame');
         underTheLine(

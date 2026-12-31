@@ -33,6 +33,50 @@ export interface Changing extends BulkBack {
 export type BulkStep =
   Changing | { readonly kind: 'skip' } | { readonly kind: 'refuse'; readonly reason: string };
 
+/** What one item is to become, asked of each. */
+export type StepOf = (item: SnapshotItem) => BulkStep;
+
+type Asked = Pick<BulkBack, 'shown' | 'request'>;
+
+/** Two changes of one item as one: a project's fields are laid side by side, any other field is one of them's alone. */
+const joined = (one: Asked, other: Asked): Asked => {
+  const values = { ...one.shown.values, ...other.shown.values };
+  const fieldValues = { ...one.request.fieldValues, ...other.request.fieldValues };
+  return {
+    shown: {
+      ...one.shown,
+      ...other.shown,
+      ...(Object.keys(values).length === 0 ? {} : { values }),
+    },
+    request: {
+      ...one.request,
+      ...other.request,
+      ...(Object.keys(fieldValues).length === 0 ? {} : { fieldValues }),
+    },
+  };
+};
+
+/**
+ * Two steps of one item as one change, sent and put back whole (D-542): refused where either is, and only the other where one has
+ * nothing to change. For steps of different fields whose way back is known as they are planned.
+ */
+export const bothSteps =
+  (one: StepOf, other: StepOf): StepOf =>
+  (item) => {
+    const [a, b] = [one(item), other(item)];
+    if (a.kind === 'refuse' || b.kind === 'skip') return a;
+    if (b.kind === 'refuse' || a.kind === 'skip') return b;
+    if (typeof a.back === 'function' || typeof b.back === 'function')
+      throw new Error('bothSteps: a move to another parent goes alone');
+    const stays = a.stays ?? b.stays;
+    return {
+      kind: 'change',
+      ...joined(a, b),
+      back: joined(a.back, b.back),
+      ...(stays === undefined ? {} : { stays }),
+    };
+  };
+
 /** Each item to `status`, one already there skipped, and back to its own: the bar's Status and a Board drop on a column. */
 export const statusStep =
   (status: ProjectStatus) =>

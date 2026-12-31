@@ -1,6 +1,12 @@
 /** The Board's bands (`board-bands.ts`) as the view cuts its columns across and as this person folded them. */
 import { useCallback, useMemo, useRef } from 'react';
-import { MANUAL_ORDER, buildTree, type ItemTree, type SnapshotItem } from '@purlay/types';
+import {
+  MANUAL_ORDER,
+  buildTree,
+  type ItemTree,
+  type SnapshotItem,
+  type TreeGrouping,
+} from '@purlay/types';
 import { useFolds } from '../project-work';
 import { bandsOf, cellsWalked, placeIn, type BoardBand, type CellPlace } from './board-bands';
 import { boardGroupingPart, boardSubgrouping } from './board-lanes';
@@ -12,6 +18,8 @@ import type { BoardColumns } from './use-board-columns';
 import { useGroups, useGroupWords } from './use-groups';
 
 export interface BoardBands {
+  /** What the bands stand for. */
+  readonly grouping: TreeGrouping;
   /** What they were made of, which the heads' calculations are counted over. */
   readonly groups: readonly DrawnGroup[];
   readonly bands: readonly BoardBand[];
@@ -80,18 +88,18 @@ export const useBoardBands = (
   );
   const open = useMemo(() => lanes.map((lane) => !collapsed.has(lane.id)), [lanes, collapsed]);
   return useMemo(() => {
-    if (groups === null) return null;
+    if (groups === null || grouping === null) return null;
     const drawn = cellsWalked(bands, open);
     const drawnIds = drawn.map((cards) => cards.map((card) => card.id));
-    return { groups, bands, open, placeOf, bandOf, fold, drawn, drawnIds };
-  }, [groups, bands, open, placeOf, bandOf, fold]);
+    return { grouping, groups, bands, open, placeOf, bandOf, fold, drawn, drawnIds };
+  }, [grouping, groups, bands, open, placeOf, bandOf, fold]);
 };
 
 /** The columns with their cards walked band by band: what is chosen in, stepped through and kept a place among. */
 export const inBands = (columns: BoardColumns, bands: BoardBands | null): BoardColumns =>
   bands === null ? columns : { ...columns, drawn: bands.drawn, drawnIds: bands.drawnIds };
 
-/** Where a carried card is read: over a column, among the cards of its own band there, which it stays in (D-542). */
+/** Where a carried card is read: over a column, and on a Board cut across the band under the pointer, among the cards there (D-542). */
 export const dragPlaces = (
   elements: BoardElements,
   columns: BoardColumns,
@@ -100,14 +108,21 @@ export const dragPlaces = (
   board: elements.board,
   places: elements.columns,
   cards: elements.cards,
-  cardsIn: (laneId, itemId): readonly SnapshotItem[] => {
+  cardsIn: (laneId, fold): readonly SnapshotItem[] => {
     if (bands === null) return columns.cardsIn(laneId);
     const column = columns.lanes.findIndex((lane) => lane.id === laneId);
-    return bands.bandOf(itemId)?.cells[column] ?? [];
+    return bands.bands.find((band) => band.line.fold === fold)?.cells[column] ?? [];
   },
-  homeOf: (itemId): HTMLElement | undefined => {
-    const band = bands?.bandOf(itemId);
-    const head = band === undefined ? undefined : elements.heads.current.get(band.line.fold);
-    return head?.closest<HTMLElement>('[data-board-band]') ?? undefined;
-  },
+  bands:
+    bands === null
+      ? null
+      : {
+          drawn: () =>
+            bands.bands.flatMap(({ line }) => {
+              const head = elements.heads.current.get(line.fold);
+              const band = head?.closest<HTMLElement>('[data-board-band]');
+              return band == null ? [] : [[line.fold, band] as const];
+            }),
+          held: () => elements.board.current?.querySelector('[data-board-heads]') ?? null,
+        },
 });

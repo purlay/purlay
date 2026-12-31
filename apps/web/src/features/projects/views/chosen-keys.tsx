@@ -108,7 +108,9 @@ export const useChosenKeys = ({
     press: (event, at, itemId, place): boolean => {
       if (!work.rights.edit || items.length < 2 || !selected.has(itemId)) return false;
       const asked = itemKeyFrom(pressOf(event), place, allowed);
-      if (asked === null || asked.kind === 'new-item' || asked.kind === 'step') return false;
+      // Carried together too, by the Board the cards stand on.
+      if (asked === null || asked.kind === 'new-item') return false;
+      if (asked.kind === 'step' || asked.kind === 'carry') return false;
       event.preventDefault();
       if (asked.kind === 'assign-me')
         assignChosenToMe(t, change, items, me, latest.current.members);

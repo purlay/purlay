@@ -67,7 +67,7 @@ export const useHeadCarry = (
       was === null || (was.gap === gap && !pulls && !pullsAt(was.x)) ? was : { ...was, ...at, gap },
     );
   };
-  useEdgeScroll(grid, carry, follow, input.pinnedWidth);
+  useEdgeScroll(grid, carry, follow, { startInset: input.pinnedWidth });
   // The columns changed under a carried head: let go where it is gone, its line drawn anew where another is.
   const columns = shown.join();
   useEffect(() => {
@@ -95,7 +95,7 @@ export const useHeadCarry = (
       carried = true;
       head.setPointerCapture(pointerId);
       grid.current = head.closest<HTMLElement>('[role="treegrid"]');
-      setCarry({ key, x, y, fromX, gap: gapAt(x) });
+      setCarry({ key, x, y, fromX, fromY, gap: gapAt(x) });
     };
     const stop = (): void => {
       window.removeEventListener('pointermove', move);

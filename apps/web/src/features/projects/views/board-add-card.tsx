@@ -12,16 +12,20 @@ import { TitleSaid } from '../title-said';
 import type { BoardLane } from './board-lanes';
 import type { ProjectWork } from './project-views';
 
+/** What a card starts with for the place it is made in. */
+export type CardTakes = Pick<
+  CreateWorkItemRequest,
+  'statusId' | 'assigneeId' | 'priority' | 'labelIds' | 'fieldValues'
+> & {
+  /** The stage it is made in, `null` for none; left out, the project's current one. */
+  readonly parentId?: string | null;
+};
+
 /**
  * What a card made in a column takes of it: its status, its person, its priority (#2209), its label (D-528) or its option (#2203);
  * nobody's, No priority's, No label's and Empty's are made as any, with nothing of theirs.
  */
-const addedTo = (
-  lane: BoardLane,
-): Pick<
-  CreateWorkItemRequest,
-  'statusId' | 'assigneeId' | 'priority' | 'labelIds' | 'fieldValues'
-> => {
+export const addedTo = (lane: BoardLane): CardTakes => {
   if (lane.kind === 'status') return { statusId: lane.status.id };
   if (lane.kind === 'person')
     return lane.assigneeId === null ? {} : { assigneeId: lane.assigneeId };
@@ -31,17 +35,17 @@ const addedTo = (
 };
 
 /**
- * The new item a column's Add item opens: a title and Enter, made in this status, or with this column's person, priority or
- * option in the project's first status (`addedTo`); Escape lets it go.
+ * The new item a column's Add item, or a band's (D-542), opens: a title and Enter, made in this status, or with this column's or
+ * band's person, priority, label or option in the project's first status (`takes`); Escape lets it go.
  */
 export const AddCard = ({
   work,
-  lane,
+  takes: { parentId, ...takes },
   onMade,
   onDone,
 }: {
   readonly work: ProjectWork;
-  readonly lane: BoardLane;
+  readonly takes: CardTakes;
   /** One is made, or the first of a list: asked where it may land out of sight of this line (D-542). */
   readonly onMade?: ((item: WorkItem) => Promise<void>) | undefined;
   readonly onDone: () => void;
@@ -50,7 +54,10 @@ export const AddCard = ({
   const describe = useDescribeFailure();
   const title = useNewTitle(t);
   // A card lands in the project's current stage, as New item's task does (G0c).
-  const stage = currentStageOf(work.project, work.allItems ?? work.items);
+  const stage =
+    parentId === undefined
+      ? currentStageOf(work.project, work.allItems ?? work.items)?.id
+      : (parentId ?? undefined);
   // How many of its cards are on their way: the line stays open to the next title meanwhile.
   const { saving, create } = useCreateItem(title);
   const said = title.reason !== null;
@@ -77,8 +84,8 @@ export const AddCard = ({
             (asked) => ({
               title: asked,
               projectId: work.project.id,
-              ...addedTo(lane),
-              ...(stage === undefined ? {} : { parentId: stage.id }),
+              ...takes,
+              ...(stage === undefined ? {} : { parentId: stage }),
             }),
             {
               failed: (failure) => ({

@@ -15,15 +15,14 @@
 import { useMemo } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
+import type { Translate } from '../../../i18n/types';
 import { cn } from '../../../ui/cn';
 import { movementClass } from '../../../ui/motion';
 import { useRowChoice } from '../parts/row-choice';
 import { WorkGlyph } from '../parts/work-glyph';
 import type { BoardLane } from './board-lanes';
+import { stepAcross, type Crossing } from './use-crossing';
 import type { ChangeChosen } from './bulk-changes';
-import { assigneeStep, priorityStep, statusStep } from './bulk-steps';
-import { fieldStep } from './field-move';
-import { labelStep } from './label-move';
 import { knownPeople } from '../projects-api';
 import type { ProjectWork } from './project-views';
 import { useRowHold, type RowHold } from './row-hold';
@@ -188,57 +187,64 @@ export const CardChooseBox = ({
   );
 };
 
+/** What is said of so many cards moved to a column. */
+const movedWords = (t: Translate, to: BoardLane): ((count: number) => string) => {
+  switch (to.kind) {
+    case 'status':
+      return (count) => t('projects.bulk.moved', { count, status: to.name });
+    case 'priority':
+      return (count) =>
+        to.id === 'none'
+          ? t('projects.bulk.unprioritized', { count })
+          : t('projects.bulk.prioritized', { count, priority: to.name });
+    case 'label':
+      return (count) =>
+        to.label === null
+          ? t('projects.bulk.unlabelled', { count })
+          : t('projects.bulk.labelled', { count, label: to.name });
+    case 'option':
+      return (count) =>
+        to.option === null
+          ? t('projects.bulk.fieldCleared', { count, field: to.field.name })
+          : t('projects.bulk.fieldSet', { count, field: to.field.name, value: to.name });
+    case 'person':
+      return (count) =>
+        to.assigneeId === null
+          ? t('projects.bulk.unassigned', { count })
+          : t('projects.bulk.assigned', { count, name: to.name });
+  }
+};
+
+/** Where many cards are carried: a column, a band (D-542), or both. */
+export type CarriedTo = Pick<Crossing, 'lane' | 'band'>;
+
 /**
  * Chosen cards carried to a column together: each to its status, given to its person (nobody for Nobody's column), given its
- * priority, its label or its field's option, as one change of many, sent at the server's pace and said once with one Undo, as the bar's Status and Assignee are (`bulk-changes.ts`).
+ * priority, its label or its field's option, and what the band stands for on a Board cut across, as one change of many, sent at the
+ * server's pace and said once with one Undo, as the bar's Status and Assignee are (`bulk-changes.ts`).
  */
 export const useCarryMany = (
   work: ProjectWork,
   bulk: ChangeChosen,
-): ((cards: readonly SnapshotItem[], to: BoardLane) => void) => {
+): ((cards: readonly SnapshotItem[], to: CarriedTo) => void) => {
   const { t, locale } = useI18n();
-  return (cards, to) => {
-    if (to.kind === 'status') {
-      const { status } = to;
-      void bulk(cards, statusStep(status), (count) =>
-        t('projects.bulk.moved', { count, status: status.name }),
-      );
-      return;
-    }
-    if (to.kind === 'priority') {
-      const priority = to.id;
-      void bulk(cards, priorityStep(priority), (count) =>
-        priority === 'none'
-          ? t('projects.bulk.unprioritized', { count })
-          : t('projects.bulk.prioritized', { count, priority: to.name }),
-      );
-      return;
-    }
-    if (to.kind === 'label') {
-      const { label } = to;
-      void bulk(cards, labelStep(t, locale, label, work.labels), (count) =>
-        label === null
-          ? t('projects.bulk.unlabelled', { count })
-          : t('projects.bulk.labelled', { count, label: label.name }),
-      );
-      return;
-    }
-    if (to.kind === 'option') {
-      const { field, option } = to;
-      const people = knownPeople(work.members, work.project.people) ?? [];
-      void bulk(cards, fieldStep(t, locale, to, work.fields, people), (count) =>
-        option === null
-          ? t('projects.bulk.fieldCleared', { count, field: field.name })
-          : t('projects.bulk.fieldSet', { count, field: field.name, value: option.name }),
-      );
-      return;
-    }
-    const { assigneeId, name } = to;
-    void bulk(cards, assigneeStep(t, assigneeId, work.members), (count) =>
-      assigneeId === null
-        ? t('projects.bulk.unassigned', { count })
-        : t('projects.bulk.assigned', { count, name }),
-    );
+  return (cards, { lane, band }) => {
+    const people = knownPeople(work.members, work.project.people) ?? [];
+    const words =
+      band === null
+        ? lane === null
+          ? null
+          : movedWords(t, lane)
+        : (count: number): string =>
+            lane === null
+              ? t('projects.board.across.bulkMovedTo', { count, group: band.title })
+              : t('projects.board.across.bulkMovedBoth', {
+                  count,
+                  column: lane.name,
+                  group: band.title,
+                });
+    if (words !== null)
+      void bulk(cards, stepAcross({ t, locale, work, people }, { lane, band }), words);
   };
 };
 

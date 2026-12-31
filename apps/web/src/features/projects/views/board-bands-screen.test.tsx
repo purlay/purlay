@@ -1,7 +1,7 @@
 /**
  * The Board cut across its columns (D-542, #2286) on the project's screen: its bands under the List's group heads, folded and
- * walked by the keys, their cards chosen; the columns hidden, with a limit or folded; an item made in one; a card carried past
- * its band; somebody else's change. In happy-dom nothing is laid out, so what is drawn of thousands is the measuring e2e's.
+ * walked by the keys, their cards chosen; the columns hidden, with a limit or folded; an item made in one; somebody
+ * else's change. A card carried between them is `board-across.test.tsx`'s. In happy-dom nothing is laid out, so what is drawn of thousands is the measuring e2e's.
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
@@ -408,75 +408,6 @@ describe('a Board cut across its columns', () => {
     await waitFor(() => {
       expectFocusOn(head(world, 'Dogancan'));
     });
-    await leave(world);
-  });
-});
-
-/** The bands one under another, 300 tall, and their three columns 300 wide side by side. */
-const layOut = (world: World): void => {
-  const place = (element: Element, box: DOMRect): void => {
-    Object.defineProperty(element, 'getBoundingClientRect', {
-      configurable: true,
-      value: () => box,
-    });
-  };
-  world
-    .main()
-    .querySelectorAll('section[data-board-column]')
-    .forEach((column, at) => {
-      place(column, new DOMRect(at * 300, 0, 280, 40));
-    });
-  bands(world).forEach((each, at) => {
-    place(each, new DOMRect(0, 40 + at * 300, 900, 300));
-  });
-};
-const move = (type: 'pointermove' | 'pointerup', x: number, y: number): void => {
-  act(() => {
-    window.dispatchEvent(new MouseEvent(type, { clientX: x, clientY: y }));
-  });
-};
-const lift = async (world: World): Promise<void> => {
-  layOut(world);
-  fireEvent.pointerDown(card(world, 1), {
-    button: 0,
-    pointerType: 'mouse',
-    clientX: 40,
-    clientY: 100,
-  });
-  move('pointermove', 60, 110);
-  await settle();
-};
-
-describe('a card carried on a Board of bands', () => {
-  test('past its own band it says that it stays there, its place is shown there, and the drop changes the column alone', async () => {
-    const world = await open({ path: BY_PERSON, items: ITEMS });
-    await lift(world);
-    expect(document.querySelector('[data-stays-in]')).toBeNull();
-    move('pointermove', 340, 700);
-    await settle();
-    expect(document.querySelector('[data-stays-in]')?.textContent).toBe('Stays in Dogancan');
-    expect(world.main().querySelectorAll('[data-board-landing]')).toHaveLength(1);
-    expect(cell(world, 'Dogancan', DOING).querySelector('[data-board-landing]')).not.toBeNull();
-    move('pointerup', 340, 700);
-    await settle();
-    expect(world.updated.map(({ itemId, request }) => [itemId, request])).toEqual([
-      [id(1), expect.objectContaining({ status: DOING }) as never],
-    ]);
-    expect(world.updated[0]?.request).not.toHaveProperty('assigneeId');
-    expect(cardsIn(cell(world, 'Dogancan', DOING))).toContain(id(1));
-    await leave(world);
-  });
-
-  test('let go in its own column over another band, it writes nothing and stays', async () => {
-    const world = await open({ path: BY_PERSON, items: ITEMS });
-    await lift(world);
-    move('pointermove', 40, 700);
-    await settle();
-    expect(document.querySelector('[data-stays-in]')?.textContent).toBe('Stays in Dogancan');
-    move('pointerup', 40, 700);
-    await settle();
-    expect(world.updated).toEqual([]);
-    expect(cardsIn(cell(world, 'Dogancan', TODO))).toEqual([id(1)]);
     await leave(world);
   });
 });

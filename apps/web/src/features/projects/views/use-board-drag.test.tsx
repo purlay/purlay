@@ -8,6 +8,7 @@ import { act, fireEvent, render } from '@testing-library/react';
 import { useLayoutEffect, useRef } from 'react';
 import { installDom } from '../../../testing/dom';
 import { id, item } from '../testing/project-world';
+import type { BoardPlaces } from './board-place';
 import { useBoardDrag, type BoardDragging, type BoardDrop } from './use-board-drag';
 
 installDom();
@@ -29,7 +30,11 @@ interface Board {
 }
 
 const board = (
-  options: { items?: readonly SnapshotItem[]; together?: readonly SnapshotItem[] } = {},
+  options: {
+    items?: readonly SnapshotItem[];
+    together?: readonly SnapshotItem[];
+    bands?: BoardPlaces['bands'];
+  } = {},
 ): Board => {
   const drops: BoardDrop[] = [];
   const now: { dragging: BoardDragging | null } = { dragging: null };
@@ -48,7 +53,7 @@ const board = (
     const cards = useRef(new Map<string, HTMLElement>());
     const dragging = useBoardDrag({
       items: options.items ?? [KIRA, RAF],
-      places: { board: scroller, places, cards, cardsIn: () => [] },
+      places: { board: scroller, places, cards, cardsIn: () => [], bands: options.bands ?? null },
       placeOf: () => KEYS[0],
       onPickUp: () => options.together ?? null,
       onDrop: (drop) => {
@@ -177,6 +182,43 @@ describe('a card carried over the Board’s places', () => {
     send(release(150));
     expect(drops).toEqual([]);
     leave();
+  });
+
+  test('on a Board cut across, held still by its foot it is over the band the board scrolls under it', () => {
+    const frames: FrameRequestCallback[] = [];
+    const asked = spyOn(globalThis, 'requestAnimationFrame').mockImplementation((run) =>
+      frames.push(run),
+    );
+    const scroll = { top: (): number => 0 };
+    const banded = (top: number): HTMLElement => {
+      const element = document.createElement('div');
+      element.getBoundingClientRect = (): DOMRect => new DOMRect(0, top - scroll.top(), 300, 300);
+      return element;
+    };
+    const drawn = [
+      ['ayse', banded(40)],
+      ['nobody', banded(340)],
+      ['ali', banded(640)],
+    ] as const;
+    const { latest, press, send, scroller, leave } = board({
+      bands: { drawn: () => drawn, held: () => null },
+    });
+    scroll.top = (): number => scroller().scrollTop;
+    Object.defineProperties(scroller(), {
+      clientHeight: { value: 400 },
+      scrollHeight: { value: 1000 },
+    });
+    scroller().getBoundingClientRect = (): DOMRect => new DOMRect(0, 0, 300, 400);
+    press();
+    send(new MouseEvent('pointermove', { clientX: 40, clientY: 390 }));
+    expect(latest().drag?.band).toBe('nobody');
+    for (let now = 0; now < 2000 && scroller().scrollTop < 300; now += 16)
+      act(() => {
+        for (const run of frames.splice(0)) run(now);
+      });
+    expect(latest().drag?.band).toBe('ali');
+    leave();
+    asked.mockRestore();
   });
 
   test('held still by the board’s edge, it is over the place the board scrolls under it', () => {

@@ -12,10 +12,18 @@ export interface BoardPlaces {
   readonly places: React.RefObject<ReadonlyMap<string, HTMLElement>>;
   /** The cards as drawn, by item. */
   readonly cards: React.RefObject<ReadonlyMap<string, HTMLElement>>;
-  /** A place's cards the one carried would stand among, in the order they are drawn: on a Board of bands, its own band's. */
-  readonly cardsIn: (place: string, itemId: string) => readonly SnapshotItem[];
-  /** What a card stays in wherever it is let go: on a Board of bands (D-542), its band as drawn; none on any other. */
-  readonly homeOf?: (itemId: string) => HTMLElement | undefined;
+  /** A place's cards, in the order they are drawn: on a Board of bands, those of the band given. */
+  readonly cardsIn: (place: string, band: string | null) => readonly SnapshotItem[];
+  /** What the places are cut across by (D-542); none on a Board that nothing cuts. */
+  readonly bands: BandPlaces | null;
+}
+
+/** The bands of a Board cut across, as drawn. */
+interface BandPlaces {
+  /** Each by its key, from the top down. */
+  readonly drawn: () => readonly (readonly [string, HTMLElement])[];
+  /** What is held over them at the top of the board, the columns' heads. */
+  readonly held: () => HTMLElement | null;
 }
 
 export interface PlaceUnder {
@@ -23,8 +31,8 @@ export interface PlaceUnder {
   readonly over: string | null;
   /** The place among its cards the carried one would take. */
   readonly at: number;
-  /** Over a place, but above or below what the card stays in: it would land there, not under the pointer. */
-  readonly away?: boolean;
+  /** The key of the band under the pointer; null over no place, and on a Board that nothing cuts. */
+  readonly band: string | null;
 }
 
 /**
@@ -42,10 +50,27 @@ const besideThePadding = (element: HTMLElement | null, x: number, y: number): nu
   return Math.min(Math.max(x, first), last);
 };
 
+/**
+ * The band at a height. A pointer over the columns' heads, or past the board's foot, is read just inside: a card let go there goes
+ * to the band in sight there, never to one scrolled out of it.
+ */
+const bandUnder = (
+  y: number,
+  board: HTMLElement | null,
+  { drawn, held }: BandPlaces,
+): string | null => {
+  const bands = drawn();
+  const box = board?.getBoundingClientRect();
+  const top = held()?.getBoundingClientRect().bottom ?? box?.top ?? y;
+  const inside = Math.max(top + 1, Math.min(y, (box?.bottom ?? y) - 1));
+  const under = bands.findLast(([, element]) => element.getBoundingClientRect().top <= inside);
+  return (under ?? bands[0])?.[0] ?? null;
+};
+
 /** The place under the pointer, and where among its cards the one carried (`itemId`) would go. */
 export const placeUnder = (
   { x, y }: { readonly x: number; readonly y: number },
-  { board, places, cards, cardsIn, homeOf }: BoardPlaces,
+  { board, places, cards, cardsIn, bands }: BoardPlaces,
   itemId: string,
 ): PlaceUnder => {
   // Every box read before any card's, as they stand at one moment.
@@ -55,14 +80,13 @@ export const placeUnder = (
   const across = besideThePadding(board.current, x, y);
   // A column is over the pointer at any height: a card let go under its last one is still its.
   const under = drawn.find(([, box]) => across >= box.left && across <= box.right);
-  if (under === undefined) return { over: null, at: 0 };
+  if (under === undefined) return { over: null, band: null, at: 0 };
   const [over] = under;
-  const others = cardsIn(over, itemId).filter((card) => card.id !== itemId);
+  const band = bands === null ? null : bandUnder(y, board.current, bands);
+  const others = cardsIn(over, band).filter((card) => card.id !== itemId);
   const at = others.findIndex((card) => {
     const box = cards.current.get(card.id)?.getBoundingClientRect();
     return box !== undefined && y < box.top + box.height / 2;
   });
-  const place = { over, at: at === -1 ? others.length : at };
-  const home = homeOf?.(itemId)?.getBoundingClientRect();
-  return home === undefined ? place : { ...place, away: y < home.top || y > home.bottom };
+  return { over, band, at: at === -1 ? others.length : at };
 };

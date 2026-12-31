@@ -224,6 +224,14 @@ export const projects = defineModule({
       [k.shift, '←'],
       [k.shift, '→'],
     ]),
+    // A card of a Board cut across, carried by the arrows (D-542).
+    shortcut(
+      'shortcuts.group.projectItems',
+      'shortcuts.projects.carry',
+      () => [['M']],
+      undefined,
+      'shortcuts.projects.carryScope',
+    ),
     // My work's Move to (D-386): a row's section, the person's own.
     shortcut('shortcuts.group.projectItems', 'shortcuts.projects.moveTo', () => [['M']]),
     shortcut('shortcuts.group.projects', 'shortcuts.projects.close', (k) => [[k.escape]]),

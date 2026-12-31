@@ -1,7 +1,7 @@
 /**
  * A Board cut across its columns by a second grouping (D-542, #2286), end to end against the real API: chosen in the Group menu and
  * kept in the address, over a reload and in a saved view; its columns' heads and a band's held while it scrolls; walked by the
- * keys with the focus never under them; a card carried past its band; and axe, at a desk and on a phone, with long Turkish names.
+ * keys with the focus never under them; a card carried into another band by the mouse and by the keys; and axe, at a desk and on a phone, with long Turkish names.
  */
 import type { Locator, Page } from '@playwright/test';
 import { messageId, type ProjectField } from '@purlay/types';
@@ -21,10 +21,25 @@ const asked = (page: Page, name: string): string | null =>
   new URL(page.url()).searchParams.get(name);
 const bands = (page: Page): Locator => page.getByRole('main').locator('[data-board-band]');
 const head = (page: Page, at: number): Locator =>
-  bands(page).nth(at).locator('[data-band-head] button');
+  bands(page).nth(at).locator('[data-band-head] button').first();
 const scroller = (page: Page): Locator => page.locator('[data-board-row]').locator('..');
 const groupButton = (page: Page): Locator =>
   page.getByRole('main').getByRole('button', { name: /^Group\b/ });
+
+const cardOf = (page: Page, band: number): Locator =>
+  bands(page).nth(band).locator('[data-board-cell]').first().locator('[data-board-card]').first();
+
+/** What the server holds of the two things a Board of two levels moves a card by. */
+const standing = async (
+  client: ApiClient,
+  tenant: Tenant,
+  made: MadeProject,
+  itemId: string,
+): Promise<{ readonly statusId: string | undefined; readonly values: object }> => {
+  const items = await snapshotOf(client, tenant.workspaceId, made.detail.id);
+  const item = items.find((each) => each.id === itemId);
+  return { statusId: item?.statusId, values: item?.values ?? {} };
+};
 
 const chooseSub = async (page: Page, name: string): Promise<void> => {
   await groupButton(page).click();
@@ -203,7 +218,7 @@ test.describe('a Board cut across (D-542)', () => {
     const seen = bands(page).nth(2).locator('[data-board-card]').first();
     const top = async (): Promise<number> => Math.round((await seen.boundingBox())?.y ?? -1);
     // Its cards are measured, and the scroll at rest.
-    const count = bands(page).nth(0).locator('[data-band-head] button');
+    const count = head(page, 0);
     await expect(count).toContainText('6');
     const before = await top();
     const scrolled = await scroller(page).evaluate((element) => element.scrollTop);
@@ -225,7 +240,7 @@ test.describe('a Board cut across (D-542)', () => {
     await expect.poll(top).toBe(before);
   });
 
-  test('a card carried over another band says it stays in its own, and only its column changes', async ({
+  test('a card carried by the mouse into another band and column takes both values at once, and one Undo gives both back', async ({
     page,
     signIn,
     api,
@@ -237,38 +252,69 @@ test.describe('a Board cut across (D-542)', () => {
     await projectReady(page, name);
     // The first band folded away, the next two stand one over the other in sight.
     await head(page, 0).click();
-    const card = bands(page)
-      .nth(1)
-      .locator('[data-board-cell]')
-      .first()
-      .locator('[data-board-card]')
-      .first();
-    const itemId = await card.getAttribute('data-item-id');
+    const card = cardOf(page, 1);
+    const itemId = String(await card.getAttribute('data-item-id'));
+    const was = await standing(api('dogancan'), tenant, made, itemId);
     const from = await card.boundingBox();
-    const third = made.detail.statuses[2];
-    const column = await page
-      .locator(`section[data-board-column="${String(third?.id)}"]`)
-      .boundingBox();
+    const third = String(made.detail.statuses[2]?.id);
+    const column = await page.locator(`section[data-board-column="${third}"]`).boundingBox();
     const under = await head(page, 2).boundingBox();
     if (from === null || column === null || under === null) throw new Error('nothing to carry');
     await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
     await page.mouse.down();
-    await page.mouse.move(column.x + column.width / 2, under.y + 40, { steps: 12 });
-    await expect(page.locator('[data-stays-in]')).toHaveText('Stays in Çınar ekibi');
-    await expect(bands(page).nth(1).locator('[data-board-landing]')).toHaveCount(1);
-    await expect(bands(page).nth(2).locator('[data-board-landing]')).toHaveCount(0);
+    await page.mouse.move(column.x + column.width / 2, under.y + 70, { steps: 12 });
+    await expect(bands(page).nth(2).locator('[data-board-landing]')).toHaveCount(1);
+    await expect(bands(page).nth(1).locator('[data-board-landing]')).toHaveCount(0);
+    const changes: string[] = [];
+    page.on('request', (request) => {
+      if (request.method() === 'PATCH') changes.push(request.url());
+    });
     await page.mouse.up();
-    await expect(
-      bands(page)
-        .nth(1)
-        .locator(`[data-board-cell="${String(third?.id)}"] [data-item-id="${String(itemId)}"]`),
-    ).toBeVisible();
+    const landed = bands(page)
+      .nth(2)
+      .locator(`[data-board-cell="${third}"] [data-item-id="${itemId}"]`);
+    await expect(landed).toBeVisible();
     await expect
-      .poll(async () => {
-        const items = await snapshotOf(api('dogancan'), tenant.workspaceId, made.detail.id);
-        return items.find((each) => each.id === itemId)?.statusId;
-      })
-      .toBe(third?.id);
+      .poll(() => standing(api('dogancan'), tenant, made, itemId))
+      .toEqual({ statusId: third, values: {} });
+    expect(changes).toHaveLength(1);
+    await page.getByRole('button', { name: 'Undo' }).click();
+    await expect.poll(() => standing(api('dogancan'), tenant, made, itemId)).toEqual(was);
+    await expect(landed).toHaveCount(0);
+  });
+
+  test('carried by the keys it goes to another band with the focus; Escape puts it back; axe finds nothing meanwhile @look', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+    expectNoAxe,
+  }) => {
+    await page.setViewportSize(DESK);
+    const { made, name, by } = await aProject({ signIn, api, tenant });
+    await page.goto(`${made.path}?view=board&subgroup=${encodeURIComponent(by)}`);
+    await projectReady(page, name);
+    await head(page, 0).click();
+    const card = cardOf(page, 1);
+    const itemId = String(await card.getAttribute('data-item-id'));
+    const was = await standing(api('dogancan'), tenant, made, itemId);
+    await card.focus();
+    await page.keyboard.press('m');
+    await page.keyboard.press('ArrowDown');
+    const landing = page.locator('[data-board-landing]');
+    await expect(landing).toBeInViewport({ ratio: 1 });
+    await expectNoAxe(page.getByRole('main'));
+    await page.keyboard.press('Escape');
+    await expect(landing).toHaveCount(0);
+    await expect(page.locator(`[data-item-id="${itemId}"]`)).toBeFocused();
+    expect(await standing(api('dogancan'), tenant, made, itemId)).toEqual(was);
+    await page.keyboard.press('m');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Enter');
+    await expect(bands(page).nth(2).locator(`[data-item-id="${itemId}"]`)).toBeFocused();
+    await expect
+      .poll(() => standing(api('dogancan'), tenant, made, itemId))
+      .toEqual({ ...was, values: {} });
   });
 
   for (const size of [DESK, PHONE])

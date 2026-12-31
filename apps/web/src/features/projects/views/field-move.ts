@@ -8,7 +8,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import type { Locale, Translate } from '../../../i18n/types';
 import { fieldColumnOf } from '../fields/field-text';
 import type { BoardLane } from './board-lanes';
-import type { BulkStep } from './bulk-steps';
+import { savedStep, type BulkStep } from './bulk-steps';
 import { valueSave } from './cell-saves';
 import type { ChangeEnd, ProjectWork, WorkActions } from './project-views';
 import { useSaidSave } from './said-save';
@@ -25,24 +25,17 @@ export const fieldStep =
     fields: readonly ProjectField[],
     people: readonly User[],
   ) =>
-  (item: SnapshotItem): BulkStep => {
-    const save = valueSave(
-      t,
-      locale,
-      item,
-      { column: fieldColumnOf(to.field), value: to.option?.id ?? null },
-      fields,
-      people,
+  (item: SnapshotItem): BulkStep =>
+    savedStep(
+      valueSave(
+        t,
+        locale,
+        item,
+        { column: fieldColumnOf(to.field), value: to.option?.id ?? null },
+        fields,
+        people,
+      ),
     );
-    return save === null
-      ? { kind: 'skip' }
-      : {
-          kind: 'change',
-          shown: save.shown,
-          request: save.sent,
-          back: { shown: save.back, request: save.sentBack },
-        };
-  };
 
 export type FieldMove = (
   item: SnapshotItem,

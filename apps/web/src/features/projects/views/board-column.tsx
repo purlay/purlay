@@ -11,7 +11,7 @@ import { WINDOW_ALL_BELOW, WindowedRows, type WindowedRowsHandle } from '../../.
 import { pillLook } from '../parts/pill';
 import { WorkGlyph } from '../parts/work-glyph';
 import { isContainer } from '../project-work';
-import { AddCard } from './board-add-card';
+import { AddCard, addedTo } from './board-add-card';
 import { ColumnCount, ColumnHead, ColumnMark, laneHue } from './board-column-head';
 import { laneTakesCards, type BoardLane } from './board-lanes';
 import { useCardHeights } from './card-heights';
@@ -270,7 +270,7 @@ export const Column = ({
   const addLine = (
     <AddCard
       work={work}
-      lane={lane}
+      takes={addedTo(lane)}
       onDone={() => {
         setAdding(null);
       }}

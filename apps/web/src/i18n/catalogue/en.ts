@@ -20,6 +20,7 @@ import { fieldCellsEn } from './field-cells-en';
 import { fieldViewsEn } from './field-views-en';
 import { fieldCalcsEn } from './field-calcs-en';
 import { fieldBoardEn } from './field-board-en';
+import { boardAcrossEn } from './board-across-en';
 import { itemFieldsEn } from './item-fields-en';
 import { labelsEn } from './labels-en';
 import { allItemsEn } from './all-items-en';
@@ -3537,7 +3538,6 @@ export const en = {
   'projects.board.under': 'in {key} {title}',
   'projects.board.move': 'Move {title}',
   'projects.board.moved': '{title} moved to {status}',
-  'projects.board.staysIn': 'Stays in {group}',
   'projects.board.landedIn': '{title} is in the {group} group',
   'projects.priority.urgent': 'Urgent',
   'projects.priority.high': 'High',
@@ -6652,4 +6652,5 @@ export const en = {
   ...fieldBoardEn,
   ...labelsEn,
   ...itemFieldsEn,
+  ...boardAcrossEn,
 } as const satisfies Record<string, Message>;

@@ -13,12 +13,14 @@ import { useKeptPlace } from '../parts/kept-place';
 import { useProjectLeftWords } from '../parts/left-words';
 import { knownPeople } from '../projects-api';
 import { useDeleteItem } from '../use-delete-item';
+import type { BandsAsked } from './band-value';
 import type { CardMenuBoard } from './board-card-menu';
 import type { CardBoard, CardInputs } from './board-card-slot';
 import { useBoardElements } from './board-elements';
 import type { ChosenSubject } from './chosen-menu';
 import { listDrag } from './manual-order';
 import type { ProjectViewProps } from './project-views';
+import { useAcross, type Across } from './use-across';
 import { dragPlaces, inBands, useBoardBands, type BoardBands } from './use-board-bands';
 import { useBoardChosen, type BoardChosen } from './use-board-chosen';
 import { useBoardColumns, type BoardColumns } from './use-board-columns';
@@ -32,7 +34,7 @@ import { useCardEvents } from './use-card-events';
 import { useCardLook } from './use-card-look';
 import { useCardPickers } from './use-card-pickers';
 import { useCardSettle } from './use-card-settle';
-import { useBandsSaid } from './use-bands-said';
+import { useCrossings } from './use-crossing';
 import { useLanesChange, type LanesChange } from './use-lanes-change';
 import { DEFAULT_DENSITY } from './view-state';
 
@@ -50,8 +52,10 @@ export interface Board {
   readonly cards: CardBoard;
   /** What every card's drawing reads beyond its own state (D-369). */
   readonly inputs: CardInputs;
-  /** The band the carried card stays in, while the pointer is past it (D-542); none else. */
-  readonly staysIn: string | null;
+  /** Cards on their way between the bands of a Board cut across (D-542). */
+  readonly across: Across;
+  /** What the bands' values are read against, for what is made in one. */
+  readonly asked: BandsAsked | null;
   /** The card whose title is being changed in place, and the one settling into its place. */
   readonly renamingId: string | null;
   readonly settlingId: string | null;
@@ -82,8 +86,19 @@ const useCardActs = (
   };
 };
 
-export const useBoard = ({ work, view, actions }: BoardInput): Board => {
+/** The same object while each of them is. */
+const useCardInputs = (
+  { work, view, actions, density, reduced, me, accent }: Omit<CardInputs, 'choosing' | 't'>,
+  choosing: boolean,
+): CardInputs => {
   const { t } = useI18n();
+  return useMemo(
+    () => ({ work, view, actions, density, reduced, choosing, me, accent, t }),
+    [work, view, actions, density, reduced, choosing, me, accent, t],
+  );
+};
+
+export const useBoard = ({ work, view, actions }: BoardInput): Board => {
   const me = useSession().user.id;
   const reduced = useReducedMotion();
   const phone = usePhone(useContext(NarrowPortContext));
@@ -155,12 +170,15 @@ export const useBoard = ({ work, view, actions }: BoardInput): Board => {
     ...left,
     onGone: menu.dismiss,
   });
+  const crossings = useCrossings({ work, people, columns, bands });
   const moves = useBoardMoves({
     work,
     latestWork,
     actions,
     people,
     columns,
+    bands,
+    crossings,
     elements,
     settle,
     carryMany: chosen.carryMany,
@@ -177,7 +195,18 @@ export const useBoard = ({ work, view, actions }: BoardInput): Board => {
     onDrop: moves.drop,
   });
 
-  const staysIn = useBandsSaid({ work, view, actions }, columns, bands, dragging.drag);
+  const across = useAcross({
+    work,
+    view,
+    actions,
+    columns,
+    bands,
+    elements,
+    crossings,
+    moves,
+    carriedWith: choice.carriedWith,
+    drag: dragging.drag,
+  });
   const pickers = useCardPickers({ work, actions, people, me, onAssign: moves.followIfMoved });
   const { renamingId, events } = useCardEvents({
     work,
@@ -191,20 +220,11 @@ export const useBoard = ({ work, view, actions }: BoardInput): Board => {
     settle,
     moves,
     dragging,
+    beginCarry: across.beginCarry,
   });
-  const inputs = useMemo(
-    (): CardInputs => ({
-      work,
-      view,
-      actions,
-      density,
-      reduced,
-      choosing: choice.choosing,
-      me,
-      accent,
-      t,
-    }),
-    [work, view, actions, density, reduced, choice.choosing, me, accent, t],
+  const inputs = useCardInputs(
+    { work, view, actions, density, reduced, me, accent },
+    choice.choosing,
   );
   return {
     columns,
@@ -224,6 +244,7 @@ export const useBoard = ({ work, view, actions }: BoardInput): Board => {
         targets: columns.targets,
         targetOf: columns.targetOf,
         onMove: moves.moveByKeys,
+        across: across.menu,
         ...cardActs,
       },
       pickers,
@@ -232,7 +253,8 @@ export const useBoard = ({ work, view, actions }: BoardInput): Board => {
       onAssign: moves.followIfMoved,
     },
     inputs,
-    staysIn,
+    across,
+    asked: crossings.asked,
     renamingId,
     settlingId: settle.settling,
     phone,

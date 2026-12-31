@@ -81,6 +81,31 @@ describe('the list of every project in the address', () => {
 });
 
 describe('“or” sets', () => {
+  test('one set alone is asked of the server as two, the fewest it takes', () => {
+    const asked = requestOf(at('?priority=high&or=priority=urgent'));
+    expect(JSON.parse(asked.filter ?? '{}')).toMatchObject({
+      priorities: ['high'],
+      any: [{ priorities: ['urgent'] }, { priorities: ['urgent'] }],
+    });
+  });
+
+  test('a view saved again keeps what the list has no control for, and not the filter left off', () => {
+    const held = {
+      v: 1 as const,
+      density: 'compact' as const,
+      columns: { order: ['due'] },
+      only: 'mine' as const,
+      filter: { priorities: ['urgent' as const] },
+    };
+    expect(definitionOf(OPEN_VIEW, held)).toEqual({
+      v: 1,
+      density: 'compact',
+      columns: { order: ['due'] },
+      filter: { hideFinished: true },
+      sort: 'due',
+    });
+  });
+
   test('are kept in a saved view without what the list over every project has no use for, each once', () => {
     const state = {
       filter: { any: [{ priorities: ['urgent' as const] }, { priorities: ['urgent' as const] }] },

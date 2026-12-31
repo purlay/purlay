@@ -32,6 +32,18 @@ describe('a chip', () => {
     expect(value).toEqual({ kind: 'named', words: 'Depo', more: 1 });
   });
 
+  test('counts a project that is not in the list, an archived one', () => {
+    expect(chipValue({ projects: ['gone'] }, 'projects', choices, saying)).toEqual({
+      kind: 'named',
+      words: 'Archived or removed project',
+      more: 0,
+    });
+    expect(chipValue({ projects: ['p1', 'gone'] }, 'projects', choices, saying)).toMatchObject({
+      words: 'Depo',
+      more: 1,
+    });
+  });
+
   test('says its fact is held where only an “or” set holds it', () => {
     const filter = { any: [{ priorities: ['urgent' as const] }, { projects: ['p1'] }] };
     expect(chipValue(filter, 'priorities', choices, saying).kind).toBe('sets');

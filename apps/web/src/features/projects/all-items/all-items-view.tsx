@@ -11,6 +11,7 @@ import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import type { OverviewRow, User, WorkItem, WorkspaceView } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
+import { failureInPlace } from '../../../data/held-read';
 import { keys } from '../../../data/keys';
 import { useMembers } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -55,6 +56,8 @@ const useShownList = (): {
   readonly state: ListState;
   readonly set: (next: ListState) => void;
   readonly show: (viewId: string | null) => void;
+  /** Leaves the view to say what the address said over it, once it holds that itself. */
+  readonly settle: () => void;
   /** The view asked for is not read yet: nothing is asked of the server until it is. */
   readonly waiting: boolean;
 } => {
@@ -72,6 +75,9 @@ const useShownList = (): {
     [current],
   );
   const state = stateIn(search, base);
+  // Called after a write: by then the person may have opened an item, which a step made from the old address would close.
+  const latestGo = useRef(go);
+  latestGo.current = go;
   const clear = useMemo(() => Object.fromEntries(STATE_PARAMS.map((name) => [name, null])), []);
   // A view named by a link or taken away since: said once, and the address put right.
   useEffect(() => {
@@ -94,6 +100,9 @@ const useShownList = (): {
     },
     show: (viewId): void => {
       go({ ...clear, [ITEM_VIEW_PARAM]: viewId });
+    },
+    settle: (): void => {
+      latestGo.current(clear, true);
     },
     waiting: asked !== null && read.isPending,
   };
@@ -133,7 +142,8 @@ const useOpenedOverList = (
   // An item an address names that is gone, or out of reach: said, and no longer named.
   const { show } = useWorkToast();
   const { t } = useI18n();
-  const unopened = id !== null && listed === undefined && read.isError;
+  // A read that fails over an item already held leaves the panel: it is read again (D-282).
+  const unopened = id !== null && listed === undefined && failureInPlace(read);
   useEffect(() => {
     if (!unopened) return;
     show({ tone: 'error', message: t('projects.allItems.itemUnread') });
@@ -200,7 +210,9 @@ const Lede = ({
   const newest = state.sort === 'created';
   const count = read.whole ? (read.items?.length ?? 0) : null;
   let words: string;
-  if (onlyOpenOfProjects && activeProjects > 0) {
+  // An item of no project is in the number: it is then not said to be the projects'.
+  const loose = count !== null && read.items?.some((item) => item.projectId === null) === true;
+  if (onlyOpenOfProjects && activeProjects > 0 && !loose) {
     words =
       count === null
         ? t(newest ? 'projects.allItems.ledeNewest' : 'projects.allItems.lede', {
@@ -282,7 +294,7 @@ const AllItemsView = ({
   readonly headLine: HTMLElement | null;
 }): React.JSX.Element => {
   const today = useToday();
-  const { views, current, base, state, set, show, waiting } = useShownList();
+  const { views, current, base, state, set, show, settle, waiting } = useShownList();
   const writes = useViewWrites();
   const { box, behind, setOrder } = useRowFocus();
   const read = useAllItems(state, !waiting);
@@ -338,6 +350,7 @@ const AllItemsView = ({
             modified={isModified(base, state)}
             writes={writes}
             onShow={show}
+            onSaved={settle}
             onReset={() => {
               set(base);
             }}

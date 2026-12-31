@@ -58,6 +58,7 @@ export const allItemsTr: Words = {
   'projects.allItems.view.limit': 'Yeni bir görünüme yer yok. Önce birini silin.',
   'projects.allItems.view.unread': 'Kayıtlı görünümler yüklenemedi.',
   'projects.allItems.itemUnread': 'Bu iş açılamadı.',
+  'projects.allItems.unknownProject': 'Arşivlenmiş ya da kaldırılmış proje',
   'projects.allItems.view.gone': 'Bu görünüm artık yok.',
   'projects.allItems.sort': 'Sıralama',
   'projects.allItems.sort.due': 'Son güne göre',

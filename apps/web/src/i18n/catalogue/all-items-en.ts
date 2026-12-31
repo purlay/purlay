@@ -72,6 +72,7 @@ export const allItemsEn = {
   'projects.allItems.view.limit': 'There is no room for another view. Delete one first.',
   'projects.allItems.view.unread': 'The saved views couldn’t load.',
   'projects.allItems.itemUnread': 'That item couldn’t be opened.',
+  'projects.allItems.unknownProject': 'Archived or removed project',
   'projects.allItems.view.gone': 'That view is no longer there.',
   'projects.allItems.sort': 'Sort',
   'projects.allItems.sort.due': 'By due date',

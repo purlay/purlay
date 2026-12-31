@@ -24,7 +24,7 @@ had already allowed a field among its columns and their widths (D-431, D-457), s
    and moved back leaves no trace, a new field comes at the end of every view, and every older address and view reads as it did.
    A field deleted since is passed over, its place and width with it, and moves no other column.
 6. **A field somebody else deletes** (D-514) takes what was open on it with it: its head, if carried, is let go with nothing
-   moved; its menu closes and the focus goes to the head in its place.
+   moved; its menu closes, its width being set ends, and the focus goes to the head in its place.
 7. **A head carried to an edge of the frame scrolls the columns** (as a Board's card does, #2245), from the edge of the pinned
    columns, since a field can stand far off the frame.
 

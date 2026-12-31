@@ -67,12 +67,7 @@ export const useHeadCarry = (
       was === null || (was.gap === gap && !pulls && !pullsAt(was.x)) ? was : { ...was, ...at, gap },
     );
   };
-  useEdgeScroll(
-    grid,
-    carry,
-    follow,
-    input.pinnedWidth,
-  );
+  useEdgeScroll(grid, carry, follow, input.pinnedWidth);
   // The columns changed under a carried head: let go where it is gone, its line drawn anew where another is.
   const columns = shown.join();
   useEffect(() => {

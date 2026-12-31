@@ -390,6 +390,25 @@ describe('a field somebody else deletes', () => {
     await leave(world);
   });
 
+  test('while its head has the focus, its width being set: the focus goes to the head in its place, and the keys are its own', async () => {
+    const server = serving();
+    const world = await open({ over: server.over });
+    const menu = await openMenu(world, CLIENT, 'Müşteri');
+    await person().click(within(menu).getByRole('menuitem', { name: 'Width' }));
+    await person().click(
+      await world.view.findByRole('menuitem', { name: 'Set with the arrow keys' }),
+    );
+    await settle();
+    expect(headAt(world, CLIENT).hasAttribute('data-width-mode')).toBe(true);
+    await press('ArrowRight');
+    await without(world, server, SEGMENT);
+    expectFocusOn(headAt(world, MONEY));
+    expect(param(world, 'w')).toBeNull();
+    await press('Enter');
+    expect(param(world, 'sort')).toBe(MONEY);
+    await leave(world);
+  });
+
   test('while its menu is open: the menu goes, the focus on the head in its place', async () => {
     const server = serving();
     const world = await open({ over: server.over });

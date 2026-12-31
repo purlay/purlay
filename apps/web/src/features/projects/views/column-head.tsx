@@ -52,6 +52,7 @@ import {
 import { HeadSlot, SortHead } from './sort-head';
 import { PINNED_ITEM } from './row-look';
 import { useHeadCarry } from './use-head-carry';
+import { useHeadInUse } from './use-head-in-use';
 import { useHeadGrip } from './use-head-grip';
 
 /** A head that is no sort: its words, the ring inside it. */
@@ -315,6 +316,20 @@ export const ColumnHeads = ({
     say?.(t('projects.list.headWidthStep', { width }));
   };
 
+  const inUse = useHeadInUse({
+    drawn,
+    shown,
+    menuOf: menu.target?.open === true ? menu.target.subject : null,
+    onGone: (key, next) => {
+      if (widthModeNow.current?.key === key) setWidthMode(null);
+      if (menu.target?.open !== true) {
+        headOf(next)?.focus();
+        return;
+      }
+      afterMenu.current = { key: next };
+      menu.dismiss();
+    },
+  });
   const { startResize, capture } = useHeadGrip({
     drawn,
     frame,
@@ -475,7 +490,11 @@ export const ColumnHeads = ({
       'data-width-mode': widthMode?.key === key ? '' : undefined,
       // The keys of the head's menu: its button is for the eye and the pointer alone, and Enter on the head sorts.
       'aria-keyshortcuts': keysOf(hasMenu(key), !item && columnsBy !== undefined),
+      onFocus: (): void => {
+        inUse.focused(key);
+      },
       onBlur: (): void => {
+        inUse.blurred();
         if (widthModeNow.current?.key === key) endWidthMode(true);
       },
       onPointerDown: (event: React.PointerEvent<HTMLDivElement>): void => {
@@ -547,21 +566,7 @@ export const ColumnHeads = ({
   });
 
   const target = menu.target;
-  // The column a menu is open on can go under it (a field somebody else deleted): the menu goes too, and the focus with it to
-  // the head that stands in its place.
   const opened = target === null ? undefined : columnAt(target.subject);
-  const openedAt = useRef(-1);
-  const gone = target?.open === true && !drawn.includes(target.subject);
-  useEffect(() => {
-    if (target?.open !== true) return;
-    if (!gone) {
-      openedAt.current = shown.indexOf(target.subject);
-      return;
-    }
-    const at = openedAt.current;
-    afterMenu.current = { key: shown[at] ?? shown[at - 1] ?? ITEM_COLUMN };
-    menu.dismiss();
-  });
   return (
     <>
       {heads}

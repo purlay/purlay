@@ -269,6 +269,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/threads/thread.test.tsx'],
   },
   {
+    id: 'chat-inbox-reason-cut-on-a-phone',
+    why: 'A phone’s Inbox row cuts what happened beside the channel and the time (#3036)',
+    file: 'apps/web/src/features/chat/inbox/inbox-row.tsx',
+    find: ' max-phone:overflow-visible max-phone:whitespace-normal max-phone:break-words',
+    replace: '',
+    tests: ['apps/web/src/features/chat/inbox/inbox-screen.test.tsx'],
+  },
+  {
+    id: 'chat-search-hint-names-a-key-on-touch',
+    why: 'On a device with only touch the search field’s hint says to press Enter, a key it does not have (#3036)',
+    file: 'apps/web/src/features/chat/search/search-screen.tsx',
+    find: "HINTS[isTouchOnly() ? 'touch' : 'keyed']",
+    replace: 'HINTS.keyed',
+    tests: ['apps/web/src/features/chat/search/search-screen.test.tsx'],
+  },
+  {
     id: 'console-sends-modules-that-did-not-change',
     why: 'saving the modules of a workspace writes every row again, so the trail and the members are told of changes nobody made (D-292)',
     file: 'apps/web/src/features/administration/workspaces.tsx',

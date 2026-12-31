@@ -18,6 +18,7 @@ import { useMessageText } from '../../content/github-event';
 import { authorOf } from '../../../lib/author';
 import { repliersOf, type InboxRow } from './group';
 import { whyOf } from '../../../lib/notification-why';
+import { usePhone } from '../../shell/narrow';
 
 const glyphOf = (type: Notification['type']): GlyphName => {
   switch (type) {
@@ -40,9 +41,14 @@ const glyphOf = (type: Notification['type']): GlyphName => {
 /** Where it happened keeps up to a third of the line, so a narrow window cuts the reason first. */
 const PLACE = 'max-w-1/3 shrink-0 truncate';
 
-const ChannelName = ({ channel }: { readonly channel: Channel }): React.JSX.Element => (
-  <span className={PLACE}>{useChannelTitle(channel)}</span>
-);
+const ChannelName = ({ channel }: { readonly channel: Channel }): string =>
+  useChannelTitle(channel);
+
+/** Where it happened, or that its name is not known here. */
+const PlaceName = ({ channel }: { readonly channel: Channel | undefined }): React.ReactNode => {
+  const { t } = useI18n();
+  return channel === undefined ? t('questions.unnamed') : <ChannelName channel={channel} />;
+};
 
 /** The thread a reply row names (D-162): by its root's first line, and how many when gathered. */
 const threadLineOf = (t: Translate, row: InboxRow, unread: boolean): string | null => {
@@ -73,6 +79,7 @@ export const InboxRowItem = ({
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const textOf = useMessageText();
+  const phone = usePhone();
   const notification = row.newest;
   const { message } = notification;
   const unread = row.members.some((n) => n.readAt === null);
@@ -106,22 +113,27 @@ export const InboxRowItem = ({
         />
         <Avatar name={author.displayName} username={author.username} />
         <span className="min-w-0 flex-1">
-          {/* One line at any width: the reason gives way before the channel, the time never breaks (#679). */}
+          {/* One line: the reason gives way before the channel, the time never breaks (#679). A phone's has no room for the
+              channel beside them: it goes to a line of its own, and what happened is read whole (#3036). */}
           <span className="flex items-baseline gap-2 whitespace-nowrap text-label text-ink-muted">
             <Icon name={glyphOf(notification.type)} size="sm" />
-            <span className={cn('min-w-0 truncate', unread && 'font-semibold text-ink')}>
+            <span
+              className={cn(
+                // Only a long name still needs a second line there.
+                'min-w-0 truncate max-phone:overflow-visible max-phone:whitespace-normal max-phone:break-words',
+                unread && 'font-semibold text-ink',
+              )}
+            >
               {unread ? <VisuallyHidden>{`${t('sidebar.unread')} `}</VisuallyHidden> : null}
               {whyOf(t, notification, channel, me, names)}
             </span>
             {/* A conversation with one other person is that person, already named (#631). */}
-            {!withOne && (
+            {!withOne && !phone && (
               <>
                 <span aria-hidden="true">·</span>
-                {channel === undefined ? (
-                  <span className={PLACE}>{t('questions.unnamed')}</span>
-                ) : (
-                  <ChannelName channel={channel} />
-                )}
+                <span className={PLACE}>
+                  <PlaceName channel={channel} />
+                </span>
               </>
             )}
             <time
@@ -131,6 +143,11 @@ export const InboxRowItem = ({
               {format.time(notification.createdAt, now)}
             </time>
           </span>
+          {!withOne && phone && (
+            <span className="block truncate text-label text-ink-muted">
+              <PlaceName channel={channel} />
+            </span>
+          )}
           {/* Which thread: gathered, it is the row's headline; alone, a quiet line above the reply. */}
           {threadLine !== null && (
             <span

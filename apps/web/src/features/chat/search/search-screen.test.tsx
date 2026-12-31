@@ -2,7 +2,7 @@
  * Search (D-105, `UX.md` §8): what is asked and when, what a found message says and where it goes,
  * the words kept in the address, and the states — progress in the field, nothing found, failed.
  */
-import { afterEach, describe, expect, test } from 'bun:test';
+import { afterEach, describe, expect, spyOn, test } from 'bun:test';
 import { personLeft } from '../../../lib/page-person';
 import { act, fireEvent, within } from '@testing-library/react';
 import {
@@ -32,6 +32,7 @@ import {
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import { SCROLLS_ITEMS } from '../../../ui/scroll-cues';
+import { TOUCH_ONLY_QUERY } from '../../../ui/touch-only';
 import { placeOf } from './search-screen';
 import { dayShown } from '../../../testing/date';
 
@@ -202,6 +203,24 @@ describe('asking', () => {
     expect(asked).toEqual([undefined, messageIdAt(4)]);
     expect(view.getByRole('button', { name: /deploy two/ })).toBeDefined();
     view.unmount();
+  });
+});
+
+describe('on a device with only touch', () => {
+  test('the field’s hint names no key, as the device has none to press', async () => {
+    const spy = spyOn(window, 'matchMedia').mockImplementation(((query: string) => ({
+      matches: query === TOUCH_ONLY_QUERY,
+      addEventListener: (): void => undefined,
+      removeEventListener: (): void => undefined,
+    })) as unknown as typeof window.matchMedia);
+    try {
+      const view = await visit({});
+      expect(view.getByText('Searches every channel you can see.')).toBeDefined();
+      expect(view.queryByText(/Press Enter/)).toBeNull();
+      view.unmount();
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
 

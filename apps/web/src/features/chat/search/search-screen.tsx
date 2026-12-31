@@ -42,6 +42,7 @@ import { cn } from '../../../ui/cn';
 import { Skeleton } from '../../../ui/skeleton';
 import { ErrorState, GlyphEmptyState } from '../../../ui/states';
 import { TextField } from '../../../ui/text-field';
+import { isTouchOnly } from '../../../ui/touch-only';
 import { useChannelTitle } from '../channel/channel-header';
 import { useFeedPorts } from '../channel/feed-ports';
 import { ListPage } from '../../shell/list-page';
@@ -190,20 +191,30 @@ const placeName = (channel: Channel): string => {
   return channel.peer === null ? (channel.name ?? '') : channel.peer.displayName;
 };
 
-/** What the field says Enter will do: where, and from whom (D-166). */
+/** The words for where a search looks and from whom: with a key to press, and on a device with only touch, without. */
+const HINTS = {
+  keyed: ['search.hint', 'search.hintIn', 'search.hintFrom', 'search.hintInFrom'],
+  touch: [
+    'search.touchHint',
+    'search.touchHintIn',
+    'search.touchHintFrom',
+    'search.touchHintInFrom',
+  ],
+} as const;
+
+/** What the field says a search will do: where, and from whom (D-166). */
 const hintFor = (
   t: ReturnType<typeof useI18n>['t'],
   narrowed: Channel | undefined,
   author: string | null,
 ): string => {
+  const [anywhere, inPlace, byAuthor, both] = HINTS[isTouchOnly() ? 'touch' : 'keyed'];
   if (author === null) {
-    return narrowed === undefined
-      ? t('search.hint')
-      : t('search.hintIn', { channel: placeName(narrowed) });
+    return narrowed === undefined ? t(anywhere) : t(inPlace, { channel: placeName(narrowed) });
   }
   return narrowed === undefined
-    ? t('search.hintFrom', { person: author })
-    : t('search.hintInFrom', { person: author, channel: placeName(narrowed) });
+    ? t(byAuthor, { person: author })
+    : t(both, { person: author, channel: placeName(narrowed) });
 };
 
 const UNREAD = {

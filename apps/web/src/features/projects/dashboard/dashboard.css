@@ -1084,6 +1084,7 @@
     z-index: var(--dash-z-mark);
   }
   & [data-d~='nx'] {
+    text-align: start;
     text-decoration: none;
     border-radius: var(--radius-sm);
     color: inherit;

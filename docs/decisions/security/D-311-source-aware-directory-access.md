@@ -34,7 +34,11 @@ Never delete a target's native sessions while holding the workspace mutex. Direc
 requires an exact configured claim from the strict verified company token and an active native
 link; email, display name and unverified external identifiers never select an existing person.
 SCIM profile updates cannot take over an existing global profile, credentials or another
-workspace. New-person creation preserves native domain and approval policy. Retain immutable
+workspace. New-person creation preserves native domain and approval policy, and is
+only for an address on a domain the workspace has proved, the same rule a company sign-in asks
+(`isProvedDomain`, 2026-12-31): the directory adds people on the company's proved domains. It is asked
+of a new person alone: whoever the directory added stays, and is updated, turned off and on, and
+removed as before when the domain is let go. Retain immutable
 directory/source proof classification through browser and native handoff and deferred output;
 missing or stale provenance never becomes independent authentication.
 

@@ -12,6 +12,7 @@ import {
   identityNotReady,
   type CompanyIdentityDependencies,
 } from './authority';
+import { isProvedDomain } from './domains';
 
 export const COMPANY_PROVIDER_PREFIX = 'workspace-oidc:';
 export const companyProviderId = (connectionId: string): string =>
@@ -89,8 +90,7 @@ export const companyConnectionSnapshot = async (
   const row = await query.executeTakeFirst();
   if (row === undefined) throw identityMissing();
   if (
-    row.domain_verified_at === null ||
-    row.domain_revoked_at !== null ||
+    !isProvedDomain({ verified_at: row.domain_verified_at, revoked_at: row.domain_revoked_at }) ||
     row.client_secret_encrypted === null
   )
     throw identityNotReady('This company sign-in domain is not verified.');

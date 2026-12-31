@@ -10,6 +10,7 @@ import {
   type CompanyIdentityActor,
   type CompanyIdentityDependencies,
 } from './authority';
+import { isProvedDomain } from './domains';
 
 export const myCompanyIdentities = async (
   dependencies: CompanyIdentityDependencies,
@@ -65,8 +66,7 @@ export const myCompanyIdentities = async (
         available:
           row.enabled &&
           row.deleted_at === null &&
-          row.verified_at !== null &&
-          row.revoked_at === null &&
+          isProvedDomain(row) &&
           row.tested_authentication_revision !== null &&
           row.tested_authentication_revision === row.authentication_revision,
         bindingId: row.binding_id,

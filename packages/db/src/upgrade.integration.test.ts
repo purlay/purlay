@@ -372,6 +372,7 @@ describe('integration: upgrading from the previous release', () => {
         '0141_channel_name_key',
         '0142_password_link_notice',
         '0143_mail_failing',
+        '0144_waiting_accounts',
         'chat/0001_message_attachments',
         'chat/0002_scheduled_messages',
         'chat/0003_message_reminders',
@@ -984,6 +985,7 @@ describe('integration: APNs joins the durable push queue', () => {
         '0141_channel_name_key',
         '0142_password_link_notice',
         '0143_mail_failing',
+        '0144_waiting_accounts',
       ]);
       expect(await heap()).toBe(originalHeap);
       const deliveries = async (): Promise<
@@ -1212,6 +1214,7 @@ describe('integration — server legal addresses on upgrade', () => {
           '0141_channel_name_key',
           '0142_password_link_notice',
           '0143_mail_failing',
+          '0144_waiting_accounts',
         ]);
         expect(await preferences()).toEqual({ ...older, privacy_url: null, terms_url: null });
       } finally {
@@ -1381,6 +1384,7 @@ describe('integration: the core forgets the id issues', () => {
           '0141_channel_name_key',
           '0142_password_link_notice',
           '0143_mail_failing',
+          '0144_waiting_accounts',
         ]);
 
         const rows = async (query: string): Promise<unknown[]> =>

@@ -13,7 +13,7 @@
  * off (D-239) — draws nothing of the application either, only the screen that turns it on: every other route
  * would answer `403 TWO_FACTOR_REQUIRED`. Turned on, the identity is read again and the gate lets the rest in.
  */
-import { AdmissionScreen, useOwnAdmission } from './admission';
+import { AdmissionAnswer, useOwnAdmission } from './admission';
 import { useToldLanguage } from './told-language';
 import { createContext, useContext, useEffect } from 'react';
 import { AppSkeleton } from '../../app/skeleton';
@@ -167,8 +167,9 @@ export const SessionGate = ({
     if (admission.isPending) return <AppSkeleton />;
     if (restricted)
       return (
-        <AdmissionScreen
+        <AdmissionAnswer
           state={state}
+          ended={admission.data}
           refreshing={me.isFetching || admission.isFetching}
           refresh={() => {
             void me.refetch().then(async () => {

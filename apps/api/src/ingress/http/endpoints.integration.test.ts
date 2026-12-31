@@ -84,6 +84,16 @@ const HELD_ELSEWHERE: Readonly<
     file: 'apps/api/src/features/chat/http/reports.integration.test.ts',
     schema: 'ReportPage',
   },
+  getMyWaitingLetters: {
+    why: 'a server administrator’s own, and nobody here is one; the letters’ own test reads it as theirs',
+    file: 'apps/api/src/modules/administration/waiting-letters.integration.test.ts',
+    schema: 'ServerWaitingLetters',
+  },
+  setMyWaitingLetters: {
+    why: 'a server administrator’s own, and nobody here is one; the letters’ own test changes it as theirs',
+    file: 'apps/api/src/modules/administration/waiting-letters.integration.test.ts',
+    schema: 'ServerWaitingLetters',
+  },
   setMyFirstPassword: {
     why: 'needs a server that can send mail, and ends every other session of the person who asks (D-481)',
     file: 'apps/api/src/ingress/http/first-password.integration.test.ts',

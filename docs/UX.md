@@ -2280,6 +2280,12 @@ with its link and what was typed. The last card says so too, and its **Sign in**
 so and stays. A press ends only the session it named: who is signed in is read again at the press, and somebody another tab
 signed in is named and asked about anew.
 
+**Accounts that wait** (D-559). Over the accounts, an administrator chooses whether they are mailed that accounts wait: one box, theirs alone,
+changed at once and put back with the reason where the server refuses. It is drawn only where new accounts are asked to wait or one
+does; on a server without mail a sentence stands in its place. The page of a person who waits says, once a denial has ended its session, that the
+request was not accepted, on which day and by an administrator of which server, never by whom; then **Contact support**, where the server
+has an address for it, and **Go to sign-in**. It says it once, on the page that was open: read again, or opened in another tab, it is sign-in.
+
 **Making one** is the console's Users page's (`password-link-dialog.tsx`). **Add a person**, the page's one primary button, asks an address and,
 if the administrator has it, a name; **Password link** is in the row's menu of every account that may sign in and does not administer the server.
 A row of the Users page draws one act — **Account details**, or **Approve account** and **Deny admission** while it waits, one decision — and the rest are in one **…** menu

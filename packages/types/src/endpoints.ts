@@ -257,7 +257,11 @@ import {
 } from './ideas';
 import { Attachment, Channel, Message, Profile, Workspace } from './models';
 import { LatestReleaseAnswer } from './releases';
-import { InstanceInfo } from './server-administration';
+import {
+  InstanceInfo,
+  ServerWaitingLetters,
+  ServerWaitingLettersRequest,
+} from './server-administration';
 import { WebLinkPreviewRequest, WebLinkPreviewResponse } from './web-link-previews';
 import {
   CreateGuestInvitationRequest,
@@ -630,6 +634,22 @@ export const ENDPOINTS = [
     auth: 'session',
     body: SetMissedMailRequest,
     responses: { 200: MissedMailSetting },
+  }),
+  // A server administrator's own letters that accounts wait (D-559); to everybody else a path nobody has.
+  read({
+    id: 'getMyWaitingLetters',
+    method: 'GET',
+    path: '/api/server/waiting-letters',
+    auth: 'session',
+    responses: { 200: ServerWaitingLetters },
+  }),
+  read({
+    id: 'setMyWaitingLetters',
+    method: 'PUT',
+    path: '/api/server/waiting-letters',
+    auth: 'session',
+    body: ServerWaitingLettersRequest,
+    responses: { 200: ServerWaitingLetters },
   }),
   // Chat's too (D-478): whom the caller blocks, for the whole server.
   read({

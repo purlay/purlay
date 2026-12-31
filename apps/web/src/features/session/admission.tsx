@@ -1,19 +1,30 @@
-import { useState } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InstanceInfo, OwnAdmission } from '@purlay/types';
 import { useApi } from '../../data/api-provider';
 import { useI18n } from '../../i18n/i18n-provider';
-import { Button } from '../../ui/button';
+import { Button, buttonStyle } from '../../ui/button';
 import { useRoute } from '../../router/router-provider';
 import { href } from '../../router/routes';
 import { LogoMark } from '../../ui/notice';
-import { DoorCard } from '../sign-in/door-card';
+import { DoorCard, DoorMark } from '../sign-in/door-card';
+
+const OWN_ADMISSION = ['own-admission'];
 
 export const useOwnAdmission = (enabled: boolean): ReturnType<typeof useQuery<OwnAdmission>> => {
   const api = useApi();
+  const queries = useQueryClient();
+  // Let in, by this page or another: what was said of an earlier session is not said of the next.
+  useEffect(() => {
+    if (!enabled) queries.removeQueries({ queryKey: OWN_ADMISSION });
+  }, [enabled, queries]);
   return useQuery({
-    queryKey: ['own-admission'],
-    queryFn: async ({ signal }) => await api.ownAdmission(signal),
+    queryKey: OWN_ADMISSION,
+    queryFn: async ({ signal }) => {
+      // A session that a denial ended is told so once (D-559): asked again, the server would say nothing of it.
+      const held = queries.getQueryData<OwnAdmission>(OWN_ADMISSION);
+      return held?.sessionEnded === true ? held : await api.ownAdmission(signal);
+    },
     enabled,
     retry: false,
     // Query pauses its interval while hidden/offline and cancels it with the observer.
@@ -129,3 +140,61 @@ export const AdmissionScreen = ({
     </DoorCard>
   );
 };
+
+/**
+ * The page that waited, once a denial ended its session (D-559): what happened and when, and only then the way to sign in.
+ * The page came to it by itself, so a screen reader is told.
+ */
+const EndedByDenial = ({ decidedAt }: { readonly decidedAt: string }): React.JSX.Element => {
+  const { t, format } = useI18n();
+  const { navigate } = useRoute();
+  const queries = useQueryClient();
+  const info = useInstanceInfo();
+  const support = info?.supportUrl ?? null;
+  return (
+    <DoorCard>
+      <DoorMark glyph="person" tone="accent" />
+      <div role="alert" className="flex flex-col items-center gap-3">
+        <h1 className="text-balance text-display">{t('admission.ended.title')}</h1>
+        <p className="text-balance text-body text-ink-muted break-words">
+          {t('admission.ended.body', {
+            server: info?.displayName ?? 'Purlay',
+            date: format.date(decidedAt),
+          })}
+        </p>
+        {support !== null && (
+          <p className="text-balance text-body text-ink-muted">{t('admission.ended.mistake')}</p>
+        )}
+      </div>
+      <div className="flex flex-wrap justify-center gap-2 max-narrow:w-full max-narrow:flex-col">
+        {support !== null && (
+          <a className={buttonStyle('primary')} href={support}>
+            {t('admission.support')}
+          </a>
+        )}
+        <Button
+          variant={support === null ? 'primary' : 'secondary'}
+          onClick={() => {
+            navigate(href('signIn'), { replace: true });
+            queries.removeQueries({ queryKey: OWN_ADMISSION });
+          }}
+        >
+          {t('admission.ended.signIn')}
+        </Button>
+      </div>
+    </DoorCard>
+  );
+};
+
+/** What the account is told while it is let in nowhere: where it stands, or that the session is over because it was denied. */
+export const AdmissionAnswer = ({
+  ended,
+  ...standing
+}: React.ComponentProps<typeof AdmissionScreen> & {
+  readonly ended: OwnAdmission | undefined;
+}): React.JSX.Element =>
+  ended?.sessionEnded === true && ended.decidedAt !== undefined ? (
+    <EndedByDenial decidedAt={ended.decidedAt} />
+  ) : (
+    <AdmissionScreen {...standing} />
+  );

@@ -23,6 +23,7 @@ import { PasswordLinkDialog, type LinkFor } from './password-link-dialog';
 import { SectionPage } from './section-page';
 import { Empty, Pagination, QueryState, usePages } from './parts';
 import { UserDetail } from './user-detail';
+import { WaitingLetters } from './waiting-letters';
 import { BatchApprovals } from './batch-approvals';
 
 /** What asks for a recent sign-in (D-517); taking access away does not. */
@@ -51,6 +52,7 @@ export const Users = (): React.JSX.Element => {
         </Button>
       }
     >
+      <WaitingLetters />
       <form
         className="flex flex-wrap items-end gap-3"
         onSubmit={(event) => {

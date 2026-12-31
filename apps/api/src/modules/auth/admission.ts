@@ -54,6 +54,23 @@ export const admissionStateOf = (user: unknown): AdmissionState | 'verify-email'
   return 'approved';
 };
 
+/** The same, of the account as it stands now. */
+export const readAdmissionState = async (
+  executor: Executor,
+  userId: string,
+): Promise<AdmissionState | 'verify-email'> => {
+  const row = await executor
+    .selectFrom('users')
+    .select(['admission_state', 'admission_requires_verified_email', 'email_verified'])
+    .where('id', '=', userId)
+    .executeTakeFirstOrThrow();
+  return admissionStateOf({
+    admissionState: row.admission_state,
+    admissionRequiresVerifiedEmail: row.admission_requires_verified_email,
+    emailVerified: row.email_verified,
+  });
+};
+
 /** An address no account has nor may have: the domain is the server's own, for the accounts it erased. */
 const NOBODYS_ADDRESS = 'nobody@erased.invalid';
 

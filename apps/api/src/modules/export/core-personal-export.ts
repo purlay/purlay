@@ -22,6 +22,7 @@ const head = [
       email: 'export',
       admission_state: 'export',
       admission_requires_verified_email: 'export',
+      admission_decided_at: 'export',
       email_verified: 'export',
       github_id: 'export',
       github_login: 'export',
@@ -42,6 +43,9 @@ const head = [
       // When a link of an administrator's last gave the account a password, and when they were told of it (D-503).
       password_link_used_at: 'export',
       password_link_seen_at: 'export',
+      // Whether they are mailed, as a server administrator, that accounts wait, and when last (D-559).
+      waiting_letters: 'export',
+      waiting_letter_at: 'export',
       two_factor_enabled: 'export',
       is_server_admin: 'export',
       suspended_at: 'export',

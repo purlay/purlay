@@ -6415,6 +6415,17 @@ export const en = {
   'admission.verify-email.body':
     'This server requires your sign-in provider to verify your email address. Verify it with that provider, then sign out and sign in again. If verification is unavailable, contact the server operator.',
   'admission.signOutFailed': 'Could not sign out. Try again.',
+  // The page that waited, once a denial ended its session, and an administrator's own letters that accounts wait (D-559).
+  'admission.ended.title': 'Your request to join was not accepted',
+  'admission.ended.body':
+    'An administrator of {server} turned it down on {date}. That is why you were signed out.',
+  'admission.ended.mistake': 'If you think this is a mistake, write to them.',
+  'admission.ended.signIn': 'Go to sign-in',
+  'admin.waitingLetters': 'Email me when an account waits for approval',
+  'admin.waitingLetters.body':
+    'At most one email an hour, with everybody who came meanwhile. This is for you alone.',
+  'admin.waitingLetters.noMail':
+    'This server cannot send email, so nobody is told when an account waits for approval. Look here for them.',
   'admin.identity': 'Server identity',
   'admin.identity.body':
     'Shown on sign-in and account admission screens. The deployment URL is managed by the operator.',

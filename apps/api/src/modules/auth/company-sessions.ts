@@ -54,9 +54,12 @@ export const readSessionAuthority = async (
     : { companyWorkspaceId: row.company_workspace_id, companyDirectoryId: row.directory_id };
 };
 
-const valueOf = (
-  encoded: string,
-): { readonly token: string; readonly signature: string } | undefined => {
+interface SignedValue {
+  readonly token: string;
+  readonly signature: string;
+}
+
+const valueOf = (encoded: string): SignedValue | undefined => {
   if (encoded.length > 1024) return undefined;
   let value: string;
   try {
@@ -67,6 +70,38 @@ const valueOf = (
   const dot = value.lastIndexOf('.');
   if (dot < 1 || dot === value.length - 1) return undefined;
   return { token: value.slice(0, dot), signature: value.slice(dot + 1) };
+};
+
+/** The keys a company's session is signed under, and one that came through a directory: never the library's own. */
+const companyKeys = (secret: string): { readonly company: string; readonly directory: string } => {
+  const derived = (label: string): string =>
+    Buffer.from(hkdfSync('sha256', secret, '', label, 32)).toString('base64url');
+  return {
+    company: derived('company-session-cookie@purlay/v1'),
+    directory: derived('directory-session-cookie@purlay/v1'),
+  };
+};
+
+const signedUnder = ({ token, signature }: SignedValue, key: string): boolean => {
+  const expected = Buffer.from(createHmac('sha256', key).update(token).digest('base64'));
+  const actual = Buffer.from(signature);
+  return expected.length === actual.length && timingSafeEqual(expected, actual);
+};
+
+/**
+ * The token of the session cookie a request presents, where this server signed it: whatever became of the session, so it says
+ * nothing about who is calling. `sessionFromHeaders` alone does.
+ */
+export const presentedSessionToken = (headers: Headers, secret: string): string | undefined => {
+  const presented =
+    readCookie(headers.get('cookie'), COMPANY_SESSION_COOKIE) ??
+    readCookie(headers.get('cookie'), SESSION_COOKIE);
+  const value = presented === undefined ? undefined : valueOf(presented);
+  if (value === undefined) return undefined;
+  const { company, directory } = companyKeys(secret);
+  return [secret, company, directory].some((key) => signedUnder(value, key))
+    ? value.token
+    : undefined;
 };
 
 /** Cookie names and their MACs are separate boundaries: renaming alone cannot bypass an older reader. */
@@ -83,12 +118,7 @@ export const companySessionCookies = (
     independent?: boolean,
   ) => Promise<Response>;
 } => {
-  const companySecret = Buffer.from(
-    hkdfSync('sha256', secret, '', 'company-session-cookie@purlay/v1', 32),
-  ).toString('base64url');
-  const directorySecret = Buffer.from(
-    hkdfSync('sha256', secret, '', 'directory-session-cookie@purlay/v1', 32),
-  ).toString('base64url');
+  const { company: companySecret, directory: directorySecret } = companyKeys(secret);
   const sign = async (token: string, key: string): Promise<string> =>
     encodeURIComponent(`${token}.${await makeSignature(token, key)}`);
   const clear = (name: string): string =>
@@ -109,16 +139,8 @@ export const companySessionCookies = (
     if (presented === undefined) return headers;
     const decoded = valueOf(presented);
     if (decoded === undefined) return explicit === undefined ? headers : undefined;
-    const expected = Buffer.from(
-      createHmac('sha256', companySecret).update(decoded.token).digest('base64'),
-    );
-    const directoryExpected = Buffer.from(
-      createHmac('sha256', directorySecret).update(decoded.token).digest('base64'),
-    );
-    const actual = Buffer.from(decoded.signature);
-    const companyValid = expected.length === actual.length && timingSafeEqual(expected, actual);
-    const directoryValid =
-      directoryExpected.length === actual.length && timingSafeEqual(directoryExpected, actual);
+    const companyValid = signedUnder(decoded, companySecret);
+    const directoryValid = signedUnder(decoded, directorySecret);
     if (!companyValid && !directoryValid) return explicit === undefined ? headers : undefined;
     const row = await database
       .selectFrom('sessions')

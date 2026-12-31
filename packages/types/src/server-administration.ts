@@ -398,6 +398,17 @@ export const ServerAdmissionRequest = FromClient({
 });
 export type ServerAdmissionRequest = Static<typeof ServerAdmissionRequest>;
 export const SERVER_APPROVAL_BATCH_MAX = 50;
+/** An administrator's own letters that accounts wait for approval (D-559). */
+export const ServerWaitingLetters = Type.Object({
+  on: Type.Boolean(),
+  /** Whether this server can send any. */
+  sendsMail: Type.Boolean(),
+  /** Whether accounts wait here at all: new ones are asked to, or one still does. */
+  applies: Type.Boolean(),
+});
+export type ServerWaitingLetters = Static<typeof ServerWaitingLetters>;
+export const ServerWaitingLettersRequest = FromClient({ on: Type.Boolean() });
+export type ServerWaitingLettersRequest = Static<typeof ServerWaitingLettersRequest>;
 export const ServerBatchApprovalRequest = FromClient({
   userIds: Type.Array(Uuid, {
     minItems: 1,
@@ -421,6 +432,10 @@ export const ServerBatchApprovalResponse = Type.Object({
 export type ServerBatchApprovalResponse = Static<typeof ServerBatchApprovalResponse>;
 export const OwnAdmission = Type.Object({
   state: Type.Union([AdmissionState, Type.Literal('verify-email'), Type.Null()]),
+  /** The denial ended the session that asks: said once, to it alone, and there is nothing to ask again (D-559). */
+  sessionEnded: Type.Optional(Type.Literal(true)),
+  /** With `sessionEnded`: when it was denied. */
+  decidedAt: Type.Optional(Timestamp),
 });
 export type OwnAdmission = Static<typeof OwnAdmission>;
 export const InstanceInfo = Type.Object(preferences);

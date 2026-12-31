@@ -19,6 +19,7 @@ import {
   type ServerPersonRequest,
   ServerUserDetail,
   ServerUserPage,
+  ServerWaitingLetters,
   ServerWorkspacePage,
   type ServerWorkspaceModuleRequest,
   type ServerAuditQuery,
@@ -43,6 +44,9 @@ export const createAdministrationClient = (
   preferences: (signal?: AbortSignal) => Promise<ServerPreferences>;
   savePreferences: (input: ServerPreferencesRequest) => Promise<void>;
   admission: (id: string, decision: 'approved' | 'denied') => Promise<void>;
+  /** The administrator's own letters that accounts wait (D-559). */
+  waitingLetters: (signal?: AbortSignal) => Promise<ServerWaitingLetters>;
+  setWaitingLetters: (on: boolean) => Promise<ServerWaitingLetters>;
   approveAccounts: (
     userIds: readonly string[],
     signal?: AbortSignal,
@@ -115,6 +119,13 @@ export const createAdministrationClient = (
     },
     admission: async (id, decision): Promise<void> => {
       await write(`/api/server/users/${encodeURIComponent(id)}/admission`, { decision });
+    },
+    waitingLetters: async (signal) =>
+      await read('/api/server/waiting-letters', ServerWaitingLetters, signal),
+    setWaitingLetters: async (on): Promise<ServerWaitingLetters> => {
+      const { status, json } = await call('PUT', '/api/server/waiting-letters', { on });
+      if (!Value.Check(ServerWaitingLetters, json)) throw malformed(status);
+      return json;
     },
     approveAccounts: async (userIds, signal): Promise<ServerBatchApprovalResponse> => {
       const { status, json } = await call('POST', '/api/server/users/approve', { userIds }, signal);

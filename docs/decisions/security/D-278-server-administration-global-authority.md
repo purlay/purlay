@@ -1,5 +1,7 @@
 # D-278. Server administration is global metadata authority, independent of a workspace — builds on D-179, D-233, D-250
 
+*Amended by D-559: the session a denial ends learns that from `GET /api/admission` once, and administrators are mailed that accounts wait.*
+
 **Numbering.** The administration migrations retain their original branch-local D-277 annotations for checksum compatibility. This record is D-278 after main assigned D-277 to the web module boundaries; no applied SQL was rewritten.
 
 **Context.** The server page configures sign-in and mail but gives operators no inventory or operational view. Its workspace route also prevents an administrator without membership from reaching administration. Server metadata authority must not imply access to private conversations.

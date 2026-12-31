@@ -510,6 +510,13 @@ const ACTS: readonly Act[] = [
     answers: 200,
   },
   { route: 'DELETE /api/server/github-app', asks: issues, answers: 204 },
+  {
+    route: 'PUT /api/server/waiting-letters',
+    asks: { because: 'it turns the administrator’s own letters on or off, and nothing else' },
+    body: () => ({ on: false }),
+    answers: 200,
+  },
+  { route: 'GET /api/server/waiting-letters', asks: reads, answers: 200 },
   { route: 'GET /api/server/push', asks: reads, answers: 200 },
   { route: 'GET /api/server/preferences', asks: reads, answers: 200 },
   { route: 'GET /api/server/backups', asks: reads, answers: 200 },

@@ -10,7 +10,6 @@ import {
   writeAdministrationPreferences,
   writeAdministrationAdmission,
   writeAdministrationBatchApproval,
-  readOwnAdmission,
   readAdministrationBackups,
   readAdministrationMail,
   readAdministrationUsers,
@@ -35,6 +34,7 @@ import {
   type ModuleSuspensionDependencies,
 } from '../server-administration';
 import { lift, readServerAccounts, suspend } from '../accounts';
+import { admissionRoutes } from './admission-routes';
 import type { SetupDependencies } from '../setup';
 import {
   changeSignInPolicy,
@@ -72,7 +72,6 @@ export const serverRoutes = (
         async ({ request, body }) => await writeAdministrationPush(administration, request, body),
       )
       .get('/api/instance', async () => await instanceInfo(dependencies.database))
-      .get('/api/admission', async ({ request }) => await readOwnAdmission(administration, request))
       .get(
         '/api/server/preferences',
         async ({ request }) => await readAdministrationPreferences(administration, request),
@@ -261,5 +260,6 @@ export const serverRoutes = (
         set.status = 204;
         return '';
       })
+      .use(admissionRoutes(administration))
   );
 };

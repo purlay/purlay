@@ -7,6 +7,7 @@ import { recordServerAudit } from '../audit/server-audit';
 import { readServerPreferences } from '../auth/admission';
 import { lockServerAdministrator, type ServerAdminSession } from '../auth/server-administrator';
 import { forgetSignInLetters } from '../auth/chosen-password';
+import { keepDenialForSessions } from '../auth/ended-by-denial';
 import { revokeAllSessions } from '../auth/sessions';
 import { setupStatus } from '../setup/setup';
 
@@ -158,9 +159,14 @@ export const decideAdmission = async (
     throw new AppError({ code: 'FORBIDDEN', message: 'Suspend an admitted account instead.' });
   await tx
     .updateTable('users')
-    .set({ admission_state: decision, updated_at: clock.now() })
+    .set({
+      admission_state: decision,
+      admission_decided_at: clock.now(),
+      updated_at: clock.now(),
+    })
     .where('id', '=', userId)
     .execute();
+  if (decision === 'denied') await keepDenialForSessions(tx, userId);
   const ended = decision === 'denied' ? await revokeAllSessions(tx, userId) : [];
   await recordServerAudit(tx, clock, {
     actorUserId: admin.userId,

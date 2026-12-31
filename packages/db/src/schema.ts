@@ -1253,6 +1253,7 @@ export interface UrgentMessageRepeats {
 }
 
 export interface Users {
+  admission_decided_at: Timestamp | null;
   admission_requires_verified_email: Generated<boolean>;
   admission_state: Generated<string>;
   avatar_url: string | null;
@@ -1285,6 +1286,8 @@ export interface Users {
   two_factor_enabled: Generated<boolean>;
   updated_at: Generated<Timestamp>;
   username: string;
+  waiting_letter_at: Timestamp | null;
+  waiting_letters: Generated<boolean>;
 }
 
 export interface Verifications {

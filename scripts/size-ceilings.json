@@ -466,8 +466,7 @@
     },
     "apps/api/src/ingress/http/server-administration.ts": {
       "transactions": [10],
-      "publishes": [3],
-      "queries": [1]
+      "publishes": [3]
     },
     "apps/api/src/ingress/http/server.integration.test.ts": {
       "waits": [1]

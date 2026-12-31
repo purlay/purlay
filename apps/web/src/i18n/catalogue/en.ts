@@ -3054,6 +3054,7 @@ export const en = {
   'projects.list.headMenuGroupBy.due': 'Group by due date',
   'projects.list.headMenuGroupBy.label': 'Group by label',
   'projects.list.headMenuGroupBy.field': 'Group by this field',
+  'projects.list.headMenuFilter': 'Filter…',
   'projects.list.headMenuGrouped': 'The List is grouped by it already',
   'projects.list.headMenuMoveLeft': 'Move left',
   'projects.list.headMenuMoveRight': 'Move right',

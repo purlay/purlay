@@ -60,6 +60,7 @@ export const ListGrid = ({
         columns={listColumns}
         choice={choice}
         listBox={listBox}
+        labelled={work.labels.length > 0}
       />
     ),
   });

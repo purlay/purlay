@@ -3327,6 +3327,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/filter-draft.test.ts'],
   },
   {
+    id: 'projects-filter-from-head-focus-lost',
+    why: "the filter card asked for from a column's menu forgets the head, so closing it leaves the keyboard at the toolbar, away from the column (D-542)",
+    file: 'apps/web/src/features/projects/views/filter-menu.tsx',
+    find: '        backTo.current = asked?.from ?? null;',
+    replace: '        backTo.current = null;',
+    tests: ['apps/web/src/features/projects/views/head-filter.test.tsx'],
+  },
+  {
+    id: 'projects-filter-from-head-labels-with-none',
+    why: 'Labels offers Filter… in a project without labels, where a condition on them keeps nothing out (D-542)',
+    file: 'apps/web/src/features/projects/views/column-menu.tsx',
+    find: "    (condition === 'labels' && !props.labelled) ? null : (",
+    replace: '    false ? null : (',
+    tests: ['apps/web/src/features/projects/views/head-filter.test.tsx'],
+  },
+  {
     id: 'projects-filter-sets-dead-field-kept',
     why: 'an "or" set on a deleted field stays in the view, so the Filter button counts a clause nobody can see and the view is saved with it (D-457, D-542)',
     file: 'apps/web/src/features/projects/views/known-fields.ts',

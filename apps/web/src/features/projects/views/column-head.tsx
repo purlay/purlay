@@ -19,7 +19,7 @@
  * go or Enter keeps it. Escape writes back what the view says.
  */
 import { cssVar } from '@purlay/tokens';
-import type { SortKey, TreeGrouping, TreeSort } from '@purlay/types';
+import type { SortKey, TreeSort } from '@purlay/types';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
@@ -28,8 +28,8 @@ import type { HeadCellAttributes } from '../../../ui/windowed-rows';
 import type { FieldColumns } from '../fields/field-cell';
 import { ContextAnchor, useItemContextMenu } from '../parts/item-context-menu';
 import { WorkGlyph } from '../parts/work-glyph';
-import { ColumnMenu } from './column-menu';
-import { headColumnOf, type ColumnGrouping, type HeadColumn } from './head-column';
+import { ColumnMenu, type ColumnAsks } from './column-menu';
+import { headColumnOf, type HeadColumn } from './head-column';
 import {
   ITEM_COLUMN,
   WIDTH_STEP,
@@ -164,9 +164,8 @@ export interface ColumnHeadsProps {
   readonly columnsBy?: ((columns: ListColumnsState, words: string) => void) | undefined;
   /** Says a line politely: the width mode's steps. */
   readonly say?: ((words: string) => void) | undefined;
-  /** How the List is grouped, and how a column's menu groups it (D-445); none where the grouping cannot change here. */
-  readonly grouping?: TreeGrouping | null;
-  readonly groupBy?: ((grouping: ColumnGrouping) => void) | undefined;
+  /** How the List is grouped, and how a column's menu groups it (D-445) and filters it (D-542). */
+  readonly asks: ColumnAsks;
 }
 
 export const ColumnHeads = ({
@@ -184,8 +183,7 @@ export const ColumnHeads = ({
   sortBy,
   columnsBy,
   say,
-  grouping = null,
-  groupBy,
+  asks,
 }: ColumnHeadsProps): React.JSX.Element => {
   const { t } = useI18n();
   const { order, hidden, widths } = columns;
@@ -581,8 +579,7 @@ export const ColumnHeads = ({
             width={widthOf(widths, target.subject, drawn, own)}
             standard={standardOf(target.subject)}
             sortBy={sortBy}
-            grouping={grouping}
-            groupBy={groupBy}
+            {...asks}
             shapes={columnsBy !== undefined}
             within={() => frameElement.current}
             onOpenChange={(open) => {

@@ -1292,7 +1292,7 @@ hand left it, the row out of sight or not, until a key moves on.
 | `J` `→`, `K` `←`; `Enter`, `Shift+Enter`; `Esc` | The review card in Fikirler | Skip to the next idea, back to the one before (its decision there to change, written "changed the decision" in its history); in the reason, save the decision and go on, a new line; drop the open decision, then end the session for its summary (D-452) |
 | `Space`, `Shift+Space`, `Shift+↑` `Shift+↓`, `Ctrl/⌘ A`, `Esc` | A List or My work row, a Board card | Choose it, choose the rows from the last one chosen, grow a range a row at a time (past headings; on the Board down the card's column), choose every row shown (in My work, of the focused section; on the Board, the card's column), let them go (D-416) |
 | `Enter`, `Space`; `Shift+Enter`, `Shift+Space` | A focused List column head (↑ from the first line) | Sort the List by that column alone, again to turn it, a third time back to Manual order; with Shift, add it to the sort (up to three keys) or turn it where it stands, as Shift+click does (D-432) |
-| `Shift+F10` · `ContextMenu` · `Alt+↓` (`⌥` on macOS) | A focused List column head | The column's menu, under the head: Sort ascending / descending, Add to or Flip in the sort, Remove from the sort, Move left / right, Hide column, Width (Narrower / Wider, 32px a press, the menu staying open; Reset width; Set with the arrow keys), and on a project's field, for whoever may manage it, Edit field… and Delete field… (D-543); Escape gives the focus back to the head. Alt+↓ there is the menu's, never chat's next unread channel (D-440) |
+| `Shift+F10` · `ContextMenu` · `Alt+↓` (`⌥` on macOS) | A focused List column head | The column's menu, under the head: Sort ascending / descending, Add to or Flip in the sort, Remove from the sort, Filter… (D-542), Move left / right, Hide column, Width (Narrower / Wider, 32px a press, the menu staying open; Reset width; Set with the arrow keys), and on a project's field, for whoever may manage it, Edit field… and Delete field… (D-543); Escape gives the focus back to the head. Alt+↓ there is the menu's, never chat's next unread channel (D-440) |
 | `←` `→`, `Shift+←` `Shift+→`; `Enter`, `Esc` | A List column head after **Width → Set with the arrow keys** | Narrow or widen the column 4px a step, 32px with Shift, within its bounds, its width shown beside its name and said; Enter keeps it (the focus leaving keeps it too), Escape puts it back (D-440) |
 | `Alt+←` `Alt+→` (`⌥` on macOS) | A focused List column head but Item's | Move the column a place among the shown ones, its new place said; at either end, and on Item, why it stays is said (D-543) |
 | `→`, `←` `→` `Home` `End`, `←` · `Esc` | A List item's row at a desk | Enter its cells at Item (→ on a leaf or an open branch; on a closed one → opens it first); walk them; give the focus back to the row (← on Item; Esc after the chosen rows are let go). ↑ ↓ and the page keys keep the column, a heading or an add line taking the focus itself on the way; the cell is the grid's one Tab stop, and the row's keys (I, D, W, P, A, L, G, 1…9, Space, Shift+↓, ⌘/Ctrl A, Shift+F10) work from it as from the row (D-446) |
@@ -1333,7 +1333,9 @@ values, its ✕ — all of which an item passes ("and"), and up to five groups w
 its last condition. A day is a range read on the workspace's day (past, today, this week, next week, this month, each with today's
 dates beside it), before a day, a range of two days, or none. More than eight values get a field to find one by name. The head says
 whether every condition or any group is to match; Hide finished holds in every group; the foot has Clear and the live count.
-Conditions beside "or" groups (a link's, or a column head's) stand first, named "In every group". After a removal the focus is on the next
+Conditions beside "or" groups (a link's, or a column head's) stand first, named "In every group". **Filter…** in a column's menu,
+a project's field's too, opens the card on that column's condition with its values open, and the focus goes back to the head;
+Last edited and Last edited by have none, nor have Labels in a project without them. A value button that counts ("+1") is described by every value. After a removal the focus is on the next
 condition's ✕, else the one before's, else Add condition; Escape closes the values, then the card, back to the button. At 390 the card is as wide as
 the window allows and every control 44px. Its clauses live in the address (`status=`, `assignee=`,
 `priority=`, `type=`, `label=`, `due=`), counted on the Filter button, and one naming what the project no longer holds is dropped and said.
@@ -1747,7 +1749,7 @@ lies on a plate of its own and its ring is drawn on the plate.
   by the same head and menu, which ends with Edit field… and Delete field… for whoever may manage the project's fields and with
   neither for anyone else; deleted by somebody else, it takes its open menu or its drag with it. Every change is the view's
   (`cols=`, `w=`, `sort=`), said politely, and a resize draws no row again until it is let go. Status, Assignee, Priority and
-  Due's menus group by their column (D-445); the column the List is grouped by already says so, off.
+  Due's menus group by their column (D-445), and Filter… opens the filter card on it (D-542); the column the List is grouped by already says so, off.
 - Chat keeps its own buttons until its redesign.
 
 ---

@@ -1290,7 +1290,7 @@
       "functions": [170]
     },
     "apps/web/src/features/projects/views/column-head.tsx": {
-      "lines": [550],
+      "lines": [525],
       "functions": [430],
       "complexity": [22]
     },

@@ -126,6 +126,7 @@ describe('a field’s head', () => {
     expect(words(menu)).toEqual([
       'Sort ascending',
       'Sort descending',
+      'Filter…',
       'Group by this field',
       'Move left',
       'Move right',
@@ -189,6 +190,7 @@ describe('a field’s head', () => {
     expect(words(menu)).toEqual([
       'Sort ascending',
       'Sort descending',
+      'Filter…',
       'Group by this field',
       'Move left',
       'Move right',

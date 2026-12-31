@@ -151,7 +151,7 @@ export const RowMenu = ({
         show({ message: t('rowMenu.linkCopied') });
       },
       () => {
-        show({ message: t('failure.copy') });
+        show({ message: t('failure.copy'), tone: 'error' });
       },
     );
   };

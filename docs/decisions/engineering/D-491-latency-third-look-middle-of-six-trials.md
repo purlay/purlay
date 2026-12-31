@@ -1,5 +1,7 @@
 # D-491. A latency number's third look is judged by the middle of its trials — amends D-477
 
+*Amended by D-552: the third look measures main and the change afresh, in turn, and compares the middle of those trials.*
+
 **Decided under the owner's standing instruction to decide and proceed** (#2470). A number of the API's latency that regressed on
 both looks is judged a third time, against main measured again on the same runner (D-477). That look too compared the lowest of
 three trials with the lowest of three, and one quick trial of main's drew a limit that main's own others were past.

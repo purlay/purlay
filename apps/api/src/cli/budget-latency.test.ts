@@ -25,7 +25,6 @@ import {
 } from './budget-latency';
 import {
   BUDGETS,
-  againstMain,
   REGRESSION_FACTOR,
   FLOOR_SPREAD_MS,
   LOADED_FLOOR_SPREAD_MS,
@@ -357,7 +356,7 @@ describe('a regression, measured again (D-227)', () => {
   });
 });
 
-describe('the same number twice, then against main measured again (D-477)', () => {
+describe('the same number twice, then a look against main (D-477)', () => {
   /** Chat's p95s and projects' two, one entry a trial, and which side each trial asked for. */
   const answering = (
     chat: readonly Latency[],
@@ -470,7 +469,6 @@ describe('the same number twice, then against main measured again (D-477)', () =
     expect(await Bun.file(record).json()).toMatchObject({
       regressedTwice: ['projects/linkWrite'],
       loaded: { 'projects/linkWrite': { p95Ms: 150 } },
-      firstLook: { loaded: { 'projects/linkWrite': { p95Ms: 150, trials: three(150) } } },
     });
     const held = answering(three(run(30, 30)), three(steady));
     const passed = await main(args, held.quiet, held.loaded);
@@ -505,134 +503,6 @@ describe('the same number twice, then against main measured again (D-477)', () =
       );
       expect(result.code).toBe(code);
       expect(result.outputs).toEqual({ main: 'true' });
-    }
-  });
-
-  /** A measurement whose link writes were these, and what else the third look reads of a change's record. */
-  const measuredAs = async (linkWrite: readonly number[], more: object = {}): Promise<string> => {
-    const file = join(tmpdir(), `latency-${crypto.randomUUID()}.json`);
-    const loaded = {
-      'projects/list': { p95Ms: 80, trials: three(80) },
-      'projects/linkWrite': { p95Ms: Math.min(...linkWrite), trials: linkWrite },
-    };
-    await Bun.write(
-      file,
-      JSON.stringify({ ...run(30, 30), trials: three(run(30, 30)), loaded, ...more }),
-    );
-    return file;
-  };
-  const read = async (file: string): Promise<object> => (await Bun.file(file).json()) as object;
-  /** A change's record: its first look and its second, and the numbers it asks about. */
-  const asking = async (
-    first: readonly number[],
-    second: readonly number[],
-    regressedTwice: unknown = ['projects/linkWrite'],
-  ): Promise<string> =>
-    await measuredAs(second, { firstLook: await read(await measuredAs(first)), regressedTwice });
-  const judged = async (record: string, first: string, again: string): ReturnType<typeof gate> => {
-    const measured = (): Promise<never> => Promise.reject(new Error('measured'));
-    return await gate(
-      ['--against-main', again, '--baseline', first, '--record', record],
-      measured,
-      measured,
-    );
-  };
-
-  test('against main measured again: a number past main’s limit there fails, one within it passes, and nothing is measured', async () => {
-    const record = await asking(three(100), three(100));
-    // 1.5 times 66 is 99, and 1.5 times 67 is past 100.
-    const main = await measuredAs(three(66));
-    const past = await judged(record, main, main);
-    expect(past.code).toBe(1);
-    expect(past.lines.join('\n')).toContain('was 66.0 ms, limit 99.0 ms) — REGRESSED');
-    // The list is far past main's too, but it did not regress on both looks: it is not asked about.
-    const within = await recordOf(10, 67);
-    expect((await judged(record, within, within)).code).toBe(0);
-    const both = await asking(three(100), three(100), ['projects/list', 'projects/linkWrite']);
-    expect((await judged(both, within, within)).code).toBe(1);
-  });
-
-  test('one quick trial of main’s is no limit: the middle of six is held against the middle of six (D-491)', async () => {
-    // #2454, which changed nothing the API runs: 1.5 times main's lowest, 68.9, is 103.4, and two of main's own were slower.
-    const again = await measuredAs([112.4, 116.6, 68.9]);
-    const main = await measuredAs([93.7, 71.3, 59.3]);
-    const second = [111.3, 108, 126.4];
-    const cleared = await judged(await asking(second, second), main, again);
-    expect(cleared.lines.join('\n')).toContain('111.3 ms (60 reads, was 82.5 ms, limit 123.8 ms)');
-    expect(cleared.code).toBe(0);
-    // Sixty milliseconds on every write is still caught, though a quick trial of the change's was within main's limit.
-    const slow = await asking([171.3, 168, 186.4], [171.3, 100, 186.4]);
-    expect((await judged(slow, main, again)).code).toBe(1);
-  });
-
-  test('both looks of the change and both measurements of main count', async () => {
-    const main = await measuredAs(three(60));
-    const quick = await measuredAs(three(20));
-    const slow = three(100);
-    expect((await judged(await asking(slow, slow), main, main)).code).toBe(1);
-    // Half of the change's trials at main's own speed bring its middle within the limit, whichever look they were in.
-    expect((await judged(await asking(three(60), slow), main, main)).code).toBe(0);
-    expect((await judged(await asking(slow, three(60)), main, main)).code).toBe(0);
-    const steadyChange = await asking(three(75), three(75));
-    expect((await judged(steadyChange, main, main)).code).toBe(0);
-    expect((await judged(steadyChange, quick, main)).code).toBe(1);
-    expect((await judged(steadyChange, main, quick)).code).toBe(1);
-  });
-
-  test('chat’s numbers are judged by the middle of their trials too', async () => {
-    const chat = async (acks: readonly number[], more: object = {}): Promise<string> =>
-      await measuredAs(three(60), {
-        ...run(Math.min(...acks), 30),
-        trials: acks.map((ack) => run(ack, 30)),
-        ...more,
-      });
-    const change = async (acks: readonly number[]): Promise<string> =>
-      await chat(acks, { firstLook: await read(await chat(acks)), regressedTwice: ['chat/ack'] });
-    const main = await chat([20, 50, 52]);
-    // The lowest, 40, is past main's lowest and its limit of 30.
-    expect((await judged(await change([40, 45, 60]), main, main)).code).toBe(0);
-    expect((await judged(await change([40, 90, 95]), main, main)).code).toBe(1);
-  });
-
-  test('a number main did not measure, a look without its trials, or a record that names no number is a failure and not a pass', async () => {
-    const record = await asking(three(150), three(150));
-    const main = await recordOf(30, 150);
-    expect((await judged(record, main, main)).code).toBe(0);
-    const without = await measuredAs(three(150), { loaded: undefined });
-    for (const [first, again] of [
-      [without, main],
-      [main, without],
-    ] as const) {
-      const unmeasured = await judged(record, first, again);
-      expect(unmeasured.code).toBe(1);
-      expect(unmeasured.lines).toContain('projects/linkWrite: not measured on both sides');
-    }
-    const files = { first: main, again: main };
-    for (const trials of [undefined, [], 'none']) {
-      const untried = await measuredAs(three(150), { trials });
-      expect(await thrown(againstMain(record, { ...files, first: untried }))).toContain(
-        'does not hold its trials',
-      );
-    }
-    const emptied = await measuredAs(three(150), {
-      loaded: { 'projects/linkWrite': { p95Ms: 150, trials: [] } },
-    });
-    expect(await thrown(againstMain(record, { ...files, again: emptied }))).toContain(
-      'does not hold its trials',
-    );
-    const oneLook = await measuredAs(three(150), { regressedTwice: ['projects/linkWrite'] });
-    expect(await thrown(againstMain(oneLook, files))).toContain('the first look in');
-    for (const names of [null, [], 'projects/linkWrite', [1]]) {
-      const unnamed = await asking(three(150), three(150), names);
-      expect(await thrown(againstMain(unnamed, files))).toContain('names no number');
-    }
-    for (const missing of [
-      ['--record', record],
-      ['--baseline', main],
-    ]) {
-      expect(await thrown(gate(['--against-main', main, ...missing]))).toBe(
-        '--against-main needs --record and --baseline',
-      );
     }
   });
 });

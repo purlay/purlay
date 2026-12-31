@@ -3,7 +3,7 @@
  * limit does not cut them off with none (D-537).
  */
 import type { Clock } from '../platform/clock';
-import { optionOf } from './budget-latency';
+import { optionOf } from './command-option';
 
 /** The signal of `--until <seconds since 1970>`, or none without it. */
 export const timeIsUpAt = (args: readonly string[], clock: Clock): AbortSignal | undefined => {

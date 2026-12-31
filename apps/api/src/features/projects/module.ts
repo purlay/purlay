@@ -80,6 +80,10 @@ const takeErasedPersonOffTheWork = async (
     await transaction.deleteFrom('project_view_prefs').where('user_id', '=', userId).execute();
     await transaction.deleteFrom('project_saved_views').where('owner_id', '=', userId).execute();
   }
+  // Their own views over the workspaces' items go too; one they shared stays the workspace's (D-547).
+  if (await tableExists(transaction, 'workspace_saved_views')) {
+    await transaction.deleteFrom('workspace_saved_views').where('owner_id', '=', userId).execute();
+  }
   // Their My work placements go: a person's private plan, which nobody else ever read (D-386).
   if (await tableExists(transaction, 'my_work_placements')) {
     await transaction.deleteFrom('my_work_placements').where('user_id', '=', userId).execute();
@@ -149,6 +153,7 @@ const projectsWorkspacePurge: WorkspacePurge = {
     'project_events',
     'project_view_prefs',
     'project_saved_views',
+    'workspace_saved_views',
     'project_item_templates',
     'project_field_options',
     'project_fields',
@@ -177,6 +182,8 @@ export const projectsModule = {
       '/api/workspaces/:workspaceId/work-items',
       '/api/workspaces/:workspaceId/work-items/**',
       '/api/workspaces/:workspaceId/item-reminders',
+      '/api/workspaces/:workspaceId/item-views',
+      '/api/workspaces/:workspaceId/item-views/**',
       '/api/workspaces/:workspaceId/work-item-comments/**',
       '/api/workspaces/:workspaceId/work-item-links/**',
       '/api/workspaces/:workspaceId/work-item-references',

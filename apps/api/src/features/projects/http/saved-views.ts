@@ -44,15 +44,20 @@ import {
 type Dependencies = ModuleRouteDependencies<ProjectsDb>;
 
 /** What the list answers: the views, or nothing (`304`) while the reader's copy is the one. */
-export type ViewsAnswer =
-  | { readonly status: 200; readonly etag: string; readonly body: ProjectViews }
+export type ViewsAnswer<Views> =
+  | { readonly status: 200; readonly etag: string; readonly body: Views }
   | { readonly status: 304; readonly etag: string };
 
 export const VIEWS_CACHE_CONTROL = 'private, no-cache';
 
-/** The validator of an answer: a hash of exactly what the caller is sent, their personal views and their default with it. */
-const validatorOf = (views: ProjectViews): string =>
-  createHash('sha256').update(JSON.stringify(views)).digest('hex').slice(0, 32);
+/** The answer to a read of views, by a validator that is a hash of exactly what the caller is sent, their personal views with it. */
+export const viewsAnswer = <Views>(request: Request, views: Views): ViewsAnswer<Views> => {
+  const validator = createHash('sha256').update(JSON.stringify(views)).digest('hex').slice(0, 32);
+  const etag = etagOf(validator);
+  return holdsValidator(request.headers.get('if-none-match'), validator)
+    ? { status: 304, etag }
+    : { status: 200, etag, body: views };
+};
 
 /** `GET …/projects/:projectId/views` — the shared views, the caller's own, and the defaults; read in an archived project too. */
 export const getProjectViews = async (
@@ -60,17 +65,13 @@ export const getProjectViews = async (
   request: Request,
   workspaceId: string,
   projectId: string,
-): Promise<ViewsAnswer> => {
+): Promise<ViewsAnswer<ProjectViews>> => {
   const { userId } = await requireSession(auth, request);
   const context = await requireWorkspaceMembership(database, userId, workspaceId);
   const views = await snapshotOn(database)(
     async (transaction) => await projectViews(transaction, context, projectId),
   );
-  const validator = validatorOf(views);
-  const etag = etagOf(validator);
-  return holdsValidator(request.headers.get('if-none-match'), validator)
-    ? { status: 304, etag }
-    : { status: 200, etag, body: views };
+  return viewsAnswer(request, views);
 };
 
 /**

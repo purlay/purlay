@@ -162,12 +162,19 @@ interface Context {
     templateId: string;
     templateUpdatedAt: string;
     viewId: string;
+    workspaceViewId: string;
   };
 }
 
 const keptProject = (c: Context): { workspaceId: string; projectId: string } => ({
   workspaceId: c.workspaceId,
   projectId: c.kept.projectId,
+});
+
+/** The workspace's own saved view (D-547). */
+const ownView = (c: Context): { workspaceId: string; workspaceViewId: string } => ({
+  workspaceId: c.workspaceId,
+  workspaceViewId: c.kept.workspaceViewId,
 });
 
 const ids = new Set<string>();
@@ -919,6 +926,45 @@ const STEPS: readonly Step[] = [
     spec: (c) => ({ params: { ...keptProject(c), viewId: c.kept.viewId } }),
     status: 204,
   },
+  // A workspace's own saved views (D-547): made, saved again, shared, ordered, listed, made personal and deleted.
+  {
+    id: 'createWorkspaceView',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      json: {
+        id: anId(),
+        name: 'Bu hafta',
+        kind: 'list',
+        visibility: 'personal',
+        definition: { v: 1, filter: { due: { kind: 'range', range: 'this_week' } } },
+      },
+    }),
+    status: 201,
+    then: (c, body): void => {
+      c.kept.workspaceViewId = String(asRecord(body)['id']);
+    },
+  },
+  {
+    id: 'updateWorkspaceView',
+    spec: (c) => ({ params: ownView(c), json: { definition: { v: 1, sort: 'created' } } }),
+    status: 200,
+  },
+  { id: 'shareWorkspaceView', spec: (c) => ({ params: ownView(c) }), status: 200 },
+  {
+    id: 'reorderWorkspaceViews',
+    spec: (c) => ({
+      params: { workspaceId: c.workspaceId },
+      json: { visibility: 'shared', ids: [c.kept.workspaceViewId] },
+    }),
+    status: 200,
+  },
+  {
+    id: 'listWorkspaceViews',
+    spec: (c) => ({ params: { workspaceId: c.workspaceId } }),
+    status: 200,
+  },
+  { id: 'unshareWorkspaceView', spec: (c) => ({ params: ownView(c) }), status: 200 },
+  { id: 'deleteWorkspaceView', spec: (c) => ({ params: ownView(c) }), status: 204 },
   // The work deleted for good, for one in the trash still has its type: so the project's types and statuses below are changed on a project with no items.
   {
     id: 'deleteWorkItem',
@@ -1593,6 +1639,7 @@ const world = async (): Promise<Context> => {
       templateId: '',
       templateUpdatedAt: '',
       viewId: '',
+      workspaceViewId: '',
     },
   };
 };

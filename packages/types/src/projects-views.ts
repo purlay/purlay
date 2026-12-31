@@ -27,6 +27,11 @@ import {
 } from './projects-fields';
 import { CALC_COLUMNS, SavedCalcs, calcFitsColumn } from './projects-field-calcs';
 import { savedViewNameKey } from './projects-names';
+import {
+  SAVED_VIEW_COLUMNS_MAX,
+  SAVED_VIEW_COLUMN_WIDTH_STEP,
+  columnClauses,
+} from './projects-view-columns';
 
 /**
  * A project's own field as a view names it (D-457 point 11): `f:` and the field's id, in a column, a hidden field, a sort key or a
@@ -50,8 +55,6 @@ export const PERSONAL_VIEWS_PER_PERSON_MAX = 50;
 export const SAVED_VIEW_NAME_MAX = 60;
 /** The largest definition, in octets of its compact JSON (`savedViewDefinitionBytes`): more is `400 VALIDATION_FAILED`. */
 export const SAVED_VIEW_DEFINITION_MAX_BYTES = 4096;
-/** The most fields one definition hides. */
-export const SAVED_VIEW_HIDDEN_FIELDS_MAX = 32;
 /** The most people one assignee clause names; the definition's size bounds it before this does. */
 export const SAVED_VIEW_ASSIGNEES_MAX = 100;
 
@@ -120,12 +123,6 @@ export const SAVED_VIEW_SORTS = [
 export type SavedViewSortKey = (typeof SAVED_VIEW_SORTS)[number];
 /** The longest chain of sorts a view keeps: a key, then what breaks its ties, then what breaks theirs. */
 export const SAVED_VIEW_SORTS_MAX = 3;
-/** The most columns a view orders or sizes: as many as it may hide. */
-export const SAVED_VIEW_COLUMNS_MAX = 32;
-/** A column's width a view keeps, in pixels: from the narrowest a head can be to the widest, on the grid's 4 px step. */
-export const SAVED_VIEW_COLUMN_WIDTH_MIN = 32;
-export const SAVED_VIEW_COLUMN_WIDTH_MAX = 720;
-export const SAVED_VIEW_COLUMN_WIDTH_STEP = 4;
 
 /**
  * How much air a saved Board view gives its cards (D-394): compact (one line of title), comfortable (the default, two lines) or
@@ -234,13 +231,14 @@ const SavedFieldClause = /* @__PURE__ */ Type.Union([
 export type FieldClause = Static<typeof SavedFieldClause>;
 
 /** An id, or `null` for none: nobody, no label, an account deleted for good. */
-const IdOrNone = /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]);
+export const IdOrNone = /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]);
 
 /**
  * The clauses that say which items are kept, every one at once, each any of its values. An empty list of before D-542 keeps every
  * item, so it may stand among the filter's own clauses, never in an "or" set (`set-clause-empty`); a newer clause is never empty.
+ * A workspace's view takes those of them that mean the same in every project (`projects-workspace-views.ts`).
  */
-const FILTER_CLAUSES = {
+export const FILTER_CLAUSES = {
   statuses: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Array(Uuid, { maxItems: STATUSES_PER_PROJECT_MAX, uniqueItems: true }),
   ),
@@ -351,39 +349,6 @@ const SavedSort = /* @__PURE__ */ FromClient({
 });
 export type SavedSort = Static<typeof SavedSort>;
 
-/**
- * The List table's columns (D-431): `order`, the columns in the order they stand, only when it differs from the standard one;
- * `widths`, a column's width only where it was changed. Each says something when present, so neither is ever empty.
- */
-const SavedColumns = /* @__PURE__ */ FromClient(
-  {
-    order: /* @__PURE__ */ Type.Optional(
-      /* @__PURE__ */ Type.Array(FieldKey, {
-        minItems: 1,
-        maxItems: SAVED_VIEW_COLUMNS_MAX,
-        uniqueItems: true,
-      }),
-    ),
-    widths: /* @__PURE__ */ Type.Optional(
-      /* @__PURE__ */ Type.Record(
-        FieldKey,
-        /* @__PURE__ */ Type.Integer({
-          minimum: SAVED_VIEW_COLUMN_WIDTH_MIN,
-          maximum: SAVED_VIEW_COLUMN_WIDTH_MAX,
-        }),
-        // A record keyed by a pattern does not refuse other keys by itself. Its number and the step are the fault's
-        // (`savedViewDefinitionFault`): the client generator's vocabulary has no `maxProperties` or `multipleOf`.
-        {
-          additionalProperties: false,
-          minProperties: 1,
-          description: `Each width is a multiple of ${String(SAVED_VIEW_COLUMN_WIDTH_STEP)} px, and at most ${String(SAVED_VIEW_COLUMNS_MAX)} columns are sized; more, or off the step, is 400 VALIDATION_FAILED on definition.`,
-        },
-      ),
-    ),
-  },
-  { minProperties: 1 },
-);
-
 /** The most columns one Board view hides by name (D-464). */
 export const SAVED_VIEW_HIDDEN_LANES_MAX = 32;
 /** What a Board column's key may be (D-464): the web reads an address's keys by the same pattern. */
@@ -419,8 +384,8 @@ const SavedGrouping = /* @__PURE__ */ Type.Union([
   FieldRefKey,
 ]);
 
-/** The clauses every definition may hold, whichever way it sorts and groups. */
-const DEFINITION_CLAUSES = {
+/** The version a definition says, its quick filter (the caller's own items, or the overdue ones) and its rows' density. */
+export const VIEW_BASICS = {
   v: /* @__PURE__ */ Type.Literal(1),
   only: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Union([
@@ -428,21 +393,18 @@ const DEFINITION_CLAUSES = {
       /* @__PURE__ */ Type.Literal('overdue'),
     ]),
   ),
-  filter: /* @__PURE__ */ Type.Optional(SavedFilter),
-  fields: /* @__PURE__ */ Type.Optional(
-    /* @__PURE__ */ FromClient({
-      hidden: /* @__PURE__ */ Type.Array(FieldKey, {
-        maxItems: SAVED_VIEW_HIDDEN_FIELDS_MAX,
-        uniqueItems: true,
-      }),
-    }),
-  ),
-  columns: /* @__PURE__ */ Type.Optional(SavedColumns),
   density: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Union(
       SAVED_VIEW_DENSITIES.map((density) => /* @__PURE__ */ Type.Literal(density)),
     ),
   ),
+};
+
+/** The clauses every definition may hold, whichever way it sorts and groups. */
+const DEFINITION_CLAUSES = {
+  ...VIEW_BASICS,
+  filter: /* @__PURE__ */ Type.Optional(SavedFilter),
+  .../* @__PURE__ */ columnClauses(FieldKey),
   lanes: /* @__PURE__ */ Type.Optional(SavedLanes),
   /** The List's bottom row under its columns (F8, `projects-field-calcs.ts`): additive, as `lanes`. */
   calcs: /* @__PURE__ */ Type.Optional(SavedCalcs),
@@ -566,7 +528,7 @@ export const savedViewDefinitionFault = (
 export const savedViewDefinitionBytes = (definition: SavedViewDefinition): number =>
   new TextEncoder().encode(JSON.stringify(definition)).length;
 
-const SavedViewName = /* @__PURE__ */ Type.String({
+export const SavedViewName = /* @__PURE__ */ Type.String({
   minLength: 1,
   maxLength: SAVED_VIEW_NAME_MAX,
   format: 'name',

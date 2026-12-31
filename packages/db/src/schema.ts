@@ -1956,6 +1956,21 @@ export interface Workspaces {
   urgent_messages_enabled: Generated<boolean>;
 }
 
+export interface WorkspaceSavedViews {
+  created_at: Generated<Timestamp>;
+  created_by: string | null;
+  definition: Json;
+  id: string;
+  kind: string;
+  name: string;
+  name_key: string;
+  owner_id: string | null;
+  position: number;
+  updated_at: Generated<Timestamp>;
+  visibility: string;
+  workspace_id: string;
+}
+
 export interface WorkspaceSessionAssurances {
   authentication_revision: string;
   created_at: Generated<Timestamp>;
@@ -2129,6 +2144,7 @@ export interface DB {
   workspace_mfa_recovery_codes: WorkspaceMfaRecoveryCodes;
   workspace_modules: WorkspaceModules;
   workspace_quotas: WorkspaceQuotas;
+  workspace_saved_views: WorkspaceSavedViews;
   workspace_session_assurances: WorkspaceSessionAssurances;
   workspaces: Workspaces;
 }

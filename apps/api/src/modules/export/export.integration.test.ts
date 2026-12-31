@@ -396,6 +396,24 @@ const fill = async (
       actor_id: author.userId,
     })
     .execute();
+  // A view the author shared with the workspace (D-547), and the other's own, which this export does not hold.
+  await db
+    .insertInto('workspace_saved_views')
+    .values(
+      (['shared', 'personal'] as const).map((visibility) => ({
+        id: messageId(next()),
+        ...inWorkspace,
+        visibility,
+        owner_id: visibility === 'shared' ? null : member(room, other).userId,
+        created_by: visibility === 'shared' ? author.userId : member(room, other).userId,
+        name: visibility,
+        name_key: visibility,
+        kind: 'list',
+        definition: JSON.stringify({ v: 1 }),
+        position: 0,
+      })),
+    )
+    .execute();
   // A view the author shared with the project, which the export holds; the other's own view and default view, which it does
   // not: a person's working state is in their own export alone (D-377).
   const sharedView = messageId(next());
@@ -713,6 +731,9 @@ describe('integration: exporting a workspace', () => {
         }
       }
 
+      expect((await lines(target, 'workspace_saved_views')).map((row) => row['name'])).toEqual([
+        'shared',
+      ]);
       expect((await lines(target, 'project_saved_views')).map((row) => row['definition'])).toEqual([
         SHARED_VIEW_DEFINITION,
       ]);
@@ -1469,6 +1490,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'work_items.ndjson',
       'workspace_invitations.ndjson',
       'workspace_members.ndjson',
+      'workspace_saved_views.ndjson',
       'workspaces.ndjson',
     ],
     tables: {
@@ -1872,6 +1894,23 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'project_id',
           'tone',
           'updated_at',
+          'workspace_id',
+        ],
+      },
+      workspace_saved_views: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'definition',
+          'id',
+          'kind',
+          'name',
+          'name_key',
+          'owner_id',
+          'position',
+          'updated_at',
+          'visibility',
           'workspace_id',
         ],
       },
@@ -2056,6 +2095,7 @@ const FROZEN_SHAPES: Record<string, unknown> = {
       'work_items.ndjson',
       'workspace_invitations.ndjson',
       'workspace_members.ndjson',
+      'workspace_saved_views.ndjson',
       'workspaces.ndjson',
     ],
     tables: {
@@ -2459,6 +2499,23 @@ const FROZEN_SHAPES: Record<string, unknown> = {
           'project_id',
           'tone',
           'updated_at',
+          'workspace_id',
+        ],
+      },
+      workspace_saved_views: {
+        rows: 1,
+        columns: [
+          'created_at',
+          'created_by',
+          'definition',
+          'id',
+          'kind',
+          'name',
+          'name_key',
+          'owner_id',
+          'position',
+          'updated_at',
+          'visibility',
           'workspace_id',
         ],
       },

@@ -1436,6 +1436,14 @@ export const en = {
   'audit.action.saved_view.shared': '{actor} shared the view “{name}” with a project',
   'audit.action.saved_view.unshared': '{actor} made a project’s shared view “{name}” personal',
   'audit.action.saved_view.deleted': '{actor} deleted a project’s shared view “{name}”',
+  'audit.action.workspace_view.created': '{actor} shared a new view with the workspace: “{name}”',
+  'audit.action.workspace_view.updated': '{actor} changed the workspace’s shared view “{name}”',
+  'audit.action.workspace_view.renamed':
+    '{actor} renamed the workspace’s shared view from “{from}” to “{name}”',
+  'audit.action.workspace_view.shared': '{actor} shared the view “{name}” with the workspace',
+  'audit.action.workspace_view.unshared':
+    '{actor} made the workspace’s shared view “{name}” personal',
+  'audit.action.workspace_view.deleted': '{actor} deleted the workspace’s shared view “{name}”',
   'audit.kind.issue.created': 'Issue made',
   'audit.kind.issue.status_changed': 'Issue finished or opened again',
   'audit.kind.issue.assigned': 'Issue given to somebody or taken back',

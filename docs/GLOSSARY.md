@@ -80,6 +80,6 @@ their platform does. The word is the same.
 | Start, Estimate | Start, Estimate | Başlangıç, Tahmin | An item's start day and its estimate, typed as *6h* or *6 sa* and read back as *1 sa 30 dk* |
 | Progress | Progress | İlerleme | Of a parent, a stage, a project |
 | Comment, Follow | Comment, Follow | Yorum, Takip et | |
-| Saved view | Saved view | Kayıtlı görünüm | A view type with its filters, grouping and sort kept under a name (D-377) |
+| Saved view | Saved view | Kayıtlı görünüm | A view type with its filters, grouping and sort kept under a name: a project's (D-377), or a workspace's over the items of all its projects (D-547) |
 | Saved items | Saved | Kaydedilenler | |
 | Guest | Guest | Misafir | |

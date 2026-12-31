@@ -54,6 +54,12 @@ export const peopleOfProjects = (scope: Scope): RawBuilder<unknown>[] =>
             value: SHARED,
           }),
         ]),
+        ...ifThere(scope, 'workspace_saved_views', [
+          namedInWorkspaceWhere('workspace_saved_views', 'created_by', scope, {
+            column: 'visibility',
+            value: SHARED,
+          }),
+        ]),
         ...ifThere(scope, 'work_item_links', [
           namedByItemsInUse('work_item_links', 'created_by', scope, 'source_id', 'target_id'),
         ]),

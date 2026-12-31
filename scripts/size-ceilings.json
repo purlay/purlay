@@ -377,8 +377,7 @@
       "complexity": [25]
     },
     "apps/api/src/features/projects/saved-views.ts": {
-      "lines": [625],
-      "complexity": [22]
+      "lines": [575]
     },
     "apps/api/src/features/projects/snapshot.ts": {
       "functions": [160]
@@ -1365,9 +1364,9 @@
       "functions": [250, 230]
     },
     "apps/web/src/features/settings/pages/audit.tsx": {
-      "lines": [725],
-      "functions": [650, 400],
-      "complexity": [86, 25]
+      "lines": [700],
+      "functions": [650, 380],
+      "complexity": [80, 25]
     },
     "apps/web/src/features/settings/pages/company-connection-editor.tsx": {
       "functions": [195],

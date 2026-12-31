@@ -63,6 +63,10 @@
  * that named it). A person's own views and defaults, deleted by the erasure hook and by a departure, are deleted after the
  * projects and the items those take, by the statement that deletes them; no other writer holds a person's own rows.
  *
+ * A workspace's own saved views (`workspace-views.ts`, D-547) are written under the workspace's row held for no key update (level 0),
+ * then the view's row, and touch nothing else. A person's own are deleted by the erasure hook and by a departure as their project
+ * views are.
+ *
  * A project's labels (`labels.ts`, D-439) are written under the project's row held for no key update, at level 2, then the
  * label's row; a delete takes the label off every item by the database's key, after it, without locking the items, which a label
  * hangs off as a row of level 4. An item's labels (`item-labels.ts`) are changed with the item, at level 4 after it: the labels

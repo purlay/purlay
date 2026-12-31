@@ -125,6 +125,26 @@ const tables = [
     },
     ownedBy('owner_id'),
   ),
+  // Their own views over a workspace's items (D-547), theirs alone too.
+  personalTableExport(
+    'workspace_saved_views',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      visibility: 'export',
+      owner_id: 'export',
+      created_by: 'export',
+      name: 'export',
+      name_key: 'export',
+      kind: 'export',
+      definition: 'export',
+      position: 'export',
+      created_at: 'export',
+      updated_at: 'export',
+    },
+    // An id is one workspace's.
+    ownedByIn('workspace_id, id', 'owner_id'),
+  ),
   personalTableExport(
     'project_view_prefs',
     {
@@ -279,9 +299,10 @@ export const projectsPersonalExport = {
   tables,
   // `workspaces` reads them all, so a database without one asks none.
   ownSet: ['projects', 'work_items', 'work_item_comments', 'work_item_followers'],
-  // Made by `projects/0023`, `projects/0026`, `projects/0030` and `projects/0037`: a database before them has the rest and not these.
+  // Made by `projects/0023`, `projects/0026`, `projects/0030`, `projects/0037` and `projects/0038`: a database before them has the rest and not these.
   optionalTables: [
     'project_saved_views',
+    'workspace_saved_views',
     'project_view_prefs',
     'my_work_placements',
     'work_item_reminders',

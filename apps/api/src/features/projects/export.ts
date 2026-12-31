@@ -268,6 +268,25 @@ const tables = [
     },
     inWorkspace,
   ),
+  // The workspace's own shared views (D-547), as a project's below; a personal one is in its maker's own export alone.
+  tableExport(
+    'workspace_saved_views',
+    {
+      id: 'export',
+      workspace_id: 'export',
+      visibility: 'export',
+      owner_id: 'export',
+      created_by: 'export',
+      name: 'export',
+      name_key: 'export',
+      kind: 'export',
+      definition: 'export',
+      position: 'export',
+      created_at: 'export',
+      updated_at: 'export',
+    },
+    inWorkspaceWhere('visibility', SHARED),
+  ),
   // The project's shared views, the team's (D-377). A personal view is a person's working state that nobody else reads, admins
   // included: it is written to that person's own export, never to the workspace's.
   tableExport(
@@ -471,6 +490,7 @@ export const projectsExport = {
     ...OWN_SET,
     'project_events',
     'project_saved_views',
+    'workspace_saved_views',
     'work_item_links',
     'project_labels',
     'work_item_labels',

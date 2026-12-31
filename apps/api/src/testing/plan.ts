@@ -30,12 +30,11 @@ interface PlanNode {
 
 const nodesOf = (node: PlanNode): PlanNode[] => [node, ...(node.Plans ?? []).flatMap(nodesOf)];
 
-/** Every node that ran of every statement `read` asks, or of those `held` keeps by their text, each explained as it was sent, with the same parameters. */
-const nodesRunBy = async (
+/** Every statement `read` sends, compiled as it was sent. */
+const statementsOf = async (
   db: Executor,
   read: (watched: Executor) => Promise<unknown>,
-  held: (text: string) => boolean = () => true,
-): Promise<PlanNode[]> => {
+): Promise<readonly ReturnType<ReturnType<Executor['getExecutor']>['compileQuery']>[]> => {
   const executor = db.getExecutor();
   // A nested expression is transformed as a statement is, so only one whose result came back was sent (`statement-counter.ts`).
   const transformed = new WeakMap<object, Parameters<typeof executor.compileQuery>[0]>();
@@ -54,8 +53,17 @@ const nodesRunBy = async (
       },
     }),
   );
+  return statements;
+};
+
+/** Every node that ran of every statement `read` asks, or of those `held` keeps by their text, each explained as it was sent, with the same parameters. */
+const nodesRunBy = async (
+  db: Executor,
+  read: (watched: Executor) => Promise<unknown>,
+  held: (text: string) => boolean = () => true,
+): Promise<PlanNode[]> => {
   const nodes: PlanNode[] = [];
-  for (const statement of statements.filter(({ sql }) => held(sql))) {
+  for (const statement of (await statementsOf(db, read)).filter(({ sql }) => held(sql))) {
     const { rows } = await db.executeQuery<{ 'QUERY PLAN': readonly { Plan: PlanNode }[] }>({
       ...statement,
       sql: `explain (analyze, format json) ${statement.sql}`,
@@ -131,6 +139,36 @@ export const tablesReadBy = async (
   read: (watched: Executor) => Promise<unknown>,
 ): Promise<ReadonlySet<string>> =>
   new Set((await nodesRunBy(db, read)).flatMap((node) => node['Relation Name'] ?? []));
+
+/** What each scan of a table reads it by, an index's name or none, in the statements `held` keeps of what `read` asks. */
+export interface ScansOf {
+  /** Planned for the parameters it was sent with. */
+  readonly custom: ReadonlySet<string | undefined>;
+  /** Planned for any, as PostgreSQL keeps the plan of a prepared statement. */
+  readonly generic: ReadonlySet<string | undefined>;
+}
+
+export const scansOf = async (
+  db: Executor,
+  read: (watched: Executor) => Promise<unknown>,
+  table: string,
+  held: (text: string) => boolean,
+): Promise<ScansOf> => {
+  const by = (nodes: readonly PlanNode[]): ReadonlySet<string | undefined> =>
+    new Set(
+      nodes.filter((node) => node['Relation Name'] === table).map((node) => node['Index Name']),
+    );
+  const generic: PlanNode[] = [];
+  for (const statement of (await statementsOf(db, read)).filter(({ sql }) => held(sql))) {
+    const { rows } = await sql
+      .raw<{
+        'QUERY PLAN': readonly { Plan: PlanNode }[];
+      }>(`explain (generic_plan, format json) ${statement.sql}`)
+      .execute(db);
+    for (const { Plan } of rows[0]?.['QUERY PLAN'] ?? []) generic.push(...nodesOf(Plan));
+  }
+  return { custom: by(await nodesRunBy(db, read, held)), generic: by(generic) };
+};
 
 /** How often what `read` asks came to `table`: once for a scan of it, and once for each row it was looked up for. */
 export const timesRead = async (

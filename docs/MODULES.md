@@ -1208,7 +1208,7 @@ The work a workspace tracks (D-364): it absorbed issues, the second module (D-25
 keeps every seam issues exercised. **Requires** nothing, **optional** nothing, **provides** `projects.records` and
 `projects.ideas`, as its row says.
 
-- **Migration set.** `migrations/projects/0001_projects.sql` to `0038_projects_workspace_views.sql`, thirty-five tables owned
+- **Migration set.** `migrations/projects/0001_projects.sql` to `0039_projects_due_order_index.sql`, thirty-five tables owned
   by `projects` in the ownership list (`work_items`, `projects`, `project_types`, `project_statuses`, `project_templates`,
   `work_item_comments`, `work_item_followers`, `project_events`, `project_events_since`, `project_saved_views`,
   `project_view_prefs`, `work_item_links`, `work_item_references`, `project_labels`, `work_item_labels`, `project_fields`,

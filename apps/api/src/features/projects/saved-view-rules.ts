@@ -72,13 +72,19 @@ const FAULT_WORDS: Readonly<Record<SavedViewDefinitionFault, string>> = {
   'calc-unfit': 'Only a column of numbers is summed or averaged: count this one instead.',
 };
 
+/** What the shape cannot say of a definition, in words, or nothing. */
+export const definitionFault = (definition: SavedViewDefinition): string | null => {
+  const fault = savedViewDefinitionFault(definition);
+  return fault === null ? null : FAULT_WORDS[fault];
+};
+
 /**
  * What the shape cannot say of a definition, refused by name on `definition` (D-431), and a definition over its bound, before
  * the table's own check would answer it as a 500.
  */
 export const requireDefinitionFits = (definition: SavedViewDefinition): void => {
-  const fault = savedViewDefinitionFault(definition);
-  if (fault !== null) throw invalid('definition', FAULT_WORDS[fault]);
+  const fault = definitionFault(definition);
+  if (fault !== null) throw invalid('definition', fault);
   if (savedViewDefinitionBytes(definition) > SAVED_VIEW_DEFINITION_MAX_BYTES)
     throw invalid(
       'definition',

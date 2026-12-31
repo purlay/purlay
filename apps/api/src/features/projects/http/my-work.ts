@@ -1,12 +1,13 @@
 /**
- * My work's personal sections through HTTP (D-386, plan G4): `my-work` and its placements. Who may ask is settled by the core's
- * read of the membership, outside the module's share, as every route of projects does. A write then passes the one rule of
+ * My work's personal sections through HTTP (D-386, plan G4): `my-work` and its placements; and the read of every project's items
+ * (`all-items`, D-550), a list of the workspace's own as those are. Who may ask is settled by the core's read of the membership, outside the module's share, as every route of projects does. A write then passes the one rule of
  * `../write-rule.ts` (D-371) in part: an item of an archived project is refused, before the body is read where the item is
  * named by the path; a guest is not, as a placement changes no item (D-386). Every write is a state-changing `/api/` request,
  * so it spends the person's write budget (`ingress/http/rate-limit.ts`); a bulk write is one request, bounded by
  * `MY_WORK_PLACEMENTS_PER_REQUEST_MAX`.
  */
 import {
+  AllItemsQuery,
   MyWorkItemsQuery,
   MyWorkQuery,
   PlaceMyWorkBulkRequest,
@@ -22,6 +23,7 @@ import { atomicallyOn } from '../../../platform/transactions';
 import type { ModuleRouteDependencies } from '../../../ingress/http/module-routes';
 import { requireSession } from '../../../ingress/http/session';
 import { queryOf, validated } from '../../../ingress/http/validate';
+import { allItemsPage } from '../all-items';
 import type { ProjectsDb, ProjectsTx } from '../schema';
 import { myWorkPage, placeMyWorkItem, placeMyWorkItems, unplaceMyWorkItem } from '../my-work';
 import { myWorkItemsPage } from '../my-work-lists';
@@ -55,6 +57,18 @@ export const listMyWorkItems = async (
   return await atomicallyOn(database)(
     async (transaction) => await myWorkItemsPage(transaction, context, query),
   );
+};
+
+/** `GET /api/workspaces/:workspaceId/all-items?filter=&only=&sort=&after=&limit=` — the items of every project (D-550). */
+export const listAllItems = async (
+  { auth, database, clock }: Dependencies,
+  request: Request,
+  workspaceId: string,
+): Promise<WorkItemPage> => {
+  const { userId } = await requireSession(auth, request);
+  const query = validated(AllItemsQuery, queryOf(new URL(request.url), { numbers: ['limit'] }));
+  const context = await requireWorkspaceMembership(database, userId, workspaceId);
+  return await allItemsPage(database, clock, context, query);
 };
 
 /**

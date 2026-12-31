@@ -157,7 +157,7 @@ const GuestInvitationControls = ({
         if (owns()) show({ message: t('common.copied') });
       },
       () => {
-        if (owns()) show({ message: t('failure.copy') });
+        if (owns()) show({ message: t('failure.copy'), tone: 'error' });
       },
     );
   };

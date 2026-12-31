@@ -70,7 +70,7 @@ export const useCopier = (): ((text: string, copied?: string) => void) => {
           show({ message: copied ?? t('common.copied') });
         },
         () => {
-          show({ message: t('failure.copy') });
+          show({ message: t('failure.copy'), tone: 'error' });
         },
       );
     },

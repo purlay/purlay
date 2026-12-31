@@ -3,15 +3,68 @@
  * where it is run as a command: `cli/admin-reset-password.integration.test.ts`.
  */
 import { afterAll, describe, expect, test } from 'bun:test';
+import { hashPassword } from 'better-auth/crypto';
 import { cloneIntegrationDatabase, closeIntegrationDatabase, DROP_HOOK_MS } from '@purlay/db';
 import { systemClock } from '../../platform/clock';
-import { aSession } from '../../testing/signed-in';
+import { aSession, aTestAuth } from '../../testing/signed-in';
 import { aUserRow } from '../../testing/users';
+import { signInAdmin } from './admin';
 import { resetAdministratorPassword } from './reset-password';
 
 afterAll(closeIntegrationDatabase, DROP_HOOK_MS);
 
 describe('integration: the operator resetting an administrator’s password', () => {
+  test('one password is left, whatever rows of one stood before, and it alone signs in', async () => {
+    const { db, drop } = await cloneIntegrationDatabase();
+    try {
+      const { userId, email } = await aUserRow(db, 'rescue');
+      await db
+        .updateTable('users')
+        .set({ is_server_admin: true })
+        .where('id', '=', userId)
+        .execute();
+      const old = 'the old password 2026';
+      const other = 'of another account id 5';
+      for (const [accountId, password] of [
+        [userId, old],
+        [crypto.randomUUID(), other],
+      ] as const)
+        await db
+          .insertInto('accounts')
+          .values({
+            user_id: userId,
+            provider_id: 'credential',
+            account_id: accountId,
+            password: await hashPassword(password),
+          })
+          .execute();
+      const chosen = 'recovered on the server 7';
+
+      const outcome = await resetAdministratorPassword(
+        db,
+        { email, password: chosen },
+        systemClock,
+      );
+
+      expect(outcome.ok).toBe(true);
+      const rows = await db
+        .selectFrom('accounts')
+        .select(['provider_id', 'account_id'])
+        .where('user_id', '=', userId)
+        .execute();
+      expect(rows).toEqual([{ provider_id: 'credential', account_id: userId }]);
+      const statuses: number[] = [];
+      for (const password of [old, other, chosen])
+        statuses.push(
+          (await signInAdmin(aTestAuth(db), { email, password, clientAddress: '203.0.113.9' }))
+            .status,
+        );
+      expect(statuses).toEqual([401, 401, 200]);
+    } finally {
+      await drop();
+    }
+  });
+
   test('two resets at once take turns: both are done, and password sign-in is turned on by one of them', async () => {
     const { db, drop } = await cloneIntegrationDatabase();
     try {

@@ -1,7 +1,8 @@
 /**
  * A new password ends what was begun with the one before it, whichever way it was chosen: by a reset (D-363), by an
  * administrator's link (D-503), or by the person on an open session (D-179). Everything that waits first, then a sign-in
- * and a change that are under way at the same moment, over connections of their own and in both orders.
+ * and a change that are under way at the same moment, over connections of their own and in both orders; the operator's
+ * reset of an administrator (D-179 §4) at those moments too.
  */
 import {
   afterAll,
@@ -21,6 +22,7 @@ import {
   type ClonedDatabase,
 } from '@purlay/db';
 import { authorizeNative } from '../../modules/auth/native-handoff';
+import { resetAdministratorPassword } from '../../modules/setup/reset-password';
 import { SESSION_COOKIE, TWO_FACTOR_COOKIE } from '../../platform/cookies';
 import { cookiesFrom } from '../../testing/github-sign-in';
 import {
@@ -83,13 +85,17 @@ const changing =
       cookie: person.cookie,
     });
 
-/** The three ways a password that is there becomes another, each made ready and then done. */
-const WAYS: readonly {
+interface Way {
   readonly way: string;
   /** The person's sessions it leaves: their own, where they changed it themself. */
   readonly keeps: number;
+  /** It stands on nothing that a change before it ends: neither the password before nor a link. */
+  readonly standsAlone?: true;
   readonly ready: (scene: Scene) => Promise<Act>;
-}[] = [
+}
+
+/** The three ways a password that is there becomes another, each made ready and then done. */
+const WAYS: readonly Way[] = [
   {
     way: 'a reset',
     keeps: 0,
@@ -113,6 +119,25 @@ const WAYS: readonly {
   { way: 'the person’s own change', keeps: 1, ready: (scene) => Promise.resolve(changing(scene)) },
 ];
 
+/** With the command that is run on the server, which is for its administrators alone. */
+const BY_THE_OPERATOR: Way = {
+  way: 'the operator’s reset',
+  keeps: 0,
+  standsAlone: true,
+  ready: async ({ server, person: { userId, email } }) => {
+    await pool
+      .updateTable('users')
+      .set({ is_server_admin: true })
+      .where('id', '=', userId)
+      .execute();
+    return async () => {
+      const { ok } = await resetAdministratorPassword(pool, { email, password: NEW }, server.clock);
+      return new Response(null, { status: ok ? 204 : 404 });
+    };
+  },
+};
+const RACED: readonly Way[] = [...WAYS, BY_THE_OPERATOR];
+
 const signingIn = async ({ server, person }: Scene, password = OLD): Promise<Response> =>
   await call(server, 'POST', '/auth/sign-in/email', { body: { email: person.email, password } });
 
@@ -124,6 +149,24 @@ const cookieOf = (response: Response, name: string): string | undefined =>
 const sessionsOf = async ({ person }: Scene): Promise<number> =>
   (await pool.selectFrom('sessions').select('id').where('user_id', '=', person.userId).execute())
     .length;
+
+/** Which of the passwords sign the person in; there is one row of a password, whoever wrote it. */
+const passwordsOf = async (
+  { server, person }: Scene,
+  tried: readonly string[],
+): Promise<readonly string[]> => {
+  const rows = await pool
+    .selectFrom('accounts')
+    .select('id')
+    .where('user_id', '=', person.userId)
+    .where('provider_id', '=', 'credential')
+    .execute();
+  expect(rows).toHaveLength(1);
+  const right: string[] = [];
+  for (const password of tried)
+    if (await signsIn(server, person.email, password)) right.push(password);
+  return right;
+};
 
 /** Turns the second step on, and says what the person's app shows next. */
 const withSecondStep = async ({ server, person }: Scene): Promise<() => string> => {
@@ -285,7 +328,7 @@ const inTurn = async (
   return await Promise.all(sent);
 };
 
-for (const { way, ready } of WAYS) {
+for (const { way, ready } of RACED) {
   test(`integration: ${way} waits for the person’s sessions before it holds the person`, async () => {
     const scene = await aScene();
     const { userId, sessionId } = scene.person;
@@ -309,7 +352,7 @@ for (const { way, ready } of WAYS) {
   });
 }
 
-for (const { way, keeps, ready } of WAYS) {
+for (const { way, keeps, standsAlone = false, ready } of RACED) {
   describe(`integration: ${way} at the moment of a sign-in with the password before`, () => {
     test('the sign-in first: its session is ended with the rest', async () => {
       const scene = await aScene();
@@ -338,19 +381,21 @@ for (const { way, keeps, ready } of WAYS) {
       const act = await ready(scene);
       const [first, late] = await inTurn(scene, act, changing(scene, CHANGED));
       expect([first.ok, late.status]).toEqual([true, 400]);
-      expect(await signsIn(scene.server, scene.person.email, NEW)).toBe(true);
-      expect(await signsIn(scene.server, scene.person.email, CHANGED)).toBe(false);
+      expect(await passwordsOf(scene, [OLD, NEW, CHANGED])).toEqual([NEW]);
     });
 
-    test('the change first: it is the password, and what the one before opened ends with it', async () => {
+    const outcome = standsAlone
+      ? 'both are done, and the later one is the password'
+      : 'it is the password, and what the one before opened ends with it';
+    test(`the change first: ${outcome}`, async () => {
       const scene = await aScene();
       const act = await ready(scene);
       const [changed, second] = await inTurn(scene, changing(scene, CHANGED), act);
       // The second checked the password before, or is a reset or a link that was open, and is there no more.
-      expect([changed.status, second.status]).toEqual([200, keeps === 1 ? 400 : 404]);
-      expect(await sessionsOf(scene)).toBe(1);
-      expect(await signsIn(scene.server, scene.person.email, NEW)).toBe(false);
-      expect(await signsIn(scene.server, scene.person.email, CHANGED)).toBe(true);
+      const refused = keeps === 1 ? 400 : 404;
+      expect([changed.status, second.status]).toEqual([200, standsAlone ? 204 : refused]);
+      expect(await sessionsOf(scene)).toBe(standsAlone ? 0 : 1);
+      expect(await passwordsOf(scene, [OLD, NEW, CHANGED])).toEqual([standsAlone ? NEW : CHANGED]);
     });
   });
 }

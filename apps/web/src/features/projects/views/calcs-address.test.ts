@@ -30,7 +30,9 @@ describe('the calculations in the address (F8)', () => {
     const written = calcsAddress({ [NOTE]: 'filled', [BUDGET]: 'max' }) ?? '';
     expect(calcsIn(`?calc=${written}`)).toEqual({ calcs: { [BUDGET]: 'max', [NOTE]: 'filled' } });
     expect(
-      calcsIn(`?calc=${NOTE}.median,status.sum,${BUDGET},.sum,${BUDGET}.sum,${BUDGET}.min`),
+      calcsIn(
+        `?calc=${NOTE}.median,status.sum,status.filled,${BUDGET},.sum,${BUDGET}.sum,${BUDGET}.min`,
+      ),
     ).toEqual({ calcs: { [BUDGET]: 'min' } });
     expect(calcsIn('?calc=')).toEqual({});
     expect(calcsIn('?calc=nothing.here')).toEqual({});

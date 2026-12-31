@@ -4051,6 +4051,23 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/sort-chain.test.ts'],
   },
   {
+    id: 'projects-saved-view-filter-drawn-in-part',
+    why: 'a view that keeps a label or none is shown by the label alone, so it hides items the view keeps instead of showing too many (D-542)',
+    file: 'apps/web/src/features/projects/views/saved-filter.ts',
+    find: '    ...(labels === undefined || !drawsLabels(labels) ? {} : { labels }),\n',
+    replace:
+      '    ...(labels === undefined ? {} : { labels: labels.filter((id) => id !== null) }),\n',
+    tests: ['apps/web/src/features/projects/views/wider-views.test.ts'],
+  },
+  {
+    id: 'projects-saved-view-filter-saved-over',
+    why: 'a view whose filter holds an "or" or a relative day is not marked as keeping more than this build draws, so Save is offered over it and drops them (D-542)',
+    file: 'apps/web/src/features/projects/views/saved-sort.ts',
+    find: '  !drawsWholeFilter(definition.filter ?? {}) ||\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/views/saved-sort.test.ts'],
+  },
+  {
     id: 'projects-saved-view-newer-saved-over',
     why: 'a tab of this build saves over a view a later build made with a chain of sorts and columns, and Save writes only what it shows, so the chain, the columns and the grouping are lost (D-431)',
     file: 'apps/web/src/features/projects/views/use-view-bar.tsx',
@@ -4068,6 +4085,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
       'apps/web/src/features/projects/views/saved-sort.test.ts',
       'apps/web/src/features/projects/views/card-fields.test.ts',
     ],
+  },
+  {
+    id: 'projects-saved-view-second-level-saved-over',
+    why: 'a view with a second level of grouping is not marked as keeping more than this build draws, so Save is offered over it and drops the level (D-542)',
+    file: 'apps/web/src/features/projects/views/saved-sort.ts',
+    find: "  'subgroup' in definition ||\n",
+    replace: '',
+    tests: ['apps/web/src/features/projects/views/saved-sort.test.ts'],
   },
   {
     id: 'projects-saved-view-too-big-sent',

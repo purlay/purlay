@@ -6,7 +6,7 @@
  * @needs-modules projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
-import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import { closeIntegrationDatabase, sql, withRollback, type Executor } from '@purlay/db';
 import {
   PERSONAL_VIEWS_PER_PERSON_MAX,
   SAVED_VIEW_DEFINITION_MAX_BYTES,
@@ -32,6 +32,18 @@ afterAll(async () => {
 });
 
 const ORIGIN = 'https://purlay.test';
+/** The query of the runbook of a rollback under D-542, word for word (`scripts/saved-view-rollback.test.ts` holds the two alike). */
+const VIEWS_OLDER_RELEASES_HIDE = `
+SELECT visibility, count(*)
+FROM project_saved_views
+WHERE definition ? 'subgroup'
+   OR definition -> 'filter' ?| ARRAY['any', 'start', 'makers', 'estimate']
+   OR definition #>> '{filter,due,kind}' = 'range'
+   OR definition #> '{filter,labels}' @> '[null]'
+   OR jsonb_path_exists(definition, '$.filter.fields[*].dates[*] ? (@ == "today" || @ == "next_week")')
+   OR EXISTS (SELECT FROM jsonb_object_keys(definition -> 'calcs') AS key WHERE key NOT LIKE 'f:%')
+GROUP BY visibility;
+`;
 let tick = 0;
 const nextClock = (): ReturnType<typeof fixedClock> =>
   fixedClock(new Date(NOW.getTime() + (tick += 5)));
@@ -1023,7 +1035,7 @@ describe('integration: the limits of a saved view (spec §4)', () => {
         .select('definition')
         .where('id', '=', view.id)
         .executeTakeFirstOrThrow();
-      expect(stored.definition).toEqual(table);
+      expect(stored.definition).toEqual<unknown>(table);
       expect((await listOf(world, world.mel)).views.map((each) => each.definition)).toEqual([
         table,
       ]);
@@ -1155,7 +1167,7 @@ describe('integration: the limits of a saved view (spec §4)', () => {
             .where('id', '=', (withLanes.body as SavedView).id)
             .executeTakeFirstOrThrow()
         ).definition,
-      ).toEqual(lanes);
+      ).toEqual<unknown>(lanes);
       // The same key twice in a chain, in two directions: refused by name, on a make and on a save.
       const twice = { v: 1, sorts: [sort('due'), sort('due', 'desc')] };
       refusedOnDefinition(await make(twice));
@@ -1176,6 +1188,127 @@ describe('integration: the limits of a saved view (spec §4)', () => {
       expect(says).toContain(String(SAVED_VIEW_DEFINITION_MAX_BYTES));
       expect(says).toContain('columns');
       refusedOnDefinition(tooBig);
+    });
+  });
+
+  test('“or” sets, relative days, a second level and a built-in column’s calculation are kept as sent; each new refusal says why (D-542)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const make = async (definition: unknown): Promise<Answer> =>
+        await world.call('POST', world.views, world.mel, {
+          id: anId(),
+          name: `Süzme ${String(tick)}`,
+          kind: 'list',
+          visibility: 'personal',
+          definition,
+        });
+      const who = world.mel.userId;
+      const wide: SavedViewDefinition = {
+        v: 1,
+        group: 'status',
+        subgroup: 'assignee',
+        sorts: [{ key: 'due', dir: 'asc' }],
+        calcs: { estimate: 'average', status: 'none' },
+        filter: {
+          hideFinished: true,
+          start: { kind: 'none' },
+          any: [
+            { due: { kind: 'range', range: 'this_week' }, labels: [null] },
+            { makers: [who, null], estimate: { atLeast: 60, atMost: 480 } },
+          ],
+        },
+      };
+      const first = await make(wide);
+      expect(outcome(first)).toEqual({ status: 201, code: undefined });
+      const view = first.body as SavedView;
+      expect(view.definition).toEqual(wide);
+      expect((await listOf(world, world.mel)).views.map((each) => each.definition)).toEqual([wide]);
+      const said = (answer: Answer): string => {
+        expect(outcome(answer)).toEqual({ status: 400, code: 'VALIDATION_FAILED' });
+        return (answer.body as { error: { details: { fields: { definition: string } } } }).error
+          .details.fields.definition;
+      };
+      const between = { kind: 'between', from: '2027-01-02', to: '2027-01-01' };
+      for (const [wrong, why] of [
+        [{ v: 1, group: 'status', subgroup: 'status' }, 'two different columns'],
+        [{ v: 1, filter: { due: between } }, 'first day is on or before its last'],
+        [{ v: 1, filter: { any: [{ makers: [who] }, { start: between }] } }, 'first day'],
+        [{ v: 1, filter: { estimate: { atLeast: 2, atMost: 1 } } }, 'least time'],
+        [{ v: 1, filter: { any: [{ makers: [who] }, { statuses: [] }] } }, 'at least one value'],
+        [{ v: 1, calcs: { due: 'sum' } }, 'Only a column of numbers'],
+      ] as const) {
+        expect(said(await make(wrong))).toContain(why);
+        // A save is held to the same rules as a make, and leaves what was stored.
+        const saved = await world.call('PATCH', `${world.views}/${view.id}`, world.mel, {
+          definition: wrong,
+        });
+        expect(said(saved)).toContain(why);
+      }
+      const set = { makers: [who] };
+      for (const wrong of [
+        { v: 1, subgroup: 'status' },
+        { v: 1, filter: { any: [set] } },
+        { v: 1, filter: { any: [set, set, set, set, set, set] } },
+        { v: 1, filter: { any: [set, {}] } },
+        { v: 1, calcs: { title: 'filled' } },
+      ])
+        said(await make(wrong));
+      expect((await listOf(world, world.mel)).views.map((each) => each.definition)).toEqual([wide]);
+    });
+  });
+
+  test('the runbook’s query before a rollback under D-542 counts every view that holds what an older release cannot read, and no other', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const who = world.mel.userId;
+      const counted = async (): Promise<number> => {
+        const { rows } = await sql<{
+          count: string;
+        }>`${sql.raw(VIEWS_OLDER_RELEASES_HIDE)}`.execute(db);
+        return rows.reduce((sum, row) => sum + Number(row.count), 0);
+      };
+      const keep = async (definition: SavedViewDefinition): Promise<void> => {
+        const answer = await world.call('POST', world.views, world.mel, {
+          id: anId(),
+          name: `Sayım ${String(tick)}`,
+          kind: 'list',
+          visibility: 'personal',
+          definition,
+        });
+        expect(outcome(answer)).toEqual({ status: 201, code: undefined });
+      };
+      const field = anId();
+      for (const older of [
+        { v: 1 },
+        { v: 1, group: 'status', calcs: { [`f:${field}` as const]: 'sum' } },
+        {
+          v: 1,
+          filter: {
+            labels: [who],
+            assignees: [null],
+            due: { kind: 'none' },
+            fields: [{ field, dates: ['past', 'this_week', null] }],
+          },
+        },
+      ] satisfies SavedViewDefinition[])
+        await keep(older);
+      expect(await counted()).toBe(0);
+      const newer: SavedViewDefinition[] = [
+        { v: 1, group: 'status', subgroup: 'due' },
+        { v: 1, calcs: { status: 'none' } },
+        { v: 1, filter: { any: [{ assignees: [who] }, { priorities: ['urgent'] }] } },
+        { v: 1, filter: { start: { kind: 'none' } } },
+        { v: 1, filter: { makers: [null] } },
+        { v: 1, filter: { estimate: { none: true } } },
+        { v: 1, filter: { due: { kind: 'range', range: 'past' } } },
+        { v: 1, filter: { labels: [who, null] } },
+        { v: 1, filter: { fields: [{ field, dates: ['today'] }] } },
+        { v: 1, filter: { fields: [{ field, dates: ['past', 'next_week'] }] } },
+      ];
+      for (const [at, definition] of newer.entries()) {
+        await keep(definition);
+        expect({ definition, counted: await counted() }).toEqual({ definition, counted: at + 1 });
+      }
     });
   });
 

@@ -1,10 +1,11 @@
 /**
  * The List's calculations under its fields (F8) as a view's state writes them (`view-state.ts`): `calc=` in the address, each a
  * field's column key and its calculation (`calc=f:<id>.sum,f:<id>.none`), in the keys' order, so the same choice is the same
- * address. A pair this build cannot read (a later word, a mistyped link) is dropped, never guessed.
+ * address. A pair this build cannot read (a later word, a mistyped link) is dropped, never guessed; so is one under a built-in
+ * column, which the contract keeps (D-542) and the List does not draw yet.
  */
 import { Value } from '@sinclair/typebox/value';
-import { SavedCalcs } from '@purlay/types';
+import { SavedCalcs, isFieldRef } from '@purlay/types';
 
 const PAIR = '.';
 const LIST = ',';
@@ -16,6 +17,15 @@ export const inKeyOrder = <T>(pairs: readonly (readonly [string, T])[]): (readon
 /** The calculations as a state keeps them: left out where there are none. */
 export const calcsPart = (calcs: SavedCalcs | undefined): { readonly calcs?: SavedCalcs } =>
   calcs === undefined || Object.keys(calcs).length === 0 ? {} : { calcs };
+
+/** The calculations a saved view keeps that the List draws: those under the project's fields. */
+export const drawnCalcs = (calcs: SavedCalcs | undefined): SavedCalcs | undefined =>
+  calcs === undefined || drawsEveryCalc(calcs)
+    ? calcs
+    : Object.fromEntries(Object.entries(calcs).filter(([key]) => isFieldRef(key)));
+
+/** Whether the List draws every calculation a view keeps. */
+export const drawsEveryCalc = (calcs: SavedCalcs): boolean => Object.keys(calcs).every(isFieldRef);
 
 /** The calculations as the address writes them, or none. */
 export const calcsAddress = (calcs: SavedCalcs | undefined): string | null => {
@@ -29,7 +39,7 @@ export const calcsIn = (search: string): { readonly calcs?: SavedCalcs } => {
   const pairs = written.split(LIST).flatMap((pair) => {
     const at = pair.lastIndexOf(PAIR);
     const one = [pair.slice(0, at), pair.slice(at + 1)] as const;
-    return at > 0 && Value.Check(SavedCalcs, Object.fromEntries([one])) ? [one] : [];
+    return isFieldRef(one[0]) && Value.Check(SavedCalcs, Object.fromEntries([one])) ? [one] : [];
   });
   const calcs = Object.fromEntries(inKeyOrder(pairs));
   // Each pair was checked alone; none left is no clause, which the shape (`minProperties`) refuses as well.

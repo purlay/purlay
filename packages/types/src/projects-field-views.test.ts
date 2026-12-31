@@ -419,6 +419,13 @@ describe('a filter on a project’s fields', () => {
     expect(kept([{ field: uuid(103), dates: ['this_week', null] }], items)).toEqual([1, 2, 5]);
   });
 
+  test('today alone, and next week from its Monday to its Sunday, over the turn of the year (D-542)', () => {
+    const days = ['2026-12-22', '2026-12-27', '2026-12-28', '2027-01-03', '2027-01-04'];
+    const items = days.map((day, at) => item(at + 1, { '2': day }));
+    expect(kept([{ field: uuid(103), dates: ['today'] }], items)).toEqual([1]);
+    expect(kept([{ field: uuid(103), dates: ['next_week'] }], items)).toEqual([3, 4]);
+  });
+
   test('sections at once; a clause on a deleted field or of another kind keeps every item; none at all is no matcher', () => {
     const items = [item(1, { '3': 0, '6': true }), item(2, { '3': 0 }), item(3, { '6': true })];
     expect(

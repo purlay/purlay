@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test';
-import { SAVED_VIEW_GROUPS, SAVED_VIEW_SORTS, naturalDirection } from '@purlay/types';
+import {
+  SAVED_VIEW_GROUPS,
+  SAVED_VIEW_SORTS,
+  naturalDirection,
+  type SavedViewDefinition,
+} from '@purlay/types';
 import { keepsMoreThanDrawn, treeGroupingOf, treeSortOf } from './saved-sort';
 
 describe('a saved view’s sort and grouping as this build draws them (D-431, D-432)', () => {
@@ -106,6 +111,39 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
       }),
     ).toBe(false);
     expect(keepsMoreThanDrawn({ v: 1, fields: { hidden: [field] } })).toBe(false);
+  });
+
+  test('each clause this build does not draw yet makes a view keep more, on a List and on a Board (D-542)', () => {
+    const id = '0199155c-9400-7b7f-8c11-2a4d3f9e1b70';
+    const wider: SavedViewDefinition[] = [
+      { v: 1, group: 'status', subgroup: 'assignee' },
+      { v: 1, calcs: { estimate: 'average' } },
+      { v: 1, calcs: { [`f:${id}`]: 'sum', status: 'none' } },
+      { v: 1, filter: { any: [{ assignees: [id] }, { priorities: ['urgent'] }] } },
+      { v: 1, filter: { start: { kind: 'none' } } },
+      { v: 1, filter: { makers: [id] } },
+      { v: 1, filter: { estimate: { none: true } } },
+      { v: 1, filter: { due: { kind: 'range', range: 'today' } } },
+      { v: 1, filter: { labels: [id, null] } },
+      { v: 1, filter: { fields: [{ field: id, dates: ['past', 'next_week'] }] } },
+    ];
+    for (const definition of wider)
+      for (const list of [true, false])
+        expect({ definition, list, more: keepsMoreThanDrawn(definition, list) }).toEqual({
+          definition,
+          list,
+          more: true,
+        });
+    expect(keepsMoreThanDrawn({ v: 1, calcs: { [`f:${id}`]: 'sum' } })).toBe(false);
+    expect(
+      keepsMoreThanDrawn({
+        v: 1,
+        filter: {
+          due: { kind: 'before', day: '2026-12-31' },
+          fields: [{ field: id, dates: ['past', 'this_week', 'this_month', null] }],
+        },
+      }),
+    ).toBe(false);
   });
 
   test('a field’s place or width among the columns is not drawn per view: a view keeping one keeps more', () => {

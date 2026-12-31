@@ -32,10 +32,11 @@ describe('a saved view’s calculations under its fields (F8)', () => {
     ).toBe(true);
   });
 
-  test('refuses a clause that says nothing, a key that names no field, and a word it does not know', () => {
+  test('refuses a clause that says nothing, a key that names no field or column, and a word it does not know', () => {
     for (const wrong of [
       {},
-      { status: 'sum' },
+      { title: 'filled' },
+      { stickers: 'filled' },
       { 'f:status': 'sum' },
       { 'f:01890A5D-AC96-774B-BCCE-B302099A8057': 'sum' },
       { [FIELD]: 'median' },

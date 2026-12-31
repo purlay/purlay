@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test';
+import { CALC_COLUMNS } from '@purlay/types';
 import {
   ITEM_COLUMN,
   LIST_COLUMNS,
@@ -51,6 +52,8 @@ describe('the column model', () => {
     expect(ITEM_COLUMN).toBe('title');
     expect(STANDARD_ORDER[0]).toBe('status');
     expect(STANDARD_ORDER).not.toContain('title');
+    // The columns the contract lets a calculation stand under are these, no more and no fewer (D-542).
+    expect<readonly string[]>(CALC_COLUMNS).toEqual(STANDARD_ORDER);
     expect(columnOf('title')).toMatchObject({ width: 360, min: 240, max: 720 });
     expect(columnOf('estimate')).toMatchObject({ width: 100, min: 64, max: 140, end: true });
     expect(columnOf('assignee')).toMatchObject({ width: 148, min: 44, max: 280 });

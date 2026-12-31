@@ -4,8 +4,9 @@
  * List (`list-grid.tsx`, `use-list-handle.ts`) moves the focus and folds what is to be folded.
  */
 import type { SnapshotItem } from '@purlay/types';
+import type { GroupLine } from './group-lines';
 import { headingAt } from './sticky-group';
-import type { GroupLine, Line } from './tree-lines';
+import type { Line } from './tree-lines';
 
 /** A line that holds an item: a stage's heading or an item's row. */
 export type RowLine = Line & { readonly kind: 'item' | 'stage' };
@@ -75,7 +76,10 @@ export interface TreeStep {
 
 const NO_STEP: TreeStep = { to: null };
 
-/** A group's heading folds on ←, opens on →, and → on an open one goes to its first item (spec §5, D-445). */
+/**
+ * A group's heading folds on ←, opens on →, and → on an open one goes to what it holds first, a sub-group or an item; ← on a
+ * folded sub-group goes up to its group (spec §5, D-445, D-542).
+ */
 const stepFromGroup = (
   key: string,
   line: GroupLine,
@@ -84,10 +88,17 @@ const stepFromGroup = (
 ): TreeStep => {
   if (key === 'ArrowRight') {
     if (!line.expanded) return { to: at, turn: { line, open: true } };
-    return { to: lines[at + 1]?.kind === 'item' ? at + 1 : null };
+    const first = lines[at + 1];
+    const holds = first?.kind === 'item' || (first?.kind === 'group' && first.level > line.level);
+    return { to: holds ? at + 1 : null };
   }
-  if (key === 'ArrowLeft' && line.expanded) return { to: at, turn: { line, open: false } };
-  return NO_STEP;
+  if (key !== 'ArrowLeft') return NO_STEP;
+  if (line.expanded) return { to: at, turn: { line, open: false } };
+  if (line.level === 1) return NO_STEP;
+  const group = lines
+    .slice(0, at)
+    .findLastIndex((each) => each.kind === 'group' && each.level === 1);
+  return { to: group === -1 ? null : group };
 };
 
 /** A row of the tree: → opens it or goes into it, ← closes it or goes up to its parent. */
@@ -135,7 +146,7 @@ export const treeStep = (
   const line = lines[at];
   if (line?.kind === 'group') return stepFromGroup(key, line, at, lines);
   if (!isRowLine(line)) return NO_STEP;
-  // ← on an item at a group's top level, its own branch closed, goes up to the group's heading.
+  // ← on an item at a group's top level, its own branch closed, goes up to the heading it stands under, a sub-group's too.
   const heading = headingAt(headings, at);
   const underGroup = heading !== null && lines[heading]?.kind === 'group';
   if (

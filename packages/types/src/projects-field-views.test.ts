@@ -18,11 +18,28 @@ import {
   buildTree,
   compareBy,
   groupItems,
+  groupReader,
+  itemOrder,
   updateTree,
+  type GroupingOptions,
+  type ItemGroup,
   type SortContext,
+  type TreeGrouping,
   type TreeSort,
 } from './projects-tree';
 import type { FieldClause, FieldRef } from './projects-views';
+
+/** The items grouped as a List does it: one reader of the grouping, one order of the items. */
+const groupedAs = (
+  items: readonly SnapshotItem[],
+  grouping: TreeGrouping,
+  options: SortContext & Omit<GroupingOptions, 'byId'> & { readonly sort: TreeSort },
+): ItemGroup[] =>
+  groupItems(
+    items,
+    groupReader(grouping, { ...options, byId: new Map(items.map((one) => [one.id, one])) }),
+    itemOrder(items, options.sort, options),
+  );
 
 const uuid = (n: number): string => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const ref = (n: number): FieldRef => `f:${uuid(n)}`;
@@ -196,7 +213,7 @@ describe('a sort by a project’s field', () => {
       item(5, { '5': PERSON.gone }),
     ];
     const sort: TreeSort = [{ key: PERSON_FIELD, dir: 'asc' }];
-    const groups = groupItems(items, PERSON_FIELD, {
+    const groups = groupedAs(items, PERSON_FIELD, {
       ...turkish,
       sort,
       order: [PERSON.ayse, PERSON.irmak, PERSON.ilker],
@@ -293,7 +310,7 @@ describe('a grouping by a project’s field', () => {
     grouping: FieldRef,
     order: readonly string[] = [],
   ): [string | null, number[]][] =>
-    groupItems(items, grouping, {
+    groupedAs(items, grouping, {
       ...turkish,
       sort: [],
       order,

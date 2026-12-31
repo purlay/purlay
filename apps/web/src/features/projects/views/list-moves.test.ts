@@ -2,8 +2,9 @@
 import { describe, expect, test } from 'bun:test';
 import type { SnapshotItem } from '@purlay/types';
 import { closedAbove, itemBeside, itemRowBeside, rowAfterGone, treeStep } from './list-moves';
+import type { GroupLine } from './group-lines';
 import { headingsOf } from './sticky-group';
-import type { GroupLine, Line } from './tree-lines';
+import type { Line } from './tree-lines';
 
 const item = (id: string, parentId: string | null): SnapshotItem => ({
   id,
@@ -56,6 +57,7 @@ const group = (fold: string, expanded: boolean): GroupLine => ({
   kind: 'group',
   key: `group:${fold}`,
   fold,
+  level: 1,
   title: fold,
   count: 1,
   hue: 'neutral',
@@ -193,5 +195,41 @@ describe('← and → on a grouped List', () => {
   test('← on an item goes up to its heading, and its branch never opens there', () => {
     expect(step('ArrowLeft', 1)).toEqual({ to: 0 });
     expect(step('ArrowRight', 1)).toEqual({ to: null });
+  });
+});
+
+describe('the keys among sub-groups (D-542)', () => {
+  const sub = (fold: string, expanded: boolean): GroupLine => ({
+    ...group(fold, expanded),
+    level: 2,
+  });
+  const ada = sub('todo/ada', true);
+  /** An open group of two sub-groups, the second folded, then a folded group. */
+  const levels: readonly Line[] = [
+    group('todo', true),
+    ada,
+    row('first', null, { level: 1 }),
+    row('second', null, { level: 1 }),
+    sub('todo/ilker', false),
+    group('done', false),
+  ];
+  const step = (key: string, at: number): ReturnType<typeof treeStep> =>
+    stepOn(levels, key, at, { grouped: true });
+
+  test('→ goes from an open group to its first sub-group, and on to that one’s first item', () => {
+    expect(step('ArrowRight', 0)).toEqual({ to: 1 });
+    expect(step('ArrowRight', 1)).toEqual({ to: 2 });
+  });
+
+  test('← goes from an item to its sub-group, folds it, and from a folded one to its group', () => {
+    expect(step('ArrowLeft', 3)).toEqual({ to: 1 });
+    expect(step('ArrowLeft', 1)).toEqual({ to: 1, turn: { line: ada, open: false } });
+    expect(step('ArrowLeft', 4)).toEqual({ to: 0 });
+    expect(step('ArrowLeft', 5)).toEqual({ to: null });
+  });
+
+  test('→ on an open heading with nothing under it stays: the next one is not its own', () => {
+    const empty: readonly Line[] = [ada, sub('todo/ilker', true)];
+    expect(stepOn(empty, 'ArrowRight', 0, { grouped: true })).toEqual({ to: null });
   });
 });

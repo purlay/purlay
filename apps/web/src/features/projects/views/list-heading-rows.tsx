@@ -3,9 +3,10 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { useHeadCalcs } from './group-calcs';
 import { GroupCell, groupSpoken } from './group-head';
+import { inTwoLevels, type GroupLine } from './group-lines';
 import { onRowEnter, type ListRowParts, type RowAttributes } from './list-row-parts';
 import { StageCell } from './stage-cell';
-import { keyOfLine, stageCount, type GroupLine, type Line } from './tree-lines';
+import { keyOfLine, stageCount, type Line } from './tree-lines';
 import { DEFAULT_DENSITY } from './view-state';
 
 /** What every heading reads of the List. */
@@ -26,7 +27,7 @@ export const GroupRow = ({
   readonly line: GroupLine;
   readonly index: number;
   readonly attributes: RowAttributes;
-  readonly parts: HeadingParts & Pick<ListRowParts, 'folds' | 'handle'>;
+  readonly parts: HeadingParts & Pick<ListRowParts, 'ctx' | 'folds' | 'handle'>;
 }): React.JSX.Element => {
   const { t, format } = useI18n();
   const { folds, handle } = parts;
@@ -35,8 +36,10 @@ export const GroupRow = ({
     <div
       {...attributes}
       role="row"
-      aria-level={1}
-      // Its items are a level under it, shown or folded (D-445).
+      aria-level={line.level}
+      aria-posinset={line.posInSet}
+      aria-setsize={line.setSize}
+      // What it holds is a level under it, shown or folded (D-445).
       aria-expanded={line.expanded}
       aria-label={groupSpoken(line, t, format.percent, calcs)}
       data-group-row={line.fold}
@@ -53,9 +56,10 @@ export const GroupRow = ({
     >
       <GroupCell
         line={line}
-        work={parts.work}
+        // The work as every row reads it alike, so an item's change draws no heading but its own groups'.
+        work={parts.ctx.work}
         span={parts.span}
-        band={!parts.phone}
+        band={!parts.phone || inTwoLevels(line)}
         first={isFirst(line, parts)}
         airy={isAiry(parts)}
         onToggle={folds.foldFromHeading}

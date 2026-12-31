@@ -2,9 +2,9 @@
 import { useCallback, useRef } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { WindowedRowsHandle } from '../../../ui/windowed-rows';
+import type { GroupLine } from './group-lines';
 import type { RowLine } from './list-moves';
 import type { WorkActions } from './project-views';
-import type { GroupLine } from './tree-lines';
 import type { ListLines } from './use-list-lines';
 import type { RowMotion } from './use-row-motion';
 

@@ -199,4 +199,25 @@ describe('the calculations in a group’s head', () => {
         ?.map((each) => each.column.key),
     ).toEqual([BUDGET_KEY]);
   });
+
+  test('in two levels a group counts all its items and each sub-group its own (D-542)', () => {
+    const groups = [
+      {
+        line: { fold: 'one' },
+        items: ESTIMATES,
+        subgroups: [
+          { line: { fold: 'one/a' }, items: ESTIMATES.slice(0, 2) },
+          { line: { fold: 'one/b' }, items: ESTIMATES.slice(2) },
+        ],
+      },
+    ];
+    const averages = [...groupSummariesOf(groups, project, columnsOf({ estimate: 'average' }))].map(
+      ([fold, [estimate]]) => [fold, estimate?.value],
+    );
+    expect(averages).toEqual([
+      ['one', 90],
+      ['one/a', 60],
+      ['one/b', 120],
+    ]);
+  });
 });

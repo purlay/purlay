@@ -41,6 +41,7 @@ import {
   ownRowOf,
   rowStep,
 } from './grid-focus';
+import { HeldHeadings, stuckHeightOf, type WindowedStuck } from './held-headings';
 import { SCROLLS_ROWS } from './rows-clear';
 import { usePlaceKept } from './windowed-place';
 
@@ -214,20 +215,6 @@ interface WindowedFoot {
   ) => React.ReactNode;
 }
 
-/**
- * A line held under the head while the rows it heads are scrolled under it (D-445): one element outside the rows, out of the
- * reading order, kept for the pointer. Swapped only when the line it holds changes; the real line stays in its place for the
- * keys and a screen reader.
- */
-interface WindowedStuck {
-  /** Its height in px: what it covers of the rows under the head, while it shows. */
-  readonly height: number;
-  /** The index of the line that heads the row at `index` (itself for a heading), or none for a row no line heads. */
-  readonly headOf: (index: number) => number | null;
-  /** Draws the held copy of the heading at `index`. */
-  readonly render: (index: number) => React.ReactNode;
-}
-
 /** A head row drawn above the rows, inside the scroller. */
 export interface WindowedHead {
   /** Its height in px, arithmetic like the rows': the rows start below it. */
@@ -303,7 +290,7 @@ export interface WindowedRowsProps<Row> {
   readonly insetBottom?: number;
   /** A row of totals under the rows, sticky at the foot: the grid's last row, kept clear of as the foot's chrome is. */
   readonly foot?: WindowedFoot | undefined;
-  /** A heading held under the head while its rows scroll (the List's group heads). */
+  /** The headings held under the head while their rows scroll (the List's group heads). */
   readonly stuck?: WindowedStuck | undefined;
   /** How many columns the grid has (`aria-colcount`). */
   readonly colCount?: number | undefined;
@@ -420,15 +407,9 @@ export const WindowedRows = <Row,>({
   const footRows = foot === undefined ? 0 : 1;
   // What covers the rows' foot: the totals and what is over them.
   const insetBottom = insetBelow + (foot?.height ?? 0);
-  // The heading held under the head, by its index, while its rows run under the head; none while the head shows its own.
-  const [stuckAt, setStuckAt] = useState<number | null>(null);
-  // The held copy's own box: moved up, without a render, as the next heading comes up under it.
-  const stuckCopy = useRef<HTMLDivElement>(null);
-  const renderStuck = stuck?.render;
-  const heldCopy = useMemo(
-    () => (stuckAt === null || renderStuck === undefined ? null : renderStuck(stuckAt)),
-    [renderStuck, stuckAt],
-  );
+  // Places the headings held under the head for a scroll of the rows (`held-headings.tsx`).
+  const holdHeadings = useRef<(top: number) => void>(() => undefined);
+  const stuckHeight = stuckHeightOf(stuck);
   // A row the keys moved to, focused once it is drawn. Each ask is its own object: asked again for the same row in the commit
   // that focused it (an editor ending once more as the focus leaves it), the ask outlives the clearing after the focus, and
   // a row's number alone would then stay asked, so the next ask for it would change nothing and focus nothing (#2018).
@@ -560,7 +541,7 @@ export const WindowedRows = <Row,>({
 
   // What covers the rows at each edge, with the ring's room beside it: the head (and a heading held under it), the foot;
   // nothing at a bare edge. A held heading may show anywhere the rows are scrolled to, so its room is always kept.
-  const coverTop = headHeight === 0 ? 0 : headHeight + (stuck?.height ?? 0) + RING_ROOM;
+  const coverTop = headHeight === 0 ? 0 : headHeight + stuckHeight + RING_ROOM;
   const coverBottom = insetBottom === 0 ? 0 : insetBottom + RING_ROOM;
   // Fitted, the viewport is as tall as everything in it, a sideways scrollbar included; a box with less room shrinks it.
   const fittedHeight = fit
@@ -792,9 +773,7 @@ export const WindowedRows = <Row,>({
     // A page is the rows that show between the head and the foot.
     const page = Math.max(
       1,
-      Math.floor(
-        (element.clientHeight - headHeight - (stuck?.height ?? 0) - insetBottom) / rowHeight,
-      ),
+      Math.floor((element.clientHeight - headHeight - stuckHeight - insetBottom) / rowHeight),
     );
     const asked = column === null && jump === null ? moveFrom?.(event.key, current) : undefined;
     const next = asked ?? rowStep(press, current, count, page);
@@ -811,32 +790,10 @@ export const WindowedRows = <Row,>({
     goTo(next);
   };
 
-  /**
-   * The heading to hold under the head with the rows at `top`: the one heading the row just under where a held copy would
-   * end, once that heading has gone under the head. The next heading coming up under the copy pushes it up and out, as a list's
-   * section header does. A binary search, and a render only when the heading changes (D-369); the push is the copy's transform.
-   */
-  const holdHeading = (top: number): void => {
-    if (stuck === undefined || count === 0) return;
-    const probe =
-      offsets === null
-        ? Math.min(count - 1, Math.floor((top + stuck.height - 1) / rowHeight))
-        : rowAt(offsets, count, top + stuck.height - 1);
-    let heading = stuck.headOf(probe);
-    let push = 0;
-    if (heading === probe && probe > 0 && topOf(probe) > top) {
-      push = topOf(probe) - top - stuck.height;
-      heading = stuck.headOf(probe - 1);
-    }
-    const next = heading !== null && topOf(heading) < top ? heading : null;
-    if (next !== stuckAt) setStuckAt(next);
-    const copy = stuckCopy.current;
-    if (copy !== null) copy.style.transform = push < 0 ? `translateY(${String(push)}px)` : '';
-  };
   // Other lines (a group folded, another grouping) may hold another heading where the rows stand.
   useLayoutEffect(() => {
     const element = viewport.current;
-    if (element !== null) holdHeading(element.scrollTop);
+    if (element !== null) holdHeadings.current(element.scrollTop);
   });
 
   const cell = (column: string): HeadCellAttributes => ({
@@ -889,7 +846,7 @@ export const WindowedRows = <Row,>({
         const next = windowAt(top);
         if (next.start !== start || next.end !== end) setScrollTop(top);
         if (head !== undefined && top > 0 !== scrolled) setScrolled(top > 0);
-        holdHeading(top);
+        holdHeadings.current(top);
         measureX(event.currentTarget);
       }}
       data-scrolled-x={scrolledX ? '' : undefined}
@@ -910,27 +867,20 @@ export const WindowedRows = <Row,>({
         </div>
       )}
       {stuck === undefined ? null : (
-        // No height of its own, so no row moves for it: its copy hangs from it over the rows, under the head.
-        <div
-          aria-hidden="true"
-          data-stuck-heading=""
-          className="sticky z-sticky h-0"
-          style={{ top: headHeight, ...wide }}
-        >
-          {stuckAt === null ? null : (
-            // Clipped at the head's foot, so a copy pushed up goes under the head rather than over it. A clip, not a hidden
-            // overflow: that would be a scroll box of its own, and the copy's sticky band would stick to it, not to the frame,
-            // scrolling sideways with the rows (#1964).
-            <div
-              className="absolute inset-x-0 top-0 overflow-clip"
-              style={{ height: stuck.height }}
-            >
-              <div ref={stuckCopy} className="h-full">
-                {heldCopy}
-              </div>
-            </div>
-          )}
-        </div>
+        <HeldHeadings
+          stuck={stuck}
+          rows={{
+            count,
+            topOf,
+            rowAt: (top) =>
+              offsets === null
+                ? Math.min(count - 1, Math.floor(top / rowHeight))
+                : rowAt(offsets, count, top),
+          }}
+          top={headHeight}
+          minWidth={minWidth}
+          place={holdHeadings}
+        />
       )}
       <div
         ref={rowsBox}

@@ -1627,7 +1627,12 @@ lies on a plate of its own and its ring is drawn on the plate.
   device's, per person, project and grouping, and **Fold every group / Open every group** in the Group menu fold them all (the
   plan's stages and its loose items too). A project that holds its stages alone has no group to draw: one line stands in the
   rows' place, *No items to group yet.* and New item (a guest reads the words alone), its heads and totals kept (#1984).
-  Grouping is said politely with its count of groups; a fold too. While a group's rows
+  Grouping is said politely with its count of groups; a fold too. A second grouping cuts each group into sub-groups (D-542): a
+  heading 36 px tall at every density, 24 px in, its mark, its name in the ink with no pill and its count, then the group's own words
+  over the sub-group's items (no share done under a status, no late count under a due group), its items 24 px further in. ← on a
+  folded sub-group goes to its group, → on an open group to its first sub-group; a sub-group folds under its own group alone, and
+  Fold every group folds both levels. A screen reader hears a group at level 1, a sub-group at 2 and an item at 3, each with its place in
+  its set. While rows scroll, both headings are held. On a phone items are not indented. While a group's rows
   scroll under the column heads, a copy of its heading is held there (hidden from a screen reader, out of the tab order, its
   chevron folding by pointer); the real heading row stays in its place for the keys. Under the rows, sticky at the frame's foot,
   a row of **totals** of the work shown, folded or not, in the cells' voice (13/400, the secondary ink; D-458): items shown,

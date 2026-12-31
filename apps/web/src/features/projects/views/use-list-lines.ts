@@ -29,17 +29,16 @@ import { rowChangesBetween } from '../project-store';
 import type { ProjectWork, WorkActions, WorkView } from './project-views';
 import { useRevealed } from './revealed';
 import { useSortContext } from './sort-context';
+import { groupsOf, type DrawnGroup, type GroupWords, type GroupedWork } from './group-lines';
+import { regrouped, stepsBetween } from './group-patch';
 import {
   groupedLines,
-  groupsOf,
   inListStageOrder,
   linesOf,
   notedLines,
   patchedLines,
   withAddUnder,
   type Drawn,
-  type DrawnGroup,
-  type GroupWords,
   type Line,
 } from './tree-lines';
 
@@ -130,49 +129,68 @@ const useItemTree = (
 /** A grouped List's groups before any is folded; none when it is not grouped. */
 const useGroups = (
   work: ProjectWork,
-  view: Pick<WorkView, 'grouping' | 'sort'>,
+  { grouping, subgrouping, sort }: Pick<WorkView, 'grouping' | 'subgrouping' | 'sort'>,
   tree: ItemTree,
-  sortContext: SortContext,
-  groupWords: GroupWords,
+  context: SortContext,
+  words: GroupWords,
   me: string,
-): readonly DrawnGroup[] | null =>
-  // Grouped and sorted again only when the items, the grouping or the sort change, so a fold at 5 000 items draws the lines
-  // again from them and sorts nothing (D-445).
-  useMemo(
-    () =>
-      view.grouping === null
-        ? null
-        : groupsOf(
-            {
-              project: work.project,
-              items: work.items,
-              members: work.members,
-              today: work.today,
-              labels: work.labels,
-              fields: work.fields,
-            },
-            view.grouping,
-            view.sort,
-            tree,
-            sortContext,
-            groupWords,
-            me,
-          ),
-    [
-      view.grouping,
-      view.sort,
-      work.project,
-      work.items,
-      work.members,
-      work.today,
-      work.labels,
-      work.fields,
-      tree,
-      sortContext,
-      groupWords,
+): readonly DrawnGroup[] | null => {
+  const { project, items, members, today, labels, fields } = work;
+  const made = useRef<{
+    readonly items: readonly SnapshotItem[];
+    readonly shape: readonly unknown[];
+    readonly grouped: GroupedWork;
+  } | null>(null);
+  // Grouped and sorted again only when the items, the groupings or the sort change, so a fold at 5 000 items draws the lines
+  // again from them and sorts nothing (D-445); and a change of a few items puts right the groups they stand in alone (D-542).
+  return useMemo(() => {
+    if (grouping === null) return null;
+    const shape = [
+      grouping,
+      subgrouping,
+      sort,
+      project,
+      members,
+      today,
+      labels,
+      fields,
+      context,
+      words,
       me,
-    ],
-  );
+    ];
+    const was = made.current;
+    const steps =
+      was?.shape.every((each, at) => each === shape[at]) === true
+        ? (rowChangesBetween(was.items, items) ?? stepsBetween(was.items, items))
+        : null;
+    const grouped =
+      (was === null || steps === null ? null : regrouped(was.grouped, steps, project, sort)) ??
+      groupsOf({
+        work: { project, items, members, today, labels, fields },
+        view: { grouping, subgrouping: subgrouping ?? null, sort },
+        tree,
+        context,
+        words,
+        me,
+      });
+    made.current = { items, shape, grouped };
+    return grouped.groups;
+  }, [
+    grouping,
+    subgrouping,
+    sort,
+    project,
+    items,
+    members,
+    today,
+    labels,
+    fields,
+    tree,
+    context,
+    words,
+    me,
+  ]);
+};
 
 /** The lines the work makes, and where each item is among them. */
 const useTreeLines = ({
@@ -206,6 +224,7 @@ const useTreeLines = ({
   return useMemo(() => {
     const shape = [
       view.grouping,
+      view.subgrouping,
       view.sort,
       work.project,
       work.members,

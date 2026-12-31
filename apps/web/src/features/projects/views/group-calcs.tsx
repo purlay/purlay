@@ -12,12 +12,14 @@ import { isWork } from '../project-work';
 import type { CalcColumnModel } from './calc-columns';
 import { summariesOfItems, type CalcSummary } from './calc-tally';
 import { amountWords, calcColumnName } from './calc-words';
+import { everyGroup } from './group-lines';
 
-/** The groups as they are counted: their fold's key and every item of theirs. */
-type CountedGroups = readonly {
+/** A group as it is counted: its fold's key, every item of its own, and its sub-groups, each counted by itself. */
+interface CountedGroup {
   readonly line: { readonly fold: string };
   readonly items: readonly SnapshotItem[];
-}[];
+  readonly subgroups?: readonly CountedGroup[] | undefined;
+}
 
 type GroupSummaries = ReadonlyMap<
   string,
@@ -25,14 +27,14 @@ type GroupSummaries = ReadonlyMap<
 >;
 
 export const groupSummariesOf = (
-  groups: CountedGroups,
+  groups: readonly CountedGroup[],
   project: ProjectDetail,
   columns: readonly CalcColumnModel[],
 ): GroupSummaries => {
   const said = columns.filter((column) => column.counted !== null);
   if (said.length === 0) return new Map();
   return new Map(
-    groups.map((group) => {
+    everyGroup(groups).map((group) => {
       const summaries = summariesOfItems(
         said,
         group.items.filter((item) => isWork(project, item)),
@@ -69,7 +71,7 @@ export const useHeadCalcs = (fold: string): readonly HeadCalc[] =>
 
 /** Every group's words, for `GroupCalcs`: none where the List is not grouped or draws no columns (a phone). */
 export const useGroupCalcs = (
-  groups: CountedGroups | null,
+  groups: readonly CountedGroup[] | null,
   project: ProjectDetail,
   columns: readonly CalcColumnModel[],
 ): ReadonlyMap<string, readonly HeadCalc[]> => {

@@ -6,6 +6,8 @@ import { useLayoutEffect, useRef } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../../ui/flip';
 import { parseDuration } from '../../../ui/motion';
+import type { WorkView } from './project-views';
+import { chainAddress } from './sort-chain';
 import type { Line } from './tree-lines';
 
 /** How long rows measured before a change wait for it to be drawn: longer, and the move would start from where they no longer are. */
@@ -30,12 +32,18 @@ export interface RowMotion {
   readonly innerBox: (key: string) => (element: HTMLElement | null) => void;
 }
 
-/** `shownAs` says how the rows are grouped and sorted: a change of it moves them, so they are measured as it is drawn. */
-export const useRowMotion = (shownAs: string, reduced: boolean): RowMotion => {
+/** How the rows are grouped and sorted: a change of it moves them, so they are measured as it is drawn. */
+export const useRowMotion = (
+  { grouping, subgrouping, sort }: Pick<WorkView, 'grouping' | 'subgrouping' | 'sort'>,
+  reduced: boolean,
+): RowMotion => {
+  const shownAs = [grouping, subgrouping, chainAddress(sort)].join(':');
   // Measured before a change that moves them, played once the rows drawn change — a render in between that draws the same rows
   // (a focus, a toast) keeps them, as the item store's change is drawn a task later. Boxes no change followed are let go, never
   // played late.
   const inner = useRef(new Map<string, HTMLElement>());
+  // One function a line, so a heading that says the same is not drawn again to be handed another.
+  const innerRefs = useRef(new Map<string, (element: HTMLElement | null) => void>());
   const pending = useRef<{
     readonly boxes: Boxes;
     readonly rows: readonly Line[];
@@ -80,12 +88,16 @@ export const useRowMotion = (shownAs: string, reduced: boolean): RowMotion => {
     forget: (): void => {
       pending.current = null;
     },
-    innerBox:
-      (key) =>
-      (element): void => {
+    innerBox: (key): ((element: HTMLElement | null) => void) => {
+      const kept = innerRefs.current.get(key);
+      if (kept !== undefined) return kept;
+      const made = (element: HTMLElement | null): void => {
         if (element === null) inner.current.delete(key);
         else inner.current.set(key, element);
-      },
+      };
+      innerRefs.current.set(key, made);
+      return made;
+    },
   };
 };
 

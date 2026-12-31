@@ -13,6 +13,7 @@ import {
   type TreeSort,
   type WorkspaceMember,
 } from '@purlay/types';
+import type { GroupWords } from './group-lines';
 import type { Note, ProjectWork } from './project-views';
 import { gapsAmong, nearestGap } from './manual-order';
 import { goneNoteKeys, noteLineKey } from './note-lines';
@@ -30,7 +31,6 @@ import {
   notedLines,
   patchedLines,
   stageCount,
-  type GroupWords,
   type Line,
   type ListTotals,
 } from './tree-lines';
@@ -579,10 +579,10 @@ describe('the List grouped by priority and by due, and folded (D-445)', () => {
     test('by a person: each named, in the people’s order, one who left as a former member, never Nobody; Nobody last', () => {
       const lines = byField(OWNER);
       expect(heads(lines)).toEqual([
-        ['Ada Yıldız', 'neutral', { kind: 'glyph', glyph: 'user' }],
-        ['İlker Aydın', 'neutral', { kind: 'glyph', glyph: 'user' }],
-        ['Eski üye', 'neutral', { kind: 'glyph', glyph: 'user' }],
-        ['Kimse', 'neutral', { kind: 'glyph', glyph: 'user' }],
+        ['Ada Yıldız', 'neutral', { kind: 'person', personId: 'ada' }],
+        ['İlker Aydın', 'neutral', { kind: 'person', personId: 'ilker' }],
+        ['Eski üye', 'neutral', { kind: 'person', personId: 'left-the-workspace' }],
+        ['Kimse', 'neutral', { kind: 'person', personId: null }],
       ]);
       expect(shapeOf(lines)).toContain('group:Kimse:2');
     });

@@ -8,6 +8,7 @@ import type { WindowedRowsHandle } from '../../../ui/windowed-rows';
 import { isContainer } from '../project-work';
 import { closedAbove, itemBeside } from './list-moves';
 import type { ProjectWork, WorkActions } from './project-views';
+import { everyGroup } from './group-lines';
 import { LOOSE_FOLD } from './tree-lines';
 import type { ListLines } from './use-list-lines';
 import { useViewHandle } from './view-handle';
@@ -47,12 +48,14 @@ export const useListHandle = ({
     // Fold every group, or open every one (spec §4.4): the groups of a grouped List; the plan's stages and its loose items.
     foldGroups: (shut) => {
       measure();
+      // A sub-group's with its group's (D-542): opened, a group shows its items at once.
+      const headings = groups === null ? null : everyGroup(groups);
       const count =
-        groups?.length ??
+        headings?.length ??
         lines.filter((line) => line.kind === 'stage' || line.kind === 'group').length;
-      if (groups !== null) {
+      if (headings !== null) {
         fold(
-          groups.map((group) => group.line.fold),
+          headings.map((group) => group.line.fold),
           shut,
         );
       } else {

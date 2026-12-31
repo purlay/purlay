@@ -5,6 +5,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { SavedViewDensity } from '@purlay/types';
 import { barRoomPixels } from '../parts/selection-bar';
+import { inTwoLevels } from './group-lines';
 import type { ProjectWork } from './project-views';
 import { textLinePixels, tokenPixels } from './row-parts';
 import { goneNoteKeys, isNoteLineKey } from './note-lines';
@@ -18,6 +19,7 @@ interface ListSizes {
   readonly compact: number;
   readonly phoneRow: number;
   readonly heading: number;
+  readonly subheading: number;
   readonly stagePhone: number;
   readonly groupPhone: number;
   readonly bulkBar: number;
@@ -37,6 +39,8 @@ const readSizes = (): ListSizes => ({
   phoneRow: tokenPixels('--size-row-phone'),
   // At a desk every heading is a white row 48 tall at every density, a step over the standard row (D-445, D-458).
   heading: tokenPixels('--size-row-comfortable'),
+  // A sub-group's (D-542), a step under its group's, on a phone too.
+  subheading: tokenPixels('--space-9'),
   // On a phone a heading's progress and date wrap under its pill (G0c UX-H2): a windowed List gives it that line.
   stagePhone: tokenPixels('--size-stage-head-phone'),
   groupPhone:
@@ -121,8 +125,9 @@ export interface LineHeights {
   readonly heightOf: (line: Line) => number;
   /** The column heads', and the totals'. */
   readonly head: number;
-  /** A heading's at a desk, as its held copy is drawn. */
+  /** A heading's at a desk, and a sub-group's, as their held copies are drawn. */
   readonly heading: number;
+  readonly subheading: number;
   /** The chosen rows' bar's. */
   readonly bulkBar: number;
   /** What a line says its measured height with, the same function for as long as the line stays. */
@@ -156,7 +161,10 @@ export const useLineHeights = ({
       // A carried row's place is as tall as the row it stands for.
       const line = drawn.kind === 'place' ? drawn.line : drawn;
       if (line.kind === 'stage') return phone ? sizes.stagePhone : sizes.heading;
-      if (line.kind === 'group') return phone ? sizes.groupPhone : sizes.heading;
+      if (line.kind === 'group') {
+        if (line.level === 2) return sizes.subheading;
+        return phone && !inTwoLevels(line) ? sizes.groupPhone : sizes.heading;
+      }
       // A refusal is two lines; on a phone its second wraps once more.
       if (line.kind === 'refusal')
         return phone
@@ -176,6 +184,7 @@ export const useLineHeights = ({
     heightOf,
     head: sizes.head,
     heading: sizes.heading,
+    subheading: sizes.subheading,
     bulkBar: sizes.bulkBar,
     saidFor,
   };

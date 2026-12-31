@@ -1,28 +1,23 @@
 /** The List's rows (`use-list-lines.ts`): what a tree or its groups draw, in order, derived from the project's work. */
 import {
-  DUE_BUCKETS,
-  PRIORITY_GROUPS,
-  TICKED_GROUP,
-  UNTICKED_GROUP,
-  fieldOfRef,
   flattenTree,
-  groupItems,
-  isFieldRef,
   overdueBelow,
   placedAlike,
-  type DueBucket,
-  type FieldRef,
-  type ProjectField,
   type SortContext,
   type ItemTree,
   type SnapshotItem,
   type TreeSort,
-  type TreeGrouping,
   type TreeRow,
-  type WorkItemPriority,
 } from '@purlay/types';
-import { hueOfTone, priorityHue, type Hue } from '../parts/pill';
 import { isContainer, isOverdue, isWork, type StageProgress } from '../project-work';
+import {
+  groupsOf,
+  shareOf,
+  type DrawnGroup,
+  type GroupLine,
+  type GroupWords,
+  type SetPlace,
+} from './group-lines';
 import {
   noteLineKey,
   noteLineOf,
@@ -32,12 +27,18 @@ import {
   type RefusalLine,
 } from './note-lines';
 import type { ProjectWork, WorkView } from './project-views';
-import { lookOf } from './row-parts';
 
 /** A line that holds an item: a stage's heading or an item's row. */
 type ItemLine =
   | ({ readonly kind: 'stage' } & TreeRow)
-  | ({ readonly kind: 'item'; readonly depth: number; readonly last: boolean } & TreeRow);
+  | ({
+      readonly kind: 'item';
+      readonly depth: number;
+      readonly last: boolean;
+      /** Under a sub-group's heading (D-542): one step in at a desk, with no stroke to a parent. */
+      readonly inset?: true;
+    } & SetPlace &
+      TreeRow);
 
 export type Line =
   | ItemLine
@@ -62,67 +63,6 @@ export type Line =
   | { readonly kind: 'empty'; readonly key: string }
   | RefusalLine
   | NoteLine;
-
-/**
- * What a group's pill draws before its words: its status's glyph, a person or a stage's flag, a priority's mark, a label's dot
- * in its tone (the pill's hue); none for a due group, the heading of items in no stage and of items with no label.
- */
-type GroupMark =
-  | { readonly kind: 'status'; readonly statusId: string }
-  | { readonly kind: 'glyph'; readonly glyph: 'user' | 'flag' }
-  | { readonly kind: 'priority'; readonly priority: WorkItemPriority }
-  | { readonly kind: 'dot' }
-  | null;
-
-/** A group's heading (D-445): its pill, what its work comes to, and whether its items are shown. */
-export interface GroupLine {
-  readonly kind: 'group';
-  readonly key: string;
-  /** What its fold is kept under on this device, within its grouping (`useFolds`). */
-  readonly fold: string;
-  readonly title: string;
-  readonly count: number;
-  readonly hue: Hue;
-  readonly mark: GroupMark;
-  /** Whether its items are drawn under it: a folded group's are not. */
-  readonly expanded: boolean;
-  /** What a grouped List's heading says of its work (notion-gap #3); none on a due group's and the plan's loose heading. */
-  readonly summary?: GroupSummary;
-}
-
-/**
- * A group heading's summary, four facts at most beside its count (notion-gap #3): how many of its items are late, their estimate
- * in minutes, and the share done — `null` under a status, where every item is one or the other.
- */
-interface GroupSummary {
-  readonly overdue: number;
-  readonly estimateMinutes: number;
-  readonly doneShare: number | null;
-}
-
-/** The share of `done` in `total`, a whole percent; none done of none is 0. */
-const shareOf = (done: number, total: number): number =>
-  total === 0 ? 0 : Math.round((done / total) * 100);
-
-const summaryOf = (
-  items: readonly SnapshotItem[],
-  today: string,
-  byStatus: boolean,
-): GroupSummary => {
-  let overdue = 0;
-  let estimateMinutes = 0;
-  let done = 0;
-  for (const each of items) {
-    if (isOverdue(each, today)) overdue += 1;
-    estimateMinutes += each.estimateMinutes ?? 0;
-    if (each.state === 'done') done += 1;
-  }
-  return {
-    overdue,
-    estimateMinutes,
-    doneShare: byStatus ? null : shareOf(done, items.length),
-  };
-};
 
 /**
  * What the List's foot says of the work it shows (D-445): how many items (work, never a stage), the share done, how many
@@ -208,23 +148,6 @@ export const listTotalsOf = (
     },
   };
 };
-
-/** The words a group's heading is titled with, in the screen's language. */
-export interface GroupWords {
-  readonly nobody: string;
-  readonly noStage: string;
-  readonly noPriority: string;
-  readonly noDue: string;
-  readonly noLabel: string;
-  /** A field's group of none, and a checkbox's two (D-457, F6). */
-  readonly empty: string;
-  readonly yes: string;
-  readonly no: string;
-  /** A person field's group of someone no longer among the people, so never read as Nobody. */
-  readonly former: string;
-  readonly priority: Readonly<Record<Exclude<WorkItemPriority, 'none'>, string>>;
-  readonly due: Readonly<Record<DueBucket, string>>;
-}
 
 /** The fold of the plan's heading of items in no stage (one for every run of them). */
 export const LOOSE_FOLD = 'loose';
@@ -425,6 +348,7 @@ const planLines = (
           kind: 'group',
           key: `group:loose:${row.item.id}`,
           fold: LOOSE_FOLD,
+          level: 1,
           title: noStage,
           count: 0,
           hue: 'neutral',
@@ -461,181 +385,23 @@ const planLines = (
   return lines;
 };
 
-/** A group as a grouped List draws it: its heading, folded or not, and its items in the sort's order. */
-export interface DrawnGroup {
-  readonly line: Omit<GroupLine, 'expanded'>;
-  readonly items: readonly SnapshotItem[];
-}
-
-/**
- * The order of a field's groups (D-457, F6): a select's options in the field's order, a person's people as the Assignee groups
- * are (themself first, then by name), a checkbox's ticked before not; the group of none last, as every grouping's.
- */
-const fieldGroupOrder = (
-  fields: readonly ProjectField[],
-  grouping: FieldRef,
-  people: () => string[],
-): readonly string[] => {
-  const field = fieldOfRef(fields, grouping);
-  if (field === undefined) return [];
-  if (field.kind === 'select') return field.options.map((option) => option.id);
-  if (field.kind === 'person') return people();
-  return field.kind === 'checkbox' ? [TICKED_GROUP, UNTICKED_GROUP] : [];
+const HEADING_LINES = new WeakMap<DrawnGroup['line'], GroupLine>();
+/** A group's heading as a line, the same object while it says the same, so a change in one group draws no other's heading again. */
+const headingLine = (
+  line: DrawnGroup['line'],
+  expanded: boolean,
+  posInSet: number,
+  setSize: number,
+): GroupLine => {
+  const kept = HEADING_LINES.get(line);
+  if (kept?.expanded === expanded && kept.posInSet === posInSet && kept.setSize === setSize)
+    return kept;
+  const made = { ...line, expanded, posInSet, setSize };
+  HEADING_LINES.set(line, made);
+  return made;
 };
 
-/** A field's group heading: an option's name in its tone with its dot, a person, Yes or No; Empty or Nobody for none. */
-const fieldHeadingOf = (
-  work: Pick<ProjectWork, 'fields' | 'members'>,
-  grouping: FieldRef,
-  key: string | null,
-  words: GroupWords,
-): Pick<GroupLine, 'title' | 'hue' | 'mark'> => {
-  const field = fieldOfRef(work.fields, grouping);
-  if (field?.kind === 'person')
-    return {
-      title:
-        key === null
-          ? words.nobody
-          : (work.members.find((member) => member.user.id === key)?.user.displayName ??
-            words.former),
-      hue: 'neutral',
-      mark: { kind: 'glyph', glyph: 'user' },
-    };
-  if (field?.kind === 'checkbox')
-    return { title: key === TICKED_GROUP ? words.yes : words.no, hue: 'neutral', mark: null };
-  const option =
-    field?.kind === 'select' ? field.options.find((each) => each.id === key) : undefined;
-  return option === undefined
-    ? { title: words.empty, hue: 'neutral', mark: null }
-    : { title: option.name, hue: hueOfTone(option.tone), mark: { kind: 'dot' } };
-};
-
-/**
- * The groups of a grouped List, before any is folded (D-445): the items grouped across levels, each group's heading with its
- * title, hue, mark and what its work comes to. Made again only when the items, the grouping or the sort change, so folding a
- * group of a List of 5 000 sorts nothing again.
- */
-export const groupsOf = (
-  work: Pick<ProjectWork, 'project' | 'items' | 'members' | 'today' | 'labels' | 'fields'>,
-  grouping: TreeGrouping,
-  sort: WorkView['sort'],
-  tree: ItemTree,
-  /** What the sort reads besides the items (`sort-context.ts`): names, the statuses' order. */
-  context: SortContext,
-  words: GroupWords,
-  me: string,
-): DrawnGroup[] => {
-  // The people as a person looks for them: themself first, then everyone by name in the screen's language; nobody last.
-  const people = (): string[] =>
-    work.members
-      .map((member) => member.user)
-      .toSorted((a, b) =>
-        a.id === me ? -1 : b.id === me ? 1 : context.compareTitles(a.displayName, b.displayName),
-      )
-      .map((person) => person.id);
-  const order: readonly string[] = isFieldRef(grouping)
-    ? fieldGroupOrder(work.fields, grouping, people)
-    : grouping === 'status'
-      ? work.project.statuses.map((status) => status.id)
-      : grouping === 'assignee'
-        ? people()
-        : grouping === 'priority'
-          ? PRIORITY_GROUPS
-          : grouping === 'due'
-            ? DUE_BUCKETS
-            : grouping === 'label'
-              ? work.labels.map((label) => label.id)
-              : tree.roots.map((root) => root.id);
-  // Grouped across levels, a group holds work only: a stage is never a row, nor counted, under a status or a person (G0 M2).
-  // (Grouped by stage, a stage heads its group and is no row there either; its items are found under it through the stages.)
-  const workItems =
-    grouping === 'stage' ? work.items : work.items.filter((item) => isWork(work.project, item));
-  const groups = groupItems(workItems, grouping, {
-    ...context,
-    sort,
-    order,
-    isStage: (item) => isContainer(work.project, item),
-    today: work.today,
-    labels: work.labels,
-  });
-  return groups.map((group) => ({
-    line: {
-      kind: 'group',
-      key: `group:${group.key ?? 'none'}`,
-      fold: group.key ?? 'none',
-      count: group.items.length,
-      ...headingOf(work, grouping, group.key, tree, words),
-      // A due group says only its count: its name already says when (spec §6).
-      ...(grouping === 'due'
-        ? {}
-        : { summary: summaryOf(group.items, work.today, grouping === 'status') }),
-    },
-    items: group.items,
-  }));
-};
-
-/** A group heading's title, hue and mark, by its grouping and key (`null`: the group of none). */
-const headingOf = (
-  work: Pick<ProjectWork, 'project' | 'members' | 'labels' | 'fields'>,
-  grouping: TreeGrouping,
-  key: string | null,
-  tree: ItemTree,
-  words: GroupWords,
-): Pick<GroupLine, 'title' | 'hue' | 'mark'> => {
-  if (isFieldRef(grouping)) return fieldHeadingOf(work, grouping, key, words);
-  switch (grouping) {
-    case 'status':
-      return key === null
-        ? { title: '', hue: 'neutral', mark: null }
-        : {
-            title: work.project.statuses.find((status) => status.id === key)?.name ?? '',
-            hue: lookOf(work, key).hue,
-            mark: { kind: 'status', statusId: key },
-          };
-    case 'assignee':
-      return {
-        title:
-          key === null
-            ? words.nobody
-            : (work.members.find((member) => member.user.id === key)?.user.displayName ??
-              words.nobody),
-        hue: 'neutral',
-        mark: { kind: 'glyph', glyph: 'user' },
-      };
-    case 'priority': {
-      const priority = PRIORITY_GROUPS.find((each) => each === key);
-      return priority === undefined
-        ? { title: words.noPriority, hue: 'neutral', mark: { kind: 'priority', priority: 'none' } }
-        : {
-            title: words.priority[priority],
-            hue: priorityHue(priority),
-            mark: { kind: 'priority', priority },
-          };
-    }
-    case 'due': {
-      const bucket = DUE_BUCKETS.find((each) => each === key);
-      return {
-        title: bucket === undefined ? words.noDue : words.due[bucket],
-        hue: bucket === 'overdue' ? 'red' : bucket === 'today' ? 'amber' : 'neutral',
-        mark: null,
-      };
-    }
-    case 'label': {
-      const label = key === null ? undefined : work.labels.find((each) => each.id === key);
-      return label === undefined
-        ? { title: words.noLabel, hue: 'neutral', mark: null }
-        : { title: label.name, hue: hueOfTone(label.tone), mark: { kind: 'dot' } };
-    }
-    case 'stage':
-      return {
-        title: key === null ? words.noStage : (tree.byId.get(key)?.title ?? words.noStage),
-        hue: 'neutral',
-        mark: key === null ? null : { kind: 'glyph', glyph: 'flag' },
-      };
-  }
-};
-
-/** A grouped List's rows: each group's heading, and its items under it unless it is folded (D-445). */
+/** A grouped List's rows: each group's heading, and under it, unless it is folded (D-445), its sub-groups or its items. */
 export const groupedLines = (
   groups: readonly DrawnGroup[],
   folded: ReadonlySet<string>,
@@ -643,24 +409,36 @@ export const groupedLines = (
 ): Line[] => {
   if (groups.length === 0) return [{ kind: 'empty', key: 'empty' }];
   const lines: Line[] = [];
-  for (const group of groups) {
-    const open = !folded.has(group.line.fold);
-    lines.push({ ...group.line, expanded: open });
-    if (!open) continue;
-    group.items.forEach((item, index) => {
+  const draw = (
+    { line, items, subgroups }: DrawnGroup,
+    at: number,
+    { length }: readonly DrawnGroup[],
+  ): void => {
+    const open = !folded.has(line.fold);
+    lines.push(headingLine(line, open, at + 1, length));
+    if (!open) return;
+    if (subgroups !== undefined) {
+      subgroups.forEach(draw);
+      return;
+    }
+    items.forEach((item, place) => {
       lines.push({
         kind: 'item',
         item,
         level: 1,
         depth: 1,
-        last: index === group.items.length - 1,
+        last: place === items.length - 1,
         hasChildren: false,
         expanded: false,
         overdueBelow: 0,
+        posInSet: place + 1,
+        setSize: items.length,
+        ...(line.level === 2 ? { inset: true } : {}),
       });
       pushNoteLine(lines, work, item);
     });
-  }
+  };
+  groups.forEach(draw);
   return lines;
 };
 
@@ -668,7 +446,7 @@ export const groupedLines = (
 export const linesOf = (
   work: ProjectWork,
   /** How the address shows the items, and whether the List ends with the design's Add stage. */
-  view: Pick<WorkView, 'grouping' | 'sort'> & { readonly addStage: boolean },
+  view: Pick<WorkView, 'grouping' | 'subgrouping' | 'sort'> & { readonly addStage: boolean },
   tree: ItemTree,
   expanded: ReadonlySet<string>,
   /** What the sort reads besides the items (`sort-context.ts`): names, the statuses' order. */
@@ -681,11 +459,7 @@ export const linesOf = (
 ): Line[] =>
   view.grouping === null
     ? planLines(work, view.addStage, tree, expanded, words.noStage, adding, folded)
-    : groupedLines(
-        groupsOf(work, view.grouping, view.sort, tree, context, words, me),
-        folded,
-        work,
-      );
+    : groupedLines(groupsOf({ work, view, tree, context, words, me }).groups, folded, work);
 
 /** What the List's rows were drawn from, kept so the next draw can tell what changed (`useLines`). */
 export interface Drawn {

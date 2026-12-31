@@ -11,12 +11,17 @@ import {
   labelsWorn,
   flattenTree,
   groupItems,
+  groupReader,
+  itemOrder,
   overdueBelow,
   remainingOf,
   updateTree,
   naturalDirection,
   placedAlike,
+  type GroupingOptions,
+  type ItemGroup,
   type SortContext,
+  type TreeGrouping,
   type SortLink,
   type SortKey,
   type TreeSort,
@@ -25,6 +30,18 @@ import { dayInZone } from './time-zone';
 
 const turkishTitles = new Intl.Collator('tr').compare;
 const turkish: SortContext = { compareTitles: turkishTitles };
+
+/** The items grouped as a List does it: one reader of the grouping, one order of the items. */
+const groupedAs = (
+  items: readonly SnapshotItem[],
+  grouping: TreeGrouping,
+  options: SortContext & Omit<GroupingOptions, 'byId'> & { readonly sort: TreeSort },
+): ItemGroup[] =>
+  groupItems(
+    items,
+    groupReader(grouping, { ...options, byId: new Map(items.map((one) => [one.id, one])) }),
+    itemOrder(items, options.sort, options),
+  );
 
 /** A chain of one key, in the way it reads first. */
 const by = (key: SortKey): TreeSort => [{ key, dir: naturalDirection(key) }];
@@ -207,7 +224,7 @@ describe('manual order and priority (design §6.28, §6.34)', () => {
   });
 
   test('a flat or grouped list under manual order reads the tree’s order: a parent’s place, then its children’s', () => {
-    const [none] = groupItems(HAND, 'assignee', {
+    const [none] = groupedAs(HAND, 'assignee', {
       sort: [],
       compareTitles: turkishTitles,
       order: [],
@@ -245,7 +262,7 @@ describe('manual order and priority (design §6.28, §6.34)', () => {
       item(2, { title: 'ışık', priority: 'high', rank: 'a' }),
       item(3, { title: 'Iğdır', priority: 'urgent', parentId: id(1), depth: 2, rank: 'V' }),
     ];
-    const [group] = groupItems(items, 'status', {
+    const [group] = groupedAs(items, 'status', {
       sort: by('priority'),
       compareTitles: turkishTitles,
       order: [],
@@ -400,7 +417,7 @@ describe('a chain of sorts (D-432)', () => {
       }),
       item(3, { title: 'Other', priority: 'high', rank: 'a', dueOn: '2026-12-05' }),
     ];
-    const [group] = groupItems(items, 'status', {
+    const [group] = groupedAs(items, 'status', {
       ...context,
       sort: [asc('due'), desc('priority')],
       order: [],
@@ -408,7 +425,7 @@ describe('a chain of sorts (D-432)', () => {
       today: TODAY,
     });
     expect(group?.items.map((one) => one.number)).toEqual([3, 1, 2]);
-    const [byDue] = groupItems(items, 'status', {
+    const [byDue] = groupedAs(items, 'status', {
       ...context,
       sort: [asc('due')],
       order: [],
@@ -475,7 +492,7 @@ describe('groups across the levels', () => {
       { ...SUB, statusId: 'status-done', state: 'done' as const },
     ];
     expect(
-      groupItems(items, 'status', {
+      groupedAs(items, 'status', {
         ...options,
         order: ['status-to-do', 'status-doing', 'status-done'],
       }).map((group) => [group.key, group.items.map((one) => one.title)]),
@@ -494,7 +511,7 @@ describe('groups across the levels', () => {
       { ...LOOSE, assigneeId: 'ilker' },
     ];
     expect(
-      groupItems(items, 'assignee', { ...options, order: ['ilker', 'ayse'] }).map((group) => [
+      groupedAs(items, 'assignee', { ...options, order: ['ilker', 'ayse'] }).map((group) => [
         group.key,
         group.items.map((one) => one.title),
       ]),
@@ -507,7 +524,7 @@ describe('groups across the levels', () => {
 
   test('by stage, two levels down in the stage’s group; outside any stage in the group of none', () => {
     expect(
-      groupItems(ITEMS, 'stage', options).map((group) => [
+      groupedAs(ITEMS, 'stage', options).map((group) => [
         group.key,
         group.items.map((one) => one.title),
       ]),
@@ -526,7 +543,7 @@ describe('groups across the levels', () => {
       item(5, { priority: 'urgent' }),
     ];
     expect(
-      groupItems(items, 'priority', { ...options, order: PRIORITY_GROUPS }).map((group) => [
+      groupedAs(items, 'priority', { ...options, order: PRIORITY_GROUPS }).map((group) => [
         group.key,
         group.items.map((one) => one.number),
       ]),
@@ -551,7 +568,7 @@ describe('groups across the levels', () => {
       item(8, { dueOn: '2026-12-13' }),
     ];
     expect(
-      groupItems(items, 'due', { ...options, order: DUE_BUCKETS, today: '2026-12-02' }).map(
+      groupedAs(items, 'due', { ...options, order: DUE_BUCKETS, today: '2026-12-02' }).map(
         (group) => [group.key, group.items.map((one) => one.number)],
       ),
     ).toEqual([
@@ -576,7 +593,7 @@ describe('groups across the levels', () => {
       item(6, { labelRefs: [1] }),
     ];
     expect(
-      groupItems(items, 'label', {
+      groupedAs(items, 'label', {
         ...options,
         order: labels.map((label) => label.id),
         labels,

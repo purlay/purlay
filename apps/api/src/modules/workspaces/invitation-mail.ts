@@ -264,6 +264,24 @@ export const makeAndMailGuestInvitation = async (
   );
 };
 
+/** What a letter says of who sends it, and of the workspace it is sent from. */
+const senderOf = async (
+  transaction: Transaction,
+  context: WorkspaceContext,
+): Promise<Pick<Letterhead, 'inviter' | 'workspace' | 'timeZone'>> => {
+  const names = await transaction
+    .selectFrom('users')
+    .innerJoin('workspaces', (join) => join.on('workspaces.id', '=', context.workspaceId))
+    .select(['users.display_name', 'workspaces.name', 'workspaces.time_zone'])
+    .where('users.id', '=', context.userId)
+    .executeTakeFirstOrThrow();
+  return {
+    inviter: names.display_name,
+    workspace: names.name,
+    timeZone: names.time_zone,
+  };
+};
+
 const makeAndMail = async <T extends CreatedInvitation>(
   transaction: Transaction,
   clock: Clock,
@@ -300,18 +318,8 @@ const makeAndMail = async <T extends CreatedInvitation>(
   if (queued.length === 0) return { created: mailed, letters: [] };
 
   // Read here, in the same transaction, so a letter says what was true when the link was made.
-  const names = await transaction
-    .selectFrom('workspace_members')
-    .innerJoin('users', 'users.id', 'workspace_members.user_id')
-    .innerJoin('workspaces', 'workspaces.id', 'workspace_members.workspace_id')
-    .select(['users.display_name', 'workspaces.name', 'workspaces.time_zone'])
-    .where('workspace_members.workspace_id', '=', context.workspaceId)
-    .where('workspace_members.user_id', '=', context.userId)
-    .executeTakeFirst();
   const head = {
-    inviter: names?.display_name ?? '',
-    workspace: names?.name ?? '',
-    timeZone: names?.time_zone ?? null,
+    ...(await senderOf(transaction, context)),
     expiresAt: created.invitation.expiresAt,
     url: `${mail.appUrl}/invite#${created.token}`,
     locale: request.locale ?? ('en' as const),
@@ -506,17 +514,10 @@ export const resendInvitationRecipient = async (
     made.invitation.id,
     previous.id,
   );
-  const names = await transaction
-    .selectFrom('users')
-    .innerJoin('workspaces', (join) => join.on('workspaces.id', '=', context.workspaceId))
-    .select(['users.display_name', 'workspaces.name', 'workspaces.time_zone'])
-    .where('users.id', '=', context.userId)
-    .executeTakeFirstOrThrow();
+  const sender = await senderOf(transaction, context);
   return {
     ...invitationLetter(recipient.email, {
-      inviter: names.display_name,
-      workspace: names.name,
-      timeZone: names.time_zone,
+      ...sender,
       expiresAt: made.invitation.expiresAt,
       url: `${mail.appUrl}/invite#${made.token}`,
       locale: recipient.locale as Locale,

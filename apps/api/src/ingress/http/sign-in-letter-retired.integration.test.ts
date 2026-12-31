@@ -127,7 +127,7 @@ const succeeds = async (response: Promise<Response>): Promise<void> => {
 const WAYS: readonly (readonly [string, (stage: Stage) => Promise<void>])[] = [
   [
     'a password reset',
-    async ({ holder, send, lastToken }) => {
+    async ({ holder, send, lastToken }): Promise<void> => {
       await succeeds(send('POST', '/auth/password-reset', { email: holder.email, locale: 'en' }));
       const body = { token: lastToken(), password: NEW };
       await succeeds(send('POST', '/auth/password-reset/consume', body));
@@ -135,33 +135,33 @@ const WAYS: readonly (readonly [string, (stage: Stage) => Promise<void>])[] = [
   ],
   [
     'signing out everywhere',
-    async ({ holder, send, signedIn }) => {
+    async ({ holder, send, signedIn }): Promise<void> => {
       await succeeds(send('POST', '/auth/logout-all', undefined, await signedIn(holder.userId)));
     },
   ],
   [
     'ending every session',
-    async ({ holder, send, signedIn }) => {
+    async ({ holder, send, signedIn }): Promise<void> => {
       await succeeds(send('POST', '/auth/revoke-sessions', {}, await signedIn(holder.userId)));
     },
   ],
   [
     'signing out the other devices',
-    async ({ holder, send, signedIn }) => {
+    async ({ holder, send, signedIn }): Promise<void> => {
       const cookie = await signedIn(holder.userId);
       await succeeds(send('POST', '/auth/revoke-other-sessions', {}, cookie));
     },
   ],
   [
     'an administrator ending the sessions',
-    async (stage) => {
+    async (stage): Promise<void> => {
       const path = `/api/server/users/${stage.holder.userId}/revoke-sessions`;
       await succeeds(stage.send('POST', path, {}, await anAdministrator(stage)));
     },
   ],
   [
     'a denial, taken back',
-    async (stage) => {
+    async (stage): Promise<void> => {
       await stage.db
         .updateTable('users')
         .set({ admission_state: 'pending' })
@@ -175,7 +175,7 @@ const WAYS: readonly (readonly [string, (stage: Stage) => Promise<void>])[] = [
   ],
   [
     'a suspension, lifted again',
-    async (stage) => {
+    async (stage): Promise<void> => {
       const path = `/api/server/accounts/${stage.holder.userId}/suspension`;
       const cookie = await anAdministrator(stage);
       await succeeds(stage.send('PUT', path, undefined, cookie));
@@ -186,7 +186,7 @@ const WAYS: readonly (readonly [string, (stage: Stage) => Promise<void>])[] = [
 
 describe('integration: a sign-in letter sent before no longer signs in (#3044)', () => {
   test.each(WAYS)('after %s', async (_name, end) => {
-    await onStage(async (stage) => {
+    await onStage(async (stage): Promise<void> => {
       const before = await stage.letter();
       expect(before).toHaveLength(64);
       await end(stage);

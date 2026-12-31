@@ -147,7 +147,7 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
   },
   // Every session of a person, for an administrator, a denial, a suspension or an erasure.
   'apps/api/src/modules/auth/sessions.ts#revokeAllSessions': {
-    none: 'says which it ended to the caller, who tells their sockets',
+    none: 'says which it ended to the caller, who tells their sockets (#3044)',
   },
   // Moves a read position and recounts what is unread. It changes what a person has
   // read, not what they may see, so no socket's access is affected (D-99 §4, #25).

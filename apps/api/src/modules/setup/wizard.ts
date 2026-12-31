@@ -10,6 +10,8 @@
  *   `applySettings`, which swaps what serves without a restart — and its step recorded with the try
  *   remembered (`recordChannelTried`). A try that failed, or one not to be kept, saves nothing and
  *   passes no step.
+ * - **Kept while the setup is open.** The claim is weighed again in the transaction that saves, so a try that ends
+ *   after the finish saves nothing; the step passed and the server's trail (D-26) are written in that same transaction.
  * - **The relay is tried with the administrator's own letter** (§4.3, Ruling R47): the link that
  *   verifies their address. An address verified already gets a plain test letter instead, since there
  *   is no link left to send and a try still needs a letter.
@@ -30,6 +32,7 @@ import type { FinishProblem, ProbeResult, SetupState, SetupStep, Workspace } fro
 import type { Clock } from '../../platform/clock';
 import { smtpTransport, type MailMessage, type SmtpTransportFactory } from '../../platform/mail';
 import { atomicallyOn } from '../../platform/transactions';
+import { recordServerAudit, type ServerAuditAction } from '../audit/server-audit';
 import { copiedLinksAdmit, linkServer } from '../auth/admission';
 import type { SignInLocale } from '../auth/sign-in-letters';
 import {
@@ -45,8 +48,8 @@ import {
   SMTP_PROBE_TIMEOUT_MS,
   type GitHubProbeDependencies,
 } from './probes';
-import { applySettings, type SettingsChange } from './runtime';
-import { readSettingsToBoot, type SmtpSettings } from './settings';
+import { applySettings, SettingsChangeFailed, type SettingsChange } from './runtime';
+import { readSettingsToBoot, type SettingsPatch, type SmtpSettings } from './settings';
 import {
   completeSetup,
   heldBy,
@@ -215,39 +218,79 @@ export const passStep = async (
   await recordStep(executor, session, step, clock);
 };
 
-/** Who may make an account (D-179 §4.7): saved and served at once, then the step recorded. */
-export const choosePolicy = async (
+/**
+ * What a step keeps, saved and served at once, with the step passed and the trail's line in the same transaction. The
+ * setup's row is held first, as the finish takes it before the settings: of the two at once, one is whole before the other.
+ */
+const keep = async (
   { database, clock, change }: WizardDependencies,
+  session: SetupSession,
+  patch: SettingsPatch,
+  action: ServerAuditAction,
+  passed: (transaction: Transaction) => Promise<void>,
+): Promise<void> => {
+  let administrator: string | null = null;
+  try {
+    await applySettings(
+      database,
+      patch,
+      {
+        ...change,
+        beforeSave: async (transaction): Promise<void> => {
+          administrator = (await held(transaction, session)).admin_user_id;
+        },
+      },
+      async (transaction) => {
+        await passed(transaction);
+        await recordServerAudit(transaction, clock, { actorUserId: administrator, action });
+      },
+    );
+  } catch (error) {
+    // The swap wraps what its transaction threw; the setup's own refusal is the caller's, not a failed swap.
+    throw error instanceof SettingsChangeFailed && error.cause instanceof SetupRefused
+      ? error.cause
+      : error;
+  }
+};
+
+/** Who may make an account (D-179 §4.7): saved and served at once, and the step recorded. */
+export const choosePolicy = async (
+  dependencies: WizardDependencies,
   session: SetupSession,
   signUp: 'invite-only' | 'open',
 ): Promise<void> => {
+  const { database, clock } = dependencies;
   await inTurn(database, session, 'policy', clock);
-  await applySettings(database, { signUp }, change);
-  await recordStep(database, session, 'policy', clock);
+  await keep(dependencies, session, { signUp }, 'server.sign_up_changed', async (transaction) => {
+    await recordStep(transaction, session, 'policy', clock);
+  });
 };
 
 /** GitHub's app tried, and — when it worked and `save` says so — kept and served, its step passed. */
 export const tryGitHub = async (
-  {
-    database,
-    clock,
-    change,
-    github,
-  }: WizardDependencies & {
+  dependencies: WizardDependencies & {
     readonly github: Omit<GitHubProbeDependencies, 'timeoutMs'>;
   },
   session: SetupSession,
   candidate: { readonly clientId: string; readonly clientSecret: string },
   save: boolean,
 ): Promise<ProbeResult> => {
+  const { database, clock, github } = dependencies;
   await inTurn(database, session, 'github', clock);
   const result = await probeGitHub(session, candidate, {
     ...github,
     timeoutMs: GITHUB_PROBE_TIMEOUT_MS,
   });
   if (!result.ok || !save) return result;
-  await applySettings(database, { github: candidate }, change);
-  await recordChannelTried(database, session, 'github', clock);
+  await keep(
+    dependencies,
+    session,
+    { github: candidate },
+    'server.github_connected',
+    async (transaction) => {
+      await recordChannelTried(transaction, session, 'github', clock);
+    },
+  );
   return result;
 };
 
@@ -399,8 +442,15 @@ export const tryRelay = async (
     return await probeWithLetter({ change, transportFactory }, session, candidate, letter);
   });
   if (!result.ok || !save) return result;
-  await applySettings(database, { smtp: candidate }, change);
-  await recordChannelTried(database, session, 'email', clock);
+  await keep(
+    { database, clock, change },
+    session,
+    { smtp: candidate },
+    'server.smtp_connected',
+    async (transaction) => {
+      await recordChannelTried(transaction, session, 'email', clock);
+    },
+  );
   return result;
 };
 

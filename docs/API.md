@@ -465,7 +465,9 @@ request, so a demotion takes effect at once whatever session is held.
 Every change is on the **server's own trail** (`server_audit_log`, `SCHEMA.md` §9.1a), written in the
 transaction that saves it: who, from which session, and which setting — `server.github_connected`,
 `server.github_disconnected`, `server.smtp_connected`, `server.smtp_disconnected`,
-`server.sign_up_changed`, `server.workspace_creators_changed` — never the value.
+`server.sign_up_changed`, `server.workspace_creators_changed` — never the value. The setup's own three (`/setup/policy`, `/setup/github`,
+`/setup/smtp`) are recorded the same way, by the administrator it made. Each is saved with the setup's row held: one that was under way
+when the setup finished saves nothing, and answers `404 SETUP_UNAVAILABLE`.
 
 **A failed try is an answer, not an error.** `/setup/github` and `/setup/smtp` answer `200` with a
 `ProbeResult`: `ok: true`, or `ok: false` with one `ProbeReason` and `raw`, the service's own reply —

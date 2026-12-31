@@ -9,7 +9,7 @@
  * every route, counted before anything is weighed; no secret, password, code or token in any line the
  * server writes.
  */
-import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
+import { afterAll, afterEach, describe, expect, setDefaultTimeout, spyOn, test } from 'bun:test';
 import {
   cloneIntegrationDatabase,
   closeIntegrationDatabase,
@@ -1507,6 +1507,91 @@ describe('integration: the finish rule', () => {
       .where('slug', 'in', ['analytical', 'another'])
       .execute();
     expect(made).toEqual([{ slug: 'analytical' }]);
+  });
+});
+
+/** What the setup keeps for the server, step by step: what is sent, and what the trail then says. */
+const KEPT: readonly {
+  readonly step: string;
+  readonly body: (relay: ScriptedRelay) => unknown;
+  readonly action: string;
+}[] = [
+  {
+    step: '/setup/policy',
+    body: () => ({ signUp: 'open' }),
+    action: 'server.sign_up_changed',
+  },
+  {
+    step: '/setup/github',
+    body: () => ({ ...GITHUB_STUB_CREDENTIALS, save: true }),
+    action: 'server.github_connected',
+  },
+  {
+    step: '/setup/smtp',
+    body: (relay) => ({
+      smtpUrl: smtpOf(relay),
+      from: 'purlay@example.test',
+      allowPlaintext: false,
+      locale: 'en',
+      save: true,
+    }),
+    action: 'server.smtp_connected',
+  },
+];
+
+const serverTrail = async (wizard: Wizard): Promise<{ action: string; email: string | null }[]> =>
+  await wizard.db
+    .selectFrom('server_audit_log')
+    .leftJoin('users', 'users.id', 'server_audit_log.actor_user_id')
+    .select(['action', 'users.email'])
+    .where('action', 'like', 'server.%')
+    .orderBy('server_audit_log.id')
+    .execute();
+
+describe('integration: what the setup keeps', () => {
+  test('each setting it saves is on the server’s trail, by the administrator', async () => {
+    const wizard = await aWizard();
+    const relay = await aRelay();
+    const cookie = await claimed(wizard);
+    await passedTo(wizard, cookie, 'address');
+    for (const { step, body } of KEPT)
+      expect((await call(wizard, 'POST', step, { cookie, body: body(relay) })).status).toBe(200);
+    expect(await serverTrail(wizard)).toEqual(
+      KEPT.map(({ action }) => ({ action, email: ADMIN.email })),
+    );
+  });
+
+  test.each(KEPT)('$step saves nothing once the setup is finished', async ({ step, body }) => {
+    const wizard = await aWizard();
+    const relay = await aRelay();
+    const cookie = await claimed(wizard);
+    await passedTo(wizard, cookie, 'invite');
+    const trail = await serverTrail(wizard);
+    const serving = wizard.holder.current();
+
+    // The step was asked for in its turn, and waits for its turn to save while the setup is finished.
+    const arrived = Promise.withResolvers<undefined>();
+    const finished = Promise.withResolvers<undefined>();
+    const { exclusively } = wizard.holder;
+    const turn = spyOn(wizard.holder, 'exclusively').mockImplementation(async (save) => {
+      arrived.resolve(undefined);
+      await finished.promise;
+      return await exclusively(save);
+    });
+    stops.push(() => {
+      turn.mockRestore();
+    });
+    const late = call(wizard, 'POST', step, { cookie, body: body(relay) });
+    await arrived.promise;
+    expect((await call(wizard, 'POST', '/setup/finish', { cookie })).status).toBe(204);
+    const before = await readSettings(wizard.db, cipher);
+    finished.resolve(undefined);
+
+    const answer = await late;
+    expect([answer.status, await answer.json()]).toEqual([404, UNAVAILABLE]);
+    expect(await readSettings(wizard.db, cipher)).toEqual(before);
+    expect(wizard.holder.current()).toBe(serving);
+    expect(await serverTrail(wizard)).toEqual(trail);
   });
 });
 

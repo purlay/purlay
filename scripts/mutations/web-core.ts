@@ -1479,6 +1479,22 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/screenshot-tolerance.test.ts'],
   },
   {
+    id: 'submenu-lost-with-the-pointer-in-it',
+    why: 'A submenu over its own menu goes as the pointer enters it from the right (#2273).',
+    file: 'apps/web/src/ui/menu.tsx',
+    find: 'submenu?.contains(event.relatedTarget) === true',
+    replace: 'submenu === event.relatedTarget',
+    tests: ['apps/web/src/features/projects/parts/work-menu.test.tsx'],
+  },
+  {
+    id: 'submenu-way-heard-too-late',
+    why: 'A submenu goes as the pointer sets out for it, where the pointer went the other way just before (#2273).',
+    file: 'apps/web/src/ui/menu.tsx',
+    find: '    ?.dispatchEvent(',
+    replace: '    ?.ownerDocument.defaultView?.dispatchEvent(',
+    tests: ['apps/web/src/features/projects/parts/work-menu.test.tsx'],
+  },
+  {
     id: 'suite-picture-at-playwrights-default',
     why: 'a picture outside the projects counts a pixel only past a colour distance of 0.2 again, so a recoloured ground passes against a stale baseline, as the prerendered shell and the not-found page did (#1832)',
     file: 'apps/web/screenshot-tolerance.ts',

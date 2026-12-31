@@ -500,14 +500,14 @@ export const WorkMenuSub = ({
   readonly onKeyDown?: (event: React.KeyboardEvent<HTMLDivElement>) => void;
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
-  const { item, open, onOpenChange, placement } = useSubMenu();
+  const { trigger, open, onOpenChange, placement } = useSubMenu();
   const closeMenu = use(CloseMenu);
   const card = useWorkMenuContentClasses();
   const trailId = useId();
   return (
     <RadixMenu.Sub open={open} onOpenChange={onOpenChange}>
       <RadixMenu.SubTrigger
-        ref={item}
+        {...trigger}
         {...(trail === undefined ? {} : { textValue: label, 'aria-describedby': trailId })}
         className={cn(workMenuItemClasses, 'group text-ink data-[state=open]:bg-surface-well')}
       >

@@ -17,7 +17,7 @@ Two new migrations of the trash, both outside the migrator's transaction, both s
 item templates, of items that repeat and of reminders, in the migrator's transaction. No row is changed.
 
 The release carries `0141_channel_name_key` (D-509) as well, which runs before them, in the migrator's transaction: it holds
-`channels` under one lock, for well under a second on 100,000 of them, as its header says. Its time is not measured on this page.
+`channels` under one lock, for well under a second on 100,000 of them ("Measured", below).
 `0142_password_link_notice` (D-503) runs next, outside that transaction: two nullable columns with no default on `users`, under one
 `ACCESS EXCLUSIVE` lock with a 10 s `lock_timeout`; nothing is rewritten.
 
@@ -46,6 +46,11 @@ filled with 200 workspaces, 2,000 accounts and 100,000 work items (73 MB with th
 | `0034`, its two builds | 88 ms |
 | `0036`, its two tables and their indexes | 7 ms |
 | `0037`, its table and its indexes | 5 ms |
+| `0141` on 100,000 channels: its update, its index, its commit | 220 ms, 118 ms, 8 ms |
+
+The whole upgrade was rehearsed on 2026-12-31 on data that v0.20.2 itself had written through its API (4 workspaces, 4,764
+messages, 6,225 items, 2,079 comments, 45 files, a guest, a suspended and an erased account): all seven files in 60 to 70 ms, and
+every row of the 33 tables that held any the same before and after, compared column by column.
 
 The apply step below was run with this tree's `migrate.ts` on a database at the schema of `main`, not from the image. Not
 rehearsed: the stacks' server, a database of production size, and a long transaction holding
@@ -54,8 +59,18 @@ where it stopped).
 
 ## Before the update
 
-1. **Take a dump that rotation will not delete**, as in [the v0.10.2 runbook](../changelog/migrations-0.10.2.md#before-the-release-is-published)
-   step 1, named `pre-<release>-<time>.dump`. It is the way back: see below for what the previous release would make of the trash.
+1. **Take a dump that rotation will not delete.** It is the way back: see below for what the previous release would make of the
+   trash. In the Dockhand stack, whose backup service deletes only `purlay-*.dump`:
+
+   ```bash
+   docker exec <stack>-backup-1 sh -c 'n=pre-v0.21.0-$(date -u +%Y%m%dT%H%M%SZ).dump;
+     pg_dump --format=custom --no-owner --no-acl --file=/backups/.$n.partial &&
+     pg_restore --list /backups/.$n.partial >/dev/null && mv /backups/.$n.partial /backups/$n && ls -l /backups/$n'
+   ```
+
+   It has worked when the last line shows the file and its size. On a `docker-compose.production.yml` server, which has no backup
+   service, use `scripts/backup.sh` as in [ARCHITECTURE.md](../ARCHITECTURE.md#11-deployment) step 1, and note the directory it
+   writes.
 2. **Note the running image**, so going back can pin it: `docker inspect <stack>-api-1 --format '{{.Config.Image}}'`.
 3. **Look for long transactions**, as in [the v0.19.0 runbook](migrations-0.19.0.md#before-the-update) step 3: one older than 10 s that
    has read or written `work_items` makes `0033` fail and retry, and one of any kind makes `0034` wait. While a build waits, do not
@@ -120,7 +135,7 @@ the two side by side.
 | The old container's state | `unhealthy` after three checks ten seconds apart (the image's `HEALTHCHECK`), so about 30 s. Docker does not restart a container for being unhealthy |
 | The production stack's proxy | Caddy asks `/health/ready` every 5 s, so **within seconds it sends the old API nothing**: a request waits up to 30 s for a ready one and then fails |
 | Nginx Proxy Manager (the Dockhand stack) | asks no health check, so requests still reach the old API |
-| The old container, restarted for any reason | with `MIGRATE_ON_START=true` it exits 1 (`migrating on start failed`) and is restarted over and over; without it, it runs and stays not ready |
+| The old container, restarted for any reason | with `MIGRATE_ON_START=true` it exits 1 (`migrating on start failed`) and is restarted over and over; without it, it runs, stays not ready and refuses every API request with 503 `DATABASE_UNAVAILABLE` |
 
 A monitor or a tool that restarts unhealthy containers therefore takes the old release down for good.
 
@@ -167,9 +182,20 @@ v0.20.2 does not start on the migrated database: `corrupted migrations: previous
 missing` (ARCHITECTURE §11 step 5). It names the first file it does not have; the later six are missing to it as well. There
 are two ways back, and the first is the one to take.
 
-**A. Restore the dump (the rule, D-86, ARCHITECTURE §11 step 6)**, as in
-[the v0.10.2 runbook](../changelog/migrations-0.10.2.md#going-back-to-v0101), with the dump taken before and the previous image pinned.
-**Everything written after the dump is lost.**
+**A. Restore the dump (the rule, D-86, ARCHITECTURE §11 step 6). Everything written after the dump is lost.** Stop `api` and
+`scheduler`. In the Dockhand stack, empty the schema and restore the dump of "Before the update" into it, in one transaction:
+
+```bash
+docker exec <stack>-postgres-1 psql -U purlay -d purlay -v ON_ERROR_STOP=1 -c 'drop schema public cascade' -c 'create schema public'
+docker exec <stack>-backup-1 pg_restore --no-owner --no-acl --single-transaction --exit-on-error -d purlay /backups/pre-v0.21.0-<time>.dump
+```
+
+Do not use `pg_restore --clean` instead: it leaves the new tables where they are. On a `docker-compose.production.yml` server,
+`scripts/restore.sh <dir> --database purlay --replace --no-bucket` does the same with the directory of `scripts/backup.sh`. Then pin
+`PURLAY_IMAGE` to the previous release and start the stack.
+
+Rehearsed on 2026-12-31 with the two commands' own steps on a private PostgreSQL, not in the containers: every row the same as before the upgrade; the code of v0.20.2
+was then ready, read and wrote; and this release migrated the same database again.
 
 **B. Take the change back (only with the owner's agreement: an exception to D-86).** For going back to v0.20.2, whose migrations end
 before these seven; if the release carries another one by then, this block is not enough. **The previous release has no trash, so
@@ -222,6 +248,10 @@ before it has run.
 
 `0035`'s and `0036`'s tables lean on the projects' key that `0029` made, as `0031`'s do: undoing `0029` needs `0036`, `0035` and
 `0031` undone first.
+
+On the data of 2026-12-31 ("Measured") the block ran in under 0.1 s with items in the trash, a template and 3,609 repeats; the code of
+v0.20.2 then started with `MIGRATE_ON_START=true`, applied nothing, read and wrote; and this release migrated and served the same
+database again.
 
 The block with `0037` in it was rehearsed whole on a private PostgreSQL filled at this release's own migrations with 200 workspaces, 2,000
 accounts and 100,000 items (2026-12-30): back, with 100,000 reminders set, in under 0.1 s; and forward again with `migrate.ts`. Every

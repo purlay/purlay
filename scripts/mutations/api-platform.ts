@@ -1893,6 +1893,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     ],
   },
   {
+    id: 'prefix-reads-taken-for-indexed-under-any-locale',
+    why: 'a server on a database that reads these keys whole says nothing of it (#2793)',
+    file: 'apps/api/src/platform/prefix-reads.ts',
+    find: 'else false',
+    replace: 'else true',
+    tests: ['apps/api/src/platform/prefix-reads.integration.test.ts'],
+  },
+  {
     id: 'production-starts-without-a-bucket',
     why: 'a production server with no attachment bucket starts, and every upload fails in front of the person instead of at deployment',
     file: 'apps/api/src/platform/config.ts',

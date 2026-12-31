@@ -7,7 +7,7 @@
  */
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { waitGraphTooLarge } from './links';
-import { everyItem, liveItems } from './live-items';
+import { everyItem, liveItems, notInTrash } from './live-items';
 import type { ProjectsTx } from './schema';
 import { closingLinks, type ReturningLink, type WaitEdge } from './wait-cycles';
 
@@ -46,6 +46,66 @@ const CIRCLE_LOOKS_MAX = 5_000_000;
 /** Ids one statement names, under the 65 535 parameters a statement may have. */
 const IDS_A_STATEMENT = 10_000;
 
+/** The rounds, and the items, a walk forward takes before the whole graph is read after all: a long chain takes a round a step. */
+const WALK_ROUNDS_MAX = 16;
+const WALK_ITEMS_MAX = 500;
+
+/**
+ * What waits next on any of `ids`, as `waitGraphOf` has it: what one of them blocks by a link that was not away, and what one of
+ * them is under, which is no link and so never a returning one.
+ */
+const waitersOf = async (
+  transaction: ProjectsTx,
+  ids: readonly string[],
+  returns: (link: WaitEdge) => boolean,
+): Promise<readonly WaitEdge[]> => {
+  const blocked = await transaction
+    .selectFrom('work_item_links')
+    .select(['source_id as from', 'target_id as to'])
+    .where('kind', '=', 'blocks')
+    .where('source_id', 'in', ids)
+    .where((link) => notInTrash(link.ref('target_id')))
+    .execute();
+  const under = await transaction
+    .selectFrom(liveItems())
+    .select((item) => [
+      'work_items.id as from',
+      item.ref('work_items.parent_id').$notNull().as('to'),
+    ])
+    .where('work_items.id', 'in', ids)
+    .where('work_items.parent_id', 'is not', null)
+    .where((item) => notInTrash(item.ref('work_items.parent_id').$notNull()))
+    .execute();
+  return [...blocked.filter((link) => !returns(link)), ...under];
+};
+
+/**
+ * Whether no circle can go through a returning link, known from a short walk: forward from the items the links come into, over
+ * what was not away, none of the items they come from is met. A circle would have to reach one of those. `false` says only that
+ * the walk does not know: it met one, or is longer than its bounds, and the whole graph is read.
+ */
+const noCircleNearby = async (
+  transaction: ProjectsTx,
+  returning: readonly WaitEdge[],
+  returns: (edge: WaitEdge) => boolean,
+): Promise<boolean> => {
+  const sources = new Set(returning.map(({ from }) => from));
+  const met = new Set(returning.map(({ to }) => to));
+  let edge = [...met];
+  for (let round = 0; edge.length > 0; round += 1) {
+    if (round === WALK_ROUNDS_MAX || met.size > WALK_ITEMS_MAX) return false;
+    if (edge.some((id) => sources.has(id))) return false;
+    const steps = await waitersOf(transaction, edge, returns);
+    edge = [];
+    for (const { to } of steps)
+      if (!met.has(to)) {
+        met.add(to);
+        edge.push(to);
+      }
+  }
+  return true;
+};
+
 /** Every step of the workspace's wait graph that a circle can go through: its `blocks` links, and an item they lead to under its own. */
 export const waitGraphOf = async (
   transaction: ProjectsTx,
@@ -82,9 +142,10 @@ export const waitGraphOf = async (
  * circle through the items put back comes in by such a link (nothing outside waits through a child of theirs), so with these
  * gone there is none. Asked once the items are back, under the workspace's row the restore holds, as every walk is.
  *
- * The graph is read once, whole, and its circles are found in it (`wait-cycles.ts`), so the work grows with the graph and neither with
- * the links that come back nor with how long a chain they lead into. A graph too tangled to judge refuses the restore, as it
- * refuses a new link: no link goes that is not known to close a circle.
+ * Where little waits on what comes back, a short walk tells that no circle can be (`noCircleNearby`), and the graph is not read.
+ * Otherwise it is read once, whole, and its circles are found in it (`wait-cycles.ts`), so the work grows with the graph and
+ * neither with the links that come back nor with how long a chain they lead into. A graph too tangled to judge refuses the
+ * restore, as it refuses a new link: no link goes that is not known to close a circle.
  */
 export const dropClosingLinks = async (
   transaction: ProjectsTx,
@@ -112,7 +173,9 @@ export const dropClosingLinksOf = async (
     .where('kind', '=', 'blocks')
     .where('target_id', 'in', [...deletionOf.keys()])
     .execute();
-  if (!into.some(returns)) return new Map();
+  const returning = into.filter(returns);
+  if (returning.length === 0 || (await noCircleNearby(transaction, returning, returns)))
+    return new Map();
   const { links, parents } = await waitGraphOf(transaction, context.workspaceId);
   const closing = closingLinks(
     [...links.filter((link) => !returns(link)), ...parents],

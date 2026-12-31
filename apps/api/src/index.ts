@@ -74,6 +74,7 @@ import { memberDeparturesOf } from './modules/workspaces/member-departures';
 import { moduleConnections } from './platform/module-budget';
 import { startWorkers, type Workers } from './modules/workers/module-workers';
 import { readSuspended, suspensionCache } from './platform/suspended-modules';
+import { warnWherePrefixReadsUseNoIndex } from './platform/prefix-reads';
 
 const config = loadConfig(process.env);
 const plainLog = createLogger({ level: config.LOG_LEVEL });
@@ -481,6 +482,7 @@ if (config.MIGRATE_ON_START === true) {
 }
 
 const runtime = await fromSettings();
+await warnWherePrefixReadsUseNoIndex(database, log);
 if (config.MIGRATE_ON_START === true) {
   // The schema is the one this code ships now, so the sign-in library's comparison of it with what
   // it expects is a verdict: it would only log a mismatch and then fail every sign-in, so a mismatch

@@ -54,6 +54,19 @@ Point a domain at the server and allow ports 80 and 443 for Caddy's HTTPS certif
 This first installation has no previous release to restore. If startup fails, inspect the logs and
 correct the configuration before enabling automated deployment; preserve any data volumes.
 
+### A PostgreSQL of your own
+
+The bundled stack creates its database with the `C` locale. Where the server is pointed at a PostgreSQL you run or rent
+instead, create the database the same way:
+
+```sql
+CREATE DATABASE purlay TEMPLATE template0 ENCODING 'UTF8' LOCALE_PROVIDER libc LOCALE 'C';
+```
+
+The built-in `C.UTF-8` locale of PostgreSQL does as well. With another collation (`en_US.UTF-8`, `C.UTF-8` of the system, an
+ICU locale) the server works and answers the same, but sign-in links and attempt counters, which are read by how their key
+begins, are then read from their whole table: slower as those tables grow. The server says so once in its log when it starts.
+
 ## Automatic updates
 
 The `deploy` workflow publishes tested releases on GitHub-hosted runners. It does not connect to

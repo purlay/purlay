@@ -599,7 +599,7 @@ test.describe('the projects module by keyboard alone', () => {
     await page.keyboard.press('ArrowUp');
     // End goes to the head row's last cell, which for who may add a field is the "+" (D-457); the last column is one step back.
     await page.keyboard.press('End');
-    await expect(grid.getByRole('button', { name: 'Add field' })).toBeFocused();
+    await expect(grid.getByRole('button', { name: 'Add column' })).toBeFocused();
     await page.keyboard.press('ArrowLeft');
     await expect(grid.getByRole('columnheader', { name: 'Estimate' })).toBeFocused();
     // Fields hides the last column: the head that held the stop is gone, and Escape gives the focus back to Fields.

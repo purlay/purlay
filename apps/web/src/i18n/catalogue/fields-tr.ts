@@ -43,7 +43,7 @@ export const fieldsTr: Words = {
   'projects.fields.unavailable':
     'Alan penceresi açılmadı. Bağlantınızı kontrol edip tekrar deneyin.',
 
-  'projects.fields.popover.title': 'Bu projenin alanları',
+  'projects.fields.popover.count': '{used}/{max} alan',
   'projects.fields.popover.none': 'Henüz alan yok.',
   'projects.fields.popover.full': 'Sınıra ulaşıldı',
   'projects.fields.popover.readOnly': 'Alanları proje sorumlusu, sahipler ve yöneticiler düzenler.',

@@ -1310,7 +1310,7 @@ hand left it, the row out of sight or not, until a key moves on.
 | `↑` `↓`, `→`; `←` `→` `Home` `End`; `Enter` `Space`; `←` `Esc` | A List note line that does not ask (a conflict after the person moved on, a write said meanwhile) | Reach its row as any line; enter its buttons (Keep theirs and Use mine, or OK); walk them; press the one focused; back to its row (← on the first). The line is no Tab stop of its own: the grid keeps its one (D-446, D-458) |
 | `Ctrl/⌘ Home` `Ctrl/⌘ End`, `⌘↑` `⌘↓` | A List, Board column or My work row; the List's head or totals | The first or the last row, keeping a List cell's column (D-446) |
 | `↓` · `↑` `Esc` | The List's last line · its totals | Into the row of totals, at the column walked (else Item); ← → Home End walk it; back to the last line, Esc letting the column go (D-446) |
-| `↑` `↓`; `Alt+↑` `Alt+↓` (`⌥` on macOS) | A column's box in the List's **Fields** | Walk the columns; move the focused column a place, the focus staying on it, said politely ("Status moved to place 3"); Item stays first (D-433) |
+| `↑` `↓`; `Alt+↑` `Alt+↓` (`⌥` on macOS) | A column's box in the List's **Fields** | Walk the columns, the project's fields among them; move the focused column a place, the focus staying on it, said politely ("Status moved to place 3"); Item stays first (D-433, D-545). The row's grip opens Move up / Move down, a single press each |
 | `Alt+↑` `Alt+↓` (`⌥` on macOS) | A focused List row, or a control in it | Move it up or down among its siblings in the manual order (design §6.28), the row keeping the focus; the row takes the chord, so chat's Previous / next unread channel is not run from there (the shortcuts sheet says each chord's scope). Also **Move up** / **Move down** in the item menu |
 
 **Order and filters of a project's List** (D-432): *Manual order* is the default sort (absent from the address); the List sorts
@@ -1605,10 +1605,12 @@ lies on a plate of its own and its ring is drawn on the plate.
 - **The segmented switches slide**: the density switches and the Overview's Dashboard | Table move one raised key to the
   chosen segment (transform only, from where it is drawn), put in place at once under reduced motion. A view tab's line
   slides as it did.
-- **Fields** (after Sort; D-433) is a popover of the List's columns from one model: Item first and locked, then Status,
-  Assignee, Start, Due, Priority, Estimate, Created by, Last edited by and Last edited — Start and the last three hidden until a
-  view shows them. Each has a box, a grip to drag it and its width (↺ puts a changed one back); Alt+↑ and Alt+↓ move the focused
-  one. Show the default fields puts back the standard List; the **Rows** line holds the density, and below a desk's width the
+- **Fields** (after Sort; D-433, D-545) is a popover of the List's columns and the project's fields together, in the view's
+  order: the shown ones first, Item locked at the top, the hidden ones below (Start, Labels, Created by, Last edited by and Last
+  edited until a view shows them). A shown one has a box, a grip and its width (↺ puts a changed one back) and moves by a drag,
+  by Alt+↑ and Alt+↓ or from its grip's menu (Move up, Move down); a field has its Edit and Delete menu for who may manage
+  fields, and Add field with the count of the eight stands under the columns. The "+" at the head row's end, where columns are
+  hidden, offers them first and then New field. Show the default fields puts back the standard List; the **Rows** line holds the density, and below a desk's width the
   toolbar's density switch moves there and the button is its glyph and count. The choice is the view's state (`cols=` and
   `w=` in the address; an old `fields=` link still opens), so Modified says it and a saved view keeps its columns, their order
   and widths. A List view saved before Start and Estimate existed opens as it always did, without them, until someone shows them. Start and Estimate are read-only: a day as Due writes it, and the estimate's words at the column's end edge. A grouped List's

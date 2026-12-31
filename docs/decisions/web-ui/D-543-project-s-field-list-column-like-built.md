@@ -1,5 +1,7 @@
 # D-543. A project's field is a List column like the built-in ones — amends D-433, D-440, D-457
 
+*Amended by D-545: the Fields popover lists and moves a field among the columns too, by the same order functions as the heads.*
+
 **Decided (the owner, 2026-12-31: the List's approved pictures; issue #2273).** A project's own fields (D-457) were drawn after
 the List's columns, always in the project's order and at one width, under a head with a menu of its own: it could be renamed and
 deleted there, but not moved, resized or hidden. A person had to learn two kinds of column on one table. The saved view's contract

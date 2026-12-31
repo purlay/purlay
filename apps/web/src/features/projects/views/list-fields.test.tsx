@@ -95,10 +95,11 @@ describe('the List’s Fields', () => {
       'Item',
       'Status',
       'Assignee',
-      'Start',
       'Due',
       'Priority',
       'Estimate',
+      // The hidden ones, below.
+      'Start',
       'Labels',
       'Created by',
       'Last edited by',

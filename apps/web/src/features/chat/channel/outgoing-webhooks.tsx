@@ -1,8 +1,8 @@
 /** Outgoing hooks: explicit content sharing, one-time secrets and delivery evidence (D-312). */
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import type { CreatedOutgoingWebhook, OutgoingWebhook } from '@purlay/types';
-import { acceptWebhook } from './webhook-cache';
+import { useOutgoingWebhooks } from './use-outgoing-webhooks';
 import { IntegrationCard } from './integration-card';
 import { NewOutgoingWebhook } from './new-outgoing-webhook';
 import { useApi } from '../../../data/api-provider';
@@ -332,8 +332,6 @@ const ChannelOutgoingWebhooks = ({
 }: {
   readonly channelId: string;
 }): React.JSX.Element => {
-  const api = useApi();
-  const client = useQueryClient();
   const { t } = useI18n();
   const describe = useDescribeFailure();
   const ports = useContentPorts();
@@ -351,21 +349,7 @@ const ChannelOutgoingWebhooks = ({
   useEffect(() => {
     if (created !== null) focusOnArrival(secretHeading.current);
   }, [created]);
-  const query = useQuery({
-    queryKey: ['outgoing-webhooks', channelId],
-    queryFn: async ({ signal }) => await api.outgoingWebhooks(channelId, signal),
-  });
-  const reread = async (id: string, row: OutgoingWebhook | 'revoke' | undefined): Promise<void> => {
-    if (row === undefined)
-      await client.invalidateQueries({ queryKey: ['outgoing-webhooks', channelId] });
-    else
-      await acceptWebhook(
-        client,
-        ['outgoing-webhooks', channelId],
-        id,
-        row === 'revoke' ? null : row,
-      );
-  };
+  const { query, reread } = useOutgoingWebhooks(channelId);
   return (
     <IntegrationCard glyph="send" title={t('outHooks.title')} body={t('outHooks.body')}>
       {query.isPending ? (
@@ -466,6 +450,11 @@ const ChannelOutgoingWebhooks = ({
           onFailure={setFailure}
           onCancel={() => {
             setAdding(false);
+          }}
+          onMadeBefore={() => {
+            // Its row would put the button in the form's place, and the words out of sight.
+            setAdding(true);
+            void query.refetch();
           }}
           onMade={async (made) => {
             setCreated(made);

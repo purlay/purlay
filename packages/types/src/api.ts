@@ -2013,8 +2013,14 @@ export const IncomingWebhookList = Type.Array(IncomingWebhook, {
 });
 export type IncomingWebhookList = Static<typeof IncomingWebhookList>;
 
-/** `POST /api/channels/:channelId/incoming-webhooks` — what its messages will say they are from. */
-export const CreateIncomingWebhookRequest = FromClient({ name: IncomingWebhookName });
+/**
+ * `POST /api/channels/:channelId/incoming-webhooks` — what its messages will say they are from. `clientRequestId`, where a
+ * client gives one, is the hook's id: asked again after a lost answer, it is made once (D-245).
+ */
+export const CreateIncomingWebhookRequest = FromClient({
+  name: IncomingWebhookName,
+  clientRequestId: Type.Optional(Uuid),
+});
 export type CreateIncomingWebhookRequest = Static<typeof CreateIncomingWebhookRequest>;
 
 /**

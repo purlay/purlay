@@ -125,7 +125,7 @@ describe('a channel’s incoming webhooks, as an owner sees them', () => {
     await person().click(within(hooks).getByRole('button', { name: 'Make webhook' }));
     await settle();
 
-    expect(asked).toEqual([{ name: 'CI' }]);
+    expect(asked).toEqual([{ name: 'CI', clientRequestId: expect.any(String) as string }]);
     const setup = within(hooks).getByRole('region', { name: 'The address of CI' });
     const address = `${window.location.origin}/api/webhooks/incoming/${HOOK_ID}/${SECRET}`;
     expect(within(setup).getByText(address)).toBeDefined();
@@ -188,6 +188,77 @@ describe('a channel’s incoming webhooks, as an owner sees them', () => {
     expect(made).toBe(2);
     view.unmountAll();
   });
+
+  test('pressed again after a lost answer it asks for the same one; for other words, or once it is made, for another', async () => {
+    const asked: CreateIncomingWebhookRequest[] = [];
+    const answers = [
+      new Error('connection lost'),
+      new ApiError(409, 'WEBHOOK_ID_CONFLICT', 'taken'),
+      new ApiError(409, 'INCOMING_WEBHOOK_MADE', 'made'),
+      new Error('connection lost'),
+    ];
+    const view = await mountChannel({
+      messages: page([]),
+      api: {
+        incomingWebhooks: () => Promise.resolve([aHook()]),
+        createIncomingWebhook: (_channelId, input) => {
+          asked.push(input);
+          return Promise.reject(answers.shift() ?? new Error('asked once too often'));
+        },
+      },
+    });
+    const hooks = hooksOf(await openDetails(view));
+    await person().click(within(hooks).getByRole('button', { name: 'Make webhook' }));
+    const field = within(hooks).getByLabelText<HTMLInputElement>(/^Posts as/);
+    const press = async (): Promise<string> => {
+      await person().click(within(hooks).getByRole('button', { name: 'Make webhook' }));
+      await settle();
+      return within(hooks).getByRole('alert').textContent;
+    };
+    await person().type(field, 'CI');
+    await press();
+    await person().type(field, ' builds');
+    expect(await press()).toContain('An earlier try may have made one with other details');
+    expect(field.value).toBe('CI builds');
+    expect(await press()).toBe(
+      'This webhook is already made and in use; it is in the list. For a new address, choose Renew secret on its row.',
+    );
+    expect(field.value).toBe('');
+    await person().type(field, 'Alerts');
+    await press();
+    expect(asked.map(({ name }) => name)).toEqual(['CI', 'CI builds', 'CI builds', 'Alerts']);
+    const [first, second, third, fourth] = asked.map(({ clientRequestId }) => clientRequestId);
+    expect(second).toBe(first);
+    expect(new Set([first, third, fourth]).size).toBe(3);
+    view.unmountAll();
+  });
+
+  for (const code of ['INCOMING_WEBHOOK_MADE', 'WEBHOOK_ID_CONFLICT'] as const)
+    test(`told that an earlier press made one, the list has it at once and the form stays (${code})`, async () => {
+      let made = false;
+      const view = await mountChannel({
+        messages: page([]),
+        api: {
+          incomingWebhooks: () => Promise.resolve(made ? [aHook()] : []),
+          createIncomingWebhook: () => {
+            made = true;
+            return Promise.reject(new ApiError(409, code, 'made'));
+          },
+        },
+      });
+      const hooks = hooksOf(await openDetails(view));
+      expect(within(hooks).queryByRole('listitem')).toBeNull();
+      const field = within(hooks).getByLabelText<HTMLInputElement>(/^Posts as/);
+      await person().type(field, 'CI');
+      await person().click(within(hooks).getByRole('button', { name: 'Make webhook' }));
+      await settle();
+      expect(within(hooks).getAllByRole('listitem')).toHaveLength(1);
+      expect(within(hooks).getByRole('alert').textContent).toContain('list');
+      expect(within(hooks).getByLabelText<HTMLInputElement>(/^Posts as/).value).toBe(
+        code === 'WEBHOOK_ID_CONFLICT' ? 'CI' : '',
+      );
+      view.unmountAll();
+    });
 
   test('revoking asks first; Cancel gives focus back; Revoke removes it', async () => {
     const revoked: [string, string][] = [];

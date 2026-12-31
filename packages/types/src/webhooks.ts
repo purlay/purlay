@@ -9,10 +9,12 @@ export const WebhookEventType = Type.Union([
   Type.Literal('thread.reopened'),
 ]);
 export type WebhookEventType = Static<typeof WebhookEventType>;
+/** `clientRequestId`, where a client gives one, is the webhook's id: asked again after a lost answer, it is made once. */
 export const OutgoingWebhookRequest = FromClient({
   name: IncomingWebhookName,
   url: Type.String({ minLength: 1, maxLength: 2048, format: 'uri' }),
   events: Type.Array(WebhookEventType, { minItems: 1, maxItems: 3, uniqueItems: true }),
+  clientRequestId: Type.Optional(Uuid),
 });
 export type OutgoingWebhookRequest = Static<typeof OutgoingWebhookRequest>;
 export const OutgoingWebhookUpdate = FromClient({ paused: Type.Boolean() });

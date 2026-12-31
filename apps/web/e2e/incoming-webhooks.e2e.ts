@@ -91,6 +91,44 @@ test.describe('a channel’s incoming webhooks', () => {
       'INCOMING_WEBHOOK_NOT_FOUND',
     );
   });
+  test('made though its answer was lost, it is pressed again: there is one, and the address shown posts', async ({
+    page,
+    signIn,
+    room,
+    request,
+  }) => {
+    const made = await room();
+    await signIn();
+    await page.goto(made.path);
+    const statuses: number[] = [];
+    await page.route(`**/api/channels/${made.id}/incoming-webhooks`, async (route) => {
+      if (route.request().method() !== 'POST') {
+        await route.continue();
+        return;
+      }
+      const answer = await route.fetch();
+      statuses.push(answer.status());
+      // Made, and the connection gone before the page hears of it.
+      if (statuses.length === 1) await route.abort('connectionreset');
+      else await route.fulfill({ response: answer });
+    });
+    await page.getByRole('button', { name: made.name, exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: `Details of #${made.name}` });
+    await dialog.getByRole('tab', { name: 'Integrations' }).click();
+    const hooks = dialog.getByRole('region', { name: 'Incoming webhooks' });
+    await hooks.getByLabel(/^Posts as/).fill('Yapı');
+    await hooks.getByLabel(/^Posts as/).press('Enter');
+    await expect(hooks.getByRole('alert')).toBeVisible();
+    await expect(hooks.getByLabel(/^Posts as/)).toHaveValue('Yapı');
+    await hooks.getByLabel(/^Posts as/).press('Enter');
+    const setup = hooks.getByRole('region', { name: 'The address of Yapı' });
+    const address = (await setup.locator('[data-hook-address]').textContent()) ?? '';
+    expect(statuses).toEqual([201, 201]);
+    expect((await request.post(address, { data: { text: 'it works' } })).status()).toBe(201);
+    await setup.getByRole('button', { name: 'Done' }).click();
+    await expect(hooks.getByRole('listitem')).toHaveCount(1);
+  });
+
   test('workspace setup posts a real test to its selected channel and shows the result @look', async ({
     page,
     signIn,

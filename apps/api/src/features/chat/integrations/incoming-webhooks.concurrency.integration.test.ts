@@ -12,6 +12,7 @@ import {
   closeIntegrationDatabase,
   sql,
   type ClonedDatabase,
+  type Transaction,
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
@@ -128,6 +129,82 @@ describe('integration: incoming webhooks at once', () => {
       waited: true,
       outcomes: ['done', 'INCOMING_WEBHOOKS_LIMIT'],
     });
+  });
+
+  test('one id asked for twice at once: there is one webhook, and the address given last is the one that posts', async () => {
+    const { context } = await aliceOf();
+    const clientRequestId = crypto.randomUUID();
+    const order: string[] = [];
+    const ask = async (): Promise<string> => {
+      const made = await cloned.db.transaction().execute(async (transaction) => {
+        const answer = await createWebhook(transaction, clock, context, {
+          name: 'CI',
+          clientRequestId,
+        });
+        // Said while the channel's row is still held, so the order is that of the commits.
+        order.push(answer.path);
+        return answer;
+      });
+      return made.path;
+    };
+    await Promise.all([ask(), ask()]);
+    const outcomes = await Promise.all(
+      order.map(async (path) => {
+        const { webhookId, secret } = partsOf(path);
+        expect(webhookId).toBe(clientRequestId);
+        return await outcomeOf(post(webhookId, secret, 'built'));
+      }),
+    );
+    expect(outcomes).toEqual(['INCOMING_WEBHOOK_NOT_FOUND', 'done']);
+  });
+
+  test('one id asked for at once in two workspaces is one webhook, and the other is told that the id is taken', async () => {
+    const [here, there] = [await aliceOf(), await aliceOf()];
+    const clientRequestId = crypto.randomUUID();
+    const cipher = credentialCipher(testConfig().ENCRYPTION_KEY);
+    const kinds: Record<
+      string,
+      (transaction: Transaction, context: ChannelContext) => Promise<unknown>
+    > = {
+      incoming: async (transaction, context) =>
+        await createWebhook(transaction, clock, context, { name: 'CI', clientRequestId }),
+      outgoing: async (transaction, context) =>
+        await createOutgoingWebhook(transaction, clock, cipher, context, {
+          name: 'CI',
+          url: 'https://example.com/hook',
+          events: ['message.created'],
+          clientRequestId,
+        }),
+    };
+    for (const make of Object.values(kinds)) {
+      let release: () => void = () => undefined;
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+      let made: () => void = () => undefined;
+      const firstMade = new Promise<void>((resolve) => {
+        made = resolve;
+      });
+      const first = outcomeOf(
+        cloned.db.transaction().execute(async (transaction) => {
+          await make(transaction, here.context);
+          made();
+          await held;
+        }),
+      );
+      await firstMade;
+      const second = outcomeOf(
+        cloned.db
+          .transaction()
+          .execute(async (transaction) => await make(transaction, there.context)),
+      );
+      const waited = await waitingOnALock();
+      release();
+      expect({ waited, outcomes: [await first, await second] }).toEqual({
+        waited: true,
+        outcomes: ['done', 'WEBHOOK_ID_CONFLICT'],
+      });
+    }
   });
 
   test('a post racing a revocation waits for it, and posts nothing once it commits', async () => {

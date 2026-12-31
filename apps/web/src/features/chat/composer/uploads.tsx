@@ -32,6 +32,7 @@ import { accountChanged, isApiError } from '../../../data/errors';
 import {
   codeOf,
   isProjectPartRefusal,
+  isWebhookRefusal,
   useDescribeFailure,
   type FailureCode,
 } from '../../../data/failure';
@@ -201,7 +202,8 @@ const uploadRefusal = (
   t: Translate,
   format: Formatters,
 ): { readonly text: string; readonly retry: boolean } => {
-  if (isProjectPartRefusal(reason)) return { text: t('upload.failed'), retry: true };
+  if (isProjectPartRefusal(reason) || isWebhookRefusal(reason))
+    return { text: t('upload.failed'), retry: true };
   switch (reason) {
     case 'PAYLOAD_TOO_LARGE':
       return {
@@ -304,9 +306,7 @@ const uploadRefusal = (
     case 'GITHUB_FEEDS_LIMIT':
     case 'GITHUB_REPOSITORY_MISMATCH':
     case 'OUTGOING_WEBHOOK_NOT_FOUND':
-    case 'OUTGOING_WEBHOOKS_LIMIT':
     case 'INCOMING_WEBHOOK_NOT_FOUND':
-    case 'INCOMING_WEBHOOKS_LIMIT':
     case 'IMAGE_NOT_AVAILABLE':
     case 'INCIDENT_ID_CONFLICT':
     case 'INCIDENT_NOT_FOUND':

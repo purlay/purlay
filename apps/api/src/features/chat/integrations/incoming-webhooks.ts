@@ -42,6 +42,7 @@ import { recordAudit } from '../../../modules/audit/audit';
 import { countArrival } from '../messages/delivery';
 import { publishArrival } from '../messages/messages';
 import { readBuilt } from '../messages/reader';
+import { webhookIdFor, webhookIdTaken } from './webhook-id';
 
 /** What a message a hook posted holds as its metadata: the kind `messages_event_known` knows, and the name. */
 const INCOMING_WEBHOOK_KIND = 'incoming_webhook';
@@ -179,7 +180,8 @@ export const channelWebhooks = async (
 
 /**
  * Makes a hook. The channel's row is locked first, so two admins making one at once take turns: the
- * second sees the first's, and the cap counts both.
+ * second sees the first's, and the cap counts both. Asked for again under the id its page gave, it is made
+ * once (`madeBefore`).
  */
 export const createWebhook = async (
   transaction: ChatTx,
@@ -188,6 +190,9 @@ export const createWebhook = async (
   request: CreateIncomingWebhookRequest,
 ): Promise<CreatedIncomingWebhook> => {
   await mayConfigure(transaction, context);
+  const id = webhookIdFor(request.clientRequestId);
+  const again = await madeBefore(transaction, clock, context, id, request.name);
+  if (again !== undefined) return again;
   const { count } = await transaction
     .selectFrom('incoming_webhooks')
     .select((eb) => eb.fn.countAll<string>().as('count'))
@@ -199,9 +204,8 @@ export const createWebhook = async (
       message: `A channel has ${String(INCOMING_WEBHOOKS_PER_CHANNEL_MAX)} incoming webhooks at most.`,
     });
   }
-  const id = crypto.randomUUID();
   const secret = randomToken();
-  await transaction
+  const inserted = await transaction
     .insertInto('incoming_webhooks')
     .values({
       id,
@@ -212,7 +216,11 @@ export const createWebhook = async (
       created_by: context.userId,
       created_at: clock.now(),
     })
-    .execute();
+    .onConflict((conflict) => conflict.column('id').doNothing())
+    .returning('id')
+    .executeTakeFirst();
+  // Made in another channel since the look above: this channel's row holds back this channel's only.
+  if (inserted === undefined) throw webhookIdTaken();
   const [row] = await hookRows(transaction, { webhookId: id });
   if (row === undefined) throw new Error(`incoming webhook ${id} was written and is not there`);
   await recordAudit(transaction, clock, {
@@ -448,6 +456,39 @@ export const rotateIncomingWebhook = async (
     metadata: { name: hook.name, channelId: context.channelId },
   });
   return { webhook: webhookOf(hook), path: `/api/webhooks/incoming/${webhookId}/${secret}` };
+};
+
+/**
+ * The hook a page asks for again because the first answer was lost. Its secret was in that answer alone, so
+ * one never used is given a new one, and the first address stops with it. One that a tool has posted to is
+ * left as it is: somebody holds its address, and a new one is asked for from the list.
+ */
+const madeBefore = async (
+  transaction: ChatTx,
+  clock: Clock,
+  context: ChannelContext,
+  id: string,
+  name: string,
+): Promise<CreatedIncomingWebhook | undefined> => {
+  const made = await transaction
+    .selectFrom('incoming_webhooks')
+    .select(['channel_id', 'created_by', 'name', 'last_request_at', 'last_used_at'])
+    .where('id', '=', id)
+    .executeTakeFirst();
+  if (made === undefined) return undefined;
+  if (
+    made.channel_id !== context.channelId ||
+    made.created_by !== context.userId ||
+    made.name !== name
+  )
+    throw webhookIdTaken();
+  // A post holds the channel's row, as this does, so none is on its way between the look and the new secret.
+  if (made.last_used_at !== null || made.last_request_at !== null)
+    throw new AppError({
+      code: 'INCOMING_WEBHOOK_MADE',
+      message: 'That webhook is made and in use.',
+    });
+  return await rotateIncomingWebhook(transaction, clock, context, id);
 };
 
 /** Fixed error categories only. An invalid credential cannot alter a hook's status. */

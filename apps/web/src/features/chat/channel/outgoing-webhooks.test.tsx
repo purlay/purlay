@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from 'bun:test';
 import { personLeft } from '../../../lib/page-person';
 import { act, within } from '@testing-library/react';
 import { useState } from 'react';
-import type { CreatedOutgoingWebhook } from '@purlay/types';
+import type { CreatedOutgoingWebhook, OutgoingWebhookRequest } from '@purlay/types';
 import { OutgoingWebhooks } from './outgoing-webhooks';
 import { renderApp } from '../../../testing/render';
 import { SessionGate } from '../../session/session';
@@ -109,6 +109,7 @@ describe('outgoing channel webhook management', () => {
       name: 'External CI',
       url: 'https://example.com/hook',
       events: ['message.created', 'thread.resolved'],
+      clientRequestId: expect.any(String) as string,
     });
     expect(within(region).getByText(secret)).toBeDefined();
     await person().click(within(region).getByRole('button', { name: 'Done' }));
@@ -283,6 +284,75 @@ test('an accepted create survives a stale initial read and a failed refresh with
   await settle();
   expect(within(region).queryByText(secret)).toBeNull();
   expect(within(region).getByText('https://example.com/hook')).toBeDefined();
+  view.unmountAll();
+});
+
+test('pressed again after a lost answer it asks for the same one, and for other words for another', async () => {
+  const asked: OutgoingWebhookRequest[] = [];
+  const answers = [new Error('connection lost'), new ApiError(409, 'WEBHOOK_ID_CONFLICT', 'taken')];
+  const view = await mountChannel({
+    messages: page([]),
+    api: {
+      incomingWebhooks: () => Promise.resolve([]),
+      outgoingWebhooks: () => Promise.resolve([]),
+      createOutgoingWebhook: (_channel, request) => {
+        asked.push(request);
+        return Promise.reject(answers.shift() ?? new Error('connection lost'));
+      },
+    },
+  });
+  const region = await open(view);
+  const press = async (): Promise<void> => {
+    await person().click(within(region).getByRole('button', { name: 'Create outgoing webhook' }));
+    await settle();
+  };
+  await person().type(within(region).getByLabelText('Webhook name'), 'CI');
+  await person().type(
+    within(region).getByLabelText('Destination HTTPS URL'),
+    'https://example.com/a',
+  );
+  await press();
+  await person().type(within(region).getByLabelText('Destination HTTPS URL'), 'b');
+  await press();
+  expect(within(region).getByRole('alert').textContent).toContain(
+    'An earlier try may have made one',
+  );
+  await press();
+  expect(asked.map(({ url }) => url)).toEqual([
+    'https://example.com/a',
+    'https://example.com/ab',
+    'https://example.com/ab',
+  ]);
+  const [first, second, third] = asked.map(({ clientRequestId }) => clientRequestId);
+  expect(second).toBe(first);
+  expect(third).not.toBe(second);
+  view.unmountAll();
+});
+
+test('told that an earlier press made one, the list has it at once and the form stays with its words', async () => {
+  let made = false;
+  const view = await mountChannel({
+    messages: page([]),
+    api: {
+      incomingWebhooks: () => Promise.resolve([]),
+      outgoingWebhooks: () => Promise.resolve(made ? [hook] : []),
+      createOutgoingWebhook: () => {
+        made = true;
+        return Promise.reject(new ApiError(409, 'WEBHOOK_ID_CONFLICT', 'taken'));
+      },
+    },
+  });
+  const region = await open(view);
+  await person().type(within(region).getByLabelText('Webhook name'), 'CI');
+  await person().type(
+    within(region).getByLabelText('Destination HTTPS URL'),
+    'https://example.com/a',
+  );
+  await person().click(within(region).getByRole('button', { name: 'Create outgoing webhook' }));
+  await settle();
+  expect(within(region).getByText('External CI')).toBeDefined();
+  expect(within(region).getByRole('alert').textContent).toContain('Check the list');
+  expect(within(region).getByLabelText<HTMLInputElement>('Webhook name').value).toBe('CI');
   view.unmountAll();
 });
 

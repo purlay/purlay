@@ -4635,6 +4635,10 @@ export const tr = {
     'Bir kanalın bağlanabileceği depo sınırına ulaşıldı. Önce birinin bağlantısını kaldırın.',
   'failure.incomingWebhooksLimit':
     'Bir kanalda olabilecek gelen webhook sınırına ulaşıldı. Önce birini iptal edin.',
+  'failure.incomingWebhookMade':
+    'Bu webhook zaten oluşturuldu ve kullanılıyor; listede duruyor. Yeni adres için satırındaki Anahtarı yenile düğmesini seçin.',
+  'failure.webhookIdConflict':
+    'Önceki denemede başka bilgilerle bir webhook oluşturulmuş olabilir. Listeye bakın; bunu da oluşturmak için düğmeye yeniden basın.',
   'failure.githubUnavailable':
     'GitHub yanıt vermedi. Hiçbir şey değişmedi. Bir dakika sonra yeniden deneyin.',
   'failure.githubNotConnected':

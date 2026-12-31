@@ -2926,6 +2926,11 @@ describe('attaching files (D-109, #370)', () => {
       { en: 'Didn’t upload', tr: 'Yüklenmedi', retry: true },
     ],
     [
+      'a refusal that is not about a file',
+      new ApiError(409, 'WEBHOOK_ID_CONFLICT', 'taken'),
+      { en: 'Didn’t upload', tr: 'Yüklenmedi', retry: true },
+    ],
+    [
       'anything nobody described',
       new Error('boom'),
       { en: 'Didn’t upload', tr: 'Yüklenmedi', retry: true },

@@ -21,6 +21,7 @@ export const NewIncomingWebhook = ({
   adding,
   onFailure,
   onCancel,
+  onMadeBefore,
   onMade,
 }: {
   readonly channelId: string;
@@ -29,6 +30,8 @@ export const NewIncomingWebhook = ({
   /** What went wrong that is not the name's, said on the card; null as it is tried again. */
   readonly onFailure: (words: string | null) => void;
   readonly onCancel: () => void;
+  /** An earlier press made one: the list is read again, for the words send the person to it. */
+  readonly onMadeBefore: () => void;
   readonly onMade: (made: CreatedIncomingWebhook) => Promise<void>;
 }): React.JSX.Element => {
   const { t } = useI18n();
@@ -59,14 +62,26 @@ export const NewIncomingWebhook = ({
     onFailure(null);
     const making = begun.press();
     try {
-      const result = await api.createIncomingWebhook(channelId, { name: wanted });
+      const result = await api.createIncomingWebhook(channelId, {
+        name: wanted,
+        clientRequestId: making.id,
+      });
       making.made({ next: true });
       await onMade(result);
     } catch (failure) {
+      // An earlier press made one with other details: these words are the next one's, under an id of its own.
+      if (isApiError(failure) && failure.code === 'WEBHOOK_ID_CONFLICT') {
+        making.made({ next: true, as: EMPTY });
+        onMadeBefore();
+      }
       // What the server refused about the name is said on the field (D-142).
       if (isApiError(failure) && failure.code === 'VALIDATION_FAILED')
         setNameProblem(t('hooks.nameInvalid'));
-      else onFailure(`${t('hooks.makeFailed')} ${describe(failure)}`);
+      else if (isApiError(failure) && failure.code === 'INCOMING_WEBHOOK_MADE') {
+        making.made({ next: true });
+        onMadeBefore();
+        onFailure(describe(failure));
+      } else onFailure(`${t('hooks.makeFailed')} ${describe(failure)}`);
     } finally {
       setBusy(false);
     }

@@ -279,6 +279,14 @@ export const WEB_FEATURES_CHANNEL: readonly Mutation[] = [
     tests: ['apps/web/src/features/settings/pages/integrations.test.tsx'],
   },
   {
+    id: 'incoming-webhook-made-before-not-listed',
+    why: 'The page would say that the webhook is in the list while the list is still the one read before.',
+    file: 'apps/web/src/features/chat/channel/incoming-webhooks.tsx',
+    find: '            void client.invalidateQueries({ queryKey: keys.incomingWebhooks(channel.id) });\n',
+    replace: '',
+    tests: ['apps/web/src/features/chat/channel/incoming-webhooks.test.tsx'],
+  },
+  {
     id: 'incoming-webhook-test-double-clicks',
     why: 'An unresolved test accepts a second click and posts a duplicate message.',
     file: 'apps/web/src/features/chat/channel/incoming-webhooks.tsx',
@@ -316,6 +324,14 @@ export const WEB_FEATURES_CHANNEL: readonly Mutation[] = [
     file: 'apps/web/src/features/chat/channel/outgoing-webhooks.tsx',
     find: '<ChannelOutgoingWebhooks key={channelId} channelId={channelId} />',
     replace: '<ChannelOutgoingWebhooks channelId={channelId} />',
+    tests: ['apps/web/src/features/chat/channel/outgoing-webhooks.test.tsx'],
+  },
+  {
+    id: 'outgoing-webhook-made-before-not-listed',
+    why: 'The page would send the person to a list that does not have the webhook an earlier press made.',
+    file: 'apps/web/src/features/chat/channel/outgoing-webhooks.tsx',
+    find: '            void query.refetch();\n          }}\n          onMade=',
+    replace: '          }}\n          onMade=',
     tests: ['apps/web/src/features/chat/channel/outgoing-webhooks.test.tsx'],
   },
   {

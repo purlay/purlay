@@ -21,6 +21,7 @@ import { DAY_MS, type Clock } from '../../../platform/clock';
 import { randomToken } from '../../../platform/tokens';
 import { recordAudit } from '../../../modules/audit/audit';
 import { isPublicAddress } from '../../../modules/images/addresses';
+import { webhookIdFor, webhookIdTaken } from './webhook-id';
 
 /** How long a queued delivery keeps being retried before it expires; the dispatcher honours the same bound. */
 export const DELIVERY_LIFETIME_MS = DAY_MS;
@@ -174,6 +175,38 @@ const audit = async (
   });
 };
 
+/**
+ * The webhook a page asks for again because the first answer was lost, with the secret that signs what it sends now: it is kept
+ * sealed, and whoever may make one may renew it, so it is shown to nobody who could not have it anyway.
+ */
+const madeBefore = async (
+  db: ChatTx,
+  cipher: CredentialCipher,
+  context: ChannelContext,
+  id: string,
+  asked: Pick<OutgoingWebhookRequest, 'name' | 'url' | 'events'>,
+): Promise<CreatedOutgoingWebhook | undefined> => {
+  const made = await db
+    .selectFrom('outgoing_webhooks')
+    .selectAll()
+    .where('id', '=', id)
+    .executeTakeFirst();
+  if (made === undefined) return undefined;
+  if (
+    made.channel_id !== context.channelId ||
+    made.created_by !== context.userId ||
+    made.revoked_at !== null ||
+    made.name !== asked.name ||
+    made.url !== asked.url ||
+    [...made.events].sort().join() !== [...asked.events].sort().join()
+  )
+    throw webhookIdTaken();
+  return {
+    webhook: hookOf(made),
+    secret: await cipher.open(Buffer.from(made.secret_encrypted, 'base64'), id),
+  };
+};
+
 export const createOutgoingWebhook = async (
   db: ChatTx,
   clock: Clock,
@@ -182,14 +215,16 @@ export const createOutgoingWebhook = async (
   request: OutgoingWebhookRequest,
 ): Promise<CreatedOutgoingWebhook> => {
   await mayManageWebhooks(db, context);
+  const url = webhookTarget(request.url).toString();
+  const id = webhookIdFor(request.clientRequestId);
+  const again = await madeBefore(db, cipher, context, id, { ...request, url });
+  if (again !== undefined) return again;
   const hooks = await listOutgoingWebhooks(db, context);
   if (hooks.length >= OUTGOING_WEBHOOKS_MAX)
     throw new AppError({
       code: 'OUTGOING_WEBHOOKS_LIMIT',
       message: 'This channel has as many outgoing webhooks as allowed.',
     });
-  const url = webhookTarget(request.url).toString();
-  const id = crypto.randomUUID();
   const secret = randomToken();
   const row = await db
     .insertInto('outgoing_webhooks')
@@ -204,8 +239,11 @@ export const createOutgoingWebhook = async (
       created_by: context.userId,
       created_at: clock.now(),
     })
+    .onConflict((conflict) => conflict.column('id').doNothing())
     .returningAll()
-    .executeTakeFirstOrThrow();
+    .executeTakeFirst();
+  // Made in another channel since the look above: this channel's row holds back this channel's only.
+  if (row === undefined) throw webhookIdTaken();
   await audit(db, clock, context, id, 'created');
   return { webhook: hookOf(row), secret };
 };

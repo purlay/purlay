@@ -32,10 +32,12 @@ export const OWN_EMAIL_DOMAIN = 'erased.invalid';
 export const isOwnAddress = (address: string): boolean =>
   address.trim().toLowerCase().endsWith(`@${OWN_EMAIL_DOMAIN}`);
 
+/** Whether it is an address as one is stored and compared: lower case, one mailbox, no longer than one may be. */
+export const isMailbox = (address: string): boolean =>
+  address.length <= EMAIL_MAX && ADDRESS.test(address);
+
 /** The address as it is stored and compared (D-40): trimmed, lower-cased, one mailbox somebody may have — or nothing. */
 export const normalisedMailbox = (typed: string): string | undefined => {
   const address = typed.trim().toLowerCase();
-  return address.length <= EMAIL_MAX && ADDRESS.test(address) && !isOwnAddress(address)
-    ? address
-    : undefined;
+  return isMailbox(address) && !isOwnAddress(address) ? address : undefined;
 };

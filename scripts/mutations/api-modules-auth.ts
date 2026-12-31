@@ -1469,6 +1469,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/modules/setup/admin.integration.test.ts'],
   },
   {
+    id: 'password-address-that-is-none-looked-up',
+    why: 'what is no address is counted, waits its turn and is looked up before it is refused',
+    file: 'apps/api/src/modules/auth/password-weighing.ts',
+    find: "      if (!isMailbox(address)) return { context: { body: { email: '' } } };\n",
+    replace: '',
+    tests: ['apps/api/src/ingress/http/password-turns.integration.test.ts'],
+  },
+  {
     id: 'password-admission-buckets-commit-apart',
     why: 'A pair-rejected burst must not temporarily spend the shared client budget before its refusal is refunded, excluding the genuine tenth admissible attempt.',
     file: 'apps/api/src/modules/auth/password-attempts.ts',

@@ -1,5 +1,25 @@
 import { describe, expect, test } from 'bun:test';
-import { emailDomain, isOwnAddress, normalisedMailbox } from './mailbox';
+import { EMAIL_MAX, emailDomain, isMailbox, isOwnAddress, normalisedMailbox } from './mailbox';
+
+describe('isMailbox', () => {
+  test('is one address in lower case, as long as one may be; anything else is none', () => {
+    const longest = `${'a'.repeat(EMAIL_MAX - '@example.test'.length)}@example.test`;
+    for (const address of ['ann@example.test', "o'neil+work@mail.example.test", longest]) {
+      expect(isMailbox(address)).toBe(true);
+    }
+    for (const none of [
+      '',
+      'ann',
+      'Ann@example.test',
+      ' ann@example.test',
+      'a\u0000n@example.test',
+      'a\ud800n@example.test',
+      `a${longest}`,
+    ]) {
+      expect(isMailbox(none)).toBe(false);
+    }
+  });
+});
 
 describe('emailDomain', () => {
   test('is what stands after the last @, in lower case', () => {

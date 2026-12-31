@@ -5,7 +5,7 @@
  */
 import { APIError, isAPIError } from 'better-auth/api';
 import type { Executor } from '@purlay/db';
-import { PASSWORD_MAX_LENGTH, passwordProblem, type PasswordOwner } from '@purlay/types';
+import { isMailbox, PASSWORD_MAX_LENGTH, passwordProblem, type PasswordOwner } from '@purlay/types';
 import type { Network } from '../../platform/client-key';
 import type { Clock } from '../../platform/clock';
 import { addressToWeigh } from './admission';
@@ -144,6 +144,9 @@ export const passwordWeighing =
       if (password.length > PASSWORD_MAX_LENGTH) return undefined;
       // As the library looks the account up.
       address = email.toLowerCase();
+      // None at all: no account is looked up for it and nothing is counted. The library is handed no address, so its
+      // refusal is its own for one that is none, whatever was sent.
+      if (!isMailbox(address)) return { context: { body: { email: '' } } };
     } else {
       // A route for a session's holder alone: with none, nothing is weighed and the route is not reached.
       const caller = await readCaller();

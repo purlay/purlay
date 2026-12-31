@@ -904,6 +904,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: [REMOVE_IDENTITY_TESTS],
   },
   {
+    id: 'identity-removed-linked-again-in-the-same-moment',
+    why: 'a sign-in begun in the millisecond of the removal links the identity again (D-507)',
+    file: 'apps/api/src/modules/auth/removed-identity.ts',
+    find: 'stateExpiresAt - SIGN_IN_STATE_MS <= new Date(',
+    replace: 'stateExpiresAt - SIGN_IN_STATE_MS < new Date(',
+    tests: [REMOVE_IDENTITY_TESTS],
+  },
+  {
     id: 'identity-removed-native-code-kept',
     why: 'a code given to the native application before the removal still opens a session after it (D-507)',
     file: REMOVE_IDENTITY,

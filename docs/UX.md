@@ -1629,12 +1629,18 @@ lies on a plate of its own and its ring is drawn on the plate.
   keeps for it: a number field Sum, Average, Min or Max, in the field's format and the language; every other kind the count
   of Filled or Empty items (an option deleted since counts as empty, a checkbox is filled when ticked); a currency field's sum
   where the view says nothing, every other field nothing. The calculation is over the same work as the other totals: the
-  rows the filter and the search leave, folded or not, stages left out. The cell is a button opening a menu above it (None,
-  then the kind's calculations, the one in use ticked); its name says the field and what it shows, an empty one hints
-  Calculate on hover and focus alone, and a choice is said politely and kept with the view (`calc=` in the address, `calcs`
-  when saved). The chosen
-  rows' bar stands above it. ↓ from the last line reaches the totals as ↑ from the first reaches the head (D-446); Home, End
-  and the jumps stay among the rows. A phone keeps its headings as they were and draws no totals.
+  rows the filter and the search leave, folded or not, stages left out. Every column past Item takes one too (D-542): the
+  estimate Sum (where the view says nothing), Average, Min, Max, Filled or Empty, every other column Filled or Empty, and
+  Status, Assignee and Due keep their own words above (Share done, People, Late) as the first choice. An item with no value
+  counts in no sum, average, least or greatest, and where none holds one the cell says no value (a dash). The cell is a
+  button opening a menu above it, headed by the column's name (None, then the column's calculations, each with its number,
+  the one in use ticked); its name says the column and what it shows, an empty one hints Calculate on hover and focus alone,
+  and a choice is said politely and kept with the view (`calc=` in the address, `calcs` when saved; Reset takes it back).
+  A grouped List's headings say the calculations the foot shows after their words of today, each over the group's own items
+  ("Budget TRY 598,000", "Estimate Average 8h"); the estimate's sum is not said twice. The chosen
+  rows' bar stands above it. ↓ from the last line reaches the totals as ↑ from the first reaches the head (D-446), and goes
+  no further: a menu there opens with Enter or Space. Home, End and the jumps stay among the rows. A phone keeps its
+  headings as they were and draws no totals.
 - **An item's cells take the focus** (D-446, the APG tree grid). At a desk → on a leaf or an open branch enters its Item cell
   (on a closed branch it opens it first, as before), ← → Home End walk the row's cells (not the box: Space chooses from any
   cell), ← on Item and Escape give the focus back to the row. ↑ ↓ and the page keys keep the column; a heading or an add line on

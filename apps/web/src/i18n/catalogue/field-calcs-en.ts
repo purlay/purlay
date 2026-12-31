@@ -1,6 +1,6 @@
 /**
- * The words of the List's bottom row under a project's fields (D-457, F8), spread into `en.ts`: what each calculation is called
- * in its menu and beside its number, and what a screen reader hears of the cell.
+ * The words of the List's calculations under its columns (D-457 F8, D-542), spread into `en.ts`: what each calculation is
+ * called in its menu and beside its number, and what a screen reader hears of the cell.
  */
 export const fieldCalcsEn = {
   'projects.fields.calc.none': 'None',
@@ -10,6 +10,9 @@ export const fieldCalcsEn = {
   'projects.fields.calc.max': 'Max',
   'projects.fields.calc.filled': 'Filled',
   'projects.fields.calc.empty': 'Empty',
+  'projects.fields.calc.own.status': 'Share done',
+  'projects.fields.calc.own.assignee': 'People',
+  'projects.fields.calc.own.due': 'Late',
   'projects.fields.calc.choose': 'Calculate',
   'projects.fields.calc.menu': 'Calculate {name}',
   'projects.fields.calc.cell': '{name}: {words}',

@@ -56,7 +56,7 @@ import {
   widthsRecord,
   type ColumnWidths,
 } from './list-columns';
-import { calcsAddress, calcsIn, calcsPart, drawnCalcs } from './calcs-address';
+import { calcsAddress, calcsIn, calcsPart } from './calcs-address';
 import { FILTER_LISTS, filterAddress, filterIn, inOneOrder } from './more-filters';
 import { groupingIn, onlyIn, sortIn } from './project-views';
 import { treeGroupingOf, treeSortOf } from './saved-sort';
@@ -410,7 +410,7 @@ export const stateOfDefinition = (definition: SavedViewDefinition, list = false)
       : { density: definition.density }),
     // Read as an address's are, so one another client saved unsorted is the same state as this build's.
     ...lanesOf(definition.lanes?.hidden ?? [], definition.lanes?.empty === 'hidden'),
-    ...(list ? calcsPart(drawnCalcs(definition.calcs)) : cardOfDefinition(definition)),
+    ...(list ? calcsPart(definition.calcs) : cardOfDefinition(definition)),
   };
 };
 

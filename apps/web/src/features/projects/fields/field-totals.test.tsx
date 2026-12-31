@@ -24,7 +24,8 @@ import {
   tallViewports,
   type World,
 } from '../testing/project-world';
-import { FieldTotalCell } from './field-total';
+import { CalcCell } from '../views/calc-cell';
+import { calcColumnsOf } from '../views/calc-columns';
 import { numberShown } from './field-text';
 
 installDom();
@@ -121,7 +122,8 @@ describe('the List’s bottom row under its fields (F8)', () => {
       within(menu)
         .getAllByRole('menuitemradio')
         .map((each) => each.textContent),
-    ).toEqual(['None', 'Sum', 'Average', 'Min', 'Max']);
+      // Each with its number at its end: the two scores held, 4 and 2.5.
+    ).toEqual(['None', 'Sum6.5', 'Average3.3', 'Min2.5', 'Max4.0']);
     await person().click(within(menu).getByRole('menuitemradio', { name: 'Average' }));
     await settle();
     expect(decodeURIComponent(world.here())).toContain(`calc=f:${SCORE.id}.average`);
@@ -167,7 +169,7 @@ describe('the List’s bottom row under its fields (F8)', () => {
       within(menu)
         .getAllByRole('menuitemradio')
         .map((each) => each.textContent),
-    ).toEqual(['None', 'Filled', 'Empty']);
+    ).toEqual(['None', 'Filled0', 'Empty4']);
     await person().click(within(menu).getByRole('menuitemradio', { name: 'Empty' }));
     await settle();
     // Four items of work, none holding an option.
@@ -212,12 +214,25 @@ describe('a field’s cell of the bottom row where the view cannot be changed (F
   };
 
   test('says its summary in words, with no menu; nothing where it says nothing', async () => {
-    const fields = {
-      columns: new Map([[`f:${AMOUNT.id}`, { field: AMOUNT, place: 0 }]]),
+    const columns = calcColumnsOf(
+      [`f:${AMOUNT.id}`, `f:${SCORE.id}`],
+      {
+        fields: new Map([
+          [`f:${AMOUNT.id}`, { field: AMOUNT, place: 0 }],
+          [`f:${SCORE.id}`, { field: SCORE, place: 1 }],
+        ]),
+        labels: [],
+      },
+      undefined,
+    );
+    const foot = {
+      columns: new Map(columns.map((column) => [column.key, column])),
       summaries: new Map([[`f:${AMOUNT.id}`, { calc: 'max' as const, value: 5 }]]),
       calcs: undefined,
       calcsBy: undefined,
+      shownWork: (): readonly SnapshotItem[] => [],
     };
+    const [amountColumn, scoreColumn] = columns.map((column) => must(column));
     const drawn = render(
       <I18nProvider
         ports={{
@@ -228,18 +243,18 @@ describe('a field’s cell of the bottom row where the view cannot be changed (F
         }}
       >
         <div role="row">
-          <FieldTotalCell
-            column={`f:${AMOUNT.id}`}
+          <CalcCell
+            column={must(amountColumn)}
             colIndex={3}
-            field={AMOUNT}
-            fields={fields}
+            foot={foot}
+            own={undefined}
             cell={cell}
           />
-          <FieldTotalCell
-            column={`f:${SCORE.id}`}
+          <CalcCell
+            column={must(scoreColumn)}
             colIndex={4}
-            field={SCORE}
-            fields={fields}
+            foot={foot}
+            own={undefined}
             cell={cell}
           />
         </div>

@@ -39,7 +39,7 @@ describe('a view with a wider filter (D-542)', () => {
 });
 
 describe('the nearest view of one this build cannot draw whole (D-542)', () => {
-  test('groups by the first level, and calculates under the fields alone', () => {
+  test('groups by the first level, and keeps the calculations under built-in columns and fields', () => {
     const wide: SavedViewDefinition = {
       v: 1,
       group: 'status',
@@ -48,15 +48,15 @@ describe('the nearest view of one this build cannot draw whole (D-542)', () => {
     };
     const state = stateOfDefinition(wide, true);
     expect(state.grouping).toBe('status');
-    expect(state.calcs).toEqual({ [BUDGET]: 'max' });
-    expect(stateOfDefinition({ v: 1, calcs: { status: 'none' } }, true).calcs).toBeUndefined();
+    expect(state.calcs).toEqual({ estimate: 'average', [BUDGET]: 'max' });
     // Save as new keeps what is shown, so its definition holds no level the List did not draw.
     const saved = definitionOf(state, true);
-    expect(saved).toMatchObject({ v: 1, group: 'status', calcs: { [BUDGET]: 'max' } });
+    expect(saved).toMatchObject({ v: 1, group: 'status', calcs: state.calcs ?? {} });
     expect(saved).not.toHaveProperty('subgroup');
   });
 
-  test('an address asks for no calculation under a built-in column either', () => {
-    expect(stateIn('?calc=status.filled,estimate.sum', PLAIN_STATE, true)).toEqual(PLAIN_STATE);
+  test('an address asks for no calculation a column cannot show', () => {
+    // A sum of a column that holds no number, and a column the List has not.
+    expect(stateIn('?calc=status.sum,title.filled', PLAIN_STATE, true)).toEqual(PLAIN_STATE);
   });
 });

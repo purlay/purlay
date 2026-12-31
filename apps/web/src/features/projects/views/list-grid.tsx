@@ -9,7 +9,9 @@ import { treeStep } from './list-moves';
 import type { ListRowParts } from './list-row-parts';
 import { drawRow } from './list-rows';
 import { headingAt } from './sticky-group';
+import { GroupCalcs, useGroupCalcs } from './group-calcs';
 import { keyOfLine, type Line } from './tree-lines';
+import { useCalcColumns } from './use-calc-columns';
 import type { ListColumns } from './use-list-columns';
 
 /** The lines a note puts under a row and takes away again: the rows in sight do not move for them. */
@@ -41,6 +43,9 @@ export const ListGrid = ({
   const { work, view, actions, phone, choice, shown, headings, heights, folds, drag } = parts;
   const { columns, cellColumns, layout } = listColumns;
   const pinnedWidth = layout?.pinned === true ? layout.pinnedWidth : null;
+  // What each group's head says of the view's calculations (D-542); a phone draws no columns, so none.
+  const calcColumns = useCalcColumns(columns, listColumns.fieldColumns, work.labels, view.calcs);
+  const groupCalcs = useGroupCalcs(parts.list.groups, work.project, calcColumns);
   // The box's head is drawn only where rows can be chosen and there is an item to choose.
   const boxDrawn = work.rights.edit && parts.list.lines.some((line) => line.kind === 'item');
   const listHead = (drawn: readonly string[]): WindowedHead => ({
@@ -91,53 +96,55 @@ export const ListGrid = ({
       )}
     >
       <BlockedTip root={listBox} entryOf={(itemId) => work.blockedBy.get(itemId)} />
-      <WindowedRows
-        // A tree grid in every grouping: a group's head is a row whose items sit a level under it (D-429).
-        role="treegrid"
-        label={label}
-        multiselectable={work.rights.edit ? true : undefined}
-        colCount={parts.span}
-        minWidth={layout?.width}
-        pinnedWidth={pinnedWidth ?? undefined}
-        {...(columns === null ? {} : { head: listHead(columns) })}
-        // Over the rows' foot, the bar of the chosen rows: a row the keys reach stays clear of it.
-        insetBottom={choice.choosing && !phone ? heights.bulkBar : 0}
-        foot={foot}
-        stuck={
-          columns === null
-            ? undefined
-            : {
-                height: heights.heading,
-                headOf: (index) => headingAt(headings, index),
-                render: heldHeading,
-              }
-        }
-        rows={shown}
-        rowHeight={heights.rowHeight}
-        heightOf={heights.heightOf}
-        flowWhenShort={phone}
-        fit
-        handle={parts.handle}
-        rowKey={keyOfLine}
-        isAside={isNoteOrRefusal}
-        // An item's row has cells to walk at a desk; a heading, an add line and a carried row's place have none.
-        cellsOf={(drawn) => (drawn.kind === 'item' ? cellColumns : null)}
-        moveFrom={(key, at) => {
-          const { to, turn } = treeStep(key, at, {
-            lines: shown,
-            headings,
-            grouped: view.grouping !== null,
-            hasCells: cellColumns !== null,
-            index: indexOf.current,
-          });
-          if (turn?.line.kind === 'group') folds.toggleGroup(turn.line, turn.open);
-          else if (turn !== undefined) folds.open(turn.line, turn.open);
-          return to;
-        }}
-        renderRow={(drawn, attributes, index, stopCell) =>
-          drawRow(drawn, attributes, index, stopCell, parts)
-        }
-      />
+      <GroupCalcs value={groupCalcs}>
+        <WindowedRows
+          // A tree grid in every grouping: a group's head is a row whose items sit a level under it (D-429).
+          role="treegrid"
+          label={label}
+          multiselectable={work.rights.edit ? true : undefined}
+          colCount={parts.span}
+          minWidth={layout?.width}
+          pinnedWidth={pinnedWidth ?? undefined}
+          {...(columns === null ? {} : { head: listHead(columns) })}
+          // Over the rows' foot, the bar of the chosen rows: a row the keys reach stays clear of it.
+          insetBottom={choice.choosing && !phone ? heights.bulkBar : 0}
+          foot={foot}
+          stuck={
+            columns === null
+              ? undefined
+              : {
+                  height: heights.heading,
+                  headOf: (index) => headingAt(headings, index),
+                  render: heldHeading,
+                }
+          }
+          rows={shown}
+          rowHeight={heights.rowHeight}
+          heightOf={heights.heightOf}
+          flowWhenShort={phone}
+          fit
+          handle={parts.handle}
+          rowKey={keyOfLine}
+          isAside={isNoteOrRefusal}
+          // An item's row has cells to walk at a desk; a heading, an add line and a carried row's place have none.
+          cellsOf={(drawn) => (drawn.kind === 'item' ? cellColumns : null)}
+          moveFrom={(key, at) => {
+            const { to, turn } = treeStep(key, at, {
+              lines: shown,
+              headings,
+              grouped: view.grouping !== null,
+              hasCells: cellColumns !== null,
+              index: indexOf.current,
+            });
+            if (turn?.line.kind === 'group') folds.toggleGroup(turn.line, turn.open);
+            else if (turn !== undefined) folds.open(turn.line, turn.open);
+            return to;
+          }}
+          renderRow={(drawn, attributes, index, stopCell) =>
+            drawRow(drawn, attributes, index, stopCell, parts)
+          }
+        />
+      </GroupCalcs>
       {layout === null ? null : <EdgeCues pinnedWidth={pinnedWidth} />}
     </div>
   );

@@ -13,6 +13,7 @@ import { LabelDot } from '../parts/label-chip';
 import { PriorityGlyph, pillLook, priorityGroupLook } from '../parts/pill';
 import { WorkGlyph } from '../parts/work-glyph';
 import { lookOf } from './row-parts';
+import { useHeadCalcs, type HeadCalc } from './group-calcs';
 import type { ProjectWork } from './project-views';
 import { SPANNING } from './row-look';
 import type { GroupLine } from './tree-lines';
@@ -64,11 +65,15 @@ export const DoneBar = ({
   </span>
 );
 
-/** A group heading as a screen reader reads its row: "To do, 20 items, 2 late, 29h estimated, 17% done". */
+/**
+ * A group heading as a screen reader reads its row: "To do, 20 items, 2 late, 29h estimated, 17% done", then the view's
+ * calculations (D-542).
+ */
 export const groupSpoken = (
   line: GroupLine,
   t: Translate,
   percent: (share: number) => string,
+  calcs: readonly HeadCalc[] = [],
 ): string =>
   [
     line.title,
@@ -88,6 +93,7 @@ export const groupSpoken = (
             ? null
             : t('projects.list.groupDone', { share: percent(line.summary.doneShare) }),
         ]),
+    ...calcs.map((calc) => calc.spoken),
   ]
     .filter((part) => part !== null)
     .join(', ');
@@ -149,6 +155,7 @@ export const GroupCell = memo(function GroupCell({
 }): React.JSX.Element {
   const { t, format } = useI18n();
   const { summary } = line;
+  const calcs = useHeadCalcs(line.fold);
   return (
     <div
       ref={boxRef}
@@ -203,34 +210,39 @@ export const GroupCell = memo(function GroupCell({
           <span className="tabular-nums">{format.number(line.count)}</span>
         </span>
       </button>
-      {summary === undefined ? null : (
+      {summary === undefined && calcs.length === 0 ? null : (
         // What the group's work comes to, beside its count (notion-gap #3), in a stage heading's order: share done, late,
-        // estimate.
+        // estimate, then the view's calculations (D-542).
         <span
           className={cn(
-            'flex min-w-0 items-center text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums',
+            'flex min-w-0 items-center overflow-hidden text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums',
             HEAD_META_GAP,
             !band && 'mb-1',
           )}
         >
-          {summary.doneShare === null ? null : (
+          {summary === undefined || summary.doneShare === null ? null : (
             <span className="flex items-center gap-1-5 max-phone:hidden">
               <DoneBar share={summary.doneShare} />
               {t('projects.list.groupDone', { share: format.percent(summary.doneShare) })}
             </span>
           )}
-          {summary.overdue === 0 ? null : (
+          {summary === undefined || summary.overdue === 0 ? null : (
             <span className="font-medium text-pill-red-ink">
               {t('projects.list.groupLate', { count: summary.overdue })}
             </span>
           )}
-          {summary.estimateMinutes === 0 ? null : (
+          {summary === undefined || summary.estimateMinutes === 0 ? null : (
             <span className="max-phone:hidden">
               {t('projects.list.groupEstimate', {
                 time: timeWords(t, summary.estimateMinutes),
               })}
             </span>
           )}
+          {calcs.map((calc) => (
+            <span key={calc.key} data-head-calc={calc.key}>
+              {calc.shown}
+            </span>
+          ))}
         </span>
       )}
     </div>

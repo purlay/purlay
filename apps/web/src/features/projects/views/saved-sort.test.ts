@@ -117,8 +117,6 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
     const id = '0199155c-9400-7b7f-8c11-2a4d3f9e1b70';
     const wider: SavedViewDefinition[] = [
       { v: 1, group: 'status', subgroup: 'assignee' },
-      { v: 1, calcs: { estimate: 'average' } },
-      { v: 1, calcs: { [`f:${id}`]: 'sum', status: 'none' } },
     ];
     for (const definition of wider)
       for (const list of [true, false])
@@ -127,7 +125,10 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
           list,
           more: true,
         });
-    expect(keepsMoreThanDrawn({ v: 1, calcs: { [`f:${id}`]: 'sum' } })).toBe(false);
+    // The List draws every column's calculation, a built-in one's too.
+    expect(keepsMoreThanDrawn({ v: 1, calcs: { [`f:${id}`]: 'sum', estimate: 'average' } })).toBe(
+      false,
+    );
   });
 
   test('every clause of a filter is applied, so a view that keeps any opens and saves as any other (#2285, #2387)', () => {

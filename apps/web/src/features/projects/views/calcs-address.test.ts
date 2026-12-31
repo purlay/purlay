@@ -31,9 +31,9 @@ describe('the calculations in the address (F8)', () => {
     expect(calcsIn(`?calc=${written}`)).toEqual({ calcs: { [BUDGET]: 'max', [NOTE]: 'filled' } });
     expect(
       calcsIn(
-        `?calc=${NOTE}.median,status.sum,status.filled,${BUDGET},.sum,${BUDGET}.sum,${BUDGET}.min`,
+        `?calc=${NOTE}.median,status.sum,status.filled,title.filled,${BUDGET},.sum,${BUDGET}.sum,${BUDGET}.min`,
       ),
-    ).toEqual({ calcs: { [BUDGET]: 'min' } });
+    ).toEqual({ calcs: { [BUDGET]: 'min', status: 'filled' } });
     expect(calcsIn('?calc=')).toEqual({});
     expect(calcsIn('?calc=nothing.here')).toEqual({});
     expect(calcsIn('')).toEqual({});

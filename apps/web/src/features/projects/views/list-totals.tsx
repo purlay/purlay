@@ -1,15 +1,16 @@
 /**
  * The List's foot (D-445, spec §3.1): one row of totals under the rows, sticky at the frame's foot and inside the grid, so it
- * scrolls sideways with the columns it sums. Under Item how many items are shown, under Status the share done, under Assignee
- * how many people, under Due how many are late (nothing when none are), under Estimate the sum; under each of the project's
- * fields the calculation the view keeps for it (F8, `field-total.tsx`); every other column is empty.
+ * scrolls sideways with the columns it sums. Under Item how many items are shown; under every other column the calculation the
+ * view keeps for it (F8, D-542, `calc-cell.tsx`), and where it keeps none, the column's own words: under Status the share done,
+ * under Assignee how many people, under Due how many are late (nothing when none are), under Estimate the sum.
  */
 import { memo } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
+import type { I18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { timeWords } from '../estimate';
-import { FieldTotalCell, type FieldTotals } from '../fields/field-total';
-import { ITEM_COLUMN, cellColumnsOf, columnOf } from './list-columns';
+import { CalcCell, type FootCalcs, type OwnWords } from './calc-cell';
+import { ITEM_COLUMN, cellColumnsOf } from './list-columns';
 import { PINNED_BOX, PINNED_ITEM, ROW_GRID } from './row-look';
 import type { ListTotals } from './tree-lines';
 import { TABLE_HEAD_ABOVE } from '../parts/table-frame';
@@ -17,43 +18,36 @@ import type { FootCellAttributes } from '../../../ui/windowed-rows';
 
 const CELL = 'flex h-full min-w-0 items-center overflow-hidden whitespace-nowrap';
 
-/** One column's total, or nothing for a column that sums to nothing. */
-const Total = ({
-  column,
-  totals,
-}: {
-  readonly column: string;
-  readonly totals: ListTotals;
-}): React.ReactNode => {
-  const { t, format } = useI18n();
+/** A column's own words of the foot; none for a column that has none. */
+const ownWordsOf = (
+  column: string,
+  totals: ListTotals,
+  { t, format }: Pick<I18n, 't' | 'format'>,
+): OwnWords | undefined => {
   switch (column) {
-    case ITEM_COLUMN:
-      return (
-        <span className="truncate">{t('projects.list.footShown', { count: totals.items })}</span>
-      );
     case 'status':
       // Words only: the Status column is too narrow for a bar and its words side by side.
-      return totals.items === 0 ? null : (
-        <span className="truncate">
-          {t('projects.list.groupDone', { share: format.percent(totals.doneShare) })}
-        </span>
-      );
+      return {
+        text: t('projects.list.groupDone', { share: format.percent(totals.doneShare) }),
+        drawn: totals.items > 0,
+      };
     case 'assignee':
-      return totals.people === 0 ? null : (
-        <span className="truncate">{t('projects.list.footPeople', { count: totals.people })}</span>
-      );
+      return {
+        text: t('projects.list.footPeople', { count: totals.people }),
+        drawn: totals.people > 0,
+      };
     case 'due':
-      return totals.overdue === 0 ? null : (
-        <span className="truncate font-medium text-pill-red-ink">
-          {t('projects.list.groupLate', { count: totals.overdue })}
-        </span>
-      );
-    case 'estimate':
-      return totals.estimateMinutes === 0 ? null : (
-        <span className="truncate">{timeWords(t, totals.estimateMinutes)}</span>
-      );
+      return {
+        text: t('projects.list.groupLate', { count: totals.overdue }),
+        drawn: totals.overdue > 0,
+        late: totals.overdue > 0,
+      };
+    case 'estimate': {
+      const some = totals.estimateMinutes > 0;
+      return { text: some ? timeWords(t, totals.estimateMinutes) : null, drawn: some };
+    }
     default:
-      return null;
+      return undefined;
   }
 };
 
@@ -63,7 +57,7 @@ export const ListTotalsRow = memo(function ListTotalsRow({
   columns,
   rowIndex,
   cell,
-  fields,
+  calcs,
 }: {
   readonly totals: ListTotals;
   /** The columns drawn, in their order, the box's first where there is one. */
@@ -71,10 +65,11 @@ export const ListTotalsRow = memo(function ListTotalsRow({
   readonly rowIndex: number;
   /** A cell's share of the grid's tab stop (D-446): every cell but the box's is reached by the keys, as the head's are. */
   readonly cell: (column: string) => FootCellAttributes;
-  /** The project's fields' columns and what each says under them (F8, `field-total.tsx`). */
-  readonly fields: FieldTotals;
+  /** What each column past Item says (`calc-cell.tsx`). */
+  readonly calcs: FootCalcs;
 }): React.JSX.Element {
-  const { t } = useI18n();
+  const i18n = useI18n();
+  const { t } = i18n;
   const walked = cellColumnsOf(columns);
   return (
     <div
@@ -90,19 +85,18 @@ export const ListTotalsRow = memo(function ListTotalsRow({
       )}
     >
       {columns.map((column, at) => {
-        const own = fields.columns.get(column);
-        if (own !== undefined)
+        const calculated = calcs.columns.get(column);
+        if (calculated !== undefined)
           return (
-            <FieldTotalCell
+            <CalcCell
               key={column}
-              column={column}
+              column={calculated}
               colIndex={at + 1}
-              field={own.field}
-              fields={fields}
+              foot={calcs}
+              own={ownWordsOf(column, totals, i18n)}
               cell={cell(column)}
             />
           );
-        const end = columnOf(column)?.end === true;
         return (
           <div
             key={column}
@@ -114,15 +108,15 @@ export const ListTotalsRow = memo(function ListTotalsRow({
               CELL,
               column === 'check'
                 ? PINNED_BOX
-                : column === ITEM_COLUMN
-                  ? // Under Item's head, at the rows' key (D-458).
-                    cn(PINNED_ITEM, 'gap-1 pr-2 pl-8')
-                  : end
-                    ? 'justify-end pr-4 pl-2'
-                    : 'gap-1-5 px-2',
+                : // Under Item's head, at the rows' key (D-458).
+                  cn(PINNED_ITEM, 'gap-1 pr-2 pl-8'),
             )}
           >
-            <Total column={column} totals={totals} />
+            {column === ITEM_COLUMN ? (
+              <span className="truncate">
+                {t('projects.list.footShown', { count: totals.items })}
+              </span>
+            ) : null}
           </div>
         );
       })}

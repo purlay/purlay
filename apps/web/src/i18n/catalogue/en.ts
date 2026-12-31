@@ -6425,7 +6425,7 @@ export const en = {
   'admin.waitingLetters.body':
     'At most one email an hour, with everybody who came meanwhile. This is for you alone.',
   'admin.waitingLetters.noMail':
-    'This server cannot send email, so nobody is told when an account waits for approval. Look here for them.',
+    'This server cannot send email, so no email comes when an account waits for approval. Look here for them.',
   'admin.waitingLetters.unverified':
     'Your email address is not verified, so you are sent no email when an account waits for approval. Look here for them.',
   'admin.identity': 'Server identity',

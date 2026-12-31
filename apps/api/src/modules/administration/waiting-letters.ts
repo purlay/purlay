@@ -19,6 +19,7 @@ import { atomicallyOn } from '../../platform/transactions';
 import { readServerPreferences } from '../auth/admission';
 import type { ServerAdminSession } from '../auth/server-administrator';
 import { quotable } from '../workspaces/invitation-mail';
+import { waitingAccounts } from './waiting-accounts';
 
 /** People one letter names; the rest are counted. */
 export const WAITING_NAMED_MAX = 10;
@@ -116,11 +117,6 @@ const waitingLetter = (
   });
 };
 
-/** An account that waits for an administrator, of the table or alias named. */
-const waits = (users: string): RawBuilder<boolean> => sql<boolean>`(
-  ${sql.ref(`${users}.admission_state`)} = 'pending' and ${sql.ref(`${users}.deleted_at`)} is null
-  and ${sql.ref(`${users}.suspended_at`)} is null)`;
-
 /** Whether the administrator gets these letters, on until they turn them off, whether their address may be written to, and whether accounts wait on this server. */
 export const readWaitingLetters = async (
   executor: Executor,
@@ -128,20 +124,14 @@ export const readWaitingLetters = async (
 ): Promise<Omit<ServerWaitingLetters, 'sendsMail'>> => {
   const own = await executor
     .selectFrom('users')
-    .select((eb) => [
-      'waiting_letters',
-      'email_verified',
-      eb
-        .exists(eb.selectFrom('users as waiting').select('waiting.id').where(waits('waiting')))
-        .as('waits'),
-    ])
+    .select(['waiting_letters', 'email_verified'])
     .where('id', '=', admin.userId)
     .executeTakeFirstOrThrow();
   const { requireAccountApproval } = await readServerPreferences(executor);
   return {
     on: own.waiting_letters,
     addressVerified: own.email_verified,
-    applies: requireAccountApproval || Boolean(own.waits),
+    applies: requireAccountApproval || (await waitingAccounts(executor)) > 0,
   };
 };
 
@@ -182,7 +172,10 @@ const waitingSince = async (
   let statement = transaction
     .selectFrom('users')
     .select(['display_name', 'email', sql<string>`count(*) over ()`.as('count')])
-    .where(waits('users'))
+    .where('admission_state', '=', 'pending')
+    .where('deleted_at', 'is', null)
+    // Approved, a suspended one would still enter nothing: there is nothing to decide yet.
+    .where('suspended_at', 'is', null)
     .where('created_at', '<=', settledBy(now));
   if (before !== null) statement = statement.where('created_at', '>', settledBy(before));
   const rows = await statement

@@ -4,6 +4,7 @@
  * all of theirs in the query it already makes (`realtime/liveness.ts`): both by the one condition here.
  */
 import { sql, type RawBuilder } from '@purlay/db';
+import { HOLDS_PASSWORD } from './held-password';
 
 /**
  * Whether an account that signs in with a password must turn on two-step verification before anything else answers it,
@@ -36,7 +37,6 @@ export const twoFactorOwed = (
         join accounts on accounts.user_id = owing.id
         where owing.id = ${person}
           and not owing.two_factor_enabled
-          and accounts.provider_id = 'credential'
-          and accounts.password is not null
+          and ${HOLDS_PASSWORD}
       )`
     : sql<boolean>`false`;

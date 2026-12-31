@@ -6,6 +6,7 @@
 import type { Executor } from '@purlay/db';
 import type { LinkedProvider } from '@purlay/types';
 import { GOOGLE_PROVIDER_ID } from './google';
+import { HOLDS_PASSWORD } from './held-password';
 import { mailedLinkFate, type MailedAccount } from './magic-link';
 import { OIDC_PROVIDER_ID } from './oidc';
 
@@ -70,14 +71,20 @@ export const signInAccount = async (
   if (person === undefined) return undefined;
   const accounts = await executor
     .selectFrom('accounts')
-    .select(['provider_id', 'account_id', 'password', 'created_at'])
+    .select([
+      'provider_id',
+      'account_id',
+      'password',
+      'created_at',
+      HOLDS_PASSWORD.as('holds_password'),
+    ])
     .where('user_id', '=', userId)
     .orderBy('created_at')
     .orderBy('id')
     .execute();
   return {
     ...person,
-    passwordHash: accounts.find((each) => each.provider_id === 'credential')?.password ?? null,
+    passwordHash: accounts.find((each) => each.holds_password)?.password ?? null,
     identities: accounts.flatMap((each) => {
       const provider = linkedProvider(each.provider_id);
       return provider === undefined

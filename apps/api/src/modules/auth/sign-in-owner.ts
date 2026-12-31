@@ -5,6 +5,7 @@
  * It says nothing of an account that has a password: nobody loses one by it.
  */
 import type { Executor } from '@purlay/db';
+import { HOLDS_PASSWORD, PASSWORD_PROVIDER_ID } from './held-password';
 import { madeByGitHub, madeByGoogle, type MailedAccount } from './magic-link';
 import { linkedProvider } from './ways-in';
 import { OIDC_PROVIDER_ID } from './oidc';
@@ -23,7 +24,7 @@ const ownerOf = (
   providerIds: readonly string[],
   inDirectory: boolean,
 ): SignInOwner => {
-  const outside = providerIds.filter((id) => id !== 'credential');
+  const outside = providerIds.filter((id) => id !== PASSWORD_PROVIDER_ID);
   // A provider this does not know by name is a company's own, or one added later: never opened by mistake.
   const known = (id: string): boolean =>
     linkedProvider(id) !== undefined && id !== OIDC_PROVIDER_ID;
@@ -46,7 +47,7 @@ export const signInsOf = async (
   if (ids.length === 0) return new Map();
   const accounts = await executor
     .selectFrom('accounts')
-    .select(['user_id', 'provider_id', 'password'])
+    .select(['user_id', 'provider_id', HOLDS_PASSWORD.as('holds_password')])
     .where('user_id', 'in', ids)
     .execute();
   const provided = await executor
@@ -65,9 +66,7 @@ export const signInsOf = async (
             own.map((each) => each.provider_id),
             provided.some((each) => each.user_id === person.id),
           ),
-          hasPassword: own.some(
-            (each) => each.provider_id === 'credential' && each.password !== null,
-          ),
+          hasPassword: own.some((each) => each.holds_password),
         },
       ];
     }),

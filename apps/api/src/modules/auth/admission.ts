@@ -3,7 +3,12 @@
  * independent of workspace roles, and an invitation is not an exemption. Who changes it, and how, is `administration/admission.ts`.
  */
 import type { Executor } from '@purlay/db';
-import { isOwnAddress, type AdmissionState, type ServerPreferences } from '@purlay/types';
+import {
+  emailDomain,
+  isOwnAddress,
+  type AdmissionState,
+  type ServerPreferences,
+} from '@purlay/types';
 
 export const readServerPreferences = async (db: Executor): Promise<ServerPreferences> => {
   const row = await db
@@ -30,8 +35,7 @@ export const readServerPreferences = async (db: Executor): Promise<ServerPrefere
 
 /** Whether an account may be made with the address: never one of the server's own, and one of the domains where some are named. */
 export const emailDomainAllowed = (email: string, allowed: readonly string[]): boolean =>
-  !isOwnAddress(email) &&
-  (allowed.length === 0 || allowed.includes(email.slice(email.lastIndexOf('@') + 1).toLowerCase()));
+  !isOwnAddress(email) && (allowed.length === 0 || allowed.includes(emailDomain(email)));
 
 /** The library's user includes our non-input columns. Missing fields occur in pre-upgrade test doubles. */
 export const admissionStateOf = (user: unknown): AdmissionState | 'verify-email' => {

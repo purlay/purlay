@@ -8,7 +8,12 @@ import {
   PostgresQueryCompiler,
   sql as statement,
 } from 'kysely';
-import { workspaceGate, workspaceGateTried, type GateHold } from '../workspace-gate';
+import {
+  WORKSPACE_GATE,
+  workspaceGate,
+  workspaceGateTried,
+  type GateHold,
+} from '../workspace-gate';
 import { asTheProgram, followStatement, watchStatement, watchTransaction } from './session-order';
 
 type Statement = readonly unknown[];
@@ -128,6 +133,10 @@ describe('the trail and the session it names', () => {
     ['written', [ITEM]],
     ['made', [LINK]],
     ['of a new message made', [MESSAGE]],
+    [
+      'written with the gate’s number among its values, which asks for no gate',
+      [['update "work_items" set "title" = $1, "number" = $2', ['x', WORKSPACE_GATE]]],
+    ],
     [
       'made by a part of a statement',
       [

@@ -69,7 +69,7 @@ applied", below). The web draws no second level and no calculation under a built
 - **Blocked only is shown in the card only where it holds as it opens**, since it narrows the list and Clear lets it go.
 - **Deleted account is a maker to choose only where one made an item here.** Someone who left the workspace is still filtered by where a
   link or a view names them ("Former member"), but cannot be offered: the web does not know their name.
-- **A column's head opens it on a condition** through `ToolbarFilter.ask` (#2273): the condition the lone group or every group holds,
+- **A column's menu opens it on a condition** (Filter…, `WorkActions.filterBy` to `ToolbarFilter.ask`, #2273): the condition the lone group or every group holds,
   else a new one there, and the focus goes back to the head.
 
 **Rollback.** Checked with the code of v0.20.2 and of main before this change: each reads every older definition and refuses every

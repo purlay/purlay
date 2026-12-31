@@ -10,6 +10,7 @@ import type { FieldColumns } from '../fields/field-cell';
 import { glyphOf } from '../fields/field-kinds';
 import { atEnd } from '../fields/field-text';
 import type { WorkGlyphName } from '../parts/work-glyph';
+import type { ClauseKey } from './filter-draft';
 import { LABELS_COLUMN, boundsOf, columnOf } from './list-columns';
 import { sortKeyOfColumn } from './sort-chain';
 
@@ -27,6 +28,8 @@ export interface HeadColumn {
   readonly sortKey: SortKey | undefined;
   /** The grouping it makes and how the menu words it; none for a column whose items can stand in several groups or in none. */
   readonly group: { readonly by: ColumnGrouping; readonly words: PlainKey } | undefined;
+  /** The condition its Filter… asks for (D-542); none for a column no condition is on. */
+  readonly condition: ClauseKey | undefined;
   /** The project's field the column is, whose menu may edit and delete it. */
   readonly field: ProjectField | undefined;
 }
@@ -38,6 +41,18 @@ const GROUPINGS: ReadonlyMap<string, NonNullable<HeadColumn['group']>> = new Map
   ['priority', { by: 'priority', words: 'projects.list.headMenuGroupBy.priority' }],
   ['due', { by: 'due', words: 'projects.list.headMenuGroupBy.due' }],
   [LABELS_COLUMN, { by: 'label', words: 'projects.list.headMenuGroupBy.label' }],
+]);
+
+/** The columns of its own a condition can be on: who edited an item last, and when, are not asked of a filter. */
+const CONDITIONS: ReadonlyMap<string, ClauseKey> = new Map([
+  ['status', 'statuses'],
+  ['assignee', 'assignees'],
+  ['start', 'start'],
+  ['due', 'due'],
+  ['priority', 'priorities'],
+  ['estimate', 'estimate'],
+  ['createdBy', 'makers'],
+  [LABELS_COLUMN, 'labels'],
 ]);
 
 export const headColumnOf = (
@@ -62,6 +77,7 @@ export const headColumnOf = (
       group: groupsByKind(field.kind)
         ? { by: key, words: 'projects.list.headMenuGroupBy.field' }
         : undefined,
+      condition: key,
       field,
     };
   }
@@ -75,6 +91,7 @@ export const headColumnOf = (
     max,
     sortKey,
     group: GROUPINGS.get(key),
+    condition: CONDITIONS.get(key),
     field: undefined,
   };
 };

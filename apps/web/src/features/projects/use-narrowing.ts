@@ -19,6 +19,9 @@ export interface Narrowing {
   readonly finding: boolean;
   /** Whether rows are kept out: a dragged row would have hidden siblings (addendum A4). */
   readonly narrowed: boolean;
+  /** The condition the filter card is asked to open on, from a column's head (#2273); the same `ask` at every drawing. */
+  readonly asked: ToolbarFilter['asked'];
+  readonly ask: ToolbarFilter['ask'];
 }
 
 export const useNarrowing = ({
@@ -34,6 +37,7 @@ export const useNarrowing = ({
 }): Narrowing => {
   const { user } = useSession();
   const [query, setQuery] = useState('');
+  const [asked, ask] = useState<ToolbarFilter['asked']>(null);
   // What a clause is read against, the filter's own or a set's: asked again only where one is there.
   const groups = clauseGroups(filter);
   const readsLabels = groups.some((clauses) => clauses.labels !== undefined);
@@ -76,6 +80,8 @@ export const useNarrowing = ({
     finding:
       query.trim() !== '' || only !== null || filterClauses({ ...filter, hideFinished: false }) > 0,
     narrowed: items !== allItems,
+    asked,
+    ask,
   };
 };
 
@@ -102,7 +108,7 @@ export const useToolbarFilter = ({
     state: { only, filter },
     change,
   },
-  narrowing: { items, narrowed },
+  narrowing: { items, narrowed, asked, ask },
   tallies: { overdueCount, blockedCount, progress },
 }: {
   readonly held: ProjectHeld;
@@ -138,7 +144,6 @@ export const useToolbarFilter = ({
         : items.filter((each) => isWork(project, each)).length,
     [items, narrowed, project, totalCount],
   );
-  const [asked, ask] = useState<ToolbarFilter['asked']>(null);
   return useMemo(
     () => ({
       only,
@@ -152,6 +157,6 @@ export const useToolbarFilter = ({
       asked,
       ask,
     }),
-    [only, filter, change, overdueCount, blockedCount, choices, shownCount, totalCount, asked],
+    [only, filter, change, overdueCount, blockedCount, choices, shownCount, totalCount, asked, ask],
   );
 };

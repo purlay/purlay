@@ -357,11 +357,13 @@ describe('a condition’s values', () => {
     await leave(world);
   });
 
-  test('two names are said and the rest counted; the accessible name says what is shown', async () => {
+  test('two names are said and the rest counted; the accessible name says what is shown, its description all of them', async () => {
     const world = await open({ path: '?priority=urgent,high,low' });
     const card = await openFilterCard(world);
     const value = valueButton(card, 'Priority');
-    expect(value.textContent).toBe('Urgent, High +1');
+    expect(value.querySelector('[hidden]')?.textContent).toBe('Urgent, High, and Low');
+    expect(value.textContent).toStartWith('Urgent, High +1');
+    expect(value.getAttribute('aria-describedby')).toBe(value.querySelector('[hidden]')?.id ?? '');
     expect(value.getAttribute('aria-label')).toBe('Priority: Urgent, High +1');
     await leave(world);
   });

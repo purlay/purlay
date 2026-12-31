@@ -16,6 +16,7 @@ import {
 import { isApiError } from '../../../data/errors';
 import type { ShippedViewKind } from './shipped-views';
 import type { ViewLanes } from './board-lanes';
+import type { ClauseKey } from './filter-draft';
 import type { ViewSlot } from './view-handle';
 import { chainIn } from './sort-chain';
 import type { PlainKey } from '../../../i18n/types';
@@ -315,6 +316,11 @@ export interface WorkActions {
    * where the view's grouping cannot be changed from inside it.
    */
   readonly groupBy?: (grouping: TreeGrouping | null) => void;
+  /**
+   * Opens the filter card on one condition (D-542), from the List's heads; the focus goes back to `from` once it closes. Absent
+   * where the view's filter cannot be changed from inside it.
+   */
+  readonly filterBy?: (on: ClauseKey, from: HTMLElement) => void;
   /**
    * Hides or shows the Board's columns (D-464), from a column's menu and the hidden columns' menu: the address changes, and
    * `words` are said politely. Absent where the view's columns cannot be changed from inside it.

@@ -11,6 +11,7 @@ import { useWorkspace } from '../shell/workspace';
 import { NO_PROJECT_ID } from './no-project';
 import { useGo } from './screen-address';
 import type { LiveLine } from './use-live-line';
+import type { Narrowing } from './use-narrowing';
 import type { NewItems } from './use-new-items';
 import { ITEM_PARAM, type OpenedItem } from './use-opened-item';
 import type { ScreenViews } from './use-screen-views';
@@ -19,12 +20,13 @@ import type { WorkActions } from './views/project-views';
 import { sortSentence } from './views/sort-words';
 
 type ViewActions = Required<
-  Pick<WorkActions, 'sortBy' | 'columnsBy' | 'groupBy' | 'lanesBy' | 'calcsBy' | 'say'>
+  Pick<WorkActions, 'sortBy' | 'columnsBy' | 'groupBy' | 'filterBy' | 'lanesBy' | 'calcsBy' | 'say'>
 >;
 
 /** Changes of the view on screen from inside it, each said politely as the toolbar's own are. */
 const useViewActions = (
   views: ScreenViews,
+  askFilter: Narrowing['ask'],
   fields: readonly ProjectField[],
   say: LiveLine['say'],
 ): ViewActions => {
@@ -47,6 +49,9 @@ const useViewActions = (
       groupBy: (grouping): void => {
         latest.current.change({ grouping });
       },
+      filterBy: (on, from): void => {
+        askFilter({ on, from });
+      },
       lanesBy: (lanes, words): void => {
         latest.current.change({ lanes });
         // A column hidden or shown again is said politely, as a column of the List is (D-440).
@@ -58,12 +63,12 @@ const useViewActions = (
         say(words);
       },
     }),
-    [say],
+    [say, askFilter],
   );
 };
 
 export const useWorkActions = ({
-  screen: { projectId, held, views, change, noteRefused, notes, changing },
+  screen: { projectId, held, views, narrowing, change, noteRefused, notes, changing },
   view,
   say,
   open,
@@ -76,7 +81,7 @@ export const useWorkActions = ({
 }: {
   readonly screen: Pick<
     ScreenWork,
-    'projectId' | 'held' | 'views' | 'change' | 'noteRefused' | 'notes' | 'changing'
+    'projectId' | 'held' | 'views' | 'narrowing' | 'change' | 'noteRefused' | 'notes' | 'changing'
   >;
   /** The same slot at every drawing. */
   readonly view: WorkActions['view'];
@@ -100,7 +105,7 @@ export const useWorkActions = ({
   const { workspace } = useWorkspace();
   const { navigate } = useRoute();
   const go = useGo();
-  const viewActions = useViewActions(views, fields, say);
+  const viewActions = useViewActions(views, narrowing.ask, fields, say);
   const latest = useRef({
     change,
     noteRefused,

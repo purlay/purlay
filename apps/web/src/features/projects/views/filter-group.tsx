@@ -3,7 +3,7 @@
  * menu offers what the group holds no condition on yet. A condition added, or turned to something else, opens on its values.
  */
 import * as Popover from '@radix-ui/react-popover';
-import { useRef } from 'react';
+import { useId, useRef } from 'react';
 import type { ItemClauses } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
@@ -103,6 +103,7 @@ const ValueButton = ({
   readonly words: readonly string[];
 }): React.JSX.Element => {
   const { t, format } = useI18n();
+  const allId = useId();
   const named = words.length === 0 ? t('projects.filter.choose') : words.slice(0, NAMED).join(', ');
   // Its name holds what it shows, the count too, so that who speaks to it says what they read (WCAG 2.5.3).
   const more = words.length > NAMED ? ` +${format.number(words.length - NAMED)}` : '';
@@ -112,12 +113,21 @@ const ValueButton = ({
       {...trigger}
       data-filter-value={condition}
       aria-label={t('projects.filter.asks', { field, value: named + more })}
+      {...(more === '' ? {} : { 'aria-describedby': allId })}
       className={cn(partClasses, 'flex-1 max-phone:flex-3')}
     >
       <span className={cn('min-w-0 flex-1 truncate', words.length === 0 && 'text-ink-tertiary')}>
         {named}
       </span>
-      {more === '' ? null : <span className="shrink-0 text-ink-tertiary tabular-nums">{more}</span>}
+      {more === '' ? null : (
+        <>
+          <span className="shrink-0 text-ink-tertiary tabular-nums">{more}</span>
+          {/* The count says how many are left out here: who listens hears them all after the name. */}
+          <span id={allId} hidden>
+            {format.list(words)}
+          </span>
+        </>
+      )}
       <WorkGlyph name="chevron" className="text-ink-tertiary" />
     </button>
   );

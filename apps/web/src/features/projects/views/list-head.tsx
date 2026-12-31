@@ -62,6 +62,7 @@ export const ListHeadRow = ({
   columns,
   choice,
   listBox,
+  labelled,
 }: {
   /** The columns drawn, in order. */
   readonly drawn: readonly string[];
@@ -73,6 +74,8 @@ export const ListHeadRow = ({
   readonly columns: ListColumns;
   readonly choice: ListChoice;
   readonly listBox: React.RefObject<HTMLDivElement | null>;
+  /** Whether the project has labels. */
+  readonly labelled: boolean;
 }): React.JSX.Element => {
   const { t } = useI18n();
   const { show } = useWorkToast();
@@ -133,8 +136,12 @@ export const ListHeadRow = ({
         pinnedWidth={columns.layout?.pinnedWidth ?? 0}
         columnsBy={columnsBy === undefined ? undefined : keepColumns}
         say={actions.say}
-        grouping={view.grouping}
-        groupBy={actions.groupBy}
+        asks={{
+          grouping: view.grouping,
+          groupBy: actions.groupBy,
+          filterBy: actions.filterBy,
+          labelled,
+        }}
       />
       <AddFieldHead cell={cell(ADD_FIELD)} colIndex={drawn.length + 1} />
     </div>

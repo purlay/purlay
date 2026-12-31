@@ -166,3 +166,47 @@ test('at 390 the card and a condition’s values stay in the window, their contr
   expect(measured.spilt, 'no name out of its control').toEqual([]);
   await expectNoAxe(card);
 });
+
+test('Filter… in a column’s menu opens the card on that column, Filter pressed, and the focus goes back to its head @look', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+  expectNoAxe,
+}) => {
+  test.setTimeout(60_000);
+  const { path, detail } = await threeItems(api('dogancan'), tenant, 'Başlıktan filtre');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn();
+  await page.goto(path);
+  await projectReady(page, detail.name);
+  const head = page.locator('[data-head-col="priority"]');
+  await head.click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Filter…' }).click();
+  const card = page.getByRole('dialog', { name: 'Filter', exact: true });
+  const values = page.getByRole('dialog', { name: 'Priority', exact: true });
+  await expect(values.getByRole('checkbox', { name: 'Urgent' })).toBeFocused();
+  await expect(page.getByRole('main').locator('[data-filter-button]:visible')).toHaveAttribute(
+    'aria-expanded',
+    'true',
+  );
+  await values.getByRole('checkbox', { name: 'High' }).click();
+  await expect(itemRow(page, 'Zemin etüdü')).toHaveCount(0);
+  await expectNoAxe(card);
+  await page.keyboard.press('Escape');
+  await expect(card.getByRole('button', { name: 'Priority: High' })).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(card).toBeHidden();
+  await expect(head).toBeFocused();
+  // By the keyboard, the condition it holds already is the one that opens.
+  await page.keyboard.press('Shift+F10');
+  await expect(page.getByRole('menu', { name: 'Priority column' })).toBeFocused();
+  // The menu moves its focus a turn after the key, so each row is waited for before the next press.
+  for (const row of ['Sort ascending', 'Sort descending', 'Filter…']) {
+    await page.keyboard.press('ArrowDown');
+    await expect(page.getByRole('menuitem', { name: row, exact: true })).toBeFocused();
+  }
+  await page.keyboard.press('Enter');
+  await expect(values.getByRole('checkbox', { name: 'High' })).toBeChecked();
+  await expect(card.locator('[data-filter-value]')).toHaveCount(1);
+});

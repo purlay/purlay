@@ -3007,6 +3007,7 @@ export const tr = {
   'projects.list.headMenuGroupBy.due': 'Son tarihe göre grupla',
   'projects.list.headMenuGroupBy.label': 'Etikete göre grupla',
   'projects.list.headMenuGroupBy.field': 'Bu alana göre grupla',
+  'projects.list.headMenuFilter': 'Filtrele…',
   'projects.list.headMenuGrouped': 'Liste zaten buna göre gruplu',
   'projects.list.headMenuMoveLeft': 'Sola taşı',
   'projects.list.headMenuMoveRight': 'Sağa taşı',

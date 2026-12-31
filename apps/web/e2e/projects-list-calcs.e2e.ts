@@ -74,6 +74,11 @@ interface HeadCalcsSeen {
   readonly wordsCut: boolean;
   readonly nameLeft: number;
   readonly frameLeft: number;
+  /**
+   * Whether the head is as wide as the List is now. It is told the width by script (`useMeasuredFrame`), in the frame drawn
+   * after a resize; until then what it draws is the width before.
+   */
+  readonly followed: boolean;
 }
 
 /** What one head draws of its calculations, against the box that clips them and the frame they are seen through. */
@@ -83,6 +88,9 @@ const seen = async (head: Locator): Promise<HeadCalcsSeen> =>
     const calcs = [...row.querySelectorAll<HTMLElement>('[data-head-calc]')];
     const [name, amount] = [...(calcs[0]?.children ?? [])];
     const box = row.querySelector('[data-head-calcs]');
+    const cell = row.querySelector('[data-head-band]');
+    const list = row.closest('[data-list-frame]');
+    if (!cell || !list) throw new Error('the head stands in no List');
     if (!(frame instanceof HTMLElement) || !box || !calcs[0] || !name || !amount)
       throw new Error('the head draws no calculation');
     const clip = box.getBoundingClientRect();
@@ -118,6 +126,7 @@ const seen = async (head: Locator): Promise<HeadCalcsSeen> =>
       wordsCut: words !== null && words.scrollWidth > words.clientWidth + 1,
       nameLeft: row.querySelector('[data-group-pill]')?.getBoundingClientRect().left ?? Number.NaN,
       frameLeft: view.left,
+      followed: Math.abs(cell.getBoundingClientRect().width - list.clientWidth) < 1,
     };
   });
 
@@ -169,8 +178,14 @@ test('a group’s calculations fall away whole, the last first, the first one on
     // Six calculations in the columns' own order: the field's sum, chosen by no one, and the five asked for.
     await expect(head.locator('[data-head-calc]')).toHaveCount(6);
     await expect
-      .poll(async () => (await seen(head)).cut, { message: `cut at ${String(width)}` })
-      .toEqual([]);
+      .poll(
+        async () => {
+          const { followed, cut } = await seen(head);
+          return { followed, cut };
+        },
+        { message: `the List's width, and nothing cut, at ${String(width)}` },
+      )
+      .toEqual({ followed: true, cut: [] });
     const at = await seen(head);
     const where = `at ${String(width)}`;
     expect(at.drawn, `the last fall away first ${where}`).toEqual(at.drawn.map((_, i) => i));

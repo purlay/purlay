@@ -42,6 +42,8 @@ export const useHeadCarry = (
   latest.current = input;
   /** The grid, which scrolls sideways under a head held by one of its edges. */
   const grid = useRef<HTMLElement | null>(null);
+  /** Where the pointer was last, drawn or not: a frame's scroll asked of the state would put back the place before it. */
+  const pointer = useRef({ x: 0, y: 0 });
 
   /** The gap among the shown columns past Item that `x` is nearest: before the first head whose middle is past it. */
   const gapAt = (x: number): number => {
@@ -57,7 +59,8 @@ export const useHeadCarry = (
     return box !== undefined && edgePull(x, box.left + latest.current.pinnedWidth, box.right) !== 0;
   };
   /** Drawn again only where the line moves or an edge pulls: most of a pointer's moves change neither. */
-  const followTo = (at: { readonly x: number; readonly y: number }): void => {
+  const follow = (): void => {
+    const at = pointer.current;
     const gap = gapAt(at.x);
     const pulls = pullsAt(at.x);
     setCarry((was) =>
@@ -67,16 +70,14 @@ export const useHeadCarry = (
   useEdgeScroll(
     grid,
     carry,
-    () => {
-      if (carry !== null) followTo(carry);
-    },
+    follow,
     input.pinnedWidth,
   );
   // The columns changed under a carried head: let go where it is gone, its line drawn anew where another is.
   const columns = shown.join();
   useEffect(() => {
     if (carry === null) return;
-    if (shown.includes(carry.key)) followTo(carry);
+    if (shown.includes(carry.key)) follow();
     else stopDrag.current?.();
   }, [columns]);
 
@@ -88,12 +89,11 @@ export const useHeadCarry = (
     const head = event.currentTarget;
     const { pointerId, clientX: fromX, clientY: fromY } = event;
     let carried = false;
-    let x = fromX;
     const move = (moved: PointerEvent): void => {
-      x = moved.clientX;
-      const y = moved.clientY;
+      const { clientX: x, clientY: y } = moved;
+      pointer.current = { x, y };
       if (carried) {
-        followTo({ x, y });
+        follow();
         return;
       }
       if (Math.hypot(x - fromX, y - fromY) < DRAG_SLOP) return;
@@ -110,13 +110,15 @@ export const useHeadCarry = (
       stopDrag.current = null;
       setCarry(null);
     };
-    const letGo = (): void => {
+    const letGo = (ended: PointerEvent): void => {
+      // Where the pointer is now, which the last move may not have told (#1952).
+      pointer.current = { x: ended.clientX, y: ended.clientY };
       stop();
       if (!carried) return;
       swallowClick.current = true;
       const from = latest.current.shown.indexOf(key);
       if (from === -1) return;
-      const gap = gapAt(x);
+      const gap = gapAt(pointer.current.x);
       latest.current.place(key, gap > from ? gap - 1 : gap);
     };
     const cancel = (): void => {

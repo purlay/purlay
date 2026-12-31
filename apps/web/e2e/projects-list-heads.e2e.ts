@@ -3,7 +3,7 @@
  *
  * - from the first row ↑ reaches the head; Shift+F10, the menu key and Alt+↓ open the column's menu (Alt+↓ never the next unread
  *   channel), Escape gives the focus back to the head;
- * - Width… from the menu: → and Shift+→ widen the column on the screen, Enter keeps it in the address, Escape puts it back;
+ * - Width, Set with the arrow keys, from the menu: → and Shift+→ widen the column on the screen, Enter keeps it in the address, Escape puts it back;
  * - a grip dragged keeps the edge under the pointer, on the edge that moves (Item takes the room to spare at 1440), a double
  *   click gives the standard width back;
  * - a head dragged lands where its line is; Escape puts it back;
@@ -246,7 +246,7 @@ test.describe('the List’s column heads (D-440)', () => {
     return { path: made.path, name };
   };
 
-  test('the keys open the column menu and resize from it: Shift+F10, the menu key, Alt+↓, Width…', async ({
+  test('the keys open the column menu and resize from it: Shift+F10, the menu key, Alt+↓, Width', async ({
     page,
     signIn,
     api,
@@ -278,8 +278,10 @@ test.describe('the List’s column heads (D-440)', () => {
     await page.keyboard.press('Alt+ArrowDown');
     await expect(menu).toBeVisible();
     expect(page.url()).toBe(here);
-    // Width…: the arrows widen the column on the screen, Enter keeps it.
-    await menu.getByRole('menuitem', { name: 'Width…' }).press('Enter');
+    // The width mode: the arrows widen the column on the screen, Enter keeps it.
+    const setWidth = page.getByRole('menuitem', { name: 'Set with the arrow keys' });
+    await menu.getByRole('menuitem', { name: 'Width' }).press('Enter');
+    await setWidth.press('Enter');
     await menuClosedOnto(page, menu, 'due');
     const before = (await head(page, 'Due').boundingBox())?.width ?? 0;
     await page.keyboard.press('ArrowRight');
@@ -295,7 +297,8 @@ test.describe('the List’s column heads (D-440)', () => {
     expect(param(page, 'sort')).toBeNull();
     // Again, and Escape puts it back.
     await page.keyboard.press('Shift+F10');
-    await menu.getByRole('menuitem', { name: 'Width…' }).press('Enter');
+    await menu.getByRole('menuitem', { name: 'Width' }).press('Enter');
+    await setWidth.press('Enter');
     await expect.poll(() => focusedHead(page)).toBe('due');
     await page.keyboard.press('ArrowLeft');
     await page.keyboard.press('Escape');
@@ -598,7 +601,7 @@ test.describe('the List’s column heads (D-440)', () => {
       });
     });
 
-    test(`a finger sets widths from the menu, and Width… moves no name (${locale})`, async ({
+    test(`a finger sets widths from the menu, and the width mode moves no name (${locale})`, async ({
       browser,
       signIn,
       api,
@@ -625,7 +628,9 @@ test.describe('the List’s column heads (D-440)', () => {
           await expect(tablet.getByRole('menu')).toHaveCount(0);
           const rest = await nameAt();
           await head.locator('[data-head-menu]').tap();
-          await tablet.getByRole('menu').getByRole('menuitem').last().tap();
+          // Width is the menu's last line, and the arrow keys its own last one.
+          await tablet.getByRole('menuitem').last().tap();
+          await tablet.getByRole('menuitem').last().tap();
           await expect(head).toHaveAttribute('data-width-mode', '');
           expect(await nameAt(), column).toBe(rest);
         }
@@ -639,10 +644,13 @@ test.describe('the List’s column heads (D-440)', () => {
         const width = async (): Promise<number> =>
           Math.round((await narrowed.boundingBox())?.width ?? 0);
         await narrowed.locator('[data-head-menu]').tap();
-        const menu = tablet.getByRole('menu');
-        await menu.getByRole('menuitem').nth(-3).tap();
+        await tablet.getByRole('menuitem').last().tap();
+        const widths = tablet.getByRole('menu').last().getByRole('menuitem');
+        await expect(widths).toHaveCount(4);
+        // Narrower, Wider, Reset width, the arrow keys.
+        await widths.nth(1).tap();
         await expect.poll(width).toBe(112);
-        await menu.getByRole('menuitem').nth(-2).tap();
+        await widths.nth(2).tap();
         await expect.poll(width).toBe(96);
       });
     });

@@ -1539,6 +1539,33 @@ describe('My work’s bar for chosen rows (G1.5b)', () => {
     // The newest toast with these words: one of the test before may still be sinking away (`LEAVE_MS`).
     must((await view.findAllByText(words)).at(-1)?.closest('div'));
 
+  test('Ctrl A on a section’s heading chooses that section’s rows, and Escape there lets them go', async () => {
+    const { view } = await visit();
+    const head = must(
+      main(view).querySelector<HTMLElement>('[data-line="head"][data-section="today"]'),
+    );
+    fireEvent.keyDown(head, { key: 'a', ctrlKey: true });
+    await settle();
+    expect(within(bar(view)).getByRole('status').textContent).toBe('2 selected');
+    fireEvent.keyDown(head, { key: 'Escape' });
+    await settle();
+    expect(noBar(view)).toBe(true);
+    view.unmount();
+  });
+
+  test('a row’s menu asks for its Move to menu, which opens at the row', async () => {
+    const { view } = await visit();
+    fireEvent.contextMenu(rowOf(view, 'Sözleşme'), { clientX: 200, clientY: 100 });
+    const menu = await view.findByRole('menu', { name: 'More for IZM-1' });
+    fireEvent.click(within(menu).getByRole('menuitem', { name: /Move to/ }));
+    await settle();
+    // One menu now, the row's own, with the sections to move to.
+    expect(
+      within(view.getByRole('menu')).getByRole('menuitemradio', { name: /Do today/ }),
+    ).toBeDefined();
+    view.unmount();
+  });
+
   test('stands with one row chosen: the count, said to a screen reader, Mark done, Due date, Move to and Clear; Escape lets them go', async () => {
     const { view } = await visit();
     expect(noBar(view)).toBe(true);

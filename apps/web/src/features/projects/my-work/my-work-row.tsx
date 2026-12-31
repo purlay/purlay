@@ -15,6 +15,7 @@
 import { memo } from 'react';
 import { itemKeyOf, type WorkItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
+import type { Locale, Translate } from '../../../i18n/types';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { daysFrom, shortDay } from '../health-words';
@@ -136,6 +137,246 @@ const DueBadge = ({
   </span>
 );
 
+/** What a row says of an item's due date, to each of its places. */
+interface DueSaid {
+  readonly mark: 'overdue' | 'today' | null;
+  readonly words: string | null;
+  readonly badge: React.ReactNode;
+}
+
+const dueSaid = (item: WorkItem, today: string, locale: Locale, t: Translate): DueSaid => {
+  const mark = dueMarkOf(item, today);
+  return {
+    mark,
+    words: item.dueOn === null ? null : shortDay(locale, item.dueOn),
+    badge:
+      mark === null ? null : (
+        <DueBadge
+          mark={mark}
+          label={t(
+            mark === 'overdue' ? 'projects.mine.badge.overdue' : 'projects.mine.badge.today',
+          )}
+        />
+      ),
+  };
+};
+
+const stop = (event: React.SyntheticEvent): void => {
+  event.stopPropagation();
+};
+
+/** The grip shows where the row is taken from: under the pointer, in the box's column's gutter. */
+const Grip = (): React.JSX.Element => (
+  <span
+    aria-hidden="true"
+    className="pointer-events-none absolute top-1/2 left-0 grid w-3 -translate-y-1/2 place-items-center text-ink-tertiary opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 max-phone:hidden"
+  >
+    <WorkGlyph name="grip" size="sm" />
+  </span>
+);
+
+/** The key and title with the Blocked chip, and on a phone the second line under them. */
+const RowWords = ({
+  item,
+  itemKey,
+  keyWidth,
+  blockedCount,
+  firstBlocker,
+  assignee,
+  projectName,
+  due,
+}: Pick<MyWorkRowProps, 'item' | 'keyWidth' | 'blockedCount' | 'firstBlocker'> & {
+  readonly assignee: RowAssignee | undefined;
+  readonly itemKey: string;
+  readonly projectName: string;
+  readonly due: DueSaid;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <span className="flex min-w-0 flex-1 flex-col gap-0-5">
+      <span className="flex min-w-0 items-center gap-2">
+        <WorkGlyph name="task" className="text-ink-tertiary max-phone:hidden" />
+        <RowKey value={itemKey} width={keyWidth} />
+        <span
+          className={cn(
+            'min-w-0 truncate max-phone:line-clamp-2 max-phone:whitespace-normal',
+            item.state === 'done' ? 'text-ink-tertiary line-through' : 'text-ink',
+          )}
+          title={item.title}
+        >
+          {item.title}
+        </span>
+        {blockedCount > 0 ? (
+          <>
+            <BlockedChip itemId={item.id} count={blockedCount} className="max-phone:hidden" />
+            <VisuallyHidden>{blockedSentence(t, firstBlocker, blockedCount)}</VisuallyHidden>
+          </>
+        ) : null}
+      </span>
+      {/* A phone's second line: Blocked, the project, then the due badge and date. */}
+      <span className="hidden min-w-0 items-center gap-2 text-fine text-ink-tertiary tabular-nums max-phone:flex">
+        {blockedCount > 0 ? <BlockedChip itemId={item.id} count={blockedCount} /> : null}
+        {assignee === undefined ? null : <PhonePerson who={assignee} />}
+        <span className="min-w-0 truncate">{projectName}</span>
+        {due.badge}
+        {due.words === null ? null : (
+          <span
+            className={cn('shrink-0', due.mark === 'overdue' && 'font-medium text-pill-red-ink')}
+          >
+            {due.words}
+          </span>
+        )}
+      </span>
+    </span>
+  );
+};
+
+/** The quick actions float over the row's end, as the design draws them (spec §2). */
+const QuickActions = ({
+  item,
+  project,
+  name,
+  unread,
+  section,
+  counts,
+  today,
+  canEdit,
+  moveAsked,
+  actions,
+}: Pick<
+  MyWorkRowProps,
+  'item' | 'project' | 'section' | 'counts' | 'today' | 'canEdit' | 'moveAsked' | 'actions'
+> & {
+  readonly name: string;
+  readonly unread: boolean;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <div
+      role="group"
+      aria-label={t('projects.list.quick')}
+      // Only the buttons take a click: the space around them is the row's, which opens the item.
+      className="pointer-events-none absolute top-1/2 right-3 z-sticky flex -translate-y-1/2 gap-0-5 rounded-row bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus-visible:opacity-100 group-focus-visible:*:pointer-events-auto has-focus-visible:opacity-100 has-aria-expanded:opacity-100 max-phone:hidden"
+    >
+      {canEdit && !unread ? (
+        <WorkIconButton
+          glyph="check"
+          tabIndex={-1}
+          label={t('projects.mine.markDone')}
+          onClick={(event) => {
+            stop(event);
+            actions.markDone(item);
+          }}
+        />
+      ) : null}
+      {canEdit ? (
+        <DayPicker
+          label={t('projects.mine.dueDate')}
+          value={item.dueOn}
+          today={today}
+          note={
+            project === undefined
+              ? t('projects.mine.dueNoteNoProject')
+              : t('projects.mine.dueNote', { project: project.detail.name })
+          }
+          onChange={(day) => {
+            actions.setDue(item, day);
+          }}
+          trigger={
+            <WorkIconButton
+              glyph="calendar"
+              tabIndex={-1}
+              label={t('projects.mine.dueDate')}
+              onClick={stop}
+            />
+          }
+        />
+      ) : null}
+      {section === null ? null : (
+        <RowMove
+          item={item}
+          name={name}
+          section={section}
+          counts={counts}
+          moveAsked={moveAsked}
+          onMove={actions.move}
+          focusRow={actions.focusRow}
+        />
+      )}
+      <WorkIconButton
+        glyph="arrow-right"
+        tabIndex={-1}
+        label={t('projects.mine.openItem')}
+        shortcut="Enter"
+        onClick={(event) => {
+          stop(event);
+          actions.open(item);
+        }}
+      />
+    </div>
+  );
+};
+
+const ProjectCell = ({
+  health,
+  projectName,
+}: {
+  readonly health: HealthShape | undefined;
+  readonly projectName: string;
+}): React.JSX.Element => (
+  <div
+    role="gridcell"
+    className={cn(MINE_COL.project, cellClasses, 'gap-2 text-control font-normal')}
+  >
+    {health === undefined ? (
+      <span aria-hidden="true" className="size-glyph shrink-0" />
+    ) : (
+      <HealthGlyph health={health} />
+    )}
+    <span className="min-w-0 truncate text-ink-secondary" title={projectName}>
+      {projectName}
+    </span>
+  </div>
+);
+
+const DueCell = ({
+  item,
+  today,
+  due,
+}: {
+  readonly item: WorkItem;
+  readonly today: string;
+  readonly due: DueSaid;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <div
+      role="gridcell"
+      className={cn(
+        MINE_COL.due,
+        cellClasses,
+        'gap-2 text-control font-normal tabular-nums whitespace-nowrap',
+      )}
+    >
+      {due.badge}
+      {due.words === null ? (
+        <span className="text-ink-tertiary">—</span>
+      ) : (
+        <span
+          className={
+            due.mark === 'overdue' ? 'font-medium text-pill-red-ink' : 'text-ink-secondary'
+          }
+        >
+          {due.words}
+          {due.mark === 'overdue' && item.dueOn !== null ? (
+            <VisuallyHidden>{`, ${t('projects.list.daysOverdue', { count: daysFrom(item.dueOn, today) })}`}</VisuallyHidden>
+          ) : null}
+        </span>
+      )}
+    </div>
+  );
+};
+
 export const MyWorkRow = memo(function MyWorkRow({
   item,
   project,
@@ -159,36 +400,12 @@ export const MyWorkRow = memo(function MyWorkRow({
   const unread = item.projectId !== null && project === undefined;
   const key = rowKeyOf(item, project);
   const name = key === '' ? t('projects.mine.quoted', { title: item.title }) : key;
-  const done = item.state === 'done';
-  const mark = dueMarkOf(item, today);
+  const due = dueSaid(item, today, locale, t);
   const projectName = project?.detail.name ?? (unread ? '' : t('projects.none.title'));
-  const dueNote =
-    project === undefined
-      ? t('projects.mine.dueNoteNoProject')
-      : t('projects.mine.dueNote', { project: project.detail.name });
-  const dueWords = item.dueOn === null ? null : shortDay(locale, item.dueOn);
-  const badge =
-    mark === null ? null : (
-      <DueBadge
-        mark={mark}
-        label={t(mark === 'overdue' ? 'projects.mine.badge.overdue' : 'projects.mine.badge.today')}
-      />
-    );
-  const stop = (event: React.SyntheticEvent): void => {
-    event.stopPropagation();
-  };
 
   return (
     <div className="relative flex h-full items-center border-b-hairline border-table-divider text-row max-phone:items-start max-phone:py-2">
-      {/* The grip shows where the row is taken from: under the pointer, in the box's column's gutter. */}
-      {section === null ? null : (
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute top-1/2 left-0 grid w-3 -translate-y-1/2 place-items-center text-ink-tertiary opacity-0 transition-opacity duration-hover ease-standard group-hover:opacity-100 max-phone:hidden"
-        >
-          <WorkGlyph name="grip" size="sm" />
-        </span>
-      )}
+      {section === null ? null : <Grip />}
       <div
         role="gridcell"
         className={cn(MINE_COL.check, 'flex h-full items-center pl-3', 'max-phone:hidden')}
@@ -202,100 +419,28 @@ export const MyWorkRow = memo(function MyWorkRow({
         role="gridcell"
         className="flex h-full min-w-0 flex-1 items-center gap-2 pr-2 pl-1 max-phone:pl-4"
       >
-        <span className="flex min-w-0 flex-1 flex-col gap-0-5">
-          <span className="flex min-w-0 items-center gap-2">
-            <WorkGlyph name="task" className="text-ink-tertiary max-phone:hidden" />
-            <RowKey value={key} width={keyWidth} />
-            <span
-              className={cn(
-                'min-w-0 truncate max-phone:line-clamp-2 max-phone:whitespace-normal',
-                done ? 'text-ink-tertiary line-through' : 'text-ink',
-              )}
-              title={item.title}
-            >
-              {item.title}
-            </span>
-            {blockedCount > 0 ? (
-              <>
-                <BlockedChip itemId={item.id} count={blockedCount} className="max-phone:hidden" />
-                <VisuallyHidden>{blockedSentence(t, firstBlocker, blockedCount)}</VisuallyHidden>
-              </>
-            ) : null}
-          </span>
-          {/* A phone's second line: Blocked, the project, then the due badge and date. */}
-          <span className="hidden min-w-0 items-center gap-2 text-fine text-ink-tertiary tabular-nums max-phone:flex">
-            {blockedCount > 0 ? <BlockedChip itemId={item.id} count={blockedCount} /> : null}
-            {assignee === undefined ? null : <PhonePerson who={assignee} />}
-            <span className="min-w-0 truncate">{projectName}</span>
-            {badge}
-            {dueWords === null ? null : (
-              <span
-                className={cn('shrink-0', mark === 'overdue' && 'font-medium text-pill-red-ink')}
-              >
-                {dueWords}
-              </span>
-            )}
-          </span>
-        </span>
-        {/* The quick actions float over the row's end, as the design draws them (spec §2). */}
-        <div
-          role="group"
-          aria-label={t('projects.list.quick')}
-          // Only the buttons take a click: the space around them is the row's, which opens the item.
-          className="pointer-events-none absolute top-1/2 right-3 z-sticky flex -translate-y-1/2 gap-0-5 rounded-row bg-table-surface p-0-5 opacity-0 shadow-raised-edge transition-opacity duration-hover ease-standard group-hover:opacity-100 group-hover:*:pointer-events-auto group-focus-visible:opacity-100 group-focus-visible:*:pointer-events-auto has-focus-visible:opacity-100 has-aria-expanded:opacity-100 max-phone:hidden"
-        >
-          {canEdit && !unread ? (
-            <WorkIconButton
-              glyph="check"
-              tabIndex={-1}
-              label={t('projects.mine.markDone')}
-              onClick={(event) => {
-                stop(event);
-                actions.markDone(item);
-              }}
-            />
-          ) : null}
-          {canEdit ? (
-            <DayPicker
-              label={t('projects.mine.dueDate')}
-              value={item.dueOn}
-              today={today}
-              note={dueNote}
-              onChange={(day) => {
-                actions.setDue(item, day);
-              }}
-              trigger={
-                <WorkIconButton
-                  glyph="calendar"
-                  tabIndex={-1}
-                  label={t('projects.mine.dueDate')}
-                  onClick={stop}
-                />
-              }
-            />
-          ) : null}
-          {section === null ? null : (
-            <RowMove
-              item={item}
-              name={name}
-              section={section}
-              counts={counts}
-              moveAsked={moveAsked}
-              onMove={actions.move}
-              focusRow={actions.focusRow}
-            />
-          )}
-          <WorkIconButton
-            glyph="arrow-right"
-            tabIndex={-1}
-            label={t('projects.mine.openItem')}
-            shortcut="Enter"
-            onClick={(event) => {
-              stop(event);
-              actions.open(item);
-            }}
-          />
-        </div>
+        <RowWords
+          item={item}
+          itemKey={key}
+          keyWidth={keyWidth}
+          blockedCount={blockedCount}
+          firstBlocker={firstBlocker}
+          assignee={assignee}
+          projectName={projectName}
+          due={due}
+        />
+        <QuickActions
+          item={item}
+          project={project}
+          name={name}
+          unread={unread}
+          section={section}
+          counts={counts}
+          today={today}
+          canEdit={canEdit}
+          moveAsked={moveAsked}
+          actions={actions}
+        />
         {/* A phone's way to the row's actions: the sheet. Hidden at a desk, where the quick actions are. */}
         <span className="hidden self-center max-phone:-mr-2 max-phone:inline-flex">
           <WorkIconButton
@@ -309,19 +454,7 @@ export const MyWorkRow = memo(function MyWorkRow({
           />
         </span>
       </div>
-      <div
-        role="gridcell"
-        className={cn(MINE_COL.project, cellClasses, 'gap-2 text-control font-normal')}
-      >
-        {health === undefined ? (
-          <span aria-hidden="true" className="size-glyph shrink-0" />
-        ) : (
-          <HealthGlyph health={health} />
-        )}
-        <span className="min-w-0 truncate text-ink-secondary" title={projectName}>
-          {projectName}
-        </span>
-      </div>
+      <ProjectCell health={health} projectName={projectName} />
       {assignee === undefined ? null : (
         <div
           role="gridcell"
@@ -333,28 +466,7 @@ export const MyWorkRow = memo(function MyWorkRow({
       <div role="gridcell" className={cn(MINE_COL.status, cellClasses)}>
         {unread ? null : <RowStatus item={item} project={project} />}
       </div>
-      <div
-        role="gridcell"
-        className={cn(
-          MINE_COL.due,
-          cellClasses,
-          'gap-2 text-control font-normal tabular-nums whitespace-nowrap',
-        )}
-      >
-        {badge}
-        {dueWords === null ? (
-          <span className="text-ink-tertiary">—</span>
-        ) : (
-          <span
-            className={mark === 'overdue' ? 'font-medium text-pill-red-ink' : 'text-ink-secondary'}
-          >
-            {dueWords}
-            {mark === 'overdue' && item.dueOn !== null ? (
-              <VisuallyHidden>{`, ${t('projects.list.daysOverdue', { count: daysFrom(item.dueOn, today) })}`}</VisuallyHidden>
-            ) : null}
-          </span>
-        )}
-      </div>
+      <DueCell item={item} today={today} due={due} />
       <div role="gridcell" className={cn(MINE_COL.prio, cellClasses)}>
         {/* The same narrowing column as the List's: the bars give way to the word below the desk width. */}
         <PriorityMark

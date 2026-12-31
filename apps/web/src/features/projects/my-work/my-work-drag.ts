@@ -75,6 +75,26 @@ const markedLines = (root: HTMLElement): Marked[] =>
     ];
   });
 
+/** The slot by a line of a section that takes slots: its index among the lines drawn, and where its drop line stands. */
+const slotAt = (
+  over: Marked,
+  inSection: readonly Marked[],
+  y: number,
+): { readonly index: number; readonly lineTop: number } => {
+  if (over.kind === 'item') {
+    const after = y >= over.box.top + over.box.height / 2;
+    return {
+      index: over.index + (after ? 1 : 0),
+      lineTop: after ? over.box.bottom : over.box.top,
+    };
+  }
+  if (over.kind === 'head') return { index: 0, lineTop: over.box.bottom };
+  const last = inSection.at(-1);
+  return last === undefined
+    ? { index: 0, lineTop: over.box.top }
+    : { index: last.index + 1, lineTop: last.box.bottom };
+};
+
 /**
  * The slot under the pointer's `y`, among the lines drawn: before or after the row it is over by the row's middle; a heading,
  * an add line or an empty section's line puts it at that section's top or end; To plan is only ever whole.
@@ -96,20 +116,7 @@ export const targetAt = (
   if (over.kind === 'head' && (over.collapsed || inSection.length === 0))
     return { section, index: 0, whole: true, lineTop: null };
   if (over.kind === 'empty') return { section, index: 0, whole: true, lineTop: null };
-  let index: number;
-  let lineTop: number;
-  if (over.kind === 'item') {
-    const after = y >= over.box.top + over.box.height / 2;
-    index = over.index + (after ? 1 : 0);
-    lineTop = after ? over.box.bottom : over.box.top;
-  } else if (over.kind === 'head') {
-    index = 0;
-    lineTop = over.box.bottom;
-  } else {
-    const last = inSection.at(-1);
-    index = last === undefined ? 0 : last.index + 1;
-    lineTop = last === undefined ? over.box.top : last.box.bottom;
-  }
+  const { index, lineTop } = slotAt(over, inSection, y);
   // Counted without the carried row, as the move is (`dropMove`).
   const without = carried.from === section && carried.fromIndex < index ? index - 1 : index;
   return { section, index: without, whole: false, lineTop: lineTop - origin };
@@ -122,6 +129,130 @@ const sameTarget = (one: DropTarget | null, two: DropTarget | null): boolean =>
     one.index === two.index &&
     one.whole === two.whole &&
     one.lineTop === two.lineTop);
+
+/** A press that may become a drag: the row, its place, and where on it the pointer took it. */
+interface Press {
+  readonly id: string;
+  readonly section: SectionKey;
+  readonly index: number;
+  readonly x: number;
+  readonly y: number;
+  readonly dx: number;
+  readonly dy: number;
+  readonly width: number;
+}
+
+/** What the window's listeners read and write of one list's drag. */
+interface Carry {
+  readonly box: React.RefObject<HTMLElement | null>;
+  readonly press: React.RefObject<Press | null>;
+  readonly pointer: React.RefObject<{ x: number; y: number }>;
+  readonly dragged: React.RefObject<boolean>;
+  readonly drop: React.RefObject<
+    (itemId: string, target: DropTarget, copy: DOMRect | null) => void
+  >;
+  readonly lifted: React.RefObject<HTMLDivElement | null>;
+  readonly held: React.RefObject<MyWorkDragState | null>;
+  readonly hold: (state: MyWorkDragState | null) => void;
+  readonly end: () => void;
+}
+
+/** The copy stays where it was taken from, under the pointer. */
+const followPointer = (
+  lifted: HTMLElement,
+  { x, y }: { readonly x: number; readonly y: number },
+  { dx, dy }: Press,
+): void => {
+  lifted.style.transform = `translate(${String(x - dx)}px, ${String(y - dy)}px)`;
+};
+
+/** How far a frame scrolls the list for a pointer at `y`: faster the nearer the edge, not at all away from both. */
+const scrollStep = (y: number, edges: DOMRect): number =>
+  y < edges.top + EDGE
+    ? -EDGE_SPEED * Math.min(1, (edges.top + EDGE - y) / EDGE)
+    : y > edges.bottom - EDGE
+      ? EDGE_SPEED * Math.min(1, (y - (edges.bottom - EDGE)) / EDGE)
+      : 0;
+
+/** Draws the copy under the pointer and finds the slot there. */
+const place = ({ box, press, pointer, lifted, held, hold }: Carry): void => {
+  const carried = press.current;
+  const root = box.current;
+  if (carried === null || held.current === null || root === null) return;
+  if (lifted.current !== null) followPointer(lifted.current, pointer.current, carried);
+  const target = targetAt(
+    markedLines(root),
+    pointer.current.y,
+    { itemId: carried.id, from: carried.section, fromIndex: carried.index },
+    root.getBoundingClientRect().top,
+  );
+  if (!sameTarget(target, held.current.target)) hold({ ...held.current, target });
+};
+
+/** Listens to the window for the press to travel, drop or be given up; what it returns stops listening. */
+const listenForDrag = (carry: Carry): (() => void) => {
+  const { box, press, pointer, dragged, drop, lifted, held, hold, end } = carry;
+  // Found by its role: the box's first child is the key column's hidden probe.
+  const scroller = (): HTMLElement | null =>
+    box.current?.querySelector<HTMLElement>('[role="grid"]') ?? null;
+
+  let frame = 0;
+  const scrollNearEdges = (): void => {
+    frame = window.requestAnimationFrame(scrollNearEdges);
+    const scroll = scroller();
+    if (held.current === null || scroll === null) return;
+    const by = scrollStep(pointer.current.y, scroll.getBoundingClientRect());
+    if (by === 0) return;
+    scroll.scrollTop += by;
+    place(carry);
+  };
+
+  const onMove = (event: PointerEvent): void => {
+    const carried = press.current;
+    if (carried === null) return;
+    pointer.current = { x: event.clientX, y: event.clientY };
+    if (held.current === null) {
+      if (Math.hypot(event.clientX - carried.x, event.clientY - carried.y) < DRAG_SLOP) return;
+      dragged.current = true;
+      // Its edges scroll the list: the whole of it is brought into a page that scrolls, where a pointer reaches them.
+      showInPage(scroller());
+      hold({
+        itemId: carried.id,
+        from: carried.section,
+        target: null,
+        width: carried.width,
+      });
+      if (frame === 0) frame = window.requestAnimationFrame(scrollNearEdges);
+    }
+    place(carry);
+  };
+  // The release is the pointer's last move: no other may have been told of it.
+  const onUp = (event: PointerEvent): void => {
+    onMove(event);
+    const carried = press.current;
+    const target = held.current?.target ?? null;
+    if (carried !== null && target !== null)
+      drop.current(carried.id, target, lifted.current?.getBoundingClientRect() ?? null);
+    end();
+  };
+  const onKey = (event: KeyboardEvent): void => {
+    if (event.key !== 'Escape' || held.current === null) return;
+    event.preventDefault();
+    event.stopPropagation();
+    end();
+  };
+  window.addEventListener('pointermove', onMove);
+  window.addEventListener('pointerup', onUp);
+  window.addEventListener('pointercancel', end);
+  window.addEventListener('keydown', onKey, true);
+  return (): void => {
+    window.cancelAnimationFrame(frame);
+    window.removeEventListener('pointermove', onMove);
+    window.removeEventListener('pointerup', onUp);
+    window.removeEventListener('pointercancel', end);
+    window.removeEventListener('keydown', onKey, true);
+  };
+};
 
 export const useMyWorkDrag = ({
   enabled,
@@ -145,16 +276,7 @@ export const useMyWorkDrag = ({
 } => {
   const { drawn: state, held, hold } = useHeldDrag<MyWorkDragState>();
   const lifted = useRef<HTMLDivElement>(null);
-  const press = useRef<{
-    id: string;
-    section: SectionKey;
-    index: number;
-    x: number;
-    y: number;
-    dx: number;
-    dy: number;
-    width: number;
-  } | null>(null);
+  const press = useRef<Press | null>(null);
   const pointer = useRef({ x: 0, y: 0 });
   const dragged = useRef(false);
   const drop = useRef(onDrop);
@@ -167,97 +289,13 @@ export const useMyWorkDrag = ({
 
   useEffect(() => {
     if (!enabled) return;
-    // Found by its role: the box's first child is the key column's hidden probe.
-    const scroller = (): HTMLElement | null =>
-      box.current?.querySelector<HTMLElement>('[role="grid"]') ?? null;
-
-    const place = (): void => {
-      const carried = press.current;
-      const root = box.current;
-      if (carried === null || held.current === null || root === null) return;
-      const { x, y } = pointer.current;
-      if (lifted.current !== null)
-        lifted.current.style.transform = `translate(${String(x - carried.dx)}px, ${String(y - carried.dy)}px)`;
-      const target = targetAt(
-        markedLines(root),
-        y,
-        { itemId: carried.id, from: carried.section, fromIndex: carried.index },
-        root.getBoundingClientRect().top,
-      );
-      if (!sameTarget(target, held.current.target)) hold({ ...held.current, target });
-    };
-
-    let frame = 0;
-    const scrollNearEdges = (): void => {
-      frame = window.requestAnimationFrame(scrollNearEdges);
-      const scroll = scroller();
-      if (held.current === null || scroll === null) return;
-      const edges = scroll.getBoundingClientRect();
-      const { y } = pointer.current;
-      const by =
-        y < edges.top + EDGE
-          ? -EDGE_SPEED * Math.min(1, (edges.top + EDGE - y) / EDGE)
-          : y > edges.bottom - EDGE
-            ? EDGE_SPEED * Math.min(1, (y - (edges.bottom - EDGE)) / EDGE)
-            : 0;
-      if (by === 0) return;
-      scroll.scrollTop += by;
-      place();
-    };
-
-    const onMove = (event: PointerEvent): void => {
-      const carried = press.current;
-      if (carried === null) return;
-      pointer.current = { x: event.clientX, y: event.clientY };
-      if (held.current === null) {
-        if (Math.hypot(event.clientX - carried.x, event.clientY - carried.y) < DRAG_SLOP) return;
-        dragged.current = true;
-        // Its edges scroll the list: the whole of it is brought into a page that scrolls, where a pointer reaches them.
-        showInPage(scroller());
-        hold({
-          itemId: carried.id,
-          from: carried.section,
-          target: null,
-          width: carried.width,
-        });
-        if (frame === 0) frame = window.requestAnimationFrame(scrollNearEdges);
-      }
-      place();
-    };
-    // The release is the pointer's last move: no other may have been told of it.
-    const onUp = (event: PointerEvent): void => {
-      onMove(event);
-      const carried = press.current;
-      const target = held.current?.target ?? null;
-      if (carried !== null && target !== null)
-        drop.current(carried.id, target, lifted.current?.getBoundingClientRect() ?? null);
-      end();
-    };
-    const onKey = (event: KeyboardEvent): void => {
-      if (event.key !== 'Escape' || held.current === null) return;
-      event.preventDefault();
-      event.stopPropagation();
-      end();
-    };
-    window.addEventListener('pointermove', onMove);
-    window.addEventListener('pointerup', onUp);
-    window.addEventListener('pointercancel', end);
-    window.addEventListener('keydown', onKey, true);
-    return (): void => {
-      window.cancelAnimationFrame(frame);
-      window.removeEventListener('pointermove', onMove);
-      window.removeEventListener('pointerup', onUp);
-      window.removeEventListener('pointercancel', end);
-      window.removeEventListener('keydown', onKey, true);
-    };
+    return listenForDrag({ box, press, pointer, dragged, drop, lifted, held, hold, end });
   }, [enabled, box, end, held, hold]);
 
   // While nothing is carried no frame runs; once something is, a frame keeps the list scrolling under a resting pointer.
   useEffect(() => {
-    if (state !== null && lifted.current !== null && press.current !== null) {
-      const { x, y } = pointer.current;
-      lifted.current.style.transform = `translate(${String(x - press.current.dx)}px, ${String(y - press.current.dy)}px)`;
-    }
+    if (state !== null && lifted.current !== null && press.current !== null)
+      followPointer(lifted.current, pointer.current, press.current);
   }, [state]);
 
   const pointerDown = useCallback(

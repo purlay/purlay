@@ -1837,7 +1837,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'my-work-unknown-items-let-go',
     why: 'Items of My work whose answer never came are let go of, so they cannot be asked for again (D-511)',
-    file: 'apps/web/src/features/projects/my-work/my-work-bulk.ts',
+    file: 'apps/web/src/features/projects/my-work/my-work-bulk-run.ts',
     find: '  ...left,\n  ...unsure,\n];',
     replace: '  ...left,\n];',
     tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
@@ -3941,8 +3941,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'projects-my-work-drop-at-the-last-move',
     why: 'a row of My work let go past the last move the page was told of lands in the slot it had passed (#1952)',
     file: 'apps/web/src/features/projects/my-work/my-work-drag.ts',
-    find: '      onMove(event);\n      const carried = press.current;',
-    replace: '      const carried = press.current;',
+    find: '    onMove(event);\n    const carried = press.current;',
+    replace: '    const carried = press.current;',
     tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
   },
   {
@@ -4049,6 +4049,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: 'repeat.refusal === null || repeat.pausedAt !== null',
     replace: 'repeat.refusal === null',
     tests: ['apps/web/src/features/projects/item-repeats/repeats-dialog.test.tsx'],
+  },
+  {
+    id: 'projects-rows-range-takes-command-arrows',
+    why: '⌘ or Ctrl with Shift+arrow grows a range in the List and in My work, where the chord is the page’s (D-416)',
+    file: 'apps/web/src/features/projects/parts/row-choice.ts',
+    find: 'if (!press.shiftKey || press.altKey || press.ctrlKey || press.metaKey) return null;',
+    replace: 'if (!press.shiftKey) return null;',
+    tests: ['apps/web/src/features/projects/parts/row-choice.test.ts'],
+  },
+  {
+    id: 'projects-rows-return-to-a-row-let-go',
+    why: 'Clear on the bar gives the focus back to a row that was not among the chosen (D-416)',
+    file: 'apps/web/src/features/projects/parts/row-choice.ts',
+    find: 'lastFocused !== null && chosen.has(lastFocused) ? lastFocused : firstShown();',
+    replace: 'lastFocused !== null ? lastFocused : firstShown();',
+    tests: ['apps/web/src/features/projects/parts/row-choice.test.ts'],
   },
   {
     id: 'projects-saved-chain-with-manual-drawn-whole',

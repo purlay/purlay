@@ -17,6 +17,27 @@ import { SECTION_KEYS } from './model';
 import { SectionMark } from './move-menu';
 import type { MyWorkBulk } from './my-work-bulk';
 
+/**
+ * What a change made from the bar leaves to do: the rows it changed, to let go, and whether the focus is to be put on a row. It
+ * is when every chosen row went and the focus was on the bar, about to go with it, or the bar is gone already (its rows left
+ * the list as each was done). A focus the person moved elsewhere meanwhile is left where it is.
+ */
+export const settledOf = (
+  chosen: ReadonlySet<string>,
+  sent: readonly string[],
+  failed: readonly string[],
+  hadFocus: boolean,
+): { readonly changed: readonly string[]; readonly refocus: boolean } => {
+  const changed = sent.filter((itemId) => !failed.includes(itemId));
+  const left = [...chosen].filter((itemId) => !changed.includes(itemId));
+  const focused = document.activeElement;
+  const lost =
+    focused === null ||
+    focused === document.body ||
+    focused.closest('[data-selection-bar]') !== null;
+  return { changed, refocus: hadFocus && left.length === 0 && lost };
+};
+
 export const MyWorkBar = ({
   items,
   canEdit,

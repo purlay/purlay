@@ -2,14 +2,21 @@
  * The List's chosen rows (D-416): a box, Space, a range by Shift, every row shown, and on a phone a held row (D-415). What a
  * range is made of is `parts/row-choice.ts`'s, which the Board and My work share.
  */
-import { useMemo, useRef } from 'react';
+import { useMemo } from 'react';
 import type { WindowedRowsHandle } from '../../../ui/windowed-rows';
-import { useRowChoice, type RowChoice } from '../parts/row-choice';
+import {
+  rangeStepOf,
+  useRowChoice,
+  useRowReturn,
+  type RowChoice,
+  type RowReturn,
+} from '../parts/row-choice';
 import { itemRowBeside } from './list-moves';
 import { useRowHold, type RowHold } from './row-hold';
 import type { ListLines } from './use-list-lines';
 
-export interface ListChoice extends Pick<RowChoice, 'choose' | 'chooseOnly' | 'clear' | 'letGo'> {
+export interface ListChoice
+  extends Pick<RowChoice, 'choose' | 'chooseOnly' | 'clear' | 'letGo'>, RowReturn {
   /** The chosen items, by id, kept only while they are still shown. */
   readonly selected: ReadonlySet<string>;
   /** Whether the List is choosing: some row is chosen, by one who may change items. */
@@ -22,10 +29,6 @@ export interface ListChoice extends Pick<RowChoice, 'choose' | 'chooseOnly' | 'c
   readonly extendByKey: (event: React.KeyboardEvent, itemId: string) => boolean;
   /** A finger held on a phone's row chooses it. */
   readonly hold: RowHold;
-  /** Says which row the focus was last on. */
-  readonly focusedOn: (itemId: string) => void;
-  /** Where Clear or Escape on the bar gives the focus back: the chosen row it was last on, else the first row. */
-  readonly backTo: () => string | undefined;
 }
 
 export const useListChoice = ({
@@ -56,8 +59,9 @@ export const useListChoice = ({
   const hold = useRowHold(phone && edit, (id) => {
     if (tree.byId.has(id)) choose(id);
   });
-  const lastFocused = useRef<string | null>(null);
+  const back = useRowReturn(selected, () => shownItemIds()[0]);
   return {
+    ...back,
     choose,
     chooseOnly,
     clear,
@@ -70,11 +74,10 @@ export const useListChoice = ({
       chooseOnly(shownItemIds());
     },
     extendByKey: (event, itemId): boolean => {
-      if (!event.shiftKey || event.altKey || event.ctrlKey || event.metaKey) return false;
-      if (event.key !== 'ArrowUp' && event.key !== 'ArrowDown') return false;
+      const step = rangeStepOf(event);
       const at = index.get(itemId);
-      if (at === undefined) return false;
-      const next = itemRowBeside(lines, at, event.key === 'ArrowUp' ? -1 : 1);
+      if (step === null || at === undefined) return false;
+      const next = itemRowBeside(lines, at, step);
       event.preventDefault();
       event.stopPropagation();
       if (next === null) return true;
@@ -83,12 +86,5 @@ export const useListChoice = ({
       return true;
     },
     hold,
-    focusedOn: (itemId): void => {
-      lastFocused.current = itemId;
-    },
-    backTo: (): string | undefined =>
-      lastFocused.current !== null && selected.has(lastFocused.current)
-        ? lastFocused.current
-        : shownItemIds()[0],
   };
 };

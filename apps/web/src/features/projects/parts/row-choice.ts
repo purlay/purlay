@@ -54,6 +54,45 @@ export const chosenShown = (
 ): ReadonlySet<string> =>
   chosen.size === 0 ? chosen : new Set(order.filter((id) => chosen.has(id)));
 
+export type RangePress = Pick<
+  React.KeyboardEvent,
+  'key' | 'shiftKey' | 'altKey' | 'ctrlKey' | 'metaKey'
+>;
+
+/** Shift+↑ (`-1`) or Shift+↓ (`1`) with nothing else held: the way a range grows; `null` for any other press. */
+export const rangeStepOf = (press: RangePress): 1 | -1 | null => {
+  if (!press.shiftKey || press.altKey || press.ctrlKey || press.metaKey) return null;
+  if (press.key === 'ArrowUp') return -1;
+  return press.key === 'ArrowDown' ? 1 : null;
+};
+
+/** Where Clear or Escape on the bar gives the focus back: the chosen row it was last on, else the first row shown. */
+export const rowToReturnTo = (
+  lastFocused: string | null,
+  chosen: ReadonlySet<string>,
+  firstShown: () => string | undefined,
+): string | undefined =>
+  lastFocused !== null && chosen.has(lastFocused) ? lastFocused : firstShown();
+
+export interface RowReturn {
+  /** Says which row the focus was last on. */
+  readonly focusedOn: (id: string) => void;
+  readonly backTo: () => string | undefined;
+}
+
+export const useRowReturn = (
+  chosen: ReadonlySet<string>,
+  firstShown: () => string | undefined,
+): RowReturn => {
+  const lastFocused = useRef<string | null>(null);
+  return {
+    focusedOn: (id): void => {
+      lastFocused.current = id;
+    },
+    backTo: (): string | undefined => rowToReturnTo(lastFocused.current, chosen, firstShown),
+  };
+};
+
 export interface RowChoice {
   readonly chosen: ReadonlySet<string>;
   /** A box or Space: one row, or with `range` (Shift) every row from the anchor to it. */

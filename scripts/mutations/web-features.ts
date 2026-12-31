@@ -2029,7 +2029,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'new-view-asked-under-another-id',
     why: 'a view whose answer was lost is asked for under a new id and made twice (#2483)',
-    file: 'apps/web/src/features/projects/views/use-view-bar.tsx',
+    file: 'apps/web/src/features/projects/views/use-view-makes.ts',
     find: 'id: ask.id,',
     replace: 'id: messageId(systemClock.now()),',
     tests: ['apps/web/src/features/projects/views/view-bar.test.tsx'],
@@ -4396,6 +4396,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: "ground.animate(fade, { ...tint, pseudoElement: '::before' });",
     replace: "ground.animate(fade, { ...tint, pseudoElement: '::after' });",
     tests: ['apps/web/src/features/projects/views/use-row-motion.test.tsx'],
+  },
+  {
+    id: 'saved-view-changed-refusal-unnamed',
+    why: 'a save over a view somebody else changed is not told in its own words, so the person does not learn that saving again keeps theirs (#2605)',
+    file: 'apps/web/src/features/projects/views/use-view-refusals.ts',
+    find: "code === 'SAVED_VIEW_CHANGED'",
+    replace: "code === 'SAVED_VIEW_STALE'",
+    tests: ['apps/web/src/features/projects/views/view-bar.test.tsx'],
+  },
+  {
+    id: 'saved-view-second-save-while-saving',
+    why: 'a double click on Save view writes the view twice, and the second write is refused as changed meanwhile by the first (#2605)',
+    file: 'apps/web/src/features/projects/parts/action-cycle.ts',
+    find: "    if (now.phase === 'waiting' || now.phase === 'pending') return;\n",
+    replace: '',
+    tests: ['apps/web/src/features/projects/views/view-bar.test.tsx'],
   },
   {
     id: 'search-author-dropped-by-where',

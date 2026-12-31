@@ -51,6 +51,7 @@ import {
 } from './list-columns';
 import { HeadSlot, SortHead } from './sort-head';
 import { PINNED_ITEM } from './row-look';
+import { useHeadAfterMenu } from './head-after-menu';
 import { headInSight } from './head-menu-place';
 import { useHeadCarry } from './use-head-carry';
 import { useHeadInUse } from './use-head-in-use';
@@ -130,12 +131,6 @@ interface WidthMode {
   readonly width: number;
 }
 
-/** Where the focus goes once the menu has gone, and what begins there. */
-interface AfterMenu {
-  readonly key: string;
-  readonly then?: (head: HTMLElement) => void;
-}
-
 export interface ColumnHeadsProps {
   /** The columns drawn, the box and Item first (`drawnColumns`). */
   readonly drawn: readonly string[];
@@ -196,8 +191,7 @@ export const ColumnHeads = ({
   widthModeNow.current = widthMode;
   // The click that ends a drag (of a head or a grip) is no sort.
   const swallowClick = useRef(false);
-  // What the menu leaves the focus on once it has gone, and what begins there: the width mode, the labels' dialog.
-  const afterMenu = useRef<AfterMenu | null>(null);
+  const { afterMenu, closeOnHead } = useHeadAfterMenu(menu);
   // The listeners of a drag under way, taken away if the List goes before the pointer lets go.
   const stopDrag = useRef<(() => void) | null>(null);
   // The view's columns as last given. A change made earlier in the same event (a blur keeping the width mode) is in it before the
@@ -586,14 +580,7 @@ export const ColumnHeads = ({
               if (!open) menu.close(target.n);
             }}
             onCloseAutoFocus={(event): void => {
-              event.preventDefault();
-              const after: AfterMenu = afterMenu.current ?? { key: target.subject };
-              afterMenu.current = null;
-              menu.closed(target.n, () => {
-                const head = headOf(after.key) ?? headOf(ITEM_COLUMN);
-                head?.focus();
-                if (head !== null) after.then?.(head);
-              });
+              closeOnHead(event, target, headOf);
             }}
             onMove={(by) => {
               step(target.subject, by);

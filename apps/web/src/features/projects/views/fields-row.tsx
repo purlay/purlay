@@ -110,6 +110,8 @@ const Grip = ({
               if (!open) menu.close(target.n);
             }}
             onCloseAutoFocus={(event) => {
+              // The person has gone elsewhere (`useClosing`): the button does not take them back.
+              if (event.defaultPrevented) return;
               event.preventDefault();
               menu.closed(target.n, () => {
                 button.current?.focus();

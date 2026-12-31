@@ -48,7 +48,7 @@ export const TabMenu = ({
   readonly label: string;
   readonly trigger: React.ReactElement;
   readonly tip?: string;
-  readonly onClosed?: () => void;
+  readonly onClosed?: (personGone: boolean) => void;
   readonly children: React.ReactNode;
 }): React.JSX.Element => (
   <RadixMenu.Root open={open} onOpenChange={onOpenChange}>
@@ -67,8 +67,9 @@ export const TabMenu = ({
           ? {}
           : {
               onCloseAutoFocus: (event: Event): void => {
+                const personGone = event.defaultPrevented;
                 event.preventDefault();
-                onClosed();
+                onClosed(personGone);
               },
             })}
       >

@@ -64,7 +64,7 @@ interface ClosingHandlers {
  * What the card does from its closing on: no key and no focus is taken by it, and, its fade ended, the focus goes back to its
  * button unless the person has taken it elsewhere since (#3124). The focus is not theirs where it only fell: to what holds the
  * button (a dialog, the page's main part), or to what the press that closed the menu landed on. `closed` is the menu's own word
- * on where it goes, asked first.
+ * on where it goes: it is told the person has gone by `defaultPrevented`, and then moves no focus of its own (#2624).
  */
 export const useClosing = (
   card: React.RefObject<HTMLElement | null>,
@@ -96,10 +96,16 @@ export const useClosing = (
       document.addEventListener('pointercancel', lift, { signal });
     },
     onCloseAutoFocus: (event): void => {
-      closed?.(event);
       const focused = document.activeElement;
-      if (focused === null || button.current === null || focused === landedOn.current) return;
-      if (!focused.contains(button.current)) event.preventDefault();
+      if (
+        focused !== null &&
+        focused !== document.body &&
+        button.current !== null &&
+        focused !== landedOn.current &&
+        !focused.contains(button.current)
+      )
+        event.preventDefault();
+      closed?.(event);
     },
   };
 };

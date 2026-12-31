@@ -118,8 +118,8 @@ export const RowMove = ({
       onMove={(to) => {
         onMove?.(item, to);
       }}
-      onClosed={() => {
-        if (byKey) focusRow(item.id);
+      onClosed={(personGone) => {
+        if (byKey && !personGone) focusRow(item.id);
         setByKey(false);
       }}
       trigger={

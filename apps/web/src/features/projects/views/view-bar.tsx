@@ -500,9 +500,9 @@ export const ViewBar = memo(function ViewBar({
               className="absolute bottom-0 left-0 size-0"
             />
           }
-          onClosed={() => {
+          onClosed={(personGone) => {
             setMenuFor((was) => (was === tab.id ? null : was));
-            focusTab(tab.id);
+            if (!personGone) focusTab(tab.id);
           }}
         >
           {menuOf(tab.id)}

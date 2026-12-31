@@ -74,7 +74,7 @@ interface MoveMenuProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
   /** Where the focus goes when the menu closes: the row, not the hidden quick button (spec §3). */
-  readonly onClosed: () => void;
+  readonly onClosed: (personGone: boolean) => void;
 }
 
 export const MoveMenu = ({
@@ -102,8 +102,9 @@ export const MoveMenu = ({
             onOpenChange(false);
           }}
           onCloseAutoFocus={(event) => {
+            const personGone = event.defaultPrevented;
             event.preventDefault();
-            onClosed();
+            onClosed(personGone);
           }}
         >
           <WorkMenuLabel glyph="eye">{t('projects.mine.moveNote')}</WorkMenuLabel>

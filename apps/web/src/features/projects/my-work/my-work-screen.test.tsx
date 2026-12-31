@@ -29,6 +29,7 @@ import { expectNoAxeViolations } from '../../../testing/axe';
 import { expectFocusOn } from '../../../testing/focus';
 import { typeDay } from '../../../testing/date';
 import { installDom } from '../../../testing/dom';
+import { holdMenuFade } from '../../../testing/menu-fade';
 import { holdDay } from '../../../testing/hold-day';
 import { IDS, WHEN, aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
@@ -484,6 +485,33 @@ describe('My work', () => {
     expect(keyless.className).toContain('max-phone:hidden');
     expect(keyless.getAttribute('aria-hidden')).toBe('true');
     view.unmount();
+  });
+
+  test('gone elsewhere while Move to fades, the person keeps the focus: the row does not take it (#2624)', async () => {
+    const fade = holdMenuFade();
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+    try {
+      const { view } = await visit();
+      const row = rowOf(view, 'Sözleşme');
+      act(() => {
+        row.focus();
+      });
+      fireEvent.keyDown(row, { key: 'm' });
+      await settle();
+      await view.findByRole('menu');
+      await person().keyboard('{Escape}');
+      act(() => {
+        elsewhere.focus();
+      });
+      fade.end();
+      await settle();
+      expect(view.queryByRole('menu')).toBeNull();
+      expectFocusOn(elsewhere);
+      view.unmount();
+    } finally {
+      fade.release();
+      elsewhere.remove();
+    }
   });
 
   test('M opens Move to on the row, saying who sees it; a move is sent, said with Undo, and Undo puts it back', async () => {

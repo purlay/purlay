@@ -13,6 +13,7 @@ import { act, fireEvent, within } from '@testing-library/react';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { expectFocusOn } from '../../../testing/focus';
 import { installDom } from '../../../testing/dom';
+import { holdMenuFade } from '../../../testing/menu-fade';
 import { person } from '../../../testing/user';
 import {
   clearToasts,
@@ -106,6 +107,28 @@ describe('the column menu', () => {
     expect(world.view.queryByRole('menu')).toBeNull();
     expectFocusOn(head(world, 'Due'));
     await leave(world);
+  });
+
+  test('gone elsewhere while its menu fades, the person keeps the focus: the head does not take it (#2624)', async () => {
+    const fade = holdMenuFade();
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+    try {
+      const world = await open();
+      head(world, 'Due').focus();
+      await press('F10', { shiftKey: true });
+      await person().keyboard('{Escape}');
+      act(() => {
+        elsewhere.focus();
+      });
+      fade.end();
+      await settle();
+      expect(world.view.queryByRole('menu')).toBeNull();
+      expectFocusOn(elsewhere);
+      await leave(world);
+    } finally {
+      fade.release();
+      elsewhere.remove();
+    }
   });
 
   test('Alt+↓ opens it too, and the page’s own Alt+↓ (the next unread channel) does not hear it', async () => {

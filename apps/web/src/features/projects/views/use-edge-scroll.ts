@@ -111,7 +111,15 @@ const pullsOf = (
   return { across, down: along };
 };
 
-/** `carried` is null while nothing is carried. */
+/** Where a scroller stands. */
+const placeOf = (element: HTMLElement | null): string =>
+  element === null ? '' : `${String(element.scrollLeft)} ${String(element.scrollTop)}`;
+
+/**
+ * `carried` is null while nothing is carried. `onScrolled` is called for each frame that finds the scroller elsewhere, whoever
+ * scrolled it: a wheel does, and a browser that brings a pointer held outside the window into sight (WebKit). It is called once more at
+ * rest, as what was drawn for the last place may have moved what stands under the pointer.
+ */
 export const useEdgeScroll = (
   scroller: React.RefObject<HTMLElement | null>,
   carried: Carried | null,
@@ -128,6 +136,8 @@ export const useEdgeScroll = (
   useEffect(() => {
     if (!carrying) return;
     let before: number | null = null;
+    let place = placeOf(scroller.current);
+    let scrolling = false;
     // A scroller keeps whole pixels: what a slow pull has not yet moved is kept for the next frame.
     const owed = { across: 0, down: 0 };
     const due = (way: 'across' | 'down', pull: number, elapsed: number): number => {
@@ -145,13 +155,13 @@ export const useEdgeScroll = (
         const pulls = pullsOf(element, at, reach.current, asked);
         const across = due('across', pulls.across, elapsed);
         const down = due('down', pulls.down, elapsed);
-        if (across !== 0 || down !== 0) {
-          const was = [element.scrollLeft, element.scrollTop];
-          if (across !== 0) element.scrollLeft += across;
-          if (down !== 0) element.scrollTop += down;
-          if (element.scrollLeft !== was[0] || element.scrollTop !== was[1])
-            latest.current.onScrolled();
-        }
+        if (across !== 0) element.scrollLeft += across;
+        if (down !== 0) element.scrollTop += down;
+        const stands = placeOf(element);
+        const scrolled = stands !== place;
+        place = stands;
+        if (scrolled || scrolling) latest.current.onScrolled();
+        scrolling = scrolled;
       }
       frame = requestAnimationFrame(step);
     };

@@ -103,6 +103,22 @@ describe('useEdgeScroll', () => {
     expect(element.scrollLeft).toBe(48);
   });
 
+  test('says it too where something else scrolled it, and once more at rest, the pointer still', () => {
+    const element = scroller();
+    const view = carry(element, { x: 200, y: 50, fromX: 200, fromY: 50 });
+    // Before the first frame, as a browser may that brings a pointer outside the window into sight.
+    element.scrollLeft = 404;
+    frame(0);
+    expect(view.told()).toBe(1);
+    // What was drawn for the last place may have moved what is under the pointer: asked once more, then no more.
+    frame(16);
+    expect(view.told()).toBe(2);
+    frame(32);
+    frame(48);
+    expect(view.told()).toBe(2);
+    expect(element.scrollLeft).toBe(404);
+  });
+
   test('pulls nothing picked up by an edge until the pointer comes toward that edge', () => {
     const element = scroller(2000, 500);
     const view = carry(element, { x: 20, y: 50, fromX: 20, fromY: 50 });

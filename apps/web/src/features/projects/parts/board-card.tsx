@@ -369,7 +369,8 @@ export const BoardCard = forwardRef<HTMLDivElement, BoardCardProps>(
         {...rest}
         data-density={density}
         className={cn(
-          'group relative flex cursor-grab flex-col rounded-2 text-left select-none transition duration-hover ease-standard active:cursor-grabbing',
+          // Its edge is a ring, which forced colours drop.
+          'card-edge-forced group relative flex cursor-grab flex-col rounded-2 text-left select-none transition duration-hover ease-standard active:cursor-grabbing',
           // A card chosen for the bar is tinted and lined twice as thick in the check's blue, its tick beside its key, so its
           // state is never its tint alone (D-416). The line is drawn inside, and the keyboard's ring 2px outside it, so a chosen
           // card's focus still shows as a ring of its own. Its fill is set here, not over the surface's, as the later rule wins.

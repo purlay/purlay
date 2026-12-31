@@ -285,6 +285,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/ideas/convert-dialog.test.tsx'],
   },
   {
+    id: 'copied-markdown-keeps-the-empty-link',
+    why: 'an item copied as Markdown gives a paragraph with a bare address as a link to nowhere (#3048)',
+    file: 'apps/web/src/features/projects/item-words.ts',
+    find: '    unwrapEmptyLinks(body),\n',
+    replace: '    body,\n',
+    tests: ['apps/web/src/features/projects/item-words.test.ts'],
+  },
+  {
     id: 'copy-field-throws-without-clipboard',
     why: 'on a setup screen served over plain http, pressing Copy throws out of the click handler instead of leaving the button as it was',
     file: 'apps/web/src/features/setup/parts.tsx',
@@ -766,6 +774,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '  if (me.data.mustEnrolTwoFactor)\n    return (\n      <LazyTwoFactorEnrolment\n        email={me.data.user.email}\n        companyOnly={me.data.companyWorkspaceId !== undefined}\n      />\n    );',
     replace: '',
     tests: ['apps/web/src/features/session/two-factor-enrolment.test.tsx'],
+  },
+  {
+    id: 'enter-in-a-title-blurs-the-field',
+    why: 'Enter saves the title and throws the focus away from where the person was writing (#3048)',
+    file: 'apps/web/src/features/projects/item-fields.tsx',
+    find: '            event.preventDefault();\n            save();',
+    replace: '            event.preventDefault();\n            event.currentTarget.blur();',
+    tests: ['apps/web/src/features/projects/item-panel.test.tsx'],
   },
   {
     id: 'every-bar-in-the-tab-order',
@@ -4342,6 +4358,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/about/release-notes-once.test.tsx'],
   },
   {
+    id: 'retry-that-succeeds-drops-the-focus',
+    why: 'the Retry button goes with its box and the focus is left on nothing (#3048)',
+    file: 'apps/web/src/features/projects/project-states.tsx',
+    find: 'queueMicrotask(focusHeading);',
+    replace: 'queueMicrotask(() => {});',
+    tests: ['apps/web/src/features/projects/project-screen.test.tsx'],
+  },
+  {
     id: 'row-menu-takes-the-editors-focus',
     why: 'Edit chosen in a phone’s sheet opens the editor, and the sheet, gone, takes the focus back to the message: the keyboard falls (D-539)',
     file: 'apps/web/src/features/chat/messages/row-menu.tsx',
@@ -4364,6 +4388,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '    if (stop === row || stop.closest(ROW) !== row) continue;\n',
     replace: '    if (stop.closest(ROW) !== row) continue;\n',
     tests: ['apps/web/src/features/chat/channel/message-feed.test.tsx'],
+  },
+  {
+    id: 'row-wash-skips-the-pinned-cells',
+    why: 'a row just made is washed everywhere but over its pinned box and name (#3048)',
+    file: 'apps/web/src/features/projects/views/use-row-motion.ts',
+    find: "ground.animate(fade, { ...tint, pseudoElement: '::before' });",
+    replace: "ground.animate(fade, { ...tint, pseudoElement: '::after' });",
+    tests: ['apps/web/src/features/projects/views/use-row-motion.test.tsx'],
   },
   {
     id: 'search-author-dropped-by-where',

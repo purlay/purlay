@@ -382,6 +382,11 @@ const ChannelWebhooks = ({ channel }: { readonly channel: Channel }): React.JSX.
           onCancel={() => {
             setAdding(false);
           }}
+          onMadeBefore={() => {
+            // Its row would put the button in the form's place, and the words out of sight.
+            setAdding(true);
+            void client.invalidateQueries({ queryKey: keys.incomingWebhooks(channel.id) });
+          }}
           onMade={async (made) => {
             setCreated(made);
             setAdding(false);

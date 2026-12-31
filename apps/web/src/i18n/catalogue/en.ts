@@ -4747,6 +4747,10 @@ export const en = {
     'That is as many repositories as a channel hears from. Disconnect one first.',
   'failure.incomingWebhooksLimit':
     'That is as many incoming webhooks as a channel has. Revoke one first.',
+  'failure.incomingWebhookMade':
+    'This webhook is already made and in use; it is in the list. For a new address, choose Renew secret on its row.',
+  'failure.webhookIdConflict':
+    'An earlier try may have made one with other details. Check the list; to make this one as well, press the button again.',
   'failure.githubUnavailable': 'GitHub did not answer. Nothing was changed. Try again in a minute.',
   'failure.githubNotConnected':
     'This workspace’s GitHub installation is not in use. An owner can connect it in Settings → Integrations.',

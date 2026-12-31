@@ -59,3 +59,10 @@ payload* — blocks and attachments are a second renderer.
 
 **Cost of reversing:** migration 0074 (the table, and the kind among `messages_event_known` — kept while any message
 has it), `Message.incomingWebhook`, three channel routes, the post route, its budget and the panel.
+
+*Amended 2026-12-31 (#2915): a hook asked for again under one id is made once.* The page gives the id
+(`clientRequestId`, optional), and it is the hook's own, as a message's is (D-33), so the primary key holds it and
+nothing is added to the table. The secret was in the lost answer alone: a hook never used is given a new one, on the
+trail as a renewal, and the first address stops with it; one a tool has posted to is left as it is and said to be made
+(`INCOMING_WEBHOOK_MADE`), since somebody holds its address. An id that is taken is refused in one sentence whoever
+holds it and whatever for (`WEBHOOK_ID_CONFLICT`).

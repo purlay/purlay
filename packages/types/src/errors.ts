@@ -385,6 +385,10 @@ export const ErrorCode = Type.Union([
   /** The channel already has as many incoming webhooks as it may (D-245). */
   Type.Literal('INCOMING_WEBHOOKS_LIMIT'),
   Type.Literal('OUTGOING_WEBHOOKS_LIMIT'),
+  /** The incoming webhook asked for again was made and has been posted to: its address is not given anew (D-245). */
+  Type.Literal('INCOMING_WEBHOOK_MADE'),
+  /** The id a webhook was asked for under is taken: by whom or for what is never said (D-245, D-312). */
+  Type.Literal('WEBHOOK_ID_CONFLICT'),
   Type.Literal('OUTGOING_WEBHOOK_NOT_FOUND'),
   /**
    * An attachment id already used for another upload — somebody else's, another workspace's, or
@@ -681,6 +685,8 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   GITHUB_FEEDS_LIMIT: 409,
   INCOMING_WEBHOOKS_LIMIT: 409,
   OUTGOING_WEBHOOKS_LIMIT: 409,
+  INCOMING_WEBHOOK_MADE: 409,
+  WEBHOOK_ID_CONFLICT: 409,
   OUTGOING_WEBHOOK_NOT_FOUND: 404,
   GITHUB_NOT_CONNECTED: 409,
   GITHUB_AUTHORIZATION_REQUIRED: 409,

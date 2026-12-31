@@ -66,6 +66,8 @@ export type FailureKey =
   | 'failure.githubFeedsLimit'
   | 'failure.githubFeedExists'
   | 'failure.incomingWebhooksLimit'
+  | 'failure.incomingWebhookMade'
+  | 'failure.webhookIdConflict'
   | 'failure.outgoingWebhooksLimit'
   | 'failure.githubUnavailable'
   | 'failure.githubNotConnected'
@@ -139,9 +141,22 @@ type ProjectPartRefusal = (typeof PROJECT_PART_REFUSALS)[number];
 export const isProjectPartRefusal = (code: FailureCode): code is ProjectPartRefusal =>
   (PROJECT_PART_REFUSALS as readonly FailureCode[]).includes(code);
 
+/** What a channel refuses of making a webhook (D-245, D-312), and the sentence of each; nothing else is refused so. */
+const WEBHOOK_REFUSALS = {
+  INCOMING_WEBHOOKS_LIMIT: 'failure.incomingWebhooksLimit',
+  OUTGOING_WEBHOOKS_LIMIT: 'failure.outgoingWebhooksLimit',
+  INCOMING_WEBHOOK_MADE: 'failure.incomingWebhookMade',
+  WEBHOOK_ID_CONFLICT: 'failure.webhookIdConflict',
+} as const satisfies Partial<Record<FailureCode, FailureKey>>;
+type WebhookRefusal = keyof typeof WEBHOOK_REFUSALS;
+
+export const isWebhookRefusal = (code: FailureCode): code is WebhookRefusal =>
+  Object.hasOwn(WEBHOOK_REFUSALS, code);
+
 /** Which sentence says it. Exhaustive: a new server code is a compile error until it is placed. */
 export const failureKey = (code: FailureCode): FailureKey => {
   if (isProjectPartRefusal(code)) return 'failure.refused';
+  if (isWebhookRefusal(code)) return WEBHOOK_REFUSALS[code];
   switch (code) {
     case 'WORKSPACE_ACCESS_REQUIRED':
       return 'failure.workspaceAccess';
@@ -288,10 +303,6 @@ export const failureKey = (code: FailureCode): FailureKey => {
       return 'failure.githubFeedsLimit';
     case 'GITHUB_FEED_EXISTS':
       return 'failure.githubFeedExists';
-    case 'OUTGOING_WEBHOOKS_LIMIT':
-      return 'failure.outgoingWebhooksLimit';
-    case 'INCOMING_WEBHOOKS_LIMIT':
-      return 'failure.incomingWebhooksLimit';
     case 'GITHUB_UNAVAILABLE':
       return 'failure.githubUnavailable';
     case 'GITHUB_NOT_CONNECTED':

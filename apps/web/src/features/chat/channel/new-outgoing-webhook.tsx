@@ -75,6 +75,7 @@ export const NewOutgoingWebhook = ({
   adding,
   onFailure,
   onCancel,
+  onMadeBefore,
   onMade,
 }: {
   readonly channelId: string;
@@ -83,6 +84,8 @@ export const NewOutgoingWebhook = ({
   /** What went wrong, said on the card; null as it is tried again. */
   readonly onFailure: (words: string | null) => void;
   readonly onCancel: () => void;
+  /** An earlier press made one: the list is read again, for the words send the person to it. */
+  readonly onMadeBefore: () => void;
   readonly onMade: (made: CreatedOutgoingWebhook) => Promise<void>;
 }): React.JSX.Element => {
   const { t } = useI18n();
@@ -112,10 +115,16 @@ export const NewOutgoingWebhook = ({
         name: name.trim(),
         url: url.trim(),
         events: [...selected],
+        clientRequestId: making.id,
       });
       making.made({ next: true });
       await onMade(result);
     } catch (error) {
+      // An earlier press made one with other details: these words are the next one's, under an id of its own.
+      if (isApiError(error) && error.code === 'WEBHOOK_ID_CONFLICT') {
+        making.made({ next: true, as: { name: '', url: '' } });
+        onMadeBefore();
+      }
       if (isApiError(error) && error.code === 'VALIDATION_FAILED') setFields(error.fields);
       onFailure(describe(error));
     } finally {

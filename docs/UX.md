@@ -1788,7 +1788,7 @@ missing specified behaviour and does not merge.
 | People (sidebar) | "Nobody else is here yet" + **Invite people…** for an owner or an admin | Skeleton rows | Retry |
 | Channel details: members | "Nobody is in this channel. Anyone can join it." | Skeleton rows | Retry |
 | Channel details: GitHub repositories | "No repository is connected…" above the Connect form | Skeleton row | Retry |
-| Channel details: incoming webhooks | "No incoming webhook…" above the Make webhook form | Skeleton row | Retry; a make or a revoke refused is said above the form, a name refused on its field (D-245) |
+| Channel details: incoming webhooks | "No incoming webhook…" above the Make webhook form | Skeleton row | Retry; a make or a revoke refused is said above the form, a name refused on its field; made already by a press whose answer was lost and in use since, it is said to be in the list, which is read again at once with the form left open (D-245) |
 | Channel details: History (owner) | — (always a setting: the workspace's window until changed) | Skeleton row | Retry |
 | Edit history | "No earlier versions: they were not kept, or were removed." | Skeleton row | Retry; older versions that fail to come are said below the ones shown |
 

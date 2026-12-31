@@ -370,6 +370,32 @@ export const API_CHAT_INTEGRATIONS: readonly Mutation[] = [
     tests: [HOOKS_TESTS],
   },
   {
+    id: 'incoming-webhook-made-by-another-answered',
+    why: 'a webhook of another person, channel or workspace is renewed for whoever asks under its id (#2915)',
+    file: 'apps/api/src/features/chat/integrations/incoming-webhooks.ts',
+    find: '    made.channel_id !== context.channelId ||\n    made.created_by !== context.userId ||\n    made.name !== name\n',
+    replace: '    made.name !== name\n',
+    tests: ['apps/api/src/features/chat/integrations/webhooks-made-once.integration.test.ts'],
+  },
+  {
+    id: 'incoming-webhook-made-in-use-renewed',
+    why: 'a webhook asked for again after a tool began to post to it is given a new address, and the tool is cut off (#2915)',
+    file: 'apps/api/src/features/chat/integrations/incoming-webhooks.ts',
+    find: '  if (made.last_used_at !== null || made.last_request_at !== null)\n',
+    replace: '  if (made.last_used_at !== null && made.last_request_at === null)\n',
+    tests: ['apps/api/src/features/chat/integrations/webhooks-made-once.integration.test.ts'],
+  },
+  {
+    id: 'incoming-webhook-made-twice-at-once-is-internal',
+    why: 'one id asked for at once in two workspaces is answered 500 to the second (#2915)',
+    file: 'apps/api/src/features/chat/integrations/incoming-webhooks.ts',
+    find: "    .onConflict((conflict) => conflict.column('id').doNothing())\n    .returning('id')\n",
+    replace: "    .returning('id')\n",
+    tests: [
+      'apps/api/src/features/chat/integrations/incoming-webhooks.concurrency.integration.test.ts',
+    ],
+  },
+  {
     id: 'incoming-webhook-management-lock-inversion',
     why: 'incoming management holds an exclusive workspace lock while delivery owns its channel lock',
     file: HOOKS,
@@ -476,6 +502,32 @@ export const API_CHAT_INTEGRATIONS: readonly Mutation[] = [
       "        // Check again immediately before the call: a hook paused/revoked after claiming sends nothing.\n        const live = await database\n          .selectFrom('webhook_deliveries as d')\n          .innerJoin('outgoing_webhooks as h', 'h.id', 'd.webhook_id')\n          .innerJoin('channels as c', 'c.id', 'h.channel_id')\n          .innerJoin('workspaces as w', 'w.id', 'h.workspace_id')\n          .leftJoin('messages as m', 'm.id', 'd.message_id')\n          .select(['h.url', 'h.secret_encrypted'])\n          .where('d.id', '=', delivery.id)\n          .where('d.lease_token', '=', token)\n          .where('d.state', '=', 'sending')\n          .where('d.expires_at', '>', clock.now())\n          .where('h.revoked_at', 'is', null)\n          .where('h.paused', '=', false)\n          .where('c.deleted_at', 'is', null)\n          .where('w.deleted_at', 'is', null)\n          .where((eb) =>\n            eb.or([\n              eb('d.message_id', 'is', null),\n              eb.and([eb('m.id', 'is not', null), eb('m.deleted_at', 'is', null)]),\n            ]),\n          )\n          .executeTakeFirst();\n        if (live?.secret_encrypted !== delivery.secret_encrypted || live.url !== delivery.url) {\n          await database\n            .updateTable('webhook_deliveries')\n            .set({ state: 'pending', lease_token: null, lease_until: null })\n            .where('id', '=', delivery.id)\n            .where('lease_token', '=', token)\n            .where('state', '=', 'sending')\n            .execute();\n          return;\n        }\n        // Decryption is asynchronous: finish it before the last live check, so a revoke or\n        // source erasure committed during decryption cannot start an HTTP request afterwards.\n        let secret: string | null = null;\n        try {\n          secret = await cipher.open(\n            Buffer.from(delivery.secret_encrypted, 'base64'),\n            delivery.webhook_id,\n          );\n        } catch {\n          /* A broken seal becomes a recorded delivery failure below. */\n        }\n",
     tests: [
       'apps/api/src/features/chat/integrations/outgoing-webhooks.concurrency.integration.test.ts',
+    ],
+  },
+  {
+    id: 'outgoing-webhook-made-by-another-answered',
+    why: 'the secret of a webhook of another person, channel or workspace is given to whoever asks under its id (#2915)',
+    file: 'apps/api/src/features/chat/integrations/outgoing-webhooks.ts',
+    find: '    made.channel_id !== context.channelId ||\n    made.created_by !== context.userId ||\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/integrations/webhooks-made-once.integration.test.ts'],
+  },
+  {
+    id: 'outgoing-webhook-made-once-revoked-answered',
+    why: 'a revoked webhook asked for again is said to be there, with a secret that signs nothing (#2915)',
+    file: 'apps/api/src/features/chat/integrations/outgoing-webhooks.ts',
+    find: '    made.revoked_at !== null ||\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/integrations/webhooks-made-once.integration.test.ts'],
+  },
+  {
+    id: 'outgoing-webhook-made-twice-at-once-is-internal',
+    why: 'one id asked for at once in two workspaces is answered 500 to the second (#2915)',
+    file: 'apps/api/src/features/chat/integrations/outgoing-webhooks.ts',
+    find: "    .onConflict((conflict) => conflict.column('id').doNothing())\n    .returningAll()\n    .executeTakeFirst();",
+    replace: '    .returningAll()\n    .executeTakeFirst();',
+    tests: [
+      'apps/api/src/features/chat/integrations/incoming-webhooks.concurrency.integration.test.ts',
     ],
   },
   {
@@ -756,6 +808,14 @@ export const API_CHAT_INTEGRATIONS: readonly Mutation[] = [
     find: 'if (pending.size >= HELD_MAX) return null;',
     replace: 'if (false) return null;',
     tests: ['apps/api/src/features/chat/integrations/web-previews.integration.test.ts'],
+  },
+  {
+    id: 'webhook-an-id-in-capitals-kept',
+    why: 'an id written in capitals is not the one the database gives back, and the secret sealed with it opens for nobody (#2915)',
+    file: 'apps/api/src/features/chat/integrations/webhook-id.ts',
+    find: 'clientRequestId?.toLowerCase() ??',
+    replace: 'clientRequestId ??',
+    tests: ['apps/api/src/features/chat/integrations/webhooks-made-once.integration.test.ts'],
   },
   {
     id: 'webhook-another-repository-posts',

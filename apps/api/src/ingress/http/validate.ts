@@ -42,27 +42,53 @@ const wordsFor = (issue: ValueError): string => {
   return issue.message;
 };
 
+const NUL = '\u0000';
+
+/** Where in a value a NUL stands, in a text or in a name of a field, as TypeBox writes a path; nothing where there is none. */
+const pathOfNul = (value: unknown, path = ''): string | undefined => {
+  if (typeof value === 'string') return value.includes(NUL) ? path : undefined;
+  if (typeof value !== 'object' || value === null) return undefined;
+  for (const [key, inner] of Object.entries(value)) {
+    const found = key.includes(NUL) ? path : pathOfNul(inner, `${path}/${key}`);
+    if (found !== undefined) return found;
+  }
+  return undefined;
+};
+
+const fieldAt = (path: string): string => path.replace(/^\//, '') || 'body';
+
+const mismatch = (fields: Readonly<Record<string, string>>): AppError =>
+  new AppError({
+    code: 'VALIDATION_FAILED',
+    message: 'The request did not match the contract.',
+    details: { fields },
+  });
+
+/**
+ * The value, if it is what the schema says, and otherwise the refusal. PostgreSQL's text holds no NUL, so none passes whatever
+ * the schema says: every route's body and query comes through here, and a field need not say it for itself (#2768).
+ */
 export const validated = <T extends TSchema>(
   schema: T,
   body: unknown,
   measure: Measure = {},
 ): Static<T> => {
   const inCharacters = measure.codePoints === true;
-  if (inCharacters ? fitsInCharacters(schema, body) : Value.Check(schema, body)) return body;
+  if (inCharacters ? fitsInCharacters(schema, body) : Value.Check(schema, body)) {
+    const nul = pathOfNul(body);
+    if (nul === undefined) return body;
+    throw mismatch({ [fieldAt(nul)]: 'Holds a NUL character, which no text here may.' });
+  }
 
   const issues = inCharacters ? issuesInCharacters(schema, body) : [...Value.Errors(schema, body)];
   const fields: Record<string, string> = {};
   for (const issue of issues) {
-    const field = issue.path.replace(/^\//, '') || 'body';
+    const field = fieldAt(issue.path);
     // The first problem per field. A list of every way one value is wrong is
     // noise to a person and a schema description to a prober.
     fields[field] ??= wordsFor(issue);
   }
-  throw new AppError({
-    code: 'VALIDATION_FAILED',
-    message: 'The request did not match the contract.',
-    details: { fields },
-  });
+  throw mismatch(fields);
 };
 
 /**

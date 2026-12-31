@@ -1778,7 +1778,24 @@
       display: none;
     }
   }
-  /* In a narrow head Export is its glyph alone, so New project does not take a row by itself (#2416). */
+  /* In a narrow head the view tabs, and in a narrower one Export too, are their glyphs alone, so New project does not take
+     a row by itself (#2416, #2386); their names stay read to a screen reader and are said in a tooltip. The tabs' three words
+     ask for more room than Export's one. */
+  @container dash-head (max-width: 640px) {
+    & [role='tablist'] [role='tab'] {
+      width: var(--size-control);
+      padding: 0;
+      justify-content: center;
+    }
+    & [role='tablist'] [data-d~='vl'] {
+      position: absolute;
+      width: var(--space-hair);
+      height: var(--space-hair);
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
   @container dash-head (max-width: 560px) {
     & [data-d~='export'] > * {
       width: var(--size-control);

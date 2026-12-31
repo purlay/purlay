@@ -10,6 +10,7 @@ import type { Api } from '../../../data/api';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
+import { holdMenuFade } from '../../../testing/menu-fade';
 import { person } from '../../../testing/user';
 import {
   ITEMS,
@@ -150,6 +151,29 @@ describe('the window’s columns', () => {
     await settle();
     expect(headKeys(world).slice(-2)).toEqual([MONEY, CLIENT]);
     await leave(world);
+  });
+
+  test('gone elsewhere while a row’s menu fades, the person keeps the focus: its grip does not take it (#2624)', async () => {
+    const fade = holdMenuFade();
+    try {
+      const world = await open({ over: serving() });
+      const dialog = await openWindow(world);
+      // Taken before the menu opens: while it is open, the rest of the page is out of the accessibility tree.
+      const elsewhere = box(dialog, 'Start');
+      await person().click(grip(dialog, 'Status'));
+      await world.view.findByRole('menu', { name: 'Move Status' });
+      await person().keyboard('{Escape}');
+      act(() => {
+        elsewhere.focus();
+      });
+      fade.end();
+      await settle();
+      expect(world.view.queryByRole('menu')).toBeNull();
+      expectFocusOn(elsewhere);
+      await leave(world);
+    } finally {
+      fade.release();
+    }
   });
 
   test('a row dropped on the lower half of another lands after it, so a column reaches the end', async () => {

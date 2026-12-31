@@ -15,6 +15,7 @@ import {
 import { ApiError } from '../../../data/errors';
 import { settleHeldWrites } from '../../../data/held-writes';
 import { installDom } from '../../../testing/dom';
+import { holdMenuFade } from '../../../testing/menu-fade';
 import { expectFocusOn } from '../../../testing/focus';
 import { IDS, NO_PROFILE, WHEN, aUser } from '../../../testing/fixtures';
 import { person } from '../../../testing/user';
@@ -1508,6 +1509,28 @@ describe('the views bar (G1.V)', () => {
       await leave(world);
     } finally {
       motion.remove();
+    }
+  });
+
+  test('gone elsewhere while a view’s menu fades, the person keeps the focus: its tab does not take it (#2624)', async () => {
+    const fade = holdMenuFade();
+    const elsewhere = document.body.appendChild(document.createElement('button'));
+    try {
+      const world = await open({});
+      fireEvent.contextMenu(within(barOf(world)).getByRole('link', { name: 'Board' }));
+      await world.view.findByRole('menu', { name: 'Board: view options' });
+      await person().keyboard('{Escape}');
+      act(() => {
+        elsewhere.focus();
+      });
+      fade.end();
+      await settle();
+      expect(world.view.queryByRole('menu')).toBeNull();
+      expectFocusOn(elsewhere);
+      await leave(world);
+    } finally {
+      fade.release();
+      elsewhere.remove();
     }
   });
 

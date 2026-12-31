@@ -170,7 +170,7 @@ export const AddFieldHead = ({
         onCloseAutoFocus={(event) => {
           const key = shownNow.current;
           shownNow.current = null;
-          if (key !== null && focusHead(key)) event.preventDefault();
+          if (key !== null && !event.defaultPrevented && focusHead(key)) event.preventDefault();
           if (!manage.current) return;
           manage.current = false;
           event.preventDefault();

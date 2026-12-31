@@ -4544,6 +4544,18 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/view-bar.test.tsx'],
   },
   {
+    id: 'projects-menu-fade-own-focus-takes-back',
+    why: 'a menu that moves the focus itself is not told the person has gone elsewhere while it faded, and takes it back (#2624)',
+    file: 'apps/web/src/features/projects/parts/work-menu-card.ts',
+    find: '        event.preventDefault();\n      closed?.(event);\n',
+    replace:
+      '        event.preventDefault();\n      closed?.(new Event(event.type, { cancelable: true }));\n',
+    tests: [
+      'apps/web/src/features/projects/parts/work-menu-closing.test.tsx',
+      'apps/web/src/features/projects/views/column-head.test.tsx',
+    ],
+  },
+  {
     id: 'projects-menu-fade-takes-focus-back',
     why: 'a menu still fading takes the focus from the row the person has gone to since, as the pointer leaves its item (#3124)',
     file: 'apps/web/src/features/projects/parts/work-menu-card.ts',

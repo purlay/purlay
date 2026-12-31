@@ -120,6 +120,37 @@ describe('a Projects menu that closes', () => {
     expectFocusOn(elsewhere);
   });
 
+  test('tells the menu’s own word that the person has gone, so that it moves no focus of its own (#2624)', async () => {
+    const told: boolean[] = [];
+    const view = await renderApp(
+      <WorkMenu
+        label="Options"
+        trigger={<button type="button">Options</button>}
+        onCloseAutoFocus={(event) => {
+          told.push(event.defaultPrevented);
+        }}
+      >
+        <WorkMenuItem onSelect={() => undefined}>Rename</WorkMenuItem>
+      </WorkMenu>,
+    );
+    const elsewhere = document.createElement('button');
+    view.container.append(elsewhere);
+    for (const goes of [false, true]) {
+      view.getByRole('button', { name: 'Options' }).focus();
+      await person().keyboard('{Enter}');
+      await view.findByRole('menu', { name: 'Options' });
+      await person().keyboard('{Escape}');
+      if (goes)
+        act(() => {
+          elsewhere.focus();
+        });
+      endFade();
+      await focusSettled();
+    }
+    expect(told).toEqual([false, true]);
+    expectFocusOn(elsewhere);
+  });
+
   test('gives it back to its button where the focus only fell to the dialog that holds it', async () => {
     const view = await openMenu([]);
     const dialog = view.container;

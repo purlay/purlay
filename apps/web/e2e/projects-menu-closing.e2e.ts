@@ -57,6 +57,21 @@ test('a menu of Projects closes with the motion of a menu of Chat, and at once w
     page.getByRole('link', { name: 'Board' }).click({ button: 'right' }),
   );
 
+  // A menu's submenu leaves with it, by the same fade.
+  await page.evaluate(() => {
+    document.documentElement.removeAttribute('data-let-go');
+  });
+  await more();
+  await page.getByRole('menuitem', { name: 'Copy', exact: true }).focus();
+  await page.keyboard.press('ArrowRight');
+  const sub = page.getByRole('menu', { name: 'Copy', exact: true });
+  await expect(sub).toHaveAttribute('data-state', 'open');
+  await page.keyboard.press('Escape');
+  await expect(sub).toHaveAttribute('data-state', 'closed');
+  await expect(sub).toHaveCSS('animation-name', 'pop-out');
+  await letGo(page);
+  await expect(page.getByRole('menu')).toHaveCount(0);
+
   // Held closed, it does nothing more: neither a second click nor Enter on what was reached.
   await page.evaluate(() => {
     document.documentElement.removeAttribute('data-let-go');

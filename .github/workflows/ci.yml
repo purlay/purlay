@@ -626,13 +626,13 @@ jobs:
     # One job per project and part (playwright.config.ts): each has a runner to itself, so the suite fits
     # its time, and the measurements are taken on a machine nothing else is using (D-227) — beside the
     # suite rather than after it, so measuring alone adds no time to the run.
-    # A project's suite is one to three shards (#1713, `SUITE_SHARDS`), by how much of it the project takes (D-495): the
-    # two that take everything have three each (in two, the narrow one took 12 to 16 minutes and a slow runner cut it off at
-    # its 20, #2799), those that take only the tests that look have two and one. Each runner
+    # A project's suite is one to four shards (#1713, `SUITE_SHARDS`), by how much of it the project takes (D-495): of the two
+    # that take everything the dark one has four and the narrow one three (in three and in two they took up to 18 and 16 minutes,
+    # and a slow runner cut them off at their 20, #3071, #2799), those that take only the tests that look have two and one. Each runner
     # keeps two workers, so a test competes for a runner exactly as before. The measurements are taken in one theme, the
     # dark one (D-497), and are three shards, by file and not by test (`MEASURING_SHARDS`, `playwright.config.ts`). The second
     # and third are the projects' 5 000-item world, in two files because its one file was the longest leg of the run; the
-    # narrow project does not measure it, so it keeps one leg, as `exclude` says. A third shard is `include`d, not listed.
+    # narrow project does not measure it, so it keeps one leg, as `exclude` says. A shard past the second is `include`d, not listed.
     # A measuring leg whose numbers jumped runs the tests that took them up to eight times more, main's and the change's in
     # turn on servers that stay up (D-505): with every judged test of the second shard to be run again that is about half an
     # hour, on a slow runner whose pass took 10, so the measuring legs get 50. A leg with nothing to run again takes 5 to 13.
@@ -657,6 +657,9 @@ jobs:
           - project: chromium-dark
             part: suite
             shard: 3
+          - project: chromium-dark
+            part: suite
+            shard: 4
           - project: chromium-light-narrow
             part: suite
             shard: 3
@@ -676,7 +679,7 @@ jobs:
       # A suite's server exists for nothing else and goes with the runner, as schema-area's does; a measuring leg's is not touched.
       PURLAY_ALLOW_NONDURABLE_ON: ${{ matrix.part == 'suite' && 'purlay' || '' }}
       # How many shards each project's suite is. The matrix lists them: `scripts/browser-measurement.test.ts` holds the two together.
-      SUITE_SHARDS: '{"chromium-dark":3,"chromium-light":2,"chromium-dark-narrow":1,"chromium-light-narrow":3}'
+      SUITE_SHARDS: '{"chromium-dark":4,"chromium-light":2,"chromium-dark-narrow":1,"chromium-light-narrow":3}'
     steps:
       # First of all, as the job's limit counts from here: the trials against main end three minutes before it, with a verdict.
       # Cut by the limit they say nothing (#2987).

@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
 import { act } from '@testing-library/react';
+import type { MessagePage } from '@purlay/types';
 import {
   mountChannel,
   page,
@@ -27,6 +28,11 @@ const answered = {
   resolvedAt: null,
   resolvedBy: null,
 };
+const CHANNEL = page([
+  aMessage(FIRST, { thread: answered }),
+  aMessage(SECOND, { thread: answered }),
+  aMessage(6),
+]);
 const HERE = window.location.pathname;
 
 /** The window's width, on either side of the narrow line. */
@@ -64,11 +70,7 @@ afterEach(() => {
 
 const mount = async (options: ChannelOptions = {}): Promise<ChannelView> =>
   await mountChannel({
-    messages: page([
-      aMessage(FIRST, { thread: answered }),
-      aMessage(SECOND, { thread: answered }),
-      aMessage(6),
-    ]),
+    messages: CHANNEL,
     api: {
       thread: (rootId) =>
         Promise.resolve({
@@ -173,6 +175,80 @@ describe('a thread that covers the channel', () => {
     });
     await settle();
     expect(openIn(view)).toBe(messageIdAt(FIRST));
+    view.unmountAll();
+  });
+});
+
+describe('closed before its message is drawn', () => {
+  /** A thread open again after a reload, closed by Back while the channel's messages are still on their way. */
+  const closedEarly = async (): Promise<{
+    readonly view: ChannelView;
+    readonly arrive: () => Promise<void>;
+  }> => {
+    const first = await mount();
+    await show(first, FIRST);
+    first.unmountAll();
+    const answer = Promise.withResolvers<MessagePage>();
+    const view = await mount({ messages: () => answer.promise });
+    expect(openIn(view)).toBe(messageIdAt(FIRST));
+    await go('back');
+    expect(openIn(view)).toBeNull();
+    expectFocusOn(document.getElementById('main'));
+    return {
+      view,
+      arrive: async (): Promise<void> => {
+        answer.resolve(CHANNEL);
+        await settle();
+        expect(feedRow(view, FIRST)).not.toBeNull();
+      },
+    };
+  };
+
+  test('the message has the focus as it comes', async () => {
+    const { view, arrive } = await closedEarly();
+    await arrive();
+    expectFocusOn(feedRow(view, FIRST));
+    view.unmountAll();
+  });
+
+  test('also where the box to write in took the focus by itself meanwhile', async () => {
+    const { view, arrive } = await closedEarly();
+    act(() => {
+      view.getByRole('textbox', { name: /^Message / }).focus();
+    });
+    await arrive();
+    expectFocusOn(feedRow(view, FIRST));
+    view.unmountAll();
+  });
+
+  test('a person who has gone on keeps the focus where it is', async () => {
+    const { view, arrive } = await closedEarly();
+    await person().tab();
+    const chosen = document.activeElement;
+    if (!(chosen instanceof HTMLElement)) throw new Error('Tab reached nothing');
+    expect(chosen).not.toBe(document.getElementById('main'));
+    await arrive();
+    expectFocusOn(chosen);
+    view.unmountAll();
+  });
+
+  test('something else that has the focus by then keeps it', async () => {
+    const { view, arrive } = await closedEarly();
+    const other = view.getByRole('button', { name: 'Files in this channel' });
+    act(() => {
+      other.focus();
+    });
+    await arrive();
+    expectFocusOn(other);
+    view.unmountAll();
+  });
+
+  test('and a thread opened again by Forward keeps it too', async () => {
+    const { view, arrive } = await closedEarly();
+    await go('forward');
+    const heading = view.container.querySelector<HTMLElement>('[data-thread-root] h2');
+    await arrive();
+    expectFocusOn(heading);
     view.unmountAll();
   });
 });

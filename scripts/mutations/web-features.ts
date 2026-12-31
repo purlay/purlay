@@ -4599,6 +4599,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/threads/thread-step.test.tsx'],
   },
   {
+    id: 'thread-late-row-never-focused',
+    why: 'A thread closed before its message is drawn would leave the focus at the top of the page.',
+    file: 'apps/web/src/features/chat/threads/late-row.ts',
+    find: 'focusOnArrival(row, { preventScroll: true });',
+    replace: 'return;',
+    tests: ['apps/web/src/features/chat/threads/thread-step.test.tsx'],
+  },
+  {
+    id: 'thread-late-row-takes-it-from-the-person',
+    why: 'A message coming late would take the focus from a person who has gone on.',
+    file: 'apps/web/src/features/chat/threads/late-row.ts',
+    find: 'if (!goneOn() && isUnclaimed())',
+    replace: 'if (true)',
+    tests: ['apps/web/src/features/chat/threads/thread-step.test.tsx'],
+  },
+  {
     id: 'thread-list-without-a-stop',
     why: 'the thread panel’s list has no row in the Tab order, so Tab passes the root and its replies by (D-168)',
     file: 'apps/web/src/features/chat/threads/thread.tsx',

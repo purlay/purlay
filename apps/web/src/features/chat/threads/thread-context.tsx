@@ -36,6 +36,7 @@ import { MAIN_ID } from '../../../ui/main';
 import { useNarrow } from '../../shell/narrow';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { foldAway } from './collapse';
+import { focusWhenDrawn } from './late-row';
 import { leaveThreadStep, threadOnStep, useThreadStep } from './thread-step';
 
 /** What a root's row lets the keyboard and the panel do to its thread. */
@@ -143,10 +144,13 @@ export const ThreadsProvider = ({
   const returnTo = useRef<string | null>(null);
   // What had focus when the panel opened: where it goes back when the root has no row in the feed.
   const opener = useRef<HTMLElement | null>(null);
+  // The root whose row was not drawn yet as its thread closed, and how it takes the focus once it is.
+  const awaited = useRef<{ rootId: string; drawn: ReturnType<typeof focusWhenDrawn> } | null>(null);
 
   const open = useCallback((rootId: string, focus: PanelFocus | 'none' = 'panel'): void => {
     // The page read again on a thread's step: what the person had opened there comes before what the link did.
     if (focus === 'none' && threadOnStep() !== null) return;
+    awaited.current = null;
     const active = document.activeElement;
     if (latest.current === null) {
       opener.current = active instanceof HTMLElement && active !== document.body ? active : null;
@@ -184,14 +188,16 @@ export const ThreadsProvider = ({
   // hidden under the panel until then, and a hidden row cannot take focus.
   // A root with no row there — opened from the files panel, the inbox or an address, older than what
   // the feed holds — sends it to what opened the panel, if that is still on the page, or else to the
-  // main region: never to nothing (#555).
+  // main region: never to nothing (#555), and from there to the row if it is only late (#3043).
   useLayoutEffect(() => {
     const id = returnTo.current;
     if (state.openId !== null || id === null) return;
     returnTo.current = null;
     const back = opener.current?.isConnected === true ? opener.current : null;
     opener.current = null;
-    (feedRowOf(id) ?? back ?? document.getElementById(MAIN_ID))?.focus();
+    const home = feedRowOf(id) ?? back;
+    (home ?? document.getElementById(MAIN_ID))?.focus();
+    if (home === null) awaited.current = { rootId: id, drawn: focusWhenDrawn() };
   }, [state.openId]);
 
   const settle = useCallback(
@@ -205,6 +211,11 @@ export const ThreadsProvider = ({
 
   const register = useCallback((rootId: string, entry: ThreadControls): (() => void) => {
     controls.current.set(rootId, entry);
+    if (awaited.current?.rootId === rootId) {
+      const { drawn } = awaited.current;
+      awaited.current = null;
+      drawn(feedRowOf(rootId));
+    }
     return (): void => {
       if (controls.current.get(rootId) === entry) controls.current.delete(rootId);
     };

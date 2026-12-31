@@ -136,6 +136,31 @@ test.describe('a thread that covers the channel', () => {
     await onQuestions(page);
   });
 
+  test('Back pressed before the channel’s messages have come: its message has the focus as it comes', async ({
+    page,
+    signIn,
+    room,
+    api,
+  }) => {
+    const made = await twoQuestions(room, api);
+    await signIn();
+    await arrive(page, made);
+    await showThread(page, made.first.text);
+    await expect(threadOf(page, made.first.id)).toBeVisible();
+    const held = Promise.withResolvers<undefined>();
+    await page.route(`**/api/channels/${made.id}/messages*`, async (route) => {
+      await held.promise;
+      await route.continue();
+    });
+    await page.reload();
+    await expect(threadOf(page, made.first.id)).toBeVisible();
+    await page.goBack();
+    await expect(threadOf(page, made.first.id)).toHaveCount(0);
+    await expect(feedRow(page, made.first.text)).toHaveCount(0);
+    held.resolve(undefined);
+    await onChannel(page, made, made.first.text);
+  });
+
   test('opened by its address, Back goes where the person came from, once; closed there, it does too', async ({
     page,
     signIn,

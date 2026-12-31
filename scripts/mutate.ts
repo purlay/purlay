@@ -117,9 +117,8 @@ const NOT_COPIED = new Set([
   '.swarm',
 ]);
 
-/** A copy of the repository that mutations may be written to. */
-const copyTree = (root: string): string => {
-  const copy = mkdtempSync(join(tmpdir(), 'purlay-mutate-'));
+/** Makes `copy` a copy of the repository that mutations may be written to. */
+const copyTree = (root: string, copy: string): void => {
   cpSync(root, copy, {
     recursive: true,
     verbatimSymlinks: true,
@@ -127,7 +126,6 @@ const copyTree = (root: string): string => {
   });
   const modules = join(root, 'node_modules');
   if (existsSync(modules)) symlinkSync(modules, join(copy, 'node_modules'));
-  return copy;
 };
 
 /** The file's text with the one occurrence replaced, or `undefined` when it is not exactly one. */
@@ -168,11 +166,40 @@ const readWhole = (file: number): string => {
   return bytes.toString();
 };
 
+/** Ends a child and everything it started, which share its process group. */
+const endGroup = (leader: number): void => {
+  try {
+    process.kill(-leader, 'SIGKILL');
+  } catch (error) {
+    // Nothing is left of it; macOS says EPERM where only the dead, not yet collected, are.
+    const { code } = error as NodeJS.ErrnoException;
+    if (code !== 'ESRCH' && code !== 'EPERM') throw error;
+  }
+};
+
+/** The signals that ask the runner to stop. Its children, in groups of their own, are not told by the terminal. */
+const STOP_SIGNALS = ['SIGINT', 'SIGTERM', 'SIGHUP'] as const;
+
+/** Has `tidy` run should the runner be told to stop, and then lets the signal end it; returns how to call that off. */
+const onStop = (tidy: () => void): (() => void) => {
+  const off = (): void => {
+    for (const signal of STOP_SIGNALS) process.off(signal, stop);
+  };
+  const stop = (signal: NodeJS.Signals): void => {
+    tidy();
+    off();
+    process.kill(process.pid, signal);
+  };
+  for (const signal of STOP_SIGNALS) process.on(signal, stop);
+  return off;
+};
+
 const run = async (
   copy: string,
   command: readonly string[],
   env: Options['env'],
   { timeoutMs, outputMaxBytes, memoryMaxBytes }: Limits,
+  groups: Set<number>,
 ): Promise<{ end: RunEnd; output: string }> => {
   // Into a file beside the copy: a pipe is held open by whatever a stopped child leaves behind.
   const outputPath = `${copy}.output`;
@@ -183,7 +210,9 @@ const run = async (
       cwd: copy,
       env: { ...Bun.env, ...env },
       stdio: ['ignore', written, written],
+      detached: true,
     });
+    groups.add(child.pid);
     const overLimit = (): RunEnd | undefined => {
       if (performance.now() > deadline) return 'timed-out';
       if (fstatSync(written).size > outputMaxBytes) return 'failed';
@@ -194,10 +223,13 @@ const run = async (
     while (!(await Promise.race([ended, Bun.sleep(LOOK_EVERY_MS).then(() => false)]))) {
       stopped = overLimit();
       if (stopped === undefined) continue;
-      child.kill('SIGKILL');
+      endGroup(child.pid);
       await child.exited;
       break;
     }
+    // Whatever a run that ended by itself left behind.
+    endGroup(child.pid);
+    groups.delete(child.pid);
     const output = readWhole(written);
     if (stopped !== undefined) return { end: stopped, output };
     // Killed, and not from here: the kernel, short of memory.
@@ -232,17 +264,34 @@ export const runMutations = async (options: Options): Promise<Verdict[]> => {
   const memoryMaxBytes = options.memoryMaxBytes ?? 8 * GIB;
   const limits: Limits = { timeoutMs, outputMaxBytes, memoryMaxBytes };
   const root = resolve(options.root);
-  const copy = copyTree(root);
+  const copy = mkdtempSync(join(tmpdir(), 'purlay-mutate-'));
+  const groups = new Set<number>();
+  const removeCopy = (): void => {
+    // A child just ended may still be writing into it.
+    rmSync(copy, { recursive: true, force: true, maxRetries: 5 });
+    rmSync(`${copy}.output`, { force: true });
+  };
+  const offStop = onStop(() => {
+    for (const leader of groups) endGroup(leader);
+    removeCopy();
+  });
   try {
+    copyTree(root, copy);
     // Each path in a run of its own, as the mutations run them: which one fell is then the run's own answer, and not read
     // out of the test runner's words. One that fell once is not asked again, for a test that falls now and then would
     // "catch" its mutations the same way.
     const fallen = new Map<string, string>();
     for (const path of new Set(options.mutations.flatMap((m) => m.tests))) {
-      const baseline = await run(copy, [...command, path], options.env, {
-        ...limits,
-        timeoutMs: baselineTimeoutMs,
-      });
+      const baseline = await run(
+        copy,
+        [...command, path],
+        options.env,
+        {
+          ...limits,
+          timeoutMs: baselineTimeoutMs,
+        },
+        groups,
+      );
       if (baseline.end === 'passed') continue;
       const why = {
         failed: `${path} fails before any mutation`,
@@ -274,6 +323,7 @@ export const runMutations = async (options: Options): Promise<Verdict[]> => {
           [...commandFor(mutation.tests), ...mutation.tests],
           options.env,
           limits,
+          groups,
         );
         if (result.end === 'timed-out') {
           return {
@@ -306,7 +356,8 @@ export const runMutations = async (options: Options): Promise<Verdict[]> => {
     }
     return verdicts;
   } finally {
-    rmSync(copy, { recursive: true, force: true });
+    offStop();
+    removeCopy();
   }
 };
 

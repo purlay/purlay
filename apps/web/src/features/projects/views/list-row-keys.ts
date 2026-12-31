@@ -6,6 +6,7 @@ import type { SnapshotItem } from '@purlay/types';
 import { cellColumnOf, ownRowOf } from '../../../ui/grid-focus';
 import { isMenuKey } from '../../../ui/menu';
 import { itemKeyFrom, pressOf } from '../keys';
+import { isChooseAll, letGoFromBox } from '../parts/row-choice';
 import { isEditableColumn } from './cell-edit';
 import { inCellEditor } from './cell-editor';
 import { chosenSubject } from './chosen-menu';
@@ -32,23 +33,6 @@ export type RowKeyParts = Pick<
 
 /** Whether the press was this key's, whatever came of it. */
 type RowKey = (event: RowPress, item: SnapshotItem, parts: RowKeyParts) => boolean;
-
-/** From the row's box, where a click leaves the focus, Escape lets the chosen rows go too (r3 S3). */
-const letGoFromBox: RowKey = (event, _item, { choice }) => {
-  if (
-    event.key !== 'Escape' ||
-    choice.selected.size === 0 ||
-    !(event.target instanceof HTMLElement) ||
-    event.target.getAttribute('role') !== 'checkbox' ||
-    !event.currentTarget.contains(event.target)
-  )
-    return false;
-  event.preventDefault();
-  choice.clear();
-  // The box fades with nothing chosen: the focus goes to its row, where the keyboard goes on.
-  event.currentTarget.focus();
-  return true;
-};
 
 /**
  * Alt+↑ / Alt+↓ are the row's from any control of it (its box, a button), never from a menu it opened, which is drawn elsewhere in
@@ -110,9 +94,7 @@ const chooseRow: RowKey = (event, item, { work, choice }) => {
 };
 
 const chooseEvery: RowKey = (event, _item, { work, choice }) => {
-  if (event.key.toLowerCase() !== 'a' || !(event.metaKey || event.ctrlKey) || event.altKey)
-    return false;
-  if (!work.rights.edit) return false;
+  if (!isChooseAll(event) || !work.rights.edit) return false;
   event.preventDefault();
   choice.chooseAll();
   return true;
@@ -155,7 +137,14 @@ const ROW_KEYS: readonly RowKey[] = [
 export const onItemRowKey = (event: RowPress, item: SnapshotItem, parts: RowKeyParts): void => {
   // A key typed in a cell's editor is the editor's alone (D-448): it never moves, chooses or opens the row.
   if (inCellEditor(event.target)) return;
-  if (letGoFromBox(event, item, parts) || reorder(event, item, parts)) return;
+  // From the row's box Escape lets the chosen rows go too (r3 S3).
+  const { choice } = parts;
+  const letAllGo = (): boolean => {
+    if (choice.selected.size === 0) return false;
+    choice.clear();
+    return true;
+  };
+  if (letGoFromBox(event, letAllGo) || reorder(event, item, parts)) return;
   // The row's keys work the same from any of its cells (D-446); a key on a control in it is the control's.
   if (ownRowOf(event.target) !== event.currentTarget) return;
   if (parts.work.rights.edit && parts.choice.extendByKey(event, item.id)) return;

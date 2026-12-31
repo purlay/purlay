@@ -66,6 +66,35 @@ export const rangeStepOf = (press: RangePress): 1 | -1 | null => {
   return press.key === 'ArrowDown' ? 1 : null;
 };
 
+/** Ctrl or ⌘ A with nothing else held. With Shift it is the browser's own (Chrome's tab search, Firefox's add-ons). */
+export const isChooseAll = (press: RangePress): boolean =>
+  press.key.toLowerCase() === 'a' &&
+  (press.ctrlKey || press.metaKey) &&
+  !press.altKey &&
+  !press.shiftKey;
+
+/**
+ * Escape on a row's box, where a click leaves the focus: the chosen rows let go, and the focus to the row, as the box fades with
+ * nothing chosen. Whether the press was taken.
+ */
+export const letGoFromBox = (
+  event: React.KeyboardEvent<HTMLElement>,
+  /** Lets the chosen rows go; false where none was. */
+  letAllGo: () => boolean,
+): boolean => {
+  if (
+    event.key !== 'Escape' ||
+    !(event.target instanceof HTMLElement) ||
+    event.target.getAttribute('role') !== 'checkbox' ||
+    !event.currentTarget.contains(event.target) ||
+    !letAllGo()
+  )
+    return false;
+  event.preventDefault();
+  event.currentTarget.focus();
+  return true;
+};
+
 /** Where Clear or Escape on the bar gives the focus back: the chosen row it was last on, else the first row shown. */
 export const rowToReturnTo = (
   lastFocused: string | null,

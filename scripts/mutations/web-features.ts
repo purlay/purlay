@@ -1883,6 +1883,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
   },
   {
+    id: 'my-work-hold-chooses-nothing',
+    why: 'a finger held on a row of the assigned work chooses nothing, as it does in the List (D-556)',
+    file: 'apps/web/src/features/projects/my-work/my-work-assigned-runs.ts',
+    find: '  const hold = useRowHold(phone, (itemId) => {',
+    replace: '  const hold = useRowHold(false, (itemId) => {',
+    tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
+  },
+  {
     id: 'my-work-last-row-said-in-a-line-that-goes',
     why: 'The last row of a list of My work is said in a line that goes with the list (#2992).',
     file: 'apps/web/src/features/projects/my-work/my-work-list-rows.tsx',
@@ -1913,6 +1921,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: "guest ? MINE_LISTS.filter((list) => list !== 'made') : MINE_LISTS",
     replace: 'guest ? MINE_LISTS.slice() : MINE_LISTS',
     tests: ['apps/web/src/features/projects/my-work/mine-address.test.ts'],
+  },
+  {
+    id: 'my-work-lists-hold-chooses-nothing',
+    why: 'a finger held on a row of the items made or followed chooses nothing (D-556)',
+    file: 'apps/web/src/features/projects/my-work/my-work-list-rows.tsx',
+    find: '  const hold = useRowHold(phone && canEdit, (itemId) => {',
+    replace: '  const hold = useRowHold(false, (itemId) => {',
+    tests: ['apps/web/src/features/projects/my-work/my-work-lists.test.tsx'],
   },
   {
     id: 'my-work-lists-lose-the-focus',
@@ -4422,6 +4438,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: 'repeat.refusal === null || repeat.pausedAt !== null',
     replace: 'repeat.refusal === null',
     tests: ['apps/web/src/features/projects/item-repeats/repeats-dialog.test.tsx'],
+  },
+  {
+    id: 'projects-rows-box-escape-keeps-the-choice',
+    why: 'Escape on a row’s box, where a click leaves the focus, lets nothing go (D-556)',
+    file: 'apps/web/src/features/projects/parts/row-choice.ts',
+    find: "    event.target.getAttribute('role') !== 'checkbox' ||\n",
+    replace: '    true ||\n',
+    tests: ['apps/web/src/features/projects/my-work/my-work-lists.test.tsx'],
+  },
+  {
+    id: 'projects-rows-choose-all-takes-shift',
+    why: 'Ctrl or ⌘ A with Shift held chooses rows, taking the browser’s own chord (D-556)',
+    file: 'apps/web/src/features/projects/parts/row-choice.ts',
+    find: '  !press.altKey &&\n  !press.shiftKey;',
+    replace: '  !press.altKey;',
+    tests: ['apps/web/src/features/projects/views/bulk-bar.test.tsx'],
   },
   {
     id: 'projects-rows-range-takes-command-arrows',

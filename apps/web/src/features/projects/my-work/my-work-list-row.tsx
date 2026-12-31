@@ -3,7 +3,8 @@ import type { WorkItem } from '@purlay/types';
 import { cn } from '../../../ui/cn';
 import { isMenuKey } from '../../../ui/menu';
 import type { RowAttributes } from '../../../ui/windowed-rows';
-import { rangeStepOf } from '../parts/row-choice';
+import { isChooseAll, letGoFromBox, rangeStepOf } from '../parts/row-choice';
+import type { RowHold } from '../views/row-hold';
 
 /** What the row's pointer and keys do. */
 export interface ListRowRuns {
@@ -20,6 +21,8 @@ export interface ListRowRuns {
   readonly contextMenu: (event: React.MouseEvent<HTMLElement>, item: WorkItem) => void;
   readonly pointerDown: (event: React.PointerEvent<HTMLElement>) => void;
   readonly focused: (itemId: string) => void;
+  /** A finger held on a phone's row chooses it (D-415). */
+  readonly hold: RowHold;
 }
 
 /** A key on the row itself: whether the row took it. */
@@ -32,7 +35,7 @@ const keyTaken = (
   // There is no place to move to here, and elsewhere Alt+arrow is chat's next unread: the keys stay the list's.
   if (event.altKey) return arrow;
   if (event.metaKey || event.ctrlKey) {
-    if (event.shiftKey || event.key.toLowerCase() !== 'a' || runs.choose === null) return false;
+    if (!isChooseAll(event) || runs.choose === null) return false;
     runs.chooseAll();
     return true;
   }
@@ -90,21 +93,30 @@ export const ListRow = ({
       if (event.target === event.currentTarget) runs.focused(item.id);
     }}
     onContextMenu={(event) => {
+      runs.hold.contextMenu(event);
       runs.contextMenu(event, item);
     }}
-    onPointerDown={runs.pointerDown}
+    onPointerDown={(event) => {
+      runs.hold.pointerDown(event, item.id);
+      runs.pointerDown(event);
+    }}
+    onPointerMove={runs.hold.pointerMove}
+    onPointerUp={runs.hold.letGo}
+    onPointerCancel={runs.hold.letGo}
     onClick={(event) => {
       // A click in what the row opened (its picker: portaled, yet its React child) is theirs.
       if (event.target instanceof Node && event.currentTarget.contains(event.target))
         runs.press(item);
     }}
     onKeyDown={(event) => {
-      if (event.nativeEvent.isComposing || event.target !== event.currentTarget) return;
+      if (event.nativeEvent.isComposing || letGoFromBox(event, runs.letAllGo)) return;
+      if (event.target !== event.currentTarget) return;
       if (keyTaken(event, item, runs)) event.preventDefault();
     }}
     className={cn(
       attributes.className,
-      'group cursor-default focus-visible:-outline-offset-focus',
+      // A held finger chooses the row on a phone: it selects no words on the way.
+      'group cursor-default focus-visible:-outline-offset-focus max-phone:select-none',
       chosen
         ? 'bg-table-selected hover:bg-table-selected-hover'
         : cn('hover:bg-table-hover', menuOpen && 'bg-table-hover'),

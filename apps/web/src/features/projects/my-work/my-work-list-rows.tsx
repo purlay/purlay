@@ -24,6 +24,7 @@ import { TABLE_FRAME } from '../parts/table-frame';
 import { viewRoomClasses } from '../parts/work-page';
 import { knownPeople, useCanEditProjects } from '../projects-api';
 import { useToday } from '../today';
+import { useRowHold } from '../views/row-hold';
 import { tokenPixels } from '../views/row-parts';
 import { useProjectHealth } from './done-lately';
 import { useKeyColumn } from './key-probe';
@@ -268,9 +269,15 @@ const useListRuns = ({
 }): ListRowRuns => {
   const phone = usePhone();
   const { choice, chosen } = focus;
+  // An item that left while the finger was down is not chosen when the half second ends.
+  const hold = useRowHold(phone && canEdit, (itemId) => {
+    if (ids.has(itemId)) choice.choose(itemId);
+  });
   return {
+    hold,
     open: actions.open,
     press: (item): void => {
+      if (hold.consumeClick()) return;
       if (!phone) actions.open(item);
       else if (chosen.size > 0) choice.choose(item.id);
       else openSheet(item.id);

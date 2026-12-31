@@ -1295,7 +1295,7 @@ hand left it, the row out of sight or not, until a key moves on.
 | `Y` `S` `H` | An idea's panel awaiting a decision or being changed, the review card in Fikirler | Yap, Sonra, Hayır; the reason's field opens (D-452) |
 | `J` `K` | The open panel | The next / previous item in the view's order |
 | `J` `→`, `K` `←`; `Enter`, `Shift+Enter`; `Esc` | The review card in Fikirler | Skip to the next idea, back to the one before (its decision there to change, written "changed the decision" in its history); in the reason, save the decision and go on, a new line; drop the open decision, then end the session for its summary (D-452) |
-| `Space`, `Shift+Space`, `Shift+↑` `Shift+↓`, `Ctrl/⌘ A`, `Esc` | A List or My work row, a Board card | Choose it, choose the rows from the last one chosen, grow a range a row at a time (past headings; on the Board down the card's column), choose every row shown (in My work, of the focused section; on the Board, the card's column), let them go (D-416) |
+| `Space`, `Shift+Space`, `Shift+↑` `Shift+↓`, `Ctrl/⌘ A`, `Esc` | A List or My work row, a Board card | Choose it, choose the rows from the last one chosen, grow a range a row at a time (past headings; on the Board down the card's column), choose every row shown (in My work, of the focused section; on the Board, the card's column), let them go (D-416, D-556) |
 | `Enter`, `Space`; `Shift+Enter`, `Shift+Space` | A focused List column head (↑ from the first line) | Sort the List by that column alone, again to turn it, a third time back to Manual order; with Shift, add it to the sort (up to three keys) or turn it where it stands, as Shift+click does (D-432) |
 | `Shift+F10` · `ContextMenu` · `Alt+↓` (`⌥` on macOS) | A focused List column head | The column's menu, under the head: Sort ascending / descending, Add to or Flip in the sort, Remove from the sort, Filter… (D-542), Move left / right, Hide column, Width (Narrower / Wider, 32px a press, the menu staying open; Reset width; Set with the arrow keys), and on a project's field, for whoever may manage it, Edit field… and Delete field… (D-543); Escape gives the focus back to the head. Alt+↓ there is the menu's, never chat's next unread channel (D-440) |
 | `←` `→`, `Shift+←` `Shift+→`; `Enter`, `Esc` | A List column head after **Width → Set with the arrow keys** | Narrow or widen the column 4px a step, 32px with Shift, within its bounds, its width shown beside its name and said; Enter keeps it (the focus leaving keeps it too), Escape puts it back (D-440) |
@@ -2515,7 +2515,8 @@ link, Copy branch name (as Copy ID), Copy as Markdown (D-524), Remind me… (D-5
 actions are Mark done (the project's first done status), Due date (whose first line says the date changes for everyone on
 the project), Move to and Open. Each section has its add line (Enter adds and keeps it open, leaving adds once). A guest
 places their own items but changes none, and is told so. **Choosing rows** (a row's box, Space, Shift for a range, Shift+↑/↓,
-Ctrl/⌘ A for the focused section's rows shown, Escape to let go; on a phone the row's sheet's Select, then a tap chooses another)
+Ctrl/⌘ A for the focused section's rows shown, Escape to let go, from a row or its box; on a phone a held row or the row's
+sheet's Select, then a tap chooses another; D-556)
 opens the bar the List has, in the same frame: Mark done, Due date (saying first it changes the date for everyone on the items'
 projects) and Move to (saying first only the person sees it); a guest has Move to alone. Only rows drawn are acted on. Done and
 due go together, five hundred items in a request (D-511), a move is one bulk placement a hundred items at a time; the bar says a change on its way, one toast says

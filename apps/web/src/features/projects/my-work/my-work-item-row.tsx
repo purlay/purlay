@@ -5,6 +5,7 @@
 import { cssVar } from '@purlay/tokens';
 import { cn } from '../../../ui/cn';
 import type { RowAttributes } from '../../../ui/windowed-rows';
+import type { RowHold } from '../views/row-hold';
 import { onMyWorkItemKey, type ItemKeyRuns } from './my-work-item-keys';
 import type { Line } from './my-work-lines';
 
@@ -20,6 +21,8 @@ export interface ItemRowRuns extends ItemKeyRuns {
   ) => void;
   /** A press on the row. */
   readonly press: (line: Extract<Line, { kind: 'item' }>) => void;
+  /** A finger held on a phone's row chooses it (D-415). */
+  readonly hold: RowHold;
 }
 
 export const ItemRow = ({
@@ -63,11 +66,16 @@ export const ItemRow = ({
         if (event.target === event.currentTarget) runs.focused(item.id);
       }}
       onContextMenu={(event) => {
+        runs.hold.contextMenu(event);
         runs.contextMenu(event, item.id);
       }}
       onPointerDown={(event) => {
+        runs.hold.pointerDown(event, item.id);
         runs.pointerDown(event, line);
       }}
+      onPointerMove={runs.hold.pointerMove}
+      onPointerUp={runs.hold.letGo}
+      onPointerCancel={runs.hold.letGo}
       onClick={(event) => {
         // A click in what the row opened (its menus, its picker: portaled, yet its React children) is theirs.
         if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
@@ -79,7 +87,8 @@ export const ItemRow = ({
       className={cn(
         attributes.className,
         'group focus-visible:-outline-offset-focus',
-        !phone && 'cursor-default',
+        // A held finger chooses the row on a phone: it selects no words on the way.
+        phone ? 'select-none' : 'cursor-default',
         chosen ? 'bg-table-selected hover:bg-table-selected-hover' : 'hover:bg-table-hover',
         // The row whose context menu is open stays marked while the pointer is in the menu.
         menuOpen && !chosen && 'bg-table-hover',

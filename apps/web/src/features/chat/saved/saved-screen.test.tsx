@@ -9,6 +9,8 @@ import type { SavedItem, SavedPage, SavedState } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
+import { en } from '../../../i18n/catalogue/en';
+import { tr } from '../../../i18n/catalogue/tr';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { IDS, aMessage, aSignedInApi, messageIdAt } from '../../../testing/fixtures';
@@ -66,6 +68,19 @@ describe('the address', () => {
     expect(stateIn('?state=completed')).toBe('completed');
     expect(stateIn('?state=nonsense')).toBe('in_progress');
     expect(stateIn('')).toBe('in_progress');
+  });
+});
+
+describe('Remove, drawn short on a phone', () => {
+  test('keeps its name holding the word that is drawn, in every language (#3033)', () => {
+    for (const [locale, words] of [
+      ['en', en],
+      ['tr', tr],
+    ] as const) {
+      expect(words['saved.remove'].toLocaleLowerCase(locale)).toContain(
+        words['saved.removeShort'].toLocaleLowerCase(locale),
+      );
+    }
   });
 });
 

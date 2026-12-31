@@ -97,7 +97,9 @@ describe('keeping a question’s answer and decision', () => {
     await person().click(view.getByRole('button', { name: /Show thread/ }));
     await settle();
     const panel = within(view.getByRole('region', { name: 'Question and decision' }));
-    await person().click(panel.getByRole('button', { name: 'Edit decision' }));
+    // Nothing is decided yet, so there is nothing to edit (#3033); once a reason is kept, there is.
+    expect(panel.queryByRole('button', { name: 'Edit decision' })).toBeNull();
+    await person().click(panel.getByRole('button', { name: 'Add decision' }));
     await settle();
     await person().click(panel.getByLabelText('Track as a question'));
     await person().selectOptions(panel.getByLabelText('Responsible person'), BOB.id);
@@ -185,7 +187,7 @@ describe('keeping a question’s answer and decision', () => {
     await person().click(view.getByRole('button', { name: /Show thread/ }));
     await settle();
     const panel = within(view.getByRole('region', { name: 'Question and decision' }));
-    await person().click(panel.getByRole('button', { name: 'Edit decision' }));
+    await person().click(panel.getByRole('button', { name: 'Add decision' }));
     await person().click(panel.getByLabelText('Track as a question'));
     await settle();
     membersOffline = false;

@@ -37,8 +37,11 @@ describe('the field dialog’s code not fetched', () => {
 
     const before = fetches;
     await person().click(add);
-    const menu = await world.view.findByRole('menu', { name: 'Add field' });
-    await person().click(within(menu).getByRole('menuitem', { name: /^Text/ }));
+    const menu = await world.view.findByRole('menu', { name: 'Add column' });
+    within(menu).getByRole('menuitem', { name: 'New field' }).focus();
+    await person().keyboard('{ArrowRight}');
+    const kinds = await world.view.findByRole('menu', { name: 'New field' });
+    await person().click(within(kinds).getByRole('menuitem', { name: /^Text/ }));
     await settle();
     expect(fetches).toBeGreaterThan(before);
     expect(world.view.queryByRole('dialog', { name: 'New field' })).toBeNull();

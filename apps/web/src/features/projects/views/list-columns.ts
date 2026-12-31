@@ -298,27 +298,9 @@ export const movedAmongShown = (
 };
 
 /**
- * A shown column dropped on a row of Fields: put just before that row's column, or, a hidden row's, before the next shown column
- * after it (at the end where none is). The same order for a hidden column, itself, or a key no column has.
- */
-export const placedAmongShown = (
-  order: readonly string[],
-  hidden: ReadonlySet<string>,
-  key: string,
-  before: string,
-): readonly string[] => {
-  if (key === before || hidden.has(key) || !order.includes(key) || !order.includes(before))
-    return order;
-  const rest = shownOrder(order, hidden).filter((each) => each !== key);
-  const next = order.slice(order.indexOf(before)).find((each) => rest.includes(each));
-  const shown = [...rest];
-  shown.splice(next === undefined ? shown.length : shown.indexOf(next), 0, key);
-  return withShownOrder(order, shown);
-};
-
-/**
  * A shown column carried to a place among the shown columns past Item (`0` first), counted without it: where a head dropped among
- * the heads lands (D-440). The same order for a hidden column, a key no column has, or a place it already holds.
+ * the heads lands (D-440), and a row dropped among Fields' rows (D-545). The same order for a hidden column, a key no column has,
+ * or a place it already holds.
  */
 export const placedAtShown = (
   order: readonly string[],
@@ -366,6 +348,18 @@ export interface ListColumnsState {
   readonly order: readonly string[];
   readonly widths: ColumnWidths;
 }
+
+/**
+ * Columns as a view keeps them after a head or Fields changed them: a field is named in the order only where it left the place
+ * it stands in by itself (`withoutStandingFields`; `fields` are the project's, by their columns' keys, in its order).
+ */
+export const keptColumns = (
+  next: ListColumnsState,
+  fields: readonly string[],
+): ListColumnsState => ({
+  ...next,
+  order: withoutStandingFields(next.order, new Set(next.hidden), fields),
+});
 
 /** No width changed: one list, so a view that names none draws no row again for a new empty one. */
 export const NO_WIDTHS: ColumnWidths = [];

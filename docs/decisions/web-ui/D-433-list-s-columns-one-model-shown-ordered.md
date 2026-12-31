@@ -1,5 +1,6 @@
 # D-433. The List's columns are one model, shown, ordered and sized per view — amends D-429, D-431
 
+*Amended by D-545: Fields lists the project's fields among the columns, shown above hidden, and moves them by a grip's menu too; the "+" offers hidden columns back.*
 *Amended by D-543: the order and the widths hold a project's fields too, a field named only where it left its standing place.*
 *Amended by D-440: the heads themselves resize (a grip on the edge that moves, the width on the frame alone until let go), move (dragged among the others) and open a column menu (its sorts, Move left / right, Hide, Reset width, Width… from the keyboard).*
 

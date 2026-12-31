@@ -2,6 +2,7 @@
 
 *Amended by D-523: two shipped templates carry fields, and a template's field names are held to the `name` format (point 14).*
 *Amended by D-527: an item is made with its fields' values too (`fieldValues` on the create request); on a Board by a field, Move to and the digits are its columns.*
+*Amended by D-545: the Fields popover lists the fields among the columns, in the view's order, not apart; the "+" offers hidden columns before a new field.*
 *Amended by D-543: a field's column moves among the List's own and takes a width, by the one column menu.*
 *Amended by D-542: a date field's quick ranges are `past`, `today`, `this_week`, `next_week` and `this_month`, and `calcs` also names built-in columns.*
 

@@ -12,7 +12,8 @@ import { TABLE_HEAD } from '../parts/table-frame';
 import { WorkGlyph } from '../parts/work-glyph';
 import { useWorkToast } from '../parts/work-toast';
 import { ColumnHeads } from './column-head';
-import { ADD_FIELD, withoutStandingFields, type ListColumnsState } from './list-columns';
+import { headColumnOf } from './head-column';
+import { ADD_FIELD, keptColumns, type ListColumnsState } from './list-columns';
 import type { ProjectViewProps } from './project-views';
 import { PINNED_BOX, ROW_GRID, chooseBoxClasses } from './row-look';
 import { headSort } from './sort-chain';
@@ -82,10 +83,24 @@ export const ListHeadRow = ({
   const { sortBy, columnsBy } = actions;
   // The heads move the fields among the columns; the view keeps only those that left the place they stand in by themselves.
   const keepColumns = (next: ListColumnsState, words: string): void => {
-    const fields = [...columns.fieldColumns.keys()];
-    columnsBy?.(
-      { ...next, order: withoutStandingFields(next.order, new Set(next.hidden), fields) },
-      words,
+    columnsBy?.(keptColumns(next, [...columns.fieldColumns.keys()]), words);
+  };
+  // What the "+" offers back: none where the columns cannot change here.
+  const hiddenColumns =
+    columnsBy === undefined
+      ? []
+      : columns.headColumns.order
+          .filter((key) => columns.hidden.has(key))
+          .flatMap((key) => {
+            const head = headColumnOf(t, columns.fieldColumns, key);
+            return head === undefined ? [] : [{ key, label: head.label, glyph: head.glyph }];
+          });
+  const showColumn = (key: string): void => {
+    const next = columns.headColumns.hidden.filter((each) => each !== key);
+    const name = hiddenColumns.find((column) => column.key === key)?.label ?? key;
+    keepColumns(
+      { ...columns.headColumns, hidden: next },
+      t('projects.toolbar.fieldsShown', { name }),
     );
   };
   const sortFromHead = (key: SortKey, add: boolean): void => {
@@ -143,7 +158,12 @@ export const ListHeadRow = ({
           labelled,
         }}
       />
-      <AddFieldHead cell={cell(ADD_FIELD)} colIndex={drawn.length + 1} />
+      <AddFieldHead
+        cell={cell(ADD_FIELD)}
+        colIndex={drawn.length + 1}
+        hidden={hiddenColumns}
+        onShow={showColumn}
+      />
     </div>
   );
 };

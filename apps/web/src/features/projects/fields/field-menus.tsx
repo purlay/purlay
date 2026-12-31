@@ -1,7 +1,7 @@
 /**
- * The menus a project's fields are reached through (D-457): the kind menu of the List's "+" (at the limit it says why there is no
- * kind to choose, and leads to the Fields popover), and the Edit and Delete a field's menu offers, which the Fields popover's
- * rows and a field column's menu (`column-menu.tsx`) share.
+ * The menus a project's fields are reached through (D-457): the List's "+" (the hidden columns, then a new field, D-545; its
+ * kind menu at the limit says why there is no kind to choose, and leads to the Fields window), and the Edit and Delete a field's
+ * menu offers, which the Fields window's rows and a field column's menu (`column-menu.tsx`) share.
  */
 import { useRef } from 'react';
 import { FIELDS_PER_PROJECT_MAX, type FieldKind, type ProjectField } from '@purlay/types';
@@ -14,7 +14,9 @@ import {
   WorkMenuItem,
   WorkMenuNote,
   WorkMenuSeparator,
+  WorkMenuSub,
 } from '../parts/work-menu';
+import type { WorkGlyphName } from '../parts/work-glyph';
 import { KIND, KIND_GROUPS } from './field-kinds';
 import { useFieldManagement } from './field-management';
 
@@ -106,18 +108,54 @@ export const FieldManageChoices = ({
   );
 };
 
-/** The "+" at the end of the List's head row: the kind menu, for who may add a field. */
+/** A column the view hides, as the "+" offers it back. */
+export interface HiddenColumn {
+  readonly key: string;
+  readonly label: string;
+  readonly glyph: WorkGlyphName;
+}
+
+/** Puts the focus on a column's head, whole in sight, as the grid's walk along the heads does; false where none is drawn. */
+const focusHead = (key: string): boolean => {
+  const head = document.querySelector<HTMLElement>(`[data-head-col="${key}"]`);
+  head?.focus({ preventScroll: true });
+  head?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  return head !== null;
+};
+
+/**
+ * The "+" at the end of the List's head row, for who may add a field: where columns are hidden, those first, then a new field;
+ * where none is, the kind menu straight away (D-545).
+ */
 export const AddFieldHead = ({
   cell,
   colIndex,
+  hidden,
+  onShow,
 }: {
   readonly cell: HeadCellAttributes;
   readonly colIndex: number;
+  /** The columns the view hides and can show again here, in its order. */
+  readonly hidden: readonly HiddenColumn[];
+  readonly onShow: (key: string) => void;
 }): React.JSX.Element | null => {
   const { t } = useI18n();
   const management = useFieldManagement();
   const manage = useRef(false);
+  const shownNow = useRef<string | null>(null);
   if (management?.canManage !== true) return null;
+  const count = management.fields.length;
+  const offers = hidden.length > 0;
+  const label = t(offers ? 'projects.list.addColumn' : 'projects.fields.add');
+  const kinds = (
+    <KindChoices
+      count={count}
+      onPick={management.addField}
+      onManage={() => {
+        manage.current = true;
+      }}
+    />
+  );
   return (
     <div
       role="gridcell"
@@ -126,10 +164,13 @@ export const AddFieldHead = ({
     >
       <WorkMenu
         align="end"
-        label={t('projects.fields.kindMenu')}
+        label={offers ? label : t('projects.fields.kindMenu')}
         // "Manage fields…" opens the Fields popover once the menu has gone: opened while the menu hands the focus back to its
-        // button, the popover would take that for a press outside and close.
+        // button, the popover would take that for a press outside and close. A column shown takes the focus on its head.
         onCloseAutoFocus={(event) => {
+          const key = shownNow.current;
+          shownNow.current = null;
+          if (key !== null && focusHead(key)) event.preventDefault();
           if (!manage.current) return;
           manage.current = false;
           event.preventDefault();
@@ -141,7 +182,7 @@ export const AddFieldHead = ({
             data-add-field=""
             glyph="plus"
             size="sm"
-            label={t('projects.fields.add')}
+            label={label}
             press="centred"
             onPointerEnter={management.preload}
             onFocus={() => {
@@ -151,13 +192,34 @@ export const AddFieldHead = ({
           />
         }
       >
-        <KindChoices
-          count={management.fields.length}
-          onPick={management.addField}
-          onManage={() => {
-            manage.current = true;
-          }}
-        />
+        {offers ? (
+          <>
+            <WorkMenuGroup label={t('projects.list.hiddenColumns')}>
+              {hidden.map((column) => (
+                <WorkMenuItem
+                  key={column.key}
+                  glyph={column.glyph}
+                  onSelect={() => {
+                    shownNow.current = column.key;
+                    onShow(column.key);
+                  }}
+                >
+                  {column.label}
+                </WorkMenuItem>
+              ))}
+            </WorkMenuGroup>
+            <WorkMenuSeparator />
+            <WorkMenuSub
+              glyph="plus"
+              label={t('projects.list.newField')}
+              trail={`${String(count)}/${String(FIELDS_PER_PROJECT_MAX)}`}
+            >
+              {kinds}
+            </WorkMenuSub>
+          </>
+        ) : (
+          kinds
+        )}
       </WorkMenu>
     </div>
   );

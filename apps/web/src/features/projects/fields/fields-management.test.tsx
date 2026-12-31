@@ -117,8 +117,11 @@ const addButton = (world: World): HTMLElement | null =>
 
 const openKindMenu = async (world: World): Promise<HTMLElement> => {
   await person().click(must(addButton(world)));
-  // A menu is named by its button, as Radix wires it.
-  return await world.view.findByRole('menu', { name: 'Add field' });
+  // A menu is named by its button, as Radix wires it. The standard List hides columns, so the kinds are under New field.
+  const menu = await world.view.findByRole('menu', { name: 'Add column' });
+  within(menu).getByRole('menuitem', { name: 'New field' }).focus();
+  await person().keyboard('{ArrowRight}');
+  return await world.view.findByRole('menu', { name: 'New field' });
 };
 
 const chooseKind = async (world: World, kind: string): Promise<HTMLElement> => {
@@ -202,7 +205,7 @@ describe('the limit of eight', () => {
     expect(within(menu).queryByText('Text')).toBeNull();
     await person().click(within(menu).getByRole('menuitem', { name: 'Manage fields…' }));
     const popover = await world.view.findByRole('dialog', { name: 'The List’s columns' });
-    expect(within(popover).getByText('8/8')).toBeDefined();
+    expect(within(popover).getByText('8/8 fields')).toBeDefined();
     expect(within(popover).getByText('Limit reached')).toBeDefined();
   });
 });

@@ -19,7 +19,7 @@ import {
   labelChipsFit,
   standardWidthOf,
   movedAmongShown,
-  placedAmongShown,
+  keptColumns,
   shownOrder,
   shownPlace,
   snapWidth,
@@ -137,42 +137,16 @@ describe('order', () => {
     expect(movedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'stickers', 1)).toBe(STANDARD_ORDER);
   });
 
-  test('a shown column dropped on a row is placed before it; on a hidden row, before the next shown one', () => {
-    const shown = (order: readonly string[]): readonly string[] =>
-      shownOrder(order, STANDARD_HIDDEN);
-    expect(shown(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'due', 'status'))).toEqual([
-      'due',
-      'status',
-      'assignee',
-      'priority',
-      'estimate',
-    ]);
-    // Dropped on the hidden Start: before Due, the next shown column.
-    expect(shown(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'status', 'start'))).toEqual([
-      'assignee',
-      'status',
-      'due',
-      'priority',
-      'estimate',
-    ]);
-    // On the last hidden rows: at the end.
-    expect(shown(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'status', 'edited'))).toEqual([
-      'assignee',
-      'due',
-      'priority',
-      'estimate',
-      'status',
-    ]);
-    expect(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'due', 'due')).toBe(STANDARD_ORDER);
-    expect(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'start', 'status')).toBe(
-      STANDARD_ORDER,
-    );
-    expect(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'stickers', 'due')).toBe(
-      STANDARD_ORDER,
-    );
-    expect(placedAmongShown(STANDARD_ORDER, STANDARD_HIDDEN, 'due', 'stickers')).toBe(
-      STANDARD_ORDER,
-    );
+  test('columns kept from a change name a field only where it left its standing place', () => {
+    const [first, second] = [
+      'f:0197a2c0-0000-7000-8000-000000000001',
+      'f:0197a2c0-0000-7000-8000-000000000002',
+    ];
+    const kept = (order: readonly string[]): readonly string[] =>
+      keptColumns({ hidden: [], order, widths: [] }, [first, second]).order;
+    expect(kept(['status', first, second])).toEqual(['status']);
+    expect(kept([first, 'status', second])).toEqual([first, 'status']);
+    expect(kept(['status', second, first])).toEqual(['status', second]);
   });
 
   test('the shown columns written in the places shown columns hold; a hidden one keeps its own', () => {

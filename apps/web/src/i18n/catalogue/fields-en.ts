@@ -34,7 +34,7 @@ export const fieldsEn = {
   'projects.fields.unavailable':
     'The field dialog did not open. Check your connection and try again.',
 
-  'projects.fields.popover.title': 'This project’s fields',
+  'projects.fields.popover.count': '{used}/{max} fields',
   'projects.fields.popover.none': 'No fields yet.',
   'projects.fields.popover.full': 'Limit reached',
   'projects.fields.popover.readOnly': 'The project’s lead, owners and admins change its fields.',

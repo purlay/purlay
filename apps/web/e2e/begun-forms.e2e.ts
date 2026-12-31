@@ -327,7 +327,9 @@ test.describe('what is being made in a project', () => {
     await shellReady(page);
     const dialog = page.getByRole('dialog', { name: 'New field' });
     const open = async (): Promise<Locator> => {
-      await page.getByRole('button', { name: 'Add field' }).first().click();
+      // The standard List hides columns, so the "+" offers them first and the kinds under New field (D-545).
+      await page.getByRole('button', { name: 'Add column' }).first().click();
+      await page.getByRole('menuitem', { name: 'New field' }).click();
       await page.getByRole('menuitem', { name: /^Text/ }).click();
       await expect(dialog).toBeVisible();
       // The menu's exit ends with the focus on its button, and the dialog takes it back.

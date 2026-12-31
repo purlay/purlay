@@ -6,7 +6,12 @@
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { Value } from '@sinclair/typebox/value';
-import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
+import {
+  cloneIntegrationDatabase,
+  closeIntegrationDatabase,
+  withRollback,
+  type Executor,
+} from '@purlay/db';
 import { GitHubAppRedirect, GitHubAppStatus } from '@purlay/types';
 import { fixedClock, type Clock } from '../../../platform/clock';
 import { SESSION_COOKIE } from '../../../platform/cookies';
@@ -16,6 +21,7 @@ import {
   type GitHubAppStub,
 } from '../../../testing/github-app-stub';
 import { aGitHubStub } from '../../../testing/github-stub';
+import { somebodyWaits } from '../../../testing/at-work';
 import { aRoom } from '../../../testing/rooms';
 import { aSession } from '../../../testing/signed-in';
 import { testDependencies } from '../../../testing/doubles';
@@ -333,6 +339,40 @@ describe('integration: a GitHub App installation, connected by an owner (D-246 Â
         'integration.app_disconnected',
       ]);
     });
+  });
+});
+
+describe('integration: letting go of the App beside another change', () => {
+  test('who stops being an owner while it waits lets nothing go', async () => {
+    const clone = await cloneIntegrationDatabase();
+    try {
+      const world = await aWorld(clone.db);
+      await install(world);
+      const path = `/api/workspaces/${world.workspaceId}/github-app/installation`;
+      let sent: Promise<Response> | undefined;
+      await clone.db.transaction().execute(async (holding) => {
+        await holding
+          .selectFrom('sessions')
+          .select('id')
+          .where('user_id', '=', world.owner.userId)
+          .forUpdate()
+          .execute();
+        sent = call(world, 'DELETE', path, { cookie: world.owner.cookie });
+        await somebodyWaits(clone.db);
+        await holding
+          .updateTable('workspace_members')
+          .set({ role: 'member' })
+          .where('workspace_id', '=', world.workspaceId)
+          .where('user_id', '=', world.owner.userId)
+          .execute();
+      });
+      expect((await sent)?.status).toBe(403);
+      expect((await statusOf(world, world.member.cookie)).installation).toMatchObject({
+        accountLogin: 'acme',
+      });
+    } finally {
+      await clone.drop();
+    }
   });
 });
 

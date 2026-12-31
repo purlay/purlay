@@ -104,10 +104,19 @@ export const API_MODULES_GITHUB: readonly Mutation[] = [
     id: 'github-app-let-go-before-the-session-is-held',
     why: 'the App let go beside the erasure of the account is answered as a fault (D-139)',
     file: GITHUB_APP,
-    find: '  mayConnect(context);\n  await atomicallyAsCaller(database, clock, async (transaction) => {\n    const removed',
+    find: '  mayConnect(context);\n  await atomicallyInAsCaller(database, clock, context, async (transaction) => {\n    const removed',
     replace:
       '  mayConnect(context);\n  await atomicallyOn(database)(async (transaction) => {\n    const removed',
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
+    id: 'github-app-let-go-by-who-no-longer-owns-it',
+    why: 'the App is let go by somebody who stopped being an owner while the letting go waited (D-246)',
+    file: GITHUB_APP,
+    find: '  await atomicallyInAsCaller(database, clock, context, async (transaction) => {\n    const removed',
+    replace:
+      '  await atomicallyAsCaller(database, clock, async (transaction) => {\n    const removed',
+    tests: [GITHUB_APP_TESTS],
   },
   {
     id: 'github-app-removal-kept-in-another-workspace',

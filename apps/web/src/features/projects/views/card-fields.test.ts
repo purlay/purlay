@@ -84,10 +84,12 @@ describe('a Board’s view state', () => {
     expect(keepsMoreThanDrawn({ v: 1, group: A })).toBe(false);
   });
 
-  test('a Board view naming its cards’ fields is drawn whole and saved over; the List’s rule is as it was', () => {
+  test('a Board view naming its cards’ fields is drawn whole and saved over, one naming a List’s column is not', () => {
     const board: SavedViewDefinition = { v: 1, columns: { order: [A] } };
     expect(keepsMoreThanDrawn(board, false)).toBe(false);
     expect(keepsMoreThanDrawn({ v: 1, columns: { order: ['due'] } }, false)).toBe(true);
-    expect(keepsMoreThanDrawn(board)).toBe(true);
+    // A List places a project's fields among its own columns (D-543), and passes over no key it does not know.
+    expect(keepsMoreThanDrawn(board)).toBe(false);
+    expect(keepsMoreThanDrawn({ v: 1, columns: { order: ['later'] } })).toBe(true);
   });
 });

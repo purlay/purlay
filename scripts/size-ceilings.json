@@ -1291,7 +1291,7 @@
     },
     "apps/web/src/features/projects/views/column-head.tsx": {
       "lines": [550],
-      "functions": [440],
+      "functions": [430],
       "complexity": [22]
     },
     "apps/web/src/features/projects/views/field-filter-sections.tsx": {

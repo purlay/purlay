@@ -695,6 +695,36 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('an address naming a status the project no longer has leaves it out, says so, and reads as not modified', async () => {
+    const world = await open({ path: `?view=list&status=${id(999)}` });
+    await world.view.findByText(
+      'A filter in the address named a status, a type or a person this project no longer has. It was left out.',
+    );
+    expect(world.here()).not.toContain('status=');
+    expect(currentOf(world)).toBe('List');
+    await leave(world);
+  });
+
+  test('the New view form closes by itself once its view is made', async () => {
+    const world = await open({
+      over: {
+        createSavedView: (_w, _p, input) =>
+          Promise.resolve(view(9, { id: input.id, name: input.name })),
+      },
+    });
+    await openNewViewForm(world);
+    const form = await world.view.findByRole('dialog');
+    await person().type(within(form).getByRole('textbox'), 'Yeni görünüm');
+    await person().click(within(form).getByRole('button', { name: 'Create view' }));
+    await waitFor(
+      () => {
+        expect(world.view.queryByRole('dialog')).toBeNull();
+      },
+      { timeout: 3_000 },
+    );
+    await leave(world);
+  });
+
   test('a view made with + starts from what is on screen and opens', async () => {
     const made: CreateSavedViewRequest[] = [];
     const world = await open({
@@ -1464,6 +1494,19 @@ describe('the views bar (G1.V)', () => {
       await person().click(within(menu).getByRole('menuitem', { name: 'Copy link' }));
       await world.view.findByText('Link to the view copied');
       expect(await navigator.clipboard.readText()).toContain(`view=${SHARED_BY_STRANGER.id}`);
+      await leave(world);
+    });
+
+    test('a view somebody else on the project shared says who did', async () => {
+      const theirs = view(8, { name: 'Onlarınki', visibility: 'shared', createdBy: IDS.alice });
+      const world = await open({
+        path: `?view=${theirs.id}`,
+        over: { projectViews: () => Promise.resolve(answer([theirs])) },
+      });
+      await person().click(optionsOf(world, 'Onlarınki'));
+      const menu = await world.view.findByRole('menu', { name: 'Onlarınki: view options' });
+      expect(within(menu).getByText('Shared with the project by Ayşe Yılmaz')).toBeDefined();
+      await person().keyboard('{Escape}');
       await leave(world);
     });
 

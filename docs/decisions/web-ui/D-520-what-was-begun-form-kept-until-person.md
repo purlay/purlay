@@ -74,7 +74,8 @@ a storage key of its own, and three of them lost words in rare cases.
     a `/` in it would stand as the port. The leave a directory has to create accounts is a right (10).
     **A form that asks for a link** (a bookmark, a GitHub issue, a runbook, a decision's reference) keeps an ordinary address, and none
     with a user in it, with a password or alone, as a token stands there too (`https://ayse:s3cret@…`, `https://token@…`), whichever
-    field it was pasted in (`data/address-with-password.ts`). Only a whole address counts, or a note would be lost for an e-mail address
+    field it was pasted in (`data/address-with-password.ts`), and with a `/` in the password too, unless it begins as a port does
+    (`3000/`), which is a page's address. Only a whole address counts, or a note would be lost for an e-mail address
     in it. **A token in the query of such an address, or typed as the name a webhook posts as, does stay**, in the memory of that tab
     alone and for the same person, and is gone with a reload or a sign-out: accepted, as an ordinary address has a query too.
 13. **A server's connection is saved whole**, so its words are held with the state they were begun over, as the settings' answer shows

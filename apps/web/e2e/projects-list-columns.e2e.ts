@@ -276,6 +276,40 @@ test.describe('the List’s columns (D-433)', () => {
     await expect(more).toHaveCSS('opacity', '0');
   });
 
+  test('a row is dragged by its grip to before or after another, and moved by single presses (D-545)', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { path, name } = await aProject({ signIn, api, tenant });
+    await page.goto(path);
+    await projectReady(page, name);
+    await page
+      .getByRole('main')
+      .getByRole('button', { name: /^Fields/ })
+      .click();
+    const fields = fieldsOf(page);
+    const grip = (column: string): Locator =>
+      fields.getByRole('button', { name: `Move ${column}` });
+    const row = (column: string): Locator =>
+      fields.getByRole('listitem').filter({ has: page.getByRole('checkbox', { name: column }) });
+
+    // A real drag from the grip, a button inside the row that is carried: it starts the drag and opens no menu.
+    await grip('Due').dragTo(row('Status'), { targetPosition: { x: 100, y: 4 } });
+    await expect.poll(() => colsOf(page)).toBe('due,status,assignee,priority,estimate');
+    await expect(page.getByRole('menu')).toHaveCount(0);
+    await grip('Due').dragTo(row('Estimate'), { targetPosition: { x: 100, y: 32 } });
+    await expect.poll(() => colsOf(page)).toBe('status,assignee,priority,estimate,due');
+
+    await grip('Due').click();
+    await page.getByRole('menuitem', { name: 'Move up' }).click();
+    await expect.poll(() => colsOf(page)).toBe('status,assignee,priority,due,estimate');
+    await expect(grip('Due')).toBeFocused();
+    await expect(fields.getByRole('status')).toHaveText('Due moved to place 5');
+  });
+
   test('at 1180 New item keeps the toolbar’s line, the density in Fields; a phone has no head and no Fields', async ({
     page,
     signIn,

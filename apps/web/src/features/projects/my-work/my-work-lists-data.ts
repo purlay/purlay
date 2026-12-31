@@ -5,6 +5,7 @@
 import { useMemo } from 'react';
 import {
   useInfiniteQuery,
+  useQueryClient,
   type InfiniteData,
   type UseInfiniteQueryResult,
 } from '@tanstack/react-query';
@@ -20,6 +21,19 @@ export interface MineListRead {
   readonly items: readonly WorkItem[];
   readonly blocked: Readonly<Record<string, BlockedBy>>;
 }
+
+/** The items of a list as they are held by now, for what outlives its rows. */
+export const useHeldMineList = (
+  list: MyWorkList,
+  state: WorkItemState,
+): (() => readonly WorkItem[]) => {
+  const client = useQueryClient();
+  const { workspace } = useWorkspace();
+  return () =>
+    client
+      .getQueryData<InfiniteData<WorkItemPage>>(keys.myWorkList(workspace.id, list, state))
+      ?.pages.flatMap((page) => page.data) ?? [];
+};
 
 export const useMineList = (
   list: MyWorkList,

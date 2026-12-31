@@ -799,6 +799,15 @@ export const tr = {
   'signIn.password.tooMany': {
     other: 'Çok fazla deneme yapıldı. {count} dakika sonra yeniden deneyin.',
   },
+  'signIn.password.tooManySeconds': {
+    other: 'Çok fazla deneme yapıldı. {count} saniye sonra yeniden deneyin.',
+  },
+  'signIn.lineFull': {
+    other: 'Şu anda çok kişi oturum açıyor. {count} dakika sonra yeniden deneyin.',
+  },
+  'signIn.lineFullSeconds': {
+    other: 'Şu anda çok kişi oturum açıyor. {count} saniye sonra yeniden deneyin.',
+  },
   'signIn.password.unreachable': 'Purlay’e ulaşılamadı. Bağlantınızı kontrol edip yeniden deneyin.',
   'signIn.password.off':
     'Bu sunucu artık parolayla oturum açmayı kabul etmiyor. Yukarıdaki yollardan birini kullanın.',
@@ -925,6 +934,9 @@ export const tr = {
     'Parolanızı yeniden girin: ya çok uzun sürdü ya da çok fazla yanlış kod girildi.',
   'signIn.code.locked': {
     other: 'Çok fazla yanlış kod girildi. {count} dakika sonra yeniden deneyin.',
+  },
+  'signIn.code.lockedSeconds': {
+    other: 'Çok fazla yanlış kod girildi. {count} saniye sonra yeniden deneyin.',
   },
   'signIn.firstLink.named':
     'Bu kod, {name} adlı {provider} hesabını Purlay hesabınıza bağlar. Sonrasında {provider} ile girişte kod istenmez.',

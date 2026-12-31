@@ -16,7 +16,6 @@ import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { waitMinutes } from '../../../lib/wait-minutes';
 import { Button } from '../../../ui/button';
 import { Dialog } from '../../../ui/dialog';
 import { TextField } from '../../../ui/text-field';
@@ -27,6 +26,7 @@ import { PASSWORD_FIELD_MAX } from '../../password/password-rules';
 import { useRuns } from '../../session/session';
 import { settleArrival } from '../../shell/arrival';
 import { useCreatesIssuesAsMe } from './github-issues';
+import { refusedWait } from '../../sign-in/wait-words';
 
 export type RemovableProvider = RemoveIdentityRequest['provider'];
 
@@ -55,10 +55,10 @@ const useRefusal = (name: string): ((caught: unknown) => Said) => {
       if (caught.code === 'REAUTHENTICATION_REQUIRED') return { stale: true };
       if (caught.code === 'LAST_WAY_IN')
         return { form: t('settings.account.remove.lastWayIn', { provider: name }) };
-      if (caught.code === 'RATE_LIMITED')
-        return {
-          form: t('settings.account.twoFactor.tooMany', { count: waitMinutes(caught.retryAfter) }),
-        };
+      if (caught.code === 'RATE_LIMITED') {
+        const { key, count } = refusedWait(caught, 'settings.account.twoFactor.tooMany');
+        return { form: t(key, { count }) };
+      }
       const { password: wrongPassword, code: wrongCode } = caught.fields;
       if (wrongPassword !== undefined || wrongCode !== undefined)
         return {

@@ -37,9 +37,15 @@ export const EmptyTrashButton = ({
   const [emptying, setEmptying] = useState(false);
   const empty = async (): Promise<void> => {
     setEmptying(true);
-    const outcome = await emptyOutcomeOf(api, workspace.id, { projectId, through, items });
+    const outcome = await emptyOutcomeOf(api, workspace.id, { projectId, through });
     if (outcome.state === 'done')
-      show({ glyph: 'trash', message: t('projects.trash.emptied', { count: outcome.answer }) });
+      show({
+        glyph: 'trash',
+        message:
+          outcome.answer === null
+            ? t('projects.trash.none.title')
+            : t('projects.trash.emptied', { count: outcome.answer }),
+      });
     else
       show({
         tone: 'error',

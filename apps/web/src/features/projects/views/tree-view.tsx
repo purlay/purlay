@@ -215,7 +215,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   // One context menu for the whole List, opened for the row asked (D-417).
   const menu = useItemContextMenu<ChosenSubject>();
   // An item gone from under its open menu, the bar's or a picker's: the focus to the row beside it, never to the page (#1812).
-  const leftWords = useProjectLeftWords(work);
+  const { leftWords, leftWithView } = useProjectLeftWords(work);
   useKeptPlace({
     drawn: drawnOrderOf(lines, list.index),
     chosen: selected,
@@ -228,6 +228,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
     onGone: menu.dismiss,
     // Outside the filters now, the person's own change is said too: the key pressed on the row says nothing else (D-446).
     leftWords: (itemIds) => leftWordsOf(t, work, list, itemIds) ?? leftWords(itemIds),
+    leftWithView,
   });
   // The palette offers what this menu does: for the row in focus, the rows chosen, or a row named by its key (D-420).
   useProjectViewActions({

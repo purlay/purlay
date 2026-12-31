@@ -5,7 +5,13 @@
  */
 import { APIError, isAPIError } from 'better-auth/api';
 import type { Executor } from '@purlay/db';
-import { isMailbox, PASSWORD_MAX_LENGTH, passwordProblem, type PasswordOwner } from '@purlay/types';
+import {
+  isMailbox,
+  MANY_SIGNING_IN,
+  PASSWORD_MAX_LENGTH,
+  passwordProblem,
+  type PasswordOwner,
+} from '@purlay/types';
 import type { Network } from '../../platform/client-key';
 import type { Clock } from '../../platform/clock';
 import { addressToWeigh } from './admission';
@@ -83,10 +89,14 @@ const refusedPassword = (password: unknown, owner: PasswordOwner): APIError | un
 const TOO_MANY_WRONG = 'Too many wrong passwords. Wait, then try again.';
 
 /** A password that is not weighed now, in the library's shape. */
-const tooManyRequests = (message: string, { retryAfterSeconds }: Throttled): APIError =>
+const tooManyRequests = (
+  message: string,
+  { retryAfterSeconds }: Throttled,
+  why?: { readonly reason: typeof MANY_SIGNING_IN },
+): APIError =>
   new APIError(
     'TOO_MANY_REQUESTS',
-    { code: 'RATE_LIMITED', message },
+    { code: 'RATE_LIMITED', message, ...why },
     { 'Retry-After': String(retryAfterSeconds) },
   );
 
@@ -165,7 +175,8 @@ export const passwordWeighing =
     const spent = await spentAlready(database, clock, address, network);
     if (spent !== undefined) throw tooManyRequests(TOO_MANY_WRONG, spent);
     const turn = await turns.take({ network, signal: round.signal });
-    if ('retryAfterSeconds' in turn) throw tooManyRequests(NO_TURN, turn);
+    if ('retryAfterSeconds' in turn)
+      throw tooManyRequests(NO_TURN, turn, { reason: MANY_SIGNING_IN });
     round.turn = turn;
     const attempt = await countAttempt(database, clock, address, network);
     if ('retryAfterSeconds' in attempt) throw tooManyRequests(TOO_MANY_WRONG, attempt);

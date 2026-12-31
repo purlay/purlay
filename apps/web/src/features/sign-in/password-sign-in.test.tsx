@@ -120,7 +120,15 @@ describe('the password form on the sign-in card', () => {
       new LibraryFailure(429, 'RATE_LIMITED', null, 61),
       'Too many attempts. Try again in 2 minutes.',
     ],
-    [new LibraryFailure(429, 'RATE_LIMITED', null, 5), 'Too many attempts. Try again in 1 minute.'],
+    [
+      new LibraryFailure(429, 'RATE_LIMITED', null, 5),
+      'Too many attempts. Try again in 5 seconds.',
+    ],
+    // Nobody's wrong password: more people at once than the server weighs (D-551).
+    [
+      new LibraryFailure(429, 'RATE_LIMITED', 'many-signing-in', 15),
+      'Many people are signing in right now. Try again in 15 seconds.',
+    ],
     [new LibraryFailure(429, 'RATE_LIMITED'), 'Too many attempts. Try again in 1 minute.'],
     [
       new LibraryFailure(500, 'INTERNAL_SERVER_ERROR'),

@@ -5,6 +5,7 @@ import { useMembers } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useRoute } from '../../../router/router-provider';
 import { NO_PROJECT_ID, projectItemHref } from '../../../router/project-addresses';
+import { useAnnounce } from '../../../ui/announcer';
 import { cn } from '../../../ui/cn';
 import { isNowhere } from '../../../ui/focus-home';
 import { useReducedMotion } from '../../../ui/reduced-motion';
@@ -36,7 +37,7 @@ import { type MyWorkMoves, type MyWorkProjects, type RowProject } from './my-wor
 import { MoreItems } from './my-work-list-more';
 import { ListSheet } from './my-work-list-sheet';
 import { ListRow, type ListRowRuns } from './my-work-list-row';
-import type { MineListRead, useMineList } from './my-work-lists-data';
+import { useHeldMineList, type MineListRead, type useMineList } from './my-work-lists-data';
 import { useMineViewActions } from './my-work-palette';
 import { useMyReminders } from './my-work-reminders';
 import { MyWorkRow, itemName, rowKeyOf, type RowActions } from './my-work-row';
@@ -147,6 +148,7 @@ const useListFocus = (
   items: readonly WorkItem[],
   nameOf: Names['nameOf'],
   dismissMenu: () => void,
+  heldNow: () => readonly WorkItem[],
 ): ListFocus => {
   const { t } = useI18n();
   const handle = useRef<WindowedRowsHandle>(null);
@@ -172,10 +174,23 @@ const useListFocus = (
   }, []);
   const drawn = useMemo(() => [order], [order]);
   // Whether an item was deleted, changed state or left the person's sight, the pages read do not say.
-  const leftWords = useLeftWords(items, (item) =>
-    t('projects.mine.leftList', { key: nameOf(item) }),
+  const left = useLeftWords(
+    items,
+    (item) => t('projects.mine.leftList', { key: nameOf(item) }),
+    heldNow,
   );
-  useKeptPlace({ drawn, chosen, focusItem, say, onGone: dismissMenu, leftWords });
+  const announce = useAnnounce();
+  useKeptPlace({
+    drawn,
+    chosen,
+    focusItem,
+    say,
+    sayLast: (words) => {
+      announce('polite', words);
+    },
+    onGone: dismissMenu,
+    ...left,
+  });
   return {
     handle,
     order,
@@ -312,7 +327,8 @@ export const MineListRows = ({
   const byId = useMemo(() => new Map(items.map((item) => [item.id, item])), [items]);
   const itemOf = (itemId: string): WorkItem | undefined => byId.get(itemId);
 
-  const focus = useListFocus(items, nameOf, menu.dismiss);
+  const heldNow = useHeldMineList(list, state);
+  const focus = useListFocus(items, nameOf, menu.dismiss, heldNow);
   const { chosen, choice } = focus;
   const actions = useListActions(names, useMyWorkItemChanges(nameOf), {
     remind: reminders.remind,

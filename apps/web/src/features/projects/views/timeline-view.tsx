@@ -100,7 +100,7 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
   const rows = useMemo(() => timelineRows(tree, expanded), [tree, expanded]);
   // An item gone from under its open menu or a picker it opened: the focus to the row beside it (#1812). The chart chooses none.
   const drawnIds = useMemo(() => [rows.map((row) => row.item.id)], [rows]);
-  const leftWords = useProjectLeftWords(work);
+  const left = useProjectLeftWords(work);
   useKeptPlace({
     drawn: drawnIds,
     chosen: NOTHING_CHOSEN,
@@ -111,7 +111,7 @@ const TimelineBody = ({ work, view, actions, label }: ProjectViewProps): React.J
       actions.say?.(words);
     },
     onGone: menu.dismiss,
-    leftWords,
+    ...left,
   });
   const rollups = useMemo(() => rollupsOf(tree), [tree]);
   const spans = useMemo(() => spansOf(work.items, container), [work.items, container]);

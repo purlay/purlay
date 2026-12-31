@@ -13,7 +13,8 @@ import {
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
-import { EMAIL_MAX } from '@purlay/types';
+import { AppErrorBody, EMAIL_MAX, MANY_SIGNING_IN } from '@purlay/types';
+import { Value } from '@sinclair/typebox/value';
 import type { AuthDependencies } from '../../modules/auth/better-auth';
 import {
   countAttempt,
@@ -328,6 +329,13 @@ describe('integration: a password is weighed or made in turn', () => {
       const refused = await send();
       expect(refused.status).toBe(429);
       expect(refused.headers.get('retry-after')).toBe(String(LONGEST_WAIT_MS / 1000));
+      // Told apart from too many wrong ones: in the library's shape, or in the contract's (D-551).
+      const said = (await refused.json()) as { reason?: string; error?: unknown };
+      if (said.error === undefined) expect(said.reason).toBe(MANY_SIGNING_IN);
+      else {
+        expect(Value.Check(AppErrorBody, said.error)).toBe(true);
+        expect(said.error).toMatchObject({ details: { reason: MANY_SIGNING_IN } });
+      }
       expect(await attempts()).toEqual([]);
     });
   }
@@ -436,9 +444,9 @@ describe('integration: the line before a password is weighed', () => {
     const done = await turns.full();
     const refused = await signIn(server, email, OLD, client);
     expect(refused.status).toBe(429);
-    expect(await refused.json()).toMatchObject({
-      message: 'Too many wrong passwords. Wait, then try again.',
-    });
+    const said: unknown = await refused.json();
+    expect(said).toMatchObject({ message: 'Too many wrong passwords. Wait, then try again.' });
+    expect(said).not.toHaveProperty('reason');
     expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(LONGEST_WAIT_MS / 1000);
     expect(turns.asked()).toBe(asked);
     done();

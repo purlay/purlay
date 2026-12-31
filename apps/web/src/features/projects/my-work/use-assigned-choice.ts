@@ -3,9 +3,13 @@
  * row searched or folded away never is, and the count says what a change will reach.
  */
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import type { WorkItem } from '@purlay/types';
+import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { useAnnounce } from '../../../ui/announcer';
 import type { WindowedRowsHandle } from '../../../ui/windowed-rows';
+import { useWorkspace } from '../../shell/workspace';
 import { useKeptPlace } from '../parts/kept-place';
 import { useLeftWords } from '../parts/left-words';
 import { chosenShown, useRowChoice, useRowReturn, type RowChoice } from '../parts/row-choice';
@@ -13,6 +17,7 @@ import type { ItemView } from '../views/view-handle';
 import { settledOf } from './my-work-bar';
 import type { Line } from './my-work-lines';
 import type { SectionKey } from './model';
+import type { MyWorkRead } from './my-work-read';
 import { useFollowFocus } from './use-follow-focus';
 
 interface Given {
@@ -81,11 +86,16 @@ const useKeptRow = ({
   readonly focus: ItemView;
 }): void => {
   const { t } = useI18n();
+  const announce = useAnnounce();
+  const client = useQueryClient();
+  const { workspace } = useWorkspace();
   const drawn = useMemo(() => [order], [order]);
   // The read holds the open work alone: it does not say whether an item was deleted, given to someone else or finished, which
   // Done lately may show, so the words are true of each.
-  const leftWords = useLeftWords(items, (item) =>
-    t('projects.mine.leftOpen', { key: nameOf(item) }),
+  const left = useLeftWords(
+    items,
+    (item) => t('projects.mine.leftOpen', { key: nameOf(item) }),
+    () => client.getQueryData<MyWorkRead>(keys.myWork(workspace.id))?.items ?? [],
   );
   useKeptPlace({
     drawn,
@@ -95,8 +105,11 @@ const useKeptRow = ({
       // The same words again are said again: a line that does not change is not read anew.
       say((was) => (was === words ? `${words}\u00a0` : words));
     },
+    sayLast: (words) => {
+      announce('polite', words);
+    },
     onGone: dismissMenu,
-    leftWords,
+    ...left,
   });
 };
 

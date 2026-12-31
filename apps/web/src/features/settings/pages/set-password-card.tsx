@@ -14,7 +14,6 @@ import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { waitMinutes } from '../../../lib/wait-minutes';
 import { Button } from '../../../ui/button';
 import { TextField } from '../../../ui/text-field';
 import { useToast } from '../../../ui/toast';
@@ -29,6 +28,7 @@ import { useSession } from '../../session/session';
 import { settleArrival } from '../../shell/arrival';
 import { useSignInAgain } from '../../shell/sign-out';
 import { SettingsCard } from '../page';
+import { refusedWait } from '../../sign-in/wait-words';
 
 type Said = { readonly field: 'next' | 'form'; readonly message: string } | 'stale';
 
@@ -70,13 +70,10 @@ export const SetPasswordCard = ({ email }: { readonly email: string }): React.JS
       if (caught.code === 'REAUTHENTICATION_REQUIRED') return 'stale';
       if (caught.code === 'PASSWORD_REJECTED' && isPasswordProblem(caught.reason))
         return { field: 'next', message: t(PASSWORD_PROBLEMS[caught.reason]) };
-      if (caught.code === 'RATE_LIMITED')
-        return {
-          field: 'form',
-          message: t('settings.account.password.tooMany', {
-            count: waitMinutes(caught.retryAfter),
-          }),
-        };
+      if (caught.code === 'RATE_LIMITED') {
+        const { key, count } = refusedWait(caught, 'settings.account.password.tooMany');
+        return { field: 'form', message: t(key, { count }) };
+      }
     }
     return {
       field: 'form',

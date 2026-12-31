@@ -1,45 +1,53 @@
 /**
- * A wait the server asked for, as whole minutes left, or `null` when there is none. It is kept as the moment it ends, not as
+ * A wait the server asked for, as it is told, or `null` when there is none. It is kept as the moment it ends, not as
  * ticks counted: a tab in the background runs its timers late, and it must not hold a person longer than the server does.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { UNSAID_WAIT_SECONDS, waitMinutes } from '../../lib/wait-minutes';
+import { toldWait, UNSAID_WAIT_SECONDS } from '../../lib/wait-minutes';
 import { systemClock } from '../../system-clock';
+import { waitWords, type WaitedFor, type WaitWords } from './wait-words';
 
 const SECOND_MS = 1000;
 
 const now = (): number => systemClock.now().getTime();
 
 export interface Wait {
-  readonly minutes: number | null;
-  /** Starts a wait of `seconds` (`Retry-After`) and answers how many minutes it is told as. */
-  readonly start: (seconds: number | null) => number;
+  /** What is said of it now, how long is left with it. */
+  readonly told: WaitWords | null;
+  /** Starts a wait of `seconds` (`Retry-After`) for `what`, and answers what is said of it. */
+  readonly start: (what: WaitedFor, seconds: number | null) => WaitWords;
   readonly clear: () => void;
 }
 
 export const useWait = (): Wait => {
-  const [until, setUntil] = useState<number | null>(null);
-  const [minutes, setMinutes] = useState<number | null>(null);
+  const [ends, setEnds] = useState<{ readonly what: WaitedFor; readonly at: number } | null>(null);
+  const [told, setTold] = useState<WaitWords | null>(null);
   const clear = useCallback((): void => {
-    setUntil(null);
-    setMinutes(null);
+    setEnds(null);
+    setTold(null);
   }, []);
-  const start = useCallback((seconds: number | null): number => {
-    const told = waitMinutes(seconds);
-    setUntil(now() + (seconds ?? UNSAID_WAIT_SECONDS) * SECOND_MS);
-    setMinutes(told);
-    return told;
+  const start = useCallback((what: WaitedFor, seconds: number | null): WaitWords => {
+    const wait = seconds ?? UNSAID_WAIT_SECONDS;
+    const first = waitWords(what, toldWait(wait));
+    setEnds({ what, at: now() + wait * SECOND_MS });
+    setTold(first);
+    return first;
   }, []);
   useEffect(() => {
-    if (until === null) return undefined;
+    if (ends === null) return undefined;
     const tick = setInterval(() => {
-      const left = (until - now()) / SECOND_MS;
-      if (left <= 0) clear();
-      else setMinutes(waitMinutes(left));
+      const left = (ends.at - now()) / SECOND_MS;
+      if (left <= 0) {
+        clear();
+        return;
+      }
+      const next = waitWords(ends.what, toldWait(left));
+      // The same words are the same state: a minute is not drawn sixty times.
+      setTold((last) => (last?.key === next.key && last.count === next.count ? last : next));
     }, SECOND_MS);
     return (): void => {
       clearInterval(tick);
     };
-  }, [until, clear]);
-  return { minutes, start, clear };
+  }, [ends, clear]);
+  return { told, start, clear };
 };

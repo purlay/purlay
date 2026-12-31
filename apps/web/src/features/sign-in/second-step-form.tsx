@@ -32,6 +32,7 @@ import { TextField } from '../../ui/text-field';
 import { CODE_FIELD_MAX, withoutSpaces } from '../password/code-field';
 import { AnswerLine } from './answer-line';
 import { useWait } from './use-wait';
+import { waitedFor, type WaitedFor } from './wait-words';
 
 const SECONDS_IN_MINUTE = 60;
 
@@ -43,8 +44,6 @@ const CHALLENGE_OVER: ReadonlySet<string> = new Set([
   'TOTP_NOT_ENABLED',
   'BACKUP_CODES_NOT_ENABLED',
 ]);
-
-type HoldReason = 'signIn.code.locked' | 'signIn.password.tooMany';
 
 const isWholeAppCode = (code: string): boolean =>
   code.length === TWO_FACTOR_CODE_DIGITS && /^\d+$/.test(code);
@@ -122,9 +121,8 @@ export const SecondStepForm = ({
     readonly words: string;
     readonly wrong: boolean;
   } | null>(null);
-  const [reason, setReason] = useState<HoldReason>('signIn.code.locked');
   const wait = useWait();
-  const held = wait.minutes !== null;
+  const held = wait.told !== null;
   // The field is where the person is wanted, when the step opens and when the kind of code changes.
   useEffect(() => {
     field.current?.focus();
@@ -138,9 +136,9 @@ export const SecondStepForm = ({
     else field.current?.focus();
   };
 
-  const hold = (why: HoldReason, seconds: number | null): void => {
-    setReason(why);
-    announce('polite', t(why, { count: wait.start(seconds) }));
+  const hold = (what: WaitedFor, seconds: number | null): void => {
+    const { key, count } = wait.start(what, seconds);
+    announce('polite', t(key, { count }));
     restart.current?.focus();
   };
 
@@ -151,11 +149,11 @@ export const SecondStepForm = ({
         return;
       }
       if (caught.code === 'ACCOUNT_TEMPORARILY_LOCKED') {
-        hold('signIn.code.locked', TWO_FACTOR_LOCK_MINUTES * SECONDS_IN_MINUTE);
+        hold('codes', TWO_FACTOR_LOCK_MINUTES * SECONDS_IN_MINUTE);
         return;
       }
       if (caught.status === 429) {
-        hold('signIn.password.tooMany', caught.retryAfter);
+        hold(waitedFor(caught), caught.retryAfter);
         return;
       }
       if (caught.code === 'INVALID_CODE' || caught.code === 'INVALID_BACKUP_CODE') {
@@ -273,7 +271,9 @@ export const SecondStepForm = ({
         id={answerId}
         tone={held ? 'wait' : 'refused'}
         words={
-          wait.minutes === null ? (refusal?.words ?? null) : t(reason, { count: wait.minutes })
+          wait.told === null
+            ? (refusal?.words ?? null)
+            : t(wait.told.key, { count: wait.told.count })
         }
       />
       <div data-glides="">

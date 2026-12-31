@@ -533,9 +533,46 @@ describe('too many attempts', () => {
       const spoken = region(view, 'polite');
       expect(spoken).toBe('Too many attempts. Try again in 2 minutes.');
       await minutes(60);
-      expect(describedBy(password(view))).toBe('Too many attempts. Try again in 1 minute.');
+      expect(describedBy(password(view))).toBe('Too many attempts. Try again in 59 seconds.');
       expect(region(view, 'polite')).toBe(spoken);
       await minutes(60);
+      expect(describedBy(password(view))).toBe('');
+      expect(signInButton(view).hasAttribute('aria-disabled')).toBe(false);
+    } finally {
+      jest.useRealTimers();
+    }
+  });
+
+  test('a full line is said as that, in seconds, counted down and over with them; also to one who typed another address meanwhile (#3078)', async () => {
+    const full = Promise.withResolvers<never>();
+    const view = await visit({ signInWithPassword: () => full.promise });
+    await type(view);
+    jest.useFakeTimers({ now: systemClock.now() });
+    const seconds = async (count: number): Promise<void> => {
+      for (let second = 0; second < count; second++) {
+        await act(async () => {
+          jest.advanceTimersByTime(1000);
+          await Promise.resolve();
+        });
+      }
+    };
+    try {
+      fireEvent.submit(view.getByRole('form', { name: 'Sign in with a password' }));
+      fireEvent.change(email(view), { target: { value: 'bob@example.test' } });
+      full.reject(new LibraryFailure(429, 'RATE_LIMITED', 'many-signing-in', 15));
+      for (let turn = 0; turn < 20; turn++) await act(() => Promise.resolve());
+      await seconds(1);
+      const spoken = 'Many people are signing in right now. Try again in 15 seconds.';
+      expect(region(view, 'polite')).toBe(spoken);
+      expect(region(view, 'assertive')).toBe('');
+      await seconds(4);
+      expect(describedBy(password(view))).toBe(
+        'Many people are signing in right now. Try again in 10 seconds.',
+      );
+      // Said once: the seconds are counted on the card, not aloud.
+      expect(region(view, 'polite')).toBe(spoken);
+      expect(signInButton(view).hasAttribute('aria-disabled')).toBe(true);
+      await seconds(10);
       expect(describedBy(password(view))).toBe('');
       expect(signInButton(view).hasAttribute('aria-disabled')).toBe(false);
     } finally {

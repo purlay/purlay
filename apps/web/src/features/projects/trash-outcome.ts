@@ -1,7 +1,8 @@
 /**
  * What became of an act on the trash (D-508): a restore, a delete for good, an emptying. As with a delete (`delete-outcome.ts`), an
  * answer that was lost is no refusal: the server may have done it before, so where the item is now is read, and what was done
- * is said as any other. Only when that is not answered either does nobody here know.
+ * is said as any other. Where it is still in the trash the server may be at work on it yet, so that is no refusal either: nobody
+ * here knows, as when the read is not answered (#2664).
  */
 import type { DeletedWorkItem, RestoredWorkItem, WorkItem } from '@purlay/types';
 import type { ProjectsApi } from '../../data/endpoints/projects';
@@ -17,7 +18,7 @@ export interface Deletion extends DeletedWorkItem {
 type Ended<Answer> =
   | { readonly state: 'done'; readonly answer: Answer }
   | { readonly state: 'refused'; readonly failure: unknown }
-  /** Neither the act nor the read after it was answered. */
+  /** The act was not answered, and the read after it was not either, or found all as it was. */
   | { readonly state: 'unsure'; readonly failure: unknown };
 
 /** An act on one deletion may find it no longer in the trash, by somebody else's act. */
@@ -36,7 +37,7 @@ const outcomeOf = async <Answer, Found extends { readonly state: string }>(
     if (!isUnconfirmedMutation(failure)) return { state: 'refused', failure };
     try {
       const found = await readAgain(AbortSignal.timeout(ASKED_FOR_MS));
-      return found === 'untouched' ? { state: 'refused', failure } : found;
+      return found === 'untouched' ? { state: 'unsure', failure } : found;
     } catch {
       return { state: 'unsure', failure };
     }
@@ -112,23 +113,21 @@ export const purgeOutcomeOf = async (
     ),
   );
 
-/** `items` is what the person was told would go, and what went if none of it is left. */
+/** How many items went, or null where the answer was lost and none is left: somebody else may have taken a part of them. */
 export const emptyOutcomeOf = async (
   api: ProjectsApi,
   workspaceId: string,
   {
     projectId,
     through,
-    items,
   }: {
     readonly projectId: string | null;
     readonly through: string;
-    readonly items: number;
   },
-): Promise<Ended<number>> =>
-  await outcomeOf(
+): Promise<Ended<number | null>> =>
+  await outcomeOf<number | null, Ended<number | null>>(
     async () => (await api.emptyTrash(workspaceId, projectId, through)).items,
-    async (signal): Promise<Ended<number> | 'untouched'> => {
+    async (signal): Promise<Ended<number | null> | 'untouched'> => {
       // The last deleted first: past what was deleted since, the first one there is one that should have gone.
       let before: string | undefined;
       do {
@@ -136,6 +135,6 @@ export const emptyOutcomeOf = async (
         if (page.data.some((entry) => entry.deletionId <= through)) return 'untouched';
         before = page.nextCursor ?? undefined;
       } while (before !== undefined);
-      return { state: 'done', answer: items };
+      return { state: 'done', answer: null };
     },
   );

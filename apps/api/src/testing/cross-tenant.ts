@@ -1342,7 +1342,7 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
     refusal: 'WORKSPACE_NOT_FOUND',
     body: () => ({
       id: crypto.randomUUID(),
-      name: 'Crossing',
+      name: 'Made in crossing',
       kind: 'list',
       visibility: 'personal',
       definition: { v: 1 },
@@ -1354,7 +1354,7 @@ export const CROSS_TENANT: Readonly<Record<string, CrossTenantCase>> = {
   },
   'PUT /api/workspaces/:workspaceId/item-views/order': {
     refusal: 'WORKSPACE_NOT_FOUND',
-    body: (_now, owner) => ({ visibility: 'shared', ids: [owner.workspaceViewId] }),
+    body: (_now, owner) => ({ visibility: 'personal', ids: [owner.workspaceViewId] }),
     visibility: {
       kind: 'none',
       reason: 'the workspace’s own saved views over its items; no channel is named or listed',

@@ -1,5 +1,6 @@
 /** What New item was closed with, unmade, and what it opens on next (r5 R7). */
 import { begunOnPage } from '../../data/begun-words';
+import { bareWords } from './item-templates/template-fill';
 import { NOTHING_SENT, type Held, type Placing } from './new-item-making';
 import { NO_PROJECT } from './parts/item-pickers';
 
@@ -16,6 +17,7 @@ export const EMPTY: Omit<Draft, 'title' | 'projectId' | 'typeId'> = {
   priority: 'none',
   place: CURRENT_STAGE,
   body: '',
+  bodyFormat: 'markdown',
   template: null,
   ...NOTHING_SENT,
 };
@@ -40,11 +42,13 @@ interface Asked {
 export const openingOf = (kept: Draft | undefined, asked: Asked): Draft => {
   const assigneeId = asked.assigneeId ?? null;
   const typeId = asked.typeId ?? null;
+  const { title, body, bodyFormat } = kept ?? bareWords(null);
   if (kept === undefined || (asked.projectId !== undefined && kept.projectId !== asked.projectId))
     return {
       ...EMPTY,
-      title: kept?.title ?? '',
-      body: kept?.body ?? '',
+      title,
+      body,
+      bodyFormat,
       projectId: asked.projectId ?? NO_PROJECT,
       typeId,
       assigneeId,

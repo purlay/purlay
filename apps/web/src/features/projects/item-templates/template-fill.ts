@@ -17,6 +17,8 @@ import {
 export interface ItemWindowFields {
   readonly title: string;
   readonly body: string;
+  /** How `body` is written: in the editor as Markdown, or in a field for a plain text the editor cannot hold (#3028). */
+  readonly bodyFormat: WorkItemBodyFormat;
   readonly priority: WorkItemPriority;
   readonly assigneeId: string | null;
   readonly dueOn: string | null;
@@ -25,7 +27,7 @@ export interface ItemWindowFields {
 }
 
 /** What a person writes of an item. */
-export type ItemWords = Pick<ItemWindowFields, 'title' | 'body'>;
+export type ItemWords = Pick<ItemWindowFields, 'title' | 'body' | 'bodyFormat'>;
 
 /** The item itself: the first of a definition, which has at least one. */
 export const itemItself = (definition: ItemTemplateDefinition): ItemTemplateNode => {
@@ -51,6 +53,7 @@ export const filledFrom = (
   return {
     title: node.title,
     body: node.body,
+    bodyFormat: node.bodyFormat,
     priority: node.priority,
     assigneeId: node.assigneeId ?? opened.assigneeId,
     dueOn: dayByOffset(node.dueOffsetDays, today) ?? opened.dueOn,
@@ -80,6 +83,7 @@ export const refilled = (
 ): ItemWindowFields => ({
   title: now.title === filled.title ? next.title : now.title,
   body: now.body === filled.body ? next.body : now.body,
+  bodyFormat: now.body === filled.body ? next.bodyFormat : now.bodyFormat,
   priority: now.priority === filled.priority ? next.priority : now.priority,
   assigneeId: now.assigneeId === filled.assigneeId ? next.assigneeId : now.assigneeId,
   dueOn: now.dueOn === filled.dueOn ? next.dueOn : now.dueOn,
@@ -89,9 +93,9 @@ export const refilled = (
 
 /** The title and the description the window stands with before the person writes. */
 export const bareWords = (template: ItemTemplate | null): ItemWords => {
-  if (template === null) return { title: '', body: '' };
-  const { title, body } = itemItself(template.definition);
-  return { title, body };
+  if (template === null) return { title: '', body: '', bodyFormat: 'markdown' };
+  const { title, body, bodyFormat } = itemItself(template.definition);
+  return { title, body, bodyFormat };
 };
 
 /**
@@ -108,7 +112,7 @@ export const choicesOver = (
   const due = dayByOffset(node.dueOffsetDays, today);
   return {
     ...(now.title === node.title ? {} : { title: now.title }),
-    ...(now.body === node.body ? {} : { body: now.body, bodyFormat: 'markdown' as const }),
+    ...(now.body === node.body ? {} : { body: now.body, bodyFormat: now.bodyFormat }),
     ...(now.priority === node.priority ? {} : { priority: now.priority }),
     ...(now.assigneeId === (node.assigneeId ?? null) ? {} : { assigneeId: now.assigneeId }),
     ...(now.dueOn === due ? {} : { dueOn: now.dueOn }),

@@ -9,6 +9,7 @@ const TODAY = '2026-12-29';
 const OPENED: ItemWindowFields = {
   title: '',
   body: '',
+  bodyFormat: 'markdown',
   priority: 'none',
   assigneeId: IDS.me,
   dueOn: '2027-01-15',
@@ -33,6 +34,7 @@ describe('what a template puts in the window', () => {
     expect(filledFrom(FULL, OPENED, TODAY)).toEqual({
       title: 'Sürüm hazırlığı',
       body: 'Adımlar',
+      bodyFormat: 'markdown',
       priority: 'high',
       assigneeId: IDS.alice,
       dueOn: '2027-01-03',
@@ -60,16 +62,25 @@ describe('another template chosen', () => {
     expect(refilled(filled, filled, next)).toEqual(next);
   });
 
-  test.each(Object.keys(OPENED) as (keyof ItemWindowFields)[])(
-    'keeps the person’s own %s, and that alone',
-    (field) => {
-      const theirs = { ...filled, [field]: 'theirs' };
-      expect(refilled(theirs, filled, next)).toEqual({
-        ...next,
-        [field]: 'theirs',
-      });
-    },
+  test('takes a description’s format with its text, whosever it is (#3028)', () => {
+    const plain = { ...next, body: 'Yeni *düz*', bodyFormat: 'plain' as const };
+    expect(refilled(filled, filled, plain)).toMatchObject({ bodyFormat: 'plain' });
+    const theirs = { ...filled, body: 'theirs' };
+    expect(refilled(theirs, filled, plain)).toMatchObject({ bodyFormat: filled.bodyFormat });
+  });
+
+  // The format is not a choice of its own: it goes with the text it is of.
+  const OWN = (Object.keys(OPENED) as (keyof ItemWindowFields)[]).filter(
+    (field) => field !== 'bodyFormat',
   );
+
+  test.each(OWN)('keeps the person’s own %s, and that alone', (field) => {
+    const theirs = { ...filled, [field]: 'theirs' };
+    expect(refilled(theirs, filled, next)).toEqual({
+      ...next,
+      [field]: 'theirs',
+    });
+  });
 });
 
 describe('what is sent over the template', () => {
@@ -86,6 +97,7 @@ describe('what is sent over the template', () => {
         {
           title: 'Başka',
           body: 'Yeni',
+          bodyFormat: 'plain',
           priority: 'low',
           assigneeId: null,
           dueOn: null,
@@ -98,7 +110,7 @@ describe('what is sent over the template', () => {
     ).toEqual({
       title: 'Başka',
       body: 'Yeni',
-      bodyFormat: 'markdown',
+      bodyFormat: 'plain',
       priority: 'low',
       assigneeId: null,
       dueOn: null,

@@ -1257,6 +1257,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/item-templates/templates-dialog.test.tsx'],
   },
   {
+    id: 'item-template-changed-plain-words-sent-as-markdown',
+    why: 'A plain description changed in New item is sent as Markdown, and its stars and rules are read as formatting (#3028).',
+    file: 'apps/web/src/features/projects/item-templates/template-fill.ts',
+    find: 'bodyFormat: now.bodyFormat }),',
+    replace: "bodyFormat: 'markdown' as const }),",
+    tests: ['apps/web/src/features/projects/item-templates/new-item-template-kept.test.tsx'],
+  },
+  {
     id: 'item-template-changed-words-lost',
     why: 'What was written into a template is lost when its window is closed by Escape or Back (D-516, D-520).',
     file: 'apps/web/src/features/projects/item-templates/template-fields.ts',

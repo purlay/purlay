@@ -126,6 +126,11 @@ export const MeResponse = Type.Object({
    */
   isServerAdmin: Type.Boolean(),
   /**
+   * How many accounts wait for the server's approval, for its administrators alone (D-560): the console says it
+   * on every page. Omitted for everybody else, and by older servers.
+   */
+  waitingAccounts: Type.Optional(Type.Integer({ minimum: 0 })),
+  /**
    * Whether the caller's name is GitHub's (D-235): an account GitHub made takes its name from GitHub at
    * every sign-in, so the profile shows it and does not offer to change it. Every other account's name
    * is its own to set (`displayName`, `PATCH /api/me/profile`).

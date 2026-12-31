@@ -26,7 +26,8 @@ export const changeServerAdministrator = async (
   userId: string,
   granted: boolean,
   sendsMail: boolean,
-): Promise<void> => {
+  // Whether the role changed: the person is told of a change once (D-560).
+): Promise<boolean> => {
   // Taking the role back asks nothing: it is what one does when an account is no longer to be trusted.
   if (granted) await lockServerAdministratorFor(tx, admin, clock, 'grantAdministrator');
   else await lockServerAdministrator(tx, admin);
@@ -39,7 +40,7 @@ export const changeServerAdministrator = async (
     .executeTakeFirst();
   if (user === undefined)
     throw new AppError({ code: 'USER_NOT_FOUND', message: 'No such account.' });
-  if (user.is_server_admin === granted) return;
+  if (user.is_server_admin === granted) return false;
   if (granted && !(await administratorCandidates(tx, [userId], sendsMail)).has(userId)) {
     throw new AppError({
       code: 'FORBIDDEN',
@@ -76,6 +77,7 @@ export const changeServerAdministrator = async (
     action: granted ? 'server.admin_granted' : 'server.admin_revoked',
     targetUserId: userId,
   });
+  return true;
 };
 
 export const revokeServerUserSessions = async (

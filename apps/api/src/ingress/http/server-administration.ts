@@ -314,16 +314,19 @@ export const writeAdministrationRole = async (
   const admin = await guard(deps, request);
   const id = validated(Uuid, userId);
   const input = validated(ServerAdminRequest, body);
-  await atomicallyOn(deps.database)(async (tx) => {
-    await changeServerAdministrator(
-      tx,
-      deps.clock,
-      admin,
-      id,
-      input.isServerAdmin,
-      sendsMail(deps),
-    );
-  });
+  const changed = await atomicallyOn(deps.database)(
+    async (tx) =>
+      await changeServerAdministrator(
+        tx,
+        deps.clock,
+        admin,
+        id,
+        input.isServerAdmin,
+        sendsMail(deps),
+      ),
+  );
+  if (changed)
+    await deps.auth.tellDecision(id, input.isServerAdmin ? 'admin-granted' : 'admin-revoked');
 };
 export const writeAdministrationQuota = async (
   deps: AccountDependencies,
@@ -438,6 +441,9 @@ export const writeAdministrationBatchApproval = async (
     deps.log,
     input.userIds,
     async () => await guard(deps, request),
+    async (userId) => {
+      await deps.auth.tellDecision(userId, 'approved');
+    },
     request.signal,
   );
 };
@@ -451,12 +457,13 @@ export const writeAdministrationAdmission = async (
   const admin = await guard(deps, request);
   const id = validated(Uuid, userId);
   const input = validated(ServerAdmissionRequest, body);
-  const ended = await atomicallyOn(deps.database)(
+  const { changed, ended } = await atomicallyOn(deps.database)(
     async (tx) => await decideAdmission(tx, deps.clock, admin, id, input.decision),
   );
   await publishAfterCommit(deps.log, [
     [publication('SESSION_ENDED', () => publishSessionsEnded(deps.bus, deps.clock, ended))],
   ]);
+  if (changed) await deps.auth.tellDecision(id, input.decision);
 };
 /** A restricted session may discover only its own admission state. It cannot obtain a workspace context. */
 export const readOwnAdmission = async (

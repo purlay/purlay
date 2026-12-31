@@ -1,5 +1,5 @@
 /**
- * What an administrator may do to one account, at the foot of its row (`users.tsx`): what is used most as buttons (the
+ * What an administrator may do to one account, at the end of its row (`users.tsx`): what is used most as buttons (the
  * account's details; approval and, while it is asked, denial, which are one decision), the rest in one menu named for the
  * person. A grant the account cannot take yet is off, and says why under its words — a finger never sees a tip.
  * The menu's button is never disabled: it is where focus comes back to while the change it asked for is still being made.
@@ -69,7 +69,7 @@ export const AccountActions = ({
     onAsk(action);
   };
   return (
-    <div className="flex flex-wrap gap-2">
+    <div className="flex shrink-0 flex-wrap gap-2">
       <Button disabled={busy} onClick={waits ? ask('approve') : onDetails}>
         {t(waits ? 'admin.approve' : 'admin.details')}
       </Button>

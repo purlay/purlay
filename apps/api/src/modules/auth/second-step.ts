@@ -33,6 +33,7 @@ import {
   type LibrarySecret,
   type RightCode,
 } from './second-step-code';
+import { accountLetter, type AccountDecision } from './account-letters';
 import { identityLinkedLetter, identityRemovedLetter } from './identity-letters';
 import { secondStepLetter, type SecondStepChange } from './second-step-letters';
 import type { SignInLocale } from './sign-in-letters';
@@ -156,6 +157,8 @@ export interface SecondStepGuard {
   readonly tell: (userId: string, change: SecondStepChange) => Promise<void>;
   /** The same for a provider the person removed (D-507). */
   readonly tellRemoved: (userId: string, provider: RemovableProvider) => Promise<void>;
+  /** The same for what an administrator decided about the account (D-560). */
+  readonly tellDecision: (userId: string, decision: AccountDecision) => Promise<void>;
 }
 
 /** What a request that was answered well did to the second step of the person who sent it. */
@@ -337,5 +340,9 @@ export const secondStepGuard = (deps: SecondStepDependencies): SecondStepGuard =
     }
   };
 
-  return { count, weigh, answered, spend, settle, tell, tellRemoved };
+  const tellDecision: SecondStepGuard['tellDecision'] = async (userId, decision) => {
+    await write(userId, (to, locale) => accountLetter(to, locale, decision, deps.baseUrl));
+  };
+
+  return { count, weigh, answered, spend, settle, tell, tellRemoved, tellDecision };
 };

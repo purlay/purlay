@@ -32,6 +32,7 @@ import { Audit } from './audit';
 import { Overview, Operations, DeploymentInventory } from './status';
 import { SectionPage } from './section-page';
 import { Users } from './users';
+import { useWaitingReadAgain, WaitingAccounts } from './waiting-accounts';
 import { Workspaces } from './workspaces';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 
@@ -227,13 +228,16 @@ export const AdministrationScreen = ({
   const navId = useId();
   const entries = entriesOf(session.modules);
   const shown = entries.find((entry) => entry.id === section);
+  useWaitingReadAgain(section);
   if (!session.isServerAdmin || shown === undefined) return <NotFound />;
   return (
     <div className="flex min-h-screen bg-surface-000 text-ink max-narrow:flex-col">
       <aside className="flex w-sidebar shrink-0 flex-col narrow:sticky narrow:top-0 narrow:h-screen narrow:border-r-hairline border-border-subtle bg-nav-surface max-narrow:w-full max-narrow:border-b-hairline">
         <div className="flex h-header shrink-0 items-center justify-between gap-3 border-b-hairline border-nav-border px-4">
           <p className="text-title text-nav-ink">{t('admin.title')}</p>
-          <span className="hidden max-narrow:inline-flex">
+          <span className="hidden max-narrow:inline-flex max-narrow:items-center max-narrow:gap-2">
+            {/* The sections are closed on a phone: the count is said beside what opens them. */}
+            {!open && <WaitingAccounts />}
             <Button
               aria-expanded={open}
               aria-controls={navId}
@@ -274,6 +278,7 @@ export const AdministrationScreen = ({
             >
               <Icon name={glyph} />
               <span className="min-w-0 flex-1 truncate">{t(label)}</span>
+              {item === 'users' && <WaitingAccounts />}
             </Link>
           ))}
           <button

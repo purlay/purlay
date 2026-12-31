@@ -282,6 +282,11 @@ test.describe('under a finger', () => {
       await cards.getByRole('button', { name: words.next(1, 3) }).tap();
       await cards.getByRole('button', { name: words.useMine }).tap();
       await expect(field).toContainText('imzalandı');
+      // Saved, not only shown until the server refuses it (#3126).
+      await expect
+        .poll(async () => (await api('dogancan').get<{ body: string }>(`${items}/${made.id}`)).body)
+        .toBe(`${shared} imzalandı`);
+      await expect(field).toContainText('imzalandı');
     });
   };
   for (const width of [390, 360]) {

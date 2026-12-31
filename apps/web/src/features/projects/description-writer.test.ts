@@ -666,6 +666,48 @@ describe('a description’s texts, in any order of what can happen (#2490)', () 
     page.end();
   });
 
+  /** Two texts offered, each over another change of somebody's; the panel shows the later of the two. */
+  const TWO_OFFERED = ['conflict', 'answerOk', 'conflict', 'answerOk', 'read'];
+
+  test('an older offer goes over the text the panel shows, and what was being written is offered (#3126)', async () => {
+    const page = await pageAfter(...TWO_OFFERED, 'write');
+    const shown = page.body();
+    page.steps['useMine']?.(() => 0);
+    await turns();
+    page.steps['answerOk']?.(() => 0);
+    await turns();
+    expect(page.body()).toBe('stored w1');
+    const [second, third] = offered(page).map(([text]) => text);
+    expect(second).toEndWith(' w2');
+    expect(third).toBe(`${shown} w3`);
+    expect(page.offers.size).toBe(2);
+    page.end();
+  });
+
+  test('a later text the field has not shown is not written over by an older offer (#3126)', async () => {
+    const page = await pageAfter(...TWO_OFFERED, 'write', 'theirs', 'read');
+    const unseen = page.body();
+    page.steps['useMine']?.(() => 0);
+    await turns();
+    page.steps['answerOk']?.(() => 0);
+    await turns();
+    expect(page.body()).toBe(unseen);
+    expect(offered(page).map(([text]) => text)).toContain('stored w1');
+    page.end();
+  });
+
+  test('what they wrote in another tab, shown since, is offered as an older offer goes over it (#3126)', async () => {
+    const page = await pageAfter(...ONE_OFFERED, 'otherTab', 'read');
+    const other = page.body();
+    page.steps['useMine']?.(() => 0);
+    await turns();
+    page.steps['answerOk']?.(() => 0);
+    await turns();
+    expect(page.body()).toBe('stored w1');
+    expect(offered(page)).toEqual([[other, 'unknown']]);
+    page.end();
+  });
+
   test('a text tried again and again with no answer is remembered once, as last sent (#2589)', async () => {
     const page = await pageAfter('write', 'save', 'answerRefused', 'save', 'answerRefused');
     const [first, ...more] = page.store.read().unanswered;

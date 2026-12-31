@@ -534,6 +534,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/description-stale-kept.test.tsx'],
   },
   {
+    id: 'description-offer-over-one-not-shown',
+    why: 'an offer chosen while the person writes goes over a description of somebody’s that the field never showed (#3126)',
+    file: 'apps/web/src/features/projects/description-writer.ts',
+    find: '      if (fieldText({ texts }) !== undefined) return;\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/description-writer.test.ts'],
+  },
+  {
     id: 'description-offers-alike-shown-alike',
     why: 'offered descriptions that begin alike show the same words and cannot be told apart (#2590)',
     file: 'apps/web/src/features/projects/description-offer-words.ts',
@@ -547,6 +555,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     file: 'apps/web/src/features/projects/description-writer.ts',
     find: '(each.landed || isLatest)',
     replace: '(each.landed || out === null)',
+    tests: ['apps/web/src/features/projects/description-writer.test.ts'],
+  },
+  {
+    id: 'description-older-offer-refused-over-what-is-shown',
+    why: 'an older offer chosen over the description the panel shows is refused, and offered again (#3126)',
+    file: 'apps/web/src/features/projects/description-writer.ts',
+    find: '      if (out === null) shown(item, tools().userId);\n',
+    replace: '',
     tests: ['apps/web/src/features/projects/description-writer.test.ts'],
   },
   {
@@ -569,8 +585,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'description-other-tab-written-over',
     why: 'Use mine writes over what the person saved in another tab, and it is in no offer (#2589)',
     file: 'apps/web/src/features/projects/description-writer.ts',
-    find: '      over: current.updatedBy === userId ? storedIn(current) : null,',
-    replace: '      over: null,',
+    find: '  over: item.updatedBy === userId ? storedIn(item) : null,',
+    replace: '  over: null,',
     tests: ['apps/web/src/features/projects/description-writer.test.ts'],
   },
   {

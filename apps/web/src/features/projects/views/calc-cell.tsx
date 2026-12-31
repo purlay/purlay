@@ -10,6 +10,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import type { FootCellAttributes } from '../../../ui/windowed-rows';
+import { Whole } from '../parts/whole';
 import { WorkMenu, WorkMenuChoice, WorkMenuLabel } from '../parts/work-menu';
 import { calcsWith, isOwnWordsColumn, type CalcChoice, type CalcColumnModel } from './calc-columns';
 import { everyCalcOf, type CalcSummaries } from './calc-tally';
@@ -69,22 +70,6 @@ const useSaid = (
   }
   return { drawn: null, heard: t('projects.fields.calc.none') };
 };
-
-/**
- * Words drawn whole or as "…", never cut to read as others. The ellipsis takes a whole inline box out of its line only where
- * something stands before it, so an empty box is drawn there, by the style alone: no text of the page holds it.
- */
-const Whole = ({
-  className,
-  children,
-}: {
-  readonly className?: string | undefined;
-  readonly children: React.ReactNode;
-}): React.JSX.Element => (
-  <span className={cn('min-w-0 truncate before:inline-block', className)}>
-    <span className="inline-block">{children}</span>
-  </span>
-);
 
 /**
  * What the cell shows: the calculation's name, then its number, or a dash for a calculation of nothing (heard as no value).

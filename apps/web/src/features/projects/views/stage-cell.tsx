@@ -133,7 +133,7 @@ export const StageCell = memo(function StageCell({
       </button>
       <span
         className={cn(
-          'flex items-center text-fine-loose text-ink-tertiary tabular-nums max-phone:basis-full',
+          'flex items-center text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums max-phone:basis-full',
           HEAD_META_GAP,
         )}
       >

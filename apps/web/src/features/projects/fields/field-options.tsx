@@ -16,6 +16,7 @@ import type { Translate } from '../../../i18n/types';
 import { systemClock } from '../../../system-clock';
 import { cn } from '../../../ui/cn';
 import { keysInWords } from '../../../ui/keys';
+import { PRESS_AREA } from '../../../ui/press-area';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { LabelDot } from '../parts/label-chip';
 import { hueOfTone } from '../parts/pill';
@@ -400,7 +401,7 @@ export const FieldOptions = ({
       <WorkButton
         tier="ghost"
         glyph="plus"
-        className="mt-2 self-start"
+        className={cn(PRESS_AREA, 'mt-2 self-start')}
         disabled={options.length >= most}
         onClick={() => {
           const tone = STATUS_TONES[(options.length + 1) % STATUS_TONES.length] ?? 'neutral';

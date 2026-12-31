@@ -27,6 +27,7 @@ import { prefersReducedMotion } from '../../../ui/reduced-motion';
 import { useSlidingStrip } from '../../../ui/sliding-strip';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { MenuTrigger } from '../../../ui/menu-trigger';
+import { PRESS_AREA } from '../../../ui/press-area';
 import { Tooltip } from '../../../ui/tooltip';
 import { freeze } from '../../shell/nav-motion';
 import { ActionButton, saveLabels } from '../parts/action-button';
@@ -708,8 +709,10 @@ const sameSet = (a: ReadonlySet<string>, b: ReadonlySet<string>): boolean =>
 /** A desk's first view drops its left padding, so its icon starts at the page title's edge (a phone keeps its own inset). */
 const FLUSH_FIRST = 'phone:pl-0';
 
-const TAB =
-  'relative inline-flex h-view-tab shrink-0 items-center gap-1 rounded-view-tab text-control whitespace-nowrap no-underline transition-colors duration-hover ease-standard select-none max-phone:h-10 touch-pan-x';
+const TAB = cn(
+  PRESS_AREA,
+  'relative inline-flex h-view-tab shrink-0 items-center gap-1 rounded-view-tab text-control whitespace-nowrap no-underline transition-colors duration-hover ease-standard select-none max-phone:h-10 touch-pan-x',
+);
 /**
  * The current view's chevron: 24 drawn, 4 after the tab's words and centred on them, its press area 32 (44 on a phone) round
  * it.

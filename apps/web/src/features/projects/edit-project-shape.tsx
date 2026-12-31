@@ -6,6 +6,8 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import type { WorkItemState } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Checkbox } from '../../ui/checkbox';
+import { cn } from '../../ui/cn';
+import { PRESS_AREA } from '../../ui/press-area';
 import { captureBoxes, layoutMotion, playFlip, type Boxes } from '../../ui/flip';
 import { useReducedMotion } from '../../ui/reduced-motion';
 import type { ShapeKind } from './edit-project-form';
@@ -114,7 +116,12 @@ const ShapeListRow = ({
           }}
         />
       ) : (
-        <label className="order-last flex basis-full items-center gap-2 pb-2 pl-2 text-meta text-ink-tertiary">
+        <label
+          className={cn(
+            PRESS_AREA,
+            'order-last flex basis-full items-center gap-2 pb-2 pl-2 text-meta text-ink-tertiary',
+          )}
+        >
           <Checkbox
             checked={row.contains === true}
             onChange={(event) => {

@@ -19,6 +19,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
 import { cn } from '../../../ui/cn';
+import { PRESS_AREA } from '../../../ui/press-area';
 import { Kbd } from '../../../ui/kbd';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { shortDay } from '../health-words';
@@ -49,6 +50,10 @@ const DECISION_GLYPH: Readonly<Record<DecisionValue, WorkGlyphName>> = {
   no: 'ban',
 };
 const DECISION_KEY: Readonly<Record<DecisionValue, string>> = { do: 'Y', later: 'S', no: 'H' };
+const CHOICE_LOOK = cn(
+  PRESS_AREA,
+  'chosen-forced press inline-flex h-control items-center gap-1-5 rounded-md border-hairline px-3 text-control whitespace-nowrap transition-colors duration-hover ease-standard max-phone:h-10 max-phone:flex-1 max-phone:justify-center',
+);
 const DECISION_EDGE: Readonly<Record<DecisionValue, string>> = {
   do: 'border-pill-green-dot',
   later: 'border-pill-amber-dot',
@@ -322,7 +327,7 @@ export const DecisionBar = ({
                 }}
                 // Chosen, it takes its hue and keeps its size: the bar does not move under the pointer as a choice is made.
                 className={cn(
-                  'chosen-forced press inline-flex h-control items-center gap-1-5 rounded-md border-hairline px-3 text-control whitespace-nowrap transition-colors duration-hover ease-standard max-phone:h-10 max-phone:flex-1 max-phone:justify-center',
+                  CHOICE_LOOK,
                   chosen
                     ? cn(PILL_HUE[DECISION_HUE[value]], 'border-transparent font-medium')
                     : 'border-button-edge bg-table-surface text-ink shadow-control hover:border-button-edge-hover hover:bg-button-secondary-hover',

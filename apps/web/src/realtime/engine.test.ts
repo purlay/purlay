@@ -48,10 +48,24 @@ import type { Clock } from '../lib/clock';
 import type { SocketHandlers } from './connection';
 import { UNNAMED, createEngine, type Engine, type PendingMessage } from './engine';
 import { freshIdsKey } from './fresh-ids';
-import { pendingKey, saveStored, loadStored } from './pending-store';
+import { keepStored, loadStored, pendingKey, type StoredMessage } from './pending-store';
 import { claimFor, forgetPersonalData, PERSON_KEY } from '../data/browser-storage';
 
 type Pages = InfiniteData<MessagePage, string | undefined>;
+
+/** Whatever is kept of a person's unsent messages, under whichever entries. */
+const keptOf = (storage: MemoryStorage, userId: string): string =>
+  Object.entries(storage.data)
+    .filter(([key]) => key.startsWith(pendingKey(userId)))
+    .map(([, value]) => value)
+    .join('\n');
+const keepAll = (
+  storage: MemoryStorage,
+  userId: string,
+  messages: readonly StoredMessage[],
+): void => {
+  for (const message of messages) keepStored(storage, userId, message);
+};
 
 const OTHER_CH = '0199155c-6200-7b7f-8c11-0000000000c2';
 const T0 = Date.parse('2026-10-09T12:00:00.000Z');
@@ -578,9 +592,7 @@ describe('a send while the socket is down goes over HTTP, the same service', () 
         channelId: CH,
         content: 'Old other private pending words',
       });
-      expect(storage.getItem(pendingKey(ME.id))?.includes('Old other private pending words')).toBe(
-        true,
-      );
+      expect(keptOf(storage, ME.id)).toContain('Old other private pending words');
       const nextPerson = '00000000-0000-4000-8000-0000000000e9';
       if (outcome === 'signed-out') forgetPersonalData(storage);
       else claimFor(storage, nextPerson);
@@ -589,7 +601,7 @@ describe('a send while the socket is down goes over HTTP, the same service', () 
       else answer.reject(new ApiError(500, 'INTERNAL', 'offline'));
       await answer.promise.catch(() => undefined);
       await Promise.resolve();
-      expect(storage.getItem(pendingKey(ME.id)) === null).toBe(true);
+      expect(keptOf(storage, ME.id)).toBe('');
       expect(storage.getItem(PERSON_KEY)).toBe(outcome === 'signed-out' ? null : nextPerson);
       w.engine.stop();
       other.resolve(echo(remaining));
@@ -3455,15 +3467,13 @@ describe('a replay that cannot be finished', () => {
 });
 
 describe('what was in flight when the page went', () => {
-  const key = pendingKey(ME.id);
-
   test('is kept as it is sent, and not once the server has it', () => {
     const storage = memoryStorage();
     const w = world({}, { storage });
     w.engine.start();
     w.open();
     const id = w.engine.send({ channelId: CH, content: 'hello', parentId: 'root-9' });
-    expect(JSON.parse(storage.data[key] ?? '[]')).toEqual([
+    expect(loadStored(storage, ME.id)).toEqual([
       {
         id,
         channelId: CH,
@@ -3474,7 +3484,7 @@ describe('what was in flight when the page went', () => {
       },
     ]);
     w.deliver(ack(id));
-    expect(storage.data[key]).toBeUndefined();
+    expect(keptOf(storage, ME.id)).toBe('');
   });
 
   test('comes back after a reload as failed, with the same id, and Retry sends exactly that', () => {
@@ -3503,7 +3513,7 @@ describe('what was in flight when the page went', () => {
     expect(second.sentOps('MESSAGE_SEND').map((f) => f.id)).toEqual([id]);
     second.deliver({ event: 'MESSAGE_CREATED', data: echo(id), version: 1, ts: T0 } as ServerFrame);
     expect(second.pending()).toEqual([]);
-    expect(storage.data[key]).toBeUndefined();
+    expect(keptOf(storage, ME.id)).toBe('');
   });
 
   test('is never shown to, or re-sent by, a different person on the same browser', () => {
@@ -3523,7 +3533,7 @@ describe('what was in flight when the page went', () => {
     w.open();
     for (let i = 0; i < OUTBOX_MAX_MESSAGES + 5; i++)
       w.engine.send({ channelId: CH, content: `m${String(i)}` });
-    expect((JSON.parse(storage.data[key] ?? '[]') as unknown[]).length).toBe(OUTBOX_MAX_MESSAGES);
+    expect(loadStored(storage, ME.id)).toHaveLength(OUTBOX_MAX_MESSAGES);
     expect(w.pending()).toHaveLength(OUTBOX_MAX_MESSAGES + 5);
   });
 
@@ -4096,6 +4106,94 @@ describe('a send whose id the server finds too old (D-33, D-8)', () => {
   });
 });
 
+describe('what waits in one tab, beside another tab of the browser (#3080)', () => {
+  const FROM_BOB = 'said by somebody else';
+  const twoTabs = (): { storage: MemoryStorage; tab: () => World } => {
+    const storage = memoryStorage();
+    claimFor(storage, ME.id);
+    const tab = (): World => {
+      const w = world({ send: () => new Promise(() => undefined) }, { storage });
+      w.engine.start();
+      w.open();
+      return w;
+    };
+    return { storage, tab };
+  };
+  const hears = (w: World, message: Message): void => {
+    w.deliver(frame({ event: 'MESSAGE_CREATED', data: message, ts: T0 }));
+  };
+  const wordsKept = (storage: MemoryStorage): readonly string[] =>
+    loadStored(storage, ME.id).map(({ content }) => content);
+
+  test('a tab that holds nothing leaves it where it is, whatever it hears, and it comes back with the next page', () => {
+    const { storage, tab } = twoTabs();
+    const [writer, idle] = [tab(), tab()];
+    writer.engine.send({ channelId: CH, content: 'kept' });
+    writer.engine.stop();
+    hears(idle, echo(C1, { content: FROM_BOB }));
+    expect(wordsKept(storage)).toEqual(['kept']);
+    expect(
+      tab()
+        .pending()
+        .map(({ content }) => content),
+    ).toEqual(['kept']);
+  });
+
+  test('each of two tabs keeps its own beside the other’s, and one that is sent or deleted goes alone', () => {
+    const { storage, tab } = twoTabs();
+    const [one, other] = [tab(), tab()];
+    const sent = one.engine.send({ channelId: CH, content: 'sent' });
+    const deleted = other.engine.send({ channelId: CH, content: 'deleted' });
+    one.engine.send({ channelId: CH, content: 'waits' });
+    expect([...wordsKept(storage)].sort()).toEqual(['deleted', 'sent', 'waits']);
+    one.deliver(ack(sent));
+    expect([...wordsKept(storage)].sort()).toEqual(['deleted', 'waits']);
+    other.timers.advance(ACK_DEADLINE_MS);
+    other.engine.discard(deleted);
+    expect(wordsKept(storage)).toEqual(['waits']);
+  });
+
+  test('one deleted in a tab is not written back by another that hears it failed, and is by one that sends it again', () => {
+    const { storage, tab } = twoTabs();
+    const writer = tab();
+    const id = writer.engine.send({ channelId: CH, content: 'twice held' });
+    // Read from the storage, it stands there as failed from the start.
+    tab().engine.discard(id);
+    writer.timers.advance(ACK_DEADLINE_MS);
+    expect(writer.pending()[0]?.delivery).toBe('failed');
+    expect(wordsKept(storage)).toEqual([]);
+    writer.engine.retry(id);
+    expect(wordsKept(storage)).toEqual(['twice held']);
+  });
+
+  test('one the server is heard to have is forgotten, though the tab that kept it is gone', () => {
+    const { storage, tab } = twoTabs();
+    const [writer, idle] = [tab(), tab()];
+    const id = writer.engine.send({ channelId: CH, content: 'arrived' });
+    writer.engine.stop();
+    hears(idle, echo(id, { content: 'arrived' }));
+    expect(wordsKept(storage)).toEqual([]);
+  });
+
+  test('after a sign-out, and once another person has signed in, a tab left open writes nothing', () => {
+    for (const leave of [
+      (storage: MemoryStorage): unknown => forgetPersonalData(storage),
+      (storage: MemoryStorage): void => {
+        claimFor(storage, OTHER_ACTOR);
+      },
+    ]) {
+      const { storage, tab } = twoTabs();
+      const left = tab();
+      const id = left.engine.send({ channelId: CH, content: 'private' });
+      left.timers.advance(ACK_DEADLINE_MS);
+      leave(storage);
+      left.engine.retry(id);
+      expect(keptOf(storage, ME.id)).toBe('');
+      expect(JSON.stringify(storage.data)).not.toContain('private');
+    }
+  });
+});
+
 describe('one fresh id for all the tabs that hold a message (#2660)', () => {
   /** An outage longer than an id's age, and than a copy sent in time may still be stored. */
   const LONG_OUTAGE_MS = 95_000;
@@ -4141,7 +4239,7 @@ describe('one fresh id for all the tabs that hold a message (#2660)', () => {
         at += ms;
       },
       aTab: (): Tab => {
-        saveStored(storage, ME.id, [KEPT]);
+        keepAll(storage, ME.id, [KEPT]);
         const sent: string[] = [];
         let answer: () => void = () => undefined;
         const w = world(
@@ -4238,6 +4336,19 @@ describe('one fresh id for all the tabs that hold a message (#2660)', () => {
     // Whoever comes after asks for the newest at once: the one before it was refused, and is stored nowhere.
     await retried(last);
     expect(idIn(last)).toBe(fresh);
+  });
+
+  test('kept under both ids by two tabs, the message stands once, and is sent once, when both are found too old', async () => {
+    const { storage, aTab } = aBrowser();
+    const closed = aTab();
+    await retried(closed);
+    const fresh = idIn(closed);
+    closed.w.engine.stop();
+    const open = aTab();
+    expect(open.w.pending().map(({ id }) => id)).toEqual([AGED, fresh]);
+    await retried(open);
+    expect(idIn(open)).toBe(fresh);
+    expect(loadStored(storage, ME.id).map(({ id }) => id)).toEqual([fresh]);
   });
 
   test('a browser without the lock API, or one that refuses the lock, still sends, and the tabs still agree one after the other', async () => {
@@ -4789,10 +4900,10 @@ describe('outgoing work belongs to the current account lifetime', () => {
     w.open();
     const first = w.engine.send({ channelId: CH, content: 'Previous account first pending' });
     const second = w.engine.send({ channelId: CH, content: 'Previous account second pending' });
-    expect(storage.getItem(pendingKey(ME.id)) === null).toBe(false);
+    expect(keptOf(storage, ME.id)).not.toBe('');
     // Another tab can clear and claim localStorage before this tab's session receipt changes.
     claimFor(storage, OTHER_ACTOR);
-    saveStored(storage, OTHER_ACTOR, [
+    keepAll(storage, OTHER_ACTOR, [
       {
         id: C2,
         channelId: CH2,
@@ -4807,12 +4918,12 @@ describe('outgoing work belongs to the current account lifetime', () => {
       expect(w.engine.store.getState().pending.find((entry) => entry.id === first)?.delivery).toBe(
         'sent',
       );
-      expect(storage.getItem(pendingKey(ME.id)) === null).toBe(true);
+      expect(keptOf(storage, ME.id)).toBe('');
       w.timers.advance(ACK_DEADLINE_MS);
       expect(w.engine.store.getState().pending.find((entry) => entry.id === second)?.delivery).toBe(
         'failed',
       );
-      expect(storage.getItem(pendingKey(ME.id)) === null).toBe(true);
+      expect(keptOf(storage, ME.id)).toBe('');
       expect(storage.getItem(PERSON_KEY)).toBe(OTHER_ACTOR);
       expect(loadStored(storage, OTHER_ACTOR).map((entry) => entry.content)).toEqual([
         'Other account pending',
@@ -4828,14 +4939,14 @@ describe('outgoing work belongs to the current account lifetime', () => {
     w.engine.start();
     w.open();
     w.engine.send({ channelId: CH, content: 'Private previous-lifetime pending words' });
-    expect(storage.getItem(pendingKey(ME.id)) === null).toBe(false);
+    expect(keptOf(storage, ME.id)).not.toBe('');
     await receiveAccount(w, OTHER_ACTOR);
     claimFor(storage, OTHER_ACTOR);
     await receiveAccount(w, ME.id);
     claimFor(storage, ME.id);
-    expect(storage.getItem(pendingKey(ME.id)) === null).toBe(true);
+    expect(keptOf(storage, ME.id)).toBe('');
     w.timers.advance(ACK_DEADLINE_MS);
-    expect(storage.getItem(pendingKey(ME.id)) === null).toBe(true);
+    expect(keptOf(storage, ME.id)).toBe('');
     w.engine.stop();
   });
 
@@ -4916,7 +5027,7 @@ describe('outbound account ownership at asynchronous boundaries', () => {
       claimFor(storage, ME.id);
       w.client.setQueryData(keys.me, returned);
       accountAccessChanged(w.client, other, returned);
-      saveStored(storage, ME.id, [
+      keepAll(storage, ME.id, [
         {
           id: C2,
           channelId: CH2,

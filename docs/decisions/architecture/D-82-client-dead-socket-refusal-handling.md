@@ -121,6 +121,15 @@ may differ. What is written is one person's, the newest two hundred, and goes at
 all, since the others cannot tell a tab that is slow from one that is gone; a fresh id worked out from the old one, since it
 carries the time, and two tabs refused at different times would work out two.
 
+**What waits is kept message by message (2026-12-31, #3080).** The messages that wait were one list in the browser's storage, and
+each tab wrote the whole of it from what it held itself, at every message that arrived. A tab that held nothing so took away
+what a closed one had kept. Each message now has an entry of its own (`purlay.pending.<person>.<message>`). A tab writes the
+entry of a message it begins to send, and removes that of one it sent, deleted or heard that the server has; it touches no
+other, but for the oldest past the bound of fifty, which holds for all tabs together. One that only failed is not written
+again, since another tab may have deleted it meanwhile. An older page's list is read and split at the next load.
+**Rejected:** the one list read again under a lock before each write, since a browser without the lock API would still lose
+messages; one tab told by another what it holds, since a closed tab tells nothing.
+
 **A waiting message is sent only by the account that wrote it.** A browser's tabs share one cookie, so a tab may hold what
 one person wrote when another has signed in since. The client cannot rule it out: whatever it checks, it checks before the
 cookie leaves. So a send says whose it is, and the server refuses it with `UNAUTHENTICATED` when the session of that same

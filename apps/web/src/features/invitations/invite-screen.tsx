@@ -215,7 +215,11 @@ const SignedOutInvitation = (): React.JSX.Element => {
       await api.openInvitationPassport({ token, ...(email === undefined ? {} : { email }) });
       return true;
     } catch (caught) {
-      if (doesNotOpen(caught)) setGone(true);
+      // A guest's invitation opens for its own address alone, and the server says no more than "it does not open": with an
+      // address written, that may be the address, so it is said beside the field and nothing is forgotten.
+      if (doesNotOpen(caught) && email !== undefined) {
+        setProblem(t('invite.passport.notForAddress'));
+      } else if (doesNotOpen(caught)) setGone(true);
       else if (isApiError(caught) && caught.code === 'RATE_LIMITED') {
         setProblem(t('invite.passport.tooMany'));
       } else if (isApiError(caught) && caught.code === 'VALIDATION_FAILED') {

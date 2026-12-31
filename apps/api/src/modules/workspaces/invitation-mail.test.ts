@@ -12,6 +12,7 @@ const head = (over: Partial<Letterhead> = {}): Letterhead => ({
   expiresAt: '2026-10-28T09:30:00.000Z',
   url: `https://purlay.test/invite#${TOKEN}`,
   locale: 'en',
+  timeZone: null,
   ...over,
 });
 
@@ -50,6 +51,21 @@ describe('the invitation letter', () => {
     },
   );
 
+  test.each([
+    ['en', 'October 28, 2026 at 12:30 PM GMT+3'],
+    ['tr', '28 Ekim 2026 12:30 GMT+3'],
+  ] as const)(
+    'says when the link ends in the workspace’s zone, and names it, in %s',
+    (locale, when) => {
+      const letter = invitationLetter(
+        'bob@example.test',
+        head({ locale, timeZone: 'Europe/Istanbul' }),
+      );
+      expect(letter.text).toContain(when);
+      expect(letter.text).not.toContain('UTC');
+    },
+  );
+
   test('says who invited, to what, the link with its token in the fragment, until when, and that it may be ignored', () => {
     const letter = invitationLetter('bob@example.test', head());
     expect(letter.to).toBe('bob@example.test');
@@ -66,7 +82,7 @@ describe('the invitation letter', () => {
 
   test('is written in Turkish for a Turkish interface, with the same fixed subject', () => {
     const letter = invitationLetter('bob@example.test', head({ locale: 'tr' }));
-    expect(letter.subject).toBe('Purlay’a davet edildiniz');
+    expect(letter.subject).toBe('Purlay’e davet edildiniz');
     expect(letter.text).toContain('Alice Doe sizi Purlay’da “Acme” alanına');
     expect(letter.text).toContain('28 Ekim 2026');
     expect(letter.text).toContain('görmezden gelebilirsiniz');

@@ -25,6 +25,7 @@ import {
   INVITATION_EMAILS_PER_WORKSPACE_PER_DAY,
   normalisedMailbox,
   messageId,
+  zoneOfDays,
   type CreateInvitationRequest,
   type CreatedInvitation,
   type InvitationMailResult,
@@ -84,7 +85,7 @@ const WORDS = {
       'If you did not expect this, you can ignore it; nothing happens until somebody opens the link.',
   },
   tr: {
-    subject: 'Purlay’a davet edildiniz',
+    subject: 'Purlay’e davet edildiniz',
     someone: 'Biri',
     workspace: 'bir çalışma alanı',
     invited: (inviter: string, workspace: string): string =>
@@ -96,12 +97,17 @@ const WORDS = {
   },
 } as const;
 
-const untilWords = (expiresAt: string, locale: Locale): string =>
-  `${new Intl.DateTimeFormat(locale, {
-    dateStyle: 'long',
-    timeStyle: 'short',
-    timeZone: 'UTC',
-  }).format(new Date(expiresAt))} UTC`;
+/** The moment in the workspace's zone, which the letter names: it cannot know the reader's. */
+const untilWords = (expiresAt: string, locale: Locale, timeZone: string | null): string =>
+  new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: zoneOfDays(timeZone),
+    timeZoneName: 'short',
+  }).format(new Date(expiresAt));
 
 export interface Letterhead {
   readonly inviter: string;
@@ -110,6 +116,8 @@ export interface Letterhead {
   /** `APP_URL/invite#<token>`: the token in the fragment, which no request line writes (D-115). */
   readonly url: string;
   readonly locale: Locale;
+  /** The workspace's time zone, where it has one. */
+  readonly timeZone: string | null;
   readonly guest?: {
     readonly channelCount: number;
     readonly accessExpiresAt: string | null;
@@ -138,8 +146,8 @@ export const invitationLetter = (to: string, head: Letterhead): MailMessage => {
                   kind: 'note' as const,
                   text:
                     head.locale === 'tr'
-                      ? `Misafir erişiminin bitişi: ${untilWords(guest.accessExpiresAt, head.locale)}.`
-                      : `Guest access ends: ${untilWords(guest.accessExpiresAt, head.locale)}.`,
+                      ? `Misafir erişiminin bitişi: ${untilWords(guest.accessExpiresAt, head.locale, head.timeZone)}.`
+                      : `Guest access ends: ${untilWords(guest.accessExpiresAt, head.locale, head.timeZone)}.`,
                 },
               ]),
         ];
@@ -161,10 +169,10 @@ export const invitationLetter = (to: string, head: Letterhead): MailMessage => {
         kind: 'note',
         text:
           guest === undefined
-            ? words.until(untilWords(head.expiresAt, head.locale))
+            ? words.until(untilWords(head.expiresAt, head.locale, head.timeZone))
             : head.locale === 'tr'
-              ? `Davet bağlantısının bitişi: ${untilWords(head.expiresAt, head.locale)}; kimseyle paylaşmayın.`
-              : `The invitation link expires: ${untilWords(head.expiresAt, head.locale)}; do not share it.`,
+              ? `Davet bağlantısının bitişi: ${untilWords(head.expiresAt, head.locale, head.timeZone)}; kimseyle paylaşmayın.`
+              : `The invitation link expires: ${untilWords(head.expiresAt, head.locale, head.timeZone)}; do not share it.`,
       },
       { kind: 'note', text: words.ignore },
     ],
@@ -296,13 +304,14 @@ const makeAndMail = async <T extends CreatedInvitation>(
     .selectFrom('workspace_members')
     .innerJoin('users', 'users.id', 'workspace_members.user_id')
     .innerJoin('workspaces', 'workspaces.id', 'workspace_members.workspace_id')
-    .select(['users.display_name', 'workspaces.name'])
+    .select(['users.display_name', 'workspaces.name', 'workspaces.time_zone'])
     .where('workspace_members.workspace_id', '=', context.workspaceId)
     .where('workspace_members.user_id', '=', context.userId)
     .executeTakeFirst();
   const head = {
     inviter: names?.display_name ?? '',
     workspace: names?.name ?? '',
+    timeZone: names?.time_zone ?? null,
     expiresAt: created.invitation.expiresAt,
     url: `${mail.appUrl}/invite#${created.token}`,
     locale: request.locale ?? ('en' as const),
@@ -500,13 +509,14 @@ export const resendInvitationRecipient = async (
   const names = await transaction
     .selectFrom('users')
     .innerJoin('workspaces', (join) => join.on('workspaces.id', '=', context.workspaceId))
-    .select(['users.display_name', 'workspaces.name'])
+    .select(['users.display_name', 'workspaces.name', 'workspaces.time_zone'])
     .where('users.id', '=', context.userId)
     .executeTakeFirstOrThrow();
   return {
     ...invitationLetter(recipient.email, {
       inviter: names.display_name,
       workspace: names.name,
+      timeZone: names.time_zone,
       expiresAt: made.invitation.expiresAt,
       url: `${mail.appUrl}/invite#${made.token}`,
       locale: recipient.locale as Locale,

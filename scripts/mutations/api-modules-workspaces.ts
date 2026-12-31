@@ -1033,6 +1033,14 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/invitations.integration.test.ts'],
   },
   {
+    id: 'invitation-letter-ends-in-utc',
+    why: 'the letter says its end in a zone nobody of the workspace keeps (#3044)',
+    file: 'apps/api/src/modules/workspaces/invitation-mail.ts',
+    find: '    timeZone: zoneOfDays(timeZone),\n',
+    replace: "    timeZone: 'UTC',\n",
+    tests: ['apps/api/src/modules/workspaces/invitation-mail.test.ts'],
+  },
+  {
     id: 'invitation-list-crosses-workspaces',
     why: 'an admin listing their links is shown every workspace’s, with who made each',
     file: 'apps/api/src/modules/workspaces/invitations.ts',
@@ -1079,6 +1087,14 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     find: "    .selectFrom('audit_log')\n    .select('id')\n    .where('workspace_id', '=', row.id)\n",
     replace: "    .selectFrom('audit_log')\n    .select('id')\n",
     tests: ['apps/api/src/modules/workspaces/invitations.integration.test.ts'],
+  },
+  {
+    id: 'invitation-resent-ends-in-utc',
+    why: 'a letter sent again says another zone than the first (#3044)',
+    file: 'apps/api/src/modules/workspaces/invitation-mail.ts',
+    find: '      timeZone: names.time_zone,\n',
+    replace: '      timeZone: null,\n',
+    tests: ['apps/api/src/ingress/http/invitation-mail.integration.test.ts'],
   },
   {
     id: 'invitation-revoked-twice-recorded-twice',

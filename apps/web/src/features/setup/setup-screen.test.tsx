@@ -66,6 +66,14 @@ describe('a reason a try can fail for', () => {
     }
   }
 
+  test('says an odd reply of the mail server, or of GitHub, without naming the other', async () => {
+    const view = await renderApp(
+      <ProbeFailure result={{ ok: false, reason: 'unexpected-reply', raw: '' }} />,
+    );
+    expect(view.container.textContent).not.toContain('GitHub');
+    expect(view.container.textContent).toContain('a working server');
+  });
+
   test('shows what the service answered as plain text, never as markup', async () => {
     const raw = '<script>window.hacked = true</script><img src=x onerror="window.hacked = true">';
     const view = await renderApp(

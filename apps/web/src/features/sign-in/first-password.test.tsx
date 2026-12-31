@@ -125,6 +125,18 @@ describe('the letter before a first password', () => {
     }
   });
 
+  test('a link opened where the account has a password says how to use it for another account', async () => {
+    const view = await open({
+      mySignIn: () =>
+        Promise.resolve({ ...NEEDS_LETTER, hasPassword: true, passwordAfterLetter: false }),
+    });
+    await view.findByRole('heading', { level: 1, name: 'This account has a password' });
+    expect(view.container.textContent).toContain(
+      'If the link was sent for another account, sign out, sign in with that one and open the link again',
+    );
+    view.unmount();
+  });
+
   test('an account that could not be read is read again by Retry', async () => {
     let reads = 0;
     const view = await open({

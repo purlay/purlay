@@ -1134,6 +1134,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/sign-in/first-password.test.tsx'],
   },
   {
+    id: 'invitation-address-refused-reads-as-gone',
+    why: 'a guest who writes another address loses the invitation and is told it expired (#3044)',
+    file: 'apps/web/src/features/invitations/invite-screen.tsx',
+    find: 'if (doesNotOpen(caught) && email !== undefined) {',
+    replace: "if (doesNotOpen(caught) && email === '') {",
+    tests: ['apps/web/src/features/invitations/invite-screen.test.tsx'],
+  },
+  {
     id: 'invitation-kept-after-it-closed',
     why: 'a link that no longer opens is kept by the tab and offered again after every sign-in',
     file: 'apps/web/src/features/invitations/invite-screen.tsx',

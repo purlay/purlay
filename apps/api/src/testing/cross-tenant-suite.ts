@@ -403,7 +403,8 @@ const aTenant = async (
   );
   expect(view.status).toBe(201);
   const { id: viewId } = (await view.json()) as { id: string };
-  // A view shared with the workspace (D-547), for the crossings of the workspace's own views.
+  // The owner's personal view of the workspace (D-547), for the crossings of its own views; the lifecycle's seeding makes the shared one,
+  // and an order has to name every view of its part.
   const workspaceView = await call(
     db,
     'POST',
@@ -413,7 +414,7 @@ const aTenant = async (
       id: messageId(NOW),
       name: 'Crossing',
       kind: 'list',
-      visibility: 'shared',
+      visibility: 'personal',
       definition: { v: 1 },
     },
   );

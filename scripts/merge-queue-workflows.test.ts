@@ -350,27 +350,23 @@ describe('what a queue entry judges against', () => {
     expect(JSON.stringify(jobSteps)).not.toContain('.budget/latency.json');
   });
 
-  test('a latency number that regressed twice is judged against main measured again, before main keeps the commit (D-477)', () => {
+  test('a latency number that regressed twice is judged against main measured in turn, before main keeps the commit (D-477)', () => {
     const jobSteps = ci.jobs['api-measurements']?.steps ?? [];
     const latency = step('api-measurements', /latency budgets hold/);
     expect(latency.id).toBe('latency');
     expect(latency.run).toEndWith('--record .budget/latency-current.json --needs-main');
     const first = step('api-measurements', /^measure main on the same runner/);
-    const again = step('api-measurements', /^measure main again/);
     const verdict = step('api-measurements', /regressed twice hold/);
-    for (const asked of [again, verdict]) {
-      expect(asked.if).toBe("steps.latency.outputs.main == 'true'");
-      expect(asked['continue-on-error']).toBeUndefined();
-    }
-    // Main's own code and database, as the first time, and a file of its own.
-    expect(again['working-directory']).toBe(first['working-directory']);
-    expect(again.env).toEqual(first.env);
-    expect(again.run).toBe(first.run?.replace('main-latency.json', 'main-latency-again.json'));
+    expect(verdict.if).toBe("steps.latency.outputs.main == 'true'");
+    expect(verdict['continue-on-error']).toBeUndefined();
+    // Main's own code and database, as the first time, and this checkout's beside it.
     expect(verdict.run).toBe(
-      'bun run budget:latency -- --against-main .budget/main-latency-again.json --baseline .budget/main-latency.json --record .budget/latency-current.json',
+      `bun run budget:latency -- --main-source ${String(first['working-directory'])} --record .budget/latency-current.json`,
     );
+    expect(Object.keys(verdict.env ?? {})).toEqual(['MAIN_DATABASE_URL']);
+    expect(String(verdict.env?.['MAIN_DATABASE_URL'])).toBe(String(first.env?.['DATABASE_URL']));
     const keep = step('api-measurements', /write this commit as main's reference/);
-    const order = [latency, again, verdict, keep].map((each) => jobSteps.indexOf(each));
+    const order = [latency, verdict, keep].map((each) => jobSteps.indexOf(each));
     expect(order).toEqual(order.toSorted((a, b) => a - b));
   });
 

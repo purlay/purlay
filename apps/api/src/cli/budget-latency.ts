@@ -9,10 +9,13 @@
  *                                                   the run only if it passed
  *   bun run budget:latency -- --baseline <file> --record <file> --needs-main
  *                                                   … and, if a number regressed on both looks, ask the pipeline for
- *                                                   main to be measured again (`main=true`) instead of failing
- *   bun run budget:latency -- --against-main <file> --baseline <file> --record <file>
- *                                                   measure nothing: judge the numbers that run asked about against
- *                                                   main's second measurement and its first (what CI does, D-477)
+ *                                                   a third look against main (`main=true`) instead of failing
+ *   bun run budget:latency -- --main-source <checkout> --record <file>
+ *                                                   judge the numbers that run asked about: main (that checkout, its
+ *                                                   database `MAIN_DATABASE_URL`) and this one measured in turn (what CI
+ *                                                   does, D-477, D-491)
+ *   bun run budget:latency -- --trial <modules> --record <file>
+ *                                                   one trial of these modules' numbers: what each turn above runs
  *
  * A real API process, started as the image starts it, against a clone of the integration database
  * that is dropped afterwards; two people signed in on two real sockets in one channel; one sends at a
@@ -40,9 +43,10 @@
  * **The same number must regress twice, and then against main measured again** (D-227, D-477): the modules whose numbers
  * regressed are measured again, three more trials, once, and only a number over on both looks is a regression; with some
  * twelve numbers, one stalling on the first look and another on the second was failing identical code. Both looks still stand on one
- * measurement of main, which may itself have been out of the ordinary, so in CI main is measured again on the same runner and
- * the number must be past the limit of that too: there the middle of each side's six trials is compared and not the lowest, for
- * one quick trial of main's is no limit (D-491). `--record` keeps each number as judged last; every look is printed.
+ * measurement of main, which may itself have been out of the ordinary, so in CI main and the change are then measured afresh
+ * on the same runner, in turn, a trial of each a round (`budget-latency-in-turn.ts`), and the middle of each side's trials is
+ * compared and not the lowest, for one quick trial of main's is no limit (D-491). `--record` keeps each number as judged
+ * last; every look is printed.
  *
  * **It blocks on a regression, never on the line** (D-49): a p95 on a shared machine moves by tens of
  * percent between identical runs, and a gate people learn to re-run has stopped being a gate. So with a
@@ -58,10 +62,12 @@ import { systemClock } from '../platform/clock';
 import { SESSION_COOKIE } from '../platform/cookies';
 import { issueSession } from '../modules/auth/sessions';
 import { deriveAuthSecret } from '../modules/auth/better-auth';
+import { inTurn, thirdLook } from './budget-latency-in-turn';
+import { optionOf } from './command-option';
 import {
-  againstMain,
   judge,
   judgeEach,
+  MESSAGES_PER_TRIAL,
   readLatency,
   READS_PER_TRIAL,
   type Latency,
@@ -163,7 +169,6 @@ export const describeSendTiming = (
 };
 
 const LATENCY_TRIALS = 3;
-const MESSAGES_PER_TRIAL = 60;
 
 /** Every trial is kept; the lowest p95 is chosen independently for ACK and delivery, and is what is judged (D-267). */
 export const summarizeTrials = (trials: readonly Latency[]): RepeatedLatency => {
@@ -1062,14 +1067,6 @@ const measureLoaded: LoadedMeasure = async (subject, count) => {
   };
 };
 
-export const optionOf = (args: readonly string[], name: string): string | undefined => {
-  const at = args.indexOf(name);
-  if (at === -1) return undefined;
-  const value = args[at + 1];
-  if (value === undefined || value.startsWith('--')) throw new Error(`${name} needs a value`);
-  return value;
-};
-
 /**
  * Every module's hot path judged on the baseline, with the others busy: three trials each, the lowest kept beside every
  * trial (D-267). What is not a finite positive number is an error, as for the quiet trials.
@@ -1175,7 +1172,6 @@ export const main = async (
     };
   };
   let { now, over, lines } = await measured(MODULE_IDS);
-  const firstLook = now;
   let regressedTwice: readonly string[] = [];
   // The same number must regress twice (D-227, D-477): a sustained slowdown shows again in three more trials, a
   // runner's bad minute does not. Once, never until a pass; an interrupted trial is still an error.
@@ -1192,14 +1188,13 @@ export const main = async (
       `regressed on both looks: ${regressedTwice.length === 0 ? 'no number' : regressedTwice.join(', ')}`,
     ];
   }
-  // What is recorded is each number as it was judged last, so the record and the verdict are the same measurement; a run
-  // that asks for main keeps the first look beside it, for the third is judged by the trials of both.
+  // What is recorded is each number as it was judged last, so the record and the verdict are the same measurement.
   const write = async (file: string, record: object): Promise<void> => {
     await Bun.write(file, `${JSON.stringify(record, null, 2)}\n`);
   };
   const regressed = regressedTwice.length > 0;
   if (recordFile !== undefined) {
-    await write(recordFile, asking && regressed ? { ...now, regressedTwice, firstLook } : now);
+    await write(recordFile, asking && regressed ? { ...now, regressedTwice } : now);
   }
   // A number past its limit is not adopted, whether or not the run fails: the next is judged against one that held.
   if (keepFile !== undefined && over.length === 0) await write(keepFile, now);
@@ -1275,20 +1270,22 @@ export const gate = async (
   args: readonly string[],
   measure: (count: number, projectsBusy: boolean) => Promise<Latency> = measureLatency,
   measureLoadedPath: LoadedMeasure = measureLoaded,
+  turns: typeof inTurn = inTurn,
+  environment: Readonly<Record<string, string | undefined>> = process.env,
 ): Promise<{
   readonly lines: readonly string[];
   readonly code: number;
   readonly outputs?: Readonly<Record<string, string>>;
 }> => {
-  const mainFile = optionOf(args, '--against-main');
-  if (mainFile !== undefined) {
-    const recordFile = optionOf(args, '--record');
-    const firstFile = optionOf(args, '--baseline');
-    if (recordFile === undefined || firstFile === undefined) {
-      throw new Error('--against-main needs --record and --baseline');
-    }
-    return await againstMain(recordFile, { first: firstFile, again: mainFile });
-  }
+  const third = await thirdLook(
+    {
+      mainSource: optionOf(args, '--main-source'),
+      trial: optionOf(args, '--trial'),
+      recordFile: optionOf(args, '--record'),
+    },
+    { measure, measureLoadedPath, turns, environment },
+  );
+  if (third !== undefined) return third;
   const quiet = await main(args, (count) => measure(count, false), measureLoadedPath);
   const busy = await withProjectsBusy(quiet.quiet, measure);
   return {

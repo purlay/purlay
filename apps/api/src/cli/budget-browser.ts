@@ -36,7 +36,7 @@ import { join } from 'node:path';
 import { dig, readJson, testOf } from './budget-browser-files';
 import { type Clock, jumpedOnOneMachine, machineOf, type Machine } from './budget-browser-machine';
 import { benchOf, takeTrials, type Bench } from './budget-browser-trials';
-import { optionOf } from './budget-latency';
+import { optionOf } from './command-option';
 import { jumped, REGRESSION_FACTOR } from './budget-latency-verdict';
 import { handOver } from './pipeline-answer';
 import { timeIsUpAt } from './budget-browser-time';

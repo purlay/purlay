@@ -1,6 +1,6 @@
 /**
  * What `budget:latency` makes of its numbers, apart from how it takes them (`budget-latency.ts`): what a number may be given
- * main's (D-49, D-267, D-333), and the third look, against main measured again (D-477), by the middle of the trials (D-491).
+ * main's (D-49, D-267, D-333), and the third look, against main measured in turn with the change (D-477), by the middle of the trials (D-491).
  */
 
 export const BUDGETS = { ackMs: 120, fanOutMs: 200 } as const;
@@ -39,6 +39,9 @@ export const jumped = (
   spread: number = FLOOR_SPREAD_MS,
   floor: number = NOISE_FLOOR_MS,
 ): boolean => before !== undefined && value > limitOf(before, factor, spread, floor);
+
+/** How many messages of chat's a trial times. */
+export const MESSAGES_PER_TRIAL = 60;
 
 /** How many reads of a module's hot path a trial times. */
 export const READS_PER_TRIAL = 60;
@@ -156,21 +159,6 @@ const latencyOf = (read: unknown, source: string): Latency => {
 export const readLatency = async (file: string): Promise<Latency> =>
   latencyOf(await Bun.file(file).json(), file);
 
-/** `read` as a measurement with its trials; one that kept none has no middle and is refused. */
-const repeatedOf = (read: unknown, source: string): RepeatedLatency => {
-  const latency = latencyOf(read, source);
-  const trials = fieldOf(read, 'trials');
-  const paths = Object.values(latency.loaded ?? {}).map((path) => fieldOf(path, 'trials'));
-  if (
-    !Array.isArray(trials) ||
-    trials.length === 0 ||
-    !paths.every((each) => Array.isArray(each) && each.length > 0 && each.every(isNumber))
-  ) {
-    throw new Error(`${source} does not hold its trials`);
-  }
-  return { ...latency, trials: trials.map((trial) => latencyOf(trial, source)) };
-};
-
 /** A recorded `loaded`; one that is not in this shape (a baseline from before it existed) is not compared. */
 const isLoaded = (value: unknown): value is Loaded =>
   typeof value === 'object' &&
@@ -186,26 +174,83 @@ export const middleOf = (values: readonly number[]): number => {
   return (low + high) / 2;
 };
 
-/** One side measured twice, each number the middle of all its trials; a number one measurement lacks is left out. */
-const middleOfBoth = (first: RepeatedLatency, again: RepeatedLatency): Latency => {
-  const trials = [...first.trials, ...again.trials];
-  const loaded: Record<string, LoadedPath> = {};
-  for (const [name, path] of Object.entries(again.loaded ?? {})) {
-    const before = first.loaded?.[name];
-    if (before === undefined) continue;
-    const every = [...before.trials, ...path.trials];
-    loaded[name] = { p95Ms: middleOf(every), trials: every };
+/**
+ * The third look's own numbers (D-491): each side's trial of the numbers asked about, by name (`chat/ack`,
+ * `projects/list`), the two sides taken in turn so that a slow spell of the runner lies on both.
+ */
+export type TurnTrial = Readonly<Record<string, number>>;
+
+/** Trials of each side in the third look; with fewer than the least, their middle says nothing and nothing is cleared. */
+export const THIRD_LOOK_ROUNDS = 6;
+export const THIRD_LOOK_MIN_ROUNDS = 4;
+/** What the third look may take of the job's fifteen minutes: no round is begun that would end past it. */
+export const THIRD_LOOK_BUDGET_MS = 6 * 60_000;
+
+/** Whether another round, a trial of each side, is begun: it is taken to last as long as those before it did. */
+export const anotherRound = (done: number, elapsedMs: number): boolean =>
+  done < THIRD_LOOK_ROUNDS && (done === 0 || elapsedMs + elapsedMs / done <= THIRD_LOOK_BUDGET_MS);
+
+/** The numbers with a budget of their own (`PRD.md` §5): said where a number is at it or past it, and no verdict (D-49). */
+const BUDGET_OF: Readonly<Record<string, number>> = {
+  'chat/ack': BUDGETS.ackMs,
+  'chat/fanOut': BUDGETS.fanOutMs,
+};
+
+/** One side's values of a number, or nothing when a trial lacks it: a middle of what is left would be of another thing. */
+const valuesOf = (trials: readonly TurnTrial[], name: string): readonly number[] | undefined => {
+  const values = trials.map((trial) => trial[name]);
+  return values.every((value): value is number => isNumber(value) && value > 0)
+    ? values
+    : undefined;
+};
+
+const judgedInTurn = (
+  name: string,
+  main: readonly TurnTrial[],
+  change: readonly TurnTrial[],
+): { readonly passed: boolean; readonly line: string } => {
+  const before = valuesOf(main, name);
+  const now = valuesOf(change, name);
+  if (before === undefined || before.length !== now?.length || now.length < THIRD_LOOK_MIN_ROUNDS) {
+    return {
+      passed: false,
+      line: `${name}: not measured on both sides in ${String(THIRD_LOOK_MIN_ROUNDS)} trials or more`,
+    };
   }
+  const [was, is] = [middleOf(before), middleOf(now)];
+  const spread = name.startsWith('chat/') ? FLOOR_SPREAD_MS : LOADED_FLOOR_SPREAD_MS;
+  const worse = jumped(is, was, REGRESSION_FACTOR, spread);
+  const budget = BUDGET_OF[name];
+  const over = budget !== undefined && is >= budget ? ' — over the budget' : '';
+  const verdict = worse ? ' — REGRESSED' : over;
+  const limit = limitOf(was, REGRESSION_FACTOR, spread).toFixed(1);
   return {
-    ackP95Ms: middleOf(trials.map(({ ackP95Ms }) => ackP95Ms)),
-    fanOutP95Ms: middleOf(trials.map(({ fanOutP95Ms }) => fanOutP95Ms)),
-    messages: again.messages,
-    loaded,
+    passed: !worse,
+    line: `${name} p95: ${is.toFixed(1)} ms, was ${was.toFixed(1)} ms, limit ${limit} ms (${String(now.length)} trials a side)${verdict}`,
   };
 };
 
-/** The numbers a run asked main to judge, as its record names them; a record that names none was not asking. */
-const askedOf = (read: unknown, file: string): readonly string[] => {
+/**
+ * The third look (D-477, D-491): each number that regressed on both looks, the middle of the change's trials against the
+ * middle of main's, the two taken in turn. A number that was not asked about is not judged; asking about none is a failure.
+ */
+export const judgeInTurn = (
+  names: readonly string[],
+  main: readonly TurnTrial[],
+  change: readonly TurnTrial[],
+): { readonly lines: readonly string[]; readonly code: number } => {
+  const judged = names.map((name) => judgedInTurn(name, main, change));
+  return {
+    lines: [
+      'regressed on both looks; main and the change measured again in turn, the middle of each side’s trials:',
+      ...judged.map(({ line }) => line),
+    ],
+    code: judged.length > 0 && judged.every(({ passed }) => passed) ? 0 : 1,
+  };
+};
+
+/** The numbers a run asked to have judged in turn, as its record names them; a record that names none was not asking. */
+export const askedOf = (read: unknown, file: string): readonly string[] => {
   const names = fieldOf(read, 'regressedTwice');
   if (
     !Array.isArray(names) ||
@@ -215,36 +260,4 @@ const askedOf = (read: unknown, file: string): readonly string[] => {
     throw new Error(`${file} names no number that regressed on both looks`);
   }
   return names;
-};
-
-/**
- * The third look (D-477): the numbers that regressed on both looks, against main measured before them and again after, on
- * the same runner. Each side is the middle of its six trials and not the lowest (D-491): one quick trial of main's drew a
- * limit that main's own others were past. A number either side lacks is a failure: nothing there can clear it.
- */
-export const againstMain = async (
-  recordFile: string,
-  mainFiles: { readonly first: string; readonly again: string },
-): Promise<{ readonly lines: readonly string[]; readonly code: number }> => {
-  const record: unknown = await Bun.file(recordFile).json();
-  const names = askedOf(record, recordFile);
-  const change = middleOfBoth(
-    repeatedOf(fieldOf(record, 'firstLook'), `the first look in ${recordFile}`),
-    repeatedOf(record, recordFile),
-  );
-  const main = middleOfBoth(
-    repeatedOf(await Bun.file(mainFiles.first).json(), mainFiles.first),
-    repeatedOf(await Bun.file(mainFiles.again).json(), mainFiles.again),
-  );
-  const numbers = judgeEach(change, main);
-  const asked = names.map((name) => ({ name, judged: numbers.find((one) => one.name === name) }));
-  return {
-    lines: [
-      'regressed on both looks; the middle of its six trials against the middle of main’s, measured again on this runner:',
-      ...asked.map(({ name, judged }) =>
-        judged?.compared === true ? judged.line : `${name}: not measured on both sides`,
-      ),
-    ],
-    code: asked.every(({ judged }) => judged?.compared === true && !judged.worse) ? 0 : 1,
-  };
 };

@@ -16,6 +16,7 @@ import { useMemo, useState } from 'react';
 import { Icon } from '../../components/icon';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
+import { PRESS_AREA_IN_HEAD } from '../../ui/press-area';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { CLAMP_ABOVE_LINES, CodeBlock } from './code-block';
 import { useCopier } from './content-ports';
@@ -232,7 +233,10 @@ const Diff = ({
         <button
           type="button"
           onClick={copy}
-          className="inline-flex h-6 items-center gap-1 rounded-md px-2 text-ink-muted transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink max-narrow:ml-auto"
+          className={cn(
+            'inline-flex h-6 items-center gap-1 rounded-md px-2 text-ink-muted transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink max-narrow:ml-auto',
+            PRESS_AREA_IN_HEAD,
+          )}
         >
           <Icon name="copy" size="sm" />
           <span>{t('message.code.copy')}</span>

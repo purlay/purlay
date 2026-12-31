@@ -31,6 +31,7 @@ import { Dialog } from '../../../ui/dialog';
 import { perOpening, useStillHere } from '../../../ui/per-opening';
 import { TextField } from '../../../ui/text-field';
 import { useToast } from '../../../ui/toast';
+import { PRESS_AREA } from '../../../ui/press-area';
 import { useSession } from '../../session/session';
 import { bookmarkTitle, bookmarkUrl } from './bookmark-input';
 import { EXTERNAL_LINK } from '../../../ui/external-link';
@@ -344,7 +345,10 @@ export const BookmarkBar = ({
             onClick={() => {
               setAdding(true);
             }}
-            className="flex shrink-0 items-center gap-1 rounded-pill px-2 py-1 text-label text-ink-muted transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink"
+            className={cn(
+              'flex shrink-0 items-center gap-1 rounded-pill px-2 py-1 text-label text-ink-muted transition-colors duration-hover ease-standard hover:bg-surface-200 hover:text-ink',
+              PRESS_AREA,
+            )}
           >
             <Icon name="add" size="sm" />
             {t('bookmarks.add')}

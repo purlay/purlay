@@ -12,6 +12,8 @@ import { searchHref } from '../../../router/routes';
 import { Icon } from '../../../components/icon';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
+import { cn } from '../../../ui/cn';
+import { PRESS_AREA } from '../../../ui/press-area';
 import { TextField } from '../../../ui/text-field';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
@@ -146,7 +148,10 @@ export const SavedSearches = ({
         onClick={() => {
           setOpen(!open);
         }}
-        className="flex w-fit items-center gap-1 rounded-sm py-1 text-label text-ink-muted transition-colors duration-hover ease-standard hover:text-ink"
+        className={cn(
+          'flex w-fit items-center gap-1 rounded-sm py-1 text-label text-ink-muted transition-colors duration-hover ease-standard hover:text-ink',
+          PRESS_AREA,
+        )}
       >
         <Icon name={open ? 'collapse' : 'expand'} size="sm" />
         {t('search.saved')}

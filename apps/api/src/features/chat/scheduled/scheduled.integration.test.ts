@@ -2,6 +2,9 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test';
 import {
   cloneIntegrationDatabase,
   closeIntegrationDatabase,
+  DatabaseUnavailableError,
+  leasingExecutor,
+  sql,
   type ClonedDatabase,
   type Executor,
   CLONE_HOOK_MS,
@@ -15,6 +18,7 @@ import { anItem, projectsPorts } from '../../../testing/item-references';
 import { NO_LOG, type EventBus } from '../../../platform/events';
 import { atomicallyOn } from '../../../platform/transactions';
 import { requireWorkspaceMembership } from '../../../platform/tenancy';
+import { aRecordingLogger } from '../../../testing/doubles';
 import { aRoom, type Room } from '../../../testing/rooms';
 import { aMemoryStore } from '../../../testing/storage';
 import { discardUpload, storeUpload } from '../../../modules/attachments/uploads';
@@ -221,6 +225,169 @@ describe('integration: durable scheduled messages', () => {
     expect(messages[0]?.created_at.toISOString()).toBe(sendAt);
     expect(events.some((event) => event.event === 'MESSAGE_CREATED')).toBe(true);
     expect(await refusalOf(put())).toMatchObject({ body: { code: 'SCHEDULED_MESSAGE_SENT' } });
+  });
+
+  /** So many messages of alice's in the room, all due at the same moment. */
+  const manyDue = async (
+    { db, room, alice }: Awaited<ReturnType<typeof setup>>,
+    many: number,
+    at = due.now(),
+  ): Promise<void> => {
+    await db
+      .insertInto('scheduled_messages')
+      .values(
+        Array.from({ length: many }, (_, index) => ({
+          id: messageId(now),
+          user_id: alice.userId,
+          workspace_id: room.workspaceId,
+          channel_id: room.channelId,
+          content: `Number ${String(index)}`,
+          send_at: at,
+        })),
+      )
+      .execute();
+  };
+  /** The words of the messages in the room: one said twice is there twice. */
+  const saidIn = async (db: Executor, room: Room): Promise<readonly string[]> =>
+    (
+      await db
+        .selectFrom('messages')
+        .select('content')
+        .where('channel_id', '=', room.channelId)
+        .execute()
+    )
+      .map((message) => message.content)
+      .sort();
+  const numbers = (many: number): readonly string[] =>
+    Array.from({ length: many }, (_, index) => `Number ${String(index)}`).sort();
+
+  test('one pass sends all that is due, however many chose the same minute, and begins none once it is to end (#2905)', async () => {
+    const world = await setup();
+    const many = 120;
+    await manyDue(world, many);
+    const { db, room, dependencies, events } = world;
+    const stopping = (): boolean =>
+      events.filter((event) => event.event === 'MESSAGE_CREATED').length >= 3;
+    expect(await deliverScheduled({ ...dependencies, stopping })).toBe(3);
+    expect(await saidIn(db, room)).toHaveLength(3);
+    expect(await deliverScheduled(dependencies)).toBe(many - 3);
+    expect(await saidIn(db, room)).toEqual(numbers(many));
+  });
+
+  test('two passes at once share what is due, and each message is sent once (#2905)', async () => {
+    const world = await setup();
+    const many = 130;
+    await manyDue(world, many);
+    const counts = await Promise.all([
+      deliverScheduled(world.dependencies),
+      deliverScheduled(world.dependencies),
+    ]);
+    expect(counts.reduce((all, count) => all + count, 0)).toBe(many);
+    expect(await saidIn(world.db, world.room)).toEqual(numbers(many));
+  });
+
+  test('a workspace with many due does not keep the messages of another waiting behind them (#2905)', async () => {
+    const crowded = await setup();
+    await manyDue(crowded, 20, new Date(due.now().getTime() - 1_000));
+    const quiet = await setup();
+    await manyDue(quiet, 1);
+    // Two are sent, both told on this bus: the crowd's first and then, though it came due later, the other's.
+    const stopping = (): boolean =>
+      crowded.events.filter((event) => event.event === 'MESSAGE_CREATED').length >= 2;
+    await deliverScheduled({ ...crowded.dependencies, stopping });
+    expect(await saidIn(quiet.db, quiet.room)).toEqual(numbers(1));
+    expect(await deliverScheduled(crowded.dependencies)).toBe(19);
+  });
+
+  /** While it acts, every message whose words begin so fails in the database itself, which no rule of ours answers for. */
+  const whileBroken = async (
+    db: Executor,
+    words: string,
+    act: () => Promise<void>,
+  ): Promise<void> => {
+    await sql`create function break_message() returns trigger language plpgsql as
+      $$ begin raise exception 'the disk said no' using errcode = 'XX000'; end $$`.execute(db);
+    await sql`create trigger break_message before insert on messages for each row
+      when (new.content like ${sql.lit(`${words}%`)}) execute function break_message()`.execute(db);
+    try {
+      await act();
+    } finally {
+      await sql`drop trigger break_message on messages`.execute(db);
+      await sql`drop function break_message()`.execute(db);
+    }
+  };
+
+  test('messages that fail unexpectedly, more than are read at a time, keep none behind them waiting: said once without their words, tried again by the next pass (#2905)', async () => {
+    const broken = await setup();
+    const many = 101;
+    await broken.put('Behind them');
+    await manyDue(broken, many, new Date(due.now().getTime() - 1_000));
+    const { log, lines } = aRecordingLogger();
+    let failures = 0;
+    const countFailure = (): void => {
+      failures += 1;
+    };
+    await whileBroken(broken.db, 'Number', async () => {
+      // Ended rather than gone round in for ever, should it read the same ones again.
+      const stopping = (): boolean => failures > many;
+      expect(await deliverScheduled({ ...broken.dependencies, log, countFailure, stopping })).toBe(
+        1,
+      );
+    });
+    expect(await saidIn(broken.db, broken.room)).toEqual(['Behind them']);
+    expect(failures).toBe(many);
+    const said = lines.filter((line) => line['level'] === 'error');
+    expect(said).toHaveLength(1);
+    expect(said[0]).toMatchObject({ messages: many, err: { message: 'the disk said no' } });
+    expect(JSON.stringify(lines)).not.toContain('Number ');
+    // Nothing is written on them: whatever it was may be over.
+    expect(await deliverScheduled(broken.dependencies)).toBe(many);
+  });
+
+  test('a database that is lost ends the pass at once, and the rest is the next one’s (#2905)', async () => {
+    const world = await setup();
+    await manyDue(world, 5);
+    let asked = 0;
+    // The first reads what is due, the second sends one: then there is no connection to be had.
+    const database = leasingExecutor(world.db, () => {
+      asked += 1;
+      return asked > 2
+        ? Promise.reject(new DatabaseUnavailableError(new Error('gone')))
+        : Promise.resolve(undefined);
+    });
+    expect(await refusalOf(deliverScheduled({ ...world.dependencies, database }))).toBeInstanceOf(
+      DatabaseUnavailableError,
+    );
+    expect(asked).toBe(3);
+    expect(await deliverScheduled(world.dependencies)).toBe(4);
+  });
+
+  test('a message another connection holds is left to it, and the pass sends the rest and ends (#2905)', async () => {
+    const world = await setup();
+    const { db, room, dependencies } = world;
+    await manyDue(world, 3);
+    const held = Promise.withResolvers<undefined>();
+    const letGo = Promise.withResolvers<undefined>();
+    const holder = db.transaction().execute(async (transaction) => {
+      await transaction
+        .selectFrom('scheduled_messages')
+        .select('id')
+        .where('channel_id', '=', room.channelId)
+        .where('content', '=', 'Number 0')
+        .forUpdate()
+        .execute();
+      held.resolve(undefined);
+      await letGo.promise;
+    });
+    await held.promise;
+    try {
+      expect(await deliverScheduled(dependencies)).toBe(2);
+      expect(await saidIn(db, room)).toEqual(['Number 1', 'Number 2']);
+    } finally {
+      letGo.resolve(undefined);
+      await holder;
+    }
+    expect(await deliverScheduled(dependencies)).toBe(1);
   });
 
   test('a reference to a work item is asked at delivery under the workspace’s grants: refused without projects (D-391)', async () => {

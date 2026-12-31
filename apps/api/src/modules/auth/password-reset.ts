@@ -44,6 +44,7 @@ import {
   storedUnder,
 } from './chosen-password';
 import { counted } from './counters';
+import { HOLDS_PASSWORD } from './held-password';
 import { endWhatItOpened, holdForNewPassword } from './new-password';
 import type { PasswordResets } from './better-auth';
 import { changedLetter, resetLetter, type ResetLocale } from './password-reset-letters';
@@ -94,8 +95,7 @@ const ownerOf = async (
     .selectFrom('users')
     .innerJoin('accounts', 'accounts.user_id', 'users.id')
     .select(['users.id', 'users.email', 'users.display_name', 'users.locale'])
-    .where('accounts.provider_id', '=', 'credential')
-    .where('accounts.password', 'is not', null)
+    .where(HOLDS_PASSWORD)
     .where('users.email_verified', '=', true)
     .where('users.deleted_at', 'is', null)
     .where('users.suspended_at', 'is', null);

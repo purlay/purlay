@@ -1,5 +1,18 @@
 import { describe, expect, test } from 'bun:test';
-import { isOwnAddress, normalisedMailbox } from './mailbox';
+import { emailDomain, isOwnAddress, normalisedMailbox } from './mailbox';
+
+describe('emailDomain', () => {
+  test('is what stands after the last @, in lower case', () => {
+    for (const [address, domain] of [
+      ['ann@example.test', 'example.test'],
+      ['Ann@Mail.Example.TEST', 'mail.example.test'],
+      ['"a@b"@example.test', 'example.test'],
+      ['ann@', ''],
+    ] as const) {
+      expect(emailDomain(address)).toBe(domain);
+    }
+  });
+});
 
 describe('normalisedMailbox', () => {
   test('trims and lower-cases one mailbox', () => {

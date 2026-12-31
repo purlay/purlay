@@ -18,6 +18,7 @@
  * makes keeps: its address proven only where it is Google's (`emailVerified`), so that GitHub or single sign-on
  * cannot link into an account Google made at an address Google merely knows.
  */
+import { emailDomain } from '@purlay/types';
 import type { OidcDefinition } from './oidc';
 
 /** Google's identifier in the library's tables: `accounts.provider_id`. */
@@ -55,9 +56,8 @@ export const googleDefinition = (
  * string is no `hd`.
  */
 export const authoritativeForGoogle = (email: string, hd: unknown): boolean => {
-  const at = email.lastIndexOf('@');
-  if (at < 0) return false;
-  const domain = email.slice(at + 1).toLowerCase();
+  if (!email.includes('@')) return false;
+  const domain = emailDomain(email);
   if (GOOGLE_MAIL_DOMAINS.has(domain)) return true;
   return typeof hd === 'string' && hd !== '' && domain === hd.toLowerCase();
 };

@@ -21,6 +21,10 @@ const ADDRESS = new RegExp(`^(?:${ATOM}\\.)*${ATOM}(?<!')@(?:${LABEL}\\.)+[a-z]{
 /** The longest an address may be (RFC 5321): the contract's and every field's that takes one. */
 export const EMAIL_MAX = 254;
 
+/** The domain of an address, as domains are compared: what stands after the last `@`, in lower case. */
+export const emailDomain = (address: string): string =>
+  address.slice(address.lastIndexOf('@') + 1).toLowerCase();
+
 /** The domain of the addresses the server gives itself (D-139 §5). It is nobody's: `.invalid` is never a real one (RFC 2606). */
 export const OWN_EMAIL_DOMAIN = 'erased.invalid';
 

@@ -59,6 +59,14 @@ export const PACKAGES_TYPES: readonly Mutation[] = [
     tests: ['packages/types/src/followed-threads.test.ts'],
   },
   {
+    id: 'email-domain-keeps-its-case',
+    why: 'an address typed with capitals is of no domain the server lets in (D-278)',
+    file: 'packages/types/src/mailbox.ts',
+    find: "address.slice(address.lastIndexOf('@') + 1).toLowerCase();",
+    replace: "address.slice(address.lastIndexOf('@') + 1);",
+    tests: ['packages/types/src/mailbox.test.ts'],
+  },
+  {
     id: 'endpoint-claims-the-wrong-answer',
     why: 'the table says a route answers one thing and it answers another: a client generated from it decodes the wrong shape, or fails on the real one',
     file: 'packages/types/src/endpoints.ts',

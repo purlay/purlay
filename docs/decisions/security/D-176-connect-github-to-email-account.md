@@ -78,8 +78,7 @@ silently. *Merging two accounts when the GitHub account is taken* — one person
 and audit rows becoming another's is not a sign-in decision. *An audit row in each workspace* — tells
 every workspace's admins about a person's identity elsewhere, which an export already withholds.
 
-**Cost of reversing:** `modules/auth/connect-github.ts`, the connect half of `state.ts`, the branch in
-`ingress/http/auth.ts`'s callback, the two routes, the column (a migration dropping it) and its three
-readers (`identity.ts`, `email-sign-in.ts`, erasure), the card on the account page, the two error codes
-and the outcome set in `@purlay/types`. Accounts already connected keep their `github_id` and become
+**Cost of reversing:** the linking a GitHub sign-in does in `modules/auth/identity.ts`, the column (a
+migration dropping it) and its readers there, in `magic-link.ts` and in erasure, and the card on the
+account page. Accounts already connected keep their `github_id` and become
 accounts that sign in with GitHub and — by D-138 §2 — no longer by link.

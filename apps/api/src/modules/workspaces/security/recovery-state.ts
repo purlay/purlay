@@ -3,6 +3,7 @@ import type { AuthMethods } from '@purlay/types';
 import type { Database, Executor, Selectable, Transaction } from '@purlay/db';
 import { madeByGitHub, madeByGoogle } from '../../auth/magic-link';
 import { GOOGLE_PROVIDER_ID } from '../../auth/google';
+import { HOLDS_PASSWORD, PASSWORD_PROVIDER_ID } from '../../auth/held-password';
 import { OIDC_PROVIDER_ID } from '../../auth/oidc';
 import { tokenDigest } from '../../../platform/tokens';
 import { securityNotReady, type LockedWorkspaceSecurityActor } from './authority';
@@ -28,7 +29,7 @@ const availableMethods = (
   providers: ReadonlySet<string>,
   enabled: AuthMethods,
 ): RecoveryMethods => ({
-  password: enabled.password && providers.has('credential'),
+  password: enabled.password && providers.has(PASSWORD_PROVIDER_ID),
   email_link: enabled.email && !madeByGitHub(person) && !(enabled.google && madeByGoogle(person)),
   github: enabled.github && person.github_id !== null,
   server_oidc: enabled.oidc !== null && providers.has(OIDC_PROVIDER_ID),
@@ -45,11 +46,10 @@ const accountMethods = async (
     .selectFrom('accounts')
     .select(['user_id', 'provider_id'])
     .where('user_id', 'in', userIds)
-    .where('provider_id', 'in', ['credential', OIDC_PROVIDER_ID, GOOGLE_PROVIDER_ID])
     .where((expression) =>
       expression.or([
-        expression('provider_id', '!=', 'credential'),
-        expression('password', 'is not', null),
+        HOLDS_PASSWORD,
+        expression('provider_id', 'in', [OIDC_PROVIDER_ID, GOOGLE_PROVIDER_ID]),
       ]),
     )
     .execute();

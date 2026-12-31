@@ -30,6 +30,7 @@ describe('whose say an address is', () => {
     ['a@sirket.com', '', false],
     ['a@notgmail.com', undefined, false],
     ['a@gmail.com.evil.test', undefined, false],
+    ['gmail.com', undefined, false],
   ])('%s with hd %p is %p', (email, hd, expected) => {
     expect(authoritativeForGoogle(email, hd)).toBe(expected);
   });

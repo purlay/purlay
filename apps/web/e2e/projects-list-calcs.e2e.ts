@@ -186,7 +186,7 @@ test('a group’s calculations that do not fit fall away whole, the last first',
   }
 });
 
-test('a column at its least width draws “…” for a foot’s amount it cannot draw whole', async ({
+test('a column at its least width draws “…” for a foot’s amount it cannot draw whole @look', async ({
   page,
   signIn,
   api,

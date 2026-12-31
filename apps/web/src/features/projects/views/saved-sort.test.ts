@@ -115,9 +115,7 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
 
   test('each clause this build does not draw yet makes a view keep more, on a List and on a Board (D-542)', () => {
     const id = '0199155c-9400-7b7f-8c11-2a4d3f9e1b70';
-    const wider: SavedViewDefinition[] = [
-      { v: 1, group: 'status', subgroup: 'assignee' },
-    ];
+    const wider: SavedViewDefinition[] = [{ v: 1, group: 'status', subgroup: 'assignee' }];
     for (const definition of wider)
       for (const list of [true, false])
         expect({ definition, list, more: keepsMoreThanDrawn(definition, list) }).toEqual({

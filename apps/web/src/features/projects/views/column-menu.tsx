@@ -30,6 +30,8 @@ export interface ColumnMenuProps {
   readonly groupBy: ((grouping: ColumnGrouping) => void) | undefined;
   /** Whether the view's columns can change here: the moves, hiding and the width. */
   readonly shapes: boolean;
+  /** The List's frame, whose sides the menu keeps inside. */
+  readonly within: () => Element | null;
   readonly onOpenChange: (open: boolean) => void;
   readonly onCloseAutoFocus: (event: Event) => void;
   readonly onMove: (step: -1 | 1) => void;
@@ -170,6 +172,7 @@ export const ColumnMenu = (props: ColumnMenuProps): React.JSX.Element => {
       trigger={contextTrigger(name)}
       label={name}
       open={open}
+      within={props.within}
       onOpenChange={props.onOpenChange}
       onCloseAutoFocus={props.onCloseAutoFocus}
     >

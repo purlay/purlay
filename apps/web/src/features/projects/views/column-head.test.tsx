@@ -219,6 +219,53 @@ describe('the column menu', () => {
     await leave(world);
   });
 
+  test('however it is opened, it hangs under its head’s lower edge, from the edge of the column that is in sight', async () => {
+    const world = await open();
+    /** A frame from 100 to 700 scrolled sideways, Item pinned to 400: Status half under Item, Due whole, Estimate cut by the frame. */
+    const places: Readonly<Record<string, readonly [number, number]>> = {
+      title: [136, 264],
+      status: [340, 128],
+      due: [500, 96],
+      estimate: [660, 100],
+    };
+    grid(world).getBoundingClientRect = (): DOMRect => new DOMRect(100, 200, 600, 500);
+    must(world.main().querySelector('[data-list-frame]')).setAttribute('data-pinned', '');
+    for (const [key, [x, width]] of Object.entries(places))
+      must(
+        grid(world).querySelector<HTMLElement>(`[data-head-col="${key}"]`),
+      ).getBoundingClientRect = (): DOMRect => new DOMRect(x, 200, width, 36);
+    const anchor = (): readonly number[] => {
+      const { style } = must(document.querySelector<HTMLElement>('[data-context-anchor]'));
+      const [left, top, width, height] = [style.left, style.top, style.width, style.height].map(
+        Number.parseFloat,
+      );
+      return [left ?? 0, (left ?? 0) + (width ?? 0), (top ?? 0) + (height ?? 0)];
+    };
+    for (const [name, left, right] of [
+      ['Item', 136, 400],
+      ['Status', 400, 468],
+      ['Due', 500, 596],
+      ['Estimate', 660, 700],
+    ] as const) {
+      const opened = {
+        'a right press': (): unknown =>
+          fireEvent.contextMenu(head(world, name), { clientX: right - 5, clientY: 210 }),
+        'its button': (): unknown =>
+          fireEvent.click(must(head(world, name).querySelector('[data-head-menu]'))),
+        'the keys': (): unknown =>
+          fireEvent.keyDown(head(world, name), { key: 'F10', shiftKey: true }),
+      };
+      for (const [how, act] of Object.entries(opened)) {
+        act();
+        await settle();
+        expect([name, how, ...anchor()]).toEqual([name, how, left, right, 236]);
+        await person().keyboard('{Escape}');
+        await settle();
+      }
+    }
+    await leave(world);
+  });
+
   test('Hide column: the head goes, the address says it, the focus is on the head that takes its place', async () => {
     const world = await open();
     head(world, 'Assignee').focus();

@@ -14,6 +14,8 @@ had already allowed a field among its columns and their widths (D-431, D-457), s
    on: the server would refuse them, and a view's own columns are everyone's.
 2. **Width is one line of the menu**, the width as it is beside the word. Narrower, Wider, Reset width and Set with the arrow keys
    (once "Width…") are one level in, so a width still changes by single presses (WCAG 2.5.7) and the menu stays short.
+   However it is opened, its button, the keys or a right press, the menu hangs under the head's lower edge from the edge of the
+   column in sight, inside the frame's sides: the head it is about stays readable (a right press opened it at the pointer).
 3. **Alt+← and Alt+→ move the focused head** a place among the shown columns and say it ("Budget moved to place 5"); at either
    end, and on Item, they say why nothing moved. The browser's Back never hears them there.
 4. **A field's bounds** are 80 to 480 px whatever its kind. Its standard width is still by its kind and name, on the 4 px step.

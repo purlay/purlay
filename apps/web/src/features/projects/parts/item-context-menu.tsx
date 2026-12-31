@@ -35,7 +35,7 @@ export interface ItemContextMenu<S> {
   /** The pointer went down on the item: a touch's long press is not a context menu here. */
   readonly pointerDown: (event: React.PointerEvent<HTMLElement>) => void;
   /**
-   * A right click on what holds `subject`: the menu opens at the pointer, or not at all where the browser's is wanted. A keyboard's
+   * A right click on what holds `subject`: the menu opens at the pointer (or where `placeOf` says), or not at all where the browser's is wanted. A keyboard's
    * right click opens it under `item` (the element the handler is on, unless one listener serves many items).
    */
   readonly contextMenu: (
@@ -65,7 +65,13 @@ const hasLeft = (opener: Element, was: MenuAnchor): boolean => {
   return Math.abs(now.x - was.x) >= 1 || Math.abs(now.y - was.y) >= 1;
 };
 
-export const useItemContextMenu = <S,>(): ItemContextMenu<S> => {
+/**
+ * `placeOf`: the box every opening counts from, for an opener its menu must not cover (a column's head); a right click's menu
+ * is then not at the pointer.
+ */
+export const useItemContextMenu = <S,>(
+  placeOf?: (opener: Element) => MenuAnchor,
+): ItemContextMenu<S> => {
   const [target, setTarget] = useState<ContextTarget<S> | null>(null);
   const touched = useRef(false);
   // The latest opening, read by a menu that finishes closing after the next has opened.
@@ -79,6 +85,10 @@ export const useItemContextMenu = <S,>(): ItemContextMenu<S> => {
     latest.current += 1;
     const n = latest.current;
     setTarget({ subject, box, open: true, n });
+  };
+  const underInView = (opener: Element, subject: S): void => {
+    const box = boxInView(opener);
+    show(subject, placeOf?.(opener) ?? box, opener);
   };
   // The page scrolled under an open menu would leave it beside nothing: it closes, as a desk's menus do. Its own list scrolling
   // is not the page's. Nor is a scroll that leaves the item where it was the menu's: another part of the page, or one made before
@@ -112,18 +122,20 @@ export const useItemContextMenu = <S,>(): ItemContextMenu<S> => {
       event.preventDefault();
       // A keyboard's `contextmenu` has no point of its own (0, 0): under the item.
       const opener = item ?? event.currentTarget;
-      const box =
-        event.clientX === 0 && event.clientY === 0
-          ? boxInView(opener)
-          : { x: event.clientX, y: event.clientY, width: 0, height: 0 };
-      show(subject, box, opener);
+      if (event.clientX === 0 && event.clientY === 0) underInView(opener, subject);
+      else
+        show(
+          subject,
+          placeOf?.(opener) ?? { x: event.clientX, y: event.clientY, width: 0, height: 0 },
+          opener,
+        );
       return true;
     },
     openUnder: (element, subject): void => {
-      show(subject, boxInView(element), element);
+      underInView(element, subject);
     },
     openBelow: (element, subject): void => {
-      show(subject, boxOf(element), element);
+      show(subject, (placeOf ?? boxOf)(element), element);
     },
     close: (n): void => {
       setTarget((was) => (was?.n !== n ? was : { ...was, open: false }));

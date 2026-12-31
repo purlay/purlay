@@ -3851,6 +3851,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/column-head.test.tsx'],
   },
   {
+    id: 'projects-list-head-menu-over-its-name',
+    why: 'a right press on a column’s head opens its menu at the pointer, over the head’s own name and the next one’s (D-543)',
+    file: 'apps/web/src/features/projects/parts/item-context-menu.tsx',
+    find: '          placeOf?.(opener) ?? { x: event.clientX, y: event.clientY, width: 0, height: 0 },',
+    replace: '          { x: event.clientX, y: event.clientY, width: 0, height: 0 },',
+    tests: ['apps/web/src/features/projects/views/column-head.test.tsx'],
+  },
+  {
     id: 'projects-list-legacy-view-shows-new-columns',
     why: 'a List view saved before the column model (no `columns`) shows Start and Estimate it never had, so an old view gains columns unasked; a rename, share or copy is no excuse (D-433)',
     file: 'apps/web/src/features/projects/views/view-state.ts',

@@ -10,6 +10,26 @@ import { useLayoutEffect, useState, type RefObject } from 'react';
 export const MENU_GAP_PX = lengthPx['space-1'];
 export const MENU_EDGE_PX = lengthPx['space-2'];
 
+/** How far a menu opens from its button's edges. */
+export interface MenuOffsets {
+  readonly side: number;
+  readonly align: number;
+}
+
+/** How far a menu keeps from the window's sides to stay between those of `element`; the window's own edge alone without one. */
+export const edgesWithin = (
+  element: Element | null,
+): number | Readonly<Record<'top' | 'right' | 'bottom' | 'left', number>> => {
+  if (element === null) return MENU_EDGE_PX;
+  const { left, right } = element.getBoundingClientRect();
+  return {
+    top: MENU_EDGE_PX,
+    bottom: MENU_EDGE_PX,
+    left: Math.max(MENU_EDGE_PX, left),
+    right: Math.max(MENU_EDGE_PX, window.innerWidth - right),
+  };
+};
+
 /** What a menu opens from, in the window's coordinates. */
 interface Opener {
   readonly left: number;

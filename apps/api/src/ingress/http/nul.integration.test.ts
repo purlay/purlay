@@ -1,6 +1,9 @@
 /**
  * PostgreSQL's text holds no NUL, so a request that brings one is refused at the door as any other that does not match its
- * contract (#2768): here through the routes whose own schema says nothing of it, a body and a query alike.
+ * contract (#2768): here through the routes whose own schema says nothing of it, a body and a query alike, of the core and of
+ * both modules. The rule itself is tested without a server beside `validated`.
+ *
+ * @needs-modules chat, projects
  */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback } from '@purlay/db';

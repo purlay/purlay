@@ -323,6 +323,12 @@ describe('the validator refuses', () => {
     const long = copy();
     damage(long, 'duration', 'duration-celebrate', { value: '5200ms' });
     expect(problemsOf(long).join('\n')).toContain('"duration-celebrate": 5200ms');
+    const named = copy();
+    damage(named, 'duration', 'duration-collapse', {
+      name: 'duration-celebrate-release',
+      value: '5000ms',
+    });
+    expect(problemsOf(named).join('\n')).not.toContain('longer than');
     // A motion that only looks like it (a different word) gets no allowance.
     const other = copy();
     damage(other, 'duration', 'duration-collapse', {

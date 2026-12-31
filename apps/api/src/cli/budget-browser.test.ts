@@ -315,8 +315,8 @@ describe('the judgement, with the machine taken out', () => {
   test('tells the machine by the other numbers, so a slowdown takes none of itself away', () => {
     const back = 'channel switch back after 2000 messages were read, median';
     const run = { 'cold load, median of five': 400, 'channel switch, median': 140, [back]: 100 };
-    // The others say 1.2; with its own 1.9 among them they would say 1.4, and hide it.
-    const now = { 'cold load, median of five': 560, 'channel switch, median': 140, [back]: 190 };
+    // The others say 1.2; with its own 1.6 among them they would say 1.4, and hide it.
+    const now = { 'cold load, median of five': 560, 'channel switch, median': 140, [back]: 160 };
     expect(judge(now, [run, run, run]).pastLimit).toEqual([back]);
   });
 

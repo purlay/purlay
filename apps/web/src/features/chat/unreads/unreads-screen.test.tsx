@@ -685,6 +685,19 @@ describe('while a channel’s new messages are asked for again (#2560)', () => {
       expect(view.getByText('Teslimat gecikti')).toBeDefined();
     });
 
+  test('a refusal takes away what was kept at an earlier read position too', async () => {
+    const { view, asked, moved } = await waitingCard();
+    await must(asked[0]).answer(['Teslimat gecikti']);
+    await moved(messageIdAt(2), 1);
+    await must(asked[1]).answer(['Kamyon yolda']);
+    await moved(messageIdAt(2), 2);
+    await must(asked[2]).fail(new ApiError(403, 'FORBIDDEN', 'closed'));
+    // Marked unread again, back to the first position: nothing kept there is drawn, whatever its read says.
+    await moved(messageIdAt(1), 3);
+    await must(asked[3]).fail(new ApiError(500, 'INTERNAL', 'down'));
+    expect(view.queryByText('Teslimat gecikti')).toBeNull();
+  });
+
   test('a message deleted while the next read is out does not come back when that read fails', async () => {
     const { view, asked, moved } = await waitingCard();
     await must(asked[0]).answer(['Teslimat gecikti', 'Yanlış adres']);

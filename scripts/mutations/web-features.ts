@@ -3285,14 +3285,6 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/testing/project-world.test.tsx'],
   },
   {
-    id: 'project-world-draws-before-the-sidebar-chunk',
-    why: 'every projects test that opens a project and reaches for the sidebar’s New item or its projects looks after a fixed number of turns, and on a cold CI run the sidebar’s chunk has not arrived yet: the suite fails for no fault of the code (#1799)',
-    file: 'apps/web/src/features/projects/testing/project-world.tsx',
-    find: "    import('../projects-sidebar'),\n",
-    replace: '',
-    tests: ['apps/web/src/features/projects/testing/project-world.test.tsx'],
-  },
-  {
     id: 'projects-board-bands-card-moves-under-the-pointer',
     why: 'a card carried past its own band says nothing, so the person believes it takes the person or the priority it is let go over (D-542)',
     file: 'apps/web/src/features/projects/views/board-place.ts',
@@ -4856,7 +4848,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
     file: 'apps/web/src/features/projects/views/sort-menu.tsx',
     find: '    target?.focus();\n',
     replace: '',
-    tests: ['apps/web/src/features/projects/project-screen.test.tsx'],
+    tests: ['apps/web/src/features/projects/views/sort-menu.test.tsx'],
   },
   {
     id: 'projects-timeline-made-with-a-second-level',

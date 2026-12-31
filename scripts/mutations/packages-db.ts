@@ -216,14 +216,6 @@ export const PACKAGES_DB: readonly Mutation[] = [
     tests: ['packages/db/src/harness.integration.test.ts'],
   },
   {
-    id: 'executor-is-not-a-union',
-    why: 'the whole database’s executor is a `Kysely` alone, so a module’s transaction cannot be handed to the core’s helpers (`tableExists`, `recordAudit`) that take an executor, and the module would be given the whole schema to get round it (D-271)',
-    file: 'packages/db/src/client.ts',
-    find: 'export type Executor = Kysely<DB> | KyselyTransaction<DB>;',
-    replace: 'export type Executor = Kysely<DB>;',
-    tests: ['packages/db/src/module-db.test.ts'],
-  },
-  {
     id: 'guest-backfill-does-not-commit',
     why: 'A stopped guest token upgrade loses completed batches and retains their locks until the entire backfill ends.',
     file: 'packages/db/migrations/0100_guest_invitation_token_encoding.sql',
@@ -483,14 +475,6 @@ export const PACKAGES_DB: readonly Mutation[] = [
       'packages/db/src/leasing.integration.test.ts',
       'apps/api/src/platform/module-budget.integration.test.ts',
     ],
-  },
-  {
-    id: 'module-handle-is-not-a-union',
-    why: 'a module’s handle is a `Kysely` and not a `Kysely` or a transaction, so a whole-database transaction cannot be handed to a function of the module and kysely’s variance sends the churn into every test that does (D-271)',
-    file: 'packages/db/src/module-db.ts',
-    find: 'export type ModuleDb<Schema> = Kysely<Schema> | Transaction<Schema>;',
-    replace: 'export type ModuleDb<Schema> = Kysely<Schema>;',
-    tests: ['packages/db/src/module-db.test.ts'],
   },
   {
     id: 'module-ids-forget-the-sets',

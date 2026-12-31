@@ -310,6 +310,10 @@ describe('integration: the changes of a channel', () => {
       const first = await changes(db, world, `?since=${encodeURIComponent(since)}&limit=1`);
       expect(idsOf(first.page)).toEqual([made[0]!]);
       expect(first.page.nextCursor).not.toBeNull();
+      // A walk is begun by the watermark or carried on by the cursor, never both, though each is good on its own.
+      const both = `?since=${encodeURIComponent(since)}&after=${encodeURIComponent(first.page.nextCursor ?? '')}`;
+      expect((await changes(db, world, both)).status).toBe(400);
+
       // Edited after the walk began, while a client is still reading it.
       await edit(made[2], 'edited during the walk');
       const second = await changes(

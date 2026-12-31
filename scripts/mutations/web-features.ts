@@ -3023,8 +3023,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'projects-board-carry-moves-one-card',
     why: 'a drag of a chosen card moves only that card, so the other chosen cards stay behind and the person has to carry each (D-416)',
-    file: 'apps/web/src/features/projects/views/board-view.tsx',
-    find: '      if (held.carried !== null) {',
+    file: 'apps/web/src/features/projects/views/use-board-moves.ts',
+    find: '      if (together !== null) {',
     replace: '      if (false) {',
     tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
   },
@@ -3089,7 +3089,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'projects-board-context-menu-chosen-ignored',
     why: 'a right click on a Board card among several chosen acts on that card alone, not on the cards chosen (D-417)',
-    file: 'apps/web/src/features/projects/views/board-view.tsx',
+    file: 'apps/web/src/features/projects/views/use-card-events.ts',
     find: '      menu.contextMenu(event, chosenSubject(card.id, choice.selected));',
     replace: '      menu.contextMenu(event, chosenSubject(card.id, new Set()));',
     tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
@@ -3097,7 +3097,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'projects-board-delete-focus-on-a-gone-sub-item',
     why: 'after a bulk delete the focus goes to a card under a chosen parent, which goes with it, and the focus falls to the page (D-416)',
-    file: 'apps/web/src/features/projects/views/board-view.tsx',
+    file: 'apps/web/src/features/projects/views/use-board-chosen.ts',
     find: '    const left = drawn.flat().filter((card) => !goes(card.id));',
     replace: '    const left = drawn.flat().filter((card) => !choice.selected.has(card.id));',
     tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
@@ -3105,7 +3105,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'projects-board-digit-sets-an-unseen-status',
     why: 'on a Board by priority or a field, a digit and the card’s menu change a status the Board does not show, and no key moves the card (D-527)',
-    file: 'apps/web/src/features/projects/views/board-view.tsx',
+    file: 'apps/web/src/features/projects/views/use-board-columns.ts',
     find: "      grouping.kind === 'person'\n        ? statusLanes(statuses)",
     replace: "      grouping.kind !== 'status'\n        ? statusLanes(statuses)",
     tests: [
@@ -3116,7 +3116,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'projects-board-double-click-renames-while-choosing',
     why: "two quick ⌘-clicks open the card's title for renaming instead of choosing and letting go (D-416)",
-    file: 'apps/web/src/features/projects/views/board-view.tsx',
+    file: 'apps/web/src/features/projects/views/use-card-events.ts',
     find: '      if (event.metaKey || event.ctrlKey || event.shiftKey || (phone && choice.choosing)) return;',
     replace: '      if (false) return;',
     tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
@@ -3124,18 +3124,26 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'projects-board-drop-at-the-last-move',
     why: 'a card let go past the last move the page was told of lands in the column it had passed (#1952)',
-    file: 'apps/web/src/features/projects/views/board-view.tsx',
+    file: 'apps/web/src/features/projects/views/use-board-drag.ts',
     find: '      onMove(event);\n      press.current = null;',
     replace: '      press.current = null;',
     tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
   },
   {
+    id: 'projects-board-every-card-drawn-with-the-pointer',
+    why: 'every card of the Board is drawn again on each move of a carried card, and a column of a hundred holds the page (D-369, #2333)',
+    file: 'apps/web/src/features/projects/views/board-card-slot.tsx',
+    find: 'export const CardSlot = memo(DrawnCard);',
+    replace: 'export const CardSlot = memo(DrawnCard, () => false);',
+    tests: ['apps/web/src/features/projects/views/board-draws.test.tsx'],
+  },
+  {
     id: 'projects-board-focus-lost-when-cards-above-leave',
     why: 'a card is drawn anew when the cards above it in its column leave, so the focus on it after a bulk delete falls to the page (D-416)',
-    file: 'apps/web/src/features/projects/views/board-view.tsx',
-    find: '            {cards.flatMap((card, index) => [',
-    replace: '            {cards.map((card, index) => [',
-    tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
+    file: 'apps/web/src/features/projects/views/board-column.tsx',
+    find: '      {cards.flatMap((card, index) => [',
+    replace: '      {cards.map((card, index) => [',
+    tests: ['apps/web/src/features/projects/views/board-draws.test.tsx'],
   },
   {
     id: 'projects-context-menu-chosen-ignored',

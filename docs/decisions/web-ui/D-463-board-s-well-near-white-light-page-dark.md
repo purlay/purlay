@@ -41,4 +41,4 @@ then stood 1.09:1 or less off it. *A lighter card surface of the Board's own in 
 measured on `table-surface`; one more card surface doubles those pairs for one view.
 
 **Cost of reversing.** `board-well`'s three values and the floors in `pairs.ts`; `COLUMN_WELL`'s ring (`column-hues.ts`) and
-the empty column's border and Add item's hover classes (`board-view.tsx`).
+the empty column's border and Add item's hover classes (`board-column.tsx`).

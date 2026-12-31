@@ -58,6 +58,6 @@ Undos.
 - **Ranges across columns,** in the Board's reading order. A column is the unit people choose from (Ctrl or ⌘ A is a column),
   and a range from To do into Review would pick up the cards in between that nobody looked at.
 
-**Cost of reversing.** Remove `board-choice.tsx` and its handlers on the card in `board-view.tsx`, the bar and the delete dialog
+**Cost of reversing.** Remove `board-choice.tsx` and its handlers on the card in `use-card-events.ts`, the bar and the delete dialog
 there, and the `selected` and `chooseBox` props of `parts/board-card.tsx`. The List's bar, its delete and `row-choice.ts`
 stand on their own. Nothing stored or sent changes.

@@ -33,5 +33,5 @@ item could not be made with a field's value.
 - **Adding in an option's column by a second request:** an item that stands in Empty when the second fails.
 - **People on the digits, in a fixed order:** a stable order would need every member listed, past nine in most workspaces.
 
-**Cost of reversing.** Point `targets` in `views/board-view.tsx` at the statuses again; `fieldValues` on a make can stay, as it
+**Cost of reversing.** Point `targets` in `views/use-board-columns.ts` at the statuses again; `fieldValues` on a make can stay, as it
 is optional.

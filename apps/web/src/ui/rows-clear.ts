@@ -63,7 +63,7 @@ const outOfSight = (row: Element, scroller: Element): number => {
   const foot = Math.min(frame.bottom, document.documentElement.clientHeight);
   return Math.max(frame.top - box.bottom, box.top - foot);
 };
-/** A card is brought into view with a glide (`board-view.tsx`). */
+/** A card is brought into view with a glide (`use-board-focus.ts`). */
 const glides = (row: HTMLElement): boolean =>
   row.dataset['boardCard'] !== undefined && !prefersReducedMotion();
 

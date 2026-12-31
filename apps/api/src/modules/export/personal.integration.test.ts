@@ -1185,7 +1185,6 @@ const FROZEN_SHAPE: Record<string, unknown> = {
         'google_made',
         'id',
         'is_server_admin',
-        'last_seen_at',
         'locale',
         'missed_mail_since',
         'password_link_seen_at',

@@ -289,7 +289,6 @@ describe('integration: erasing an account', () => {
           title: 'Engineer',
           time_zone: 'Europe/Istanbul',
           status_text: 'here',
-          last_seen_at: NOW,
           // She asked to be mailed about what she missed, and was (D-240).
           missed_mail_since: NOW,
           // An administrator's link gave her a password, and she dismissed the notice of it (D-503).
@@ -428,7 +427,6 @@ describe('integration: erasing an account', () => {
         title: null,
         time_zone: null,
         status_text: null,
-        last_seen_at: null,
         missed_mail_since: null,
         password_link_used_at: null,
         password_link_seen_at: null,

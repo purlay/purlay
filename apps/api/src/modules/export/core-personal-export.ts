@@ -45,7 +45,8 @@ const head = [
       two_factor_enabled: 'export',
       is_server_admin: 'export',
       suspended_at: 'export',
-      last_seen_at: 'export',
+      // Never written: not read, so that a later release can drop the column beside this one (#2644).
+      last_seen_at: 'omit',
       created_at: 'export',
       updated_at: 'export',
       deleted_at: 'export',

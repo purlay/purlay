@@ -104,6 +104,7 @@ const MEASURING = [
   'chat-feed-motion.e2e.ts',
   'feed-scale.e2e.ts',
   'performance.e2e.ts',
+  'projects-performance-groups.e2e.ts',
   'projects-performance-plan.e2e.ts',
   'projects-performance.e2e.ts',
 ];
@@ -115,7 +116,7 @@ describe('PURLAY_E2E_PERFORMANCE', () => {
     expect(chosen('only')).toEqual(MEASURING);
   });
 
-  // The files of each shard are `MEASURING_SHARDS` in the config, and which shard owns which measure is `budget-browser.ts`'s:
+  // The files of each shard are `MEASURING_SHARDS` in the config, and which shard owns which measure is `budget-browser-measures.ts`'s:
   // the one test over both is `budget-browser.test.ts` (the Timeline, Calendar, full Board column and New item split are the
   // third shard's, every other `projects-` measure the second's).
   test('only, in a shard, runs that shard’s files: the projects’ 5 000-item world in two, apart from the rest, and together all of them', () => {
@@ -123,7 +124,10 @@ describe('PURLAY_E2E_PERFORMANCE', () => {
     const second = chosen('only', '2');
     const third = chosen('only', '3');
     expect(second).toEqual(['projects-performance.e2e.ts']);
-    expect(third).toEqual(['projects-performance-plan.e2e.ts']);
+    expect(third).toEqual([
+      'projects-performance-groups.e2e.ts',
+      'projects-performance-plan.e2e.ts',
+    ]);
     expect(first).toEqual(
       MEASURING.filter((file) => !second.includes(file) && !third.includes(file)),
     );

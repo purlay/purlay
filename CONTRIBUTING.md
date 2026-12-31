@@ -374,7 +374,7 @@ What belongs here is the discipline around them:
   (Firefox is opt in only); screenshots are ignored and each engine's known limits are skipped in the test,
   by engine, with why (`docs/spikes/cross-browser.md`). On a Mac a run with WebKit keeps the display awake, and is refused
   or ended where it sleeps: WindowServer has crashed under one (`apps/web/scripts/webkit-display.ts`, #2585). `PURLAY_E2E_PERFORMANCE=skip` runs every file but the two that write
-  a measurement (`performance.e2e.ts`, `feed-scale.e2e.ts`), and `only` runs those alone, as CI does (D-227); with `PURLAY_E2E_MEASURING_SHARD=1`, `2` or `3` it runs one of the three sets CI measures on runners of their own: the projects' 5 000-item world is the second (`projects-performance.e2e.ts`) and the third (`projects-performance-plan.e2e.ts`), the rest the first (#1713).
+  a measurement (`performance.e2e.ts`, `feed-scale.e2e.ts`), and `only` runs those alone, as CI does (D-227); with `PURLAY_E2E_MEASURING_SHARD=1`, `2` or `3` it runs one of the three sets CI measures on runners of their own: the projects' 5 000-item world is the second (`projects-performance.e2e.ts`) and the third (`projects-performance-plan.e2e.ts`, `projects-performance-groups.e2e.ts`), the rest the first (#1713).
   `bun run budget:web` reports the build's sizes — the first page's JavaScript chunk by chunk, and every module's chunks — and never fails on a size (D-370): what is held is speed, by the runtime budgets. It fails when the first page's shape breaks: a module's code in the shell's chunk, a grammar or a second locale catalogue in it; it needs the build's source map to say so: `bun run build:web:mapped` first (D-250).
 
 ---

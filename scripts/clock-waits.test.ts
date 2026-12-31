@@ -250,7 +250,7 @@ describe('where the rule holds', () => {
       shards: {
         '1': ['**/performance.e2e.ts', '**/feed-scale.e2e.ts', '**/chat-feed-motion.e2e.ts'],
         '2': ['**/projects-performance.e2e.ts'],
-        '3': ['**/projects-performance-plan.e2e.ts'],
+        '3': ['**/projects-performance-plan.e2e.ts', '**/projects-performance-groups.e2e.ts'],
       },
       helpers: ['**/projects-measuring.ts'],
     });

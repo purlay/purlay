@@ -4483,6 +4483,10 @@ export const en = {
   'search.someone': 'Someone',
   'search.hintFrom': 'Press Enter to search what {person} wrote, in every channel you can see.',
   'search.hintInFrom': 'Press Enter to search what {person} wrote in {channel}.',
+  'search.touchHint': 'Searches every channel you can see.',
+  'search.touchHintIn': 'Searches {channel}.',
+  'search.touchHintFrom': 'Searches what {person} wrote, in every channel you can see.',
+  'search.touchHintInFrom': 'Searches what {person} wrote in {channel}.',
   'search.searching': 'Searching…',
   'search.tooShort': 'Type at least {min} characters.',
   'search.prompt':

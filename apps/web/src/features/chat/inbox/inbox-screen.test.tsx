@@ -197,8 +197,12 @@ describe('the list', () => {
     expect(rows[1]).not.toContain('unread');
     expect(rows[2]).toContain('Your question was resolved');
     expect(rows[3]).toContain('Bob wrote');
-    // On a narrow window the reason is cut before the channel: the place keeps its share (a third).
+    // On a narrow window the reason gives way before the channel: the place keeps its share (a third), and the reason takes
+    // the lines it needs rather than losing what happened (#3036).
     const [first] = view.getAllByRole('button', { name: /words/ });
+    const why = first === undefined ? [] : within(first).getByText(/mentioned you/).className;
+    expect(why).toContain('max-phone:overflow-visible');
+    expect(why).toContain('max-phone:whitespace-normal');
     const place = first === undefined ? [] : within(first).getByText('api').className.split(' ');
     expect(['max-w-1/3', 'shrink-0', 'truncate'].filter((name) => !place.includes(name))).toEqual(
       [],

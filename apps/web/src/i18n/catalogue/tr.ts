@@ -4387,6 +4387,10 @@ export const tr = {
   'search.someone': 'Biri',
   'search.hintFrom': 'Yazan: {person}. Görebildiğiniz tüm kanallarda aramak için Enter’a basın.',
   'search.hintInFrom': 'Yazan: {person}. {channel} içinde aramak için Enter’a basın.',
+  'search.touchHint': 'Görebildiğiniz tüm kanallarda arar.',
+  'search.touchHintIn': '{channel} içinde arar.',
+  'search.touchHintFrom': 'Yazan: {person}. Görebildiğiniz tüm kanallarda arar.',
+  'search.touchHintInFrom': 'Yazan: {person}. {channel} içinde arar.',
   'search.searching': 'Aranıyor…',
   'search.tooShort': 'En az {min} karakter yazın.',
   'search.prompt':

@@ -333,6 +333,17 @@ test.describe('at a phone width', () => {
     expect(line.boxes).toBe(1);
     expect(line.timeHeight).toBeLessThan(line.timeLine * 1.5);
     expect(line.height).toBeLessThan(line.lineHeight * 1.5);
+    // What happened is whole on it: the channel stands under it, on a line of its own (#3036).
+    const why = row.getByText(/mentioned you/).first();
+    expect(await why.evaluate((said) => said.scrollWidth - said.clientWidth)).toBeLessThanOrEqual(
+      0,
+    );
+    const [saidBox, placeBox] = [
+      await why.boundingBox(),
+      await row.getByText(made.name, { exact: true }).boundingBox(),
+    ];
+    if (saidBox === null || placeBox === null) throw new Error('the row is not drawn');
+    expect(placeBox.y).toBeGreaterThanOrEqual(saidBox.y + saidBox.height - 1);
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });
 

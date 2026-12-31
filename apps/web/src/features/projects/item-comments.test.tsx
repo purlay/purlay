@@ -107,7 +107,9 @@ describe('the comment composer', () => {
     await settle();
     // Typed without a pause: no frame runs between the keys.
     const fast = person();
-    const field = view.getByRole('combobox', { name: 'Comment' });
+    const field = view.getByRole('textbox', { name: 'Comment' });
+    // A text box that opens a list, as Chat's: a `textarea` may not carry `combobox` (D-110 §8, #3049).
+    expect(field.getAttribute('aria-haspopup')).toBe('listbox');
     await fast.type(field, 'Merhaba @ça');
     await fast.keyboard('{Enter} ş');
     // The frame the pick asked for comes only now, after the first keys typed past it.
@@ -144,7 +146,7 @@ describe('the comment composer', () => {
     );
     await settle();
     const user = person();
-    const box = view.getByRole('combobox', { name: 'Comment' });
+    const box = view.getByRole('textbox', { name: 'Comment' });
     await user.type(box, 'Hello');
     await user.keyboard('{Enter}');
     const over = document.body.appendChild(document.createElement('div'));
@@ -173,7 +175,7 @@ describe('a comment sent', () => {
     const { client } = view.world;
     const following = keys.myWorkList(IDS.workspace, 'following', 'open');
     client.setQueryData(following, { pages: [], pageParams: [] });
-    await person().type(view.getByRole('combobox', { name: 'Comment' }), 'Tamam');
+    await person().type(view.getByRole('textbox', { name: 'Comment' }), 'Tamam');
     await person().keyboard('{Enter}');
     await settle();
     expect(client.getQueryState(following)?.isInvalidated).toBe(true);
@@ -400,15 +402,15 @@ describe('the comments', () => {
       },
     });
     await person().click(view.getByRole('button', { name: /^Edit the comment of/ }));
-    const field = within(view.container).getByRole<HTMLTextAreaElement>('combobox', {
+    const field = within(view.container).getByRole<HTMLTextAreaElement>('textbox', {
       name: 'Edit your comment',
     });
     expect(field.value).toBe('@Çağla Demir bak');
     await person().click(field);
     await person().keyboard('{Escape}');
-    expect(view.queryByRole('combobox', { name: 'Edit your comment' })).toBeNull();
+    expect(view.queryByRole('textbox', { name: 'Edit your comment' })).toBeNull();
     await person().click(view.getByRole('button', { name: /^Edit the comment of/ }));
-    await person().type(view.getByRole('combobox', { name: 'Edit your comment' }), ' lütfen');
+    await person().type(view.getByRole('textbox', { name: 'Edit your comment' }), ' lütfen');
     await person().click(view.getByRole('button', { name: 'Save' }));
     await settle();
     expect(saved).toEqual([`<@${CAGLA.id}> bak lütfen`]);
@@ -431,7 +433,7 @@ describe('the comments', () => {
     expect(deleted).toEqual([commentId(1)]);
     expect(view.getByText(/^The comment was not deleted\./)).toBeDefined();
     await person().click(view.getByRole('button', { name: /^Edit the comment of/ }));
-    await person().type(view.getByRole('combobox', { name: 'Edit your comment' }), '!');
+    await person().type(view.getByRole('textbox', { name: 'Edit your comment' }), '!');
     await person().click(view.getByRole('button', { name: 'Save' }));
     await settle();
     expect(view.getByText(/^The comment was not saved\./)).toBeDefined();
@@ -461,7 +463,7 @@ describe('the comments', () => {
     expect(view.getAllByRole('listitem').length).toBeGreaterThan(0);
     expect(view.queryByRole('button', { name: /^Delete the comment of/ })).toBeNull();
     expect(view.queryByRole('button', { name: /^Edit the comment of/ })).toBeNull();
-    expect(view.queryByRole('combobox', { name: /comment/i })).toBeNull();
+    expect(view.queryByRole('textbox', { name: /comment/i })).toBeNull();
   });
 });
 
@@ -471,7 +473,7 @@ describe('writing a comment', () => {
 
   test('the arrows walk the people offered, Tab picks one, and they are kept as chips while named', async () => {
     const view = await draw();
-    const field = within(view.container).getByRole<HTMLTextAreaElement>('combobox', {
+    const field = within(view.container).getByRole<HTMLTextAreaElement>('textbox', {
       name: 'Comment',
     });
     await person().type(field, '@');
@@ -491,7 +493,7 @@ describe('writing a comment', () => {
 
   test('Escape closes the people offered and keeps the words; a click picks one', async () => {
     const view = await draw();
-    const field = within(view.container).getByRole<HTMLTextAreaElement>('combobox', {
+    const field = within(view.container).getByRole<HTMLTextAreaElement>('textbox', {
       name: 'Comment',
     });
     await person().type(field, 'Selam @do');
@@ -506,7 +508,7 @@ describe('writing a comment', () => {
 
   test('Mention writes an @ where the caret is, a space before it after a word', async () => {
     const view = await draw();
-    const field = within(view.container).getByRole<HTMLTextAreaElement>('combobox', {
+    const field = within(view.container).getByRole<HTMLTextAreaElement>('textbox', {
       name: 'Comment',
     });
     await person().type(field, 'Selam');
@@ -534,7 +536,7 @@ describe('writing a comment', () => {
         return Promise.reject(new Error('not sent'));
       },
     });
-    const field = within(view.container).getByRole<HTMLTextAreaElement>('combobox', {
+    const field = within(view.container).getByRole<HTMLTextAreaElement>('textbox', {
       name: 'Comment',
     });
     await person().type(field, '   ');
@@ -543,7 +545,7 @@ describe('writing a comment', () => {
     );
     await person().keyboard('{Enter}');
     await person().click(view.getByRole('button', { name: /^Edit the comment of/ }));
-    const editing = view.getByRole('combobox', { name: 'Edit your comment' });
+    const editing = view.getByRole('textbox', { name: 'Edit your comment' });
     await person().type(editing, 'b');
     const said = editing.getAttribute('aria-describedby')?.split(' ').at(-1) ?? '';
     expect(document.getElementById(said)?.textContent).toBe(
@@ -566,14 +568,14 @@ describe('a comment being written (r2 M2)', () => {
     };
     const first = await drawComments(api);
     await person().type(
-      first.getByRole('combobox', { name: 'Comment' }),
+      first.getByRole('textbox', { name: 'Comment' }),
       'Işıl, listeyi cuma öğlene kadar paylaşır mısın? @ça',
     );
     await person().keyboard('{Tab}');
     first.unmount();
 
     const again = await drawComments(api);
-    const field = again.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement;
+    const field = again.getByRole('textbox', { name: 'Comment' }) as HTMLTextAreaElement;
     expect(field.value).toBe('Işıl, listeyi cuma öğlene kadar paylaşır mısın? @Çağla Demir ');
     expect(
       within(again.getByRole('list', { name: 'People to mention' })).getByText('@Çağla Demir'),
@@ -584,7 +586,7 @@ describe('a comment being written (r2 M2)', () => {
     again.unmount();
 
     const after = await drawComments(api);
-    expect((after.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
+    expect((after.getByRole('textbox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
       '',
     );
     after.unmount();
@@ -594,7 +596,7 @@ describe('a comment being written (r2 M2)', () => {
     const api: Partial<Api> = { itemComments: () => Promise.resolve(page([])) };
     const first = await drawComments(api);
     await person().type(
-      first.getByRole('combobox', { name: 'Comment' }),
+      first.getByRole('textbox', { name: 'Comment' }),
       'Çarşamba ğüşıöç notu @ça',
     );
     await person().keyboard('{Tab}');
@@ -603,7 +605,7 @@ describe('a comment being written (r2 M2)', () => {
     personLeft();
 
     const reloaded = await drawComments(api);
-    expect((reloaded.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
+    expect((reloaded.getByRole('textbox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
       'Çarşamba ğüşıöç notu @Çağla Demir ',
     );
     expect(
@@ -620,7 +622,7 @@ describe('a comment being written (r2 M2)', () => {
     );
 
     const next = await drawComments(api);
-    expect((next.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe('');
+    expect((next.getByRole('textbox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe('');
     next.unmount();
   });
 
@@ -630,7 +632,7 @@ describe('a comment being written (r2 M2)', () => {
       createComment: (_workspace, _item, body) => Promise.resolve(aComment(1, { body })),
     };
     const view = await drawComments(api);
-    await person().type(view.getByRole('combobox', { name: 'Comment' }), 'Tamam');
+    await person().type(view.getByRole('textbox', { name: 'Comment' }), 'Tamam');
     expect(Object.keys(storage.data).some((key) => key.startsWith('purlay.comment.'))).toBe(true);
     await person().keyboard('{Enter}');
     await settle();
@@ -655,10 +657,10 @@ describe('a comment being written (r2 M2)', () => {
     };
     for (const kept of [null, refusing]) {
       const first = await drawComments(api, null, false, kept);
-      await person().type(first.getByRole('combobox', { name: 'Comment' }), 'Yarın ara');
+      await person().type(first.getByRole('textbox', { name: 'Comment' }), 'Yarın ara');
       first.unmount();
       const again = await drawComments(api, null, false, kept);
-      expect((again.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
+      expect((again.getByRole('textbox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
         'Yarın ara',
       );
       again.unmount();
@@ -669,7 +671,7 @@ describe('a comment being written (r2 M2)', () => {
   test('what the browser holds that is not a draft is no draft', async () => {
     storage.setItem(`purlay.comment.${IDS.me}.${ITEM}`, '{"text":3}');
     const view = await drawComments({ itemComments: () => Promise.resolve(page([])) });
-    expect((view.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe('');
+    expect((view.getByRole('textbox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe('');
     view.unmount();
   });
 
@@ -679,12 +681,12 @@ describe('a comment being written (r2 M2)', () => {
       createComment: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
     };
     const first = await drawComments(api);
-    await person().type(first.getByRole('combobox', { name: 'Comment' }), 'Çok önemli{Enter}');
+    await person().type(first.getByRole('textbox', { name: 'Comment' }), 'Çok önemli{Enter}');
     await settle();
     await clearToasts();
     first.unmount();
     const again = await drawComments(api);
-    expect((again.getByRole('combobox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
+    expect((again.getByRole('textbox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
       'Çok önemli',
     );
     again.unmount();

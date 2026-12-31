@@ -31,7 +31,10 @@ describe('the panel’s Labels row', () => {
   test('says the labels in the item’s order, and saves what is ticked once, on Done', async () => {
     const server = labelsServer();
     const world = await open({ path: `?item=${id(3)}`, over: server.over });
-    await person().click(await row(world, /^Labels: Acil, Depo$/));
+    const labels = await row(world, /^Labels: Acil, Depo$/);
+    // What is drawn reads as what the name says: two words, not one run together (#3049).
+    expect(labels.textContent).toBe('Acil Depo');
+    await person().click(labels);
     const picker = await world.view.findByRole('listbox', { name: 'Labels of IZM-3' });
     await person().click(within(picker).getByRole('option', { name: /Acil/ }));
     await person().click(within(picker).getByRole('option', { name: /İzmir/ }));

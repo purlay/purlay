@@ -1,5 +1,6 @@
 /** The item panel's Labels row (D-528). */
 import { itemKeyOf, labelsWorn } from '@purlay/types';
+import { Fragment } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { useWorkspace } from '../../shell/workspace';
@@ -37,8 +38,12 @@ export const LabelsProperty = ({
       <span className="text-ink-tertiary">{t('projects.list.noLabels')}</span>
     ) : (
       <span className="flex min-w-0 flex-wrap gap-x-3 gap-y-1">
-        {worn.map((label) => (
-          <LabelMark key={label.id} label={label} />
+        {/* The space is not drawn, the marks being flex items: it keeps their words apart in what the button shows. */}
+        {worn.map((label, index) => (
+          <Fragment key={label.id}>
+            {index > 0 ? ' ' : null}
+            <LabelMark label={label} />
+          </Fragment>
         ))}
       </span>
     );

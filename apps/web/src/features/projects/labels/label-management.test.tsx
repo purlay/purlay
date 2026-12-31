@@ -126,6 +126,26 @@ describe('the labels changed together', () => {
     await leave(world);
   });
 
+  test('moved by its named buttons, the focus staying with the move, and at an end going to the other one', async () => {
+    const world = await open({ path: BOARD, over: labelsServer().over });
+    const dialog = await manage(world);
+    const move = (name: string): HTMLButtonElement =>
+      within(dialog).getByRole<HTMLButtonElement>('button', { name });
+    const order = (): string[] => names(dialog).map((field) => field.value);
+    // Nowhere to go from an end.
+    expect(move('Move “Acil” up').disabled).toBe(true);
+    expect(move('Move “İzmir” down').disabled).toBe(true);
+    await person().click(move('Move “İzmir” up'));
+    expect(order()).toEqual(['Acil', 'İzmir', 'Depo']);
+    expectFocusOn(move('Move “İzmir” up'));
+    expect(within(dialog).getByText('“İzmir” moved to position 2')).toBeDefined();
+    await person().click(move('Move “İzmir” up'));
+    expect(order()).toEqual(['İzmir', 'Acil', 'Depo']);
+    expectFocusOn(move('Move “İzmir” down'));
+    await cancel(dialog);
+    await leave(world);
+  });
+
   test('a label items wear asks before it goes, with how many; Keep it leaves it', async () => {
     const server = labelsServer();
     const world = await open({ path: BOARD, over: server.over });

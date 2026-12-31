@@ -311,7 +311,7 @@ test.describe('work inside a project', () => {
     await page.goto(`${made.path}?item=${task.id}`);
     const panel = panelOf(page);
     await expect(panel).toBeVisible();
-    const box = panel.getByRole('combobox', { name: 'Comment' });
+    const box = panel.getByRole('textbox', { name: 'Comment' });
     await box.click();
     await page.keyboard.type('Bakar mısın @ali');
     const suggestions = panel.getByRole('listbox', { name: 'People to mention' });
@@ -370,12 +370,12 @@ test.describe('work inside a project', () => {
     });
     const page = await person.page();
     await page.goto(`${made.path}?item=${task.id}`);
-    const box = panelOf(page).getByRole('combobox', { name: 'Comment' });
+    const box = panelOf(page).getByRole('textbox', { name: 'Comment' });
     await box.click();
     await page.keyboard.type('Çarşamba ğüşıöç notu');
 
     await page.reload();
-    await expect(panelOf(page).getByRole('combobox', { name: 'Comment' })).toHaveValue(
+    await expect(panelOf(page).getByRole('textbox', { name: 'Comment' })).toHaveValue(
       'Çarşamba ğüşıöç notu',
     );
 

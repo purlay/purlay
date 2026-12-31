@@ -51,7 +51,7 @@ export const ProjectCrumbs = ({ trail }: { readonly trail?: string }): React.JSX
   const { workspace } = useWorkspace();
   return (
     <nav
-      aria-label={t('projects.title')}
+      aria-label={t('projects.panel.breadcrumb')}
       // On a phone the crumb is a finger's 40 tall, drawn up into the page's empty top padding so the title moves 10, not 20
       // (G0a audit B4).
       className="mb-2 flex items-center gap-1 text-control font-normal text-ink-tertiary max-phone:-mt-2-5"

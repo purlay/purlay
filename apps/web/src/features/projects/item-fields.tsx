@@ -191,6 +191,17 @@ export const usePropEditor = (): {
   };
 };
 
+const namedOf = (label: string, words: string, note: string | null): string =>
+  note === null ? `${label}: ${words}` : `${label}: ${words}, ${note}`;
+
+const FieldNote = ({ words }: { readonly words: string | null }): React.JSX.Element | null =>
+  words === null ? null : (
+    <>
+      {/* Not drawn, the value and its note being flex items: it keeps their words apart in what the button shows. */}{' '}
+      <span className="font-normal text-ink-tertiary">{words}</span>
+    </>
+  );
+
 /**
  * A day of the item, changed in place: a click opens the day picker (`parts/day-picker.tsx`) at the value, which a pick, a
  * quick choice or a typed day changes; Escape puts nothing back because nothing changed. The start and the due date are a
@@ -201,7 +212,7 @@ export const DayField = ({
   day,
   readOnly,
   late,
-  after,
+  note,
   onChange,
   today,
   min,
@@ -219,7 +230,8 @@ export const DayField = ({
   readonly shortcut?: string | undefined;
   readonly readOnly: boolean;
   readonly late: boolean;
-  readonly after: React.ReactNode;
+  /** What is said after the value: drawn there, and part of the name, which holds all the button shows. */
+  readonly note: string | null;
   /** The picker opened: the item as it is now is what the person's pick is made against. */
   readonly onBegin: () => void;
   /** The picker closed, after any pick. */
@@ -243,7 +255,7 @@ export const DayField = ({
         className={cn('inline-flex items-center gap-2', late && 'font-medium text-pill-red-ink')}
       >
         <span className="tabular-nums">{words}</span>
-        {after}
+        <FieldNote words={note} />
       </span>
     );
   return (
@@ -262,12 +274,12 @@ export const DayField = ({
       trigger={
         <button
           type="button"
-          aria-label={`${label}: ${words}`}
+          aria-label={namedOf(label, words, note)}
           aria-keyshortcuts={shortcut}
           className={cn(propButtonClasses, 'group', late && 'font-medium text-pill-red-ink')}
         >
           <span className={cn('tabular-nums', day === null && 'text-ink-tertiary')}>{words}</span>
-          {after}
+          <FieldNote words={note} />
         </button>
       }
     />
@@ -278,7 +290,7 @@ export const DayField = ({
 export const EstimateField = ({
   minutes,
   readOnly,
-  after,
+  note,
   asked,
   onBegin,
   onEnd,
@@ -286,7 +298,8 @@ export const EstimateField = ({
 }: {
   readonly minutes: number | null;
   readonly readOnly: boolean;
-  readonly after: React.ReactNode;
+  /** What is said after the value: drawn there, and part of the name, which holds all the button shows. */
+  readonly note: string | null;
   /** When the field was asked for from elsewhere (⌘K's Estimate…): it opens then, once each time. */
   readonly asked: number | undefined;
   /** The field was opened: the item as it is now is what the person's edit is made against. */
@@ -320,7 +333,7 @@ export const EstimateField = ({
     return (
       <span className="inline-flex items-center gap-2">
         <span className="tabular-nums text-ink">{words}</span>
-        {after}
+        <FieldNote words={note} />
       </span>
     );
   const save = (): boolean => {
@@ -387,13 +400,13 @@ export const EstimateField = ({
     <button
       ref={editor.button}
       type="button"
-      aria-label={`${t('projects.panel.estimate')}: ${words}`}
+      aria-label={namedOf(t('projects.panel.estimate'), words, note)}
       aria-keyshortcuts={shown(FIELD_KEYS.estimate)}
       onClick={open}
       className={propButtonClasses}
     >
       <span className={cn('tabular-nums', minutes === null && 'text-ink-tertiary')}>{words}</span>
-      {after}
+      <FieldNote words={note} />
     </button>
   );
 };

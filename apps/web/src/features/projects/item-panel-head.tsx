@@ -69,7 +69,10 @@ export const ItemPlaceLine = ({
       {...{ [KEEPS_FOCUS]: true }}
       className="flex min-w-0 items-center gap-1 text-control font-normal text-ink-tertiary outline-none"
     >
-      <VisuallyHidden>{row?.title ?? t('projects.panel.label')}</VisuallyHidden>
+      {/* The panel's own heading: its sections are a level under it. */}
+      <VisuallyHidden asChild>
+        <h2>{row?.title ?? t('projects.panel.label')}</h2>
+      </VisuallyHidden>
       {stage !== undefined && (
         <>
           <WorkGlyph name="flag" size="xs" className="max-phone:hidden" />

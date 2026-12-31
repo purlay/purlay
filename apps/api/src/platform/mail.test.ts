@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 import { aRecordingLogger } from '../testing/doubles';
 import { aRelay } from '../testing/relay';
-import { aClosedPort } from '../testing/smtp-relay';
+import { aClosedPort, aScriptedRelay } from '../testing/smtp-relay';
 import { smtpUrlProblem } from './smtp-address';
 import {
   checkRelay,
@@ -14,6 +14,7 @@ import {
   mailInFlight,
   outbox,
   codeOf,
+  mayHaveBeenTaken,
   smtpMailer,
   transportOptions,
   type MailMessage,
@@ -306,6 +307,65 @@ describe('the relay, spoken to', () => {
     } finally {
       accepting.stop();
     }
+  });
+
+  const failureOf = async (port: number): Promise<unknown> => {
+    try {
+      await smtpMailer(settings(port)).send(letterTo);
+    } catch (error) {
+      return error;
+    }
+    throw new Error('the letter was sent');
+  };
+
+  test('a letter the relay refused, or that never reached one, was not taken', async () => {
+    expect(mayHaveBeenTaken(await failureOf(await aClosedPort()))).toBe(false);
+    for (const script of [
+      { greeting: '554 5.3.2 not today' },
+      { mailFrom: (): string => '550 5.7.1 relaying denied' },
+      { rcptTo: (): string => '451 4.7.1 try again later' },
+      { afterData: '452 4.3.1 no room' },
+    ]) {
+      const relay = await aScriptedRelay(script);
+      try {
+        expect(mayHaveBeenTaken(await failureOf(relay.port))).toBe(false);
+      } finally {
+        await relay.stop();
+      }
+    }
+    // The time a connection takes to be set up, as nodemailer says it had run out.
+    expect(mayHaveBeenTaken({ code: 'ETIMEDOUT', timeoutType: 'CONNECT_TIMEOUT' })).toBe(false);
+  });
+
+  test('a relay that goes away with the letter in hand may have taken it', async () => {
+    // The letter comes in as many pieces as the network likes: read to its final dot.
+    let words: string | null = null;
+    const relay = Bun.listen({
+      hostname: '127.0.0.1',
+      port: 0,
+      socket: {
+        open: (socket) => {
+          socket.write('220 relay.test ready\r\n');
+        },
+        data: (socket, chunk) => {
+          const said = chunk.toString();
+          if (words !== null) {
+            words += said;
+            if (words.endsWith('\r\n.\r\n')) socket.end();
+            return;
+          }
+          if (said.startsWith('DATA')) words = '';
+          socket.write(words === null ? '250 ok\r\n' : '354 go on\r\n');
+        },
+      },
+    });
+    try {
+      expect(mayHaveBeenTaken(await failureOf(relay.port))).toBe(true);
+    } finally {
+      relay.stop(true);
+    }
+    expect(mayHaveBeenTaken({ code: 'ETIMEDOUT', timeoutType: 'SOCKET_TIMEOUT' })).toBe(true);
+    expect(mayHaveBeenTaken(null)).toBe(true);
   });
 
   test('a relay that fails the check is reported; a silenced one says nothing more', async () => {

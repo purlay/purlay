@@ -2282,7 +2282,7 @@ signed in is named and asked about anew.
 
 **Accounts that wait** (D-559). Over the accounts, an administrator chooses whether they are mailed that accounts wait: one box, theirs alone,
 changed at once and put back with the reason where the server refuses. It is drawn only where new accounts are asked to wait or one
-does; on a server without mail a sentence stands in its place. The page of a person who waits says, once a denial has ended its session, that the
+does; on a server without mail, or for an administrator whose address is not verified, a sentence that says so stands in its place. The page of a person who waits says, once a denial has ended its session, that the
 request was not accepted, on which day and by an administrator of which server, never by whom; then **Contact support**, where the server
 has an address for it, and **Go to sign-in**. It says it once, on the page that was open: read again, or opened in another tab, it is sign-in.
 

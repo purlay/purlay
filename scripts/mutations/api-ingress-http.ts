@@ -343,6 +343,14 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
   },
   {
+    id: 'denied-session-answer-taken-by-a-head',
+    why: 'a HEAD, which can say nothing, uses up the one answer and the page is never told (D-559)',
+    file: 'apps/api/src/ingress/http/own-admission.ts',
+    find: "    if (request.method === 'HEAD') return { state: null };\n",
+    replace: '',
+    tests: ['apps/api/src/ingress/http/denied-session.integration.test.ts'],
+  },
+  {
     id: 'directory-scim-media-exception-lost',
     why: 'Real SCIM JSON mutations must reach the same bounded native protocol handler.',
     file: 'apps/api/src/ingress/http/edge.ts',

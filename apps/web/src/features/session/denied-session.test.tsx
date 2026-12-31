@@ -1,5 +1,6 @@
 /** The page that waited for approval when a denial ends its session (D-559): it says what happened before it asks to sign in. */
 import { describe, expect, test } from 'bun:test';
+import { onlineManager } from '@tanstack/react-query';
 import { act, waitFor } from '@testing-library/react';
 import type { OwnAdmission } from '@purlay/types';
 import { ApiError } from '../../data/errors';
@@ -79,6 +80,110 @@ describe('the page of a person who was denied', () => {
     await person().click(view.getByRole('button', { name: 'Go to sign-in' }));
     expect(view.world.history.stack.at(-1)).toBe('/sign-in');
     view.unmount();
+  });
+
+  test('stays while the page finds its connection again, however long the server takes to answer', async () => {
+    const server = aServer();
+    let answer: (() => void) | null = null;
+    let slow = false;
+    const view = await renderApp(gate, {
+      path: '/',
+      api: {
+        ...server.api,
+        me: async () => {
+          if (slow)
+            await new Promise<void>((resolve) => {
+              answer = resolve;
+            });
+          return await server.api.me();
+        },
+      },
+    });
+    await view.findByRole('heading', { name: TITLE });
+    slow = true;
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    expect(view.getByRole('heading', { name: TITLE })).toBeDefined();
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    await waitFor(() => {
+      expect(answer).not.toBeNull();
+    });
+    expect(view.getByRole('heading', { name: TITLE })).toBeDefined();
+    await act(async () => {
+      answer?.();
+      await Promise.resolve();
+    });
+    await waitFor(() => {
+      expect(view.world.client.isFetching()).toBe(0);
+    });
+    expect(view.getByRole('heading', { name: TITLE })).toBeDefined();
+    expect(view.world.history.stack.at(-1)).toBe('/');
+    expect(server.asked()).toBe(1);
+    view.unmount();
+  });
+
+  test('an answer on its way while the connection comes back is not lost with the page that waited', async () => {
+    const server = aServer();
+    const answers: (() => void)[] = [];
+    const held = async (): Promise<void> => {
+      await new Promise<void>((resolve) => {
+        answers.push(resolve);
+      });
+    };
+    let slow = false;
+    const view = await renderApp(gate, {
+      path: '/',
+      api: {
+        ...server.api,
+        me: async () => {
+          if (slow) await held();
+          return await server.api.me();
+        },
+        ownAdmission: async () => {
+          if (!slow) return { state: 'pending' };
+          const said = await server.api.ownAdmission();
+          await held();
+          return said;
+        },
+      },
+    });
+    await view.findByRole('heading', { name: 'Your account is awaiting approval' });
+    slow = true;
+    // As the page asks every few seconds while it waits.
+    act(() => {
+      void view.world.client.refetchQueries({ queryKey: ['own-admission'] });
+    });
+    act(() => {
+      onlineManager.setOnline(false);
+    });
+    act(() => {
+      onlineManager.setOnline(true);
+    });
+    await waitFor(() => {
+      expect(answers).toHaveLength(2);
+    });
+    slow = false;
+    await act(async () => {
+      for (const answer of answers) answer();
+      await Promise.resolve();
+    });
+    expect(await view.findByRole('heading', { name: TITLE })).toBeDefined();
+    expect(server.asked()).toBe(1);
+    view.unmount();
+  });
+
+  test('what was said to nobody is not said to who signs in next', async () => {
+    const view = await renderApp(gate, { path: '/', api: aServer({ state: null }).api });
+    await waitFor(() => {
+      expect(view.world.history.stack.at(-1)).toBe('/sign-in');
+    });
+    view.unmount();
+    await waitFor(() => {
+      expect(view.world.client.getQueryData(['own-admission'])).toBeUndefined();
+    });
   });
 
   test('let in after all from another tab, a later end of the session is not called a denial', async () => {

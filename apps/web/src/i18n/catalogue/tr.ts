@@ -6315,6 +6315,8 @@ export const tr = {
     'Saatte en çok bir e-posta; o arada gelenlerin hepsi içinde. Yalnız sizin için geçerlidir.',
   'admin.waitingLetters.noMail':
     'Bu sunucu e-posta gönderemiyor; hesap onay beklediğinde kimseye haber gitmez. Bekleyenlere buradan bakın.',
+  'admin.waitingLetters.unverified':
+    'E-posta adresiniz doğrulanmamış; bu yüzden hesap onay beklediğinde size e-posta gönderilmez. Bekleyenlere buradan bakın.',
   'admin.identity': 'Sunucu kimliği',
   'admin.identity.body':
     'Oturum açma ve hesap kabul ekranlarında gösterilir. Kurulum adresini operatör yönetir.',

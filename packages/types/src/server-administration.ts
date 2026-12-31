@@ -403,6 +403,8 @@ export const ServerWaitingLetters = Type.Object({
   on: Type.Boolean(),
   /** Whether this server can send any. */
   sendsMail: Type.Boolean(),
+  /** Whether the administrator's own address is verified: no letter goes to one that is not. */
+  addressVerified: Type.Boolean(),
   /** Whether accounts wait here at all: new ones are asked to, or one still does. */
   applies: Type.Boolean(),
 });

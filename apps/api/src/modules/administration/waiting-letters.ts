@@ -3,16 +3,18 @@
  * comes, then at most one an hour, with everybody who came since the one before and still waits.
  *
  * An administrator is taken in a transaction of their own, under their row's lock, and marked before the letter is sent: two
- * nodes at once send one letter. A relay that refuses it puts the mark back, so the next run tries again; a node that ends
- * between the two leaves those people out of the letters, and the console still shows them.
+ * nodes at once send one letter. A relay that refuses it puts the mark back, so the next run tries again. A failure that may
+ * have come after the relay took it leaves the mark, since one an hour is promised: where it was not taken after all, as where
+ * a node ends between the two, those people are left out of the letters, and the console still shows them.
  */
 import { sql, type Executor, type RawBuilder, type Transaction } from '@purlay/db';
-import { isOwnAddress } from '@purlay/types';
+import { isOwnAddress, type ServerWaitingLetters } from '@purlay/types';
 import { HOUR_MS, type Clock } from '../../platform/clock';
 import { composeLetter } from '../../platform/letter';
 import type { Logger } from '../../platform/logging';
-import { codeOf, type MailMessage, type SendMail } from '../../platform/mail';
+import { codeOf, mayHaveBeenTaken, type MailMessage, type SendMail } from '../../platform/mail';
 import { accountMaySignIn } from '../../platform/may-sign-in';
+import { tokenDigest } from '../../platform/tokens';
 import { atomicallyOn } from '../../platform/transactions';
 import { readServerPreferences } from '../auth/admission';
 import type { ServerAdminSession } from '../auth/server-administrator';
@@ -74,8 +76,8 @@ const WORDS: Readonly<
   tr: {
     subject: (count) =>
       count === 1
-        ? 'Purlay’da bir hesap onayınızı bekliyor'
-        : `Purlay’da ${String(count)} hesap onayınızı bekliyor`,
+        ? 'Purlay’de bir hesap onayınızı bekliyor'
+        : `Purlay’de ${String(count)} hesap onayınızı bekliyor`,
     text: (count) =>
       count === 1
         ? 'Purlay sunucunuzda bir kişi hesap açtı. Bir yönetici onaylayana kadar hiçbir yere giremez.'
@@ -119,15 +121,16 @@ const waits = (users: string): RawBuilder<boolean> => sql<boolean>`(
   ${sql.ref(`${users}.admission_state`)} = 'pending' and ${sql.ref(`${users}.deleted_at`)} is null
   and ${sql.ref(`${users}.suspended_at`)} is null)`;
 
-/** Whether the administrator gets these letters, on until they turn them off, and whether accounts wait on this server. */
+/** Whether the administrator gets these letters, on until they turn them off, whether their address may be written to, and whether accounts wait on this server. */
 export const readWaitingLetters = async (
   executor: Executor,
   admin: ServerAdminSession,
-): Promise<{ readonly on: boolean; readonly applies: boolean }> => {
+): Promise<Omit<ServerWaitingLetters, 'sendsMail'>> => {
   const own = await executor
     .selectFrom('users')
     .select((eb) => [
       'waiting_letters',
+      'email_verified',
       eb
         .exists(eb.selectFrom('users as waiting').select('waiting.id').where(waits('waiting')))
         .as('waits'),
@@ -135,7 +138,11 @@ export const readWaitingLetters = async (
     .where('id', '=', admin.userId)
     .executeTakeFirstOrThrow();
   const { requireAccountApproval } = await readServerPreferences(executor);
-  return { on: own.waiting_letters, applies: requireAccountApproval || Boolean(own.waits) };
+  return {
+    on: own.waiting_letters,
+    addressVerified: own.email_verified,
+    applies: requireAccountApproval || Boolean(own.waits),
+  };
 };
 
 export const chooseWaitingLetters = async (
@@ -194,6 +201,19 @@ interface Taken {
   readonly before: Date | null;
 }
 
+/**
+ * The letter's `Message-ID`: the same for all that is sent to the administrator after one mark, so that a letter sent again
+ * reads as the copy it is (as in D-297). The host is the server's own.
+ */
+const messageIdFor = async (
+  userId: string,
+  before: Date | null,
+  appUrl: string,
+): Promise<string> => {
+  const digest = await tokenDigest(`${userId},${before?.toISOString() ?? 'none'}`);
+  return `<waiting-${digest.slice(0, 32)}@${new URL(appUrl).hostname}>`;
+};
+
 /** One administrator's letter, marked; null where nothing is due to them now, or another node has them. */
 const takeLetter = async (
   transaction: Transaction,
@@ -218,7 +238,10 @@ const takeLetter = async (
     .where('id', '=', userId)
     .execute();
   return {
-    letter: waitingLetter(admin.email, admin.locale === 'tr' ? 'tr' : 'en', appUrl, waiting),
+    letter: {
+      ...waitingLetter(admin.email, admin.locale === 'tr' ? 'tr' : 'en', appUrl, waiting),
+      messageId: await messageIdFor(userId, admin.waiting_letter_at, appUrl),
+    },
     before: admin.waiting_letter_at,
   };
 };
@@ -265,11 +288,13 @@ export const mailWaitingAccounts = async ({
       mailed += 1;
     } catch (error) {
       failed += 1;
-      await putBack(database, id, now, taken.before);
+      const sentAgain = !mayHaveBeenTaken(error);
+      if (sentAgain) await putBack(database, id, now, taken.before);
       // The relay's code alone: its words can quote the recipient back.
-      log.warn('a letter about waiting accounts was refused by the relay', {
+      log.warn('a letter about waiting accounts failed', {
         userId: id,
         reason: codeOf(error),
+        sentAgain,
       });
     }
   }

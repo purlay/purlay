@@ -11,13 +11,23 @@ import { DoorCard, DoorMark } from '../sign-in/door-card';
 
 const OWN_ADMISSION = ['own-admission'];
 
-export const useOwnAdmission = (enabled: boolean): ReturnType<typeof useQuery<OwnAdmission>> => {
+/**
+ * Where an account that is let in nowhere stands: asked while the page is signed out, and forgotten only once it is `letIn`.
+ * Between the two, while the identity is read again, what was said still holds.
+ */
+export const useOwnAdmission = ({
+  enabled,
+  letIn,
+}: {
+  readonly enabled: boolean;
+  readonly letIn: boolean;
+}): ReturnType<typeof useQuery<OwnAdmission>> => {
   const api = useApi();
   const queries = useQueryClient();
-  // Let in, by this page or another: what was said of an earlier session is not said of the next.
+  // By this page or another: what was said of an earlier session is not said of the next.
   useEffect(() => {
-    if (!enabled) queries.removeQueries({ queryKey: OWN_ADMISSION });
-  }, [enabled, queries]);
+    if (letIn) queries.removeQueries({ queryKey: OWN_ADMISSION });
+  }, [letIn, queries]);
   return useQuery({
     queryKey: OWN_ADMISSION,
     queryFn: async ({ signal }) => {
@@ -26,12 +36,29 @@ export const useOwnAdmission = (enabled: boolean): ReturnType<typeof useQuery<Ow
       return held?.sessionEnded === true ? held : await api.ownAdmission(signal);
     },
     enabled,
+    // Gone with the gate: said to nobody, it would otherwise be read for whoever signs in next.
+    gcTime: 0,
     retry: false,
     // Query pauses its interval while hidden/offline and cancels it with the observer.
     // Poll only the restricted status; private reads resume once the existing gate sees approval.
     refetchInterval: (query) => (query.state.data?.state === 'pending' ? 5_000 : false),
   });
 };
+
+/**
+ * Whether the page is about the account's admission: while it is signed out, and, once a denial has ended the session (D-559),
+ * also while the identity is read again, since the server says that only once and nothing but a sign-in ends it.
+ */
+export const admissionStands = ({
+  signedOut,
+  letIn,
+  said,
+}: {
+  readonly signedOut: boolean;
+  readonly letIn: boolean;
+  readonly said: OwnAdmission | undefined;
+}): boolean => signedOut || (said?.sessionEnded === true && !letIn);
+
 /** This server's public identity, or `undefined` until it has answered, or where it could not. */
 export const useInstanceInfo = (): InstanceInfo | undefined => {
   const api = useApi();

@@ -429,6 +429,14 @@ export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
   },
   {
+    id: 'waiting-letter-sent-again-though-taken',
+    why: 'a relay that takes the letter and answers too late has it sent every quarter hour (D-559)',
+    file: 'apps/api/src/modules/administration/waiting-letters.ts',
+    find: '      if (sentAgain) await putBack(',
+    replace: '      await putBack(',
+    tests: ['apps/api/src/modules/administration/waiting-letters.integration.test.ts'],
+  },
+  {
     id: 'waiting-letter-sent-every-run',
     why: 'an administrator is mailed every quarter hour that accounts wait, and by each node (D-559)',
     file: 'apps/api/src/modules/administration/waiting-letters.ts',

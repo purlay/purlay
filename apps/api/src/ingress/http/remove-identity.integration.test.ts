@@ -5,7 +5,7 @@
  *
  * On a database of its own: the library commits through its own connection, and requests at once meet at real locks.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'bun:test';
+import { afterAll, beforeAll, beforeEach, describe, expect, test, setSystemTime } from 'bun:test';
 import { createHash, randomBytes } from 'node:crypto';
 import { hashPassword } from 'better-auth/crypto';
 import {
@@ -237,6 +237,16 @@ const roundTrip = async (
   providers: Providers,
   provider: Removable,
 ): Promise<Response> => await finish(server, provider, await start(server, providers, provider));
+
+/** A round trip begun a moment after everything done so far: what a removal is compared with is the millisecond. */
+const roundTripAfterwards: typeof roundTrip = async (server, providers, provider) => {
+  setSystemTime(now() + 1);
+  try {
+    return await roundTrip(server, providers, provider);
+  } finally {
+    setSystemTime();
+  }
+};
 
 interface World {
   readonly server: Server;
@@ -526,13 +536,15 @@ describe('integration: a provider is removed', () => {
   test('signing in with it again links it again; where the step is on, only with its code', async () => {
     const plain = await aWorld();
     expect((await remove(plain.server, plain.cookie, 'github')).status).toBe(204);
-    expect(cookieOf(await roundTrip(plain.server, plain.providers, 'github'))).toBeDefined();
+    expect(
+      cookieOf(await roundTripAfterwards(plain.server, plain.providers, 'github')),
+    ).toBeDefined();
     expect(await linkedTo(plain.userId)).toEqual(['github']);
 
     const stepped = await withStep(await aWorld({ password: true }));
     const proof = { password: PASSWORD, code: unusedCode(stepped) };
     expect((await remove(stepped.server, stepped.cookie, 'github', proof)).status).toBe(204);
-    const answered = await roundTrip(stepped.server, stepped.providers, 'github');
+    const answered = await roundTripAfterwards(stepped.server, stepped.providers, 'github');
     expect(answered.headers.get('location')).toBe(`${ORIGIN}${firstLinkHref('github')}`);
     expect(cookieOf(answered)).toBeUndefined();
     expect(await linkedTo(stepped.userId)).toEqual([]);
@@ -692,7 +704,9 @@ describe('integration: the last way in is never removed (D-507)', () => {
     expect((await remove(world.server, world.cookie, 'github')).status).toBe(204);
     expect(await me()).toMatchObject({ nameFromGitHub: false });
     // Linked again it is an account GitHub joined, not one it made: the name stays the person's.
-    expect(cookieOf(await roundTrip(world.server, world.providers, 'github'))).toBeDefined();
+    expect(
+      cookieOf(await roundTripAfterwards(world.server, world.providers, 'github')),
+    ).toBeDefined();
     expect(await me()).toMatchObject({ nameFromGitHub: false });
   });
 
@@ -886,7 +900,7 @@ describe('integration: a first password after a removal needs a sign-in made aft
         body: { password: PASSWORD },
       });
       expect(step.status).toBe(400);
-      expect(cookieOf(await roundTrip(server, world.providers, provider))).toBeDefined();
+      expect(cookieOf(await roundTripAfterwards(server, world.providers, provider))).toBeDefined();
       expect(await linkedTo(userId)).toEqual([provider]);
     },
   );
@@ -1089,8 +1103,34 @@ describe('integration: a removal beside something else at the same moment (D-507
       expect(await linkedTo(world.userId)).toEqual([]);
       expect(await sessionsOf(world.userId)).toEqual([world.sessionId]);
 
-      expect(cookieOf(await roundTrip(world.server, world.providers, provider))).toBeDefined();
+      expect(
+        cookieOf(await roundTripAfterwards(world.server, world.providers, provider)),
+      ).toBeDefined();
       expect(await linkedTo(world.userId)).toEqual([provider]);
+    },
+  );
+
+  test.each(BOTH)(
+    'a sign-in with %s begun in the millisecond of the removal links nothing; one begun in the next does',
+    async (provider) => {
+      const world = await aWorld({ linked: [provider] });
+      const moment = now() + 1;
+      const signIn = async (): Promise<Response> =>
+        await roundTrip(world.server, world.providers, provider);
+      try {
+        setSystemTime(moment);
+        expect((await remove(world.server, world.cookie, provider)).status).toBe(204);
+        const answered = await signIn();
+        expect(answered.headers.get('location')).toBe(`${ORIGIN}/sign-in?error=expired`);
+        expect(cookieOf(answered)).toBeUndefined();
+        expect(await linkedTo(world.userId)).toEqual([]);
+
+        setSystemTime(moment + 1);
+        expect(cookieOf(await signIn())).toBeDefined();
+        expect(await linkedTo(world.userId)).toEqual([provider]);
+      } finally {
+        setSystemTime();
+      }
     },
   );
 

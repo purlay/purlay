@@ -47,7 +47,8 @@ export const markRemoved = async (executor: Executor, of: OfPerson, at: Date): P
 
 /**
  * Whether the provider was removed from the account since a sign-in began, by the time its state runs out. A sign-in
- * with no state, an id token posted to the server, does not say when it began: it waits for as long as one may take.
+ * with no state, an id token posted to the server, does not say when it began: it waits for as long as one may take. One
+ * begun in the removal's own millisecond may be either, and counts as before it: it links nothing, and may start again.
  */
 export const removedSince = async (
   executor: Executor,

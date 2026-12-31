@@ -26,7 +26,6 @@ import { readAgain, threadUnfollowed } from '../../../data/cache';
 import { useThreadFollow } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Button } from '../../../ui/button';
-import { cn } from '../../../ui/cn';
 import { Tooltip } from '../../../ui/tooltip';
 import { useToast } from '../../../ui/toast';
 
@@ -125,7 +124,8 @@ export const FollowToggle = ({ rootId, repliedByMe }: FollowToggleProps): React.
         glyph={following === true ? 'notifications' : 'deep-work'}
         aria-pressed={following ?? false}
         disabled={following === undefined && !failed}
-        className={cn(following === true && 'text-accent-text hover:text-accent-text')}
+        // By `aria-pressed`, which outweighs the ghost button's own inks: `cn` does not merge classes (#3033).
+        className="aria-pressed:text-accent-text aria-pressed:hover:text-accent-text"
         onClick={() => {
           if (following === undefined) {
             void query.refetch();

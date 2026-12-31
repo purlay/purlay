@@ -21,7 +21,8 @@
  * - What is done in a workspace goes through the gate before anybody named in it at 5, and before any row of theirs or any
  *   row that says them: an item given to them, a channel they are added to, a notice they are told by. Everybody at work
  *   holds it at once. `atomicallyIn` takes it after the session and then asks again whether the member and the workspace
- *   still stand; what has no session, or learns which workspace it is about on the way, takes it with `holdWorkspace`.
+ *   still stand; what has no session, or learns which workspace it is about on the way, takes it with `holdWorkspace`. A new
+ *   message, whoever writes it, takes it with `throughGate`, in the first statement it makes anyway.
  * - What ends the workspace, or somebody's place in it, has the gate to itself and then the row for update
  *   (`holdWorkspacesAlone` takes both), which the count of its owners is made under: an erasure, a removal and a departure,
  *   a change of access by the directory or an administrator, the workspace's deletion and its purge.
@@ -31,9 +32,9 @@
  * - The row for update and not for no key update: a message with a file holds the counters of its channel's members and
  *   writes the workspace's row last, and it is their keys on the row that keep it and a removal of one of them in one order.
  *
- * A write of chat that names nobody (a message, a reaction) does not go through the gate: its foreign keys hold the row, and
- * without a pause between them an ending is refused as busy.
- * Projects' every write does, and a test that finds one that did not fails (`packages/db/src/testing/session-order.ts`).
+ * What else chat writes that names nobody (a reaction, an edit) does not go through the gate: its foreign keys hold the row,
+ * and without a pause between them an ending is refused as busy.
+ * A new message and projects' every write do, and a test that finds one that did not fails (`packages/db/src/testing/session-order.ts`).
  *
  * The hourly sweep (`sweepEmailSignIns`) takes rows of every kind in no order at all, so it steps over a held one and never
  * waits. The library's own sweep of `verifications` in the middle of a request is off for the same reason.
@@ -46,7 +47,9 @@ import {
   isStatementCanceled,
   sql,
   workspaceGate,
+  workspaceGateTried,
   type Executor,
+  type RawBuilder,
   type Transaction,
 } from '@purlay/db';
 import { AppError } from '../../platform/errors';
@@ -74,6 +77,24 @@ export const holdWorkspace = async (
   workspaceId: string,
 ): Promise<void> => {
   await workspaceGate(workspaceId, 'with others').execute(transaction);
+};
+
+/**
+ * `holdWorkspace` without a round trip of its own, for what is written so often that one is felt: `read` is the first thing
+ * the transaction asks of the workspace, with `gate` among its conditions, and finds nothing where somebody has the gate alone
+ * or waits to. Then the gate is waited for with no row in hand, and `read` asks again, `waited`: what was known before the
+ * transaction is as old as the wait too, and is `read`'s to ask again. Finding nothing for a reason of its own costs the same.
+ */
+export const throughGate = async <T>(
+  executor: Executor,
+  workspaceId: string,
+  read: (gate: RawBuilder<boolean>, waited: boolean) => Promise<T | undefined>,
+): Promise<T | undefined> => {
+  const gate = workspaceGateTried(workspaceId);
+  const found = await read(gate, false);
+  if (found !== undefined) return found;
+  await workspaceGate(workspaceId, 'with others').execute(executor);
+  return await read(gate, true);
 };
 
 const holdRowForUpdate = async (transaction: Transaction, workspaceId: string): Promise<void> => {

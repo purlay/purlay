@@ -58,8 +58,12 @@ critique of the first plan found four of its answers wrong; what follows is what
    and the purge) has it alone. After the gate the caller's membership, the workspace and the person named are read again.
    Who wants it alone waits three seconds at most for all the workspaces together, gates and rows, and is then answered `503`, to
    ask again: who comes meanwhile waits behind them with a connection in hand, so a long wait there would be everybody's.
-   A message or a reaction names nobody, does not go through the gate and holds the row by its keys, so where they come without a
-   pause an ending is still refused, after three seconds and not after the statement's thirty.
+   *Amended 2026-12-31 (#2757): a new message goes through the gate too*, whoever writes it: a person, the schedule, *Send
+   now*, a webhook, a repository feed. The first statement it makes anyway tries the gate among its conditions
+   (`throughGate`), so nobody pays a round trip for it; where somebody has the gate alone or waits to, it waits its turn with
+   no row in hand and asks again what it had read. What else chat writes that names nobody (a reaction, an edit) holds the row
+   by its keys alone, so where those come without a pause an ending is still refused, after three seconds and not after the
+   statement's thirty.
    The row is held `for update` and not `for no key update`, which those keys would not hold up: a message with a file takes the
    counters of its channel's members first and writes the workspace's row last, so it and the removal of one of them would each
    hold what the other waits for. Other places lean on the same order too (who may post in an announcement channel, urgent

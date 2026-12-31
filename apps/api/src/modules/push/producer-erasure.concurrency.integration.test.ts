@@ -5,6 +5,7 @@ import { messageId } from '@purlay/types';
 import { send } from '../../features/chat/messages/messages';
 import { chatUserErased } from '../../features/chat/channels/user-hooks';
 import { atomicallyOn } from '../../platform/transactions';
+import { holdWorkspace } from '../auth/person-locks';
 import { pendingPush, PUSH_QUIET_BUS } from '../../testing/pending-push';
 import { NOW } from '../../testing/doubles';
 import { eraseAccount } from '../users/erasure';
@@ -28,6 +29,8 @@ describe('integration: producer erasure concurrency', () => {
       const sending = owned.db.transaction().execute(async (tx) => {
         await sql`set local statement_timeout = '5s'`.execute(tx);
         const pid = await sql<{ pid: number }>`select pg_backend_pid() as pid`.execute(tx);
+        // The gate before the row, as every way of writing a message takes them (D-139).
+        await holdWorkspace(tx, world.room.workspaceId);
         await tx
           .selectFrom('workspaces')
           .select('id')

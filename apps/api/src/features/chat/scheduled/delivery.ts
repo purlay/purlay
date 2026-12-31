@@ -18,6 +18,7 @@ import {
 import type { PushSender } from '../../../modules/push/sender';
 import type { ModulePorts } from '../../../platform/ports/module-ports';
 import type { PushCapture } from '../../../modules/push/notices';
+import { throughGate } from '../../../modules/auth/person-locks';
 import { atomicallyAs } from '../../../modules/auth/sessions';
 import { withinDeferredSource, type WorkspaceAccessLifetime } from '../../../platform/tenancy';
 
@@ -136,7 +137,10 @@ const markFailed = async (dependencies: Dependencies, refused: RefusedDelivery):
 /** How many due messages a pass reads at a time: what falls due meanwhile waits for these at most, and few are read in vain. */
 const DUE_BATCH = 100;
 
-type DueMessage = Pick<ScheduledRow, 'id' | 'user_id' | 'revision' | 'source_session_id'>;
+type DueMessage = Pick<
+  ScheduledRow,
+  'id' | 'workspace_id' | 'user_id' | 'revision' | 'source_session_id'
+>;
 
 /**
  * The next messages that are due, the workspaces taking turns: each one's first, then each one's second. By time alone a
@@ -152,7 +156,7 @@ const nextDue = async (
     .selectFrom((from) =>
       from
         .selectFrom('scheduled_messages')
-        .select(['id', 'user_id', 'revision', 'source_session_id', 'send_at'])
+        .select(['id', 'workspace_id', 'user_id', 'revision', 'source_session_id', 'send_at'])
         .select(
           sql<number>`row_number() over (partition by workspace_id order by send_at, id)`.as(
             'turn',
@@ -163,7 +167,7 @@ const nextDue = async (
         .where(sql<boolean>`id <> all(${setAside}::uuid[])`)
         .as('due'),
     )
-    .select(['id', 'user_id', 'revision', 'source_session_id'])
+    .select(['id', 'workspace_id', 'user_id', 'revision', 'source_session_id'])
     .orderBy('turn')
     .orderBy('send_at')
     .orderBy('id')
@@ -182,20 +186,26 @@ const deliverDue = async (
         { userId: due.user_id, sessionId: due.source_session_id },
         async () => {
           // Skipped, not waited for: a row another node, or its author's Send now, holds is theirs to send.
-          const row = await transaction
-            .selectFrom('scheduled_messages')
-            .selectAll()
-            .where('id', '=', due.id)
-            .where('revision', '=', due.revision)
-            .where('state', '=', 'pending')
-            .where(
-              'source_session_id',
-              due.source_session_id === null ? 'is' : '=',
-              due.source_session_id,
-            )
-            .forUpdate()
-            .skipLocked()
-            .executeTakeFirst();
+          const row = await throughGate(
+            transaction,
+            due.workspace_id,
+            async (gate) =>
+              await transaction
+                .selectFrom('scheduled_messages')
+                .selectAll()
+                .where('id', '=', due.id)
+                .where('revision', '=', due.revision)
+                .where('state', '=', 'pending')
+                .where(
+                  'source_session_id',
+                  due.source_session_id === null ? 'is' : '=',
+                  due.source_session_id,
+                )
+                .where(gate)
+                .forUpdate()
+                .skipLocked()
+                .executeTakeFirst(),
+          );
           if (row === undefined) return undefined;
           return await deliverRow(
             transaction,
@@ -316,14 +326,20 @@ export const sendScheduledNow = async (
   try {
     delivered = await atomicallyAs(database, clock, sessionId, async (transaction) => {
       // The channel first: one the caller cannot see is not found whatever the draft's id (D-21).
-      await requireChannelById(transaction, userId, channelId);
+      const { workspaceId } = await requireChannelById(transaction, userId, channelId);
       if (!Value.Check(Uuid, scheduledId)) throw scheduledNotFound();
-      const row = await transaction
-        .selectFrom('scheduled_messages')
-        .selectAll()
-        .where('id', '=', scheduledId)
-        .forUpdate()
-        .executeTakeFirst();
+      const row = await throughGate(
+        transaction,
+        workspaceId,
+        async (gate) =>
+          await transaction
+            .selectFrom('scheduled_messages')
+            .selectAll()
+            .where('id', '=', scheduledId)
+            .where(gate)
+            .forUpdate()
+            .executeTakeFirst(),
+      );
       if (row?.user_id !== userId || row.channel_id !== channelId) throw scheduledNotFound();
       if (row.state === 'sent') throw alreadySent();
       return await deliverRow(

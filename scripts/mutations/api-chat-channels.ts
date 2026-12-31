@@ -1584,6 +1584,22 @@ export const API_CHAT_CHANNELS: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/channel-retention.integration.test.ts'],
   },
   {
+    id: 'send-context-as-old-as-the-gates-wait',
+    why: 'a message that waited for the end of its workspace is written into it all the same (D-139)',
+    file: 'apps/api/src/features/chat/channels/guard.ts',
+    find: '    if (waited) await requireChannelById(executor, context.userId, context.channelId);\n',
+    replace: '',
+    tests: ['apps/api/src/features/chat/messages/send-gate.integration.test.ts'],
+  },
+  {
+    id: 'send-lets-in-whoever-was-taken-out-meanwhile',
+    why: 'somebody taken out of the workspace while their message waited still writes it (D-139)',
+    file: 'apps/api/src/features/chat/channels/guard.ts',
+    find: '    if (waited) await requireChannelById(executor, context.userId, context.channelId);\n',
+    replace: '    if (waited) return { onlyAdminsPost: false, closed: undefined };\n',
+    tests: ['apps/api/src/features/chat/messages/send-gate.integration.test.ts'],
+  },
+  {
     id: 'star-for-anyone-who-sees',
     why: 'a channel’s star shows for somebody who is not in it',
     file: 'apps/api/src/features/chat/channels/channels.ts',

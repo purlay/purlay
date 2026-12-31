@@ -18,6 +18,7 @@ import type { ChannelContext } from '../channels/guard';
 import { fixedClock } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
 import { channelTopic, type EventBus } from '../../../platform/events';
+import { itemReferenceMarkdown } from '@purlay/markdown';
 import { tokenDigest } from '../../../platform/tokens';
 import { aRecordingLogger } from '../../../testing/doubles';
 import { aRoom, counters, notificationsOf, type Room } from '../../../testing/rooms';
@@ -26,6 +27,7 @@ import {
   channelWebhooks,
   createWebhook,
   receivePost,
+  recordIncomingOutcome,
   revokeWebhook,
   type IncomingPostDependencies,
 } from './incoming-webhooks';
@@ -253,6 +255,61 @@ describe('integration: a channel’s incoming webhooks', () => {
 });
 
 describe('integration: a post through an incoming webhook', () => {
+  test('that was refused is said on the hook, and only to who holds its secret', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const hook = async (): Promise<unknown> =>
+        (await channelWebhooks(db, contextOf(world.room, 'alice')))[0];
+      const untouched = await hook();
+      await recordIncomingOutcome(db, clock, world.webhookId, '0'.repeat(64), 400, 'invalid body');
+      await recordIncomingOutcome(db, clock, 'not-an-id', world.secret, 400, 'invalid body');
+      expect(await hook()).toEqual(untouched);
+      await recordIncomingOutcome(db, clock, world.webhookId, world.secret, 400, 'invalid body');
+      expect(await hook()).toMatchObject({
+        lastUsedAt: null,
+        lastRequestAt: NOW.toISOString(),
+        lastStatus: 400,
+        lastError: 'invalid body',
+      });
+    });
+  });
+
+  test('that was asked for is said on the hook, which stays when who made it is gone', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const listed = async (): Promise<unknown> =>
+        (await channelWebhooks(db, contextOf(world.room, 'alice')))[0];
+      expect(await listed()).toMatchObject({ createdBy: { id: idOf(world.room, 'alice') } });
+      await world.post('Built');
+      await db
+        .updateTable('incoming_webhooks')
+        .set({ created_by: null })
+        .where('id', '=', world.webhookId)
+        .execute();
+      expect(await listed()).toMatchObject({
+        createdBy: null,
+        lastRequestAt: NOW.toISOString(),
+        lastStatus: 201,
+        lastError: null,
+      });
+    });
+  });
+
+  test('that refers to a work item is refused by its words, and nothing is written or marked (D-391)', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db);
+      const words = `See ${itemReferenceMarkdown(crypto.randomUUID(), 'X-1')}`;
+      expect(await world.post(words)).toBe('VALIDATION_FAILED');
+      // Without the secret nobody learns how a post is read.
+      expect(await world.post(words, { secret: '0'.repeat(64) })).toBe(
+        'INCOMING_WEBHOOK_NOT_FOUND',
+      );
+      expect(await messagesIn(db, world.room.channelId)).toBe(0);
+      const [hook] = await channelWebhooks(db, contextOf(world.room, 'alice'));
+      expect(hook).toMatchObject({ lastUsedAt: null });
+    });
+  });
+
   test('posted: nobody’s, by the hook’s name, unread for everybody, telling nobody, announced', async () => {
     await withRollback(async (db) => {
       const world = await aWorld(db);

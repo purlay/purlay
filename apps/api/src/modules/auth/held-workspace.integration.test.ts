@@ -22,7 +22,7 @@ import { mintTurn } from '../../platform/workspace-turn';
 import { somebodyWaits } from '../../testing/at-work';
 import { aWorkspaceRow } from '../../testing/facts';
 import { aSignedInUser } from '../../testing/signed-in';
-import { ALONE_WITHIN_MS, holdWorkspace, holdWorkspacesAlone } from './person-locks';
+import { ALONE_WITHIN_MS, holdWorkspace, holdWorkspacesAlone, throughGate } from './person-locks';
 import { atomicallyAs, atomicallyIn, atomicallyInAsCaller } from './sessions';
 
 const clock = fixedClock(new Date('2026-09-09T12:00:00.000Z'));
@@ -104,6 +104,42 @@ describe('integration: a workspace is held while something is done in it', () =>
     });
     expect(seen).toEqual({ end: false, work: false });
     expect(await others()).toEqual({ end: true, work: true });
+  });
+
+  /** A read that finds what it looks for, but only with the gate; answers each time it was asked, and whether after a wait. */
+  const readBehindTheGate = async (): Promise<readonly boolean[]> => {
+    const asked: boolean[] = [];
+    await cloned.db.transaction().execute(async (transaction) => {
+      const found = await throughGate(transaction, member.workspaceId, async (gate, waited) => {
+        asked.push(waited);
+        return await transaction
+          .selectFrom('workspaces')
+          .select('id')
+          .where('id', '=', member.workspaceId)
+          .where(gate)
+          .executeTakeFirst();
+      });
+      expect(found).toEqual({ id: member.workspaceId });
+      expect(await others()).toEqual({ end: false, work: true });
+    });
+    return asked;
+  };
+
+  test('by the read that tries the gate itself, asked once beside others at work', async () => {
+    await cloned.db.transaction().execute(async (working) => {
+      await holdWorkspace(working, member.workspaceId);
+      expect(await readBehindTheGate()).toEqual([false]);
+    });
+  });
+
+  test('by the read that tries the gate itself, asked again after the wait for who has it alone', async () => {
+    let asked: Promise<readonly boolean[]> | undefined;
+    await cloned.db.transaction().execute(async (ending) => {
+      await holdWorkspacesAlone(ending, [member.workspaceId]);
+      asked = readBehindTheGate();
+      await somebodyWaits(cloned.db);
+    });
+    expect(await asked).toEqual([false, true]);
   });
 
   const CHANGES: readonly {

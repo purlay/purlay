@@ -22,6 +22,7 @@ import { sql, type RawBuilder, type SelectQueryBuilder } from '@purlay/db';
 import type { ChatDb, ChatSchema, ChatTx } from '../schema';
 import { closedFor, refusalOf, type Closed } from '../blocks/conversation';
 import { isUnsentUploadOf, type ReadableAttachment } from '../../../modules/attachments/readable';
+import { throughGate } from '../../../modules/auth/person-locks';
 import { AppError, attachmentNotFound } from '../../../platform/errors';
 import {
   activeWorkspaceMembership,
@@ -288,26 +289,44 @@ interface Standing {
   readonly closed: AppError | undefined;
 }
 
-/**
- * As `requireChannelMember`, but handing a closed conversation to the caller: a send must first recognise the retry of a
- * message it already stored, which is answered however the conversation stands now (D-8).
- */
-export const channelStanding = async (
+const notAMember = (refusal: string): AppError =>
+  new AppError({ code: 'NOT_A_CHANNEL_MEMBER', message: refusal });
+
+/** Nothing where the caller is not in the channel, or `gate` does not hold. */
+const standingIn = async (
   executor: ChatDb,
   context: ChannelContext,
-  refusal: string,
-): Promise<Standing> => {
+  gate: RawBuilder<boolean> = sql<boolean>`true`,
+): Promise<Standing | undefined> => {
   const member = await executor
     .selectFrom('channel_members')
     .innerJoin('channels', 'channels.id', 'channel_members.channel_id')
     .select(['channels.only_admins_post', closedTo(executor, context).as('closed')])
     .where('channel_members.channel_id', '=', context.channelId)
     .where('channel_members.user_id', '=', context.userId)
+    .where(gate)
     .executeTakeFirst();
-  if (member === undefined) {
-    throw new AppError({ code: 'NOT_A_CHANNEL_MEMBER', message: refusal });
-  }
-  return { onlyAdminsPost: member.only_admins_post, closed: refusalOf(member.closed) };
+  return member === undefined
+    ? undefined
+    : { onlyAdminsPost: member.only_admins_post, closed: refusalOf(member.closed) };
+};
+
+/**
+ * As `requireChannelMember` for a new message, behind the workspace's gate (D-139), but handing a closed conversation to the
+ * caller: a send must first recognise the retry of a message it already stored, which is answered however the conversation
+ * stands now (D-8).
+ */
+export const channelStanding = async (
+  executor: ChatDb,
+  context: ChannelContext,
+  refusal: string,
+): Promise<Standing> => {
+  const standing = await throughGate(executor, context.workspaceId, async (gate, waited) => {
+    if (waited) await requireChannelById(executor, context.userId, context.channelId);
+    return await standingIn(executor, context, gate);
+  });
+  if (standing === undefined) throw notAMember(refusal);
+  return standing;
 };
 
 /**
@@ -345,8 +364,9 @@ export const requireChannelMember = async (
   context: ChannelContext,
   refusal: string,
 ): Promise<void> => {
-  const { closed } = await channelStanding(executor, context, refusal);
-  if (closed !== undefined) throw closed;
+  const standing = await standingIn(executor, context);
+  if (standing === undefined) throw notAMember(refusal);
+  if (standing.closed !== undefined) throw standing.closed;
 };
 
 /**

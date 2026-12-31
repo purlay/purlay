@@ -7,8 +7,7 @@
  * - **The workspace's gate before its rows.** Every table projects owns is of a workspace, so what a transaction locks or
  *   writes there, it takes after a workspace's gate (`workspace-gate.ts`), which an erasure and a removal wait for. The tables
  *   are read from `TABLE_OWNERS`, which a table that is not in it does not compile without and which is held to the database.
- *   Chat's are not among them: a message takes the workspace's row by its keys and names nobody. The gate is taken before the
- *   workspace's row, and nobody who holds it with others asks for it alone. Who holds a person's account for update is past
+ *   Of chat's only a new message is held to it (#2757). The gate is taken before the workspace's row, and nobody who holds it with others asks for it alone. Who holds a person's account for update is past
  *   the gates: an erasure takes those of every workspace that knows the person first, and for some there is none.
  *
  * It reads the statements as the driver is given them: any test that reaches a new handler holds it to this, and nothing
@@ -20,7 +19,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { TABLE_OWNERS } from '../table-owners';
-import { gateHoldOf, type GateHold } from '../workspace-gate';
+import { gateAskedBy, type GateHold } from '../workspace-gate';
 
 /** Set while `withRollback` runs: what is prepared and what is tried share one transaction there. */
 export const testsOwnTransaction = new AsyncLocalStorage<true>();
@@ -108,6 +107,9 @@ const WRITES_IN_A_WORKSPACE = new RegExp(
 );
 const READS_IN_A_WORKSPACE = new RegExp(`\\bfrom\\s+"?(?:${OF_A_WORKSPACE})"?(?![\\w"])`, 'i');
 
+/** A new message, whoever writes it: they come without a pause where many write, and an ending needs its turn among them. */
+const A_NEW_MESSAGE = /\binsert into\s+"?messages"?(?![\w"])/i;
+
 const shown = (statement: string): string => statement.replaceAll(/\s+/g, ' ').trim().slice(0, 120);
 
 /** What is wrong with a row of the trail that names this session and this person, or nothing. */
@@ -126,9 +128,13 @@ const followGate = (watched: Watched, workspace: unknown, hold: GateHold): strin
   const held = gates.get(workspace);
   if (held === undefined && workspaceRow !== undefined && watched.programs)
     return `a workspace’s gate was taken after its row: ${workspaceRow}`;
-  if (held === 'with others' && hold === 'alone')
+  // A test's own transaction writes the messages it prepares and then ends whom it tries, which no request does in one.
+  if (held === 'with others' && hold === 'alone' && !watched.testsOwn)
     return 'a workspace’s gate held with others was asked for alone, which two at once would wait for in a circle';
-  watched.locks = { ...watched.locks, gates: new Map([...gates, [workspace, held ?? hold]]) };
+  watched.locks = {
+    ...watched.locks,
+    gates: new Map([...gates, [workspace, held === 'alone' ? held : hold]]),
+  };
   return undefined;
 };
 
@@ -161,8 +167,12 @@ export const followStatement = (
     }
     return undefined;
   }
-  const gate = gateHoldOf(statement, parameters);
-  if (gate !== undefined) return followGate(watched, parameters[0], gate);
+  const gate = gateAskedBy(statement, parameters);
+  if (gate !== undefined) {
+    // One that only tries is followed as if it had got it: who did not, asks in a statement of its own before going on.
+    const wrong = followGate(watched, gate.workspace, gate.hold);
+    if (wrong !== undefined || !gate.tried) return wrong;
+  }
   if (followSavepoint(watched, statement)) return undefined;
   const { other, held, gates, workspaceRow, endsAPerson } = watched.locks;
   const locks = LOCKS.test(statement);
@@ -181,7 +191,10 @@ export const followStatement = (
       workspaceRow: workspaceRow ?? aRowOfItsOwn,
       endsAPerson: ends,
     };
-    const inAWorkspace = writesInAWorkspace || (locks && READS_IN_A_WORKSPACE.test(statement));
+    const inAWorkspace =
+      writesInAWorkspace ||
+      A_NEW_MESSAGE.test(statement) ||
+      (locks && READS_IN_A_WORKSPACE.test(statement));
     if (inAWorkspace && gates.size === 0 && !ends && watched.programs)
       return `a workspace’s rows were taken without its gate: ${shown(statement)}`;
   }

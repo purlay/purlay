@@ -124,6 +124,85 @@ const pillOf = (line: GroupLine): string =>
     : pillLook(line.hue, 'group');
 
 /**
+ * What a group's work comes to, beside its count (notion-gap #3), in a stage heading's order: share done, late, estimate.
+ * With nothing to say it stands empty, as far from the pill as the words would.
+ */
+const HeadWords = ({
+  summary,
+  band,
+}: {
+  readonly summary: GroupLine['summary'];
+  readonly band: boolean;
+}): React.JSX.Element => {
+  const { t, format } = useI18n();
+  return (
+    <span
+      className={cn(
+        'flex min-w-0 items-center text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums',
+        HEAD_META_GAP,
+        !band && 'mb-1',
+      )}
+    >
+      {summary === undefined || summary.doneShare === null ? null : (
+        <span className="flex items-center gap-1-5 max-phone:hidden">
+          <DoneBar share={summary.doneShare} />
+          {t('projects.list.groupDone', { share: format.percent(summary.doneShare) })}
+        </span>
+      )}
+      {summary === undefined || summary.overdue === 0 ? null : (
+        <span className="font-medium text-pill-red-ink">
+          {t('projects.list.groupLate', { count: summary.overdue })}
+        </span>
+      )}
+      {summary === undefined || summary.estimateMinutes === 0 ? null : (
+        <span className="max-phone:hidden">
+          {t('projects.list.groupEstimate', { time: timeWords(t, summary.estimateMinutes) })}
+        </span>
+      )}
+    </span>
+  );
+};
+
+/**
+ * The view's calculations (D-542), in what the name and today's words leave: one line, and a calculation that does not fit
+ * wraps out of sight whole, the last first, so no amount is read cut. The empty first item lets the first one wrap too, and
+ * the margin takes back the gap before the box, so it asks nothing of the others. The row's name says them all.
+ */
+const HeadCalcsLine = ({
+  calcs,
+  summary,
+  band,
+}: {
+  readonly calcs: readonly HeadCalc[];
+  readonly summary: GroupLine['summary'];
+  readonly band: boolean;
+}): React.JSX.Element => {
+  const worded =
+    summary !== undefined &&
+    (summary.doneShare !== null || summary.overdue !== 0 || summary.estimateMinutes !== 0);
+  return (
+    <span
+      className={cn(
+        '-ml-3 flex h-lh min-w-0 flex-1 flex-wrap overflow-hidden pr-2 text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums',
+        !band && 'mb-1',
+      )}
+    >
+      <span aria-hidden="true" className="h-lh w-0" />
+      {calcs.map((calc, at) => (
+        <span
+          key={calc.key}
+          data-head-calc={calc.key}
+          // After today's words as far as they stand apart (16); after the pill alone as they would (12).
+          className={cn('shrink-0', (at > 0 || worded) && 'pl-4')}
+        >
+          {calc.shown}
+        </span>
+      ))}
+    </span>
+  );
+};
+
+/**
  * A group's heading cell (memoised): its chevron and pill, which fold the group, then its numbers. `held` draws the copy held
  * under the column heads: no cell of the grid, the chevron for the pointer alone.
  */
@@ -153,12 +232,9 @@ export const GroupCell = memo(function GroupCell({
   /** The List's inner boxes, for its FLIP: a heading moves with the rows as they part or settle. */
   readonly boxRef?: ((element: HTMLElement | null) => void) | undefined;
 }): React.JSX.Element {
-  const { t, format } = useI18n();
+  const { format } = useI18n();
   const { summary } = line;
   const calcs = useHeadCalcs(line.fold);
-  const worded =
-    summary !== undefined &&
-    (summary.doneShare !== null || summary.overdue !== 0 || summary.estimateMinutes !== 0);
   return (
     <div
       ref={boxRef}
@@ -214,58 +290,9 @@ export const GroupCell = memo(function GroupCell({
         </span>
       </button>
       {summary === undefined && calcs.length === 0 ? null : (
-        // What the group's work comes to, beside its count (notion-gap #3), in a stage heading's order: share done, late,
-        // estimate.
-        <span
-          className={cn(
-            'flex min-w-0 items-center text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums',
-            HEAD_META_GAP,
-            !band && 'mb-1',
-          )}
-        >
-          {summary === undefined || summary.doneShare === null ? null : (
-            <span className="flex items-center gap-1-5 max-phone:hidden">
-              <DoneBar share={summary.doneShare} />
-              {t('projects.list.groupDone', { share: format.percent(summary.doneShare) })}
-            </span>
-          )}
-          {summary === undefined || summary.overdue === 0 ? null : (
-            <span className="font-medium text-pill-red-ink">
-              {t('projects.list.groupLate', { count: summary.overdue })}
-            </span>
-          )}
-          {summary === undefined || summary.estimateMinutes === 0 ? null : (
-            <span className="max-phone:hidden">
-              {t('projects.list.groupEstimate', {
-                time: timeWords(t, summary.estimateMinutes),
-              })}
-            </span>
-          )}
-        </span>
+        <HeadWords summary={summary} band={band} />
       )}
-      {calcs.length === 0 ? null : (
-        // The view's calculations (D-542), in what the name and today's words leave: one line, and a calculation that does not
-        // fit wraps out of sight whole, the last first, so no amount is read cut. The empty first item lets the first one wrap
-        // too, and the margin takes back the gap before the box, so it asks nothing of the others. The row's name says them all.
-        <span
-          className={cn(
-            '-ml-3 flex h-lh min-w-0 flex-1 flex-wrap overflow-hidden pr-2 text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums',
-            !band && 'mb-1',
-          )}
-        >
-          <span aria-hidden="true" className="h-lh w-0" />
-          {calcs.map((calc, at) => (
-            <span
-              key={calc.key}
-              data-head-calc={calc.key}
-              // After today's words as far as they stand apart (16); after the pill alone as they would (12).
-              className={cn('shrink-0', (at > 0 || worded) && 'pl-4')}
-            >
-              {calc.shown}
-            </span>
-          ))}
-        </span>
-      )}
+      {calcs.length === 0 ? null : <HeadCalcsLine calcs={calcs} summary={summary} band={band} />}
     </div>
   );
 });

@@ -246,8 +246,8 @@ export const ColumnHeads = ({
     const key = moved.current;
     moved.current = null;
     const head = key === null ? null : headOf(key);
-    head?.focus();
-    // Asked for by itself: a head whose neighbour was moved in its stead kept the focus, and is not scrolled to by it.
+    // As the grid's own walk along the heads: whole, beside the pinned columns.
+    head?.focus({ preventScroll: true });
     head?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }, [order]);
   /** The order with a column at its new place, said by it; nothing where it stands there already. */
@@ -483,14 +483,16 @@ export const ColumnHeads = ({
     const faces = facesOnly.has(key);
     const item = key === ITEM_COLUMN;
     const words = wordsAt(item ? 'item' : end ? 'end' : 'start', hasMenu(key));
+    const inGrid = cell(key);
     const shared = {
-      ...cell(key),
+      ...inGrid,
       'data-head-col': key,
       'data-menu-open': menu.target?.open === true && menu.target.subject === key ? '' : undefined,
       'data-width-mode': widthMode?.key === key ? '' : undefined,
       // The keys of the head's menu: its button is for the eye and the pointer alone, and Enter on the head sorts.
       'aria-keyshortcuts': keysOf(hasMenu(key), !item && columnsBy !== undefined),
       onFocus: (): void => {
+        inGrid.onFocus();
         inUse.focused(key);
       },
       onBlur: (): void => {
@@ -515,11 +517,7 @@ export const ColumnHeads = ({
       onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>): void => {
         onHeadKey(event, key);
       },
-      style: {
-        // Focused from under the pinned columns, it is scrolled to beside them.
-        scrollMarginInlineStart: item ? 0 : pinnedWidth,
-        ...(carry?.key === key ? { opacity: CARRIED } : {}),
-      },
+      style: carry?.key === key ? { opacity: CARRIED } : undefined,
     };
     const look = cn(
       HEAD_BOX,

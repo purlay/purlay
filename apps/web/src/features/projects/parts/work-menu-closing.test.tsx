@@ -58,6 +58,12 @@ const endFade = (): void => {
   });
 };
 
+/** Radix gives the focus back a task after the card has gone. */
+const focusSettled = (): Promise<void> =>
+  act(async () => {
+    await new Promise((done) => setTimeout(done, 0));
+  });
+
 describe('a Projects menu that closes', () => {
   test('gives its card to whoever holds a ref to it, as well as to its own', async () => {
     const card = createRef<HTMLDivElement>();
@@ -79,9 +85,7 @@ describe('a Projects menu that closes', () => {
     expect(menuDrawn()?.getAttribute('data-state')).toBe('closed');
     endFade();
     expect(menuDrawn()).toBeNull();
-    await act(async () => {
-      await new Promise((done) => setTimeout(done, 0));
-    });
+    await focusSettled();
     expectFocusOn(view.getByRole('button', { name: 'Options' }));
   });
 
@@ -112,9 +116,53 @@ describe('a Projects menu that closes', () => {
     });
     expectFocusOn(elsewhere);
     endFade();
-    await act(async () => {
-      await new Promise((done) => setTimeout(done, 0));
+    await focusSettled();
+    expectFocusOn(elsewhere);
+  });
+
+  test('gives it back to its button where the focus only fell to the dialog that holds it', async () => {
+    const view = await openMenu([]);
+    const dialog = view.container;
+    dialog.setAttribute('role', 'dialog');
+    dialog.tabIndex = -1;
+    await person().keyboard('{Escape}');
+    act(() => {
+      dialog.focus();
     });
+    expectFocusOn(dialog);
+    endFade();
+    await focusSettled();
+    expectFocusOn(view.getByRole('button', { name: 'Options' }));
+  });
+
+  test('gives it back to its button after a press beside it, though the press put the focus where it landed', async () => {
+    const view = await openMenu([]);
+    const beside = document.createElement('div');
+    beside.tabIndex = -1;
+    view.container.append(beside);
+    fireEvent.pointerDown(beside, { button: 0, pointerType: 'mouse' });
+    act(() => {
+      beside.focus();
+    });
+    fireEvent.pointerUp(beside, { button: 0, pointerType: 'mouse' });
+    expect(menuDrawn()?.getAttribute('data-state')).toBe('closed');
+    expectFocusOn(beside);
+    endFade();
+    await focusSettled();
+    expectFocusOn(view.getByRole('button', { name: 'Options' }));
+  });
+
+  test('leaves it where the person goes by a second act after the press that closed it', async () => {
+    const view = await openMenu([]);
+    const elsewhere = document.createElement('button');
+    view.container.append(elsewhere);
+    fireEvent.pointerDown(view.container, { button: 0, pointerType: 'mouse' });
+    fireEvent.pointerUp(view.container, { button: 0, pointerType: 'mouse' });
+    act(() => {
+      elsewhere.focus();
+    });
+    endFade();
+    await focusSettled();
     expectFocusOn(elsewhere);
   });
 });

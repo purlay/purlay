@@ -52,8 +52,6 @@ describe('More filters in the address (design §6.34)', () => {
     expect(filterIn('?priority=critical,high')).toEqual({ priorities: ['high'] });
     expect(filterIn('?done=show')).toEqual({});
     expect(filterIn('?status=not-an-id')).toEqual({});
-    // A label has no "none": an item wearing no label is found by not filtering on labels.
-    expect(filterIn('?label=none')).toEqual({});
   });
 
   test('an empty filter clears every parameter it owns', () => {
@@ -63,10 +61,14 @@ describe('More filters in the address (design §6.34)', () => {
       priority: null,
       type: null,
       label: null,
+      maker: null,
       due: null,
+      start: null,
+      estimate: null,
       done: null,
       blocked: null,
       field: null,
+      or: null,
     });
   });
 

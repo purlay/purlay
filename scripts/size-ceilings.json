@@ -1329,10 +1329,7 @@
     },
     "apps/web/src/features/projects/views/more-filters-panel.tsx": {
       "functions": [330],
-      "complexity": [28]
-    },
-    "apps/web/src/features/projects/views/more-filters.ts": {
-      "complexity": [32]
+      "complexity": [26]
     },
     "apps/web/src/features/projects/views/new-view.tsx": {
       "functions": [170]
@@ -1605,9 +1602,6 @@
     },
     "packages/types/src/projects-health.ts": {
       "complexity": [22]
-    },
-    "packages/types/src/projects-tree.ts": {
-      "lines": [525]
     },
     "packages/types/src/projects-views.test.ts": {
       "bounds": [1]

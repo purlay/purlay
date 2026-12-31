@@ -99,13 +99,27 @@ export const AddViewMenu = forwardRef<HTMLButtonElement, AddViewMenuProps>(funct
   );
 });
 
+const BarLine = ({
+  glyph,
+  children,
+}: {
+  readonly glyph: 'layers' | 'info';
+  readonly children: string;
+}): React.JSX.Element => (
+  <p className="mt-2 flex items-center gap-1 text-meta-loose font-normal text-ink-tertiary">
+    <WorkGlyph name={glyph} size="sm" className="shrink-0" />
+    {children}
+  </p>
+);
+
 /** The line under the bar while a project has only its standard views: how a view of one's own is made (views gap V0). */
 export const ViewsEmptyHint = (): React.JSX.Element => {
   const { t } = useI18n();
-  return (
-    <p className="mt-2 flex items-center gap-1 text-meta-loose font-normal text-ink-tertiary">
-      <WorkGlyph name="layers" size="sm" className="shrink-0" />
-      {t('projects.views.emptyHint')}
-    </p>
-  );
+  return <BarLine glyph="layers">{t('projects.views.emptyHint')}</BarLine>;
+};
+
+/** The line under the bar while the view on screen keeps more than this build shows (D-431, D-542): said as it opens. */
+export const ViewKeepsMore = (): React.JSX.Element => {
+  const { t } = useI18n();
+  return <BarLine glyph="info">{t('projects.views.keepsMore')}</BarLine>;
 };

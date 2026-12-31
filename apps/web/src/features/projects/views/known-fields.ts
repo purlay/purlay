@@ -13,7 +13,7 @@ import {
   fittedClause,
   groupsByKind,
   isFieldRef,
-  type FieldClause,
+  settledFilter,
   type ItemFilter,
   type ProjectField,
 } from '@purlay/types';
@@ -22,12 +22,27 @@ import type { ViewState } from './view-state';
 const sameList = <Value>(a: readonly Value[], b: readonly Value[]): boolean =>
   a.length === b.length && a.every((each, at) => each === b[at]);
 
-/** The filter with its field clauses set anew; none left, and the filter holds no `fields`, as the address leaves it. */
-const filterWith = (filter: ItemFilter, clauses: readonly FieldClause[]): ItemFilter => {
-  if (clauses.length > 0) return { ...filter, fields: clauses };
-  // Taken out, so the filter holds no `fields` key at all; the rest stays an `ItemFilter`, checked as one.
-  const { fields, ...rest } = filter;
-  return fields === undefined ? filter : rest;
+/**
+ * A filter's own clauses, or an "or" set's, with only those that fit the fields as they are now; the same object where all do.
+ * None left, and it holds no `fields`, as the address leaves it.
+ */
+const fittedClauses = (clauses: ItemFilter, fields: readonly ProjectField[]): ItemFilter => {
+  const { fields: asked = [], ...rest } = clauses;
+  const fitted = asked.flatMap((clause) => {
+    const fit = fittedClause(clause, fields);
+    return fit === null ? [] : [fit];
+  });
+  if (sameList(fitted, asked)) return clauses;
+  return fitted.length === 0 ? rest : { ...rest, fields: fitted };
+};
+
+/** The filter read so in its "or" sets too: a set with nothing left falls out of the "or" (`settledFilter`, D-542). */
+const fittedFilter = (filter: ItemFilter, fields: readonly ProjectField[]): ItemFilter => {
+  const own = fittedClauses(filter, fields);
+  const { any } = filter;
+  if (any === undefined) return own;
+  const sets = any.map((set) => fittedClauses(set, fields));
+  return own === filter && sameList(sets, any) ? filter : settledFilter({ ...own, any: sets });
 };
 
 /** The state with what names a field the project no longer has left out; the same object where nothing does. */
@@ -45,20 +60,16 @@ export const knownFields = (state: ViewState, fields: readonly ProjectField[]): 
       ? null
       : state.grouping;
   const hidden = state.hidden?.filter(holds);
-  const clauses = state.filter.fields ?? [];
-  const fitted = clauses.flatMap((clause) => {
-    const fit = fittedClause(clause, fields);
-    return fit === null ? [] : [fit];
-  });
+  const filter = fittedFilter(state.filter, fields);
   const sortKept = sort.length === state.sort.length;
   const hiddenKept = hidden === undefined || hidden.length === state.hidden?.length;
-  const filterKept = sameList(fitted, clauses);
-  if (sortKept && grouping === state.grouping && hiddenKept && filterKept) return state;
+  if (sortKept && grouping === state.grouping && hiddenKept && filter === state.filter)
+    return state;
   return {
     ...state,
     sort: sortKept ? state.sort : sort,
     grouping,
     ...(hidden === undefined ? {} : { hidden }),
-    filter: filterKept ? state.filter : filterWith(state.filter, fitted),
+    filter,
   };
 };

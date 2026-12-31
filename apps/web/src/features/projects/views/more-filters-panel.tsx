@@ -7,7 +7,7 @@
 import * as Popover from '@radix-ui/react-popover';
 import { useState } from 'react';
 import type {
-  DueClause,
+  DayClause,
   ItemFilter,
   ProjectDetail,
   ProjectField,
@@ -61,6 +61,10 @@ const withClause = <Key extends keyof ItemFilter>(
   return empty ? rest : { ...rest, [key]: value };
 };
 
+/** The day field a clause fills; none for no day, and for a range, which the panel has no words for yet (D-542). */
+const dayFieldOf = (due: DayClause | undefined): 'before' | 'between' | null =>
+  due?.kind === 'before' || due?.kind === 'between' ? due.kind : null;
+
 export const MoreFiltersPanel = ({
   choices,
   filter,
@@ -83,10 +87,10 @@ export const MoreFiltersPanel = ({
   // Which day field is open: the one asked for, or the clause the address holds.
   const [asking, setAsking] = useState<'before' | 'between' | null>(null);
   const due = filter.due;
-  const dayOpen = asking ?? (due === undefined || due.kind === 'none' ? null : due.kind);
+  const dayOpen = asking ?? dayFieldOf(due);
   const [from, setFrom] = useState(due?.kind === 'between' ? due.from : null);
   const [to, setTo] = useState(due?.kind === 'between' ? due.to : null);
-  const setDue = (next: DueClause | undefined): void => {
+  const setDue = (next: DayClause | undefined): void => {
     onFilter(withClause(filter, 'due', next));
   };
   /** Between… narrows once it has both days; a day of it taken off lets the range go, and no other clause. */

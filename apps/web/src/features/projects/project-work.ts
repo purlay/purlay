@@ -7,12 +7,9 @@ import { useCallback, useMemo, useRef, useState } from 'react';
 import { useQuery, type UseQueryResult } from '@tanstack/react-query';
 import {
   WORK_ITEM_DEPTH_MAX,
-  fieldsMatcher,
   filterClauses,
+  filterMatcher,
   itemKeyOf,
-  labelPlacesOf,
-  matchesFilter,
-  wearsAnyOf,
   type ItemFilter,
   type LinkedItem,
   type ProjectDetail,
@@ -816,19 +813,11 @@ export const itemsShown = (
   const filter = asked.filter ?? {};
   const filtering = asked.only !== null || filterClauses(filter) > 0;
   if (words === '' && !filtering) return items;
-  // The asked labels' places, read once for the pass: a row says its labels by place (D-439).
-  const labelPlaces =
-    filter.labels === undefined || filter.labels.length === 0
-      ? null
-      : labelPlacesOf(filter.labels, asked.labels ?? []);
-  // The clauses on the fields, each field and its options read once for the pass (D-457, F6).
-  const fieldsPass = fieldsMatcher(filter.fields ?? [], asked.fields ?? [], asked.today);
+  // The filter read once for the pass; what it is read against is asked with it.
+  const passesFilter = filterMatcher(filter, asked);
   const passes = (item: SnapshotItem): boolean => {
     if (filtering && !asked.isWork(item)) return false;
-    if (!matchesFilter(item, filter)) return false;
-    if (filter.blocked === true && asked.blocked?.has(item.id) !== true) return false;
-    if (labelPlaces !== null && !wearsAnyOf(item, labelPlaces)) return false;
-    if (fieldsPass !== null && !fieldsPass(item)) return false;
+    if (!passesFilter(item)) return false;
     if (asked.only === 'mine' && item.assigneeId !== asked.me) return false;
     if (asked.only === 'overdue' && !isOverdue(item, asked.today)) return false;
     if (words === '') return true;

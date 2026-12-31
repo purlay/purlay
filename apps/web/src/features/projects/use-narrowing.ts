@@ -1,6 +1,6 @@
 /** What the search and the view's filter leave of a project's items, and the Filter button's own words and counts. */
 import { useCallback, useMemo, useState } from 'react';
-import { filterClauses, itemKeyOf, type SnapshotItem } from '@purlay/types';
+import { clauseGroups, filterClauses, itemKeyOf, type SnapshotItem } from '@purlay/types';
 import { useSession } from '../session/session';
 import type { ProjectHeld } from './project-source';
 import type { ProjectTallies } from './project-tallies';
@@ -34,6 +34,10 @@ export const useNarrowing = ({
 }): Narrowing => {
   const { user } = useSession();
   const [query, setQuery] = useState('');
+  // What a clause is read against, the filter's own or a set's: asked again only where one is there.
+  const groups = clauseGroups(filter);
+  const readsLabels = groups.some((clauses) => clauses.labels !== undefined);
+  const readsFields = groups.some((clauses) => clauses.fields !== undefined);
   const items = useMemo(
     () =>
       allItems === undefined || project === undefined
@@ -61,8 +65,8 @@ export const useNarrowing = ({
       user.id,
       today,
       filter.blocked === true ? blockedBy : null,
-      filter.labels === undefined ? null : labels,
-      filter.fields === undefined ? null : fields,
+      readsLabels ? labels : null,
+      readsFields ? fields : null,
     ],
   );
   const search = useMemo((): ToolbarSearch => ({ query, setQuery }), [query]);

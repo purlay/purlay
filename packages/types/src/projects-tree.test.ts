@@ -7,18 +7,13 @@ import {
   DUE_BUCKETS,
   dueBucketOf,
   PRIORITY_GROUPS,
-  filterClauses,
   firstLabelId,
   labelsWorn,
   flattenTree,
-  labelPlacesOf,
-  wearsAnyOf,
-  matchesFilter,
   groupItems,
   overdueBelow,
   remainingOf,
   updateTree,
-  type ItemFilter,
   naturalDirection,
   placedAlike,
   type SortContext,
@@ -613,23 +608,6 @@ describe('an item’s labels, read by their places (D-439)', () => {
     expect(labelsWorn(item(1, { labelRefs: [9, 1] }), labels)).toEqual([{ id: 'label-budget' }]);
     expect(labelsWorn(item(1), labels)).toEqual([]);
   });
-
-  test('a filter’s ids are places once, an id the project no longer holds none; an item matches any of them', () => {
-    const places = labelPlacesOf(['label-it', 'label-gone', 'label-legal'], labels);
-    expect([...places].toSorted()).toEqual([0, 2]);
-    expect(wearsAnyOf(item(1, { labelRefs: [1, 2] }), places)).toBe(true);
-    expect(wearsAnyOf(item(1, { labelRefs: [1] }), places)).toBe(false);
-    expect(wearsAnyOf(item(1), places)).toBe(false);
-    expect(wearsAnyOf(item(1, { labelRefs: [0] }), labelPlacesOf(['label-gone'], labels))).toBe(
-      false,
-    );
-  });
-
-  test('a labels clause counts as one, an empty one as none', () => {
-    expect(filterClauses({ labels: ['label-it', 'label-legal'] })).toBe(1);
-    expect(filterClauses({ labels: [] })).toBe(0);
-    expect(filterClauses({ labels: ['label-it'], blocked: true })).toBe(2);
-  });
 });
 
 describe('when an item is due, as the List groups it (D-445)', () => {
@@ -781,115 +759,6 @@ describe('a tree drawn again after a change', () => {
   test('nothing changed is the same tree', () => {
     const was = buildTree(before, by('created'), turkish);
     expect(updateTree({ items: before, tree: was }, before, by('created'), turkish)).toBe(was);
-  });
-});
-
-describe('More filters: every field of an item, pure (design §6.34)', () => {
-  const ADA = 'user-ada';
-  const BOB = 'user-bob';
-  const ITEMS = [
-    item(1, {
-      statusId: 'status-to-do',
-      assigneeId: ADA,
-      priority: 'urgent',
-      typeId: 'type-task',
-      dueOn: '2026-12-01',
-    }),
-    item(2, {
-      statusId: 'status-doing',
-      assigneeId: BOB,
-      priority: 'high',
-      typeId: 'type-bug',
-      dueOn: '2026-12-10',
-    }),
-    item(3, {
-      statusId: 'status-done',
-      state: 'done',
-      assigneeId: null,
-      priority: 'none',
-      typeId: 'type-task',
-      dueOn: null,
-    }),
-    item(4, {
-      statusId: 'status-to-do',
-      assigneeId: ADA,
-      priority: 'low',
-      typeId: 'type-bug',
-      dueOn: '2026-12-20',
-    }),
-  ];
-  const kept = (filter: ItemFilter): number[] =>
-    ITEMS.filter((one) => matchesFilter(one, filter)).map((one) => one.number);
-
-  test('no clause keeps every item', () => {
-    expect(kept({})).toEqual([1, 2, 3, 4]);
-    expect(filterClauses({})).toBe(0);
-  });
-
-  test('each clause alone: any of its values', () => {
-    expect(kept({ statuses: ['status-to-do'] })).toEqual([1, 4]);
-    expect(kept({ statuses: ['status-to-do', 'status-done'] })).toEqual([1, 3, 4]);
-    expect(kept({ assignees: [BOB] })).toEqual([2]);
-    expect(kept({ assignees: [null] })).toEqual([3]);
-    expect(kept({ assignees: [ADA, null] })).toEqual([1, 3, 4]);
-    expect(kept({ priorities: ['urgent', 'high'] })).toEqual([1, 2]);
-    expect(kept({ types: ['type-bug'] })).toEqual([2, 4]);
-    expect(kept({ due: { kind: 'before', day: '2026-12-10' } })).toEqual([1]);
-    expect(kept({ due: { kind: 'between', from: '2026-12-10', to: '2026-12-20' } })).toEqual([
-      2, 4,
-    ]);
-    expect(kept({ due: { kind: 'none' } })).toEqual([3]);
-    expect(kept({ hideFinished: true })).toEqual([1, 2, 4]);
-  });
-
-  test('clauses together: every one of them', () => {
-    const filter: ItemFilter = {
-      statuses: ['status-to-do', 'status-doing'],
-      assignees: [ADA],
-      types: ['type-bug'],
-      hideFinished: true,
-    };
-    expect(kept(filter)).toEqual([4]);
-    expect(filterClauses(filter)).toBe(4);
-    expect(filterClauses({ due: { kind: 'none' }, priorities: [] })).toBe(1);
-    // Blocked is a clause of its own, read against the links (`itemsShown`), never by one item alone.
-    expect(filterClauses({ blocked: true, hideFinished: true })).toBe(2);
-    expect(kept({ blocked: true })).toEqual([1, 2, 3, 4]);
-  });
-
-  test('five thousand items filtered well within a frame', () => {
-    const many = Array.from({ length: 5_000 }, (_, at) =>
-      item(at + 1, {
-        statusId: at % 3 === 0 ? 'status-done' : 'status-to-do',
-        state: at % 3 === 0 ? 'done' : 'open',
-        assigneeId: at % 2 === 0 ? ADA : BOB,
-        priority: (['none', 'low', 'medium', 'high', 'urgent'] as const)[at % 5] ?? 'none',
-        dueOn: at % 7 === 0 ? null : `2026-12-${String((at % 28) + 1).padStart(2, '0')}`,
-      }),
-    );
-    const filter: ItemFilter = {
-      statuses: ['status-to-do'],
-      assignees: [ADA, null],
-      priorities: ['high', 'urgent'],
-      due: { kind: 'between', from: '2026-12-05', to: '2026-12-20' },
-      hideFinished: true,
-    };
-    // Judged as `criticalPath`'s size test is: one pass to warm the code, then the best of five. A single cold pass timed
-    // the first call's compilation and whatever else the machine was doing: with twenty busy loops on ten cores one pass
-    // took up to 61 ms while the best of five stayed under 0.5 ms (0.1 ms quiet), so the line still catches a slower filter.
-    many.filter((one) => matchesFilter(one, filter));
-    const runs: number[] = [];
-    for (let run = 0; run < 5; run += 1) {
-      const started = performance.now();
-      const shown = many.filter((one) => matchesFilter(one, filter));
-      runs.push(performance.now() - started);
-      expect(shown.length).toBeGreaterThan(0);
-    }
-    const best = Math.min(...runs);
-    console.log(
-      `matchesFilter 5000 items: best ${best.toFixed(1)} ms, runs ${runs.map((run) => run.toFixed(1)).join(' ')}`,
-    );
-    expect(best).toBeLessThan(8);
   });
 });
 

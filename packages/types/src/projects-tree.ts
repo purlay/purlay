@@ -23,13 +23,12 @@ import { addDays, mondayOf } from './projects-dashboard';
 import {
   comparePlaces,
   fieldGroupKeyOf,
-  fieldRules,
   fieldSortReader,
   fieldValuesAlike,
 } from './projects-field-views';
 import type { ProjectField } from './projects-fields';
 import { isOverdue } from './projects-health';
-import { isFieldRef, type FieldClause, type FieldRef } from './projects-views';
+import { isFieldRef, type FieldRef } from './projects-views';
 
 /**
  * A key a list is sorted by (D-432): the priority (urgent first, none last, design §6.34), the due day, the start, when it was
@@ -609,97 +608,6 @@ export const groupItems = (
     .sort(([a], [b]) => placeOf(a) - placeOf(b) || byText(a ?? '', b ?? ''))
     .map(([key, grouped]) => ({ key, items: grouped.toSorted(compare) }));
 };
-
-/** When an item is due, as More filters asks it: before a day, between two days (both kept), or with no due date at all. */
-export type DueClause =
-  | { readonly kind: 'before'; readonly day: string }
-  | { readonly kind: 'between'; readonly from: string; readonly to: string }
-  | { readonly kind: 'none' };
-
-/**
- * What More filters keeps (design §6.34): each clause any of its values, every clause given at once. A clause absent, or a list
- * left empty, keeps every item. `null` among the assignees is an item given to nobody; `hideFinished` leaves out what is done.
- */
-export interface ItemFilter {
-  readonly statuses?: readonly string[];
-  readonly assignees?: readonly (string | null)[];
-  readonly priorities?: readonly WorkItemPriority[];
-  readonly types?: readonly string[];
-  readonly due?: DueClause;
-  readonly hideFinished?: boolean;
-  /**
-   * Only the items that wait on open work (plan G2.6). It needs the links, so `matchesFilter` leaves it to the caller, which holds
-   * the blocked set (`blockedIds`); it is counted as a clause like the rest.
-   */
-  readonly blocked?: boolean;
-  /**
-   * The items that wear any of these labels of the project (D-439), by id. An item says its labels by their places in the
-   * project's list (`labelRefs`), so `matchesFilter` leaves it to the caller, which holds that list (`wearsAnyOf`); it is counted
-   * as a clause like the rest.
-   */
-  readonly labels?: readonly string[];
-  /**
-   * Clauses on the project's own fields (D-457, F6), each one field's, every one at once. An item says its values by its fields'
-   * places, so `matchesFilter` leaves them to the caller, which holds the fields (`fieldsMatcher`); each rule counts.
-   */
-  readonly fields?: readonly FieldClause[];
-}
-
-/**
- * The places in a project's `labels` of the ids a filter asks for, read once for a whole pass: an id the list no longer holds
- * has no place, and matches nothing.
- */
-export const labelPlacesOf = (
-  ids: readonly string[],
-  labels: readonly Pick<ProjectLabel, 'id'>[],
-): ReadonlySet<number> => {
-  const asked = new Set(ids);
-  const places = new Set<number>();
-  labels.forEach((label, at) => {
-    if (asked.has(label.id)) places.add(at);
-  });
-  return places;
-};
-
-/** Whether an item wears any label at these places (`labelPlacesOf`). */
-export const wearsAnyOf = (
-  item: Pick<SnapshotItem, 'labelRefs'>,
-  places: ReadonlySet<number>,
-): boolean => item.labelRefs?.some((place) => places.has(place)) === true;
-
-const asked = <Value>(values: readonly Value[] | undefined): values is readonly Value[] =>
-  values !== undefined && values.length > 0;
-
-const dueMatches = (dueOn: string | null, due: DueClause): boolean => {
-  if (due.kind === 'none') return dueOn === null;
-  if (dueOn === null) return false;
-  return due.kind === 'before' ? dueOn < due.day : dueOn >= due.from && dueOn <= due.to;
-};
-
-/** Whether an item passes every clause of a filter: one pass over a 5 000-item snapshot is well within a frame. */
-export const matchesFilter = (item: SnapshotItem, filter: ItemFilter): boolean =>
-  (filter.hideFinished !== true || item.state !== 'done') &&
-  (!asked(filter.statuses) || filter.statuses.includes(item.statusId)) &&
-  (!asked(filter.assignees) || filter.assignees.includes(item.assigneeId)) &&
-  (!asked(filter.priorities) || filter.priorities.includes(item.priority)) &&
-  (!asked(filter.types) || filter.types.includes(item.typeId)) &&
-  (filter.due === undefined || dueMatches(item.dueOn, filter.due));
-
-/**
- * How many clauses a filter holds: what the Filter button counts. A clause of the item's own facts counts once; on the project's
- * fields every rule counts (`fieldRules`, the approved prototype).
- */
-export const filterClauses = (filter: ItemFilter): number =>
-  [
-    filter.hideFinished === true,
-    asked(filter.statuses),
-    asked(filter.assignees),
-    asked(filter.priorities),
-    asked(filter.types),
-    filter.due !== undefined,
-    filter.blocked === true,
-    asked(filter.labels),
-  ].filter(Boolean).length + fieldRules(filter.fields ?? []);
 
 /** An item as blocking reads it: whether it is open. */
 interface Stated {

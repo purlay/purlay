@@ -233,7 +233,7 @@ const SavedFieldClause = /* @__PURE__ */ Type.Union([
 /** One clause on a project's own field, as More filters and a saved view keep it. */
 export type FieldClause = Static<typeof SavedFieldClause>;
 
-/** An id, or `null` for none: nobody, no label, an account since deleted. */
+/** An id, or `null` for none: nobody, no label, an account deleted for good. */
 const IdOrNone = /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]);
 
 /**
@@ -267,7 +267,7 @@ const FILTER_CLAUSES = {
       uniqueItems: true,
     }),
   ),
-  /** Who made the item (D-542); `null` is an account since deleted. */
+  /** Who made the item (D-542); `null` is an account deleted for good: an erased one keeps its id (D-256). */
   makers: /* @__PURE__ */ Type.Optional(
     /* @__PURE__ */ Type.Array(IdOrNone, {
       minItems: 1,

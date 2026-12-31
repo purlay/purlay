@@ -16,7 +16,7 @@
  *   view writes the fields it hides as `fields=`. A List still reads an old `fields=` link; an asked `cols=` wins over it. The
  *   project's own fields a List hides (`f:` and the field's id, D-457 F6) are `hide=`, apart from its own columns, as every field
  *   is shown unless hidden. The functions take `list` for the List's way: the address and the definition are the same codec, only
- *   the columns differ. More filters' clauses on the fields are `field=` (`field-filters.ts`).
+ *   the columns differ. The filter's clauses are `more-filters.ts`'s, its "or" sets `or=` among them (D-542).
  * - **A Board's `cols=`** names the project's fields its cards show, and its definition keeps them as `columns.order`
  *   (`card-fields.ts`, F7): none until shown, so a field made later is hidden on the card.
  */
@@ -30,7 +30,9 @@ import {
   SAVED_VIEW_LANE_KEY_PATTERN,
   SavedViewDefinition,
   isFieldRef,
+  savedFilterOf,
   savedViewDefinitionBytes,
+  settledFilter,
   type FieldRef,
   type ItemFilter,
   type SavedCalcs,
@@ -58,9 +60,8 @@ import {
   type ColumnWidths,
 } from './list-columns';
 import { calcsAddress, calcsIn, calcsPart, drawnCalcs } from './calcs-address';
-import { filterAddress, filterIn } from './more-filters';
+import { FILTER_LISTS, filterAddress, filterIn, inOneOrder } from './more-filters';
 import { groupingIn, onlyIn, sortIn } from './project-views';
-import { drawnFilterOf } from './saved-filter';
 import { treeGroupingOf, treeSortOf } from './saved-sort';
 import { chainAddress, definitionSort } from './sort-chain';
 
@@ -167,10 +168,14 @@ const STATE_PARAMS = [
   'priority',
   'type',
   'label',
+  'maker',
   'due',
+  'start',
+  'estimate',
   'done',
   'blocked',
   'field',
+  'or',
   'fields',
   'cols',
   'hide',
@@ -194,10 +199,14 @@ export const CLEARED_STATE: StateAddress = {
   priority: null,
   type: null,
   label: null,
+  maker: null,
   due: null,
+  start: null,
+  estimate: null,
   done: null,
   blocked: null,
   field: null,
+  or: null,
   fields: null,
   cols: null,
   hide: null,
@@ -209,15 +218,7 @@ export const CLEARED_STATE: StateAddress = {
 };
 
 /** The lists whose order says nothing: written sorted, so the same choice is the same address. */
-const UNORDERED: ReadonlySet<StateParam> = new Set([
-  'status',
-  'assignee',
-  'priority',
-  'type',
-  'label',
-  'lanes',
-  'hide',
-]);
+const UNORDERED: ReadonlySet<StateParam> = new Set([...FILTER_LISTS, 'lanes', 'hide']);
 const LIST = ',';
 
 /** The lanes an address names (`lanes=` the hidden keys, `empty=hidden`), as `lanesOf` keeps them. */
@@ -228,7 +229,7 @@ const lanesIn = (search: string): { readonly lanes?: ViewLanes } => {
 };
 
 const canonical = (param: StateParam, value: string | null): string | null =>
-  value === null || !UNORDERED.has(param) ? value : value.split(LIST).sort().join(LIST);
+  value === null || !UNORDERED.has(param) ? value : inOneOrder(value);
 
 /** The hidden fields as the address writes them: nothing for the default set, `-` for none hidden. */
 const fieldsAddress = (hidden: readonly string[]): string | null =>
@@ -380,21 +381,6 @@ export const isModified = (base: ViewState, state: ViewState, list = false): boo
 
 const hasClauses = (filter: ItemFilter): boolean => Object.keys(filter).length > 0;
 
-/** More filters' clauses as a definition keeps them: the same clauses, in lists of its own. */
-const savedFilterOf = (filter: ItemFilter): NonNullable<SavedViewDefinition['filter']> => ({
-  ...(filter.statuses === undefined ? {} : { statuses: [...filter.statuses] }),
-  ...(filter.assignees === undefined ? {} : { assignees: [...filter.assignees] }),
-  ...(filter.priorities === undefined ? {} : { priorities: [...filter.priorities] }),
-  ...(filter.types === undefined ? {} : { types: [...filter.types] }),
-  ...(filter.labels === undefined ? {} : { labels: [...filter.labels] }),
-  ...(filter.due === undefined ? {} : { due: filter.due }),
-  ...(filter.hideFinished === undefined ? {} : { hideFinished: filter.hideFinished }),
-  ...(filter.blocked === undefined ? {} : { blocked: filter.blocked }),
-  ...(filter.fields === undefined || filter.fields.length === 0
-    ? {}
-    : { fields: [...filter.fields] }),
-});
-
 /**
  * The List's columns as a definition keeps them: the whole order, always, and the widths changed. Always written, so a List view
  * this build saved is never read as one saved before the model (`stateOfDefinition`), and an older build's Save guard (D-431)
@@ -450,7 +436,7 @@ export const stateOfDefinition = (definition: SavedViewDefinition, list = false)
         : hiddenSinceSaved(kept, order);
   return {
     only: definition.only ?? null,
-    filter: drawnFilterOf(definition.filter ?? {}),
+    filter: settledFilter(definition.filter ?? {}),
     grouping: treeGroupingOf(definition),
     sort: treeSortOf(definition),
     ...hiddenPart(hidden),

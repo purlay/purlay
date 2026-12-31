@@ -112,7 +112,10 @@ const markOf = async (userId: string): Promise<Date | null> =>
 
 const refuses: SendMail = () =>
   Promise.reject(
-    Object.assign(new Error('no route to admin@example.test'), { code: 'ECONNREFUSED' }),
+    Object.assign(new Error('no route to admin@example.test'), {
+      code: 'ESOCKET',
+      originalCode: 'ECONNREFUSED',
+    }),
   );
 
 describe('integration — the letter that accounts wait', () => {
@@ -136,7 +139,7 @@ describe('integration — the letter that accounts wait', () => {
     await anAdministrator({ locale: 'tr' });
     await someoneWaits(post.clock);
     await post.run();
-    expect(post.letters[0]?.subject).toBe('Purlay’da bir hesap onayınızı bekliyor');
+    expect(post.letters[0]?.subject).toBe('Purlay’de bir hesap onayınızı bekliyor');
   });
 
   test('at most one an hour, and the next holds those who came since and no one twice', async () => {
@@ -226,11 +229,63 @@ describe('integration — the letter that accounts wait', () => {
     expect(await post.run(refuses)).toEqual({ mailed: 0, failed: 2 });
     expect(await markOf(admin.userId)).toEqual(before);
     expect(await markOf(other.userId)).toBeNull();
-    expect(post.logged()).toContain('ECONNREFUSED');
+    expect(post.logged()).toContain('ESOCKET');
     expect(post.logged()).not.toContain('@');
     post.clock.advance(15 * MINUTE);
     expect(await post.run()).toEqual({ mailed: 2, failed: 0 });
     expect(post.letters[0]?.text).toContain(person.email);
+  });
+
+  // As nodemailer says them: the relay may have the letter, and nothing tells.
+  test.each([
+    ['timed out waiting for the answer', { code: 'ETIMEDOUT', timeoutType: 'SOCKET_TIMEOUT' }],
+    ['closed after the letter', { code: 'ECONNECTION', command: 'CONN' }],
+    ['failed in a way nobody named', {}],
+  ])('one an hour also where the connection %s', async (_how, said) => {
+    const post = aPost();
+    const admin = await anAdministrator();
+    const first = await someoneWaits(post.clock);
+    let sent = 0;
+    const takesAndFails: SendMail = () => {
+      sent += 1;
+      return Promise.reject(Object.assign(new Error('Timeout'), said));
+    };
+    expect(await post.run(takesAndFails)).toEqual({ mailed: 0, failed: 1 });
+    for (let quarter = 1; quarter < 4; quarter += 1) {
+      post.clock.advance(15 * MINUTE);
+      expect(await post.run(takesAndFails)).toEqual({ mailed: 0, failed: 0 });
+    }
+    expect(sent).toBe(1);
+    expect(await markOf(admin.userId)).toEqual(START);
+    // Then the next holds who came since.
+    const second = await someoneWaits(post.clock);
+    post.clock.advance(15 * MINUTE);
+    expect(await post.run()).toEqual({ mailed: 1, failed: 0 });
+    expect(post.letters[0]?.text).toContain(second.email);
+    expect(post.letters[0]?.text).not.toContain(first.email);
+  });
+
+  test('a letter sent again carries the same Message-ID, the next one and another administrator’s their own', async () => {
+    const post = aPost();
+    await anAdministrator();
+    await someoneWaits(post.clock);
+    const ids: (string | undefined)[] = [];
+    const notes =
+      (then: SendMail): SendMail =>
+      async (message) => {
+        ids.push(message.messageId);
+        await then(message);
+      };
+    await post.run(notes(refuses));
+    post.clock.advance(15 * MINUTE);
+    await post.run(notes(() => Promise.resolve()));
+    expect(ids[0]).toMatch(/^<waiting-[0-9a-f]{32}@purlay\.test>$/);
+    expect(ids[1]).toBe(ids[0]);
+    post.clock.advance(HOUR_MS);
+    await someoneWaits(post.clock);
+    await anAdministrator();
+    await post.run(notes(() => Promise.resolve()));
+    expect(new Set(ids).size).toBe(3);
   });
 
   test.each([
@@ -239,6 +294,8 @@ describe('integration — the letter that accounts wait', () => {
     ['no longer an administrator', { is_server_admin: false }],
     ['at an address nobody proved', { email_verified: false }],
     ['who turned them off', { waiting_letters: false }],
+    ['who is not admitted yet', { admission_state: 'pending' }],
+    ['who was denied', { admission_state: 'denied' }],
   ])('none to an administrator %s', async (_who, values) => {
     const post = aPost();
     await anAdministrator(values);
@@ -269,7 +326,7 @@ describe('integration — the letter that accounts wait', () => {
       from generate_series(1, 3000) n`.execute(db);
     await post.run();
     const [letter] = post.letters;
-    expect(letter?.subject).toBe('Purlay’da 3000 hesap onayınızı bekliyor');
+    expect(letter?.subject).toBe('Purlay’de 3000 hesap onayınızı bekliyor');
     expect(letter?.text.match(/many-\d+@example\.test/g)).toHaveLength(WAITING_NAMED_MAX);
     expect(letter?.text).toContain(`ve ${String(3000 - WAITING_NAMED_MAX)} kişi daha`);
   });
@@ -297,15 +354,36 @@ describe('integration — an administrator’s choice of these letters', () => {
       if (!Value.Check(ServerWaitingLetters, answer)) throw new Error('not the choice');
       return answer;
     };
-    expect(await read(admin.cookie)).toEqual({ on: true, sendsMail: true, applies: false });
+    expect(await read(admin.cookie)).toEqual({
+      on: true,
+      sendsMail: true,
+      addressVerified: true,
+      applies: false,
+    });
     const put = await call(server, 'PUT', path, { cookie: admin.cookie, body: { on: false } });
-    expect(await put.json()).toEqual({ on: false, sendsMail: true, applies: false });
-    expect(await read(admin.cookie)).toEqual({ on: false, sendsMail: true, applies: false });
-    expect(await read(other.cookie)).toEqual({ on: true, sendsMail: true, applies: false });
+    expect(await put.json()).toEqual({
+      on: false,
+      sendsMail: true,
+      addressVerified: true,
+      applies: false,
+    });
+    expect(await read(admin.cookie)).toEqual({
+      on: false,
+      sendsMail: true,
+      addressVerified: true,
+      applies: false,
+    });
+    expect(await read(other.cookie)).toEqual({
+      on: true,
+      sendsMail: true,
+      addressVerified: true,
+      applies: false,
+    });
     const silent = aLinkServer(db, { mail: false });
     expect(await (await call(silent, 'GET', path, { cookie: admin.cookie })).json()).toEqual({
       on: false,
       sendsMail: false,
+      addressVerified: true,
       applies: false,
     });
     // It is worth asking about only where accounts wait: one does, or new ones are asked to.
@@ -320,6 +398,16 @@ describe('integration — an administrator’s choice of these letters', () => {
     });
     expect(asked.status).toBe(204);
     expect(await applies()).toBe(true);
+  });
+
+  test('it says that the administrator’s own address is not verified, since no letter goes there', async () => {
+    const server = aLinkServer(db);
+    const admin = await aLinkPerson(server, 'admin', { administers: true });
+    await change(admin.userId, { email_verified: false });
+    const answer = await call(server, 'GET', '/api/server/waiting-letters', {
+      cookie: admin.cookie,
+    });
+    expect(await answer.json()).toMatchObject({ on: true, addressVerified: false });
   });
 
   test('nobody else reads or changes one, and a body that is not a choice is refused', async () => {

@@ -1,7 +1,7 @@
 /**
  * Whether this administrator is mailed that accounts wait for approval (D-559), over the accounts: one choice, theirs alone,
  * changed at once and put back where the server refuses. Drawn only where accounts wait at all; where the server sends no
- * mail it says so instead, since a box that does nothing is worse than none. Its failure to load leaves it out: the page is
+ * mail, or none to them, it says so instead, since a box that does nothing is worse than none. Its failure to load leaves it out: the page is
  * for the accounts, which say their own.
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -27,11 +27,11 @@ export const WaitingLetters = (): React.JSX.Element | null => {
     retry: false,
   });
   if (data?.applies !== true) return null;
-  if (!data.sendsMail)
+  if (!data.sendsMail || !data.addressVerified)
     return (
       <SettingsCard>
         <p className="px-6 py-4 text-label font-normal text-ink-muted max-narrow:px-4">
-          {t('admin.waitingLetters.noMail')}
+          {t(data.sendsMail ? 'admin.waitingLetters.unverified' : 'admin.waitingLetters.noMail')}
         </p>
       </SettingsCard>
     );

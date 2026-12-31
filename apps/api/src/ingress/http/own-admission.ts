@@ -32,6 +32,10 @@ export const readOwnAdmission = async (
     allowPending: true,
     recordActivity: false,
   });
-  if (owner === undefined) return await deniedByEndedSession(deps, request.headers);
+  if (owner === undefined) {
+    // The router serves a HEAD by this route too, and it has no body to say the one answer in: it uses none up.
+    if (request.method === 'HEAD') return { state: null };
+    return await deniedByEndedSession(deps, request.headers);
+  }
   return { state: await readAdmissionState(deps.database, owner.userId) };
 };

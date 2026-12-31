@@ -162,6 +162,25 @@ export const codeOf = (error: unknown): string => {
   return typeof code === 'string' ? code : 'unknown';
 };
 
+/** Failures nodemailer names by their code, all of them before a letter's words are sent. */
+const BEFORE_THE_LETTER: ReadonlySet<string> = new Set(['EDNS', 'EAUTH', 'EENVELOPE', 'ETLS']);
+
+/**
+ * Whether the relay may have the letter although the send failed: true unless the error says otherwise. It does where the
+ * relay itself answered no, where nothing was ever connected to, and where the connection's setting up ran out of time. A
+ * connection that ended or fell silent later may have done so after the letter was taken.
+ */
+export const mayHaveBeenTaken = (error: unknown): boolean => {
+  const { responseCode, timeoutType, code, originalCode } = (error ?? {}) as Readonly<
+    Record<string, unknown>
+  >;
+  if (typeof responseCode === 'number' && responseCode >= 400) return false;
+  if (typeof timeoutType === 'string') return timeoutType === 'SOCKET_TIMEOUT';
+  return (
+    originalCode !== 'ECONNREFUSED' && !(typeof code === 'string' && BEFORE_THE_LETTER.has(code))
+  );
+};
+
 /**
  * Whether the relay answers, said once as the server starts. Not a refusal to start: a relay down for
  * a minute is not a reason to take the chat down with it, and each send that fails says so too.

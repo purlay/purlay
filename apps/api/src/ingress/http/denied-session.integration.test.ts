@@ -115,6 +115,14 @@ describe('integration — the session a denial ended', () => {
     expect(await admissionOf(world.server, world.waiting.cookie)).toEqual(NOTHING);
   });
 
+  test('a HEAD, which has no body to say it in, leaves the answer for the page', async () => {
+    const world = await aWorld();
+    await decide(world, world.waiting, 'denied');
+    const { cookie } = world.waiting;
+    expect((await call(world.server, 'HEAD', '/api/admission', { cookie })).status).toBe(200);
+    expect((await admissionOf(world.server, cookie)).state).toBe('denied');
+  });
+
   test('two requests at once: one is told', async () => {
     const world = await aWorld();
     await decide(world, world.waiting, 'denied');

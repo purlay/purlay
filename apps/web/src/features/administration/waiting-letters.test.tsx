@@ -16,7 +16,12 @@ installDom();
 
 const PATH = '/api/server/waiting-letters';
 const NAME = 'Email me when an account waits for approval';
-const ON: ServerWaitingLetters = { on: true, sendsMail: true, applies: true };
+const ON: ServerWaitingLetters = {
+  on: true,
+  sendsMail: true,
+  addressVerified: true,
+  applies: true,
+};
 
 const page = async (
   answer: (call: AdministrationCall) => Response | Promise<Response>,
@@ -80,6 +85,13 @@ describe('the letters that accounts wait', () => {
   test('a server that sends no mail says so and offers no box', async () => {
     const view = await page(() => adminJson({ ...ON, sendsMail: false }));
     expect(await view.findByText(/^This server cannot send email/)).toBeDefined();
+    expect(view.queryByRole('checkbox', { name: NAME })).toBeNull();
+    view.unmount();
+  });
+
+  test('an administrator whose address is not verified reads why no email comes, and is offered no box', async () => {
+    const view = await page(() => adminJson({ ...ON, addressVerified: false }));
+    expect(await view.findByText(/^Your email address is not verified/)).toBeDefined();
     expect(view.queryByRole('checkbox', { name: NAME })).toBeNull();
     view.unmount();
   });

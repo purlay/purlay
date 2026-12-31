@@ -2,6 +2,7 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { FromClient, Timestamp, Uuid, UserRole } from './models';
 import { Page, AUDIT_EXPORT_FORMATS } from './api';
+import { PROBE_REASONS } from './setup';
 
 export const ServerAuditAction = Type.Union([
   Type.Literal('server.github_connected'),
@@ -345,8 +346,15 @@ export const ServerMailTest = Type.Object({
   reason: Type.Union([Type.String(), Type.Null()]),
 });
 export type ServerMailTest = Static<typeof ServerMailTest>;
+/** Letters failing to leave since `since`, for a reason as a try says it (#3045); absent or null while they go. */
+const ServerMailFailing = Type.Object({
+  since: Timestamp,
+  reason: Type.Union(PROBE_REASONS.map((reason) => Type.Literal(reason))),
+});
+export type ServerMailFailing = Static<typeof ServerMailFailing>;
 export const ServerMailStatus = Type.Object({
   lastTest: Type.Union([ServerMailTest, Type.Null()]),
+  failing: Type.Optional(Type.Union([ServerMailFailing, Type.Null()])),
 });
 export type ServerMailStatus = Static<typeof ServerMailStatus>;
 

@@ -7,6 +7,14 @@ const PROBES_TESTS = 'apps/api/src/modules/setup/probes.integration.test.ts';
 
 export const API_MODULES_SETUP_PROBES: readonly Mutation[] = [
   {
+    id: 'mail-failing-refused-letter-counted',
+    why: 'one address a relay refuses says to the administrator that no letter leaves the server (#3045)',
+    file: PROBES,
+    find: "new Set(['recipient-refused', 'message-refused']);",
+    replace: 'new Set([]);',
+    tests: ['apps/api/src/modules/setup/mail-health.integration.test.ts'],
+  },
+  {
     id: 'probe-github-any-200-taken',
     why: 'any 200 is taken as a good pair: a wrong secret is saved, and every GitHub sign-in fails afterwards',
     file: PROBES,

@@ -54,6 +54,8 @@ export const useRefresh = (): ((saved?: Partial<ServerSettingsView>) => Promise<
     await Promise.all([
       queries.invalidateQueries({ queryKey: SERVER_SETTINGS_KEY }),
       queries.invalidateQueries({ queryKey: keys.authMethods }),
+      // A changed relay ends what the server knew of letters failing to leave (#3045).
+      queries.invalidateQueries({ queryKey: keys.serverMailTest }),
     ]);
   };
 };

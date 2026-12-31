@@ -6,6 +6,7 @@ import { signInWithGoogle } from '../../testing/google-sign-in';
 import { startGitHubSignIn, returnFromGitHub } from '../../testing/github-sign-in';
 import type {
   ServerAuditPage,
+  ServerMailStatus,
   ServerMailTest,
   ServerOperations,
   ServerOutboxChangeResponse,
@@ -3238,8 +3239,16 @@ describe('integration — saved mail relay testing', () => {
     expect(relay.received).toHaveLength(before + 1);
     expect(relay.received.at(-1)?.to).toEqual([server.admin.email]);
     const status = await call(server, 'GET', '/api/server/mail-test', { cookie });
-    expect(await status.json()).toEqual({ lastTest: receipt });
+    expect(await status.json()).toEqual({ lastTest: receipt, failing: null });
     expect((await trail(server)).map((entry) => entry.action)).toContain('server.smtp_tested');
+    // A relay that stops answering is said from the first letter that fails, until one goes again (#3045).
+    await relay.stop();
+    await call(server, 'POST', '/api/server/mail-test', { cookie, body: {} });
+    const failed = (await (
+      await call(server, 'GET', '/api/server/mail-test', { cookie })
+    ).json()) as ServerMailStatus;
+    expect(failed.failing?.reason).toBe('unreachable');
+    expect(JSON.stringify(failed.failing)).not.toContain(server.admin.email);
     expect(
       (
         await call(server, 'POST', '/api/server/mail-test', {

@@ -1,14 +1,32 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import type { ServerMailStatus, ServerSettingsAnswer } from '@purlay/types';
+import { useQueryClient } from '@tanstack/react-query';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Button } from '../../ui/button';
 import { SettingsCard } from '../settings/page';
+import { EmailCard } from '../settings/pages/server-channels';
 import { ChangeFailure, Inset } from '../settings/server-parts';
 import { useAdministrationClient } from './context';
+import { failingOf, useMailStatus } from './mail-status';
 import { QueryState } from './parts';
 import { keys } from '../../data/keys';
 
-export const SavedMailTest = ({
+/** The relay and its test letter: the card says what the status read knows of letters failing (#3045). */
+export const EmailSection = ({
+  view,
+}: {
+  readonly view: ServerSettingsAnswer;
+}): React.JSX.Element => {
+  const status = useMailStatus();
+  return (
+    <>
+      <EmailCard view={view} failing={failingOf(status.data)} />
+      <SavedMailTest enabled={view.settings.smtp !== null} email={view.adminEmail} />
+    </>
+  );
+};
+
+const SavedMailTest = ({
   enabled,
   email,
 }: {
@@ -18,11 +36,7 @@ export const SavedMailTest = ({
   const client = useAdministrationClient();
   const { t, format } = useI18n();
   const queries = useQueryClient();
-  const query = useQuery({
-    queryKey: keys.serverMailTest,
-    queryFn: async ({ signal }) => await client.mailStatus(signal),
-    retry: false,
-  });
+  const query = useMailStatus();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const test = async (): Promise<void> => {
@@ -31,8 +45,15 @@ export const SavedMailTest = ({
     setFailure(null);
     try {
       const report = await client.testMail();
-      queries.setQueryData(keys.serverMailTest, { lastTest: report });
-      await queries.invalidateQueries({ queryKey: keys.serverAudit });
+      queries.setQueryData<ServerMailStatus>(keys.serverMailTest, (current) => ({
+        ...current,
+        lastTest: report,
+      }));
+      // Whether letters are failing is the server's to say: a test letter begins it or ends it.
+      await Promise.all([
+        queries.invalidateQueries({ queryKey: keys.serverMailTest }),
+        queries.invalidateQueries({ queryKey: keys.serverAudit }),
+      ]);
     } catch (error) {
       setFailure(error);
     } finally {

@@ -1103,6 +1103,8 @@ export interface ServerAuditLog {
 
 export interface ServerOperationalStatus {
   id: Generated<boolean>;
+  mail_failing_since: Timestamp | null;
+  mail_failure_reason: string | null;
   smtp_accepted: boolean | null;
   smtp_host: string | null;
   smtp_reason: string | null;

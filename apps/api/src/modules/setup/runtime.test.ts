@@ -95,6 +95,31 @@ describe('a swap of the services', () => {
     expect(events).toEqual(['old sent to ada@example.test', 'old closed']);
   });
 
+  test('the replaced relay is silenced before its letters are waited for; a kept one is not', async () => {
+    const holder = runtimeServicesHolder(silent);
+    const events: string[] = [];
+    const gate = deferred();
+    const listening = (name: string, sends?: Promise<void>): Mailer => ({
+      ...aRelayDouble(name, events, sends),
+      silence: (): void => {
+        events.push(`${name} silenced`);
+      },
+    });
+    const old = servicesWith(holder, listening('old', gate.promise));
+    holder.settle(old);
+    old.mail?.post(LETTER, 'test');
+    const next = servicesWith(holder, listening('new'));
+
+    const swapped = holder.replace(next);
+    await Bun.sleep(20);
+    expect(events).toEqual(['old silenced']);
+    gate.resolve();
+    await swapped;
+    events.length = 0;
+    await holder.replace(next);
+    expect(events).toEqual([]);
+  });
+
   test('a letter the replaced relay is handed after it was let go is still waited for by the shutdown', async () => {
     const holder = runtimeServicesHolder(silent);
     const events: string[] = [];

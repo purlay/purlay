@@ -6,12 +6,14 @@
 import { describe, expect, test } from 'bun:test';
 import { aRecordingLogger } from '../testing/doubles';
 import { aRelay } from '../testing/relay';
+import { aClosedPort } from '../testing/smtp-relay';
 import { smtpUrlProblem } from './smtp-address';
 import {
   checkRelay,
   letter,
   mailInFlight,
   outbox,
+  codeOf,
   smtpMailer,
   transportOptions,
   type MailMessage,
@@ -268,6 +270,52 @@ describe('the relay, spoken to', () => {
     } finally {
       relay.stop();
     }
+  });
+
+  const letterTo = { to: 'a@example.test', subject: 's', text: 't', html: '<p>t</p>' };
+  const listening = (): {
+    readonly report: (error: unknown) => Promise<void>;
+    readonly said: string[];
+  } => {
+    const said: string[] = [];
+    return {
+      said,
+      report: (error): Promise<void> => {
+        said.push(error === null ? 'taken' : codeOf(error));
+        return Promise.resolve();
+      },
+    };
+  };
+
+  test('each letter is reported as the relay took it: accepted, or the error it failed with', async () => {
+    const { report, said } = listening();
+    const accepting = aRelay();
+    const closed = await aClosedPort();
+    try {
+      await smtpMailer(settings(accepting.port), report).send(letterTo);
+      const failed = smtpMailer(settings(closed), report).send(letterTo);
+      expect(
+        await failed.then(
+          () => 'sent',
+          () => 'refused',
+        ),
+      ).toBe('refused');
+      expect(said[0]).toBe('taken');
+      expect(said).toHaveLength(2);
+      expect(said[1]).not.toBe('taken');
+    } finally {
+      accepting.stop();
+    }
+  });
+
+  test('a relay that fails the check is reported; a silenced one says nothing more', async () => {
+    const { report, said } = listening();
+    const mailer = smtpMailer(settings(await aClosedPort()), report);
+    await mailer.verify().catch(() => undefined);
+    expect(said).toHaveLength(1);
+    mailer.silence?.();
+    await mailer.send(letterTo).catch(() => undefined);
+    expect(said).toHaveLength(1);
   });
 
   test('a relay that answers is said to; one that refuses fails the check', async () => {

@@ -966,6 +966,14 @@ export const API_PLATFORM: readonly Mutation[] = [
     tests: ['apps/api/src/platform/mail.test.ts'],
   },
   {
+    id: 'mail-silenced-relay-still-speaks',
+    why: 'a relay the settings replaced goes on reporting, as if it were the one in place (#3045)',
+    file: MAIL,
+    find: '      silent = true;\n',
+    replace: '      silent = false;\n',
+    tests: [MAIL_TESTS],
+  },
+  {
     id: 'mail-transport-pooled',
     why: 'a pooled transport refuses a letter after `close`, so one posted by work pinned to a relay the settings replaced is lost',
     file: MAIL,

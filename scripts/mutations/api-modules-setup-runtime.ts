@@ -138,6 +138,14 @@ export const API_MODULES_SETUP_RUNTIME: readonly Mutation[] = [
     tests: [VERIFICATION_TESTS],
   },
   {
+    id: 'mail-failing-replaced-relay-speaks',
+    why: 'what the replaced relay’s letters meet is said of the relay that took its place (#3045)',
+    file: RUNTIME,
+    find: '    if (old.mailer !== next.mailer) old.mailer?.silence?.();\n',
+    replace: '',
+    tests: [RUNTIME_UNIT_TESTS],
+  },
+  {
     id: 'runtime-drops-reentry',
     why: 'the runtime state forgets which secrets need entering again, so neither page can say it',
     file: RUNTIME,

@@ -912,7 +912,7 @@
       "functions": [220]
     },
     "apps/web/src/features/administration/problems.tsx": {
-      "functions": [180]
+      "functions": [165]
     },
     "apps/web/src/features/administration/users.tsx": {
       "functions": [185]
@@ -1394,7 +1394,7 @@
       "functions": [200]
     },
     "apps/web/src/features/settings/pages/server-channels.tsx": {
-      "functions": [185, 160]
+      "functions": [175, 160]
     },
     "apps/web/src/features/settings/pages/server-github-app.tsx": {
       "functions": [300],

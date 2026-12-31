@@ -50,6 +50,14 @@ export const API_MODULES_SETUP_SETTINGS: readonly Mutation[] = [
     tests: [SETTINGS_UNIT_TESTS],
   },
   {
+    id: 'mail-failing-stays-after-a-new-relay',
+    why: 'the console goes on saying letters fail after the relay that failed them was replaced (#3045)',
+    file: SETTINGS,
+    find: '  if (patch.smtp !== undefined) await clearRelayFailure(executor);\n',
+    replace: '',
+    tests: ['apps/api/src/modules/setup/mail-health.integration.test.ts'],
+  },
+  {
     id: 'oidc-secret-stored-unsealed',
     why: 'the client secret is written to the settings as typed: anybody with a database dump has the provider’s credential',
     file: SETTINGS,

@@ -5890,6 +5890,13 @@ export const tr = {
   'admin.problems.readError': '{source} okunamadı.',
   'admin.problems.openOperations': 'İşletimi görüntüle',
   'admin.problems.openData': 'Veri yönetimini görüntüle',
+  'admin.problems.openEmail': 'E-posta ayarlarını görüntüle',
+  'admin.problems.mail': 'E-posta gönderimi',
+  'admin.mail.failing': 'E-postalar gönderilemiyor',
+  'admin.mail.firstFailed': 'Gönderilemeyen ilk e-posta: {when}.',
+  'admin.mail.noneSince': 'O zamandan beri hiçbiri gitmedi.',
+  'admin.mail.repair':
+    'Düzeltince aşağıdan deneme e-postası gönderin; ilk giden e-postayla bu uyarı kalkar.',
   'admin.problems.exportFailures': 'Başarısız dışa aktarmalar: {count}',
   'admin.problems.outbox': 'Modüller arası olgular',
   'admin.problems.outboxDead': 'Denemelerden sonra vazgeçilen: {count}',

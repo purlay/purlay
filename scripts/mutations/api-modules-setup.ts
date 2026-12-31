@@ -5,6 +5,8 @@ import { RESET_TESTS, SERVER_TESTS } from './shared';
 const SERVER_ADMIN = 'apps/api/src/modules/setup/server-admin.ts';
 
 const RESET_PASSWORD = 'apps/api/src/modules/setup/reset-password.ts';
+const MAIL_HEALTH = 'apps/api/src/modules/setup/mail-health.ts';
+const MAIL_HEALTH_TESTS = 'apps/api/src/modules/setup/mail-health.integration.test.ts';
 
 export const API_MODULES_SETUP: readonly Mutation[] = [
   {
@@ -31,6 +33,38 @@ export const API_MODULES_SETUP: readonly Mutation[] = [
     find: "        if (channel !== 'smtp' && !settings.passwordSignIn && !hasProvider(settings)) {",
     replace: '        if (false) {',
     tests: ['apps/api/src/ingress/http/server.integration.test.ts'],
+  },
+  {
+    id: 'mail-failing-log-quotes-words',
+    why: 'a database’s words, which can quote what was being written, reach the log (#3045)',
+    file: MAIL_HEALTH,
+    find: 'reason: codeOf(failure) });',
+    replace: 'reason: String(failure) });',
+    tests: [MAIL_HEALTH_TESTS],
+  },
+  {
+    id: 'mail-failing-never-ends',
+    why: 'a letter that goes leaves the console saying none does (#3045)',
+    file: MAIL_HEALTH,
+    find: '    await clearRelayFailure(executor);\n    return;\n',
+    replace: '    return;\n',
+    tests: [MAIL_HEALTH_TESTS],
+  },
+  {
+    id: 'mail-failing-since-moves',
+    why: 'every failure moves the moment: the console says letters began failing a minute ago (#3045)',
+    file: MAIL_HEALTH,
+    find: 'coalesce(mail_failing_since, ${clock.now()})',
+    replace: '${clock.now()}',
+    tests: [MAIL_HEALTH_TESTS],
+  },
+  {
+    id: 'mail-failing-written-each-letter',
+    why: 'every failed letter writes the one row, and a mail-out holds it for as long as it runs (#3045)',
+    file: MAIL_HEALTH,
+    find: '    .where(sql<boolean>`mail_failure_reason is distinct from ${reason}`)\n',
+    replace: '',
+    tests: [MAIL_HEALTH_TESTS],
   },
   {
     id: 'oidc-disconnect-ignores-last-way-in',

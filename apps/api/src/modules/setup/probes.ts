@@ -421,6 +421,17 @@ const probeProvider = async (
   );
 };
 
+/** Reasons about one letter or one address: the next letter may well go, so they say nothing of the relay. */
+const OF_ONE_LETTER: ReadonlySet<ProbeReason> = new Set(['recipient-refused', 'message-refused']);
+
+export const isRelayFailure = (reason: ProbeReason): boolean => !OF_ONE_LETTER.has(reason);
+
+/** The reason a letter's or a check's error holds against the relay, or null where it holds none (#3045). */
+export const relayFailureOf = (error: unknown): ProbeReason | null => {
+  const reason = smtpReason(fieldsOf(error));
+  return isRelayFailure(reason) ? reason : null;
+};
+
 /** Why nodemailer gave up, as one of the reasons; anything it does not name is `unexpected-reply`. */
 const smtpReason = ({ code, originalCode, command, message }: ErrorFields): ProbeReason => {
   if (isTlsCode(code) || isTlsCode(originalCode)) return 'tls-failed';

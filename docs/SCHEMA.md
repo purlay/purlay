@@ -4981,6 +4981,8 @@ The additive admission and identity columns (D-278) are `allowed_email_domains t
 
 One core row holding the latest saved-relay test (D-278): test time, relay acceptance, safe reason and public host. No credential, recipient, actor or raw SMTP error. Not exported. The test records its audit actor separately. A late completion cannot replace a newer timestamp.
 
+The same row holds whether letters are failing to leave (0143): since the first one the relay did not take, and that try's safe reason. Both are cleared by the next letter the relay takes and by a change of relay, a refused recipient or letter counts for neither, and the row is written only when the state or the reason changes.
+
 ```sql
 -- D-278: bounded operational evidence, with no credentials, recipient or raw failure text.
 CREATE TABLE server_operational_status (
@@ -4989,6 +4991,9 @@ CREATE TABLE server_operational_status (
     smtp_accepted boolean,
     smtp_reason text,
     smtp_host text,
+    -- Letters failing to leave, since the first one the relay did not take and why (0143).
+    mail_failing_since timestamptz,
+    mail_failure_reason text,
     CHECK ((smtp_tested_at IS NULL AND smtp_accepted IS NULL AND smtp_reason IS NULL AND smtp_host IS NULL)
         OR (smtp_tested_at IS NOT NULL AND smtp_accepted IS NOT NULL AND smtp_host IS NOT NULL))
 );
@@ -5677,6 +5682,7 @@ file that leaves its transaction runs statement by statement and must be safe to
 0140_workspace_forbidden_words.sql  workspaces.forbidden_words: the words a workspace does not allow, empty by default; undone by dropping the column  (D-480)
 0141_channel_name_key.sql    purlay_channel_name_key and idx_channels_unique_name built on it, channels.kept_name for a pair of one name already there, which is not renamed; one lock of a third of a second for 100 000 channels; the way back in its header  (D-509)
 0142_password_link_notice.sql  users.password_link_used_at and password_link_seen_at: the notice that an administrator's link gave the account a password; nullable, undone by dropping both  (D-503)
+0143_mail_failing.sql  server_operational_status.mail_failing_since and mail_failure_reason: letters failing to leave, for the console; nullable, undone by dropping both  (D-278)
 chat/0001_message_attachments.sql  chat's set: message_attachments, the link of a file to its message  (D-250)
 chat/0002_scheduled_messages.sql  scheduled_messages, scheduled_message_attachments: durable personal scheduled messages and the files they reserve
 chat/0003_message_reminders.sql   message_reminders; notification_type gains reminder

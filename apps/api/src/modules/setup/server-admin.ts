@@ -81,6 +81,7 @@ import {
 } from './settings';
 import { setupStatus } from './setup';
 import { probeAppKey } from './probes';
+import { noteRelayOutcome } from './mail-health';
 import type { GitHubAppApi } from '../../platform/github-app-api';
 
 /**
@@ -564,6 +565,8 @@ export const testSavedRelay = async (
         ]),
       )
       .execute();
+    // A try through the saved relay is a letter like any other: it begins or ends what is said of it (#3045).
+    await noteRelayOutcome(transaction, dependencies.clock, result.ok ? null : result.reason);
     await recordServerAudit(transaction, dependencies.clock, {
       actorUserId: admin.userId,
       action: 'server.smtp_tested',

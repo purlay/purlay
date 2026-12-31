@@ -152,7 +152,9 @@ describe('integration — the session a denial ended', () => {
     expect(asked.length).toBeGreaterThan(200);
     const answered = async (route: string, cookie?: string): Promise<string> => {
       const [method = '', template = ''] = route.split(' ');
-      const path = template.replace('*', 'nothing').replaceAll(/:[A-Za-z]+/g, world.waiting.userId);
+      const path = template
+        .replaceAll('*', 'nothing')
+        .replaceAll(/:[A-Za-z]+/g, world.waiting.userId);
       const response = await call(world.server, method, path, {
         ...(cookie === undefined ? {} : { cookie }),
         ...(method === 'GET' ? {} : { body: {} }),

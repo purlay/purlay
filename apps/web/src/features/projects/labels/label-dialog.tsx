@@ -10,6 +10,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { useStillHere } from '../../../ui/still-here';
+import { PRESS_AREA } from '../../../ui/press-area';
 import { OPTION_LIST } from '../fields/field-form';
 import { FieldOptions, type OptionWords } from '../fields/field-options';
 import { optionProblemsOf, type DraftOption } from '../fields/field-rules';
@@ -102,6 +103,7 @@ const LabelDialog = ({
         <>
           <WorkButton
             height="primary"
+            className={PRESS_AREA}
             onClick={() => {
               form.done();
               onClose();
@@ -112,6 +114,7 @@ const LabelDialog = ({
           <WorkButton
             tier="primary"
             height="primary"
+            className={PRESS_AREA}
             aria-disabled={saving || undefined}
             onClick={() => {
               void save();

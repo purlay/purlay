@@ -6,6 +6,7 @@ import type { IdeaKind, IdeaSort, IdeaSource } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Link } from '../../../router/router-provider';
 import { PageTabs } from '../../../ui/page-tabs';
+import { PRESS_AREA } from '../../../ui/press-area';
 import { useWorkspace } from '../../shell/workspace';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
@@ -22,7 +23,7 @@ import {
 const TAB_GLYPH = { awaiting: 'tray', decided: 'check', lifecycle: 'trend' } as const;
 
 const menuTrigger = (label: string, value: string): React.ReactElement => (
-  <WorkButton>
+  <WorkButton className={PRESS_AREA}>
     <span>{label}</span>
     <span className="font-normal text-ink-tertiary">{value}</span>
   </WorkButton>

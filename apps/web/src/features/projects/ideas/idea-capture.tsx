@@ -19,6 +19,7 @@ import { useId, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { cn } from '../../../ui/cn';
+import { PRESS_AREA } from '../../../ui/press-area';
 import { Kbd } from '../../../ui/kbd';
 import { useStillHere } from '../../../ui/still-here';
 import { segmentLook } from '../parts/density-switch';
@@ -220,11 +221,12 @@ const IdeaDialog = ({
       }
       footer={
         <>
-          <WorkButton height="primary" onClick={onCancel}>
+          <WorkButton height="primary" className={PRESS_AREA} onClick={onCancel}>
             {t('projects.ideas.cancel')}
           </WorkButton>
           <WorkButton
             tier="primary"
+            className={PRESS_AREA}
             aria-disabled={saving || undefined}
             onClick={() => {
               void save(false);

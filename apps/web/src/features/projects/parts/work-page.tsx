@@ -116,7 +116,8 @@ WorkPage.displayName = 'WorkPage';
  */
 export const crumbLinkClasses = cn(
   BAND_PRESS,
-  'rounded-sm transition-colors duration-hover ease-standard after:-inset-x-0-5 hover:text-ink',
+  // Raised over what follows: the title under it would take what reaches below.
+  'rounded-sm transition-colors duration-hover ease-standard after:-inset-x-0-5 hover:text-ink max-phone:after:z-raised',
 );
 
 /** A view's room under the head, on a page that fills `floored` (#1875). */

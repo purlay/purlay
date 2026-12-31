@@ -65,7 +65,8 @@ const TrashCrumbs = ({
       {name === undefined ? null : (
         <>
           <WorkGlyph name="chevron-right" size="xs" />
-          <span className="min-w-0 truncate py-1 -my-1">
+          {/* It clips what is too long, so it is as tall as the link's press: 44 on a phone, taking no room. */}
+          <span className="min-w-0 truncate py-1 -my-1 max-phone:-my-3 max-phone:py-3">
             <HomeLink projectId={projectId} className={crumbLinkClasses}>
               {name}
             </HomeLink>

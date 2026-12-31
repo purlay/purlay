@@ -21,6 +21,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
 import { focusOnArrival } from '../../../ui/ask-for-focus';
 import { cn } from '../../../ui/cn';
+import { PRESS_AREA } from '../../../ui/press-area';
 import { KEEPS_FOCUS } from '../../../ui/main';
 import { useReducedMotion } from '../../../ui/reduced-motion';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
@@ -350,6 +351,7 @@ const IdeaBody = ({
           }}
           className={cn(
             pillLook(idea.voted ? 'blue' : 'neutral', 'md'),
+            PRESS_AREA,
             'press h-control px-3 font-medium hover:shadow-pill-hover max-phone:h-10',
           )}
         >
@@ -365,6 +367,7 @@ const IdeaBody = ({
           }}
           className={cn(
             pillLook(idea.following ? 'blue' : 'neutral', 'md'),
+            PRESS_AREA,
             'press h-control px-3 font-medium hover:shadow-pill-hover max-phone:h-10',
           )}
         >

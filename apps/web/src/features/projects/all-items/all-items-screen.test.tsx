@@ -16,6 +16,7 @@ import type {
 import { Outlet } from '../../../app/outlet';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
+import { keys } from '../../../data/keys';
 import { projectChanged } from '../../../data/project-cache';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
@@ -783,6 +784,90 @@ describe('beyond the chips', () => {
     await waitFor(() => {
       expectFocusOn(must(at.main().querySelector<HTMLElement>(`[data-item="${id(2)}"]`)));
     });
+  });
+});
+
+describe('what a review found', () => {
+  test('leaves no change in the address once it is saved into the view', async () => {
+    let held = view(1, { createdBy: IDS.me });
+    const at = await visit({
+      path: `?view=items&itemview=${held.id}&priority=high`,
+      over: {
+        workspaceViews: () => Promise.resolve({ views: [held] }),
+        updateWorkspaceView: (_workspace, _id, request) => {
+          held = { ...held, definition: request.definition ?? held.definition };
+          return Promise.resolve(held);
+        },
+      },
+    });
+    const menu = await openViews(at);
+    await person().click(within(menu).getByRole('menuitem', { name: 'Save changes' }));
+    await settle();
+    await settle();
+    expect(at.here()).toBe(`/w/acme/projects?view=items&itemview=${held.id}`);
+  });
+
+  test('waits for a read on its way before the further page, and asks it after', async () => {
+    inView.restore();
+    inView = installInView(() => false);
+    let hold: Promise<void> | null = null;
+    let arrive: () => void = () => undefined;
+    const at = await visit({
+      pages: async (asked) => {
+        if (asked.after !== undefined) return pageOf([record(2)]);
+        await hold;
+        return pageOf([record(1)], 'next');
+      },
+    });
+    hold = new Promise<void>((resolve) => {
+      arrive = resolve;
+    });
+    await act(async () => {
+      const workspaceId = aSession().memberships[0]?.workspace.id ?? '';
+      projectChanged(at.view.world.client, workspaceId, PROJECT_ID, 'values');
+      await Promise.resolve();
+    });
+    await settle();
+    const line = (): Element => must(at.main().querySelector('[data-more] [role="gridcell"]'));
+    await inView.bring(line());
+    expect(at.asked.filter((each) => each.after !== undefined)).toHaveLength(0);
+    // Still in reach as the read ends: asked then.
+    inView.restore();
+    inView = installInView();
+    await act(async () => {
+      arrive();
+      await Promise.resolve();
+    });
+    await settle();
+    await settle();
+    expect(at.titles()).toEqual(['Madde 1', 'Madde 2']);
+  });
+
+  test('keeps the open item’s panel as a later read of it fails in passing', async () => {
+    let fails = false;
+    const at = await visit({
+      path: `?view=items&item=${id(2)}`,
+      pages: () => pageOf([record(1)]),
+      over: {
+        workItem: () =>
+          fails ? Promise.reject(new ApiError(500, 'INTERNAL', 'No.')) : Promise.resolve(record(2)),
+      },
+    });
+    fails = true;
+    await act(async () => {
+      const workspaceId = aSession().memberships[0]?.workspace.id ?? '';
+      await at.view.world.client.refetchQueries({ queryKey: keys.workItem(workspaceId, id(2)) });
+    });
+    await settle();
+    expect(at.here()).toContain(`item=${id(2)}`);
+  });
+
+  test('counts no item of no project into the projects’ number', async () => {
+    const at = await visit({
+      pages: () => pageOf([record(1), record(2, { projectId: null })]),
+      over: { workItems: () => Promise.resolve({ data: [], nextCursor: null }) },
+    });
+    expect(lede(at)).toBe('2 items, by due date');
   });
 });
 

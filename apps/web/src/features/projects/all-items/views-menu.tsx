@@ -33,6 +33,8 @@ export interface ViewsMenuProps {
   readonly writes: ViewWrites;
   /** Shows a view, `null` for the built-in one, with no change over it. */
   readonly onShow: (viewId: string | null) => void;
+  /** The view now holds what was changed over it: the address no longer does. */
+  readonly onSaved: () => void;
   /** Drops what differs from the view shown. */
   readonly onReset: () => void;
   readonly onSort: (sort: ListSort) => void;
@@ -72,7 +74,7 @@ const ViewActions = ({
   readonly ask: (asked: Asked) => void;
 }): React.JSX.Element | null => {
   const { t } = useI18n();
-  const { views, current, state, modified, writes, onReset } = props;
+  const { views, current, state, modified, writes, onReset, onSaved } = props;
   const rights = useRights(current);
   const part = views.filter((view) => view.visibility === current?.visibility);
   const at = part.findIndex((view) => view.id === current?.id);
@@ -84,10 +86,14 @@ const ViewActions = ({
         <WorkMenuItem
           glyph="check"
           onSelect={() => {
-            void writes.update(current.id, {
-              definition: definitionOf(state),
-              expectedUpdatedAt: current.updatedAt,
-            });
+            void writes
+              .update(current.id, {
+                definition: definitionOf(state, current.definition),
+                expectedUpdatedAt: current.updatedAt,
+              })
+              .then((saved) => {
+                if (saved) onSaved();
+              });
           }}
         >
           {t('projects.allItems.view.save')}
@@ -195,7 +201,7 @@ const ViewDialogs = ({
             name,
             kind: 'list',
             visibility,
-            definition: definitionOf(state),
+            definition: definitionOf(state, current?.definition),
           });
           if (made) onShow(id);
           return made;

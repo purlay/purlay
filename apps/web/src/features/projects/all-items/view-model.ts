@@ -105,7 +105,7 @@ export const requestOf = ({
   only,
   sort,
 }: ListState): Pick<AllItemsQuery, 'filter' | 'only' | 'sort'> => {
-  const asked = sharedFilter(filter);
+  const asked = keptFilter(filter);
   return {
     ...(Object.keys(asked).length === 0 ? {} : { filter: JSON.stringify(asked) }),
     ...(only === null ? {} : { only }),
@@ -113,7 +113,7 @@ export const requestOf = ({
   };
 };
 
-/** The filter as a view keeps it: an "or" of one set written twice, which the contract takes (D-542). */
+/** The filter as the server takes it, asked or kept: an "or" of one set written twice, which the contract takes (D-542). */
 const keptFilter = (filter: ListFilter): WorkspaceFilter => {
   const shared = sharedFilter(filter);
   const sets = shared.any ?? [];
@@ -130,10 +130,19 @@ const keptFilter = (filter: ListFilter): WorkspaceFilter => {
   };
 };
 
-export const definitionOf = ({ filter, only, sort }: ListState): WorkspaceViewDefinition => {
+/** `held` is the view saved over: what of it the list has no control for, its density and columns, stays. */
+export const definitionOf = (
+  { filter, only, sort }: ListState,
+  held?: WorkspaceViewDefinition,
+): WorkspaceViewDefinition => {
   const kept = keptFilter(filter);
+  const others: WorkspaceViewDefinition = { ...held, v: 1 };
+  // Said anew below, or left off: what the list shows is what is kept of these.
+  delete others.filter;
+  delete others.only;
+  delete others.sort;
   return {
-    v: 1,
+    ...others,
     ...(Object.keys(kept).length === 0 ? {} : { filter: kept }),
     ...(only === null ? {} : { only }),
     sort,

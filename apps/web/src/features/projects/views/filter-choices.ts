@@ -167,6 +167,29 @@ const peopleWith = (
   ];
 };
 
+/** The projects offered, and after them one the filter holds that is not among them, archived since: still counted. */
+const projectsWith = (
+  projects: NonNullable<FilterChoices['projects']>,
+  held: readonly (string | null)[],
+  t: Translate,
+): readonly ValueChoice[] => {
+  const told = new Set(projects.map((each) => each.id));
+  return [
+    ...projects.map((each): ValueChoice => ({
+      value: each.id,
+      name: each.name,
+      mark: { kind: 'none' },
+    })),
+    ...held
+      .filter((id): id is string => id !== null && !told.has(id))
+      .map((id): ValueChoice => ({
+        value: id,
+        name: t('projects.allItems.unknownProject'),
+        mark: { kind: 'none' },
+      })),
+  ];
+};
+
 const RANGE_NAME: Readonly<Record<DateRange, PlainKey>> = {
   past: 'projects.fieldViews.date.past',
   today: 'projects.fieldViews.date.today',
@@ -212,14 +235,7 @@ const factChoices = (
   const none = nothing(t(FACT[fact].none));
   switch (fact) {
     case 'projects':
-      return [
-        ...projects.map((each): ValueChoice => ({
-          value: each.id,
-          name: each.name,
-          mark: { kind: 'none' },
-        })),
-        none,
-      ];
+      return [...projectsWith(projects, held, t), none];
     case 'statuses':
       return statuses.map((status) => ({
         value: status.id,

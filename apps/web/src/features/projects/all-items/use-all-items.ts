@@ -22,7 +22,6 @@ export interface AllItems {
   readonly stale: boolean;
   readonly error: unknown;
   readonly isError: boolean;
-  readonly loadingMore: boolean;
   /** The next page was refused; what is read stays. */
   readonly moreFailed: boolean;
   readonly loadMore: () => void;
@@ -61,18 +60,17 @@ export const useAllItems = (state: ListState, enabled = true): AllItems => {
   });
   const pages = query.data?.pages;
   const items = useMemo(() => (pages === undefined ? undefined : distinct(pages)), [pages]);
-  const { hasNextPage, isFetchingNextPage, isFetchNextPageError, fetchNextPage, refetch } = query;
+  const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage, refetch } = query;
   return {
     items,
     whole: pages !== undefined && !hasNextPage && !query.isPlaceholderData,
     stale: query.isPlaceholderData,
     error: query.error,
     isError: query.isError,
-    loadingMore: isFetchingNextPage,
     moreFailed: isFetchNextPageError,
     loadMore: (): void => {
-      // A page on its way is waited for: asking again would cancel it and start over.
-      if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+      // A read on its way is waited for: asking would cancel it, a further page or what changed since the pages were read.
+      if (hasNextPage && !isFetching) void fetchNextPage();
     },
     retry: (): void => {
       void (isFetchNextPageError ? fetchNextPage() : refetch());

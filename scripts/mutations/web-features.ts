@@ -133,6 +133,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/all-items/all-items-screen.test.tsx'],
   },
   {
+    id: 'all-items-further-page-cancels-a-reread',
+    why: 'the end of the list coming near cancels the read of what changed, and the change is lost (#2386)',
+    file: 'apps/web/src/features/projects/all-items/use-all-items.ts',
+    find: 'if (hasNextPage && !isFetching)',
+    replace: 'if (hasNextPage)',
+    tests: ['apps/web/src/features/projects/all-items/all-items-screen.test.tsx'],
+  },
+  {
     id: 'all-items-gone-view-kept-in-address',
     why: 'a link to a view since deleted keeps naming it, and nothing says why another list is shown (#2386)',
     file: 'apps/web/src/features/projects/all-items/all-items-view.tsx',
@@ -165,6 +173,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/all-items/all-items-screen.test.tsx'],
   },
   {
+    id: 'all-items-one-or-set-asked-alone',
+    why: 'one "or" set alone is asked of the server, which takes two at least: the list fails and Retry never helps (#2386)',
+    file: 'apps/web/src/features/projects/all-items/view-model.ts',
+    find: 'const asked = keptFilter(filter);',
+    replace: 'const asked = sharedFilter(filter);',
+    tests: ['apps/web/src/features/projects/all-items/view-model.test.ts'],
+  },
+  {
     id: 'all-items-opened-item-leaves-the-list',
     why: 'an item opened from the list is named without its view, so the screen moves to the item’s own place (#2386)',
     file: 'apps/web/src/features/projects/all-items/all-items-view.tsx',
@@ -189,6 +205,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/all-items/all-items-screen.test.tsx'],
   },
   {
+    id: 'all-items-saved-change-left-in-address',
+    why: 'a change saved into a view stays in the address, so another’s later change reads as one’s own and is saved over with no 409 (#2386)',
+    file: 'apps/web/src/features/projects/all-items/views-menu.tsx',
+    find: 'if (saved) onSaved();',
+    replace: '',
+    tests: ['apps/web/src/features/projects/all-items/all-items-screen.test.tsx'],
+  },
+  {
     id: 'all-items-shared-view-unshared-by-another',
     why: 'an owner is offered to make another’s view personal, which its maker alone may (D-547)',
     file: 'apps/web/src/features/projects/all-items/views-menu.tsx',
@@ -208,8 +232,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'all-items-view-saved-over-anothers-change',
     why: 'a save sends no version of the view it was made on, so a colleague’s change is written over (D-547)',
     file: 'apps/web/src/features/projects/all-items/views-menu.tsx',
-    find: 'definition: definitionOf(state),\n              expectedUpdatedAt: current.updatedAt,',
-    replace: "definition: definitionOf(state),\n              expectedUpdatedAt: '',",
+    find: 'expectedUpdatedAt: current.updatedAt,\n              })',
+    replace: "expectedUpdatedAt: '',\n              })",
     tests: ['apps/web/src/features/projects/all-items/all-items-screen.test.tsx'],
   },
   {

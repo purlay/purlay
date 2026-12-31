@@ -225,7 +225,11 @@ export const projectChanged = (
     if (what === 'values') readItemsAgain(client, workspaceId, projectId);
     else readFieldsAgain(client, workspaceId, projectId);
   }
-  if (what === 'values') readAgain(client, keys.project(workspaceId, projectId));
+  if (what === 'values') {
+    readAgain(client, keys.project(workspaceId, projectId));
+    // The list over every project (D-550) may hold, or now owe, any item that changed.
+    readAgain(client, keys.allItems(workspaceId));
+  }
 };
 
 /** Every project held, whole or its items: what may have changed while no frame of it could arrive. */

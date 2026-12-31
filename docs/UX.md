@@ -2488,6 +2488,17 @@ stand Overview, My work with the person's open items (a neutral chip, none at 0,
 `projects/i/:itemId` (an item opened in its panel). The old `/w/:slug/issues` address redirects to No project, where every
 issue of an earlier release now is an item.
 
+**Items** (`/w/:slug/projects?view=items`, D-550) is the Overview's third view, beside Dashboard and Table: the items of every
+project and of none in one list, open ones by due date unless asked otherwise. The head's sentence says how many only once
+every page is read; until then it says no number. Five chips (Project, Assignee, Status, Priority, Due date) each open the one
+filter card (D-542) on its condition; a condition no chip names is counted on a further chip. Status here is open or all, since
+statuses differ from project to project. The **View** menu at the bar's end shows the workspace's saved views (D-547), sets the
+order (due date or newest) and saves, renames, shares, moves and deletes the view shown, each offered only to whoever may; a dot
+marks a view changed and not saved. Filter, order, view and open item are in the address. A row opens the item in its panel over
+the list and closing it gives the row the focus back. A further page is read as the list's end comes near; one that fails
+leaves the rows read and offers Retry. On a phone a row is up to two lines of the title, then the project, the due day and
+who has it. Export is not offered here.
+
 **Fikirler** (ideas, D-450; the product page is `docs/product/ideas.md`). A place of Projects with three
 tabs: **Awaiting** (the ideas awaiting a decision, in groups New and Evaluating, a returned Sonra marked "returned from Sonra"),
 **Decisions** (Yap, Sonra and Hayır in their groups, each row carrying the first line of its reason) and **From idea to product**

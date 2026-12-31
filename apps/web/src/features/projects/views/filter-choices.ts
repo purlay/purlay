@@ -25,6 +25,7 @@ import { dayRangeWords, shortDay } from '../health-words';
 import { PRIORITIES_MOST_FIRST } from '../parts/pill';
 import type { WorkGlyphName } from '../parts/work-glyph';
 import { FACTS, type ClauseKey, type Fact } from './filter-draft';
+import type { ListClauses } from './list-filter';
 
 /** What the choices are made of: the project's statuses and work types, and the people an item can be given to. */
 export interface FilterChoices {
@@ -38,6 +39,10 @@ export interface FilterChoices {
   readonly fields: readonly ProjectField[];
   /** Whether an account deleted for good made an item here (`createdBy` is `null`): only then is it a maker to choose. */
   readonly orphans: boolean;
+  /** The projects to choose from: in the list over every project (#2386) alone, where no one project's facts are offered. */
+  readonly projects?: readonly { readonly id: string; readonly name: string }[];
+  /** The facts that may be asked here; left out, every one of a project's. */
+  readonly facts?: readonly Fact[];
 }
 
 /** The words a condition is said in, and the day its ranges are read on. */
@@ -50,6 +55,11 @@ export interface Saying {
 const FACT: Readonly<
   Record<Fact, { readonly name: PlainKey; readonly glyph: WorkGlyphName; readonly none: PlainKey }>
 > = {
+  projects: {
+    name: 'projects.mine.column.project',
+    glyph: 'folder',
+    none: 'projects.allItems.noProject',
+  },
   statuses: {
     name: 'projects.list.column.status',
     glyph: 'status',
@@ -92,7 +102,9 @@ export const lookOf = (
   return field === undefined ? null : { name: field.name, glyph: glyphOf(field) };
 };
 
-const isOffered = (fact: Fact, { types, labels }: FilterChoices): boolean => {
+const isOffered = (fact: Fact, { types, labels, projects, facts }: FilterChoices): boolean => {
+  if (facts !== undefined && !facts.includes(fact)) return false;
+  if (fact === 'projects') return projects !== undefined;
   // One type of work is every item's, and an item of a project without labels wears none: neither keeps anything out.
   if (fact === 'types') return types.length > 1;
   return fact !== 'labels' || labels.length > 0;
@@ -125,7 +137,7 @@ export interface ListQuestion {
   readonly many: boolean;
   readonly choices: readonly ValueChoice[];
   readonly held: readonly (string | null)[];
-  readonly asking: (values: readonly (string | null)[]) => ItemClauses;
+  readonly asking: (values: readonly (string | null)[]) => ListClauses;
 }
 
 const person = (user: User): ValueChoice => ({
@@ -193,12 +205,21 @@ const isListFact = (key: ClauseKey): key is ListFact =>
 
 const factChoices = (
   fact: ListFact,
-  { statuses, types, people, labels, orphans }: FilterChoices,
+  { statuses, types, people, labels, orphans, projects = [] }: FilterChoices,
   held: readonly (string | null)[],
   t: Translate,
 ): readonly ValueChoice[] => {
   const none = nothing(t(FACT[fact].none));
   switch (fact) {
+    case 'projects':
+      return [
+        ...projects.map((each): ValueChoice => ({
+          value: each.id,
+          name: each.name,
+          mark: { kind: 'none' },
+        })),
+        none,
+      ];
     case 'statuses':
       return statuses.map((status) => ({
         value: status.id,
@@ -331,7 +352,7 @@ export type Question =
 
 export const questionOf = (
   on: ClauseKey,
-  asks: ItemClauses,
+  asks: ListClauses,
   choices: FilterChoices,
   saying: Saying,
 ): Question | null => {

@@ -6,12 +6,13 @@
  *
  *   status=<id>,<id>  assignee=<id>,none  priority=urgent,high  type=<id>  label=<id>,none  maker=<id>,none
  *   due=before:YYYY-MM-DD | between:YYYY-MM-DD..YYYY-MM-DD | range:this_week | none  start= as due
- *   estimate=60~480 | 60~ | ~480 | none  done=hide  blocked=1
+ *   estimate=60~480 | 60~ | ~480 | none  done=hide  blocked=1  in=<id>,none
  *   or=status=<id>,<id>;due=range:today|assignee=none
  *
  * `none` among the labels is an item without one, among the makers an account deleted for good. `field` holds every clause on the
  * project's own fields (D-457, F6), written by `field-filters.ts`. `or` holds the "or" sets, `|` between them, each the same
- * parameters written the same way with `;` between them. A value that is not one of its clause's is dropped, never guessed.
+ * parameters written the same way with `;` between them. A value that is not one of its clause's is dropped, never guessed. `in`,
+ * the projects, is a clause of the list over every project alone (`list-filter.ts`).
  */
 import {
   ESTIMATE_MAX_MINUTES,
@@ -20,16 +21,24 @@ import {
   settledFilter,
   type DayClause,
   type EstimateClause,
-  type ItemClauses,
   type ItemFilter,
   type ProjectField,
   type WorkItemPriority,
 } from '@purlay/types';
 import { isDay } from '../../../ui/calendar-month';
 import { fieldFilterAddress, fieldFilterIn, isDateRange } from './field-filters';
+import type { ListClauses, ListFilter } from './list-filter';
 
 /** The clauses that are lists: their order says nothing, so one choice is written in one order. */
-export const FILTER_LISTS = ['status', 'assignee', 'priority', 'type', 'label', 'maker'] as const;
+export const FILTER_LISTS = [
+  'status',
+  'assignee',
+  'priority',
+  'type',
+  'label',
+  'maker',
+  'in',
+] as const;
 /** The clauses a filter and each of its "or" sets may hold, each a parameter. */
 const CLAUSE_PARAMS = [...FILTER_LISTS, 'due', 'start', 'estimate', 'field'] as const;
 type ClauseParam = (typeof CLAUSE_PARAMS)[number];
@@ -109,16 +118,17 @@ const estimateWord = (estimate: EstimateClause): string => {
 };
 
 /** A clause by its name, or nothing for one that asks nothing. */
-const part = <Key extends keyof ItemClauses>(
+const part = <Key extends keyof ListClauses>(
   key: Key,
-  value: ItemClauses[Key] | undefined,
-): Pick<ItemClauses, Key> | Record<string, never> => {
+  value: ListClauses[Key] | undefined,
+): Pick<ListClauses, Key> | Record<string, never> => {
   const silent = value === undefined || (Array.isArray(value) && value.length === 0);
-  return silent ? {} : ({ [key]: value } as Pick<ItemClauses, Key>);
+  return silent ? {} : ({ [key]: value } as Pick<ListClauses, Key>);
 };
 
 /** The clauses parameters ask for: a filter's own from the address, or a set's from its own. */
-const clausesIn = (params: URLSearchParams): ItemClauses => ({
+const clausesIn = (params: URLSearchParams): ListClauses => ({
+  ...part('projects', idsOrNoneIn(params, 'in')),
   ...part('statuses', idsIn(params, 'status')),
   ...part('assignees', idsOrNoneIn(params, 'assignee')),
   ...part('priorities', listIn(params, 'priority').filter(isPriority)),
@@ -145,7 +155,7 @@ const setParams = (written: string): URLSearchParams => {
  * The "or" sets an address asks for. More than a view keeps are none: the first few alone would hide what the others keep, and
  * a filter read in part shows items too many, never too few (D-542).
  */
-const setsIn = (written: string | null): Pick<ItemFilter, 'any'> => {
+const setsIn = (written: string | null): Pick<ListFilter, 'any'> => {
   const sets = (written ?? '')
     .split(SETS)
     .map((set) => clausesIn(setParams(set)))
@@ -154,7 +164,7 @@ const setsIn = (written: string | null): Pick<ItemFilter, 'any'> => {
 };
 
 /** The filter an address asks for; a value that is not one of its clause's is not read. */
-export const filterIn = (search: string): ItemFilter => {
+export const filterIn = (search: string): ListFilter => {
   const params = new URLSearchParams(search);
   return settledFilter({
     ...clausesIn(params),
@@ -169,7 +179,8 @@ const joined = (values: readonly (string | null)[] | undefined): string | null =
     ? null
     : values.map((value) => value ?? NONE).join(LIST);
 
-const clauseAddress = (clauses: ItemClauses): Readonly<Record<ClauseParam, string | null>> => ({
+const clauseAddress = (clauses: ListClauses): Readonly<Record<ClauseParam, string | null>> => ({
+  in: joined(clauses.projects),
   status: joined(clauses.statuses),
   assignee: joined(clauses.assignees),
   priority: joined(clauses.priorities),
@@ -187,7 +198,7 @@ export const inOneOrder = (list: string): string => list.split(LIST).sort().join
 
 const LISTS: ReadonlySet<string> = new Set(FILTER_LISTS);
 
-const setWord = (set: ItemClauses): string => {
+const setWord = (set: ListClauses): string => {
   const written = clauseAddress(set);
   return CLAUSE_PARAMS.flatMap((name) => {
     const value = written[name];
@@ -198,7 +209,7 @@ const setWord = (set: ItemClauses): string => {
 
 /** The address's parameters for a filter: every one it owns, `null` for a clause it does not hold. The sets keep their order. */
 export const filterAddress = (
-  filter: ItemFilter,
+  filter: ListFilter,
 ): Readonly<Record<FilterParam, string | null>> => ({
   ...clauseAddress(filter),
   done: filter.hideFinished === true ? HIDE : null,

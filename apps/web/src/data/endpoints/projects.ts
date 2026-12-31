@@ -42,6 +42,7 @@ import type { Http, Made } from '../http';
 import { createItemMakeApi, type ItemMakeApi } from './projects-item-make';
 import { createItemRemindersApi, type ItemRemindersApi } from './projects-item-reminders';
 import { ItemRead, createItemRepeatsApi, type ItemRepeatsApi } from './projects-item-repeats';
+import { createAllItemsApi, type AllItemsApi } from './projects-all-items';
 import { createItemTemplatesApi, type ItemTemplatesApi } from './projects-item-templates';
 import { createLabelsApi, type ProjectLabelsApi } from './projects-labels';
 import { createManyItemsApi, type ManyItemsApi } from './projects-many';
@@ -57,6 +58,7 @@ export interface ProjectsApi
     ProjectLabelsApi,
     SnapshotApi,
     MyWorkApi,
+    AllItemsApi,
     ItemTemplatesApi,
     ItemRepeatsApi,
     ItemRemindersApi,
@@ -323,6 +325,7 @@ export const createProjectsApi = (http: Http): ProjectsApi => ({
   ...createLabelsApi(http),
   ...createSnapshotApi(http),
   ...createMyWorkApi(http),
+  ...createAllItemsApi(http),
   workItems: (workspaceId, { blocked, ...query } = {}, signal) =>
     http.request(
       'GET',

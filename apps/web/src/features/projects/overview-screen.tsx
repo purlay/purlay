@@ -1,7 +1,7 @@
 /**
  * `/w/:slug/projects` — the Overview (design §6.5, G0b), the module's front door: how the projects are doing, at a glance. It
- * opens as the dashboard (`dashboard/overview-dashboard.tsx`, the approved v1.5); the table (`overview-table.tsx`) is one
- * switch away, *Dashboard | Table*, in the address (`view=table`) and remembered for the person on this device. Both read
+ * opens as the dashboard (`dashboard/overview-dashboard.tsx`, the approved v1.5); the table (`overview-table.tsx`) and the
+ * items of every project (`all-items/`, #2386) are one switch away, *Dashboard | Table | Items*, in the address (`view=table`) and remembered for the person on this device. Both read
  * the overview against the viewer's own day, with one set of filters, under one head and one filter bar that hold still
  * (spec v1.7 §6): the table is drawn in the dashboard's place. With no project in use, the overview's empty state.
  */
@@ -26,19 +26,8 @@ import {
   useProjectOverview,
 } from './overview-query';
 import { SkeletonRows, WorkError, WorkState } from './parts/work-states';
-import {
-  BAND_PRESS,
-  GROWN_PRESS,
-  WorkButton,
-  WorkIconButton,
-  workButtonClasses,
-} from './parts/work-button';
+import { BAND_PRESS, WorkButton, WorkIconButton } from './parts/work-button';
 
-/**
- * New project is a page of its own (`projectsNew`), so the primary action is a link drawn as the button: at the head row's 32,
- * beside Export and the view switch, so the row lines up (buttons v1 §2).
- */
-const workButtonLinkClasses = cn(workButtonClasses('primary', 'control'), GROWN_PRESS);
 /**
  * A link in a line of words under the page (the time zone's notice, No project, the archived): its words drawn as they are, its
  * press a control's 32 high round them, a finger's 44 on a phone (UX §13, WCAG 2.5.8).
@@ -48,12 +37,18 @@ const LINE_LINK = cn(
   'rounded-sm font-medium text-accent-text after:-inset-x-0-5 hover:underline',
 );
 import { WorkGlyph } from './parts/work-glyph';
-import { segmentLook } from './parts/density-switch';
-import { SegmentTrack } from './parts/segment-track';
-import { preloadable } from './parts/preloadable';
-import { PageTitle } from '../../ui/page-head';
 import { WorkPage } from './parts/work-page';
 import { readStored, writeStored } from './dashboard/stored';
+import {
+  VIEW_KEY,
+  dashboardView,
+  itemsView,
+  paramsFor,
+  tableView,
+  viewIn,
+  type OverviewView,
+} from './overview-views';
+import { OverviewHead } from './overview-head';
 import { useRefetchOnWindowFocus } from './project-store';
 import { useProjectDashboardQuery } from './dashboard/queries';
 import {
@@ -72,26 +67,15 @@ import { useWorkspaceDays } from './workspace-days';
 // Its own chunk: only an address the find made, for a project the overview does not hold, asks for it.
 const OpenedProject = lazy(() => import('./opened-project'));
 const NewItemDialog = lazy(() => import('./new-item-dialog'));
-// Their own chunks: only the Overview with projects in use asks for them. Preloadable (D-369): the view not shown is fetched
-// once the page is idle and then drawn directly, so the switch never waits on a chunk or a Suspense boundary.
-const tableView = preloadable(() => import('./overview-table'));
-const dashboardView = preloadable(() => import('./dashboard/overview-dashboard'));
 const OverviewTable = tableView.Component;
 const OverviewDashboard = dashboardView.Component;
-
-type OverviewView = 'dashboard' | 'table';
-const VIEW_PARAM = 'view';
+const OverviewItems = itemsView.Component;
 const REVIEW_PARAM = 'review';
-const VIEW_KEY = 'purlay.projects.overview.view';
+/** The page round each: the items' list scrolls its own rows, drawn in windows, in the height left under the head. */
+const pageFrame = (items: boolean): { readonly fill?: 'floored'; readonly className?: string } =>
+  items ? { fill: 'floored', className: 'pb-6' } : {};
 /** How long after the Overview settles the other view's chunk is fetched. */
 const IDLE_PRELOAD_MS = 1500;
-
-/** The view the address names, else the one the person chose last on this device, else the dashboard. */
-const viewIn = (search: string): OverviewView => {
-  const named = new URLSearchParams(search).get(VIEW_PARAM);
-  if (named === 'table' || named === 'dashboard') return named;
-  return readStored<OverviewView>(VIEW_KEY, 'dashboard') === 'table' ? 'table' : 'dashboard';
-};
 
 /** A change of view as one movement: each project's name flies to its place, the rest crossfades; at once when motion is reduced. */
 const morph = (update: () => void): void => {
@@ -272,8 +256,7 @@ export const OverviewScreen = (): React.JSX.Element => {
     }: { remember?: boolean; overdue?: boolean; project?: string | null } = {},
   ): void => {
     if (remember) writeStored(VIEW_KEY, next);
-    const params = new URLSearchParams(search);
-    params.set(VIEW_PARAM, next);
+    const params = paramsFor(search, next);
     params.delete(REVIEW_PARAM);
     if (overdue) params.set(OVERDUE_PARAM, '1');
     else params.delete(OVERDUE_PARAM);
@@ -281,7 +264,7 @@ export const OverviewScreen = (): React.JSX.Element => {
     if (project !== null) params.set(PROJECT_PARAM, project);
     // Never a morph into a skeleton: with the dashboard's counts not read yet, the view changes at once.
     const ready =
-      next === 'table' || queryClient.getQueryData(dashboardQuery.queryKey) !== undefined;
+      next !== 'dashboard' || queryClient.getQueryData(dashboardQuery.queryKey) !== undefined;
     if (ready)
       morph(() => {
         goTo(params);
@@ -319,7 +302,15 @@ export const OverviewScreen = (): React.JSX.Element => {
     overview.dataUpdatedAt === 0 ? null : format.clock(new Date(overview.dataUpdatedAt));
 
   let body: React.JSX.Element;
-  if (overview.isPending) {
+  // The items are listed with or without a project in use (an item may be in none), so nothing of the overview's holds them.
+  const itemsShown = view === 'items' && !review;
+  if (itemsShown) {
+    body = (
+      <Suspense fallback={<SkeletonRows label={t('projects.allItems.loading')} className="mt-6" />}>
+        <OverviewItems rows={rows} headLine={headLine} />
+      </Suspense>
+    );
+  } else if (overview.isPending) {
     body =
       view === 'table' ? (
         <SkeletonRows label={t('projects.overview.loading')} className="mt-6" />
@@ -444,123 +435,21 @@ export const OverviewScreen = (): React.JSX.Element => {
     );
   }
 
-  /**
-   * The Weekly review switch and the Dashboard | Table tabs, in the head's one row of actions (spec v1.6 §1.11, v1.7 §6: on a
-   * phone its first row, over the line, with the switch's short name and Export and New project as icons).
-   */
-  const viewControls = (
-    <>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={review}
-        data-d="switch"
-        className="work-dash-switch"
-        onClick={() => {
-          setReview(!review);
-        }}
-      >
-        <span data-d="track" aria-hidden="true" />
-        <span data-d="long">{t('projects.dashboard.head.review')}</span>
-        <span data-d="short">{t('projects.dashboard.head.reviewShort')}</span>
-      </button>
-      <SegmentTrack chosen={view} role="tablist" aria-label={t('projects.dashboard.head.views')}>
-        {(['dashboard', 'table'] as const).map((each) => (
-          <button
-            key={each}
-            id={`overview-view-${each}`}
-            data-view-tab={each}
-            type="button"
-            role="tab"
-            // The Weekly review is on top of a view, and goes back to it: that view's tab stays the selected one.
-            aria-selected={view === each}
-            tabIndex={view === each ? 0 : -1}
-            // The other view's chunk is asked for as the pointer or the keyboard comes near, so the switch is instant.
-            onPointerEnter={() => {
-              void (each === 'table' ? tableView.preload() : dashboardView.preload());
-            }}
-            onFocus={() => {
-              void (each === 'table' ? tableView.preload() : dashboardView.preload());
-            }}
-            onClick={() => {
-              if (review) setReview(false);
-              if (view !== each) setView(each);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-              event.preventDefault();
-              setView(each === 'dashboard' ? 'table' : 'dashboard');
-            }}
-            // A phone draws the tab 40 × 28 (spec v1.7 decision 2): its press reaches 44 high, into the head's own room.
-            className={cn(segmentLook(view === each, 'control'), 'max-phone:after:-inset-y-2')}
-          >
-            <WorkGlyph name={each === 'dashboard' ? 'overview' : 'list'} size="sm" />
-            {/* On a phone the tab is its glyph alone (spec v1.7 decision 2): its name stays its accessible name. */}
-            <span data-d="vl">
-              {each === 'dashboard'
-                ? t('projects.dashboard.head.dashboard')
-                : t('projects.dashboard.head.table')}
-            </span>
-          </button>
-        ))}
-      </SegmentTrack>
-    </>
-  );
-  // While the overview is read, the head has the controls it most likely will: no row of it moves when the answer lands.
-  const headFull = rows.length > 0 || overview.isPending;
   const title = review ? t('projects.dashboard.head.reviewTitle') : t('projects.overview.title');
   return (
-    <WorkPage title={title}>
-      {/* The Overview's head (spec v1.6 §2): the title, one line that names the filters and the week, and one row of actions. It
-          holds still while the views morph. */}
-      <div className="work-dash-head" data-d="dash-head">
-        <div data-d="head-text">
-          <PageTitle barred>{title}</PageTitle>
-          {overview.isPending ? (
-            // While the overview is read the head is drawn as it will stand, so nothing under it moves when it lands.
-            <div key="pending-line" data-d="sub" aria-hidden="true">
-              {' '}
-            </div>
-          ) : rows.length === 0 ? null : (
-            // One sentence in both views, the dashboard's to draw (spec v1.7 §6): it names the filters and the week.
-            <div key="dashboard-line" data-d="sub" ref={setHeadLine} />
-          )}
-        </div>
-        <div data-d="head-actions">
-          {headFull ? viewControls : null}
-          {/* Export is in both views, in one place (spec v1.7 §6); the Weekly review offers its own ways out, never Export. */}
-          {headFull && !review ? (
-            <>
-              <span data-d="slot" ref={setHeadActions} />
-              {/* Export's place while the dashboard is not drawn yet; the dashboard's own takes it (`index.css`). */}
-              <span data-d="icon-phone x-wait export">
-                <WorkButton
-                  glyph="export"
-                  press="grown"
-                  aria-label={t('projects.dashboard.export.button')}
-                  disabled
-                >
-                  <span>{t('projects.dashboard.export.button')}</span>
-                </WorkButton>
-              </span>
-            </>
-          ) : null}
-          {/* A guest only reads projects (design §6.7): nothing offers to make one. */}
-          {canEdit && (
-            <span data-d="icon-phone">
-              <Link
-                to="projectsNew"
-                params={{ slug: workspace.slug }}
-                aria-label={t('projects.newProject.title')}
-                className={workButtonLinkClasses}
-              >
-                <WorkGlyph name="plus" />
-                <span>{t('projects.newProject.title')}</span>
-              </Link>
-            </span>
-          )}
-        </div>
-      </div>
+    <WorkPage title={title} {...pageFrame(itemsShown)}>
+      <OverviewHead
+        title={title}
+        view={view}
+        review={review}
+        onReview={setReview}
+        onView={setView}
+        // While the overview is read the head is drawn as it will stand, so nothing under it moves when it lands.
+        pending={overview.isPending}
+        listed={rows.length > 0}
+        onLine={setHeadLine}
+        onActions={setHeadActions}
+      />
       {body}
       <ZoneNotice />
       {canEdit && asksNewItem(search) ? (

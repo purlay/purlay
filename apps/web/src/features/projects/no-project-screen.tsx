@@ -54,7 +54,8 @@ export const NoProjectScreen = (): React.JSX.Element => (
 const OverviewRoute = (): React.JSX.Element => {
   const { workspace } = useWorkspace();
   const { search, navigate } = useRoute();
-  const itemId = itemInSearch(search);
+  // On the Overview's items the item opens over the list, so that address stays (#2386).
+  const itemId = new URLSearchParams(search).get('view') === 'items' ? null : itemInSearch(search);
   const place =
     itemId === null ? null : itemHref(workspace.slug, itemId, commentInSearch(search) ?? undefined);
   useEffect(() => {

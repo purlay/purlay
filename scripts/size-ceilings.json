@@ -1219,9 +1219,8 @@
       "depth": [4, 4]
     },
     "apps/web/src/features/projects/overview-screen.tsx": {
-      "lines": [525],
-      "functions": [360],
-      "complexity": [43]
+      "functions": [270],
+      "complexity": [38]
     },
     "apps/web/src/features/projects/overview-table.tsx": {
       "lines": [1200],

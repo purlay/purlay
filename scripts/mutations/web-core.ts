@@ -19,6 +19,14 @@ export const WEB_CORE: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/messages/message-sheet.test.tsx'],
   },
   {
+    id: 'all-items-change-not-read-live',
+    why: 'a colleague’s change to an item leaves the list over every project showing the old one (#2386)',
+    file: 'apps/web/src/data/project-cache.ts',
+    find: '    readAgain(client, keys.allItems(workspaceId));\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/all-items/all-items-screen.test.tsx'],
+  },
+  {
     id: 'announcer-outlives-its-person',
     why: 'what a screen reader was told of one account’s items is still there for the next one (#2681)',
     file: 'apps/web/src/ui/announcer.tsx',

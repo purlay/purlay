@@ -10,13 +10,14 @@ import {
   settledFilter,
   type FieldClause,
   type FieldRef,
-  type ItemClauses,
   type ItemFilter,
 } from '@purlay/types';
 import { fieldColumnOf } from '../fields/field-text';
+import type { ListClauses } from './list-filter';
 
-/** The item's own facts a condition may be on, in the order the card offers them. */
+/** The item's own facts a condition may be on, in the order the card offers them; `projects` in the list over all alone. */
 export const FACTS = [
+  'projects',
   'statuses',
   'assignees',
   'due',
@@ -26,7 +27,7 @@ export const FACTS = [
   'types',
   'estimate',
   'makers',
-] as const satisfies readonly (keyof ItemClauses)[];
+] as const satisfies readonly (keyof ListClauses)[];
 export type Fact = (typeof FACTS)[number];
 
 /** What a condition is on: a fact, or one of the project's own fields (`f:<field id>`). A group holds one condition on each. */
@@ -36,7 +37,7 @@ export interface Condition {
   readonly id: number;
   readonly on: ClauseKey;
   /** What it asks, in the filter's words; nothing until a value is chosen. */
-  readonly asks: ItemClauses;
+  readonly asks: ListClauses;
 }
 
 export interface ConditionGroup {
@@ -57,7 +58,7 @@ const isAsking = (value: unknown): boolean =>
   value !== undefined && !(Array.isArray(value) && value.length === 0);
 
 /** A group of a filter's clauses as the conditions the card draws, its facts first and the project's fields after them. */
-const conditionsOf = (clauses: ItemClauses, from: number): readonly Condition[] => [
+const conditionsOf = (clauses: ListClauses, from: number): readonly Condition[] => [
   ...FACTS.filter((fact) => isAsking(clauses[fact])).map((fact, at) => ({
     id: from + at,
     on: fact,
@@ -72,7 +73,7 @@ const conditionsOf = (clauses: ItemClauses, from: number): readonly Condition[] 
 
 export const draftOf = (filter: ItemFilter): FilterDraft => {
   let nextId = 0;
-  const groupOf = (clauses: ItemClauses): ConditionGroup => {
+  const groupOf = (clauses: ListClauses): ConditionGroup => {
     const id = nextId;
     const conditions = conditionsOf(clauses, id + 1);
     nextId = Math.max(id, ...conditions.map((condition) => condition.id)) + 1;
@@ -84,8 +85,8 @@ export const draftOf = (filter: ItemFilter): FilterDraft => {
   return { every, groups, nextId };
 };
 
-const clausesOf = ({ conditions }: ConditionGroup): ItemClauses => {
-  const facts = Object.assign({}, ...conditions.map(({ asks }) => asks)) as ItemClauses;
+const clausesOf = ({ conditions }: ConditionGroup): ListClauses => {
+  const facts = Object.assign({}, ...conditions.map(({ asks }) => asks)) as ListClauses;
   const fields = conditions.flatMap(({ asks }): readonly FieldClause[] => asks.fields ?? []);
   return fields.length === 0 ? facts : { ...facts, fields };
 };

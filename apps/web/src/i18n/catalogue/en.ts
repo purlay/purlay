@@ -22,6 +22,7 @@ import { fieldCalcsEn } from './field-calcs-en';
 import { fieldBoardEn } from './field-board-en';
 import { itemFieldsEn } from './item-fields-en';
 import { labelsEn } from './labels-en';
+import { allItemsEn } from './all-items-en';
 import { myWorkEn } from './my-work-en';
 import { itemRemindersEn } from './item-reminders-en';
 import { itemRepeatsEn } from './item-repeats-en';
@@ -6638,6 +6639,7 @@ export const en = {
   ...dashboardEn,
   ...dashboardExportEn,
   ...myWorkEn,
+  ...allItemsEn,
   ...trashEn,
   ...itemRepeatsEn,
   ...itemRemindersEn,

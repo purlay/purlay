@@ -4544,6 +4544,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/views/view-bar.test.tsx'],
   },
   {
+    id: 'projects-menu-fade-takes-focus-back',
+    why: 'a menu still fading takes the focus from the row the person has gone to since, as the pointer leaves its item (#3124)',
+    file: 'apps/web/src/features/projects/parts/work-menu-card.ts',
+    find: '    from.focus({ preventScroll: true });\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/parts/work-menu-closing.test.tsx'],
+  },
+  {
     id: 'projects-my-work-context-menu-chosen-ignored',
     why: 'a right click on a My work row among several chosen acts on that row alone, not on the rows chosen (D-417)',
     file: 'apps/web/src/features/projects/my-work/my-work-context-menu.tsx',

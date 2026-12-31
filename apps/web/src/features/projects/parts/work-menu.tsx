@@ -26,7 +26,7 @@ import {
   type MenuOffsets,
 } from './menu-beside';
 import { InWorkDialog } from './work-button';
-import { focusChosen, muteWhileClosing, useCard } from './work-menu-card';
+import { focusChosen, useCard, whileClosing } from './work-menu-card';
 import { CellKey, MenuKey } from './work-menu-keys';
 import { ONE_LINE, SubWords, useWords, type ItemWords } from './work-menu-words';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
@@ -155,7 +155,7 @@ export const WorkMenuContent = ({
   within,
   children,
 }: WorkMenuContentProps): React.JSX.Element => {
-  const [card, attach] = useCard(ref);
+  const [card, attach] = useCard(ref, cellEditor);
   // Read before the card is first placed, as the page stands then: no second draw to move it (D-369's budget).
   const [placed] = useState(() => placeOnOpen?.() ?? null);
   const [edges] = useState(() => edgesWithin(within?.() ?? null));
@@ -183,7 +183,7 @@ export const WorkMenuContent = ({
             },
           }
         : {})}
-      onKeyDownCapture={muteWhileClosing(card)}
+      {...whileClosing(card, onCloseAutoFocus)}
       onKeyDown={(event) => {
         onKeyDown?.(event);
         // Radix keeps Tab inside; a menu button's menu closes on it, and the focus goes back to the button (or where the
@@ -198,7 +198,6 @@ export const WorkMenuContent = ({
         if (event.target instanceof Element && event.target.closest('[role="dialog"]') !== null)
           onClose();
       }}
-      {...(onCloseAutoFocus === undefined ? {} : { onCloseAutoFocus })}
       {...(onEscapeKeyDown === undefined ? {} : { onEscapeKeyDown })}
     >
       <InCell value={inCell}>

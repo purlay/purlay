@@ -4,7 +4,7 @@
  */
 import * as RadixMenu from '@radix-ui/react-dropdown-menu';
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
-import { act } from '@testing-library/react';
+import { act, fireEvent } from '@testing-library/react';
 import { createRef } from 'react';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
@@ -96,5 +96,25 @@ describe('a Projects menu that closes', () => {
     expect(heard).not.toContain('2');
     expect(chosen).toEqual([]);
     endFade();
+  });
+
+  test('leaves the focus where the person has gone since: neither the pointer leaving its item nor its end takes it back', async () => {
+    const view = await openMenu([]);
+    const elsewhere = document.createElement('button');
+    view.container.append(elsewhere);
+    await person().keyboard('{Escape}');
+    act(() => {
+      elsewhere.focus();
+    });
+    // Pressed through as it fades, the card is left by a pointer that has not moved, and Radix would take the focus to it.
+    fireEvent.pointerLeave(view.getByRole('menuitem', { name: 'Rename', hidden: true }), {
+      pointerType: 'mouse',
+    });
+    expectFocusOn(elsewhere);
+    endFade();
+    await act(async () => {
+      await new Promise((done) => setTimeout(done, 0));
+    });
+    expectFocusOn(elsewhere);
   });
 });

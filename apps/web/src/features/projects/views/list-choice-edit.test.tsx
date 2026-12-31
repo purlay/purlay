@@ -103,6 +103,25 @@ describe('the status chosen in its cell', () => {
     await leave(world);
   });
 
+  test('its menu goes with the edit, at once: the closing fade of the other menus is not waited for (#3124)', async () => {
+    // The test DOM runs no animation: named here, a menu that waits for its end would stay.
+    const motion = document.createElement('style');
+    motion.textContent = '[role="menu"][data-state="closed"] { animation-name: pop-out; }';
+    document.head.append(motion);
+    try {
+      const world = await open({ path: EVERY_FIELD });
+      await ontoCell(rowOf(world, 'Raf montajı'), 'status');
+      await press('{Enter}');
+      menuNamed('Status');
+      await press('2');
+      expect(document.querySelector('[role="menu"]')).toBeNull();
+      expect(focused()).toBe(cellOf(rowOf(world, 'Raf montajı'), 'status'));
+      await leave(world);
+    } finally {
+      motion.remove();
+    }
+  });
+
   test('Escape closes it, sends nothing, and gives the cell its focus back', async () => {
     const world = await open({ path: EVERY_FIELD });
     await ontoCell(rowOf(world, 'Raf montajı'), 'status');

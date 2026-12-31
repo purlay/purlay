@@ -909,6 +909,14 @@ export const WEB_REALTIME: readonly Mutation[] = [
     tests: ['apps/web/src/realtime/engine.test.ts'],
   },
   {
+    id: 'subscription-answer-leaves-the-feed-unread',
+    why: 'a message made on another node earlier in an outage than the replay reaches back is in no frame: the open channel has a hole until a reload (#3050)',
+    file: 'apps/web/src/realtime/engine.ts',
+    find: '            readAgain(client, keys.messages(channelId));\n            readAgain(client, keys.unreadsFor(channelId));\n',
+    replace: '            readAgain(client, keys.unreadsFor(channelId));\n',
+    tests: ['apps/web/src/realtime/engine.test.ts'],
+  },
+  {
     id: 'subscription-answer-leaves-the-incident-unread',
     why: "an incident declared between a channel's incident being read and the socket's subscription being answered is in no frame and no replay: the banner never reaches that reader until a reload",
     file: 'apps/web/src/realtime/engine.ts',

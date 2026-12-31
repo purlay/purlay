@@ -2186,6 +2186,53 @@ describe('waiting and failing', () => {
     await leave(world);
   });
 
+  test('a Retry that succeeds leaves the focus on the page’s heading, not on nothing', async () => {
+    let refusing = true;
+    const world = await open({
+      over: {
+        projectSnapshot: () =>
+          refusing
+            ? Promise.reject(new ApiError(500, 'INTERNAL', 'down'))
+            : Promise.resolve({ projectId: PROJECT_ID, items: [], links: [], linkedItems: [] }),
+      },
+    });
+    const main = within(world.main());
+    refusing = false;
+    await person().click(main.getByRole('button', { name: 'Retry' }));
+    await settle();
+    expect(main.queryByRole('button', { name: 'Retry' })).toBeNull();
+    expectFocusOn(main.getByRole('heading', { level: 1, name: PROJECT.name }));
+    await leave(world);
+  });
+
+  test('a Retry whose answer comes late keeps the focus on the page, then gives it to the heading', async () => {
+    let refusing = true;
+    let answer: (detail: ProjectDetail) => void = () => undefined;
+    const world = await open({
+      over: {
+        project: () =>
+          refusing
+            ? Promise.reject(new ApiError(500, 'INTERNAL', 'down'))
+            : new Promise<ProjectDetail>((resolve) => {
+                answer = resolve;
+              }),
+      },
+    });
+    const main = within(world.main());
+    refusing = false;
+    await person().click(main.getByRole('button', { name: 'Retry' }));
+    await settle();
+    // The skeleton has no heading yet: the focus waits on the page, not on nothing.
+    expectFocusOn(world.main());
+    await act(async () => {
+      answer(PROJECT);
+      await Promise.resolve();
+    });
+    await settle();
+    expectFocusOn(main.getByRole('heading', { level: 1, name: PROJECT.name }));
+    await leave(world);
+  });
+
   test('a project that fails to load says so with Retry; one that is gone says it is not available', async () => {
     const failing = await open({
       over: { project: () => Promise.reject(new ApiError(500, 'INTERNAL', 'down')) },

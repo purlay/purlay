@@ -133,6 +133,66 @@ const ToneMenu = ({
   );
 };
 
+/** An option's grip, which alone drags its line. */
+const OptionGrip = ({
+  id,
+  onDragStart,
+  onDragEnd,
+}: {
+  readonly id: string;
+  readonly onDragStart: () => void;
+  readonly onDragEnd: () => void;
+}): React.JSX.Element => (
+  <span
+    aria-hidden="true"
+    // Only the grip drags, so the name beside it can be selected with the mouse; the row is the picture of what is carried.
+    draggable
+    onDragStart={(event) => {
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', id);
+      const row = event.currentTarget.closest('li');
+      if (row !== null) event.dataTransfer.setDragImage(row, 0, 0);
+      onDragStart();
+    }}
+    onDragEnd={onDragEnd}
+    className="grid w-4 shrink-0 cursor-grab place-items-center text-ink-tertiary transition-colors duration-hover ease-standard group-hover/option:text-ink-secondary"
+  >
+    <WorkGlyph name="grip" size="sm" />
+  </span>
+);
+
+/** Its Move up and Move down, where its lines have them. */
+const MoveButtons = ({
+  id,
+  name,
+  at,
+  count,
+  words,
+  onStep,
+}: {
+  readonly id: string;
+  readonly name: string;
+  readonly at: number;
+  readonly count: number;
+  readonly words: OptionWords['move'];
+  readonly onStep: (by: -1 | 1) => void;
+}): React.ReactNode =>
+  words === undefined
+    ? null
+    : STEPS.map(([by, way, glyph]) => (
+        <WorkIconButton
+          key={way}
+          glyph={glyph}
+          label={words[way](name)}
+          disabled={by === -1 ? at === 0 : at === count - 1}
+          data-option-step={`${id}:${String(by)}`}
+          onClick={() => {
+            onStep(by);
+          }}
+          className="text-ink-tertiary hover:text-ink max-phone:size-touch"
+        />
+      ));
+
 /** One option's line: its grip, its tone (a menu of the eight), its name, and its removal. */
 const OptionLine = ({
   option,
@@ -219,22 +279,7 @@ const OptionLine = ({
       <span
         className={cn('flex items-center gap-1', words.move !== undefined && 'max-phone:gap-0')}
       >
-        <span
-          aria-hidden="true"
-          // Only the grip drags, so the name beside it can be selected with the mouse; the row is the picture of what is carried.
-          draggable
-          onDragStart={(event) => {
-            event.dataTransfer.effectAllowed = 'move';
-            event.dataTransfer.setData('text/plain', option.id);
-            const row = event.currentTarget.closest('li');
-            if (row !== null) event.dataTransfer.setDragImage(row, 0, 0);
-            onDragStart();
-          }}
-          onDragEnd={onDragEnd}
-          className="grid w-4 shrink-0 cursor-grab place-items-center text-ink-tertiary transition-colors duration-hover ease-standard group-hover/option:text-ink-secondary"
-        >
-          <WorkGlyph name="grip" size="sm" />
-        </span>
+        <OptionGrip id={option.id} onDragStart={onDragStart} onDragEnd={onDragEnd} />
         <ToneMenu
           tone={option.tone}
           of={shown}
@@ -265,21 +310,14 @@ const OptionLine = ({
             'h-control min-w-0 flex-1 px-2 text-control max-phone:h-touch',
           )}
         />
-        {words.move === undefined
-          ? null
-          : STEPS.map(([by, way, glyph]) => (
-              <WorkIconButton
-                key={way}
-                glyph={glyph}
-                label={words.move?.[way](shown) ?? ''}
-                disabled={by === -1 ? at === 0 : at === count - 1}
-                data-option-step={`${option.id}:${String(by)}`}
-                onClick={() => {
-                  onStep(by);
-                }}
-                className="text-ink-tertiary hover:text-ink max-phone:size-touch"
-              />
-            ))}
+        <MoveButtons
+          id={option.id}
+          name={shown}
+          at={at}
+          count={count}
+          words={words.move}
+          onStep={onStep}
+        />
         <WorkIconButton
           glyph="close"
           label={words.remove(shown)}
@@ -299,6 +337,32 @@ const OptionLine = ({
       )}
     </li>
   );
+};
+
+/** Gives the focus to what it is told to, once the options are next drawn. */
+const useLanding = (
+  optionsRef: React.RefObject<HTMLUListElement | null>,
+  options: readonly DraftOption[],
+): ((landing: Landing) => void) => {
+  // What to give the focus to once a move or a removal is drawn: a moved row loses it in the page.
+  const [landing, setLanding] = useState<Landing | null>(null);
+  useEffect(() => {
+    if (landing === null) return;
+    setLanding(null);
+    const { id, by } = landing;
+    const found = (selector: string): HTMLElement | null =>
+      optionsRef.current?.querySelector<HTMLElement>(selector) ?? null;
+    if (by === undefined) {
+      found(`[data-option-input="${id}"]`)?.focus();
+      return;
+    }
+    // Moved to an end, the button pressed is off: the other one takes the focus.
+    (
+      found(`[data-option-step="${id}:${String(by)}"]:not([disabled])`) ??
+      found(`[data-option-step="${id}:${String(-by)}"]`)
+    )?.focus();
+  }, [landing, options]);
+  return setLanding;
 };
 
 export const FieldOptions = ({
@@ -334,24 +398,7 @@ export const FieldOptions = ({
   const [said, setSaid] = useState('');
   const [dragging, setDragging] = useState<string | null>(null);
   const [dropOn, setDropOn] = useState<string | null>(null);
-  // What to give the focus to once a move or a removal is drawn: a moved row loses it in the page.
-  const [focusAfter, setFocusAfter] = useState<Landing | null>(null);
-  useEffect(() => {
-    if (focusAfter === null) return;
-    setFocusAfter(null);
-    const { id, by } = focusAfter;
-    const found = (selector: string): HTMLElement | null =>
-      optionsRef.current?.querySelector<HTMLElement>(selector) ?? null;
-    if (by === undefined) {
-      found(`[data-option-input="${id}"]`)?.focus();
-      return;
-    }
-    // Moved to an end, the button pressed is off: the other one takes the focus.
-    (
-      found(`[data-option-step="${id}:${String(by)}"]:not([disabled])`) ??
-      found(`[data-option-step="${id}:${String(-by)}"]`)
-    )?.focus();
-  }, [focusAfter, options]);
+  const setFocusAfter = useLanding(optionsRef, options);
 
   const moveOption = (at: number, by: -1 | 1, button?: -1 | 1): void => {
     const option = options[at];

@@ -586,9 +586,7 @@ describe('a comment being written (r2 M2)', () => {
     again.unmount();
 
     const after = await drawComments(api);
-    expect((after.getByRole('textbox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe(
-      '',
-    );
+    expect((after.getByRole('textbox', { name: 'Comment' }) as HTMLTextAreaElement).value).toBe('');
     after.unmount();
   });
 

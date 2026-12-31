@@ -6,7 +6,7 @@
 import { sql, type Executor, type Transaction } from '@purlay/db';
 import { passwordProblem, type PasswordLinkLimitDetails } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
-import { limitKeyFor } from '../../platform/client-key';
+import type { Network } from '../../platform/client-key';
 import { AppError } from '../../platform/errors';
 import type { Logger } from '../../platform/logging';
 import { tokenDigest } from '../../platform/tokens';
@@ -52,12 +52,12 @@ export const tooMany = (
 /** A show or a spend, counted for its client: past the window's sixty it is `429` with the wait. */
 export const countedTry = async (
   { database, clock, log }: { database: Executor; clock: Clock; log: Logger },
-  client: string,
+  network: Network,
 ): Promise<void> => {
   const now = clock.now();
   const attempt = await counted(
     database,
-    `purlay:password-reset:tries:${await tokenDigest(limitKeyFor(client))}`,
+    `purlay:password-reset:tries:${await tokenDigest(network)}`,
     now,
     TRIES_WINDOW_MS,
   );

@@ -25,10 +25,12 @@ import {
   withdrawPasswordLink,
 } from '../../modules/administration/password-links';
 import { requireServerAdmin } from '../../modules/auth/server-administrator';
+import type { Network } from '../../platform/client-key';
 import type { Config } from '../../platform/config';
 import { publication, publishAfterCommit, publishSessionsEnded } from '../../platform/events';
 import { atomicallyOn } from '../../platform/transactions';
 import type { AccountDependencies } from './accounts';
+import type { Asker } from '../../modules/auth/password-turns';
 import { IN_CHARACTERS, queryOf, validated } from './validate';
 
 export interface PasswordLinkRouteDependencies extends AccountDependencies {
@@ -111,7 +113,7 @@ export const deletePasswordLink = async (
 export const previewLink = async (
   deps: PasswordLinkRouteDependencies,
   body: unknown,
-  client: string,
+  client: Network,
 ): Promise<PasswordLinkPreview> =>
   await previewPasswordLink(linksOf(deps), validated(PasswordLinkToken, body).token, client);
 
@@ -119,11 +121,11 @@ export const previewLink = async (
 export const consumeLink = async (
   deps: PasswordLinkRouteDependencies,
   body: unknown,
-  client: string,
+  asker: Asker,
 ): Promise<void> => {
   await consumePasswordLink(
     linksOf(deps),
     validated(PasswordLinkConsume, body, IN_CHARACTERS),
-    client,
+    asker,
   );
 };

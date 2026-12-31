@@ -5,7 +5,8 @@
  */
 import type { PresenceChange } from '@purlay/types';
 import type { Logger } from '../platform/logging';
-import { after, type Timers } from './hub';
+import { after } from './hub';
+import type { Timers } from '../platform/timers';
 
 /** How long changes are gathered before they are told together. */
 export const PRESENCE_WINDOW_MS = 500;

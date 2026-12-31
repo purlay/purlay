@@ -18,7 +18,7 @@ import {
 } from '../platform/config';
 import type { Dependencies } from '../ingress/http/app';
 import { type RateBudget } from '../realtime/rate-limiter';
-import type { Timers } from '../realtime/hub';
+import type { Timers } from '../platform/timers';
 import { nobodyActive } from '../platform/attention';
 import { createLogger, type Logger } from '../platform/logging';
 import { deriveAuthSecret, type Auth, type AuthSettings } from '../modules/auth/better-auth';

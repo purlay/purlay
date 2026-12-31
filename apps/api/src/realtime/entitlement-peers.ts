@@ -10,7 +10,7 @@
  */
 import type { Logger } from '../platform/logging';
 import type { RedisLink } from '../platform/redis';
-import { systemTimers, type Timers } from './hub';
+import { systemTimers, type Timers } from '../platform/timers';
 import { ANNOUNCE_RETRY_MS, FIELD_MAX_CHARS, NODE_TTL_MS } from './module-set';
 
 const RENEW_MS = NODE_TTL_MS / 3;

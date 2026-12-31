@@ -5,7 +5,7 @@
 import { describe, expect, test } from 'bun:test';
 import { PRESENCE_GRACE_MS, type PresenceChange } from '@purlay/types';
 import { aRecordingLogger } from '../testing/doubles';
-import type { Timers } from './hub';
+import type { Timers } from '../platform/timers';
 import { onlinePresence, PRESENCE_NODE_TTL_MS, type PresenceDirectory } from './online';
 import { PRESENCE_WINDOW_MS } from './presence-telling';
 

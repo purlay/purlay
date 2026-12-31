@@ -27,6 +27,7 @@
  */
 import type { Executor } from '@purlay/db';
 import { normalisedMailbox, type EmailSignInPreview, type EmailSignInRequest } from '@purlay/types';
+import type { Network } from '../../platform/client-key';
 import { HOUR_MS, systemClock, type Clock } from '../../platform/clock';
 import { passportAllows } from '../workspaces/invitation-passport';
 import { AppError } from '../../platform/errors';
@@ -52,7 +53,7 @@ export const SIGN_IN_LINKS_PER_ADDRESS = 20;
  * How many links one client address may ask for in an hour, whatever the addresses (D-138 §7): the
  * per-address limits stop one mailbox being flooded, this stops one client sending to many.
  */
-export const SIGN_IN_REQUESTS_PER_HOUR = 20;
+export const SIGN_IN_REQUESTS_PER_HOUR = 100;
 
 /** The address as it is stored and compared (D-40): trimmed, lower-cased, one mailbox. */
 const signInAddress = (typed: string): string => {
@@ -199,7 +200,7 @@ export interface SignInLinkDependencies {
 export const requestSignInLink = async (
   { database, clock, log, appUrl, links, later }: SignInLinkDependencies,
   input: EmailSignInRequest,
-  client: string,
+  client: Network,
 ): Promise<void> => {
   if (links === undefined) {
     throw new AppError({

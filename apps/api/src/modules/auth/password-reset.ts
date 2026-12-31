@@ -22,7 +22,6 @@
  *   leaves a row on the server's trail. It opens no session and turns two-step verification off for nobody:
  *   a mailbox is one factor (§7). The sockets of the sessions it ended are told once it has committed (D-85).
  */
-import { hashPassword } from 'better-auth/crypto';
 import type { Executor } from '@purlay/db';
 import {
   normalisedMailbox,
@@ -30,6 +29,7 @@ import {
   type PasswordResetPreview,
   type PasswordResetRequest,
 } from '@purlay/types';
+import type { Network } from '../../platform/client-key';
 import { HOUR_MS, type Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import type { Logger } from '../../platform/logging';
@@ -47,6 +47,7 @@ import {
 import { counted } from './counters';
 import { HOLDS_PASSWORD } from './held-password';
 import { endWhatItOpened, holdForNewPassword } from './new-password';
+import { hashedInTurn, type Asker, type PasswordTurns } from './password-turns';
 import type { PasswordResets } from './better-auth';
 import { changedLetter, resetLetter, type ResetLocale } from './password-reset-letters';
 
@@ -55,7 +56,7 @@ export const PASSWORD_RESETS_PER_ADDRESS_AND_CLIENT = 5;
 /** How many letters an address may be sent in an hour, whichever clients ask. */
 export const PASSWORD_RESETS_PER_ADDRESS = 10;
 /** How many links one client may ask for in an hour, whatever the addresses. */
-export const PASSWORD_RESET_REQUESTS_PER_HOUR = 20;
+export const PASSWORD_RESET_REQUESTS_PER_HOUR = 100;
 /** How many times a client may show or spend a link in a window. */
 export const PASSWORD_RESET_TRIES_PER_CLIENT = PASSWORD_LINK_TRIES_PER_CLIENT;
 
@@ -127,6 +128,7 @@ export interface PasswordResetDependencies {
   readonly appUrl: string;
   /** The reset's seams; absent where the server has no relay to mail a link through (D-363 §2). */
   readonly resets: PasswordResets | undefined;
+  readonly turns: PasswordTurns;
   /** Where what a request comes to is left, to run after its answer (`platform/after-answer.ts`). */
   readonly later: (work: () => Promise<void>) => void;
 }
@@ -176,7 +178,7 @@ const issue = async (
 export const requestPasswordReset = async (
   dependencies: PasswordResetDependencies,
   input: PasswordResetRequest,
-  client: string,
+  client: Network,
 ): Promise<void> => {
   const { database, clock, log, resets, later } = dependencies;
   if (resets === undefined) {
@@ -244,7 +246,7 @@ const linked = async (
 export const previewPasswordReset = async (
   dependencies: PasswordResetDependencies,
   token: string,
-  client: string,
+  client: Network,
 ): Promise<PasswordResetPreview> => {
   await countedTry(dependencies, client);
   return { email: (await linked(dependencies, token)).email };
@@ -258,13 +260,13 @@ export const previewPasswordReset = async (
 export const consumePasswordReset = async (
   dependencies: PasswordResetDependencies,
   input: { readonly token: string; readonly password: string },
-  client: string,
+  asker: Asker,
 ): Promise<void> => {
   const { database, clock, resets } = dependencies;
-  await countedTry(dependencies, client);
+  await countedTry(dependencies, asker.network);
   const owner = await linked(dependencies, input.token);
   requireAllowedPassword(input.password, owner);
-  const hash = await hashPassword(input.password);
+  const hash = await hashedInTurn(dependencies.turns, asker, input.password);
   const identifier = await storedUnder(RESET_LINK_PREFIX, input.token);
   const ended = await atomicallyOn(database)(async (transaction) => {
     // The sessions it ends, then the account, as a request for a link takes it, then the token (`person-locks.ts`).

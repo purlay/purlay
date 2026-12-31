@@ -92,6 +92,7 @@ import {
   type RuntimeHolder,
   type SettingsChange,
 } from '../../modules/setup/runtime';
+import { passwordTurns } from '../../modules/auth/password-turns';
 import { SERVER_ADMIN_BUDGET } from './rate-limit';
 
 const ORIGIN = 'https://purlay.test';
@@ -191,6 +192,7 @@ const aServer = async (
         sessionTtlDays: 30,
         bus: inProcessEventBus(() => undefined, NO_LOG),
         clock: clock,
+        passwordTurns: passwordTurns(),
       },
       needsReentry,
       holder.sends,

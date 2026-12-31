@@ -30,6 +30,7 @@ import { isTransaction, type Executor, type Transaction } from '@purlay/db';
 import { AUTH_BASE_PATH } from '@purlay/types';
 import type { Auth, AuthDependencies } from '../auth/better-auth';
 import { createAuth } from '../auth/better-auth';
+import type { PasswordTurns } from '../auth/password-turns';
 import type { Clock } from '../../platform/clock';
 import type { CredentialCipher } from '../../platform/crypto';
 import { AppError } from '../../platform/errors';
@@ -72,7 +73,10 @@ export interface RuntimeServices {
 }
 
 /** Everything the instance needs that is not a setting: the process's own, from the environment. */
-export type RuntimeBase = Omit<AuthDependencies, 'settings' | 'mailer'>;
+export type RuntimeBase = Omit<AuthDependencies, 'settings' | 'mailer' | 'passwordTurns'> & {
+  /** One for the process, whichever settings it serves with (D-179 §4). */
+  readonly passwordTurns: PasswordTurns;
+};
 
 /**
  * The library's instance and the relay, from one reading of the settings. Builds; connects to nothing

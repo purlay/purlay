@@ -1,5 +1,7 @@
 # D-81. HTTP is rate limited by client address for sign-in and by user for writes, and a client is only who the socket says
 
+*Amended by D-544: sign-in traffic is two hundred requests at once from a network, then two a second.*
+
 *Amended by D-198: The frame budget is ten a second with a burst of sixty, decided from a measurement.*
 
 The only limiter was the socket's. `GET /auth/github` minted state cookies without limit and a valid

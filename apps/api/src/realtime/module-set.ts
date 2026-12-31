@@ -18,7 +18,7 @@
 import type { Logger } from '../platform/logging';
 import type { EntitlementMode } from '../platform/module-kit/entitlement';
 import type { RedisLink } from '../platform/redis';
-import { systemTimers, type Timers } from './hub';
+import { systemTimers, type Timers } from '../platform/timers';
 
 export const NODE_TTL_MS = 30_000;
 const RENEW_MS = NODE_TTL_MS / 3;

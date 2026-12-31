@@ -26,7 +26,7 @@ import type { Attention } from '../../platform/attention';
 import type { CollatedColumn } from '../../platform/readiness';
 import type { ServerMetrics } from '../../platform/metrics';
 import type { Backplane } from '../../realtime/bus';
-import type { Timers } from '../../realtime/hub';
+import type { Timers } from '../../platform/timers';
 import type { SharedState } from '../../realtime/shared';
 import type { Composition } from '../../composition';
 import type { ConnectionLimits } from '../ws/socket';

@@ -10,7 +10,7 @@ import {
   installShutdown,
   type ProcessLike,
 } from './lifecycle';
-import type { Timers } from './realtime/hub';
+import type { Timers } from './platform/timers';
 import { outbox, smtpMailer } from './platform/mail';
 import { credentialCipher } from './platform/crypto';
 import { DEVELOPMENT_ENCRYPTION_KEY } from './platform/config';
@@ -359,8 +359,9 @@ describe('shutting down a server whose relay the settings replaced (D-179 §4.9)
 
       const steps: string[] = [];
       const refusals: unknown[] = [];
+      const turns = { close: (): void => void steps.push('passwords let go') };
       const shutdown = installShutdown({
-        drain: drainRefusingChanges(holder, async () => {
+        drain: drainRefusingChanges(holder, turns, async () => {
           refusals.push(
             await applySettings(
               aDatabaseThatMustNotBeTouched(),
@@ -402,7 +403,12 @@ describe('shutting down a server whose relay the settings replaced (D-179 §4.9)
       });
       await shutdown('SIGTERM');
 
-      expect(steps).toEqual(['drained', 'pool closed, 1 letter(s) at the relay', 'exit 0']);
+      expect(steps).toEqual([
+        'passwords let go',
+        'drained',
+        'pool closed, 1 letter(s) at the relay',
+        'exit 0',
+      ]);
       expect(relay.received.flatMap(({ to }) => to)).toEqual(['ada@example.test']);
       expect(
         refusals.map((refusal) =>

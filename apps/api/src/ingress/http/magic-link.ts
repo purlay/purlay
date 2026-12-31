@@ -16,13 +16,14 @@ import {
   type SignInLinkDependencies,
 } from '../../modules/auth/magic-link';
 import { CLIENT_ADDRESS_HEADER, type SpentLink } from '../../modules/auth/better-auth';
+import type { Network } from '../../platform/client-key';
 import { validated } from './validate';
 
 /** `POST /auth/email` — a link asked for; `client` is the asker's address as the edge keys it. */
 export const askForSignInLink = async (
   dependencies: SignInLinkDependencies,
   body: unknown,
-  client: string,
+  client: Network,
 ): Promise<void> => {
   await requestSignInLink(dependencies, validated(EmailSignInRequest, body), client);
 };

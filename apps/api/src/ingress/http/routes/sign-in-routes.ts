@@ -12,8 +12,8 @@ import { clientInfo } from '../client-info';
 import { authorizeNativeClient, exchangeNativeToken } from '../native-handoff';
 import { answerAuth, signOut, signOutEverywhere, startSignIn } from '../auth';
 import type { ModuleId } from '@purlay/types';
-import { limitKeyFor } from '../../../platform/client-key';
-import { clientAddress, peerOf, type PeerSource } from '../client-address';
+import type { Network } from '../../../platform/client-key';
+import { clientAddress, networkOf, peerOf, type PeerSource } from '../client-address';
 import { Elysia, type AnyElysia } from 'elysia';
 import type { RouteContext } from '../route-context';
 import { respond, respondToLink } from '../route-answers';
@@ -41,20 +41,17 @@ export const signInRoutes = (
     ...dependencies,
     appUrl: dependencies.config.APP_URL,
     resets: dependencies.auth.passwordReset,
+    turns: dependencies.auth.passwordTurns,
     later,
   });
-  /** The asker as the edge keys it: an IPv6 client by its /64 (`limitKeyFor`). */
-  const clientOf = (request: Request, server: PeerSource | null): string =>
-    limitKeyFor(
-      clientAddress(peerOf(server, request), request.headers, dependencies.config.TRUST_PROXY),
-    );
+  const network = (request: Request, server: PeerSource | null): Network =>
+    networkOf(request, server, dependencies.config.TRUST_PROXY);
+  /** Their address, which a session keeps. */
+  const addressOf = (request: Request, server: PeerSource | null): string | undefined =>
+    clientAddress(peerOf(server, request), request.headers, dependencies.config.TRUST_PROXY);
   /** The library's answer to a request under its base path, with the client's address decided here. */
   const library = async (request: Request, server: PeerSource | null): Promise<Response> =>
-    await answerAuth(
-      dependencies,
-      request,
-      clientAddress(peerOf(server, request), request.headers, dependencies.config.TRUST_PROXY),
-    );
+    await answerAuth(dependencies, request, addressOf(request, server));
 
   return (
     new Elysia()
@@ -77,42 +74,30 @@ export const signInRoutes = (
           set,
           await exchangeNativeToken(dependencies, body, {
             clientHeader: request.headers.get('x-purlay-client'),
-            ipAddress: clientAddress(
-              peerOf(server, request),
-              request.headers,
-              dependencies.config.TRUST_PROXY,
-            ),
+            ipAddress: addressOf(request, server),
           }),
         ),
       )
       .post('/auth/email', async ({ request, body, set, server }) => {
-        await askForSignInLink(
-          signInLinks(),
-          body,
-          // Keyed as the edge's budget is: an IPv6 client by its /64 (`limitKeyFor`).
-          limitKeyFor(
-            clientAddress(
-              peerOf(server, request),
-              request.headers,
-              dependencies.config.TRUST_PROXY,
-            ),
-          ),
-        );
+        await askForSignInLink(signInLinks(), body, network(request, server));
         set.status = 202;
         return null;
       })
       .post('/auth/password-reset', async ({ request, body, set, server }) => {
-        await askForPasswordReset(passwordResets(), body, clientOf(request, server));
+        await askForPasswordReset(passwordResets(), body, network(request, server));
         set.status = 202;
         return null;
       })
       .post(
         '/auth/password-reset/preview',
         async ({ request, body, server }) =>
-          await previewReset(passwordResets(), body, clientOf(request, server)),
+          await previewReset(passwordResets(), body, network(request, server)),
       )
       .post('/auth/password-reset/consume', async ({ request, body, set, server }) => {
-        await consumeReset(passwordResets(), body, clientOf(request, server));
+        await consumeReset(passwordResets(), body, {
+          network: network(request, server),
+          signal: request.signal,
+        });
         set.status = 204;
         return '';
       })
@@ -126,11 +111,7 @@ export const signInRoutes = (
           set,
           await consumeSignIn(signInLinks(), body, {
             userAgent: request.headers.get('user-agent') ?? undefined,
-            ipAddress: clientAddress(
-              peerOf(server, request),
-              request.headers,
-              dependencies.config.TRUST_PROXY,
-            ),
+            ipAddress: addressOf(request, server),
           }),
         ),
       )

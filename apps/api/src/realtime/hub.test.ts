@@ -23,8 +23,8 @@ import {
   MAX_TIMER_MS,
   OUTBOUND_HIGH_WATER_MARK,
   type Connection,
-  type Timers,
 } from './hub';
+import type { Timers } from '../platform/timers';
 import { REPLAY_BYTES_MAX } from '../features/chat/messages/replay';
 
 /** Timers that record what was asked of them and fire only when told. */

@@ -43,6 +43,25 @@ export const counted = async (
   return { count: row.count, closes: Number(row.last_request) };
 };
 
+/** What stands counted under `keys` in windows still open. Reads; counts nothing. */
+export const openCounts = async (
+  executor: Executor,
+  keys: readonly string[],
+  now: Date,
+): Promise<readonly (Count & { readonly key: string })[]> => {
+  const rows = await executor
+    .selectFrom('rate_limits')
+    .select(['key', 'count', 'last_request'])
+    .where('key', 'in', keys)
+    .where('last_request', '>', String(now.getTime()))
+    .execute();
+  return rows.map((row) => ({
+    key: row.key,
+    count: row.count,
+    closes: Number(row.last_request),
+  }));
+};
+
 /** One given back under `key`, while its window is open: never below none, never into a new window. */
 export const uncounted = async (executor: Executor, key: string, now: Date): Promise<void> => {
   await sql`

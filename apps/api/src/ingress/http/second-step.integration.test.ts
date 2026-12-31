@@ -97,6 +97,7 @@ const post = async (
   path: string,
   body: unknown,
   cookie?: string,
+  client = aClient(),
 ): Promise<Response> => {
   const text = JSON.stringify(body);
   return await server.app.handle(
@@ -106,7 +107,7 @@ const post = async (
         origin: ORIGIN,
         'content-type': 'application/json',
         'content-length': String(Buffer.byteLength(text)),
-        'x-forwarded-for': aClient(),
+        'x-forwarded-for': client,
         ...(cookie === undefined ? {} : { cookie }),
       },
       body: text,
@@ -403,12 +404,15 @@ for (const [what, path] of [
       }
     });
 
-    test('wrong codes are counted for the account, whichever client sends them, and never lock its sign-in', async () => {
+    test('wrong codes are counted for the account, from one client or from many, and never lock its sign-in', async () => {
       const server = aServer();
       const account = await anEnrolledAccount(server, `ss-${name}-limit`);
       const wrong = { password: PASSWORD, code: aWrongCode(account.key, now()) };
+      const one = aClient();
       for (let n = 0; n < TWO_FACTOR_CHANGE_FAILURES; n += 1) {
-        expect((await post(server, path, wrong, account.cookie)).status).toBe(400);
+        // More than half of them at once from one client, the rest each from its own.
+        const from = n < TWO_FACTOR_CHANGE_FAILURES * 0.6 ? one : undefined;
+        expect((await post(server, path, wrong, account.cookie, from)).status).toBe(400);
       }
       const held = await post(
         server,

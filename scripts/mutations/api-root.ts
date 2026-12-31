@@ -636,6 +636,14 @@ export const API_ROOT: readonly Mutation[] = [
     tests: ['apps/api/src/docs-sync.test.ts'],
   },
   {
+    id: 'drain-waits-for-the-line-of-passwords',
+    why: 'a stop waits for every password in the line, and passes its deadline',
+    file: 'apps/api/src/lifecycle.ts',
+    find: '    turns.close();\n',
+    replace: '',
+    tests: ['apps/api/src/lifecycle.test.ts'],
+  },
+  {
     id: 'endpoint-check-tells-nothing',
     why: 'the check of served routes against the table passes whatever is served, so the next route missing from it is found by the client that needed it',
     file: 'apps/api/src/testing/endpoints-left-out.ts',

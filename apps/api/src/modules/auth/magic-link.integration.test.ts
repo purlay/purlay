@@ -11,6 +11,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
 import type { NativeSignInHandoff } from '@purlay/types';
+import { limitKeyFor } from '../../platform/client-key';
 import { fixedClock } from '../../platform/clock';
 import { tokenDigest } from '../../platform/tokens';
 import { aRecordingLogger, aRecordingOutbox, NOW } from '../../testing/doubles';
@@ -61,7 +62,7 @@ describe('integration: asking for a link, as decided', () => {
           },
         },
         { email: 'known@example.test', locale: 'en' },
-        '203.0.113.7',
+        limitKeyFor('203.0.113.7'),
       );
       // Answered: nothing about the address has happened yet.
       expect(later).toHaveLength(1);
@@ -113,7 +114,7 @@ describe('integration: a server that admits only some domains (D-278)', () => {
             },
           },
           { email, locale: 'en' },
-          '203.0.113.8',
+          limitKeyFor('203.0.113.8'),
         );
         for (const work of later) await work();
       }
@@ -154,7 +155,7 @@ describe('integration: a link asked for by the native application (D-191)', () =
         },
       },
       { email: 'native@example.test', locale: 'en', ...request },
-      '203.0.113.8',
+      limitKeyFor('203.0.113.8'),
     );
     for (const work of later) await work();
     return JSON.stringify(outbox.posted);
@@ -305,7 +306,7 @@ describe('integration: an account single sign-on is linked to is signed into by 
         },
       },
       { email, locale: 'en' },
-      '203.0.113.9',
+      limitKeyFor('203.0.113.9'),
     );
     for (const work of later) await work();
     return outbox.posted.map((message) => message.to);
@@ -401,7 +402,7 @@ describe('integration: an account Google made is told to use Google (D-251)', ()
         },
       },
       { email, locale },
-      '203.0.113.9',
+      limitKeyFor('203.0.113.9'),
     );
     for (const work of later) await work();
     return outbox.posted;

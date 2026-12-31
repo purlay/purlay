@@ -23,6 +23,7 @@
  */
 import { ACCESS_REVOKED_MAX_CHANNELS, CLOSE_CODES, type ServerFrame } from '@purlay/types';
 import type { Clock } from '../platform/clock';
+import { systemTimers, type Timers } from '../platform/timers';
 import type { Auth } from '../modules/auth/better-auth';
 import { readCookie, SESSION_COOKIE, COMPANY_SESSION_COOKIE } from '../platform/cookies';
 import { withinRequest, type Logger } from '../platform/logging';
@@ -63,27 +64,6 @@ export interface Connection {
  * byte budget, and a test binds the two (`REPLAY_BYTES_MAX` in `features/chat/messages/replay.ts`).
  */
 export const OUTBOUND_HIGH_WATER_MARK = 4 * 1024 * 1024;
-
-/**
- * A timer, injected so a thirty-day expiry can be tested without thirty days.
- *
- * `clear` is a method so a timer whose handle is more specific than `unknown`
- * (the runtime's) is accepted where any is: the handle only ever goes back to the
- * `Timers` that made it.
- */
-export interface Timers<Handle = unknown> {
-  set(callback: () => void, ms: number): Handle;
-  clear(handle: Handle): void;
-}
-
-const runtimeTimers: Timers<ReturnType<typeof setTimeout>> = {
-  set: (callback, ms) => setTimeout(callback, ms),
-  clear: (handle) => {
-    clearTimeout(handle);
-  },
-};
-
-export const systemTimers: Timers = runtimeTimers;
 
 /**
  * The longest single delay a JavaScript timer honours: 2³¹−1 ms, about 24.8 days.

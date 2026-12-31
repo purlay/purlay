@@ -51,6 +51,7 @@ import { routeSourceFiles } from '../../testing/route-sources';
 import { aSession, aSignedInUser, type SignedInUser } from '../../testing/signed-in';
 import { aScriptedRelay, type ScriptedRelay } from '../../testing/smtp-relay';
 import { aUniqueSlug } from '../../testing/users';
+import { passwordTurns } from '../../modules/auth/password-turns';
 import { createApp, type HttpApplication } from './app';
 
 // Each test goes over the administrator's routes on a database of its own: more than five seconds on a busy machine.
@@ -151,6 +152,7 @@ const aServer = async (): Promise<Server> => {
         sessionTtlDays: 30,
         bus: inProcessEventBus(() => undefined, NO_LOG),
         clock,
+        passwordTurns: passwordTurns(),
       },
       needsReentry,
       holder.sends,

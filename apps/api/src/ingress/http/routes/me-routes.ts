@@ -5,16 +5,15 @@
 import type { pushConfiguration } from '../../../modules/push/settings';
 import { archiveAnswer, askForMyExport, downloadMyExport, readMyExports } from '../exports';
 import { readLatestRelease } from '../releases';
-import {
-  readMySignIn,
-  eraseMyAccount,
-  removeMyIdentity,
-  askFirstPasswordLetter,
-  setMyFirstPassword,
-  type EraseDependencies,
-} from '../auth';
-import { clientAddress, peerOf } from '../client-address';
+import { eraseMyAccount, type EraseDependencies } from '../auth';
+import { networkOf } from '../client-address';
 import { endMySession, readMySessions } from '../devices';
+import {
+  askFirstPasswordLetter,
+  readMySignIn,
+  removeMyIdentity,
+  setMyFirstPassword,
+} from '../my-sign-in';
 import { dismissMyPasswordLinkNotice } from '../password-link-notice';
 import { readMe } from '../workspaces';
 import {
@@ -101,13 +100,18 @@ export const meRoutes = (
           { ...dependencies, bus: sockets.bus },
           request,
           body,
-          clientAddress(peerOf(server, request), request.headers, dependencies.config.TRUST_PROXY),
+          networkOf(request, server, dependencies.config.TRUST_PROXY),
         );
         set.status = 204;
         return null;
       })
-      .post('/api/me/password', async ({ request, body, set }) => {
-        await setMyFirstPassword(dependencies, request, body);
+      .post('/api/me/password', async ({ request, server, body, set }) => {
+        await setMyFirstPassword(
+          dependencies,
+          request,
+          body,
+          networkOf(request, server, dependencies.config.TRUST_PROXY),
+        );
         set.status = 204;
         return null;
       })

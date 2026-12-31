@@ -18,20 +18,7 @@
  * is the sign-in screen with a reason from a closed set (D-121).
  */
 import { CLIENT_ADDRESS_HEADER, type Auth, type AuthAnswer } from '../../modules/auth/better-auth';
-import {
-  EraseAccountRequest,
-  RemoveIdentityRequest,
-  SetFirstPasswordRequest,
-  type MySignIn,
-} from '@purlay/types';
-import {
-  requestFirstPasswordLetter,
-  setFirstPassword,
-  type FirstPasswordDependencies,
-} from '../../modules/auth/first-password';
-import { removeIdentity } from '../../modules/auth/remove-identity';
-import { mySignIn } from '../../modules/auth/my-sign-in';
-import { recentSignInSeconds } from '../../modules/auth/recent-sign-in';
+import { EraseAccountRequest } from '@purlay/types';
 import { eraseAccount, type ErasureServices, type UserErased } from '../../modules/users/erasure';
 import {
   publication,
@@ -40,7 +27,6 @@ import {
   publishWorkspaceUpdated,
 } from '../../platform/events';
 import { atomicallyOn } from '../../platform/transactions';
-import { lastingPasswordLink } from './password-link-notice';
 import { validated } from './validate';
 import { AppError } from '../../platform/errors';
 import type { Executor } from '@purlay/db';
@@ -49,7 +35,6 @@ import {
   firstLinkHref,
   GOOGLE_CALLBACK,
   OIDC_CALLBACK,
-  SERVER_CHANGE_SIGN_IN_MINUTES,
   SIGN_IN_CALLBACK,
   SIGN_IN_PATH,
   signInFailureHref,
@@ -556,96 +541,6 @@ export const answerAuth = async (
     request,
     await oneAtATime(url.searchParams.get('state'), () => auth.answer(request)),
     provider,
-  );
-};
-
-/** `GET /api/me/sign-in` — the ways the caller signs in, their own only (D-176). */
-export const readMySignIn = async (
-  { auth, database, clock }: Pick<AuthDependencies, 'auth' | 'database' | 'clock'>,
-  request: Request,
-): Promise<MySignIn> => {
-  const caller = await requireIndependentSession(auth, request, 'enrolment');
-  return {
-    ...(await mySignIn(
-      database,
-      caller.userId,
-      auth.signInPolicy,
-      auth.providers,
-      auth.passwordReset,
-    )),
-    ...(await lastingPasswordLink({ auth, database }, caller.userId)),
-    // Of the session that asks and not of the account: what the console says before a form is filled (D-517).
-    recentSignInSeconds: await recentSignInSeconds(
-      database,
-      caller,
-      clock.now(),
-      SERVER_CHANGE_SIGN_IN_MINUTES,
-    ),
-  };
-};
-
-/** `POST /api/me/sign-in/remove`: GitHub or Google stops signing in to the caller's own account (D-507). */
-export const removeMyIdentity = async (
-  { auth, database, clock, log, bus }: SignOutDependencies,
-  request: Request,
-  body: unknown,
-  client: string | undefined,
-): Promise<void> => {
-  const { userId, sessionId } = await requireIndependentSession(auth, request);
-  await removeIdentity(
-    {
-      database,
-      clock,
-      log,
-      bus,
-      server: {
-        providers: auth.providers,
-        passwordSignIn: auth.signInPolicy.passwordSignIn,
-        mails: auth.passwordReset !== undefined,
-      },
-      secret: auth.librarySecret,
-      tell: auth.tellIdentityRemoved,
-    },
-    { userId, sessionId, client },
-    validated(RemoveIdentityRequest, body),
-  );
-};
-
-type FirstPasswordRoute = Pick<AuthDependencies, 'auth' | 'database' | 'clock' | 'config'>;
-
-const firstPasswordOf = ({
-  auth,
-  database,
-  clock,
-  config,
-}: FirstPasswordRoute): FirstPasswordDependencies => ({
-  database,
-  clock,
-  appUrl: config.APP_URL,
-  passwordsOn: auth.signInPolicy.passwordSignIn,
-  resets: auth.passwordReset,
-});
-
-/** `POST /api/me/password/letter` — a letter to the caller's own address, before the first password of an account GitHub or Google made (D-540). */
-export const askFirstPasswordLetter = async (
-  dependencies: FirstPasswordRoute,
-  request: Request,
-): Promise<void> => {
-  const caller = await requireIndependentSession(dependencies.auth, request);
-  await requestFirstPasswordLetter(firstPasswordOf(dependencies), caller);
-};
-
-/** `POST /api/me/password` — the first password of the caller's own account, which has none (D-481). */
-export const setMyFirstPassword = async (
-  dependencies: FirstPasswordRoute,
-  request: Request,
-  body: unknown,
-): Promise<void> => {
-  const caller = await requireIndependentSession(dependencies.auth, request);
-  await setFirstPassword(
-    firstPasswordOf(dependencies),
-    caller,
-    validated(SetFirstPasswordRequest, body),
   );
 };
 

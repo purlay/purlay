@@ -40,7 +40,8 @@
 import { AWAY_AFTER_MS, PRESENCE_GRACE_MS, type PresenceChange } from '@purlay/types';
 import type { Clock } from '../platform/clock';
 import type { Logger } from '../platform/logging';
-import { after, type Timers } from './hub';
+import { after } from './hub';
+import type { Timers } from '../platform/timers';
 import { presenceTelling, PRESENCE_WINDOW_MS } from './presence-telling';
 
 /**

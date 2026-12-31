@@ -12,8 +12,9 @@
  * signals, the exit and the timer are arguments.
  */
 import type { Logger } from './platform/logging';
+import type { PasswordTurns } from './modules/auth/password-turns';
 import type { RuntimeHolder } from './modules/setup/runtime';
-import { systemTimers, type Timers } from './realtime/hub';
+import { systemTimers, type Timers } from './platform/timers';
 
 export interface ProcessLike {
   readonly on: (signal: 'SIGTERM' | 'SIGINT', handler: () => void) => void;
@@ -189,11 +190,17 @@ export const installCrashHandlers = ({
  * The application's drain, with the server's settings closed to change first: a change that would
  * start now builds and swaps a pair the process is about to drop, so it is refused, said as
  * `shutting-down` (D-179 §4.9). A change already under way finishes; the drain waits for its request.
+ * Passwords that wait for their turn are let go: the drain would wait for the whole line.
  */
 export const drainRefusingChanges =
-  (services: Pick<RuntimeHolder, 'refuseChanges'>, drain: () => Promise<void>) =>
+  (
+    services: Pick<RuntimeHolder, 'refuseChanges'>,
+    turns: Pick<PasswordTurns, 'close'>,
+    drain: () => Promise<void>,
+  ) =>
   async (): Promise<void> => {
     services.refuseChanges();
+    turns.close();
     await drain();
   };
 

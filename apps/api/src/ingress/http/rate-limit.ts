@@ -26,12 +26,12 @@ import { limitKeyFor } from '../../platform/client-key';
 import { clientAddress } from './client-address';
 
 /**
- * Sign-in traffic per client address: thirty requests at once, then one every
- * two seconds. A sign-in is two requests (the redirect and the callback), so an
- * office behind one NAT can sign thirty people in together, which a lower
- * burst would not allow. Provisional (O-4).
+ * Sign-in traffic per client address: two hundred requests at once, then two a second. A sign-in is two or
+ * three requests (the page's question, the password or the redirect, a code or the callback), so an office of
+ * some sixty people behind one address signs in together. What a password costs is held elsewhere: by the
+ * count of wrong ones and by the turns they are weighed in (D-179 §4). Provisional (O-4).
  */
-export const AUTH_BUDGET: RateBudget = { perSecond: 0.5, burst: 30 };
+export const AUTH_BUDGET: RateBudget = { perSecond: 2, burst: 200 };
 
 /**
  * Writes per signed-in user: the socket's own budget, so the two doors to

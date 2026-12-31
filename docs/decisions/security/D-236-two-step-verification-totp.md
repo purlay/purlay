@@ -1,5 +1,7 @@
 # D-236. Two-step verification for an account with a password: the library's TOTP, no trusted devices, the session never replaced — builds on D-179, D-60, D-85, D-233
 
+*Amended by D-544: every route of the second step counts the person, without the library’s limit for an address.*
+
 *D-481: other accounts may have a password too, which their person chose; everything here holds for them.*
 
 *Amended by D-504: turning it off and new backup codes take a code beside the password; a mailed link asks for the code too; each change is told by letter; an administrator can turn it off for somebody.*

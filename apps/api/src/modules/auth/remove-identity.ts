@@ -23,6 +23,7 @@ import {
   type RemoveIdentityRequest,
 } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
+import type { Network } from '../../platform/client-key';
 import { AppError } from '../../platform/errors';
 import {
   publication,
@@ -34,7 +35,14 @@ import type { Logger } from '../../platform/logging';
 import { atomicallyOn } from '../../platform/transactions';
 import { recordServerAudit } from '../audit/server-audit';
 import { forgetWaitingLinks } from './authentication-evidence';
-import { countAttempt, giveBack, type Attempt, type Throttled } from './password-attempts';
+import {
+  countAttempt,
+  giveBack,
+  spentAlready,
+  type Attempt,
+  type Throttled,
+} from './password-attempts';
+import { takenTurn, type PasswordTurns } from './password-turns';
 import { forgetSignInLetters } from './chosen-password';
 import { endSessionsOf, holdSessionsOf } from './person-locks';
 import { requireRecentSignIn } from './recent-sign-in';
@@ -67,13 +75,16 @@ export interface IdentityRemovalDependencies {
   readonly secret: () => Promise<LibrarySecret>;
   /** The letter about it, after the commit; it throws nothing. */
   readonly tell: (userId: string, provider: RemovableProvider) => Promise<void>;
+  readonly turns: PasswordTurns;
 }
 
 interface Caller {
   readonly userId: string;
   readonly sessionId: string;
   /** The network the request came from, which wrong passwords are counted with. */
-  readonly client: string | undefined;
+  readonly network: Network;
+  /** Aborts when they hang up. */
+  readonly signal?: AbortSignal | undefined;
 }
 
 const signedOut = (): AppError =>
@@ -123,13 +134,14 @@ const requireProofSent = (account: SignInAccount, sent: RemoveIdentityRequest): 
   if (Object.keys(missing).length > 0) throw refusedProof(missing);
 };
 
+const tooManyTries = ({ retryAfterSeconds }: Throttled): AppError =>
+  new AppError(
+    { code: 'RATE_LIMITED', message: 'Too many tries. Wait a little and try again.' },
+    { retryAfterSeconds },
+  );
+
 const counted = (attempt: Attempt | Throttled): Attempt => {
-  if ('retryAfterSeconds' in attempt) {
-    throw new AppError(
-      { code: 'RATE_LIMITED', message: 'Too many tries. Wait a little and try again.' },
-      { retryAfterSeconds: attempt.retryAfterSeconds },
-    );
-  }
+  if ('retryAfterSeconds' in attempt) throw tooManyTries(attempt);
   return attempt;
 };
 
@@ -159,7 +171,7 @@ const holdPerson = async (transaction: Transaction, userId: string): Promise<voi
 };
 
 export const removeIdentity = async (
-  { database, clock, log, bus, server, secret, tell }: IdentityRemovalDependencies,
+  { database, clock, log, bus, server, secret, tell, turns }: IdentityRemovalDependencies,
   caller: Caller,
   sent: RemoveIdentityRequest,
 ): Promise<void> => {
@@ -183,11 +195,21 @@ export const removeIdentity = async (
     const password = sent.password ?? '';
     // Longer than any password is: no guess, and nothing is hashed for it.
     if (password.length > PASSWORD_MAX_LENGTH) throw refusedProof(WRONG_PASSWORD);
-    const attempt = counted(await countAttempt(database, clock, account.email, caller.client));
-    if (!(await verifyPassword({ hash: account.passwordHash, password }))) {
-      throw refusedProof(WRONG_PASSWORD);
+    const spent = await spentAlready(database, clock, account.email, caller.network);
+    if (spent !== undefined) throw tooManyTries(spent);
+    const turn = await takenTurn(turns, {
+      network: caller.network,
+      signal: caller.signal,
+    });
+    try {
+      const attempt = counted(await countAttempt(database, clock, account.email, caller.network));
+      if (!(await verifyPassword({ hash: account.passwordHash, password }))) {
+        throw refusedProof(WRONG_PASSWORD);
+      }
+      await giveBack(database, clock, attempt);
+    } finally {
+      turn.release();
     }
-    await giveBack(database, clock, attempt);
   };
 
   // Asked before anything is counted, and again under the locks.

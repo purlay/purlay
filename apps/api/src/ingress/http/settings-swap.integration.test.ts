@@ -30,7 +30,7 @@ import { createLogger } from '../../platform/logging';
 import { outbox, type Mailer } from '../../platform/mail';
 import { deriveAuthSecret } from '../../modules/auth/better-auth';
 import { inProcessEventBus } from '../../realtime/bus';
-import type { Timers } from '../../realtime/hub';
+import type { Timers } from '../../platform/timers';
 import { testConfig, testDependencies } from '../../testing/doubles';
 import { aSignedInUser } from '../../testing/signed-in';
 import { aGitHubPerson, cookiesFrom } from '../../testing/github-sign-in';
@@ -38,6 +38,7 @@ import { aGitHubStub, GITHUB_STUB_CREDENTIALS } from '../../testing/github-stub'
 import { aScriptedRelay, type ScriptedRelay } from '../../testing/smtp-relay';
 import { untilOpen } from '../../testing/socket-open';
 import { readSettings, saveSettings, type SmtpSettings } from '../../modules/setup/settings';
+import { passwordTurns } from '../../modules/auth/password-turns';
 import {
   applySettings,
   runtimeServicesFrom,
@@ -101,6 +102,7 @@ const aServer = async (
           sessionTtlDays: 30,
           bus: inProcessEventBus(() => undefined, NO_LOG),
           clock: systemClock,
+          passwordTurns: passwordTurns(),
           checkSchema,
         },
         needsReentry,

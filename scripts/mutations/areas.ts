@@ -56,6 +56,7 @@ export const AREAS = [
       'apps/api/src/ingress/http/auth-methods.ts',
       'apps/api/src/ingress/http/auth.ts',
       'apps/api/src/ingress/http/devices.ts',
+      'apps/api/src/ingress/http/my-sign-in.ts',
       'apps/api/src/ingress/http/native-handoff.ts',
       'apps/api/src/ingress/http/session.ts',
     ],

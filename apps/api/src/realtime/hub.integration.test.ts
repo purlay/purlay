@@ -13,7 +13,8 @@ import { createLogger } from '../platform/logging';
 import { revokeAllSessions } from '../modules/auth/sessions';
 import { publishSessionsEnded, sessionTopic } from '../platform/events';
 import { inProcessEventBus } from './bus';
-import { createSocketHub, type Timers } from './hub';
+import { createSocketHub } from './hub';
+import type { Timers } from '../platform/timers';
 
 afterAll(async () => {
   await closeIntegrationDatabase();

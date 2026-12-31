@@ -19,6 +19,7 @@ import { apnsCredentialsFor, loadConfig } from './platform/config';
 import { workspacePolicyReadersReady } from './platform/workspace-policy-readiness';
 import { systemClock } from './platform/clock';
 import { deriveAuthSecret } from './modules/auth/better-auth';
+import { passwordTurns } from './modules/auth/password-turns';
 import {
   envSeedOf,
   ignoredEnvironment,
@@ -278,6 +279,8 @@ const moduleSet = {
 // Who every request and socket is: sessions are resolved through Better Auth, signing with a secret
 // derived from ENCRYPTION_KEY and never stored, and its routes answer under /auth (D-179). What it
 // takes that is not a setting is the process's own, from the environment.
+/** The turns every password of this process is weighed in (D-179 §4). */
+const turns = passwordTurns();
 const runtimeBase: RuntimeBase = {
   directory: {
     channels: modules.workspaceChannels,
@@ -312,6 +315,7 @@ const runtimeBase: RuntimeBase = {
   // A node of its own on the backplane, with no sockets: it only ever publishes.
   bus: backplane.node(() => undefined, log),
   clock: systemClock,
+  passwordTurns: turns,
 };
 // The rest — GitHub's app, the mail relay, who may sign up — is the server's settings, in the database
 // and so readable only once the migrations are in (D-179 §6). Until then the application is built
@@ -374,11 +378,13 @@ const app = createApp({
   push,
 });
 
+const drainApplication = drainRefusingChanges(services, turns, app.drain);
+
 log.info('listening', { port: app.listen(config.PORT) });
 // A crash stops new work at once: readiness says no and the sockets are told to come back (#634).
 crash.onCrash(() => {
   void workers.stop();
-  drainRefusingChanges(services, app.drain)().catch((failure: unknown) => {
+  drainApplication().catch((failure: unknown) => {
     plainLog.warn('draining after a crash failed', { err: failure });
   });
 });
@@ -386,7 +392,7 @@ crash.onCrash(() => {
 // A restart is a reconnect, not an outage: drain, close the pool, exit (#220).
 installShutdown({
   // No change of the settings starts once the process is going (D-179 §4.9).
-  drain: drainRefusingChanges(services, app.drain),
+  drain: drainApplication,
   // Pushes for writes already committed, then the mail of every relay this process served with, then
   // the reports of the shutdown itself — the error tracker still has its time — then the pool.
   closeDatabase: async () => {

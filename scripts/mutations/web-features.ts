@@ -654,12 +654,28 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/description-stale-kept.test.tsx'],
   },
   {
+    id: 'description-saved-before-theirs-forgotten',
+    why: 'what the person saved before somebody’s change is in no offer once an older offer goes over that change (#3126)',
+    file: 'apps/web/src/features/projects/description-writer.ts',
+    find: 'over: next.over ?? each.over }',
+    replace: 'over: next.over }',
+    tests: ['apps/web/src/features/projects/description-writer.test.ts'],
+  },
+  {
     id: 'description-saved-dropped-unread',
     why: 'a saved text is let go before the item is read back, and one written on from the old item goes over it unseen (#2554)',
     file: 'apps/web/src/features/projects/description-writer.ts',
     find: "if (has && each.state === 'field') return [{ ...each, ...next, landed: true }];",
     replace: "if (has && each.state === 'field') return [];",
     tests: ['apps/web/src/features/projects/description-stale-kept.test.tsx'],
+  },
+  {
+    id: 'description-saved-here-and-in-another-tab',
+    why: 'what the person saved here is in no offer once they wrote in another tab and choose an older offer (#3126)',
+    file: 'apps/web/src/features/projects/description-writer.ts',
+    find: ' && (over === null || next.over === null);',
+    replace: ';',
+    tests: ['apps/web/src/features/projects/description-writer.test.ts'],
   },
   {
     id: 'description-sent-after-its-writer-left',

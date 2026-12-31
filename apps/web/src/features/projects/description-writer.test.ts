@@ -708,6 +708,42 @@ describe('a description’s texts, in any order of what can happen (#2490)', () 
     page.end();
   });
 
+  test('what they saved before somebody’s change is offered as an older offer goes over that change (#3126)', async () => {
+    const page = await pageAfter(...ONE_OFFERED, 'writeAndLeave', 'answerOk');
+    const saved = page.body();
+    for (const name of ['theirs', 'read', 'useMine', 'answerOk']) {
+      page.steps[name]?.(() => 0);
+      await turns();
+    }
+    expect(page.body()).toBe('stored w1');
+    expect(offered(page)).toEqual([[saved, 'own']]);
+    page.end();
+  });
+
+  test('what they saved here stays offered though they wrote in another tab since (#3126)', async () => {
+    const page = await pageAfter(...ONE_OFFERED, 'writeAndLeave', 'answerOk');
+    const saved = page.body();
+    for (const name of ['otherTab', 'read', 'useMine', 'answerOk']) {
+      page.steps[name]?.(() => 0);
+      await turns();
+    }
+    const other = page.body();
+    expect(offered(page).map(([text]) => text)).toContain(saved);
+    // Asked about again; chosen once more, it goes over the other tab's, which is offered too.
+    const again = [...page.offers.values()].find(({ text }) => text === 'stored w1');
+    again?.use?.();
+    await turns();
+    page.steps['answerOk']?.(() => 0);
+    await turns();
+    expect(page.body()).toBe('stored w1');
+    expect(
+      offered(page)
+        .map(([text]) => text)
+        .toSorted(),
+    ).toEqual([saved, other].toSorted());
+    page.end();
+  });
+
   test('a text tried again and again with no answer is remembered once, as last sent (#2589)', async () => {
     const page = await pageAfter('write', 'save', 'answerRefused', 'save', 'answerRefused');
     const [first, ...more] = page.store.read().unanswered;

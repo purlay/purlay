@@ -102,7 +102,7 @@ const sendDescription = async ({
 
 export interface DescriptionTools {
   /** The item as the panel shows it. */
-  readonly item: Pick<WorkItem, 'updatedAt' | 'body' | 'bodyFormat'>;
+  readonly item: WorkItem;
   /** The person who writes. */
   readonly userId: string;
   /** Whether the page is still the writer's. */
@@ -178,6 +178,18 @@ const isToBeReplaced = (text: UnsavedText, texts: readonly UnsavedText[]): boole
   kindOf(text) === 'setAside' &&
   texts.some((each) => kindOf(each) === 'field' && each.id !== text.id);
 
+/** A text from here on against an item with another description, which it gave way to. */
+const gaveWayTo = (
+  item: WorkItem,
+  userId: string,
+): Pick<UnsavedText, 'theirs' | 'against' | 'base' | 'over'> => ({
+  theirs: item,
+  against: item.updatedAt,
+  base: item.body,
+  // Written in another tab of theirs, perhaps: chosen over it, the text leaves it offered.
+  over: item.updatedBy === userId ? storedIn(item) : null,
+});
+
 /** The text the server holds that a chosen one is to be saved over, as the offer it becomes; `null` when it is somebody else's. */
 const offerOfStored = (
   { over: written, against, base, theirs }: UnsavedText,
@@ -220,6 +232,11 @@ interface RecordChanges {
    * it, and it is what gives way to a text they choose. An item changed since they were sent holds, or will hold, no other.
    */
   readonly claim: (item: Pick<WorkItem, 'updatedAt' | 'body' | 'bodyFormat'>) => boolean;
+  /**
+   * With no text of theirs in it the field shows the item's description: every offer has given way to that one now, and chosen
+   * goes over it. Under a text in the field a later description is not seen, and an offer chosen then is refused (#3126).
+   */
+  readonly shown: (item: WorkItem, userId: string) => void;
 }
 
 /** The record's own changes: each leaves every other text as it is. */
@@ -291,6 +308,15 @@ const changesOf = ({ read, set }: UnsavedStore): RecordChanges => {
       });
       return isOwn;
     },
+    shown: (item, userId): void => {
+      const { texts } = read();
+      if (fieldText({ texts }) !== undefined) return;
+      const isBehind = ({ against, base }: UnsavedText): boolean =>
+        item.updatedAt > against && item.body !== base;
+      if (!texts.some(isBehind)) return;
+      const next = gaveWayTo(item, userId);
+      set({ texts: texts.map((each) => (isBehind(each) ? { ...each, ...next } : each)) });
+    },
   };
 };
 
@@ -323,14 +349,7 @@ const settle = async (
     const { current } = outcome;
     unqueue(id);
     // As far as they had written it by now, and against theirs from here on.
-    update(id, {
-      state: 'offered',
-      theirs: current,
-      against: current.updatedAt,
-      base: current.body,
-      // Written in another tab of theirs, perhaps: chosen over it, the text leaves it offered.
-      over: current.updatedBy === userId ? storedIn(current) : null,
-    });
+    update(id, { state: 'offered', ...gaveWayTo(current, userId) });
     if (here()) await reread();
     if (!offered) offer(id);
   } else if (isRefusedForGood(outcome)) {
@@ -358,7 +377,7 @@ export const descriptionWriter = (
   tools: () => DescriptionTools,
 ): DescriptionWriter => {
   const { read, set } = store;
-  const { textOf, add, update, remove, unqueue, claim } = changesOf(store);
+  const { textOf, add, update, remove, unqueue, claim, shown } = changesOf(store);
   // What this opening of the panel sent: left again as it is, it is not sent again; a later opening tries anew.
   let tried: Sending | null = null;
 
@@ -523,6 +542,7 @@ export const descriptionWriter = (
             // Its save is behind the item read: somebody has written since.
             (each.landed && item.updatedAt > each.against)),
       );
+      if (out === null) shown(item, tools().userId);
     },
   };
 };

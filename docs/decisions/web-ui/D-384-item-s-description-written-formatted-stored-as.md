@@ -52,7 +52,8 @@ in the editor's Markdown: the audit of 2026-12-08 measured both, against the rul
    in the field or offered; none is written over by another, and each offer and each Copy names its own. Use mine and the
    field's text change places: the chosen one is in the field and is saved, and what they had written in the field, or had just
    saved from it, is the offer; a text that was chosen is not written over by one that was not. Each Use mine puts one text in
-   the field and at most one in an offer, so choosing adds no offers. An offer shows the first words of its text; where two of one
+   the field and at most one in an offer, so choosing adds no offers. It goes over the description the field last
+   showed, however many changes ago its text gave way; one that came in under a text in the field was not shown, and refuses it (#3126). An offer shows the first words of its text; where two of one
    item begin with the same words, each shows its words from the word where they part, marked as cut at its start, and a text the
    other only goes on from shows its last word (amended, #2590). Refused because the person may no longer change the item, or it is gone, a text is offered to be
    copied. A text is kept for the person who wrote it, in that workspace. Signing out, or another person signing in on the page,

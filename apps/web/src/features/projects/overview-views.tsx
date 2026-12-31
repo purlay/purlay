@@ -3,8 +3,11 @@
  * items of every project, #2386). The view shown is in the address (`view=`), and the person's own choice of tab is remembered
  * on this device.
  */
+import { lengthPx } from '@purlay/tokens';
 import { useI18n } from '../../i18n/i18n-provider';
 import { cn } from '../../ui/cn';
+import { Tooltip } from '../../ui/tooltip';
+import { useNarrowerThan } from '../../ui/use-narrower-than';
 import { ITEMS_PARAMS } from './all-items/view-model';
 import { readStored } from './dashboard/stored';
 import { LEAD_PARAM, OVERDUE_PARAM, TYPE_PARAM } from './overview-filter';
@@ -71,9 +74,64 @@ const TAB = {
   { readonly glyph: WorkGlyphName; readonly [key: string]: unknown }
 >;
 
+/** Narrower than a finger's width a tab is its glyph: the stylesheet folds it (`work-dash-head`). */
+const GLYPH_ALONE_UNDER_PX = lengthPx['size-touch'];
+
 /** The arrow keys go round the tabs, as a tab list's do. */
 const beside = (view: OverviewView, by: 1 | -1): OverviewView =>
   VIEWS[(VIEWS.indexOf(view) + by + VIEWS.length) % VIEWS.length] ?? view;
+
+/** A view's tab: in a narrow head its glyph alone, which then names itself in a tooltip, as Export does. */
+const OverviewTab = ({
+  each,
+  selected,
+  onChoose,
+  onArrow,
+}: {
+  readonly each: OverviewView;
+  readonly selected: boolean;
+  readonly onChoose: (view: OverviewView) => void;
+  readonly onArrow: (view: OverviewView) => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const { ref, narrower } = useNarrowerThan(GLYPH_ALONE_UNDER_PX);
+  const { glyph, words, chunk } = TAB[each];
+  // The view's chunk is asked for as the pointer or the keyboard comes near, so the switch is instant.
+  const near = (): void => {
+    void chunk.preload();
+  };
+  // Always inside it, and muted while the words are drawn: a tab wrapped only when folded would be drawn anew, its focus lost.
+  return (
+    <Tooltip look="slip" side="bottom" content={t(words)} muted={!narrower}>
+      <button
+        ref={ref}
+        id={`overview-view-${each}`}
+        data-view-tab={each}
+        type="button"
+        role="tab"
+        // The Weekly review is on top of a view, and goes back to it: that view's tab stays the selected one.
+        aria-selected={selected}
+        tabIndex={selected ? 0 : -1}
+        onPointerEnter={near}
+        onFocus={near}
+        onClick={() => {
+          onChoose(each);
+        }}
+        onKeyDown={(event) => {
+          if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+          event.preventDefault();
+          onArrow(beside(each, event.key === 'ArrowRight' ? 1 : -1));
+        }}
+        // A phone draws the tab 40 × 28 (spec v1.7 decision 2): its press reaches 44 high, into the head's own room.
+        className={cn(segmentLook(selected, 'control'), 'max-phone:after:-inset-y-2')}
+      >
+        <WorkGlyph name={glyph} size="sm" />
+        {/* On a phone the tab is its glyph alone (spec v1.7 decision 2): its name stays its accessible name. */}
+        <span data-d="vl">{t(words)}</span>
+      </button>
+    </Tooltip>
+  );
+};
 
 export const OverviewTabs = ({
   view,
@@ -87,41 +145,15 @@ export const OverviewTabs = ({
   const { t } = useI18n();
   return (
     <SegmentTrack chosen={view} role="tablist" aria-label={t('projects.dashboard.head.views')}>
-      {VIEWS.map((each) => {
-        const { glyph, words, chunk } = TAB[each];
-        // The view's chunk is asked for as the pointer or the keyboard comes near, so the switch is instant.
-        const near = (): void => {
-          void chunk.preload();
-        };
-        return (
-          <button
-            key={each}
-            id={`overview-view-${each}`}
-            data-view-tab={each}
-            type="button"
-            role="tab"
-            // The Weekly review is on top of a view, and goes back to it: that view's tab stays the selected one.
-            aria-selected={view === each}
-            tabIndex={view === each ? 0 : -1}
-            onPointerEnter={near}
-            onFocus={near}
-            onClick={() => {
-              onChoose(each);
-            }}
-            onKeyDown={(event) => {
-              if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-              event.preventDefault();
-              onArrow(beside(each, event.key === 'ArrowRight' ? 1 : -1));
-            }}
-            // A phone draws the tab 40 × 28 (spec v1.7 decision 2): its press reaches 44 high, into the head's own room.
-            className={cn(segmentLook(view === each, 'control'), 'max-phone:after:-inset-y-2')}
-          >
-            <WorkGlyph name={glyph} size="sm" />
-            {/* On a phone the tab is its glyph alone (spec v1.7 decision 2): its name stays its accessible name. */}
-            <span data-d="vl">{t(words)}</span>
-          </button>
-        );
-      })}
+      {VIEWS.map((each) => (
+        <OverviewTab
+          key={each}
+          each={each}
+          selected={view === each}
+          onChoose={onChoose}
+          onArrow={onArrow}
+        />
+      ))}
     </SegmentTrack>
   );
 };

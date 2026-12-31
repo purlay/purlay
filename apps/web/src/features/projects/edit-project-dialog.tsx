@@ -13,6 +13,7 @@ import { useMembers } from '../../data/queries';
 import { useI18n } from '../../i18n/i18n-provider';
 import { BegunNotice } from '../../ui/begun-notice';
 import { cn } from '../../ui/cn';
+import type { BegunWords } from '../../ui/cancel-begun';
 import { useSession } from '../session/session';
 import { useWorkspace } from '../shell/workspace';
 import { useEditedProject } from './edit-project-form';
@@ -30,7 +31,7 @@ import {
 import { WorkDialog } from './parts/work-dialog';
 import { ActionButton, saveLabels } from './parts/action-button';
 import { useActionCycle, type ActionCycle } from './parts/action-cycle';
-import { WorkButton } from './parts/work-button';
+import { WorkCancel } from './parts/work-cancel';
 import { WorkGlyph } from './parts/work-glyph';
 
 /** Cancel, which lets the begun words go (D-520), and Save. */
@@ -39,20 +40,20 @@ const EditFoot = ({
   disabled,
   save,
   onCancel,
+  begun,
   onSaved,
 }: {
   readonly cycle: ActionCycle;
   readonly disabled: boolean;
   readonly save: () => Promise<unknown>;
+  readonly begun: BegunWords;
   readonly onCancel: () => void;
   readonly onSaved: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   return (
     <>
-      <WorkButton height="primary" phone="touch" onClick={onCancel}>
-        {t('common.cancel')}
-      </WorkButton>
+      <WorkCancel phone="touch" begun={begun} onClose={onCancel} />
       <ActionButton
         phone="touch"
         cycle={cycle}
@@ -104,10 +105,8 @@ const EditProjectDialog = ({
           cycle={cycle}
           disabled={nameSaid !== null}
           save={save}
-          onCancel={() => {
-            begun.done();
-            onClose();
-          }}
+          begun={begun}
+          onCancel={onClose}
           onSaved={onClose}
         />
       }

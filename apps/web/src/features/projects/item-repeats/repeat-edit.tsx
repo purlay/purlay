@@ -6,6 +6,7 @@ import { BegunNotice } from '../../../ui/begun-notice';
 import { ActionButton, saveLabels } from '../parts/action-button';
 import { useActionCycle } from '../parts/action-cycle';
 import { WorkButton } from '../parts/work-button';
+import { WorkCancel } from '../parts/work-cancel';
 import { WorkConfirmDialog, WorkDialogParts } from '../parts/work-dialog';
 import { FieldError, intoSight } from '../parts/work-field';
 import { RepeatFieldset } from './repeat-fields';
@@ -153,16 +154,7 @@ export const RepeatEdit = ({
       footer={
         // One group: where the foot is too narrow for the way back too, the two keep together.
         <span className="flex gap-2">
-          <WorkButton
-            height="primary"
-            phone="touch"
-            onClick={() => {
-              begun.done();
-              onClose();
-            }}
-          >
-            {t('common.cancel')}
-          </WorkButton>
+          <WorkCancel phone="touch" begun={begun} onClose={onClose} />
           <ActionButton
             type="submit"
             form={formId}

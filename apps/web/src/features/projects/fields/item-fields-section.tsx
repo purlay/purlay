@@ -23,6 +23,7 @@ import { Prop, propButtonClasses, usePropEditor } from '../item-fields';
 import { WorkButton } from '../parts/work-button';
 import { WorkGlyph } from '../parts/work-glyph';
 import { WorkMenu } from '../parts/work-menu';
+import { useWorkToast } from '../parts/work-toast';
 import { OpenAddress, fieldValueOf, openAddressOf } from './field-cell';
 import { FieldEditor } from './field-editors';
 import { glyphOf } from './field-kinds';
@@ -68,6 +69,7 @@ const FieldRow = ({
   readonly props: ItemFieldsSectionProps;
 }): React.JSX.Element => {
   const { t, locale } = useI18n();
+  const { show } = useWorkToast();
   const { editing, open, close, button } = usePropEditor();
   const { item, canEdit, people, valuePeople = people } = props;
   const value = item.values?.[placeKey(place)];
@@ -163,6 +165,15 @@ const FieldRow = ({
               onEnd={() => {
                 close();
                 props.onEnd(field, place);
+              }}
+              onDropped={() => {
+                show({
+                  tone: 'error',
+                  message: t('projects.fields.save.dropped', {
+                    field: field.name,
+                    key: props.itemKey,
+                  }),
+                });
               }}
             />
           ) : null}

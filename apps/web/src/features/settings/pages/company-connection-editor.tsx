@@ -15,6 +15,7 @@ import {
 import { useI18n } from '../../../i18n/i18n-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
+import { CancelBegun } from '../../../ui/cancel-begun';
 import { TextField } from '../../../ui/text-field';
 import { Select } from '../../../ui/select';
 import { useWorkspace } from '../../shell/workspace';
@@ -125,16 +126,7 @@ export const CompanyConnectionEditor = ({
               </p>
             )}
             <div className="flex justify-end gap-3">
-              <Button
-                type="button"
-                disabled={busy}
-                onClick={() => {
-                  begun.done();
-                  cancel();
-                }}
-              >
-                {t('common.cancel')}
-              </Button>
+              <CancelBegun disabled={busy} begun={begun} onClose={cancel} />
               <Button
                 type="submit"
                 variant="primary"

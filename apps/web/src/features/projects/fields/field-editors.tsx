@@ -47,11 +47,8 @@ import {
   EditorScope,
   KeyHint,
   Reason,
-  endOf,
   keepPress,
-  leftToPage,
-  useCancelledByPress,
-  useExitOnUnmount,
+  useTypedCard,
 } from '../views/cell-editor';
 import { characters } from '../work-item-text';
 import { useFieldManagement } from './field-management';
@@ -78,7 +75,7 @@ export interface FieldEditorProps {
   readonly onChoose: (value: FieldValueInput) => void;
   readonly onEnd: (how: EditEnd) => void;
   /** Taken away with typed words the server would refuse: said, as nothing was saved. */
-  readonly onDropped?: () => void;
+  readonly onDropped: () => void;
 }
 
 /** What an editor opens at: the whole cell (positioned), under nothing a pointer reaches, and nothing a screen reader reads. */
@@ -389,39 +386,18 @@ const TypedEditor = ({
           : '',
   );
   const [typed, setTyped] = useState(original);
-  const [tried, setTried] = useState(false);
-  const settled = useRef(false);
   const read = readTyped(field, typed, locale);
-  const reason = tried && read.kind === 'invalid' ? problemWords(t, read.why) : null;
   const held = inputOf(field, value);
-
-  const save = (): void => {
-    if (read.kind === 'value' && read.value !== held) onChoose(read.value);
-  };
-  const finish = (how: EditEnd): void => {
-    if (settled.current) return;
-    if (how === 'escape' || how === 'away' || typed === original) {
-      settled.current = true;
-      onEnd(how);
-      return;
-    }
-    if (read.kind === 'invalid') {
-      setTried(true);
-      return;
-    }
-    settled.current = true;
-    save();
-    onEnd(how);
-  };
-  /** Left without a key (the focus taken by the palette or another screen): saved where it may be, else said. */
-  const leave = (): void => {
-    if (settled.current || typed === original) return;
-    settled.current = true;
-    if (read.kind === 'invalid') onDropped?.();
-    else save();
-  };
-  useExitOnUnmount(leave);
-  const card = useCancelledByPress(finish);
+  const { card, waysOut, tried, typing } = useTypedCard({
+    changed: typed !== original,
+    valid: read.kind !== 'invalid',
+    save: () => {
+      if (read.kind === 'value' && read.value !== held) onChoose(read.value);
+    },
+    onEnd,
+    onDropped,
+  });
+  const reason = tried && read.kind === 'invalid' ? problemWords(t, read.why) : null;
 
   const suffix =
     field.kind !== 'number'
@@ -454,29 +430,7 @@ const TypedEditor = ({
           onCloseAutoFocus={(event) => {
             event.preventDefault();
           }}
-          // Escape is the field's key below; a press outside cancels, as a menu's does (D-448).
-          onEscapeKeyDown={(event) => {
-            event.preventDefault();
-          }}
-          onPointerDownOutside={() => {
-            finish('away');
-          }}
-          onFocusOutside={() => {
-            if (settled.current) return;
-            leave();
-            settled.current = true;
-            onEnd('away');
-          }}
-          onKeyDown={(event) => {
-            const how = endOf(event);
-            if (how !== null) {
-              event.preventDefault();
-              event.stopPropagation();
-              finish(how);
-              return;
-            }
-            if (!leftToPage(event)) event.stopPropagation();
-          }}
+          {...waysOut}
           className={cn(workMenuContentClasses, 'flex w-tip flex-col gap-1-5 p-2')}
         >
           {/* The count stands beside the name, not among the key hints: in Turkish they leave it no room (#2245). */}
@@ -514,7 +468,7 @@ const TypedEditor = ({
               aria-invalid={reason === null ? undefined : true}
               onChange={(event) => {
                 setTyped(event.target.value);
-                setTried(false);
+                typing();
               }}
               className={cn(
                 popoverFieldClasses,

@@ -253,6 +253,23 @@ describe('writing an idea down', () => {
     await leave({ view });
   });
 
+  test('Cancel lets the draft go, one that came back too (#3059)', async () => {
+    const { view } = await openIdeas([anIdea()], {}, '?new=idea');
+    write(titleOf(dialogOf(view, 'New idea')), 'Yarım kalan fikir');
+    fireEvent.keyDown(titleOf(dialogOf(view, 'New idea')), { key: 'Escape' });
+    await settle();
+    await press('c');
+    const back = dialogOf(view, 'New idea');
+    expect(titleOf(back).value).toBe('Yarım kalan fikir');
+    write(titleOf(back), 'Yarım kalan fikir, uzadı');
+    await click(within(back).getByRole('button', { name: 'Cancel' }));
+    await press('c');
+    const again = dialogOf(view, 'New idea');
+    expect(titleOf(again).value).toBe('');
+    expect(within(again).queryByText('The draft you closed is back')).toBeNull();
+    await leave({ view });
+  });
+
   test('taken away by another page, as Back does, it is kept as well (#2483)', async () => {
     const first = await openIdeas([anIdea()], {}, '?new=idea');
     write(titleOf(dialogOf(first.view, 'New idea')), 'Yarım kalan fikir');

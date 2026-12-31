@@ -1061,7 +1061,7 @@ The editor of a sent message takes the composer's Enter, Shift+Enter and formatt
 IME and phone rules; it has no preview, no `↑` and no `@` list (D-188). What was typed in it is kept until it is saved, cancelled or
 emptied: `Esc`, another channel and Back leave it, and it opens again with the words and the line that says so (D-520).
 
-**A form left without its Cancel** opens again as it was left, for the page's life, and says so under its first field: *The draft
+**Cancel lets go of what was written, in every form** (D-549). **A form left without its Cancel**, by Escape, the ✕, a press outside or Back, opens again as it was left, for the page's life, and says so under its first field: *The draft
 you closed is back* and **Clear**, which shows what is saved and puts the focus in that field. Where something it changes was saved
 anew meanwhile, the line names it before a save puts the person's in its place, and a screen reader is told. Where
 that is found only as Save is pressed, nothing is sent, why comes into sight, and the next Save sends theirs. Only what the person
@@ -1501,7 +1501,7 @@ lies on a plate of its own and its ring is drawn on the plate.
   browser; C and the palette open the quick add row on it. The split is one Tab stop, the arrows move between its
   parts, Alt+↓ opens the menu, and each part draws its own ring above its neighbour. A project with one kind keeps the plain
   button, unless it has item templates. The sidebar's New item is a plus.
-- **New item loses nothing that was written in it** (D-520): closed, it opens again with its words and the line that says so under
+- **New item loses nothing that was written in it** (D-520) but by Cancel (D-549): closed any other way, it opens again with its words and the line that says so under
   Title; Clear empties the words and leaves the choices. Closed while Create waits, it holds what was sent until the answer, and
   after it only what was written since. A title refused while the next was typed is said by name and comes back after that one,
   with its own choices and a line that it was not added. Changed after a lost answer, the item made then is opened, and changed
@@ -1663,8 +1663,9 @@ lies on a plate of its own and its ring is drawn on the plate.
   under it (Enter saves · Esc cancels · Tab saves and moves on); trimmed, 1–200 characters, its reason said beside it as it is typed, and
   Enter keeps it open on a reason. The estimate's field is a 200px card under its cell ("Like 2h, 90m or 1:30. Up to 999h";
   empty clears it). Enter saves, Tab saves and moves on, Escape cancels; a title left by a click elsewhere saves (an invalid
-  one is put back with "Title of OM-12 not saved"), a press outside the estimate's card cancels it, as a menu's does, while the focus taken by what a page chord opens (⌘K) saves
-  it and the palette's Escape gives the focus back to the cell. A save
+  one is put back with "Title of OM-12 not saved"). **So is every card a value is typed in** (D-549): the estimate's and a field's number,
+  text, link or e-mail address, here and in the item panel. A press outside, by any button, or the focus taken by what a page chord
+  opens (⌘K) saves it, or puts back what cannot be read and says it was not saved; Escape alone puts it back unsaid. The palette's Escape gives the focus back to the cell. A save
   is painted at once and said in a toast with Undo ("Title of OM-12 set to “…”"); one the network never carried puts the cell
   back and says so once, in a toast with **Try again**.
 - **The Status, the Priority, the Assignee, the Start and the Due date are chosen in place** (D-448, plan PR 9a, for whoever

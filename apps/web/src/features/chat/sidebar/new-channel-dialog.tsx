@@ -21,6 +21,7 @@ import { href } from '../../../router/routes';
 import { useRoute } from '../../../router/router-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
+import { CancelBegun } from '../../../ui/cancel-begun';
 import { Icon } from '../../../components/icon';
 import { Dialog } from '../../../ui/dialog';
 import { focusStays } from '../../../ui/focus-home';
@@ -124,14 +125,12 @@ const NewChannelForm = ({
       closeLabel={t('common.close')}
       footer={
         <>
-          <Button
-            onClick={() => {
-              begun.done();
+          <CancelBegun
+            begun={begun}
+            onClose={() => {
               onOpenChange(false);
             }}
-          >
-            {t('common.cancel')}
-          </Button>
+          />
           <Button type="submit" form={formId} variant="primary" busy={busy}>
             {t('newChannel.create')}
           </Button>

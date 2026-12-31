@@ -12,6 +12,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { nameOf } from '../../../lib/author';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
+import { CancelBegun } from '../../../ui/cancel-begun';
 import { Dialog } from '../../../ui/dialog';
 import { perOpening, useStillHere } from '../../../ui/per-opening';
 import { Select } from '../../../ui/select';
@@ -97,14 +98,12 @@ const ReportForm = ({
       closeLabel={t('common.close')}
       footer={
         <>
-          <Button
-            onClick={() => {
-              begun.done();
+          <CancelBegun
+            begun={begun}
+            onClose={() => {
               onOpenChange(false);
             }}
-          >
-            {t('common.cancel')}
-          </Button>
+          />
           <Button type="submit" form={`${id}-form`} variant="primary" busy={busy}>
             {t('report.send')}
           </Button>

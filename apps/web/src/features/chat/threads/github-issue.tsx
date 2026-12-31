@@ -30,6 +30,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { threadHref } from '../../../router/routes';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
+import { CancelBegun } from '../../../ui/cancel-begun';
 import { Checkbox } from '../../../ui/checkbox';
 import { Dialog } from '../../../ui/dialog';
 import { Select } from '../../../ui/select';
@@ -305,15 +306,9 @@ const GitHubIssueDialog = ({
       size="wide"
       footer={
         <>
-          <Button
-            disabled={busy}
-            onClick={() => {
-              begun.done();
-              onClose();
-            }}
-          >
-            {created === null ? t('common.cancel') : t('githubIssue.done')}
-          </Button>
+          <CancelBegun disabled={busy} begun={begun} onClose={onClose}>
+            {created === null ? undefined : t('githubIssue.done')}
+          </CancelBegun>
           {authorization !== null && created === null && (
             <Button
               variant="primary"

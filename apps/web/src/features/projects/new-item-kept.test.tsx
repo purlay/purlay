@@ -26,6 +26,7 @@ import {
   id,
   item,
   leave,
+  must,
   open,
   recordOf,
   settle,
@@ -305,6 +306,45 @@ describe('a window closed while Create waits', () => {
     await escape(world);
     await asked.make();
     expect(titleIn(await windowOf(world)).value).toBe('');
+    await leave(world);
+  });
+});
+
+describe('Cancel lets the draft go (#3059)', () => {
+  test('one just written, and one that came back; Escape and a press outside keep it', async () => {
+    const world = await open({ over: server().over });
+    await person().type(titleIn(await windowOf(world)), 'Boya');
+    await escape(world);
+    const again = await windowOf(world);
+    expect(titleIn(again).value).toBe('Boya');
+    await person().type(titleIn(again), ' fırçası');
+    await press(again, 'Cancel');
+    expect(world.view.queryByRole('dialog', { name: 'New item' })).toBeNull();
+    const last = await windowOf(world);
+    expect(titleIn(last).value).toBe('');
+    expect(back(last)).toBeNull();
+    await person().type(titleIn(last), 'Fırça');
+    await person().click(must(last.parentElement));
+    await settle();
+    expect(world.view.queryByRole('dialog', { name: 'New item' })).toBeNull();
+    expect(titleIn(await windowOf(world)).value).toBe('Fırça');
+    await leave(world);
+  });
+
+  test('with what is on its way: refused, it does not come back, nor does what waited behind it', async () => {
+    const asked = server();
+    const world = await open({ over: asked.over });
+    const dialog = await windowOf(world);
+    await person().type(titleIn(dialog), 'Boya');
+    await press(dialog, /^Create and add another/);
+    await person().type(titleIn(dialog), 'Fırça');
+    await asked.lose(false);
+    await press(dialog, 'Create');
+    await press(dialog, 'Cancel');
+    await asked.lose(false);
+    const again = await windowOf(world);
+    expect(titleIn(again).value).toBe('');
+    expect(back(again)).toBeNull();
     await leave(world);
   });
 });

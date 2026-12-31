@@ -12,6 +12,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { reminderBounds, reminderPresets, validateReminder } from '../../../lib/remind-times';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
+import { CancelBegun } from '../../../ui/cancel-begun';
 import { Dialog } from '../../../ui/dialog';
 import { perOpening } from '../../../ui/per-opening';
 import { TextField } from '../../../ui/text-field';
@@ -84,7 +85,12 @@ const ReminderForm = ({
       closeLabel={t('common.close')}
       footer={
         <>
-          <Button onClick={close}>{t('common.cancel')}</Button>
+          <CancelBegun
+            begun={begun}
+            onClose={() => {
+              onOpenChange(false);
+            }}
+          />
           <Button variant="primary" onClick={submit}>
             {t(current === undefined ? 'reminders.dialog.set' : 'reminders.dialog.save')}
           </Button>

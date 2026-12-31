@@ -7,9 +7,11 @@ import { useId, useRef } from 'react';
 import type { ItemTemplate, ItemTemplateSummary, ProjectDetail } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
+import type { BegunWords } from '../../../ui/cancel-begun';
 import { ActionButton, saveLabels } from '../parts/action-button';
 import { useActionCycle, type ActionCycle } from '../parts/action-cycle';
 import { WorkButton } from '../parts/work-button';
+import { WorkCancel } from '../parts/work-cancel';
 import { WorkDialogParts } from '../parts/work-dialog';
 import { FieldError, WorkInput, fieldLabelClasses, intoSight } from '../parts/work-field';
 import { itemItself } from './template-fill';
@@ -29,19 +31,19 @@ const EditFoot = ({
   cycle,
   savesOverTheirs,
   onCancel,
+  begun,
 }: {
   readonly form: string;
   readonly cycle: ActionCycle;
   readonly savesOverTheirs: boolean;
+  readonly begun: BegunWords;
   readonly onCancel: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
   return (
     <span className="flex gap-2">
       {/* As Edit project's: what was written is let go, where All templates keeps it (D-520). */}
-      <WorkButton height="primary" phone="touch" onClick={onCancel}>
-        {t('common.cancel')}
-      </WorkButton>
+      <WorkCancel phone="touch" begun={begun} onClose={onCancel} />
       <ActionButton
         type="submit"
         form={form}
@@ -123,10 +125,8 @@ export const TemplateEdit = ({
             form={`${ids}-form`}
             cycle={cycle}
             savesOverTheirs={edited.savesOverTheirs}
-            onCancel={() => {
-              begun.done();
-              onBack();
-            }}
+            begun={begun}
+            onCancel={onBack}
           />
         )
       }

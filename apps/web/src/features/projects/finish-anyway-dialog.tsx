@@ -15,7 +15,7 @@ import { useSession } from '../session/session';
 import { blockerWords } from './blocking';
 import { ActionButton } from './parts/action-button';
 import { useActionCycle } from './parts/action-cycle';
-import { WorkButton } from './parts/work-button';
+import { WorkCancel } from './parts/work-cancel';
 import { WorkDialog } from './parts/work-dialog';
 import { fieldLabelClasses } from './parts/work-field';
 import { WorkGlyph } from './parts/work-glyph';
@@ -98,15 +98,7 @@ export const FinishAnywayDialog = ({
       closeLabel={t('common.close')}
       footer={
         <>
-          <WorkButton
-            height="primary"
-            onClick={() => {
-              begun.done();
-              onClose();
-            }}
-          >
-            {t('common.cancel')}
-          </WorkButton>
+          <WorkCancel begun={begun} onClose={onClose} />
           <ActionButton
             cycle={cycle}
             disabled={!ready}

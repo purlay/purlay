@@ -22,6 +22,7 @@ import { useRoute } from '../../../router/router-provider';
 import { useEngine } from '../../../realtime/realtime-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
+import { CancelBegun } from '../../../ui/cancel-begun';
 import { cn } from '../../../ui/cn';
 import { Dialog } from '../../../ui/dialog';
 import { perOpening } from '../../../ui/per-opening';
@@ -147,9 +148,12 @@ const ForwardForm = ({
       closeLabel={t('common.close')}
       footer={
         <>
-          <Button variant="secondary" onClick={close}>
-            {t('common.cancel')}
-          </Button>
+          <CancelBegun
+            begun={begun}
+            onClose={() => {
+              onOpenChange(false);
+            }}
+          />
           <Button variant="primary" disabled={target === undefined || tooLong} onClick={send}>
             {t('forward.send')}
           </Button>

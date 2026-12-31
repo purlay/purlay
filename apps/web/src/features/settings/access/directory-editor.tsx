@@ -19,6 +19,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { Link } from '../../../router/router-provider';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button, buttonStyle } from '../../../ui/button';
+import { CancelBegun } from '../../../ui/cancel-begun';
 import { Checkbox } from '../../../ui/checkbox';
 import { Dialog } from '../../../ui/dialog';
 import { Select } from '../../../ui/select';
@@ -125,15 +126,7 @@ export const DirectoryEditor = ({
       closeLabel={t('common.close')}
       footer={
         <>
-          <Button
-            disabled={task.busy}
-            onClick={() => {
-              begun.done();
-              close();
-            }}
-          >
-            {t('common.cancel')}
-          </Button>
+          <CancelBegun disabled={task.busy} begun={begun} onClose={close} />
           <Button
             variant="primary"
             busy={task.busy}

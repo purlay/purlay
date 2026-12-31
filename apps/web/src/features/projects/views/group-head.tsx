@@ -193,9 +193,11 @@ const HeadCalcsLine = ({
           key={calc.key}
           data-head-calc={calc.key}
           // After today's words as far as they stand apart (16); after the pill alone as they would (12).
-          className={cn('shrink-0', (at > 0 || worded) && 'pl-4')}
+          className={cn('flex shrink-0', (at > 0 || worded) && 'pl-4')}
         >
-          {calc.shown}
+          {/* A long column name gives way, so that it never takes its amount out of sight with it. */}
+          <span className="max-w-list-status truncate">{calc.name}</span>
+          <span className="whitespace-pre"> {calc.said}</span>
         </span>
       ))}
     </span>

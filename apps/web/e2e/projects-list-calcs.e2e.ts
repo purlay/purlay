@@ -13,6 +13,10 @@ test.use({ ownPeople: {}, locale: 'tr-TR' });
 
 /** A group's name as long as a person makes one. */
 const SUPPLIER = 'Çekmeköy Soğuk Hava Deposu Tedarikçisi';
+/** A field's name near the longest one may be. */
+const BUDGET = 'Gerçekleşen Harcama Öncesi Onaylı Bütçe';
+/** What a row or a cell says of the budget's sum. */
+const SUM_SAID = `${BUDGET}(: Toplam)? ₺598\\.000`;
 
 interface Depot {
   readonly made: MadeProject;
@@ -37,7 +41,7 @@ const depot = async (owner: ApiClient, tenant: Tenant): Promise<Depot> => {
     options: [{ id: messageId(wallClock()), name: SUPPLIER, tone: 'blue' }],
   });
   const budget = await add({
-    name: 'Onaylanan bütçe',
+    name: BUDGET,
     kind: 'number',
     number: { style: 'currency', currency: 'TRY', decimals: 0 },
   });
@@ -153,7 +157,19 @@ test('a group’s calculations that do not fit fall away whole, the last first',
     if (width === 1180) expect(at.drawn.length, 'not all of them fit').toBeLessThan(6);
     expect(at.wordsCut, 'today’s words keep their place').toBe(false);
     // What is not drawn is still said.
-    await expect(head).toHaveAccessibleName(/Onaylanan bütçe ₺598\.000.*Tahmin Ortalama 40 sa/);
+    await expect(head).toHaveAccessibleName(new RegExp(`${SUM_SAID}.*Tahmin Ortalama 40 sa`));
+    // A long column name gives way, its amount whole: the first one is drawn all the same.
+    const sum = head.locator('[data-head-calc]').first();
+    await expect(sum).toHaveText(`${BUDGET} ₺598.000`);
+    expect(at.drawn, 'the long name takes nothing away').toContain(0);
+    expect(
+      await sum.evaluate((calc) => {
+        const [name, said] = [...calc.children];
+        if (name === undefined || said === undefined) throw new Error('no name and amount');
+        return [name.scrollWidth > name.clientWidth, said.scrollWidth > said.clientWidth];
+      }),
+      'the name is cut, the amount is not',
+    ).toEqual([true, false]);
 
     // Scrolled sideways under the pinned columns, the head stays where it was.
     await page
@@ -170,7 +186,7 @@ test('a group’s calculations that do not fit fall away whole, the last first',
   }
 });
 
-test('a column at its least width draws its foot’s amount whole or not at all', async ({
+test('a column at its least width draws “…” for a foot’s amount it cannot draw whole', async ({
   page,
   signIn,
   api,
@@ -184,18 +200,27 @@ test('a column at its least width draws its foot’s amount whole or not at all'
   await page.goto(`${made.path}?cols=${budget},assignee,due&w=${budget}.1`);
   await projectReady(page, name);
   const foot = page.getByRole('main').locator(`[data-list-totals] [data-total="${budget}"] button`);
-  await expect(foot).toHaveAccessibleName(/Onaylanan bütçe: Toplam ₺598\.000/);
-  const cut = await foot.evaluate((button) => {
+  await expect(foot).toHaveAccessibleName(new RegExp(SUM_SAID));
+  // The amount is one box that the line's ellipsis takes out whole, as something stands before it; no script measures it.
+  const drawn = await foot.evaluate((button) => {
     const amount = [...button.querySelectorAll('span')].find(
-      (span) => span.textContent === '₺598.000',
+      (span) =>
+        span.textContent === '₺598.000' && getComputedStyle(span).display === 'inline-block',
     );
-    const line = amount?.parentElement;
-    if (amount === undefined || line === null || line === undefined)
-      throw new Error('the foot says no amount');
-    const clip = line.getBoundingClientRect();
-    const own = amount.getBoundingClientRect();
-    const drawn = own.top < clip.bottom - 1;
-    return drawn && (own.left < clip.left - 0.5 || own.right > clip.right + 0.5);
+    const words = amount?.parentElement;
+    const line = words?.parentElement;
+    if (amount === undefined || !words || !line) throw new Error('the foot says no amount');
+    return {
+      onItsLine: words.getBoundingClientRect().top < line.getBoundingClientRect().bottom - 1,
+      tooNarrow: words.scrollWidth > words.clientWidth,
+      ellipsis: getComputedStyle(words).textOverflow,
+      before: getComputedStyle(words, '::before').display,
+    };
   });
-  expect(cut, 'the amount is cut').toBe(false);
+  expect(drawn).toEqual({
+    onItsLine: true,
+    tooNarrow: true,
+    ellipsis: 'ellipsis',
+    before: 'inline-block',
+  });
 });

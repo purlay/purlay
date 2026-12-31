@@ -322,7 +322,8 @@ place, a project or a door closes it at once (D-379, D-438). An
 open thread, or the files, covers the channel — header and composer included — and its close control is the way
 back; what it covers is hidden from a screen reader and from Tab until it closes. A thread that covers the channel is a step
 in the browser's history (#3035): Back closes it onto its message, the feed and the reply's draft as they were, Forward and a
-reload open it again, and its close control and `Esc` leave no step behind. Opened by an address — a link, the inbox, Search,
+reload open it again, and its close control and `Esc` leave no step behind. Closed before the message is drawn (a slow
+reload), the message has the focus as it comes, unless the person has gone on (#3043). Opened by an address — a link, the inbox, Search,
 Followed, the open questions — it is on that address's step, and Back goes where the person came from. Beside the feed a
 thread is no step; a window narrowed or widened with one open keeps to where it then is, and a step already taken is still
 Back's.

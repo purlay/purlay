@@ -8,7 +8,7 @@
 import type { Executor } from '@purlay/db';
 import type { Clock } from '../../platform/clock';
 import { publishSessionsEnded, type EventBus } from '../../platform/events';
-import { revokeAllSessions, revokeSession } from './sessions';
+import { revokeSession, signOutDevices } from './sessions';
 
 /** Signing out also reaches the sockets the revoked sessions hold. */
 export interface SignOutDependencies {
@@ -39,6 +39,6 @@ export const signOutEverywhere = async (
   { database, clock, bus }: SignOutDependencies,
   userId: string,
 ): Promise<void> => {
-  const revoked = await revokeAllSessions(database, userId);
+  const revoked = await signOutDevices(database, userId);
   await publishSessionsEnded(bus, clock, revoked);
 };

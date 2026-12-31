@@ -24,7 +24,7 @@ import type { BetterAuthPlugin } from 'better-auth';
 import { createAuthEndpoint, sensitiveSessionMiddleware } from 'better-auth/api';
 import { deleteSessionCookie } from 'better-auth/cookies';
 import type { Executor } from '@purlay/db';
-import { endSessionsOf } from './person-locks';
+import { signOutDevices } from './sessions';
 
 /** The built-in's middleware: the session is read from the database, never a cached copy. */
 const WITH_A_SESSION = {
@@ -44,12 +44,12 @@ export const revokeSessionsById = (
       WITH_A_SESSION,
       async (ctx) => {
         const { session } = ctx.context.session;
-        await ended(await endSessionsOf(database, session.userId, session.id));
+        await ended(await signOutDevices(database, session.userId, session.id));
         return await ctx.json({ status: true });
       },
     ),
     revokeSessions: createAuthEndpoint('/revoke-sessions', WITH_A_SESSION, async (ctx) => {
-      await ended(await endSessionsOf(database, ctx.context.session.session.userId));
+      await ended(await signOutDevices(database, ctx.context.session.session.userId));
       deleteSessionCookie(ctx);
       return await ctx.json({ status: true });
     }),

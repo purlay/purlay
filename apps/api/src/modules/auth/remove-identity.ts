@@ -35,6 +35,7 @@ import { atomicallyOn } from '../../platform/transactions';
 import { recordServerAudit } from '../audit/server-audit';
 import { forgetWaitingLinks } from './authentication-evidence';
 import { countAttempt, giveBack, type Attempt, type Throttled } from './password-attempts';
+import { forgetSignInLetters } from './chosen-password';
 import { endSessionsOf, holdSessionsOf } from './person-locks';
 import { requireRecentSignIn } from './recent-sign-in';
 import { markRemoved } from './removed-identity';
@@ -210,6 +211,7 @@ export const removeIdentity = async (
   const removed = async (transaction: Transaction): Promise<readonly string[]> => {
     await holdSessions(transaction, caller);
     await transaction.deleteFrom('native_authorizations').where('user_id', '=', userId).execute();
+    await forgetSignInLetters(transaction, userId);
     await holdPerson(transaction, userId);
     const account = await linkedAccount(transaction, userId, provider);
     // The password or the step changed since they were asked for: to be sent again, for the account as it is.

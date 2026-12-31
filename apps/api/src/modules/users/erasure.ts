@@ -41,6 +41,7 @@ import { resetAddressCounterKey } from '../auth/password-reset';
 import { passportAddressDigest } from '../workspaces/invitation-passport';
 import { addressAttemptsPrefix } from '../auth/password-attempts';
 import { holdSessionsOf, holdWorkspacesAlone } from '../auth/person-locks';
+import { forgetSignInLetters } from '../auth/chosen-password';
 import { revokeAllSessions } from '../auth/sessions';
 import { requireRecentSignIn } from '../auth/recent-sign-in';
 import { serializeServerAdministrators } from '../auth/server-administrator';
@@ -89,19 +90,6 @@ const invalid = (field: string, says: string): AppError =>
 
 /** What runs inside the transaction of an erased account, for each module that keeps something of a person. */
 export type UserErased = Hooks<[Transaction, string, (task: AfterErasure) => void]>;
-
-/**
- * The links sent to the address. The library keeps none of it in `identifier` (`magic-link:<digest>`): the address is
- * read out of the `value`'s JSON and compared whole, so no other address is a near miss of it, and a value that is not
- * JSON is stepped over, never cast (the `case` decides before the cast is made). Before the person's row is held:
- * whoever spends a link holds the link and then makes a session, which waits for that row.
- */
-const forgetMailedLinks = async (executor: Transaction, email: string): Promise<void> => {
-  await sql`delete from verifications
-    where identifier like 'magic-link:%'
-      and case when pg_input_is_valid(value, 'jsonb')
-               then lower((value::jsonb) ->> 'email') end = ${email}`.execute(executor);
-};
 
 /** What the person did, and what was done for them, as counted for a limit: gone with them. */
 const forgetActCounters = async (
@@ -324,7 +312,7 @@ export const eraseAccount = async (
     'Sign in again to erase your account: this session is not recent enough.',
   );
 
-  await forgetMailedLinks(executor, person.email);
+  await forgetSignInLetters(executor, person.id);
   // And how many links the address was sent this hour, from whichever clients: kept under its digest.
   await executor
     .deleteFrom('rate_limits')

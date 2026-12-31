@@ -1223,6 +1223,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/new-password.integration.test.ts'],
   },
   {
+    id: 'new-password-keeps-sign-in-letters',
+    why: 'a sign-in letter sent before still signs in after the password became another one (#3044)',
+    file: 'apps/api/src/modules/auth/new-password.ts',
+    find: '  await forgetSignInLetters(transaction, userId);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/sign-in-letter-retired.integration.test.ts'],
+  },
+  {
     id: 'new-password-leaves-a-link-open',
     why: 'an administrator’s link that waits undoes the password the person has just chosen (D-503)',
     file: 'apps/api/src/modules/auth/new-password.ts',
@@ -1649,6 +1657,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/password-sign-in.integration.test.ts'],
   },
   {
+    id: 'removed-provider-keeps-sign-in-letters',
+    why: 'a sign-in letter sent before still signs in after a provider was removed and the other sessions ended (#3044)',
+    file: 'apps/api/src/modules/auth/remove-identity.ts',
+    find: '    await forgetSignInLetters(transaction, userId);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/remove-identity.integration.test.ts'],
+  },
+  {
     id: 'revoke-other-sessions-ends-the-current-one',
     why: '“sign out my other devices” signs out this one too',
     file: 'apps/api/src/modules/auth/revoke-other-sessions.ts',
@@ -1994,6 +2010,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
       'apps/api/src/ingress/http/magic-link.integration.test.ts',
       'apps/api/src/ingress/http/magic-link-race.integration.test.ts',
     ],
+  },
+  {
+    id: 'signing-devices-out-keeps-sign-in-letters',
+    why: 'a sign-in letter sent before still signs in after the person signed their devices out (#3044)',
+    file: 'apps/api/src/modules/auth/sessions.ts',
+    find: '    await forgetSignInLetters(transaction, userId);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/sign-in-letter-retired.integration.test.ts'],
   },
   {
     id: 'single-sign-on-takes-the-administrator-password',

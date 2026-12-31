@@ -4,7 +4,8 @@
  * person's own change (D-179 §3), which the library writes and `libraryPassword` holds to it.
  *
  * - **What ends**: the person's sessions, but the one that chose the password; the codes handed to the native application
- *   that did not come from that one; every sign-in that waits for its code; resets and administrators' links that are open.
+ *   that did not come from that one; every sign-in that waits for its code; resets, administrators' links and sign-in
+ *   letters that are open.
  * - **A sign-in or a change under way** checked the password before it could know. Each asks again, with the person's row
  *   held, whether what it checked is still the account's (`isStillThePassword`): so it is before the new password, and
  *   ended with the rest, or after it, and refused.
@@ -20,6 +21,7 @@ import { forgetWaitingSteps } from './authentication-evidence';
 import {
   forgetAdministratorLinks,
   forgetMailboxProofs,
+  forgetSignInLetters,
   RESET_LINK_PREFIX,
 } from './chosen-password';
 import { endSessionsOf, holdPersonRow, holdSessionsOf } from './person-locks';
@@ -38,6 +40,7 @@ export const holdForNewPassword = async (
       ? codes
       : codes.where('authentication_source_session_id', 'is distinct from', keeping)
   ).execute();
+  await forgetSignInLetters(transaction, userId);
   await holdPersonRow(transaction, userId);
 };
 

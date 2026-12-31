@@ -271,6 +271,13 @@ describe('markdown', () => {
     const numbered = body(view).querySelector('ol');
     expect(numbered?.getAttribute('start')).toBe('3');
     expect(numbered?.querySelectorAll('li')).toHaveLength(2);
+    // Single digits sit in the bullet's indent.
+    expect(numbered?.getAttribute('style')).toBeNull();
+  });
+
+  test('a numbered list that reaches ten makes room for both digits (#3033)', async () => {
+    const view = await mount('9. nine\n10. ten');
+    expect(body(view).querySelector('ol')?.getAttribute('style')).toContain('2ch');
   });
 
   test('a numbered task list keeps its numbers: the box sits inside a list item', async () => {

@@ -311,6 +311,15 @@ const Table = ({
   );
 };
 
+/**
+ * The room a numbered list's markers take past nine: more digits than the bullet's indent holds, and the body clips what
+ * hangs further left, so "10." read ".0." (#3033).
+ */
+const markerRoom = (last: number): React.CSSProperties | undefined => {
+  const digits = String(last).length;
+  return digits === 1 ? undefined : { paddingInlineStart: `calc(${String(digits)}ch + 0.75rem)` };
+};
+
 const Blocks = ({
   nodes,
   scope,
@@ -405,7 +414,11 @@ const BlockNode = ({
         ),
       );
       return node.ordered ? (
-        <ol start={node.start} className="list-decimal pl-5">
+        <ol
+          start={node.start}
+          className="list-decimal pl-5"
+          style={markerRoom(node.start + node.children.length - 1)}
+        >
           {items}
         </ol>
       ) : (

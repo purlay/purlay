@@ -85,7 +85,7 @@ describe('the invitation letter', () => {
   test('is written in Turkish for a Turkish interface, with the same fixed subject', () => {
     const letter = invitationLetter('bob@example.test', head({ locale: 'tr' }));
     expect(letter.subject).toBe('Purlay’e davet edildiniz');
-    expect(letter.text).toContain('Alice Doe sizi Purlay’da “Acme” alanına');
+    expect(letter.text).toContain('Alice Doe sizi Purlay’de “Acme” alanına');
     expect(letter.text).toContain('28 Ekim 2026');
     expect(letter.text).toContain('görmezden gelebilirsiniz');
   });

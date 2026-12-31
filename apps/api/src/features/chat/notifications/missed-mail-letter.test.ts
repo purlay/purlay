@@ -89,9 +89,9 @@ describe('the missed-mail letter', () => {
         ],
       }),
     );
-    expect(subject).toBe('Purlay’da sizi bekleyen mesajlar var');
+    expect(subject).toBe('Purlay’de sizi bekleyen mesajlar var');
     expect(text).toContain('Bir çalışma alanı\n\n#x — 1 mesaj');
-    expect(text).toContain('Purlay’ı aç:');
+    expect(text).toContain('Purlay’i aç:');
   });
 
   test('past three messages in a conversation, the rest are counted, in English too', () => {

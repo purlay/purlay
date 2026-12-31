@@ -47,11 +47,11 @@ const WORDS = {
     changedSubject: 'Purlay parolanız değiştirildi',
     changed:
       'Purlay hesabınızın parolası bu adrese gönderilen bir bağlantıyla az önce değiştirildi ve tüm cihazlardaki oturumlar kapatıldı.',
-    changedButton: 'Purlay’da oturum aç',
+    changedButton: 'Purlay’de oturum aç',
     changedIgnore:
       'Siz yapmadıysanız oturum açma ekranındaki “Parolanızı mı unuttunuz?” ile başka bir parola seçin ve sunucunuzun yöneticisine haber verin.',
     proofSubject: 'Purlay için parola belirleyin',
-    proof: `Purlay hesabınıza parola belirlemek istediniz. Aşağıdaki düğmeyi, Purlay’da oturumunuzun açık olduğu bir cihazda kullanın. Bağlantı bir kez ve ${MINUTES} dakika boyunca çalışır.`,
+    proof: `Purlay hesabınıza parola belirlemek istediniz. Aşağıdaki düğmeyi, Purlay’de oturumunuzun açık olduğu bir cihazda kullanın. Bağlantı bir kez ve ${MINUTES} dakika boyunca çalışır.`,
     proofButton: 'Parola belirle',
     proofIgnore:
       'Siz istemediyseniz bu e-postayı görmezden gelebilirsiniz: hesabınızda hiçbir şey değişmez.',

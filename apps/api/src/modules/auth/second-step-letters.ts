@@ -23,7 +23,7 @@ const NOT_YOU = {
 
 const OFF_SUBJECT = {
   en: 'Two-step verification is off for Purlay',
-  tr: 'Purlay’da iki adımlı doğrulama kapatıldı',
+  tr: 'Purlay’de iki adımlı doğrulama kapatıldı',
 } as const;
 
 const WORDS: Readonly<Record<SignInLocale, Readonly<Record<SecondStepChange, Words>>>> = {
@@ -51,7 +51,7 @@ const WORDS: Readonly<Record<SignInLocale, Readonly<Record<SecondStepChange, Wor
   },
   tr: {
     on: {
-      subject: 'Purlay’da iki adımlı doğrulama açıldı',
+      subject: 'Purlay’de iki adımlı doğrulama açıldı',
       text: 'Purlay hesabınızda iki adımlı doğrulama az önce açıldı. Bundan sonra parolanızla ya da bu adrese gönderilen bir bağlantıyla oturum açarken kimlik doğrulama uygulamanızdaki kod veya yedek kodlarınızdan biri de istenir. Yedek kodlarınızı güvenli bir yerde saklayın.',
       ignore: NOT_YOU.tr,
     },
@@ -73,7 +73,7 @@ const WORDS: Readonly<Record<SignInLocale, Readonly<Record<SecondStepChange, Wor
   },
 };
 
-const BUTTON: Readonly<Record<SignInLocale, string>> = { en: 'Open Purlay', tr: 'Purlay’ı aç' };
+const BUTTON: Readonly<Record<SignInLocale, string>> = { en: 'Open Purlay', tr: 'Purlay’i aç' };
 
 export const secondStepLetter = (
   to: string,

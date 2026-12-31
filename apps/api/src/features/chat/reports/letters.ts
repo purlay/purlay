@@ -63,12 +63,12 @@ const WORDS: Readonly<
     workspace: 'A workspace',
   },
   tr: {
-    subject: 'Purlay’da sizi bekleyen bir şikâyet var',
+    subject: 'Purlay’de sizi bekleyen bir şikâyet var',
     open: (count) => `Bir mesaj ya da kişi hakkında ${String(count)} şikâyet karar bekliyor.`,
     overdue: (count) =>
       `${String(count)} tanesi ${String(REPORT_OVERDUE_HOURS)} saatten uzun süredir bekliyor.`,
     where: 'Yer:',
-    button: 'Purlay’ı aç',
+    button: 'Purlay’i aç',
     why: 'Bunu, bir çalışma alanını ya da bu sunucuyu yönettiğiniz için alıyorsunuz. Karar bekleyen şikâyet oldukça günde en fazla bir tane.',
     workspace: 'Bir çalışma alanı',
   },

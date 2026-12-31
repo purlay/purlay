@@ -55,7 +55,7 @@ describe('a letter', () => {
             items: [{ text: 'Ayşe: “selam”', url: 'https://purlay.test/m1' }, { text: 'Bora' }],
             more: 've 1 tane daha',
           },
-          { kind: 'button', label: 'Purlay’ı aç', url: 'https://purlay.test' },
+          { kind: 'button', label: 'Purlay’i aç', url: 'https://purlay.test' },
         ],
       }),
     );

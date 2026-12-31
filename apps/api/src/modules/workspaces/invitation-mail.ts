@@ -89,7 +89,7 @@ const WORDS = {
     someone: 'Biri',
     workspace: 'bir çalışma alanı',
     invited: (inviter: string, workspace: string): string =>
-      `${inviter} sizi Purlay’da “${workspace}” alanına katılmaya davet etti.`,
+      `${inviter} sizi Purlay’de “${workspace}” alanına katılmaya davet etti.`,
     button: 'Daveti kabul et',
     until: (until: string): string =>
       `Bağlantı ${until} tarihine kadar, elinde olan herkes için çalışır; kimseyle paylaşmayın.`,

@@ -277,7 +277,7 @@ const TEST_WORDS = {
     subject: 'Purlay sunucunuzdan bir deneme',
     text: (appUrl: string): string =>
       `Bu, ${appUrl} adresindeki Purlay sunucusundan bir deneme: e-postası çalışıyor. Adresiniz zaten doğrulanmış, yapacak bir şey yok.`,
-    button: 'Purlay’ı aç',
+    button: 'Purlay’i aç',
   },
 } as const;
 

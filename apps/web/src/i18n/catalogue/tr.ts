@@ -4457,7 +4457,7 @@ export const tr = {
     'Bu seçimler bu tarayıcı için geçerlidir. Kanal tercihleri, Odak Modu ve sessiz saatler hangi mesajın uyarı vereceğini belirlemeye devam eder.',
   'alerts.inApp': 'Uygulama içi mesaj kartları',
   'alerts.inAppHint':
-    'Purlay’da başka bir sohbeti okurken tıklanabilir bir kart göster. Okuduğunuz sohbet sessiz kalır.',
+    'Purlay’de başka bir sohbeti okurken tıklanabilir bir kart göster. Okuduğunuz sohbet sessiz kalır.',
   'alerts.sound': 'Bildirim sesi',
   'alerts.soundHint':
     'Kısa bir uygulama sesi veya masaüstü bildirimiyle işletim sisteminin sesi. Aynı uyarıda ikisi birlikte çalmaz.',
@@ -4841,7 +4841,7 @@ export const tr = {
   'quietHours.failed': 'Sessiz saatler kaydedilmedi.',
   'missedMail.title': 'E-posta',
   'missedMail.description':
-    'Purlay’dan ve cihazlarınızdan uzaktayken: sizi hâlâ bekleyenler hakkında, saatte en fazla bir e-posta.',
+    'Purlay’den ve cihazlarınızdan uzaktayken: sizi hâlâ bekleyenler hakkında, saatte en fazla bir e-posta.',
   'missedMail.on': 'Okumadığım doğrudan mesajlar ve bahsetmeler için bana e-posta gönder',
   'missedMail.hint':
     'Biri 15 dakika okunmadan beklediğinde gönderilir — Odak Modunda ya da sessiz saatlerinizde asla — ve yalnızca hâlâ okuyabildiğiniz mesajlardan alıntı yapar.',
@@ -4868,7 +4868,7 @@ export const tr = {
   'mailStop.missing.body':
     'E-postadaki bağlantının tamamını açın ya da e-postaları Ayarlar → Bildirimler’den kapatın.',
   'mailStop.failed': 'E-postalar durdurulamadı.',
-  'mailStop.open': 'Purlay’ı aç',
+  'mailStop.open': 'Purlay’i aç',
   'settings.notifications.deepWorkHint':
     'Açıkken size hiçbir şey iletilmez — ne burada ne cihazlarınızda. Süresi dolunca kendiliğinden biter.',
   'settings.notifications.deepWorkStart': 'Odak Modunu başlat',
@@ -5358,7 +5358,7 @@ export const tr = {
   'setup.step.invite.name': 'Ekibi davet et',
   'setup.step.invite.line': 'İstediğiniz zaman',
   'setup.step.finish.name': 'Bitir',
-  'setup.step.finish.line': 'Purlay’ı aç',
+  'setup.step.finish.line': 'Purlay’i aç',
   'setup.status.error.title': 'Bu sunucu kontrol edilemedi',
   'setup.status.error.body':
     'Sunucu kuruluma açık olup olmadığını söylemedi. Çalıştığından emin olun, sonra yeniden deneyin.',
@@ -5368,7 +5368,7 @@ export const tr = {
   'setup.closed.body': 'Kurulum bitti. Devam etmek için oturum açın.',
   'setup.closed.action': 'Oturum açmaya git',
   'setup.closed.bodySignedIn': 'Kurulum bitti.',
-  'setup.closed.open': 'Purlay’ı aç',
+  'setup.closed.open': 'Purlay’i aç',
   'setup.mismatch.title': 'Farklı bir adrestesiniz',
   'setup.mismatch.body':
     'Bu sunucu {address} adresi için kurulu, ama bu sayfa {origin} adresinde açıldı. Buradan gönderilen kod reddedilir. Doğru adresi açın ve kodu orada girin.',
@@ -5525,7 +5525,7 @@ export const tr = {
   'setup.invite.notSent': 'Gönderilmedi: {addresses}.',
   'setup.invite.failed': 'Bağlantı üretilemedi.',
   'setup.finish.title': 'Kurulumu bitirin',
-  'setup.finish.lede': 'İnsanların oturum açabildiğinden emin olun, sonra Purlay’ı açın.',
+  'setup.finish.lede': 'İnsanların oturum açabildiğinden emin olun, sonra Purlay’i açın.',
   'setup.finish.admin': 'Yönetici hesabı',
   'setup.finish.workspace': 'İlk çalışma alanı',
   'setup.finish.channel': 'Başkalarının oturum açabileceği bir yol',

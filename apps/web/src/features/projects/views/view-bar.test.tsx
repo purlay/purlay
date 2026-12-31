@@ -1474,6 +1474,19 @@ describe('the views bar (G1.V)', () => {
     await leave(world);
   });
 
+  test('Tab leaves a view’s menu: it closes, and the focus is back on its button', async () => {
+    const world = await open({});
+    const button = within(barOf(world)).getByRole('button', { name: 'List: view options' });
+    await person().click(button);
+    await world.view.findByRole('menu', { name: 'List: view options' });
+    await person().tab();
+    await waitFor(() => {
+      expect(world.view.queryByRole('menu')).toBeNull();
+    });
+    expectFocusOn(button);
+    await leave(world);
+  });
+
   test('another view’s menu stays drawn until its closing fade has ended (#2624)', async () => {
     // The test DOM runs no animation: the stylesheet's one is named here and its end is said here.
     const motion = document.createElement('style');

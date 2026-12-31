@@ -132,6 +132,16 @@ export const tablesReadBy = async (
 ): Promise<ReadonlySet<string>> =>
   new Set((await nodesRunBy(db, read)).flatMap((node) => node['Relation Name'] ?? []));
 
+/** How often what `read` asks came to `table`: once for a scan of it, and once for each row it was looked up for. */
+export const timesRead = async (
+  db: Executor,
+  read: (watched: Executor) => Promise<unknown>,
+  table: string,
+): Promise<number> =>
+  (await nodesRunBy(db, read))
+    .filter((node) => node['Relation Name'] === table)
+    .reduce((times, node) => times + node['Actual Loops'], 0);
+
 /** An index read for a condition: one of several columns can also be read for the others alone, which is another plan. */
 export interface IndexRead {
   readonly index: string;

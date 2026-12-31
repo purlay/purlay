@@ -1047,8 +1047,8 @@ export const API_PROJECTS: readonly Mutation[] = [
     id: 'projects-item-reminder-date-by-utc',
     why: 'a reminder before a due date is told on the day of UTC, hours before or after nine in the workspace (D-522, D-375)',
     file: 'apps/api/src/features/projects/item-reminder-due.ts',
-    find: '    zoneOfDays(workspace.time_zone),\n    now,\n',
-    replace: "    'UTC',\n    now,\n",
+    find: '  const zone = zoneOfDays(workspace.time_zone);\n',
+    replace: "  const zone = 'UTC';\n",
     tests: ['apps/api/src/features/projects/http/item-reminder-worker.integration.test.ts'],
   },
   {
@@ -1267,10 +1267,18 @@ export const API_PROJECTS: readonly Mutation[] = [
   },
   {
     id: 'projects-item-reminder-people-asked-for-each',
-    why: 'every minute the worker looks up the person of each reminder a workspace keeps, due or not (D-522, D-366)',
+    why: 'where one reminder is due, the worker looks up the person of each one the workspace keeps, due or not (D-522, D-366)',
     file: 'apps/api/src/features/projects/item-reminder-due.ts',
-    find: "        .offset(0)\n        .as('due'),",
-    replace: "        .as('due'),",
+    find: "    .offset(0)\n    .as('due');",
+    replace: "    .as('due');",
+    tests: ['apps/api/src/features/projects/item-reminder-due.integration.test.ts'],
+  },
+  {
+    id: 'projects-item-reminder-people-asked-for-with-none-due',
+    why: 'every minute the worker asks for the people and the projects of each workspace that keeps a reminder before a due date, though none is due (D-522, #2904)',
+    file: 'apps/api/src/features/projects/item-reminder-due.ts',
+    find: '  if (!(await anyDueByDate(executor, workspaceId, zone, now))) return atMoment;\n',
+    replace: '',
     tests: ['apps/api/src/features/projects/item-reminder-due.integration.test.ts'],
   },
   {

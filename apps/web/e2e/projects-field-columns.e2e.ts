@@ -248,7 +248,78 @@ const menuAstray = (page: Page, key: string): Promise<readonly string[]> =>
     ];
   }, key);
 
-test('a column’s menu hangs under its head however it is opened, and covers no head: first, last, pinned, scrolled', async ({
+// Three ways to open it at each place, and each closing is waited for: two halves, a test each, and the finger's a third, so that a
+// slow engine has its time for every one of them.
+for (const [where, places] of [
+  [
+    'first, and half under the pinned one',
+    [
+      ['title', 0],
+      ['status', 0],
+      // Half of it under the pinned Item.
+      ['status', 64],
+    ],
+  ],
+  [
+    'scrolled, and last',
+    [
+      ['title', 640],
+      ['field', 640],
+      ['last', 9999],
+    ],
+  ],
+] as const)
+  test(`a column’s menu hangs under its head however it is opened, and covers no head: ${where}`, async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    const { path, name, client } = await aProject({ api, tenant }, 6);
+    await signIn();
+    await page.goto(path);
+    await projectReady(page, name);
+    const last = (await heads(page)).at(-1) ?? '';
+    const menu = page.getByRole('menu');
+    // Closed, its head has the focus back, which the keys then open it from.
+    const closed = async (key: string): Promise<void> => {
+      await page.keyboard.press('Escape');
+      await expect(menu).toHaveCount(0);
+      await expect.poll(() => focusedHead(page)).toBe(key);
+    };
+    const scrollTo = async (left: number): Promise<void> => {
+      await grid(page).evaluate((element, to) => {
+        element.scrollLeft = to;
+      }, left);
+    };
+    for (const [place, left] of places) {
+      const key = { title: 'title', status: 'status', field: client, last }[place];
+      const at = `${key} at ${String(left)}`;
+      await scrollTo(left);
+      // The part of the head in sight, a few px in from its end.
+      const box = await head(page, key).boundingBox();
+      const frame = await grid(page).boundingBox();
+      if (box === null || frame === null) throw new Error('no head');
+      const x = Math.min(box.x + box.width, frame.x + frame.width) - 24;
+      await page.mouse.click(x, box.y + box.height / 2, { button: 'right' });
+      await expect(menu).toBeVisible();
+      await expect.poll(() => menuAstray(page, key), `${at}, a right press`).toEqual([]);
+      await closed(key);
+      await scrollTo(left);
+      await page.keyboard.press('Shift+F10');
+      await expect(menu).toBeVisible();
+      await expect.poll(() => menuAstray(page, key), `${at}, the keys`).toEqual([]);
+      await closed(key);
+      await scrollTo(left);
+      await head(page, key).locator('[data-head-menu]').click();
+      await expect(menu).toBeVisible();
+      await expect.poll(() => menuAstray(page, key), `${at}, its button`).toEqual([]);
+      await closed(key);
+    }
+  });
+
+test('a column’s menu hangs under its head opened by a finger, and covers no head', async ({
   browser,
   page,
   signIn,
@@ -261,50 +332,6 @@ test('a column’s menu hangs under its head however it is opened, and covers no
   await page.goto(path);
   await projectReady(page, name);
   const last = (await heads(page)).at(-1) ?? '';
-  const menu = page.getByRole('menu');
-  // Closed, its head has the focus back, which the keys then open it from.
-  const closed = async (key: string): Promise<void> => {
-    await page.keyboard.press('Escape');
-    await expect(menu).toHaveCount(0);
-    await expect.poll(() => focusedHead(page)).toBe(key);
-  };
-  const scrollTo = async (left: number): Promise<void> => {
-    await grid(page).evaluate((element, to) => {
-      element.scrollLeft = to;
-    }, left);
-  };
-  for (const [key, left] of [
-    ['title', 0],
-    ['status', 0],
-    // Half of it under the pinned Item.
-    ['status', 64],
-    ['title', 640],
-    [client, 640],
-    [last, 9999],
-  ] as const) {
-    const at = `${key} at ${String(left)}`;
-    await scrollTo(left);
-    // The part of the head in sight, a few px in from its end.
-    const box = await head(page, key).boundingBox();
-    const frame = await grid(page).boundingBox();
-    if (box === null || frame === null) throw new Error('no head');
-    const x = Math.min(box.x + box.width, frame.x + frame.width) - 24;
-    await page.mouse.click(x, box.y + box.height / 2, { button: 'right' });
-    await expect(menu).toBeVisible();
-    await expect.poll(() => menuAstray(page, key), `${at}, a right press`).toEqual([]);
-    await closed(key);
-    await scrollTo(left);
-    await page.keyboard.press('Shift+F10');
-    await expect(menu).toBeVisible();
-    await expect.poll(() => menuAstray(page, key), `${at}, the keys`).toEqual([]);
-    await closed(key);
-    await scrollTo(left);
-    await head(page, key).locator('[data-head-menu]').click();
-    await expect(menu).toBeVisible();
-    await expect.poll(() => menuAstray(page, key), `${at}, its button`).toEqual([]);
-    await closed(key);
-  }
-
   const { baseURL } = test.info().project.use;
   const context = await browser.newContext({
     storageState: await page.context().storageState(),

@@ -1090,10 +1090,10 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
   },
   {
     id: 'invitation-resent-ends-in-utc',
-    why: 'a letter sent again says another zone than the first (#3044)',
+    why: 'the letter does not read the workspace’s zone (#3044)',
     file: 'apps/api/src/modules/workspaces/invitation-mail.ts',
-    find: '      timeZone: names.time_zone,\n',
-    replace: '      timeZone: null,\n',
+    find: '    timeZone: names.time_zone,\n',
+    replace: '    timeZone: null,\n',
     tests: ['apps/api/src/ingress/http/invitation-mail.integration.test.ts'],
   },
   {

@@ -1,7 +1,6 @@
 /**
- * The List's second grouping (D-542) in the Group menu and in a phone's options: an item that says what each group is cut by, and
- * a menu of its own with None and every grouping but the first. There only while something groups the List, for the plan's
- * tree is cut by nothing.
+ * The second grouping (D-542) of a List, and of a Board, whose columns it cuts across, in the Group menu and in a phone's
+ * options: an item that says what each group is cut by, and a menu of its own with None and every grouping but those left out.
  */
 import type { TreeGrouping } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
@@ -12,17 +11,19 @@ import { FieldChoices, ProductChoices, groupingWords } from './grouping-choices'
 
 export const SubGroupMenu = ({
   arrangement,
+  without,
 }: {
   readonly arrangement: Arrangement;
-}): React.JSX.Element | null => {
+  /** What the first level is made of, and what this view is not cut by. */
+  readonly without: readonly TreeGrouping[];
+}): React.JSX.Element => {
   const { t } = useI18n();
   const { shown, fields, container, change } = arrangement;
-  const { grouping, subgrouping = null } = shown;
-  if (grouping === null) return null;
+  const { subgrouping = null } = shown;
   const choose = (next: TreeGrouping | null): void => {
     change({ subgrouping: next ?? undefined });
   };
-  const choices = { chosen: subgrouping, without: grouping, onChoose: choose };
+  const choices = { chosen: subgrouping, without, onChoose: choose };
   return (
     <>
       <WorkMenuSeparator />
@@ -40,7 +41,7 @@ export const SubGroupMenu = ({
         >
           {t('projects.work.group.none')}
         </WorkMenuChoice>
-        {container === null || grouping === 'stage' ? null : (
+        {container === null || without.includes('stage') ? null : (
           <WorkMenuChoice
             checked={subgrouping === 'stage'}
             mark={<WorkGlyph name="flag" className="text-ink-tertiary" />}

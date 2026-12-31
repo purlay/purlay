@@ -3452,6 +3452,8 @@ export const tr = {
   'projects.board.under': '{key} {title} içinde',
   'projects.board.move': '{title} işini taşı',
   'projects.board.moved': '{title}, {status} sütununa taşındı',
+  'projects.board.staysIn': '{group} grubunda kalır',
+  'projects.board.landedIn': '{title}, {group} grubunda',
   'projects.priority.urgent': 'Acil',
   'projects.priority.high': 'Yüksek',
   'projects.priority.medium': 'Orta',

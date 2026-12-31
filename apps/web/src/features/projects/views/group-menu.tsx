@@ -6,7 +6,8 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { WorkButton } from '../parts/work-button';
 import { WorkMenu } from '../parts/work-menu';
 import type { Arrangement } from './arrangement';
-import { BoardColumnItems, BoardGroupWord, boardColumnsWord } from './board-tools';
+import { boardGroupingPhrase } from './board-grouping-words';
+import { BoardColumnItems, BoardGroupWord } from './board-tools';
 import { groupingPhrase } from './grouping-choices';
 import { FoldItems, ListGroupItems, ListGroupWord } from './list-tools';
 
@@ -19,7 +20,12 @@ export const GroupMenu = ({
   readonly arrangement: Arrangement;
 }): React.JSX.Element => {
   const { t } = useI18n();
-  const groups = board ? boardColumnsWord(t, arrangement) : groupingPhrase(t, arrangement);
+  const groups = board ? boardGroupingPhrase(t, arrangement) : groupingPhrase(t, arrangement);
+  // A plan without stages has no heading to fold, nor a Board that nothing cuts across.
+  const { shown, container } = arrangement;
+  const folds = board
+    ? (shown.subgrouping ?? null) !== null
+    : shown.grouping !== null || container !== null;
   return (
     <WorkMenu
       align="end"
@@ -40,11 +46,9 @@ export const GroupMenu = ({
       {board ? (
         <BoardColumnItems arrangement={arrangement} />
       ) : (
-        <>
-          <ListGroupItems arrangement={arrangement} />
-          <FoldItems arrangement={arrangement} />
-        </>
+        <ListGroupItems arrangement={arrangement} />
       )}
+      {folds ? <FoldItems arrangement={arrangement} /> : null}
     </WorkMenu>
   );
 };

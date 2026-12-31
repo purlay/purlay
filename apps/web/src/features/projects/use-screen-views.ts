@@ -7,6 +7,7 @@ import { useCanEditProjects } from './projects-api';
 import type { ProjectPeople } from './use-project-people';
 import type { ChangeView } from './views/arrangement';
 import type { KnownValues } from './views/more-filters';
+import { keepsMore } from './views/saved-views';
 import { useProjectViews } from './views/saved-views-query';
 import { useViewBar, type ViewBarModel } from './views/use-view-bar';
 import { useViewArrival, useViewMotion, type ViewMotion } from './views/view-motion';
@@ -73,7 +74,8 @@ export const useScreenViews = ({
   const opened = useProjectViews(projectId, !noProject).data?.views.find(
     (view) => view.id === views.currentId,
   );
-  const keepsMore = opened !== undefined && (opened.newer || opened.definition === null);
+  const more =
+    opened !== undefined && (opened.definition === null || keepsMore(opened, known?.fields));
   const { state } = views;
   const changePart: ChangeView = useCallback(
     (part): void => {
@@ -81,5 +83,5 @@ export const useScreenViews = ({
     },
     [change, state],
   );
-  return { ...views, keepsMore, motion, change: changePart };
+  return { ...views, keepsMore: more, motion, change: changePart };
 };

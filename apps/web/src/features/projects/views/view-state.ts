@@ -15,8 +15,8 @@
  * - **The List writes its columns as `cols=`** (the shown columns past Item, in order) and `w=` (changed widths); every other
  *   view writes the fields it hides as `fields=`. A List still reads an old `fields=` link; an asked `cols=` wins over it. The
  *   project's own fields a List hides (`f:` and the field's id, D-457 F6) are `hide=`, apart from its own columns, as every field
- *   is shown unless hidden. The functions take `list` for the List's way: the address and the definition are the same codec, only
- *   the columns differ. The filter's clauses are `more-filters.ts`'s, its "or" sets `or=` among them (D-542).
+ *   is shown unless hidden. The functions take the view's `kind`: the address and the definition are the same codec, only
+ *   the columns and the second level of grouping differ. The filter's clauses are `more-filters.ts`'s, its "or" sets `or=` among them (D-542).
  * - **A Board's `cols=`** names the project's fields its cards show, and its definition keeps them as `columns.order`
  *   (`card-fields.ts`, F7): none until shown, so a field made later is hidden on the card.
  */
@@ -39,9 +39,10 @@ import {
   type SavedViewDensity,
   type TreeGrouping,
   type TreeSort,
+  type ProjectField,
 } from '@purlay/types';
 import type { Only } from '../project-work';
-import type { ViewLanes } from './board-lanes';
+import { boardSubgrouping, type ViewLanes } from './board-lanes';
 import { cardAddress, cardIn, cardOfDefinition, savedCardOf } from './card-fields';
 import { DEFAULT_HIDDEN, canonicalHidden, sameHidden } from '../parts/view-fields';
 import { NONE, colsAddress, colsIn } from './cols-address';
@@ -60,13 +61,14 @@ import { calcsAddress, calcsIn, calcsPart } from './calcs-address';
 import { FILTER_LISTS, filterAddress, filterIn, inOneOrder } from './more-filters';
 import { groupingIn, groupingOf, onlyIn, sortIn } from './project-views';
 import { subgroupOf, treeGroupingOf, treeSortOf } from './saved-sort';
+import type { ShippedViewKind } from './shipped-views';
 import { chainAddress, definitionSort } from './sort-chain';
 
 export interface ViewState {
   readonly only: Only | null;
   readonly filter: ItemFilter;
   readonly grouping: TreeGrouping | null;
-  /** What a List cuts each group by again (D-542), beside a grouping alone (`subgroupPart`); left out, one level. */
+  /** What a List cuts each group by again, and a Board its columns across (D-542, `subgroupPart`); left out, one level. */
   readonly subgrouping?: TreeGrouping | undefined;
   readonly sort: TreeSort;
   /** The fields it hides (`parts/view-fields.ts`); left out, the default set. Read through `hiddenOf`. */
@@ -110,25 +112,44 @@ export const lanesOf = (
   };
 };
 
-/** The second level that stands beside a first: none without one, nor one that repeats it (D-542, as the server holds). */
+/**
+ * The second level that stands beside a first in a view of this kind (D-542). A List's: none without a first, nor one that
+ * repeats it, as the server holds. A Board's cuts its columns across (`boardSubgrouping`). No other view draws one.
+ */
 export const subgroupPart = (
+  kind: ShippedViewKind,
   grouping: TreeGrouping | null,
   subgrouping: TreeGrouping | null | undefined,
-): { readonly subgrouping?: TreeGrouping } =>
-  grouping === null || !subgrouping || subgrouping === grouping ? {} : { subgrouping };
+  fields?: readonly ProjectField[],
+): { readonly subgrouping?: TreeGrouping } => {
+  if (!subgrouping) return {};
+  if (kind === 'board')
+    return boardSubgrouping(grouping, subgrouping, fields) ? { subgrouping } : {};
+  return kind !== 'list' || grouping === null || subgrouping === grouping ? {} : { subgrouping };
+};
 
-/** The second level as an address or a definition writes it: a List's alone, since no other view draws one. */
-const writtenSubgroup = (state: ViewState, list: boolean): TreeGrouping | undefined =>
-  list ? subgroupPart(state.grouping, state.subgrouping).subgrouping : undefined;
+/**
+ * The first level as a view of this kind holds it: a Board's columns by status are its own, no grouping, so a definition or a
+ * link that names them says the same as one that names none.
+ */
+const firstLevel = (kind: ShippedViewKind, grouping: TreeGrouping | null): TreeGrouping | null =>
+  kind === 'board' && grouping === 'status' ? null : grouping;
 
-/** A state's groupings as a definition keeps them. */
+/** The second level as an address or a definition writes it. */
+const writtenSubgroup = (state: ViewState, kind: ShippedViewKind): TreeGrouping | undefined =>
+  subgroupPart(kind, state.grouping, state.subgrouping).subgrouping;
+
+/**
+ * A state's groupings as a definition keeps them. No definition holds a second level without a first, so a Board by status that is
+ * cut across names its columns.
+ */
 const savedGroupingsOf = (
   state: ViewState,
-  list: boolean,
+  kind: ShippedViewKind,
 ): { group?: TreeGrouping; subgroup?: TreeGrouping } => {
-  if (state.grouping === null) return {};
-  const subgroup = writtenSubgroup(state, list);
-  return { group: state.grouping, ...(subgroup === undefined ? {} : { subgroup }) };
+  const subgroup = writtenSubgroup(state, kind);
+  if (subgroup !== undefined) return { group: state.grouping ?? 'status', subgroup };
+  return state.grouping === null ? {} : { group: state.grouping };
 };
 
 /** A state's List column order past Item, the standard one where it says none. */
@@ -280,11 +301,12 @@ const hideIn = (read: string): readonly string[] =>
   ).slice(0, SAVED_VIEW_HIDDEN_FIELDS_MAX);
 
 /** A state as its parameters, `null` for each default, lists in their canonical order. */
-const paramsOf = (state: ViewState, list: boolean): StateAddress => {
+const paramsOf = (state: ViewState, kind: ShippedViewKind): StateAddress => {
+  const list = kind === 'list';
   const written: Record<StateParam, string | null> = {
     only: state.only,
     group: state.grouping,
-    subgroup: writtenSubgroup(state, list) ?? null,
+    subgroup: writtenSubgroup(state, kind) ?? null,
     sort: chainAddress(state.sort),
     ...filterAddress(state.filter),
     fields: list ? null : fieldsAddress(hiddenOf(state)),
@@ -329,22 +351,26 @@ const ownColumnsIn = (asked: URLSearchParams, read: string, base: ViewState): Co
 };
 
 /** What the address asks a view to show: each parameter it holds, even empty, over the view's own value. */
-export const stateIn = (search: string, base: ViewState, list = false): ViewState => {
+export const stateIn = (
+  search: string,
+  base: ViewState,
+  kind: ShippedViewKind = 'board',
+): ViewState => {
+  const list = kind === 'list';
   const asked = new URLSearchParams(search);
-  const own = paramsOf(base, list);
+  const own = paramsOf(base, kind);
   const merged = new URLSearchParams();
   for (const param of STATE_PARAMS) {
     const value = asked.has(param) ? asked.get(param) : own[param];
     if (value !== null && value !== '') merged.set(param, value);
   }
   const read = `?${merged.toString()}`;
+  const grouping = firstLevel(kind, groupingIn(read));
   return {
     only: onlyIn(read),
     filter: filterIn(read),
-    grouping: groupingIn(read),
-    ...(list
-      ? subgroupPart(groupingIn(read), groupingOf(new URLSearchParams(read).get('subgroup')))
-      : {}),
+    grouping,
+    ...subgroupPart(kind, grouping, groupingOf(merged.get('subgroup'))),
     sort: sortIn(read),
     ...(list ? columnsIn(asked, read, base) : { ...fieldsIn(read), ...cardIn(read) }),
     ...densityIn(read),
@@ -357,9 +383,13 @@ export const stateIn = (search: string, base: ViewState, list = false): ViewStat
  * The address's changes that show `next` over the view `base`: left out where the two agree, the value where they differ, and
  * an empty value where `next` clears what `base` holds.
  */
-export const addressOf = (base: ViewState, next: ViewState, list = false): StateAddress => {
-  const own = paramsOf(base, list);
-  const wanted = paramsOf(next, list);
+export const addressOf = (
+  base: ViewState,
+  next: ViewState,
+  kind: ShippedViewKind = 'board',
+): StateAddress => {
+  const own = paramsOf(base, kind);
+  const wanted = paramsOf(next, kind);
   const changes: Record<StateParam, string | null> = { ...wanted };
   for (const param of STATE_PARAMS)
     changes[param] = wanted[param] === own[param] ? null : (wanted[param] ?? '');
@@ -367,8 +397,11 @@ export const addressOf = (base: ViewState, next: ViewState, list = false): State
 };
 
 /** Whether what is shown differs from the view's own state. */
-export const isModified = (base: ViewState, state: ViewState, list = false): boolean =>
-  Object.values(addressOf(base, state, list)).some((value) => value !== null);
+export const isModified = (
+  base: ViewState,
+  state: ViewState,
+  kind: ShippedViewKind = 'board',
+): boolean => Object.values(addressOf(base, state, kind)).some((value) => value !== null);
 
 const hasClauses = (filter: ItemFilter): boolean => Object.keys(filter).length > 0;
 
@@ -386,13 +419,17 @@ const savedColumnsOf = (state: ViewState): Pick<SavedViewDefinition, 'columns'> 
  * A state as a saved view keeps it, its defaults left out: the fields it hides only where they are not the default set, and a
  * List's columns (`list`) only where they differ from the standard List's.
  */
-export const definitionOf = (state: ViewState, list = false): SavedViewDefinition => {
+export const definitionOf = (
+  state: ViewState,
+  kind: ShippedViewKind = 'board',
+): SavedViewDefinition => {
+  const list = kind === 'list';
   const hidden = hiddenOf(state);
   return {
     v: 1,
     ...(state.only === null ? {} : { only: state.only }),
     ...(hasClauses(state.filter) ? { filter: savedFilterOf(state.filter) } : {}),
-    ...savedGroupingsOf(state, list),
+    ...savedGroupingsOf(state, kind),
     ...definitionSort(state.sort),
     ...(sameHidden(hidden, DEFAULT_HIDDEN) ? {} : { fields: { hidden: [...hidden] } }),
     ...(list ? savedColumnsOf(state) : savedCardOf(state.card)),
@@ -415,7 +452,12 @@ const savedLanesOf = (lanes: ViewLanes): NonNullable<SavedViewDefinition['lanes'
  * what the view says, never its time, so a rename, a share or a copy of it changes nothing. A Board's fields are read as kept:
  * its card's estimate is no new List column.
  */
-export const stateOfDefinition = (definition: SavedViewDefinition, list = false): ViewState => {
+export const stateOfDefinition = (
+  definition: SavedViewDefinition,
+  kind: ShippedViewKind = 'board',
+): ViewState => {
+  const list = kind === 'list';
+  const grouping = firstLevel(kind, treeGroupingOf(definition));
   const kept = definition.fields?.hidden ?? DEFAULT_HIDDEN;
   const order = definition.columns?.order;
   const hidden = !list
@@ -428,8 +470,8 @@ export const stateOfDefinition = (definition: SavedViewDefinition, list = false)
   return {
     only: definition.only ?? null,
     filter: settledFilter(definition.filter ?? {}),
-    grouping: treeGroupingOf(definition),
-    ...(list ? subgroupPart(treeGroupingOf(definition), subgroupOf(definition)) : {}),
+    grouping,
+    ...subgroupPart(kind, grouping, subgroupOf(definition)),
     sort: treeSortOf(definition),
     ...hiddenPart(hidden),
     // The List's alone: a Board keeps there the fields its cards show (`card-fields.ts`).

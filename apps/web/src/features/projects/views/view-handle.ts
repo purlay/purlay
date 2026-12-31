@@ -29,9 +29,9 @@ export interface ViewHandle extends ItemView {
    * List and the Board.
    */
   readonly showItem: ((itemId: string, parentId: string | null) => void) | null;
-  /** Opens the view down to an item that moved, or was put back by Undo, without taking the focus. The List, which folds. */
+  /** Opens the view down to an item that moved, or was put back by Undo, without taking the focus. The List, and a Board of bands. */
   readonly revealItem: ((itemId: string) => void) | null;
-  /** Folds (`true`) or opens every group, on this device: the Group menu's Fold every group. The List. */
+  /** Folds (`true`) or opens every group, on this device: the Group menu's Fold every group. The List, and a Board of bands. */
   readonly foldGroups: ((fold: boolean) => void) | null;
 }
 

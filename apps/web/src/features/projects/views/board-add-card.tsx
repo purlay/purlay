@@ -1,5 +1,5 @@
 /** The line a column's Add item opens, and what a card made there takes of the column. */
-import type { CreateWorkItemRequest } from '@purlay/types';
+import type { CreateWorkItemRequest, WorkItem } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
@@ -37,10 +37,13 @@ const addedTo = (
 export const AddCard = ({
   work,
   lane,
+  onMade,
   onDone,
 }: {
   readonly work: ProjectWork;
   readonly lane: BoardLane;
+  /** One is made, or the first of a list: asked where it may land out of sight of this line (D-542). */
+  readonly onMade?: ((item: WorkItem) => Promise<void>) | undefined;
   readonly onDone: () => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
@@ -82,6 +85,14 @@ export const AddCard = ({
                 message: `${t('projects.board.addFailed')} ${describe(failure)}`,
                 ...requestDetail(t, failure),
               }),
+              ...(onMade === undefined
+                ? {}
+                : {
+                    made: onMade,
+                    listMade: async ([first]: readonly WorkItem[]): Promise<void> => {
+                      if (first !== undefined) await onMade(first);
+                    },
+                  }),
             },
           );
         }}

@@ -12,8 +12,10 @@ export interface BoardPlaces {
   readonly places: React.RefObject<ReadonlyMap<string, HTMLElement>>;
   /** The cards as drawn, by item. */
   readonly cards: React.RefObject<ReadonlyMap<string, HTMLElement>>;
-  /** A place's cards, in the order it draws them. */
-  readonly cardsIn: (place: string) => readonly SnapshotItem[];
+  /** A place's cards the one carried would stand among, in the order they are drawn: on a Board of bands, its own band's. */
+  readonly cardsIn: (place: string, itemId: string) => readonly SnapshotItem[];
+  /** What a card stays in wherever it is let go: on a Board of bands (D-542), its band as drawn; none on any other. */
+  readonly homeOf?: (itemId: string) => HTMLElement | undefined;
 }
 
 export interface PlaceUnder {
@@ -21,6 +23,8 @@ export interface PlaceUnder {
   readonly over: string | null;
   /** The place among its cards the carried one would take. */
   readonly at: number;
+  /** Over a place, but above or below what the card stays in: it would land there, not under the pointer. */
+  readonly away?: boolean;
 }
 
 /**
@@ -41,7 +45,7 @@ const besideThePadding = (element: HTMLElement | null, x: number, y: number): nu
 /** The place under the pointer, and where among its cards the one carried (`itemId`) would go. */
 export const placeUnder = (
   { x, y }: { readonly x: number; readonly y: number },
-  { board, places, cards, cardsIn }: BoardPlaces,
+  { board, places, cards, cardsIn, homeOf }: BoardPlaces,
   itemId: string,
 ): PlaceUnder => {
   // Every box read before any card's, as they stand at one moment.
@@ -53,10 +57,12 @@ export const placeUnder = (
   const under = drawn.find(([, box]) => across >= box.left && across <= box.right);
   if (under === undefined) return { over: null, at: 0 };
   const [over] = under;
-  const others = cardsIn(over).filter((card) => card.id !== itemId);
+  const others = cardsIn(over, itemId).filter((card) => card.id !== itemId);
   const at = others.findIndex((card) => {
     const box = cards.current.get(card.id)?.getBoundingClientRect();
     return box !== undefined && y < box.top + box.height / 2;
   });
-  return { over, at: at === -1 ? others.length : at };
+  const place = { over, at: at === -1 ? others.length : at };
+  const home = homeOf?.(itemId)?.getBoundingClientRect();
+  return home === undefined ? place : { ...place, away: y < home.top || y > home.bottom };
 };

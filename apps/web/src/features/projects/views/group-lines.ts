@@ -170,10 +170,16 @@ export interface GroupedWork {
 
 type NamedWork = Pick<ProjectWork, 'project' | 'members' | 'labels' | 'fields'>;
 
+/** What a view's work is grouped by. */
+export interface GroupedBy extends Pick<WorkView, 'grouping' | 'subgrouping'> {
+  /** The order of a group's items; `null` for none, where they are put in order by what draws them (a Board's columns). */
+  readonly sort: WorkView['sort'] | null;
+}
+
 /** What a List's groups are made from. */
 export interface GroupingAsked {
   readonly work: NamedWork & Pick<ProjectWork, 'items' | 'today'>;
-  readonly view: Pick<WorkView, 'grouping' | 'subgrouping' | 'sort'>;
+  readonly view: GroupedBy;
   readonly tree: ItemTree;
   /** What the sort reads besides the items (`sort-context.ts`): names, the statuses' order. */
   readonly context: SortContext;
@@ -393,7 +399,7 @@ export const groupsOf = (asked: GroupingAsked): GroupedWork => {
   // (Grouped by stage, a stage heads its group and is no row there either; its items are found under it through the stages.)
   const items =
     grouping === 'stage' ? work.items : work.items.filter((item) => isWork(work.project, item));
-  const compare = itemOrder(items, view.sort, context);
+  const compare = view.sort === null ? (): number => 0 : itemOrder(items, view.sort, context);
   const subgroupsIn = (under: string, held: readonly SnapshotItem[]): DrawnGroup[] | undefined =>
     second === null
       ? undefined

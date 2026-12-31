@@ -1,0 +1,301 @@
+/**
+ * A Board cut across its columns by a second grouping (D-542, #2286), end to end against the real API: chosen in the Group menu and
+ * kept in the address, over a reload and in a saved view; its columns' heads and a band's held while it scrolls; walked by the
+ * keys with the focus never under them; a card carried past its band; and axe, at a desk and on a phone, with long Turkish names.
+ */
+import type { Locator, Page } from '@playwright/test';
+import { messageId, type ProjectField } from '@purlay/types';
+import { expect, test } from './fixtures';
+import { addItem, makeProject, projectReady, snapshotOf, type MadeProject } from './projects-world';
+import { uniqueName, wallClock, type ApiClient, type Tenant } from './support';
+
+test.use({ ownPeople: {} });
+
+const DESK = { width: 1440, height: 900 };
+const PHONE = { width: 390, height: 844 };
+/** As long as an option's name may be, and a title longer than any card. */
+const LONG = 'Kuzey Yamacı Pompa İstasyonu Yüklenicisi';
+const LONG_TITLE = 'kuzey yamacındaki sulama hattının pompa istasyonu bağlantılarının yenilenmesi';
+
+const asked = (page: Page, name: string): string | null =>
+  new URL(page.url()).searchParams.get(name);
+const bands = (page: Page): Locator => page.getByRole('main').locator('[data-board-band]');
+const head = (page: Page, at: number): Locator =>
+  bands(page).nth(at).locator('[data-band-head] button');
+const scroller = (page: Page): Locator => page.locator('[data-board-row]').locator('..');
+const groupButton = (page: Page): Locator =>
+  page.getByRole('main').getByRole('button', { name: /^Group\b/ });
+
+const chooseSub = async (page: Page, name: string): Promise<void> => {
+  await groupButton(page).click();
+  await page.getByRole('menuitem', { name: 'Sub-group' }).click();
+  await page.getByRole('menu', { name: 'Sub-group' }).getByRole('menuitemradio', { name }).click();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+};
+
+/** Whether the focused element stands whole between the held heads and the foot of the Board's own scroller. */
+const focusInSight = (page: Page): Promise<boolean> =>
+  page.evaluate(() => {
+    const focused = document.activeElement;
+    const box = document.querySelector('[data-board-row]')?.parentElement;
+    const heads = document.querySelector('[data-board-heads]');
+    if (!focused || !box || !heads) return false;
+    const at = focused.getBoundingClientRect();
+    return (
+      at.top >= heads.getBoundingClientRect().bottom - 1 &&
+      at.bottom <= box.getBoundingClientRect().bottom + 1
+    );
+  });
+
+test.describe('a Board cut across (D-542)', () => {
+  /** Two of the project's own choices, one with a long name, and items of each and of none, in the first two statuses. */
+  const aProject = async ({
+    signIn,
+    api,
+    tenant,
+  }: {
+    readonly signIn: () => Promise<void>;
+    readonly api: (persona: 'dogancan') => ApiClient;
+    readonly tenant: Tenant;
+  }): Promise<{
+    readonly made: MadeProject;
+    readonly name: string;
+    readonly by: string;
+    readonly option: string;
+  }> => {
+    const owner = api('dogancan');
+    const name = uniqueName('Sulama hattı');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    const field = await owner.post<ProjectField>(
+      `/api/workspaces/${tenant.workspaceId}/projects/${made.detail.id}/fields`,
+      {
+        id: messageId(wallClock()),
+        name: 'Yüklenici',
+        kind: 'select',
+        options: [
+          { id: messageId(wallClock()), name: LONG, tone: 'blue' },
+          { id: messageId(wallClock()), name: 'Çınar ekibi', tone: 'green' },
+        ],
+      },
+    );
+    if (field.kind !== 'select') throw new Error('not a select field');
+    const [first, second] = made.detail.statuses;
+    for (let at = 0; at < 18; at += 1) {
+      const item = await addItem(
+        owner,
+        tenant.workspaceId,
+        made.detail.id,
+        `Vana ${String(at)}: ${at % 4 === 0 ? LONG_TITLE : 'conta değişimi'}`,
+        { statusId: at % 3 === 0 ? second?.id : first?.id },
+      );
+      const option = field.options[at % 3]?.id;
+      if (option !== undefined)
+        await owner.patch(`/api/workspaces/${tenant.workspaceId}/work-items/${item.id}`, {
+          fieldValues: { [field.id]: option },
+        });
+    }
+    await signIn();
+    return { made, name, by: `f:${field.id}`, option: field.options[0]?.id ?? '' };
+  };
+
+  test('chosen in the menu, it is in the address and over a reload; its folds too; a view keeps it', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize(DESK);
+    const { made, name } = await aProject({ signIn, api, tenant });
+    await page.goto(`${made.path}?view=board`);
+    await projectReady(page, name);
+    await expect(bands(page)).toHaveCount(0);
+
+    await chooseSub(page, 'Yüklenici');
+    await expect(bands(page)).toHaveCount(3);
+    await expect(groupButton(page)).toHaveText(/Status\s*\+1$/);
+    await expect(
+      page
+        .getByRole('status')
+        .filter({ hasText: /^Grouped by Status, then Yüklenici\. 3 groups$/ }),
+    ).toHaveCount(1);
+    expect(asked(page, 'subgroup')).toMatch(/^f:/);
+
+    await head(page, 0).click();
+    await expect(head(page, 0)).toHaveAttribute('aria-expanded', 'false');
+    await page.reload();
+    await projectReady(page, name);
+    await expect(head(page, 0)).toHaveAttribute('aria-expanded', 'false');
+    await expect(head(page, 1)).toHaveAttribute('aria-expanded', 'true');
+
+    await page.getByRole('main').getByRole('button', { name: 'Save as new view…' }).click();
+    const form = page.getByRole('dialog');
+    await form.getByRole('textbox', { name: 'Name' }).fill('Kim ne yapıyor');
+    await form.getByRole('button', { name: 'Create view' }).click();
+    await expect(form).toBeHidden();
+    await expect.poll(() => asked(page, 'subgroup')).toBeNull();
+    await expect(bands(page)).toHaveCount(3);
+    await page.reload();
+    await projectReady(page, name);
+    await expect(bands(page)).toHaveCount(3);
+  });
+
+  test('the heads are held while it scrolls, and the keys never leave the focus under them @look', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 700 });
+    const { made, name, by } = await aProject({ signIn, api, tenant });
+    await page.goto(`${made.path}?view=board&subgroup=${encodeURIComponent(by)}`);
+    await projectReady(page, name);
+    const top = async (): Promise<number> =>
+      Math.round((await page.locator('[data-board-heads]').boundingBox())?.y ?? -1);
+    const atFirst = await top();
+    await scroller(page).evaluate((element) => {
+      element.scrollTop = 260;
+    });
+    await expect.poll(top).toBe(atFirst);
+    // At its end the wheel goes on to what is around it, as on any page.
+    expect(
+      await scroller(page).evaluate((element) => getComputedStyle(element).overscrollBehaviorY),
+    ).toBe('auto');
+    await scroller(page).evaluate((element) => {
+      element.scrollTop = 0;
+    });
+
+    await page.locator('[data-board-card]').first().focus();
+    // Down the column to the last band, over every head on the way, then back up to the first.
+    const walk = async (key: string, end: Locator): Promise<void> => {
+      await expect(async () => {
+        await page.keyboard.press(key);
+        await expect.poll(() => focusInSight(page)).toBe(true);
+        await expect(end).toBeFocused({ timeout: 100 });
+      }).toPass();
+    };
+    await walk('ArrowDown', head(page, 2));
+    await walk('ArrowUp', head(page, 0));
+    await page.keyboard.press('ArrowLeft');
+    await expect(head(page, 0)).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('ArrowDown');
+    await expect(head(page, 1)).toBeFocused();
+  });
+
+  test('an item made by somebody else in a band above leaves what is seen where it stands', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize({ width: 1440, height: 700 });
+    const { made, name, by, option } = await aProject({ signIn, api, tenant });
+    const [, second] = made.detail.statuses;
+    await page.goto(`${made.path}?view=board&subgroup=${encodeURIComponent(by)}`);
+    await projectReady(page, name);
+    // Into the third band, whose cards are then what is seen.
+    await scroller(page).evaluate((element) => {
+      const last = element.querySelectorAll('[data-board-band]')[2];
+      element.scrollTop +=
+        (last?.getBoundingClientRect().top ?? 0) - element.getBoundingClientRect().top;
+    });
+    const seen = bands(page).nth(2).locator('[data-board-card]').first();
+    const top = async (): Promise<number> => Math.round((await seen.boundingBox())?.y ?? -1);
+    // Its cards are measured, and the scroll at rest.
+    const count = bands(page).nth(0).locator('[data-band-head] button');
+    await expect(count).toContainText('6');
+    const before = await top();
+    const scrolled = await scroller(page).evaluate((element) => element.scrollTop);
+    const owner = api('dogancan');
+    // The fullest well of the first band grows by two.
+    for (const title of ['Yeni vana', 'Yeni conta']) {
+      const item = await addItem(owner, tenant.workspaceId, made.detail.id, title, {
+        statusId: second?.id,
+      });
+      await owner.patch(`/api/workspaces/${tenant.workspaceId}/work-items/${item.id}`, {
+        fieldValues: { [by.slice(2)]: option },
+      });
+    }
+    await page.evaluate(() => window.dispatchEvent(new Event('focus')));
+    await expect(count).toContainText('8');
+    await expect
+      .poll(() => scroller(page).evaluate((element) => element.scrollTop))
+      .toBeGreaterThan(scrolled);
+    await expect.poll(top).toBe(before);
+  });
+
+  test('a card carried over another band says it stays in its own, and only its column changes', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize(DESK);
+    const { made, name, by } = await aProject({ signIn, api, tenant });
+    await page.goto(`${made.path}?view=board&subgroup=${encodeURIComponent(by)}`);
+    await projectReady(page, name);
+    // The first band folded away, the next two stand one over the other in sight.
+    await head(page, 0).click();
+    const card = bands(page)
+      .nth(1)
+      .locator('[data-board-cell]')
+      .first()
+      .locator('[data-board-card]')
+      .first();
+    const itemId = await card.getAttribute('data-item-id');
+    const from = await card.boundingBox();
+    const third = made.detail.statuses[2];
+    const column = await page
+      .locator(`section[data-board-column="${String(third?.id)}"]`)
+      .boundingBox();
+    const under = await head(page, 2).boundingBox();
+    if (from === null || column === null || under === null) throw new Error('nothing to carry');
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(column.x + column.width / 2, under.y + 40, { steps: 12 });
+    await expect(page.locator('[data-stays-in]')).toHaveText('Stays in Çınar ekibi');
+    await expect(bands(page).nth(1).locator('[data-board-landing]')).toHaveCount(1);
+    await expect(bands(page).nth(2).locator('[data-board-landing]')).toHaveCount(0);
+    await page.mouse.up();
+    await expect(
+      bands(page)
+        .nth(1)
+        .locator(`[data-board-cell="${String(third?.id)}"] [data-item-id="${String(itemId)}"]`),
+    ).toBeVisible();
+    await expect
+      .poll(async () => {
+        const items = await snapshotOf(api('dogancan'), tenant.workspaceId, made.detail.id);
+        return items.find((each) => each.id === itemId)?.statusId;
+      })
+      .toBe(third?.id);
+  });
+
+  for (const size of [DESK, PHONE])
+    test(`axe finds nothing at ${String(size.width)}, a band folded and the heads held; nothing is wider than the page @look`, async ({
+      page,
+      signIn,
+      api,
+      tenant,
+      expectNoAxe,
+    }) => {
+      test.setTimeout(90_000);
+      await page.setViewportSize(size);
+      const { made, name, by } = await aProject({ signIn, api, tenant });
+      await page.goto(`${made.path}?view=board&subgroup=${encodeURIComponent(by)}`);
+      await projectReady(page, name);
+      await expect(bands(page)).toHaveCount(3);
+      await expectNoAxe(page.getByRole('main'));
+      await head(page, 1).click();
+      await scroller(page).evaluate((element) => {
+        element.scrollTop = 200;
+      });
+      await expectNoAxe(page.getByRole('main'));
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      ).toBe(true);
+      // The long name is cut within what is seen, never past it.
+      const words = await head(page, 0).boundingBox();
+      expect((words?.x ?? 0) + (words?.width ?? 0)).toBeLessThanOrEqual(size.width);
+    });
+});

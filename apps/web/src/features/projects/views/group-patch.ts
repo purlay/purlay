@@ -116,11 +116,13 @@ export const regrouped = (
   { groups, making }: GroupedWork,
   steps: readonly ItemStep[],
   project: ProjectWork['project'],
-  sort: TreeSort,
+  sort: TreeSort | null,
 ): GroupedWork | null => {
   if (steps.length > PATCHED_AT_MOST) return null;
   const moves = ({ was, now }: ItemStep): boolean =>
-    !placedAlike(was, now, sort) || isContainer(project, was) || isContainer(project, now);
+    (sort !== null && !placedAlike(was, now, sort)) ||
+    isContainer(project, was) ||
+    isContainer(project, now);
   if (steps.some(moves)) return null;
   const edit = { gone: steps.map(({ was }) => was), come: steps.map(({ now }) => now) };
   return { groups: editedGroups(making, making.first, null, groups, edit), making };

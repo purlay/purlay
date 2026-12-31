@@ -35,10 +35,11 @@ const applied = (search: string, changes: Readonly<Record<string, string | null>
   return written === '' ? '' : `?${written}`;
 };
 
+// Not by status: a Board's own columns, which it holds as no grouping (`firstLevel`).
 const SAVED: ViewState = {
   only: 'mine',
   filter: { statuses: [STATUS], hideFinished: true },
-  grouping: 'status',
+  grouping: 'priority',
   sort: DUE,
 };
 
@@ -76,7 +77,7 @@ describe('a saved view in the address', () => {
     expect(stateIn('?sort=title&status=&only=', SAVED)).toEqual({
       only: null,
       filter: { hideFinished: true },
-      grouping: 'status',
+      grouping: 'priority',
       sort: TITLE,
     });
     // `sort=` back to Manual order, `group=` back to the stage tree: the defaults, cleared explicitly.
@@ -145,7 +146,7 @@ describe('the saved definition (D-377, version 1)', () => {
       v: 1,
       only: 'mine',
       filter: { statuses: [STATUS], hideFinished: true },
-      group: 'status',
+      group: 'priority',
       sort: 'due',
     });
     expect(stateOfDefinition(definition)).toEqual(SAVED);
@@ -313,7 +314,7 @@ describe('the saved definition (D-377, version 1)', () => {
     const read = readDefinition(table);
     if (read === null)
       throw new Error('a definition with sorts and columns is one this build reads');
-    const state = stateOfDefinition(read, true);
+    const state = stateOfDefinition(read, 'list');
     const chain: TreeSort = [
       { key: 'due', dir: 'desc' },
       { key: 'title', dir: 'asc' },
@@ -327,7 +328,7 @@ describe('the saved definition (D-377, version 1)', () => {
       widths: [['title', 440]],
     });
     // What this build writes of it is what it draws, the grouping by labels included (`keepsMoreThanDrawn`).
-    expect(definitionOf(state, true)).toEqual({
+    expect(definitionOf(state, 'list')).toEqual({
       v: 1,
       group: 'label',
       sorts: [
@@ -409,7 +410,7 @@ describe('a chain of sorts in the address and the definition (D-432)', () => {
 });
 
 describe('the List’s columns in the address and the definition (D-433)', () => {
-  const LIST = true;
+  const LIST = 'list';
   const LAUNCH = ['status', 'assignee', 'due', 'priority', 'estimate'];
   const shownIn = (state: ViewState): readonly string[] => {
     const hidden = new Set(hiddenOf(state));

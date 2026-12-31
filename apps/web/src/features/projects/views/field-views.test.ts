@@ -160,31 +160,31 @@ describe('a List view by the fields, through the address and a saved view', () =
   };
 
   test('definition → state → address → state → definition is the same view', () => {
-    const definition = definitionOf(BY_FIELDS, true);
+    const definition = definitionOf(BY_FIELDS, 'list');
     expect(Value.Check(SavedViewDefinition, definition)).toBe(true);
-    const saved = stateOfDefinition(definition, true);
-    const address = applied(addressOf(PLAIN_STATE, saved, true));
+    const saved = stateOfDefinition(definition, 'list');
+    const address = applied(addressOf(PLAIN_STATE, saved, 'list'));
     expect(address).toContain('hide=');
     expect(address).toContain('field=');
-    const shown = stateIn(address, PLAIN_STATE, true);
-    expect(isModified(saved, shown, true)).toBe(false);
-    expect(definitionOf(shown, true)).toEqual(definition);
+    const shown = stateIn(address, PLAIN_STATE, 'list');
+    expect(isModified(saved, shown, 'list')).toBe(false);
+    expect(definitionOf(shown, 'list')).toEqual(definition);
   });
 
   test('the fields hidden are hide= alone: the List’s own columns change without showing them, and hide= empty shows them', () => {
-    const saved = stateOfDefinition(definitionOf(BY_FIELDS, true), true);
-    const ownColumns = stateIn('?cols=status,assignee', saved, true);
+    const saved = stateOfDefinition(definitionOf(BY_FIELDS, 'list'), 'list');
+    const ownColumns = stateIn('?cols=status,assignee', saved, 'list');
     expect(hiddenOf(ownColumns)).toContain(`f:${NOTE}`);
     expect(hiddenOf(ownColumns)).not.toContain('status');
-    const shownAll = stateIn('?hide=', saved, true);
+    const shownAll = stateIn('?hide=', saved, 'list');
     expect(hiddenOf(shownAll).filter((key) => key.startsWith('f:'))).toEqual([]);
-    expect(stateIn(`?hide=f:${NOTE},nonsense,f:${NOTE}`, PLAIN_STATE, true).hidden).toContain(
+    expect(stateIn(`?hide=f:${NOTE},nonsense,f:${NOTE}`, PLAIN_STATE, 'list').hidden).toContain(
       `f:${NOTE}`,
     );
   });
 
   test('an older view, saved before the fields, reads as it did', () => {
-    const old = stateOfDefinition({ v: 1, group: 'status', sort: 'due' }, true);
+    const old = stateOfDefinition({ v: 1, group: 'status', sort: 'due' }, 'list');
     expect(old.grouping).toBe('status');
     expect(old.filter).toEqual({});
     expect(old.sort).toEqual([{ key: 'due', dir: 'asc' }] satisfies TreeSort);

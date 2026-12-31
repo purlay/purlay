@@ -16,7 +16,13 @@ import { ColumnCount, ColumnHead, ColumnMark, laneHue } from './board-column-hea
 import { laneTakesCards, type BoardLane } from './board-lanes';
 import { useCardHeights } from './card-heights';
 import type { ColumnChange } from './column-change';
-import { COLUMN_DROP_RING, COLUMN_GROUND, COLUMN_HUE, COLUMN_WELL } from './column-hues';
+import {
+  COLUMN_DROP_RING,
+  COLUMN_GROUND,
+  COLUMN_HUE,
+  COLUMN_WELL,
+  COLUMN_WIDTH,
+} from './column-hues';
 import { columnSummary } from './column-summary';
 import { livelyIconClasses } from './lively-icon';
 import type { ProjectWork } from './project-views';
@@ -64,7 +70,7 @@ export interface ColumnProps extends CardsProps {
 }
 
 /** Its status's cards against its limit as the server counts them: every card of the status, the filter's hidden ones too. */
-const useWip = (work: ProjectWork, lane: BoardLane): WipState | null => {
+export const useWip = (work: ProjectWork, lane: BoardLane): WipState | null => {
   const all = work.allItems ?? work.items;
   return useMemo(
     () =>
@@ -276,7 +282,8 @@ export const Column = ({
       aria-label={label}
       data-board-column={lane.id}
       className={cn(
-        'flex max-w-board-column-max min-w-board-column flex-1 shrink-0 flex-col p-2 transition-colors duration-hover ease-standard max-phone:w-board-column-narrow max-phone:max-w-none max-phone:min-w-0 max-phone:flex-none max-phone:snap-start',
+        'flex flex-col p-2 transition-colors duration-hover ease-standard max-phone:snap-start',
+        COLUMN_WIDTH,
         COLUMN_WELL,
         // The hue's tint appears only on the column a card is carried over (D-402), the whole well in its ring.
         over ? cn(COLUMN_HUE[hue].drop, COLUMN_DROP_RING) : COLUMN_GROUND,

@@ -72,6 +72,7 @@ their platform does. The word is the same.
 | Waiting on a late item; Short of time | Waiting on a late item; Short of time | Geciken bir işi bekliyor; Zaman yetmiyor | The pills of the two reasons health says why with (plan G5, D-382): an open item waits on an overdue item of another project; the current stage (else the project) holds more estimated work than its working time. *İş*, never *görev* |
 | Waiting on … (what an item waits on) | Waiting on *blocker* (*project*), *n* days late / due *day*; via *n* more | *blocker* işini bekliyor (*project*), *n* gün gecikti / son tarih *day*; *n* iş üzerinden | A project's cause: in the quiet ink, an On-track row's Why and a line under a late or at-risk row's; *projesiz* for an item in no project, *arşivde* beside an archived project |
 | Board, List | Board, List | Pano, Liste | A project's views |
+| A group across a Board | Stays in Ayşe Yılmaz; Raf montajı is in the Nobody group | Ayşe Yılmaz grubunda kalır; Raf montajı, Kimse grubunda | What *Sub-group* cuts a Board's columns into (D-542): a *group*, *grup*, as in the List. Never *lane* or *şerit*, which no screen says; the code says *band*, as its *lanes* are the columns |
 | Discuss, Archive | Discuss, Archive | Konuş, Arşivle | *Konuş* opens or starts the item's thread |
 | Sub-item | Sub-item | Alt iş | An item under an item; the template's type name is shown when it has one |
 | Request ID | Request ID | İstek kimliği | The id the server gave a failed request, shown by its first nine characters for a person to quote (design §6.34) |

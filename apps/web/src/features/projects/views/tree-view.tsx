@@ -63,7 +63,8 @@ import { useListColumns, useMeasuredFrame } from './use-list-columns';
 import { useListFolds } from './use-list-folds';
 import { useListFoot } from './use-list-foot';
 import { useListHandle } from './use-list-handle';
-import { useGroupingSaid, useListLines, type ListLines } from './use-list-lines';
+import { useGroupingSaid } from './use-grouping-said';
+import { listGroupingSaid, useListLines, type ListLines } from './use-list-lines';
 import { useListCarry, useReorderByKey } from './use-list-reorder';
 import { useRowActs } from './use-row-acts';
 import { useRowContext } from './use-row-context';
@@ -121,7 +122,7 @@ const TreeView = ({ work, view, actions, label }: ProjectViewProps): React.JSX.E
   const adds = useAddLines();
   const list = useListLines({ work, view, actions, me: user.id, addingUnder: adds.under });
   const { tree, treeLines, lines } = list;
-  useGroupingSaid(view, list, work, actions.say);
+  useGroupingSaid(view, listGroupingSaid(view, list, work), actions.say);
   // Whether a phone's List holds a row that opens: only then do its rows keep a chevron's room, so a flat List's cards start
   // on one edge (D-458). Not read at a desk, whose rows always keep it.
   const nested = useMemo(

@@ -13,6 +13,7 @@
 import {
   SAVED_VIEW_NAME_MAX,
   savedViewNameKey,
+  type ProjectField,
   type ProjectViewsReceived,
   type SavedViewDefinition,
   type SavedViewVisibility,
@@ -32,7 +33,7 @@ export interface BarView {
   readonly updatedAt: string;
   /** What it keeps, or `null` for a definition of a version this build cannot read. */
   readonly definition: SavedViewDefinition | null;
-  /** It keeps more than this build draws (`keepsMoreThanDrawn`): Save as new only, never Save over it. */
+  /** It keeps more than this build draws, whatever the project's fields are (`keepsMore`): Save as new only, never Save over it. */
   readonly newer: boolean;
 }
 
@@ -69,10 +70,16 @@ const barViewOf = (view: ProjectViewsReceived['views'][number]): BarView[] => {
       createdBy: view.createdBy,
       updatedAt: view.updatedAt,
       definition,
-      newer: definition !== null && keepsMoreThanDrawn(definition, view.kind === 'list'),
+      newer: definition !== null && keepsMoreThanDrawn(definition, view.kind),
     },
   ];
 };
+
+/** Whether a view keeps more than is drawn of it, by the project's fields too once they are read: their kinds are not in the view. */
+export const keepsMore = (
+  { newer, definition, kind }: BarView,
+  fields: readonly ProjectField[] | null | undefined,
+): boolean => newer || (definition !== null && keepsMoreThanDrawn(definition, kind, fields));
 
 export const readViews = (received: ProjectViewsReceived): ViewsRead => ({
   views: received.views.flatMap(barViewOf),

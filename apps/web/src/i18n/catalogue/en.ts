@@ -3536,6 +3536,8 @@ export const en = {
   'projects.board.under': 'in {key} {title}',
   'projects.board.move': 'Move {title}',
   'projects.board.moved': '{title} moved to {status}',
+  'projects.board.staysIn': 'Stays in {group}',
+  'projects.board.landedIn': '{title} is in the {group} group',
   'projects.priority.urgent': 'Urgent',
   'projects.priority.high': 'High',
   'projects.priority.medium': 'Medium',

@@ -61,6 +61,10 @@ export const COLUMN_HUE: Readonly<
  */
 export const COLUMN_WELL = 'rounded-3xl inset-ring inset-ring-table-divider';
 
+/** How wide an open column is, its head and its wells alike: 240 to 320, and one width on a phone, where the columns snap. */
+export const COLUMN_WIDTH =
+  'max-w-board-column-max min-w-board-column flex-1 shrink-0 max-phone:w-board-column-narrow max-phone:max-w-none max-phone:min-w-0 max-phone:flex-none';
+
 /**
  * The well's ground at rest, the Board's own token (`board-well`, D-463): nothing else reads it. A drop target's is its hue's
  * tint instead (`COLUMN_HUE[hue].drop`), never both on one element; in light every tint stands darker than the near-white

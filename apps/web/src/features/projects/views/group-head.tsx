@@ -8,6 +8,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import type { Translate } from '../../../i18n/types';
 import { cn } from '../../../ui/cn';
 import { StatusGlyph } from '../../../ui/status-glyph';
+import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { timeWords } from '../estimate';
 import { LabelDot } from '../parts/label-chip';
 import { PriorityGlyph, pillLook, priorityGroupLook } from '../parts/pill';
@@ -199,10 +200,12 @@ const HeadCalcsLine = ({
   calcs: [first, ...others],
   summary,
   band,
+  fades,
 }: {
   readonly calcs: readonly HeadCalc[];
   readonly summary: GroupLine['summary'];
   readonly band: boolean;
+  readonly fades: boolean;
 }): React.JSX.Element | null => {
   if (first === undefined) return null;
   const worded =
@@ -212,8 +215,9 @@ const HeadCalcsLine = ({
     <span
       data-head-calcs=""
       className={cn(
-        '-ml-3 min-w-0 flex-1 pr-8 text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums',
+        '-ml-3 min-w-0 flex-1 text-fine-loose whitespace-nowrap text-ink-tertiary tabular-nums',
         ONE_LINE,
+        fades && 'pr-8',
         !band && 'mb-1',
       )}
     >
@@ -232,6 +236,74 @@ const HeadCalcsLine = ({
         )}
       </span>
     </span>
+  );
+};
+
+/**
+ * What a group's heading says, wherever it is drawn: its chevron and pill in the button that folds it, then its numbers. The
+ * List's cell and a Board's band (`board-band.tsx`) stand round it, and say what the button is to the keys.
+ */
+export const GroupHeadParts = ({
+  line,
+  work,
+  band,
+  button,
+  said,
+}: {
+  readonly line: GroupLine;
+  readonly work: Pick<ProjectWork, 'project' | 'members'>;
+  readonly band: boolean;
+  readonly button: React.ComponentPropsWithRef<'button'>;
+  /**
+   * What the button says after its title, in place of the bare count: where no row round it says so (a Board's band), nor any fade at
+   * the row's end asks the numbers to keep clear of it.
+   */
+  readonly said?: string;
+}): React.JSX.Element => {
+  const { format } = useI18n();
+  const { summary } = line;
+  const calcs = useHeadCalcs(line.fold);
+  return (
+    <>
+      <button
+        type="button"
+        {...button}
+        className={cn(
+          'group/fold inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-pill',
+          button.className,
+        )}
+      >
+        {/* An item row's chevron ground under the pointer (`list-title-cell.tsx`), on the band or the chevron and pill; its margin
+            keeps the glyph where it stood. */}
+        <span
+          aria-hidden="true"
+          className="-mx-0-5 inline-grid size-5 shrink-0 place-items-center rounded-check text-ink-tertiary transition-colors duration-hover ease-standard group-hover/band:bg-tint-hover group-hover/band:text-ink group-hover/fold:bg-tint-hover group-hover/fold:text-ink"
+        >
+          <WorkGlyph
+            name="chevron"
+            size="sm"
+            turned={!line.expanded}
+            className="transition-transform duration-opening ease-standard"
+          />
+        </span>
+        {line.level === 2 ? (
+          <SubGroupName line={line} work={work} />
+        ) : (
+          <span data-group-pill="" className={cn(pillOf(line), 'min-w-0 gap-1-75')}>
+            <Mark line={line} work={work} />
+            <span className="truncate">{line.title}</span>
+            <span className="tabular-nums" aria-hidden={said === undefined ? undefined : true}>
+              {format.number(line.count)}
+            </span>
+          </span>
+        )}
+        {said === undefined ? null : <VisuallyHidden>{said}</VisuallyHidden>}
+      </button>
+      {summary === undefined && calcs.length === 0 ? null : (
+        <HeadWords summary={summary} band={band} />
+      )}
+      <HeadCalcsLine calcs={calcs} summary={summary} band={band} fades={said === undefined} />
+    </>
   );
 };
 
@@ -266,9 +338,6 @@ export const GroupCell = memo(function GroupCell({
   /** The List's inner boxes, for its FLIP: a heading moves with the rows as they part or settle. */
   readonly boxRef?: ((element: HTMLElement | null) => void) | undefined;
 }): React.JSX.Element {
-  const { format } = useI18n();
-  const { summary } = line;
-  const calcs = useHeadCalcs(line.fold);
   return (
     <div
       ref={boxRef}
@@ -292,48 +361,24 @@ export const GroupCell = memo(function GroupCell({
             ),
       )}
     >
-      <button
-        type="button"
-        tabIndex={-1}
-        // The pointer's target, not a stop of its own: a press leaves the focus where it was (the row says it is folded, and
-        // the keys fold it), so the held copy's chevron never takes it into what a screen reader is not shown.
-        onMouseDown={(event) => {
-          event.preventDefault();
+      <GroupHeadParts
+        line={line}
+        work={work}
+        band={band}
+        button={{
+          tabIndex: -1,
+          // The pointer's target, not a stop of its own: a press leaves the focus where it was (the row says it is folded, and
+          // the keys fold it), so the held copy's chevron never takes it into what a screen reader is not shown.
+          onMouseDown: (event) => {
+            event.preventDefault();
+          },
+          onClick: (event) => {
+            // The row folds on a click of its own; the button is its pointer's target, not a second toggle.
+            event.stopPropagation();
+            onToggle(line, !line.expanded);
+          },
         }}
-        onClick={(event) => {
-          // The row folds on a click of its own; the button is its pointer's target, not a second toggle.
-          event.stopPropagation();
-          onToggle(line, !line.expanded);
-        }}
-        className="group/fold inline-flex min-w-0 cursor-pointer items-center gap-2 rounded-pill"
-      >
-        {/* An item row's chevron ground under the pointer (`list-title-cell.tsx`), on the band or the chevron and pill; its margin
-            keeps the glyph where it stood. */}
-        <span
-          aria-hidden="true"
-          className="-mx-0-5 inline-grid size-5 shrink-0 place-items-center rounded-check text-ink-tertiary transition-colors duration-hover ease-standard group-hover/band:bg-tint-hover group-hover/band:text-ink group-hover/fold:bg-tint-hover group-hover/fold:text-ink"
-        >
-          <WorkGlyph
-            name="chevron"
-            size="sm"
-            turned={!line.expanded}
-            className="transition-transform duration-opening ease-standard"
-          />
-        </span>
-        {line.level === 2 ? (
-          <SubGroupName line={line} work={work} />
-        ) : (
-          <span data-group-pill="" className={cn(pillOf(line), 'min-w-0 gap-1-75')}>
-            <Mark line={line} work={work} />
-            <span className="truncate">{line.title}</span>
-            <span className="tabular-nums">{format.number(line.count)}</span>
-          </span>
-        )}
-      </button>
-      {summary === undefined && calcs.length === 0 ? null : (
-        <HeadWords summary={summary} band={band} />
-      )}
-      <HeadCalcsLine calcs={calcs} summary={summary} band={band} />
+      />
     </div>
   );
 });

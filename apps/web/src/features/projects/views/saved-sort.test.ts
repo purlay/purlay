@@ -3,6 +3,7 @@ import {
   SAVED_VIEW_GROUPS,
   SAVED_VIEW_SORTS,
   naturalDirection,
+  type ProjectField,
   type SavedViewDefinition,
 } from '@purlay/types';
 import { keepsMoreThanDrawn, subgroupOf, treeGroupingOf, treeSortOf } from './saved-sort';
@@ -113,20 +114,42 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
     expect(keepsMoreThanDrawn({ v: 1, fields: { hidden: [field] } })).toBe(false);
   });
 
-  test('a second level is the List’s to draw: a view of another kind that keeps one is never saved over (D-542)', () => {
+  test('a second level is the List’s and the Board’s to draw: a view of another kind that keeps one is never saved over (D-542)', () => {
     const id = '0199155c-9400-7b7f-8c11-2a4d3f9e1b70';
     const twoLevels: SavedViewDefinition[] = [
       { v: 1, group: 'status', subgroup: 'assignee' },
       { v: 1, group: 'due', subgroup: `f:${id}` },
     ];
     for (const definition of twoLevels) {
-      for (const list of [true, false])
-        expect({ definition, list, more: keepsMoreThanDrawn(definition, list) }).toEqual({
+      for (const [kind, more] of [
+        ['list', false],
+        ['board', false],
+        ['timeline', true],
+        ['calendar', true],
+      ] as const)
+        expect({ definition, kind, more: keepsMoreThanDrawn(definition, kind) }).toEqual({
           definition,
-          list,
-          more: !list,
+          kind,
+          more,
         });
     }
+    // A Board is not cut across by a day, nor by what its columns are made of: the view is a later build's.
+    for (const definition of [
+      { v: 1, group: 'status', subgroup: 'due' },
+      { v: 1, group: 'due', subgroup: 'status' },
+    ] as const) {
+      expect(keepsMoreThanDrawn(definition, 'board')).toBe(true);
+      expect(keepsMoreThanDrawn(definition, 'list')).toBe(false);
+    }
+    // A field a Board makes no columns of leaves them the statuses', once the project's fields say its kind.
+    const approved: SavedViewDefinition = { v: 1, group: `f:${id}`, subgroup: 'status' };
+    const kinds: readonly (readonly [readonly ProjectField[] | null, boolean])[] = [
+      [[{ id, name: 'Onay', kind: 'checkbox' }], true],
+      [[{ id, name: 'Segment', kind: 'select', options: [] }], false],
+      [null, false],
+    ];
+    for (const [fields, more] of kinds)
+      expect(keepsMoreThanDrawn(approved, 'board', fields)).toBe(more);
     expect(twoLevels.map(subgroupOf)).toEqual(['assignee', `f:${id}`]);
     expect(subgroupOf({ v: 1, group: 'status' })).toBeNull();
     // The List draws every column's calculation, a built-in one's too.
@@ -148,8 +171,8 @@ describe('a saved view’s sort and grouping as this build draws them (D-431, D-
         { fields: [{ field: id, dates: ['past', 'today', 'next_week', null] }] },
       ],
     };
-    for (const list of [true, false])
-      expect(keepsMoreThanDrawn({ v: 1, filter }, list)).toBe(false);
+    for (const kind of ['list', 'board'] as const)
+      expect(keepsMoreThanDrawn({ v: 1, filter }, kind)).toBe(false);
   });
 
   test('a field’s place and width among the columns are the view’s, drawn as it keeps them (#2273)', () => {

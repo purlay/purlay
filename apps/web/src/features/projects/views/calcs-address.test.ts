@@ -55,25 +55,25 @@ describe('the calculations in a List view’s state (F8)', () => {
 
   test('a change is a modified view whose address says it, and the address shows it again', () => {
     const changed = { ...PLAIN_STATE, calcs };
-    expect(isModified(PLAIN_STATE, changed, true)).toBe(true);
-    const address = addressOf(PLAIN_STATE, changed, true);
+    expect(isModified(PLAIN_STATE, changed, 'list')).toBe(true);
+    const address = addressOf(PLAIN_STATE, changed, 'list');
     expect(address.calc).toBe(`${BUDGET}.none,${NOTE}.empty`);
-    expect(stateIn(`?calc=${address.calc ?? ''}`, PLAIN_STATE, true).calcs).toEqual(calcs);
+    expect(stateIn(`?calc=${address.calc ?? ''}`, PLAIN_STATE, 'list').calcs).toEqual(calcs);
     // Every calculation back to its default clears what the view holds.
-    expect(addressOf(changed, PLAIN_STATE, true).calc).toBe('');
-    expect(stateIn('?calc=', changed, true).calcs).toBeUndefined();
+    expect(addressOf(changed, PLAIN_STATE, 'list').calc).toBe('');
+    expect(stateIn('?calc=', changed, 'list').calcs).toBeUndefined();
     // Another view type has no bottom row: it neither writes nor reads them.
     expect(isModified(PLAIN_STATE, changed)).toBe(false);
     expect(stateIn(`?calc=${address.calc ?? ''}`, PLAIN_STATE).calcs).toBeUndefined();
   });
 
   test('a saved List view keeps them and opens on them; one saved before them opens on the defaults', () => {
-    const definition = definitionOf({ ...PLAIN_STATE, calcs }, true);
+    const definition = definitionOf({ ...PLAIN_STATE, calcs }, 'list');
     expect(definition.calcs).toEqual(calcs);
-    expect(stateOfDefinition(definition, true).calcs).toEqual(calcs);
-    expect(definitionOf(PLAIN_STATE, true).calcs).toBeUndefined();
+    expect(stateOfDefinition(definition, 'list').calcs).toEqual(calcs);
+    expect(definitionOf(PLAIN_STATE, 'list').calcs).toBeUndefined();
     const before: SavedViewDefinition = { v: 1, columns: { order: ['status'] } };
-    expect(stateOfDefinition(before, true).calcs).toBeUndefined();
+    expect(stateOfDefinition(before, 'list').calcs).toBeUndefined();
     // A Board view keeps none, and reads none.
     expect(definitionOf({ ...PLAIN_STATE, calcs }).calcs).toBeUndefined();
     expect(stateOfDefinition(definition).calcs).toBeUndefined();

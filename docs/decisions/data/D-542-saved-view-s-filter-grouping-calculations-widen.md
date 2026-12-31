@@ -90,9 +90,29 @@ applied", below). The List draws a second level, and its Group menu chooses it (
   menu's change alike: none without a first, none equal to it, as the server holds. What breaks it is dropped where it is read, without
   a word: nothing is hidden by it. Another first level keeps the second; the second chosen as the first is let go rather than
   the two changing places, which nobody asked for.
-- **The List's alone.** Another kind of view neither reads nor writes one, so a Board made from a List keeps the first level only. A Board
-  that already keeps one opens without it, says so and is never saved over.
+- **The List's and the Board's** (below). A Timeline and a Calendar neither read nor write one, so one made from a List keeps the first
+  level only; one that already keeps two opens without the second, says so and is never saved over.
 - **No drag between sub-groups in the List**: a grouped List drags nothing (D-445), at one level or two.
+
+**A Board cut across (#2286).** On a Board the second level cuts the columns across: a band per group of it, in the List's groups and under the
+List's group heading, with a well per column.
+
+- **Said as "band" in the code** (`board-bands.ts`): "lanes" are the Board's columns there, in the address and in a definition (D-464).
+- **The contract is unchanged.** A Board by status is one without a grouping in the address (`subgroup=` alone), and names its columns in a
+  definition (`group: 'status'`), which holds no second level without a first. Both spellings read as one state, so neither is Modified.
+- **By anything but a day and the columns' own.** A card that goes to another band takes its value, and a due group does not say which day. A field a
+  Board makes no columns of (a person, a checkbox) leaves them the statuses', so status is then the columns' own. A Board that keeps either opens without it,
+  says so and is never saved over.
+- **A band stands for the cards drawn.** One whose every card is in a hidden column is not drawn; the hidden columns' button is there as long as the
+  columns are hidden. A band of no card is not drawn, and with no card at all the columns stand as on any Board.
+- **The Board scrolls in its own box, at a desk and on a phone**, the columns' heads held at its top and a band's under them. Without a second level it is the
+  Board it was, drawn by the same code.
+- **Always windowed** (`band-layout.ts`, `use-band-window.ts`): every card has a place by arithmetic, from its height once drawn and a guess before. A line at 200
+  cards, as a column has, would change what is drawn and move the scroll as somebody else's card came or went across it. What stands
+  at the top stays there as cards above it come, go or are measured.
+- **A drag changes the column alone.** The place and the ring show in the card's own band, wherever the pointer is; past it the carried card says that it
+  stays, and a screen reader hears it.
+- **An item made at a column's head** takes the column and no band's value, so it lands in the group of none, which opens and is brought into sight.
 
 **Rollback.** Checked with the code of v0.20.2 and of main before this change: each reads every older definition and refuses every
 new one; its API leaves such a view out of the list, answers a reorder of its part `409`, holds its name, answers its rename and

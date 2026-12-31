@@ -87,34 +87,36 @@ export const groupingFields = (fields: readonly ProjectField[]): readonly Projec
 
 interface ChoicesProps {
   readonly chosen: TreeGrouping | null;
-  /** The grouping not to offer: the first level's, to the second. */
-  readonly without?: TreeGrouping | null;
+  /** The groupings not to offer: the first level's, to the second. */
+  readonly without?: readonly TreeGrouping[];
   readonly onChoose: (grouping: TreeGrouping) => void;
 }
 
 /** The product's groupings after the stages. */
 export const ProductChoices = ({
   chosen,
-  without = null,
+  without = [],
   onChoose,
 }: ChoicesProps): React.JSX.Element => {
   const { t } = useI18n();
   return (
     <>
-      {GROUP_CHOICES.filter(({ value }) => value !== without).map(({ value, glyph, label }) => (
-        <WorkMenuChoice
-          key={value}
-          checked={chosen === value}
-          mark={<WorkGlyph name={glyph} className="text-ink-tertiary" />}
-          // Grouped by label, an item stands once, under its first (spec §4.4): said where the choice is made.
-          {...(value === 'label' ? { description: t('projects.toolbar.groupLabelFirst') } : {})}
-          onSelect={() => {
-            onChoose(value);
-          }}
-        >
-          {t(label)}
-        </WorkMenuChoice>
-      ))}
+      {GROUP_CHOICES.filter(({ value }) => !without.includes(value)).map(
+        ({ value, glyph, label }) => (
+          <WorkMenuChoice
+            key={value}
+            checked={chosen === value}
+            mark={<WorkGlyph name={glyph} className="text-ink-tertiary" />}
+            // Grouped by label, an item stands once, under its first (spec §4.4): said where the choice is made.
+            {...(value === 'label' ? { description: t('projects.toolbar.groupLabelFirst') } : {})}
+            onSelect={() => {
+              onChoose(value);
+            }}
+          >
+            {t(label)}
+          </WorkMenuChoice>
+        ),
+      )}
     </>
   );
 };
@@ -123,13 +125,13 @@ export const ProductChoices = ({
 export const FieldChoices = ({
   fields,
   chosen,
-  without = null,
+  without = [],
   onChoose,
 }: ChoicesProps & { readonly fields: readonly ProjectField[] }): React.JSX.Element => (
   <>
     {groupingFields(fields).map((field) => {
       const ref = fieldColumnOf(field);
-      return ref === without ? null : (
+      return without.includes(ref) ? null : (
         <WorkMenuChoice
           key={field.id}
           checked={chosen === ref}

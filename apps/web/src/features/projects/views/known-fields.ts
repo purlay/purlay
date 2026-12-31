@@ -18,6 +18,7 @@ import {
   type ProjectField,
 } from '@purlay/types';
 import { STANDARD_ORDER } from './list-columns';
+import type { ShippedViewKind } from './shipped-views';
 import { subgroupPart, type ViewState } from './view-state';
 
 const sameList = <Value>(a: readonly Value[], b: readonly Value[]): boolean =>
@@ -70,11 +71,20 @@ const knownColumns = (
 };
 
 /** The state with what names a field the project no longer has left out; the same object where nothing does. */
-export const knownFields = (state: ViewState, fields: readonly ProjectField[]): ViewState => {
+export const knownFields = (
+  state: ViewState,
+  fields: readonly ProjectField[],
+  kind: ShippedViewKind = 'list',
+): ViewState => {
   const holds = (key: string): boolean => !isFieldRef(key) || fieldOfRef(fields, key) !== undefined;
   const sort = state.sort.filter((link) => holds(link.key));
   const grouping = knownGrouping(state.grouping, fields);
-  const subgrouping = knownGrouping(state.subgrouping ?? null, fields) ?? undefined;
+  const { subgrouping } = subgroupPart(
+    kind,
+    grouping,
+    knownGrouping(state.subgrouping ?? null, fields),
+    fields,
+  );
   const hidden = state.hidden?.filter(holds);
   const filter = fittedFilter(state.filter, fields);
   const sortKept = sort.length === state.sort.length;
@@ -96,7 +106,7 @@ export const knownFields = (state: ViewState, fields: readonly ProjectField[]): 
     ...knownColumns(state, holds),
     sort: sortKept ? state.sort : sort,
     grouping,
-    subgrouping: subgroupPart(grouping, subgrouping).subgrouping,
+    subgrouping,
     ...(hidden === undefined ? {} : { hidden }),
     filter,
   };

@@ -37,7 +37,7 @@ export const useViewSave = ({
   const [settling, setSettling] = useState<string | null>(null);
   const save = useCallback(async (): Promise<void> => {
     if (current?.definition == null) return;
-    const definition = definitionOf(state, current.kind === 'list');
+    const definition = definitionOf(state, current.kind);
     if (!definitionFits(definition)) {
       const refused = new Error('saved view definition over its bound');
       show({ tone: 'error', message: t(tooBigWords(current.kind)) });

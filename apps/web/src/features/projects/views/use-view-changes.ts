@@ -7,6 +7,8 @@ import { CLEARED_STATE } from './view-state';
 
 export type ViewChangesInputs = ViewSaveInputs & {
   readonly modified: boolean;
+  /** The view on screen keeps more than is drawn of it (`keepsMore`). */
+  readonly newer: boolean;
   readonly rights: ViewRights;
   /** Whether a view may be made from what is on screen. */
   readonly mayAdd: boolean;
@@ -15,6 +17,7 @@ export type ViewChangesInputs = ViewSaveInputs & {
 
 export const useViewChanges = ({
   modified,
+  newer,
   rights,
   mayAdd,
   onSaveAsNew,
@@ -29,12 +32,12 @@ export const useViewChanges = ({
   return useMemo((): BarChanges | null => {
     if (!modified && settling === null) return null;
     // A view a later build saved with what this one cannot draw is never saved over: Save writes only what is shown (D-431).
-    const ownable = current?.definition != null && !current.newer && mayChange(current, rights);
+    const ownable = current?.definition != null && !newer && mayChange(current, rights);
     return {
       onReset: reset,
-      ...(current?.newer === true ? { newer: true } : {}),
+      ...(newer ? { newer } : {}),
       ...(ownable ? { onSave: save, afterSave } : {}),
       ...(mayAdd ? { onSaveAsNew } : {}),
     };
-  }, [modified, settling, current, rights, reset, save, afterSave, mayAdd, onSaveAsNew]);
+  }, [modified, settling, current, newer, rights, reset, save, afterSave, mayAdd, onSaveAsNew]);
 };

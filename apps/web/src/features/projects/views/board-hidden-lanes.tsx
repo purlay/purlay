@@ -21,6 +21,8 @@ interface HiddenLanesProps {
   readonly onShowAll: () => void;
   /** Once the menu has gone: where its choice puts the focus, in place of its button that a last column shown takes away. */
   readonly onCloseAutoFocus: (event: Event) => void;
+  /** Held at the top of the Board's scroller with the columns' heads, where its bands go by under them (D-542). */
+  readonly held?: boolean;
 }
 
 /**
@@ -28,13 +30,19 @@ interface HiddenLanesProps {
  * columns are the board's content, this is a way back to some of them.
  */
 export const HiddenLanes = forwardRef<HTMLButtonElement, HiddenLanesProps>(
-  ({ work, lanes, onShow, onShowAll, onCloseAutoFocus }, ref): React.JSX.Element => {
+  ({ work, lanes, onShow, onShowAll, onCloseAutoFocus, held = false }, ref): React.JSX.Element => {
     const { t } = useI18n();
     const words = t('projects.board.hiddenColumns', { count: lanes.length });
     return (
       // 4 past its edge inside the board's scroller, and brought into view with that much more, so the keyboard's ring (2 out,
       // 2 wide) is never cut at the row's end.
-      <div data-hidden-lanes="" className="flex shrink-0 self-start pt-2 pr-1 max-phone:snap-start">
+      <div
+        data-hidden-lanes=""
+        className={cn(
+          'flex shrink-0 self-start pt-2 pr-1 max-phone:snap-start',
+          held && 'sticky top-0',
+        )}
+      >
         <WorkMenu
           align="end"
           label={t('projects.board.hiddenMenu')}

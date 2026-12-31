@@ -8,7 +8,8 @@ import type { Translate } from '../../../i18n/types';
 import { WorkButton } from '../parts/work-button';
 import { WorkMenuSeparator } from '../parts/work-menu';
 import type { Arrangement } from './arrangement';
-import { BoardColumnItems, boardColumnsWord, NO_FIELDS } from './board-tools';
+import { boardGroupingPhrase } from './board-grouping-words';
+import { BoardColumnItems, NO_FIELDS } from './board-tools';
 import { FilterMenu, filterCountOf, type ToolbarFilter } from './filter-menu';
 import { groupingPhrase } from './grouping-choices';
 import { ListGroupItems } from './list-tools';
@@ -23,7 +24,8 @@ import { sortSentence } from './sort-words';
 const arranged = (t: Translate, kind: ShippedViewKind, arrangement: Arrangement): string | null => {
   if (kind !== 'list' && kind !== 'board') return null;
   const { shown, fields } = arrangement;
-  const group = kind === 'list' ? groupingPhrase(t, arrangement) : boardColumnsWord(t, arrangement);
+  const group =
+    kind === 'list' ? groupingPhrase(t, arrangement) : boardGroupingPhrase(t, arrangement);
   return [
     sortSentence(t, shown.sort, kind === 'list' ? fields : NO_FIELDS),
     `${t('projects.toolbar.group')} ${group}`,

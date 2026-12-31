@@ -68,9 +68,9 @@ describe('a Board’s view state', () => {
   });
 
   test('the List reads and writes its own columns as before, never a card', () => {
-    const list = stateOfDefinition({ v: 1, columns: { order: ['due', 'title'] } }, true);
+    const list = stateOfDefinition({ v: 1, columns: { order: ['due', 'title'] } }, 'list');
     expect(list.card).toBeUndefined();
-    expect(definitionOf({ ...PLAIN_STATE, card: [A] }, true).columns?.order).not.toContain(A);
+    expect(definitionOf({ ...PLAIN_STATE, card: [A] }, 'list').columns?.order).not.toContain(A);
   });
 
   test('a Board’s `group=f:` is the view’s one grouping, as a List’s (F6), kept in the definition’s group', () => {
@@ -80,14 +80,14 @@ describe('a Board’s view state', () => {
     expect(definitionOf(state)).toEqual({ v: 1, group: A });
     expect(stateOfDefinition({ v: 1, group: A }).grouping).toBe(A);
     // Grouped by a field, a Board view and a List view are each drawn whole and saved over.
-    expect(keepsMoreThanDrawn({ v: 1, group: A }, false)).toBe(false);
+    expect(keepsMoreThanDrawn({ v: 1, group: A }, 'board')).toBe(false);
     expect(keepsMoreThanDrawn({ v: 1, group: A })).toBe(false);
   });
 
   test('a Board view naming its cards’ fields is drawn whole and saved over, one naming a List’s column is not', () => {
     const board: SavedViewDefinition = { v: 1, columns: { order: [A] } };
-    expect(keepsMoreThanDrawn(board, false)).toBe(false);
-    expect(keepsMoreThanDrawn({ v: 1, columns: { order: ['due'] } }, false)).toBe(true);
+    expect(keepsMoreThanDrawn(board, 'board')).toBe(false);
+    expect(keepsMoreThanDrawn({ v: 1, columns: { order: ['due'] } }, 'board')).toBe(true);
     // A List places a project's fields among its own columns (D-543), and passes over no key it does not know.
     expect(keepsMoreThanDrawn(board)).toBe(false);
     expect(keepsMoreThanDrawn({ v: 1, columns: { order: ['later'] } })).toBe(true);

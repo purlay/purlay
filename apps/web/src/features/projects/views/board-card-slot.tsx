@@ -77,6 +77,9 @@ interface CardSlotProps extends CardFlags {
   readonly fixed: boolean;
   readonly latest: React.RefObject<CardBoard>;
   readonly inputs: CardInputs;
+  /** Which of its set it is, and of how many, where not all of them are drawn (D-542). */
+  readonly posInSet?: number | undefined;
+  readonly setSize?: number | undefined;
 }
 
 /** The card's handlers, each asking the board as it is when it runs. */
@@ -135,6 +138,8 @@ const DrawnCard = ({
   menuFor,
   renaming,
   settles,
+  posInSet,
+  setSize,
 }: CardSlotProps): React.JSX.Element => {
   const { elements, look, menu, pickers, onAssign } = latest.current;
   const facts = look.factsOf(card);
@@ -144,6 +149,8 @@ const DrawnCard = ({
     <BoardCard
       ref={keptUnder(elements.cards, card.id)}
       role={fixed ? 'gridcell' : 'listitem'}
+      aria-posinset={posInSet}
+      aria-setsize={setSize}
       data-item-id={card.id}
       data-board-card=""
       // The card whose context menu is open looks as it does under the pointer while the pointer is in the menu.

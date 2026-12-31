@@ -19,6 +19,7 @@ import { useBoardElements } from './board-elements';
 import type { ChosenSubject } from './chosen-menu';
 import { listDrag } from './manual-order';
 import type { ProjectViewProps } from './project-views';
+import { dragPlaces, inBands, useBoardBands, type BoardBands } from './use-board-bands';
 import { useBoardChosen, type BoardChosen } from './use-board-chosen';
 import { useBoardColumns, type BoardColumns } from './use-board-columns';
 import { useBoardDrag, type BoardDragging } from './use-board-drag';
@@ -31,11 +32,14 @@ import { useCardEvents } from './use-card-events';
 import { useCardLook } from './use-card-look';
 import { useCardPickers } from './use-card-pickers';
 import { useCardSettle } from './use-card-settle';
+import { useBandsSaid } from './use-bands-said';
 import { useLanesChange, type LanesChange } from './use-lanes-change';
 import { DEFAULT_DENSITY } from './view-state';
 
 export interface Board {
   readonly columns: BoardColumns;
+  /** What the columns are cut across by (D-542); none where the view does not. */
+  readonly bands: BoardBands | null;
   readonly menu: ItemContextMenu<ChosenSubject>;
   readonly chosen: BoardChosen;
   readonly lanesChange: LanesChange;
@@ -46,6 +50,8 @@ export interface Board {
   readonly cards: CardBoard;
   /** What every card's drawing reads beyond its own state (D-369). */
   readonly inputs: CardInputs;
+  /** The band the carried card stays in, while the pointer is past it (D-542); none else. */
+  readonly staysIn: string | null;
   /** The card whose title is being changed in place, and the one settling into its place. */
   readonly renamingId: string | null;
   readonly settlingId: string | null;
@@ -94,7 +100,9 @@ export const useBoard = ({ work, view, actions }: BoardInput): Board => {
   const cardActs = useCardActs({ work, view, actions }, me);
 
   const elements = useBoardElements();
-  const columns = useBoardColumns({ work, view, me });
+  const whole = useBoardColumns({ work, view, me });
+  const bands = useBoardBands(work, view, whole, me);
+  const columns = inBands(whole, bands);
   const look = useCardLook({ work, view, grouping: columns.grouping, people, accent });
   // One context menu for the whole board, opened for the card asked (D-417).
   const menu = useItemContextMenu<ChosenSubject>();
@@ -129,10 +137,10 @@ export const useBoard = ({ work, view, actions }: BoardInput): Board => {
 
   // From here the order is the effects' own: a card settles from where it stands before the focus moves the page, and what puts
   // the focus asks this drawing's handle.
-  const focus = useBoardFocus({ columns, elements, reduced });
+  const focus = useBoardFocus({ columns, bands, elements, reduced });
   const settle = useCardSettle(elements, reduced);
   useBoardRefusals(work, actions, reduced);
-  useBoardHandle({ work, latestWork, actions, columns, elements, setFocused: focus.setFocused });
+  useBoardHandle({ work, latestWork, actions, columns, bands, elements, focus });
   // A card gone from under its open menu, the bar's or a picker's: the focus to the card beside it in its column (#1812).
   const left = useProjectLeftWords(work);
   useKeptPlace({
@@ -159,12 +167,7 @@ export const useBoard = ({ work, view, actions }: BoardInput): Board => {
   });
   const dragging = useBoardDrag({
     items: work.items,
-    places: {
-      board: elements.board,
-      places: elements.columns,
-      cards: elements.cards,
-      cardsIn: columns.cardsIn,
-    },
+    places: dragPlaces(elements, columns, bands),
     placeOf: columns.laneOf,
     onPickUp: (itemId) => {
       // A drag is not a hold: a narrow window's mouse that carries a card does not choose it half a second in.
@@ -174,6 +177,7 @@ export const useBoard = ({ work, view, actions }: BoardInput): Board => {
     onDrop: moves.drop,
   });
 
+  const staysIn = useBandsSaid({ work, view, actions }, columns, bands, dragging.drag);
   const pickers = useCardPickers({ work, actions, people, me, onAssign: moves.followIfMoved });
   const { renamingId, events } = useCardEvents({
     work,
@@ -204,6 +208,7 @@ export const useBoard = ({ work, view, actions }: BoardInput): Board => {
   );
   return {
     columns,
+    bands,
     menu,
     chosen,
     lanesChange,
@@ -227,6 +232,7 @@ export const useBoard = ({ work, view, actions }: BoardInput): Board => {
       onAssign: moves.followIfMoved,
     },
     inputs,
+    staysIn,
     renamingId,
     settlingId: settle.settling,
     phone,

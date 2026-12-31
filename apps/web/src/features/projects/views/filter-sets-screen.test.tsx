@@ -178,11 +178,11 @@ describe('a relative day is the workspace’s, not the browser’s (D-375, #2387
 describe('a view that keeps more than this build shows says so as it opens (D-542)', () => {
   const lines = (world: World): number => within(world.main()).queryAllByText(MORE_KEPT).length;
 
-  test('a Board with a second level, untouched; the standard List beside it says nothing', async () => {
+  test('a Board with a second level it does not draw, untouched; the standard List beside it says nothing', async () => {
     const twoLevels = view({
       name: 'Kim ne yapıyor',
       kind: 'board',
-      definition: { v: 1, group: 'status', subgroup: 'assignee' },
+      definition: { v: 1, group: 'status', subgroup: 'due' },
     });
     const world = await open({
       path: `?view=${twoLevels.id}`,

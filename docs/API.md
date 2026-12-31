@@ -691,7 +691,9 @@ request needs the exact current directory bearer; a browser cookie grants no dir
 Requests retain the ordinary body cap and cross-site defenses. The JSON-media exception and
 PUT/PATCH/DELETE ingress routes apply only to exact SCIM resource paths.
 
-SCIM never guesses an existing native person by email or user name. New-person initialization
+SCIM never guesses an existing native person by email or user name. The directory adds people on the company's proved domains (D-311): a
+`POST /auth/scim/v2/Users` for an address on another domain is `400` with `scimType` `invalidValue`, whether or not it has an account, and
+an address on a proved one that has an account already is `409` with `scimType` `uniqueness`. New-person initialization
 preserves native domain and approval policy, without verifying email or creating credentials.
 Native directory groups project their exact directory/source membership; provider role words
 never become builtin privilege. Source deactivation preserves independent manual/other-directory

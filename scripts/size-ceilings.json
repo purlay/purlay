@@ -607,7 +607,7 @@
     },
     "apps/api/src/modules/workspaces/directory/native-auth.ts": {
       "functions": [380],
-      "complexity": [27]
+      "complexity": [25]
     },
     "apps/api/src/modules/workspaces/directory/native-transaction.ts": {
       "functions": [280]

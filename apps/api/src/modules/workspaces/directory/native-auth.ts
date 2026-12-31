@@ -14,8 +14,10 @@ import type { Clock } from '../../../platform/clock';
 import { type EventBus } from '../../../platform/events';
 import { AppError } from '../../../platform/errors';
 import type { Logger } from '../../../platform/logging';
+import { takenMeanwhile } from '../../auth/password-account';
 import { holdWorkspacesAlone } from '../../auth/person-locks';
 import { noWorkspaceChannels, type WorkspaceChannels } from '../channels-port';
+import { isOnProvedDomain } from '../identity/domains';
 import type { MemberDepartures } from '../member-departures';
 import { lockWorkspaceProjectionScope, workspaceAccessOutcome } from '../provisioning/scope';
 import { publishWorkspaceAccessOutcome } from '../provisioning/administration';
@@ -64,6 +66,40 @@ const forbidden = (): APIError =>
     status: '403',
     detail: 'An exact authorized directory identity is required.',
   });
+/** A person the directory asks for who cannot be added, in the protocol's own kinds of refusal (RFC 7644 §3.12). */
+const cannotBeAdded = (
+  status: 'BAD_REQUEST' | 'CONFLICT',
+  scimType: 'invalidValue' | 'uniqueness',
+  detail: string,
+): APIError =>
+  new APIError(status, {
+    schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],
+    status: status === 'CONFLICT' ? '409' : '400',
+    scimType,
+    detail,
+  });
+/** The address of somebody new, which is on a domain the workspace has proved. */
+const addressToAdd = async (
+  transaction: Transaction,
+  workspaceId: string,
+  typed: unknown,
+): Promise<string> => {
+  const email = typeof typed === 'string' ? normalisedMailbox(typed) : undefined;
+  if (email === undefined) throw forbidden();
+  // Asked before the address is looked up: of one that is not the company's, nothing says whether it has an account.
+  if (!(await isOnProvedDomain(transaction, workspaceId, email)))
+    throw cannotBeAdded(
+      'BAD_REQUEST',
+      'invalidValue',
+      'The address is not on a domain this workspace has proved.',
+    );
+  return email;
+};
+/** Whether an account has the address is known only as one is made with it, also by two requests at once. */
+const sayWhereTaken = (error: unknown): never => {
+  if (takenMeanwhile(error) !== 'address') throw error;
+  throw cannotBeAdded('CONFLICT', 'uniqueness', 'An account has this address already.');
+};
 /** What a directory is told of a change that failed, in the words of its protocol. */
 const directoryRefusal = (error: unknown): Response => {
   const status = error instanceof AppError ? error.status : 500;
@@ -217,21 +253,22 @@ export const workspaceDirectoryNative = (
       if (link === undefined && body !== undefined) {
         if (!current.credential.directory.allow_create || context === undefined) throw forbidden();
         const typed = body['userName'];
-        const email = typeof typed === 'string' ? normalisedMailbox(typed) : undefined;
-        if (email === undefined) throw forbidden();
+        const email = await addressToAdd(current.transaction, current.scope.workspaceId, typed);
         const display = body['displayName'];
         const name =
           typeof display === 'string' && display.trim().length > 0
             ? display.trim()
             : (email.split('@')[0] ?? 'Employee');
-        const user = await transactions.initializeUser(
-          email,
-          async () =>
-            await context?.internalAdapter.createUser(
-              { email, name, emailVerified: false },
-              { method: 'scim' },
-            ),
-        );
+        const user = await transactions
+          .initializeUser(
+            email,
+            async () =>
+              await context?.internalAdapter.createUser(
+                { email, name, emailVerified: false },
+                { method: 'scim' },
+              ),
+          )
+          .catch(sayWhereTaken);
         if (user === undefined) throw forbidden();
         await current.transaction
           .insertInto('workspace_directory_identity_links')

@@ -1,6 +1,6 @@
 /** Public DNS proof is separate from provider credentials; stale replies consume no newer proof. */
 import { Resolver } from 'node:dns/promises';
-import type { Database, Selectable } from '@purlay/db';
+import type { Database, Selectable, Transaction } from '@purlay/db';
 import {
   COMPANY_DOMAINS_MAX,
   COMPANY_DOMAIN_CHALLENGE_SECONDS,
@@ -38,6 +38,29 @@ export const lookupCompanyTxt: CompanyTxtLookup = async (name) => {
 };
 
 type DomainRow = Selectable<Database['workspace_identity_domains']>;
+
+/** Whether the workspace has proved the domain and not let it go: the one rule, for a sign-in and for the directory. */
+export const isProvedDomain = (domain: {
+  readonly verified_at: DomainRow['verified_at'];
+  readonly revoked_at: DomainRow['revoked_at'];
+}): boolean => domain.verified_at !== null && domain.revoked_at === null;
+
+/** Whether the address is on a domain the workspace has proved, exactly: not on one below it, nor on another workspace's. */
+export const isOnProvedDomain = async (
+  transaction: Transaction,
+  workspaceId: string,
+  email: string,
+): Promise<boolean> => {
+  const domain = normalisedCompanyDomain(email.slice(email.lastIndexOf('@') + 1));
+  if (domain === undefined) return false;
+  const rows = await transaction
+    .selectFrom('workspace_identity_domains')
+    .select(['verified_at', 'revoked_at'])
+    .where('workspace_id', '=', workspaceId)
+    .where('domain', '=', domain)
+    .execute();
+  return rows.some(isProvedDomain);
+};
 
 const asDomain = async (
   dependencies: CompanyIdentityDependencies,

@@ -1278,6 +1278,151 @@ describe('integration: native directory provisioning', () => {
     expect(missing.headers.get('content-type')).toContain('application/scim+json');
   });
 
+  /** What the directory is told, as its protocol says a refusal. */
+  const refusalOf = async (response: Response): Promise<unknown> => ({
+    sent: response.status,
+    type: response.headers.get('content-type')?.split(';')[0],
+    body: await response.json(),
+  });
+  const accountsOf = async (email: string): Promise<number> =>
+    (await clone.db.selectFrom('users').select('id').where('email', '=', email).execute()).length;
+
+  test('the directory adds people on the company’s proved domains, and on no other', async () => {
+    const f = await setup();
+    const { workspaceId } = f.configured.fixture.actor.context;
+    // One is asked for and not proved yet, one was proved and let go, one is proved by another workspace alone.
+    const waiting = `waiting-${crypto.randomUUID()}.example`;
+    const letGo = `let-go-${crypto.randomUUID()}.example`;
+    const elsewhere = `elsewhere-${crypto.randomUUID()}.example`;
+    const other = await setup();
+    const now = systemClock.now();
+    const row = (
+      domain: string,
+    ): { domain: string; challenge_issued_at: Date; challenge_expires_at: Date } => ({
+      domain,
+      challenge_issued_at: now,
+      challenge_expires_at: new Date(now.getTime() + 60_000),
+    });
+    await clone.db
+      .insertInto('workspace_identity_domains')
+      .values([
+        {
+          ...row(waiting),
+          workspace_id: workspaceId,
+          challenge_digest: 'a'.repeat(64),
+          challenge_encrypted: Buffer.from('sealed'),
+        },
+        { ...row(letGo), workspace_id: workspaceId, verified_at: now, revoked_at: now },
+        {
+          ...row(elsewhere),
+          workspace_id: other.configured.fixture.actor.context.workspaceId,
+          verified_at: now,
+        },
+      ])
+      .execute();
+    for (const domain of [
+      'not-ours.example',
+      'sub.company.example',
+      'notcompany.example',
+      waiting,
+      letGo,
+      elsewhere,
+    ]) {
+      const email = `person-${crypto.randomUUID()}@${domain}`;
+      const refused = await call(f, 'POST', 'Users', user(crypto.randomUUID(), email));
+      expect([domain, await refusalOf(refused)]).toEqual([
+        domain,
+        {
+          sent: 400,
+          type: 'application/scim+json',
+          body: {
+            schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],
+            status: '400',
+            scimType: 'invalidValue',
+            detail: 'The address is not on a domain this workspace has proved.',
+          },
+        },
+      ]);
+      expect([domain, await accountsOf(email)]).toEqual([domain, 0]);
+    }
+    const proved = `Person-${crypto.randomUUID()}@Company.Example`;
+    expect((await call(f, 'POST', 'Users', user(crypto.randomUUID(), proved))).status).toBe(201);
+    expect(await accountsOf(proved.toLowerCase())).toBe(1);
+  });
+
+  test('an address that has an account is a conflict; on a domain not proved, nothing says that it has one', async () => {
+    const f = await setup();
+    const external = crypto.randomUUID();
+    expect((await call(f, 'POST', 'Users', user(external))).status).toBe(201);
+    const taken = `${external}@company.example`;
+    expect(
+      await refusalOf(await call(f, 'POST', 'Users', user(crypto.randomUUID(), taken))),
+    ).toEqual({
+      sent: 409,
+      type: 'application/scim+json',
+      body: {
+        schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],
+        status: '409',
+        scimType: 'uniqueness',
+        detail: 'An account has this address already.',
+      },
+    });
+    expect(await accountsOf(taken)).toBe(1);
+
+    const { userId } = await aUserRow(clone.db, 'stranger');
+    const { email } = await clone.db
+      .selectFrom('users')
+      .select('email')
+      .where('id', '=', userId)
+      .executeTakeFirstOrThrow();
+    const outside = await call(f, 'POST', 'Users', user(crypto.randomUUID(), email));
+    const nobodys = await call(f, 'POST', 'Users', user(crypto.randomUUID(), `nobody-${email}`));
+    expect(outside.status).toBe(400);
+    expect(await outside.json()).toEqual(await nobodys.json());
+  });
+
+  test('two directories’ calls for one new address at once make one account, and the other is a conflict', async () => {
+    const [a, b] = [await setup(), await setup()];
+    const email = `both-${crypto.randomUUID()}@company.example`;
+    const answers = await Promise.all(
+      [a, b].map(
+        async (f) => (await call(f, 'POST', 'Users', user(crypto.randomUUID(), email))).status,
+      ),
+    );
+    expect(answers.sort()).toEqual([201, 409]);
+    expect(await accountsOf(email)).toBe(1);
+  });
+
+  test('somebody the directory added before their domain was asked about is changed, turned off and on as before', async () => {
+    const f = await setup();
+    const external = crypto.randomUUID();
+    const email = `${external}@company.example`;
+    const id = await resourceId(await call(f, 'POST', 'Users', user(external)));
+    // The domain is no longer the workspace's.
+    await clone.db
+      .updateTable('workspace_identity_domains')
+      .set({ revoked_at: systemClock.now() })
+      .where('workspace_id', '=', f.configured.fixture.actor.context.workspaceId)
+      .execute();
+    expect((await call(f, 'POST', 'Users', user(crypto.randomUUID(), `new-${email}`))).status).toBe(
+      400,
+    );
+    const renamed = { ...(user(external) as object), displayName: 'Another name' };
+    for (const active of [true, false, true])
+      expect([
+        active,
+        (await call(f, 'PUT', `Users/${id}`, { ...renamed, active })).status,
+      ]).toEqual([active, 200]);
+    expect(await accountsOf(email)).toBe(1);
+    const places = await clone.db
+      .selectFrom('workspace_members')
+      .innerJoin('users', 'users.id', 'workspace_members.user_id')
+      .select('workspace_members.id')
+      .where('users.email', '=', email)
+      .execute();
+    expect(places).toHaveLength(1);
+  });
+
   test('directory initialization preserves global account approval and allowed-domain admission', async () => {
     const f = await setup();
     const old = await clone.db
@@ -1311,6 +1456,18 @@ describe('integration: native directory provisioning', () => {
       expect(person.admission_state).toBe('pending');
       expect(person.email_verified).toBe(false);
       expect(person.admission_requires_verified_email).toBe(true);
+      // The company's own domain, and still not one this server lets in.
+      const now = systemClock.now();
+      await clone.db
+        .insertInto('workspace_identity_domains')
+        .values({
+          workspace_id: f.configured.fixture.actor.context.workspaceId,
+          domain: 'outside.example',
+          challenge_issued_at: now,
+          challenge_expires_at: new Date(now.getTime() + 60_000),
+          verified_at: now,
+        })
+        .execute();
       const foreign = crypto.randomUUID();
       expect(
         (await call(f, 'POST', 'Users', user(foreign, `${foreign}@outside.example`))).status,

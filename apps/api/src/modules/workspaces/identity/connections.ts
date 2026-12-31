@@ -20,6 +20,7 @@ import {
   type CompanyIdentityActor,
   type CompanyIdentityDependencies,
 } from './authority';
+import { isProvedDomain } from './domains';
 
 type ConnectionRow = Selectable<Database['workspace_identity_connections']>;
 const connectionView = (row: ConnectionRow, domainVerified: boolean): CompanyIdentityConnection => {
@@ -160,7 +161,13 @@ export const listCompanyConnections = async (
       .execute();
     return {
       data: rows.map((row) =>
-        connectionView(row, row.domain_verified_at !== null && row.domain_revoked_at === null),
+        connectionView(
+          row,
+          isProvedDomain({
+            verified_at: row.domain_verified_at,
+            revoked_at: row.domain_revoked_at,
+          }),
+        ),
       ),
       nextCursor: null,
     };
@@ -312,7 +319,7 @@ export const setCompanyConnectionEnabled = async (
       .where('workspace_id', '=', context.workspaceId)
       .where('id', '=', before.domain_id)
       .executeTakeFirstOrThrow();
-    const verified = domain.verified_at !== null && domain.revoked_at === null;
+    const verified = isProvedDomain(domain);
     if (enabled && !connectionView(before, verified).ready)
       throw identityNotReady(
         'Verify the domain and complete a real provider sign-in test before enabling this connection.',

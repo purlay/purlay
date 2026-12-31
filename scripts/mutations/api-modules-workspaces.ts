@@ -175,6 +175,22 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     ],
   },
   {
+    id: 'directory-adds-people-on-a-domain-not-proved-yet',
+    why: 'a domain only asked for counts as proved, for the directory and for the company sign-in',
+    file: 'apps/api/src/modules/workspaces/identity/domains.ts',
+    find: '}): boolean => domain.verified_at !== null && domain.revoked_at === null;',
+    replace: '}): boolean => domain.revoked_at === null;',
+    tests: ['apps/api/src/modules/workspaces/directory/native-auth.integration.test.ts'],
+  },
+  {
+    id: 'directory-adds-people-on-any-domain',
+    why: 'the directory makes accounts for addresses on domains the workspace has not proved (D-311)',
+    file: 'apps/api/src/modules/workspaces/directory/native-auth.ts',
+    find: '  if (!(await isOnProvedDomain(transaction, workspaceId, email)))\n',
+    replace: '  if (email.length === 0)\n',
+    tests: ['apps/api/src/modules/workspaces/directory/native-auth.integration.test.ts'],
+  },
+  {
     id: 'directory-existing-global-profile-managed',
     why: 'A directory must never acquire ongoing management of an existing canonical profile.',
     file: 'apps/api/src/modules/workspaces/directory/native-auth.ts',

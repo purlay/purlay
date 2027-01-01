@@ -2508,7 +2508,11 @@ filter card (D-542) on its condition; a condition no chip names is counted on a 
 statuses differ from project to project. The **View** menu at the bar's end shows the workspace's saved views (D-547), sets the
 order (due date or newest) and saves, renames, shares, moves and deletes the view shown, each offered only to whoever may; a dot
 marks a view changed and not saved. Filter, order, view and open item are in the address. A row opens the item in its panel over
-the list and closing it gives the row the focus back. A further page is read as the list's end comes near; one that fails
+the list and closing it gives the row the focus back. **Its rows are chosen as the List's are** (D-563): a box at the start of each, Shift, the same
+keys, a held row on a phone, the head's box; a guest has none. The bar has Mark done, Assignee, Status, Priority, Due date and Delete for items of any projects
+at once, one toast and one Undo for them. Status is off over items of more than one project, and any action none of them takes is off; each says why in its
+tip, to a screen reader and when it is pressed. An item of an archived project, and one the person may not delete, is left as it is, named with why and stays chosen.
+The head's box and Ctrl or ⌘ A choose the rows loaded so far: while there are more, the box says how many and a toast that the rest are not chosen. A further page is read as the list's end comes near; one that fails
 leaves the rows read and offers Retry. On a phone a row is up to two lines of the title, then the project, the due day and
 who has it. Export is not offered here.
 

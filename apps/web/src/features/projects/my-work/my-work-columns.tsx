@@ -28,6 +28,30 @@ export const chooseAllOf = (
   };
 };
 
+export const ChooseAllBox = ({
+  choose: { chosen, onToggle },
+  label,
+}: {
+  readonly choose: ChooseAll;
+  /** Which rows it chooses. */
+  readonly label: string;
+}): React.JSX.Element => (
+  <button
+    type="button"
+    role="checkbox"
+    aria-checked={chosen === 'some' ? 'mixed' : chosen === 'all'}
+    aria-label={label}
+    onClick={onToggle}
+    className={chooseBoxClasses(chosen !== 'none')}
+  >
+    {chosen === 'all' ? (
+      <WorkGlyph name="check" size="xs" />
+    ) : chosen === 'some' ? (
+      <span aria-hidden="true" className="block h-0-5 w-2 rounded-pill bg-current" />
+    ) : null}
+  </button>
+);
+
 export const MyWorkColumns = ({
   choose,
   assignee = false,
@@ -47,20 +71,7 @@ export const MyWorkColumns = ({
     >
       <div className={cn(MINE_COL.check, 'flex h-full items-center pl-3')}>
         {choose === null ? null : (
-          <button
-            type="button"
-            role="checkbox"
-            aria-checked={choose.chosen === 'some' ? 'mixed' : choose.chosen === 'all'}
-            aria-label={t('projects.list.selectAll')}
-            onClick={choose.onToggle}
-            className={chooseBoxClasses(choose.chosen !== 'none')}
-          >
-            {choose.chosen === 'all' ? (
-              <WorkGlyph name="check" size="xs" />
-            ) : choose.chosen === 'some' ? (
-              <span aria-hidden="true" className="block h-0-5 w-2 rounded-pill bg-current" />
-            ) : null}
-          </button>
+          <ChooseAllBox choose={choose} label={t('projects.list.selectAll')} />
         )}
       </div>
       <div aria-hidden="true" className="min-w-0 flex-1 pl-1">

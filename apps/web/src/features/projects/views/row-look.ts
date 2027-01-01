@@ -37,3 +37,11 @@ export const chooseBoxClasses = (filled: boolean): string =>
     'press-icon relative inline-grid size-check place-items-center rounded-check border-check text-on-accent after:absolute after:-inset-2',
     filled ? 'border-check-fill bg-check-fill' : 'border-check-edge bg-table-surface',
   );
+
+/**
+ * On a phone the box's column costs a title's room (D-383), so it is drawn only while rows are chosen (`data-choosing` on the
+ * list, set once a held row or Space chose one, D-415); at rest it stays out of the flow, unseen and untouched, for a screen
+ * reader to reach.
+ */
+export const phoneChooseCellClasses =
+  'max-phone:pointer-events-none max-phone:absolute max-phone:opacity-0 max-phone:[[data-choosing]_&]:pointer-events-auto max-phone:[[data-choosing]_&]:static max-phone:[[data-choosing]_&]:opacity-100';

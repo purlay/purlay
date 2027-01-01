@@ -1,6 +1,6 @@
 /**
  * The Overview's Items (#2386) in the browser: the items of every project in one list, filtered from a chip, kept over a reload,
- * saved as a view, opened in its panel; and the same list on a phone.
+ * saved as a view, opened in its panel; items of two projects changed together (D-563); and the same list on a phone.
  */
 import { messageId } from '@purlay/types';
 import { expect, test } from './fixtures';
@@ -54,6 +54,47 @@ test('lists every project’s open items, filters from a chip, saves the view an
   await page.keyboard.press('Escape');
   await expect(panel).toHaveCount(0);
   await expect(rows.first()).toBeFocused();
+});
+
+test('changes chosen items of two projects at once, with one Undo @look', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+  expectNoAxe,
+}) => {
+  const owner = api('dogancan');
+  const workspace = { id: tenant.workspaceId, slug: tenant.slug };
+  for (const [name, title] of [
+    ['Bandırma depo', 'Raf kurulumu'],
+    ['Gebze hattı', 'Forklift eğitimi'],
+  ] as const) {
+    const made = await makeProject(owner, workspace, name, { templateId: 'blank' });
+    await addItem(owner, tenant.workspaceId, made.detail.id, title);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn();
+  await page.goto(`/w/${tenant.slug}/projects?view=items`);
+  const main = page.getByRole('main');
+  const rows = main.locator('[data-item-row]');
+  await expect(rows).toHaveCount(2);
+  await rows.first().getByRole('checkbox').click();
+  await rows
+    .last()
+    .getByRole('checkbox')
+    .click({ modifiers: ['Shift'] });
+  const bar = page.getByRole('toolbar', { name: 'Selected items' });
+  await expect(bar.getByRole('status')).toHaveText('2 selected');
+  // Two projects, two sets of statuses: it says so to whoever reaches it.
+  await bar.getByRole('button', { name: 'Status' }).hover();
+  await expect(page.getByRole('tooltip')).toContainText('Each project has its own statuses.');
+  await expectNoAxe(main);
+
+  await bar.getByRole('button', { name: 'Mark done' }).click();
+  await expect(rows).toHaveCount(0);
+  await expect(page.getByText('Marked 2 items done')).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+  await expect(rows).toHaveCount(2);
 });
 
 test('scrolls its own rows and reads a further page only as their end comes near', async ({
@@ -133,5 +174,17 @@ test('keeps inside a phone’s window, a row in two lines @look', async ({
   );
   expect(Math.round(lines)).toBe(2);
   expect(await row.evaluate((element) => element.scrollHeight - element.clientHeight)).toBe(0);
+  await expectNoAxe(page.getByRole('main'));
+
+  // Held, the row is chosen: its box comes, its words move aside for it, and the page is no wider.
+  const at = await title.boundingBox();
+  if (at === null) throw new Error('the title is not drawn');
+  await page.mouse.move(at.x + 20, at.y + 10);
+  await page.mouse.down();
+  const sheet = page.getByRole('toolbar', { name: 'Selected items' });
+  await expect(sheet).toBeVisible();
+  await page.mouse.up();
+  await expect(row.getByRole('checkbox')).toBeChecked();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expectNoAxe(page.getByRole('main'));
 });

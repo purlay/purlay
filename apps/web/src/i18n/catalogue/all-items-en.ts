@@ -85,6 +85,24 @@ export const allItemsEn = {
   'projects.allItems.noMatch.clear': 'Clear filters',
   'projects.allItems.error': 'The items could not be loaded',
   'projects.allItems.loading': 'Items are loading',
+  'projects.allItems.selectRead': {
+    one: 'Select the {count} item loaded so far',
+    other: 'Select the {count} items loaded so far',
+  },
+  'projects.allItems.choseRead': {
+    one: '{count} loaded item is selected',
+    other: '{count} loaded items are selected',
+  },
+  'projects.allItems.choseReadMore':
+    'The list goes on below. Items that are not loaded yet are not selected.',
+  'projects.allItems.bulk.archived': 'its project is archived',
+  'projects.allItems.bulk.allArchived':
+    'These items are in an archived project. Restore the project to change them.',
+  'projects.allItems.bulk.statusOfMany':
+    'Each project has its own statuses. Select items of one project to change their status.',
+  'projects.allItems.bulk.statusUnread': 'The project’s statuses are still loading.',
+  'projects.allItems.bulk.notYours':
+    'Only the person who made an item, an owner or an admin can delete it.',
   'projects.allItems.more': 'Loading more items',
   'projects.allItems.moreFailed': 'The rest could not be loaded.',
 } as const;

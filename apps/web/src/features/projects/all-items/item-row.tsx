@@ -1,9 +1,8 @@
 /**
  * A row of the list over every project (#2386, the approved picture): the key and title, the project with its health, the
- * status, who has it, the due day, the priority and the estimate. It reads and opens; the item is changed in its panel. On a
- * phone, as My work there: up to two lines of the title, then the project, the day and who has it.
- *
- * The first column is kept empty, as wide as the box that will choose a row (its own change), so nothing moves when it comes.
+ * status, who has it, the due day, the priority and the estimate. It is chosen by its box and opened by the rest of it; the
+ * item is changed in its panel, or with others from the bar. On a phone, as My work there: up to two lines of the title, then
+ * the project, the day and who has it; its box is drawn only while rows are chosen (D-415).
  */
 import { memo } from 'react';
 import type { User, WorkItem } from '@purlay/types';
@@ -15,10 +14,14 @@ import { shortDay } from '../health-words';
 import { dueMarkOf } from '../my-work/model';
 import type { RowProject } from '../my-work/my-work-data';
 import { MINE_COL, RowKey, rowKeyOf } from '../my-work/my-work-row';
-import { RowStatus } from '../my-work/my-work-row-parts';
+import { ChooseBox, RowStatus } from '../my-work/my-work-row-parts';
 import { Face } from '../parts/face';
 import { HealthGlyph, PriorityWord, type HealthShape } from '../parts/pill';
+import { letGoFromBox } from '../parts/row-choice';
+import { rowKeyTaken } from '../parts/row-keys';
 import { WorkGlyph } from '../parts/work-glyph';
+import { phoneChooseCellClasses } from '../views/row-look';
+import type { ItemRowRuns } from './chosen-rows';
 
 export const ALL_COL = {
   check: MINE_COL.check,
@@ -55,21 +58,27 @@ const DueDay = ({
   );
 };
 
-export interface ItemRowProps {
+interface ItemCellsProps {
   readonly item: WorkItem;
   readonly project: RowProject | undefined;
   readonly health: HealthShape | undefined;
   readonly assignee: User | undefined;
   readonly today: string;
+}
+
+interface ItemRowProps extends ItemCellsProps {
+  /** Its panel is open over the list. */
   readonly open: boolean;
+  readonly chosen: boolean;
+  readonly reduced: boolean;
   readonly attributes: RowAttributes;
-  readonly onOpen: (itemId: string) => void;
+  readonly runs: ItemRowRuns;
 }
 
 const ProjectName = ({
   project,
   health,
-}: Pick<ItemRowProps, 'project' | 'health'>): React.JSX.Element => {
+}: Pick<ItemCellsProps, 'project' | 'health'>): React.JSX.Element => {
   const { t } = useI18n();
   return (
     <span className="flex min-w-0 items-center gap-2">
@@ -81,43 +90,21 @@ const ProjectName = ({
   );
 };
 
-export const ItemRow = memo(function ItemRow({
+/** What the row says, drawn again only for its item: choosing one row leaves the others' words as they are. */
+const ItemCells = memo(function ItemCells({
   item,
   project,
   health,
   assignee,
   today,
-  open,
-  attributes,
-  onOpen,
-}: ItemRowProps): React.JSX.Element {
+}: ItemCellsProps): React.JSX.Element {
   const { t } = useI18n();
   const known = item.projectId === null || project !== undefined;
   return (
-    <div
-      {...attributes}
-      role="row"
-      data-item-row=""
-      data-item={item.id}
-      aria-selected={open}
-      onClick={() => {
-        onOpen(item.id);
-      }}
-      onKeyDown={(event) => {
-        if (event.key !== 'Enter' && event.key !== 'F2') return;
-        event.preventDefault();
-        onOpen(item.id);
-      }}
-      className={cn(
-        attributes.className,
-        'flex w-full cursor-pointer items-center border-b-hairline border-table-divider text-control text-ink focus-visible:-outline-offset-focus',
-        open ? 'bg-table-selected hover:bg-table-selected-hover' : 'hover:bg-table-hover',
-      )}
-    >
-      <div role="gridcell" aria-hidden="true" className={cn(ALL_COL.check, 'max-phone:w-3')} />
+    <>
       <div
         role="gridcell"
-        className="flex min-w-0 flex-1 flex-col justify-center gap-0-5 self-stretch pr-2 pl-1 max-phone:py-2 phone:border-r-hairline phone:border-table-divider"
+        className="flex min-w-0 flex-1 flex-col justify-center gap-0-5 self-stretch pr-2 pl-1 max-phone:py-2 max-phone:pl-4 max-phone:[[data-choosing]_&]:pl-1 phone:border-r-hairline phone:border-table-divider"
       >
         <span className="flex min-w-0 items-center gap-2">
           <RowKey value={rowKeyOf(item, project)} width={null} />
@@ -167,6 +154,66 @@ export const ItemRow = memo(function ItemRow({
       >
         {item.estimateMinutes === null ? null : timeWords(t, item.estimateMinutes)}
       </div>
-    </div>
+    </>
   );
 });
+
+export const ItemRow = ({
+  open,
+  chosen,
+  reduced,
+  attributes,
+  runs,
+  ...cells
+}: ItemRowProps): React.JSX.Element => {
+  const { item } = cells;
+  const { choose } = runs;
+  return (
+    <div
+      {...attributes}
+      role="row"
+      data-item-row=""
+      data-item={item.id}
+      aria-current={open ? 'true' : undefined}
+      aria-selected={choose === null ? undefined : chosen}
+      onFocus={(event) => {
+        attributes.onFocus(event);
+        if (event.target === event.currentTarget) runs.focused(item.id);
+      }}
+      onContextMenu={runs.hold.contextMenu}
+      onPointerDown={(event) => {
+        runs.hold.pointerDown(event, item.id);
+      }}
+      onPointerMove={runs.hold.pointerMove}
+      onPointerUp={runs.hold.letGo}
+      onPointerCancel={runs.hold.letGo}
+      onClick={() => {
+        runs.press(item);
+      }}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing || letGoFromBox(event, runs.letAllGo)) return;
+        if (event.target !== event.currentTarget) return;
+        if (event.key === 'F2') runs.open(item);
+        else if (!rowKeyTaken(event, item, runs)) return;
+        event.preventDefault();
+      }}
+      className={cn(
+        attributes.className,
+        // A held finger chooses the row on a phone: it selects no words on the way.
+        'flex w-full cursor-pointer items-center border-b-hairline border-table-divider text-control text-ink focus-visible:-outline-offset-focus max-phone:select-none',
+        open || chosen ? 'bg-table-selected hover:bg-table-selected-hover' : 'hover:bg-table-hover',
+      )}
+    >
+      <div
+        role="gridcell"
+        aria-hidden={choose === null ? true : undefined}
+        className={cn(ALL_COL.check, 'flex h-full items-center pl-3', phoneChooseCellClasses)}
+      >
+        {choose === null ? null : (
+          <ChooseBox item={item} chosen={chosen} reduced={reduced} choose={choose} />
+        )}
+      </div>
+      <ItemCells {...cells} />
+    </div>
+  );
+};

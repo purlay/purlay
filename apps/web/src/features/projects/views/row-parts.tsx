@@ -388,6 +388,22 @@ export const refusalOfItem = (
 };
 
 /** A refused finish's toast action: Finish anyway… for the one who may, else open the first blocker; none for another refusal. */
+export const openBlockerAction = (
+  t: Translate,
+  { blockers }: NonNullable<Note['blocked']>,
+  openLinked: WorkActions['openLinked'],
+): { readonly actionLabel?: string; readonly onAction?: () => void } => {
+  const [first] = blockers;
+  return first === undefined
+    ? {}
+    : {
+        actionLabel: t('projects.refusal.open', { key: first.key ?? first.title }),
+        onAction: (): void => {
+          openLinked(first.id, first.projectId);
+        },
+      };
+};
+
 export const refusalToastAction = (
   t: Translate,
   note: Pick<Note, 'blocked'>,
@@ -403,13 +419,5 @@ export const refusalToastAction = (
         actions.finishAnyway(itemId, refusal);
       },
     };
-  const first = refusal.blockers[0];
-  return first === undefined
-    ? {}
-    : {
-        actionLabel: t('projects.refusal.open', { key: first.key ?? first.title }),
-        onAction: (): void => {
-          actions.openLinked(first.id, first.projectId);
-        },
-      };
+  return openBlockerAction(t, refusal, actions.openLinked);
 };

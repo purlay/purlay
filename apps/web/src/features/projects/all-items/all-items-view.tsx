@@ -115,7 +115,12 @@ const useShownList = (): {
 const useOpenedOverList = (
   items: readonly WorkItem[] | undefined,
   focusRow: (itemId: string) => void,
-): { readonly opened: OpenedItem; readonly projectId: string | null | undefined } => {
+): {
+  readonly opened: OpenedItem;
+  readonly projectId: string | null | undefined;
+  /** These items are deleted: a panel open on one of them closes, in place of its address, so Back does not go to it (#2475). */
+  readonly leave: (itemIds: readonly string[]) => void;
+} => {
   const { search } = useRoute();
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
@@ -150,7 +155,14 @@ const useOpenedOverList = (
     latestGo.current({ [ITEM_PARAM]: null }, true);
   }, [show, t, unopened]);
   const found = listed ?? read.data;
+  const openNow = useRef(id);
+  openNow.current = id;
+  const leave = useCallback((itemIds: readonly string[]): void => {
+    if (openNow.current !== null && itemIds.includes(openNow.current))
+      latestGo.current({ [ITEM_PARAM]: null }, true);
+  }, []);
   return {
+    leave,
     opened: { id, arrived: id !== null && id === arrivedWith, ask: null, open, close },
     projectId: found?.projectId,
   };
@@ -317,7 +329,7 @@ const AllItemsView = ({
     projects: rows.map((row) => ({ id: row.projectId, name: row.name })),
     facts: ['projects', 'assignees', 'due', 'start', 'priorities', 'estimate', 'makers'],
   };
-  const { opened, projectId } = useOpenedOverList(read.items, behind.focusItem);
+  const { opened, projectId, leave } = useOpenedOverList(read.items, behind.focusItem);
   const plain = !isModified({ ...OPEN_VIEW, sort: state.sort }, state);
   return (
     <div ref={box} className="flex min-h-0 flex-1 flex-col" aria-busy={read.stale}>
@@ -374,6 +386,7 @@ const AllItemsView = ({
           <ItemTable
             items={items}
             whole={read.whole}
+            heldNow={read.heldNow}
             moreFailed={read.moreFailed}
             loadMore={read.loadMore}
             retry={read.retry}
@@ -383,6 +396,7 @@ const AllItemsView = ({
             today={today}
             openId={opened.id}
             onOpen={opened.open}
+            onLeft={leave}
           />
         }
       />

@@ -1,11 +1,11 @@
 /**
- * Change password (D-179 §4), on Sessions & account — only for an account that has one (`hasPassword`); one that has
- * none may set its first (`set-password-card.tsx`). The new password is read against the policy as it is typed (`passwordProblem`,
- * `@purlay/types`, the same function the server runs); the server says it again, by rule name. A success
- * ends every other session of the person — the page says so — and keeps this one. A wrong current
+ * Change password (D-179 §4), from the password's row on Sessions & account — only for an account that has one
+ * (`hasPassword`); one that has none may set its first (`set-password-dialog.tsx`). The new password is read against the
+ * policy as it is typed (`passwordProblem`, `@purlay/types`, the same function the server runs); the server says it again, by
+ * rule name. A success ends every other session of the person, says so and closes; this session stays. A wrong current
  * password is one sentence; a wait is told in minutes.
  */
-import { passwordProblem, type PasswordByLink, type PasswordProblem } from '@purlay/types';
+import { passwordProblem, type PasswordProblem } from '@purlay/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
@@ -14,7 +14,10 @@ import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import type { PlainKey } from '../../../i18n/types';
 import { Button } from '../../../ui/button';
+import { Dialog } from '../../../ui/dialog';
+import { perOpening } from '../../../ui/per-opening';
 import { TextField } from '../../../ui/text-field';
+import { useToast } from '../../../ui/toast';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import {
   isPasswordProblem,
@@ -23,8 +26,6 @@ import {
   PasswordRules,
 } from '../../password/password-rules';
 import { useSession } from '../../session/session';
-import { SettingsCard } from '../page';
-import { PasswordByLinkLine } from './password-by-link';
 import { refusedWait, type WaitWords } from '../../sign-in/wait-words';
 
 type Said =
@@ -57,24 +58,27 @@ const refusalOf = (caught: unknown): Said => {
   return { field: 'form', key: 'settings.account.password.failed' };
 };
 
-export const ChangePasswordCard = ({
-  email,
-  byLink,
-}: {
+export interface PasswordDialogProps {
   readonly email: string;
-  /** The administrator's link that chose the password, while it is the account's. */
-  readonly byLink?: PasswordByLink | undefined;
-}): React.JSX.Element => {
+  readonly open: boolean;
+  readonly onOpenChange: (open: boolean) => void;
+}
+
+const ChangePasswordForm = ({
+  email,
+  open,
+  onOpenChange,
+}: PasswordDialogProps): React.JSX.Element => {
   const { t } = useI18n();
   const api = useApi();
   const client = useQueryClient();
+  const { show } = useToast();
   const { user } = useSession();
   const formId = useId();
   const [current, setCurrent] = useState('');
   const [next, setNext] = useState('');
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState<Said | null>(null);
-  const [done, setDone] = useState(false);
 
   const problem = passwordProblem(next, { email, name: user.displayName });
   const sentence = (one: Said): string =>
@@ -82,15 +86,7 @@ export const ChangePasswordCard = ({
   const words = (about: Said['field']): { error: string } | Record<string, never> =>
     said?.field === about ? { error: sentence(said) } : {};
 
-  // The password is their own now, and no link's: what the card says of the one before goes.
-  const changed = (): void => {
-    setCurrent('');
-    setNext('');
-    void client.invalidateQueries({ queryKey: keys.mySignIn });
-  };
-
   const submit = async (): Promise<void> => {
-    setDone(false);
     if (problem !== undefined) {
       setSaid({ field: 'next', key: PASSWORD_PROBLEMS[problem] });
       return;
@@ -99,43 +95,52 @@ export const ChangePasswordCard = ({
     setSaid(null);
     try {
       await api.changePassword({ currentPassword: current, newPassword: next });
-      changed();
-      setDone(true);
     } catch (caught) {
       setSaid(refusalOf(caught));
-    } finally {
       setBusy(false);
+      return;
     }
+    // The password is their own now, and no link's: what the row says of the one before goes, and so do the other sessions.
+    void client.invalidateQueries({ queryKey: keys.mySignIn });
+    void client.invalidateQueries({ queryKey: keys.mySessions });
+    show({ message: t('settings.account.password.done') });
+    onOpenChange(false);
   };
 
   return (
-    <SettingsCard
-      title={t('settings.account.password.title')}
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) onOpenChange(next);
+      }}
+      title={t('settings.account.password.submit')}
       description={t('settings.account.password.description')}
+      closeLabel={t('common.close')}
       footer={
         <>
-          {done && (
-            <p role="status" className="mr-auto text-label text-success-text">
-              {t('settings.account.password.done')}
-            </p>
-          )}
-          {/* In the card's footer, outside the form: `form` joins it, so Enter in a field presses it. */}
+          <Button
+            disabled={busy}
+            onClick={() => {
+              onOpenChange(false);
+            }}
+          >
+            {t('common.cancel')}
+          </Button>
           <Button variant="primary" busy={busy} type="submit" form={formId}>
             {t('settings.account.password.submit')}
           </Button>
         </>
       }
     >
-      {byLink !== undefined && <PasswordByLinkLine use={byLink} />}
       <form
         id={formId}
-        aria-label={t('settings.account.password.title')}
+        aria-label={t('settings.account.password.submit')}
         noValidate
         onSubmit={(event) => {
           event.preventDefault();
           void submit();
         }}
-        className="flex max-w-field flex-col gap-4 px-6 py-5 max-narrow:max-w-none max-narrow:px-4 max-narrow:py-4"
+        className="flex flex-col gap-4"
       >
         {/* Names the account for a password manager, which files the new password under it. */}
         <VisuallyHidden asChild>
@@ -173,7 +178,6 @@ export const ChangePasswordCard = ({
           onChange={(event) => {
             setNext(event.target.value);
             setSaid(null);
-            setDone(false);
           }}
         />
         <PasswordRules password={next} problem={problem} />
@@ -183,6 +187,9 @@ export const ChangePasswordCard = ({
           </p>
         )}
       </form>
-    </SettingsCard>
+    </Dialog>
   );
 };
+
+/** Each opening starts empty: what was typed in one that was closed is forgotten. */
+export const ChangePasswordDialog = perOpening(ChangePasswordForm);

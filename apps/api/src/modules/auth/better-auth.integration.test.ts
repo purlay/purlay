@@ -533,7 +533,8 @@ describe('integration: a session the library ends is told to its sockets (D-85)'
 
   test.each([
     ['the ending of the others', 'delete on sessions'],
-    ['the writing of it', 'update on accounts'],
+    // Of the password alone: the sign-in after it writes when it was on the same row (D-562).
+    ['the writing of it', 'update of password on accounts'],
   ])(
     'a change of password in which %s fails changes nothing, and announces nothing',
     async (_what, act) => {

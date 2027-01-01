@@ -75,13 +75,12 @@ test.describe('where you are signed in', () => {
     await expect(rows).toHaveCount(2);
     const current = rows.filter({ hasText: 'This device' });
     await expect(current).toHaveCount(1);
-    await expect(current.getByRole('button')).toHaveCount(0);
+    await expect(rows.first()).toContainText('This device');
     await expect(rows.filter({ hasText: 'Web browser' })).toHaveCount(2);
 
-    await card.getByRole('button', { name: 'Sign out' }).click();
+    await rows.nth(1).getByRole('button', { name: 'Sign out' }).click();
     await expect(rows).toHaveCount(1);
     await expect(here.getByText('Web browser was signed out.')).toBeVisible();
-    await expect(card.getByText('You are not signed in anywhere else')).toBeVisible();
 
     // The other browser was told its session ended; this one is still signed in, read again.
     await expect(there).toHaveURL(/\/sign-in\?reason=ended$/);
@@ -119,10 +118,11 @@ test.describe('how you sign in', () => {
     await page.goto(`/w/${workspace.slug}/settings/account`);
     const card = page.getByRole('region', { name: 'How you sign in' });
     await expect(
-      card.getByText('Your GitHub account’s address. You sign in with GitHub.'),
+      card.getByText('Your GitHub account’s address. Security emails go here.'),
     ).toBeVisible();
-    await expect(card.getByText(/^You can sign in with this GitHub account\./)).toBeVisible();
-    await expect(card.getByText(/Nothing else signs in to your account/)).toBeVisible();
+    // Their session was made for them, not by signing in, so no last sign-in is said (D-562).
+    await expect(card.getByText(/^Linked on [^.]+\.$/)).toBeVisible();
+    await expect(card.getByText(/^This is the only way into your account/)).toBeVisible();
     await expect(card.getByRole('button')).toHaveCount(0);
   });
 });

@@ -254,9 +254,11 @@ const leftWithNobody = async (
   return unowned;
 };
 
-/** What the account was told by mail or on the page, and when, as a new account has it. */
+/** What the account was told by mail or on the page, and when its letters signed it in, as a new account has it. */
 const NOTICES_FORGOTTEN = {
   admission_decided_at: null,
+  // When a letter to the address last signed them in (D-562); the other ways go with their rows of `accounts`.
+  email_sign_in_at: null,
   // Nothing is mailed to an erased account, and its address is gone (D-240).
   missed_mail_since: null,
   // When a link last gave the account a password, and when its person was told (D-503).

@@ -187,9 +187,7 @@ test('GitHub is removed with the password and a code, by the keyboard alone; the
   const page = await administrator.newPage();
   await page.goto('/w/acme-engineering/settings/account');
   const card = page.getByRole('region', { name: 'How you sign in' });
-  await expect(
-    card.getByText(/^You can sign in with this GitHub account\. Linked on /),
-  ).toBeVisible();
+  await expect(card.getByText(/^Linked on .+\. Last sign-in: /)).toBeVisible();
   await card.getByRole('button', { name: 'Remove GitHub…' }).focus();
   await page.keyboard.press('Enter');
   const dialog = page.getByRole('dialog', { name: 'Remove GitHub?' });
@@ -209,7 +207,7 @@ test('GitHub is removed with the password and a code, by the keyboard alone; the
   ).toBeVisible();
   await expect(dialog).toBeHidden();
   await expect(card.getByText('GitHub', { exact: true })).toHaveCount(0);
-  await expect(card.getByRole('group', { name: 'How you sign in' })).toBeFocused();
+  await expect(card.getByRole('list', { name: 'How you sign in' })).toBeFocused();
   expect((await page.request.get('/api/me')).status()).toBe(200);
   const letter = await letterWith(mailbox, /GitHub no longer signs in to your Purlay account/);
   expect(letter.to).toEqual([EMAIL]);

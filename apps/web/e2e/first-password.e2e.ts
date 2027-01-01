@@ -1,5 +1,5 @@
 /**
- * A first password after a letter (D-540), in a browser: the card asks for the letter, the link's token is out of the address
+ * A first password after a letter (D-540), in a browser: the password's row asks for the letter, the link's token is out of the address
  * before anything is drawn, and only the button sends the password. The letter itself, and who may, are the API's own tests
  * (`first-password-letter.integration.test.ts`).
  */
@@ -28,7 +28,9 @@ const madeByGitHub = async (page: Page, api: ApiClient): Promise<void> => {
   await page.route('**/api/me/sign-in', (route) => route.fulfill({ json: said }));
 };
 
-test('the card asks for the letter, and its link takes the password', async ({ newcomer }) => {
+test('the password’s row asks for the letter, and its link takes the password', async ({
+  newcomer,
+}) => {
   const person = await newcomer('first-password');
   const page = await person.page();
   await madeByGitHub(page, person.api);
@@ -44,7 +46,8 @@ test('the card asks for the letter, and its link takes the password', async ({ n
   });
 
   await page.goto('/account');
-  const card = page.getByRole('region', { name: 'Set a password' });
+  await page.getByRole('button', { name: 'Set password…' }).click();
+  const card = page.getByRole('dialog', { name: 'Set a password' });
   await card.getByRole('button', { name: 'Email me a link' }).click();
   await expect(card.getByRole('status')).toContainText('A link is on its way to');
   expect(letters).toBe(1);

@@ -1,6 +1,6 @@
 /**
  * Setting a first password on Sessions & account (D-481), through the real frame: who is offered it, what is sent, what each
- * refusal says and where, and the cards that take its place once the account has one.
+ * refusal says and where, and the row once the account has one.
  */
 import { describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
@@ -11,6 +11,7 @@ import { ApiError } from '../../../data/errors';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { aSession, aSignedInApi } from '../../../testing/fixtures';
+import { expectFocusOn } from '../../../testing/focus';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import { Toaster } from '../../../ui/toast';
@@ -51,13 +52,14 @@ const open = async (api: Partial<Api>): Promise<View> => {
 };
 
 const type = async (view: View, password: string): Promise<void> => {
+  await person().click(await view.findByRole('button', { name: 'Set password…' }));
   const form = within(await view.findByRole('form', { name: 'Set a password' }));
   await person().type(form.getByLabelText('New password'), password);
   await person().click(view.getByRole('button', { name: 'Set password' }));
 };
 
 describe('setting a first password', () => {
-  test('says what it does, sends it, and the cards of an account with one take its place', async () => {
+  test('says what it does, sends it, and the row of an account with one takes its place', async () => {
     const sent: string[] = [];
     const view = await open({
       mySignIn: () => Promise.resolve(sent.length === 0 ? WITHOUT : WITH),
@@ -66,18 +68,23 @@ describe('setting a first password', () => {
         return Promise.resolve();
       },
     });
-    const card = await view.findByRole('region', { name: 'Set a password' });
+    expect(await view.findByText('Not set.')).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Set password…' }));
+    const card = view.getByRole('dialog', { name: 'Set a password' });
     expect(card.textContent).toContain(
       'Your other sessions are signed out, and an email tells you.',
     );
     expect(card.textContent).toContain('two-step verification');
     expect(view.queryByRole('region', { name: 'Two-step verification' })).toBeNull();
     await expectNoAxeViolations(card);
+    await person().click(within(card).getByRole('button', { name: 'Cancel' }));
     await type(view, GOOD);
     await view.findByText('Your password is set. Your other sessions were signed out.');
     expect(sent).toEqual([GOOD]);
-    await view.findByRole('button', { name: 'Change password' });
-    expect(view.queryByRole('region', { name: 'Set a password' })).toBeNull();
+    await view.findByRole('button', { name: 'Change password…' });
+    expect(view.queryByRole('dialog')).toBeNull();
+    // The button that opened it is the same one, by its new name.
+    expectFocusOn(view.getByRole('button', { name: 'Change password…' }));
     expect(view.getByRole('region', { name: 'Two-step verification' })).toBeDefined();
     view.unmount();
   });
@@ -88,9 +95,24 @@ describe('setting a first password', () => {
     for (const answer of [older, { ...WITHOUT, canSetPassword: false }, WITH]) {
       const view = await open({ mySignIn: () => Promise.resolve(answer) });
       await view.findByText('ada@example.test');
-      expect(view.queryByRole('region', { name: 'Set a password' })).toBeNull();
+      expect(view.queryByRole('button', { name: 'Set password…' })).toBeNull();
+      expect(view.queryByText('Not set.')).toBeNull();
       view.unmount();
     }
+  });
+
+  test('Esc closes it and forgets what was typed; not while it is being sent', async () => {
+    const view = await open({
+      mySignIn: () => Promise.resolve(WITHOUT),
+      setFirstPassword: () => new Promise(() => undefined),
+    });
+    await type(view, 'short');
+    await person().keyboard('{Escape}');
+    expect(view.queryByRole('dialog')).toBeNull();
+    await type(view, GOOD);
+    await person().keyboard('{Escape}');
+    expect(view.getByRole('dialog', { name: 'Set a password' })).toBeDefined();
+    view.unmount();
   });
 
   test('a password the policy refuses is said by the field, before anything is sent', async () => {
@@ -148,7 +170,26 @@ describe('setting a first password', () => {
       },
     });
     await type(view, GOOD);
-    await view.findByRole('button', { name: 'Change password' });
+    await view.findByRole('button', { name: 'Change password…' });
+    expect(view.getByText(/^The password was not set\. /)).toBeDefined();
+    expect(view.queryByRole('dialog')).toBeNull();
+    view.unmount();
+  });
+
+  test('while the rest is read again, the password just set is not asked for anew', async () => {
+    let set = false;
+    const view = await open({
+      me: () => (set ? new Promise(() => undefined) : Promise.resolve(aSession())),
+      mySignIn: () => Promise.resolve(set ? WITH : WITHOUT),
+      setFirstPassword: () => {
+        set = true;
+        return Promise.resolve();
+      },
+    });
+    await type(view, GOOD);
+    await view.findByText('Your password is set. Your other sessions were signed out.');
+    await view.findByText('Change…');
+    expect(view.queryByRole('dialog', { name: 'Change password' })).toBeNull();
     view.unmount();
   });
 

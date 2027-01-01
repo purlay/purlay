@@ -52,7 +52,7 @@ describe('an account in no workspace', () => {
     await view.findByRole('heading', { level: 1, name: 'Sessions & account' });
     await settle();
     expect(where(view)).toBe('/account');
-    for (const name of ['How you sign in', 'Where you are signed in', 'Sessions', 'Danger zone']) {
+    for (const name of ['How you sign in', 'Where you are signed in', 'Danger zone']) {
       expect(view.getByRole('region', { name })).toBeDefined();
     }
     expect(view.getByRole('button', { name: 'Delete my account…' })).toBeDefined();

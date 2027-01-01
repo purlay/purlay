@@ -91,12 +91,26 @@ describe('the page', () => {
         signedOut
           ? Promise.reject(new ApiError(401, 'UNAUTHENTICATED', 'no'))
           : Promise.resolve(aSession()),
+      mySessions: () =>
+        Promise.resolve({
+          data: [
+            {
+              id: '0199a000-0000-7000-8000-000000000001',
+              kind: 'browser',
+              name: null,
+              createdAt: '2026-09-09T08:00:00.000Z',
+              lastUsedAt: '2026-09-12T10:00:00.000Z',
+              expiresAt: '2026-10-09T08:00:00.000Z',
+              current: true,
+            },
+          ],
+        }),
       signOut: () => {
         signedOut = true;
         return Promise.resolve();
       },
     });
-    await person().click(main(view).getByRole('button', { name: 'Sign out' }));
+    await person().click(await main(view).findByRole('button', { name: 'Sign out' }));
     await settle();
     expect(signedOut).toBe(true);
     expect(view.world.history.stack).toEqual(['/sign-in']);
@@ -479,7 +493,7 @@ describe('how you sign in (D-176, D-179 §5)', () => {
   test('an account made by email shows its address, and nothing about GitHub it has none of', async () => {
     const { view, card } = await opened(emailAccount);
     expect(card.getByText('ada@example.test')).toBeDefined();
-    expect(card.getByText('A sign-in link sent to this address signs you in.')).toBeDefined();
+    expect(card.getByText('Sign-in links and security emails go to this address.')).toBeDefined();
     // Nothing to press: GitHub is linked by signing in with it, never from here.
     expect(card.queryByRole('button')).toBeNull();
     expect(card.queryByText('GitHub')).toBeNull();
@@ -492,30 +506,30 @@ describe('how you sign in (D-176, D-179 §5)', () => {
     {
       locale: 'en',
       emailLinks: true,
-      email: 'A sign-in link sent to this address signs you in.',
-      password: 'You can sign in with this address and your password.',
+      email: 'Sign-in links and security emails go to this address.',
+      change: 'Change password…',
     },
     {
       locale: 'en',
       emailLinks: false,
       email: 'Email links do not sign in to this account.',
-      password: 'You can sign in with this address and your password.',
+      change: 'Change password…',
     },
     {
       locale: 'tr',
       emailLinks: true,
-      email: 'Bu adrese gönderilen oturum açma bağlantısıyla oturum açarsınız.',
-      password: 'Bu adres ve parolanızla oturum açabilirsiniz.',
+      email: 'Oturum açma bağlantıları ve güvenlik e-postaları buraya gelir.',
+      change: 'Parolayı değiştir…',
     },
     {
       locale: 'tr',
       emailLinks: false,
       email: 'Bu hesaba e-posta bağlantısıyla oturum açılamıyor.',
-      password: 'Bu adres ve parolanızla oturum açabilirsiniz.',
+      change: 'Parolayı değiştir…',
     },
   ] as const)(
     'an account with a password has a line that says so ($locale, a link: $emailLinks)',
-    async ({ locale, emailLinks, email, password }) => {
+    async ({ locale, emailLinks, email, change }) => {
       const view = await renderApp(<Outlet />, {
         path: '/w/acme/settings/account',
         locale,
@@ -541,33 +555,11 @@ describe('how you sign in (D-176, D-179 §5)', () => {
         }),
       );
       expect(card.getByText(email)).toBeDefined();
-      expect(card.getByText(password)).toBeDefined();
-      expect(card.queryByRole('button')).toBeNull();
+      expect(card.getByRole('button', { name: change })).toBeDefined();
       await expectNoAxeViolations(view.getByRole('main'));
       view.unmount();
     },
   );
-
-  test('a password that signs nobody in here has no line: turned off on the server, or an older server that does not say', async () => {
-    for (const said of [{ passwordSignIn: false }, {}]) {
-      const { view, card } = await opened({
-        mySignIn: () =>
-          Promise.resolve({
-            email: 'ada@example.test',
-            emailLinks: true,
-            hasPassword: true,
-            ...said,
-            github: null,
-            oidc: false,
-            google: false,
-            twoFactor: false,
-            twoFactorRequired: false,
-          }),
-      });
-      expect(card.queryByText('You can sign in with this address and your password.')).toBeNull();
-      view.unmount();
-    }
-  });
 
   test('the email description does not promise email sign-in for an account linked to single sign-on', async () => {
     const { view, card } = await opened({
@@ -583,7 +575,7 @@ describe('how you sign in (D-176, D-179 §5)', () => {
           twoFactorRequired: false,
         }),
     });
-    expect(card.queryByText('A sign-in link sent to this address signs you in.')).toBeNull();
+    expect(card.queryByText('Sign-in links and security emails go to this address.')).toBeNull();
     expect(card.getByText('Your organisation’s sign-in is linked to this address.')).toBeDefined();
     view.unmount();
   });
@@ -603,7 +595,6 @@ describe('how you sign in (D-176, D-179 §5)', () => {
         }),
     });
     expect(card.getByText('Single sign-on')).toBeDefined();
-    expect(card.getByText('Linked')).toBeDefined();
     expect(
       card.getByText(
         'Your organisation’s sign-in is linked to this account, and an emailed link no longer signs in to it.',
@@ -629,9 +620,7 @@ describe('how you sign in (D-176, D-179 §5)', () => {
         }),
     });
     expect(card.getByText('Google')).toBeDefined();
-    expect(card.getByText('Linked')).toBeDefined();
-    expect(card.getByText('You can sign in with this Google account.')).toBeDefined();
-    expect(card.getByText('Your Google account’s address. You sign in with Google.')).toBeDefined();
+    expect(card.getByText('Your Google account’s address. Security emails go here.')).toBeDefined();
     expect(card.queryByRole('button')).toBeNull();
     await expectNoAxeViolations(view.getByRole('main'));
     view.unmount();
@@ -659,13 +648,12 @@ describe('how you sign in (D-176, D-179 §5)', () => {
     });
     expect(card.getByText('GitHub')).toBeDefined();
     expect(card.getByText('ada-gh')).toBeDefined();
-    expect(card.getByText('You can sign in with this GitHub account.')).toBeDefined();
     expect(card.queryByRole('button')).toBeNull();
     await expectNoAxeViolations(view.getByRole('main'));
     view.unmount();
   });
 
-  test('a GitHub account whose login is not known yet is still said to be linked', async () => {
+  test('a GitHub account whose login is not known yet still has its row', async () => {
     const { view, card } = await opened({
       mySignIn: () =>
         Promise.resolve({
@@ -679,11 +667,11 @@ describe('how you sign in (D-176, D-179 §5)', () => {
           twoFactorRequired: false,
         }),
     });
-    expect(card.getByText('Linked')).toBeDefined();
+    expect(card.getByText('GitHub')).toBeDefined();
     view.unmount();
   });
 
-  test('an account GitHub made says it signs in with GitHub, not by link', async () => {
+  test('the address of an account GitHub made is said to be GitHub’s, and no link is promised', async () => {
     const { view, card } = await opened({
       mySignIn: () =>
         Promise.resolve({
@@ -697,7 +685,7 @@ describe('how you sign in (D-176, D-179 §5)', () => {
           twoFactorRequired: false,
         }),
     });
-    expect(card.getByText('Your GitHub account’s address. You sign in with GitHub.')).toBeDefined();
+    expect(card.getByText('Your GitHub account’s address. Security emails go here.')).toBeDefined();
     view.unmount();
   });
 
@@ -760,13 +748,18 @@ describe('change password', () => {
       }),
   };
 
+  const openChange = async (view: View): Promise<void> => {
+    await person().click(await view.findByRole('button', { name: 'Change password…' }));
+  };
+
   const fill = async (view: View, current: string, next: string): Promise<void> => {
+    await openChange(view);
     const user = person();
     await user.type(view.getByLabelText('Current password'), current);
     await user.type(view.getByLabelText('New password'), next);
   };
 
-  test('is drawn only for an account that has a password', async () => {
+  test('is offered only to an account that has a password, and passes the audit open', async () => {
     const without = await open({
       mySignIn: () =>
         Promise.resolve({
@@ -780,12 +773,12 @@ describe('change password', () => {
           twoFactorRequired: false,
         }),
     });
-    expect(without.queryByRole('region', { name: 'Password' })).toBeNull();
+    expect(without.queryByRole('button', { name: 'Change password…' })).toBeNull();
     expect(without.queryByRole('region', { name: 'Two-step verification' })).toBeNull();
     without.unmount();
     const view = await open(withPassword);
-    expect(view.getByRole('region', { name: 'Password' })).toBeDefined();
-    await expectNoAxeViolations(view.container);
+    await openChange(view);
+    await expectNoAxeViolations(view.getByRole('dialog', { name: 'Change password' }));
   });
 
   test('an account single sign-on took the password of is told that its second step is on, and whom to ask', async () => {
@@ -810,7 +803,7 @@ describe('change password', () => {
     expect(card.getByText(en['settings.account.twoFactor.otherWays'])).toBeDefined();
     // Nothing here that the server would refuse.
     expect(card.queryAllByRole('button')).toHaveLength(0);
-    expect(view.queryByRole('region', { name: 'Set a password' })).toBeNull();
+    expect(view.queryByRole('button', { name: 'Set password…' })).toBeNull();
     await expectNoAxeViolations(view.container);
   });
 
@@ -825,12 +818,12 @@ describe('change password', () => {
       resetByMail: true,
     };
 
-    test('is said on its card, with the way to a reset for their own address', async () => {
+    test('is said on its row, with the way to a reset for their own address', async () => {
       const view = await open({
         mySignIn: async () => await chosen(BY_LINK),
         authMethods: async () => ({ ...(await anApi().authMethods()), passwordReset: true }),
       });
-      const card = view.getByRole('region', { name: 'Password' });
+      const card = view.getByRole('region', { name: 'How you sign in' });
       expect(card.textContent).toMatch(
         /Your password was chosen on Dec 28, 2026.* through a link from Ayşe Yılmaz\. Not you\? Reset it by email\./,
       );
@@ -844,7 +837,7 @@ describe('change password', () => {
       const view = await open({
         mySignIn: async () => await chosen({ ...BY_LINK, madeBy: null, resetByMail: false }),
       });
-      const card = view.getByRole('region', { name: 'Password' });
+      const card = view.getByRole('region', { name: 'How you sign in' });
       expect(card.textContent).toContain('through a link from a server administrator.');
       expect(card.textContent).toContain('Not you? Tell the people who run this server.');
       expect(within(card).queryByRole('link')).toBeNull();
@@ -874,8 +867,9 @@ describe('change password', () => {
 
   test('reads the policy as the password is typed, from the shared function', async () => {
     const view = await open(withPassword);
+    await openChange(view);
     const user = person();
-    const rules = within(view.getByRole('region', { name: 'Password' }));
+    const rules = within(view.getByRole('dialog', { name: 'Change password' }));
     await user.type(rules.getByLabelText('New password'), 'short');
     expect(
       rules.getByText('10 to 128 characters, no control characters').parentElement?.className,
@@ -903,7 +897,7 @@ describe('change password', () => {
     expect(sent).toBe(0);
   });
 
-  test('sends both passwords, says the other sessions were signed out, and empties the fields', async () => {
+  test('sends both passwords, says so and closes; opened again it is empty', async () => {
     const sent: { currentPassword: string; newPassword: string }[] = [];
     const view = await open({
       ...withPassword,
@@ -918,8 +912,43 @@ describe('change password', () => {
     expect(sent).toEqual([
       { currentPassword: 'the-old-one-1', newPassword: 'a-fine-long-passphrase-7' },
     ]);
-    expect(view.getByText('Your other sessions were signed out.')).toBeDefined();
+    expect(
+      view.getByText('Your password was changed. Your other sessions were signed out.'),
+    ).toBeDefined();
+    expect(view.queryByRole('dialog')).toBeNull();
+    expectFocusOn(view.getByRole('button', { name: 'Change password…' }));
+    await openChange(view);
+    expect((view.getByLabelText('Current password') as HTMLInputElement).value).toBe('');
     expect((view.getByLabelText('New password') as HTMLInputElement).value).toBe('');
+  });
+
+  test('Cancel and Esc send nothing and forget what was typed; while it is being sent neither closes it', async () => {
+    let sent = 0;
+    const view = await open({
+      ...withPassword,
+      changePassword: () => {
+        sent += 1;
+        return new Promise(() => undefined);
+      },
+    });
+    const dialog = (): Scope => within(view.getByRole('dialog', { name: 'Change password' }));
+    await fill(view, 'the-old-one-1', 'a-fine-long-passphrase-7');
+    await person().click(dialog().getByRole('button', { name: 'Cancel' }));
+    await settle();
+    expect(view.queryByRole('dialog')).toBeNull();
+    await openChange(view);
+    expect((view.getByLabelText('Current password') as HTMLInputElement).value).toBe('');
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(view.queryByRole('dialog')).toBeNull();
+    expect(sent).toBe(0);
+
+    await fill(view, 'the-old-one-1', 'a-fine-long-passphrase-7');
+    await person().click(dialog().getByRole('button', { name: 'Change password' }));
+    await person().keyboard('{Escape}');
+    await settle();
+    expect(sent).toBe(1);
+    expect(dialog().getByRole('button', { name: 'Cancel' }).hasAttribute('disabled')).toBe(true);
   });
 
   test('is sent when the form itself is submitted, without a page load', async () => {
@@ -932,18 +961,20 @@ describe('change password', () => {
       },
     });
     await fill(view, 'the-old-one-1', 'a-fine-long-passphrase-7');
-    const form = view.getByRole('form', { name: 'Password' });
+    const form = view.getByRole('form', { name: 'Change password' });
     expect(fireEvent.submit(form)).toBe(false);
     await settle();
     expect(sent).toEqual([
       { currentPassword: 'the-old-one-1', newPassword: 'a-fine-long-passphrase-7' },
     ]);
-    expect(view.getByText('Your other sessions were signed out.')).toBeDefined();
+    expect(
+      view.getByText('Your password was changed. Your other sessions were signed out.'),
+    ).toBeDefined();
   });
 
   test("the button is the form's own submit button, so the Enter key in a field presses it", async () => {
     // A form with several fields and no submit button of its own is not submitted by Enter. The button
-    // sits in the card's footer, outside the form, so the `form` attribute is what joins them.
+    // sits in the dialog's footer, outside the form, so the `form` attribute is what joins them.
     const sent: { currentPassword: string; newPassword: string }[] = [];
     const view = await open({
       ...withPassword,
@@ -955,7 +986,7 @@ describe('change password', () => {
     await fill(view, 'the-old-one-1', 'a-fine-long-passphrase-7');
     const button = view.getByRole('button', { name: 'Change password' }) as HTMLButtonElement;
     expect(button.type).toBe('submit');
-    expect(button.form === view.getByRole('form', { name: 'Password' })).toBe(true);
+    expect(button.form === view.getByRole('form', { name: 'Change password' })).toBe(true);
     await person().click(button);
     await settle();
     expect(sent).toHaveLength(1);
@@ -990,7 +1021,9 @@ describe('change password', () => {
       await person().click(view.getByRole('button', { name: 'Change password' }));
       await settle();
       expect(view.getByText(words)).toBeDefined();
-      expect(view.queryByText('Your other sessions were signed out.')).toBeNull();
+      expect(
+        view.queryByText('Your password was changed. Your other sessions were signed out.'),
+      ).toBeNull();
     },
   );
 });

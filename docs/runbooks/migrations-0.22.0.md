@@ -1,6 +1,6 @@
-# Runbook: the migrations of v0.22.0 (a workspace's own saved views, the due order of its items, letters about waiting accounts)
+# Runbook: the migrations of v0.22.0 (a workspace's own saved views, the due order of its items, letters about waiting accounts, the last sign-in by each way)
 
-What upgrading a server to the release that first carries `0144_waiting_accounts`,
+What upgrading a server to the release that first carries `0144_waiting_accounts`, `0145_last_sign_in`,
 `projects/0038_projects_workspace_views` and `projects/0039_projects_due_order_index` does to its database, and how to go
 back. The general procedure stays in [ARCHITECTURE.md](../ARCHITECTURE.md#11-deployment) ("Upgrading and rolling back") and, for a
 Dockhand server, in [DEPLOY.md](../DEPLOY.md#on-a-server-managed-with-dockhand); this page adds what is particular to these migrations. The
@@ -12,14 +12,16 @@ that adds a migration to this release adds its row here.
 | Migration | What it does | Locks |
 | --- | --- | --- |
 | `0144_waiting_accounts` (D-559) | adds four columns to `users`: three nullable, one with a constant default; no row is rewritten | `ACCESS EXCLUSIVE` on `users`, for milliseconds, waiting at most ten seconds |
+| `0145_last_sign_in` (D-562) | adds a nullable column to `accounts` and one to `users`; no row is rewritten | `ACCESS EXCLUSIVE` on `accounts`, then on `users`, never both at once, for milliseconds, waiting at most ten seconds for each |
 | `projects/0038_projects_workspace_views` (D-547) | makes `workspace_saved_views`, empty, with its keys and indexes; no existing table changes | `SHARE ROW EXCLUSIVE` on `workspaces` and `users`, for milliseconds, waiting at most ten seconds for each |
 | `projects/0039_projects_due_order_index` (D-550) | `CREATE INDEX CONCURRENTLY` of `idx_work_items_workspace_due` over every item; no row changes | `SHARE UPDATE EXCLUSIVE` on `work_items`: reads and writes go on |
 
 `0038` runs in the migrator's transaction: refused a lock in ten seconds, it leaves nothing behind and runs again at the next start. No
 row is read or changed, so the size of the database does not matter.
 
-`0144` runs outside the migrator's transaction: refused its lock in ten seconds, it can run again at the next start, and the size of `users`
-does not matter.
+`0144` and `0145` run outside the migrator's transaction: refused a lock in ten seconds, either can run again at the next start, and the size of
+`users` and `accounts` does not matter. While the previous release still serves beside the new one, a sign-in through it leaves no last
+sign-in; nothing else differs.
 
 `0039` runs outside it and reads every item: 37 ms for 50,000 on a laptop, 2.9 MB. Its build waits for every transaction that began
 before it, and waiting blocks nobody; while it waits, do not restart the container, for the migrator holds its lock. A build cut off
@@ -45,8 +47,8 @@ The index's name and `t`. An `f` was cut off in its build, and the next start bu
 ## Going back
 
 **Once one of these files is recorded, the previous release is not ready**: its `/health/ready` answers 503, and a container of it that
-restarts does not start. So going back takes all three away. The views people kept over the whole workspace are lost with their table, which
-cannot be undone but from the dump, and so are which administrators turned the letters about waiting accounts off and when accounts were decided on; no project's view, project or item changes, and nothing is lost with the index.
+restarts does not start. So going back takes all four away. The views people kept over the whole workspace are lost with their table, which
+cannot be undone but from the dump, and so are which administrators turned the letters about waiting accounts off and when accounts were decided on, and when each way last signed in; no project's view, project or item changes, and nothing is lost with the index.
 
 Stop `api` and `scheduler`, run it, pin `PURLAY_IMAGE` to the previous release, and start the stack:
 
@@ -57,8 +59,9 @@ docker exec <stack>-postgres-1 psql -U purlay -v ON_ERROR_STOP=1 -c "begin;
   drop table if exists workspace_saved_views;
   alter table users drop column if exists waiting_letters, drop column if exists waiting_letter_at,
     drop column if exists waiting_told_until,
-    drop column if exists admission_decided_at;
-  delete from kysely_migration where name in ('0144_waiting_accounts', 'projects/0039_projects_due_order_index', 'projects/0038_projects_workspace_views');
+    drop column if exists admission_decided_at, drop column if exists email_sign_in_at;
+  alter table accounts drop column if exists last_sign_in_at;
+  delete from kysely_migration where name in ('0144_waiting_accounts', '0145_last_sign_in', 'projects/0039_projects_due_order_index', 'projects/0038_projects_workspace_views');
   commit;"
 ```
 

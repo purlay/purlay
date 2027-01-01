@@ -1,5 +1,6 @@
 /**
- * The outside accounts of *How you sign in* (D-507), through the real frame at the page's address: since when each is
+ * *How you sign in* (D-507, D-562), through the real frame at the page's address: every way in with what is known of it and
+ * nothing in the place of what is not; the outside accounts of it, since when each is
  * linked and what the person may do about it, and removing one — the proof it asks for, each refusal said where it
  * belongs, what is forgotten, and where the focus goes when the row and its button are gone.
  */
@@ -167,14 +168,10 @@ describe('the outside accounts on the card (D-507)', () => {
   test('each says since when it is linked and has its own Remove, described by its row', async () => {
     const view = await open({ mySignIn: () => Promise.resolve(signIn()) });
     const rows = card(view);
-    expect(
-      rows.getByText('You can sign in with this GitHub account. Linked on Oct 3, 2026.'),
-    ).toBeDefined();
+    expect(rows.getByText('Linked on Oct 3, 2026.')).toBeDefined();
     const google = rows.getByRole('button', { name: 'Remove Google…' });
     const described = document.getElementById(google.getAttribute('aria-describedby') ?? '');
-    expect(described?.textContent).toBe(
-      'You can sign in with this Google account. Linked on Nov 18, 2026.',
-    );
+    expect(described?.textContent).toBe('GoogleLinked on Nov 18, 2026.');
     expect(rows.getAllByRole('button')).toHaveLength(2);
     await expectNoAxeViolations(view.getByRole('main'));
     view.unmount();
@@ -183,9 +180,7 @@ describe('the outside accounts on the card (D-507)', () => {
   test('in Turkish too', async () => {
     const view = await open({ mySignIn: () => Promise.resolve(signIn()) }, 'tr');
     const rows = card(view, 'Nasıl oturum açıyorsunuz');
-    expect(
-      rows.getByText('Bu GitHub hesabıyla oturum açabilirsiniz. 3 Eki 2026 tarihinde bağlandı.'),
-    ).toBeDefined();
+    expect(rows.getByText('3 Eki 2026 tarihinde bağlandı.')).toBeDefined();
     await press(rows, 'GitHub bağlantısını kaldır…');
     const dialog = within(view.getByRole('dialog', { name: 'GitHub kaldırılsın mı?' }));
     expect(dialog.getByRole('button', { name: 'GitHub bağlantısını kaldır' })).toBeDefined();
@@ -211,7 +206,7 @@ describe('the outside accounts on the card (D-507)', () => {
         ),
     });
     expect(
-      card(view).getByText(/Nothing else signs in to your account, so it cannot be removed\.$/),
+      card(view).getByText('This is the only way into your account, so it cannot be removed.'),
     ).toBeDefined();
     expect(card(view).queryByRole('button')).toBeNull();
     view.unmount();
@@ -242,13 +237,124 @@ describe('the outside accounts on the card (D-507)', () => {
     company.unmount();
   });
 
-  test('a server that does not say what is linked gets the rows without days or buttons', async () => {
+  test('a server that does not say what is linked gets the rows with nothing said of them', async () => {
     const older = signIn();
     delete older.linked;
     const view = await open({ mySignIn: () => Promise.resolve(older) });
-    expect(card(view).getByText('You can sign in with this GitHub account.')).toBeDefined();
-    expect(card(view).getByText('Linked')).toBeDefined();
+    expect(card(view).getByText('ada-gh')).toBeDefined();
+    expect(card(view).getByText('Google')).toBeDefined();
+    expect(card(view).queryByText(/Linked|Last sign-in|only way/)).toBeNull();
     expect(card(view).queryByRole('button')).toBeNull();
+    view.unmount();
+  });
+});
+
+describe('what is known of each way in (D-562)', () => {
+  const words = (view: View): (string | null)[] =>
+    card(view)
+      .getAllByRole('listitem')
+      .map((row) => row.textContent);
+
+  const EVERY_WAY: Partial<MySignIn> = {
+    hasPassword: true,
+    passwordSignIn: true,
+    passwordChosenAt: '2026-11-12T08:00:00.000Z',
+    passwordLastSignInAt: '2026-12-19T18:04:00.000Z',
+    emailLastSignInAt: '2026-10-14T08:00:00.000Z',
+    linked: [
+      {
+        provider: 'google',
+        linkedAt: '2026-11-18T08:00:00.000Z',
+        removable: true,
+        leavesOnlyEmailLink: false,
+      },
+      {
+        provider: 'github',
+        linkedAt: '2026-06-18T08:00:00.000Z',
+        lastSignInAt: '2026-12-08T08:00:00.000Z',
+        removable: true,
+        leavesOnlyEmailLink: false,
+      },
+    ],
+  };
+
+  test('the days each way last signed in are said on its own row, and a day not known leaves no trace', async () => {
+    const view = await open({ mySignIn: () => Promise.resolve(signIn(EVERY_WAY)) });
+    expect(words(view)).toEqual([
+      'Email addressada@example.testSign-in links and security emails go to this address. Last sign-in with a link: Oct 14, 2026',
+      'PasswordChosen on Nov 12, 2026. Last sign-in: Dec 19, 2026Change…',
+      'GoogleLinked on Nov 18, 2026.Remove…',
+      'GitHubada-ghLinked on Jun 18, 2026. Last sign-in: Dec 8, 2026Remove…',
+    ]);
+    await expectNoAxeViolations(view.getByRole('main'));
+    view.unmount();
+  });
+
+  test('in Turkish, the days and the words of the picture', async () => {
+    const view = await open({ mySignIn: () => Promise.resolve(signIn(EVERY_WAY)) }, 'tr');
+    const rows = card(view, 'Nasıl oturum açıyorsunuz');
+    expect(
+      rows.getByText('12 Kas 2026 tarihinde belirlendi. Son giriş: 19 Ara 2026'),
+    ).toBeDefined();
+    expect(
+      rows.getByText(
+        'Oturum açma bağlantıları ve güvenlik e-postaları buraya gelir. Bağlantıyla son giriş: 14 Eki 2026',
+      ),
+    ).toBeDefined();
+    expect(rows.getByRole('button', { name: 'Parolayı değiştir…' })).toBeDefined();
+    view.unmount();
+  });
+
+  test('an account from before the days were kept says none, and makes none up', async () => {
+    const view = await open({
+      mySignIn: () => Promise.resolve(signIn({ hasPassword: true, passwordSignIn: true })),
+    });
+    expect(words(view)[1]).toBe('PasswordChange…');
+    expect(card(view).queryByText(/Last sign-in|Invalid|1970/)).toBeNull();
+    view.unmount();
+  });
+
+  test('a password the server does not take now is said, and can still be changed', async () => {
+    const view = await open({
+      mySignIn: () => Promise.resolve(signIn({ hasPassword: true, passwordSignIn: false })),
+    });
+    expect(
+      card(view).getByText('This server does not take passwords at the moment.'),
+    ).toBeDefined();
+    expect(card(view).getByRole('button', { name: 'Change password…' })).toBeDefined();
+    view.unmount();
+  });
+
+  test('the only way in points to the password where one may be set, and a long name is shown whole', async () => {
+    const login = 'sukru-can-gokceoglu-yildirimoglu-istanbul-tasarim';
+    const view = await open({
+      mySignIn: () =>
+        Promise.resolve(
+          signIn({
+            email: 'sukru.can.gokceoglu.yildirimoglu@tasarim-atolyesi.example.test',
+            emailLinks: false,
+            passwordAfterLetter: true,
+            google: false,
+            github: { login },
+            linked: [
+              {
+                provider: 'github',
+                linkedAt: '2026-10-03T08:00:00.000Z',
+                removable: false,
+                leavesOnlyEmailLink: false,
+              },
+            ],
+          }),
+        ),
+    });
+    expect(
+      card(view).getByText(
+        'This is the only way into your account, so it cannot be removed. Set a password first.',
+      ),
+    ).toBeDefined();
+    expect(card(view).getByText(login).className).toContain('wrap-anywhere');
+    expect(card(view).getByRole('button', { name: 'Set password…' })).toBeDefined();
+    expect(card(view).getAllByRole('button')).toHaveLength(1);
     view.unmount();
   });
 });
@@ -270,7 +376,7 @@ describe('removing one (D-507)', () => {
     expect(view.queryByRole('dialog')).toBeNull();
     expect(view.getByText('GitHub was removed. Your other devices were signed out.')).toBeDefined();
     expect(card(view).queryByText('ada-gh')).toBeNull();
-    expectFocusOn(card(view).getByRole('group', { name: 'How you sign in' }));
+    expectFocusOn(card(view).getByRole('list', { name: 'How you sign in' }));
     view.unmount();
   });
 

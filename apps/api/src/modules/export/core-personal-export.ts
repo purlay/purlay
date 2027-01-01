@@ -9,7 +9,7 @@
  * - Credentials, other people's records and the server's own bookkeeping never go.
  */
 import { sql } from '@purlay/db';
-import { personalTableExport, type CorePersonalContribution } from './personal-catalogue';
+import { ownedBy, personalTableExport, type CorePersonalContribution } from './personal-catalogue';
 
 const head = [
   personalTableExport(
@@ -28,6 +28,8 @@ const head = [
       github_login: 'export',
       github_connected_at: 'export',
       google_made: 'export',
+      // When a letter to their address last signed them in (D-562).
+      email_sign_in_at: 'export',
       away_chosen: 'export',
       title: 'export',
       time_zone: 'export',
@@ -57,6 +59,28 @@ const head = [
       deleted_at: 'export',
     },
     (userId) => ({ where: sql`id = ${userId}`, order: 'id' }),
+  ),
+  // The ways they sign in, and when they last did by each (D-562). Never what opens the account: the password's hash, and the
+  // provider's own id for them (GitHub's is on `users`).
+  personalTableExport(
+    'accounts',
+    {
+      id: 'export',
+      user_id: 'omit',
+      provider_id: 'export',
+      account_id: 'omit',
+      password: 'omit',
+      access_token: 'omit',
+      refresh_token: 'omit',
+      id_token: 'omit',
+      access_token_expires_at: 'omit',
+      refresh_token_expires_at: 'omit',
+      scope: 'omit',
+      created_at: 'export',
+      updated_at: 'export',
+      last_sign_in_at: 'export',
+    },
+    ownedBy('user_id'),
   ),
   personalTableExport(
     'workspaces',
@@ -199,7 +223,6 @@ export type CorePersonalExcluded =
   | 'workspace_identity_connections'
   | 'workspace_identity_bindings'
   | 'workspace_identity_sessions'
-  | 'accounts'
   | 'verifications'
   | 'two_factors'
   | 'sessions'
@@ -278,7 +301,6 @@ export const CORE_PERSONAL_EXCLUDED: Readonly<Record<CorePersonalExcluded, strin
   workspace_identity_bindings:
     'private sign-in identity, listed through own company identity settings',
   workspace_identity_sessions: 'session authentication provenance, listed through session settings',
-  accounts: 'a provider’s account and a password’s hash: a credential (GitHub’s id is on `users`)',
   verifications:
     'short-lived sign-in tokens, and links to choose a password, which one made for another is not theirs to have (D-503): credentials',
   two_factors: 'an authenticator’s sealed key and the backup codes: a credential (D-236)',

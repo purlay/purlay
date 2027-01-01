@@ -1,10 +1,10 @@
 /**
- * Set a password (D-481), on Sessions & account — in the place of *Password* for an account that has none, and only where the
+ * Set a password (D-481), from the password's row on Sessions & account of an account that has none, and only where the
  * server says it may choose one (`canSetPassword`). The new password is read against the policy as it is typed, as on the
  * change; the server says it again. It asks for a sign-in from the last minutes, made since GitHub or Google was last
- * removed from the account (D-507): any other session is told to sign in again, with the way to it. Set, the page reads again how the person signs in, and the
- * cards of an account with a password take this one's place — or, where the server requires a second step of such an
- * account (D-239), the card that turns it on.
+ * removed from the account (D-507): any other session is told to sign in again, with the way to it. Set, the page reads
+ * again how the person signs in, and the row says the password is set — or, where the server requires a second step of such
+ * an account (D-239), the card that turns it on takes the page's place.
  */
 import { passwordProblem } from '@purlay/types';
 import { useQueryClient } from '@tanstack/react-query';
@@ -15,6 +15,8 @@ import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Button } from '../../../ui/button';
+import { Dialog } from '../../../ui/dialog';
+import { perOpening } from '../../../ui/per-opening';
 import { TextField } from '../../../ui/text-field';
 import { useToast } from '../../../ui/toast';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
@@ -27,8 +29,8 @@ import {
 import { useSession } from '../../session/session';
 import { settleArrival } from '../../shell/arrival';
 import { useSignInAgain } from '../../shell/sign-out';
-import { SettingsCard } from '../page';
 import { refusedWait } from '../../sign-in/wait-words';
+import type { PasswordDialogProps } from './change-password-dialog';
 
 type Said = { readonly field: 'next' | 'form'; readonly message: string } | 'stale';
 
@@ -52,7 +54,7 @@ export const SignInAgain = (): React.JSX.Element => {
   );
 };
 
-export const SetPasswordCard = ({ email }: { readonly email: string }): React.JSX.Element => {
+const SetPasswordForm = ({ email, open, onOpenChange }: PasswordDialogProps): React.JSX.Element => {
   const { t } = useI18n();
   const api = useApi();
   const client = useQueryClient();
@@ -93,27 +95,46 @@ export const SetPasswordCard = ({ email }: { readonly email: string }): React.JS
       settleArrival();
       show({ message: t('settings.account.firstPassword.done') });
     } catch (caught) {
-      setSaid(refusalOf(caught));
-      setBusy(false);
-      // Set from another device a moment ago, or no longer offered: the page says what is true now.
-      if (!isApiError(caught) || caught.code !== 'PASSWORD_NOT_OFFERED') return;
+      if (!isApiError(caught) || caught.code !== 'PASSWORD_NOT_OFFERED') {
+        setSaid(refusalOf(caught));
+        setBusy(false);
+        return;
+      }
+      // Set from another device a moment ago, or no longer offered: the page says what is true now, and this may go with it.
+      show({ message: `${t('settings.account.firstPassword.failed')} ${describe(caught)}` });
     }
+    void client.invalidateQueries({ queryKey: keys.mySessions });
     // `me` too: a server that requires a second step of an account with a password holds this one from now on.
     await Promise.all([
       client.invalidateQueries({ queryKey: keys.mySignIn }),
-      client.invalidateQueries({ queryKey: keys.mySessions }),
       client.invalidateQueries({ queryKey: keys.me }),
     ]);
+    onOpenChange(false);
   };
 
   return (
-    <SettingsCard
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!busy) onOpenChange(next);
+      }}
       title={t('settings.account.firstPassword.title')}
       description={t('settings.account.firstPassword.description')}
+      closeLabel={t('common.close')}
       footer={
-        <Button variant="primary" busy={busy} type="submit" form={formId}>
-          {t('settings.account.firstPassword.submit')}
-        </Button>
+        <>
+          <Button
+            disabled={busy}
+            onClick={() => {
+              onOpenChange(false);
+            }}
+          >
+            {t('common.cancel')}
+          </Button>
+          <Button variant="primary" busy={busy} type="submit" form={formId}>
+            {t('settings.account.firstPassword.submit')}
+          </Button>
+        </>
       }
     >
       <form
@@ -124,7 +145,7 @@ export const SetPasswordCard = ({ email }: { readonly email: string }): React.JS
           event.preventDefault();
           void submit();
         }}
-        className="flex max-w-field flex-col gap-4 px-6 py-5 max-narrow:max-w-none max-narrow:px-4 max-narrow:py-4"
+        className="flex flex-col gap-4"
       >
         {/* Names the account for a password manager, which files the new password under it. */}
         <VisuallyHidden asChild>
@@ -161,6 +182,9 @@ export const SetPasswordCard = ({ email }: { readonly email: string }): React.JS
           </p>
         )}
       </form>
-    </SettingsCard>
+    </Dialog>
   );
 };
+
+/** Each opening starts empty: what was typed in one that was closed is forgotten. */
+export const SetPasswordDialog = perOpening(SetPasswordForm);

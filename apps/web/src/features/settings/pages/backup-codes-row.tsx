@@ -3,11 +3,9 @@
  * suggestion to make new ones. Where new ones cannot be made here (no password, D-504), the number is said and nothing
  * is suggested.
  */
-import { Icon } from '../../../components/icon';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Button } from '../../../ui/button';
-import { cn } from '../../../ui/cn';
-import { SettingsRow } from '../page';
+import { AccountNote, AccountPill, AccountRow } from './account-row';
 
 /** From here down the person is warned, and new codes are the card's main act. */
 const BACKUP_CODES_LOW = 3;
@@ -25,36 +23,26 @@ export const BackupCodesRow = ({ left, onRenew }: BackupCodesRowProps): React.JS
   const low = count !== undefined && count <= BACKUP_CODES_LOW;
   const warned = low && onRenew !== undefined;
   return (
-    <SettingsRow
-      label={t('settings.account.twoFactor.codesTitle')}
-      {...(count === undefined
-        ? {}
-        : {
-            tag: (
-              <span
-                className={cn(
-                  'inline-flex h-badge items-center rounded-pill px-2 text-caption font-medium',
-                  low ? 'bg-warning-subtle text-warning-text' : 'bg-surface-200 text-ink-muted',
-                )}
-              >
-                {t('settings.account.twoFactor.codesLeft', { count })}
-              </span>
-            ),
-          })}
-      description={
-        warned ? (
-          <span className="flex items-start gap-2 text-warning-text">
-            <span className="mt-0-5 inline-flex shrink-0">
-              <Icon name="warning" size="sm" />
-            </span>
+    <AccountRow
+      glyph="numbered-list"
+      title={t('settings.account.twoFactor.codesTitle')}
+      pill={
+        count !== undefined && (
+          <AccountPill tone={low ? 'warning' : 'quiet'}>
+            {t('settings.account.twoFactor.codesLeft', { count })}
+          </AccountPill>
+        )
+      }
+      small={warned ? undefined : t('settings.account.twoFactor.codesPlain')}
+      note={
+        warned && (
+          <AccountNote tone="warning">
             {t(
               count === 0
                 ? 'settings.account.twoFactor.codesNone'
                 : 'settings.account.twoFactor.codesLow',
             )}
-          </span>
-        ) : (
-          t('settings.account.twoFactor.codesPlain')
+          </AccountNote>
         )
       }
     >
@@ -63,6 +51,6 @@ export const BackupCodesRow = ({ left, onRenew }: BackupCodesRowProps): React.JS
           {t('settings.account.twoFactor.newCodes')}
         </Button>
       )}
-    </SettingsRow>
+    </AccountRow>
   );
 };

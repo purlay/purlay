@@ -1,49 +1,138 @@
 /**
- * Where you are signed in (D-193): each live session of the person's, the one used last first, and *Sign
- * out* on every one but this.
+ * Where you are signed in (D-193, D-562): each live session of the person's, this one first, then the one used last, each with
+ * the way to end it, and under them all of them at once.
  *
- * A session is named as the server names it and by nothing it does not say: the Mac's own name, or
- * *Web browser* — never a guess from a user agent — told apart by when it was signed in and last used.
- * The session this page runs in is marked *This device* and has no button of its own: ending it is
- * signing out, which the card below offers in those words.
+ * A session is named as the server names it and by nothing it does not say: the Mac's own name, or *Web browser* — never a
+ * guess from a user agent, never an address or a place — told apart by what it was opened with, when, and when it was last
+ * used. One whose opening is not recorded says when alone.
  *
- * Signing one out is taken off the list at once and put back if refused, as a bookmark is (D-218), and
- * asks nothing first: what it costs is signing in again on that device. A session already ended — by
- * that device, by its expiry, by another tab — is what was asked for, so `SESSION_NOT_FOUND` says
- * nothing; either way the list is read again, so what is shown is what the server kept.
+ * Ending this one is signing out. Ending another is taken off the list at once and put back if refused, as a bookmark is
+ * (D-218), and asks nothing first: what it costs is signing in again on that device. A session already ended — by that device,
+ * by its expiry, by another tab — is what was asked for, so `SESSION_NOT_FOUND` says nothing; either way the list is read
+ * again, so what is shown is what the server kept. *Sign out everywhere* ends this one with the rest (D-11), and asks first.
  */
 import { useQueryClient } from '@tanstack/react-query';
 import type { DeviceSession, DeviceSessionList } from '@purlay/types';
-import { useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
 import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
+import { failureInPlace } from '../../../data/held-read';
 import { keys } from '../../../data/keys';
 import { useMySessions } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
+import type { Translate } from '../../../i18n/types';
+import type { Formatters } from '../../../i18n/format';
 import { Button } from '../../../ui/button';
+import { ConfirmDialog } from '../../../ui/confirm-dialog';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { useToast } from '../../../ui/toast';
+import { useSignOut } from '../../shell/sign-out';
 import { SettingsCard, cardBodyClasses, cardRowClasses } from '../page';
-import { failureInPlace } from '../../../data/held-read';
+import { AccountPill, AccountRow } from './account-row';
+
+const OPENED_BY = {
+  password: 'settings.devices.opened.password',
+  email_link: 'settings.devices.opened.email_link',
+  github: 'settings.devices.opened.github',
+  google: 'settings.devices.opened.google',
+  server_oidc: 'settings.devices.opened.server_oidc',
+  company_oidc: 'settings.devices.opened.company_oidc',
+} as const satisfies Record<NonNullable<DeviceSession['openedBy']>, string>;
+
+/** When it was opened, and with what where this page knows the word: a newer server may say one it does not. */
+const openedWords = (session: DeviceSession, t: Translate, format: Formatters): string => {
+  const { openedBy, createdAt } = session;
+  const known = openedBy !== undefined && Object.hasOwn(OPENED_BY, openedBy);
+  return t(known ? OPENED_BY[openedBy] : 'settings.devices.signedIn', {
+    when: format.absolute(createdAt),
+  });
+};
+
+/** A session in the small print: what it is, or how it was opened, and when it was last used unless that is now. */
+const wordsOf = (session: DeviceSession, t: Translate, format: Formatters): string => {
+  const { kind, name, current, lastUsedAt } = session;
+  const application = kind === 'native';
+  return [
+    application && name !== null ? t('settings.devices.native') : undefined,
+    !application || current ? openedWords(session, t, format) : undefined,
+    current ? undefined : t('settings.devices.lastUsed', { when: format.absolute(lastUsedAt) }),
+  ]
+    .filter((part) => part !== undefined)
+    .join('. ');
+};
+
+const nameOf = (session: DeviceSession, t: Translate): string =>
+  session.kind === 'native'
+    ? (session.name ?? t('settings.devices.native'))
+    : t('settings.devices.browser');
+
+const SessionRow = ({
+  session,
+  onEnd,
+}: {
+  readonly session: DeviceSession;
+  readonly onEnd: () => void;
+}): React.JSX.Element => {
+  const { t, format } = useI18n();
+  const wordsId = useId();
+  return (
+    <AccountRow
+      glyph="system"
+      title={nameOf(session, t)}
+      pill={session.current && <AccountPill>{t('settings.devices.current')}</AccountPill>}
+      small={wordsOf(session, t, format)}
+      wordsId={wordsId}
+    >
+      <Button aria-describedby={wordsId} onClick={onEnd}>
+        {t('user.signOut')}
+      </Button>
+    </AccountRow>
+  );
+};
+
+/** Under the sessions: all of them ended at once, this one with them. */
+const Everywhere = ({ onEnd }: { readonly onEnd: () => void }): React.JSX.Element => {
+  const { t } = useI18n();
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <>
+      <span className="mr-auto text-label font-normal text-ink-muted max-narrow:hidden">
+        {t('settings.devices.everywhereHint')}
+      </span>
+      <Button
+        onClick={() => {
+          setConfirming(true);
+        }}
+      >
+        {t('user.signOutEverywhere.entry')}
+      </Button>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t('user.signOutEverywhere.title')}
+        description={t('user.signOutEverywhere.body')}
+        confirmLabel={t('user.signOutEverywhere')}
+        confirmGlyph="sign-out"
+        onConfirm={onEnd}
+      />
+    </>
+  );
+};
 
 export const DevicesCard = (): React.JSX.Element => {
-  const { t, format } = useI18n();
+  const { t } = useI18n();
   const api = useApi();
   const client = useQueryClient();
   const { show } = useToast();
   const describe = useDescribeFailure();
+  const leave = useSignOut();
   const sessions = useMySessions();
   // A row signed out takes its button with it: focus goes to the list, which says what is left.
   const list = useRef<HTMLUListElement>(null);
 
-  const nameOf = (session: DeviceSession): string =>
-    session.kind === 'native'
-      ? (session.name ?? t('settings.devices.native'))
-      : t('settings.devices.browser');
-
-  const signOut = (session: DeviceSession): void => {
-    const device = nameOf(session);
+  const endAnother = (session: DeviceSession): void => {
+    const device = nameOf(session, t);
     client.setQueryData<DeviceSessionList>(keys.mySessions, (held) =>
       held === undefined ? held : { data: held.data.filter((each) => each.id !== session.id) },
     );
@@ -64,12 +153,17 @@ export const DevicesCard = (): React.JSX.Element => {
     );
   };
 
-  const others = sessions.data?.data.filter((session) => !session.current) ?? [];
-
   return (
     <SettingsCard
       title={t('settings.devices.title')}
       description={t('settings.devices.description')}
+      footer={
+        <Everywhere
+          onEnd={() => {
+            leave('everywhere');
+          }}
+        />
+      }
     >
       {failureInPlace(sessions) ? (
         <div className={cardRowClasses}>
@@ -90,61 +184,23 @@ export const DevicesCard = (): React.JSX.Element => {
           <Skeleton />
         </LoadingStatus>
       ) : (
-        <>
-          <ul
-            ref={list}
-            tabIndex={-1}
-            aria-label={t('settings.devices.list')}
-            className="flex flex-col outline-none"
-          >
-            {sessions.data.data.map((session) => (
-              <li
-                key={session.id}
-                className="flex items-center gap-4 not-first:border-t-hairline border-border-subtle px-6 py-4 max-narrow:px-4"
-              >
-                {/* Whole, never cut: the dates are what tell one browser's Sign out from another's. */}
-                <span id={`device-${session.id}`} className="flex min-w-0 flex-1 flex-col gap-1">
-                  <span className="flex flex-wrap items-center gap-2 text-label text-ink">
-                    <span className="min-w-0 break-words">{nameOf(session)}</span>
-                    {session.current && (
-                      <span className="inline-flex h-badge items-center rounded-pill bg-surface-200 px-2 text-caption text-ink-muted">
-                        {t('settings.devices.current')}
-                      </span>
-                    )}
-                  </span>
-                  <span className="text-caption text-ink-muted">
-                    {t('settings.devices.signedIn', { when: format.absolute(session.createdAt) })}
-                  </span>
-                  {/* This one is in use now; its own last use says nothing. */}
-                  {!session.current && (
-                    <span className="text-caption text-ink-muted">
-                      {t('settings.devices.lastUsed', {
-                        when: format.absolute(session.lastUsedAt),
-                      })}
-                    </span>
-                  )}
-                </span>
-                {!session.current && (
-                  <Button
-                    variant="dangerQuiet"
-                    glyph="sign-out"
-                    aria-describedby={`device-${session.id}`}
-                    onClick={() => {
-                      signOut(session);
-                    }}
-                  >
-                    {t('user.signOut')}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-          {others.length === 0 && (
-            <p className="border-t-hairline border-border-subtle px-6 py-5 text-body text-ink-muted max-narrow:px-4">
-              {t('settings.devices.none')}
-            </p>
-          )}
-        </>
+        <ul
+          ref={list}
+          tabIndex={-1}
+          aria-label={t('settings.devices.list')}
+          className="flex flex-col outline-none"
+        >
+          {sessions.data.data.map((session) => (
+            <SessionRow
+              key={session.id}
+              session={session}
+              onEnd={() => {
+                if (session.current) leave('here');
+                else endAnother(session);
+              }}
+            />
+          ))}
+        </ul>
       )}
     </SettingsCard>
   );

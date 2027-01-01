@@ -1746,7 +1746,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         await authenticationEvidence.after(
           ctx.path,
           isAPIError(ctx.context.returned),
-          ctx.context.newSession?.session.id,
+          ctx.context.newSession,
         );
         await secondStep.spend(round, ctx.context.returned);
         const ending = round?.ending;

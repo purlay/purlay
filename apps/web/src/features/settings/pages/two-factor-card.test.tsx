@@ -326,7 +326,7 @@ describe('two-step verification', () => {
     );
     const words = here.getByText(hint);
     // Not by colour alone: a warning has its mark, and the calm line has none.
-    expect(words.querySelector('svg') !== null).toBe(warned);
+    expect(words.parentElement?.querySelector('p svg, span > svg') != null).toBe(warned);
     const renew = here.getByRole('button', { name: 'New backup codes…' });
     expect(renew.className.includes('bg-primary')).toBe(warned);
     await expectNoAxeViolations(view.container);

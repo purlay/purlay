@@ -68,7 +68,8 @@ test('a changed password signs the other browser out, and only the new one signs
 
   const page = await context.newPage();
   await page.goto('/w/acme-engineering/settings/account');
-  const card = page.getByRole('region', { name: 'Password', exact: true });
+  await page.getByRole('button', { name: 'Change password…' }).click();
+  const card = page.getByRole('dialog', { name: 'Change password' });
   const change = async (current: string): Promise<void> => {
     await card.getByLabel('Current password').fill(current);
     await card.getByLabel('New password').fill(NEXT);
@@ -79,7 +80,9 @@ test('a changed password signs the other browser out, and only the new one signs
   expect(await statusOf(other)).toBe(200);
 
   await change(PASSWORD);
-  await expect(page.getByText('Your other sessions were signed out.').first()).toBeVisible();
+  await expect(
+    page.getByText('Your password was changed. Your other sessions were signed out.'),
+  ).toBeVisible();
   expect(await statusOf(page)).toBe(200);
   expect(await statusOf(other)).toBe(401);
 

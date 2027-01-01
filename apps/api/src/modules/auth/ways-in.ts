@@ -15,6 +15,12 @@ interface HeldIdentity {
   readonly provider: LinkedProvider;
   readonly accountId: string;
   readonly linkedAt: Date;
+  readonly lastSignInAt: Date | null;
+}
+
+interface PasswordTimes {
+  readonly chosenAt: Date;
+  readonly lastSignInAt: Date | null;
 }
 
 /** An account as far as signing in to it goes. */
@@ -24,6 +30,10 @@ export interface SignInAccount extends MailedAccount {
   readonly two_factor_enabled: boolean;
   /** The credential's hash; `null` without one. */
   readonly passwordHash: string | null;
+  /** When that password was chosen and last signed in with; absent without one. */
+  readonly passwordTimes: PasswordTimes | undefined;
+  /** When a letter to the address last signed in. */
+  readonly email_sign_in_at: Date | null;
   readonly identities: readonly HeldIdentity[];
 }
 
@@ -59,6 +69,7 @@ export const signInAccount = async (
     .select([
       'email',
       'email_verified',
+      'email_sign_in_at',
       'github_id',
       'github_login',
       'github_connected_at',
@@ -76,20 +87,34 @@ export const signInAccount = async (
       'account_id',
       'password',
       'created_at',
+      'updated_at',
+      'last_sign_in_at',
       HOLDS_PASSWORD.as('holds_password'),
     ])
     .where('user_id', '=', userId)
     .orderBy('created_at')
     .orderBy('id')
     .execute();
+  const password = accounts.find((each) => each.holds_password);
   return {
     ...person,
-    passwordHash: accounts.find((each) => each.holds_password)?.password ?? null,
+    passwordHash: password?.password ?? null,
+    passwordTimes: password && {
+      chosenAt: password.updated_at,
+      lastSignInAt: password.last_sign_in_at,
+    },
     identities: accounts.flatMap((each) => {
       const provider = linkedProvider(each.provider_id);
       return provider === undefined
         ? []
-        : [{ provider, accountId: each.account_id, linkedAt: each.created_at }];
+        : [
+            {
+              provider,
+              accountId: each.account_id,
+              linkedAt: each.created_at,
+              lastSignInAt: each.last_sign_in_at,
+            },
+          ];
     }),
   };
 };

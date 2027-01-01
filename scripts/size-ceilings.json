@@ -511,7 +511,7 @@
       "complexity": [21]
     },
     "apps/api/src/modules/auth/authentication-evidence-native.ts": {
-      "functions": [330],
+      "functions": [320],
       "complexity": [27]
     },
     "apps/api/src/modules/auth/better-auth.ts": {

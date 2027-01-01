@@ -1,5 +1,7 @@
 # D-193. A person sees where they are signed in, and ends one place — builds on D-60, D-179 §3, D-191
 
+*Amended by D-562:* the caller's own session is listed first, can be ended from its row, and each browser says what it was opened with.
+
 **Context.** D-191 accepted that the native application's session could be ended only by *Sign out* on that
 device or *Sign out everywhere*, and said it reverses when a device list is built. An application that lost the
 answer to `token` leaves a session nobody can name, and a stolen Mac could be answered only by ending every other

@@ -2000,7 +2000,7 @@ export const en = {
   'signIn.erased': 'Your account was erased.',
   'profile.localTime': '{time} local time',
   'profile.zone': 'Time zone',
-  'profile.noProfile': 'Nothing here yet',
+  'profile.noProfile': 'No title or status added',
 
   // Blocking somebody (D-478): said the same wherever it is offered.
   'block.menu': 'Block {name}',

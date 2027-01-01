@@ -13,6 +13,7 @@ export const ReportPersonControl = ({ person }: { readonly person: User }): Reac
     <>
       <Button
         variant="ghost"
+        className="-ml-4"
         glyph="warning"
         onClick={() => {
           setOpen(true);

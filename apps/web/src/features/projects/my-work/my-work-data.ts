@@ -105,6 +105,14 @@ export interface RowProject {
   readonly done: ProjectStatus | undefined;
 }
 
+/** The project with the status that finishes an item of it: the first of its done ones. */
+export const rowProject = (detail: ProjectDetail): RowProject => ({
+  detail,
+  done: detail.statuses
+    .filter((status) => status.category === 'done')
+    .sort((one, two) => one.position - two.position)[0],
+});
+
 export interface MyWorkProjects {
   readonly byId: ReadonlyMap<string, RowProject>;
   readonly pending: boolean;
@@ -149,12 +157,7 @@ export const useMyWorkProjects = (items: readonly WorkItem[]): MyWorkProjects =>
   });
   const byId = useMemo(() => {
     const map = new Map<string, RowProject>();
-    for (const detail of reads.details) {
-      const done = detail.statuses
-        .filter((status) => status.category === 'done')
-        .sort((one, two) => one.position - two.position)[0];
-      map.set(detail.id, { detail, done });
-    }
+    for (const detail of reads.details) map.set(detail.id, rowProject(detail));
     return map;
   }, [reads.details]);
   return { byId, pending: reads.pending, failure: reads.failure, retry: reads.retry };

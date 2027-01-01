@@ -90,6 +90,21 @@ test('changes chosen items of two projects at once, with one Undo @look', async 
   await expect(page.getByRole('tooltip')).toContainText('Each project has its own statuses.');
   await expectNoAxe(main);
 
+  // On a phone it is in "⋯": the arrows reach it, its reason is its description, and Enter leaves it where it is.
+  await page.setViewportSize({ width: 390, height: 844 });
+  await bar.getByRole('button', { name: 'More' }).focus();
+  await page.keyboard.press('Enter');
+  const off = page.getByRole('menuitem', { name: 'Status' });
+  await page.keyboard.press('Home');
+  await expect(off).toBeFocused();
+  await expect(off).toHaveAttribute('aria-disabled', 'true');
+  await expect(off).toHaveAccessibleDescription(/^Each project has its own statuses\./);
+  await page.keyboard.press('Enter');
+  await expect(off).toBeFocused();
+  await expectNoAxe(page.getByRole('menu'));
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1440, height: 900 });
+
   await bar.getByRole('button', { name: 'Mark done' }).click();
   await expect(rows).toHaveCount(0);
   await expect(page.getByText('Marked 2 items done')).toBeVisible();

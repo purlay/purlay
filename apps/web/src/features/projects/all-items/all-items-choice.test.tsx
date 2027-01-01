@@ -7,6 +7,8 @@ import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { WorkItem } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
+import { keys } from '../../../data/keys';
+import { projectChanged } from '../../../data/project-cache';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
 import { IDS } from '../../../testing/fixtures';
@@ -153,6 +155,7 @@ describe('choosing rows', () => {
       expect(at.chosen()).toEqual([1, 2, 3]);
       expect(within(bar(at)).getByRole('status').textContent).toBe('3 selected');
       expect(at.box(2).getAttribute('aria-label')).toBe('Select Madde 2');
+      expect(at.view.getByRole('grid').getAttribute('aria-multiselectable')).toBe('true');
       await expectNoAxeViolations(at.view.container);
     },
   );
@@ -279,6 +282,7 @@ describe('choosing rows', () => {
     await settle();
     expect(at.bar()).toBeNull();
     expect(at.row(1).hasAttribute('aria-selected')).toBe(false);
+    expect(at.view.getByRole('grid').hasAttribute('aria-multiselectable')).toBe(false);
   });
 
   scene(
@@ -296,7 +300,16 @@ describe('choosing rows', () => {
         await press(at, 'More');
         const status = at.view.getByRole('menuitem', { name: /^Status/ });
         expect(status.getAttribute('aria-disabled')).toBe('true');
-        expect(status.textContent).toContain('Each project has its own statuses.');
+        // Off, it is still reached by the arrows, and its reason is read as its description, whole.
+        await person().keyboard('{ArrowDown}');
+        await person().keyboard('{Home}');
+        expectFocusOn(status);
+        const described = must(status.getAttribute('aria-describedby'));
+        expect(document.getElementById(described)?.textContent).toBe(
+          'Each project has its own statuses. Select items of one project to change their status.',
+        );
+        await person().keyboard('{Enter}');
+        expectFocusOn(status);
         await person().keyboard('{Escape}');
         await settle();
         fireEvent.click(at.row(1));
@@ -523,7 +536,143 @@ describe('a change of items of several projects', () => {
   });
 });
 
+describe('a change on its way', () => {
+  /** What holds a request, or a page, until it is let through. */
+  const gate = (): { readonly shut: () => Promise<void>; readonly open: () => Promise<void> } => {
+    const { promise, resolve } = Promise.withResolvers<undefined>();
+    return {
+      shut: () => promise,
+      open: async (): Promise<void> => {
+        resolve(undefined);
+        await settle();
+        await settle();
+      },
+    };
+  };
+
+  scene('is drawn at once, before the server answers', async () => {
+    const { shut, open } = gate();
+    const at = await visit({ items: FOUR, arrives: shut });
+    await choose(at, 1, 2);
+    await pick(at, 'Priority', 'Urgent');
+    expect(priorities(at)[1]).toBe('none');
+    expect([1, 2, 4].map((n) => at.row(n).textContent.includes('Urgent'))).toEqual([
+      true,
+      true,
+      false,
+    ]);
+    await open();
+    expect(priorities(at)[1]).toBe('urgent');
+  });
+
+  scene('is not undrawn by a page read before it', async () => {
+    const change = gate();
+    const page = gate();
+    let reads = 0;
+    const at = await visit({
+      items: FOUR,
+      arrives: change.shut,
+      pageMade: () => {
+        reads += 1;
+        return reads === 2 ? page.shut() : undefined;
+      },
+    });
+    await choose(at, 1);
+    act(() => {
+      void at.view.world.client.refetchQueries({ queryKey: keys.allItems(IDS.workspace) });
+    });
+    await settle();
+    expect(reads).toBe(2);
+    await pick(at, 'Priority', 'Urgent');
+    await page.open();
+    expect(at.row(1).textContent).toContain('Urgent');
+    await change.open();
+  });
+
+  scene(
+    'holds the bar for the same rows let go and chosen again: none is changed twice',
+    async () => {
+      const { shut, open } = gate();
+      const at = await visit({ items: FOUR, arrives: shut });
+      await choose(at, 1, 2);
+      await pick(at, 'Priority', 'High');
+      fireEvent.keyDown(at.row(1), { key: 'Escape' });
+      await settle();
+      expect(at.bar()).toBeNull();
+      await choose(at, 1, 2);
+      expect(action(at, 'Priority').getAttribute('aria-disabled')).toBe('true');
+      await press(at, 'Priority');
+      expect(at.view.queryByRole('menuitemradio', { name: 'Low' })).toBeNull();
+      await open();
+      await pick(at, 'Priority', 'Low');
+      expect(at.changed).toHaveLength(2);
+      expect(at.view.queryByText(/changed meanwhile/u)).toBeNull();
+      expect(priorities(at)).toEqual({ 1: 'low', 2: 'low', 3: 'none', 4: 'none' });
+    },
+  );
+
+  scene('holds the reads of its projects’ items until it ends', async () => {
+    const { shut, open } = gate();
+    const at = await visit({ items: FOUR, arrives: shut });
+    const { client } = at.view.world;
+    const snapshot = keys.projectSnapshot(IDS.workspace, PROJECT_ID);
+    client.setQueryData(snapshot, null);
+    await choose(at, 1, 2);
+    await pick(at, 'Priority', 'High');
+    act(() => {
+      projectChanged(client, IDS.workspace, PROJECT_ID, 'values');
+    });
+    expect(client.getQueryState(snapshot)?.isInvalidated).toBe(false);
+    await open();
+    expect(client.getQueryState(snapshot)?.isInvalidated).toBe(true);
+  });
+
+  scene('has what else shows the items read again, and its own list but once', async () => {
+    const at = await visit({ items: FOUR });
+    const { client } = at.view.world;
+    client.setQueryData(keys.myWork(IDS.workspace), null);
+    const before = at.pages();
+    await choose(at, 1, 2);
+    await pick(at, 'Priority', 'High');
+    expect(client.getQueryState(keys.myWork(IDS.workspace))?.isInvalidated).toBe(true);
+    expect(at.pages()).toBe(before + 1);
+  });
+});
+
 describe('deleting', () => {
+  scene(
+    'an own sub-item of somebody else’s item goes by itself, and only that item is named',
+    async () => {
+      const at = await visit({
+        items: [
+          inIzmir(31, { createdBy: IDS.alice }),
+          inIzmir(32, { parentId: id(31) }),
+          inGebze(33),
+        ],
+        role: 'member',
+      });
+      await choose(at, 31, 32, 33);
+      await press(at, 'Delete');
+      await settle();
+      expect(at.deleted).toEqual([{ itemIds: [id(32), id(33)] }]);
+      expect(at.view.getByText('2 items moved to the trash')).toBeDefined();
+      expect(at.view.getByText(wholeLine(/^Not deleted: IZM-31\. /u))).toBeDefined();
+      expect(at.chosen()).toEqual([31]);
+    },
+  );
+
+  scene('somebody else’s sub-item goes with the own item above it, and is not named', async () => {
+    const at = await visit({
+      items: [inIzmir(34), inIzmir(35, { parentId: id(34), createdBy: IDS.alice }), inGebze(36)],
+      role: 'member',
+    });
+    await choose(at, 34, 35, 36);
+    await press(at, 'Delete');
+    await settle();
+    expect(at.deleted).toEqual([{ itemIds: [id(34), id(36)] }]);
+    expect(at.view.queryByText(/Not deleted/u)).toBeNull();
+  });
+
   scene('a delete the server refuses is named with why, and the other is gone', async () => {
     const at = await visit({
       items: FOUR,

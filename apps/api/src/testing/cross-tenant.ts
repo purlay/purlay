@@ -2291,6 +2291,10 @@ export const UNSCOPED: Readonly<Record<string, string>> = {
     'dismisses the caller’s own notice that a link chose their password and names no workspace (D-503)',
   'POST /api/me/sign-in/remove':
     'removes a provider from the ways the caller’s own account signs in and names no workspace (D-507)',
+  'POST /api/me/passkeys/options':
+    'asks for a passkey of the caller’s own account and names no workspace (D-566)',
+  'POST /api/me/passkeys':
+    'adds the caller’s own device’s key to their own account and names no workspace; a key somebody holds is an addition that failed (D-566)',
   'POST /api/me/email-change':
     'asks for another address for the caller’s own account and names no workspace; whether somebody has that address is never said (D-565)',
   'DELETE /api/me/email-change':

@@ -307,6 +307,17 @@ describe('integration: company session authority', () => {
       }),
     );
     expect(removal.status).toBe(403);
+    // Nor gives it a passkey (D-566).
+    for (const path of ['/api/me/passkeys/options', '/api/me/passkeys']) {
+      const passkey = await app.handle(
+        new Request(`https://purlay.test${path}`, {
+          method: 'POST',
+          headers: headers(cookie),
+          body: JSON.stringify({}),
+        }),
+      );
+      expect(passkey.status).toBe(403);
+    }
     // It is neither told that a link chose the account's password nor takes that from the person (D-503 §12).
     const usedAt = new Date();
     await clone.db

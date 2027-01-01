@@ -36,6 +36,7 @@ import { PASSKEY_COOKIE, SESSION_COOKIE, TWO_FACTOR_COOKIE } from '../../platfor
 import { credentialCipher } from '../../platform/crypto';
 import { keepAuthorization } from '../../modules/github/app';
 import { authorizeNative, exchangeNativeCode } from '../../modules/auth/native-handoff';
+import { passkeyAdditionIdentifier } from '../../modules/auth/held-passkeys';
 import { ADMINISTRATOR_LINK_PREFIX, RESET_LINK_PREFIX } from '../../modules/auth/chosen-password';
 import { sweepEmailSignIns } from '../../modules/jobs/jobs';
 import { resetAdministratorPassword } from '../../modules/setup/reset-password';
@@ -58,6 +59,7 @@ import { aGitHubStub, GITHUB_STUB_CREDENTIALS } from '../../testing/github-stub'
 import { aGitHubAppStub, GITHUB_APP_STUB } from '../../testing/github-app-stub';
 import { describeNeeding, testNeeding } from '../../testing/needs';
 import { aHeldPasskey } from '../../testing/passkeys';
+import { aSoftwareAuthenticator } from '../../testing/software-authenticator';
 import { aRoom } from '../../testing/rooms';
 import { aSession, aTestAuth, TEST_AUTH_SECRET } from '../../testing/signed-in';
 import { codeAt, keyOf, withDistinctCodes } from '../../testing/totp';
@@ -808,6 +810,27 @@ const WRITERS: readonly Writer[] = [
     },
   },
   {
+    name: 'a passkey asked for',
+    writes: ['auth/passkeys.ts#challenged'],
+    ready:
+      ({ other }) =>
+      () =>
+        answered(post('/api/me/passkeys/options', { password: PASSWORD }, other.cookie)),
+  },
+  {
+    name: 'a passkey added',
+    writes: ['auth/passkeys.ts#spentChallenge'],
+    ready: async ({ other }) => {
+      const asked = await post('/api/me/passkeys/options', { password: PASSWORD }, other.cookie);
+      const answer = aSoftwareAuthenticator({ origin: ORIGIN }).register(
+        (await asked.json()) as Parameters<
+          ReturnType<typeof aSoftwareAuthenticator>['register']
+        >[0],
+      );
+      return () => answered(post('/api/me/passkeys', answer, other.cookie));
+    },
+  },
+  {
     name: 'the address changed',
     writes: ['users/email-change.ts#confirmEmailChange'],
     ready: async ({ other }) => {
@@ -1347,6 +1370,7 @@ interface Left {
   readonly sessions: number;
   readonly oneTime: number;
   readonly setupLinks: number;
+  readonly passkeys: number;
 }
 
 const leftOf = async ({ userId, email }: TestUser): Promise<Left | undefined> => {
@@ -1354,10 +1378,10 @@ const leftOf = async ({ userId, email }: TestUser): Promise<Left | undefined> =>
     select (select deleted_at is not null from users where id = ${userId}) as erased,
            (select count(*)::int from sessions where user_id = ${userId}) as sessions,
            (select count(*)::int from admin_email_verification where user_id = ${userId}) as "setupLinks",
+           (select count(*)::int from passkeys where user_id = ${userId}) as passkeys,
            (select count(*)::int from verifications
-             where position(${userId} in value) > 0 or position(${email} in value) > 0) as "oneTime"`.execute(
-    db,
-  );
+             where position(${userId} in value) > 0 or position(${email} in value) > 0
+               or identifier = ${passkeyAdditionIdentifier(userId)}) as "oneTime"`.execute(db);
   return rows[0];
 };
 
@@ -1416,6 +1440,7 @@ const beside = ({ account, asksForLink, notAdmitted, signsIn, ready }: Writer): 
             sessions: 0,
             oneTime: linkIsNew ? 1 : 0,
             setupLinks: 0,
+            passkeys: 0,
           });
       },
     );

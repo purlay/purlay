@@ -2547,6 +2547,73 @@ export const EmailChangePreview = /* @__PURE__ */ Type.Object({
 });
 export type EmailChangePreview = Static<typeof EmailChangePreview>;
 
+/** How recent a sign-in the adding of a passkey needs of an account without a password (D-566). */
+export const PASSKEY_ADD_SIGN_IN_MINUTES = 15;
+
+/**
+ * `POST /api/me/passkeys/options`: asks for what a device needs to make a passkey (D-566). With the password where the account
+ * has one, and a code of the second step where that is on; `400 VALIDATION_FAILED` names what is missing or wrong.
+ */
+export const PasskeyOptionsRequest = /* @__PURE__ */ FromClient({
+  password: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String({ maxLength: 1024 })),
+  code: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String({ maxLength: 64 })),
+});
+export type PasskeyOptionsRequest = Static<typeof PasskeyOptionsRequest>;
+
+/** What `navigator.credentials.create` is given, as JSON: WebAuthn's `PublicKeyCredentialCreationOptionsJSON`. */
+export const PasskeyCreationOptions = /* @__PURE__ */ Type.Object({
+  challenge: /* @__PURE__ */ Type.String(),
+  rp: /* @__PURE__ */ Type.Object({
+    id: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String()),
+    name: /* @__PURE__ */ Type.String(),
+  }),
+  user: /* @__PURE__ */ Type.Object({
+    id: /* @__PURE__ */ Type.String(),
+    name: /* @__PURE__ */ Type.String(),
+    displayName: /* @__PURE__ */ Type.String(),
+  }),
+  pubKeyCredParams: /* @__PURE__ */ Type.Array(
+    /* @__PURE__ */ Type.Object({
+      type: /* @__PURE__ */ Type.Literal('public-key'),
+      alg: /* @__PURE__ */ Type.Integer(),
+    }),
+  ),
+});
+export type PasskeyCreationOptions = Static<typeof PasskeyCreationOptions>;
+
+/**
+ * `POST /api/me/passkeys`: the device's answer to those options, as the browser gives it (WebAuthn's
+ * `RegistrationResponseJSON`). What the server reads of it is checked by the ceremony (`passkey-ceremony.ts`).
+ */
+export const PasskeyAdditionRequest = /* @__PURE__ */ Type.Object({
+  id: /* @__PURE__ */ Type.String(),
+  rawId: /* @__PURE__ */ Type.String(),
+  type: /* @__PURE__ */ Type.Literal('public-key'),
+  response: /* @__PURE__ */ Type.Object({
+    clientDataJSON: /* @__PURE__ */ Type.String(),
+    attestationObject: /* @__PURE__ */ Type.String(),
+    transports: /* @__PURE__ */ Type.Optional(
+      /* @__PURE__ */ Type.Array(/* @__PURE__ */ Type.String()),
+    ),
+  }),
+});
+export type PasskeyAdditionRequest = Static<typeof PasskeyAdditionRequest>;
+
+/** A passkey of the caller's own: never its key, nor the authenticator's name for it. */
+export const Passkey = /* @__PURE__ */ Type.Object({
+  id: Uuid,
+  /** `null` until the person names it. */
+  name: /* @__PURE__ */ Type.Union([/* @__PURE__ */ Type.String(), /* @__PURE__ */ Type.Null()]),
+  createdAt: /* @__PURE__ */ Type.String({ format: 'date-time' }),
+  /** Absent where it has signed nobody in. */
+  lastSignInAt: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String({ format: 'date-time' })),
+  /** Whether it signs in now: made for this server's host, on an account no organisation signs in. */
+  usable: /* @__PURE__ */ Type.Boolean(),
+  /** Whether something still signs in to the account without it. */
+  removable: /* @__PURE__ */ Type.Boolean(),
+});
+export type Passkey = Static<typeof Passkey>;
+
 /**
  * `GET /api/me/sign-in` — the ways the caller signs in (D-176): their address, whether a link sent to
  * it signs them in (an account made by email, linked to GitHub or not — never one GitHub made,
@@ -2604,6 +2671,13 @@ export const MySignIn = Type.Object({
   emailLastSignInAt: Type.Optional(Type.String({ format: 'date-time' })),
   /** The outside identities linked to the account (D-507). Absent on a server older than that: a client offers no removal. */
   linked: Type.Optional(Type.Array(LinkedIdentity)),
+  /** The caller's passkeys, oldest first (D-566). Absent on a server older than that. */
+  passkeys: Type.Optional(Type.Array(Passkey)),
+  /**
+   * Whether another passkey may be added with `POST /api/me/passkeys/options`: the server takes them, no organisation signs
+   * the person in and they have fewer than twenty. Absent on an older server: a client offers it only where this is `true`.
+   */
+  canAddPasskey: Type.Optional(Type.Boolean()),
   /** Whether a password sign-in asks for a code from an authenticator app too (D-236). */
   twoFactor: Type.Boolean(),
   /**

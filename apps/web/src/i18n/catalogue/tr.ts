@@ -6054,6 +6054,7 @@ export const tr = {
   'admin.audit.action.account.password_set_by_link': 'Yöneticinin bağlantısıyla parola belirlendi',
   'admin.audit.action.account.identity_linked': 'Kişi başka bir giriş yolu bağladı',
   'admin.audit.action.account.identity_removed': 'Kişi bir giriş yolunu kaldırdı',
+  'admin.audit.action.account.passkey_added': 'Kişi bir geçiş anahtarı ekledi',
   'admin.audit.action.account.email_change_asked': 'Kişi başka bir adres istedi',
   'admin.audit.action.account.email_change_given_up': 'Kişi adres değişikliğinden vazgeçti',
   'admin.audit.action.account.email_changed': 'Kişi adresini değiştirdi',

@@ -123,6 +123,10 @@ import {
   UpdateProfileRequest,
   UploadQuery,
   MySignIn,
+  Passkey,
+  PasskeyAdditionRequest,
+  PasskeyCreationOptions,
+  PasskeyOptionsRequest,
   SetLocaleRequest,
   WorkspaceMember,
   WorkspaceMemberList,
@@ -599,6 +603,24 @@ export const ENDPOINTS = [
     auth: 'session',
     body: RemoveIdentityRequest,
     responses: { 204: null },
+  }),
+  // A passkey is added in two requests: the proof for what the device is asked, then the device's answer, from the same
+  // session (D-566). `GET /api/me/sign-in` lists the keys. Where the server takes no passkeys each is `404`.
+  read({
+    id: 'askMyPasskeyOptions',
+    method: 'POST',
+    path: '/api/me/passkeys/options',
+    auth: 'session',
+    body: PasskeyOptionsRequest,
+    responses: { 200: PasskeyCreationOptions },
+  }),
+  read({
+    id: 'addMyPasskey',
+    method: 'POST',
+    path: '/api/me/passkeys',
+    auth: 'session',
+    body: PasskeyAdditionRequest,
+    responses: { 201: Passkey },
   }),
   // Another address for the caller's account (D-565): a letter to it, and word to the one it has. `202` whatever the address.
   // A client reads the change that waits in `GET /api/me/sign-in`.

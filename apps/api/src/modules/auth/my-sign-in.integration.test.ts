@@ -138,6 +138,8 @@ describe('integration: how an account signs in', () => {
         oidc: false,
         google: false,
         linked: [],
+        passkeys: [],
+        canAddPasskey: false,
         twoFactor: false,
         twoFactorRequired: false,
       });

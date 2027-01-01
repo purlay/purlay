@@ -59,6 +59,7 @@ import { passwordLinkRoutes } from './routes/password-link-routes';
 import { serverRoutes } from './routes/server-routes';
 import { emailChangeRoutes } from './routes/email-change-routes';
 import { meRoutes } from './routes/me-routes';
+import { passkeyRoutes } from './routes/passkey-routes';
 import { workspaceRoutes } from './routes/workspace-routes';
 import { companyIdentityRoutes } from './routes/company-identity-routes';
 import { workspaceSecurityRoutes } from './routes/workspace-security-routes';
@@ -343,6 +344,7 @@ export const createApp = (given: Dependencies): HttpApplication => {
     setupRoutes(context, setup),
     serverRoutes(context, setup, administration),
     passwordLinkRoutes(context),
+    passkeyRoutes(context),
     meRoutes(context, {
       browserPush,
       apnsScope: given.apnsScope,

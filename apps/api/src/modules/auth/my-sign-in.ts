@@ -8,6 +8,7 @@ import type { Executor } from '@purlay/db';
 import { AppError } from '../../platform/errors';
 import type { PasswordResets } from './better-auth';
 import { firstPasswordOffer } from './first-password';
+import { listPasskeys, mayAddPasskey } from './passkeys';
 import type { SignInPolicy } from './sign-in-policy';
 import {
   leavesOnlyEmailLink,
@@ -78,6 +79,8 @@ export const mySignIn = async (
       removable: mayRemove(account, server, provider),
       leavesOnlyEmailLink: leavesOnlyEmailLink(account, server, provider),
     })),
+    passkeys: await listPasskeys(executor, userId, account, server),
+    canAddPasskey: mayAddPasskey(account, server),
     twoFactor: account.two_factor_enabled,
     // Required of an account a password signs into, while one does (D-239).
     twoFactorRequired: ways.password && policy.requireTwoFactor,

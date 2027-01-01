@@ -649,7 +649,7 @@ it. On a narrow window the navigation opens as the sidebar does.
   The **Passkeys** row (*Geçiş anahtarları*, D-566) stands after the password, with **Add a passkey…** at its end and the keys in rows
   of their own under its words: the name, or *Passkey* where it has none, the day it was added and the day it last signed in, or *Not used
   yet*. It is not drawn where the account has no key and none may be added. A browser without passkeys lists the keys and says so where
-  the button stands; an account at its limit says how many it holds and to remove one first. A key that signs nobody in here says why, and
+  the button stands; an account at its limit says the limit, as the server gives it, and to remove one first, whatever address its keys are of. A key that signs nobody in here says why, and
   one that is the only way in says so, with the way on, and has no **Remove…**. The way on is the same on every row that is the only way
   in: *Add a passkey first* (*another* on a key's row), with *or set a password* where one may be set, and while there is such a row
   **Add a passkey…** is the card's primary button. Where neither can be done nothing more is said. The row's **…** opens **Rename…** and **Remove…**; a server that takes no passkeys offers no
@@ -657,9 +657,13 @@ it. On a narrow window the navigation opens as the sidebar does.
   otherwise only **Continue**), *Waiting for you* while the browser's own prompt is open, and then the name, or *Passkey not added* with
   why. While the server saves the key the dialog says so and cannot be closed. **Cancel** closes the prompt. **Retry** (*Yeniden dene*)
   asks the device again with the same options for what is left of their five minutes, so no code is typed twice; past them, or once the
-  server has had an answer, it asks for the proof anew and says which. A key the server surely refused is on the device and on no
-  account: the browser is told that it is unknown, which nothing waits for, and the person that their password manager may still show
-  it. An answer that does not say leaves the device alone and points at the list. A browser library that did not load is said as that.
+  server has had an answer, it asks for the proof anew and says which. Whatever refuses an addition, the list is read first: a key that
+  came to it is added and goes on to its name. One the server surely refused (also for a session that ended, a request not allowed or
+  too many of them, with the minutes to wait) is on the device and on no account: the browser is told that it is unknown, which nothing
+  waits for, and the person that their password manager may still show it. After a session that ended only the person is told, since the
+  list cannot be read. Where the answer and the list leave it open, the title says so, *It is not clear whether your passkey was saved*
+  (*Geçiş anahtarınızın kaydedildiği belli değil*), the device is left alone and the words point at the list. A browser library that did
+  not load is said as that.
   Closed at the name, the key stays unnamed. A key found removed elsewhere while it is named is said to be gone, and the focus is on
   the list. The focus goes with
   each step and the step is read out. The wait is a person's, not a load's, so it is a turning glyph beside words. Removing asks
@@ -1869,7 +1873,7 @@ missing specified behaviour and does not merge.
 | Exporting the workspace (owner) | "You have not exported this workspace yet." | Skeleton in the dialog; one being made says so, and the list is read again until it is not | Retry in the dialog; one already being made is said, and the list read again; any other refusal above the buttons. A failed export says why by its code; a ready one is a link that works once; once followed it reads "Downloaded", says to export again if no file arrived, and the list is read again so what the server holds replaces the guess (D-140) |
 | Your data (Sessions & account) | "You have not exported your data yet." | Skeleton in the card; one being made says so, and the list is read again until it is not | Retry in the card; one already being made is said, and the list read again; past the day's limit, how many a day; any other refusal beside the button. An account suspended or erased before it was made is said as such; the rest as an owner's export (D-241) |
 | How you sign in (Sessions & account) | n/a — always an address, and whether a link to it signs in; a provider's row is there only when it is linked, and is not offered otherwise | Skeleton in the card; while a provider is removed the button is busy and the question stays open | Retry in the card (D-176, D-179). A removal refused: under the field it is about, or over the buttons — nothing else signs in any more, a wait in minutes, a sign-in too old with the way to a fresh one, anything else with its reason; the typing kept (D-507) |
-| Passkeys (Sessions & account, a row and its dialogs) | No key: the sentence and the button. None and none to be added: no row | Part of the ways-in card; while the device is asked, *Waiting for you* with **Cancel** | Not added: why, with **Retry** where trying again can help. A removal or a name refused: over the buttons or under the field, the typing kept. One gone already is said, and the list read again (D-566) |
+| Passkeys (Sessions & account, a row and its dialogs) | No key: the sentence and the button. None and none to be added: no row | Part of the ways-in card; while the device is asked, *Waiting for you* with **Cancel** | Not added, or not clear whether it was: why, with **Retry** where trying again can help. A removal or a name refused: over the buttons or under the field, the typing kept. One gone already is said, and the list read again (D-566) |
 | Set a password (Sessions & account, a dialog) | n/a — offered only where the account may choose one | Not drawn until how the person signs in is known | A broken rule beside the field, before anything is sent; a sign-in too old, with the way to a fresh one; a wait in minutes; any other refusal above the button, the typing kept; one set elsewhere meanwhile closes it with a toast, and the row says what is so now (D-481) |
 | Where you are signed in (Sessions & account) | n/a — this session is always there | Skeleton in the card | Retry in the card; a sign-out refused puts the row back and says why in a toast (D-193) |
 | Archived channels (General) | "No channel is archived." | Skeleton in the card | Retry in the card; a restore refused because the name is taken says to rename the other channel first (D-232) |

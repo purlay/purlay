@@ -361,7 +361,9 @@ describe('integration: adding a passkey', () => {
     const owner = await anOwner('full');
     for (let at = 1; at < PASSKEYS_PER_PERSON; at += 1)
       await aPasskeyRow(db, owner.person.userId, { rpId: 'elsewhere.test' });
-    expect((await signInCard(owner)).canAddPasskey).toBe(true);
+    const withRoom = await signInCard(owner);
+    expect(withRoom.canAddPasskey).toBe(true);
+    expect(withRoom).not.toHaveProperty('passkeyLimitReached');
     const answer = aDevice().register(await optionsOf(owner));
     // The place was taken between the two requests.
     await aPasskeyRow(db, owner.person.userId);
@@ -371,8 +373,18 @@ describe('integration: adding a passkey', () => {
     const asked = await askFor(owner);
     expect(await errorOf(asked)).toMatchObject({ code: 'PASSKEYS_LIMIT' });
     expect(await rowsOf(owner.person.userId)).toHaveLength(PASSKEYS_PER_PERSON);
-    expect((await signInCard(owner)).canAddPasskey).toBe(false);
+    expect(await signInCard(owner)).toMatchObject({
+      canAddPasskey: false,
+      passkeyLimitReached: PASSKEYS_PER_PERSON,
+    });
     expect(lettersTo(owner)).toEqual([]);
+
+    // Removing one would make no room where an organisation signs the person in, so the number is not what is said.
+    await db
+      .insertInto('accounts')
+      .values({ user_id: owner.person.userId, provider_id: 'oidc', account_id: 'issuer|full' })
+      .execute();
+    expect(await signInCard(owner)).not.toHaveProperty('passkeyLimitReached');
   });
 
   test(`takes ${String(PASSKEY_ADDITIONS_PER_HOUR)} additions an hour`, async () => {

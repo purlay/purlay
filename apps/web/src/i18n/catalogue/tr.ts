@@ -5027,8 +5027,8 @@ export const tr = {
     'Hesabınızda olabilecek en çok sayıda geçiş anahtarı var. Önce birini kaldırın.',
   'settings.account.passkeys.notAdded.organisation':
     'Oturumunuzu kuruluşunuz açtığı için hesabınıza geçiş anahtarı eklenemez.',
-  'settings.account.passkeys.notAdded.unknown':
-    'Geçiş anahtarının kaydedilip kaydedilmediği belli değil; kaydedildiyse bu sayfada listelenir.',
+  'settings.account.passkeys.unsure.title': 'Geçiş anahtarınızın kaydedildiği belli değil',
+  'settings.account.passkeys.unsure.body': 'Kaydedildiyse bu sayfada listelenir.',
   'settings.account.passkeys.notAdded.leftOnDevice':
     'Cihazınızın az önce oluşturduğu anahtar parola yöneticisinde hâlâ görünebilir; oradan silin.',
   'settings.account.passkeys.notAdded.unloaded':

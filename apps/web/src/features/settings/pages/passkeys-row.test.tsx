@@ -90,6 +90,10 @@ const signIn = (overrides: Partial<MySignIn> = {}): MySignIn => ({
   ...overrides,
 });
 
+/** What the server says of an account that holds as many keys as one may. */
+const AT_THE_MOST: Partial<MySignIn> = { canAddPasskey: false, passkeyLimitReached: 20 };
+const FULL = 'An account holds at most 20 passkeys. To add another, remove one first.';
+
 let device: PasskeyDevice;
 
 beforeEach(() => {
@@ -195,6 +199,7 @@ const prove = async (view: View): Promise<void> => {
 
 const WAITING = 'Your device is waiting for you';
 const NOT_ADDED = 'The passkey was not added';
+const UNSURE = 'It is not clear whether your passkey was saved';
 const ADDED = 'Your passkey was added';
 
 const answerDevice = async (): Promise<void> => {
@@ -310,15 +315,36 @@ describe('the passkey row (D-566)', () => {
 
   test('at the most an account holds, it says what to do and offers no more', async () => {
     const view = await open({
-      mySignIn: () => Promise.resolve(signIn({ canAddPasskey: false, passkeys: [key()] })),
-      authMethods: () => methods(true),
+      mySignIn: () => Promise.resolve(signIn({ ...AT_THE_MOST, passkeys: [key()] })),
     });
+    expect(card(view).getByText(FULL)).toBeDefined();
+    expect(card(view).queryByRole('button', { name: ADD })).toBeNull();
+    view.unmount();
+  });
+
+  test('at the most with keys of an old address alone, it says so, why none signs in, and offers both acts', async () => {
+    let asked = 0;
+    const view = await open({
+      mySignIn: () =>
+        Promise.resolve(signIn({ ...AT_THE_MOST, passkeys: [key({ usable: false })] })),
+      authMethods: () => {
+        asked += 1;
+        return methods(true);
+      },
+    });
+    expect(card(view).getByText(FULL)).toBeDefined();
     expect(
       card(view).getByText(
-        'An account holds at most 1 passkeys. To add another, remove one first.',
+        'It was made for another address of this server, so it no longer signs you in.',
       ),
     ).toBeDefined();
-    expect(card(view).queryByRole('button', { name: ADD })).toBeNull();
+    await press(card(view), 'Options for My laptop');
+    expect(view.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Rename…',
+      'Remove…',
+    ]);
+    // The server said that only the number is in the way, so there is nothing more to ask it.
+    expect(asked).toBe(0);
     view.unmount();
   });
 
@@ -508,8 +534,11 @@ describe('adding a passkey', () => {
     });
     await prove(view);
     await answerDevice();
-    const failed = dialog(view, NOT_ADDED);
-    expect(failed.getByText(/^It is not clear whether the passkey was saved/)).toBeDefined();
+    const failed = dialog(view, UNSURE);
+    expect(failed.getByText(/^If it was, this page lists it\. Something went wrong/)).toBeDefined();
+    expect(view.queryByText(NOT_ADDED)).toBeNull();
+    expectFocusOn(button(failed, 'Cancel'));
+    await expectNoAxeViolations(view.getByRole('dialog'));
     view.unmount();
   });
 
@@ -772,6 +801,8 @@ describe('a passkey the server did not take (D-566)', () => {
     ['PASSKEY_NOT_ADDED', 400],
     ['PASSKEYS_LIMIT', 409],
     ['PASSKEY_NOT_OFFERED', 403],
+    ['FORBIDDEN', 403],
+    ['RATE_LIMITED', 429],
   ])(
     '%s: the device is told, without being waited for, and the person what is left',
     async (code, status) => {
@@ -791,13 +822,115 @@ describe('a passkey the server did not take (D-566)', () => {
     await prove(view);
     await answerDevice();
     expect(device.gone).toEqual([]);
-    expect(
-      dialog(view, NOT_ADDED).getByText(/^It is not clear whether the passkey was saved/),
-    ).toBeDefined();
-    await press(dialog(view, NOT_ADDED), 'Retry');
+    expect(dialog(view, UNSURE).getByText(/^If it was, this page lists it\./)).toBeDefined();
+    await press(dialog(view, UNSURE), 'Retry');
     expect(
       dialog(view, 'Add a passkey').getByText(
         'The first try cannot be used again, so this starts over.',
+      ),
+    ).toBeDefined();
+    view.unmount();
+  });
+
+  /**
+   * The list as the server has it and an addition it keeps, or not, before it answers with a refusal. From `silentFrom` on, a
+   * read of the list fails: the page's own is the first, the one before the addition the second, the one after it the third.
+   */
+  const answering = async (
+    refusal: ApiError,
+    { keeps = true, silentFrom = Infinity }: { keeps?: boolean; silentFrom?: number } = {},
+  ): Promise<{ view: View; named: string[]; list: Passkey[] }> => {
+    const named: string[] = [];
+    const list = [key()];
+    let reads = 0;
+    const { view } = await adding(signIn(), {
+      mySignIn: () => {
+        reads += 1;
+        return reads < silentFrom
+          ? Promise.resolve(signIn({ passkeys: [...list] }))
+          : Promise.reject(refusal.status === 401 ? refusal : new ApiError(500, 'INTERNAL', 'no'));
+      },
+      addPasskey: () => {
+        if (keeps) list.push(SECURITY_KEY);
+        return Promise.reject(refusal);
+      },
+      renamePasskey: (id) => {
+        named.push(id);
+        return Promise.resolve();
+      },
+    });
+    return { view, named, list };
+  };
+
+  test.each([
+    ['PASSKEY_NOT_ADDED', 400],
+    ['RATE_LIMITED', 429],
+    ['INTERNAL', 500],
+  ])(
+    '%s for a key the list has all the same: it is added, goes on to its name, and the device is told nothing',
+    async (code, status) => {
+      const { view, named } = await answering(new ApiError(status, code as ErrorCode, 'no'));
+      await prove(view);
+      await answerDevice();
+      expect(device.gone).toEqual([]);
+      expect(view.queryByText(/delete it there/)).toBeNull();
+      await type(dialog(view, ADDED), 'Passkey name', 'Laptop');
+      await press(dialog(view, ADDED), 'Save name');
+      expect(named).toEqual([SECURITY_KEY.id]);
+      view.unmount();
+    },
+  );
+
+  test.each([
+    ['after the refusal', 3],
+    ['before the key was sent', 2],
+  ])(
+    'refused, and the list could not be read %s: unsure, and the device is told nothing',
+    async (_, silentFrom) => {
+      const refusal = new ApiError(400, 'PASSKEY_NOT_ADDED', 'no');
+      const { view } = await answering(refusal, { silentFrom });
+      await prove(view);
+      await answerDevice();
+      expect(device.gone).toEqual([]);
+      expect(dialog(view, UNSURE).getByText('If it was, this page lists it.')).toBeDefined();
+      expect(view.queryByText(/delete it there/)).toBeNull();
+      view.unmount();
+    },
+  );
+
+  test('a key added elsewhere while the prompt was open is not taken for the one refused', async () => {
+    const refusal = new ApiError(400, 'PASSKEY_NOT_ADDED', 'no');
+    const { view, list } = await answering(refusal, { keeps: false });
+    await prove(view);
+    list.push(SECURITY_KEY);
+    await answerDevice();
+    expect(dialog(view, NOT_ADDED)).toBeDefined();
+    expect(device.gone).toHaveLength(1);
+    view.unmount();
+  });
+
+  test('a session that ended keeps nothing and lists nothing: the person is told what is left, the device is not', async () => {
+    const ended = new ApiError(401, 'UNAUTHENTICATED', 'no');
+    const { view } = await answering(ended, { keeps: false, silentFrom: 2 });
+    await prove(view);
+    await answerDevice();
+    expect(
+      dialog(view, NOT_ADDED).getByText(
+        'The server did not accept the passkey, so your account did not get it. Your session ended. Sign in again to carry on. The one your device just made may still show in its password manager; delete it there.',
+      ),
+    ).toBeDefined();
+    expect(device.gone).toEqual([]);
+    view.unmount();
+  });
+
+  test('too many additions: how long to wait is said with what is left', async () => {
+    const often = Object.assign(new ApiError(429, 'RATE_LIMITED', 'no'), { retryAfter: 1800 });
+    const { view } = await answering(often, { keeps: false });
+    await prove(view);
+    await answerDevice();
+    expect(
+      dialog(view, NOT_ADDED).getByText(
+        /^The server did not accept the passkey.* Try again in 30 minutes\. The one your device just made/,
       ),
     ).toBeDefined();
     view.unmount();

@@ -2,9 +2,10 @@
  * *Passkeys* among the ways the account signs in (#2517, D-566): what one is, the button that adds one, and each key the person
  * holds with its name, its days and a menu to name or remove it.
  *
- * What may be done is the server's answer, as on every row of the card: `canAddPasskey`, and of each key whether it signs in
- * now (`usable`) and whether something else does without it (`removable`). A browser that has no passkeys still lists them,
- * since naming and removing ask nothing of the device. The row is not drawn where no key can be had and none is held.
+ * What may be done is the server's answer, as on every row of the card: `canAddPasskey`, `passkeyLimitReached` where only the
+ * number held is in the way, and of each key whether it signs in now (`usable`) and whether something else does without it
+ * (`removable`). A browser that has no passkeys still lists them, since naming and removing ask nothing of the device. The row
+ * is not drawn where no key can be had and none is held.
  */
 import type { MySignIn, Passkey } from '@purlay/types';
 import { useId, useRef, useState } from 'react';
@@ -21,6 +22,13 @@ import { RemovePasskeyDialog } from './remove-passkey-dialog';
 import { passkeyIsTheWayOn, wayOn } from './way-on';
 
 type Act = 'rename' | 'remove';
+
+/**
+ * Whether the server takes keys of this account, room for another or not: no organisation signs the person in then, so a key
+ * that signs nobody in was made for another address.
+ */
+const takesKeys = ({ canAddPasskey, passkeyLimitReached }: MySignIn): boolean =>
+  canAddPasskey === true || passkeyLimitReached !== undefined;
 
 interface KeyRowProps {
   readonly passkey: Passkey;
@@ -42,11 +50,9 @@ const KeyRow = ({ passkey, signIn, mayRename, onAct }: KeyRowProps): React.JSX.E
       ? t('settings.account.passkeys.neverUsed')
       : t('settings.account.lastSignIn', { date: format.date(passkey.lastSignInAt) }),
   ];
-  // Where another key could be added, the server takes them and no organisation signs the person in: the address is why.
-  const unused =
-    signIn.canAddPasskey === true
-      ? 'settings.account.passkeys.oldAddress'
-      : 'settings.account.passkeys.unused';
+  const unused = takesKeys(signIn)
+    ? 'settings.account.passkeys.oldAddress'
+    : 'settings.account.passkeys.unused';
 
   return (
     <li className="flex items-center gap-3 border-t-hairline border-border-subtle py-3 last:pb-0">
@@ -119,12 +125,12 @@ export const PasskeysRow = ({
   const [asking, setAsking] = useState(false);
   const passkeys = signIn.passkeys ?? [];
   const mayAdd = signIn.canAddPasskey === true;
-  // Only where no key can be added is it in question whether the server still takes them, and so whether one is named here.
-  const methods = useAuthMethods(!mayAdd && passkeys.length > 0);
-  const mayRename = mayAdd || methods.data?.passkey !== false;
+  const limit = signIn.passkeyLimitReached;
+  const taken = takesKeys(signIn);
+  // Only where no key is taken is it in question whether the server still does, and so whether one is named here.
+  const methods = useAuthMethods(!taken && passkeys.length > 0);
+  const mayRename = taken || methods.data?.passkey !== false;
   const supported = supportsPasskeys();
-  // Nothing else keeps a server whose keys sign in, and no organisation, from taking another but the number held.
-  const full = signIn.canAddPasskey === false && passkeys.some(({ usable }) => usable);
   const shown = signIn.passkeys !== undefined && (mayAdd || passkeys.length > 0);
 
   return (
@@ -139,10 +145,8 @@ export const PasskeysRow = ({
               {mayAdd && !supported && (
                 <AccountNote>{t('settings.account.passkeys.unsupported')}</AccountNote>
               )}
-              {full && (
-                <AccountNote>
-                  {t('settings.account.passkeys.full', { count: passkeys.length })}
-                </AccountNote>
+              {limit !== undefined && (
+                <AccountNote>{t('settings.account.passkeys.full', { count: limit })}</AccountNote>
               )}
             </>
           }

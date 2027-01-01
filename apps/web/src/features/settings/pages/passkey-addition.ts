@@ -5,8 +5,11 @@
  * - **A code typed once is not asked again** while the options it bought live: trying again asks the device with the same
  *   ones, for what is left of their time. Past it, or once the server has had an answer to them, the proof is asked anew and
  *   the screen says which.
+ * - **The list is asked before a refusal is believed**: a request sent twice is kept and then refused, and a key that came to the
+ *   list is added, whatever was answered.
  * - **A key the server surely refused** is on the device and on no account: the device's password manager is told, without being
- *   waited for, and the person that it may still be listed there. An answer that does not say leaves the key as it is.
+ *   waited for, and the person that it may still be listed there. Where the answer and the list leave it open, the key is left
+ *   as it is and the step says so.
  * - **Giving up closes the prompt**, by the dialog's own buttons and by leaving the page. While the device's answer is on its
  *   way to the server there is nothing to give up.
  * - The key is there from the moment it is added, named or not.
@@ -20,7 +23,7 @@ import type {
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
-import { isApiError } from '../../../data/errors';
+import { isApiError, type ApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { createPasskey, forgetPasskey, type PasskeyRefusal } from '../../../data/webauthn';
@@ -28,6 +31,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
 import { useStillHere } from '../../../ui/per-opening';
 import { settleArrival } from '../../shell/arrival';
+import { refusedWait } from '../../sign-in/wait-words';
 import { useProofRefusal, useTypedProof, type ProofSaid, type TypedProof } from './own-proof';
 
 /** As long as the server keeps a challenge, where the options do not say. */
@@ -38,7 +42,8 @@ export type AdditionStep =
   | { readonly at: 'proof'; readonly again?: 'expired' | 'spent' }
   | { readonly at: 'waiting' }
   | { readonly at: 'saving' }
-  | { readonly at: 'not-added'; readonly why: string; readonly again: boolean }
+  /** `unsure`: the server's answer, and its list, leave open whether it kept the key. */
+  | { readonly at: 'not-added' | 'unsure'; readonly why: string; readonly again: boolean }
   | { readonly at: 'named'; readonly passkey: Passkey };
 
 /** The step an opening begins at: the one whose focus is the dialog's own. */
@@ -68,9 +73,26 @@ const isNotTaken = (code: string): code is keyof typeof NOT_TAKEN => Object.hasO
 
 const codeOf = (caught: unknown): string => (isApiError(caught) ? caught.code : '');
 
-/** Whether the server's answer to an addition leaves no doubt that it kept nothing. */
-const isSurelyRefused = (caught: unknown): boolean =>
-  isApiError(caught) && (caught.status === 400 || isNotTaken(caught.code));
+/** With these the server kept nothing of the request it answers: not understood, no session, not allowed, too many. */
+const KEPT_NOTHING: readonly number[] = [400, 401, 403, 429];
+
+const isRefusal = (caught: unknown): caught is ApiError =>
+  isApiError(caught) && (KEPT_NOTHING.includes(caught.status) || isNotTaken(caught.code));
+
+const isSessionOver = (caught: unknown): boolean => isApiError(caught) && caught.status === 401;
+
+/** The list on both sides of an addition, each as the server had it; nothing where it could not be read. */
+interface Lists {
+  readonly before: readonly Passkey[] | undefined;
+  readonly after: readonly Passkey[] | undefined;
+}
+
+/** The key that came to the list with the addition; `unknown` where the two cannot be compared. */
+const keyBetween = ({ before, after }: Lists): Passkey | 'none' | 'unknown' => {
+  if (before === undefined || after === undefined) return 'unknown';
+  const held = new Set(before.map(({ id }) => id));
+  return after.find(({ id }) => !held.has(id)) ?? 'none';
+};
 
 export interface PasskeyAddition {
   readonly step: AdditionStep;
@@ -86,11 +108,46 @@ export interface PasskeyAddition {
   readonly giveUp: () => boolean;
 }
 
+/** The account's keys on both sides of an addition. */
+const useKeysAround = (): {
+  readonly keysBefore: () => Promise<readonly Passkey[] | undefined>;
+  readonly keysAfter: (caught: unknown) => Promise<readonly Passkey[] | undefined>;
+} => {
+  const api = useApi();
+  const client = useQueryClient();
+
+  /**
+   * The keys before the addition: read now and not taken from the page, which may not know of one added elsewhere while the
+   * prompt was open. Beside the page's own read, since a refusal of that one takes the card away, and this dialog with it.
+   */
+  const keysBefore = async (): Promise<readonly Passkey[] | undefined> => {
+    try {
+      return (await api.mySignIn()).passkeys;
+    } catch {
+      // The addition is sent all the same; without this list its answer alone says less.
+      return undefined;
+    }
+  };
+
+  /** The keys after it, as the page draws them from now on. */
+  const keysAfter = async (caught: unknown): Promise<readonly Passkey[] | undefined> => {
+    // A session that ended lists nothing either: asking would only take the card away, and with it what is said here.
+    if (isSessionOver(caught)) return undefined;
+    await client.invalidateQueries({ queryKey: keys.mySignIn });
+    const read = client.getQueryState<MySignIn>(keys.mySignIn);
+    // Only an answer makes it valid again: a read that failed leaves the old list, and it marked.
+    return read?.isInvalidated === false ? read.data?.passkeys : undefined;
+  };
+
+  return { keysBefore, keysAfter };
+};
+
 export const usePasskeyAddition = (signIn: MySignIn): PasskeyAddition => {
   const { t } = useI18n();
   const api = useApi();
   const client = useQueryClient();
   const describe = useDescribeFailure();
+  const { keysBefore, keysAfter } = useKeysAround();
   const stillHere = useStillHere();
   const proof = useTypedProof(signIn);
   const proofRefusal = useProofRefusal();
@@ -109,17 +166,40 @@ export const usePasskeyAddition = (signIn: MySignIn): PasskeyAddition => {
     [],
   );
 
-  const notAdded = (caught: unknown): AdditionStep => {
-    if (!isSurelyRefused(caught)) {
-      const why = `${t('settings.account.passkeys.notAdded.unknown')} ${describe(caught)}`;
-      return { at: 'not-added', why, again: true };
+  const unsure = (caught: unknown): AdditionStep => {
+    const look = t('settings.account.passkeys.unsure.body');
+    // A refusal's own sentence would say what this step does not know.
+    return {
+      at: 'unsure',
+      why: isRefusal(caught) ? look : `${look} ${describe(caught)}`,
+      again: true,
+    };
+  };
+
+  const refused = (refusal: ApiError): AdditionStep => {
+    const { code, status } = refusal;
+    const sentences = [
+      t(isNotTaken(code) ? NOT_TAKEN[code] : 'settings.account.passkeys.notAdded.refused'),
+    ];
+    // Not `describe`, which has the session read again: the sign-in screen would come before this is read.
+    if (isSessionOver(refusal)) sentences.push(t('failure.session'));
+    if (status === 429) {
+      const { key, count } = refusedWait(refusal, 'settings.account.twoFactor.tooMany');
+      sentences.push(t(key, { count }));
     }
-    const code = codeOf(caught);
-    const reason = isNotTaken(code)
-      ? NOT_TAKEN[code]
-      : 'settings.account.passkeys.notAdded.refused';
-    const why = `${t(reason)} ${t('settings.account.passkeys.notAdded.leftOnDevice')}`;
-    return { at: 'not-added', why, again: !isNotTaken(code) };
+    sentences.push(t('settings.account.passkeys.notAdded.leftOnDevice'));
+    return { at: 'not-added', why: sentences.join(' '), again: !isNotTaken(code) };
+  };
+
+  /** What an addition that was not answered with its key came to, by the list first and by the answer after it. */
+  const unanswered = (caught: unknown, lists: Lists, tellDevice: () => void): AdditionStep => {
+    const made = keyBetween(lists);
+    if (typeof made === 'object') return { at: 'named', passkey: made };
+    if (!isRefusal(caught)) return unsure(caught);
+    if (made === 'none') tellDevice();
+    // Nothing is looked at without a session, so that refusal stands without a list.
+    else if (!isSessionOver(caught)) return unsure(caught);
+    return refused(caught);
   };
 
   const save = async (
@@ -128,19 +208,20 @@ export const usePasskeyAddition = (signIn: MySignIn): PasskeyAddition => {
   ): Promise<void> => {
     setBusy(true);
     setStep({ at: 'saving' });
+    const before = await keysBefore();
     let next: AdditionStep;
     try {
       next = { at: 'named', passkey: await api.addPasskey(answer) };
+      await client.invalidateQueries({ queryKey: keys.mySignIn });
     } catch (caught) {
-      next = notAdded(caught);
-      if (isSurelyRefused(caught))
+      // Whatever it answered, the list may hold the key: an answer can be lost on its way back, and the request sent again.
+      next = unanswered(caught, { before, after: await keysAfter(caught) }, () => {
         forgetPasskey({ rpId: rp.id ?? globalThis.location.hostname, credentialId: answer.id });
+      });
     }
     // The server has had an answer to these options: it takes no second one.
     held.current = undefined;
     settleArrival();
-    // Whatever it answered, the list may hold the key: an answer can be lost on its way back.
-    await client.invalidateQueries({ queryKey: keys.mySignIn });
     setBusy(false);
     setStep(next);
   };

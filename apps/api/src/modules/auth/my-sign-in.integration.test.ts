@@ -8,8 +8,10 @@ import { closeIntegrationDatabase, withRollback } from '@purlay/db';
 import type { LinkedProvider } from '@purlay/types';
 import { AppError } from '../../platform/errors';
 import { aRecordingOutbox } from '../../testing/doubles';
+import { aPasskeyRow } from '../../testing/passkeys';
 import type { PasswordResets } from './better-auth';
 import { mySignIn } from './my-sign-in';
+import { PASSKEYS_PER_PERSON } from './passkeys';
 import type { ConnectedProviders } from './ways-in';
 
 afterAll(async () => {
@@ -143,6 +145,17 @@ describe('integration: how an account signs in', () => {
         twoFactor: false,
         twoFactorRequired: false,
       });
+    });
+  });
+
+  test('a server that takes no passkeys names no limit: removing one of many makes no room there (D-566)', async () => {
+    await withRollback(async (db) => {
+      const id = await made(db, { password: true });
+      for (let held = 0; held < PASSKEYS_PER_PERSON; held += 1) await aPasskeyRow(db, id);
+      const said = await mySignIn(db, id, NO_POLICY, GITHUB_ALONE, MAILS);
+      expect(said.passkeys).toHaveLength(PASSKEYS_PER_PERSON);
+      expect(said.canAddPasskey).toBe(false);
+      expect(said).not.toHaveProperty('passkeyLimitReached');
     });
   });
 

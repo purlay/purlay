@@ -9,7 +9,7 @@ import { expect, test } from './fixtures';
 import { addItem, makeProject, projectReady, type MadeProject } from './projects-world';
 import { uniqueName, wallClock, type ApiClient, type Tenant } from './support';
 
-test.use({ ownPeople: {}, locale: 'tr-TR' });
+test.use({ ownPeople: { per: 'file' }, locale: 'tr-TR' });
 
 /** A group's name as long as a person makes one. */
 const SUPPLIER = 'Çekmeköy Soğuk Hava Deposu Tedarikçisi';

@@ -28,7 +28,7 @@ import {
 } from './projects-world';
 import { WEBKIT_TAB, uniqueName } from './support';
 
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 const toasts = (page: Page): Locator => page.locator('[data-work-toasts]');
 

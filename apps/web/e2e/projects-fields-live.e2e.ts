@@ -8,7 +8,7 @@ import { addItem, makeProject } from './projects-world';
 import { uniqueName, wallClock } from './support';
 
 // Its writes spend nobody else's budget (#3029).
-test.use({ ownPeople: { others: ['alice'] } });
+test.use({ ownPeople: { others: ['alice'], per: 'file' } });
 
 test('a field and its options changed by another person show in the open project', async ({
   page,

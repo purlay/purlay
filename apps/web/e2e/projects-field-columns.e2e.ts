@@ -11,7 +11,7 @@ import { expect, test } from './fixtures';
 import { makeProject, populate, projectReady } from './projects-world';
 import { uniqueName, wallClock, type ApiClient, type Tenant } from './support';
 
-test.use({ ownPeople: { others: ['alice'] } });
+test.use({ ownPeople: { others: ['alice'], per: 'file' } });
 
 const grid = (page: Page): Locator => page.getByRole('main').getByRole('treegrid');
 const head = (page: Page, key: string): Locator => page.locator(`[data-head-col="${key}"]`);

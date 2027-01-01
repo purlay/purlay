@@ -8,7 +8,7 @@ import { expect, test } from './fixtures';
 import { history, isNarrow, say, shellReady, uniqueName, writeInParallel } from './support';
 
 // Its writes spend nobody else's budget (#3029).
-test.use({ ownPeople: { others: ['alice', 'carol'] } });
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
 
 const HEIGHT = 800;
 const ROOT = 'who owns the release of the mobile app?';

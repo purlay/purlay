@@ -20,7 +20,7 @@ import {
 } from './projects-world';
 import { chooseInSubmenu, isNarrow, uniqueName } from './support';
 
-test.use({ ownPeople: { others: ['alice'] } });
+test.use({ ownPeople: { others: ['alice'], per: 'file' } });
 
 const toasts = (page: Page): Locator => page.locator('[data-work-toasts]');
 

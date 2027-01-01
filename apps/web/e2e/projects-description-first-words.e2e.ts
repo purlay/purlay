@@ -7,7 +7,7 @@ import { expect, test } from './fixtures';
 import { addItem, makeProject, projectReady } from './projects-world';
 import { uniqueName, type ApiClient, type Tenant } from './support';
 
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 /** Letters the screen reads as commands outside a field, and a last space the Markdown alone could not hold. */
 const FIRST = 'null iğne * çöğüş ';

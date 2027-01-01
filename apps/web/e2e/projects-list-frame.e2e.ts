@@ -8,7 +8,7 @@ import { expect, test } from './fixtures';
 import { shellReady, uniqueName, type ApiClient, type Tenant } from './support';
 import { addItem, makeProject, projectReady } from './projects-world';
 
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 /** Where the frame round a grid stands, against what its scroller holds and the room it is given. */
 interface FrameMeasure {

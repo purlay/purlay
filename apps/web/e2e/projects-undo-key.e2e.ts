@@ -10,7 +10,7 @@ import { addItem, itemRow, keyOf, makeProject, projectReady, snapshotOf } from '
 import { isNarrow, uniqueName } from './support';
 
 // Its writes spend nobody else's budget (#3029).
-test.use({ ownPeople: { others: ['alice'] } });
+test.use({ ownPeople: { others: ['alice'], per: 'file' } });
 
 const UNDO = 'ControlOrMeta+z';
 const TITLE = 'Işık ölçüsü';

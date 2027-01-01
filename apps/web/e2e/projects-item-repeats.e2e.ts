@@ -18,7 +18,7 @@ import { expect, test, workspaceFor } from './fixtures';
 import { addItem, makeProject, snapshotOf, type MadeProject } from './projects-world';
 import { uniqueName, wallClock, type ApiClient, type Tenant } from './support';
 
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 const REPORT = 'Haftalık rapor';
 const EVERY_DAY = { unit: 'day', every: 1 } as const;

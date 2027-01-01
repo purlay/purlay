@@ -9,7 +9,7 @@ import { expect, test, workspaceFor } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady } from './projects-world';
 import { isNarrow, uniqueName, wallClock, type ApiClient, type Tenant } from './support';
 
-test.use({ ownPeople: { others: ['carol'] } });
+test.use({ ownPeople: { others: ['carol'], per: 'file' } });
 
 const PHONE = { width: 390, height: 844 };
 const TABLET = { width: 1024, height: 800 };

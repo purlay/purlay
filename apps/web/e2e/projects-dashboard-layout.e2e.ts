@@ -23,7 +23,7 @@ import { addItem, deliveriesWorld, pinToday, makeProject, populate } from './pro
 import { skipReleaseNotes, uniqueName } from './support';
 
 // Its writes spend nobody else's budget (#3029).
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 interface Box {
   readonly name: string;

@@ -50,6 +50,8 @@ the ways in, erases an account or exports it has to know it before the first one
     a device that is asked again needs no second code.
 15. **One challenge a person**, of the session that asked. Another session's answer neither passes nor spends it; it is spent before the
     answer is read.
+    The request holds what the server reads of the device’s answer and no other field: the client picks them from the browser’s
+    answer, which holds more and may hold new ones tomorrow. One with another field is refused before anything is spent.
 16. **Twenty keys, ten additions an hour.** Both are asked before a device makes a key the server would refuse, and again with the
     person's row held, where the rule about an organisation is asked again too.
 17. **A key that is held already, by anybody, is an addition that failed** (`400 PASSKEY_NOT_ADDED`), which says no more than that.

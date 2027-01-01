@@ -452,6 +452,29 @@ describe('integration: adding a passkey', () => {
   );
 });
 
+describe('integration: an answer holds what the contract declares and nothing else', () => {
+  test.each([
+    ['beside the answer', { clientExtensionResults: {} }, {}],
+    ['inside its response', {}, { publicKeyAlgorithm: -7 }],
+  ])('refuses a field %s, and spends nothing', async (_, outer, inner) => {
+    const owner = await anOwner('undeclared');
+    const device = aSoftwareAuthenticator({ origin: ORIGIN });
+    const options = (await (await askFor(owner)).json()) as Parameters<
+      (typeof device)['register']
+    >[0];
+    const answer = device.register(options);
+    const refused = await send(owner, {
+      ...answer,
+      ...outer,
+      response: { ...answer.response, ...inner },
+    });
+    expect(refused.status).toBe(400);
+    expect(await errorOf(refused)).toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(await waiting(owner.person.userId)).toBe(1);
+    expect((await send(owner, answer)).status).toBe(201);
+  });
+});
+
 describe('integration: the keys a person sees', () => {
   test('lists them oldest first, with what signs in and what may go', async () => {
     const owner = await anOwner('lists', { password: false }, aLinkServer(db, { mail: false }));

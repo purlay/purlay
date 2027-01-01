@@ -2613,14 +2613,15 @@ export const PasskeyCreationOptions = /* @__PURE__ */ Type.Object({
 export type PasskeyCreationOptions = Static<typeof PasskeyCreationOptions>;
 
 /**
- * `POST /api/me/passkeys`: the device's answer to those options, as the browser gives it (WebAuthn's
- * `RegistrationResponseJSON`). What the server reads of it is checked by the ceremony (`passkey-ceremony.ts`).
+ * `POST /api/me/passkeys`: what the server reads of the device's answer to those options, and nothing else. A browser's
+ * `RegistrationResponseJSON` holds more, and may hold new fields tomorrow: the client picks these and sends them alone.
+ * Their values are checked by the ceremony (`passkey-ceremony.ts`).
  */
-export const PasskeyAdditionRequest = /* @__PURE__ */ Type.Object({
+export const PasskeyAdditionRequest = /* @__PURE__ */ FromClient({
   id: /* @__PURE__ */ Type.String(),
   rawId: /* @__PURE__ */ Type.String(),
   type: /* @__PURE__ */ Type.Literal('public-key'),
-  response: /* @__PURE__ */ Type.Object({
+  response: /* @__PURE__ */ FromClient({
     clientDataJSON: /* @__PURE__ */ Type.String(),
     attestationObject: /* @__PURE__ */ Type.String(),
     transports: /* @__PURE__ */ Type.Optional(

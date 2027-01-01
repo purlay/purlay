@@ -277,6 +277,62 @@ describe('a person with no workspace', () => {
   const none = (extra: Partial<Api> = {}): Api =>
     anApi({ me: () => Promise.resolve({ ...aSession(), memberships: [] }), ...extra });
 
+  test('reads who they are again as the window comes back: a workspace made meanwhile is opened', async () => {
+    let memberships = 0;
+    await visit(
+      '/',
+      anApi({
+        me: () => {
+          memberships += 1;
+          return Promise.resolve({ ...aSession(), memberships: [] });
+        },
+      }),
+    );
+    const before = memberships;
+    await act(async () => {
+      window.dispatchEvent(new window.Event('focus'));
+      await Promise.resolve();
+    });
+    expect(memberships).toBe(before + 1);
+  });
+
+  test.each([
+    ['Server administration', '/server'],
+    ['Sessions & account', '/account'],
+  ])('the front door leads on to %s', async (name, path) => {
+    const view = await visit(
+      '/',
+      anApi({
+        me: () => Promise.resolve({ ...aSession(), memberships: [], isServerAdmin: true }),
+      }),
+    );
+    await act(async () => {
+      view.getByRole('button', { name }).click();
+      await Promise.resolve();
+    });
+    await settle();
+    expect(here(view)).toBe(path);
+  });
+
+  test('can sign out from the front door', async () => {
+    let signedOut = 0;
+    const view = await visit(
+      '/',
+      none({
+        signOut: () => {
+          signedOut += 1;
+          return Promise.resolve();
+        },
+      }),
+    );
+    await act(async () => {
+      view.getByRole('button', { name: 'Sign out' }).click();
+      await Promise.resolve();
+    });
+    await settle();
+    expect(signedOut).toBe(1);
+  });
+
   test('is told why, and can make one: the address is suggested from the name', async () => {
     const created: unknown[] = [];
     const view = await visit(

@@ -5,7 +5,7 @@
  */
 import { expect, tabTo, test } from './fixtures';
 import { administers } from './server-administrator';
-import { shellReady } from './support';
+import { openNav, shellReady } from './support';
 
 interface Me {
   readonly user: { readonly email: string };
@@ -65,6 +65,7 @@ test('an administrator makes a workspace for somebody, who has it without signin
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   // The owner's open page is told, and offers it without being loaded again.
+  await openNav(theirs);
   await theirs.getByRole('button', { name: 'Switch workspace' }).click();
   await expect(
     theirs.getByRole('menuitemradio', { name: `Akasya Mimarlık ${suffix}` }),
@@ -88,6 +89,7 @@ test('an administrator makes a workspace for somebody, who has it without signin
   ).toBe(201);
   await waiting.evaluate(() => window.dispatchEvent(new Event('focus')));
   await expect(waiting).toHaveURL(new RegExp(`/w/kavak-${suffix}`));
+  await openNav(waiting);
   await expect(waiting.getByRole('button', { name: 'Switch workspace' })).toContainText(
     `Kavak ${suffix}`,
   );

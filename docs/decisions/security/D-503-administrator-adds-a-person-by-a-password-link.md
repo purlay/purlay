@@ -1,5 +1,7 @@
 # D-503. A server administrator adds a person, and sends a link to choose a password — amends D-179, D-363, D-481
 
+*Amended by D-567: a person who has been added can be given a workspace of their own from the console.*
+
 *Amended by D-540: whose sign-in an account is has one answer for this link and for the person's own first password; whom the link is refused for is as it was (§4).*
 
 **Decided (the owner, 2026-12-29).** A person asks for a password reset themselves (D-363). Where the server sends no mail, the only

@@ -317,6 +317,14 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/company-session.integration.test.ts'],
   },
   {
+    id: 'console-workspace-read-by-anybody',
+    why: 'whoever knows an id reads a workspace’s owners and size (D-567)',
+    file: 'apps/api/src/ingress/http/server-workspaces.ts',
+    find: '  const admin = await requireServerAdmin(deps.auth, deps.database, request.headers);\n  const id = validated(Uuid, workspaceId);\n',
+    replace: '  const admin = undefined as never;\n  const id = validated(Uuid, workspaceId);\n',
+    tests: ['apps/api/src/ingress/http/server-workspaces.integration.test.ts'],
+  },
+  {
     id: 'creators-not-read-from-the-setting',
     why: 'who may make a workspace is not the server’s setting, and a server set to its first person lets anybody in',
     file: 'apps/api/src/ingress/http/route-context.ts',

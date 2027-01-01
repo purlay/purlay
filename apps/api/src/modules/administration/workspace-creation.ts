@@ -1,0 +1,142 @@
+/**
+ * A workspace the server's administrator makes for somebody (D-567): it is theirs from the start, made by the
+ * one piece of code that makes a workspace (D-174), and the administrator is given no membership in it.
+ */
+import type { Executor, Transaction } from '@purlay/db';
+import type { ServerWorkspaceCreateRequest } from '@purlay/types';
+import type { Clock } from '../../platform/clock';
+import { AppError } from '../../platform/errors';
+import {
+  publication,
+  publishAfterCommit,
+  publishWorkspaceUpdated,
+  type EventBus,
+} from '../../platform/events';
+import type { Logger } from '../../platform/logging';
+import { atomicallyOn } from '../../platform/transactions';
+import { accountMaySignIn } from '../../platform/may-sign-in';
+import { recordServerAudit } from '../audit/server-audit';
+import { lockServerAdministrator, type ServerAdminSession } from '../auth/server-administrator';
+import { createWorkspace, type WorkspaceCreated } from '../workspaces/workspaces';
+
+/** What making a workspace for somebody needs: what the modules start one with (D-174), and who is told. */
+export interface WorkspaceMaking {
+  readonly database: Executor;
+  readonly clock: Clock;
+  readonly bus: EventBus;
+  readonly log: Logger;
+  readonly workspaceCreated: WorkspaceCreated;
+}
+
+interface MadeWorkspace {
+  readonly workspaceId: string;
+  readonly ownerId: string;
+  /** `false` when this same request had been answered before: nothing was written. */
+  readonly created: boolean;
+}
+
+/**
+ * The account at `email`, held so it is not suspended or erased before the workspace is its own. Only one that
+ * may sign in can be an owner: any other would leave a workspace nobody can run.
+ */
+const ownerAt = async (tx: Transaction, email: string): Promise<string> => {
+  const account = await tx
+    .selectFrom('users')
+    .select(['id', accountMaySignIn().as('may_sign_in')])
+    .where('email', '=', email.toLowerCase())
+    .where('deleted_at', 'is', null)
+    .forShare()
+    .executeTakeFirst();
+  if (account === undefined)
+    throw new AppError({ code: 'USER_NOT_FOUND', message: 'No account has that address.' });
+  if (!account.may_sign_in)
+    throw new AppError({
+      code: 'FORBIDDEN',
+      message: 'That account cannot sign in now, so it cannot own a workspace.',
+      details: { reason: 'owner-unavailable' },
+    });
+  return account.id;
+};
+
+/** The workspace an earlier sending of this request made, if it still is as that request asked. */
+const madeBefore = async (
+  tx: Transaction,
+  admin: ServerAdminSession,
+  request: ServerWorkspaceCreateRequest,
+  ownerId: string,
+): Promise<string | undefined> => {
+  const row = await tx
+    .selectFrom('workspaces as w')
+    .innerJoin('workspace_members as m', (join) =>
+      join
+        .onRef('m.workspace_id', '=', 'w.id')
+        .on('m.user_id', '=', ownerId)
+        .on('m.role', '=', 'owner'),
+    )
+    .innerJoin('server_audit_log as a', (join) =>
+      join
+        .onRef('a.target_workspace_id', '=', 'w.id')
+        .on('a.action', '=', 'server.workspace_created')
+        .on('a.actor_user_id', '=', admin.userId)
+        .on('a.target_user_id', '=', ownerId),
+    )
+    .select('w.id')
+    .where('w.slug', '=', request.slug)
+    .where('w.name', '=', request.name)
+    .where('w.deleted_at', 'is', null)
+    .executeTakeFirst();
+  return row?.id;
+};
+
+/**
+ * Makes it, inside the caller's transaction. The administrator's lock comes first, so two sendings of one
+ * request take turns and the second finds what the first made.
+ */
+const makeWithin = async (
+  tx: Transaction,
+  clock: Clock,
+  admin: ServerAdminSession,
+  request: ServerWorkspaceCreateRequest,
+  hooks: WorkspaceCreated,
+): Promise<MadeWorkspace> => {
+  await lockServerAdministrator(tx, admin);
+  const ownerId = await ownerAt(tx, request.ownerEmail);
+  const before = await madeBefore(tx, admin, request, ownerId);
+  if (before !== undefined) return { workspaceId: before, ownerId, created: false };
+  const { id } = await createWorkspace(
+    tx,
+    clock,
+    ownerId,
+    { name: request.name, slug: request.slug },
+    hooks,
+  );
+  await recordServerAudit(tx, clock, {
+    actorUserId: admin.userId,
+    action: 'server.workspace_created',
+    targetUserId: ownerId,
+    targetWorkspaceId: id,
+  });
+  return { workspaceId: id, ownerId, created: true };
+};
+
+/** Makes it, and tells the owner's open tabs to read their workspaces again, so nobody signs in again for it. */
+export const makeWorkspaceFor = async (
+  making: WorkspaceMaking,
+  admin: ServerAdminSession,
+  request: ServerWorkspaceCreateRequest,
+): Promise<MadeWorkspace> => {
+  const { database, clock, bus, log, workspaceCreated } = making;
+  const made = await atomicallyOn(database)(
+    async (tx) => await makeWithin(tx, clock, admin, request, workspaceCreated),
+  );
+  if (made.created) {
+    await publishAfterCommit(log, [
+      [
+        publication('WORKSPACE_UPDATED', () =>
+          publishWorkspaceUpdated(bus, clock, [made.ownerId], made.workspaceId),
+        ),
+      ],
+    ]);
+  }
+  return made;
+};

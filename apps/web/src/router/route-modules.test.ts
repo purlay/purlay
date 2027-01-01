@@ -20,6 +20,7 @@ const OWNERS: Readonly<Record<RouteName, string | null>> = {
   workspaceAccess: null,
   serverHome: null,
   serverSection: null,
+  serverWorkspace: null,
   workspace: null,
   channel: 'chat',
   questions: 'chat',

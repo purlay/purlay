@@ -20,26 +20,19 @@ import {
   ServerUserDetail,
   ServerUserPage,
   ServerWaitingLetters,
-  ServerWorkspacePage,
-  type ServerWorkspaceModuleRequest,
   type ServerAuditQuery,
   type ServerUsersQuery,
-  type ServerWorkspacesQuery,
 } from '@purlay/types';
 import { jsonCaller, malformed, type SetupFetch } from '../setup/client';
+import { queryString } from './query-string';
+import { workspaceCalls, type WorkspaceCalls } from './workspace-client';
 
 /** Above the accounts, which are what the page is for: a few at a time. */
 const PASSWORD_LINKS_SHOWN = 5;
 
-const queryString = (values: Readonly<Record<string, string | number | undefined>>): string => {
-  const search = new URLSearchParams();
-  for (const [key, value] of Object.entries(values))
-    if (value !== undefined && value !== '') search.set(key, String(value));
-  return search.toString();
-};
 export const createAdministrationClient = (
   fetchFn: SetupFetch,
-): {
+): WorkspaceCalls & {
   backups: (signal?: AbortSignal) => Promise<ServerBackupStatus>;
   preferences: (signal?: AbortSignal) => Promise<ServerPreferences>;
   savePreferences: (input: ServerPreferencesRequest) => Promise<void>;
@@ -59,7 +52,6 @@ export const createAdministrationClient = (
   operations: (signal?: AbortSignal) => Promise<ServerOperations>;
   users: (query: ServerUsersQuery, signal?: AbortSignal) => Promise<ServerUserPage>;
   user: (id: string, after?: string, signal?: AbortSignal) => Promise<ServerUserDetail>;
-  workspaces: (query: ServerWorkspacesQuery, signal?: AbortSignal) => Promise<ServerWorkspacePage>;
   audit: (query: ServerAuditQuery, signal?: AbortSignal) => Promise<ServerAuditPage>;
   role: (id: string, isServerAdmin: boolean) => Promise<void>;
   revokeSessions: (id: string) => Promise<void>;
@@ -73,8 +65,6 @@ export const createAdministrationClient = (
   withdrawPasswordLink: (linkId: string) => Promise<void>;
   /** For a person who lost their app and their backup codes (D-504). */
   turnOffTwoFactor: (id: string) => Promise<void>;
-  quota: (id: string, quotaBytes: number) => Promise<void>;
-  workspaceModule: (id: string, body: ServerWorkspaceModuleRequest) => Promise<void>;
   modules: (signal?: AbortSignal) => Promise<ServerModules>;
   moduleSuspension: (
     id: string,
@@ -100,6 +90,7 @@ export const createAdministrationClient = (
     return json;
   };
   return {
+    ...workspaceCalls(call, read),
     addPerson: async (input) => await madeLink('/api/server/people', input),
     makePasswordLink: async (userId, locale) =>
       await madeLink(`/api/server/users/${encodeURIComponent(userId)}/password-link`, { locale }),
@@ -154,8 +145,6 @@ export const createAdministrationClient = (
         ServerUserDetail,
         signal,
       ),
-    workspaces: async (query, signal) =>
-      await read(`/api/server/workspaces?${queryString(query)}`, ServerWorkspacePage, signal),
     audit: async (query, signal) =>
       await read(`/api/server/audit?${queryString(query)}`, ServerAuditPage, signal),
     role: async (id, isServerAdmin): Promise<void> => {
@@ -166,12 +155,6 @@ export const createAdministrationClient = (
     },
     turnOffTwoFactor: async (id): Promise<void> => {
       await write(`/api/server/users/${encodeURIComponent(id)}/two-factor/off`, {});
-    },
-    quota: async (id, quotaBytes): Promise<void> => {
-      await write(`/api/server/workspaces/${encodeURIComponent(id)}/quota`, { quotaBytes });
-    },
-    workspaceModule: async (id, body): Promise<void> => {
-      await write(`/api/server/workspaces/${encodeURIComponent(id)}/modules`, body);
     },
     modules: async (signal) => await read('/api/server/modules', ServerModules, signal),
     moduleSuspension: async (id, body): Promise<ServerModuleSuspensionResult> => {

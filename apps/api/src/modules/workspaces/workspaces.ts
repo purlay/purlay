@@ -110,20 +110,7 @@ export const createWorkspace = async (
   input: NewWorkspace,
   hooks: WorkspaceCreated,
 ): Promise<Workspace> => {
-  const taken = await executor
-    .selectFrom('workspaces')
-    .select('id')
-    .where('slug', '=', input.slug)
-    .executeTakeFirst();
-  if (taken !== undefined) {
-    // A slug is an identifier in a URL, so this is a name the caller can change,
-    // not an internal collision to retry.
-    throw new AppError({
-      code: 'WORKSPACE_SLUG_TAKEN',
-      message: 'That workspace address is already in use.',
-    });
-  }
-
+  // The insert itself finds a taken address, also one another transaction has only just taken.
   const row = await executor
     .insertInto('workspaces')
     .values({
@@ -132,8 +119,17 @@ export const createWorkspace = async (
       created_by: creatorId,
       time_zone: await creatorZone(executor, creatorId, input.timeZone),
     })
+    .onConflict((conflict) => conflict.column('slug').doNothing())
     .returning(['id', 'name', 'slug', 'avatar_url'])
-    .executeTakeFirstOrThrow();
+    .executeTakeFirst();
+  if (row === undefined) {
+    // A slug is an identifier in a URL, so this is a name the caller can change,
+    // not an internal collision to retry.
+    throw new AppError({
+      code: 'WORKSPACE_SLUG_TAKEN',
+      message: 'That workspace address is already in use.',
+    });
+  }
 
   await executor
     .insertInto('workspace_members')

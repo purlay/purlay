@@ -520,7 +520,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'console-sends-modules-that-did-not-change',
     why: 'saving the modules of a workspace writes every row again, so the trail and the members are told of changes nobody made (D-292)',
-    file: 'apps/web/src/features/administration/workspaces.tsx',
+    file: 'apps/web/src/features/administration/workspace-forms.tsx',
     find: '        if (state !== entry.state)',
     replace: '        if (true as boolean)',
     tests: ['apps/web/src/features/administration/workspaces.test.tsx'],

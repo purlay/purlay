@@ -66,8 +66,8 @@ const setProjects = async (
   // Parallel specs can push this workspace off the first page between edits.
   await page.getByRole('textbox', { name: 'Search by name or slug' }).fill(workspaceName);
   await page.getByRole('button', { name: 'Search', exact: true }).click();
-  const card = page.getByRole('region', { name: workspaceName });
-  await card.getByRole('button', { name: 'Modules' }).click();
+  await page.getByRole('link', { name: `Manage ${workspaceName}` }).click();
+  await page.getByRole('button', { name: 'Change modules…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Modules' });
   await dialog.getByLabel('projects').selectOption({ label: state });
   await dialog.getByRole('button', { name: 'Save modules' }).click();

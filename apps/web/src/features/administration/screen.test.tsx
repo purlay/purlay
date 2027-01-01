@@ -246,21 +246,21 @@ describe('server administration outside a workspace', () => {
       purgedAt: null,
       memberCount: 4,
       ownerCount: 1,
-      owners: [{ id: user.id, displayName: user.displayName, suspended: false }],
+      owners: [{ id: user.id, displayName: user.displayName, suspended: false, canSignIn: true }],
       hasUsableOwner: true,
       modules: [],
       usedBytes: '2048',
       quotaBytes: '1024',
       retentionDays: null,
     };
-    const view = await open('workspaces', (path) => {
+    const view = await open(`workspaces/${user.id}`, (path) => {
       if (path.endsWith('/quota')) {
         writes++;
         return new Response(null, { status: 204 });
       }
-      return json({ data: [workspace], nextCursor: null } satisfies ServerWorkspacePage);
+      return json(workspace);
     });
-    await person().click(await view.findByRole('button', { name: 'Change quota' }));
+    await person().click(await view.findByRole('button', { name: 'Change quota…' }));
     const dialog = within(view.getByRole('dialog'));
     const field = dialog.getByLabelText('Quota in bytes');
     await person().clear(field);

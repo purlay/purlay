@@ -33,7 +33,8 @@ import { Overview, Operations, DeploymentInventory } from './status';
 import { SectionPage } from './section-page';
 import { Users } from './users';
 import { useWaitingReadAgain, WaitingAccounts } from './waiting-accounts';
-import { Workspaces } from './workspaces';
+import { WorkspacePage } from './workspace-page';
+import { Workspaces, WorkspacesSection } from './workspaces';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 
 // Opened a few times a year, by one person: its own chunk, so the console's does not carry it.
@@ -132,7 +133,7 @@ const Deferred = ({ children }: { readonly children: React.ReactNode }): React.J
 const Content = ({
   section,
 }: {
-  readonly section: Exclude<Section, 'users'>;
+  readonly section: Exclude<Section, 'users' | 'workspaces'>;
 }): React.JSX.Element => {
   switch (section) {
     case 'overview':
@@ -142,8 +143,6 @@ const Content = ({
           <ServerPreferencesCard identity />
         </>
       );
-    case 'workspaces':
-      return <Workspaces />;
     case 'modules':
       return (
         <Deferred>
@@ -192,10 +191,12 @@ const entriesOf = (modules: readonly string[]): readonly Entry[] =>
       label: `admin.${id}`,
       body: `admin.${id}.body`,
       glyph: glyphs[id],
-      // The people's page draws its own title, whose action opens what the page holds.
+      // The people's page and the workspaces' draw their own titles, whose action opens what the page holds.
       draw: () =>
         id === 'users' ? (
           <Users />
+        ) : id === 'workspaces' ? (
+          <WorkspacesSection />
         ) : (
           <SectionPage label={`admin.${id}`} body={`admin.${id}.body`}>
             <Content section={id} />
@@ -219,8 +220,11 @@ const entriesOf = (modules: readonly string[]): readonly Entry[] =>
 
 export const AdministrationScreen = ({
   section,
+  workspaceId,
 }: {
   readonly section: string;
+  /** One workspace's page, under the workspaces' section (D-567). */
+  readonly workspaceId?: string | undefined;
 }): React.JSX.Element => {
   const session = useSession();
   const leave = useSignOut();
@@ -295,10 +299,10 @@ export const AdministrationScreen = ({
         </nav>
       </aside>
       <Main
-        key={section}
+        key={workspaceId ?? section}
         className="min-w-0 flex-1 px-10 pt-10 pb-16 max-narrow:px-4 max-narrow:pt-6 max-narrow:pb-10"
       >
-        {shown.draw()}
+        {workspaceId === undefined ? shown.draw() : <WorkspacePage id={workspaceId} />}
       </Main>
     </div>
   );

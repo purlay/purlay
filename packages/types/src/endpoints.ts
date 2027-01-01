@@ -265,6 +265,7 @@ import {
   ServerWaitingLetters,
   ServerWaitingLettersRequest,
 } from './server-administration';
+import { ServerWorkspace, ServerWorkspaceCreateRequest } from './server-workspaces';
 import { WebLinkPreviewRequest, WebLinkPreviewResponse } from './web-link-previews';
 import {
   CreateGuestInvitationRequest,
@@ -689,6 +690,23 @@ export const ENDPOINTS = [
     auth: 'session',
     body: ServerWaitingLettersRequest,
     responses: { 200: ServerWaitingLetters },
+  }),
+  // One workspace in the server administrator's console, and one they make for somebody (D-567); to everybody else a
+  // path nobody has. A request sent again answers `200` with what the first made.
+  read({
+    id: 'getServerWorkspace',
+    method: 'GET',
+    path: '/api/server/workspaces/:workspaceId',
+    auth: 'session',
+    responses: { 200: ServerWorkspace },
+  }),
+  read({
+    id: 'createServerWorkspace',
+    method: 'POST',
+    path: '/api/server/workspaces',
+    auth: 'session',
+    body: ServerWorkspaceCreateRequest,
+    responses: { 200: ServerWorkspace, 201: ServerWorkspace },
   }),
   // Chat's too (D-478): whom the caller blocks, for the whole server.
   read({

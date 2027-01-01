@@ -527,6 +527,25 @@ const ACTS: readonly Act[] = [
   { route: 'GET /api/server/password-links', asks: reads, answers: 200 },
   { route: 'GET /api/server/users/:userId', asks: reads, path: memberPath(''), answers: 200 },
   { route: 'GET /api/server/workspaces', asks: reads, answers: 200 },
+  {
+    route: 'GET /api/server/workspaces/:workspaceId',
+    asks: reads,
+    path: (s) => `/api/server/workspaces/${s.workspaceId}`,
+    answers: 200,
+  },
+  {
+    route: 'POST /api/server/workspaces',
+    asks: {
+      because:
+        'the workspace is new and empty, it is another person’s, and the administrator is given no way into it (D-567)',
+    },
+    body: (s) => ({
+      name: 'Made',
+      slug: `made-${s.workspaceId.slice(-12)}`,
+      ownerEmail: s.admin.email,
+    }),
+    answers: 201,
+  },
   { route: 'GET /api/server/outbox', asks: reads, answers: 200 },
   {
     route: 'GET /api/server/outbox/:id',

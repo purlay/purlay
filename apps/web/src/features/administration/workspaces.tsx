@@ -1,16 +1,55 @@
 import { useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import type { ServerWorkspace, ServerWorkspacesQuery } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
-import { Button } from '../../ui/button';
-import { Dialog } from '../../ui/dialog';
+import { Link, useRoute } from '../../router/router-provider';
+import { href } from '../../router/routes';
+import { Button, buttonStyle } from '../../ui/button';
 import { Select } from '../../ui/select';
+import { GlyphEmptyState } from '../../ui/states';
 import { TextField } from '../../ui/text-field';
 import { SettingsCard } from '../settings/page';
-import { ChangeFailure } from '../settings/server-parts';
 import { useAdministrationClient } from './context';
+import { CreateWorkspaceDialog } from './create-workspace-dialog';
 import { Empty, Facts, Pagination, QueryState, usePages } from './parts';
+import { SectionPage } from './section-page';
+import { WorkspaceStatus } from './workspace-status';
 import { keys } from '../../data/keys';
+
+/** The console's list of workspaces, from which one is managed and a new one is made for somebody (D-567). */
+export const WorkspacesSection = (): React.JSX.Element => {
+  const { t } = useI18n();
+  const { navigate } = useRoute();
+  const [making, setMaking] = useState(false);
+  return (
+    <SectionPage
+      label="admin.workspaces"
+      body="admin.workspaces.body"
+      action={
+        <Button
+          variant="primary"
+          onClick={() => {
+            setMaking(true);
+          }}
+        >
+          {t('admin.workspace.create')}
+        </Button>
+      }
+    >
+      <Workspaces />
+      {making && (
+        <CreateWorkspaceDialog
+          onClose={() => {
+            setMaking(false);
+          }}
+          onMade={(workspace) => {
+            navigate(href('serverWorkspace', { workspaceId: workspace.id }));
+          }}
+        />
+      )}
+    </SectionPage>
+  );
+};
 
 export const Workspaces = ({
   dataOnly = false,
@@ -70,7 +109,7 @@ const WorkspaceList = ({
   readonly dataOnly: boolean;
 }): React.JSX.Element => {
   const client = useAdministrationClient();
-  const { t, format } = useI18n();
+  const { t } = useI18n();
   const pages = usePages();
   const query = useQuery({
     queryKey: keys.serverWorkspaces(filter, pages.after),
@@ -81,293 +120,117 @@ const WorkspaceList = ({
       ),
     retry: false,
   });
-  const [editing, setEditing] = useState<ServerWorkspace | null>(null);
-  const [granting, setGranting] = useState<ServerWorkspace | null>(null);
+  const unfiltered = (filter.q ?? '') === '' && filter.status === undefined;
   return (
     <QueryState query={query}>
       {(data) => (
         <>
-          {/* In a card, as the other lists' empty states are: a bare one floats on the page's ground. */}
-          {data.data.length === 0 && (
+          {data.data.length === 0 ? (
+            unfiltered && !dataOnly && pages.after === undefined ? (
+              <div role="status">
+                <GlyphEmptyState
+                  glyph="groups"
+                  tone="accent"
+                  title={t('admin.workspace.none')}
+                  body={t('admin.workspace.none.body')}
+                />
+              </div>
+            ) : (
+              // In a card, as the other lists' empty states are: a bare one floats on the page's ground.
+              <SettingsCard>
+                <Empty />
+              </SettingsCard>
+            )
+          ) : dataOnly ? (
+            data.data.map((workspace) => <Usage key={workspace.id} workspace={workspace} />)
+          ) : (
             <SettingsCard>
-              <Empty />
+              <ul>
+                {data.data.map((workspace) => (
+                  <Row key={workspace.id} workspace={workspace} />
+                ))}
+              </ul>
             </SettingsCard>
           )}
-          {data.data.map((workspace) => (
-            <SettingsCard
-              key={workspace.id}
-              title={workspace.name}
-              description={`/${workspace.slug}`}
-              actions={
-                workspace.deletedAt === null && !dataOnly ? (
-                  <>
-                    <Button
-                      onClick={() => {
-                        setGranting(workspace);
-                      }}
-                    >
-                      {t('admin.modulesEdit')}
-                    </Button>
-                    <Button
-                      onClick={() => {
-                        setEditing(workspace);
-                      }}
-                    >
-                      {t('admin.quotaEdit')}
-                    </Button>
-                  </>
-                ) : undefined
-              }
-            >
-              <Facts
-                items={[
-                  [
-                    t('admin.status'),
-                    workspace.deletedAt !== null ? (
-                      t('admin.deleted')
-                    ) : workspace.hasUsableOwner || dataOnly ? (
-                      t('admin.active')
-                    ) : (
-                      <>
-                        {t('admin.ownerless')}
-                        <span className="block text-caption text-ink-muted">
-                          {t('admin.ownerless.body')}
-                        </span>
-                      </>
-                    ),
-                  ],
-                  ...(!dataOnly
-                    ? ([
-                        [
-                          t('admin.owners'),
-                          workspace.owners
-                            .map((owner) =>
-                              owner.suspended
-                                ? t('admin.ownerSuspended', { name: owner.displayName })
-                                : owner.displayName,
-                            )
-                            .join(', ') || t('admin.none'),
-                        ],
-                        [t('admin.ownerCount'), workspace.ownerCount],
-                        [t('admin.members'), workspace.memberCount],
-                      ] as const)
-                    : []),
-                  [
-                    t('admin.used'),
-                    <span title={`${workspace.usedBytes} B`}>
-                      {format.bytes(Number(workspace.usedBytes))}
-                    </span>,
-                  ],
-                  [
-                    t('admin.quota'),
-                    <span title={`${workspace.quotaBytes} B`}>
-                      {format.bytes(Number(workspace.quotaBytes))}
-                    </span>,
-                  ],
-                  [
-                    t('admin.retention'),
-                    workspace.retentionDays === null
-                      ? t('admin.forever')
-                      : t('admin.days', { count: workspace.retentionDays }),
-                  ],
-                ]}
-              />
-            </SettingsCard>
-          ))}
           <Pagination pages={pages} nextCursor={data.nextCursor} busy={query.isFetching} />
-          {granting !== null && (
-            <ModulesForm
-              key={granting.id}
-              workspace={granting}
-              onClose={() => {
-                setGranting(null);
-              }}
-            />
-          )}
-          {editing !== null && (
-            <QuotaForm
-              key={editing.id}
-              workspace={editing}
-              onClose={() => {
-                setEditing(null);
-              }}
-            />
-          )}
         </>
       )}
     </QueryState>
   );
 };
-const QuotaForm = ({
-  workspace,
-  onClose,
-}: {
-  readonly workspace: ServerWorkspace;
-  readonly onClose: () => void;
-}): React.JSX.Element => {
-  const client = useAdministrationClient();
-  const { t } = useI18n();
-  const queries = useQueryClient();
-  const [value, setValue] = useState(workspace.quotaBytes);
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<unknown>(null);
-  const [tried, setTried] = useState(false);
-  const bytes = Number(value);
-  const valid = /^\d{1,16}$/.test(value) && Number.isSafeInteger(bytes) && bytes >= 0;
-  const save = async (): Promise<void> => {
-    setTried(true);
-    if (!valid || busy) return;
-    setBusy(true);
-    setFailure(null);
-    try {
-      await client.quota(workspace.id, bytes);
-      onClose();
-    } catch (error) {
-      setFailure(error);
-    } finally {
-      await queries.invalidateQueries({ queryKey: keys.server });
-      setBusy(false);
-    }
-  };
+
+const Row = ({ workspace }: { readonly workspace: ServerWorkspace }): React.JSX.Element => {
+  const { t, format } = useI18n();
+  const owners = workspace.owners
+    .map((owner) =>
+      owner.suspended ? t('admin.ownerSuspended', { name: owner.displayName }) : owner.displayName,
+    )
+    .join(', ');
+  const unnamed = workspace.ownerCount - workspace.owners.length;
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy) onClose();
-      }}
-      title={t('admin.quotaEdit')}
-      description={workspace.name}
-      closeLabel={t('common.close')}
-      footer={
-        <>
-          <Button disabled={busy} onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            variant="primary"
-            busy={busy}
-            onClick={() => {
-              void save();
-            }}
-          >
-            {t('admin.save')}
-          </Button>
-        </>
-      }
-    >
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
+    <li className="flex items-start justify-between gap-6 not-first:border-t-hairline border-border-subtle px-6 py-5 max-narrow:flex-col max-narrow:gap-3 max-narrow:px-4">
+      <div className="flex min-w-0 flex-col gap-1">
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="min-w-0 text-heading text-ink wrap-anywhere">{workspace.name}</h2>
+          <WorkspaceStatus workspace={workspace} />
+        </div>
+        <p className="text-label font-normal text-ink-muted tabular-nums wrap-anywhere">
+          {t('admin.workspace.summary', {
+            slug: workspace.slug,
+            count: workspace.memberCount,
+            used: format.bytes(Number(workspace.usedBytes)),
+            quota: format.bytes(Number(workspace.quotaBytes)),
+          })}
+          <span className="block">
+            {t('admin.workspace.ownedBy', {
+              names: unnamed > 0 ? `${owners} +${String(unnamed)}` : owners || t('admin.none'),
+            })}
+          </span>
+        </p>
+      </div>
+      <Link
+        to="serverWorkspace"
+        params={{ workspaceId: workspace.id }}
+        aria-label={t('admin.workspace.manageNamed', { name: workspace.name })}
+        className={buttonStyle('secondary')}
       >
-        <TextField
-          label={t('admin.quotaBytes')}
-          hint={t('admin.quotaHint')}
-          inputMode="numeric"
-          readOnly={busy}
-          value={value}
-          onChange={(event) => {
-            setValue(event.target.value);
-          }}
-          {...(tried && !valid ? { error: t('admin.quotaError') } : {})}
-        />
-        {failure !== null && <ChangeFailure failure={failure} />}
-      </form>
-    </Dialog>
+        {t('admin.workspace.manage')}
+      </Link>
+    </li>
   );
 };
 
-type ModuleChoice = ServerWorkspace['modules'][number]['state'];
-
-/** What the operator says of each module a workspace can be granted (D-292); only what differs from the row is sent. */
-const ModulesForm = ({
-  workspace,
-  onClose,
-}: {
-  readonly workspace: ServerWorkspace;
-  readonly onClose: () => void;
-}): React.JSX.Element => {
-  const client = useAdministrationClient();
-  const { t } = useI18n();
-  const queries = useQueryClient();
-  const [chosen, setChosen] = useState<Readonly<Record<string, ModuleChoice>>>(() =>
-    Object.fromEntries(workspace.modules.map((entry) => [entry.module, entry.state])),
-  );
-  const [busy, setBusy] = useState(false);
-  const [failure, setFailure] = useState<unknown>(null);
-  const save = async (): Promise<void> => {
-    if (busy) return;
-    setBusy(true);
-    setFailure(null);
-    try {
-      for (const entry of workspace.modules) {
-        const state = chosen[entry.module] ?? entry.state;
-        if (state !== entry.state)
-          await client.workspaceModule(workspace.id, { module: entry.module, state });
-      }
-      onClose();
-    } catch (error) {
-      setFailure(error);
-    } finally {
-      await queries.invalidateQueries({ queryKey: keys.server });
-      setBusy(false);
-    }
-  };
+/** The storage view: what each workspace takes up and how long it keeps history. */
+const Usage = ({ workspace }: { readonly workspace: ServerWorkspace }): React.JSX.Element => {
+  const { t, format } = useI18n();
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open && !busy) onClose();
-      }}
-      title={t('admin.modulesEdit')}
-      description={workspace.name}
-      closeLabel={t('common.close')}
-      footer={
-        <>
-          <Button disabled={busy} onClick={onClose}>
-            {t('common.cancel')}
-          </Button>
-          <Button
-            variant="primary"
-            busy={busy}
-            onClick={() => {
-              void save();
-            }}
-          >
-            {t('admin.modulesSave')}
-          </Button>
-        </>
-      }
-    >
-      <form
-        className="flex flex-col gap-3"
-        onSubmit={(event) => {
-          event.preventDefault();
-          void save();
-        }}
-      >
-        {workspace.modules.map((entry) => (
-          <label key={entry.module} className="flex flex-col gap-1 text-label text-ink">
-            {entry.module}
-            <Select
-              value={chosen[entry.module] ?? entry.state}
-              disabled={busy}
-              onChange={(event) => {
-                const value = event.target.value;
-                if (value === 'on' || value === 'off' || value === 'inherit')
-                  setChosen({ ...chosen, [entry.module]: value });
-              }}
-            >
-              <option value="inherit">{t('admin.moduleInherit')}</option>
-              <option value="on">{t('admin.moduleOn')}</option>
-              <option value="off">{t('admin.moduleOff')}</option>
-            </Select>
-          </label>
-        ))}
-        <p className="text-caption text-ink-muted">{t('admin.modulesHint')}</p>
-        {failure !== null && <ChangeFailure failure={failure} />}
-      </form>
-    </Dialog>
+    <SettingsCard title={workspace.name} description={`/${workspace.slug}`}>
+      <Facts
+        items={[
+          [
+            t('admin.status'),
+            workspace.deletedAt !== null ? t('admin.deleted') : t('admin.active'),
+          ],
+          [
+            t('admin.used'),
+            <span title={`${workspace.usedBytes} B`}>
+              {format.bytes(Number(workspace.usedBytes))}
+            </span>,
+          ],
+          [
+            t('admin.quota'),
+            <span title={`${workspace.quotaBytes} B`}>
+              {format.bytes(Number(workspace.quotaBytes))}
+            </span>,
+          ],
+          [
+            t('admin.retention'),
+            workspace.retentionDays === null
+              ? t('admin.forever')
+              : t('admin.days', { count: workspace.retentionDays }),
+          ],
+        ]}
+      />
+    </SettingsCard>
   );
 };

@@ -1,10 +1,10 @@
 /**
- * The walk every picker of Projects shares (`active-option.ts`): round at the ends, Home and End, the active choice kept in
+ * The walk every picker shares (`active-option.ts`): round at the ends, Home and End, the active choice kept in
  * sight, an empty list with no place to go to, and the keys of a composition left to the IME.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { cleanup, createEvent, fireEvent, render, within } from '@testing-library/react';
-import { installDom } from '../../../testing/dom';
+import { installDom } from '../testing/dom';
 import { useActiveOption } from './active-option';
 
 installDom();

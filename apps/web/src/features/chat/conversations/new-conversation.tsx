@@ -11,43 +11,23 @@ import { useActions } from '../../../data/actions-provider';
 import { useDescribeFailure } from '../../../data/failure';
 import { useMembers } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { compareText } from '../../../lib/collation';
 import { href } from '../../../router/routes';
 import { useRoute } from '../../../router/router-provider';
 import { Icon } from '../../../components/icon';
 import { Avatar } from '../../../ui/avatar';
 import { Button } from '../../../ui/button';
-import { CheckMark } from '../../../ui/checkbox';
-import { cn } from '../../../ui/cn';
 import { Dialog } from '../../../ui/dialog';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { TextField } from '../../../ui/text-field';
 import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
-import { useMinute, useTimeAt } from '../profile/local-time';
-import type { Profile } from '@purlay/types';
+import { PeopleChoices, usePeopleWalk } from './people-choices';
 import { failureInPlace } from '../../../data/held-read';
 
 /** The people besides the person themselves. */
 const OTHERS_MAX = CONVERSATION_PEOPLE_MAX - 1;
-
-/** What somebody does and the time it is where they are, under their name where people are picked (D-131). */
-const PersonDetail = ({
-  profile,
-  now,
-}: {
-  readonly profile: Profile | undefined;
-  readonly now: number;
-}): React.JSX.Element | null => {
-  const { t } = useI18n();
-  const time = useTimeAt(profile, now);
-  const parts = [
-    profile?.title ?? null,
-    time === null ? null : t('profile.localTime', { time }),
-  ].filter((part) => part !== null);
-  if (parts.length === 0) return null;
-  return <span className="truncate text-caption text-ink-muted">{parts.join(' · ')}</span>;
-};
 
 export const NewConversationDialog = ({
   open,
@@ -72,10 +52,10 @@ export const NewConversationDialog = ({
   const [failed, setFailed] = useState<string | null>(null);
 
   const everybody = (members.data ?? []).map((member) => member.user);
-  // One clock for every row's time, not a timer each.
-  const now = useMinute();
   const profiles = new Map((members.data ?? []).map((member) => [member.user.id, member.profile]));
-  const others = everybody.filter((person) => person.id !== user.id);
+  const others = everybody
+    .filter((person) => person.id !== user.id)
+    .sort((a, b) => compareText(a.displayName, b.displayName));
   const wanted = searchFold(filter.trim());
   const shown = others.filter(
     (person) =>
@@ -93,9 +73,27 @@ export const NewConversationDialog = ({
     setPicked((now) => (now.includes(id) ? now.filter((one) => one !== id) : [...now, id]));
   };
 
+  const listed = !members.isPending && !failureInPlace(members) && shown.length > 0;
+  const walk = usePeopleWalk({
+    people: shown,
+    listed,
+    drawn: open,
+    typed: wanted !== '',
+    take: (id, walked) => {
+      const chosen = picked.includes(id);
+      if (!chosen && full) return false;
+      // Taking one back is for a row walked to; the search's own Enter only chooses.
+      if (walked || !chosen) toggle(id);
+      if (filter === '') return false;
+      setFilter('');
+      return true;
+    },
+  });
+
   const close = (next: boolean): void => {
     if (!next) {
       setFilter('');
+      walk.restart();
       setPicked(startWith);
       setFailed(null);
     }
@@ -161,39 +159,16 @@ export const NewConversationDialog = ({
     if (shown.length === 0)
       return <p className="text-body text-ink-muted">{t('people.noMatch')}</p>;
     return (
-      <ul className="max-h-palette-list overflow-y-auto rounded-row border-hairline border-border-subtle">
-        {shown.map((person) => {
-          const chosen = picked.includes(person.id);
-          return (
-            <li key={person.id} className="not-first:border-t-hairline border-border-subtle">
-              {/* The whole row is the choice, as a list of people is picked from (D-127). */}
-              <button
-                type="button"
-                aria-pressed={chosen}
-                disabled={!chosen && full}
-                onClick={() => {
-                  toggle(person.id);
-                }}
-                // The ring is drawn inward: the scrolling list clips what overflows it, as a list card does.
-                className={cn(
-                  'chosen-forced group/person flex w-full items-center gap-3 px-3 py-2 text-left transition-colors duration-hover ease-standard focus-visible:-outline-offset-focus disabled:cursor-not-allowed',
-                  chosen ? 'bg-accent-subtle' : 'enabled:hover:bg-surface-050',
-                )}
-              >
-                <Avatar name={person.displayName} username={person.username} size="md" />
-                <span className="flex min-w-0 flex-1 flex-col">
-                  <span className="truncate text-label text-ink group-disabled/person:text-ink-muted">
-                    {person.displayName}
-                    <span className="font-normal text-ink-muted">{` @${person.username}`}</span>
-                  </span>
-                  <PersonDetail profile={profiles.get(person.id)} now={now} />
-                </span>
-                <CheckMark checked={chosen} disabled={full} />
-              </button>
-            </li>
-          );
-        })}
-      </ul>
+      <PeopleChoices
+        id={walk.listId}
+        people={shown}
+        profiles={profiles}
+        picked={picked}
+        full={full}
+        highlighted={walk.highlighted}
+        onPoint={walk.point}
+        onToggle={toggle}
+      />
     );
   })();
 
@@ -260,8 +235,11 @@ export const NewConversationDialog = ({
         label={t('people.filter')}
         value={filter}
         autoComplete="off"
+        spellCheck={false}
+        {...walk.field}
         onChange={(event) => {
           setFilter(event.target.value);
+          walk.restart();
         }}
       />
       {full ? <p className="text-caption text-ink-muted">{t('conversations.full')}</p> : null}

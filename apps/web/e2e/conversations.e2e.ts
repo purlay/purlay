@@ -30,8 +30,17 @@ test.describe('a group conversation', () => {
     await openNav(page);
     await page.getByRole('button', { name: 'New message' }).click();
     const dialog = page.getByRole('dialog');
-    await dialog.getByRole('button', { name: /^Bob/ }).click();
-    await dialog.getByRole('button', { name: /^Carol/ }).click();
+    await dialog.getByRole('option', { name: /^Bob/ }).click();
+    // Typed and entered, the first match is chosen and the search is empty again.
+    const find = dialog.getByRole('combobox', { name: 'Find a person' });
+    await find.fill('carol');
+    await find.press('Enter');
+    await expect(find).toHaveValue('');
+    await expect(find).toBeFocused();
+    await expect(dialog.getByRole('option', { name: /^Carol/ })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
     await expect(dialog).toContainText('To: Bob');
     await dialog.getByRole('button', { name: 'Start conversation' }).click();
 

@@ -88,7 +88,8 @@ for no benefit at this size; what the person arranges about the sidebar is what 
   (D-132) — the channels, by name so that a new message never moves a row (D-160), under a heading that carries **Browse channels** and, but for a guest, **New channel**, always
 shown in the section's quiet tone with a tooltip each, never revealed only under a pointer — the **conversations** — groups of up to ten
   people, each named by its people, and **New message** (`+`), which picks people ("To: …") and
-  starts the conversation of exactly them (D-127) —
+  starts the conversation of exactly them (D-127; the people are listed by name, and its search field
+  keeps the focus over them: Enter chooses the first match and empties it, the arrows walk the list) —
   each drawn with the faces of its first two people, the second overlapping the first, and "+N"
   for the rest, in the height of any row (D-167) —
   then the people — everyone but yourself — and your own row at the foot — your avatar with your own dot or ring, the name over the

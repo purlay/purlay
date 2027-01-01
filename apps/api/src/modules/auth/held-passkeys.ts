@@ -11,13 +11,21 @@ export const passkeyAdditionIdentifier = (userId: string): string => `passkey-ad
 export const passkeyAdditionsKey = (userId: string): string =>
   `purlay:passkey-add:person:${userId}`;
 
-/** The person's keys, the addition that waits and its counter. */
-export const forgetPasskeys = async (executor: Executor, userId: string): Promise<void> => {
-  await executor.deleteFrom('passkeys').where('user_id', '=', userId).execute();
+/**
+ * The addition that waits, ended: what the person was proved by when it was begun is another now. Called where a password
+ * becomes another and where the second step is turned on or off, each in the transaction of that change.
+ */
+export const forgetPasskeyAddition = async (executor: Executor, userId: string): Promise<void> => {
   await executor
     .deleteFrom('verifications')
     .where('identifier', '=', passkeyAdditionIdentifier(userId))
     .execute();
+};
+
+/** The person's keys, the addition that waits and its counter. */
+export const forgetPasskeys = async (executor: Executor, userId: string): Promise<void> => {
+  await executor.deleteFrom('passkeys').where('user_id', '=', userId).execute();
+  await forgetPasskeyAddition(executor, userId);
   await executor.deleteFrom('rate_limits').where('key', '=', passkeyAdditionsKey(userId)).execute();
 };
 

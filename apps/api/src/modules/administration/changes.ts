@@ -4,6 +4,7 @@ import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import { recordServerAudit } from '../audit/server-audit';
 import { forgetAdministratorLinks, forgetLinksMadeBy } from '../auth/chosen-password';
+import { forgetPasskeyAddition } from '../auth/held-passkeys';
 import {
   lockServerAdministrator,
   lockServerAdministratorFor,
@@ -134,6 +135,7 @@ export const turnOffServerUserTwoFactor = async (
     throw new AppError({ code: 'USER_NOT_FOUND', message: 'No such account.' });
   if (!user.two_factor_enabled) return false;
   await tx.deleteFrom('two_factors').where('user_id', '=', userId).execute();
+  await forgetPasskeyAddition(tx, userId);
   await tx
     .updateTable('users')
     .set({ two_factor_enabled: false, updated_at: clock.now() })

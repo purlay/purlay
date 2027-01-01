@@ -5,7 +5,8 @@
  *
  * - **What ends**: the person's sessions, but the one that chose the password; the codes handed to the native application
  *   that did not come from that one; every sign-in that waits for its code; resets, administrators' links and sign-in
- *   letters that are open; a change of the address that waits, which the password before had proved (D-565).
+ *   letters that are open; a change of the address that waits, which the password before had proved (D-565), and an
+ *   addition of a passkey that waits (D-566).
  * - **A sign-in or a change under way** checked the password before it could know. Each asks again, with the person's row
  *   held, whether what it checked is still the account's (`isStillThePassword`): so it is before the new password, and
  *   ended with the rest, or after it, and refused.
@@ -23,6 +24,7 @@ import {
   forgetSignInLetters,
   RESET_LINK_PREFIX,
 } from './chosen-password';
+import { forgetPasskeyAddition } from './held-passkeys';
 import { endSessionsOf, holdPersonRow, holdSessionsOf } from './person-locks';
 
 /** Holds the person against every sign-in until the transaction ends; `keeping` is the session that chooses the password. */
@@ -58,6 +60,7 @@ export const endWhatItOpened = async (
     .execute();
   await forgetWaitingSteps(transaction, person.id);
   await transaction.deleteFrom('email_changes').where('user_id', '=', person.id).execute();
+  await forgetPasskeyAddition(transaction, person.id);
   return await endSessionsOf(transaction, person.id, keeping);
 };
 

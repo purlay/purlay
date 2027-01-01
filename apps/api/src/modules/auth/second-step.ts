@@ -18,12 +18,14 @@ import {
 import type { Executor } from '@purlay/db';
 import type { Clock } from '../../platform/clock';
 import type { Logger } from '../../platform/logging';
-import type { MailMessage, Outbox } from '../../platform/mail';
+import type { Outbox } from '../../platform/mail';
 import {
   BEGIN_SECOND_STEP,
   SECOND_STEP_CHANGES,
   type NativeAuthenticationRound,
 } from './authentication-evidence-native';
+import { forgetPasskeyAddition } from './held-passkeys';
+import { accountTellers } from './account-tellers';
 import { nobody, type Caller } from './caller';
 import { giveBack, type Attempt } from './password-attempts';
 import { fieldOf } from './request-field';
@@ -33,10 +35,9 @@ import {
   type LibrarySecret,
   type RightCode,
 } from './second-step-code';
-import { accountNewsLetter, type AccountNews } from './account-letters';
-import { identityLinkedLetter, identityRemovedLetter } from './identity-letters';
-import { secondStepLetter, type SecondStepChange } from './second-step-letters';
-import type { SignInLocale } from './sign-in-letters';
+import type { AccountNews } from './account-letters';
+import { identityLinkedLetter } from './identity-letters';
+import type { SecondStepChange } from './second-step-letters';
 import { SESSION_CLOCK } from './sessions';
 import type { RemovableProvider } from './ways-in';
 
@@ -155,17 +156,12 @@ export interface SecondStepGuard {
   readonly spend: (round: SecondStepRound | undefined, returned: unknown) => Promise<void>;
   readonly settle: (round: SecondStepRound, ok: boolean) => Promise<void>;
   readonly tell: (userId: string, change: SecondStepChange) => Promise<void>;
+  /** The same for a passkey added to the account (D-566). */
+  readonly tellPasskeyAdded: (userId: string) => Promise<void>;
   /** The same for a provider the person removed (D-507). */
   readonly tellRemoved: (userId: string, provider: RemovableProvider) => Promise<void>;
   /** The same for what an administrator decided about the account (D-560). */
   readonly tellDecision: (userId: string, news: AccountNews) => Promise<void>;
-}
-
-/** The recipient's account as a letter is about to be made. */
-interface AccountNow {
-  readonly admission_state: string;
-  readonly is_server_admin: boolean;
-  readonly suspended_at: Date | null;
 }
 
 /** What a request that was answered well did to the second step of the person who sent it. */
@@ -180,7 +176,8 @@ const changeMade = (
 };
 
 export const secondStepGuard = (deps: SecondStepDependencies): SecondStepGuard => {
-  const { database, clock, log, mailer } = deps;
+  const { database, clock, log } = deps;
+  const { write, tell, tellPasskeyAdded, tellRemoved, tellDecision } = accountTellers(deps);
 
   /** Whether an account's second step is on, read outside the request's own transaction. */
   const isOn = async (userId: string): Promise<boolean> =>
@@ -281,54 +278,24 @@ export const secondStepGuard = (deps: SecondStepDependencies): SecondStepGuard =
     if (typeof code === 'string' && WRONG_CODES.has(code)) round.code.wrong = true;
   };
 
-  /** The app's code is used now, for new backup codes as for a sign-in; turned off, there is no row to say it on. */
+  /**
+   * In the transaction of a change made: the step turned on or off ends an addition of a passkey that waits (D-566). The
+   * app's code is used now, for new backup codes as for a sign-in; turned off, there is no row to say it on.
+   */
   const spend: SecondStepGuard['spend'] = async (round, returned) => {
-    const made = round?.secondStep;
-    if (made?.counter === undefined || isAPIError(returned)) return;
+    if (round === undefined || isAPIError(returned)) return;
+    const changed = changeMade(round);
+    if (changed !== undefined && changed.change !== 'new-codes') {
+      await forgetPasskeyAddition(deps.executor(), changed.userId);
+    }
+    const made = round.secondStep;
+    if (made?.counter === undefined) return;
     await deps
       .executor()
       .updateTable('two_factors')
       .set({ last_assurance_counter: made.counter })
       .where('user_id', '=', made.userId)
       .execute();
-  };
-
-  /**
-   * Tells the person by a letter what changed about their sign-in, once that is committed: in their language, to an
-   * address that was proven, and nothing where the server sends no mail. Never thrown: the change is made. `letter`
-   * sees the account as it is just before sending, and may find that there is nothing to say any more.
-   */
-  const write = async (
-    userId: string,
-    letter: (to: string, locale: SignInLocale, account: AccountNow) => MailMessage | undefined,
-    told = {
-      purpose: 'second-step',
-      failed: 'a change of how a person signs in could not be told by mail',
-    },
-  ): Promise<void> => {
-    if (mailer === undefined) return;
-    try {
-      const person = await database
-        .selectFrom('users')
-        .select(['email', 'locale', 'admission_state', 'is_server_admin', 'suspended_at'])
-        .where('id', '=', userId)
-        .where('email_verified', '=', true)
-        .where('deleted_at', 'is', null)
-        .executeTakeFirst();
-      if (person === undefined) return;
-      const message = letter(person.email, person.locale === 'tr' ? 'tr' : 'en', person);
-      if (message !== undefined) mailer.post(message, told.purpose);
-    } catch (error) {
-      log.error(told.failed, { err: error });
-    }
-  };
-
-  const tell: SecondStepGuard['tell'] = async (userId, change) => {
-    await write(userId, (to, locale) => secondStepLetter(to, locale, change, deps.baseUrl));
-  };
-
-  const tellRemoved: SecondStepGuard['tellRemoved'] = async (userId, provider) => {
-    await write(userId, (to, locale) => identityRemovedLetter(to, locale, provider, deps.baseUrl));
   };
 
   /** After an answer: what was counted in it and was no wrong guess is given back, and a change made is told. */
@@ -353,20 +320,15 @@ export const secondStepGuard = (deps: SecondStepDependencies): SecondStepGuard =
     }
   };
 
-  /**
-   * Read just before the letter is made: a denial and an approval committed one after the other must not arrive the other
-   * way round, and a suspended person could not open what a letter offers (D-560).
-   */
-  const tellDecision: SecondStepGuard['tellDecision'] = async (userId, news) => {
-    await write(
-      userId,
-      (to, locale, account) => accountNewsLetter(to, locale, news, account, deps.baseUrl),
-      {
-        purpose: 'account-decision',
-        failed: 'an administrator’s decision could not be told by mail',
-      },
-    );
+  return {
+    count,
+    weigh,
+    answered,
+    spend,
+    settle,
+    tell,
+    tellPasskeyAdded,
+    tellRemoved,
+    tellDecision,
   };
-
-  return { count, weigh, answered, spend, settle, tell, tellRemoved, tellDecision };
 };

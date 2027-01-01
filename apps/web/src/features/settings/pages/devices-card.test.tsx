@@ -155,7 +155,7 @@ describe('the list', () => {
     ['passkey', 'Signed in '],
     ['toString', 'Signed in '],
   ])('one opened by %s says so', async (openedBy, words) => {
-    const session = { ...OTHER_BROWSER, openedBy } as DeviceSession;
+    const session = { ...OTHER_BROWSER, openedBy };
     const { view, card } = await open({
       mySessions: () => Promise.resolve({ data: [HERE, session] }),
     });

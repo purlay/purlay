@@ -65,7 +65,6 @@ export const AccountCards = ({
         <SettingsRow label={t('erase.title')} description={t('settings.account.eraseHint')}>
           <Button
             variant="dangerQuiet"
-            className="max-narrow:-ml-3"
             glyph="delete"
             onClick={() => {
               setErasing(true);

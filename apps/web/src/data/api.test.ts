@@ -1341,6 +1341,9 @@ describe('the endpoints', () => {
     const read = harness({ data: [session] });
     expect(await read.api.mySessions()).toEqual({ data: [session] });
     expect(read.calls[0]).toMatchObject({ method: 'GET', url: '/api/me/sessions' });
+    // A newer server's word for how one was opened does not cost the person the whole list (D-562).
+    const newer = [session, { ...session, kind: 'browser', name: null, openedBy: 'passkey' }];
+    expect(await harness({ data: newer }).api.mySessions()).toEqual({ data: newer } as never);
     const ended = harness(null);
     await ended.api.endMySession(ID);
     expect(ended.calls[0]).toMatchObject({ method: 'DELETE', url: `/api/me/sessions/${ID}` });

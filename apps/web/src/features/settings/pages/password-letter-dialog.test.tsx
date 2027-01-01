@@ -82,6 +82,26 @@ describe('a password for an account GitHub or Google made', () => {
     expect(view.queryByText(/on its way/)).toBeNull();
   });
 
+  test('stays while the letter is asked for, so what became of it is said', async () => {
+    let answer: () => void = () => undefined;
+    const view = await open({
+      askFirstPasswordLetter: () =>
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+    });
+    await person().click(await view.findByRole('button', { name: 'Set password…' }));
+    await person().click(view.getByRole('button', { name: 'Email me a link' }));
+    await person().keyboard('{Escape}');
+    expect(view.getByRole('dialog', { name: 'Set a password' })).toBeDefined();
+    expect(view.getByRole('button', { name: 'Cancel' }).hasAttribute('disabled')).toBe(true);
+    answer();
+    expect(await view.findByText(/A link is on its way to/)).toBeDefined();
+    await person().keyboard('{Escape}');
+    expect(view.queryByRole('dialog')).toBeNull();
+    view.unmount();
+  });
+
   test('chosen from another device a moment ago: the row says so, and the refusal is not lost with the dialog', async () => {
     let asked = false;
     const view = await open({

@@ -74,11 +74,9 @@ describe('the page', () => {
     expect(
       view.getByRole('link', { name: 'Sessions & account' }).getAttribute('aria-current'),
     ).toBe('page');
-    // On a phone the danger zone's fill-less buttons line their words up with the words above.
+    // On a phone each button of the danger zone begins where the words above it do: a filled one by its edge.
     for (const name of ['Leave workspace…', 'Delete my account…']) {
-      expect(main(view).getByRole('button', { name }).className.split(' ')).toContain(
-        'max-narrow:-ml-3',
-      );
+      expect(main(view).getByRole('button', { name }).className).not.toContain('-ml-');
     }
     await expectNoAxeViolations(view.getByRole('main'));
     view.unmount();

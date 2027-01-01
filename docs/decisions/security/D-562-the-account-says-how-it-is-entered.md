@@ -11,7 +11,8 @@ whole: two browsers could not be told apart but by their dates, and nothing said
 2. **When each way last signed in** is kept: `accounts.last_sign_in_at` for a password or a provider, `users.email_sign_in_at` for a letter to the
    address, which has no row in `accounts` (0145). It is written in the transaction that makes the session, and never moved back, so two
    sign-ins at once leave the later one. On the row it belongs to, the date goes when the provider is removed or the account
-   erased, whichever version of the server does it.
+   erased. Version 0.21.0, which does not know the columns, deletes the rows of `accounts` all the same, but leaves the letter's date on the
+   erased row of `users`: the hourly `sweep:email-sign-ins` of this version clears it.
 3. **What is a sign-in by a way.** A session handed to the application, a second step confirmed in an open session, and a password or a letter
    that still waits for its code are not. A company's sign-in is no way of the account's own: its binding keeps when it last was.
 4. **How a session was opened has no second copy.** `session_authentication_evidence` holds it (D-310): written once
@@ -19,8 +20,8 @@ whole: two browsers could not be told apart but by their dates, and nothing said
    `sessions` would be a second answer to one question, and the two could differ. The last sign-in cannot be read from that record, which ends with its session;
    so that alone has columns.
 5. **What is not known is not said.** An account from before 0145 has no days until it signs in again, a session without a record
-   says only when it was opened, and no other date stands in. While two versions serve, a sign-in through the older one is not written. A word a
-   page does not know is not shown either.
+   says only when it was opened, and no other date stands in. While two versions serve, a sign-in through the older one is not written. The word
+   for how a session was opened is open in the contract: one a page does not know is not shown, and the list still is.
 6. **One rule for the last way in**, `modules/auth/ways-in.ts`: the server refuses by it, and tells the page by it (`removable`).
 7. **Still no address, no place and no user agent** (D-193).
 

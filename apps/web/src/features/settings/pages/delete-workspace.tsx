@@ -90,8 +90,6 @@ export const DeleteWorkspaceCard = (): React.JSX.Element => {
       >
         <Button
           variant="dangerQuiet"
-          // Under the words on a phone, a fill-less button's words line up with them, not its edge.
-          className="max-narrow:-ml-3"
           glyph="delete"
           onClick={() => {
             change(true);

@@ -1122,6 +1122,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/last-sign-in.integration.test.ts'],
   },
   {
+    id: 'last-sign-in-of-the-living-swept',
+    why: 'the sweep forgets when a letter last signed in everybody, not the erased alone (D-562)',
+    file: 'apps/api/src/modules/auth/last-sign-in.ts',
+    find: "        .where('deleted_at', 'is not', null)\n",
+    replace: '',
+    tests: ['apps/api/src/modules/jobs/jobs.integration.test.ts'],
+  },
+  {
     id: 'last-sign-in-while-the-code-is-awaited',
     why: 'a right password whose code never came is said to be a sign-in (D-562)',
     file: 'apps/api/src/modules/auth/authentication-evidence-native.ts',

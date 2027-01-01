@@ -1,7 +1,9 @@
 /** Enforced-company recovery regeneration requires both the live allowed source and a fresh independent native session. */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback } from '@purlay/db';
+import type { AuthMethods } from '@purlay/types';
 import { attempt } from '../../../testing/attempt';
+import { aPasskeyRow } from '../../../testing/passkeys';
 import { companyWorkspaceMfaActor, securityOutcome } from './mfa.testing';
 import {
   createWorkspacePolicyRecovery,
@@ -11,8 +13,44 @@ import {
   updateWorkspacePolicy,
 } from './policy';
 import { enforcedPolicy, freshPolicyActor, workspacePolicyFixture } from './policy.testing';
+import { workspaceRecoveryReadiness } from './recovery-state';
 
 afterAll(closeIntegrationDatabase);
+
+describe('integration: an owner whose passkey signs them in', () => {
+  test('makes recovery codes by it, and is an owner who can use them, with no other way in', async () => {
+    await withRollback(async (db) => {
+      const fixture = await workspacePolicyFixture(db);
+      const signInMethods = (): AuthMethods => ({
+        ...fixture.dependencies.signInMethods(),
+        email: false,
+      });
+      const f = { ...fixture, dependencies: { ...fixture.dependencies, signInMethods } };
+      const { userId, workspaceId } = f.actor.context;
+      await db.deleteFrom('accounts').where('user_id', '=', userId).execute();
+      const byKey = await freshPolicyActor(f, f.actor, 'passkey');
+      const making = async (): Promise<unknown> =>
+        await attempt(
+          db,
+          async () =>
+            await createWorkspacePolicyRecovery(f.dependencies, byKey, { policyRevision: null }),
+        );
+      const isReady = async (dependencies = f.dependencies): Promise<boolean> =>
+        (await workspaceRecoveryReadiness(db, dependencies, workspaceId)).ready;
+
+      // Signed in by a key that is gone since.
+      expect(await making()).toBe('WORKSPACE_SECURITY_NOT_READY');
+      const { id } = await aPasskeyRow(db, userId, { rpId: 'old.example.test' });
+      expect(await making()).toBe('WORKSPACE_SECURITY_NOT_READY');
+      await db.updateTable('passkeys').set({ rp_id: 'purlay.test' }).where('id', '=', id).execute();
+      await createWorkspacePolicyRecovery(f.dependencies, byKey, { policyRevision: null });
+      expect(await isReady()).toBe(true);
+      expect(await isReady({ ...f.dependencies, passkeyHost: () => null })).toBe(false);
+      await db.deleteFrom('passkeys').where('id', '=', id).execute();
+      expect(await isReady()).toBe(false);
+    });
+  });
+});
 
 describe('integration: independent owner recovery', () => {
   test('regeneration needs the exact recovery_setup purpose and both native sources; no permissive window is introduced', async () => {

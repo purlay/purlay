@@ -4,11 +4,18 @@
  */
 import { isIP } from 'node:net';
 
-/** The host passkeys are made for and taken from; `null` where this server offers none. */
-export const passkeyHostOf = (appUrl: string): string | null => {
-  const { hostname, protocol } = new URL(appUrl);
-  if (hostname === 'localhost') return hostname;
+/** Whom a passkey is made for, and the one page its answer may come from. */
+export interface PasskeyParty {
+  readonly host: string;
+  readonly origin: string;
+}
+
+/** The party passkeys are made for and taken from; `null` where this server offers none. */
+export const passkeyPartyOf = (appUrl: string): PasskeyParty | null => {
+  const { hostname, origin, protocol } = new URL(appUrl);
+  const party: PasskeyParty = { host: hostname, origin };
+  if (hostname === 'localhost') return party;
   // An IPv6 address stands in brackets.
   if (hostname.startsWith('[') || isIP(hostname) !== 0) return null;
-  return protocol === 'https:' ? hostname : null;
+  return protocol === 'https:' ? party : null;
 };

@@ -67,6 +67,17 @@ export const INVITE_COOKIE = '__Host-purlay_invite';
  */
 export const TWO_FACTOR_COOKIE = '__Host-purlay_two_factor';
 
+/**
+ * A sign-in with a passkey that waits for the device (D-566): the random token its challenge is kept under, by digest. It ties
+ * the answer to the browser that asked. Gone with the sign-in, and by itself when the challenge is.
+ */
+export const PASSKEY_COOKIE = '__Host-purlay_passkey';
+
+export const passkeyCookie = (token: string, maxAgeSeconds: number): string =>
+  `${PASSKEY_COOKIE}=${token}; ${ATTRIBUTES}; Max-Age=${String(maxAgeSeconds)}`;
+
+export const clearedPasskeyCookie = (): string => `${PASSKEY_COOKIE}=; ${ATTRIBUTES}; Max-Age=0`;
+
 export const inviteCookie = (value: string, maxAgeSeconds: number): string =>
   `${INVITE_COOKIE}=${value}; ${ATTRIBUTES}; Max-Age=${String(maxAgeSeconds)}`;
 

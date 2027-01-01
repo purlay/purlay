@@ -81,6 +81,7 @@ const NOT_A_METRIC = new Set([
   'purlay_invite',
   'purlay_oauth_state',
   'purlay_restore',
+  'purlay_passkey',
   'purlay_session',
   'purlay_setup',
   'purlay_signin_retry',

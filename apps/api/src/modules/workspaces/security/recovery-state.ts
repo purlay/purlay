@@ -5,6 +5,7 @@ import { madeByGitHub, madeByGoogle } from '../../auth/magic-link';
 import { GOOGLE_PROVIDER_ID } from '../../auth/google';
 import { HOLDS_PASSWORD, PASSWORD_PROVIDER_ID } from '../../auth/held-password';
 import { OIDC_PROVIDER_ID } from '../../auth/oidc';
+import { passkeySigners } from '../../auth/ways-in';
 import { tokenDigest } from '../../../platform/tokens';
 import { securityNotReady, type LockedWorkspaceSecurityActor } from './authority';
 import type { WorkspacePolicyDependencies } from './policy-authority';
@@ -21,12 +22,14 @@ interface RecoveryMethods {
   readonly github: boolean;
   readonly server_oidc: boolean;
   readonly google: boolean;
+  readonly passkey: boolean;
 }
 
 /** Same native provider IDs and email-eligibility helpers as mySignIn; only public booleans leave this module. */
 const availableMethods = (
   person: RecoveryPerson,
   providers: ReadonlySet<string>,
+  passkeyHolders: ReadonlySet<string>,
   enabled: AuthMethods,
 ): RecoveryMethods => ({
   password: enabled.password && providers.has(PASSWORD_PROVIDER_ID),
@@ -34,6 +37,7 @@ const availableMethods = (
   github: enabled.github && person.github_id !== null,
   server_oidc: enabled.oidc !== null && providers.has(OIDC_PROVIDER_ID),
   google: enabled.google && providers.has(GOOGLE_PROVIDER_ID),
+  passkey: passkeyHolders.has(person.id),
 });
 
 const accountMethods = async (
@@ -71,6 +75,7 @@ export const requireIndependentRecoveryMethod = async (
   const available = availableMethods(
     locked.user,
     providers.get(locked.user.id) ?? new Set(),
+    await passkeySigners(transaction, [locked.user], dependencies.passkeyHost()),
     dependencies.signInMethods(),
   );
   if (!Object.entries(available).some(([known, enabled]) => known === method && enabled))
@@ -85,7 +90,7 @@ interface WorkspaceRecoveryReadiness {
   readonly ownerId: string | null;
 }
 
-/** One bounded query for native owners/codes and one for their account methods; never one query per owner. */
+/** Bounded queries for native owners/codes, their account methods and their passkeys; never one query per owner. */
 export const workspaceRecoveryReadiness = async (
   database: Executor,
   dependencies: WorkspacePolicyDependencies,
@@ -137,11 +142,12 @@ export const workspaceRecoveryReadiness = async (
       database,
       owners.map((person) => person.id),
     );
+    const passkeyHolders = await passkeySigners(database, owners, dependencies.passkeyHost());
     const enabled = dependencies.signInMethods();
     const owner = owners.find((person) =>
-      Object.values(availableMethods(person, accounts.get(person.id) ?? new Set(), enabled)).some(
-        Boolean,
-      ),
+      Object.values(
+        availableMethods(person, accounts.get(person.id) ?? new Set(), passkeyHolders, enabled),
+      ).some(Boolean),
     );
     if (owner !== undefined) return { ready: true, revision: owner.revision, ownerId: owner.id };
     const last = owners.at(-1);

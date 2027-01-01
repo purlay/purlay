@@ -24,7 +24,7 @@ export const linkedProvider = (providerId: string): LinkedProvider | undefined =
  */
 export type SignInOwner = 'organisation' | 'provider' | 'linked' | 'address';
 
-type MadeBy = Pick<MailedAccount, 'github_id' | 'github_connected_at' | 'google_made'>;
+export type MadeBy = Pick<MailedAccount, 'github_id' | 'github_connected_at' | 'google_made'>;
 
 const ownerOf = (
   account: MadeBy,

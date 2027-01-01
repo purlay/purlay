@@ -122,6 +122,7 @@ describe('GET /api/client', () => {
       signUp: 'invite-only',
       password: true,
       passwordReset: false,
+      passkey: true,
     });
   });
 

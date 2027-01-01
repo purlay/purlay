@@ -70,6 +70,14 @@ export const SessionAuthenticationMethod = /* @__PURE__ */ Type.Union([
 export type SessionAuthenticationMethod = Static<typeof SessionAuthenticationMethod>;
 
 /**
+ * Signing in with a passkey (D-566), two routes under `AUTH_BASE_PATH`: what the browser asks the device for, and the device's
+ * answer. `PASSKEY_REFUSED` is the one code of every answer that signs nobody in, in the library's shape.
+ */
+export const PASSKEY_OPTIONS_ROUTE = '/sign-in/passkey/options';
+export const PASSKEY_SIGN_IN_ROUTE = '/sign-in/passkey';
+export const PASSKEY_REFUSED = 'PASSKEY_REFUSED';
+
+/**
  * The library's route, under `AUTH_BASE_PATH`, that says which identity waits behind this browser's own challenge
  * (D-506), and its answer. `name` is what the person knows it by: the GitHub name, or the address.
  */

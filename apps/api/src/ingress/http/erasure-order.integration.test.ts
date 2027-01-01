@@ -22,12 +22,17 @@ import {
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
-import { messageId } from '@purlay/types';
+import {
+  AUTH_BASE_PATH,
+  messageId,
+  PASSKEY_OPTIONS_ROUTE,
+  PASSKEY_SIGN_IN_ROUTE,
+} from '@purlay/types';
 import { DAY_MS, systemClock } from '../../platform/clock';
 import { tokenDigest } from '../../platform/tokens';
 import { AppError } from '../../platform/errors';
 import { DEVELOPMENT_ENCRYPTION_KEY } from '../../platform/config';
-import { SESSION_COOKIE, TWO_FACTOR_COOKIE } from '../../platform/cookies';
+import { PASSKEY_COOKIE, SESSION_COOKIE, TWO_FACTOR_COOKIE } from '../../platform/cookies';
 import { credentialCipher } from '../../platform/crypto';
 import { keepAuthorization } from '../../modules/github/app';
 import { authorizeNative, exchangeNativeCode } from '../../modules/auth/native-handoff';
@@ -52,6 +57,7 @@ import {
 import { aGitHubStub, GITHUB_STUB_CREDENTIALS } from '../../testing/github-stub';
 import { aGitHubAppStub, GITHUB_APP_STUB } from '../../testing/github-app-stub';
 import { describeNeeding, testNeeding } from '../../testing/needs';
+import { aHeldPasskey } from '../../testing/passkeys';
 import { aRoom } from '../../testing/rooms';
 import { aSession, aTestAuth, TEST_AUTH_SECRET } from '../../testing/signed-in';
 import { codeAt, keyOf, withDistinctCodes } from '../../testing/totp';
@@ -724,6 +730,18 @@ const WRITERS: readonly Writer[] = [
       const challenge = cookieOf(await signIn(person), TWO_FACTOR_COOKIE);
       expect(challenge).not.toBe('');
       return () => answered(post('/auth/two-factor/verify-totp', { code: code(1) }, challenge));
+    },
+  },
+  {
+    name: 'a sign-in with a passkey',
+    writes: ['auth/passkey-sign-in.ts#passkeySignIns', 'auth/passkey-sign-in.ts#spentChallenge'],
+    signsIn: true,
+    ready: async ({ userId }) => {
+      const { device } = await aHeldPasskey(db, userId, ORIGIN);
+      const asked = await post(`${AUTH_BASE_PATH}${PASSKEY_OPTIONS_ROUTE}`, {});
+      const answer = device.answer((await asked.json()) as { challenge: string; rpId: string });
+      const cookie = cookieOf(asked, PASSKEY_COOKIE);
+      return () => answered(post(`${AUTH_BASE_PATH}${PASSKEY_SIGN_IN_ROUTE}`, answer, cookie));
     },
   },
   {

@@ -11,6 +11,7 @@ import {
   hasWayIn,
   leavesOnlyEmailLink,
   mayRemove,
+  passkeySigners,
   signInAccount,
   waysIn,
   type SignInAccount,
@@ -103,6 +104,25 @@ describe('integration: a passkey as a way in', () => {
       });
     },
   );
+
+  test('asked of many at once, the answer is each one’s own', async () => {
+    await withRollback(async (db) => {
+      const here = await withAKey(db, 'purlay.example.test');
+      const moved = await withAKey(db, 'old.example.test');
+      const organisation = await withAKey(db, 'purlay.example.test');
+      await linked(db, organisation, 'oidc');
+      const { userId: without } = await aUserRow(db, 'no-key');
+      const people = await db
+        .selectFrom('users')
+        .select(['id', 'github_id', 'github_connected_at', 'google_made'])
+        .where('id', 'in', [here, moved, organisation, without])
+        .execute();
+      expect([...(await passkeySigners(db, people, 'purlay.example.test'))]).toEqual([here]);
+      expect([...(await passkeySigners(db, people, 'old.example.test'))]).toEqual([moved]);
+      expect([...(await passkeySigners(db, people, null))]).toEqual([]);
+      expect([...(await passkeySigners(db, [], 'purlay.example.test'))]).toEqual([]);
+    });
+  });
 
   test('a sign-in by passkey writes no day on a password or a provider', async () => {
     await withRollback(async (db) => {

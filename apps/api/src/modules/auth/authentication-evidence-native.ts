@@ -10,7 +10,7 @@ import {
   tryGetCurrentAuthEndpointContext,
 } from '@better-auth/core/context';
 import { isTransaction, type Executor } from '@purlay/db';
-import type { SessionAuthenticationMethod } from '@purlay/types';
+import { PASSKEY_SIGN_IN_ROUTE, type SessionAuthenticationMethod } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { heldTransaction } from './sign-up-transaction';
 import { SESSION_CLOCK } from './sessions';
@@ -54,6 +54,7 @@ export const SECOND_STEP_CHANGES: ReadonlyMap<string, 'off' | 'new-codes'> = new
 /** The routes whose reads and writes are one transaction, with what the hooks around them read and write. */
 const inOneTransaction = (path: string): boolean =>
   path === PASSWORD ||
+  path === PASSKEY_SIGN_IN_ROUTE ||
   path === BEGIN_SECOND_STEP ||
   nativeMfaPath(path) ||
   SECOND_STEP_CHANGES.has(path);

@@ -41,6 +41,7 @@ describe('the ways in', () => {
         signUp: 'invite-only',
         password: true,
         passwordReset: false,
+        passkey: true,
       },
     ]);
     const [status, body] = await ask(true);
@@ -54,6 +55,7 @@ describe('the ways in', () => {
       signUp: 'invite-only',
       password: true,
       passwordReset: true,
+      passkey: true,
     });
     expect(await ask(true, false)).toEqual([
       200,
@@ -65,6 +67,7 @@ describe('the ways in', () => {
         signUp: 'invite-only',
         password: true,
         passwordReset: true,
+        passkey: true,
       },
     ]);
   });
@@ -81,6 +84,7 @@ describe('the ways in', () => {
       signUp: 'invite-only',
       password: true,
       passwordReset: false,
+      passkey: true,
     });
   });
 
@@ -108,6 +112,7 @@ describe('the ways in', () => {
       signUp: 'invite-only',
       password: true,
       passwordReset: false,
+      passkey: true,
     });
     expect(await asked(undefined)).toEqual({
       github: false,
@@ -117,6 +122,7 @@ describe('the ways in', () => {
       signUp: 'invite-only',
       password: true,
       passwordReset: false,
+      passkey: true,
     });
   });
 
@@ -144,6 +150,7 @@ describe('the ways in', () => {
       signUp: 'open',
       password: true,
       passwordReset: false,
+      passkey: true,
     });
     expect(stub.calls.urls).toEqual([]);
   });

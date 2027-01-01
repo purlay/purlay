@@ -1840,6 +1840,14 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/security/recovery-service.integration.test.ts'],
   },
   {
+    id: 'workspace-policy-recovery-passkey-unknown',
+    why: 'an owner who signs in with a passkey cannot make recovery codes, and one who has only that is counted as nobody who could use them (D-566)',
+    file: 'apps/api/src/modules/workspaces/security/recovery-state.ts',
+    find: '  passkey: passkeyHolders.has(person.id),\n',
+    replace: '  passkey: false,\n',
+    tests: ['apps/api/src/modules/workspaces/security/recovery-service.integration.test.ts'],
+  },
+  {
     id: 'workspace-policy-recovery-purpose-promoted',
     why: 'a recovery setup proof becomes authority for a normal policy save',
     file: 'apps/api/src/modules/workspaces/security/policy-state.ts',

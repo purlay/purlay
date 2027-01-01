@@ -1,6 +1,6 @@
 /**
  * The word to a person that a passkey was added to their account (D-566), in their language, as a letter (`composeLetter`).
- * Written here, and sent as every word about how a person signs in is (`second-step.ts`).
+ * Written here, and sent as every word about how a person signs in is (`account-tellers.ts`).
  */
 import { composeLetter } from '../../platform/letter';
 import type { MailMessage } from '../../platform/mail';

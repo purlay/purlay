@@ -1599,6 +1599,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/passkeys-race.integration.test.ts'],
   },
   {
+    id: 'passkey-addition-under-a-changed-step',
+    why: 'an answer being weighed while the second step is turned on or off adds the key behind it (D-566)',
+    file: 'apps/api/src/modules/auth/passkeys.ts',
+    find: ' &&\n  before.two_factor_enabled === now.two_factor_enabled;\n',
+    replace: ';\n',
+    tests: ['apps/api/src/ingress/http/passkeys-race.integration.test.ts'],
+  },
+  {
     id: 'passkey-additions-without-end',
     why: 'an account adds keys as fast as a script asks (D-566)',
     file: 'apps/api/src/modules/auth/passkeys.ts',

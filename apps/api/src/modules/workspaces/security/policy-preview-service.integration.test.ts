@@ -2,7 +2,8 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback } from '@purlay/db';
 import { countStatements } from '../../../testing/statement-counter';
-import { aDayFromNow, companyWorkspaceMfaActor } from './mfa.testing';
+import { aDayFromNow } from '../../../testing/doubles';
+import { companyWorkspaceMfaActor } from './mfa.testing';
 import { createWorkspacePolicyRecovery, previewWorkspacePolicy } from './policy';
 import { enforcedPolicy, workspacePolicyFixture } from './policy.testing';
 

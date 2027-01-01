@@ -2,15 +2,10 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback } from '@purlay/db';
 import { requireWorkspaceSecurityMembership } from '../../../platform/tenancy';
-import { aTransactionThatMustNotBeTouched } from '../../../testing/doubles';
+import { aDayFromNow, aTransactionThatMustNotBeTouched } from '../../../testing/doubles';
 import { copyAuthenticationEvidence } from '../../auth/authentication-evidence';
 import { lockWorkspaceSecurityActor, requireFreshSecurityPrimary } from './authority';
-import {
-  aDayFromNow,
-  companyWorkspaceMfaActor,
-  securityOutcome,
-  workspaceMfaFixture,
-} from './mfa.testing';
+import { companyWorkspaceMfaActor, securityOutcome, workspaceMfaFixture } from './mfa.testing';
 
 afterAll(closeIntegrationDatabase);
 

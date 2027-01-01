@@ -41,7 +41,8 @@ afterEach(() => {
 const CREDENTIAL: DirectoryCredential = {
   id: IDS.api,
   createdAt: WHEN,
-  expiresAt: '2099-12-12T08:00:00.000Z',
+  // Live: the screen reads the real clock, so its end is counted from now (#3145).
+  expiresAt: new Date(Date.now() + 86_400_000).toISOString(),
   revokedAt: null,
   lastUsedAt: null,
 };

@@ -287,7 +287,8 @@ describe('the table', () => {
       'No work yet: No items yetAdd the first item to see how this project is going',
     ]);
     // The project's own due date, with how far it is from today under it; none, a dash.
-    expect(late?.[4]).toMatch(/^Dec 25(in \d+ days?|today|\d+ days? ago)$/);
+    // A count of a thousand days and more is written with its comma.
+    expect(late?.[4]).toMatch(/^Dec 25(in [\d,]+ days?|today|[\d,]+ days? ago)$/);
     expect(overdueItems?.[4]).toBe('—');
     // The lead is the face's name to a screen reader: once, at every width.
     expect(

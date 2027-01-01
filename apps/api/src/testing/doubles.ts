@@ -8,7 +8,7 @@
 import { OUTBOX_DEAD_KEPT_DAYS } from '../platform/outbox-sweep';
 import { PRESENCE_WINDOW_MS } from '../realtime/presence-telling';
 import { leasableStandIn, type DatabasePool, type Executor, type Transaction } from '@purlay/db';
-import { fixedClock, type Clock } from '../platform/clock';
+import { DAY_MS, fixedClock, systemClock, type Clock } from '../platform/clock';
 import {
   DEVELOPMENT_ENCRYPTION_KEY,
   GITHUB_API_URL_DEFAULT,
@@ -153,6 +153,14 @@ export const testConfig = (overrides: Partial<Config> = {}): Config => ({
 });
 
 export const NOW = new Date('2026-09-09T12:00:00.000Z');
+
+/**
+ * When a guest's access, a session or a window of rows must outlast its test: a day after now, or after `latest` where the test's
+ * own clock is given moments beyond now. Counted from now because the database, the sign-in and `tenancy.ts` read the real clock,
+ * so a date written out passes until that day comes, and then falls for everybody (#3145).
+ */
+export const aDayFromNow = (latest: Date = systemClock.now()): Date =>
+  new Date(Math.max(systemClock.now().getTime(), latest.getTime()) + DAY_MS);
 
 /** A clock the test moves by hand: time passes when the test says so, and only then. */
 export const aMovableClock = (start: Date = NOW): Clock & { advance: (ms: number) => void } => {

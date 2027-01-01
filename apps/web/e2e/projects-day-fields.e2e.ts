@@ -330,7 +330,10 @@ test.describe('a day typed and left by a press that does something', () => {
     await page.goto(`/w/${workspace.slug}/projects/new`);
     const dialog = page.getByRole('dialog', { name: 'New project' });
     await dialog.getByRole('textbox', { name: 'Name' }).fill('Raf sayımı');
-    await leaveTyped(page, dialog.getByRole('button', { name: /^Due: / }), 'Due', '15.6.2027');
+    // A new project starts today, by the real clock: the due day typed is counted from now.
+    const inHalfAYear = new Date(wallClock().getTime() + 183 * 86_400_000);
+    const typed = `${String(inHalfAYear.getUTCDate())}.${String(inHalfAYear.getUTCMonth() + 1)}.${String(inHalfAYear.getUTCFullYear())}`;
+    await leaveTyped(page, dialog.getByRole('button', { name: /^Due: / }), 'Due', typed);
     const made = page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
@@ -338,7 +341,7 @@ test.describe('a day typed and left by a press that does something', () => {
     );
     await dialog.getByRole('button', { name: 'Create project' }).click();
     const project = (await (await made).json()) as ProjectDetail;
-    expect(project.dueOn).toBe('2027-06-15');
+    expect(project.dueOn).toBe(inHalfAYear.toISOString().slice(0, 10));
   });
 
   test('the item panel’s Close, pressed straight after, keeps the item’s day', async ({

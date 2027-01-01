@@ -1,6 +1,5 @@
 /** Real core-only native rows for workspace remediation tests; no chat module or global MFA substitute. */
 import type { Executor } from '@purlay/db';
-import { systemClock } from '../../../platform/clock';
 import { credentialCipher } from '../../../platform/crypto';
 import { AppError } from '../../../platform/errors';
 import { requireWorkspaceSecurityMembership } from '../../../platform/tenancy';
@@ -17,12 +16,6 @@ export interface WorkspaceMfaFixture {
   readonly member: WorkspaceSecurityActor;
   readonly move: (milliseconds: number) => void;
 }
-
-/**
- * When a guest's access or a session ends that must outlast its test. Counted from now: the database and `tenancy.ts` read the real
- * clock, so a date written out passes until that day comes, and then falls for everybody (#3145).
- */
-export const aDayFromNow = (): Date => new Date(systemClock.now().getTime() + 86_400_000);
 
 export const workspaceMfaFixture = async (database: Executor): Promise<WorkspaceMfaFixture> => {
   const clock = aMovableClock(new Date('2026-11-12T03:00:00Z'));

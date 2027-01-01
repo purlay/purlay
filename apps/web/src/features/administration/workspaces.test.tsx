@@ -299,6 +299,20 @@ describe('a workspace made for somebody', () => {
     await settle();
   };
 
+  test.each([
+    [true, true],
+    [false, false],
+  ])('the e-mail is spoken of only where the server sends mail (%p)', async (sendsMail, said) => {
+    const view = await renderAdministration('workspaces', (call) =>
+      call.path === '/api/server/waiting-letters'
+        ? adminJson({ on: false, sendsMail, addressVerified: true, applies: false })
+        : undefined,
+    );
+    await person().click(await view.findByRole('button', { name: 'Make a workspace' }));
+    await settle();
+    expect(view.queryByText(/An e-mail goes to them\./) !== null).toBe(said);
+  });
+
   test('the short name follows the name, what was asked is sent, and its page opens', async () => {
     const view = await opened();
     await filled(view);

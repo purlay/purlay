@@ -1,6 +1,6 @@
 /** A workspace made for somebody (D-567): whose it is to be is named by the address of their account. */
 import { useId, useState } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { WORKSPACE_NAME_MAX, WORKSPACE_SLUG_MAX, type ServerWorkspace } from '@purlay/types';
 import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -25,6 +25,11 @@ export const CreateWorkspaceDialog = ({
   const client = useAdministrationClient();
   const { t } = useI18n();
   const queries = useQueryClient();
+  // Only a server that sends mail writes to the new owner, and only it is said to (D-567).
+  const mail = useQuery({
+    queryKey: keys.serverWaitingLetters,
+    queryFn: async ({ signal }) => await client.waitingLetters(signal),
+  });
   const formId = useId();
   const [name, setName] = useState('');
   const [slug, setSlug] = useState<string | null>(null);
@@ -89,7 +94,11 @@ export const CreateWorkspaceDialog = ({
         if (!open && !busy) onClose();
       }}
       title={t('admin.workspace.create.title')}
-      description={t('admin.workspace.create.body')}
+      description={t(
+        mail.data?.sendsMail === true
+          ? 'admin.workspace.create.bodyMailed'
+          : 'admin.workspace.create.body',
+      )}
       closeLabel={t('common.close')}
       footer={
         <>

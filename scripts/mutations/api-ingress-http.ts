@@ -317,6 +317,14 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/company-session.integration.test.ts'],
   },
   {
+    id: 'console-workspace-owner-not-written-to',
+    why: 'the new owner gets no letter, though the window says one goes (D-567)',
+    file: 'apps/api/src/ingress/http/server-workspaces.ts',
+    find: '  if (created) await deps.auth.tellDecision(ownerId, input);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/server-workspace-letter.integration.test.ts'],
+  },
+  {
     id: 'console-workspace-read-by-anybody',
     why: 'whoever knows an id reads a workspace’s owners and size (D-567)',
     file: 'apps/api/src/ingress/http/server-workspaces.ts',

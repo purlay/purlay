@@ -10,7 +10,8 @@
 4. The same request sent again answers `200` with what the first made, told by the trail: this administrator made it, for this owner, under this name and short name. Any other holder of the short name is `409 WORKSPACE_SLUG_TAKEN`. Two sendings at once take turns on the administrator's lock.
 5. `GET /api/server/workspaces/:workspaceId` answers what the list says of one workspace, with up to 50 owners and whether each can sign in. Metadata only, as D-278 has it.
 6. No recent sign-in is asked (D-517): the workspace is new and empty, and nobody gains a way into anything.
+7. Where the server sends mail, the new owner gets one letter after the workspace is committed, in their language: its name, its address, and that an administrator of their server made it. It goes as the other letters about an account go (D-560): to an address that was proven, so an owner whose address nobody proved gets none; a letter that cannot be made or sent is logged and undoes nothing. The request sent again sends none. The window says a letter goes only where the server sends mail.
 
-**Rejected.** Making an account and a workspace in one step (the person is added first, by D-503's link, so the account's rules stay in one place). Making the administrator a member until the owner arrives (it opens content to them). An idempotency key from the client (the trail already says what was asked and by whom). A letter to the new owner: not in this change, and the console does not claim one.
+**Rejected.** Making an account and a workspace in one step (the person is added first, by D-503's link, so the account's rules stay in one place). Making the administrator a member until the owner arrives (it opens content to them). An idempotency key from the client (the trail already says what was asked and by whom).
 
 **Cost of reversing.** Remove the two routes and the page. The workspaces made are ordinary ones and stay.

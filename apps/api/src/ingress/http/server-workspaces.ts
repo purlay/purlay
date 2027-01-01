@@ -30,7 +30,8 @@ export const makeAdministrationWorkspace = async (
 ): Promise<{ readonly workspace: ServerWorkspace; readonly created: boolean }> => {
   const admin = await requireServerAdmin(deps.auth, deps.database, request.headers);
   const input = validated(ServerWorkspaceCreateRequest, body);
-  const { workspaceId, created } = await makeWorkspaceFor(deps, admin, input);
+  const { workspaceId, ownerId, created } = await makeWorkspaceFor(deps, admin, input);
+  if (created) await deps.auth.tellDecision(ownerId, input);
   const workspace = await readServerWorkspace(
     deps.database,
     admin,

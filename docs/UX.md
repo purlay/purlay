@@ -769,7 +769,8 @@ page of the same name.
   tone, fitted to it and never enlarged, with its name, who shared it, its size and when, **Download**,
   **Open original** in a new tab, and Close. Esc — whatever is focused —, the close button or a click
   beside the picture close it, and focus goes back to the thumbnail; `←` `→` step through the message's
-  pictures and stop at either end. While the picture loads its thumbnail stands in its place; one that
+  pictures and stop at either end; on a window under `size-narrow` their buttons stand at the foot, either side of
+  "1 / 2", and the picture has the window’s width. While the picture loads its thumbnail stands in its place; one that
   does not load says so, with Retry. ⌘/Ctrl-click still opens the image in a tab.
 - **A fenced block named `md` or `markdown` has two views** (D-259): *Source*, as every block, and *Preview*, the
   Markdown drawn as a message is (links, lists, quotes, tables; raw HTML is words), chosen by two buttons in its

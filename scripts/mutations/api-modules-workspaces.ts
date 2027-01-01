@@ -263,6 +263,14 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/directory/native-auth.integration.test.ts'],
   },
   {
+    id: 'directory-refusal-answered-as-a-fault',
+    why: 'a directory reads a rule that refused its change, the last owner among them, as a failure of the server and tries again (D-567)',
+    file: 'apps/api/src/modules/workspaces/directory/native-auth.ts',
+    find: 'await project(input, native).catch(inProtocolWords);',
+    replace: 'await project(input, native);',
+    tests: ['apps/api/src/modules/workspaces/directory/native-auth.integration.test.ts'],
+  },
+  {
     id: 'directory-revoked-bearer-accepted',
     why: 'Revoked bearer material cannot become valid again while its original expiry remains in the future.',
     file: 'apps/api/src/modules/workspaces/directory/credentials.ts',

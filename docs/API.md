@@ -720,6 +720,10 @@ never become builtin privilege. Source deactivation preserves independent manual
 authority. Company proof and native handoff retain their exact source origin and authorization
 revision; offboarding/readmission never revives an older proof.
 
+A change a workspace rule refuses is answered in SCIM's error shape, with the rule's own status and a `detail` that says why, and changes
+nothing. A deletion, a deactivation or a Group change that would take away the last owner who can sign in (D-567) is `409`; the directory
+may send it again once another owner stands.
+
 Custom workspace actions are `members.invite`, `members.manage_nonowners` and `audit.read`.
 Channel actions are `channel.settings.manage` and `channel.members.manage`, applied only with
 current full native membership of that exact non-DM channel. These cover posting/archive/restore

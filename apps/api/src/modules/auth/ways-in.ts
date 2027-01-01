@@ -280,3 +280,14 @@ export const leavesOnlyEmailLink = (
   const { password, mailedLink, identities, passkeys } = waysIn(without(account, provider), server);
   return mailedLink && !password && identities.length === 0 && passkeys.length === 0;
 };
+
+/** From what an auth is made of: its providers, its policy and whether it can send mail. The one place this is put together. */
+export const signInServerNow = (
+  providers: ConnectedProviders,
+  policy: { readonly passwordSignIn: SignInServer['passwordSignIn'] },
+  mailer: object | undefined,
+): SignInServer => ({
+  providers,
+  passwordSignIn: policy.passwordSignIn,
+  mails: mailer !== undefined,
+});

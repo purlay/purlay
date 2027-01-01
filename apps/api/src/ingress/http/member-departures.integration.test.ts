@@ -28,6 +28,7 @@ import { aSignedInUser, type SignedInUser } from '../../testing/signed-in';
 import { aUniqueSlug } from '../../testing/users';
 import { memberDeparturesOf } from '../../modules/workspaces/member-departures';
 import { removeMember } from '../../modules/workspaces/members';
+import { PASSWORDS_ONLY } from '../../testing/passwords-only';
 
 let cloned: ClonedDatabase;
 beforeAll(async () => {
@@ -159,7 +160,15 @@ describe('integration: the modules are told who left a workspace (D-355)', () =>
     const removeBob = async (then: () => void): Promise<void> => {
       await atomicallyOn(cloned.db)(async (transaction) => {
         const ada = await requireWorkspaceMembership(transaction, who(w, 'ada').userId, w.id);
-        await removeMember(transaction, clock, ada, bob.userId, chatWorkspaceChannels, departures);
+        await removeMember(
+          transaction,
+          clock,
+          ada,
+          bob.userId,
+          chatWorkspaceChannels,
+          departures,
+          PASSWORDS_ONLY,
+        );
         then();
       });
     };

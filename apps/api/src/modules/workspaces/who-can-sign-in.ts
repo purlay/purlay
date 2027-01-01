@@ -7,7 +7,7 @@
 import type { Executor } from '@purlay/db';
 import { accountMaySignIn } from '../../platform/may-sign-in';
 import { hasWayIn, signInAccounts, type SignInServer } from '../auth/ways-in';
-import { peopleACompanySignsIn, type WorkspacePerson } from '../workspaces/identity/catalogue';
+import { peopleACompanySignsIn, type WorkspacePerson } from './identity/catalogue';
 
 const key = ({ workspaceId, userId }: WorkspacePerson): string => `${workspaceId}:${userId}`;
 

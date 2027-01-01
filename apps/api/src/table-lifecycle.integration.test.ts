@@ -58,6 +58,7 @@ import { linkFile } from './testing/sent-files';
 import { aSession } from './testing/signed-in';
 import { aUniqueSlug } from './testing/users';
 import { aMemoryStore } from './testing/storage';
+import { PASSWORDS_ONLY } from './testing/passwords-only';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -2904,6 +2905,7 @@ describe('integration: what TABLE_LIFECYCLE decides is what the code does', () =
         world.adaUsername,
         // Every bundled module's hook, as the product erases: chat's and projects' (its follows are `deleted`, D-366).
         composition.userErased,
+        PASSWORDS_ONLY,
       );
 
       const left: Record<Table, number> = {};

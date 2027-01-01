@@ -42,6 +42,7 @@ import {
 import { changeItemReminder, removeItemReminder, setItemReminder } from '../item-reminder-changes';
 import { liveItems } from '../live-items';
 import type { ProjectsTx } from '../schema';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 let cloned: ClonedDatabase;
 
@@ -320,7 +321,14 @@ describe('integration: two reminders of a person at the same moment (D-522)', ()
       await withoutRequest(async () => {
         await atomicallyOn(cloned.db)(async (transaction) => {
           const caller = { userId, sessionId };
-          await eraseAccount(transaction, CLOCK, caller, username, composition.userErased);
+          await eraseAccount(
+            transaction,
+            CLOCK,
+            caller,
+            username,
+            composition.userErased,
+            PASSWORDS_ONLY,
+          );
           await before();
         });
       });

@@ -154,7 +154,7 @@ import {
   type SignInPolicy,
 } from './sign-in-policy';
 import { heldTransaction, rememberingTransactions } from './sign-up-transaction';
-import type { ConnectedProviders, RemovableProvider } from './ways-in';
+import { signInServerNow, type ConnectedProviders, type RemovableProvider } from './ways-in';
 import { consumePassport, passportAllows } from '../workspaces/invitation-passport';
 import {
   createOidcProvider,
@@ -1268,12 +1268,11 @@ export const createAuth = (deps: AuthDependencies): Auth => {
   const { settings, log, mailer } = deps;
   const turns = deps.passwordTurns ?? passwordTurns();
   const companyCookies = companySessionCookies(deps.database, deps.secret);
+  // Asked at a request, when everything it names has been made.
   const directoryNative = workspaceDirectoryNative({
-    database: deps.database,
-    clock: deps.clock,
-    bus: deps.bus,
-    log: deps.log,
+    ...deps,
     ...deps.directory,
+    signInServer: () => signInServerNow(providers, policy, mailer),
   });
   const policy = deps.signInPolicy ?? NO_SIGN_IN_POLICY;
   const lifetime = deps.sessionLifetime ?? NO_SESSION_LIFETIME;

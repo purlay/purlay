@@ -31,6 +31,7 @@ import { readRetention } from '../retention';
 import { removeMember } from '../members';
 import { askToDelete } from '../deletion';
 import { noDepartures } from '../../../testing/departures';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 const now = new Date('2026-11-12T18:00:00Z');
 const clock = fixedClock(now);
@@ -98,6 +99,7 @@ const fixture = async (
       readersReady: () => Promise.resolve(true),
       channels: noWorkspaceChannels,
       departures: noDepartures,
+      signInServer: () => PASSWORDS_ONLY,
       afterCommit: (_transaction, effect): void => {
         effects.push(effect);
       },
@@ -242,6 +244,7 @@ describe('integration: exclusive scoped access grants', () => {
           native.userId,
           noWorkspaceChannels,
           noDepartures,
+          PASSWORDS_ONLY,
         ),
       ).toMatchObject({ channelIds: [] });
       expect(

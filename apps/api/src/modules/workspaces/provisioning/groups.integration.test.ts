@@ -30,6 +30,7 @@ import { initializeWorkspaceAdmission } from './native-state';
 import { projectWorkspaceAccess } from './projection';
 import { lockWorkspaceProjectionScope, type WorkspaceProjectionScope } from './scope';
 import { noDepartures } from '../../../testing/departures';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 afterAll(closeIntegrationDatabase, DROP_HOOK_MS);
 const now = new Date('2026-11-12T18:00:00Z');
@@ -72,6 +73,7 @@ const fixture = async (
     lifetime: () => ({ sessionIdleTimeoutHours: null, sessionMaxAgeDays: null }),
     channels: noWorkspaceChannels,
     departures: noDepartures,
+    signInServer: () => PASSWORDS_ONLY,
     bus: {
       publish: () => Promise.reject(new Error('A rolled-back native transaction must not publish')),
       subscribe: () => false,
@@ -237,7 +239,12 @@ describe('integration: source-aware access groups', () => {
         .execute();
       await projectWorkspaceAccess(
         db,
-        { clock, channels: noWorkspaceChannels, departures: noDepartures },
+        {
+          clock,
+          channels: noWorkspaceChannels,
+          departures: noDepartures,
+          signInServer: () => PASSWORDS_ONLY,
+        },
         f.scope,
         [person.userId],
       );
@@ -300,7 +307,12 @@ describe('integration: source-aware access groups', () => {
         .executeTakeFirstOrThrow();
       await projectWorkspaceAccess(
         db,
-        { clock, channels: noWorkspaceChannels, departures: noDepartures },
+        {
+          clock,
+          channels: noWorkspaceChannels,
+          departures: noDepartures,
+          signInServer: () => PASSWORDS_ONLY,
+        },
         f.scope,
         [person.userId],
       );

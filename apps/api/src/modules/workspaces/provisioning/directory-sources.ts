@@ -18,7 +18,10 @@ interface DirectorySourceInput {
 /** Input IDs come from the verified principal/exact plugin link, never a guessed email or body user ID. */
 export const reconcileDirectoryWorkspaceSource = async (
   transaction: Transaction,
-  dependencies: Pick<WorkspaceProvisioningDependencies, 'clock' | 'channels' | 'departures'>,
+  dependencies: Pick<
+    WorkspaceProvisioningDependencies,
+    'clock' | 'channels' | 'departures' | 'signInServer'
+  >,
   scope: WorkspaceProjectionScope,
   input: DirectorySourceInput,
 ): Promise<{
@@ -156,7 +159,10 @@ export const reconcileDirectoryWorkspaceSource = async (
 /** DELETE retires the exact old resource; a delayed old delete cannot revoke its replacement. */
 export const retireDirectoryWorkspaceSource = async (
   transaction: Transaction,
-  dependencies: Pick<WorkspaceProvisioningDependencies, 'clock' | 'channels' | 'departures'>,
+  dependencies: Pick<
+    WorkspaceProvisioningDependencies,
+    'clock' | 'channels' | 'departures' | 'signInServer'
+  >,
   scope: WorkspaceProjectionScope,
   input: {
     readonly directoryId: string;
@@ -205,7 +211,10 @@ export const retireDirectoryWorkspaceSource = async (
 /** Directory decommission is set-wise and never locks or deletes the target's native sessions. */
 export const deactivateDirectorySources = async (
   transaction: Transaction,
-  dependencies: Pick<WorkspaceProvisioningDependencies, 'clock' | 'channels' | 'departures'>,
+  dependencies: Pick<
+    WorkspaceProvisioningDependencies,
+    'clock' | 'channels' | 'departures' | 'signInServer'
+  >,
   scope: WorkspaceProjectionScope,
   directoryId: string,
 ): Promise<readonly string[]> => {

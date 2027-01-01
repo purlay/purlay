@@ -37,6 +37,7 @@ import type { CreatedInvitation } from '@purlay/types';
 import { requireChannelById } from '../../features/chat/channels/guard';
 import { chatWorkspaceChannels } from '../../features/chat/channels/workspace-channels';
 import { noDepartures } from '../../testing/departures';
+import { PASSWORDS_ONLY } from '../../testing/passwords-only';
 
 /** The writing services take a transaction (#232); inside the harness's, one joins it. */
 const createInvitation = async (
@@ -260,6 +261,7 @@ describe('integration: joining by a link', () => {
           person,
           chatWorkspaceChannels,
           noDepartures,
+          PASSWORDS_ONLY,
         );
       });
 
@@ -463,6 +465,7 @@ describe('integration: joining by a link', () => {
           person.userId,
           chatWorkspaceChannels,
           noDepartures,
+          PASSWORDS_ONLY,
         );
       });
 
@@ -584,7 +587,7 @@ describe('integration: revoking races', () => {
     const outcome = await raced(
       db,
       async (transaction) => {
-        await changeRole(transaction, clock, owner, admin.userId, 'member');
+        await changeRole(transaction, clock, owner, admin.userId, 'member', PASSWORDS_ONLY);
       },
       async () => await refusal(createInvitation(db, clock, admin)),
     );
@@ -603,7 +606,15 @@ describe('integration: revoking races', () => {
     const outcome = await raced(
       db,
       async (transaction) => {
-        await removeMember(transaction, clock, owner, gone, chatWorkspaceChannels, noDepartures);
+        await removeMember(
+          transaction,
+          clock,
+          owner,
+          gone,
+          chatWorkspaceChannels,
+          noDepartures,
+          PASSWORDS_ONLY,
+        );
       },
       async () => await refusal(acceptInvitation(db, clock, gone, made.token)),
     );

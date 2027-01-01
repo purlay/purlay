@@ -63,7 +63,7 @@ import { aSoftwareAuthenticator } from '../../testing/software-authenticator';
 import { aRoom } from '../../testing/rooms';
 import { aSession, aTestAuth, TEST_AUTH_SECRET } from '../../testing/signed-in';
 import { codeAt, keyOf, withDistinctCodes } from '../../testing/totp';
-import { aUniqueSlug, aUserRow, type TestUser } from '../../testing/users';
+import { aKeptPassword, aUniqueSlug, aUserRow, type TestUser } from '../../testing/users';
 import { createApp, type HttpApplication } from './app';
 
 const ORIGIN = 'https://purlay.test';
@@ -443,7 +443,9 @@ interface OwnedWorkspace {
 
 /** A workspace the person owns with somebody else, and a guest in it. */
 const anOwnedWorkspace = async ({ userId }: Person): Promise<OwnedWorkspace> => {
-  const { workspaceId, channelId } = await aRoom(db, ['grace']);
+  const { workspaceId, channelId, members } = await aRoom(db, ['grace']);
+  // The other owner counts only with something to sign in with (D-567).
+  for (const other of Object.values(members)) await aKeptPassword(db, other.userId);
   const guest = await aUserRow(db, 'guest');
   await db
     .insertInto('workspace_members')

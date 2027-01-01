@@ -3,8 +3,6 @@
  * the administrator is on the table below and says whether it asks or why it does not, and each is called with a session
  * older than `SERVER_CHANGE_SIGN_IN_MINUTES` to show it. The act is refused before anything is tried and again at the
  * saving, and an administrator whose provider does not answer has a way back.
- *
- * One of the routes on the table, the reports, is chat’s own: @needs-modules chat
  */
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
@@ -44,6 +42,7 @@ import { NO_LOG } from '../../platform/events';
 import { withoutRequest } from '../../platform/logging';
 import { atomicallyOn } from '../../platform/transactions';
 import { inProcessEventBus } from '../../realtime/bus';
+import { testNeeding } from '../../testing/needs';
 import { aMovableClock, testConfig, testDependencies } from '../../testing/doubles';
 import { aGitHubPerson, cookiesFrom } from '../../testing/github-sign-in';
 import { aGitHubAppStub, GITHUB_APP_STUB } from '../../testing/github-app-stub';
@@ -326,6 +325,9 @@ const memberPath =
     `/api/server/users/${server.member.userId}${rest}`;
 
 /** Every route of the server's administrator. A route that is not here fails the first test below. */
+/** Chat's: a server without it has no such route to call. */
+const REPORTS: Act = { route: 'GET /api/server/reports', asks: reads, answers: 200 };
+
 const ACTS: readonly Act[] = [
   // Before the ways in are disconnected: the last of them is kept while passwords do not sign in.
   {
@@ -602,8 +604,7 @@ const ACTS: readonly Act[] = [
   { route: 'GET /api/server/modules', asks: reads, answers: 200 },
   { route: 'GET /api/server/settings', asks: reads, answers: 200 },
   { route: 'GET /api/server/accounts', asks: reads, answers: 200 },
-  // Chat's.
-  { route: 'GET /api/server/reports', asks: reads, answers: 200 },
+  REPORTS,
 ];
 
 const answerTo = async (server: Server, act: Act, cookie: string): Promise<Response> => {
@@ -678,7 +679,7 @@ describe('integration: a recent sign-in for what the server’s administrator ch
         .where('actor_user_id', '=', server.admin.userId)
         .execute(),
     ).toEqual([]);
-    for (const act of ACTS.filter((each) => !isAsked(each))) {
+    for (const act of ACTS.filter((each) => !isAsked(each) && each !== REPORTS)) {
       const on = await serverOf(act, server, WINDOW + 1);
       const response = await answerTo(on, act, on.admin.cookie);
       expect([act.route, response.status]).toEqual([act.route, act.answers]);
@@ -686,6 +687,16 @@ describe('integration: a recent sign-in for what the server’s administrator ch
       await response.text();
     }
   });
+
+  testNeeding('chat')(
+    'from an older session the reports are read as anything read is',
+    async () => {
+      const server = await aServer();
+      server.clock.advance(WINDOW + 1);
+      const response = await answerTo(server, REPORTS, server.admin.cookie);
+      expect(response.status).toBe(REPORTS.answers);
+    },
+  );
 
   test('from a session signed in within the time every act that asks is taken', async () => {
     const server = await aServer();

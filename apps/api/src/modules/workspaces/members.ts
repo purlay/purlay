@@ -19,6 +19,7 @@ import type { Executor, Transaction } from '@purlay/db';
 import { Value } from '@sinclair/typebox/value';
 import { Uuid, type MemberLeftReason, type UserRole, type WorkspaceMember } from '@purlay/types';
 import type { WorkspaceChannels } from './channels-port';
+import type { SignInServer } from '../auth/ways-in';
 import type { MemberDepartures } from './member-departures';
 import { keepAnOwner } from './owners';
 import type { Clock } from '../../platform/clock';
@@ -84,6 +85,7 @@ export const changeRole = async (
   context: WorkspaceContext,
   userId: string,
   role: UserRole,
+  server: SignInServer,
 ): Promise<WorkspaceMember> => {
   if (!Value.Check(Uuid, userId)) throw notFound();
   const { caller, target, targetIsGuest } = await rolesUnderLock(executor, context, userId);
@@ -94,7 +96,7 @@ export const changeRole = async (
     });
   if (!mayManage(caller, target, role)) throw forbidden();
   if (target === 'owner' && role !== 'owner')
-    await keepAnOwner(executor, context.workspaceId, { leaving: [userId] });
+    await keepAnOwner(executor, server, context.workspaceId, { leaving: [userId] });
   await synchronizeLegacyManualRole(executor, clock, context, userId, role);
   // The same role again changes nothing, and records nothing.
   if (target !== role) {
@@ -169,6 +171,7 @@ export const removeMember = async (
   userId: string,
   channels: WorkspaceChannels,
   departures: MemberDepartures,
+  server: SignInServer,
 ): Promise<{
   readonly channelIds: readonly string[];
   readonly notifyUserIds?: readonly string[];
@@ -177,7 +180,8 @@ export const removeMember = async (
   if (!Value.Check(Uuid, userId)) throw notFound();
   const { caller, target, targetIsGuest } = await rolesUnderLock(executor, context, userId);
   if (!mayManage(caller, target)) throw forbidden();
-  if (target === 'owner') await keepAnOwner(executor, context.workspaceId, { leaving: [userId] });
+  if (target === 'owner')
+    await keepAnOwner(executor, server, context.workspaceId, { leaving: [userId] });
   const endedCompanySessionIds = await blockLegacyWorkspaceAdmission(
     executor,
     clock,
@@ -219,6 +223,7 @@ export const leaveWorkspace = async (
   context: WorkspaceContext,
   channels: WorkspaceChannels,
   departures: MemberDepartures,
+  server: SignInServer,
 ): Promise<{
   readonly channelIds: readonly string[];
   readonly notifyUserIds?: readonly string[];
@@ -234,7 +239,7 @@ export const leaveWorkspace = async (
   // Removed at that moment, by somebody whose change came first: they are out, as they asked to be.
   if (row === undefined) throw workspaceNotFound();
   if (row.role === 'owner')
-    await keepAnOwner(executor, context.workspaceId, { leaving: [context.userId] });
+    await keepAnOwner(executor, server, context.workspaceId, { leaving: [context.userId] });
   const endedCompanySessionIds = await blockLegacyWorkspaceAdmission(
     executor,
     clock,

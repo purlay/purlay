@@ -35,6 +35,7 @@ import {
 import { finishInvitationAttempt } from '../../modules/workspaces/invitation-delivery';
 import { createApp } from './app';
 import { noDepartures } from '../../testing/departures';
+import { PASSWORDS_ONLY } from '../../testing/passwords-only';
 
 afterAll(closeIntegrationDatabase);
 
@@ -101,6 +102,7 @@ const readmission = async (db: Transaction, age: number): Promise<Readmission> =
     target.userId,
     chatWorkspaceChannels,
     noDepartures,
+    PASSWORDS_ONLY,
   );
   await db
     .updateTable('messages')
@@ -221,6 +223,7 @@ describe('integration: guest boundaries use current authority', () => {
         f.target.userId,
         chatWorkspaceChannels,
         noDepartures,
+        PASSWORDS_ONLY,
       );
       expect((await searchIn(db, f.workspace, [f.room.channelId], { q: 'supplier' })).data).toEqual(
         [],

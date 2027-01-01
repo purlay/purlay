@@ -23,6 +23,7 @@ import { fixedClock } from '../../../platform/clock';
 import { NOW, testDependencies } from '../../../testing/doubles';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -879,6 +880,7 @@ describe('integration: what takes a placement away (D-386)', () => {
         { userId: world.ada.userId, sessionId: world.ada.sessionId },
         before.username,
         composition.userErased,
+        PASSWORDS_ONLY,
       );
       expect(await rowsOf(world)).toEqual([
         { user_id: world.bora.userId, work_item_id: boras.id, section: 'today' },

@@ -47,6 +47,7 @@ import { watchStatements } from '../../../testing/statement-counter';
 import { aWorld, anItem, person, type World } from '../../../testing/trash-world';
 import { changeItemReminder, removeItemReminder } from '../item-reminder-changes';
 import type { ProjectsTx } from '../schema';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 setDefaultTimeout(60_000);
 
@@ -432,7 +433,14 @@ describe('integration: the worker of reminders beside everybody else', () => {
           async () =>
             await atomicallyOn(cloned.db)(async (transaction) => {
               const bob = person(world, 'bob');
-              await eraseAccount(transaction, makeClock, bob, bob.username, hookList());
+              await eraseAccount(
+                transaction,
+                makeClock,
+                bob,
+                bob.username,
+                hookList(),
+                PASSWORDS_ONLY,
+              );
               await hold?.();
               return 'done';
             }),
@@ -467,6 +475,7 @@ describe('integration: the worker of reminders beside everybody else', () => {
           person(world, 'bob').userId,
           noWorkspaceChannels,
           () => Promise.resolve(),
+          PASSWORDS_ONLY,
         );
         return 'done';
       });

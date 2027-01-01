@@ -2,7 +2,7 @@
  * One workspace's page in the console (D-567): who has it, what it takes up and may use, and nothing of what is
  * inside. The quota and the modules are changed here.
  */
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import type { ServerWorkspace } from '@purlay/types';
 import { Icon } from '../../components/icon';
@@ -47,6 +47,7 @@ const Details = ({ workspace }: { readonly workspace: ServerWorkspace }): React.
   const { t, format } = useI18n();
   const moduleName = useModuleName();
   const [changing, setChanging] = useState<'quota' | 'modules' | 'owner' | null>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
   const close = (): void => {
     setChanging(null);
   };
@@ -55,7 +56,11 @@ const Details = ({ workspace }: { readonly workspace: ServerWorkspace }): React.
     <>
       <header className="flex flex-col gap-1">
         <div className="flex flex-wrap items-center gap-3">
-          <h1 className="min-w-0 text-page-title max-phone:text-page-title-narrow text-ink wrap-anywhere">
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            className="outline-none min-w-0 text-page-title max-phone:text-page-title-narrow text-ink wrap-anywhere"
+          >
             {workspace.name}
           </h1>
           <WorkspaceStatus workspace={workspace} active />
@@ -136,7 +141,9 @@ const Details = ({ workspace }: { readonly workspace: ServerWorkspace }): React.
       </div>
       {changing === 'quota' && <QuotaForm workspace={workspace} onClose={close} />}
       {changing === 'modules' && <ModulesForm workspace={workspace} onClose={close} />}
-      {changing === 'owner' && <HandOverDialog workspace={workspace} onClose={close} />}
+      {changing === 'owner' && (
+        <HandOverDialog workspace={workspace} onClose={close} home={() => heading.current} />
+      )}
     </>
   );
 };

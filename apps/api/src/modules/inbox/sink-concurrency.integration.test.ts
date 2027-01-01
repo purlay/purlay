@@ -18,6 +18,7 @@ import { aSession } from '../../testing/signed-in';
 import { aUniqueSlug, aUserRow } from '../../testing/users';
 import { eraseAccount } from '../users/erasure';
 import { notificationSink, UNREAD_PER_MODULE_MAX } from './sink';
+import { PASSWORDS_ONLY } from '../../testing/passwords-only';
 
 // This race writes a notice inside its caller transaction; announcements are covered by the sink suite.
 const idleBus: EventBus = {
@@ -183,6 +184,7 @@ describe('integration: notification and account erasure lock ordering', () => {
           { userId: world.reader.userId, sessionId: world.session.sessionId },
           world.reader.username,
           hookList(),
+          PASSWORDS_ONLY,
         );
       });
       waiting.push(erase);

@@ -25,6 +25,7 @@ import { fixedClock } from '../../../platform/clock';
 import { NOW, testDependencies } from '../../../testing/doubles';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -582,6 +583,7 @@ describe('integration: what a workspace’s view leaves on the trail, and of an 
         { userId, sessionId },
         username,
         composition.userErased,
+        PASSWORDS_ONLY,
       );
       const rows = await world.db
         .selectFrom('workspace_saved_views')

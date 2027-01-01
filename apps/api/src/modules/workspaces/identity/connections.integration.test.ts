@@ -19,6 +19,7 @@ import {
   setCompanyConnectionEnabled,
   updateCompanyConnection,
 } from './connections';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 afterAll(closeIntegrationDatabase);
 
@@ -328,6 +329,7 @@ describe('integration: company provider configuration', () => {
         { userId: member.context.userId, sessionId: member.sessionId },
         person.username,
         chatUserErased(),
+        PASSWORDS_ONLY,
       );
       expect(
         await db

@@ -37,6 +37,7 @@ import { passkeyAdditionIdentifier, passkeyAdditionsKey } from '../auth/held-pas
 import { chatUserErased } from '../../features/chat/channels/user-hooks';
 import { channelPins, pinMessage } from '../../features/chat/pins/pins';
 import { linkProof, rememberSecondFactorPrimary } from '../auth/authentication-evidence';
+import { PASSWORDS_ONLY } from '../../testing/passwords-only';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -113,7 +114,7 @@ const erase = async (
   caller: { userId: string; sessionId: string },
   confirm: string,
 ): ReturnType<typeof eraseAccount> =>
-  await eraseAccount(db, clock, caller, confirm, chatUserErased());
+  await eraseAccount(db, clock, caller, confirm, chatUserErased(), PASSWORDS_ONLY);
 
 describe('integration: erasing an account', () => {
   test('retained memberships keep no scoped factors, recovery codes or pending primary proof after erasure', async () => {
@@ -262,7 +263,7 @@ describe('integration: erasing an account', () => {
             .set({ applicant_user_id: person.userId, requested_at: NOW })
             .where('email', '=', email)
             .execute();
-        await eraseAccount(db, clock, caller, person.username, chatUserErased());
+        await eraseAccount(db, clock, caller, person.username, chatUserErased(), PASSWORDS_ONLY);
         expect(
           await db
             .selectFrom('workspace_invitation_recipients')
@@ -1070,9 +1071,11 @@ describe('integration: erasing an account', () => {
       await erase(db, await signedIn(db, room, 'bob'), member(room, 'bob').username);
       const ada = member(room, 'ada');
       const context = await requireWorkspaceMembership(db, ada.userId, room.workspaceId);
-      expect(await attempt(db, () => changeRole(db, clock, context, ada.userId, 'member'))).toBe(
-        'LAST_OWNER',
-      );
+      expect(
+        await attempt(db, () =>
+          changeRole(db, clock, context, ada.userId, 'member', PASSWORDS_ONLY),
+        ),
+      ).toBe('LAST_OWNER');
       // Nor may ada go now: cy is still here, and nobody live would own it.
       expect(
         await attempt(

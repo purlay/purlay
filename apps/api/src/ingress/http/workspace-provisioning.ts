@@ -9,6 +9,7 @@ import { requireWorkspaceMembership, workspaceNotFound } from '../../platform/te
 import { workspacePolicyReadersReady } from '../../platform/workspace-policy-readiness';
 import type { RouteContext } from './route-context';
 import { requireSession } from './session';
+import { signInServerOf } from './sign-in-server';
 
 export const workspaceProvisioningDependencies = ({
   dependencies,
@@ -19,6 +20,7 @@ export const workspaceProvisioningDependencies = ({
   lifetime: () => dependencies.auth.sessionLifetime,
   channels: dependencies.workspaceChannels,
   departures: dependencies.memberDepartures,
+  signInServer: () => signInServerOf(dependencies.auth),
   bus: sockets.bus,
   log: dependencies.log,
   readersReady: async (): Promise<boolean> =>

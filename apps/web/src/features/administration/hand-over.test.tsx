@@ -2,6 +2,7 @@
 import { describe, expect, test } from 'bun:test';
 import { act, waitFor } from '@testing-library/react';
 import type { ServerWorkspace, ServerWorkspaceCandidate } from '@purlay/types';
+import { expectFocusOn } from '../../testing/focus';
 import { installDom } from '../../testing/dom';
 import { person } from '../../testing/user';
 import {
@@ -154,7 +155,10 @@ describe('handing a workspace over', () => {
     await person().click(await view.findByRole('radio', { name: NEXT.displayName }));
     await person().click(view.getByRole('button', { name: 'Hand over' }));
     expect(await view.findByText(/One of its owners can sign in now/)).toBeDefined();
+    // One of the two: not that the owner cannot sign in and that one can.
+    expect(view.getByRole('dialog').textContent).not.toContain('cannot sign in');
     expect(view.queryByRole('button', { name: 'Hand over' })).toBeNull();
+    expect(view.queryByRole('radio')).toBeNull();
     const reads = view.calls.length;
     await person().click(view.getAllByRole('button', { name: 'Close' }).at(-1) ?? document.body);
     await settle();
@@ -170,6 +174,52 @@ describe('handing a workspace over', () => {
     expect(await view.findByText(/can no longer be chosen/)).toBeDefined();
     expect(view.getByRole('button', { name: 'Hand over' }).hasAttribute('disabled')).toBe(true);
     expect(view.calls.filter((call) => call.path.includes(CANDIDATES)).length).toBeGreaterThan(1);
+  });
+
+  test('a further page that cannot be read is said, and asked for again', async () => {
+    let failures = 1;
+    const view = await opened({
+      members: (path) => {
+        if (!path.includes('after=')) return adminJson({ data: [NEXT], nextCursor: NEXT.id });
+        failures -= 1;
+        return failures >= 0
+          ? refusedWith('INTERNAL', 500)
+          : adminJson({
+              data: [{ ...NEXT, id: ADMIN_WORKSPACE.id, displayName: 'Zeynep' }],
+              nextCursor: null,
+            });
+      },
+    });
+    await person().click(await view.findByRole('button', { name: 'Show more members' }));
+    expect(await view.findByText('More members could not be read.')).toBeDefined();
+    expect(view.getByRole('radio', { name: NEXT.displayName })).toBeDefined();
+    await person().click(view.getByRole('button', { name: 'Retry' }));
+    expect(await view.findByRole('radio', { name: 'Zeynep' })).toBeDefined();
+    expect(view.queryByText('More members could not be read.')).toBeNull();
+  });
+
+  test('a member whom the directory keeps is said in words of their own', async () => {
+    const view = await opened({
+      handOver: () => refusedWith('WORKSPACE_MEMBERSHIP_MANAGED', 409),
+    });
+    await person().click(await view.findByRole('radio', { name: NEXT.displayName }));
+    await person().click(view.getByRole('button', { name: 'Hand over' }));
+    expect(await view.findByText(/company’s directory manages/)).toBeDefined();
+    expect(view.calls.filter((call) => call.path.includes(CANDIDATES)).length).toBeGreaterThan(1);
+  });
+
+  test('says that former owners stay owners', async () => {
+    const view = await opened();
+    expect(await view.findByText(/Whoever owned it before stays an owner\./)).toBeDefined();
+  });
+
+  test('the focus lands on the page’s heading once it is handed over', async () => {
+    const view = await opened();
+    await person().click(await view.findByRole('radio', { name: NEXT.displayName }));
+    await person().click(view.getByRole('button', { name: 'Hand over' }));
+    await waitFor(() => {
+      expectFocusOn(view.getByRole('heading', { level: 1, name: 'Research team' }));
+    });
   });
 
   test('a session too old is asked to sign in again', async () => {

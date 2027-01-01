@@ -25,6 +25,7 @@ import { BLOCKED_FOR_MS, holdOpen } from '../../../testing/gates';
 import { aRoom, type Room } from '../../../testing/rooms';
 import { changeRole } from '../../../modules/workspaces/members';
 import { sendMessage } from './messages';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 const NOW = new Date('2026-09-09T12:00:00.000Z');
 const clock = fixedClock(NOW);
@@ -80,7 +81,7 @@ const demote = async (db: Executor, room: Room): Promise<void> => {
     member(room, 'owner').userId,
     room.workspaceId,
   );
-  await changeRole(db, clock, owner, member(room, 'admin').userId, 'member');
+  await changeRole(db, clock, owner, member(room, 'admin').userId, 'member', PASSWORDS_ONLY);
 };
 
 const rootsIn = async (db: Executor, room: Room): Promise<number> =>

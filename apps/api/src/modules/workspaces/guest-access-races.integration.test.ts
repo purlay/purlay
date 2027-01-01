@@ -25,6 +25,7 @@ import { acceptInvitation } from './invitations';
 import { updateGuestAccess } from './guest-access';
 import { changeRole } from './members';
 import type { WorkspaceChannels } from './channels-port';
+import { PASSWORDS_ONLY } from '../../testing/passwords-only';
 
 let cloned: ClonedDatabase;
 beforeAll(async () => {
@@ -79,7 +80,14 @@ const setup = async (): Promise<{ room: Room; guest: TestUser; at: Date }> =>
       room.members['owner']?.userId ?? '',
       room.workspaceId,
     );
-    await changeRole(db, fixedClock(at), owner, room.members['admin']?.userId ?? '', 'admin');
+    await changeRole(
+      db,
+      fixedClock(at),
+      owner,
+      room.members['admin']?.userId ?? '',
+      'admin',
+      PASSWORDS_ONLY,
+    );
     const guest = await aUserRow(db, 'editing-guest');
     await db
       .updateTable('users')

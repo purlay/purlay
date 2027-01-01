@@ -9,6 +9,7 @@ import {
 import type { Clock } from '../../../platform/clock';
 import type { WorkspaceChannels } from '../channels-port';
 import type { MemberDepartures } from '../member-departures';
+import type { SignInServer } from '../../auth/ways-in';
 import { keepAnOwner } from '../owners';
 import { provisioningChanged, provisioningNotReady } from './authority';
 import { initializeWorkspaceAdmissions } from './native-state';
@@ -35,11 +36,13 @@ interface WorkspaceProjectionDependencies {
   readonly clock: Clock;
   readonly channels: WorkspaceChannels;
   readonly departures: MemberDepartures;
+  /** What signs people in here, which says whether an owner is left who can (D-567). */
+  readonly signInServer: () => SignInServer;
 }
 
 const projectBatch = async (
   transaction: Transaction,
-  { clock, channels, departures }: WorkspaceProjectionDependencies,
+  { clock, channels, departures, signInServer }: WorkspaceProjectionDependencies,
   scope: WorkspaceProjectionScope,
   userIds: readonly string[],
 ): Promise<readonly string[]> => {
@@ -82,7 +85,7 @@ const projectBatch = async (
       throw provisioningChanged(); // A fresh, validated guest invitation must establish its scope/history.
     desired.set(userId, highestRole(active));
   }
-  await keepAnOwner(transaction, scope.workspaceId, {
+  await keepAnOwner(transaction, signInServer(), scope.workspaceId, {
     leaving: userIds.filter(
       (userId) => desired.get(userId) !== 'owner' && memberships.get(userId)?.deleted_at == null,
     ),

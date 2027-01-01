@@ -35,6 +35,7 @@ import { recordAudit } from '../audit/audit';
 import { availableUsername } from '../auth/identity';
 import { endPersonalExports } from '../export/personal-requests';
 import { inviterMailKey } from '../workspaces/invitation-mail';
+import type { SignInServer } from '../auth/ways-in';
 import { losesItsLastOwner } from '../workspaces/owners';
 import { addressCounterKey } from '../auth/magic-link';
 import { resetAddressCounterKey } from '../auth/password-reset';
@@ -232,6 +233,7 @@ const holdWorkspacesAndPerson = async (
  */
 const leftWithNobody = async (
   executor: Transaction,
+  server: SignInServer,
   userId: string,
   memberships: readonly Membership[],
 ): Promise<readonly string[]> => {
@@ -240,7 +242,8 @@ const leftWithNobody = async (
   for (const membership of memberships) {
     // One whose deletion was asked for needs no owner: it is closed to everybody, and its clean-up asks nobody.
     if (membership.role !== 'owner' || membership.deleted_at !== null) continue;
-    if (!(await losesItsLastOwner(executor, membership.id, { leaving: [userId] }))) continue;
+    if (!(await losesItsLastOwner(executor, server, membership.id, { leaving: [userId] })))
+      continue;
     const others = await executor
       .selectFrom('workspace_members')
       .innerJoin('users', 'users.id', 'workspace_members.user_id')
@@ -285,6 +288,7 @@ export const eraseAccount = async (
   caller: { readonly userId: string; readonly sessionId: string },
   confirm: string,
   userErased: UserErased,
+  server: SignInServer,
 ): Promise<Erased> => {
   // The same authority lock as a grant/demotion, before a session/workspace/user lock (D-278).
   await serializeServerAdministrators(executor);
@@ -376,7 +380,7 @@ export const eraseAccount = async (
     executor,
   );
 
-  const unowned = await leftWithNobody(executor, caller.userId, memberships);
+  const unowned = await leftWithNobody(executor, server, caller.userId, memberships);
   // A workspace left with nobody live in it: its open links stop opening, or anyone holding one would
   // join a workspace nobody can ever own again (I-2).
   if (unowned.length > 0) {

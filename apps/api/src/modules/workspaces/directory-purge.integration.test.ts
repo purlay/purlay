@@ -20,6 +20,7 @@ import { noWorkspaceChannels } from './channels-port';
 import { purgeWorkspaces, type WorkspacePurge } from './deletion-purge';
 import { createWorkspaceDirectory } from './directory/service';
 import { noDepartures } from '../../testing/departures';
+import { PASSWORDS_ONLY } from '../../testing/passwords-only';
 
 let clone: ClonedDatabase;
 beforeAll(async () => {
@@ -114,6 +115,7 @@ describe('integration: configured directory workspace purge', () => {
           readersReady: () => Promise.resolve(true),
           bus: PUSH_QUIET_BUS,
           baseUrl: 'https://purlay.test',
+          signInServer: () => PASSWORDS_ONLY,
         },
         actor,
         {

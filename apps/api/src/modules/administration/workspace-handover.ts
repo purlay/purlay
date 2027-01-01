@@ -36,8 +36,11 @@ import {
   type ServerAdminSession,
 } from '../auth/server-administrator';
 import type { SignInServer } from '../auth/ways-in';
-import { synchronizeLegacyManualRole } from '../workspaces/provisioning/legacy-writers';
-import { whoCanSignIn } from './who-can-sign-in';
+import {
+  roleChangesByHand,
+  synchronizeLegacyManualRole,
+} from '../workspaces/provisioning/legacy-writers';
+import { whoCanSignIn } from '../workspaces/who-can-sign-in';
 
 export interface HandoverDependencies {
   readonly database: Executor;
@@ -201,8 +204,15 @@ export const handOverWorkspace = async (
 };
 
 /**
+ * How many members are asked about at a time, whatever the page's size: a page of one past thousands who have no way
+ * in costs a few steps, not one for each of them.
+ */
+const ASKED_AT_ONCE = 500;
+
+/**
  * The full members the workspace may be handed to, by name, and only while it may be. A page's members are those with a
- * way in, so a page may be short; it is never empty while more are left to ask about.
+ * way in, so a page may be short; it is never empty while more are left to ask about. One a directory alone keeps is not
+ * offered: their role is not changed from here.
  */
 export const workspaceOwnerCandidates = async (
   database: Executor,
@@ -227,9 +237,10 @@ export const workspaceOwnerCandidates = async (
         .where('m.access_kind', '=', 'member')
         .where('u.id', '<>', admin.userId)
         .where(accountMaySignIn('u'))
+        .where(roleChangesByHand('m'))
         .orderBy((eb) => eb.fn<string>('lower', ['u.display_name']))
         .orderBy('u.id')
-        .limit(limit + 1);
+        .limit(ASKED_AT_ONCE + 1);
       if (after !== undefined) {
         const last = after;
         statement = statement.where((eb) =>
@@ -245,22 +256,26 @@ export const workspaceOwnerCandidates = async (
         );
       }
       const rows = await statement.execute();
-      const asked = rows.slice(0, limit);
+      const asked = rows.slice(0, ASKED_AT_ONCE);
       const can = await whoCanSignIn(
         tx,
         server,
         asked.map((row) => ({ workspaceId, userId: row.id })),
       );
-      const data = asked
-        .filter((row) => can({ workspaceId, userId: row.id }))
-        .map((row) => ({
-          id: row.id,
-          displayName: row.display_name,
-          email: row.email,
-          role: row.role,
-        }));
-      const next = rows.length > limit ? (asked.at(-1)?.id ?? null) : null;
-      if (data.length > 0 || next === null) return { data, nextCursor: next };
-      after = next;
+      const able = asked.filter((row) => can({ workspaceId, userId: row.id }));
+      const more = rows.length > ASKED_AT_ONCE;
+      if (able.length === 0 && more) {
+        after = asked.at(-1)?.id;
+        continue;
+      }
+      const data = able.slice(0, limit).map((row) => ({
+        id: row.id,
+        displayName: row.display_name,
+        email: row.email,
+        role: row.role,
+      }));
+      // The next page begins after the last one named, or after the last one asked about.
+      const last = able.length > limit ? data.at(-1)?.id : more ? asked.at(-1)?.id : undefined;
+      return { data, nextCursor: last ?? null };
     }
   });

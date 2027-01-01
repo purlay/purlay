@@ -31,6 +31,7 @@ import {
 } from '../../../testing/make-world';
 import { person } from '../../../testing/trash-world';
 import type { ItemToMake } from '../make-items';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 let cloned: ClonedDatabase;
 
@@ -81,6 +82,7 @@ const DEPARTURES: readonly (readonly [string, (world: MakeWorld) => RacingWriter
           person(world, 'bob').userId,
           noWorkspaceChannels,
           () => Promise.resolve(),
+          PASSWORDS_ONLY,
         );
         return 'gone';
       }),
@@ -93,7 +95,14 @@ const DEPARTURES: readonly (readonly [string, (world: MakeWorld) => RacingWriter
           .transaction()
           .execute(async (transaction) => {
             const bob = person(world, 'bob');
-            await eraseAccount(transaction, makeClock, bob, bob.username, hookList());
+            await eraseAccount(
+              transaction,
+              makeClock,
+              bob,
+              bob.username,
+              hookList(),
+              PASSWORDS_ONLY,
+            );
             await hold?.();
             return 'gone';
           })

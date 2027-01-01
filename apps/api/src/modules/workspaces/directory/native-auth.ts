@@ -18,6 +18,7 @@ import { takenMeanwhile } from '../../auth/password-account';
 import { holdWorkspacesAlone } from '../../auth/person-locks';
 import { noWorkspaceChannels, type WorkspaceChannels } from '../channels-port';
 import { isOnProvedDomain } from '../identity/domains';
+import type { SignInServer } from '../../auth/ways-in';
 import type { MemberDepartures } from '../member-departures';
 import { lockWorkspaceProjectionScope, workspaceAccessOutcome } from '../provisioning/scope';
 import { publishWorkspaceAccessOutcome } from '../provisioning/administration';
@@ -40,6 +41,8 @@ export interface DirectoryNativeDependencies {
   readonly channels?: WorkspaceChannels;
   /** Tells the modules of a membership a directory change ends (D-355); wired wherever `readersReady` is, which serves the directory. */
   readonly departures?: MemberDepartures;
+  /** What signs people in here, asked when a change could take the last owner who can (D-567). */
+  readonly signInServer: () => SignInServer;
   readonly log?: Logger;
   readonly readersReady?: () => Promise<boolean>;
 }
@@ -120,16 +123,23 @@ const record = (value: unknown): Readonly<Record<string, unknown>> | undefined =
   typeof value === 'object' && value !== null && !Array.isArray(value)
     ? (value as Readonly<Record<string, unknown>>)
     : undefined;
+/** What a directory's change needs of the server it runs in. */
+const changePorts = (
+  deps: DirectoryNativeDependencies,
+): Pick<DirectoryNativeDependencies, 'clock' | 'signInServer'> &
+  Required<Pick<DirectoryNativeDependencies, 'channels' | 'departures'>> => ({
+  clock: deps.clock,
+  channels: deps.channels ?? noWorkspaceChannels,
+  departures: deps.departures ?? departuresUnwired,
+  signInServer: deps.signInServer,
+});
+
 export const workspaceDirectoryNative = (
   deps: DirectoryNativeDependencies,
 ): NativeDirectoryComposition => {
   let context: Awaited<ReturnType<typeof betterAuth>['$context']> | undefined;
   const targets = new WeakMap<ActiveDirectoryTransaction, ResourceIdentity>();
-  const changes = {
-    clock: deps.clock,
-    channels: deps.channels ?? noWorkspaceChannels,
-    departures: deps.departures ?? departuresUnwired,
-  };
+  const changes = changePorts(deps);
   const ready = async (): Promise<boolean> => {
     try {
       return (await deps.readersReady?.()) === true;

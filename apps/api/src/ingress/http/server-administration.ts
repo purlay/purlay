@@ -133,6 +133,7 @@ export const readAdministrationUser = async (
     deps.clock.now(),
     deps.auth.sessionLifetime,
     sendsMail(deps),
+    signInServerOf(deps.auth),
   );
 };
 /** What a grant needs to know of the build: the modules it carries and the server's mode (D-289). */

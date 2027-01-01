@@ -33,6 +33,7 @@ import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
 import { checkDates } from '../events';
 import { withoutRequest } from '../../../platform/logging';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -891,6 +892,7 @@ describe('integration: what the recorded week keeps of a person (r5 F4, D-375)',
         { userId: world.ben.userId, sessionId: world.ben.sessionId },
         before.username,
         composition.userErased,
+        PASSWORDS_ONLY,
       );
       // The line stays the team's record, naming the account that is left.
       const line = await db

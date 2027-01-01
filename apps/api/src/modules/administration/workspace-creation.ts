@@ -14,9 +14,10 @@ import {
 } from '../../platform/events';
 import type { Logger } from '../../platform/logging';
 import { atomicallyOn } from '../../platform/transactions';
-import { accountMaySignIn } from '../../platform/may-sign-in';
 import { recordServerAudit } from '../audit/server-audit';
 import { lockServerAdministrator, type ServerAdminSession } from '../auth/server-administrator';
+import type { SignInServer } from '../auth/ways-in';
+import { whoCanSignIn } from '../workspaces/who-can-sign-in';
 import { createWorkspace, type WorkspaceCreated } from '../workspaces/workspaces';
 
 /** What making a workspace for somebody needs: what the modules start one with (D-174), and who is told. */
@@ -26,6 +27,8 @@ export interface WorkspaceMaking {
   readonly bus: EventBus;
   readonly log: Logger;
   readonly workspaceCreated: WorkspaceCreated;
+  /** What this server signs people in with, read now. */
+  readonly server: SignInServer;
 }
 
 interface MadeWorkspace {
@@ -35,21 +38,27 @@ interface MadeWorkspace {
   readonly created: boolean;
 }
 
+/** No workspace yet: a company's sign-in belongs to one, so only the account's own ways in count. */
+const NOT_MADE_YET = '00000000-0000-0000-0000-000000000000';
+
 /**
- * The account at `email`, held so it is not suspended or erased before the workspace is its own. Only one that
- * may sign in can be an owner: any other would leave a workspace nobody can run.
+ * The account at `email`, held so it is not suspended, erased or left without its way in before the workspace is its
+ * own. Only one that can sign in (`workspaces/who-can-sign-in.ts`) can be an owner: any other would leave a
+ * workspace nobody can run.
  */
-const ownerAt = async (tx: Transaction, email: string): Promise<string> => {
+const ownerAt = async (tx: Transaction, server: SignInServer, email: string): Promise<string> => {
   const account = await tx
     .selectFrom('users')
-    .select(['id', accountMaySignIn().as('may_sign_in')])
+    .select('id')
     .where('email', '=', email.toLowerCase())
     .where('deleted_at', 'is', null)
     .forShare()
     .executeTakeFirst();
   if (account === undefined)
     throw new AppError({ code: 'USER_NOT_FOUND', message: 'No account has that address.' });
-  if (!account.may_sign_in)
+  const person = { workspaceId: NOT_MADE_YET, userId: account.id };
+  const can = await whoCanSignIn(tx, server, [person]);
+  if (!can(person))
     throw new AppError({
       code: 'FORBIDDEN',
       message: 'That account cannot sign in now, so it cannot own a workspace.',
@@ -98,9 +107,10 @@ const makeWithin = async (
   admin: ServerAdminSession,
   request: ServerWorkspaceCreateRequest,
   hooks: WorkspaceCreated,
+  server: SignInServer,
 ): Promise<MadeWorkspace> => {
   await lockServerAdministrator(tx, admin);
-  const ownerId = await ownerAt(tx, request.ownerEmail);
+  const ownerId = await ownerAt(tx, server, request.ownerEmail);
   const before = await madeBefore(tx, admin, request, ownerId);
   if (before !== undefined) return { workspaceId: before, ownerId, created: false };
   const { id } = await createWorkspace(
@@ -125,9 +135,9 @@ export const makeWorkspaceFor = async (
   admin: ServerAdminSession,
   request: ServerWorkspaceCreateRequest,
 ): Promise<MadeWorkspace> => {
-  const { database, clock, bus, log, workspaceCreated } = making;
+  const { database, clock, bus, log, workspaceCreated, server } = making;
   const made = await atomicallyOn(database)(
-    async (tx) => await makeWithin(tx, clock, admin, request, workspaceCreated),
+    async (tx) => await makeWithin(tx, clock, admin, request, workspaceCreated, server),
   );
   if (made.created) {
     await publishAfterCommit(log, [

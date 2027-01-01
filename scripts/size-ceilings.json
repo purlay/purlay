@@ -478,7 +478,7 @@
       "waits": [1]
     },
     "apps/api/src/ingress/http/workspaces.ts": {
-      "lines": [550],
+      "lines": [525],
       "transactions": [11],
       "publishes": [9]
     },

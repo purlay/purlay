@@ -2,6 +2,7 @@
 import type { Transaction } from '@purlay/db';
 import type { Clock } from '../../../platform/clock';
 import { recordAudit } from '../../audit/audit';
+import type { SignInServer } from '../../auth/ways-in';
 import type { WorkspaceChannels } from '../channels-port';
 import type { MemberDepartures } from '../member-departures';
 import { groupNotFound, sourceNotFound } from './authority';
@@ -18,6 +19,7 @@ interface DirectoryGroupDependencies {
   readonly clock: Clock;
   readonly channels: WorkspaceChannels;
   readonly departures: MemberDepartures;
+  readonly signInServer: () => SignInServer;
 }
 
 export const reconcileDirectoryAccessGroup = async (

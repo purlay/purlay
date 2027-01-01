@@ -21,7 +21,7 @@ import { viewingOf, type ModuleGrantDependencies } from './server-administration
 import { signInServerOf } from './sign-in-server';
 import { queryOf, validated } from './validate';
 
-export type ServerWorkspaceDependencies = ModuleGrantDependencies & WorkspaceMaking;
+export type ServerWorkspaceDependencies = ModuleGrantDependencies & Omit<WorkspaceMaking, 'server'>;
 
 /** `GET /api/server/workspaces/:workspaceId` — one workspace's page in the console. */
 export const readAdministrationWorkspace = async (
@@ -81,7 +81,11 @@ export const makeAdministrationWorkspace = async (
 ): Promise<{ readonly workspace: ServerWorkspace; readonly created: boolean }> => {
   const admin = await requireServerAdmin(deps.auth, deps.database, request.headers);
   const input = validated(ServerWorkspaceCreateRequest, body);
-  const { workspaceId, ownerId, created } = await makeWorkspaceFor(deps, admin, input);
+  const { workspaceId, ownerId, created } = await makeWorkspaceFor(
+    { ...deps, server: signInServerOf(deps.auth) },
+    admin,
+    input,
+  );
   if (created) await deps.auth.tellDecision(ownerId, input);
   const workspace = await readServerWorkspace(deps.database, admin, workspaceId, viewingOf(deps));
   return { workspace, created };

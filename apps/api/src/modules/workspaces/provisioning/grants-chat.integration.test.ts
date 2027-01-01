@@ -25,6 +25,7 @@ import { retireWorkspaceAccessRole } from './roles';
 import { readWorkspaceMemberAccess } from './read-access';
 import { offboardWorkspaceMember } from './source-offboarding';
 import { noDepartures } from '../../../testing/departures';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 const now = new Date('2026-11-12T18:00:00Z');
 const clock = fixedClock(now);
@@ -94,6 +95,7 @@ const fixture = async (
       readersReady: () => Promise.resolve(true),
       channels: chatWorkspaceChannels,
       departures: noDepartures,
+      signInServer: () => PASSWORDS_ONLY,
       afterCommit: (_transaction, effect): void => {
         effects.push(effect);
       },
@@ -128,7 +130,12 @@ describe('integration: actual chat scoped grant port', () => {
       const scope = await lockWorkspaceProjectionScope(db, f.actor.context.workspaceId);
       await projectWorkspaceAccess(
         db,
-        { clock, channels: chatWorkspaceChannels, departures: noDepartures },
+        {
+          clock,
+          channels: chatWorkspaceChannels,
+          departures: noDepartures,
+          signInServer: () => PASSWORDS_ONLY,
+        },
         scope,
         [f.targetId],
       );
@@ -405,7 +412,12 @@ describe('integration: actual chat scoped grant port', () => {
       const scope = await lockWorkspaceProjectionScope(db, f.actor.context.workspaceId);
       await projectWorkspaceAccess(
         db,
-        { clock, channels: chatWorkspaceChannels, departures: noDepartures },
+        {
+          clock,
+          channels: chatWorkspaceChannels,
+          departures: noDepartures,
+          signInServer: () => PASSWORDS_ONLY,
+        },
         scope,
         [f.targetId],
       );

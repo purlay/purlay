@@ -23,6 +23,7 @@ import { fixedClock } from '../../platform/clock';
 import { changeRole, removeMember } from './members';
 import { chatWorkspaceChannels } from '../../features/chat/channels/workspace-channels';
 import { noDepartures } from '../../testing/departures';
+import { PASSWORDS_ONLY } from '../../testing/passwords-only';
 
 const clock = fixedClock(new Date('2026-09-09T12:00:00.000Z'));
 
@@ -83,9 +84,17 @@ describe('integration: changing a role', () => {
         await as(db, room, 'alice'),
         idOf(room, 'bob'),
         'admin',
+        PASSWORDS_ONLY,
       );
       expect(changed).toMatchObject({ user: { id: idOf(room, 'bob') }, role: 'admin' });
-      await changeRole(db, clock, await as(db, room, 'alice'), idOf(room, 'bob'), 'member');
+      await changeRole(
+        db,
+        clock,
+        await as(db, room, 'alice'),
+        idOf(room, 'bob'),
+        'member',
+        PASSWORDS_ONLY,
+      );
       expect(await roleOf(db, room, 'bob')).toBe('member');
     });
   });
@@ -95,17 +104,25 @@ describe('integration: changing a role', () => {
       const room = await aRoom(db, ['alice', 'bob', 'carol']);
       await setRole(db, room, 'bob', 'admin');
       const bob = await as(db, room, 'bob');
-      await changeRole(db, clock, bob, idOf(room, 'carol'), 'admin');
+      await changeRole(db, clock, bob, idOf(room, 'carol'), 'admin', PASSWORDS_ONLY);
       expect(await roleOf(db, room, 'carol')).toBe('admin');
-      expect(await refusalOf(changeRole(db, clock, bob, idOf(room, 'carol'), 'owner'))).toBe(
-        'FORBIDDEN',
-      );
-      expect(await refusalOf(changeRole(db, clock, bob, idOf(room, 'alice'), 'member'))).toBe(
-        'FORBIDDEN',
-      );
+      expect(
+        await refusalOf(changeRole(db, clock, bob, idOf(room, 'carol'), 'owner', PASSWORDS_ONLY)),
+      ).toBe('FORBIDDEN');
+      expect(
+        await refusalOf(changeRole(db, clock, bob, idOf(room, 'alice'), 'member', PASSWORDS_ONLY)),
+      ).toBe('FORBIDDEN');
       expect(
         await refusalOf(
-          removeMember(db, clock, bob, idOf(room, 'alice'), chatWorkspaceChannels, noDepartures),
+          removeMember(
+            db,
+            clock,
+            bob,
+            idOf(room, 'alice'),
+            chatWorkspaceChannels,
+            noDepartures,
+            PASSWORDS_ONLY,
+          ),
         ),
       ).toBe('FORBIDDEN');
     });
@@ -115,15 +132,23 @@ describe('integration: changing a role', () => {
     await withRollback(async (db) => {
       const room = await aRoom(db, ['alice', 'bob', 'carol']);
       const bob = await as(db, room, 'bob');
-      expect(await refusalOf(changeRole(db, clock, bob, idOf(room, 'carol'), 'admin'))).toBe(
-        'FORBIDDEN',
-      );
-      expect(await refusalOf(changeRole(db, clock, bob, idOf(room, 'bob'), 'admin'))).toBe(
-        'FORBIDDEN',
-      );
+      expect(
+        await refusalOf(changeRole(db, clock, bob, idOf(room, 'carol'), 'admin', PASSWORDS_ONLY)),
+      ).toBe('FORBIDDEN');
+      expect(
+        await refusalOf(changeRole(db, clock, bob, idOf(room, 'bob'), 'admin', PASSWORDS_ONLY)),
+      ).toBe('FORBIDDEN');
       expect(
         await refusalOf(
-          removeMember(db, clock, bob, idOf(room, 'carol'), chatWorkspaceChannels, noDepartures),
+          removeMember(
+            db,
+            clock,
+            bob,
+            idOf(room, 'carol'),
+            chatWorkspaceChannels,
+            noDepartures,
+            PASSWORDS_ONLY,
+          ),
         ),
       ).toBe('FORBIDDEN');
     });
@@ -133,16 +158,26 @@ describe('integration: changing a role', () => {
     await withRollback(async (db) => {
       const room = await aRoom(db, ['alice', 'bob']);
       const alice = await as(db, room, 'alice');
-      expect(await refusalOf(changeRole(db, clock, alice, idOf(room, 'alice'), 'member'))).toBe(
-        'LAST_OWNER',
-      );
       expect(
         await refusalOf(
-          removeMember(db, clock, alice, idOf(room, 'alice'), chatWorkspaceChannels, noDepartures),
+          changeRole(db, clock, alice, idOf(room, 'alice'), 'member', PASSWORDS_ONLY),
         ),
       ).toBe('LAST_OWNER');
-      await changeRole(db, clock, alice, idOf(room, 'bob'), 'owner');
-      await changeRole(db, clock, alice, idOf(room, 'alice'), 'member');
+      expect(
+        await refusalOf(
+          removeMember(
+            db,
+            clock,
+            alice,
+            idOf(room, 'alice'),
+            chatWorkspaceChannels,
+            noDepartures,
+            PASSWORDS_ONLY,
+          ),
+        ),
+      ).toBe('LAST_OWNER');
+      await changeRole(db, clock, alice, idOf(room, 'bob'), 'owner', PASSWORDS_ONLY);
+      await changeRole(db, clock, alice, idOf(room, 'alice'), 'member', PASSWORDS_ONLY);
       expect([await roleOf(db, room, 'alice'), await roleOf(db, room, 'bob')]).toEqual([
         'member',
         'owner',
@@ -155,12 +190,22 @@ describe('integration: changing a role', () => {
       const room = await aRoom(db, ['alice']);
       const elsewhere = await aRoom(db, ['dave']);
       const alice = await as(db, room, 'alice');
-      expect(await refusalOf(changeRole(db, clock, alice, idOf(elsewhere, 'dave'), 'admin'))).toBe(
-        'USER_NOT_FOUND',
-      );
       expect(
         await refusalOf(
-          removeMember(db, clock, alice, 'not-a-uuid', chatWorkspaceChannels, noDepartures),
+          changeRole(db, clock, alice, idOf(elsewhere, 'dave'), 'admin', PASSWORDS_ONLY),
+        ),
+      ).toBe('USER_NOT_FOUND');
+      expect(
+        await refusalOf(
+          removeMember(
+            db,
+            clock,
+            alice,
+            'not-a-uuid',
+            chatWorkspaceChannels,
+            noDepartures,
+            PASSWORDS_ONLY,
+          ),
         ),
       ).toBe('USER_NOT_FOUND');
     });
@@ -260,6 +305,7 @@ describe('integration: removing a member', () => {
         idOf(room, 'bob'),
         chatWorkspaceChannels,
         noDepartures,
+        PASSWORDS_ONLY,
       );
       // What they could see: the public channels, joined or not, and the private ones they were in.
       expect([...removed.channelIds].sort()).toEqual(
@@ -282,10 +328,26 @@ describe('integration: removing a member', () => {
       const room = await aRoom(db, ['alice', 'bob', 'carol']);
       await setRole(db, room, 'bob', 'admin');
       const bob = await as(db, room, 'bob');
-      await removeMember(db, clock, bob, idOf(room, 'carol'), chatWorkspaceChannels, noDepartures);
+      await removeMember(
+        db,
+        clock,
+        bob,
+        idOf(room, 'carol'),
+        chatWorkspaceChannels,
+        noDepartures,
+        PASSWORDS_ONLY,
+      );
       expect(
         await refusalOf(
-          removeMember(db, clock, bob, idOf(room, 'carol'), chatWorkspaceChannels, noDepartures),
+          removeMember(
+            db,
+            clock,
+            bob,
+            idOf(room, 'carol'),
+            chatWorkspaceChannels,
+            noDepartures,
+            PASSWORDS_ONLY,
+          ),
         ),
       ).toBe('USER_NOT_FOUND');
     });
@@ -305,7 +367,14 @@ describe('integration: two owners stepping down at once', () => {
             idOf(room, who),
             room.workspaceId,
           );
-          return await changeRole(transaction, clock, context, idOf(room, other), 'member');
+          return await changeRole(
+            transaction,
+            clock,
+            context,
+            idOf(room, other),
+            'member',
+            PASSWORDS_ONLY,
+          );
         }),
       );
     const outcomes = await Promise.all([step('alice', 'bob'), step('bob', 'alice')]);

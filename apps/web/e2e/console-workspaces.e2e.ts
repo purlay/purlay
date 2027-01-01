@@ -29,6 +29,8 @@ test('an administrator makes a workspace for somebody, who has it without signin
 
   // Somebody with no workspace yet, waiting at the front door.
   const waiter = await newcomer('waiter');
+  // A workspace is made only for an account something signs in to (D-567).
+  keepsPassword(world.database, waiter.userId);
   const waiting = await waiter.page();
   await waiting.goto('/');
   await expect(
@@ -145,6 +147,8 @@ test('a workspace no owner can sign in to is handed to one of its members, who i
   await page.keyboard.press('Enter');
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Can sign in', { exact: true })).toBeVisible();
+  // The button that opened the window is gone with what it did: the focus is on the page's heading.
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 
   // The new owner's open page is told, and offers what an owner does without being loaded again.
   await expect(add).toBeVisible();

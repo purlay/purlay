@@ -4,7 +4,7 @@
 
 **Decision.**
 
-1. `POST /api/server/workspaces` `{name, slug, ownerEmail}` makes a workspace owned by an account that already exists. That account must be one that may sign in: not erased, not suspended, approved, and with its address proven where its admission asked for that. Any other is refused, as a workspace whose only owner cannot sign in is one nobody can run. The account is named by its address; an address nobody holds says so, which tells the administrator nothing the Users page does not.
+1. `POST /api/server/workspaces` `{name, slug, ownerEmail}` makes a workspace owned by an account that already exists. That account must be one that can sign in: not erased, not suspended, approved, its address proven where its admission asked for that, and something signs in to it (rule 8). Any other is refused, as a workspace whose only owner cannot sign in is one nobody can run. The account is named by its address; an address nobody holds says so, which tells the administrator nothing the Users page does not.
 2. It is made by the one piece of code that makes a workspace (`createWorkspace`), with what the modules start it with (D-174). The administrator gets no membership and reads nothing inside it. Who may make a workspace of their own (D-155) is not asked: this is the administrator's act, not the owner's.
 3. The act is on the server's trail as `server.workspace_created`, with the workspace and its owner. No address is written to a log. A tab of the owner’s that is inside a workspace is told `WORKSPACE_UPDATED` and offers the new one at once. Somebody waiting at `/` with no workspace has no connection to be told over (the socket belongs to a workspace’s shell, and a second one is not opened for this): that page reads the session again when its window takes the focus back, and opens the workspace then. Until it does, it shows what it showed.
 4. The same request sent again answers `200` with what the first made, told by the trail: this administrator made it, for this owner, under this name and short name. Any other holder of the short name is `409 WORKSPACE_SLUG_TAKEN`. Two sendings at once take turns on the administrator's lock.
@@ -15,7 +15,9 @@
 **Hand over (added with #2518).**
 
 8. `POST /api/server/workspaces/:workspaceId/owner` `{userId}` makes a member an owner **only while no owner can sign in**.
-   Whether somebody can is one answer for the console's list, a workspace's page, the members offered and the act itself: the
+   Whether somebody can is one answer wherever an owner is counted: the console's list, a workspace's page, the users page's
+   sole ownerships, the members offered, the act itself, a workspace made for somebody and the rule that the last owner
+   stays (I-2), which reads it under the owners' rows. It is: the
    account may (not erased, not suspended, approved, its address proven where asked) and something signs in to it, by the rule
    about the ways in (D-507) or by that workspace's own company sign-in (D-309): a binding to a connection that is open, or an
    account its directory made that has yet to sign in.
@@ -28,7 +30,9 @@
     `WORKSPACE_UPDATED`. Where the server sends mail, the new owner gets a letter with the way to it, and each former owner one
     with nothing to open, suspended or not; both to proven addresses only.
 12. The members offered are read when the window opens: name, address and role, in pages. Nothing else of the inside is read.
-    A role the company's directory keeps is not changed from here: the server answers as a role change does (D-200 §6).
+    A member the company's directory alone keeps is not offered, since their role is not changed from here: sent anyway, the
+    server answers as a role change does (`WORKSPACE_MEMBERSHIP_MANAGED`, D-200 §6). The members are asked about 500 at a
+    time whatever the page's size, so a page past thousands with no way in costs a few steps.
 
 **Rejected.** Making an account and a workspace in one step (the person is added first, by D-503's link, so the account's rules stay in one place). Making the administrator a member until the owner arrives (it opens content to them). An idempotency key from the client (the trail already says what was asked and by whom).
 

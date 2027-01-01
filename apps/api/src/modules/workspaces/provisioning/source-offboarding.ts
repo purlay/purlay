@@ -165,7 +165,9 @@ export const addManualWorkspaceAccess = async (
       const role = native?.role ?? control.last_builtin_role;
       protectTarget(context, role, input.role);
       if (role === 'owner' && input.role !== 'owner')
-        await keepAnOwner(transaction, scope.workspaceId, { leaving: [userId] });
+        await keepAnOwner(transaction, dependencies.signInServer(), scope.workspaceId, {
+          leaving: [userId],
+        });
       const source = await transaction
         .selectFrom('workspace_access_sources')
         .selectAll()
@@ -265,7 +267,9 @@ export const revokeWorkspaceAccessSource = async (
           .where('builtin_role', '=', 'owner')
           .executeTakeFirst();
         if (ownerSource === undefined)
-          await keepAnOwner(transaction, scope.workspaceId, { leaving: [userId] });
+          await keepAnOwner(transaction, dependencies.signInServer(), scope.workspaceId, {
+            leaving: [userId],
+          });
       }
       await transaction
         .updateTable('workspace_access_sources')
@@ -317,7 +321,14 @@ export const previewWorkspaceOffboarding = async (
         context.role !== 'owner' && role === 'owner'
           ? 'protected_role'
           : role === 'owner' &&
-              (await losesItsLastOwner(transaction, scope.workspaceId, { leaving: [userId] }))
+              (await losesItsLastOwner(
+                transaction,
+                dependencies.signInServer(),
+                scope.workspaceId,
+                {
+                  leaving: [userId],
+                },
+              ))
             ? 'last_owner'
             : null;
       const sessions = await transaction
@@ -367,7 +378,9 @@ export const offboardWorkspaceMember = async (
       if (control.blocked_at !== null)
         return await accessFor(transaction, dependencies.clock, scope, userId);
       if (role === 'owner')
-        await keepAnOwner(transaction, scope.workspaceId, { leaving: [userId] });
+        await keepAnOwner(transaction, dependencies.signInServer(), scope.workspaceId, {
+          leaving: [userId],
+        });
       await blockWorkspaceAdmission(transaction, dependencies.clock, scope, userId);
       await revokeManualCompanyProofs(transaction, dependencies.clock, scope, userId);
       await projectWorkspaceAccess(transaction, dependencies, scope, [userId]);

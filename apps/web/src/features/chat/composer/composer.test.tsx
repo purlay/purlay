@@ -778,6 +778,18 @@ describe('what is refused before it is sent, in words', () => {
     expect(over.view.getAllByText('That is 1 character over the limit.').length).toBeGreaterThan(0);
   });
 
+  test('a refusal the counter is already saying is drawn once, and still said', async () => {
+    const { view, box, user } = await mount({
+      storage: drafted('a'.repeat(MESSAGE_CONTENT_MAX + 1)),
+    });
+    await user.click(box());
+    await press(user, '{Enter}');
+    // Read out, and clipped out of sight: the red counter beside Send is what is seen.
+    expect(view.getByRole('alert').parentElement?.getAttribute('style')).toContain(
+      'position: absolute',
+    );
+  });
+
   test('a character the contract refuses is named, and nothing is sent', async () => {
     const { view, box, sent, user } = await mount({ storage: drafted('a\u0000b') });
     await user.click(box());

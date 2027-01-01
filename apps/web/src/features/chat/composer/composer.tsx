@@ -248,6 +248,8 @@ const Inner = ({
   const caret = useRef<number | null>(null);
   const composing = useComposition(card);
   const latest = useRef(text);
+  /** The length refusal as last said: the counter says the same, so it is not drawn twice. */
+  const lengthRefusal = useRef('');
   /** The face the last space turned into an emoji, and where the caret was then: Backspace there undoes it (D-253). */
   const madeEmoji = useRef<{
     readonly face: Emoticon;
@@ -577,7 +579,10 @@ const Inner = ({
     if (uploads.items.some((item) => item.status === 'failed' || item.status === 'too-large'))
       return t('composer.uploadFailed');
     const over = unitsOver(content);
-    if (over > 0) return t('composer.tooLong', { count: over });
+    if (over > 0) {
+      lengthRefusal.current = t('composer.tooLong', { count: over });
+      return lengthRefusal.current;
+    }
     if (itemReferencesOf(parseMarkdown(content)).length > ITEM_REFERENCES_PER_TEXT_MAX)
       return t('reference.send.tooMany', { max: ITEM_REFERENCES_PER_TEXT_MAX });
     if (content !== '' && !Value.Check(MessageContent, content)) return t('composer.invalid');
@@ -1307,6 +1312,8 @@ const Inner = ({
           onKeepOffer={fileOffer.keep}
           onAcceptOffer={fileOffer.accept}
           error={error ?? refusedSend?.message ?? null}
+          unitsLeft={left}
+          lengthRefusal={lengthRefusal.current}
           {...(error === null && refusedSend?.again === true
             ? {
                 errorAction: {

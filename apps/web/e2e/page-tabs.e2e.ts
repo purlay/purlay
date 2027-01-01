@@ -9,6 +9,9 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test } from './fixtures';
 import { shellReady, uniqueName } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: { others: ['alice'] } });
+
 const TOUCH = 44;
 const OWNER = 'Doğancan Özdemiroğlu';
 

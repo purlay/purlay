@@ -7,6 +7,9 @@ import { expect, test } from './fixtures';
 import { addItem, makeProject } from './projects-world';
 import { WEBKIT_TAB, onEngine, uniqueName, wallClock } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: {} });
+
 const optionsOf = (names: readonly string[]): readonly object[] =>
   names.map((name) => ({ id: messageId(wallClock()), name, tone: 'blue' }));
 

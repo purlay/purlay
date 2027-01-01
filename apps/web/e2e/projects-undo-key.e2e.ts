@@ -9,6 +9,9 @@ import { expect, test } from './fixtures';
 import { addItem, itemRow, keyOf, makeProject, projectReady, snapshotOf } from './projects-world';
 import { isNarrow, uniqueName } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: { others: ['alice'] } });
+
 const UNDO = 'ControlOrMeta+z';
 const TITLE = 'Işık ölçüsü';
 const toasts = (page: Page): Locator => page.locator('[data-work-toasts]');

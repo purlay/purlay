@@ -8,6 +8,9 @@ import { expect, test } from './fixtures';
 import { addItem, makeProject, projectReady } from './projects-world';
 import { isNarrow, uniqueName } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: {} });
+
 const panelOf = (page: Page): Locator => page.locator('[data-item-panel]');
 
 test.describe('an item’s description, written formatted', () => {

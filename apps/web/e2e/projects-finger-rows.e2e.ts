@@ -8,6 +8,9 @@ import { expect, test } from './fixtures';
 import { addCondition, addItem, itemRow, makeProject, projectReady } from './projects-world';
 import { isNarrow, uniqueName, wallClock } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: {} });
+
 const WIDTHS = [1024, 1440] as const;
 
 /** The heights and widths that are laid out, whatever a popover's arrival scales them to. */

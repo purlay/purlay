@@ -12,6 +12,9 @@ import { expect, test } from './fixtures';
 import { addItem, keyOf, makeProject, projectReady } from './projects-world';
 import { isNarrow, uniqueName } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: { others: ['alice'] } });
+
 const panelOf = (page: Page): Locator => page.locator('[data-item-panel]');
 
 test.describe('the rules of blocking, as a member meets them', () => {

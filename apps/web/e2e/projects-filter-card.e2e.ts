@@ -17,6 +17,9 @@ import {
 } from './projects-world';
 import { wallClock, type ApiClient } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: {} });
+
 const LONG = 'Taşınacak malzemelerin sorumluluğu';
 
 const threeItems = async (

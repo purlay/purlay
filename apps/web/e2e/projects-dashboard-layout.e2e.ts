@@ -22,6 +22,9 @@ import { expect, test } from './fixtures';
 import { addItem, deliveriesWorld, pinToday, makeProject, populate } from './projects-world';
 import { skipReleaseNotes, uniqueName } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: {} });
+
 interface Box {
   readonly name: string;
   readonly x: number;

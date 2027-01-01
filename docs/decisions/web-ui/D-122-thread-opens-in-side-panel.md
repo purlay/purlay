@@ -5,6 +5,14 @@ the Overview's drill list is: Back closes it, and closing it any other way steps
 is on that address's step, so Back goes where the person came from. The step is kept as a mark on the history entry and not as
 `?thread=`, for a wide window's address does not change and a link to the channel stays one.*
 
+*Amended by #3166 (2027-01-01): where the panel covers the conversation (§3) is decided by the room the two share and not by the
+window. Beside a sidebar of 264 px a window of 900 to 1100 px left the conversation 124 to 324 px, Send past its card's edge and
+under the panel. The panel, a thread's and every other, now covers the conversation where the row would leave it less than 360 px
+(`size-field`), so under 800 px of row, and on a narrow window as before. It is judged as the sidebar is hidden or shown and as
+the window is dragged, and crossing the line keeps the draft and the scroll place: focus that was in the conversation goes to the
+panel's heading and comes back once both are drawn, unless the person has moved it. Covering, a thread is the step in the
+history #3035 made it.*
+
 `PRD.md` §4.2 put threads **inline, underneath the parent, in the main feed**, with "no right-hand
 drawer", and `UX.md` §1 and §4 built the interaction on it; D-110 and D-119 named the reference's
 thread panel as the one thing not taken from it. On 2026-10-13 the owner decided otherwise, from the

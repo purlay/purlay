@@ -33,7 +33,7 @@ import {
   useState,
 } from 'react';
 import { MAIN_ID } from '../../../ui/main';
-import { useNarrow } from '../../shell/narrow';
+import { usePanelCovers } from '../channel/panel-room';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { foldAway } from './collapse';
 import { focusWhenDrawn } from './late-row';
@@ -124,8 +124,8 @@ export const ThreadsProvider = ({
   openThread = null,
   children,
 }: ThreadsProviderProps): React.JSX.Element => {
-  // A thread the address opens takes focus like one opened by hand: on a narrow window the panel
-  // covers the composer that would otherwise have it.
+  // A thread the address opens takes focus like one opened by hand: where the panel
+  // covers the channel it covers the composer that would otherwise have it.
   const [state, setState] = useState<ShownThread>(() =>
     openThread === null
       ? NO_THREAD
@@ -179,12 +179,12 @@ export const ThreadsProvider = ({
   useThreadStep({
     openId: state.openId,
     openedBy: state.openedBy,
-    covers: useNarrow(),
+    covers: usePanelCovers(),
     open,
     close,
   });
 
-  // Focus goes back to the root once the panel has gone: on a narrow window the conversation is
+  // Focus goes back to the root once the panel has gone: where it covered the channel the conversation is
   // hidden under the panel until then, and a hidden row cannot take focus.
   // A root with no row there — opened from the files panel, the inbox or an address, older than what
   // the feed holds — sends it to what opened the panel, if that is still on the page, or else to the

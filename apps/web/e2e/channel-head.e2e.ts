@@ -99,23 +99,13 @@ test('a name of fourteen letters is whole, the views stay put, and the menu hold
   await expect(panel).toBeHidden();
   await expect(more).toBeFocused();
 
-  // Beside it, where no button fits, the menu says which panel is open, and closing it there closes it.
-  await more.click();
-  await page.getByRole('menuitem', { name: 'Files in this channel' }).click();
-  await expect(panel).toBeVisible();
-  await more.click();
-  const current = page.getByRole('menuitemcheckbox', { name: 'Files in this channel' });
-  await expect(current).toHaveAttribute('aria-checked', 'true');
-  await current.click();
-  await expect(panel).toBeHidden();
-  await expect(more).toBeFocused();
-
-  // A panel opened from its button, the head too narrow for buttons beside it: Escape brings the focus back to that button.
+  // A panel opened from its button, and covering the head as there is no room for both (D-122): Escape brings the focus
+  // back to that button.
   await open(1100);
   await pins.click();
   const pinned = page.getByRole('complementary', { name: /Pinned/ });
   await expect(pinned).toBeVisible();
-  await expect(more).toBeVisible();
+  await expect(pins).toBeHidden();
   await page.keyboard.press('Escape');
   await expect(pinned).toBeHidden();
   await expect(pins).toBeFocused();

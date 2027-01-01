@@ -221,7 +221,7 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   narrowed to the channel (§4.4). In a channel it is always there, being the product's argument; a
   conversation (a direct message or a group) carries it only while it has open questions, since an
   empty view there is one more control. The name is cut with an ellipsis before anything is drawn
-  over it, and the topic gives way before the name. Where the header of a wide window is narrower than 720 px, the
+  over it, and the topic gives way before the name. The topic and the rule before it are drawn only where 96 px or more are left for its words. Where the header of a wide window is narrower than 720 px, the
   sidebar open or not, the topic goes and the panels' buttons and Add people move into the channel's menu, as on a phone,
   and the views stand just before the menu and the bell, the name taking the rest, the same on both screens (D-500). The channel's **name opens its
   details** (and so does the topic, for a pointer) — see *Channel details* below.
@@ -244,7 +244,8 @@ shown in the section's quiet tone with a tooltip each, never revealed only under
   a new tab of the browser as any link (#2456).
 - **Member list** — collapsed by default. Presence is decoration, not information.
 - **Thread panel (440px)** — on the right of the channel, only while a thread is open (§4, D-122).
-  The feed keeps the rest of the width. Restricted guests can continue post-join replies beneath an earlier
+  The feed keeps the rest of the width. Where that would leave it less than 360 px, with the sidebar shown a window under
+  about 1130 px, the thread and every panel in its place lie over the conversation, as on a narrow window (D-122). Restricted guests can continue post-join replies beneath an earlier
   hidden root: a localized history boundary replaces that root's author, words, time and actions. Only readable
   replies contribute to the summary. Follow/read and permitted Reply remain; a deleted root offers no composer.
   Keyboard thread opening and return focus use the existing thread controls (D-300).

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test';
-import { PASSWORD_RESET_TTL_MINUTES } from '@purlay/types';
-import { changedLetter, resetLetter } from './password-reset-letters';
+import { FIRST_PASSWORD_SIGN_IN_MINUTES, PASSWORD_RESET_TTL_MINUTES } from '@purlay/types';
+import { changedLetter, mailboxProofLetter, resetLetter } from './password-reset-letters';
 
 const URL_OPENED = 'https://purlay.test/sign-in/reset#token';
 
@@ -18,6 +18,17 @@ describe('the password-reset letter', () => {
     expect(tr.text).toContain(`Yeni parola seç:\n${URL_OPENED}`);
     expect(tr.text).toContain(`${String(PASSWORD_RESET_TTL_MINUTES)} dakika`);
     expect(tr.html).toContain('<html lang="tr">');
+  });
+});
+
+describe('the letter before a first password', () => {
+  test('says how new the sign-in it is used from must be, in each language', () => {
+    const url = 'https://purlay.test/sign-in/first-password#token';
+    const minutes = String(FIRST_PASSWORD_SIGN_IN_MINUTES);
+    const en = mailboxProofLetter('a@example.test', 'en', url);
+    expect(en.text).toContain(`signed in less than ${minutes} minutes before`);
+    const tr = mailboxProofLetter('a@example.test', 'tr', url);
+    expect(tr.text).toContain(`en fazla ${minutes} dakika önce oturum açmış olmalısınız`);
   });
 });
 

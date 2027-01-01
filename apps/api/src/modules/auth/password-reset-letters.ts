@@ -5,13 +5,18 @@
  * if it was not its owner. In the language the person asked in (D-41), as a letter (`composeLetter`): a short
  * note and one button.
  */
-import { PASSWORD_RESET_TTL_MINUTES, type PasswordResetRequest } from '@purlay/types';
+import {
+  FIRST_PASSWORD_SIGN_IN_MINUTES,
+  PASSWORD_RESET_TTL_MINUTES,
+  type PasswordResetRequest,
+} from '@purlay/types';
 import { composeLetter } from '../../platform/letter';
 import type { MailMessage } from '../../platform/mail';
 
 export type ResetLocale = PasswordResetRequest['locale'];
 
 const MINUTES = String(PASSWORD_RESET_TTL_MINUTES);
+const SIGN_IN_MINUTES = String(FIRST_PASSWORD_SIGN_IN_MINUTES);
 
 const WORDS = {
   en: {
@@ -27,7 +32,7 @@ const WORDS = {
     changedIgnore:
       'If it was not you, choose another one with “Forgot your password?” on the sign-in screen, and tell your server’s administrator.',
     proofSubject: 'Set a password for Purlay',
-    proof: `You asked to set a password for your Purlay account. Use the button below on a device where you are signed in to Purlay. It works once, for ${MINUTES} minutes.`,
+    proof: `You asked to set a password for your Purlay account. Use the button below on a device where you are signed in to Purlay. It works once, for ${MINUTES} minutes. You must have signed in less than ${SIGN_IN_MINUTES} minutes before you set the password: if it was longer ago, sign out and in again first.`,
     proofButton: 'Set a password',
     proofIgnore:
       'If you did not ask for it, you can ignore this email: nothing changes in your account.',
@@ -51,7 +56,7 @@ const WORDS = {
     changedIgnore:
       'Siz yapmadıysanız oturum açma ekranındaki “Parolanızı mı unuttunuz?” ile başka bir parola seçin ve sunucunuzun yöneticisine haber verin.',
     proofSubject: 'Purlay için parola belirleyin',
-    proof: `Purlay hesabınıza parola belirlemek istediniz. Aşağıdaki düğmeyi, Purlay’de oturumunuzun açık olduğu bir cihazda kullanın. Bağlantı bir kez ve ${MINUTES} dakika boyunca çalışır.`,
+    proof: `Purlay hesabınıza parola belirlemek istediniz. Aşağıdaki düğmeyi, Purlay’de oturumunuzun açık olduğu bir cihazda kullanın. Bağlantı bir kez ve ${MINUTES} dakika boyunca çalışır. Parolayı belirlerken en fazla ${SIGN_IN_MINUTES} dakika önce oturum açmış olmalısınız: daha eskiyse önce oturumu kapatıp yeniden açın.`,
     proofButton: 'Parola belirle',
     proofIgnore:
       'Siz istemediyseniz bu e-postayı görmezden gelebilirsiniz: hesabınızda hiçbir şey değişmez.',

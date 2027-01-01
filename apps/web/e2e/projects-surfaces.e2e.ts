@@ -17,7 +17,7 @@ import { expect, test } from './fixtures';
 import { itemRow, makeProject, populate, projectReady } from './projects-world';
 import { isNarrow, onEngine, shellReady, uniqueName } from './support';
 
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 const THEMES = ['light', 'dark'] as const;
 type Theme = (typeof THEMES)[number];

@@ -8,7 +8,7 @@ import { expect, test } from './fixtures';
 import { uniqueName, type ApiClient, type Tenant } from './support';
 import { addItem, makeProject, populate, projectReady, type MadeProject } from './projects-world';
 
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 const DESK = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };

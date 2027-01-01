@@ -26,7 +26,7 @@ import {
 } from './projects-world';
 import { isNarrow, skipReleaseNotes, uniqueName } from './support';
 
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 const EVERY_FIELD = '?cols=status,assignee,start,due,priority,estimate';
 

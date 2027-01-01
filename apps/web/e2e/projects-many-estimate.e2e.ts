@@ -8,7 +8,7 @@ import { isNarrow, uniqueName } from './support';
 
 test.use({ locale: 'tr-TR' });
 // Its writes spend nobody else's budget (#3029).
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 test('two rows are given an estimate from the bar, refused words say why, and Undo takes it back @look', async ({
   page,

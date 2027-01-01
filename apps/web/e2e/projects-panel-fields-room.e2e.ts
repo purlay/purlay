@@ -8,7 +8,7 @@ import { uniqueName, wallClock } from './support';
 import { addItem, makeProject } from './projects-world';
 
 // Its writes spend nobody else's budget (#3029).
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 const KINDS = ['text', 'person', 'checkbox'] as const;
 

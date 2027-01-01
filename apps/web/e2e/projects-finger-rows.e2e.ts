@@ -9,7 +9,7 @@ import { addCondition, addItem, itemRow, makeProject, projectReady } from './pro
 import { isNarrow, uniqueName, wallClock } from './support';
 
 // Its writes spend nobody else's budget (#3029).
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 const WIDTHS = [1024, 1440] as const;
 

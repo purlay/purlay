@@ -11,7 +11,7 @@ import { expect, test } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady, snapshotOf } from './projects-world';
 import { isNarrow, uniqueName, type ApiClient } from './support';
 
-test.use({ ownPeople: { others: ['alice'] } });
+test.use({ ownPeople: { others: ['alice'], per: 'file' } });
 
 const FIRST = 'Çatı onarımı';
 const SECOND = 'Işık planı';

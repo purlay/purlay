@@ -10,7 +10,7 @@ import { expect, test } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady } from './projects-world';
 import { isNarrow, uniqueName, type ApiClient, type Tenant } from './support';
 
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 const DESK = { width: 1440, height: 900 };
 const PHONE = { width: 390, height: 844 };

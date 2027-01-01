@@ -5,7 +5,7 @@ import { expect, test } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady, type MadeProject } from './projects-world';
 import { uniqueName, wallClock, type ApiClient } from './support';
 
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 const project = async (
   owner: ApiClient,

@@ -8,7 +8,7 @@ import { addItem, itemRow, makeProject, populate } from './projects-world';
 import { isNarrow, shellReady, uniqueName } from './support';
 
 // Its writes spend nobody else's budget (#3029).
-test.use({ ownPeople: { others: ['carol'] } });
+test.use({ ownPeople: { others: ['carol'], per: 'file' } });
 
 /** Low enough that what a list holds runs past it. */
 const LOW = 360;

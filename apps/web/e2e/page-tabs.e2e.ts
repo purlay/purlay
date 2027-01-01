@@ -10,7 +10,7 @@ import { expect, test } from './fixtures';
 import { shellReady, uniqueName } from './support';
 
 // Its writes spend nobody else's budget (#3029).
-test.use({ ownPeople: { others: ['alice'] } });
+test.use({ ownPeople: { others: ['alice'], per: 'file' } });
 
 const TOUCH = 44;
 const OWNER = 'Doğancan Özdemiroğlu';

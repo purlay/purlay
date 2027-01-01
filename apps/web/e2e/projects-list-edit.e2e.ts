@@ -20,7 +20,7 @@ import { admitGuest } from './guest-fixture';
 import { gripX, itemRow, makeProject, populate, projectReady, snapshotOf } from './projects-world';
 import { isNarrow, skipReleaseNotes, uniqueName } from './support';
 
-test.use({ ownPeople: { others: ['alice', 'carol'] } });
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
 
 const WITH_ESTIMATE = '?cols=status,assignee,due,priority,estimate';
 

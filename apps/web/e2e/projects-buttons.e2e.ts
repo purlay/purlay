@@ -24,7 +24,7 @@ import {
 } from './support';
 
 // Its writes spend nobody else's budget (#3029).
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 const THEMES = ['light', 'dark'] as const;
 const NON_TEXT = 3;

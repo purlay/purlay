@@ -22,7 +22,7 @@ import {
   stageRow,
 } from './projects-world';
 
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 /**
  * Tabs until `target` holds the focus, and says every stop it passed. A target the Tab never reaches in `limit` presses is a

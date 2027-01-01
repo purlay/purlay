@@ -16,7 +16,7 @@ import { aLargeWorld, EXPANDED_KEY } from './projects-measuring';
 import { makeProject, populate, projectReady, snapshotOf } from './projects-world';
 import { isNarrow, uniqueName } from './support';
 
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 /** Every column shown, wide enough to run past a desk's frame: the box and Item pinned at its left (D-433). */
 const PINNED =

@@ -23,7 +23,7 @@ import {
 import { WEBKIT_TAB, isNarrow, onEngine, shellReady, uniqueName } from './support';
 
 // Its writes spend nobody else's budget (#3029).
-test.use({ ownPeople: { others: ['alice'] } });
+test.use({ ownPeople: { others: ['alice'], per: 'file' } });
 
 /** The stage headings of the List, top to bottom, by the title their button shows (its count after it). */
 const stageTitles = (page: Page): Promise<string[]> =>

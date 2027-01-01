@@ -8,7 +8,7 @@ import { addItem, itemRow, makeProject, projectReady, snapshotOf } from './proje
 import { uniqueName, wallClock } from './support';
 
 // Its writes spend nobody else's budget (#3029).
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 /** Enough rows that one can stand at the foot of a phone, where its pill's menu has room only above it. */
 const ROWS = 16;

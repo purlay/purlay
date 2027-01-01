@@ -4,7 +4,7 @@ import { expect, test } from './fixtures';
 import { openNavigation } from './support';
 
 // Its writes spend nobody else's budget (#3029).
-test.use({ ownPeople: { others: ['alice', 'carol'] } });
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
 
 test('a delayed group view keeps grouped channels reachable until their heading arrives', async ({
   page,

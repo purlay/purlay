@@ -18,7 +18,7 @@ import { addItem, makeProject, projectReady } from './projects-world';
 import { STILL } from '../screenshot-tolerance';
 import { isNarrow, uniqueName } from './support';
 
-test.use({ ownPeople: { others: ['alice'] } });
+test.use({ ownPeople: { others: ['alice'], per: 'file' } });
 
 const EVERY_FIELD = '?cols=status,assignee,start,due,priority,estimate';
 

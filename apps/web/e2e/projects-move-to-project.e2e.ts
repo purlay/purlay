@@ -8,7 +8,7 @@ import { expect, test, type Persona } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady, type MadeProject } from './projects-world';
 import { shellReady, uniqueName, type ApiClient, type Tenant } from './support';
 
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 const MISSING = 'isn’t in this project';
 const panelOf = (page: Page): Locator => page.locator('[data-item-panel]');

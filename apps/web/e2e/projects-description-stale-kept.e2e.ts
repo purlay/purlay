@@ -8,7 +8,7 @@ import { expect, test } from './fixtures';
 import { addItem, makeProject, projectReady, itemRow } from './projects-world';
 import { uniqueName, type ApiClient } from './support';
 
-test.use({ ownPeople: { others: ['alice', 'carol'] } });
+test.use({ ownPeople: { others: ['alice', 'carol'], per: 'file' } });
 
 /** How often a save is sent before it is given up (`STALE_RETRIES`, `item-description.tsx`). */
 const TRIES = 3;

@@ -13,7 +13,7 @@ import { expect, test } from './fixtures';
 import { uniqueName, wallClock, type ApiClient, type Tenant } from './support';
 import { makeProject, populate, projectReady } from './projects-world';
 
-test.use({ ownPeople: { others: ['alice'] } });
+test.use({ ownPeople: { others: ['alice'], per: 'file' } });
 
 const heads = (page: Page): Promise<readonly string[]> =>
   page.getByRole('main').getByRole('treegrid').getByRole('columnheader').allTextContents();

@@ -13,7 +13,7 @@ import { addItem, itemRow, keyOf, makeProject, projectReady } from './projects-w
 import { isNarrow, uniqueName } from './support';
 
 // Its writes spend nobody else's budget (#3029).
-test.use({ ownPeople: { others: ['alice'] } });
+test.use({ ownPeople: { others: ['alice'], per: 'file' } });
 
 const panelOf = (page: Page): Locator => page.locator('[data-item-panel]');
 

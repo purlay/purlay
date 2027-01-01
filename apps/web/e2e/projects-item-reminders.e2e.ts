@@ -16,7 +16,7 @@ import { expect, test } from './fixtures';
 import { addItem, makeProject } from './projects-world';
 import { uniqueName, wallClock, type ApiClient, type Tenant } from './support';
 
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 const DAY_MS = 86_400_000;
 /** What a finger presses, in pixels (UX §13). */

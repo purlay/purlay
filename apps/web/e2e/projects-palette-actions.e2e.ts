@@ -10,7 +10,7 @@ import { expect, test } from './fixtures';
 import { addItem, itemRow, keyOf, makeProject, projectReady, snapshotOf } from './projects-world';
 import { isNarrow, uniqueName } from './support';
 
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 const palette = (page: Page): Locator => page.getByRole('dialog', { name: 'Command palette' });
 const field = (page: Page): Locator => palette(page).getByRole('combobox');

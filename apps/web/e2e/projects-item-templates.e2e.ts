@@ -9,7 +9,7 @@ import { expect, test } from './fixtures';
 import { addItem, makeProject, projectReady, snapshotOf, type MadeProject } from './projects-world';
 import { uniqueName, wallClock, type ApiClient, type Tenant } from './support';
 
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 const RELEASE = 'Sürüm çıkar';
 const UNDER = ['Dalı kes', 'İmzala', 'Yayınla'] as const;

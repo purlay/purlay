@@ -8,7 +8,7 @@ import { itemRow, makeProject, populate, projectReady } from './projects-world';
 import { uniqueName } from './support';
 
 // Its writes spend nobody else's budget (#3029).
-test.use({ ownPeople: {} });
+test.use({ ownPeople: { per: 'file' } });
 
 const REFUSAL = {
   status: 503,

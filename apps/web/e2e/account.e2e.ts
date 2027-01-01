@@ -105,7 +105,8 @@ test.describe('how you sign in', () => {
     const card = page.getByRole('region', { name: 'How you sign in' });
     await expect(card.getByText(`${person.username}@elsewhere.example`)).toBeVisible();
     await expect(card.getByText('Email links do not sign in to this account.')).toBeVisible();
-    await expect(card.getByRole('button')).toHaveCount(0);
+    // A passkey is a way in they may add for themselves (D-566); nothing else here is to be pressed.
+    await expect(card.getByRole('button')).toHaveText(['Add a passkey…']);
     await expect(card.getByText('GitHub', { exact: true })).toHaveCount(0);
   });
 
@@ -125,6 +126,6 @@ test.describe('how you sign in', () => {
     // Their session was made for them, not by signing in, so no last sign-in is said (D-562).
     await expect(card.getByText(/^Linked on [^.]+\.$/)).toBeVisible();
     await expect(card.getByText(/^This is the only way into your account/)).toBeVisible();
-    await expect(card.getByRole('button')).toHaveCount(0);
+    await expect(card.getByRole('button')).toHaveText(['Add a passkey…']);
   });
 });

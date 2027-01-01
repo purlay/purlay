@@ -384,9 +384,9 @@ export const WEB_FEATURES_SETTINGS: readonly Mutation[] = [
     id: 'guest-conversion-audit-says-only-scope-changed',
     why: 'The audit trail describes deliberately widened full membership as a limited guest scope edit.',
     file: 'apps/web/src/features/settings/pages/audit.tsx',
-    find: "      case 'member.guest_converted':\n        return t('audit.action.member.guest_converted', {",
+    find: '        return t(`audit.action.${action}`, {\n          actor,\n          target: person(',
     replace:
-      "      case 'member.guest_converted':\n        return t('audit.action.member.guest_access_changed', {",
+      "        return t(action === 'member.guest_converted' ? 'audit.action.member.guest_access_changed' : `audit.action.${action}`, {\n          actor,\n          target: person(",
     tests: ['apps/web/src/features/settings/pages/audit.test.tsx'],
   },
   {

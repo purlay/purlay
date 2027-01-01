@@ -5,7 +5,9 @@ import {
   writeAdministrationQuota,
 } from '../server-administration';
 import {
+  handOverAdministrationWorkspace,
   makeAdministrationWorkspace,
+  readAdministrationOwnerCandidates,
   readAdministrationWorkspace,
   type ServerWorkspaceDependencies,
 } from '../server-workspaces';
@@ -27,6 +29,16 @@ export const serverWorkspaceRoutes = (administration: ServerWorkspaceDependencie
       set.status = made.created ? 201 : 200;
       return made.workspace;
     })
+    .get(
+      '/api/server/workspaces/:workspaceId/owner-candidates',
+      async ({ request, params }) =>
+        await readAdministrationOwnerCandidates(administration, request, params.workspaceId),
+    )
+    .post(
+      '/api/server/workspaces/:workspaceId/owner',
+      async ({ request, params, body }) =>
+        await handOverAdministrationWorkspace(administration, request, params.workspaceId, body),
+    )
     .post('/api/server/workspaces/:workspaceId/quota', async ({ request, params, body, set }) => {
       await writeAdministrationQuota(administration, request, params.workspaceId, body);
       set.status = 204;

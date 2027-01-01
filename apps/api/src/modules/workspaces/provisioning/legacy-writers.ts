@@ -29,7 +29,7 @@ const existingControl = async (
 export const synchronizeLegacyManualRole = async (
   executor: Executor,
   clock: Clock,
-  context: WorkspaceContext,
+  context: Pick<WorkspaceContext, 'workspaceId'>,
   userId: string,
   role: UserRole,
 ): Promise<void> => {

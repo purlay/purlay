@@ -115,10 +115,63 @@ const workspaceLetter = (
   });
 };
 
-/** What an account is written about: a decision on it, or a workspace made for it. */
-export type AccountNews = AccountDecision | { readonly name: string; readonly slug: string };
+/**
+ * The word to a person that the server's administrator handed a workspace over (D-567): to its new owner with the
+ * way to it, and to a former one with nothing to open, as they may not be able to. Neither names who else.
+ */
+const handoverLetter = (
+  to: string,
+  locale: SignInLocale,
+  news: HandedOver,
+  appUrl: string,
+): MailMessage => {
+  const { name, slug } = news.workspace;
+  const words = {
+    en: {
+      new: {
+        subject: 'You were made the owner of a workspace on Purlay',
+        text: `No owner of the workspace “${name}” could sign in, so an administrator of your Purlay server made you its owner.`,
+        button: 'Open the workspace',
+      },
+      former: {
+        subject: 'A workspace you own was handed over on Purlay',
+        text: `An administrator of your Purlay server made another member an owner of the workspace “${name}”, as none of its owners could sign in.`,
+      },
+    },
+    tr: {
+      new: {
+        subject: 'Purlay’de bir çalışma alanının sahibi yapıldınız',
+        text: `“${name}” çalışma alanının hiçbir sahibi oturum açamıyordu; Purlay sunucunuzun bir yöneticisi sizi alanın sahibi yaptı.`,
+        button: 'Çalışma alanını aç',
+      },
+      former: {
+        subject: 'Sahibi olduğunuz bir çalışma alanı Purlay’de devredildi',
+        text: `“${name}” çalışma alanının hiçbir sahibi oturum açamadığı için Purlay sunucunuzun bir yöneticisi başka bir üyeyi alanın sahibi yaptı.`,
+      },
+    },
+  }[locale];
+  const { subject, text } = news.to === 'new-owner' ? words.new : words.former;
+  const next: LetterBlock =
+    news.to === 'new-owner'
+      ? { kind: 'button', label: words.new.button, url: `${appUrl}/w/${slug}` }
+      : { kind: 'note', text: ABOUT_SERVER[locale], url: appUrl };
+  return composeLetter({ to, subject, locale, blocks: [{ kind: 'paragraph', text }, next] });
+};
 
-/** The letter for it, or none where it no longer stands: a suspended person could not open what a letter offers. */
+/** A workspace that changed hands, and which of the two is written to. */
+interface HandedOver {
+  readonly to: 'new-owner' | 'former-owner';
+  readonly workspace: { readonly name: string; readonly slug: string };
+}
+
+/** What an account is written about: a decision on it, a workspace made for it, or one that changed hands. */
+export type AccountNews =
+  AccountDecision | { readonly name: string; readonly slug: string } | HandedOver;
+
+/**
+ * The letter for it, or none where it no longer stands: a suspended person could not open what a letter offers. A
+ * former owner's offers nothing, so they are told whatever keeps them out.
+ */
 export const accountNewsLetter = (
   to: string,
   locale: SignInLocale,
@@ -130,7 +183,12 @@ export const accountNewsLetter = (
   },
   appUrl: string,
 ): MailMessage | undefined => {
+  if (typeof news !== 'string' && 'to' in news && news.to === 'former-owner')
+    return handoverLetter(to, locale, news, appUrl);
   if (account.suspended_at !== null) return undefined;
-  if (typeof news !== 'string') return workspaceLetter(to, locale, news, appUrl);
+  if (typeof news !== 'string')
+    return 'to' in news
+      ? handoverLetter(to, locale, news, appUrl)
+      : workspaceLetter(to, locale, news, appUrl);
   return decisionStands(news, account) ? accountLetter(to, locale, news, appUrl) : undefined;
 };

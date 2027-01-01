@@ -156,6 +156,14 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/identity/sign-in-membership.integration.test.ts'],
   },
   {
+    id: 'console-sign-in-by-a-company-switched-off',
+    why: 'a connection switched off counts as a way in (D-567)',
+    file: 'apps/api/src/modules/workspaces/identity/catalogue.ts',
+    find: "    .where('connection.enabled', '=', true)\n",
+    replace: '',
+    tests: ['apps/api/src/ingress/http/server-workspace-handover.integration.test.ts'],
+  },
+  {
     id: 'deep-work-membership-ignores-the-clock',
     why: 'a Deep Work that ended at its instant is still shown as on, and the person thinks they are still quiet',
     file: 'apps/api/src/modules/workspaces/workspaces.ts',

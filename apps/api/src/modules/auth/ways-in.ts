@@ -67,14 +67,16 @@ export interface SignInServer {
   readonly mails: boolean;
 }
 
-/** The account as it is now; `undefined` for one that is erased or was never there. */
-export const signInAccount = async (
+/** Those of the accounts that are there and not erased, as they are now, read in one statement each. */
+export const signInAccounts = async (
   executor: Executor,
-  userId: string,
-): Promise<SignInAccount | undefined> => {
-  const person = await executor
+  userIds: readonly string[],
+): Promise<ReadonlyMap<string, SignInAccount>> => {
+  if (userIds.length === 0) return new Map();
+  const people = await executor
     .selectFrom('users')
     .select([
+      'id',
       'email',
       'email_verified',
       'email_sign_in_at',
@@ -84,13 +86,14 @@ export const signInAccount = async (
       'google_made',
       'two_factor_enabled',
     ])
-    .where('id', '=', userId)
+    .where('id', 'in', userIds)
     .where('deleted_at', 'is', null)
-    .executeTakeFirst();
-  if (person === undefined) return undefined;
+    .execute();
+  if (people.length === 0) return new Map();
   const accounts = await executor
     .selectFrom('accounts')
     .select([
+      'user_id',
       'provider_id',
       'account_id',
       'password',
@@ -99,43 +102,59 @@ export const signInAccount = async (
       'last_sign_in_at',
       HOLDS_PASSWORD.as('holds_password'),
     ])
-    .where('user_id', '=', userId)
+    .where('user_id', 'in', userIds)
     .orderBy('created_at')
     .orderBy('id')
     .execute();
-  const password = accounts.find((each) => each.holds_password);
   const passkeys = await executor
     .selectFrom('passkeys')
-    .select(['id', 'rp_id'])
-    .where('user_id', '=', userId)
+    .select(['id', 'user_id', 'rp_id'])
+    .where('user_id', 'in', userIds)
     .orderBy('created_at')
     .orderBy('id')
     .execute();
-  const signIn = (await signInsOf(executor, [{ id: userId, ...person }])).get(userId);
-  return {
-    ...person,
-    passkeys: passkeys.map(({ id, rp_id: rpId }) => ({ id, rpId })),
-    organisationSignsIn: signIn?.owner === 'organisation',
-    passwordHash: password?.password ?? null,
-    passwordTimes: password && {
-      chosenAt: password.updated_at,
-      lastSignInAt: password.last_sign_in_at,
-    },
-    identities: accounts.flatMap((each) => {
-      const provider = linkedProvider(each.provider_id);
-      return provider === undefined
-        ? []
-        : [
-            {
-              provider,
-              accountId: each.account_id,
-              linkedAt: each.created_at,
-              lastSignInAt: each.last_sign_in_at,
-            },
-          ];
+  const signIns = await signInsOf(executor, people);
+  return new Map(
+    people.map(({ id: userId, ...person }) => {
+      const own = accounts.filter((each) => each.user_id === userId);
+      const password = own.find((each) => each.holds_password);
+      return [
+        userId,
+        {
+          ...person,
+          passkeys: passkeys
+            .filter((each) => each.user_id === userId)
+            .map(({ id, rp_id: rpId }) => ({ id, rpId })),
+          organisationSignsIn: signIns.get(userId)?.owner === 'organisation',
+          passwordHash: password?.password ?? null,
+          passwordTimes: password && {
+            chosenAt: password.updated_at,
+            lastSignInAt: password.last_sign_in_at,
+          },
+          identities: own.flatMap((each) => {
+            const provider = linkedProvider(each.provider_id);
+            return provider === undefined
+              ? []
+              : [
+                  {
+                    provider,
+                    accountId: each.account_id,
+                    linkedAt: each.created_at,
+                    lastSignInAt: each.last_sign_in_at,
+                  },
+                ];
+          }),
+        },
+      ];
     }),
-  };
+  );
 };
+
+/** The account as it is now; `undefined` for one that is erased or was never there. */
+export const signInAccount = async (
+  executor: Executor,
+  userId: string,
+): Promise<SignInAccount | undefined> => (await signInAccounts(executor, [userId])).get(userId);
 
 export interface WaysIn {
   readonly password: boolean;

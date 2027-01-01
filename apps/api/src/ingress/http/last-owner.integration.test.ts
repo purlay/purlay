@@ -32,7 +32,7 @@ import { aRecordingLogger, testConfig, testDependencies } from '../../testing/do
 import { aRoom } from '../../testing/rooms';
 import { aSession } from '../../testing/signed-in';
 import { aMemoryStore } from '../../testing/storage';
-import { aUserRow, type TestUser } from '../../testing/users';
+import { aKeptPassword, aUserRow, type TestUser } from '../../testing/users';
 import { createApp, type HttpApplication } from './app';
 
 const ORIGIN = 'https://purlay.test';
@@ -587,6 +587,8 @@ const soleOwnerships = async (
 describe('integration: what the console says of owners', () => {
   test('a suspended owner is marked, and a workspace nobody who can sign in owns; lifting it takes both back', async () => {
     const { workspaceId, ada, bob } = await aWorkspace();
+    // The server here sends no mail: the console counts an owner who has something to sign in with.
+    for (const owner of [ada, bob]) await aKeptPassword(db, owner.userId);
     const administrator = await anAdministrator();
     const said = async (): Promise<unknown> => {
       const workspace = await listed(administrator, workspaceId);

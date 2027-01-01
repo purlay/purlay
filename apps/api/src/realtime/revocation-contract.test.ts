@@ -223,6 +223,10 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
   'apps/api/src/modules/workspaces/members.ts#changeRole': {
     none: 'changes what a member may manage, not which channels they see (#51)',
   },
+  // The administrator of the server makes a member an owner (D-567): a role, and every role sees the same channels.
+  'apps/api/src/modules/administration/workspace-handover.ts#handOverWithin': {
+    none: 'changes what a member may manage, not which channels they see (#51)',
+  },
   // Out of the workspace — removed by an admin, or leaving (D-152), both through `takeOut`, which has chat
   // take them out of its channels (`leaveAll`, D-250): their sockets stop receiving every channel they could
   // see in it.

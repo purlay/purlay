@@ -22,7 +22,7 @@ import { comesToWait } from '../../testing/in-turn';
 import { aRecordingLogger, testConfig, testDependencies } from '../../testing/doubles';
 import { testNeeding } from '../../testing/needs';
 import { aSession } from '../../testing/signed-in';
-import { aUniqueSlug, aUserRow, type TestUser } from '../../testing/users';
+import { aKeptPassword, aUniqueSlug, aUserRow, type TestUser } from '../../testing/users';
 import { createApp, type HttpApplication } from './app';
 
 const ORIGIN = 'https://purlay.test';
@@ -40,6 +40,7 @@ interface Person extends TestUser {
 
 const signedIn = async (name: string): Promise<Person> => {
   const user = await aUserRow(db, name);
+  await aKeptPassword(db, user.userId);
   const { token } = await aSession(db, systemClock, user.userId);
   return { ...user, cookie: `${SESSION_COOKIE}=${token}` };
 };

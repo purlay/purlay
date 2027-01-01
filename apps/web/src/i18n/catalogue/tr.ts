@@ -1405,6 +1405,7 @@ export const tr = {
   'audit.kind.workspace.renamed': 'Çalışma alanının adı değişti',
   'audit.kind.workspace.urgent_messages_changed': 'Acil mesaj teslimi değişti',
   'audit.kind.workspace.time_zone_changed': 'Çalışma alanı saat dilimi değişti',
+  'audit.kind.workspace.handed_over': 'Sahiplik sunucu yöneticisince devredildi',
   'audit.kind.retention.changed': 'Saklama süresi değişti',
   'audit.kind.account.erased': 'Hesap silindi',
   'audit.kind.content.erased': 'Yazılanlar istek üzerine silindi',
@@ -1527,6 +1528,8 @@ export const tr = {
   'audit.kind.saved_view.shared': 'Görünüm paylaşıldı ya da kişisel yapıldı',
   'audit.kind.saved_view.deleted': 'Paylaşılan görünüm silindi',
   'audit.action.member.role_changed': '{actor}, {target} rolünü {from} yerine {to} yaptı',
+  'audit.action.workspace.handed_over':
+    '{actor} (sunucu yöneticisi), oturum açabilen sahip kalmadığı için {target} kişisini sahip yaptı',
   'audit.action.member.guest_access_changed': '{actor}, {target} için misafir erişimini değiştirdi',
   'audit.action.member.removed': '{actor}, {target} kişisini çıkardı',
   'audit.action.member.left': '{actor} çalışma alanından ayrıldı',
@@ -6172,6 +6175,7 @@ export const tr = {
   'admin.status': 'Durum',
   'admin.search': 'Ad, kullanıcı adı veya e-posta ile ara',
   'admin.audit.action.server.workspace_created': 'Birisi için çalışma alanı açıldı',
+  'admin.audit.action.server.workspace_handed_over': 'Çalışma alanının sahipliği devredildi',
   'admin.workspace.create': 'Çalışma alanı aç',
   'admin.workspace.create.title': 'Birisi için çalışma alanı açın',
   'admin.workspace.create.bodyMailed':
@@ -6202,6 +6206,25 @@ export const tr = {
   'admin.workspace.signsInNot': 'Oturum açamıyor',
   'admin.workspace.accountSuspended': 'Hesabı askıda',
   'admin.workspace.theirOwn': 'Sahipliği kendileri devreder.',
+  'admin.workspace.ownerless':
+    'Oturum açabilen sahibi yok: kimse kişi çağıramaz, rol değiştiremez.',
+  'admin.workspace.handOver': 'Sahipliği devret…',
+  'admin.workspace.handOver.title': '{name} için yeni sahip',
+  'admin.workspace.handOver.body':
+    '{names} oturum açamıyor. Seçtiğiniz üye alanın sahibi olur; kişileri, rolleri ve ayarları yönetir.',
+  'admin.workspace.handOver.bodyNobody':
+    'Alanın sahibi yok. Seçtiğiniz üye alanın sahibi olur; kişileri, rolleri ve ayarları yönetir.',
+  'admin.workspace.handOver.members': 'Alanın üyeleri',
+  'admin.workspace.handOver.more': 'Daha fazla üye göster',
+  'admin.workspace.handOver.nobody':
+    'Sahipliği alabilecek bir üye yok: oturum açabilen bir tam üye gerekir. Konuklar ve siz seçilemezsiniz.',
+  'admin.workspace.handOver.noteMailed':
+    'Adresi doğrulanmış yeni ve eski sahiplere e-posta gider, denetim kaydına yazılır. Kendinizi seçemezsiniz.',
+  'admin.workspace.handOver.note': 'Denetim kaydına yazılır. Kendinizi seçemezsiniz.',
+  'admin.workspace.handOver.submit': 'Sahipliği devret',
+  'admin.workspace.handOver.stillOwned':
+    'Sahiplerden biri artık oturum açabiliyor. Devretmeye gerek kalmadı; hiçbir şey değişmedi.',
+  'admin.workspace.handOver.gone': 'Bu kişi artık seçilemiyor. Başka bir üye seçin.',
   'admin.workspace.storage': 'Depolama ve modüller',
   'admin.workspace.storageUsed': 'Depolama',
   'admin.workspace.storageOf': '{used} / {quota} kullanılıyor',
@@ -6327,8 +6350,6 @@ export const tr = {
   'admin.owners': 'Sahipler (ilk üç)',
   'admin.ownerSuspended': '{name} (askıda)',
   'admin.ownerless': 'Hiçbir sahibi oturum açamıyor',
-  'admin.ownerless.body':
-    'Sahiplerinden biri yeniden oturum açabilene kadar kimse başka bir sahip atayamaz ve alanı silemez.',
   'admin.members': 'Üyeler',
   'admin.ownerCount': 'Sahipler',
   'admin.used': 'Kullanılan depolama',

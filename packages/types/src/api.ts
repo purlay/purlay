@@ -978,6 +978,8 @@ export const AUDIT_ACTIONS = [
   /** The words the workspace does not allow changed (D-480): how many were added and taken off, never which. */
   'workspace.forbidden_words_changed',
   'workspace.time_zone_changed',
+  /** The server's administrator made a member the owner, as no owner could sign in (D-567): the role they had before. */
+  'workspace.handed_over',
   'workspace.mfa.enrolled',
   'workspace.mfa.rotated',
   'workspace.mfa.revoked',
@@ -1149,6 +1151,7 @@ export const CORE_AUDIT_ACTIONS = [
   'workspace.urgent_messages_changed',
   'workspace.forbidden_words_changed',
   'workspace.time_zone_changed',
+  'workspace.handed_over',
   'workspace.mfa.enrolled',
   'workspace.mfa.rotated',
   'workspace.mfa.revoked',

@@ -13,8 +13,9 @@ import { Button } from '../../ui/button';
 import { useModuleName } from './module-name';
 import { cn } from '../../ui/cn';
 import { SettingsCard, SettingsRow, cardNoteClasses } from '../settings/page';
-import { AccountRow } from '../settings/pages/account-row';
+import { AccountNote, AccountPill, AccountRow } from '../settings/pages/account-row';
 import { useAdministrationClient } from './context';
+import { HandOverDialog } from './hand-over-dialog';
 import { Facts, QueryState } from './parts';
 import { ModulesForm, QuotaForm } from './workspace-forms';
 import { WorkspaceStatus } from './workspace-status';
@@ -45,12 +46,11 @@ export const WorkspacePage = ({ id }: { readonly id: string }): React.JSX.Elemen
 const Details = ({ workspace }: { readonly workspace: ServerWorkspace }): React.JSX.Element => {
   const { t, format } = useI18n();
   const moduleName = useModuleName();
-  const [changing, setChanging] = useState<'quota' | 'modules' | null>(null);
+  const [changing, setChanging] = useState<'quota' | 'modules' | 'owner' | null>(null);
   const close = (): void => {
     setChanging(null);
   };
   const live = workspace.deletedAt === null;
-  const unnamed = workspace.ownerCount - workspace.owners.length;
   return (
     <>
       <header className="flex flex-col gap-1">
@@ -79,34 +79,12 @@ const Details = ({ workspace }: { readonly workspace: ServerWorkspace }): React.
             ]}
           />
         </SettingsCard>
-        <SettingsCard title={t('admin.ownerCount')}>
-          {workspace.owners.length === 0 ? (
-            <p className={cardNoteClasses}>{t('admin.none')}</p>
-          ) : (
-            <ul>
-              {workspace.owners.map((owner) => (
-                <AccountRow
-                  key={owner.id}
-                  glyph="person"
-                  title={owner.displayName}
-                  small={t(
-                    owner.canSignIn
-                      ? 'admin.workspace.signsIn'
-                      : owner.suspended
-                        ? 'admin.workspace.accountSuspended'
-                        : 'admin.workspace.signsInNot',
-                  )}
-                />
-              ))}
-            </ul>
-          )}
-          {live && (
-            <p className={cn(cardNoteClasses, 'border-t-hairline border-border-subtle')}>
-              {unnamed > 0 && <>{t('admin.workspace.moreOwners', { count: unnamed })} </>}
-              {t(workspace.hasUsableOwner ? 'admin.workspace.theirOwn' : 'admin.ownerless.body')}
-            </p>
-          )}
-        </SettingsCard>
+        <Owners
+          workspace={workspace}
+          onHandOver={() => {
+            setChanging('owner');
+          }}
+        />
         <SettingsCard title={t('admin.workspace.storage')}>
           <SettingsRow
             label={t('admin.workspace.storageUsed')}
@@ -158,6 +136,80 @@ const Details = ({ workspace }: { readonly workspace: ServerWorkspace }): React.
       </div>
       {changing === 'quota' && <QuotaForm workspace={workspace} onClose={close} />}
       {changing === 'modules' && <ModulesForm workspace={workspace} onClose={close} />}
+      {changing === 'owner' && <HandOverDialog workspace={workspace} onClose={close} />}
     </>
+  );
+};
+
+/**
+ * Who owns it. Only where none of them can sign in, and the workspace is not on its way out, is it offered to
+ * hand it over; otherwise the card says who does that.
+ */
+const Owners = ({
+  workspace,
+  onHandOver,
+}: {
+  readonly workspace: ServerWorkspace;
+  readonly onHandOver: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  const live = workspace.deletedAt === null;
+  const handsOver = live && !workspace.hasUsableOwner;
+  const unnamed = workspace.ownerCount - workspace.owners.length;
+  const button = (
+    <Button variant="primary" onClick={onHandOver}>
+      {t('admin.workspace.handOver')}
+    </Button>
+  );
+  const warning = <AccountNote tone="warning">{t('admin.workspace.ownerless')}</AccountNote>;
+  return (
+    <SettingsCard title={t('admin.ownerCount')}>
+      {workspace.owners.length === 0 ? (
+        <div className={cn(cardNoteClasses, 'flex flex-col items-start gap-3')}>
+          <p>{t('admin.none')}</p>
+          {handsOver && (
+            <>
+              {warning}
+              {button}
+            </>
+          )}
+        </div>
+      ) : (
+        <ul>
+          {workspace.owners.map((owner, index) => {
+            // The warning and the button are the card's: they stand with the first owner it names.
+            const asks = handsOver && index === 0;
+            return (
+              <AccountRow
+                key={owner.id}
+                glyph="person"
+                title={owner.displayName}
+                pill={
+                  owner.canSignIn ? undefined : (
+                    <AccountPill tone="warning">
+                      {t(
+                        owner.suspended
+                          ? 'admin.workspace.accountSuspended'
+                          : 'admin.workspace.signsInNot',
+                      )}
+                    </AccountPill>
+                  )
+                }
+                small={owner.canSignIn ? t('admin.workspace.signsIn') : owner.email}
+                note={asks ? warning : undefined}
+              >
+                {asks ? button : undefined}
+              </AccountRow>
+            );
+          })}
+        </ul>
+      )}
+      {live && (unnamed > 0 || workspace.hasUsableOwner) && (
+        <p className={cn(cardNoteClasses, 'border-t-hairline border-border-subtle')}>
+          {unnamed > 0 && <>{t('admin.workspace.moreOwners', { count: unnamed })} </>}
+          {workspace.hasUsableOwner && t('admin.workspace.theirOwn')}
+        </p>
+      )}
+    </SettingsCard>
   );
 };

@@ -51,6 +51,7 @@ export const ServerAuditAction = Type.Union([
   Type.Literal('server.two_factor_turned_off'),
   Type.Literal('server.quota_changed'),
   Type.Literal('server.workspace_created'),
+  Type.Literal('server.workspace_handed_over'),
   Type.Literal('server.smtp_tested'),
   Type.Literal('server.admission_policy_changed'),
   Type.Literal('server.identity_changed'),

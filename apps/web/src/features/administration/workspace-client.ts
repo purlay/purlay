@@ -3,6 +3,7 @@ import { Value } from '@sinclair/typebox/value';
 import type { Static, TSchema } from '@sinclair/typebox';
 import {
   ServerWorkspace,
+  ServerWorkspaceCandidatePage,
   ServerWorkspacePage,
   type ServerWorkspaceCreateRequest,
   type ServerWorkspaceModuleRequest,
@@ -15,6 +16,12 @@ export interface WorkspaceCalls {
   workspaces: (query: ServerWorkspacesQuery, signal?: AbortSignal) => Promise<ServerWorkspacePage>;
   workspace: (id: string, signal?: AbortSignal) => Promise<ServerWorkspace>;
   makeWorkspace: (input: ServerWorkspaceCreateRequest) => Promise<ServerWorkspace>;
+  ownerCandidates: (
+    id: string,
+    after: string | undefined,
+    signal?: AbortSignal,
+  ) => Promise<ServerWorkspaceCandidatePage>;
+  handOver: (id: string, userId: string) => Promise<void>;
   quota: (id: string, quotaBytes: number) => Promise<void>;
   workspaceModule: (id: string, body: ServerWorkspaceModuleRequest) => Promise<void>;
 }
@@ -39,6 +46,15 @@ export const workspaceCalls = (
     const { status, json } = await call('POST', '/api/server/workspaces', input);
     if (!Value.Check(ServerWorkspace, json)) throw malformed(status);
     return json;
+  },
+  ownerCandidates: async (id, after, signal) =>
+    await read(
+      `${at(id)}/owner-candidates?${queryString({ after })}`,
+      ServerWorkspaceCandidatePage,
+      signal,
+    ),
+  handOver: async (id, userId): Promise<void> => {
+    await call('POST', `${at(id)}/owner`, { userId });
   },
   quota: async (id, quotaBytes): Promise<void> => {
     await call('POST', `${at(id)}/quota`, { quotaBytes });

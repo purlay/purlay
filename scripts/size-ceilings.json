@@ -1359,8 +1359,8 @@
     },
     "apps/web/src/features/settings/pages/audit.tsx": {
       "lines": [700],
-      "functions": [650, 380],
-      "complexity": [80, 25]
+      "functions": [625, 380],
+      "complexity": [78, 25]
     },
     "apps/web/src/features/settings/pages/company-connection-editor.tsx": {
       "functions": [190],

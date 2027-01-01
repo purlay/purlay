@@ -106,6 +106,16 @@ const HELD_ELSEWHERE: Readonly<
     file: 'apps/api/src/ingress/http/server-workspaces.integration.test.ts',
     schema: 'ServerWorkspace',
   },
+  listServerWorkspaceOwnerCandidates: {
+    why: 'the server administrator’s alone, and only for a workspace no owner can sign in to; the console’s own test reads it',
+    file: 'apps/api/src/ingress/http/server-workspace-handover.integration.test.ts',
+    schema: 'ServerWorkspaceCandidatePage',
+  },
+  handOverServerWorkspace: {
+    why: 'the server administrator’s alone, and only for a workspace no owner can sign in to; the console’s own test hands one over',
+    file: 'apps/api/src/ingress/http/server-workspace-handover.integration.test.ts',
+    schema: 'ServerWorkspace',
+  },
   setMyFirstPassword: {
     why: 'needs a server that can send mail, and ends every other session of the person who asks (D-481)',
     file: 'apps/api/src/ingress/http/first-password.integration.test.ts',

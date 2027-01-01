@@ -27,6 +27,8 @@ import { LAST_USED_STALE_AFTER_MS } from '../auth/sessions';
 import { lapseCutoffs, type SessionLifetime } from '../auth/session-lifetime';
 import { snapshotOn } from '../../platform/transactions';
 import { accountMaySignIn } from '../../platform/may-sign-in';
+import type { SignInServer } from '../auth/ways-in';
+import { whoCanSignIn } from './who-can-sign-in';
 
 /** How many owners the list names of each workspace; its own page names more. */
 const LISTED_OWNERS = 3;
@@ -268,8 +270,7 @@ interface WorkspaceRow {
   readonly used: string;
   readonly members: string;
   readonly owners_count: string;
-  readonly owners: ServerWorkspace['owners'];
-  readonly has_usable_owner: boolean;
+  readonly owners: Omit<ServerWorkspace['owners'][number], 'canSignIn'>[];
 }
 
 /** Which workspaces to read: one by its id, or a page of those a search and a status leave. */
@@ -310,12 +311,9 @@ const workspaceRows = async (
         'owners_count',
       ),
       sql<
-        ServerWorkspace['owners']
-      >`(select coalesce(json_agg(o), '[]'::json) from (select u.id, u.display_name as "displayName", u.suspended_at is not null as "suspended", ${accountMaySignIn('u')} as "canSignIn" from workspace_members m join users u on u.id = m.user_id where m.workspace_id = w.id and m.role = 'owner' order by u.id limit ${selection.ownersShown}) o)`.as(
+        WorkspaceRow['owners']
+      >`(select coalesce(json_agg(o), '[]'::json) from (select u.id, u.display_name as "displayName", u.email, u.suspended_at is not null as "suspended" from workspace_members m join users u on u.id = m.user_id where m.workspace_id = w.id and m.role = 'owner' order by u.id limit ${selection.ownersShown}) o)`.as(
         'owners',
-      ),
-      sql<boolean>`exists (select 1 from workspace_members m join users u on u.id = m.user_id where m.workspace_id = w.id and m.role = 'owner' and ${accountMaySignIn('u')})`.as(
-        'has_usable_owner',
       ),
     ])
     .orderBy('w.id', 'desc')
@@ -337,16 +335,52 @@ const workspaceRows = async (
   return await statement.execute();
 };
 
+/** What a build and a server are, as far as the console's view of a workspace depends on them. */
+export interface WorkspaceViewing {
+  /** What the build carries and the server's mode, for the modules each workspace may use (D-289). */
+  readonly catalogue: EntitlementCatalogue;
+  /** The modules this process runs. */
+  readonly running: readonly string[];
+  /** What this server signs people in with: whether an owner has a way in. */
+  readonly server: SignInServer;
+}
+
+/** Every owner of each of these workspaces, the ones a list does not name too, and who of them can sign in. */
+const ownersWhoCanSignIn = async (
+  tx: Executor,
+  server: SignInServer,
+  ids: readonly string[],
+): Promise<{
+  readonly canSignIn: (workspaceId: string, userId: string) => boolean;
+  readonly usable: ReadonlySet<string>;
+}> => {
+  const owners =
+    ids.length === 0
+      ? []
+      : await tx
+          .selectFrom('workspace_members')
+          .select(['workspace_id', 'user_id'])
+          .where('workspace_id', 'in', ids)
+          .where('role', '=', 'owner')
+          .execute();
+  const people = owners.map((row) => ({ workspaceId: row.workspace_id, userId: row.user_id }));
+  const can = await whoCanSignIn(tx, server, people);
+  return {
+    canSignIn: (workspaceId, userId) => can({ workspaceId, userId }),
+    usable: new Set(people.filter(can).map((person) => person.workspaceId)),
+  };
+};
+
 const workspaceViews = async (
   tx: Executor,
   admin: ServerAdminSession,
   rows: readonly WorkspaceRow[],
-  catalogue: EntitlementCatalogue,
-  running: readonly string[],
+  { catalogue, running, server }: WorkspaceViewing,
 ): Promise<ServerWorkspace[]> => {
   const ids = rows.map((row) => row.id);
   const retention = await serverRetention(tx, admin, ids);
   const grants = await grantsOf(tx, catalogue, running, ids);
+  const owners = await ownersWhoCanSignIn(tx, server, ids);
   return rows.map((row) => ({
     id: row.id,
     name: row.name,
@@ -356,8 +390,11 @@ const workspaceViews = async (
     purgedAt: iso(row.purged_at),
     memberCount: Number(row.members),
     ownerCount: Number(row.owners_count),
-    owners: row.owners,
-    hasUsableOwner: row.has_usable_owner,
+    owners: row.owners.map((owner) => ({
+      ...owner,
+      canSignIn: owners.canSignIn(row.id, owner.id),
+    })),
+    hasUsableOwner: owners.usable.has(row.id),
     usedBytes: row.used,
     quotaBytes: row.storage_quota_bytes,
     retentionDays: retention.get(row.id) ?? null,
@@ -369,8 +406,7 @@ export const readServerWorkspace = async (
   db: Executor,
   admin: ServerAdminSession,
   workspaceId: string,
-  catalogue: EntitlementCatalogue,
-  running: readonly string[],
+  viewing: WorkspaceViewing,
 ): Promise<ServerWorkspace> =>
   await snapshotOn(db)(async (tx) => {
     const rows = await workspaceRows(tx, {
@@ -378,7 +414,7 @@ export const readServerWorkspace = async (
       ownersShown: SERVER_WORKSPACE_OWNERS_MAX,
       limit: 1,
     });
-    const [workspace] = await workspaceViews(tx, admin, rows, catalogue, running);
+    const [workspace] = await workspaceViews(tx, admin, rows, viewing);
     if (workspace === undefined) throw workspaceNotFound();
     return workspace;
   });
@@ -387,10 +423,7 @@ export const listServerWorkspaces = async (
   db: Executor,
   admin: ServerAdminSession,
   query: ServerWorkspacesQuery,
-  /** What the build carries and the server's mode, for the modules each workspace may use (D-289). */
-  catalogue: EntitlementCatalogue,
-  /** The modules this process runs. */
-  running: readonly string[],
+  viewing: WorkspaceViewing,
 ): Promise<ServerWorkspacePage> =>
   await snapshotOn(db)(async (tx) => {
     const limit = query.limit ?? 50;
@@ -399,7 +432,7 @@ export const listServerWorkspaces = async (
       ownersShown: LISTED_OWNERS,
       limit: limit + 1,
     });
-    const data = await workspaceViews(tx, admin, rows.slice(0, limit), catalogue, running);
+    const data = await workspaceViews(tx, admin, rows.slice(0, limit), viewing);
     return { data, nextCursor: rows.length > limit ? (data.at(-1)?.id ?? null) : null };
   });
 

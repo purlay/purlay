@@ -2,7 +2,7 @@
  * A row's item keys and its menu in the list over every project (#2386): the project List's own (D-417, D-531), on the chosen
  * rows where the row is one of several chosen, else on that row alone. What is a project's alone is left out or said.
  */
-import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
+import { afterEach, beforeAll, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { fireEvent, within } from '@testing-library/react';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
@@ -27,6 +27,10 @@ const visit = async (options: Parameters<typeof openAllItems>[0]): Promise<AllIt
 };
 installDom();
 tallViewports();
+// Loaded before, so that how long a chunk takes on a busy machine is no part of what a test waits for.
+beforeAll(async () => {
+  await import('../../../app/deferred');
+});
 
 beforeEach(() => {
   inView = installInView();
@@ -191,8 +195,14 @@ describe('the row’s menu', () => {
 const choices = (at: AllItemsWorld): unknown[] =>
   at.view.queryAllByRole('option').map((option) => option.textContent);
 
+/** The choices come in the palette, a chunk of its own: read as the first field is opened, so they are waited for. */
+const offered = async (at: AllItemsWorld): Promise<unknown[]> => {
+  await at.view.findAllByRole('option');
+  return choices(at);
+};
+
 const pickChoice = async (at: AllItemsWorld, name: RegExp): Promise<void> => {
-  await person().click(at.view.getByRole('option', { name }));
+  await person().click(await at.view.findByRole('option', { name }));
   await settle();
   await settle();
 };
@@ -212,7 +222,7 @@ describe('a field’s key on several chosen rows', () => {
   scene('W offers their project’s statuses and gives them all the one picked', async () => {
     const at = await chooseTwo(ONE_PROJECT);
     await key(at, 1, 'w');
-    expect(choices(at)).toHaveLength(3);
+    expect(await offered(at)).toHaveLength(3);
     await pickChoice(at, /Teslim edildi/);
     expect(at.changed.at(-1)?.changes.map((change) => change.itemId)).toEqual([id(1), id(2)]);
   });
@@ -233,7 +243,7 @@ describe('a field’s key on several chosen rows', () => {
     ]);
     for (const pressed of ['a', 'g']) {
       await key(at, 1, pressed);
-      expect(choices(at).length).toBeGreaterThan(0);
+      expect((await offered(at)).length).toBeGreaterThan(0);
       fireEvent.keyDown(at.view.getByRole('combobox'), { key: 'Escape' });
       await settle();
     }

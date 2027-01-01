@@ -92,10 +92,18 @@ afterAll(async () => {
   await cloned.drop();
 }, DROP_HOOK_MS);
 
+/** How many statements are waiting for the table the test holds. */
+const waitingOnTheLock = async (): Promise<number> => {
+  const { rows } = await sql<{ waiting: number }>`
+    select count(*)::int as waiting from pg_locks
+    where relation = 'work_items'::regclass and not granted`.execute(cloned.db);
+  return rows[0]?.waiting ?? 0;
+};
+
 /** Resolves once `ready()` holds, or says what it was waiting for; a condition, never a pause. */
-const until = async (what: string, ready: () => boolean): Promise<void> => {
+const until = async (what: string, ready: () => boolean | Promise<boolean>): Promise<void> => {
   const deadline = performance.now() + 30_000;
-  while (!ready()) {
+  while (!(await ready())) {
     if (performance.now() > deadline) throw new Error(`gave up waiting for ${what}`);
     await Bun.sleep(5);
   }
@@ -145,8 +153,14 @@ describe('integration: projects over the share of the pool', () => {
             return answer;
           }),
         );
-        // The ones over the share are refused; the ones inside it are still waiting on the lock.
-        await until('the refusals', () => settled.length === requests - share);
+        // The ones over the share are refused; the ones inside it are still waiting on the lock. With no share held,
+        // more than the share wait there instead, which ends the wait at once.
+        await until(
+          'the refusals',
+          async () => settled.length === requests - share || (await waitingOnTheLock()) > share,
+        );
+        expect(await waitingOnTheLock()).toBeLessThanOrEqual(share);
+        expect(settled).toHaveLength(requests - share);
         for (const answer of settled) {
           expect(answer.status).toBe(503);
           expect(answer.body).toMatchObject({ error: { code: 'DATABASE_UNAVAILABLE' } });

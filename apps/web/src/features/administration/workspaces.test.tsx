@@ -310,7 +310,7 @@ describe('a workspace made for somebody', () => {
     );
     await person().click(await view.findByRole('button', { name: 'Make a workspace' }));
     await settle();
-    expect(view.queryByText(/An e-mail goes to them\./) !== null).toBe(said);
+    expect(view.queryByText(/confirmed their address, an e-mail goes to them\./) !== null).toBe(said);
   });
 
   test('the short name follows the name, what was asked is sent, and its page opens', async () => {

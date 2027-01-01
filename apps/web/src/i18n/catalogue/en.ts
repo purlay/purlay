@@ -6285,7 +6285,7 @@ export const en = {
   'admin.workspace.create': 'Make a workspace',
   'admin.workspace.create.title': 'Make a workspace for somebody',
   'admin.workspace.create.bodyMailed':
-    'The workspace is the person’s you choose. An e-mail goes to them. You do not become a member and do not see inside it.',
+    'The workspace is the person’s you choose. If they have confirmed their address, an e-mail goes to them. You do not become a member and do not see inside it.',
   'admin.workspace.create.body':
     'The workspace is the person’s you choose. You do not become a member and do not see inside it.',
   'admin.workspace.create.slugHint': 'Shown in the address: /w/{slug}',

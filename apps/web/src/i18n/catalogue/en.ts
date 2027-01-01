@@ -2084,7 +2084,7 @@ export const en = {
   'incident.better': '{name} lowered it from SEV{from} to SEV{to}',
   'pins.pin': 'Pin',
   'pins.unpinOf': 'Unpin the message from {name}',
-  'pins.jumpTo': 'Go to the message from {name}',
+  'pins.jumpTo': 'Go to message from {name}',
   'pins.unpin': 'Unpin',
   'pins.pinned': 'Pinned',
   'pins.failed': 'The message was not pinned.',

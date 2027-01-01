@@ -11,7 +11,7 @@ import type { SignInLocale } from './sign-in-letters';
 export type AccountDecision = 'approved' | 'denied' | 'admin-granted' | 'admin-revoked';
 
 /** Whether the account is still as the decision left it. */
-export const decisionStands = (
+const decisionStands = (
   decision: AccountDecision,
   account: { readonly admission_state: string; readonly is_server_admin: boolean },
 ): boolean => {
@@ -71,7 +71,7 @@ const ABOUT_SERVER: Readonly<Record<SignInLocale, string>> = {
   tr: 'Bu e-posta şu sunucudaki hesabınızla ilgilidir:',
 };
 
-export const accountLetter = (
+const accountLetter = (
   to: string,
   locale: SignInLocale,
   decision: AccountDecision,
@@ -83,4 +83,54 @@ export const accountLetter = (
       ? { kind: 'note', text: ABOUT_SERVER[locale], url: appUrl }
       : { kind: 'button', label: BUTTON[locale], url: appUrl };
   return composeLetter({ to, subject, locale, blocks: [{ kind: 'paragraph', text }, next] });
+};
+
+/** The word to a person that an administrator made a workspace for them (D-567): its name, and the way to it. */
+const workspaceLetter = (
+  to: string,
+  locale: SignInLocale,
+  workspace: { readonly name: string; readonly slug: string },
+  appUrl: string,
+): MailMessage => {
+  const words = {
+    en: {
+      subject: 'A workspace was made for you on Purlay',
+      text: `An administrator of your Purlay server made the workspace “${workspace.name}” for you. You are its owner.`,
+      button: 'Open the workspace',
+    },
+    tr: {
+      subject: 'Purlay’de sizin için bir çalışma alanı açıldı',
+      text: `Purlay sunucunuzun bir yöneticisi sizin için “${workspace.name}” çalışma alanını açtı. Alanın sahibi sizsiniz.`,
+      button: 'Çalışma alanını aç',
+    },
+  }[locale];
+  return composeLetter({
+    to,
+    subject: words.subject,
+    locale,
+    blocks: [
+      { kind: 'paragraph', text: words.text },
+      { kind: 'button', label: words.button, url: `${appUrl}/w/${workspace.slug}` },
+    ],
+  });
+};
+
+/** What an account is written about: a decision on it, or a workspace made for it. */
+export type AccountNews = AccountDecision | { readonly name: string; readonly slug: string };
+
+/** The letter for it, or none where it no longer stands: a suspended person could not open what a letter offers. */
+export const accountNewsLetter = (
+  to: string,
+  locale: SignInLocale,
+  news: AccountNews,
+  account: {
+    readonly admission_state: string;
+    readonly is_server_admin: boolean;
+    readonly suspended_at: Date | null;
+  },
+  appUrl: string,
+): MailMessage | undefined => {
+  if (account.suspended_at !== null) return undefined;
+  if (typeof news !== 'string') return workspaceLetter(to, locale, news, appUrl);
+  return decisionStands(news, account) ? accountLetter(to, locale, news, appUrl) : undefined;
 };

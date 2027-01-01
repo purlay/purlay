@@ -33,7 +33,7 @@ import {
   type LibrarySecret,
   type RightCode,
 } from './second-step-code';
-import { accountLetter, decisionStands, type AccountDecision } from './account-letters';
+import { accountNewsLetter, type AccountNews } from './account-letters';
 import { identityLinkedLetter, identityRemovedLetter } from './identity-letters';
 import { secondStepLetter, type SecondStepChange } from './second-step-letters';
 import type { SignInLocale } from './sign-in-letters';
@@ -158,7 +158,7 @@ export interface SecondStepGuard {
   /** The same for a provider the person removed (D-507). */
   readonly tellRemoved: (userId: string, provider: RemovableProvider) => Promise<void>;
   /** The same for what an administrator decided about the account (D-560). */
-  readonly tellDecision: (userId: string, decision: AccountDecision) => Promise<void>;
+  readonly tellDecision: (userId: string, news: AccountNews) => Promise<void>;
 }
 
 /** The recipient's account as a letter is about to be made. */
@@ -357,13 +357,10 @@ export const secondStepGuard = (deps: SecondStepDependencies): SecondStepGuard =
    * Read just before the letter is made: a denial and an approval committed one after the other must not arrive the other
    * way round, and a suspended person could not open what a letter offers (D-560).
    */
-  const tellDecision: SecondStepGuard['tellDecision'] = async (userId, decision) => {
+  const tellDecision: SecondStepGuard['tellDecision'] = async (userId, news) => {
     await write(
       userId,
-      (to, locale, account) =>
-        account.suspended_at === null && decisionStands(decision, account)
-          ? accountLetter(to, locale, decision, deps.baseUrl)
-          : undefined,
+      (to, locale, account) => accountNewsLetter(to, locale, news, account, deps.baseUrl),
       {
         purpose: 'account-decision',
         failed: 'an administrator’s decision could not be told by mail',

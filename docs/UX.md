@@ -896,7 +896,8 @@ right (D-122). The affordance is absent when there are no replies — an empty t
 every message is clutter that teaches people to ignore that region. While a root's thread is in
 the panel, its line is filled and says **Thread open**, so the eye finds where the panel came from. The line is as
 wide as what it says, under the message's words and from their left edge (D-177, D-187) — never the
-status a column away from the message it is about.
+status a column away from the message it is about. On a phone, where the status and **Show thread** do not
+fit on one line, the words go under the status, so the last reply's time is not cut.
 
 ### 4.2. The panel
 

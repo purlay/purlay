@@ -104,6 +104,72 @@ for (const width of [360, 390]) {
       await expect(page.getByRole('img', { name: /^Notifications: nothing until/ })).toBeVisible();
     });
 
+    test('a bookmark’s chip draws no × on a finger’s screen, and is removed from what a long press opens', async ({
+      page,
+      signIn,
+      tenant,
+    }) => {
+      const place = await aPlace(tenant, 'nöbet');
+      await place.alice.post(`/api/channels/${place.channelId}/bookmarks`, {
+        url: 'https://example.com/nobet',
+        title: 'Nöbet defteri',
+      });
+      await signIn('alice');
+      await open(page, `${place.path}/c/${place.channelId}`);
+      const bar = page.getByRole('navigation', { name: 'Bookmarks' });
+      const chip = bar.getByRole('link', { name: 'Nöbet defteri' });
+      await expect(chip).toBeVisible();
+      // Kept for a screen reader, drawn nowhere a finger could meet it.
+      const cross = await boxOf(bar.getByRole('button', { name: /^Remove the bookmark/ }));
+      expect(Math.max(cross.width, cross.height)).toBeLessThanOrEqual(1);
+      const drawn = await boxOf(chip);
+      const middle = { x: drawn.x + drawn.width / 2, y: drawn.y + drawn.height / 2 };
+      for (const y of [middle.y - 21, middle.y + 21]) {
+        expect(
+          await page.evaluate(
+            ([px, py]) => document.elementFromPoint(px, py)?.closest('a')?.textContent,
+            [middle.x, y] as const,
+          ),
+        ).toBe('Nöbet defteri');
+      }
+
+      const touch = await page.context().newCDPSession(page);
+      await touch.send('Input.dispatchTouchEvent', {
+        type: 'touchStart',
+        touchPoints: [{ x: drawn.x + 16, y: middle.y }],
+      });
+      const sheet = page.getByRole('dialog', { name: 'Nöbet defteri' });
+      await expect(sheet).toBeVisible();
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await expect(sheet).toBeVisible();
+      const remove = sheet.getByRole('button', { name: 'Remove the bookmark Nöbet defteri' });
+      expect((await boxOf(remove)).height).toBeGreaterThanOrEqual(44);
+      await remove.tap();
+      await expect(chip).toHaveCount(0);
+      expect(page.context().pages()).toHaveLength(1);
+    });
+
+    test.describe('in Turkish, which says it at greater length', () => {
+      test.use({ locale: 'tr-TR' });
+
+      test('a thread’s line shows when it was last replied to, whole', async ({
+        page,
+        signIn,
+        tenant,
+      }) => {
+        const place = await aPlace(tenant, 'yayın');
+        const root = await place.alice.say(place.channelId, 'yayın akşama kaldı mı?');
+        for (let reply = 1; reply <= 7; reply += 1) {
+          await place.bob.say(place.channelId, `yanıt ${String(reply)}`, { parentId: root.id });
+        }
+        await signIn('alice');
+        await page.goto(`${place.path}/c/${place.channelId}`);
+        const status = page.locator('[data-thread-summary]').getByText(/^Açık · 7 yanıt · son: /);
+        await expect(status).toBeVisible();
+        expect(await isCut(status)).toBe(false);
+      });
+    });
+
     test('a long name gives way, and the mark beside it stays whole', async ({
       page,
       signIn,

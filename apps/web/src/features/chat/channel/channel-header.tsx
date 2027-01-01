@@ -177,22 +177,22 @@ const TopicLine = ({
   const { t } = useI18n();
   if (folded) return null;
   return (
-    <>
-      <span
-        aria-hidden="true"
-        className="h-4 shrink-0 border-l-hairline border-border-subtle max-narrow:hidden"
-      />
-      {/* The topic is part of the same target for a pointer; a key reaches it by the name. */}
-      <button
-        type="button"
-        tabIndex={-1}
-        aria-hidden="true"
-        className="min-w-0 flex-1 basis-0 truncate text-left text-label text-ink-muted hover:text-ink max-narrow:hidden"
-        onClick={onOpen}
-      >
-        {topic ?? t('header.noTopic')}
-      </button>
-    </>
+    // What is left after the name: under 96 px of words beside the rule, both go, for a letter or two says nothing.
+    <div className="@container min-w-0 flex-1 basis-0 max-narrow:hidden">
+      <div className="hidden items-center gap-2 @min-[106px]:flex">
+        <span aria-hidden="true" className="h-4 shrink-0 border-l-hairline border-border-subtle" />
+        {/* The topic is part of the same target for a pointer; a key reaches it by the name. */}
+        <button
+          type="button"
+          tabIndex={-1}
+          aria-hidden="true"
+          className="min-w-0 flex-1 truncate text-left text-label text-ink-muted hover:text-ink"
+          onClick={onOpen}
+        >
+          {topic ?? t('header.noTopic')}
+        </button>
+      </div>
+    </div>
   );
 };
 

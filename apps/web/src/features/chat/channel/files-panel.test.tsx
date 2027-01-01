@@ -417,10 +417,6 @@ describe('a channel’s files panel', () => {
 
     expect(view.container.querySelector('[data-thread-root]')).toBeNull();
     expectFocusOn(within(panelOf(view)).getByRole('heading', { name: /Files/ }));
-    // On a narrow window the conversation under the panel is out of reach.
-    expect(view.container.querySelector('header')?.parentElement?.className).toContain(
-      'max-narrow:invisible',
-    );
     view.unmountAll();
   });
 

@@ -1,6 +1,6 @@
 /**
  * The frame every panel beside the conversation shares, other than a thread (D-129, D-130): a
- * labelled complementary region the thread's width, covering the conversation on a narrow window,
+ * labelled complementary region the thread's width, covering the conversation where there is no room for both,
  * with a heading that names it and its channel, a close control, and Esc.
  *
  * **Focus is the panel's** (`UX.md` §7): it moves to the heading as the panel opens, and comes back
@@ -12,6 +12,7 @@ import type { GlyphName } from '../../../components/icon';
 import { askForFocus, focusOnArrival } from '../../../ui/ask-for-focus';
 import { IconButton } from '../../../ui/icon-button';
 import { GlyphEmptyState } from '../../../ui/states';
+import { panelSideClasses, usePanelCovers } from './panel-room';
 import { useSidePanel } from './side-panel';
 
 export interface PanelFocus {
@@ -72,6 +73,7 @@ export const PanelFrame = ({
   readonly children: React.ReactNode;
 }): React.JSX.Element => {
   const { close } = useSidePanel();
+  const covers = usePanelCovers();
   return (
     <aside
       ref={focus.panelRef}
@@ -83,7 +85,7 @@ export const PanelFrame = ({
         event.preventDefault();
         close();
       }}
-      className="flex w-thread shrink-0 flex-col border-l-hairline border-border-subtle bg-surface-100 max-narrow:absolute max-narrow:inset-0 max-narrow:z-sticky max-narrow:w-full max-narrow:border-transparent"
+      className={panelSideClasses(covers)}
     >
       <div className="flex h-header shrink-0 items-center justify-between gap-2 border-b-hairline border-border-subtle px-4">
         <h2

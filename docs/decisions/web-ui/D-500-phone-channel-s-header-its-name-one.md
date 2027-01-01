@@ -30,7 +30,8 @@ composer took 186 px of 844, a third of it a formatting row. In a direct message
    screens (the menu and the bell), the bell's room held where none stands, and the name takes the rest; so the track
    moves as the window crosses that width, and not between the two screens. The menu repeats neither the star nor the
    bell, which stay on the head. Beside a panel or a thread the views are a glyph and the name has
-   their room, so the buttons move only under 360 px, where none fits: a window of 1200 and up is as it was.
+   their room, so the buttons move only under 360 px, where none fits: a window of 1200 and up is as it was. Since #3166 a
+   panel stands beside only where the conversation keeps 360 px or more, and under that lies over the head too (D-122).
 
 **Rejected.** The bell and Add people inside the channel's details, as first planned: the level stood below the fold of a long
 dialog, and a direct message has no details. A submenu inside the submenu for muting, as the wide bell's: a third menu over two on a

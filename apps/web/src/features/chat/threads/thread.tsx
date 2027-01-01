@@ -5,9 +5,9 @@ import { GitHubWorkPanel } from './github-issue';
  * that names it, follows it (D-161) and closes it, the root, the replies under an "N replies" rule, and the box to
  * answer in at the bottom.
  *
- * **Beside the conversation, not instead of it.** On a wide window the panel is a fixed width
- * (`w-thread`) and the feed keeps the rest; below the narrow line (`max-narrow`) there is no room
- * for two columns, so it covers the conversation, and its close control is the way back. It is a
+ * **Beside the conversation, not instead of it.** The panel is a fixed width (`w-thread`) and the
+ * feed keeps the rest; where there is no room for two columns (`panel-room.tsx`) it covers the
+ * conversation, and its close control is the way back. It is a
  * labelled complementary region; opening it moves focus in, and closing puts focus back on the
  * root in the feed (`thread-context.tsx`).
  *
@@ -46,6 +46,7 @@ import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { RootMissing } from './root-missing';
 import { useFeedPorts } from '../channel/feed-ports';
 import { useNowMinute } from '../channel/now-minute';
+import { panelSideClasses, usePanelCovers } from '../channel/panel-room';
 import { STICK_TO_BOTTOM_PX } from '../channel/scroll';
 import { Composer } from '../composer/composer';
 import { useStartEditing } from '../messages/editing';
@@ -232,6 +233,7 @@ const ThreadPanelView = ({
     if (id !== undefined) setFocusedId(id);
   };
 
+  const covers = usePanelCovers();
   const counted = t('thread.replies', { count: replyCount });
 
   return (
@@ -242,7 +244,7 @@ const ThreadPanelView = ({
       data-thread-root={rootId}
       aria-labelledby={headingId}
       onKeyDown={onKeyDown}
-      className="flex w-thread shrink-0 flex-col border-l-hairline border-border-subtle bg-surface-100 max-narrow:absolute max-narrow:inset-0 max-narrow:z-sticky max-narrow:w-full max-narrow:border-transparent"
+      className={panelSideClasses(covers)}
     >
       <div className="flex h-header shrink-0 items-center justify-between gap-2 border-b-hairline border-border-subtle px-4">
         <h2

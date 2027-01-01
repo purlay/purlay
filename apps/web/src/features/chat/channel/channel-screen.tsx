@@ -9,7 +9,7 @@
  * moves to another channel and again when they come back.
  *
  * **A thread opens beside it** (D-122): the channel's column and the thread panel share one row,
- * and the panel covers the column on a narrow window. Which thread is open belongs to this visit,
+ * and the panel covers the column where the row has no room for both (`panel-room.tsx`). Which thread is open belongs to this visit,
  * like the rest, unless the address names one. The channel's files open in the same place, in the
  * thread's stead (D-129, `side-panel.tsx`).
  *
@@ -24,7 +24,7 @@
  * not an owner or an admin is told so in the composer's place, and replies in a thread (D-243).
  */
 import { useDescribeFailure } from '../../../data/failure';
-import { lazy, Suspense, useCallback, useEffect, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import type { Channel } from '@purlay/types';
 import { useActions } from '../../../data/actions-provider';
 import { useChannels } from '../../../data/queries';
@@ -51,6 +51,7 @@ import { threadOnStep } from '../threads/thread-step';
 import { cn } from '../../../ui/cn';
 import { ThreadPanel } from '../threads/thread';
 import { FilesPanel } from './files-panel';
+import { PanelRoom, useCoveredFocus, usePanelCovers } from './panel-room';
 import { PinsPanel } from '../pins/pins-panel';
 import { IncidentBanner } from '../incidents/incident-banner';
 import { BookmarkBar } from '../bookmarks/bookmark-bar';
@@ -114,8 +115,8 @@ const AnnouncementNotice = (): React.JSX.Element => {
 };
 
 /**
- * The channel's own column: header, feed and composer. Below the narrow line an open thread covers
- * it, and what is covered is hidden too — from a screen reader and from Tab — while keeping its
+ * The channel's own column: header, feed and composer. Where an open thread or panel covers
+ * it, what is covered is hidden too — from a screen reader and from Tab — while keeping its
  * place and its scroll, so closing the thread puts the reader back where they were.
  */
 const ConversationColumn = ({
@@ -125,9 +126,12 @@ const ConversationColumn = ({
 }): React.JSX.Element => {
   const { openId } = useOpenThread();
   const { panel } = useSidePanel();
-  const covered = openId !== null || panel !== null;
+  const open = openId !== null || panel !== null;
+  const covers = usePanelCovers();
+  const column = useRef<HTMLDivElement>(null);
+  useCoveredFocus(column, open, covers);
   return (
-    <div className={cn('flex min-w-0 flex-1 flex-col', covered && 'max-narrow:invisible')}>
+    <div ref={column} className={cn('flex min-w-0 flex-1 flex-col', open && covers && 'invisible')}>
       {children}
     </div>
   );
@@ -171,10 +175,10 @@ const ChannelView = ({ channel }: { readonly channel: Channel }): React.JSX.Elem
 
   return (
     <EditingProvider>
-      <ThreadsProvider openThread={openThread}>
-        <SidePanelProvider>
-          <PinIntentsProvider>
-            <div className="relative flex min-h-0 flex-1">
+      <PanelRoom>
+        <ThreadsProvider openThread={openThread}>
+          <SidePanelProvider>
+            <PinIntentsProvider>
               <ConversationColumn>
                 <ChannelHeader channel={channel} />
                 <BookmarkBar channel={channel} />
@@ -233,10 +237,10 @@ const ChannelView = ({ channel }: { readonly channel: Channel }): React.JSX.Elem
                 </Suspense>
               )}
               <ProfilePanel person={conversation ? channel.peer : null} />
-            </div>
-          </PinIntentsProvider>
-        </SidePanelProvider>
-      </ThreadsProvider>
+            </PinIntentsProvider>
+          </SidePanelProvider>
+        </ThreadsProvider>
+      </PanelRoom>
     </EditingProvider>
   );
 };

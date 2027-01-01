@@ -10,9 +10,9 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { useWorkspace } from '../../shell/workspace';
 import type { RowProject } from '../my-work/my-work-data';
 import { useBulkChange, type ChangeChosen } from '../views/bulk-changes';
-import { focusWithBar, placeAfterDelete, useBulkDelete } from '../views/bulk-delete';
+import { useBulkDelete } from '../views/bulk-delete';
 import { statusStep, type BulkStep, type StepOf } from '../views/bulk-steps';
-import { useChosenOn, type ChosenChanges } from '../views/chosen-changes';
+import { deleteAndPlace, useChosenOn, type ChosenChanges } from '../views/chosen-changes';
 import type { ProjectWork } from '../views/project-views';
 import type { DrawnView } from '../views/view-handle';
 import { useChosenGround, type ChosenGround } from './chosen-ground';
@@ -44,6 +44,8 @@ export interface ItemActs {
   readonly markDone: (rows: readonly SnapshotItem[]) => void;
   /** Deletes one row that is not among several chosen, the focus going to its neighbour. */
   readonly removeOne: (itemId: string) => void;
+  /** Why none of these rows takes a change, where none does: the bar's actions are off with it, and the keys say it. */
+  readonly noneTakesIt: (rows: readonly SnapshotItem[]) => string | undefined;
 }
 
 export const useItemActs = ({
@@ -127,11 +129,17 @@ export const useItemActs = ({
       );
     },
     removeOne: (itemId): void => {
-      const gone = new Set([itemId]);
-      const next = neighbourOf(gone);
-      void deleteMany(gone).then((end) => {
-        if (end.ids.length === 0 && !focusWithBar()) placeAfterDelete(next, view);
+      void deleteAndPlace({
+        deleteMany,
+        ids: [itemId],
+        next: neighbourOf(new Set([itemId])),
+        view,
+        letGo,
       });
     },
+    noneTakesIt: (given): string | undefined =>
+      given.every((item) => refusedFor.change(item) !== undefined)
+        ? t('projects.allItems.bulk.allArchived')
+        : undefined,
   };
 };

@@ -45,7 +45,7 @@ interface KeysInput {
 /** What the keys on rows do: a status is its project's, and labels are changed in the project's own List. */
 const useFieldsOfRows = ({
   changes,
-  ground: { projectOf },
+  ground: { projectOf, statusesOf },
   members,
 }: ItemActs): {
   readonly digit: (rows: readonly SnapshotItem[], change: ChangeChosen, index: number) => void;
@@ -62,13 +62,11 @@ const useFieldsOfRows = ({
   const say = (message: string): void => {
     show({ message, tag: KEY_TOAST });
   };
-  /** The one project of these rows, for its statuses; none, and why, where they have several or it is not read. */
+  /** The one project of these rows, for its statuses; none where they take none, which is said. */
   const oneProjectOf = (rows: readonly SnapshotItem[]): ProjectDetail | undefined => {
-    const projects = new Map(rows.map((row) => [projectOf(row.id)?.id, projectOf(row.id)]));
-    const [project] = projects.values();
-    if (projects.size > 1) say(t('projects.allItems.bulk.statusOfMany'));
-    else if (project === undefined) say(t('projects.allItems.bulk.statusUnread'));
-    else return project;
+    const of = statusesOf(rows);
+    if ('project' in of) return of.project;
+    say(of.off);
     return undefined;
   };
   const labelsElsewhere = (rows: readonly SnapshotItem[]): void => {
@@ -81,8 +79,9 @@ const useFieldsOfRows = ({
     labelsElsewhere,
     digit: (rows, change, index): void => {
       const to = oneProjectOf(rows)?.statuses[index];
-      if (to !== undefined)
-        chosenSets({ t, locale, items: rows, work: context, change }).setStatus(to);
+      // On one row, the status it has already says nothing, as on a project's List.
+      if (to === undefined || (rows.length === 1 && rows[0]?.statusId === to.id)) return;
+      chosenSets({ t, locale, items: rows, work: context, change }).setStatus(to);
     },
     openChoices: (field): void => {
       const rows = changes.items;
@@ -122,6 +121,7 @@ const useRowKeys = ({
   const { t } = useI18n();
   const { user } = useSession();
   const { allowed } = useSingleKeys();
+  const { show } = useWorkToast();
   const { ground, members, changes, changeOne } = acts;
   const fields = useFieldsOfRows(acts);
   const chosenKeys = useItemKeysOfChosen({
@@ -148,8 +148,20 @@ const useRowKeys = ({
     else if (asked.kind === 'field') onOpen(item.id, asked.field);
     else if (row.assigneeId !== user.id) assignChosenToMe(t, changeOne, [row], user.id, members);
   };
+  /** Where none of the several chosen takes a change, an item key on one says why, as the bar does; whether it did. */
+  const saidByAll = (event: React.KeyboardEvent<HTMLElement>, item: WorkItem): boolean => {
+    if (!choosable || chosen.size < 2 || !chosen.has(item.id)) return false;
+    const why = acts.noneTakesIt(changes.items);
+    const asked = itemKeyFrom(pressOf(event), 'row', allowed);
+    if (why === undefined || asked === null || asked.kind === 'new-item') return false;
+    if (asked.kind === 'step' || asked.kind === 'carry') return false;
+    event.preventDefault();
+    show({ message: why, tag: KEY_TOAST });
+    return true;
+  };
   return {
     press: (event, item): void => {
+      if (saidByAll(event, item)) return;
       if (!chosenKeys.press(event, event.currentTarget, item.id, 'row')) oneKey(event, item);
     },
     // The due day of several opens at the row.

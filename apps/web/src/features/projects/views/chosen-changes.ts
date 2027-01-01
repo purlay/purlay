@@ -47,6 +47,32 @@ export interface ChosenChanges extends Pick<ChosenRun<SnapshotItem>, 'waiting' |
   readonly remove: () => void;
 }
 
+/**
+ * Deletes these items, lets them go from the choice, and gives the focus to what takes their place where it was nowhere or on
+ * the bar: one the person put elsewhere meanwhile is left there.
+ */
+export const deleteAndPlace = async ({
+  deleteMany,
+  ids,
+  next,
+  view,
+  letGo,
+}: {
+  readonly deleteMany: (ids: ReadonlySet<string>) => Promise<Undone>;
+  readonly ids: readonly string[];
+  /** The item that takes their place; none where nothing is left. */
+  readonly next: string | undefined;
+  readonly view: DrawnView;
+  readonly letGo: RowChoice['letGo'];
+}): Promise<Undone> => {
+  const end = await deleteMany(new Set(ids));
+  if (end.ids.length > 0) return end;
+  const placed = !focusWithBar();
+  letGo(ids);
+  if (!placed) placeAfterDelete(next, view);
+  return end;
+};
+
 /** The same on whatever ground the items stand (`bulk-ground.ts`). */
 export const useChosenOn = ({
   ground,
@@ -76,16 +102,14 @@ export const useChosenOn = ({
       if (notDone.length > 0) letGo(sent.filter((itemId) => !notDone.includes(itemId)));
     },
   });
-  const removeAll = async (chosen: readonly SnapshotItem[]): Promise<Undone> => {
-    const next = latest.current.focusAfter();
-    const ids = chosen.map((item) => item.id);
-    const end = await latest.current.deleteMany(new Set(ids));
-    if (end.ids.length > 0) return end;
-    const placed = !focusWithBar();
-    letGo(ids);
-    if (!placed) placeAfterDelete(next, view);
-    return end;
-  };
+  const removeAll = (chosen: readonly SnapshotItem[]): Promise<Undone> =>
+    deleteAndPlace({
+      deleteMany: latest.current.deleteMany,
+      ids: chosen.map((item) => item.id),
+      next: latest.current.focusAfter(),
+      view,
+      letGo,
+    });
   return {
     items,
     waiting,

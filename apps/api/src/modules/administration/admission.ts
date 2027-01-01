@@ -5,7 +5,11 @@ import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import { recordServerAudit } from '../audit/server-audit';
 import { readServerPreferences } from '../auth/admission';
-import { lockServerAdministrator, type ServerAdminSession } from '../auth/server-administrator';
+import {
+  lockServerAdministrator,
+  lockServerAdministratorEnding,
+  type ServerAdminSession,
+} from '../auth/server-administrator';
 import { forgetSignInLetters } from '../auth/chosen-password';
 import { keepDenialForSessions } from '../auth/ended-by-denial';
 import { revokeAllSessions } from '../auth/sessions';
@@ -138,15 +142,16 @@ export const decideAdmission = async (
   // `changed` is false for a decision already made: the person is told of it once (D-560).
 ): Promise<{ readonly changed: boolean; readonly ended: readonly string[] }> => {
   // Sessions before the account row, as content writers lock them (D-85).
-  await lockServerAdministrator(tx, admin, userId);
-  await forgetLettersOfDenied(tx, userId, decision);
-  const user = await tx
-    .selectFrom('users')
-    .select(['admission_state', 'is_server_admin'])
-    .where('id', '=', userId)
-    .where('deleted_at', 'is', null)
-    .forUpdate()
-    .executeTakeFirst();
+  const user = await lockServerAdministratorEnding(tx, admin, userId, async () => {
+    await forgetLettersOfDenied(tx, userId, decision);
+    return await tx
+      .selectFrom('users')
+      .select(['admission_state', 'is_server_admin'])
+      .where('id', '=', userId)
+      .where('deleted_at', 'is', null)
+      .forUpdate()
+      .executeTakeFirst();
+  });
   if (user === undefined)
     throw new AppError({ code: 'USER_NOT_FOUND', message: 'No such account.' });
   if (user.admission_state === decision) return { changed: false, ended: [] };

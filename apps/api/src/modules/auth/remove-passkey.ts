@@ -20,11 +20,9 @@ import {
 import { publication, publishAfterCommit, publishSessionsEnded } from '../../platform/events';
 import type { EventBus } from '../../platform/events';
 import { atomicallyOn } from '../../platform/transactions';
-import { forgetSignInLetters } from './chosen-password';
 import { forgetPasskeyAddition } from './held-passkeys';
 import {
-  holdOwnRow,
-  holdOwnSessions,
+  holdOwnForRemoval,
   proveOwn,
   signedOut,
   type ProofDependencies,
@@ -92,10 +90,7 @@ export const removePasskey = async (
   const proof = await proveOwn(dependencies, caller, before, sent, RECENT);
 
   const removed = async (transaction: Transaction): Promise<Removal> => {
-    await holdOwnSessions(transaction, caller);
-    await transaction.deleteFrom('native_authorizations').where('user_id', '=', userId).execute();
-    await forgetSignInLetters(transaction, userId);
-    await holdOwnRow(transaction, userId);
+    await holdOwnForRemoval(transaction, caller);
     const account = await accountThatMayLose(transaction, userId, passkeyId, server);
     await proof.stillStands(transaction, account);
     const key = await transaction

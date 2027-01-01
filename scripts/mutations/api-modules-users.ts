@@ -382,9 +382,9 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     id: 'erasure-locks-the-person-before-the-sessions',
     why: 'an erasure holds the person and waits on the sessions a password reset holds, while the reset waits on the person: a deadlock (#2600)',
     file: 'apps/api/src/modules/users/erasure.ts',
-    find: '  await holdSessionsOf(executor, person.id);\n',
+    find: '  const { rest: memberships } = await holdSessionsWith(',
     replace:
-      "  await executor.selectFrom('users').select('id').where('id', '=', person.id).forUpdate().execute();\n  await holdSessionsOf(executor, person.id);\n",
+      "  await executor.selectFrom('users').select('id').where('id', '=', person.id).forUpdate().execute();\n  const { rest: memberships } = await holdSessionsWith(",
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {

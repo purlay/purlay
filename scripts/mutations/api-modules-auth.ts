@@ -45,11 +45,12 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
   },
   {
     id: 'administrator-held-before-the-sessions-they-end',
-    why: 'an administrator who ends their own sessions holds their account first, and crosses a password reset (#2600)',
+    why: 'an administrator who ends the sessions of an account takes the accounts first, and crosses whoever is at work in one of them (#2600, #3183)',
     file: SERVER_ADMINISTRATOR,
-    find: '  if (ending !== undefined) await holdSessionsOf(tx, ending);\n',
-    replace: '',
-    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+    find: '  const held = await holdSessionsWith(tx, userId, async () => {\n    await lockServerAdministrator(tx, admin);\n    return await rest();\n  });\n',
+    replace:
+      '  await lockServerAdministrator(tx, admin);\n  const held = { rest: await rest() };\n  await holdSessionsWith(tx, userId, () => Promise.resolve());\n',
+    tests: ['apps/api/src/ingress/http/session-opened-meanwhile.integration.test.ts'],
   },
   {
     id: 'administrator-held-before-their-session',
@@ -406,14 +407,6 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     find: '        = (select email from users where id = ${userId})',
     replace: "        like '%' || (select email from users where id = ${userId})",
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
-  },
-  {
-    id: 'every-session-ended-in-no-order',
-    why: 'the sessions of a person are deleted as they lie in the table, and beside another act that ends them one of the two answers 500 (#2600)',
-    file: 'apps/api/src/modules/auth/person-locks.ts',
-    find: "      return (keeping === undefined ? theirs : theirs.where('id', '<>', keeping))\n        .orderBy('id')\n        .forUpdate();\n",
-    replace: "      return keeping === undefined ? theirs : theirs.where('id', '<>', keeping);\n",
-    tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
   },
   {
     id: 'every-session-held-in-no-order',
@@ -991,7 +984,7 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
   {
     id: 'identity-removed-native-code-kept',
     why: 'a code given to the native application before the removal still opens a session after it (D-507)',
-    file: REMOVE_IDENTITY,
+    file: 'apps/api/src/modules/auth/own-proof.ts',
     find: "    await transaction.deleteFrom('native_authorizations').where('user_id', '=', userId).execute();\n",
     replace: '',
     tests: [REMOVE_IDENTITY_TESTS],
@@ -1383,8 +1376,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'new-password-leaves-a-native-code',
     why: 'a code without a session it came from still becomes one',
     file: 'apps/api/src/modules/auth/new-password.ts',
-    find: '  ).execute();\n  await forgetSignInLetters',
-    replace: '  ).compile();\n  await forgetSignInLetters',
+    find: '    ).execute();\n    await forgetSignInLetters',
+    replace: '    ).compile();\n    await forgetSignInLetters',
     tests: ['apps/api/src/ingress/http/new-password.integration.test.ts'],
   },
   {
@@ -1823,7 +1816,7 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
   {
     id: 'passkey-removal-beside-another',
     why: 'two removals at once each see the other’s key and leave the account with no way in (D-566)',
-    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    file: 'apps/api/src/modules/auth/own-proof.ts',
     find: '    await holdOwnRow(transaction, userId);\n',
     replace: '',
     tests: [PASSKEY_REMOVAL_RACE_TESTS],
@@ -1831,8 +1824,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
   {
     id: 'passkey-removal-by-an-ended-session',
     why: 'a session ended while the removal waits removes a key all the same (D-566)',
-    file: 'apps/api/src/modules/auth/remove-passkey.ts',
-    find: '    await holdOwnSessions(transaction, caller);\n',
+    file: 'apps/api/src/modules/auth/own-proof.ts',
+    find: '    await requireOwnSession(transaction, caller);\n',
     replace: '',
     tests: [PASSKEY_REMOVAL_RACE_TESTS],
   },
@@ -1855,7 +1848,7 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
   {
     id: 'passkey-removal-keeps-native-codes',
     why: 'a code the application has not traded yet opens a session after the removal (D-566)',
-    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    file: 'apps/api/src/modules/auth/own-proof.ts',
     find: "    await transaction.deleteFrom('native_authorizations').where('user_id', '=', userId).execute();\n",
     replace: '',
     tests: [PASSKEY_REMOVAL_TESTS],
@@ -1871,7 +1864,7 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
   {
     id: 'passkey-removal-keeps-sign-in-letters',
     why: 'a sign-in letter sent before opens a session after the removal (D-566)',
-    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    file: 'apps/api/src/modules/auth/own-proof.ts',
     find: '    await forgetSignInLetters(transaction, userId);\n',
     replace: '',
     tests: [PASSKEY_REMOVAL_TESTS],
@@ -2397,7 +2390,7 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
   {
     id: 'removed-provider-keeps-sign-in-letters',
     why: 'a sign-in letter sent before still signs in after a provider was removed and the other sessions ended (#3044)',
-    file: 'apps/api/src/modules/auth/remove-identity.ts',
+    file: 'apps/api/src/modules/auth/own-proof.ts',
     find: '    await forgetSignInLetters(transaction, userId);\n',
     replace: '',
     tests: ['apps/api/src/ingress/http/remove-identity.integration.test.ts'],
@@ -2409,6 +2402,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     find: 'await signOutDevices(database, session.userId, session.id)',
     replace: 'await signOutDevices(database, session.userId)',
     tests: [SESSIONS_TESTS],
+  },
+  {
+    id: 'room-for-a-native-code-waits-for-a-held-one',
+    why: 'a request for a native code waits, with the row held, for a code that an end of the sessions holds and wants the row after (#3183)',
+    file: 'apps/api/src/modules/auth/native-handoff.ts',
+    find: '            .forUpdate()\n            .skipLocked(),\n',
+    replace: '            .forUpdate(),\n',
+    tests: ['apps/api/src/ingress/http/session-opened-meanwhile.integration.test.ts'],
   },
   {
     id: 'second-step-asked-by-an-earlier-read',
@@ -2581,6 +2582,30 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     find: '    : await atomicallyAs(database, clock, sessionId, body);\n',
     replace: '    : await atomicallyOn(database)(body);\n',
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
+    id: 'session-opened-meanwhile-is-not-asked-about',
+    why: 'the sessions are ended without a look at one made since they were held, and one of the two requests answers 500 (#3183)',
+    file: 'apps/api/src/modules/auth/person-locks.ts',
+    find: 'theirs.every(({ held }) => held !== null)',
+    replace: 'theirs.length >= 0',
+    tests: ['apps/api/src/ingress/http/session-opened-meanwhile.integration.test.ts'],
+  },
+  {
+    id: 'session-opened-meanwhile-is-waited-for',
+    why: 'an act that ends the sessions of a person waits, with their row held, for one whose own request wants the row, and one of the two answers 500 (#3183)',
+    file: 'apps/api/src/modules/auth/person-locks.ts',
+    find: '        .skipLocked(),\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/session-opened-meanwhile.integration.test.ts'],
+  },
+  {
+    id: 'session-opened-meanwhile-lets-nothing-go',
+    why: 'the locks are taken again on top of those that are held, so the new session is waited for with the row in hand (#3183)',
+    file: 'apps/api/src/modules/auth/person-locks.ts',
+    find: '    await sql`rollback to savepoint before_the_person`.execute(transaction);\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/session-opened-meanwhile.integration.test.ts'],
   },
   {
     id: 'session-opened-without-holding-it',
@@ -2782,6 +2807,15 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     find: '    await forgetSignInLetters(transaction, userId);\n',
     replace: '',
     tests: ['apps/api/src/ingress/http/sign-in-letter-retired.integration.test.ts'],
+  },
+  {
+    id: 'signing-out-waits-for-a-later-sign-in',
+    why: 'signing out everywhere waits for a session made after the others were held, whose request may want one of them (#3183)',
+    file: 'apps/api/src/modules/auth/sessions.ts',
+    find: '    const ended = sessionIds.filter((id) => id !== keeping);\n',
+    replace:
+      '    await endSessionsOf(transaction, userId, keeping);\n    const ended = sessionIds.filter((id) => id !== keeping);\n',
+    tests: ['apps/api/src/ingress/http/session-opened-meanwhile.integration.test.ts'],
   },
   {
     id: 'single-sign-on-takes-the-administrator-password',

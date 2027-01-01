@@ -13,7 +13,7 @@ import {
   type ActAskingRecentSignIn,
 } from './administrator-recent-sign-in';
 import type { Auth } from './better-auth';
-import { holdSessionsOf } from './person-locks';
+import { holdSessionsWith } from './person-locks';
 import { isAsPerson, sessionFromHeaders, twoFactorRequired } from './sessions';
 
 /** Not exported: minted only by `requireServerAdmin`, with Administration → Server (D-179 §4.8). */
@@ -76,16 +76,13 @@ export const serializeServerAdministrators = async (tx: Transaction): Promise<vo
 
 /**
  * The administrator, as they are now, held for the change. Their session comes before their account, as everywhere
- * (`person-locks.ts`): the trail names it, and it may be ending at this moment. `ending` is whose sessions the
- * change may end, all of them held first: they may be the administrator's own.
+ * (`person-locks.ts`): the trail names it, and it may be ending at this moment.
  */
 export const lockServerAdministrator = async (
   tx: Transaction,
   admin: ServerAdminSession,
-  ending?: string,
 ): Promise<void> => {
   await serializeServerAdministrators(tx);
-  if (ending !== undefined) await holdSessionsOf(tx, ending);
   const sessionId = currentRequest()?.sessionId;
   const signedIn =
     sessionId === undefined ||
@@ -106,6 +103,24 @@ export const lockServerAdministrator = async (
     .executeTakeFirst();
   if (!signedIn || actor === undefined)
     throw new AppError({ code: 'ROUTE_NOT_FOUND', message: 'No such route.' });
+};
+
+/**
+ * The same for a change that may end every session of `userId`, all of them held first: they may be the administrator's own.
+ * `rest` takes what is theirs after the sessions, their row last, and may run more than once (`holdSessionsWith`).
+ */
+export const lockServerAdministratorEnding = async <T>(
+  tx: Transaction,
+  admin: ServerAdminSession,
+  userId: string,
+  rest: () => Promise<T>,
+): Promise<T> => {
+  await serializeServerAdministrators(tx);
+  const held = await holdSessionsWith(tx, userId, async () => {
+    await lockServerAdministrator(tx, admin);
+    return await rest();
+  });
+  return held.rest;
 };
 
 /**

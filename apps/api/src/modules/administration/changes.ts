@@ -7,6 +7,7 @@ import { forgetAdministratorLinks, forgetLinksMadeBy } from '../auth/chosen-pass
 import { forgetPasskeyAddition } from '../auth/held-passkeys';
 import {
   lockServerAdministrator,
+  lockServerAdministratorEnding,
   lockServerAdministratorFor,
   type ServerAdminSession,
 } from '../auth/server-administrator';
@@ -88,15 +89,16 @@ export const revokeServerUserSessions = async (
   admin: ServerAdminSession,
   userId: string,
 ): Promise<readonly string[]> => {
-  await lockServerAdministrator(tx, admin, userId);
-  await forgetSignInLetters(tx, userId);
-  const user = await tx
-    .selectFrom('users')
-    .select('id')
-    .where('id', '=', userId)
-    .where('deleted_at', 'is', null)
-    .forUpdate()
-    .executeTakeFirst();
+  const user = await lockServerAdministratorEnding(tx, admin, userId, async () => {
+    await forgetSignInLetters(tx, userId);
+    return await tx
+      .selectFrom('users')
+      .select('id')
+      .where('id', '=', userId)
+      .where('deleted_at', 'is', null)
+      .forUpdate()
+      .executeTakeFirst();
+  });
   if (user === undefined)
     throw new AppError({ code: 'USER_NOT_FOUND', message: 'No such account.' });
   // The trail first: its row names the session that asked, which is one of these when the account is one's own.

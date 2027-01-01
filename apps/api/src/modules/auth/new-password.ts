@@ -25,7 +25,7 @@ import {
   RESET_LINK_PREFIX,
 } from './chosen-password';
 import { forgetPasskeyAddition } from './held-passkeys';
-import { endSessionsOf, holdPersonRow, holdSessionsOf } from './person-locks';
+import { endSessionsOf, holdPersonRow, holdSessionsWith } from './person-locks';
 
 /** Holds the person against every sign-in until the transaction ends; `keeping` is the session that chooses the password. */
 export const holdForNewPassword = async (
@@ -33,16 +33,17 @@ export const holdForNewPassword = async (
   userId: string,
   keeping?: string,
 ): Promise<void> => {
-  await holdSessionsOf(transaction, userId);
-  // A code for the native application is a session not made yet, and is spent before the person's row is taken.
-  const codes = transaction.deleteFrom('native_authorizations').where('user_id', '=', userId);
-  await (
-    keeping === undefined
-      ? codes
-      : codes.where('authentication_source_session_id', 'is distinct from', keeping)
-  ).execute();
-  await forgetSignInLetters(transaction, userId);
-  await holdPersonRow(transaction, userId);
+  await holdSessionsWith(transaction, userId, async () => {
+    // A code for the native application is a session not made yet, and is spent before the person's row is taken.
+    const codes = transaction.deleteFrom('native_authorizations').where('user_id', '=', userId);
+    await (
+      keeping === undefined
+        ? codes
+        : codes.where('authentication_source_session_id', 'is distinct from', keeping)
+    ).execute();
+    await forgetSignInLetters(transaction, userId);
+    await holdPersonRow(transaction, userId);
+  });
 };
 
 /** Ends what the password before opened or left waiting, and says which sessions; the person is held (`holdForNewPassword`). */

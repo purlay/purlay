@@ -594,7 +594,7 @@
       "waits": [1]
     },
     "apps/api/src/modules/users/erasure.ts": {
-      "functions": [190],
+      "functions": [170],
       "roles": [1]
     },
     "apps/api/src/modules/workers/module-workers.integration.test.ts": {

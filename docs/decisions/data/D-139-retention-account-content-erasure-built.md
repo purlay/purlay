@@ -73,6 +73,11 @@ critique of the first plan found four of its answers wrong; what follows is what
    waiting after the first was done; so under steady work an erasure waited 30 s and failed. On an advisory lock the newcomer
    waited, and the one who waited first had its turn when the first was done. *Rejected:* trying again after the
    database ended one of the two, which hides an order that is wrong and leaves the erasure to chance.
+   *Amended 2027-01-01 (#3183): what ends a person's sessions never waits for one with their row held.* A session may be made
+   until the row is held, and its own request holds it and then wants the row. So a session made meanwhile is taken if it is
+   free; where it is at work, every lock is let go and taken again in the same order, that session among them
+   (`holdSessionsWith`). It holds for every such act: a new password, a way in removed, a new address, a suspension, a denial,
+   signing out everywhere and an erasure. After ten turns, each of which needs another new session, the answer is `503`.
    A GitHub sign-in that read the account before it was
    erased writes nothing back onto the tombstone. *Rejected:* an operator's command — the process has no bus, so the person's open
    sockets would keep receiving every message until their session's natural end; erasing for somebody who

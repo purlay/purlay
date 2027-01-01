@@ -27,7 +27,11 @@ import {
 import { revokeAllSessions } from '../auth/sessions';
 import { recordServerAudit } from '../audit/server-audit';
 import { literalPattern } from '../../platform/like-pattern';
-import { lockServerAdministrator, type ServerAdminSession } from '../auth/server-administrator';
+import {
+  lockServerAdministrator,
+  lockServerAdministratorEnding,
+  type ServerAdminSession,
+} from '../auth/server-administrator';
 
 const accountNotFound = (): AppError =>
   new AppError({ code: 'USER_NOT_FOUND', message: 'No such account.' });
@@ -102,9 +106,10 @@ export const suspendAccount = async (
   userId: string,
 ): Promise<readonly string[]> => {
   if (!Value.Check(Uuid, userId)) throw accountNotFound();
-  await lockServerAdministrator(executor, admin, userId);
-  await forgetSignInLetters(executor, userId);
-  const account = await lockAccount(executor, userId);
+  const account = await lockServerAdministratorEnding(executor, admin, userId, async () => {
+    await forgetSignInLetters(executor, userId);
+    return await lockAccount(executor, userId);
+  });
   if (userId === admin.userId || account.isServerAdmin) {
     throw new AppError({
       code: 'FORBIDDEN',

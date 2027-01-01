@@ -4,7 +4,9 @@
  * then ends one of them, which answers 500 (#2600).
  *
  * 1. The server administrators' lock (`serializeServerAdministrators`).
- * 2. The person's **sessions**, by id: one, or all of them with `holdSessionsOf`. Ending them all keeps to it by itself.
+ * 2. The person's **sessions**, by id: one, or all of them with `holdSessionsOf`. Whoever ends them all takes 2 to 5 with
+ *    `holdSessionsWith`, and then ends them with `endSessionsOf`: a session may be made until the row at 5 is held, and to wait
+ *    for that one then is the wrong way round, since its own request holds it and wants the row (#3183).
  * 3. The **links sent to the address** (`magic-link:` in `verifications`) and the **challenges of passkey sign-ins**
  *    (`passkey-sign-in:`), since whoever spends one holds it before a session is made; the counters, passports and native
  *    sign-in codes.
@@ -164,6 +166,68 @@ export const holdSessionsOf = async (transaction: Transaction, userId: string): 
     .execute();
 };
 
+interface HeldSessions<T> {
+  /** Every session the person has, each of them held. */
+  readonly sessionIds: readonly string[];
+  /** What `rest` answered. */
+  readonly rest: T;
+}
+
+/** How often the locks are taken again for a session made meanwhile. Each time needs another one, made and at work by then. */
+const HOLDING_ATTEMPTS_MAX = 10;
+
+/** The person's sessions, held without waiting for any; nothing where somebody else has one of them. */
+const sessionsHeldNow = async (
+  transaction: Transaction,
+  userId: string,
+): Promise<readonly string[] | undefined> => {
+  const theirs = await transaction
+    .with('free', (query) =>
+      query
+        .selectFrom('sessions')
+        .select('id')
+        .where('user_id', '=', userId)
+        .orderBy('id')
+        .forUpdate()
+        .skipLocked(),
+    )
+    .selectFrom('sessions')
+    .leftJoin('free', 'free.id', 'sessions.id')
+    .select(['sessions.id', 'free.id as held'])
+    .where('sessions.user_id', '=', userId)
+    .execute();
+  return theirs.every(({ held }) => held !== null) ? theirs.map(({ id }) => id) : undefined;
+};
+
+/**
+ * Holds every session of the person and then what comes after them in the order: `rest`, which ends with the person's row
+ * where the act takes it. For whoever ends the sessions after: none is waited for then.
+ *
+ * A session made while `rest` waited is taken if it is free. One that is at work is not waited for: its request may want what
+ * is held here. All of it is let go, and taken again in the order with that one among them. So `rest` may run more than
+ * once, each time as if it never had: it does nothing outside the database.
+ */
+export const holdSessionsWith = async <T>(
+  transaction: Transaction,
+  userId: string,
+  rest: () => Promise<T>,
+): Promise<HeldSessions<T>> => {
+  // The name does not say `sessions`: a raw statement that does is refused where the sign-in library writes.
+  await sql`savepoint before_the_person`.execute(transaction);
+  for (let attempt = 0; attempt < HOLDING_ATTEMPTS_MAX; attempt += 1) {
+    await holdSessionsOf(transaction, userId);
+    const answer = await rest();
+    const sessionIds = await sessionsHeldNow(transaction, userId);
+    if (sessionIds !== undefined) return { sessionIds, rest: answer };
+    await sql`rollback to savepoint before_the_person`.execute(transaction);
+  }
+  // Nothing is changed, and it may be asked again.
+  throw new AppError({
+    code: 'DATABASE_UNAVAILABLE',
+    message: 'This account is being signed in to again and again. Try again shortly.',
+  });
+};
+
 /**
  * Holds the person's row alone until the transaction ends: against everything that ends or changes the account, and every
  * session made for it. What was read of the account before is read again after.
@@ -187,22 +251,16 @@ export const holdLivePerson = async (executor: Executor, userId: string): Promis
     .executeTakeFirst()) !== undefined;
 
 /**
- * Ends every session of the person, or every one but `keeping`, and says which. They are locked by id before they go: a
- * delete by the person alone takes them as they lie in the table.
+ * Ends every session of the person, or every one but `keeping`, and says which. All of them are held by now, and the person's
+ * row with them (`holdSessionsWith`): there is none to wait for.
  */
 export const endSessionsOf = async (
   executor: Executor,
   userId: string,
   keeping?: string,
 ): Promise<readonly string[]> => {
-  const ended = await executor
-    .deleteFrom('sessions')
-    .where('id', 'in', (query) => {
-      const theirs = query.selectFrom('sessions').select('id').where('user_id', '=', userId);
-      return (keeping === undefined ? theirs : theirs.where('id', '<>', keeping))
-        .orderBy('id')
-        .forUpdate();
-    })
+  const theirs = executor.deleteFrom('sessions').where('user_id', '=', userId);
+  const ended = await (keeping === undefined ? theirs : theirs.where('id', '<>', keeping))
     .returning('id')
     .execute();
   return ended.map((session) => session.id);

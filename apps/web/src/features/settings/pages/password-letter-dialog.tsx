@@ -72,13 +72,17 @@ const PasswordLetterForm = ({
   return (
     <Dialog
       open={open}
-      onOpenChange={onOpenChange}
+      // What became of the letter is said here, so the dialog stays until that is known.
+      onOpenChange={(next) => {
+        if (!busy) onOpenChange(next);
+      }}
       title={t('settings.account.firstPassword.title')}
       description={t('settings.account.passwordLetter.description', { email })}
       closeLabel={t('common.close')}
       footer={
         <>
           <Button
+            disabled={busy}
             onClick={() => {
               onOpenChange(false);
             }}

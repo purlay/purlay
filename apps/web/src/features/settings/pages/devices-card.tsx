@@ -12,7 +12,7 @@
  * again, so what is shown is what the server kept. *Sign out everywhere* ends this one with the rest (D-11), and asks first.
  */
 import { useQueryClient } from '@tanstack/react-query';
-import type { DeviceSession, DeviceSessionList } from '@purlay/types';
+import type { DeviceSession, DeviceSessionList, SessionAuthenticationMethod } from '@purlay/types';
 import { useId, useRef, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
 import { isApiError } from '../../../data/errors';
@@ -38,12 +38,15 @@ const OPENED_BY = {
   google: 'settings.devices.opened.google',
   server_oidc: 'settings.devices.opened.server_oidc',
   company_oidc: 'settings.devices.opened.company_oidc',
-} as const satisfies Record<NonNullable<DeviceSession['openedBy']>, string>;
+} as const satisfies Record<SessionAuthenticationMethod, string>;
+
+const isKnownOpening = (openedBy: string): openedBy is SessionAuthenticationMethod =>
+  Object.hasOwn(OPENED_BY, openedBy);
 
 /** When it was opened, and with what where this page knows the word: a newer server may say one it does not. */
 const openedWords = (session: DeviceSession, t: Translate, format: Formatters): string => {
   const { openedBy, createdAt } = session;
-  const known = openedBy !== undefined && Object.hasOwn(OPENED_BY, openedBy);
+  const known = openedBy !== undefined && isKnownOpening(openedBy);
   return t(known ? OPENED_BY[openedBy] : 'settings.devices.signedIn', {
     when: format.absolute(createdAt),
   });
@@ -96,8 +99,9 @@ const Everywhere = ({ onEnd }: { readonly onEnd: () => void }): React.JSX.Elemen
   const { t } = useI18n();
   const [confirming, setConfirming] = useState(false);
   return (
-    <>
-      <span className="mr-auto text-label font-normal text-ink-muted max-narrow:hidden">
+    // On a phone the words stand on a line of their own, above the button.
+    <div className="flex grow flex-wrap items-center justify-end gap-3">
+      <span className="mr-auto text-label font-normal text-ink-muted max-narrow:basis-full">
         {t('settings.devices.everywhereHint')}
       </span>
       <Button
@@ -116,7 +120,7 @@ const Everywhere = ({ onEnd }: { readonly onEnd: () => void }): React.JSX.Elemen
         confirmGlyph="sign-out"
         onConfirm={onEnd}
       />
-    </>
+    </div>
   );
 };
 

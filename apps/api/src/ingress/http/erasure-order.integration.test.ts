@@ -1187,6 +1187,7 @@ const WRITERS: readonly Writer[] = [
   },
   {
     name: 'the hourly sweep',
+    writes: ['auth/last-sign-in.ts#forgetErasedSignIns'],
     ready: () => () =>
       statusOf(async () => await sweepEmailSignIns({ database: db, clock: systemClock })),
   },

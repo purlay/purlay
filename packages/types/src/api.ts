@@ -57,7 +57,7 @@ import { EMAIL_MAX } from './mailbox';
 import { REPLAY_OVERLAP_MS } from './message-id';
 import { ModuleId } from './modules';
 import { PasswordByLink, PasswordLinkNotice } from './password-link-notice';
-import { LinkedProvider, SessionAuthenticationMethod } from './sign-in';
+import { LinkedProvider } from './sign-in';
 
 /**
  * Keyset pagination, always. `nextCursor` is the id to pass back **as whichever
@@ -2586,9 +2586,11 @@ export const DeviceSession = Type.Object({
   current: Type.Boolean(),
   /**
    * What the person signed in with in this browser (D-562). Absent where that is not recorded, for a session handed to the
-   * application, and on an older server: a client then says nothing of it.
+   * application, and on an older server: a client then says nothing of it. One of `SessionAuthenticationMethod` today, and an
+   * open word here: a newer server may say one an installed client was built before, which then says nothing of it either,
+   * and still lists the sessions.
    */
-  openedBy: Type.Optional(SessionAuthenticationMethod),
+  openedBy: Type.Optional(Type.String()),
 });
 export type DeviceSession = Static<typeof DeviceSession>;
 

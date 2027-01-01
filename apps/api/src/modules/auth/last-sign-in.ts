@@ -44,3 +44,23 @@ export const rememberSignIn = async (
     .where('provider_id', '=', ROWS_OF[method])
     .execute();
 };
+
+/**
+ * An erasure takes the days with it; one that ran on a server from before them left the letter's on the row, which stays.
+ * The hourly sweep calls this, so it steps over a row somebody holds (`person-locks.ts`).
+ */
+export const forgetErasedSignIns = async (executor: Executor): Promise<void> => {
+  await executor
+    .updateTable('users')
+    .set({ email_sign_in_at: null })
+    .where('id', 'in', (query) =>
+      query
+        .selectFrom('users')
+        .select('id')
+        .where('deleted_at', 'is not', null)
+        .where('email_sign_in_at', 'is not', null)
+        .forUpdate()
+        .skipLocked(),
+    )
+    .execute();
+};

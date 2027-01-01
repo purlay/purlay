@@ -24,6 +24,7 @@ import type { WorkspaceAccessLifetime } from '../../platform/workspace-access-fa
 import { atomicallyOn } from '../../platform/transactions';
 import { tracer } from '../../platform/tracing';
 import { drainObjectDeletions, enqueueObjectDeletions } from '../attachments/deletions';
+import { forgetErasedSignIns } from '../auth/last-sign-in';
 import { sweepAdminVerification } from '../setup/verification';
 
 /** An upload nobody has sent after a day is not going to be: the composer sends at once (D-109 §5). */
@@ -292,7 +293,8 @@ const sweepWorkspaceSecurityProofs = async (database: Executor, before: Date): P
  * use the rest — `rate_limits` rows whose `last_request` is more than a day old (the library's, a client address and a
  * path, are a day past any window it keeps; Purlay's sign-in counters hold when their hour closes, so theirs is a day
  * closed), the invitation passports (D-179 §5), the native sign-in codes and the workspaces' proofs — and the setup
- * administrator's address link once its day is over (`sweepAdminVerification`). A row that has not expired is never touched.
+ * administrator's address link once its day is over (`sweepAdminVerification`). It also clears the last day a letter signed in an
+ * account that an older server erased (`forgetErasedSignIns`). A row that has not expired is never touched.
  */
 export const sweepEmailSignIns = async (dependencies: {
   readonly database: Executor;
@@ -342,6 +344,8 @@ export const sweepEmailSignIns = async (dependencies: {
     )
     .executeTakeFirst();
   const workspaceProofs = await sweepWorkspaceSecurityProofs(dependencies.database, before);
+  // No row goes with this, so it is not counted (D-562).
+  await forgetErasedSignIns(dependencies.database);
   return {
     removed:
       oneTimeRows +

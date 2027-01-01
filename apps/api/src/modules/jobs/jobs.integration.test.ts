@@ -601,6 +601,38 @@ describe('integration: the sign-in mail sweep', () => {
     });
   });
 
+  test('forgets when a letter last signed in an account an older server erased, and nobody else’s (D-562)', async () => {
+    await withRollback(async (db) => {
+      const now = new Date('2027-01-02T12:00:00.000Z');
+      const erased = await aUserRow(db, 'erased-before');
+      const living = await aUserRow(db, 'still-here');
+      await db
+        .updateTable('users')
+        .set({ email_sign_in_at: now })
+        .where('id', 'in', [erased.userId, living.userId])
+        .execute();
+      // As v0.21.0 leaves it: the account gone, and a column it does not know still written.
+      await db
+        .updateTable('users')
+        .set({ deleted_at: now })
+        .where('id', '=', erased.userId)
+        .execute();
+      expect(await sweepEmailSignIns({ database: db, clock: fixedClock(now) })).toEqual({
+        removed: 0,
+      });
+      const dayOf = async (id: string): Promise<Date | null> =>
+        (
+          await db
+            .selectFrom('users')
+            .select('email_sign_in_at')
+            .where('id', '=', id)
+            .executeTakeFirstOrThrow()
+        ).email_sign_in_at;
+      expect(await dayOf(erased.userId)).toBeNull();
+      expect(await dayOf(living.userId)).toEqual(now);
+    });
+  });
+
   test('takes the administrator’s address link once it no longer opens, and not before (D-179 §4.3)', async () => {
     await withRollback(async (db) => {
       const now = new Date('2026-10-14T12:00:00.000Z');

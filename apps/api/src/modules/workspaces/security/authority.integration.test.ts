@@ -5,7 +5,12 @@ import { requireWorkspaceSecurityMembership } from '../../../platform/tenancy';
 import { aTransactionThatMustNotBeTouched } from '../../../testing/doubles';
 import { copyAuthenticationEvidence } from '../../auth/authentication-evidence';
 import { lockWorkspaceSecurityActor, requireFreshSecurityPrimary } from './authority';
-import { companyWorkspaceMfaActor, securityOutcome, workspaceMfaFixture } from './mfa.testing';
+import {
+  aDayFromNow,
+  companyWorkspaceMfaActor,
+  securityOutcome,
+  workspaceMfaFixture,
+} from './mfa.testing';
 
 afterAll(closeIntegrationDatabase);
 
@@ -93,7 +98,7 @@ describe('integration: workspace remediation authority', () => {
           access_kind: 'guest',
           guest_since: f.dependencies.clock.now(),
           guest_modules: ['chat'],
-          guest_expires_at: new Date('2027-01-01T00:00:00Z'),
+          guest_expires_at: aDayFromNow(),
         })
         .where('workspace_id', '=', f.member.context.workspaceId)
         .where('user_id', '=', f.member.context.userId)

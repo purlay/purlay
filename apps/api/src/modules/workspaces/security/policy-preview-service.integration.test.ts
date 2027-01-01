@@ -2,7 +2,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback } from '@purlay/db';
 import { countStatements } from '../../../testing/statement-counter';
-import { companyWorkspaceMfaActor } from './mfa.testing';
+import { aDayFromNow, companyWorkspaceMfaActor } from './mfa.testing';
 import { createWorkspacePolicyRecovery, previewWorkspacePolicy } from './policy';
 import { enforcedPolicy, workspacePolicyFixture } from './policy.testing';
 
@@ -41,7 +41,7 @@ describe('integration: bounded policy impact preview', () => {
                 ? {
                     access_kind: 'guest',
                     guest_since: f.dependencies.clock.now(),
-                    guest_expires_at: new Date('2027-01-01T00:00:00Z'),
+                    guest_expires_at: aDayFromNow(),
                     guest_modules: ['chat'],
                   }
                 : {}),
@@ -60,7 +60,7 @@ describe('integration: bounded policy impact preview', () => {
               token_hash: crypto.randomUUID(),
               created_at: f.dependencies.clock.now(),
               last_used_at: f.dependencies.clock.now(),
-              expires_at: new Date('2027-01-01T00:00:00Z'),
+              expires_at: aDayFromNow(),
             })),
           )
           .execute();

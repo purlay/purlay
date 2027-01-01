@@ -13,6 +13,7 @@ import { attempt } from '../../../testing/attempt';
 import { requireWorkspaceSecurityMembership } from '../../../platform/tenancy';
 import { recordPrimaryAuthentication } from '../../auth/authentication-evidence';
 import {
+  aDayFromNow,
   companyWorkspaceMfaActor,
   securityOutcome,
   workspaceMfaFixture,
@@ -100,7 +101,7 @@ describe('integration: workspace-owned MFA', () => {
           access_kind: 'guest',
           guest_since: original.dependencies.clock.now(),
           guest_modules: ['chat'],
-          guest_expires_at: new Date('2027-01-01T00:00:00Z'),
+          guest_expires_at: aDayFromNow(),
         })
         .where('workspace_id', '=', original.member.context.workspaceId)
         .where('user_id', '=', original.member.context.userId)

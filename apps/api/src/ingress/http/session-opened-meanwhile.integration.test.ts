@@ -39,6 +39,7 @@ import {
   aToken,
   call,
   consume,
+  errorOf,
   NEW,
   OLD,
   ORIGIN,
@@ -53,6 +54,13 @@ setDefaultTimeout(180_000);
 /** How often each act is sent beside sessions that keep being opened. */
 const TIMES = 20;
 
+const WITH_GITHUB = {
+  github: GITHUB_STUB_CREDENTIALS,
+  google: undefined,
+  oidc: undefined,
+  signUp: 'invite-only',
+} as const;
+
 let cloned: ClonedDatabase;
 let db: Executor;
 /** The server's own connections, beside the one that holds the row. */
@@ -64,12 +72,7 @@ beforeAll(async () => {
   pool = createDatabase({ connectionString: cloned.connectionString, poolSize: 8 });
   server = aLinkServer(pool, {
     auth: {
-      settings: {
-        github: GITHUB_STUB_CREDENTIALS,
-        google: undefined,
-        oidc: undefined,
-        signUp: 'invite-only',
-      },
+      settings: WITH_GITHUB,
     },
   });
   // The server keeps an administrator whoever of them goes.
@@ -318,6 +321,63 @@ const afterHolding = (then: () => Promise<void>): Executor => {
   });
 };
 
+/**
+ * The server's connections, with a session of the person's in somebody else's hand at every look. It is let go as the act lets
+ * its own locks go, so the act is never held up for good.
+ */
+const neverFree = (
+  userId: string,
+): { readonly database: Executor; readonly looks: () => number } => {
+  const holds = new WeakSet<object>();
+  let looks = 0;
+  let letGo = (): void => undefined;
+  const taken = async (): Promise<void> => {
+    looks += 1;
+    const { sessionId } = await aDevice(userId);
+    const held = Promise.withResolvers<undefined>();
+    const until = Promise.withResolvers<undefined>();
+    letGo = (): void => {
+      until.resolve(undefined);
+    };
+    void db
+      .transaction()
+      .execute(async (other) => {
+        await other
+          .selectFrom('sessions')
+          .select('id')
+          .where('id', '=', sessionId)
+          .forShare()
+          .execute();
+        held.resolve(undefined);
+        await until.promise;
+      })
+      .catch(held.reject);
+    await held.promise;
+  };
+  const database = pool.withPlugin({
+    transformQuery: ({ node, queryId }) => {
+      const text = JSON.stringify(node);
+      if (node.kind === 'RawNode' && text.includes('rollback to savepoint')) letGo();
+      if (
+        node.kind === 'SelectQueryNode' &&
+        node.with === undefined &&
+        text.includes('"name":"sessions"') &&
+        text.includes('"modifier":"ForUpdate"')
+      )
+        holds.add(queryId);
+      return node;
+    },
+    transformResult: async ({ result, queryId }) => {
+      if (holds.has(queryId)) await taken();
+      return result;
+    },
+  });
+  return { database, looks: () => looks };
+};
+
+/** More than the parameters one statement may bind. */
+const MORE_THAN_A_STATEMENT_BINDS = 70_000;
+
 const sessionsOf = async (userId: string): Promise<string[]> =>
   (await db.selectFrom('sessions').select('id').where('user_id', '=', userId).execute()).map(
     ({ id }) => id,
@@ -425,6 +485,54 @@ describe('integration: a session opened and used while the sessions of its perso
     });
     expect(since).toBeDefined();
     expect(await sessionsOf(person.userId)).toEqual([since?.sessionId ?? '']);
+  });
+
+  test('an act that cannot have the locks is refused as busy, and changes nothing', async () => {
+    const person = await aLinkPerson(server, 'ada');
+    const { userId, sessionId } = person;
+    await db
+      .insertInto('accounts')
+      .values({ user_id: userId, provider_id: 'github', account_id: userId })
+      .execute();
+    expect(await askForCode(person)).toBe(200);
+    const { database, looks } = neverFree(userId);
+    const busy = aLinkServer(database, { auth: { settings: WITH_GITHUB } });
+    const answer = await call(busy, 'POST', '/api/me/sign-in/remove', {
+      body: { provider: 'github', password: OLD },
+      cookie: person.cookie,
+    });
+
+    expect(answer.status).toBe(503);
+    expect((await errorOf(answer)).code).toBe('DATABASE_UNAVAILABLE');
+    expect(looks()).toBe(10);
+    const sessions = await sessionsOf(userId);
+    expect(sessions).toContain(sessionId);
+    expect(sessions).toHaveLength(11);
+    const left = await db
+      .selectFrom('accounts')
+      .select('provider_id')
+      .where('user_id', '=', userId)
+      .orderBy('provider_id')
+      .execute();
+    expect(left.map((row) => row.provider_id)).toEqual(['credential', 'github']);
+    const codes = await db
+      .selectFrom('native_authorizations')
+      .select('id')
+      .where('user_id', '=', userId)
+      .execute();
+    expect(codes).toHaveLength(1);
+    expect(busy.published).toEqual([]);
+    expect(busy.letters).toEqual([]);
+  });
+
+  test('more sessions than a statement binds parameters end in one', async () => {
+    const person = await aLinkPerson(server, 'ada');
+    await sql`insert into sessions (user_id, token_hash, expires_at)
+      select ${person.userId}::uuid, 'many-' || ${person.userId}::text || n, now() + interval '1 day'
+      from generate_series(1, ${MORE_THAN_A_STATEMENT_BINDS}::int) as n`.execute(db);
+    const ended = await signOutDevices(pool, person.userId, person.sessionId);
+    expect(ended).toHaveLength(MORE_THAN_A_STATEMENT_BINDS);
+    expect(await sessionsOf(person.userId)).toEqual([person.sessionId]);
   });
 
   test.each([...ENDINGS, SIGNING_OUT])(

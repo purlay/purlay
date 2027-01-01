@@ -152,6 +152,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/backup-codes-left.integration.test.ts'],
   },
   {
+    id: 'busy-account-answered-as-a-failure',
+    why: 'an act that cannot have the locks of an account answers 500 where it is refused as busy (#3183)',
+    file: 'apps/api/src/modules/auth/person-locks.ts',
+    find: "  throw new AppError({\n    code: 'DATABASE_UNAVAILABLE',\n    message: 'This account is busy right now. Try again shortly.',\n  });\n",
+    replace: "  throw new Error('busy');\n",
+    tests: ['apps/api/src/ingress/http/session-opened-meanwhile.integration.test.ts'],
+  },
+  {
     id: 'caller-past-its-end',
     why: 'the end of a session is not read',
     file: 'apps/api/src/modules/auth/caller.ts',
@@ -2807,6 +2815,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     find: '    await forgetSignInLetters(transaction, userId);\n',
     replace: '',
     tests: ['apps/api/src/ingress/http/sign-in-letter-retired.integration.test.ts'],
+  },
+  {
+    id: 'signing-out-binds-each-session',
+    why: 'signing out everywhere binds a parameter for each session, and fails for a person with more than a statement takes (#3183)',
+    file: 'apps/api/src/modules/auth/sessions.ts',
+    find: ".where('id', '=', anyOf(ended))",
+    replace: ".where('id', 'in', ended)",
+    tests: ['apps/api/src/ingress/http/session-opened-meanwhile.integration.test.ts'],
   },
   {
     id: 'signing-out-waits-for-a-later-sign-in',

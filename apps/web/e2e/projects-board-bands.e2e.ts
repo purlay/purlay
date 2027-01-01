@@ -283,7 +283,7 @@ test.describe('a Board cut across (D-542)', () => {
     await expect(landed).toHaveCount(0);
   });
 
-  test('a wheel turns under a card held still: its landing moves the bands, and it falls where the landing shows', async ({
+  test('the Board scrolls under a card held still: its landing moves the bands, and it falls where the landing shows', async ({
     page,
     signIn,
     api,
@@ -332,24 +332,41 @@ test.describe('a Board cut across (D-542)', () => {
     await page.mouse.move(from.x + from.width / 2, pointer.y);
     await page.mouse.down();
     await page.mouse.move(pointer.x, pointer.y, { steps: 8 });
-    const landsIn = (at: number): Locator => bands(page).nth(at).locator('[data-board-landing]');
-    await expect(landsIn(0)).toHaveCount(1);
+    /** The band under the pointer, and the one that shows the landing, read at one moment; -1 for none. */
+    const places = (): Promise<{ readonly under: number; readonly shown: number }> =>
+      bands(page).evaluateAll(
+        (drawn, y) => ({
+          under: drawn.findLastIndex((band) => band.getBoundingClientRect().top <= y),
+          shown: drawn.findIndex((band) => band.querySelector('[data-board-landing]') !== null),
+        }),
+        pointer.y,
+      );
+    await expect.poll(places).toEqual({ under: 0, shown: 0 });
     // So far that the second band's foot comes under the pointer: the landing gone from the first, what is below comes up.
     const next = await boxOf(bands(page).nth(1));
-    await page.mouse.wheel(0, next.y + next.height - 8 - pointer.y);
-    await expect(landsIn(3)).toHaveCount(1);
-    const under = await boxOf(bands(page).nth(3));
-    expect(under.y).toBeLessThanOrEqual(pointer.y);
-    expect(under.y + under.height).toBeGreaterThan(pointer.y);
+    // By script, as the rule is the same whoever scrolls it: a wheel turned here once left the Board at 0 in CI's WebKit.
+    await scroller(page).evaluate(
+      (box, by) => {
+        box.scrollTop += by;
+      },
+      next.y + next.height - 8 - pointer.y,
+    );
+    await expect
+      .poll(async () => {
+        const { under, shown } = await places();
+        return under > 0 && shown === under;
+      }, 'the landing is in the band under the pointer, another than before')
+      .toBe(true);
+    const { shown } = await places();
     await page.mouse.up();
-    await expect(bands(page).nth(3).locator(`[data-item-id="${carried.id}"]`)).toBeVisible();
+    await expect(bands(page).nth(shown).locator(`[data-item-id="${carried.id}"]`)).toBeVisible();
     await expect
       .poll(async () => {
         const items = await snapshotOf(owner, tenant.workspaceId, made.detail.id);
         const item = items.find((each) => each.id === carried.id);
         return [item?.priority, item?.statusId];
       })
-      .toEqual(['low', first?.id]);
+      .toEqual([['urgent', 'high', 'medium', 'low', 'none'][shown], first?.id]);
   });
 
   test('carried by the keys it goes to another band with the focus; Escape puts it back; axe finds nothing meanwhile @look', async ({

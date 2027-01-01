@@ -12,7 +12,7 @@ import { MeResponse } from '@purlay/types';
 import { expect, test } from './fixtures';
 import { navLink, onEngine, rowWith } from './support';
 
-test.use({ ownPeople: { others: ['alice', 'bob', 'carol'] } });
+test.use({ ownPeople: { others: ['alice', 'bob', 'carol'], per: 'file' } });
 
 const boxOf = (page: Page, name: string): Locator =>
   page.getByRole('textbox', { name: `Message ${name}` });

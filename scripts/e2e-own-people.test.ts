@@ -39,6 +39,7 @@ const STILL_SHARED: readonly string[] = [
   'feeds',
   'focus',
   'followed',
+  'frame-permissions',
   'github',
   'hostile',
   'ideas-new-on-phone',

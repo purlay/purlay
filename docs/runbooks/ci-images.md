@@ -14,6 +14,13 @@ for over 25 minutes on `429 Too Many Requests` (#1863).
   line per service: `postgres: ghcr.io/…@sha256:…` is the copy, `postgres: postgres:18-alpine@sha256:…` is Docker Hub. When
   it took the copy, the job's later `docker compose` commands read the compose file it wrote (`COMPOSE_FILE`).
 
+## What still comes from Docker Hub
+
+A job that builds nothing with a BuildKit of its own sets `driver: docker` on its buildx setup step, so it pulls no
+BuildKit image (#1867); `scripts/ci-images.test.ts` holds that. Still pulled anonymously: in `image`'s `build`
+and `publish`, BuildKit, the Dockerfile's syntax frontend and `oven/bun` bases, and the smoke test's PostgreSQL; in the
+restore and move rehearsals, the same bases and frontend and what their compose stacks start.
+
 ## When the step fails
 
 - **`… could not be pulled from this repository's registry or Docker Hub`**: the copy was not there (or not readable) and

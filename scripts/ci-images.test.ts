@@ -1,6 +1,6 @@
 /** CI's database images, pulled from this repository's registry first and copied there by digest (D-430). */
 import { afterEach, describe, expect, test } from 'bun:test';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import {
@@ -535,5 +535,31 @@ describe('the workflows', () => {
 
   test('a change of the pull is a change of every proven job’s inputs', () => {
     expect(ALWAYS).toContain('scripts/ci-images.ts');
+  });
+});
+
+describe('BuildKit, which Docker Hub also serves', () => {
+  /** The jobs that need a BuildKit of their own, for the layer cache and the attestations; still from Docker Hub (#1867). */
+  const NEED_BUILDKIT = ['image.yml build', 'image.yml publish'];
+
+  test('is pulled by no other job: the builder that comes with the runner serves the rest', () => {
+    const pulling = readdirSync('.github/workflows').flatMap((file) =>
+      Object.entries(
+        (
+          Bun.YAML.parse(readFileSync(join('.github/workflows', file), 'utf8')) as {
+            jobs: Record<string, { steps?: { uses?: string; with?: { driver?: string } }[] }>;
+          }
+        ).jobs,
+      )
+        .filter(([, job]) =>
+          job.steps?.some(
+            (step) =>
+              step.uses?.startsWith('docker/setup-buildx-action@') &&
+              step.with?.driver !== 'docker',
+          ),
+        )
+        .map(([name]) => `${file} ${name}`),
+    );
+    expect(pulling.sort()).toEqual(NEED_BUILDKIT);
   });
 });

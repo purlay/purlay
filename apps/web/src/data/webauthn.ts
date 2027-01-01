@@ -2,7 +2,7 @@
  * The browser's side of a passkey (#2517, D-566): the one place the browser library is imported, read when a ceremony is first
  * wanted, so it is in no first load. A ceremony the browser refuses comes back as one word, never as what it threw.
  */
-import type { PasskeyCreationOptions, RemovedPasskey } from '@purlay/types';
+import type { PasskeyAdditionRequest, PasskeyCreationOptions, RemovedPasskey } from '@purlay/types';
 import type * as Library from '@simplewebauthn/browser';
 
 const library = async (): Promise<typeof Library> => await import('@simplewebauthn/browser');
@@ -51,17 +51,42 @@ const ceremony = async <Response>(
   }
 };
 
+/**
+ * What the contract declares of a browser's answer, picked field by field: the server refuses a field it did not declare (D-57),
+ * and a browser answers with more, and may with others yet.
+ */
+const additionOf = ({
+  id,
+  rawId,
+  type,
+  response,
+}: Library.RegistrationResponseJSON): PasskeyAdditionRequest => {
+  const { clientDataJSON, attestationObject, transports } = response;
+  return {
+    id,
+    rawId,
+    type,
+    response: {
+      clientDataJSON,
+      attestationObject,
+      ...(transports === undefined ? {} : { transports }),
+    },
+  };
+};
+
 /** Asks the device for a new key. `signal` closes its prompt. */
 export const createPasskey = (
   options: PasskeyCreationOptions,
   signal: AbortSignal,
-): Promise<Ceremony<Library.RegistrationResponseJSON>> =>
+): Promise<Ceremony<PasskeyAdditionRequest>> =>
   ceremony(
-    ({ startRegistration }) =>
-      startRegistration({
-        // The contract says these words as strings; the browser refuses one it does not know.
-        optionsJSON: options as Library.PublicKeyCredentialCreationOptionsJSON,
-      }),
+    async ({ startRegistration }) =>
+      additionOf(
+        await startRegistration({
+          // The contract says these words as strings; the browser refuses one it does not know.
+          optionsJSON: options as Library.PublicKeyCredentialCreationOptionsJSON,
+        }),
+      ),
     signal,
   );
 

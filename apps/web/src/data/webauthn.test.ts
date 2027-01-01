@@ -48,6 +48,22 @@ describe('a browser with passkeys', () => {
     expect(result.response.response.transports).toEqual(['internal']);
   });
 
+  test('sends what the contract declares and nothing else a browser answers with', async () => {
+    device = aPasskeyDevice();
+    const made = createPasskey(OPTIONS, new AbortController().signal);
+    await asked(device);
+    // The stand-in answers with an attachment and extension results, as a browser does.
+    device.prompt().answer();
+    const result = await made;
+    if (!('response' in result)) throw new Error('refused');
+    expect(Object.keys(result.response).sort()).toEqual(['id', 'rawId', 'response', 'type']);
+    expect(Object.keys(result.response.response).sort()).toEqual([
+      'attestationObject',
+      'clientDataJSON',
+      'transports',
+    ]);
+  });
+
   test.each([
     ['NotAllowedError', 'cancelled'],
     ['InvalidStateError', 'held'],

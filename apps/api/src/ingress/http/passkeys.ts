@@ -4,6 +4,7 @@
  */
 import { Value } from '@sinclair/typebox/value';
 import {
+  PasskeyAdditionRequest,
   PasskeyOptionsRequest,
   PasskeyRename,
   Uuid,
@@ -61,6 +62,8 @@ export const addMyPasskey = async (
   const party = partyOf(dependencies);
   const { auth, database, clock } = dependencies;
   const caller = await requireIndependentSession(auth, request);
+  // Before the challenge is spent: a request the contract does not describe is no answer.
+  const answer = validated(PasskeyAdditionRequest, body);
   return await addPasskey(
     {
       party,
@@ -77,7 +80,7 @@ export const addMyPasskey = async (
       tell: auth.tellPasskeyAdded,
     },
     caller,
-    body,
+    answer,
   );
 };
 

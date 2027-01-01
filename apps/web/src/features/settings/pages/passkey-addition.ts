@@ -8,8 +8,12 @@
  *   way to the server there is nothing to give up.
  * - The key is there from the moment it is added, named or not.
  */
-import type { MySignIn, Passkey, PasskeyCreationOptions } from '@purlay/types';
-import type { RegistrationResponseJSON } from '@simplewebauthn/browser';
+import type {
+  MySignIn,
+  Passkey,
+  PasskeyAdditionRequest,
+  PasskeyCreationOptions,
+} from '@purlay/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
@@ -105,7 +109,7 @@ export const usePasskeyAddition = (signIn: MySignIn): PasskeyAddition => {
     return { at: 'not-added', why, again: true };
   };
 
-  const save = async (answer: RegistrationResponseJSON): Promise<void> => {
+  const save = async (answer: PasskeyAdditionRequest): Promise<void> => {
     setBusy(true);
     let next: AdditionStep;
     try {

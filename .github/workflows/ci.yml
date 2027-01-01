@@ -539,6 +539,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: workspace-cohort-${{ github.sha }}
+          overwrite: true
           path: .budget/workspace-cohort
           include-hidden-files: true
           if-no-files-found: error
@@ -902,6 +903,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-measurements-${{ matrix.project }}-${{ matrix.shard }}
+          overwrite: true
           path: apps/web/test-results/performance
           if-no-files-found: error
           retention-days: 7
@@ -944,6 +946,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-${{ matrix.project }}-${{ matrix.part }}-${{ matrix.shard }}
+          overwrite: true
           path: |
             apps/web/playwright-report
             apps/web/test-results
@@ -955,6 +958,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: browser-trials-${{ matrix.project }}-${{ matrix.shard }}
+          overwrite: true
           path: .budget/browser-trials.json
           include-hidden-files: true
           retention-days: 7
@@ -1094,6 +1098,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: playwright-report-webkit-${{ matrix.shard }}
+          overwrite: true
           path: |
             apps/web/playwright-report
             apps/web/test-results
@@ -1255,6 +1260,8 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: area-${{ matrix.area }}
+          # A rerun of the failed areas replaces the first attempt's, which `schema` would read otherwise (#1704).
+          overwrite: true
           path: coverage/area-${{ matrix.area }}
           if-no-files-found: error
           retention-days: 7
@@ -1431,6 +1438,7 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: api-latency-${{ github.sha }}
+          overwrite: true
           path: |
             .budget/latency-current.json
             .budget/main-latency.json

@@ -32,11 +32,14 @@ export const fieldsChanged = (
 
 /**
  * The row a stale change is measured from, `drawn` the one it was made of: without what was refused in it, which the server never
- * held and nobody has changed since (#3139); as it was drawn where that is nearer, one taken for refused having landed.
+ * held and nobody has changed since (#3139). One whose answer was lost is taken for landed where that is nearer to what was read.
  */
 export const measuredFrom = (drawn: SnapshotItem, current: SnapshotItem): SnapshotItem => {
   const held = madeFrom(drawn);
-  return fieldsChanged(drawn, current).length < fieldsChanged(held, current).length ? drawn : held;
+  const landed = madeFrom(drawn, 'landed');
+  return fieldsChanged(landed, current).length < fieldsChanged(held, current).length
+    ? landed
+    : held;
 };
 
 /** The fields a change sets: its request's own, and the values it shows, by their places. */

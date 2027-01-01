@@ -3,6 +3,7 @@
  * row, takes off it again, and waits for before the list is read again.
  */
 import type { SnapshotItem } from '@purlay/types';
+import { isUnconfirmedMutation } from '../../data/errors';
 import type { ItemField } from './changed-fields';
 import { withShown, type ShownFields, type ValuesPatch } from './fields/field-values';
 import type { Definitions } from './project-store';
@@ -55,6 +56,8 @@ interface Laid {
  */
 const laid = new WeakMap<SnapshotItem, Laid>();
 const refused = new WeakSet<Pending>();
+/** Those of them whose answer was lost: they may have landed all the same. */
+const unknown = new WeakSet<Pending>();
 /** What a drawn row gave way to, its item read again (`readInstead`). */
 const readSince = new WeakMap<SnapshotItem, Held>();
 
@@ -64,26 +67,37 @@ export interface Held {
   readonly definitions: Definitions;
 }
 
+/** What the changes nobody knows the end of are taken for. */
+type Unknown = 'refused' | 'landed';
+
 /** A drawn row without the changes in it that were refused since; `null` where none was, and the row is right as it is. */
-export const heldUnder = (row: SnapshotItem): Held | null => {
+export const heldUnder = (row: SnapshotItem, unanswered: Unknown = 'refused'): Held | null => {
   const read = readSince.get(row);
-  if (read !== undefined) return heldUnder(read.row) ?? read;
+  if (read !== undefined) return heldUnder(read.row, unanswered) ?? read;
   const made = laid.get(row);
   if (made === undefined) return null;
   const { under, pending, definitions } = made;
-  const below = heldUnder(under);
-  if (refused.has(pending)) return { row: below?.row ?? under, definitions };
+  const below = heldUnder(under, unanswered);
+  const isOut = refused.has(pending) && !(unanswered === 'landed' && unknown.has(pending));
+  if (isOut) return { row: below?.row ?? under, definitions };
   return below === null ? null : { row: withShown(below.row, pending.fields), definitions };
 };
 
 /** The row a change was made from, as the server held it: what somebody else has changed since is told against it. */
-export const madeFrom = (drawn: SnapshotItem): SnapshotItem => heldUnder(drawn)?.row ?? drawn;
+export const madeFrom = (drawn: SnapshotItem, unanswered?: Unknown): SnapshotItem =>
+  heldUnder(drawn, unanswered)?.row ?? drawn;
+
+/** How a change ended; `unknown`: taken off the row as one refused is, though nobody knows whether it was made. */
+type ChangeEnd = 'taken' | 'refused' | 'unknown';
+
+export const endOfFailed = (failure: unknown): ChangeEnd =>
+  isUnconfirmedMutation(failure) ? 'unknown' : 'refused';
 
 /** The changes shown and not yet answered, by item, in the order they were made. */
 export interface ChangesInFlight {
   /** Begins a change; the row with it laid over, to be drawn: none where the list does not hold the item. */
   readonly add: (itemId: string, pending: Pending) => SnapshotItem | undefined;
-  readonly settle: (itemId: string, pending: Pending, end: 'taken' | 'refused') => void;
+  readonly settle: (itemId: string, pending: Pending, end: ChangeEnd) => void;
   /** A drawn row with a change just settled, and all still in flight, taken off it: what they are laid over anew. */
   readonly without: (row: SnapshotItem, itemId: string, settled: Pending) => SnapshotItem;
   /**
@@ -110,7 +124,8 @@ export const changesInFlight = (definitions: () => Definitions): ChangesInFlight
       return pending.before === undefined ? undefined : lay(pending.before, pending);
     },
     settle: (itemId, pending, end): void => {
-      if (end === 'refused') refused.add(pending);
+      if (end !== 'taken') refused.add(pending);
+      if (end === 'unknown') unknown.add(pending);
       const left = (inFlight.get(itemId) ?? []).filter((each) => each !== pending);
       if (left.length === 0) inFlight.delete(itemId);
       else inFlight.set(itemId, left);

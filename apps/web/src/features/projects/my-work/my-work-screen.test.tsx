@@ -1055,6 +1055,7 @@ describe('My work', () => {
 
   describe('two changes of an item on their way at once (#3139)', () => {
     type Updating = Parameters<Api['updateWorkItem']>[2];
+    const answeredAt = (at: number): string => `2026-12-09T10:00:0${String(at)}.000Z`;
     /** A screen whose server answers when it is told to, the requests by the order they were sent in. */
     const held = async (): Promise<{
       readonly view: Awaited<ReturnType<typeof visit>>['view'];
@@ -1064,11 +1065,13 @@ describe('My work', () => {
       readonly refuse: (at: number) => Promise<void>;
     }> => {
       const asked: Updating[] = [];
+      const of: string[] = [];
       const answers: ReturnType<typeof Promise.withResolvers<ChangedWorkItem>>[] = [];
       const { view, goOffline } = await visit({
         over: {
-          updateWorkItem: (_workspace, _itemId, request) => {
+          updateWorkItem: (_workspace, itemId, request) => {
             asked.push(request);
+            of.push(itemId);
             const answer = Promise.withResolvers<ChangedWorkItem>();
             answers.push(answer);
             return answer.promise;
@@ -1082,10 +1085,10 @@ describe('My work', () => {
         take: async (at): Promise<void> => {
           const { status, dueOn } = must(asked[at]);
           must(answers[at]).resolve({
-            ...must(ITEMS[2]),
+            ...must(ITEMS.find((each) => each.id === of[at])),
             ...(status === undefined ? {} : { statusId: status, state: 'done' as const }),
             ...(dueOn === undefined ? {} : { dueOn }),
-            updatedAt: '2026-12-09T10:00:00.000Z',
+            updatedAt: answeredAt(at),
             previousUpdatedBy: null,
           });
           await settle();
@@ -1123,19 +1126,66 @@ describe('My work', () => {
       };
     };
 
-    test('the second’s Undo puts back the date the server held, the first refused before it or after', async () => {
-      for (const order of [
-        [0, 1],
-        [1, 0],
-      ]) {
+    test('the second’s Undo puts back the date the server held, the first refused', async () => {
+      const world = await held();
+      await due(world, rowOf(world.view, TITLE), /Tomorrow/);
+      await due(world, rowOf(world.view, TITLE), /No date/);
+      await world.refuse(0);
+      await world.take(1);
+      await undo(world, byKey);
+      expect(world.asked.map(({ dueOn }) => dueOn)).toEqual([addDays(TODAY, 1), null, WAS]);
+      world.view.unmount();
+    });
+
+    test.each([
+      ['an item in a project', TITLE, WHEN],
+      ['one in no project', 'Kişisel not', undefined],
+    ])(
+      'of %s, the second is sent once the first is answered, shows all along, and goes back to it',
+      async (_of, title, seen) => {
         const world = await held();
-        await due(world, rowOf(world.view, TITLE), /Tomorrow/);
-        await due(world, rowOf(world.view, TITLE), /No date/);
-        for (const at of order) await (at === 0 ? world.refuse(0) : world.take(1));
+        const words = (): string => rowOf(world.view, title).textContent;
+        await due(world, rowOf(world.view, title), /Tomorrow/);
+        const first = words();
+        await due(world, rowOf(world.view, title), /Today/);
+        const second = words();
+        expect(second).not.toBe(first);
+        expect(world.asked).toHaveLength(1);
+        // Nor is the list read under the second, which would draw the item without it.
+        await world.take(0);
+        expect(words()).toBe(second);
+        world.goOffline();
+        await world.take(1);
+        expect(words()).toBe(second);
         await undo(world, byKey);
-        expect(world.asked.map(({ dueOn }) => dueOn)).toEqual([addDays(TODAY, 1), null, WAS]);
+        expect(world.asked).toEqual([
+          {
+            dueOn: addDays(TODAY, 1),
+            ...(seen === undefined ? {} : { expectedUpdatedAt: seen }),
+          },
+          { dueOn: TODAY, ...(seen === undefined ? {} : { expectedUpdatedAt: answeredAt(0) }) },
+          { dueOn: addDays(TODAY, 1), expectedUpdatedAt: answeredAt(1) },
+        ]);
         world.view.unmount();
-      }
+      },
+    );
+
+    test('a date set from the bar over one of the row on its way waits for it, and goes back to it', async () => {
+      const world = await held();
+      await due(world, rowOf(world.view, TITLE), /Tomorrow/);
+      fireEvent.click(within(rowOf(world.view, TITLE)).getByRole('checkbox'));
+      await settle();
+      await due(world, world.view.getByRole('toolbar', { name: 'Selected items' }), /No date/);
+      expect(world.asked).toHaveLength(1);
+      await world.take(0);
+      await world.take(1);
+      await undo(world, await inToast(world, 'Due date taken off 1 item'));
+      expect(world.asked).toEqual([
+        { dueOn: addDays(TODAY, 1), expectedUpdatedAt: WHEN },
+        { dueOn: null, expectedUpdatedAt: answeredAt(0) },
+        { dueOn: addDays(TODAY, 1), expectedUpdatedAt: answeredAt(1) },
+      ]);
+      world.view.unmount();
     });
 
     test('the first refused, the row keeps the second’s date; both refused, it has the date it had', async () => {

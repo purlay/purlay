@@ -3,9 +3,7 @@
  * the items it could not change.
  */
 import { useCallback } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import type { WorkItem, WorkItemSet } from '@purlay/types';
-import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { whilePersonHere } from '../../../lib/page-person';
 import { useWorkspace } from '../../shell/workspace';
@@ -96,7 +94,7 @@ export const useSend = (
   }
 >) => {
   const api = useProjectsApi();
-  const client = useQueryClient();
+  const { turns } = useMineCache();
   const { workspace } = useWorkspace();
   const { t } = useI18n();
   const describe = useDescribeRunFailure();
@@ -105,17 +103,26 @@ export const useSend = (
     const here = whilePersonHere();
     const ends = await run(
       (onProgress) =>
-        sendChanges(
-          api,
-          workspace.id,
-          asked.map(({ item, guard, request, state }) => ({
-            itemId: item.id,
-            depth: item.depth,
-            state,
-            expectedUpdatedAt: guard,
-            set: request,
-          })),
-          { here, onProgress },
+        turns.inTurn(
+          asked.map(({ item }) => item.id),
+          async () => {
+            // Read once the items' turns have come: a change is carried on by the person's own writes before it, an Undo by none.
+            const changes = asked.map(({ item, guard, request, state }) => ({
+              itemId: item.id,
+              depth: item.depth,
+              state,
+              expectedUpdatedAt:
+                guard === undefined || doing === 'undo' ? guard : turns.expectedAt(item.id, guard),
+              set: request,
+            }));
+            const sent = await sendChanges(api, workspace.id, changes, { here, onProgress });
+            for (const { itemId, expectedUpdatedAt } of changes) {
+              const end = sent.get(itemId);
+              if (end?.kind === 'changed' && expectedUpdatedAt !== undefined)
+                turns.wrote(itemId, expectedUpdatedAt, end.updatedAt);
+            }
+            return sent;
+          },
         ),
       { total: asked.length, tag, doing },
     );
@@ -145,9 +152,6 @@ export const useSend = (
         (end.asked ? unsure : left).push(item);
       }
     }
-    // The sidebar's count, the projects' screens, and this list, once for the whole run. Not waited for: a project still being
-    // read under the same key would hold the bar's next change until it came.
-    if (here()) void client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
     const stopped = left.length + unsure.length === 0 ? '' : describe(stoppedBy);
     return { done, already, refused, left, unsure, stopped, stoppedBy, here: here() };
   };
@@ -293,9 +297,11 @@ export type ChangeAll = (
 export const useUndoChanges = (sending: Sending, detailOf: DetailOf): UndoChanges => {
   const { t } = useI18n();
   const { show } = useWorkToast();
+  const { readAgain } = useMineCache();
   const undoChanges = useCallback(
     async (kept: readonly Kept[], tag: string, all: (count: number) => string): Promise<void> => {
       const end = await sending.current(kept, tag, 'undo');
+      if (end.here) readAgain();
       const back = end.done.length + end.already.length;
       if (itemsOf(end).length === 0) {
         show({ tag, glyph: 'check', message: t('projects.undone', { what: all(back) }) });

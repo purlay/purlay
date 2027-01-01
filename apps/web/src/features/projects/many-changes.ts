@@ -192,7 +192,8 @@ export const manyChanges = ({
       const now = rowOf(from.id);
       const end = ends.get(from.id);
       const isTaken = end?.kind === 'changed' || end?.kind === 'unchanged';
-      settle(from.id, pending, isTaken ? 'taken' : 'refused');
+      const isUnknown = end?.kind === 'left' && end.asked;
+      settle(from.id, pending, isTaken ? 'taken' : isUnknown ? 'unknown' : 'refused');
       if (now === undefined || pending.before === undefined || end === undefined) return [];
       const base = without(now, from.id, pending);
       if (end.kind === 'changed')

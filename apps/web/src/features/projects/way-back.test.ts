@@ -82,6 +82,7 @@ interface World {
   readonly take: (over?: Partial<SnapshotItem>) => Promise<void>;
   readonly refuse: (why?: unknown) => Promise<void>;
   readonly answerMany: (results: ChangedWorkItems['results']) => Promise<void>;
+  readonly loseMany: () => Promise<void>;
 }
 
 /** A screen's changes over a server whose answers are the test's, one request at a time. */
@@ -111,7 +112,10 @@ const aWorld = (
     take: (over?: Partial<SnapshotItem>) => void;
     refuse: (why: unknown) => void;
   }[] = [];
-  const manyWaiting: ((results: ChangedWorkItems['results']) => void)[] = [];
+  const manyWaiting: {
+    take: (results: ChangedWorkItems['results']) => void;
+    refuse: (why: unknown) => void;
+  }[] = [];
   const items = (): readonly SnapshotItem[] =>
     must(client.getQueryData<ProjectSnapshot>(queryKey)).items;
   const rowOf = (itemId = ONE): SnapshotItem => must(items().find((each) => each.id === itemId));
@@ -136,9 +140,12 @@ const aWorld = (
         });
       },
       changeWorkItems: () =>
-        new Promise((resolve) => {
-          manyWaiting.push((results) => {
-            resolve({ results });
+        new Promise((resolve, reject) => {
+          manyWaiting.push({
+            take: (results) => {
+              resolve({ results });
+            },
+            refuse: reject,
           });
         }),
     },
@@ -173,7 +180,11 @@ const aWorld = (
       await flush();
     },
     answerMany: async (results: ChangedWorkItems['results']): Promise<void> => {
-      must(manyWaiting.shift())(results);
+      must(manyWaiting.shift()).take(results);
+      await flush();
+    },
+    loseMany: async (): Promise<void> => {
+      must(manyWaiting.shift()).refuse(LOST);
       await flush();
     },
   };
@@ -300,6 +311,47 @@ describe('a change over a refused one, met by somebody else’s write of another
       theirs: ['title'],
       both: [],
     });
+  });
+
+  test('their own value, the same as the one refused here, is met as theirs', async () => {
+    const world = aWorld(undefined, [row(ONE, { statusId: DOING, updatedAt: LATER })]);
+    toStatus(world, DOING);
+    const second = toStatus(world, DONE);
+    await world.refuse();
+    await world.refuse(STALE);
+    const end = await second.end;
+    if (end.kind !== 'conflict') throw new Error(end.kind);
+    expect(conflictOf(end.shown, end.current, { status: DONE }).both).toEqual(['statusId']);
+  });
+
+  test('of many, their own value, the same as the one refused here, is not written over', async () => {
+    const world = aWorld(undefined, [row(ONE, { statusId: DOING, updatedAt: LATER })]);
+    const to = (statusId: string): Promise<unknown> =>
+      world.changeMany([
+        {
+          from: world.rowOf(),
+          shown: { statusId, state: stateOf(statusId) },
+          request: { status: statusId },
+        },
+      ]);
+    void to(DOING);
+    const second = to(DONE);
+    await world.answerMany([refused(ONE)]);
+    await world.answerMany([refused(ONE, 'WORK_ITEM_CHANGED')]);
+    expect(await second).toMatchObject(new Map([[ONE, { kind: 'refused' }]]));
+  });
+
+  test('one lost that landed is no conflict, with another refused beside it', async () => {
+    const world = aWorld(undefined, [row(ONE, { statusId: DOING, updatedAt: LATER })]);
+    toStatus(world, DOING);
+    world.change({ priority: 'high' }, { priority: 'high' });
+    const third = toStatus(world, DONE);
+    await world.refuse(LOST);
+    await world.refuse();
+    await world.refuse(STALE);
+    const end = await third.end;
+    if (end.kind !== 'conflict') throw new Error(end.kind);
+    expect(conflictOf(end.shown, end.current, { status: DONE }).both).toEqual([]);
   });
 
   test('both met by it and sent again one after the other, the second goes back to the first', async () => {
@@ -539,8 +591,9 @@ describe('the Undo of a change of many made over a refused one', () => {
     void world.changeMany([given(world.rowOf(ONE), 'high')]);
     const one = world.rowOf(ONE);
     void world.changeMany([given(one, 'low')]);
-    // The first is taken for refused: somebody made it so as it was asked.
-    await world.answerMany([refused(ONE)]);
+    // The first landed, and its answer was lost; so was that of its being asked again.
+    await world.loseMany();
+    await world.loseMany();
     await world.answerMany([refused(ONE, 'WORK_ITEM_CHANGED')]);
     await world.answerMany([changed(ONE)]);
     expect(backOf(world, one)?.request).toEqual({ priority: 'high' });

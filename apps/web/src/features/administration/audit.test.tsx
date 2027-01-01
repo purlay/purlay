@@ -43,6 +43,10 @@ describe('server audit browsing', () => {
         : undefined,
     );
     expect(await view.findByText('future.server_action')).toBeDefined();
+    // Who did it is said as that, under whom it was done to: not a bare name.
+    expect(
+      view.getByRole('button', { name: 'System / erased account' }).parentElement?.textContent,
+    ).toBe(`${en['admin.audit.actor']} System / erased account`);
     await person().click(view.getByRole('button', { name: 'System / erased account' }));
     await person().click(view.getByRole('button', { name: 'Search' }));
     await waitFor(() => {
@@ -117,8 +121,8 @@ describe('server audit browsing', () => {
       'Workspace: Acme',
       'Workspace: Old team (deleted)',
       en['admin.audit.newPerson'],
-      en['admin.system'],
-      en['admin.system'],
+      `${en['admin.audit.actor']} ${en['admin.system']}`,
+      `${en['admin.audit.actor']} ${en['admin.system']}`,
     ]);
     for (const id of [grace, erased, acme, old])
       expect(view.getAllByText(`Target: ${id ?? ''}`).length).toBeGreaterThan(0);

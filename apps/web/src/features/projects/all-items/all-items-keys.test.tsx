@@ -187,3 +187,115 @@ describe('the row’s menu', () => {
     expect(entries(menu)).toEqual([expect.stringMatching(/^Open/), 'Copy']);
   });
 });
+
+const choices = (at: AllItemsWorld): unknown[] =>
+  at.view.queryAllByRole('option').map((option) => option.textContent);
+
+const pickChoice = async (at: AllItemsWorld, name: RegExp): Promise<void> => {
+  await person().click(at.view.getByRole('option', { name }));
+  await settle();
+  await settle();
+};
+
+const ONE_PROJECT = [inGebze(1), inGebze(2)];
+
+const chooseTwo = async (items: Parameters<typeof openAllItems>[0]['items']) => {
+  const at = await visit({ items });
+  await choose(at, 1);
+  await choose(at, 2);
+  return at;
+};
+
+describe('a field’s key on several chosen rows', () => {
+  scene('W offers their project’s statuses and gives them all the one picked', async () => {
+    const at = await chooseTwo(ONE_PROJECT);
+    await key(at, 1, 'w');
+    expect(choices(at)).toHaveLength(3);
+    await pickChoice(at, /Teslim edildi/);
+    expect(at.changed.at(-1)?.changes.map((change) => change.itemId)).toEqual([id(1), id(2)]);
+  });
+
+  scene('a digit of their one project changes them at once', async () => {
+    const at = await chooseTwo(ONE_PROJECT);
+    await key(at, 1, '2');
+    expect(at.changed.at(-1)?.changes.map((change) => change.itemId)).toEqual([id(1), id(2)]);
+  });
+
+  scene('P, A and G offer their choices over rows of several projects', async () => {
+    const at = await chooseTwo(THREE);
+    await key(at, 1, 'p');
+    await pickChoice(at, /High/);
+    expect(at.changed.at(-1)?.changes.map((change) => change.set.priority)).toEqual([
+      'high',
+      'high',
+    ]);
+    for (const pressed of ['a', 'g']) {
+      await key(at, 1, pressed);
+      expect(choices(at).length).toBeGreaterThan(0);
+      fireEvent.keyDown(at.view.getByRole('combobox'), { key: 'Escape' });
+      await settle();
+    }
+  });
+
+  scene('W over several projects says why not, and L says where labels are', async () => {
+    const at = await chooseTwo(THREE);
+    await key(at, 1, 'w');
+    expect(choices(at)).toHaveLength(0);
+    expect(toasts(at, /Each project has its own statuses/)).toBeGreaterThan(0);
+    await key(at, 1, 'l');
+    expect(toasts(at, /project’s own List/)).toBeGreaterThan(0);
+  });
+
+  scene('D opens one day picker at the row', async () => {
+    const at = await chooseTwo(THREE);
+    await key(at, 1, 'd');
+    expect(at.view.getByRole('dialog')).toBeTruthy();
+    expect(at.here()).not.toContain('item=');
+  });
+});
+
+describe('what the menu’s entries do', () => {
+  const take = async (at: AllItemsWorld, n: number, name: RegExp): Promise<void> => {
+    const menu = await menuOn(at, n);
+    await person().click(within(menu).getByRole('menuitem', { name }));
+    await settle();
+  };
+  const copied = (): Promise<string> => navigator.clipboard.readText();
+
+  scene('Open and Change due date open the row’s panel', async () => {
+    const at = await visit({ items: THREE });
+    await take(at, 1, /^Open/);
+    expect(at.here()).toContain(`item=${id(1)}`);
+    await take(at, 2, /^Change due date/);
+    expect(at.here()).toContain(`item=${id(2)}`);
+  });
+
+  scene('the copies are of that row, and of the chosen ones from one of them', async () => {
+    person();
+    const at = await visit({ items: THREE });
+    const copy = async (name: string): Promise<string> => {
+      await take(at, 1, /^Copy$/);
+      await person().click(at.view.getByRole('menuitem', { name }));
+      await settle();
+      return copied();
+    };
+    expect(await copy('Copy ID')).toBe('IZM-1');
+    expect(await copy('Copy link')).toContain(id(1));
+    expect(await copy('Copy branch name')).toContain('izm-1');
+    await choose(at, 1);
+    await choose(at, 2);
+    await take(at, 1, /^Copy IDs/);
+    expect(await copied()).toBe('IZM-1\nGBZ-2');
+    await take(at, 1, /^Copy links/);
+    expect(await copied()).toContain(id(2));
+    await take(at, 1, /^Delete/);
+    await settle();
+    expect(at.deleted.flatMap((request) => request.itemIds)).toEqual([id(1), id(2)]);
+  });
+
+  scene('Assign to me gives that row alone to the viewer', async () => {
+    const at = await visit({ items: THREE });
+    await take(at, 2, /^Assign to me/);
+    expect(at.changed.at(-1)?.changes.map((change) => change.itemId)).toEqual([id(2)]);
+  });
+});

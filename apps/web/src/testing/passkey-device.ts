@@ -15,6 +15,8 @@ export interface PasskeyDevice {
   readonly asked: string[];
   /** The ceremony that was begun last. */
   readonly prompt: () => Prompt;
+  /** How long each ceremony was given. */
+  readonly timeouts: (number | undefined)[];
   /** The credential ids the page said are gone. */
   readonly gone: { rpId: string; credentialId: string }[];
   readonly remove: () => void;
@@ -39,7 +41,7 @@ const credential = (): unknown => ({
 });
 
 interface Asked {
-  readonly publicKey?: { readonly challenge: BufferSource };
+  readonly publicKey?: { readonly challenge: BufferSource; readonly timeout?: number };
   readonly signal?: AbortSignal;
 }
 
@@ -48,11 +50,13 @@ export const aPasskeyDevice = (
   signal: () => Promise<void> = () => new Promise<void>(() => undefined),
 ): PasskeyDevice => {
   const asked: string[] = [];
+  const timeouts: (number | undefined)[] = [];
   const prompts: Prompt[] = [];
   const gone: { rpId: string; credentialId: string }[] = [];
 
   const ceremony = ({ publicKey, signal: aborting }: Asked): Promise<unknown> =>
     new Promise((resolve, reject) => {
+      timeouts.push(publicKey?.timeout);
       asked.push(
         publicKey === undefined
           ? ''
@@ -107,6 +111,7 @@ export const aPasskeyDevice = (
 
   return {
     asked,
+    timeouts,
     gone,
     prompt: (): Prompt => {
       const last = prompts.at(-1);

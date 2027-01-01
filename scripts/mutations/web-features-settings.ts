@@ -537,8 +537,8 @@ export const WEB_FEATURES_SETTINGS: readonly Mutation[] = [
     id: 'passkey-cancel-leaves-prompt',
     why: 'a person gives up adding a passkey and the browser goes on asking them for one (D-566)',
     file: 'apps/web/src/features/settings/pages/passkey-addition.ts',
-    find: 'prompt.current?.abort();\n      proof.forget();',
-    replace: 'proof.forget();',
+    find: 'prompt.current?.abort();\n      return true;',
+    replace: 'return true;',
     tests: ['apps/web/src/features/settings/pages/passkeys-row.test.tsx'],
   },
   {

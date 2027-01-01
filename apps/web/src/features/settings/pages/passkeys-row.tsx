@@ -17,8 +17,8 @@ import { Menu, MenuItem } from '../../../ui/menu';
 import { AccountNote, AccountRow } from './account-row';
 import { AddPasskeyDialog } from './add-passkey-dialog';
 import { RenamePasskeyDialog, usePasskeyName } from './passkey-name';
-import { maySetPassword } from './password-row';
 import { RemovePasskeyDialog } from './remove-passkey-dialog';
+import { passkeyIsTheWayOn, wayOn } from './way-on';
 
 type Act = 'rename' | 'remove';
 
@@ -35,6 +35,7 @@ const KeyRow = ({ passkey, signIn, mayRename, onAct }: KeyRowProps): React.JSX.E
   const nameOf = usePasskeyName();
   const wordsId = useId();
   const name = nameOf(passkey);
+  const on = wayOn(signIn, 'key');
   const days = [
     t('settings.account.passkeys.addedOn', { date: format.date(passkey.createdAt) }),
     passkey.lastSignInAt === undefined
@@ -56,7 +57,7 @@ const KeyRow = ({ passkey, signIn, mayRename, onAct }: KeyRowProps): React.JSX.E
         {!passkey.removable && (
           <AccountNote>
             {t('settings.account.onlyWayIn')}
-            {maySetPassword(signIn) && ` ${t('settings.account.onlyWayInSetPassword')}`}
+            {on !== undefined && ` ${t(on)}`}
           </AccountNote>
         )}
       </div>
@@ -138,7 +139,11 @@ export const PasskeysRow = ({
               {mayAdd && !supported && (
                 <AccountNote>{t('settings.account.passkeys.unsupported')}</AccountNote>
               )}
-              {full && <AccountNote>{t('settings.account.passkeys.full')}</AccountNote>}
+              {full && (
+                <AccountNote>
+                  {t('settings.account.passkeys.full', { count: passkeys.length })}
+                </AccountNote>
+              )}
             </>
           }
           below={
@@ -163,6 +168,7 @@ export const PasskeysRow = ({
           {mayAdd && supported ? (
             <Button
               ref={addButton}
+              variant={passkeyIsTheWayOn(signIn) ? 'primary' : 'secondary'}
               onClick={() => {
                 preparePasskeys();
                 setAdding(true);
@@ -179,10 +185,16 @@ export const PasskeysRow = ({
         open={adding}
         onOpenChange={setAdding}
         onSignOut={onSignOut}
-        returnFocus={() => addButton.current ?? listFocus()}
+        addButton={() => addButton.current}
+        listFocus={listFocus}
       />
       {asked?.act === 'rename' && (
-        <RenamePasskeyDialog passkey={asked.passkey} open={asking} onOpenChange={setAsking} />
+        <RenamePasskeyDialog
+          passkey={asked.passkey}
+          open={asking}
+          onOpenChange={setAsking}
+          listFocus={listFocus}
+        />
       )}
       {asked?.act === 'remove' && (
         <RemovePasskeyDialog

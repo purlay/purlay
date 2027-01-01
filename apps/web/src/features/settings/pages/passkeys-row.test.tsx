@@ -4,10 +4,11 @@
  * The device is a stand-in behind the real browser library (`testing/passkey-device.ts`).
  */
 import { afterEach, beforeEach, describe, expect, setSystemTime, test } from 'bun:test';
-import { act, within } from '@testing-library/react';
+import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import type { BoundFunctions, queries } from '@testing-library/react';
 import type {
   AuthMethods,
+  ErrorCode,
   MySignIn,
   Passkey,
   PasskeyAdditionRequest,
@@ -16,6 +17,7 @@ import type {
   PasskeyRemovalRequest,
 } from '@purlay/types';
 import { Outlet } from '../../../app/outlet';
+import { Announcer } from '../../../ui/announcer';
 import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
 import { expectNoAxeViolations } from '../../../testing/axe';
@@ -113,6 +115,7 @@ const open = async (api: Partial<Api>, locale: 'en' | 'tr' = 'en'): Promise<View
     <>
       <Outlet />
       <Toaster dismissLabel="Close" />
+      <Announcer />
     </>,
     { path: '/w/acme/settings/account', api: aSignedInApi(api), locale },
   );
@@ -310,7 +313,11 @@ describe('the passkey row (D-566)', () => {
       mySignIn: () => Promise.resolve(signIn({ canAddPasskey: false, passkeys: [key()] })),
       authMethods: () => methods(true),
     });
-    expect(card(view).getByText('To add another passkey, remove one first.')).toBeDefined();
+    expect(
+      card(view).getByText(
+        'An account holds at most 1 passkeys. To add another, remove one first.',
+      ),
+    ).toBeDefined();
     expect(card(view).queryByRole('button', { name: ADD })).toBeNull();
     view.unmount();
   });
@@ -488,7 +495,7 @@ describe('adding a passkey', () => {
     await answerDevice();
     const failed = dialog(view, NOT_ADDED);
     expect(
-      failed.getByText('The server did not accept the passkey. Nothing changed.'),
+      failed.getByText(/^The server did not accept the passkey, so your account did not get it\./),
     ).toBeDefined();
     await press(failed, 'Retry');
     expect(dialog(view, 'Add a passkey')).toBeDefined();
@@ -502,7 +509,7 @@ describe('adding a passkey', () => {
     await prove(view);
     await answerDevice();
     const failed = dialog(view, NOT_ADDED);
-    expect(failed.getByText(/^The passkey may not have been saved\./)).toBeDefined();
+    expect(failed.getByText(/^It is not clear whether the passkey was saved/)).toBeDefined();
     view.unmount();
   });
 
@@ -733,6 +740,373 @@ describe('naming and removing a passkey', () => {
         name: 'Geçiş anahtarını kaldır',
       }),
     ).toBeDefined();
+    view.unmount();
+  });
+});
+
+/** Held until the test lets it go: what a request is while it is out. */
+const held = <Value,>(): {
+  readonly promise: Promise<Value>;
+  readonly answer: (value: Value) => void;
+} => {
+  let answer: (value: Value) => void = () => undefined;
+  const promise = new Promise<Value>((resolve) => {
+    answer = resolve;
+  });
+  return { promise, answer };
+};
+
+const waysList = (view: View): HTMLElement => view.getByRole('list', { name: 'How you sign in' });
+
+const refusing = (code: string, status: number): Partial<Api> => ({
+  addPasskey: () => Promise.reject(new ApiError(status, code as ErrorCode, 'no')),
+});
+
+const escape = async (): Promise<void> => {
+  await person().keyboard('{Escape}');
+  await settle();
+};
+
+describe('a passkey the server did not take (D-566)', () => {
+  test.each([
+    ['PASSKEY_NOT_ADDED', 400],
+    ['PASSKEYS_LIMIT', 409],
+    ['PASSKEY_NOT_OFFERED', 403],
+  ])(
+    '%s: the device is told, without being waited for, and the person what is left',
+    async (code, status) => {
+      const { view } = await adding(signIn(), refusing(code, status));
+      await prove(view);
+      await answerDevice();
+      expect(device.gone).toEqual([{ rpId: 'localhost', credentialId: 'Y3JlZC0x' }]);
+      expect(
+        dialog(view, NOT_ADDED).getByText(/password manager; delete it there\.$/),
+      ).toBeDefined();
+      view.unmount();
+    },
+  );
+
+  test('a failure that does not say is not told to the device, and points at the list', async () => {
+    const { view } = await adding(signIn(), refusing('INTERNAL', 500));
+    await prove(view);
+    await answerDevice();
+    expect(device.gone).toEqual([]);
+    expect(
+      dialog(view, NOT_ADDED).getByText(/^It is not clear whether the passkey was saved/),
+    ).toBeDefined();
+    await press(dialog(view, NOT_ADDED), 'Retry');
+    expect(
+      dialog(view, 'Add a passkey').getByText(
+        'The first try cannot be used again, so this starts over.',
+      ),
+    ).toBeDefined();
+    view.unmount();
+  });
+
+  test('trying again gives the device what is left of the time, not all of it anew', async () => {
+    const { view } = await adding();
+    await prove(view);
+    await refuseDevice('NotAllowedError');
+    setSystemTime(new Date(NOW.getTime() + 2 * 60 * 1000));
+    await press(dialog(view, NOT_ADDED), 'Retry');
+    expect(device.timeouts).toEqual([5 * 60 * 1000, 3 * 60 * 1000]);
+    view.unmount();
+  });
+
+  test('while the key is saved it says so, and nothing closes it', async () => {
+    const saving = held<Passkey>();
+    const { view } = await adding(signIn(), { addPasskey: () => saving.promise });
+    await prove(view);
+    await answerDevice();
+    const asked = dialog(view, 'Saving your passkey');
+    await escape();
+    await press(asked, 'Close');
+    expect(view.getByRole('dialog', { name: 'Saving your passkey' })).toBeDefined();
+    act(() => {
+      saving.answer(SECURITY_KEY);
+    });
+    await settle();
+    expect(dialog(view, ADDED)).toBeDefined();
+    view.unmount();
+  });
+});
+
+describe('a key removed elsewhere while it is named (D-566)', () => {
+  const gone = (): Promise<never> => Promise.reject(new ApiError(404, 'PASSKEY_NOT_FOUND', 'no'));
+
+  test('from its menu: said, and the focus is on the list', async () => {
+    let keys = [key()];
+    const view = await open({
+      mySignIn: () => Promise.resolve(signIn({ passkeys: keys })),
+      renamePasskey: () => {
+        keys = [];
+        return gone();
+      },
+    });
+    await choose(view, 'Options for My laptop', 'Rename…');
+    await press(dialog(view, 'Rename the passkey'), 'Save name');
+    expect(view.queryByRole('dialog')).toBeNull();
+    expect(view.getByText('That passkey was already removed.')).toBeDefined();
+    expectFocusOn(waysList(view));
+    view.unmount();
+  });
+
+  test('at the name step of adding it: said, and the focus is on the list', async () => {
+    const { view } = await adding(signIn(), { renamePasskey: gone });
+    await prove(view);
+    await answerDevice();
+    await type(dialog(view, ADDED), 'Passkey name', 'Laptop');
+    await press(dialog(view, ADDED), 'Save name');
+    expect(view.queryByRole('dialog')).toBeNull();
+    expect(view.getByText('That passkey was already removed.')).toBeDefined();
+    expectFocusOn(waysList(view));
+    view.unmount();
+  });
+});
+
+describe('the way on from an only way in (picture 02)', () => {
+  const github = {
+    provider: 'github',
+    linkedAt: '2026-02-03T08:00:00.000Z',
+    removable: false,
+    leavesOnlyEmailLink: false,
+  } as const;
+  const githubOnly: Partial<MySignIn> = {
+    hasPassword: false,
+    twoFactor: false,
+    github: { login: 'ada' },
+    linked: [github],
+  };
+  const ONLY = 'This is the only way into your account, so it cannot be removed.';
+  const addButton = (view: View): HTMLElement => button(card(view), ADD);
+
+  test.each([
+    [{ ...githubOnly }, `${ONLY} Add a passkey first.`],
+    [{ ...githubOnly, canSetPassword: true }, `${ONLY} Add a passkey or set a password first.`],
+  ])(
+    'a provider that is the only way says how, and adding a passkey stands out',
+    async (account, said) => {
+      const view = await open({ mySignIn: () => Promise.resolve(signIn(account)) });
+      expect(card(view).getByText(said)).toBeDefined();
+      expect(addButton(view).className).toContain('bg-primary');
+      view.unmount();
+    },
+  );
+
+  test.each([
+    [false, `${ONLY} Add another passkey first.`],
+    [true, `${ONLY} Add another passkey or set a password first.`],
+  ])('one key that is the only way says how too (may set a password: %p)', async (may, said) => {
+    const view = await open({
+      mySignIn: () =>
+        Promise.resolve(
+          signIn({
+            hasPassword: false,
+            canSetPassword: may,
+            passkeys: [key({ removable: false })],
+          }),
+        ),
+    });
+    expect(card(view).getByText(said)).toBeDefined();
+    expect(addButton(view).className).toContain('bg-primary');
+    view.unmount();
+  });
+
+  test('where no key can be added either, no way on is made up; with other ways the button is quiet', async () => {
+    const none = await open({
+      mySignIn: () => Promise.resolve(signIn({ ...githubOnly, canAddPasskey: false })),
+    });
+    expect(card(none).getByText(ONLY)).toBeDefined();
+    none.unmount();
+    const several = await open({ mySignIn: () => Promise.resolve(signIn({ passkeys: [key()] })) });
+    expect(addButton(several).className).not.toContain('bg-primary');
+    several.unmount();
+  });
+});
+
+describe('what the passkey dialogs guard (D-566)', () => {
+  test('a name that is out at the end of an addition cannot be closed over', async () => {
+    const saving = held<undefined>();
+    const { view } = await adding(signIn(), { renamePasskey: () => saving.promise });
+    await prove(view);
+    await answerDevice();
+    await type(dialog(view, ADDED), 'Passkey name', 'Laptop');
+    await press(dialog(view, ADDED), 'Save name');
+    await escape();
+    expect(view.getByRole('dialog', { name: ADDED })).toBeDefined();
+    view.unmount();
+  });
+
+  test('a page left before the options come does not ask the device', async () => {
+    const options = held<PasskeyCreationOptions>();
+    const { view } = await adding(signIn(), { askPasskeyOptions: () => options.promise });
+    await prove(view);
+    view.unmount();
+    act(() => {
+      options.answer(OPTIONS);
+    });
+    await settle();
+    expect(device.asked).toEqual([]);
+  });
+
+  test('Cancel in the same moment as the device answers sends nothing', async () => {
+    const { view, added } = await adding();
+    await prove(view);
+    const cancel = button(dialog(view, WAITING), 'Cancel');
+    act(() => {
+      device.prompt().answer();
+      cancel.click();
+    });
+    await settle();
+    expect(added).toEqual([]);
+    view.unmount();
+  });
+
+  test('a second send of the proof while the first is out asks the server once', async () => {
+    let asks = 0;
+    const { view } = await adding(signIn(), {
+      askPasskeyOptions: () => {
+        asks += 1;
+        return held<PasskeyCreationOptions>().promise;
+      },
+    });
+    await prove(view);
+    const form = view.getByRole('form', { name: 'Add a passkey' });
+    fireEvent.submit(form);
+    await settle();
+    expect(asks).toBe(1);
+    view.unmount();
+  });
+
+  test('each step after the first is read out', async () => {
+    const { view } = await adding();
+    await prove(view);
+    const said = (): string =>
+      document.querySelector('[data-announcer][aria-live="polite"]')?.textContent ?? '';
+    await waitFor(() => {
+      expect(said()).toStartWith(`${WAITING}. `);
+    });
+    view.unmount();
+  });
+
+  test('a proof the server refuses has the sign-in facts read again', async () => {
+    let reads = 0;
+    const { view } = await adding(signIn(), {
+      mySignIn: () => {
+        reads += 1;
+        return Promise.resolve(signIn());
+      },
+      askPasskeyOptions: () => Promise.reject(new ApiError(409, 'PASSKEYS_LIMIT', 'no')),
+    });
+    const before = reads;
+    await prove(view);
+    expect(reads).toBeGreaterThan(before);
+    view.unmount();
+  });
+
+  test('options that name their own time are held no longer than it', async () => {
+    const { view } = await adding(signIn(), {
+      askPasskeyOptions: () => Promise.resolve({ ...OPTIONS, timeout: 60 * 1000 }),
+    });
+    await prove(view);
+    await refuseDevice('NotAllowedError');
+    setSystemTime(new Date(NOW.getTime() + 2 * 60 * 1000));
+    await press(dialog(view, NOT_ADDED), 'Retry');
+    expect(dialog(view, 'Add a passkey')).toBeDefined();
+    view.unmount();
+  });
+
+  test('the key that fills the account takes the button with it, and the focus goes to the list', async () => {
+    let full = false;
+    const { view } = await adding(signIn(), {
+      mySignIn: () =>
+        Promise.resolve(
+          signIn(full ? { canAddPasskey: false, passkeys: [key()] } : { passkeys: [] }),
+        ),
+      addPasskey: () => {
+        full = true;
+        return Promise.resolve(key());
+      },
+    });
+    await prove(view);
+    await answerDevice();
+    await escape();
+    expectFocusOn(waysList(view));
+    view.unmount();
+  });
+
+  test('keys that sign nobody in here are not taken for a full account', async () => {
+    const view = await open({
+      mySignIn: () =>
+        Promise.resolve(signIn({ canAddPasskey: false, passkeys: [key({ usable: false })] })),
+      authMethods: () => methods(false),
+    });
+    expect(card(view).queryByText(/remove one first/)).toBeNull();
+    view.unmount();
+  });
+
+  test('a rename that is out cannot be closed, and is sent without the spaces around it', async () => {
+    const saving = held<undefined>();
+    const names: string[] = [];
+    const view = await open({
+      mySignIn: () => Promise.resolve(signIn({ passkeys: [key({ name: '  Laptop  ' })] })),
+      renamePasskey: (_, name) => {
+        names.push(name);
+        return saving.promise;
+      },
+    });
+    await choose(view, 'Options for Laptop', 'Rename…');
+    await press(dialog(view, 'Rename the passkey'), 'Save name');
+    await escape();
+    expect(view.getByRole('dialog', { name: 'Rename the passkey' })).toBeDefined();
+    expect(names).toEqual(['Laptop']);
+    view.unmount();
+  });
+
+  test('a removal that is out cannot be closed', async () => {
+    const removing = held<{ rpId: string; credentialId: string }>();
+    const view = await open({
+      mySignIn: () => Promise.resolve(signIn({ passkeys: [key()] })),
+      removePasskey: () => removing.promise,
+    });
+    await choose(view, 'Options for My laptop', 'Remove…');
+    const question = dialog(view, 'Remove My laptop?');
+    await type(question, 'Your password', PASSWORD);
+    await type(question, 'Code from the app, or a backup code', '482913');
+    await press(question, 'Remove passkey');
+    await escape();
+    expect(view.getByRole('dialog', { name: 'Remove My laptop?' })).toBeDefined();
+    view.unmount();
+  });
+
+  test('a refused removal reads the sign-in facts again, and a done one the sessions too', async () => {
+    const reads = { signIn: 0, sessions: 0 };
+    let refuse = true;
+    const view = await open({
+      mySignIn: () => {
+        reads.signIn += 1;
+        return Promise.resolve(signIn({ passkeys: [key()] }));
+      },
+      mySessions: () => {
+        reads.sessions += 1;
+        return aSignedInApi().mySessions();
+      },
+      removePasskey: () =>
+        refuse
+          ? Promise.reject(new ApiError(409, 'LAST_WAY_IN', 'no'))
+          : Promise.resolve({ rpId: 'localhost', credentialId: 'x' }),
+    });
+    await choose(view, 'Options for My laptop', 'Remove…');
+    const question = dialog(view, 'Remove My laptop?');
+    await type(question, 'Your password', PASSWORD);
+    await type(question, 'Code from the app, or a backup code', '482913');
+    const before = { ...reads };
+    await press(question, 'Remove passkey');
+    expect(reads.signIn).toBeGreaterThan(before.signIn);
+    expect(reads.sessions).toBe(before.sessions);
+    refuse = false;
+    await press(question, 'Remove passkey');
+    expect(reads.sessions).toBeGreaterThan(before.sessions);
     view.unmount();
   });
 });

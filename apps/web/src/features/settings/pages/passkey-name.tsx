@@ -4,7 +4,7 @@
  */
 import { PASSKEY_NAME_MAX, type Passkey } from '@purlay/types';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
 import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
@@ -13,6 +13,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { Button } from '../../../ui/button';
 import { Dialog } from '../../../ui/dialog';
 import { perOpening } from '../../../ui/per-opening';
+import { useToast } from '../../../ui/toast';
 import { TextField } from '../../../ui/text-field';
 import { settleArrival } from '../../shell/arrival';
 
@@ -29,8 +30,10 @@ interface Naming {
   /** What kept it from being saved, over the buttons. */
   readonly refused: string | undefined;
   readonly type: (typed: string) => void;
-  /** Whether the dialog is done with: the name is saved, or the key is gone and there is nothing to name. */
+  /** Whether the dialog is done with: the name is saved, or the key is gone, which a toast says. */
   readonly save: (passkeyId: string) => Promise<boolean>;
+  /** The key was removed elsewhere: its row and menu are gone, so the focus has no way back to them. */
+  readonly wentAway: () => boolean;
 }
 
 export const useNaming = (initial: string): Naming => {
@@ -38,6 +41,8 @@ export const useNaming = (initial: string): Naming => {
   const api = useApi();
   const client = useQueryClient();
   const describe = useDescribeFailure();
+  const { show } = useToast();
+  const gone = useRef(false);
   const [name, setName] = useState(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
@@ -53,6 +58,7 @@ export const useNaming = (initial: string): Naming => {
       setError(undefined);
       setRefused(undefined);
     },
+    wentAway: (): boolean => gone.current,
     save: async (passkeyId): Promise<boolean> => {
       if (name.trim() === '') {
         setError(t('settings.account.passkeys.name.missing'));
@@ -69,6 +75,8 @@ export const useNaming = (initial: string): Naming => {
           setBusy(false);
           return false;
         }
+        gone.current = true;
+        show({ message: t('settings.account.passkeys.remove.gone') });
       }
       settleArrival();
       await client.invalidateQueries({ queryKey: keys.mySignIn });
@@ -112,12 +120,15 @@ interface RenamePasskeyDialogProps {
   readonly passkey: Passkey;
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;
+  /** The card's list, which takes the focus where the key has gone. */
+  readonly listFocus: () => HTMLElement | null;
 }
 
 const RenameForm = ({
   passkey,
   open,
   onOpenChange,
+  listFocus,
 }: RenamePasskeyDialogProps): React.JSX.Element => {
   const { t } = useI18n();
   const formId = useId();
@@ -133,6 +144,7 @@ const RenameForm = ({
       title={title}
       description={t('settings.account.passkeys.added.body')}
       closeLabel={t('common.close')}
+      returnFocus={() => (naming.wentAway() ? listFocus() : null)}
       footer={
         <>
           <Button

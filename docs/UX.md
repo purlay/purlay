@@ -644,17 +644,24 @@ it. On a narrow window the navigation opens as the sidebar does.
   step is on, and, with a password and no step, one line that offers the step. A wrong one is said under its field and what was
   typed stays. Afterwards the row is gone, a toast says so, and the focus is on the list; one that was gone already is said to be
   no longer linked, with nothing about devices. A first password then asks to sign in again first, with the way to it. Where nothing else signs in the row
-  says that it is the only way in, with what to do first where a password may be set, and has no button, and single sign-on's says that an administrator of the server can change it (D-507). There is no **Connect GitHub**: one verified address is one account (D-179 §5), so a
+  says that it is the only way in, with what to do first where a passkey may be added or a password set, and has no button, and single sign-on's says that an administrator of the server can change it (D-507). There is no **Connect GitHub**: one verified address is one account (D-179 §5), so a
   person who signs in with GitHub on an address they verified by link arrives in the account they have.
   The **Passkeys** row (*Geçiş anahtarları*, D-566) stands after the password, with **Add a passkey…** at its end and the keys in rows
   of their own under its words: the name, or *Passkey* where it has none, the day it was added and the day it last signed in, or *Not used
   yet*. It is not drawn where the account has no key and none may be added. A browser without passkeys lists the keys and says so where
-  the button stands; an account at its limit says to remove one first. A key that signs nobody in here says why, and one that is the only
-  way in says so and has no **Remove…**. The row's **…** opens **Rename…** and **Remove…**; a server that takes no passkeys offers no
+  the button stands; an account at its limit says how many it holds and to remove one first. A key that signs nobody in here says why, and
+  one that is the only way in says so, with the way on, and has no **Remove…**. The way on is the same on every row that is the only way
+  in: *Add a passkey first* (*another* on a key's row), with *or set a password* where one may be set, and while there is such a row
+  **Add a passkey…** is the card's primary button. Where neither can be done nothing more is said. The row's **…** opens **Rename…** and **Remove…**; a server that takes no passkeys offers no
   renaming. Adding is one dialog of steps: the proof (the password where the account has one, a code where its second step is on, and
   otherwise only **Continue**), *Waiting for you* while the browser's own prompt is open, and then the name, or *Passkey not added* with
-  why. **Cancel** closes the prompt. **Retry** (*Yeniden dene*) asks the device again with the same options while they live, so no code
-  is typed twice, and asks for the proof anew past their five minutes. Closed at the name, the key stays unnamed. The focus goes with
+  why. While the server saves the key the dialog says so and cannot be closed. **Cancel** closes the prompt. **Retry** (*Yeniden dene*)
+  asks the device again with the same options for what is left of their five minutes, so no code is typed twice; past them, or once the
+  server has had an answer, it asks for the proof anew and says which. A key the server surely refused is on the device and on no
+  account: the browser is told that it is unknown, which nothing waits for, and the person that their password manager may still show
+  it. An answer that does not say leaves the device alone and points at the list. A browser library that did not load is said as that.
+  Closed at the name, the key stays unnamed. A key found removed elsewhere while it is named is said to be gone, and the focus is on
+  the list. The focus goes with
   each step and the step is read out. The wait is a person's, not a load's, so it is a turning glyph beside words. Removing asks
   *Remove {name}?*, says that the other devices are signed out and that the device's password manager may go on showing the key; after
   it the focus is on the list, and the browser is told that the key is gone, which nothing waits for.

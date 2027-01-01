@@ -3,7 +3,10 @@
  * or why there is none. `add-passkey-dialog.tsx` draws them.
  *
  * - **A code typed once is not asked again** while the options it bought live: trying again asks the device with the same
- *   ones. Past their time, or once the server has had an answer to them, the proof is asked anew.
+ *   ones, for what is left of their time. Past it, or once the server has had an answer to them, the proof is asked anew and
+ *   the screen says which.
+ * - **A key the server surely refused** is on the device and on no account: the device's password manager is told, without being
+ *   waited for, and the person that it may still be listed there. An answer that does not say leaves the key as it is.
  * - **Giving up closes the prompt**, by the dialog's own buttons and by leaving the page. While the device's answer is on its
  *   way to the server there is nothing to give up.
  * - The key is there from the moment it is added, named or not.
@@ -20,7 +23,7 @@ import { useApi } from '../../../data/api-provider';
 import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
-import { createPasskey, type PasskeyRefusal } from '../../../data/webauthn';
+import { createPasskey, forgetPasskey, type PasskeyRefusal } from '../../../data/webauthn';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
 import { useStillHere } from '../../../ui/per-opening';
@@ -31,8 +34,10 @@ import { useProofRefusal, useTypedProof, type ProofSaid, type TypedProof } from 
 const OPTIONS_LIFETIME_MS = 5 * 60 * 1000;
 
 export type AdditionStep =
-  | { readonly at: 'proof'; readonly expired?: boolean }
+  /** `again`: why the proof is asked a second time. */
+  | { readonly at: 'proof'; readonly again?: 'expired' | 'spent' }
   | { readonly at: 'waiting' }
+  | { readonly at: 'saving' }
   | { readonly at: 'not-added'; readonly why: string; readonly again: boolean }
   | { readonly at: 'named'; readonly passkey: Passkey };
 
@@ -50,6 +55,7 @@ const REFUSALS = {
   cancelled: 'settings.account.passkeys.notAdded.cancelled',
   held: 'settings.account.passkeys.notAdded.held',
   failed: 'settings.account.passkeys.notAdded.failed',
+  unloaded: 'settings.account.passkeys.notAdded.unloaded',
 } as const satisfies Record<PasskeyRefusal, string>;
 
 /** What the server says of an account that may take no key, here as at the end: trying again changes nothing. */
@@ -62,6 +68,10 @@ const isNotTaken = (code: string): code is keyof typeof NOT_TAKEN => Object.hasO
 
 const codeOf = (caught: unknown): string => (isApiError(caught) ? caught.code : '');
 
+/** Whether the server's answer to an addition leaves no doubt that it kept nothing. */
+const isSurelyRefused = (caught: unknown): boolean =>
+  isApiError(caught) && (caught.status === 400 || isNotTaken(caught.code));
+
 export interface PasskeyAddition {
   readonly step: AdditionStep;
   readonly proof: TypedProof;
@@ -72,7 +82,7 @@ export interface PasskeyAddition {
   readonly typed: () => void;
   readonly prove: () => Promise<void>;
   readonly tryAgain: () => void;
-  /** Closes the prompt and forgets what was typed; false while the answer is on its way, which nothing takes back. */
+  /** Closes the prompt; false while the answer is on its way, which nothing takes back. */
   readonly giveUp: () => boolean;
 }
 
@@ -100,22 +110,31 @@ export const usePasskeyAddition = (signIn: MySignIn): PasskeyAddition => {
   );
 
   const notAdded = (caught: unknown): AdditionStep => {
+    if (!isSurelyRefused(caught)) {
+      const why = `${t('settings.account.passkeys.notAdded.unknown')} ${describe(caught)}`;
+      return { at: 'not-added', why, again: true };
+    }
     const code = codeOf(caught);
-    if (isNotTaken(code)) return { at: 'not-added', why: t(NOT_TAKEN[code]), again: false };
-    const why =
-      code === 'PASSKEY_NOT_ADDED'
-        ? t('settings.account.passkeys.notAdded.refused')
-        : `${t('settings.account.passkeys.notAdded.unknown')} ${describe(caught)}`;
-    return { at: 'not-added', why, again: true };
+    const reason = isNotTaken(code)
+      ? NOT_TAKEN[code]
+      : 'settings.account.passkeys.notAdded.refused';
+    const why = `${t(reason)} ${t('settings.account.passkeys.notAdded.leftOnDevice')}`;
+    return { at: 'not-added', why, again: !isNotTaken(code) };
   };
 
-  const save = async (answer: PasskeyAdditionRequest): Promise<void> => {
+  const save = async (
+    answer: PasskeyAdditionRequest,
+    { rp }: PasskeyCreationOptions,
+  ): Promise<void> => {
     setBusy(true);
+    setStep({ at: 'saving' });
     let next: AdditionStep;
     try {
       next = { at: 'named', passkey: await api.addPasskey(answer) };
     } catch (caught) {
       next = notAdded(caught);
+      if (isSurelyRefused(caught))
+        forgetPasskey({ rpId: rp.id ?? globalThis.location.hostname, credentialId: answer.id });
     }
     // The server has had an answer to these options: it takes no second one.
     held.current = undefined;
@@ -126,18 +145,20 @@ export const usePasskeyAddition = (signIn: MySignIn): PasskeyAddition => {
     setStep(next);
   };
 
-  const askDevice = async (options: PasskeyCreationOptions): Promise<void> => {
+  const askDevice = async ({ options, until }: Held): Promise<void> => {
     if (asking.current) return;
     asking.current = true;
     const giving = new AbortController();
     prompt.current = giving;
     setStep({ at: 'waiting' });
-    const ceremony = await createPasskey(options, giving.signal);
+    // The server counts from the first ask, so the device is given what is left of that and not the whole time anew.
+    const timeout = until - systemClock.now().getTime();
+    const ceremony = await createPasskey({ ...options, timeout }, giving.signal);
     asking.current = false;
     if (giving.signal.aborted || !stillHere()) return;
     if ('refused' in ceremony)
       setStep({ at: 'not-added', why: t(REFUSALS[ceremony.refused]), again: true });
-    else await save(ceremony.response);
+    else await save(ceremony.response, options);
   };
 
   const prove = async (): Promise<void> => {
@@ -166,9 +187,10 @@ export const usePasskeyAddition = (signIn: MySignIn): PasskeyAddition => {
     if (!stillHere()) return;
     // The code is used; the password stays, should the proof be asked again.
     proof.setCode('');
-    held.current = { options, until: asked + (options.timeout ?? OPTIONS_LIFETIME_MS) };
+    const kept = { options, until: asked + (options.timeout ?? OPTIONS_LIFETIME_MS) };
+    held.current = kept;
     setBusy(false);
-    await askDevice(options);
+    await askDevice(kept);
   };
 
   return {
@@ -183,16 +205,16 @@ export const usePasskeyAddition = (signIn: MySignIn): PasskeyAddition => {
     tryAgain: (): void => {
       const kept = held.current;
       if (kept !== undefined && systemClock.now().getTime() < kept.until) {
-        void askDevice(kept.options);
+        void askDevice(kept);
         return;
       }
       setSaid(NOTHING_SAID);
-      setStep({ at: 'proof', expired: kept !== undefined });
+      // Nothing held: the server has had an answer to those options. Held and past: their time is up.
+      setStep({ at: 'proof', again: kept === undefined ? 'spent' : 'expired' });
     },
     giveUp: (): boolean => {
       if (busy) return false;
       prompt.current?.abort();
-      proof.forget();
       return true;
     },
   };

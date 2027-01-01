@@ -65,7 +65,6 @@ const RemovePasskeyForm = ({
       : proofRefusal(caught, t('settings.account.passkeys.remove.failed'));
 
   const close = (): void => {
-    proof.forget();
     onOpenChange(false);
   };
 

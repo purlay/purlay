@@ -21,8 +21,9 @@ export const preparePasskeys = (): void => {
 
 /**
  * `cancelled`: the prompt was closed, ran out of time or was given up. `held`: this device has a key of the account already.
+ * `unloaded`: the browser library did not come, so the device was never asked.
  */
-export type PasskeyRefusal = 'cancelled' | 'held' | 'failed';
+export type PasskeyRefusal = 'cancelled' | 'held' | 'failed' | 'unloaded';
 
 export type Ceremony<Response> =
   { readonly response: Response } | { readonly refused: PasskeyRefusal };
@@ -37,20 +38,24 @@ const ceremony = async <Response>(
   run: (the: typeof Library) => Promise<Response>,
   signal: AbortSignal,
 ): Promise<Ceremony<Response>> => {
-  let giveUp: (() => void) | undefined = undefined;
+  let the: typeof Library;
   try {
-    const the = await library();
-    if (signal.aborted) return { refused: 'cancelled' };
-    giveUp = (): void => {
-      the.WebAuthnAbortService.cancelCeremony();
-    };
+    the = await library();
+  } catch {
+    return { refused: 'unloaded' };
+  }
+  if (signal.aborted) return { refused: 'cancelled' };
+  const giveUp = (): void => {
+    the.WebAuthnAbortService.cancelCeremony();
+  };
+  try {
     const running = run(the);
     signal.addEventListener('abort', giveUp, { once: true });
     return { response: await running };
   } catch (caught) {
     return { refused: refusalOf(caught) };
   } finally {
-    if (giveUp !== undefined) signal.removeEventListener('abort', giveUp);
+    signal.removeEventListener('abort', giveUp);
   }
 };
 

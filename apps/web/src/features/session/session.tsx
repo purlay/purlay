@@ -13,7 +13,7 @@
  * off (D-239) — draws nothing of the application either, only the screen that turns it on: every other route
  * would answer `403 TWO_FACTOR_REQUIRED`. Turned on, the identity is read again and the gate lets the rest in.
  */
-import { AdmissionAnswer, admissionStands, useOwnAdmission } from './admission';
+import { AdmissionAnswer, admissionStands, heldAtTheDoor, useOwnAdmission } from './admission';
 import { useToldLanguage } from './told-language';
 import { createContext, useContext, useEffect } from 'react';
 import { AppSkeleton } from '../../app/skeleton';
@@ -124,7 +124,7 @@ export const SessionGate = ({
   const ended = signedOut && me.data !== undefined;
   const admission = useOwnAdmission({ enabled: signedOut, letIn: me.isSuccess });
   const state = admission.data?.state;
-  const restricted = state === 'pending' || state === 'denied' || state === 'verify-email';
+  const restricted = heldAtTheDoor(state);
 
   useEffect(() => {
     if (

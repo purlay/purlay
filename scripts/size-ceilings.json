@@ -1331,9 +1331,6 @@
     "apps/web/src/features/push/push.tsx": {
       "functions": [300]
     },
-    "apps/web/src/features/session/session.tsx": {
-      "complexity": [21]
-    },
     "apps/web/src/features/settings/access/directory.tsx": {
       "functions": [240],
       "complexity": [21]

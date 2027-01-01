@@ -21,9 +21,7 @@ const pressable = (button: Locator): Promise<number> =>
   button.evaluate((node) => {
     const box = node.getBoundingClientRect();
     return [0.15, 0.5, 0.85].filter((at) =>
-      node.contains(
-        document.elementFromPoint(box.x + box.width * at, box.y + box.height / 2) ?? null,
-      ),
+      node.contains(document.elementFromPoint(box.x + box.width * at, box.y + box.height / 2)),
     ).length;
   });
 

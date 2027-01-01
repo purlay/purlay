@@ -839,6 +839,15 @@ const WRITERS: readonly Writer[] = [
     },
   },
   {
+    name: 'a passkey removed',
+    writes: ['auth/remove-passkey.ts#removePasskey'],
+    ready: async ({ userId, other }) => {
+      const { id } = await aPasskeyRow(db, userId);
+      const path = `/api/me/passkeys/${id}/remove`;
+      return () => answered(post(path, { password: PASSWORD }, other.cookie));
+    },
+  },
+  {
     name: 'the address changed',
     writes: ['users/email-change.ts#confirmEmailChange'],
     ready: async ({ other }) => {

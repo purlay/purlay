@@ -6,6 +6,7 @@
  */
 import type { Executor } from '@purlay/db';
 import type { LinkedProvider } from '@purlay/types';
+import { AppError } from '../../platform/errors';
 import { HOLDS_PASSWORD } from './held-password';
 import { mailedLinkFate, type MailedAccount } from './magic-link';
 import { OIDC_PROVIDER_ID } from './oidc';
@@ -209,6 +210,13 @@ export const mayRemovePasskey = (
   passkeyId: string,
 ): boolean =>
   hasWayIn({ ...account, passkeys: account.passkeys.filter(({ id }) => id !== passkeyId) }, server);
+
+/** What is said of a way in that is not removed because nothing else would be left (D-507, D-566). */
+export const lastWayIn = (): AppError =>
+  new AppError({
+    code: 'LAST_WAY_IN',
+    message: 'Nothing else signs in to this account, so it cannot be removed.',
+  });
 
 /**
  * Whether linking a company's identity leaves nothing of the account's own that signs in: an organisation signs the person

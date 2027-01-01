@@ -9,6 +9,11 @@ import {
   type ClonedDatabase,
 } from '@purlay/db';
 import { AUTH_BASE_PATH } from '@purlay/types';
+import { hashPassword } from 'better-auth/crypto';
+import type { Network } from '../../../platform/client-key';
+import type { EventBus } from '../../../platform/events';
+import { removePasskey } from '../../auth/remove-passkey';
+import { aRecordingLogger } from '../../../testing/doubles';
 import { systemClock } from '../../../platform/clock';
 import { SESSION_COOKIE, COMPANY_SESSION_COOKIE } from '../../../platform/cookies';
 import { sessionFromHeaders } from '../../auth/sessions';
@@ -661,4 +666,70 @@ describe('integration: linking never takes the last way in (D-566)', () => {
     expect((await link()).status).toBe(302);
     expect(await written(userId)).toEqual({ bindings: 1, accounts: 1, audit: 1 });
   });
+});
+
+const nobodyListening: EventBus = {
+  publish: () => Promise.resolve(),
+  subscribe: () => false,
+  unsubscribe: () => undefined,
+  forget: () => undefined,
+};
+
+describe('integration: linking beside the removal of a passkey (D-566)', () => {
+  test('twenty times at once: both go through beside a password, which is left', async () => {
+    const password = 'analytical engine 1843';
+    const hash = await hashPassword(password);
+    const { log } = aRecordingLogger();
+    for (let at = 0; at < 20; at += 1) {
+      const configured = await setup();
+      const enabled = await enable(configured);
+      const { sessionId, context } = configured.fixture.member;
+      const { userId, workspaceId } = context;
+      await clone.db
+        .insertInto('accounts')
+        .values({ user_id: userId, provider_id: 'credential', account_id: userId, password: hash })
+        .execute();
+      const key = await aPasskeyRow(clone.db, userId, { rpId: 'purlay.test' });
+      configured.idp.person = { sub: `racing-${userId}`, email: 'holder@company.example' };
+      const { auth } = configured;
+      const [linked] = await Promise.all([
+        roundtrip(
+          configured,
+          {
+            workspaceId,
+            connectionId: configured.connection.id,
+            revision: enabled.revision,
+            intent: 'link',
+          },
+          configured.memberCookie,
+        ),
+        removePasskey(
+          {
+            database: clone.db,
+            clock: systemClock,
+            log,
+            bus: nobodyListening,
+            server: { providers: auth.providers, passwordSignIn: true, mails: false },
+            secret: auth.librarySecret,
+            turns: auth.passwordTurns,
+            trail: () => Promise.resolve(),
+            tell: () => Promise.resolve(),
+          },
+          { userId, sessionId, network: '127.0.0.1' as Network },
+          key.id,
+          { password },
+        ),
+      ]);
+      expect(linked.status).toBe(302);
+      const ways = await clone.db
+        .selectFrom('accounts')
+        .select('provider_id')
+        .where('user_id', '=', userId)
+        .execute();
+      expect(ways.map((way) => way.provider_id)).toContain('credential');
+      expect(
+        await clone.db.selectFrom('passkeys').select('id').where('user_id', '=', userId).execute(),
+      ).toEqual([]);
+    }
+  }, 180_000);
 });

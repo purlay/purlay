@@ -1,10 +1,10 @@
 /** The caller's own passkeys (#2517, D-566). */
 import { Elysia, type AnyElysia } from 'elysia';
 import { networkOf } from '../client-address';
-import { addMyPasskey, askMyPasskeyOptions, renameMyPasskey } from '../passkeys';
+import { addMyPasskey, askMyPasskeyOptions, removeMyPasskey, renameMyPasskey } from '../passkeys';
 import type { RouteContext } from '../route-context';
 
-export const passkeyRoutes = ({ dependencies }: RouteContext): AnyElysia =>
+export const passkeyRoutes = ({ dependencies, sockets }: RouteContext): AnyElysia =>
   new Elysia()
     .post(
       '/api/me/passkeys/options',
@@ -25,4 +25,15 @@ export const passkeyRoutes = ({ dependencies }: RouteContext): AnyElysia =>
       await renameMyPasskey(dependencies, request, params.passkeyId, body);
       set.status = 204;
       return null;
-    });
+    })
+    .post(
+      '/api/me/passkeys/:passkeyId/remove',
+      async ({ request, server, params, body }) =>
+        await removeMyPasskey(
+          { ...dependencies, bus: sockets.bus },
+          request,
+          params.passkeyId,
+          body,
+          networkOf(request, server, dependencies.config.TRUST_PROXY),
+        ),
+    );

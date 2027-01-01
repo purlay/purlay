@@ -2637,6 +2637,29 @@ export const PasskeyRename = /* @__PURE__ */ FromClient({
 });
 export type PasskeyRename = Static<typeof PasskeyRename>;
 
+/** How recent a sign-in the removal of a passkey needs of an account without a password (D-566). */
+export const PASSKEY_REMOVAL_SIGN_IN_MINUTES = 15;
+
+/**
+ * `POST /api/me/passkeys/:passkeyId/remove`: a passkey of the caller's own stops signing in to their account (D-566). With the
+ * password where the account has one, and a code of the second step where that is on; `400 VALIDATION_FAILED` names what is
+ * missing or wrong.
+ */
+export const PasskeyRemovalRequest = /* @__PURE__ */ FromClient({
+  password: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String({ maxLength: 1024 })),
+  code: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String({ maxLength: 64 })),
+});
+export type PasskeyRemovalRequest = Static<typeof PasskeyRemovalRequest>;
+
+/** What the device knows the removed key by, so that a client may tell it (WebAuthn's signal of an unknown credential). */
+export const RemovedPasskey = /* @__PURE__ */ Type.Object({
+  /** The host the key was made for. */
+  rpId: /* @__PURE__ */ Type.String(),
+  /** Base64url, as the device gave it. */
+  credentialId: /* @__PURE__ */ Type.String(),
+});
+export type RemovedPasskey = Static<typeof RemovedPasskey>;
+
 /** A passkey of the caller's own: never its key, nor the authenticator's name for it. */
 export const Passkey = /* @__PURE__ */ Type.Object({
   id: Uuid,

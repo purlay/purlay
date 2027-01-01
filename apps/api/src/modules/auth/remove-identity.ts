@@ -40,6 +40,7 @@ import { SESSION_CLOCK } from './sessions';
 import {
   columnsWithout,
   hasWayIn,
+  lastWayIn,
   mayRemove,
   signInAccount,
   type RemovableProvider,
@@ -60,12 +61,6 @@ const RECENT: RecentRule = {
   minutes: IDENTITY_REMOVAL_SIGN_IN_MINUTES,
   message: 'Sign in again to change how you sign in: this session is not recent enough.',
 };
-
-const lastWayIn = (): AppError =>
-  new AppError({
-    code: 'LAST_WAY_IN',
-    message: 'Nothing else signs in to this account, so it cannot be removed.',
-  });
 
 /** The account, with the provider linked to it; refused where there is nothing to remove. */
 const linkedAccount = async (

@@ -307,11 +307,12 @@ describe('integration: company session authority', () => {
       }),
     );
     expect(removal.status).toBe(403);
-    // Nor gives it a passkey, or names one (D-566).
+    // Nor gives it a passkey, names one or removes one (D-566).
     for (const [method, path] of [
       ['POST', '/api/me/passkeys/options'],
       ['POST', '/api/me/passkeys'],
       ['PATCH', `/api/me/passkeys/${crypto.randomUUID()}`],
+      ['POST', `/api/me/passkeys/${crypto.randomUUID()}/remove`],
     ] as const) {
       const passkey = await app.handle(
         new Request(`https://purlay.test${path}`, {

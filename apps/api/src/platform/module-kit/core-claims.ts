@@ -34,6 +34,7 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/me/locale',
   '/api/me/passkeys',
   '/api/me/passkeys/:passkeyId',
+  '/api/me/passkeys/:passkeyId/remove',
   '/api/me/passkeys/options',
   '/api/me/password',
   '/api/me/password-link/seen',

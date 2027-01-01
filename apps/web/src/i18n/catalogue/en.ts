@@ -6167,6 +6167,7 @@ export const en = {
   'admin.audit.action.account.identity_linked': 'Another way to sign in linked by the person',
   'admin.audit.action.account.identity_removed': 'A way to sign in removed by the person',
   'admin.audit.action.account.passkey_added': 'A passkey added by the person',
+  'admin.audit.action.account.passkey_removed': 'A passkey removed by the person',
   'admin.audit.action.account.email_change_asked': 'Another address asked for by the person',
   'admin.audit.action.account.email_change_given_up': 'Change of address given up by the person',
   'admin.audit.action.account.email_changed': 'Address changed by the person',

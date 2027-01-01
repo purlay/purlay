@@ -25,7 +25,7 @@ import {
   type NativeAuthenticationRound,
 } from './authentication-evidence-native';
 import { forgetPasskeyAddition } from './held-passkeys';
-import { accountTellers } from './account-tellers';
+import { accountTellers, type AccountTellers } from './account-tellers';
 import { nobody, type Caller } from './caller';
 import { giveBack, type Attempt } from './password-attempts';
 import { fieldOf } from './request-field';
@@ -157,7 +157,7 @@ export interface SecondStepGuard {
   readonly settle: (round: SecondStepRound, ok: boolean) => Promise<void>;
   readonly tell: (userId: string, change: SecondStepChange) => Promise<void>;
   /** The same for a passkey added to the account (D-566). */
-  readonly tellPasskeyAdded: (userId: string) => Promise<void>;
+  readonly tellPasskey: AccountTellers['tellPasskey'];
   /** The same for a provider the person removed (D-507). */
   readonly tellRemoved: (userId: string, provider: RemovableProvider) => Promise<void>;
   /** The same for what an administrator decided about the account (D-560). */
@@ -177,7 +177,7 @@ const changeMade = (
 
 export const secondStepGuard = (deps: SecondStepDependencies): SecondStepGuard => {
   const { database, clock, log } = deps;
-  const { write, tell, tellPasskeyAdded, tellRemoved, tellDecision } = accountTellers(deps);
+  const { write, tell, tellPasskey, tellRemoved, tellDecision } = accountTellers(deps);
 
   /** Whether an account's second step is on, read outside the request's own transaction. */
   const isOn = async (userId: string): Promise<boolean> =>
@@ -327,7 +327,7 @@ export const secondStepGuard = (deps: SecondStepDependencies): SecondStepGuard =
     spend,
     settle,
     tell,
-    tellPasskeyAdded,
+    tellPasskey,
     tellRemoved,
     tellDecision,
   };

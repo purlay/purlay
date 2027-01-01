@@ -47,11 +47,16 @@ const boxOf = async (
   return box;
 };
 
-/** How far across and down a finger presses the control, in one piece through its middle. */
+/** How far across and down a finger presses the control, in one piece through its middle; what lies over that is named. */
 const reachOf = (control: Locator): Promise<{ readonly across: number; readonly down: number }> =>
   control.evaluate((element) => {
     const box = element.getBoundingClientRect();
     const [x, y] = [box.x + box.width / 2, box.y + box.height / 2];
+    const met = document.elementFromPoint(x, y);
+    if (!element.contains(met)) {
+      const tag = (met?.cloneNode(false) as Element | undefined)?.outerHTML ?? 'nothing';
+      throw new Error(`at the control's middle, ${String(x)} by ${String(y)}, lies ${tag}`);
+    }
     const run = (stepX: number, stepY: number): number => {
       let far = 0;
       while (

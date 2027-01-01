@@ -14,6 +14,7 @@ import type { BoardElements } from './board-elements';
 import { useRename } from './card-changes';
 import { chosenSubject, type ChosenSubject } from './chosen-menu';
 import type { ProjectWork, WorkActions } from './project-views';
+import type { Across } from './use-across';
 import type { BoardChosen } from './use-board-chosen';
 import type { BoardColumns } from './use-board-columns';
 import type { BoardDragging } from './use-board-drag';
@@ -57,7 +58,7 @@ export const useCardEvents = ({
   settle,
   moves,
   dragging,
-  beginCarry,
+  across: { beginCarry, keyCarriedId },
 }: {
   readonly work: ProjectWork;
   readonly actions: WorkActions;
@@ -70,8 +71,8 @@ export const useCardEvents = ({
   readonly settle: CardSettle;
   readonly moves: BoardMoves;
   readonly dragging: BoardDragging;
-  /** Picks a card up by the keys, on a Board cut across (D-542); whether it did. */
-  readonly beginCarry: (card: SnapshotItem) => boolean;
+  /** The carrying by the keys, on a Board cut across (D-542). */
+  readonly across: Pick<Across, 'beginCarry' | 'keyCarriedId'>;
 }): {
   /** The card whose title is being changed in place, null for none. */
   readonly renamingId: string | null;
@@ -147,7 +148,8 @@ export const useCardEvents = ({
       setRenaming(card);
     },
     keyDown: (card, event): void => {
-      if (event.target !== event.currentTarget) return;
+      // Carried by the keys, it has none of its own: a chord that reaches it is the browser’s or the app’s (`use-band-carry.ts`).
+      if (event.target !== event.currentTarget || card.id === keyCarriedId) return;
       if (choice.key(event, card.id, focus.focusCard)) return;
       onKey(event, card);
     },

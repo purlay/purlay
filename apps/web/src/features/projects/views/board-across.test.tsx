@@ -602,6 +602,55 @@ describe('a card carried by the keys', () => {
     await leave(world);
   });
 
+  test('a chord is the browser’s or the app’s, never the carried card’s own', async () => {
+    const world = await open({ path: BY_PERSON, items: ITEMS });
+    focus(card(world, 1));
+    await press('m');
+    await press('ArrowDown');
+    const heard: string[] = [];
+    const hear = (event: KeyboardEvent): void => {
+      heard.push(event.key);
+    };
+    document.addEventListener('keydown', hear);
+    const chords = [
+      { key: 'Enter', metaKey: true },
+      { key: 'Enter', ctrlKey: true },
+      { key: 'F2', ctrlKey: true },
+      { key: 'F10', ctrlKey: true, shiftKey: true },
+      { key: 'ContextMenu', ctrlKey: true },
+      { key: 'ArrowDown', metaKey: true },
+      { key: 'ArrowRight', ctrlKey: true },
+      { key: 'a', metaKey: true },
+      { key: 'z', metaKey: true },
+    ];
+    for (const init of chords) {
+      act(() => {
+        fireEvent.keyDown(must(document.activeElement), init);
+      });
+      await settle();
+      expect({
+        init,
+        fields: within(card(world, 1)).queryAllByRole('textbox').length,
+        menus: world.view.queryAllByRole('menu').length,
+        chosen: within(card(world, 1)).queryAllByRole('checkbox', { checked: true }).length,
+        carried: landings(world).length,
+      }).toEqual({ init, fields: 0, menus: 0, chosen: 0, carried: 1 });
+      expectFocusOn(card(world, 1));
+    }
+    document.removeEventListener('keydown', hear);
+    expect(heard).toEqual(chords.map(({ key }) => key));
+    await press('Enter');
+    expect(asked(world)).toEqual([[id(1), { assigneeId: IDS.alice }]]);
+    // Let go, it answers to its keys again.
+    act(() => {
+      fireEvent.keyDown(card(world, 1), { key: 'F10', shiftKey: true });
+    });
+    await settle();
+    expect(world.view.queryAllByRole('menu')).toHaveLength(1);
+    await press('Escape');
+    await leave(world);
+  });
+
   test('refused by the server, the card and the focus are back where they were', async () => {
     const world = await open({ path: BY_PERSON, items: ITEMS, refuse: () => true });
     focus(card(world, 1));

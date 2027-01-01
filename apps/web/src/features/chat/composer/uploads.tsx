@@ -33,6 +33,7 @@ import {
   codeOf,
   isProjectPartRefusal,
   isEmailChangeRefusal,
+  isPasskeyRefusal,
   isWebhookRefusal,
   useDescribeFailure,
   type FailureCode,
@@ -205,6 +206,7 @@ const uploadRefusal = (
 ): { readonly text: string; readonly retry: boolean } => {
   if (isProjectPartRefusal(reason) || isWebhookRefusal(reason) || isEmailChangeRefusal(reason))
     return { text: t('upload.failed'), retry: true };
+  if (isPasskeyRefusal(reason)) return { text: t('upload.failed'), retry: true };
   switch (reason) {
     case 'PAYLOAD_TOO_LARGE':
       return {
@@ -257,10 +259,6 @@ const uploadRefusal = (
     // The account's own, never an upload's (D-507).
     case 'IDENTITY_NOT_LINKED':
     case 'LAST_WAY_IN':
-    case 'PASSKEY_NOT_OFFERED':
-    case 'PASSKEY_NOT_ADDED':
-    case 'PASSKEYS_LIMIT':
-    case 'PASSKEY_NOT_FOUND':
     case 'FORBIDDEN':
     // The session gate takes the person to turn on two-step verification (D-239).
     case 'TWO_FACTOR_REQUIRED':

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import type { ServerWorkspace } from '@purlay/types';
 import { keys } from '../../data/keys';
+import { useModuleName } from './module-name';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Button } from '../../ui/button';
 import { Dialog } from '../../ui/dialog';
@@ -103,6 +104,7 @@ export const ModulesForm = ({
 }): React.JSX.Element => {
   const client = useAdministrationClient();
   const { t } = useI18n();
+  const moduleName = useModuleName();
   const queries = useQueryClient();
   const [chosen, setChosen] = useState<Readonly<Record<string, ModuleChoice>>>(() =>
     Object.fromEntries(workspace.modules.map((entry) => [entry.module, entry.state])),
@@ -162,7 +164,7 @@ export const ModulesForm = ({
       >
         {workspace.modules.map((entry) => (
           <label key={entry.module} className="flex flex-col gap-1 text-label text-ink">
-            {entry.module}
+            {moduleName(entry.module)}
             <Select
               value={chosen[entry.module] ?? entry.state}
               disabled={busy}

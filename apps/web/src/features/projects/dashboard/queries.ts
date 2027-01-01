@@ -19,7 +19,7 @@ import type {
 import { keys } from '../../../data/keys';
 import { useWorkspace } from '../../shell/workspace';
 import { useProjectsApi } from '../projects-api';
-import { useRefetchOnWindowFocus } from '../project-store';
+import { useRefetchOnWindowFocus } from '../../../data/use-refetch-on-window-focus';
 import { keepAcrossDayTurn, useToday } from '../today';
 import { useWorkspaceDays } from '../workspace-days';
 import { wholeWeek } from './changes';

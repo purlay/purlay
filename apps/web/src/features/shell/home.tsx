@@ -9,6 +9,9 @@
  * already and may make another (D-124).
  */
 import { useEffect, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { keys } from '../../data/keys';
+import { useRefetchOnWindowFocus } from '../../data/use-refetch-on-window-focus';
 import { LazyCreateWorkspace } from './create-workspace-load';
 import { useI18n } from '../../i18n/i18n-provider';
 import { href } from '../../router/routes';
@@ -32,6 +35,12 @@ export const Home = (): React.JSX.Element | null => {
   const { navigate } = useRoute();
   const locationNow = useLocationNow();
   const signOut = useSignOut();
+  // No workspace, no connection to be told over: one made for the person meanwhile is read as the window comes back (D-567).
+  const client = useQueryClient();
+  useRefetchOnWindowFocus(
+    (options) => client.invalidateQueries({ queryKey: keys.me, exact: true }, options),
+    memberships.length === 0,
+  );
   // Read once: what waits is taken up by the screen it leads to, and must not change the way there meanwhile.
   const [waiting] = useState(() => waitingInThisTab(user.id));
   const target = frontDoorTarget(waiting, memberships);

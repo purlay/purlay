@@ -21,7 +21,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { systemClock } from '../../../system-clock';
 import { useWorkspace } from '../../shell/workspace';
 import { useDescribeWorkFailure, useProjectsApi } from '../projects-api';
-import { useRefetchOnWindowFocus } from '../project-store';
+import { useRefetchOnWindowFocus } from '../../../data/use-refetch-on-window-focus';
 import { useViewerDay } from '../today';
 import type { When } from './reminder-choices';
 import type { RemindedItem, Saying } from './reminder-words';

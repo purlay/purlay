@@ -10,6 +10,7 @@ import { keys } from '../../data/keys';
 import { useI18n } from '../../i18n/i18n-provider';
 import { Link } from '../../router/router-provider';
 import { Button } from '../../ui/button';
+import { useModuleName } from './module-name';
 import { cn } from '../../ui/cn';
 import { SettingsCard, SettingsRow, cardNoteClasses } from '../settings/page';
 import { AccountRow } from '../settings/pages/account-row';
@@ -43,6 +44,7 @@ export const WorkspacePage = ({ id }: { readonly id: string }): React.JSX.Elemen
 
 const Details = ({ workspace }: { readonly workspace: ServerWorkspace }): React.JSX.Element => {
   const { t, format } = useI18n();
+  const moduleName = useModuleName();
   const [changing, setChanging] = useState<'quota' | 'modules' | null>(null);
   const close = (): void => {
     setChanging(null);
@@ -136,7 +138,7 @@ const Details = ({ workspace }: { readonly workspace: ServerWorkspace }): React.
                       : entry.state === 'inherit'
                         ? 'admin.workspace.moduleOffByDefault'
                         : 'admin.workspace.moduleOff',
-                    { module: entry.module },
+                    { module: moduleName(entry.module) },
                   ),
                 )
                 .join(', ')}

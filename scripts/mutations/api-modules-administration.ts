@@ -67,6 +67,14 @@ export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/server-audit-names.integration.test.ts'],
   },
   {
+    id: 'console-workspace-made-and-not-announced',
+    why: 'the new owner’s open page learns of the workspace only when it is loaded again (D-567)',
+    file: 'apps/api/src/modules/administration/workspace-creation.ts',
+    find: '  if (made.created) {\n',
+    replace: '  if (false) {\n',
+    tests: ['apps/api/src/ingress/http/server-workspaces.integration.test.ts'],
+  },
+  {
     id: 'console-workspace-made-for-who-cannot-sign-in',
     why: 'a workspace whose only owner is suspended, waiting or denied, which nobody can run (D-567)',
     file: 'apps/api/src/modules/administration/workspace-creation.ts',

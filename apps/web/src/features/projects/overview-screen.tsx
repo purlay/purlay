@@ -49,7 +49,7 @@ import {
   type OverviewView,
 } from './overview-views';
 import { OverviewHead } from './overview-head';
-import { useRefetchOnWindowFocus } from './project-store';
+import { useRefetchOnWindowFocus } from '../../data/use-refetch-on-window-focus';
 import { useProjectDashboardQuery } from './dashboard/queries';
 import {
   LEAD_PARAM,

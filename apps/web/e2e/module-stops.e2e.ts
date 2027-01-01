@@ -91,8 +91,8 @@ test('an administrator stops a module with a reason, its route answers as unknow
     .getByRole('link', { name: 'Modules' })
     .click();
   await expect(page).toHaveURL(`${origin}/server/modules`);
-  const projects = page.getByRole('region', { name: 'projects', exact: true });
-  const chat = page.getByRole('region', { name: 'chat', exact: true });
+  const projects = page.getByRole('region', { name: 'Projects', exact: true });
+  const chat = page.getByRole('region', { name: 'Chat', exact: true });
   await expect(projects.getByText('Running', { exact: true })).toBeVisible();
   await expect(chat.getByText('Running', { exact: true })).toBeVisible();
   expect(

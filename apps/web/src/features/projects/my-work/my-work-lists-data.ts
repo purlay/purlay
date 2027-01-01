@@ -12,7 +12,7 @@ import {
 import type { BlockedBy, MyWorkList, WorkItem, WorkItemPage, WorkItemState } from '@purlay/types';
 import { keys } from '../../../data/keys';
 import { useWorkspace } from '../../shell/workspace';
-import { useRefetchOnWindowFocus } from '../project-store';
+import { useRefetchOnWindowFocus } from '../../../data/use-refetch-on-window-focus';
 import { useProjectsApi } from '../projects-api';
 
 const MINE_PAGE_SIZE = 50;

@@ -7,6 +7,10 @@ import { expect, tabTo, test } from './fixtures';
 import { administers } from './server-administrator';
 import { shellReady } from './support';
 
+interface Me {
+  readonly user: { readonly email: string };
+}
+
 test('an administrator makes a workspace for somebody, who has it without signing in again @look', async ({
   world,
   newcomer,
@@ -20,9 +24,21 @@ test('an administrator makes a workspace for somebody, who has it without signin
   const theirs = await owner.page();
   await theirs.goto(`/w/own-${suffix}`);
   await shellReady(theirs);
-  const me = await theirs.evaluate(
-    async () => (await (await fetch('/api/me')).json()) as { user: { email: string } },
+  const me = await theirs.evaluate(async () => (await (await fetch('/api/me')).json()) as Me);
+
+  // Somebody with no workspace yet, waiting at the front door.
+  const waiter = await newcomer('waiter');
+  const waiting = await waiter.page();
+  await waiting.goto('/');
+  await expect(
+    waiting.getByRole('heading', { name: 'You are not in a workspace yet' }),
+  ).toBeVisible();
+  const waiterEmail = await waiting.evaluate(
+    async () => ((await (await fetch('/api/me')).json()) as Me).user.email,
   );
+  // Gone if either page is loaded again: what follows has to reach the page as it stands.
+  await theirs.evaluate(() => Object.assign(window, { keptPage: true }));
+  await waiting.evaluate(() => Object.assign(window, { keptPage: true }));
 
   const page = await administrator.page();
   await page.goto('/server/workspaces');
@@ -48,9 +64,34 @@ test('an administrator makes a workspace for somebody, who has it without signin
   await expectNoAxe(page.locator('body'));
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
-  // The owner's open page is told and offers it, and its address opens with the session they had.
-  await theirs.goto(`/w/akasya-mimarlik-${suffix}`);
-  await shellReady(theirs);
+  // The owner's open page is told, and offers it without being loaded again.
+  await theirs.getByRole('button', { name: 'Switch workspace' }).click();
+  await expect(
+    theirs.getByRole('menuitemradio', { name: `Akasya Mimarlık ${suffix}` }),
+  ).toBeVisible();
+  expect(await theirs.evaluate(() => 'keptPage' in window)).toBe(true);
+  await theirs.keyboard.press('Escape');
+
+  // The front door has no connection to be told over: it reads again as its window comes back.
+  expect(
+    await page.evaluate(
+      async (body) =>
+        (
+          await fetch('/api/server/workspaces', {
+            method: 'POST',
+            headers: { 'content-type': 'application/json' },
+            body: JSON.stringify(body),
+          })
+        ).status,
+      { name: `Kavak ${suffix}`, slug: `kavak-${suffix}`, ownerEmail: waiterEmail },
+    ),
+  ).toBe(201);
+  await waiting.evaluate(() => window.dispatchEvent(new Event('focus')));
+  await expect(waiting).toHaveURL(new RegExp(`/w/kavak-${suffix}`));
+  await expect(waiting.getByRole('button', { name: 'Switch workspace' })).toContainText(
+    `Kavak ${suffix}`,
+  );
+  expect(await waiting.evaluate(() => 'keptPage' in window)).toBe(true);
   const id = page.url().split('/').at(-1) ?? '';
   expect(
     await page.evaluate(async (path) => (await fetch(path)).status, `/api/workspaces/${id}`),

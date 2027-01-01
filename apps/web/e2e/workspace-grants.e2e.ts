@@ -69,7 +69,7 @@ const setProjects = async (
   await page.getByRole('link', { name: `Manage ${workspaceName}` }).click();
   await page.getByRole('button', { name: 'Change modules…' }).click();
   const dialog = page.getByRole('dialog', { name: 'Modules' });
-  await dialog.getByLabel('projects').selectOption({ label: state });
+  await dialog.getByLabel('Projects').selectOption({ label: state });
   await dialog.getByRole('button', { name: 'Save modules' }).click();
   await expect(dialog).toHaveCount(0);
 };

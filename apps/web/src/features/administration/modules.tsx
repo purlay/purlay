@@ -23,6 +23,7 @@ import { Note } from '../setup/parts';
 import { useAdministrationClient } from './context';
 import { Facts, QueryState } from './parts';
 import { keys } from '../../data/keys';
+import { useModuleName } from './module-name';
 
 const MODULES_KEY = keys.serverModules;
 
@@ -35,8 +36,9 @@ const Refusal = ({
   readonly module: string;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const name = useModuleName();
   if (isSetupFailure(failure) && failure.code === 'PEERS_BEHIND')
-    return <Note tone="warn">{t('admin.modules.peersBehind', { module })}</Note>;
+    return <Note tone="warn">{t('admin.modules.peersBehind', { module: name(module) })}</Note>;
   return <ChangeFailure failure={failure} />;
 };
 
@@ -99,19 +101,20 @@ const Outcome = ({
   readonly result: ServerModuleSuspensionResult;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const name = useModuleName();
   const stopped = result.state === 'suspended';
   return (
     <Note tone="good">
       {!result.changed
         ? t(stopped ? 'admin.modules.alreadyStopped' : 'admin.modules.alreadyRunning', {
-            module: result.module,
+            module: name(result.module),
           })
         : t(stopped ? 'admin.modules.stopped' : 'admin.modules.resumed', {
-            module: result.module,
+            module: name(result.module),
           })}
       {result.changed && result.alsoAffected.length > 0
         ? ` ${t(stopped ? 'admin.modules.stoppedWith' : 'admin.modules.resumedWith', {
-            modules: result.alsoAffected.join(', '),
+            modules: result.alsoAffected.map(name).join(', '),
           })}`
         : ''}
     </Note>
@@ -130,6 +133,7 @@ const ModuleCard = ({
   const client = useAdministrationClient();
   const queries = useQueryClient();
   const { t, format } = useI18n();
+  const name = useModuleName();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   const resume = async (): Promise<void> => {
@@ -147,7 +151,7 @@ const ModuleCard = ({
   };
   return (
     <SettingsCard
-      title={module.module}
+      title={name(module.module)}
       description={t(`admin.modules.state.${module.state}`)}
       actions={
         module.state === 'active' ? (
@@ -189,7 +193,7 @@ const ModuleCard = ({
                   t('admin.modules.stopsWith'),
                   module.stopsWith.length === 0
                     ? t('admin.modules.stopsWith.none')
-                    : module.stopsWith.join(', '),
+                    : module.stopsWith.map(name).join(', '),
                 ],
               ] as const)
             : []),
@@ -217,6 +221,7 @@ const StopDialog = ({
   const client = useAdministrationClient();
   const queries = useQueryClient();
   const { t } = useI18n();
+  const name = useModuleName();
   const confirmId = useId();
   const [reason, setReason] = useState('');
   const [meant, setMeant] = useState(false);
@@ -252,7 +257,7 @@ const StopDialog = ({
       onOpenChange={(open) => {
         if (!open && !busy) onClose();
       }}
-      title={t('admin.modules.stopTitle', { module: module.module })}
+      title={t('admin.modules.stopTitle', { module: name(module.module) })}
       description={t('admin.modules.stopBody')}
       closeLabel={t('common.close')}
       footer={
@@ -294,7 +299,7 @@ const StopDialog = ({
         />
         {module.stopsWith.length > 0 && (
           <Note tone="warn">
-            {t('admin.modules.alsoStops', { modules: module.stopsWith.join(', ') })}
+            {t('admin.modules.alsoStops', { modules: module.stopsWith.map(name).join(', ') })}
           </Note>
         )}
         {needsForce && (
@@ -307,7 +312,7 @@ const StopDialog = ({
                 setMeant(event.target.checked);
               }}
             />
-            <span>{t('admin.modules.force', { module: module.module })}</span>
+            <span>{t('admin.modules.force', { module: name(module.module) })}</span>
           </label>
         )}
         {otherFailure !== null && <Refusal failure={otherFailure} module={module.module} />}

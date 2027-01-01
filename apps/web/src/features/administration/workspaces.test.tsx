@@ -164,7 +164,7 @@ describe('global workspace inventory', () => {
 
     await person().click(view.getByRole('button', { name: 'Change modules…' }));
     dialog = within(view.getByRole('dialog'));
-    await person().selectOptions(dialog.getByLabelText('projects'), 'off');
+    await person().selectOptions(dialog.getByLabelText('Projects'), 'off');
     await person().click(dialog.getByRole('button', { name: 'Save modules' }));
     expect(await dialog.findByRole('alert')).toBeDefined();
     const sent = view.calls.filter((call) => call.path.endsWith('/modules'));
@@ -232,7 +232,7 @@ describe('one workspace’s page', () => {
     expect(view.getByText(/You cannot see the messages/)).toBeDefined();
     expect(view.getByText('Can sign in')).toBeDefined();
     expect(view.getByText(/And 2 more owners/)).toBeDefined();
-    expect(view.getByText('projects: on (the server’s default), tasks: off')).toBeDefined();
+    expect(view.getByText('Projects on (the server’s default), tasks off')).toBeDefined();
     expect(view.getByRole('link', { name: 'Workspaces', current: false })).toBeDefined();
     expect(view.queryByRole('button', { name: /Suspend|Delete/ })).toBeNull();
     view.unmount();

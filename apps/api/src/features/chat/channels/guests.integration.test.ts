@@ -1,7 +1,7 @@
 /** Guest authority is tested through real membership, channel, message and download guards. */
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
-import { messageId, type ServerFrame } from '@purlay/types';
+import { messageId, TYPING_TTL_MS, type ServerFrame } from '@purlay/types';
 import { liveVerdicts } from '../../../testing/live-verdicts';
 import { aRoom, type Room } from '../../../testing/rooms';
 import { linkFile } from '../../../testing/sent-files';
@@ -285,6 +285,39 @@ describe('integration: restricted workspace guests', () => {
         }),
       ).toBe('nothing');
       expect(statements()).toBe(2);
+    });
+  });
+
+  test('a channel granted anew ends what a guest’s socket subscribed to it under', async () => {
+    await withRollback(async (db) => {
+      const room = await aRoom(db, ['owner', 'guest']);
+      const { userId, since } = await restrict(db, room);
+      const grantedAt = async (joinedAt: Date): Promise<void> => {
+        await db
+          .updateTable('channel_members')
+          .set({ joined_at: joinedAt })
+          .where('channel_id', '=', room.channelId)
+          .where('user_id', '=', userId)
+          .execute();
+      };
+      await grantedAt(new Date(since.getTime() + 1_000));
+      const context = await requireChannelById(db, userId, room.channelId);
+      const scope = liveChannelScope()(db, context);
+      const frame = {
+        event: 'TYPING' as const,
+        data: {
+          channelId: room.channelId,
+          userId: room.members['owner']?.userId ?? '',
+          ttlMs: TYPING_TTL_MS,
+        },
+        ts: Date.now(),
+      };
+      const judge = liveVerdicts(db);
+      expect(await judge(context, scope, frame)).toBe('told');
+
+      // The admission to the workspace stands; only the channel's grant is later than it was.
+      await grantedAt(new Date(since.getTime() + 5_000));
+      expect(await judge(context, scope, frame)).toBe('changed');
     });
   });
 

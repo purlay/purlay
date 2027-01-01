@@ -7,17 +7,19 @@
  */
 import { Type, type Static, type TString } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
-import {
-  generateAuthenticationOptions,
-  generateRegistrationOptions,
-  verifyAuthenticationResponse,
-  verifyRegistrationResponse,
-  type AuthenticatorTransport,
-  type PublicKeyCredentialCreationOptionsJSON,
-  type PublicKeyCredentialRequestOptionsJSON,
+import type * as WebAuthn from '@simplewebauthn/server';
+import type {
+  AuthenticatorTransport,
+  PublicKeyCredentialCreationOptionsJSON,
+  PublicKeyCredentialRequestOptionsJSON,
 } from '@simplewebauthn/server';
-import { decodeClientDataJSON } from '@simplewebauthn/server/helpers';
 import type { PasskeyParty } from './passkey-party';
+
+/**
+ * The library, read at the first ceremony and not as the server starts: with its certificates' parsers it holds some 8 MiB, and a
+ * server whose people have no passkey would keep them for nothing (PRD.md §5).
+ */
+const library = async (): Promise<typeof WebAuthn> => await import('@simplewebauthn/server');
 
 /** EdDSA, ES256 and RS256. Named here, since the library's own default follows what the runtime can do. */
 const ALGORITHMS = [-8, -7, -257];
@@ -114,6 +116,7 @@ const unlessRefused = async <T>(
 ): Promise<T | undefined> => {
   try {
     const found = await check();
+    const { decodeClientDataJSON } = await import('@simplewebauthn/server/helpers');
     const { crossOrigin } = decodeClientDataJSON(clientDataJSON);
     return (crossOrigin ?? false) ? undefined : found;
   } catch {
@@ -126,8 +129,9 @@ export const passkeyAdditionOptions = async (
   party: PasskeyParty,
   person: { readonly userId: string; readonly email: string; readonly displayName: string },
   held: readonly { readonly credentialId: string; readonly transports: readonly string[] }[],
-): Promise<PublicKeyCredentialCreationOptionsJSON> =>
-  await generateRegistrationOptions({
+): Promise<PublicKeyCredentialCreationOptionsJSON> => {
+  const { generateRegistrationOptions } = await library();
+  return await generateRegistrationOptions({
     rpName: PARTY_NAME,
     rpID: party.host,
     userID: handleOf(person.userId),
@@ -142,6 +146,7 @@ export const passkeyAdditionOptions = async (
       transports: knownTransports(transports),
     })),
   });
+};
 
 /** The ways of reaching a device that WebAuthn names, each once. */
 const knownTransports = (said: readonly string[]): AuthenticatorTransport[] =>
@@ -156,6 +161,7 @@ export const checkedPasskeyAddition = async (
   if (!Value.Check(SentAddition, body)) return undefined;
   const { id, rawId, type, response } = body;
   return await unlessRefused(response.clientDataJSON, async () => {
+    const { verifyRegistrationResponse } = await library();
     const { verified, registrationInfo: made } = await verifyRegistrationResponse({
       response: {
         id,
@@ -189,12 +195,14 @@ export const checkedPasskeyAddition = async (
 /** Asks for any key of this host. It names none and nobody, so it says nothing of who has an account. */
 export const passkeySignInOptions = async (
   party: PasskeyParty,
-): Promise<PublicKeyCredentialRequestOptionsJSON> =>
-  await generateAuthenticationOptions({
+): Promise<PublicKeyCredentialRequestOptionsJSON> => {
+  const { generateAuthenticationOptions } = await library();
+  return await generateAuthenticationOptions({
     rpID: party.host,
     timeout: PASSKEY_CHALLENGE_MS,
     userVerification: 'required',
   });
+};
 
 /** What was sent, read as an answer; nothing where it is none. */
 export const passkeyAnswerOf = (body: unknown): PasskeyAnswer | undefined => {
@@ -218,6 +226,7 @@ export const checkedPasskeyAnswer = async (
 ): Promise<SignedPasskeyAnswer | undefined> =>
   await unlessRefused(answer.response.clientDataJSON, async () => {
     const { clientDataJSON, authenticatorData, signature } = answer.response;
+    const { verifyAuthenticationResponse } = await library();
     const { verified, authenticationInfo: said } = await verifyAuthenticationResponse({
       response: {
         id: answer.id,

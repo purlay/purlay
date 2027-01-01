@@ -196,7 +196,8 @@ const KnownGroupTitle = ({
   const { t } = useI18n();
   const title = useChannelTitle(channel);
   return (
-    <h2 id={id} className="flex items-center gap-1 text-label text-ink-muted">
+    // The name gives way on a narrow screen; the count is never broken.
+    <h2 id={id} className="flex min-w-0 items-center gap-1 text-label text-ink-muted">
       <Icon
         name={
           channel.type === 'direct_message'
@@ -207,9 +208,11 @@ const KnownGroupTitle = ({
         }
         size="sm"
       />
-      <span>{title}</span>
+      <span className="min-w-0 truncate" title={title}>
+        {title}
+      </span>
       <span aria-hidden="true">·</span>
-      <span>{t('questions.count', { count })}</span>
+      <span className="shrink-0 whitespace-nowrap">{t('questions.count', { count })}</span>
     </h2>
   );
 };

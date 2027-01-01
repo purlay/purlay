@@ -197,6 +197,11 @@ describe('the list', () => {
         .getAllByRole('heading', { level: 2 })[0]
         ?.querySelector('span[aria-hidden="true"]')?.textContent,
     ).toBe('·');
+    // On a phone the name is cut and the count stays whole (#3166).
+    const [heading] = within(screen.getByRole('main')).getAllByRole('heading', { level: 2 });
+    if (heading === undefined) throw new Error('no heading');
+    expect(within(heading).getByText('incidents').className).toContain('truncate');
+    expect(within(heading).getByText('1 open question').className).toContain('whitespace-nowrap');
     await expectNoAxeViolations(screen.container);
   });
 

@@ -425,6 +425,27 @@ describe('the bar, round 3', () => {
     await leave(many);
   });
 
+  test('a sub-item chosen with a task the server keeps is deleted by itself, as the server would, and the task alone is named', async () => {
+    const world = await open({
+      over: {
+        deleteWorkItem: (_workspace, itemId) =>
+          itemId === id(4)
+            ? Promise.reject(blockingLeadRefusal('delete'))
+            : Promise.resolve({ deletionId: itemId, subItems: 0 }),
+      },
+    });
+    await openBranch(world);
+    await person().click(box(world, 'Tadilat firması seçimi'));
+    await person().click(box(world, 'Açılış daveti'));
+    await person().click(within(bar(world)).getByRole('button', { name: 'Delete' }));
+    await settle();
+    const said = world.view.getByText('1 item moved to the trash').parentElement?.textContent;
+    expect(said).toMatch(/Not deleted: IZM-4\. /);
+    expect(said).not.toContain('IZM-5');
+    expect(chosenCount(world)).toBe('1 selected');
+    await leave(world);
+  });
+
   test('48 items are one request, and one for their Undo, which is said', async () => {
     const world = await chosenOf(48);
     await inProgress(world);

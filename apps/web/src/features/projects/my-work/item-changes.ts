@@ -11,7 +11,7 @@ import { asChange } from '../parts/last-changes';
 import { useUndoable } from '../parts/undoable';
 import { requestDetail } from '../parts/work-toast';
 import { useProjectsApi } from '../projects-api';
-import { useMineCache, type ItemPatch } from './mine-cache';
+import { useMineCache, type MineCache } from './mine-cache';
 import type { RowProject } from './my-work-data';
 import { useStableToast } from './stable-toast';
 
@@ -20,6 +20,14 @@ export interface ItemChanges {
   readonly markDone: (item: WorkItem, project: RowProject | undefined) => void;
   readonly setDue: (item: WorkItem, day: string | null) => void;
 }
+
+/** Ends one item's change by its answer, `null` where it was refused; what the server held of the item before it. */
+const heldBefore = (
+  end: ReturnType<MineCache['begin']>,
+  item: WorkItem,
+  answer: WorkItem | null,
+): WorkItem =>
+  end(new Map(answer === null ? [] : [[item.id, (): WorkItem => answer]])).get(item.id) ?? item;
 
 export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemChanges => {
   const names = useRef(naming);
@@ -33,13 +41,6 @@ export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemCh
   const show = useStableToast();
   const undoable = useUndoable();
   const cache = useMineCache();
-
-  const patchItem = useCallback(
-    (itemId: string, patch: ItemPatch): void => {
-      cache.patch(new Map([[itemId, patch]]));
-    },
-    [cache],
-  );
 
   const change = useCallback(
     async (
@@ -76,24 +77,19 @@ export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemCh
       const done = project?.done;
       const request: UpdateWorkItemRequest =
         item.projectId === null || done === undefined ? { state: 'done' } : { status: done.id };
-      const was: UpdateWorkItemRequest =
-        item.projectId === null || item.statusId === null
-          ? { state: 'open' }
-          : { status: item.statusId };
-      cache.hold();
-      patchItem(item.id, (each) => ({
-        ...each,
-        state: 'done',
-        ...(done === undefined ? {} : { statusId: done.id }),
-      }));
+      const end = cache.begin([
+        {
+          item,
+          shown: { state: 'done', ...(done === undefined ? {} : { statusId: done.id }) },
+        },
+      ]);
       void asChange(
         change(item, request, t('projects.mine.doneFailed', { key: name(item) })),
         (answer) => {
-          if (answer === null) {
-            patchItem(item.id, () => item);
-            return;
-          }
-          patchItem(item.id, () => null);
+          const { projectId, statusId } = heldBefore(end, item, answer);
+          if (answer === null) return;
+          const was: UpdateWorkItemRequest =
+            projectId === null || statusId === null ? { state: 'open' } : { status: statusId };
           const failed = t('projects.mine.undoFailed', { key: name(item) });
           undoable.show(
             {
@@ -110,18 +106,17 @@ export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemCh
         },
       );
     },
-    [cache, patchItem, change, undoable, t, name],
+    [cache, change, undoable, t, name],
   );
 
   const setDue = useCallback(
     (item: WorkItem, day: string | null): void => {
       if (item.dueOn === day) return;
-      cache.hold();
-      patchItem(item.id, (each) => ({ ...each, dueOn: day }));
+      const end = cache.begin([{ item, shown: { dueOn: day } }]);
       void asChange(
         change(item, { dueOn: day }, t('projects.mine.dueFailed', { key: name(item) })),
         (answer) => {
-          patchItem(item.id, () => answer ?? item);
+          const { dueOn } = heldBefore(end, item, answer);
           if (answer === null) return;
           const failed = t('projects.mine.undoFailed', { key: name(item) });
           const words =
@@ -129,15 +124,15 @@ export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemCh
               ? t('projects.list.edit.dueCleared', { key: name(item) })
               : t('projects.list.edit.dueSet', { key: name(item), value: shortDay(locale, day) });
           undoable.keep(words, async () => {
-            const back = await change(answer, { dueOn: item.dueOn }, failed, 'as-read');
+            const back = await change(answer, { dueOn }, failed, 'as-read');
             if (back === null) return 'said';
-            patchItem(item.id, () => back);
+            cache.patch(new Map([[item.id, (): WorkItem => back]]));
             return 'undone';
           });
         },
       );
     },
-    [cache, patchItem, change, undoable, t, locale, name],
+    [cache, change, undoable, t, locale, name],
   );
 
   return useMemo(() => ({ markDone, setDue }), [markDone, setDue]);

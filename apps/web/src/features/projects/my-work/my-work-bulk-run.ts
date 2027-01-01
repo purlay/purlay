@@ -358,7 +358,7 @@ export const useSayRun = (detailOf: DetailOf): SayRun => {
 /** The items changed together, drawn first; the kept, and those that were not. */
 export const useChangeAll = (sending: Sending): ChangeAll => {
   // Drawn at once wherever My work holds the items; the read at the run's end settles them.
-  const { hold, patch: patchItems } = useMineCache();
+  const { begin } = useMineCache();
   const changeAll = useCallback(
     async (
       items: readonly WorkItem[],
@@ -370,13 +370,8 @@ export const useChangeAll = (sending: Sending): ChangeAll => {
         readonly shown: Partial<WorkItem>;
       },
     ): Promise<NotKept & { readonly kept: readonly Kept[] }> => {
-      hold();
       const planned = new Map(items.map((item) => [item.id, plan(item)]));
-      patchItems(
-        new Map(
-          [...planned].map(([id, { shown }]) => [id, (row): WorkItem => ({ ...row, ...shown })]),
-        ),
-      );
+      const endChange = begin(items.map((item) => ({ item, shown: plan(item).shown })));
       const end = await sending.current(
         items.flatMap((item) => {
           const to = planned.get(item.id);
@@ -388,32 +383,37 @@ export const useChangeAll = (sending: Sending): ChangeAll => {
         'change',
       );
       const times = new Map(end.done.map(({ asked, updatedAt }) => [asked.item.id, updatedAt]));
-      const notKept = new Map(itemsOf(end).map((item) => [item.id, item]));
-      // One finished is off the list; one not changed is drawn as it was.
-      if (end.here)
-        patchItems(
-          new Map(
-            [...planned].map(([id, { shown }]) => [
-              id,
-              (row): WorkItem | null => {
-                const was = notKept.get(id);
-                if (was !== undefined) return was;
-                if (shown.state === 'done') return null;
-                return { ...row, ...shown, updatedAt: times.get(id) ?? row.updatedAt };
-              },
-            ]),
+      const notKept = new Set(itemsOf(end).map((item) => item.id));
+      // One finished is off the list; one not changed is drawn as the server has it.
+      const before = endChange(
+        new Map(
+          [...planned].flatMap(([id, { shown }]) =>
+            notKept.has(id)
+              ? []
+              : [
+                  [
+                    id,
+                    (row: WorkItem): WorkItem => ({
+                      ...row,
+                      ...shown,
+                      updatedAt: times.get(id) ?? row.updatedAt,
+                    }),
+                  ] as const,
+                ],
           ),
-        );
+        ),
+        end.here,
+      );
       const kept = end.done.flatMap(({ asked: { item }, updatedAt }): Kept[] => {
-        const to = planned.get(item.id);
-        if (to === undefined) return [];
+        // What puts it back is what the server held, which the row it was asked of may not have been (#3139).
+        const to = plan(before.get(item.id) ?? item);
         // An Undo is guarded in no project too: it takes back what this run did, never what somebody did since.
         const state = to.state === undefined ? undefined : 'open';
         return [{ item, guard: updatedAt, request: to.back, state }];
       });
       return { ...end, kept };
     },
-    [hold, patchItems],
+    [begin],
   );
   return changeAll;
 };

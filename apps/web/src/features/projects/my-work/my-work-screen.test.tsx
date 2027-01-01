@@ -1053,6 +1053,137 @@ describe('My work', () => {
     view.unmount();
   });
 
+  describe('two changes of an item on their way at once (#3139)', () => {
+    type Updating = Parameters<Api['updateWorkItem']>[2];
+    /** A screen whose server answers when it is told to, the requests by the order they were sent in. */
+    const held = async (): Promise<{
+      readonly view: Awaited<ReturnType<typeof visit>>['view'];
+      readonly goOffline: () => void;
+      readonly asked: Updating[];
+      readonly take: (at: number) => Promise<void>;
+      readonly refuse: (at: number) => Promise<void>;
+    }> => {
+      const asked: Updating[] = [];
+      const answers: ReturnType<typeof Promise.withResolvers<ChangedWorkItem>>[] = [];
+      const { view, goOffline } = await visit({
+        over: {
+          updateWorkItem: (_workspace, _itemId, request) => {
+            asked.push(request);
+            const answer = Promise.withResolvers<ChangedWorkItem>();
+            answers.push(answer);
+            return answer.promise;
+          },
+        },
+      });
+      return {
+        view,
+        goOffline,
+        asked,
+        take: async (at): Promise<void> => {
+          const { status, dueOn } = must(asked[at]);
+          must(answers[at]).resolve({
+            ...must(ITEMS[2]),
+            ...(status === undefined ? {} : { statusId: status, state: 'done' as const }),
+            ...(dueOn === undefined ? {} : { dueOn }),
+            updatedAt: '2026-12-09T10:00:00.000Z',
+            previousUpdatedBy: null,
+          });
+          await settle();
+        },
+        refuse: async (at): Promise<void> => {
+          must(answers[at]).reject(new ApiError(403, 'FORBIDDEN', 'no'));
+          await settle();
+        },
+      };
+    };
+    type Held = Awaited<ReturnType<typeof held>>;
+    const TITLE = 'Taşıma';
+    const WAS = addDays(TODAY, 3);
+    const due = async ({ view }: Held, on: HTMLElement, name: RegExp): Promise<void> => {
+      fireEvent.click(within(on).getByRole('button', { name: 'Due date' }));
+      await settle();
+      const picker = must((await view.findAllByRole('dialog', { name: 'Due date' })).at(-1));
+      fireEvent.click(within(picker).getByRole('button', { name }));
+      await settle();
+    };
+    /** Presses Undo, and answers it: one left without an answer holds up the next test's. */
+    const undo = async (world: Held, press: () => void): Promise<void> => {
+      press();
+      await settle();
+      await world.take(world.asked.length - 1);
+    };
+    const byKey = (): void => {
+      fireEvent.keyDown(document.body, { key: 'z', metaKey: true });
+    };
+    const inToast = async ({ view }: Held, words: string): Promise<() => void> => {
+      const toast = must((await view.findAllByText(words)).at(-1));
+      const button = within(must(toast.closest('div'))).getByRole('button', { name: 'Undo' });
+      return (): void => {
+        fireEvent.click(button);
+      };
+    };
+
+    test('the second’s Undo puts back the date the server held, the first refused before it or after', async () => {
+      for (const order of [
+        [0, 1],
+        [1, 0],
+      ]) {
+        const world = await held();
+        await due(world, rowOf(world.view, TITLE), /Tomorrow/);
+        await due(world, rowOf(world.view, TITLE), /No date/);
+        for (const at of order) await (at === 0 ? world.refuse(0) : world.take(1));
+        await undo(world, byKey);
+        expect(world.asked.map(({ dueOn }) => dueOn)).toEqual([addDays(TODAY, 1), null, WAS]);
+        world.view.unmount();
+      }
+    });
+
+    test('the first refused, the row keeps the second’s date; both refused, it has the date it had', async () => {
+      const world = await held();
+      // The list is not read again: the row is what this page makes of the answers.
+      world.goOffline();
+      const dueWords = (): string => rowOf(world.view, TITLE).textContent;
+      const had = dueWords();
+      await due(world, rowOf(world.view, TITLE), /Tomorrow/);
+      await due(world, rowOf(world.view, TITLE), /Today/);
+      const second = dueWords();
+      expect(second).not.toBe(had);
+      await world.refuse(0);
+      expect(dueWords()).toBe(second);
+      await world.refuse(1);
+      expect(dueWords()).toBe(had);
+      world.view.unmount();
+    });
+
+    test('marked done twice, the first refused, Undo sends the status the server held', async () => {
+      const world = await held();
+      for (let time = 0; time < 2; time += 1) {
+        fireEvent.click(
+          within(rowOf(world.view, TITLE)).getByRole('button', { name: 'Mark done' }),
+        );
+        await settle();
+      }
+      await world.refuse(0);
+      await world.take(1);
+      await undo(world, await inToast(world, 'Moved IZM-3 to Done'));
+      expect(world.asked.map(({ status }) => status)).toEqual([DONE, DONE, TODO]);
+      world.view.unmount();
+    });
+
+    test('a date set from the bar over a refused one of the row goes back to the date the server held', async () => {
+      const world = await held();
+      await due(world, rowOf(world.view, TITLE), /Tomorrow/);
+      fireEvent.click(within(rowOf(world.view, TITLE)).getByRole('checkbox'));
+      await settle();
+      await due(world, world.view.getByRole('toolbar', { name: 'Selected items' }), /No date/);
+      await world.refuse(0);
+      await world.take(1);
+      await undo(world, await inToast(world, 'Due date taken off 1 item'));
+      expect(world.asked.map(({ dueOn }) => dueOn)).toEqual([addDays(TODAY, 1), null, WAS]);
+      world.view.unmount();
+    });
+  });
+
   test('Cmd+Z leaves an item that has been moved on in another tab since, and says so (D-530)', async () => {
     const { view, sent } = await visit();
     fireEvent.keyDown(rowOf(view, 'Taşıma'), { key: 'm' });

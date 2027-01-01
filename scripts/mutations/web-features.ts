@@ -2180,6 +2180,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
   },
   {
+    id: 'my-work-undo-writes-a-refused-value',
+    why: 'Undo of a date set in My work over one the server refused writes the refused date (#3139)',
+    file: 'apps/web/src/features/projects/my-work/mine-cache.ts',
+    find: 'before.set(item.id, now.held);',
+    replace: 'before.set(item.id, item);',
+    tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
+  },
+  {
     id: 'my-work-unknown-items-let-go',
     why: 'Items of My work whose answer never came are let go of, so they cannot be asked for again (D-511)',
     file: 'apps/web/src/features/projects/my-work/my-work-bulk-run.ts',

@@ -1755,6 +1755,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/passkeys.integration.test.ts'],
   },
   {
+    id: 'passkey-of-somebody-else-renamed',
+    why: 'a person renames another’s key by its id (D-566)',
+    file: 'apps/api/src/modules/auth/passkeys.ts',
+    find: "    .where('id', '=', passkeyId)\n    .where('user_id', '=', userId)\n",
+    replace: "    .where('id', '=', passkeyId)\n",
+    tests: ['apps/api/src/ingress/http/passkeys.integration.test.ts'],
+  },
+  {
     id: 'passport-link-for-any-newcomer',
     why: 'the mailed link goes to a new address on an invite-only server whether or not it holds a passport',
     file: 'apps/api/src/modules/auth/magic-link.ts',

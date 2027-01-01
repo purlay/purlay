@@ -2550,6 +2550,9 @@ export type EmailChangePreview = Static<typeof EmailChangePreview>;
 /** How recent a sign-in the adding of a passkey needs of an account without a password (D-566). */
 export const PASSKEY_ADD_SIGN_IN_MINUTES = 15;
 
+/** The longest name of a passkey, counted in characters. */
+export const PASSKEY_NAME_MAX = 64;
+
 /**
  * `POST /api/me/passkeys/options`: asks for what a device needs to make a passkey (D-566). With the password where the account
  * has one, and a code of the second step where that is on; `400 VALIDATION_FAILED` names what is missing or wrong.
@@ -2598,6 +2601,12 @@ export const PasskeyAdditionRequest = /* @__PURE__ */ Type.Object({
   }),
 });
 export type PasskeyAdditionRequest = Static<typeof PasskeyAdditionRequest>;
+
+/** `PATCH /api/me/passkeys/:passkeyId`: what the person calls their key. */
+export const PasskeyRename = /* @__PURE__ */ FromClient({
+  name: /* @__PURE__ */ Type.String({ minLength: 1, maxLength: PASSKEY_NAME_MAX, format: 'name' }),
+});
+export type PasskeyRename = Static<typeof PasskeyRename>;
 
 /** A passkey of the caller's own: never its key, nor the authenticator's name for it. */
 export const Passkey = /* @__PURE__ */ Type.Object({

@@ -282,3 +282,22 @@ export const addPasskey = async (
   await tell(userId);
   return added;
 };
+
+export const renamePasskey = async (
+  executor: Executor,
+  userId: string,
+  passkeyId: string,
+  name: string,
+): Promise<void> => {
+  const renamed = await executor
+    .updateTable('passkeys')
+    .set({ name })
+    .where('id', '=', passkeyId)
+    .where('user_id', '=', userId)
+    .returning('id')
+    .executeTakeFirst();
+  if (renamed === undefined) throw passkeyNotFound();
+};
+
+export const passkeyNotFound = (): AppError =>
+  new AppError({ code: 'PASSKEY_NOT_FOUND', message: 'There is no such passkey of yours.' });

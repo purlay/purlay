@@ -181,8 +181,9 @@ interface Context {
   attachmentId: string;
   throwawayAttachmentId: string;
   nativeCode: string;
-  /** A device's answer to the options of an addition. */
+  /** A device's answer to the options of an addition, and the key it added. */
   passkey: unknown;
+  passkeyId: string;
   bookmarkId: string;
   itemId: string;
   deletionId: string;
@@ -1499,6 +1500,14 @@ const STEPS: readonly Step[] = [
     id: 'addMyPasskey',
     spec: (c) => ({ json: c.passkey }),
     status: 201,
+    then: (c, body): void => {
+      c.passkeyId = String(asRecord(body)['id']);
+    },
+  },
+  {
+    id: 'renameMyPasskey',
+    spec: (c) => ({ params: { passkeyId: c.passkeyId }, json: { name: 'İş bilgisayarı' } }),
+    status: 204,
   },
   {
     id: 'dismissMyPasswordLinkNotice',
@@ -1684,6 +1693,7 @@ const world = async (): Promise<Context> => {
     throwawayAttachmentId: '',
     nativeCode: '',
     passkey: undefined,
+    passkeyId: '',
     bookmarkId: '',
     itemId: '',
     deletionId: '',

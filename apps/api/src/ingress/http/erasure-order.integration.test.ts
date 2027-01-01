@@ -58,7 +58,7 @@ import {
 import { aGitHubStub, GITHUB_STUB_CREDENTIALS } from '../../testing/github-stub';
 import { aGitHubAppStub, GITHUB_APP_STUB } from '../../testing/github-app-stub';
 import { describeNeeding, testNeeding } from '../../testing/needs';
-import { aHeldPasskey } from '../../testing/passkeys';
+import { aHeldPasskey, aPasskeyRow } from '../../testing/passkeys';
 import { aSoftwareAuthenticator } from '../../testing/software-authenticator';
 import { aRoom } from '../../testing/rooms';
 import { aSession, aTestAuth, TEST_AUTH_SECRET } from '../../testing/signed-in';
@@ -828,6 +828,14 @@ const WRITERS: readonly Writer[] = [
         >[0],
       );
       return () => answered(post('/api/me/passkeys', answer, other.cookie));
+    },
+  },
+  {
+    name: 'a passkey named',
+    ready: async ({ userId, other }) => {
+      const key = await aPasskeyRow(db, userId);
+      const path = `/api/me/passkeys/${key.id}`;
+      return () => answered(send('PATCH', path, { name: 'Work' }, other.cookie));
     },
   },
   {

@@ -500,6 +500,8 @@ export const ErrorCode = Type.Union([
   Type.Literal('PASSKEY_NOT_ADDED'),
   /** The account has as many passkeys as one may (D-566). */
   Type.Literal('PASSKEYS_LIMIT'),
+  /** No such passkey of the caller's own (D-566). */
+  Type.Literal('PASSKEY_NOT_FOUND'),
   /**
    * A link that changes an address and does not open — unknown, used, replaced, given up, expired, its session ended, or its
    * address not to be had any more: one answer, and nothing was changed (D-565).
@@ -763,6 +765,7 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   PASSKEY_NOT_OFFERED: 403,
   PASSKEY_NOT_ADDED: 400,
   PASSKEYS_LIMIT: 409,
+  PASSKEY_NOT_FOUND: 404,
   EMAIL_CHANGE_NOT_FOUND: 404,
   EMAIL_CHANGE_SESSION_NEEDED: 403,
   EMAIL_CHANGE_NOT_OFFERED: 409,

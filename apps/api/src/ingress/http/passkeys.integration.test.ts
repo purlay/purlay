@@ -115,6 +115,13 @@ const aSessionOf = async ({ server, person }: Owner): Promise<string> => {
   return `${SESSION_COOKIE}=${token}`;
 };
 
+const rename = async (
+  { server, person }: Owner,
+  passkeyId: string,
+  body: unknown,
+): Promise<Response> =>
+  await call(server, 'PATCH', `${ADD}/${passkeyId}`, { body, cookie: person.cookie });
+
 const signInCard = async ({ server, person }: Owner): Promise<MySignIn> => {
   const body: unknown = await (
     await call(server, 'GET', '/api/me/sign-in', { cookie: person.cookie })
@@ -411,8 +418,12 @@ describe('integration: adding a passkey', () => {
 
   test('adds none for nobody signed in', async () => {
     const server = aLinkServer(db);
-    for (const path of [OPTIONS, ADD]) {
-      const response = await call(server, 'POST', path, { body: {} });
+    for (const [method, path] of [
+      ['POST', OPTIONS],
+      ['POST', ADD],
+      ['PATCH', `${ADD}/${crypto.randomUUID()}`],
+    ] as const) {
+      const response = await call(server, method, path, { body: { name: 'x' } });
       expect(response.status).toBe(401);
     }
   });
@@ -422,7 +433,12 @@ describe('integration: adding a passkey', () => {
     async (baseUrl) => {
       const server = aLinkServer(db, { auth: { baseUrl } });
       const owner = await anOwner('not-offered', {}, server);
-      for (const response of [await askFor(owner), await send(owner, {})]) {
+      const key = await aPasskeyRow(db, owner.person.userId);
+      for (const response of [
+        await askFor(owner),
+        await send(owner, {}),
+        await rename(owner, key.id, { name: 'x' }),
+      ]) {
         expect(response.status).toBe(404);
         expect(await errorOf(response)).toMatchObject({ code: 'ROUTE_NOT_FOUND' });
       }
@@ -463,5 +479,58 @@ describe('integration: the keys a person sees', () => {
     expect(said).toContain(theirs.id);
     expect(said).not.toContain(theirs.credentialId);
     expect(said).not.toContain(theirs.publicKey.toString('base64'));
+  });
+});
+
+describe('integration: naming a passkey', () => {
+  const nameOf = async (passkeyId: string): Promise<string | null | undefined> =>
+    (await db.selectFrom('passkeys').select('name').where('id', '=', passkeyId).executeTakeFirst())
+      ?.name;
+
+  test.each([
+    ['Turkish', 'İş bilgisayarım — çöğüşı'],
+    ['emoji', '🔑 laptop 👩‍💻'],
+    ['64 characters', '🔑'.repeat(64)],
+  ])('takes a name: %s', async (_, name) => {
+    const owner = await anOwner('names');
+    const key = await aPasskeyRow(db, owner.person.userId);
+    expect((await rename(owner, key.id, { name: `  ${name}  ` })).status).toBe(204);
+    expect(await nameOf(key.id)).toBe(name);
+  });
+
+  test.each([
+    ['65 characters', { name: 'a'.repeat(65) }],
+    ['nothing', { name: '' }],
+    ['blanks', { name: '   ' }],
+    ['two lines', { name: 'one\ntwo' }],
+    ['a NUL', { name: 'one\u0000two' }],
+    ['no name', {}],
+    ['a field it does not know', { name: 'fine', userId: 'x' }],
+  ])('refuses %s', async (_, body) => {
+    const owner = await anOwner('bad-name');
+    const key = await aPasskeyRow(db, owner.person.userId, { name: 'Before' });
+    const response = await rename(owner, key.id, body);
+    expect(response.status).toBe(400);
+    expect(await errorOf(response)).toMatchObject({ code: 'VALIDATION_FAILED' });
+    expect(await nameOf(key.id)).toBe('Before');
+  });
+
+  test('names a key that no longer signs in', async () => {
+    const owner = await anOwner('old-host');
+    const key = await aPasskeyRow(db, owner.person.userId, { rpId: 'old.test' });
+    expect((await rename(owner, key.id, { name: 'Kept' })).status).toBe(204);
+    expect(await nameOf(key.id)).toBe('Kept');
+  });
+
+  test('answers somebody else’s key as one that is not there, and leaves it', async () => {
+    const owner = await anOwner('renamer');
+    const other = await anOwner('renamed');
+    const theirs = await aPasskeyRow(db, other.person.userId, { name: 'Theirs' });
+    for (const id of [theirs.id, crypto.randomUUID(), 'not-an-id']) {
+      const response = await rename(owner, id, { name: 'Mine now' });
+      expect(response.status).toBe(404);
+      expect(await errorOf(response)).toMatchObject({ code: 'PASSKEY_NOT_FOUND' });
+    }
+    expect(await nameOf(theirs.id)).toBe('Theirs');
   });
 });

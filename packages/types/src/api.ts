@@ -2496,6 +2496,52 @@ export const RemoveIdentityRequest = /* @__PURE__ */ FromClient({
 });
 export type RemoveIdentityRequest = Static<typeof RemoveIdentityRequest>;
 
+/** How long the link that changes the address opens, once asked for (D-565). */
+export const EMAIL_CHANGE_TTL_MINUTES = 60;
+
+/** How recent a sign-in the change of the address needs of an account without a password (D-565). */
+export const EMAIL_CHANGE_SIGN_IN_MINUTES = 15;
+
+/**
+ * `POST /api/me/email-change`: asks for the caller's account to use another address (D-565). `202` whatever the address:
+ * whether somebody has it is never said. With the password where the account has one, and a code of the second step where that
+ * is on; `400 VALIDATION_FAILED` names what is missing or wrong.
+ */
+export const EmailChangeRequest = /* @__PURE__ */ FromClient({
+  email: /* @__PURE__ */ Type.String({ format: 'email', maxLength: EMAIL_MAX }),
+  password: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String({ maxLength: 1024 })),
+  code: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String({ maxLength: 64 })),
+});
+export type EmailChangeRequest = Static<typeof EmailChangeRequest>;
+
+/** A change of the caller's address that waits for the link sent to the new one, which opens until `expiresAt` (D-565). */
+export const PendingEmailChange = /* @__PURE__ */ Type.Object({
+  email: /* @__PURE__ */ Type.String(),
+  expiresAt: Timestamp,
+});
+export type PendingEmailChange = Static<typeof PendingEmailChange>;
+
+/**
+ * `POST /api/auth/email-change/preview` and `/confirm` — the token the link carried in its fragment, posted by the page that
+ * read it; never in a path, so never in a log (D-565).
+ */
+export const EmailChangeToken = /* @__PURE__ */ FromClient({
+  token: /* @__PURE__ */ Type.String({ pattern: '^[0-9a-f]{64}$' }),
+});
+export type EmailChangeToken = Static<typeof EmailChangeToken>;
+
+/**
+ * What the page shows its person before the address is changed: the new one, the one the account has, and whether the person
+ * signs in by it, with a letter's link or a password. Where GitHub or Google alone signs in, the address is for letters only.
+ * Nobody else is shown any of it (`403 EMAIL_CHANGE_SESSION_NEEDED`).
+ */
+export const EmailChangePreview = /* @__PURE__ */ Type.Object({
+  email: /* @__PURE__ */ Type.String(),
+  currentEmail: /* @__PURE__ */ Type.String(),
+  signsIn: /* @__PURE__ */ Type.Boolean(),
+});
+export type EmailChangePreview = Static<typeof EmailChangePreview>;
+
 /**
  * `GET /api/me/sign-in` — the ways the caller signs in (D-176): their address, whether a link sent to
  * it signs them in (an account made by email, linked to GitHub or not — never one GitHub made,
@@ -2504,6 +2550,13 @@ export type RemoveIdentityRequest = Static<typeof RemoveIdentityRequest>;
  */
 export const MySignIn = Type.Object({
   email: Type.String(),
+  /**
+   * Whether the person may ask for another address (`POST /api/me/email-change`, D-565): not where an organisation signs them
+   * in, nor on a server that sends no mail. Absent on an older server: a client offers it only where this is `true`.
+   */
+  canChangeEmail: Type.Optional(Type.Boolean()),
+  /** The change of address that waits for its link to be opened (D-565); absent without one, and on an older server. */
+  emailChange: Type.Optional(PendingEmailChange),
   emailLinks: Type.Boolean(),
   /** Whether the account has a password to change. */
   hasPassword: Type.Boolean(),

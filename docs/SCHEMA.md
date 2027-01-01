@@ -380,6 +380,28 @@ A provider removed from an account leaves `identity-removed:`, the provider, `:`
 twenty-five minutes: a sign-in begun before the removal does not link it again in the ten it may take, and the account's first
 password asks for a sign-in made after it (D-507).
 
+A change of a person's own address waits in `email_changes` for its letter to be opened (D-565, 0146): one a person, and no longer than the
+session that asked, whose end takes it along by the key. The address is not unique here and has no key to `users`, since it is
+never said that somebody has it; `users_email_key` decides as the change is done. An expired row opens nothing and goes with
+`sweep:email-sign-ins`. Instance-wide; never exported.
+
+```sql
+CREATE TABLE email_changes (
+    user_id      UUID PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+    session_id   UUID NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+    email        TEXT NOT NULL,          -- the address asked for, as users.email would hold it
+    token_digest TEXT NOT NULL,          -- SHA-256 of the letter's token, hex; the token is kept nowhere
+    requested_at TIMESTAMPTZ NOT NULL,
+    expires_at   TIMESTAMPTZ NOT NULL,
+    CONSTRAINT email_changes_email_lower CHECK (email = lower(email COLLATE "C") AND char_length(email) <= 254),
+    CONSTRAINT email_changes_token_digest CHECK (token_digest ~ '^[0-9a-f]{64}$'),
+    CONSTRAINT email_changes_expiry CHECK (expires_at > requested_at),
+    CONSTRAINT email_changes_token_digest_key UNIQUE (token_digest)
+);
+CREATE INDEX idx_email_changes_session ON email_changes (session_id);
+CREATE INDEX idx_email_changes_expiry ON email_changes (expires_at);
+```
+
 ```sql
 CREATE TABLE two_factors (
     id                         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -4578,7 +4600,7 @@ action names both (`server.github_connected`, `server.github_disconnected`, `ser
 `server.smtp_disconnected`, `server.sign_up_changed`, `server.workspace_creators_changed`, `server.account_suspended` and
 `server.account_restored` (with `target_user_id`, whose account, D-233), `server.two_factor_turned_off` (the same, D-504), `account.export_requested` and
 `account.export_downloaded` (a person's export of their own data, the person as actor and `target_user_id`, D-241), `server.admin_password_reset`, written by
-`bun run admin:reset-password` with the account itself as the actor and no session, `server.password_reset_by_mail`, written when a password is chosen from a mailed link (D-363; the account as actor and `target_user_id`), `account.password_set`, written when a person gives their own account its first password (D-481; the same two), `account.identity_linked`, written when a code links a provider to an account (D-506; the same two), `account.identity_removed`, written when a person removes one from their own (D-507; the same two), an administrator's link to choose a password (D-503): `server.person_link_mailed` and `server.person_link_copied` for a person with no account yet, `server.password_link_mailed` and `server.password_link_copied` with the account as `target_user_id`, `server.password_link_withdrawn`, and, when one is used, `server.person_added` for a new person and `account.password_set_by_link` for an account there was, both with the administrator who made it as actor and the account as `target_user_id`, and `server.workspace_purged`
+`bun run admin:reset-password` with the account itself as the actor and no session, `server.password_reset_by_mail`, written when a password is chosen from a mailed link (D-363; the account as actor and `target_user_id`), `account.password_set`, written when a person gives their own account its first password (D-481; the same two), `account.identity_linked`, written when a code links a provider to an account (D-506; the same two), `account.identity_removed`, written when a person removes one from their own (D-507; the same two), `account.email_change_asked`, `account.email_change_given_up` and `account.email_changed`, a person's change of their own address, never which (D-565; the same two), an administrator's link to choose a password (D-503): `server.person_link_mailed` and `server.person_link_copied` for a person with no account yet, `server.password_link_mailed` and `server.password_link_copied` with the account as `target_user_id`, `server.password_link_withdrawn`, and, when one is used, `server.person_added` for a new person and `account.password_set_by_link` for an account there was, both with the administrator who made it as actor and the account as `target_user_id`, and `server.workspace_purged`
 (with `target_workspace_id`, written by `purge:workspaces` with no actor once a deleted workspace's content is gone,
 D-242), and `server.audit_export_requested` (a metadata download request, D-278) — and never the value, a secret least of all. Written in the transaction that saves the setting, in the setup too
 (`modules/audit/server-audit.ts`), so a change that did not commit leaves no row and one that did
@@ -5729,6 +5751,7 @@ file that leaves its transaction runs statement by statement and must be safe to
 0143_mail_failing.sql  server_operational_status.mail_failing_since and mail_failure_reason: letters failing to leave, for the console; nullable, undone by dropping both  (D-278)
 0144_waiting_accounts.sql  users.admission_decided_at, waiting_letters, waiting_letter_at and waiting_told_until: when an account was decided on, and an administrator's letters that accounts wait; undone by dropping the four  (D-559)
 0145_last_sign_in.sql  accounts.last_sign_in_at and users.email_sign_in_at: when each way into an account last signed in; nullable, old rows stay NULL, undone by dropping both  (D-562)
+0146_email_changes.sql  email_changes: a change of a person's own address that waits for its letter to be opened; undone by dropping it  (D-565)
 chat/0001_message_attachments.sql  chat's set: message_attachments, the link of a file to its message  (D-250)
 chat/0002_scheduled_messages.sql  scheduled_messages, scheduled_message_attachments: durable personal scheduled messages and the files they reserve
 chat/0003_message_reminders.sql   message_reminders; notification_type gains reminder

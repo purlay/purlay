@@ -2,6 +2,8 @@
 
 *Amended by D-562:* each provider's row says when it last signed in too, and the only way in says what to do first where a password may be set.
 
+*Amended by D-565:* an open session can change the account's address, by a link sent to the new one; it asks for the proof a removal asks for, and without a password always for a recent sign-in.
+
 **Decided (the maintainer, 2026-12-24).** A provider is linked by signing in with it (D-179 §3), and nothing took it away again:
 a person whose GitHub or Google account changed hands could only ask an administrator. *How you sign in* now says since when each
 provider is linked and lets the person remove GitHub and Google.

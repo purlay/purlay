@@ -4,6 +4,7 @@ import {
   AuthMethods,
   BackupCodes,
   DeviceSessionList,
+  EmailChangePreview,
   EmailSignInPreview,
   FIRST_LINK_ROUTE,
   MeResponse,
@@ -14,6 +15,7 @@ import {
   Profile,
   TwoFactorEnrolment,
   WaitingLinkAnswer,
+  type EmailChangeRequest,
   type EmailSignInRequest,
   type LinkedProvider,
   type NativeAuthorizeRequest,
@@ -104,6 +106,14 @@ export interface AccountApi {
    * where the account has one and a code where its second step is on.
    */
   readonly removeMyIdentity: (input: RemoveIdentityRequest) => Promise<void>;
+  /** Asks for another address, with the same proof; `202` whatever the address (D-565). */
+  readonly askEmailChange: (input: EmailChangeRequest) => Promise<void>;
+  /** Gives up the change that waits; nothing to give up is as good (D-565). */
+  readonly giveUpEmailChange: () => Promise<void>;
+  /** The address a link changes to, without spending it (D-565). */
+  readonly previewEmailChange: (token: string, signal?: AbortSignal) => Promise<EmailChangePreview>;
+  /** Spends the link: the account has the new address, and its other sessions end (D-565). */
+  readonly confirmEmailChange: (token: string) => Promise<void>;
   /** The address a link was sent to, without spending it (D-138 §4). */
   readonly previewEmailSignIn: (token: string, signal?: AbortSignal) => Promise<EmailSignInPreview>;
   /** Spends the link: signed in with the session cookie set, or the account's second step first (D-504), as a password's. */
@@ -194,6 +204,17 @@ export const createAccountApi = (http: Http): AccountApi => ({
     http.send('POST', '/api/me/password-link/seen', options({ body: { usedAt } })),
   removeMyIdentity: (input) =>
     http.send('POST', '/api/me/sign-in/remove', options({ body: input })),
+  askEmailChange: (input) => http.send('POST', '/api/me/email-change', options({ body: input })),
+  giveUpEmailChange: () => http.send('DELETE', '/api/me/email-change', options({})),
+  previewEmailChange: (token, signal) =>
+    http.request(
+      'POST',
+      '/api/auth/email-change/preview',
+      EmailChangePreview,
+      options({ body: { token } }, signal),
+    ),
+  confirmEmailChange: (token) =>
+    http.send('POST', '/api/auth/email-change/confirm', options({ body: { token } })),
   previewEmailSignIn: (token, signal) =>
     http.request(
       'POST',

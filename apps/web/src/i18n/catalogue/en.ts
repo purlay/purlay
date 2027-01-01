@@ -912,6 +912,28 @@ export const en = {
   'signIn.first.staleBody':
     'You signed in too long ago to set a password. Sign in again, then open the link in the email once more. It has not been used.',
   'signIn.first.unreadable': 'Your account could not be read.',
+  'signIn.address.title': 'Is this your new address?',
+  'signIn.address.body':
+    'Once you confirm, you sign in to Purlay with this address. {email} no longer works, and your other sessions are signed out.',
+  'signIn.address.bodyLetters':
+    'Once you confirm, security emails about your account go to this address in place of {email}. You sign in as you do now, and your other sessions are signed out.',
+  'signIn.address.submit': 'Change my address',
+  'signIn.address.failed': 'Your address was not changed.',
+  'signIn.address.doneTitle': 'Your address was changed',
+  'signIn.address.doneBody':
+    'Sign in with this address from now on. We told your old one, and signed out your other sessions.',
+  'signIn.address.doneLetters':
+    'Security emails about your account come here from now on, and you sign in as before. We told your old address, and signed out your other sessions.',
+  'signIn.address.toPurlay': 'Back to Purlay',
+  'signIn.address.gone': 'This link is no longer valid',
+  'signIn.address.goneBody':
+    'It may have expired, been used, or been given up. Your address was not changed by it; you can ask for a new link on your account’s page.',
+  'signIn.address.elsewhere': 'Sign in first',
+  'signIn.address.elsewhereBody':
+    'Open the link in the browser where you are signed in to the account it was asked for. Or sign in to that account here, then open the link in the email again. It has not been used.',
+  'signIn.address.incompleteBody':
+    'Open it from the email again. If it still does not open, ask for a new one on your account’s page.',
+  'signIn.address.toAccount': 'Go to the account page',
   'signIn.code.form': 'Two-step verification',
   'signIn.code.appHint': 'Enter the {digits}-digit code from your authenticator app.',
   'signIn.code.backupHint': 'Enter one of the backup codes you saved. Each one works once.',
@@ -5017,9 +5039,33 @@ export const en = {
   'settings.account.lastByLink': 'Last sign-in with a link: {date}',
   'settings.account.email': 'Email address',
   'settings.account.emailLinks': 'Sign-in links and security emails go to this address.',
-  'settings.account.emailGitHub': 'Your GitHub account’s address. Security emails go here.',
+  'settings.account.emailLetters':
+    'Security emails go to this address. Email links do not sign in to this account.',
+  'settings.account.changeEmail.entry': 'Change…',
+  'settings.account.changeEmail.entryName': 'Change the email address…',
+  'settings.account.changeEmail.title': 'Change your email address',
+  'settings.account.changeEmail.body':
+    'We send a link to the new address. Nothing changes until you open it in a browser where you are signed in, and confirm. We tell your current address too.',
+  'settings.account.changeEmail.new': 'New address',
+  'settings.account.changeEmail.submit': 'Send the link',
+  'settings.account.changeEmail.missing': 'Enter the new address.',
+  'settings.account.changeEmail.current': 'This is your address already.',
+  'settings.account.changeEmail.invalid': 'This is not an email address that can be used here.',
+  'settings.account.changeEmail.domain':
+    'This server does not take accounts with an address of that domain.',
+  'settings.account.changeEmail.notOffered':
+    'The address of this account cannot be changed here any more.',
+  'settings.account.changeEmail.failed': 'The link was not sent.',
+  'settings.account.changeEmail.sent': 'We sent a link to {email}.',
+  'settings.account.changeEmail.waiting': 'Waiting',
+  'settings.account.changeEmail.waitingName': 'The change of address that waits',
+  'settings.account.changeEmail.waitingBody':
+    'Open the link we sent to this address within an hour, in a browser where you are signed in. Until then nothing changes. We told your current address too.',
+  'settings.account.changeEmail.again': 'Send a new link…',
+  'settings.account.changeEmail.giveUp': 'Give the change up',
+  'settings.account.changeEmail.givenUp': 'The change was given up. Your address stays as it was.',
+  'settings.account.changeEmail.notGivenUp': 'The change was not given up.',
   'settings.account.github': 'GitHub',
-  'settings.account.emailGoogle': 'Your Google account’s address. Security emails go here.',
   'settings.account.google': 'Google',
   'settings.account.oidc': 'Single sign-on',
   'settings.account.oidcSignsIn':
@@ -5828,6 +5874,8 @@ export const en = {
     'You signed in again. Nothing has been deleted: you can delete your account within {count} minutes.',
   'returned.identity':
     'You signed in again. Nothing has been done yet: you can remove the provider within {count} minutes.',
+  'returned.email':
+    'You signed in again. Nothing has been done yet: you can change your address within {count} minutes.',
   'signInAgain.refused':
     'Nothing was changed: you signed in more than {count} minutes ago. Sign in again, then make the change.',
   'signInAgain.typed':
@@ -6117,6 +6165,9 @@ export const en = {
     'Password chosen through an administrator’s link',
   'admin.audit.action.account.identity_linked': 'Another way to sign in linked by the person',
   'admin.audit.action.account.identity_removed': 'A way to sign in removed by the person',
+  'admin.audit.action.account.email_change_asked': 'Another address asked for by the person',
+  'admin.audit.action.account.email_change_given_up': 'Change of address given up by the person',
+  'admin.audit.action.account.email_changed': 'Address changed by the person',
   'admin.audit.action.account.export_requested': 'Personal data export requested',
   'admin.audit.action.account.export_downloaded': 'Personal data export downloaded',
   'admin.audit.action.server.workspace_purged': 'Deleted workspace purged',

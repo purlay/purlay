@@ -150,10 +150,13 @@ describe('the endpoint table', () => {
   test('a route that needs no session is one of the few that is public, and says so', () => {
     const publicIds = ENDPOINTS.filter((e) => e.auth === 'none').map((e) => e.id);
     expect(publicIds.sort()).toEqual([
+      // The link in a letter to a new address: it asks for its own person's session itself, and answers all others alike (D-565).
+      'confirmEmailChange',
       'getAuthMethods',
       'getClientInfo',
       'getInstanceInfo',
       'nativeToken',
+      'previewEmailChange',
     ]);
   });
 

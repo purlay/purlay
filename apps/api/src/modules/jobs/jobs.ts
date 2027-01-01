@@ -292,7 +292,8 @@ const sweepWorkspaceSecurityProofs = async (database: Executor, before: Date): P
  * What signing in leaves behind, every hour (D-138, D-179): the one-time rows once they have expired, and a day past their
  * use the rest — `rate_limits` rows whose `last_request` is more than a day old (the library's, a client address and a
  * path, are a day past any window it keeps; Purlay's sign-in counters hold when their hour closes, so theirs is a day
- * closed), the invitation passports (D-179 §5), the native sign-in codes and the workspaces' proofs — and the setup
+ * closed), the invitation passports (D-179 §5), the native sign-in codes and the workspaces' proofs — the changes of address
+ * past their hour (D-565), and the setup
  * administrator's address link once its day is over (`sweepAdminVerification`). It also clears the last day a letter signed in an
  * account that an older server erased (`forgetErasedSignIns`). A row that has not expired is never touched.
  */
@@ -343,6 +344,18 @@ export const sweepEmailSignIns = async (dependencies: {
         .skipLocked(),
     )
     .executeTakeFirst();
+  // And the changes of address nobody confirmed in their hour (D-565): each names a mailbox that may be a stranger's.
+  const emailChanges = await dependencies.database
+    .deleteFrom('email_changes')
+    .where('user_id', 'in', (query) =>
+      query
+        .selectFrom('email_changes')
+        .select('user_id')
+        .where('expires_at', '<=', now)
+        .forUpdate()
+        .skipLocked(),
+    )
+    .executeTakeFirst();
   const workspaceProofs = await sweepWorkspaceSecurityProofs(dependencies.database, before);
   // No row goes with this, so it is not counted (D-562).
   await forgetErasedSignIns(dependencies.database);
@@ -353,6 +366,7 @@ export const sweepEmailSignIns = async (dependencies: {
       adminLink +
       Number(passports.numDeletedRows) +
       Number(nativeCodes.numDeletedRows) +
+      Number(emailChanges.numDeletedRows) +
       workspaceProofs,
   };
 };

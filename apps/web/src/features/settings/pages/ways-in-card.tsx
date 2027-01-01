@@ -8,45 +8,20 @@
  * signs in, the row says so and has no button. Single sign-on is the server's to decide (D-200 §6): its row says whom to ask.
  */
 import type { LinkedIdentity, LinkedProvider, MySignIn } from '@purlay/types';
-import { useId, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import type { GlyphName } from '../../../components/icon';
 import { useDescribeFailure } from '../../../data/failure';
 import { failureInPlace } from '../../../data/held-read';
 import { useMySignIn } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
-import type { PlainKey } from '../../../i18n/types';
 import { Button } from '../../../ui/button';
 import { LoadingStatus, Skeleton } from '../../../ui/skeleton';
 import { useSignInAgain } from '../../shell/sign-out';
 import { SettingsCard, cardBodyClasses, cardRowClasses } from '../page';
 import { AccountNote, AccountRow } from './account-row';
+import { EmailRow } from './email-row';
 import { maySetPassword, PasswordRow } from './password-row';
 import { RemoveIdentityDialog, type RemovableProvider } from './remove-identity-dialog';
-
-/** What the address does for this account, by what else signs in to it. */
-const emailHint = (signIn: MySignIn): PlainKey => {
-  if (signIn.oidc) return 'settings.account.emailOidc';
-  if (signIn.emailLinks) return 'settings.account.emailLinks';
-  if (signIn.github !== null) return 'settings.account.emailGitHub';
-  return signIn.google ? 'settings.account.emailGoogle' : 'settings.account.emailUnavailable';
-};
-
-const EmailRow = ({ signIn }: { readonly signIn: MySignIn }): React.JSX.Element => {
-  const { t, format } = useI18n();
-  const { email, emailLastSignInAt } = signIn;
-  const last =
-    emailLastSignInAt === undefined
-      ? ''
-      : ` ${t('settings.account.lastByLink', { date: format.date(emailLastSignInAt) })}`;
-  return (
-    <AccountRow
-      glyph="mention"
-      title={t('settings.account.email')}
-      value={email}
-      small={`${t(emailHint(signIn))}${last}`}
-    />
-  );
-};
 
 const GLYPHS = {
   oidc: 'lock',
@@ -117,6 +92,7 @@ const WaysInRows = ({ signIn }: { readonly signIn: MySignIn }): React.JSX.Elemen
   const { t } = useI18n();
   const signInAgain = useSignInAgain();
   const rows = useRef<HTMLUListElement>(null);
+  const listFocus = useCallback(() => rows.current, []);
   const [removing, setRemoving] = useState<RemovableProvider>('github');
   const [asking, setAsking] = useState(false);
   const providerRow = (provider: LinkedProvider, account?: string): React.JSX.Element => (
@@ -140,7 +116,7 @@ const WaysInRows = ({ signIn }: { readonly signIn: MySignIn }): React.JSX.Elemen
         aria-label={t('settings.account.signIn')}
         className="flex flex-col outline-none"
       >
-        <EmailRow signIn={signIn} />
+        <EmailRow signIn={signIn} listFocus={listFocus} />
         <PasswordRow signIn={signIn} />
         {signIn.oidc && providerRow('oidc')}
         {signIn.google && providerRow('google')}
@@ -154,7 +130,7 @@ const WaysInRows = ({ signIn }: { readonly signIn: MySignIn }): React.JSX.Elemen
         onSignOut={() => {
           signInAgain('identity');
         }}
-        returnFocus={() => rows.current}
+        returnFocus={listFocus}
       />
     </>
   );

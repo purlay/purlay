@@ -8,6 +8,7 @@ const OWNERS: Readonly<Record<RouteName, string | null>> = {
   signInReset: null,
   signInPassword: null,
   signInFirstPassword: null,
+  signInAddress: null,
   signInNative: null,
   signUp: null,
   invite: null,

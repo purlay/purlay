@@ -109,6 +109,26 @@ const HELD_ELSEWHERE: Readonly<
     file: 'apps/api/src/ingress/http/remove-identity.integration.test.ts',
     schema: 'toBe(204)',
   },
+  askMyEmailChange: {
+    why: 'needs a server that can send mail (D-565)',
+    file: 'apps/api/src/ingress/http/email-change.integration.test.ts',
+    schema: 'toBe(202)',
+  },
+  giveUpMyEmailChange: {
+    why: 'beside the change it gives up, which needs a server that can send mail (D-565)',
+    file: 'apps/api/src/ingress/http/email-change.integration.test.ts',
+    schema: 'toBe(204)',
+  },
+  previewEmailChange: {
+    why: 'needs the link of a letter (D-565)',
+    file: 'apps/api/src/ingress/http/email-change.integration.test.ts',
+    schema: 'Value.Check(EmailChangePreview',
+  },
+  confirmEmailChange: {
+    why: 'needs the link of a letter (D-565)',
+    file: 'apps/api/src/ingress/http/email-change.integration.test.ts',
+    schema: '(await confirm(server, token, person.cookie)).status).toBe(204)',
+  },
   unfurlGitHubLink: {
     why: 'needs a GitHub to answer; the stub and its cases live with the integration',
     file: 'apps/api/src/features/chat/http/integrations.integration.test.ts',

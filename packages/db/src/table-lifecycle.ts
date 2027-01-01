@@ -56,6 +56,7 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
   apns_subscriptions: decided('deleted', 'with-parent'),
   attachments: decided('anonymised', 'window'),
   audit_log: decided('anonymised', { kept: 'the workspace’s trail of who changed what' }),
+  email_changes: decided('deleted', 'swept'),
   // The person's own rows go with them (`eraseAccount`); `actor_id` of another's keeps naming the anonymised account (D-256).
   inbox_entries: decided('deleted', 'swept'),
   invitation_passports: decided('deleted', 'swept'),

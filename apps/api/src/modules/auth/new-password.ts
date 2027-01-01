@@ -5,7 +5,7 @@
  *
  * - **What ends**: the person's sessions, but the one that chose the password; the codes handed to the native application
  *   that did not come from that one; every sign-in that waits for its code; resets, administrators' links and sign-in
- *   letters that are open.
+ *   letters that are open; a change of the address that waits, which the password before had proved (D-565).
  * - **A sign-in or a change under way** checked the password before it could know. Each asks again, with the person's row
  *   held, whether what it checked is still the account's (`isStillThePassword`): so it is before the new password, and
  *   ended with the rest, or after it, and refused.
@@ -57,6 +57,7 @@ export const endWhatItOpened = async (
     .where('value', '=', person.id)
     .execute();
   await forgetWaitingSteps(transaction, person.id);
+  await transaction.deleteFrom('email_changes').where('user_id', '=', person.id).execute();
   return await endSessionsOf(transaction, person.id, keeping);
 };
 

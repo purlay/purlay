@@ -35,6 +35,7 @@ test.each([
   ['/sign-in/reset', '../features/sign-in/password-reset-screen', 'PasswordResetScreen'],
   ['/sign-in/password', '../features/sign-in/password-link-screen', 'PasswordLinkScreen'],
   ['/sign-in/first-password', '../features/sign-in/first-password-screen', 'FirstPasswordScreen'],
+  ['/sign-in/address', '../features/sign-in/new-address-screen', 'NewAddressScreen'],
   ['/setup/verify', '../features/setup/screens-chunk', 'VerifyScreen'],
   ['/mail/stop', '../features/missed-mail/stop-screen', 'MailStopScreen'],
 ])('%s', async (path, module, screen) => {

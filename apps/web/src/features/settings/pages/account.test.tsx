@@ -618,7 +618,11 @@ describe('how you sign in (D-176, D-179 §5)', () => {
         }),
     });
     expect(card.getByText('Google')).toBeDefined();
-    expect(card.getByText('Your Google account’s address. Security emails go here.')).toBeDefined();
+    expect(
+      card.getByText(
+        'Security emails go to this address. Email links do not sign in to this account.',
+      ),
+    ).toBeDefined();
     expect(card.queryByRole('button')).toBeNull();
     await expectNoAxeViolations(view.getByRole('main'));
     view.unmount();
@@ -683,7 +687,11 @@ describe('how you sign in (D-176, D-179 §5)', () => {
           twoFactorRequired: false,
         }),
     });
-    expect(card.getByText('Your GitHub account’s address. Security emails go here.')).toBeDefined();
+    expect(
+      card.getByText(
+        'Security emails go to this address. Email links do not sign in to this account.',
+      ),
+    ).toBeDefined();
     view.unmount();
   });
 

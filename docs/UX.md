@@ -630,7 +630,11 @@ it. On a narrow window the navigation opens as the sidebar does.
   allowed, *Allowed, as `login`* with **Stop allowing**. Never asked at sign-in. Also first *How you sign in* (D-176, D-562): one list of the ways in, a row
   each with a mark, its name, what is known of it in small print and its own button at the end, under the words on a narrow window.
   *Email address*: the address, what it is for (whether a link sent to it signs in, never on a server that sends no mail), and when a
-  link last did. *Password* (below). A row for each provider that is linked, with the login where it is GitHub's: *Linked on Oct 3, 2026. Last
+  link last did. Where it may be changed (`canChangeEmail`, D-565) the row has **Change…**, whose dialog asks for the new address and the
+  same proof as the removal below. It never says that an address is somebody's. A change that waits is a box under the row: the new
+  address, *Waiting*, that the link works for an hour where one is signed in and that the current address was told, with **Send a new link…**, which opens the dialog
+  filled in, and **Give the change up**. The row's own button is away meanwhile, and the focus goes to the button that stands in its
+  place. *Password* (below). A row for each provider that is linked, with the login where it is GitHub's: *Linked on Oct 3, 2026. Last
   sign-in: Dec 8, 2026*. A day that is not known is not drawn and nothing stands in for it. **Remove…**
   (*Kaldır…*), which asks *Remove GitHub?* and says that it will no longer sign them in, that their other devices are signed
   out, that signing in with it again links it again, where nothing else will sign in that only a link sent to the address
@@ -2275,6 +2279,14 @@ signed in on the browser, whose address it names: *Set a password*, that the way
 signed out. Without a session it is *Sign in first*, and the link is opened again after it; a sign-in too long ago is *Sign in
 again first*, with the button that signs out; opened once the account has a password it is *This account has a password*; a link
 replaced, expired or sent for another account is *This link no longer works*, and names who is signed in. The session stays, and the last card leads to the account.
+
+**The letter to a new address** (D-565). `/sign-in/address#<token>` asks *Is this your new address?* with the address in full, what changes
+by it, and **Change my address**, which alone changes it. It names the address that stops working; to an account GitHub or Google alone
+signs in to it says that security emails go to the new one and that signing in stays as it is. Done, *Your address was changed* with the
+address and **Back to Purlay**. Where that account is not signed in, nobody or somebody else, the card is *Sign in first*: to open the link
+where one is signed in, or to sign in here and open it again, that it was not used, and no account or address; **Go to sign in**, or
+**Back to Purlay** where somebody is signed in. A link that opens nothing, for whatever reason, is *This link is no longer valid*, and leads to the
+account's page, where another is asked for.
 
 **An administrator's link** (D-503). `/sign-in/password#<token>` is the reset's card with its own words, and its form is the
 reset's (`choose-password-form.tsx`). For a person with no account: *Create your account*, the server and the address it will

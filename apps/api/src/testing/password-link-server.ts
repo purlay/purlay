@@ -21,6 +21,7 @@ import {
   testDependencies,
 } from './doubles';
 import { aSession, aTestAuth } from './signed-in';
+import { codeAt, withDistinctCodes } from './totp';
 import { aUserRow, type TestUser } from './users';
 
 export const ORIGIN = 'https://purlay.test';
@@ -252,6 +253,27 @@ export const signsIn = async (
   password: string,
 ): Promise<boolean> =>
   (await call(server, 'POST', '/auth/sign-in/email', { body: { email, password } })).status === 200;
+
+/** The second step turned on by its first code, that of `now`: the key, of which the next period's code is free. */
+export const turnSecondStepOn = async (
+  server: LinkTestServer,
+  { cookie }: Pick<LinkPerson, 'cookie'>,
+  now: number,
+): Promise<Buffer> => {
+  const { key } = await withDistinctCodes(async () => {
+    const begun = await call(server, 'POST', '/auth/two-factor/enable', {
+      cookie,
+      body: { password: OLD },
+    });
+    return (await begun.json()) as { totpURI: string };
+  }, now);
+  const on = await call(server, 'POST', '/auth/two-factor/verify-totp', {
+    cookie,
+    body: { code: codeAt(key, now) },
+  });
+  if (on.status !== 200) throw new Error(`the second step was not turned on: ${await on.text()}`);
+  return key;
+};
 
 /** The links kept for the account, open or not. */
 export const linksOf = async (

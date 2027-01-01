@@ -1,5 +1,6 @@
 /** Said above the page a person was brought back to (D-546): that nothing was done yet, and where to do it. */
 import {
+  EMAIL_CHANGE_SIGN_IN_MINUTES,
   ERASURE_SIGN_IN_MINUTES,
   FIRST_PASSWORD_SIGN_IN_MINUTES,
   IDENTITY_REMOVAL_SIGN_IN_MINUTES,
@@ -19,6 +20,7 @@ const MINUTES: Readonly<Record<ReturnAct, number>> = {
   password: FIRST_PASSWORD_SIGN_IN_MINUTES,
   erase: ERASURE_SIGN_IN_MINUTES,
   identity: IDENTITY_REMOVAL_SIGN_IN_MINUTES,
+  email: EMAIL_CHANGE_SIGN_IN_MINUTES,
 };
 
 export const ReturnedNotice = (): React.JSX.Element | null => {

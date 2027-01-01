@@ -281,6 +281,15 @@ const mailedToken = async (asking: () => Promise<Response>): Promise<string> => 
   return token;
 };
 
+const aNewAddress = (): string => `eo-${crypto.randomUUID()}@example.test`;
+
+/** The token of a change of address the person asked for on that device. */
+const anAddressChange = async ({ cookie }: Device): Promise<string> =>
+  await mailedToken(
+    async () =>
+      await post('/api/me/email-change', { email: aNewAddress(), password: PASSWORD }, cookie),
+  );
+
 /** The token of a link an administrator has the server mail to the person. */
 const administratorsLink = async (userId: string, cookie: string): Promise<string> =>
   await linkMailedBy(
@@ -762,6 +771,30 @@ const WRITERS: readonly Writer[] = [
       await withGitHub(person, true);
       const body = { provider: 'github', password: PASSWORD };
       return () => answered(post('/api/me/sign-in/remove', body, person.other.cookie));
+    },
+  },
+  {
+    name: 'another address asked for',
+    ready:
+      ({ other }) =>
+      () =>
+        answered(
+          post('/api/me/email-change', { email: aNewAddress(), password: PASSWORD }, other.cookie),
+        ),
+  },
+  {
+    name: 'a change of address given up',
+    ready: async ({ other }) => {
+      await anAddressChange(other);
+      return () => answered(send('DELETE', '/api/me/email-change', {}, other.cookie));
+    },
+  },
+  {
+    name: 'the address changed',
+    writes: ['users/email-change.ts#confirmEmailChange'],
+    ready: async ({ other }) => {
+      const token = await anAddressChange(other);
+      return () => answered(post('/api/auth/email-change/confirm', { token }, other.cookie));
     },
   },
   {

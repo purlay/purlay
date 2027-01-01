@@ -55,6 +55,9 @@ import {
   DeviceSessionList,
   EditMessageRequest,
   EraseAccountRequest,
+  EmailChangePreview,
+  EmailChangeRequest,
+  EmailChangeToken,
   RemoveIdentityRequest,
   SetFirstPasswordRequest,
   ExternalImageQuery,
@@ -594,6 +597,42 @@ export const ENDPOINTS = [
     path: '/api/me/sign-in/remove',
     auth: 'session',
     body: RemoveIdentityRequest,
+    responses: { 204: null },
+  }),
+  // Another address for the caller's account (D-565): a letter to it, and word to the one it has. `202` whatever the address.
+  // A client reads the change that waits in `GET /api/me/sign-in`.
+  read({
+    id: 'askMyEmailChange',
+    method: 'POST',
+    path: '/api/me/email-change',
+    auth: 'session',
+    body: EmailChangeRequest,
+    responses: { 202: null },
+  }),
+  read({
+    id: 'giveUpMyEmailChange',
+    method: 'DELETE',
+    path: '/api/me/email-change',
+    auth: 'session',
+    responses: { 204: null },
+  }),
+  // The letter's link: what it is about, and the change itself. The web application's page calls them. They work only with a
+  // session of the account the link is for, and refuse everybody else themselves with `403 EMAIL_CHANGE_SESSION_NEEDED`, signed
+  // in or not: a `401` would tell the two apart.
+  read({
+    id: 'previewEmailChange',
+    method: 'POST',
+    path: '/api/auth/email-change/preview',
+    auth: 'none',
+    body: EmailChangeToken,
+    responses: { 200: EmailChangePreview },
+  }),
+  read({
+    id: 'confirmEmailChange',
+    method: 'POST',
+    path: '/api/auth/email-change/confirm',
+    auth: 'none',
+    body: EmailChangeToken,
     responses: { 204: null },
   }),
   read({

@@ -488,6 +488,18 @@ export const ErrorCode = Type.Union([
   Type.Literal('IDENTITY_NOT_LINKED'),
   /** Removing the provider would leave the account with nothing that signs in to it (D-507); nothing was changed. */
   Type.Literal('LAST_WAY_IN'),
+  /**
+   * A link that changes an address and does not open — unknown, used, replaced, given up, expired, its session ended, or its
+   * address not to be had any more: one answer, and nothing was changed (D-565).
+   */
+  Type.Literal('EMAIL_CHANGE_NOT_FOUND'),
+  /**
+   * A link that changes an address, opened where that very account is not signed in: nobody is, or somebody else. One answer,
+   * which names nothing; the link is not used (D-565).
+   */
+  Type.Literal('EMAIL_CHANGE_SESSION_NEEDED'),
+  /** The address of this account may not be changed, or not to one of that domain; `details.reason` says why (D-565). */
+  Type.Literal('EMAIL_CHANGE_NOT_OFFERED'),
   // The setup in the browser (D-179 §4)
   /**
    * A `/setup` route to anybody but the browser holding the setup's claim: setup finished, never
@@ -736,6 +748,9 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   EMAIL_TAKEN: 409,
   IDENTITY_NOT_LINKED: 404,
   LAST_WAY_IN: 409,
+  EMAIL_CHANGE_NOT_FOUND: 404,
+  EMAIL_CHANGE_SESSION_NEEDED: 403,
+  EMAIL_CHANGE_NOT_OFFERED: 409,
   DATABASE_UNAVAILABLE: 503,
   FACT_BACKLOG_FULL: 503,
   REQUEST_TIMEOUT: 504,
@@ -877,6 +892,21 @@ export const PasswordNotOfferedDetails = Type.Object({
   ]),
 });
 export type PasswordNotOfferedDetails = Static<typeof PasswordNotOfferedDetails>;
+
+/**
+ * Why an account's address may not be changed (`409 EMAIL_CHANGE_NOT_OFFERED`, D-565): `organisation` — single sign-on, a
+ * company's provider or its directory signs the person in; `no-mail` — the server cannot send the link; `no-way-in` — nothing
+ * would sign in to the account afterwards; `domain-not-allowed` — the server takes no account with an address of that domain.
+ */
+export const EmailChangeNotOfferedDetails = Type.Object({
+  reason: Type.Union([
+    Type.Literal('organisation'),
+    Type.Literal('no-mail'),
+    Type.Literal('no-way-in'),
+    Type.Literal('domain-not-allowed'),
+  ]),
+});
+export type EmailChangeNotOfferedDetails = Static<typeof EmailChangeNotOfferedDetails>;
 
 /**
  * Why a server administrator may not make a link to choose a password (`409 PASSWORD_LINK_REFUSED`, D-503).
@@ -1108,6 +1138,11 @@ export const AppErrorBody = Type.Union([
     details: PasswordNotOfferedDetails,
   }),
   Type.Object({
+    code: Type.Literal('EMAIL_CHANGE_NOT_OFFERED'),
+    message: Type.String(),
+    details: EmailChangeNotOfferedDetails,
+  }),
+  Type.Object({
     code: Type.Literal('PASSWORD_LINK_REFUSED'),
     message: Type.String(),
     details: PasswordLinkRefusedDetails,
@@ -1189,6 +1224,7 @@ export const AppErrorBody = Type.Union([
         Type.Literal('CLIENT_TOO_OLD'),
         Type.Literal('PASSWORD_REJECTED'),
         Type.Literal('PASSWORD_NOT_OFFERED'),
+        Type.Literal('EMAIL_CHANGE_NOT_OFFERED'),
         Type.Literal('PASSWORD_LINK_REFUSED'),
         Type.Literal('RATE_LIMITED'),
         Type.Literal('FORBIDDEN'),

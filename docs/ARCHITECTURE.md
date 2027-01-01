@@ -622,7 +622,8 @@ both halves (D-62). Every way the handshake can be wrong produces the same refus
 address is unverified has no `github_id`, and a GitHub sign-in on its address is refused (step 3); one
 whose address is verified is the account a GitHub sign-in on that address arrives in, linked by the
 sign-in itself. Nothing is pressed and no second state exists. The card *How you sign in* reads it
-(`GET /api/me/sign-in`, `API.md` §2) and removes GitHub or Google again, never the last way in (D-507).
+(`GET /api/me/sign-in`, `API.md` §2) and removes GitHub or Google again, never the last way in (D-507). The address itself is changed
+there too, by a link sent to the new one (`modules/users/email-change.ts`, D-565).
 
 **Validating one.** The token is looked up by its hash, and a session resolves only while its row
 exists and is unexpired, and it is owned by a user who has not been deleted — a soft-deleted account does

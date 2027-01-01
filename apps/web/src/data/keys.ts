@@ -80,6 +80,7 @@ export const keys = {
   emailSignIn: (token: string) => ['email-sign-in', token] as const,
   passwordReset: (token: string) => ['password-reset', token] as const,
   passwordLink: (token: string) => ['password-link', token] as const,
+  emailChange: (token: string) => ['email-change', token] as const,
   members: (workspaceId: string) => ['members', workspaceId] as const,
   /** Guest directory pages belong to member invalidation, including reconnect and other administrators' edits. */
   guests: (workspaceId: string, search?: string) =>

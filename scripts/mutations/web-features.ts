@@ -2228,6 +2228,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
   },
   {
+    id: 'new-address-link-ended-said-as-a-fault',
+    why: 'a link that ended while its page was open is offered again and again, and never opens (D-565)',
+    file: 'apps/web/src/features/sign-in/new-address-screen.tsx',
+    find: '      if (stopped !== undefined) setEnded(stopped);\n      else setFailure(',
+    replace: '      setFailure(',
+    tests: ['apps/web/src/features/sign-in/new-address.test.tsx'],
+  },
+  {
     id: 'new-conversation-filter-ignores-turkish-letters',
     why: 'typing `isik` finds nobody called Işık in the new conversation’s people list, as `ist` finds no İstanbul',
     file: 'apps/web/src/features/chat/conversations/new-conversation.tsx',

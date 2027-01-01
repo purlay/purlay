@@ -19,6 +19,7 @@ const FIRST_LINK = 'apps/api/src/modules/auth/first-link.ts';
 const EVIDENCE_NATIVE = 'apps/api/src/modules/auth/authentication-evidence-native.ts';
 
 const REMOVE_IDENTITY = 'apps/api/src/modules/auth/remove-identity.ts';
+const OWN_PROOF = 'apps/api/src/modules/auth/own-proof.ts';
 
 const REMOVE_IDENTITY_TESTS = 'apps/api/src/ingress/http/remove-identity.integration.test.ts';
 
@@ -921,6 +922,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/modules/auth/session-lifetime.integration.test.ts'],
   },
   {
+    id: 'identity-linked-with-the-person-let-go',
+    why: 'the address changes between the question whose it is and the identity written by it (D-565)',
+    file: 'apps/api/src/modules/auth/found-by-address.ts',
+    find: 'roundOf()?.foundByAddress === undefined',
+    replace: "roundOf()?.foundByAddress?.userId !== ''",
+    tests: ['apps/api/src/ingress/http/email-change-race.integration.test.ts'],
+  },
+  {
     id: 'identity-removed-as-the-last-way-in',
     why: 'two removals at once each see the other provider still there, and the account is left with no way in (D-507)',
     file: REMOVE_IDENTITY,
@@ -932,14 +941,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'identity-removed-by-an-old-session',
     why: 'a session of last week removes a provider from an account that has no password to ask for (D-507)',
     file: REMOVE_IDENTITY,
-    find: '    if (account.passwordHash !== null || account.two_factor_enabled) return;\n',
-    replace: "    if (account.email !== '') return;\n",
+    find: '  of: (account) => account.passwordHash === null && !account.two_factor_enabled,\n',
+    replace: "  of: (account) => account.email === '',\n",
     tests: [REMOVE_IDENTITY_TESTS],
   },
   {
     id: 'identity-removed-code-used-twice',
     why: 'the code that allowed a removal allows another, or signs in with a password (D-504, D-507)',
-    file: REMOVE_IDENTITY,
+    file: OWN_PROOF,
     find: '      await spendCode(transaction, await secret(), userId, right);\n',
     replace: '',
     tests: [REMOVE_IDENTITY_TESTS],
@@ -1075,18 +1084,18 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
   {
     id: 'identity-removed-without-the-code',
     why: 'an account with its second step on loses a provider for the password alone (D-504, D-507)',
-    file: REMOVE_IDENTITY,
-    find: '    if (account.two_factor_enabled) {\n',
-    replace: "    if (account.two_factor_enabled && account.email === '') {\n",
+    file: OWN_PROOF,
+    find: '      if (!account.two_factor_enabled) return;\n',
+    replace: "      if (!account.two_factor_enabled || account.email !== '') return;\n",
     tests: [REMOVE_IDENTITY_TESTS],
   },
   {
     id: 'identity-removed-without-the-password',
     why: 'whoever sits at an open session removes a provider with any password (D-507)',
-    file: REMOVE_IDENTITY,
-    find: '    if (!(await verifyPassword({ hash: account.passwordHash, password }))) {\n',
+    file: OWN_PROOF,
+    find: '      if (!(await verifyPassword({ hash: before.passwordHash, password }))) {\n',
     replace:
-      '    if (!(await verifyPassword({ hash: account.passwordHash, password })) && password.length < 0) {\n',
+      '      if (!(await verifyPassword({ hash: before.passwordHash, password })) && password.length < 0) {\n',
     tests: [REMOVE_IDENTITY_TESTS],
   },
   {
@@ -1923,7 +1932,7 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
   {
     id: 'password-turn-not-given-back-by-a-removal',
     why: 'a provider removed keeps its turn for ever',
-    file: 'apps/api/src/modules/auth/remove-identity.ts',
+    file: OWN_PROOF,
     find: '      turn.release();\n',
     replace: '',
     tests: ['apps/api/src/ingress/http/password-turns.integration.test.ts'],
@@ -1931,7 +1940,7 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
   {
     id: 'password-turn-removal-without-one-left-waits',
     why: 'whoever has no attempt left takes a place in the line of a removal',
-    file: 'apps/api/src/modules/auth/remove-identity.ts',
+    file: OWN_PROOF,
     find: '    if (spent !== undefined) throw tooManyTries(spent);\n',
     replace: '',
     tests: ['apps/api/src/ingress/http/password-turns.integration.test.ts'],

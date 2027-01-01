@@ -1,144 +1,40 @@
 /**
  * Removing GitHub or Google from the ways the account signs in (D-507): what goes, what stays, and the proof the other
- * changes of how one signs in ask for (D-504): the password where the account has one, and a code where its second step
- * is on. An account with neither is asked for a sign-in of the last minutes by the server alone, and is shown the way to
- * one.
+ * changes of how one signs in ask for (`own-proof.tsx`). An account with neither a password nor a second step is asked for a
+ * sign-in of the last minutes by the server alone, and is shown the way to one.
  *
- * Each refusal is said where it belongs: a wrong password or code under its field, a wait in minutes, anything else over
- * the buttons. What was typed stays, since a code is used only by the removal it allowed. Done, the card is read again
- * before the dialog closes, so the focus has somewhere to go: the row's own button is no longer there.
+ * Done, the card is read again before the dialog closes, so the focus has somewhere to go: the row's own button is no longer
+ * there.
  */
 import type { MySignIn, RemoveIdentityRequest } from '@purlay/types';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import { useApi } from '../../../data/api-provider';
 import { isApiError } from '../../../data/errors';
-import { useDescribeFailure } from '../../../data/failure';
 import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { Button } from '../../../ui/button';
 import { Dialog } from '../../../ui/dialog';
-import { TextField } from '../../../ui/text-field';
 import { useToast } from '../../../ui/toast';
-import { VisuallyHidden } from '../../../ui/visually-hidden';
-import { CODE_FIELD_MAX, withoutSpaces } from '../../password/code-field';
-import { PASSWORD_FIELD_MAX } from '../../password/password-rules';
 import { useRuns } from '../../session/session';
 import { settleArrival } from '../../shell/arrival';
 import { useCreatesIssuesAsMe } from './github-issues';
-import { refusedWait } from '../../sign-in/wait-words';
+import {
+  ProofFields,
+  ProofRefused,
+  useProofRefusal,
+  useTypedProof,
+  type ProofSaid,
+} from './own-proof';
 
 export type RemovableProvider = RemoveIdentityRequest['provider'];
 
-interface Said {
-  readonly password?: string;
-  readonly code?: string;
-  readonly form?: string;
-  /** The session is too old for this: the way on is to sign in again. */
-  readonly stale?: true;
-}
-
-const NOTHING_SAID: Said = {};
+const NOTHING_SAID: ProofSaid = {};
 
 /** To whoever lets Purlay create issues as them: that goes on. Chat's (an issue from a thread), so drawn only where it is run. */
 const IssuesStay = (): React.JSX.Element | null => {
   const { t } = useI18n();
   return useCreatesIssuesAsMe() ? <> {t('settings.account.remove.issuesStay')}</> : null;
-};
-
-/** What the server refused, said where it belongs. */
-const useRefusal = (name: string): ((caught: unknown) => Said) => {
-  const { t } = useI18n();
-  const describe = useDescribeFailure();
-  return (caught) => {
-    if (isApiError(caught)) {
-      if (caught.code === 'REAUTHENTICATION_REQUIRED') return { stale: true };
-      if (caught.code === 'LAST_WAY_IN')
-        return { form: t('settings.account.remove.lastWayIn', { provider: name }) };
-      if (caught.code === 'RATE_LIMITED') {
-        const { key, count } = refusedWait(caught, 'settings.account.twoFactor.tooMany');
-        return { form: t(key, { count }) };
-      }
-      const { password: wrongPassword, code: wrongCode } = caught.fields;
-      if (wrongPassword !== undefined || wrongCode !== undefined)
-        return {
-          ...(wrongPassword === undefined
-            ? {}
-            : { password: t('settings.account.twoFactor.wrongPassword') }),
-          ...(wrongCode === undefined ? {} : { code: t('settings.account.twoFactor.wrongProof') }),
-        };
-    }
-    return {
-      form: `${t('settings.account.remove.failed', { provider: name })} ${describe(caught)}`,
-    };
-  };
-};
-
-interface ProofFieldsProps {
-  readonly signIn: MySignIn;
-  readonly said: Said;
-  readonly password: string;
-  readonly onPassword: (typed: string) => void;
-  readonly code: string;
-  readonly onCode: (typed: string) => void;
-}
-
-/** What the account asks for: its password, where it has one, and a code, where its second step is on. */
-const ProofFields = ({
-  signIn,
-  said,
-  password,
-  onPassword,
-  code,
-  onCode,
-}: ProofFieldsProps): React.JSX.Element => {
-  const { t } = useI18n();
-  return (
-    <>
-      {signIn.hasPassword && (
-        <>
-          {/* Names the account for a password manager, which offers the password filed under it. */}
-          <VisuallyHidden asChild>
-            <input
-              type="text"
-              name="username"
-              autoComplete="username"
-              value={signIn.email}
-              readOnly
-              tabIndex={-1}
-              aria-hidden="true"
-            />
-          </VisuallyHidden>
-          <TextField
-            label={t('settings.account.twoFactor.password')}
-            type="password"
-            value={password}
-            autoComplete="current-password"
-            spellCheck={false}
-            maxLength={PASSWORD_FIELD_MAX}
-            {...(said.password === undefined ? {} : { error: said.password })}
-            onChange={(event) => {
-              onPassword(event.target.value);
-            }}
-          />
-        </>
-      )}
-      {signIn.twoFactor && (
-        <TextField
-          label={t('settings.account.twoFactor.eitherCode')}
-          value={code}
-          autoComplete="one-time-code"
-          autoCapitalize="none"
-          spellCheck={false}
-          maxLength={CODE_FIELD_MAX}
-          {...(said.code === undefined ? {} : { error: said.code })}
-          onChange={(event) => {
-            onCode(event.target.value);
-          }}
-        />
-      )}
-    </>
-  );
 };
 
 interface RemoveIdentityDialogProps {
@@ -166,47 +62,36 @@ export const RemoveIdentityDialog = ({
   const { show } = useToast();
   const chat = useRuns('chat');
   const formId = useId();
-  const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
+  const proof = useTypedProof(signIn);
+  const proofRefusal = useProofRefusal();
   const [busy, setBusy] = useState(false);
-  const [said, setSaid] = useState<Said>(NOTHING_SAID);
+  const [said, setSaid] = useState<ProofSaid>(NOTHING_SAID);
   const { hasPassword, twoFactor } = signIn;
   const onlyEmailLink = signIn.linked?.some(
     (link) => link.provider === provider && link.leavesOnlyEmailLink,
   );
   const name = t(`settings.account.${provider}`);
-  const refusalOf = useRefusal(name);
+
+  const refusalOf = (caught: unknown): ProofSaid =>
+    isApiError(caught) && caught.code === 'LAST_WAY_IN'
+      ? { form: t('settings.account.remove.lastWayIn', { provider: name }) }
+      : proofRefusal(caught, t('settings.account.remove.failed', { provider: name }));
 
   /** Closed, with what was typed forgotten: the next question may be about the other provider. */
   const close = (): void => {
-    setPassword('');
-    setCode('');
+    proof.forget();
     setSaid(NOTHING_SAID);
     onOpenChange(false);
   };
 
-  /** What the account asks for and is not filled in. */
-  const missing = (): Said => ({
-    ...(hasPassword && password === ''
-      ? { password: t('settings.account.remove.missingPassword') }
-      : {}),
-    ...(twoFactor && withoutSpaces(code) === ''
-      ? { code: t('settings.account.twoFactor.missingCode') }
-      : {}),
-  });
-
   const remove = async (): Promise<void> => {
-    const unfilled = missing();
+    const unfilled = proof.missing();
     setSaid(unfilled);
     if (Object.keys(unfilled).length > 0) return;
     setBusy(true);
     let removedNow = true;
     try {
-      await api.removeMyIdentity({
-        provider,
-        ...(hasPassword ? { password } : {}),
-        ...(twoFactor ? { code: withoutSpaces(code) } : {}),
-      });
+      await api.removeMyIdentity({ provider, ...proof.sent() });
     } catch (caught) {
       // Removed a moment ago, by an administrator or a request whose answer was lost, is what was asked for.
       if (!isApiError(caught) || caught.code !== 'IDENTITY_NOT_LINKED') {
@@ -278,35 +163,18 @@ export const RemoveIdentityDialog = ({
         <ProofFields
           signIn={signIn}
           said={said}
-          password={password}
-          onPassword={(typed) => {
-            setPassword(typed);
-            setSaid(NOTHING_SAID);
-          }}
-          code={code}
-          onCode={(typed) => {
-            setCode(typed);
+          proof={proof}
+          onTyped={() => {
             setSaid(NOTHING_SAID);
           }}
         />
-        {said.stale === true && (
-          <div role="alert" className="flex flex-col items-start gap-2">
-            <p className="text-label text-danger-text">{t('erase.reauthenticate')}</p>
-            <Button
-              onClick={() => {
-                close();
-                onSignOut();
-              }}
-            >
-              {t('erase.signOut')}
-            </Button>
-          </div>
-        )}
-        {said.form !== undefined && (
-          <p role="alert" className="text-label text-danger-text">
-            {said.form}
-          </p>
-        )}
+        <ProofRefused
+          said={said}
+          onSignOut={() => {
+            close();
+            onSignOut();
+          }}
+        />
       </form>
     </Dialog>
   );

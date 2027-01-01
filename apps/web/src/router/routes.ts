@@ -30,6 +30,8 @@ export const CORE_ROUTES = {
   signInPassword: `${SIGN_IN_PATH}/password`,
   // The page of the letter before a first password, its token in the fragment (D-540).
   signInFirstPassword: `${SIGN_IN_PATH}/first-password`,
+  // The page of the letter to a new address, its token in the fragment (D-565).
+  signInAddress: `${SIGN_IN_PATH}/address`,
   // Where the native application sends a person to say yes (D-191); its pair waits in the tab.
   signInNative: `${SIGN_IN_PATH}/native`,
   // Making an account, where the server lets anybody (R51); by invitation it says so and points back.

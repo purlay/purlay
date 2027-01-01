@@ -153,10 +153,22 @@ type WebhookRefusal = keyof typeof WEBHOOK_REFUSALS;
 export const isWebhookRefusal = (code: FailureCode): code is WebhookRefusal =>
   Object.hasOwn(WEBHOOK_REFUSALS, code);
 
+/** What is refused of a change of one's own address (D-565), and the sentence of each where its own screen has no better one. */
+const EMAIL_CHANGE_REFUSALS = {
+  EMAIL_CHANGE_NOT_FOUND: 'failure.gone',
+  EMAIL_CHANGE_SESSION_NEEDED: 'failure.refused',
+  EMAIL_CHANGE_NOT_OFFERED: 'failure.refused',
+} as const satisfies Partial<Record<FailureCode, FailureKey>>;
+type EmailChangeRefusal = keyof typeof EMAIL_CHANGE_REFUSALS;
+
+export const isEmailChangeRefusal = (code: FailureCode): code is EmailChangeRefusal =>
+  Object.hasOwn(EMAIL_CHANGE_REFUSALS, code);
+
 /** Which sentence says it. Exhaustive: a new server code is a compile error until it is placed. */
 export const failureKey = (code: FailureCode): FailureKey => {
   if (isProjectPartRefusal(code)) return 'failure.refused';
   if (isWebhookRefusal(code)) return WEBHOOK_REFUSALS[code];
+  if (isEmailChangeRefusal(code)) return EMAIL_CHANGE_REFUSALS[code];
   switch (code) {
     case 'WORKSPACE_ACCESS_REQUIRED':
       return 'failure.workspaceAccess';

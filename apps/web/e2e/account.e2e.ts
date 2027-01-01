@@ -118,7 +118,9 @@ test.describe('how you sign in', () => {
     await page.goto(`/w/${workspace.slug}/settings/account`);
     const card = page.getByRole('region', { name: 'How you sign in' });
     await expect(
-      card.getByText('Your GitHub account’s address. Security emails go here.'),
+      card.getByText(
+        'Security emails go to this address. Email links do not sign in to this account.',
+      ),
     ).toBeVisible();
     // Their session was made for them, not by signing in, so no last sign-in is said (D-562).
     await expect(card.getByText(/^Linked on [^.]+\.$/)).toBeVisible();

@@ -111,8 +111,10 @@ export const BlockPersonControl = ({
     );
   return (
     <>
+      {/* Pulled out by its own padding, so its words start where the panel's do. */}
       <Button
         variant="ghost"
+        className="-ml-4"
         glyph="unavailable"
         waiting={busy}
         onClick={() => {

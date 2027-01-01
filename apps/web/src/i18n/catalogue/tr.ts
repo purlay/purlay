@@ -2015,7 +2015,7 @@ export const tr = {
   'signIn.erased': 'Hesabınız silindi.',
   'profile.localTime': 'yerel saatle {time}',
   'profile.zone': 'Saat dilimi',
-  'profile.noProfile': 'Henüz bir şey yok',
+  'profile.noProfile': 'Unvan ve durum eklenmemiş',
 
   // Birini engellemek (D-478): sunulduğu her yerde aynı sözlerle.
   'block.menu': '{name} kişisini engelle',

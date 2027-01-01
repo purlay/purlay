@@ -175,7 +175,7 @@ describe('a conversation with one other person', () => {
     await settle();
     const panel = view.getByRole('complementary', { name: /^Profile/ });
     expect(within(panel).getByRole('alert').textContent).toContain('The profile did not load.');
-    expect(panel.textContent).not.toContain('Nothing here yet');
+    expect(panel.textContent).not.toContain('No title or status added');
 
     refuse = false;
     await person().click(within(panel).getByRole('button', { name: 'Retry' }));
@@ -204,8 +204,14 @@ describe('a conversation with one other person', () => {
     await person().click(nameOf(view));
     await settle();
     expect(view.getByRole('complementary', { name: /^Profile/ }).textContent).toContain(
-      'Nothing here yet',
+      'No title or status added',
     );
+    // Their words start where the panel's other words do, not a button's padding in (#3166).
+    const panel = view.getByRole('complementary', { name: /^Profile/ });
+    for (const name of ['Block', 'Report'])
+      expect((await within(panel).findByRole('button', { name })).classList.contains('-ml-4')).toBe(
+        true,
+      );
     view.unmountAll();
   });
 });

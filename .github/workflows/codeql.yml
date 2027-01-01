@@ -124,6 +124,7 @@ jobs:
         if: always()
         with:
           name: codeql-sarif
+          overwrite: true
           path: sarif-results
           retention-days: 14
           if-no-files-found: error

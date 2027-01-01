@@ -123,3 +123,30 @@ describe('no job does again what a run before it did', () => {
     ]);
   });
 });
+
+describe('the artifacts a run keeps', () => {
+  interface Upload {
+    readonly uses?: string;
+    readonly with?: { readonly name?: string; readonly overwrite?: boolean };
+  }
+
+  // A run keeps one artifact per name: a rerun of failed jobs cannot add the same name again, and what reads it later
+  // gets the first attempt's (#1704).
+  test('are each replaced by a rerun of their job', () => {
+    const uploads = readdirSync(WORKFLOWS).flatMap((file) =>
+      Object.values(
+        (
+          Bun.YAML.parse(readFileSync(join(WORKFLOWS, file), 'utf8')) as {
+            jobs: Record<string, { steps?: readonly Upload[] }>;
+          }
+        ).jobs,
+      ).flatMap((job) =>
+        (job.steps ?? [])
+          .filter((step) => step.uses?.startsWith('actions/upload-artifact@'))
+          .map((step) => ({ file, name: step.with?.name, overwrite: step.with?.overwrite })),
+      ),
+    );
+    expect(uploads.map((upload) => upload.name)).toContain('area-${{ matrix.area }}');
+    expect(uploads.filter((upload) => upload.overwrite !== true)).toEqual([]);
+  });
+});

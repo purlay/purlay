@@ -24,7 +24,7 @@
   },
   "ceilings": {
     "apps/api/src/cli/budget-browser.ts": {
-      "complexity": [26]
+      "complexity": [23]
     },
     "apps/api/src/cli/budget-latency.ts": {
       "lines": [1050],

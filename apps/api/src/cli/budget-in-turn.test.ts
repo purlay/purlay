@@ -145,6 +145,7 @@ describe('when the time is up first (#2987)', () => {
     expect(cut([110, 112])).toEqual({
       regressed: false,
       unjudged: false,
+      uncompared: [],
       lines: [
         'a: 111.0 ms (110.0, 112.0), main 100.0 ms (100.0, 100.0) (rounds: 2 of 4, the time was up)',
       ],
@@ -156,6 +157,7 @@ describe('when the time is up first (#2987)', () => {
     expect(cut([150, 151])).toEqual({
       regressed: false,
       unjudged: true,
+      uncompared: [],
       lines: [
         'a: NOT JUDGED: 150.5 ms (150.0, 151.0), main 100.0 ms (100.0, 100.0), 1.50 times main on too few rounds to call it slower (rounds: 2 of 4, the time was up)',
       ],
@@ -204,6 +206,7 @@ describe('when the time is up first (#2987)', () => {
     expect(cut([], 100)).toEqual({
       regressed: false,
       unjudged: true,
+      uncompared: [],
       lines: ['a: NOT JUDGED: the time was up before a round of it'],
     });
   });
@@ -212,6 +215,7 @@ describe('when the time is up first (#2987)', () => {
     expect(cut([104])).toEqual({
       regressed: false,
       unjudged: false,
+      uncompared: [],
       lines: ['a: 104.0 ms (104.0), main 100.0 ms (100.0)'],
     });
   });

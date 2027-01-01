@@ -4,6 +4,8 @@
 
 *Amended by D-497: the change's second look is gone, main and the change are measured in turn up to three times each, only the tests of the numbers that jumped, and the middles are compared by 1.25.*
 
+*Amended by D-564 (#3154): the weekly run takes for main the commit the last weekly run measured, and measures every number beside it.*
+
 *Amended by D-564: a number is called slower after four rounds only; with fewer it was not judged, which fails the queue and main and passes a pull request with that said.*
 
 **Decided under the owner's standing instruction to decide and proceed (2026-12-19)**, with the owner's leave to change

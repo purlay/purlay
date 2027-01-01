@@ -1205,3 +1205,140 @@ describe('the measurements in shards (#1713)', () => {
     expect(result.lines.join('\n')).toContain('--shard takes 1 or 2 or 3');
   });
 });
+
+describe('the weekly run, against the commit the last weekly run measured (#3154, D-564)', () => {
+  const SWITCH = 'channel switch, median';
+  const COLD = 'cold load, median of five';
+  const FOLDER = 'apps/web/test-results/performance';
+  const FILES: Readonly<Record<string, (value: number) => readonly [string, unknown]>> = {
+    [SWITCH]: (p50) => ['channel-switch', { p50 }],
+    [COLD]: (elapsed) => ['cold-load', { elapsed }],
+  };
+  const write = (folder: string, name: string, value: number): void => {
+    const [file, content] = FILES[name]?.(value) ?? ['', {}];
+    writeFileSync(join(folder, `${file}-chromium-dark.json`), JSON.stringify(content));
+    writeFileSync(join(folder, `${file}-chromium-dark.test.txt`), name);
+  };
+
+  /**
+   * The verdict on a head that reads as main’s history does, so nothing jumped: `older` is what the week-old commit writes,
+   * and a number it has not is one it did not measure.
+   */
+  const weekly = async (
+    head: Readonly<Record<string, number>>,
+    older: Readonly<Record<string, number>>,
+    {
+      more = ['--week'],
+      bench,
+      failsOnOlder,
+    }: { more?: readonly string[]; bench?: Partial<Bench>; failsOnOlder?: string } = {},
+  ): Promise<Awaited<ReturnType<typeof main>>> => {
+    const folder = folderWith({});
+    const mainSource = mkdtempSync(join(tmpdir(), 'purlay-budget-week-'));
+    mkdirSync(join(mainSource, FOLDER), { recursive: true });
+    for (const [name, value] of Object.entries(head)) write(folder, name, value);
+    const keep = join(mainSource, 'kept.json');
+    await Bun.write(keep, JSON.stringify({ history: [head, head, head] }));
+    try {
+      return await main(
+        [
+          '--project',
+          'chromium-dark',
+          '--from',
+          folder,
+          '--keep',
+          keep,
+          '--main-source',
+          mainSource,
+          ...more,
+        ],
+        {
+          ...benchWith(({ side, title }) => {
+            const value = (side === 'main' ? older : head)[title];
+            const into = side === 'main' ? join(mainSource, FOLDER) : folder;
+            if (value !== undefined) write(into, title, value);
+            return Promise.resolve(side === 'main' && title === failsOnOlder ? 1 : 0);
+          }),
+          ...bench,
+        },
+        join(mainSource, 'trials.json'),
+      );
+    } finally {
+      rmSync(mainSource, { recursive: true, force: true });
+    }
+  };
+
+  test('asks for the older commit though nothing jumped: a slowdown of the week is in main’s history by now', async () => {
+    const folder = folderWith({ 'cold-load-chromium-dark.json': { elapsed: 400 } });
+    const said = await main([
+      '--project',
+      'chromium-dark',
+      '--from',
+      folder,
+      '--week',
+      '--needs-main',
+    ]);
+    expect(said.code).toBe(0);
+    expect(said.outputs).toEqual({ main: 'true' });
+  });
+
+  test('is red for a number slower than a week ago that the history took, and names it', async () => {
+    const said = await weekly({ [SWITCH]: 140 }, { [SWITCH]: 100 });
+    expect(said.code).toBe(1);
+    expect(said.lines.at(-1)).toContain(`${SWITCH}: 140.0 ms`);
+    expect(said.lines.at(-1)).toEndWith('REGRESSED: 1.40 times main');
+    // Any other run looks no further than the history, which holds it.
+    expect((await weekly({ [SWITCH]: 140 }, { [SWITCH]: 100 }, { more: [] })).code).toBe(0);
+  });
+
+  test('passes where the week changed nothing', async () => {
+    const said = await weekly({ [SWITCH]: 100 }, { [SWITCH]: 100 });
+    expect(said.code).toBe(0);
+    expect(said.lines.join('\n')).not.toContain('::warning');
+  });
+
+  test('warns of a number the older commit does not measure, and judges the others', async () => {
+    const said = await weekly({ [COLD]: 400, [SWITCH]: 100 }, { [COLD]: 400 });
+    expect(said.code).toBe(0);
+    expect(said.lines).toContain(`${SWITCH}: NOT COMPARED: the older commit did not measure it`);
+    expect(said.lines.at(-1)).toStartWith('::warning title=Not compared with the week before::');
+    expect(said.lines.at(-1)).toContain(SWITCH);
+    expect(said.lines.at(-1)).not.toContain(COLD);
+  });
+
+  test('takes a test that fails on the older commit for numbers it cannot measure, not for a slowdown', async () => {
+    const both = { [COLD]: 400, [SWITCH]: 100 };
+    const said = await weekly(both, both, { failsOnOlder: SWITCH });
+    expect(said.code).toBe(0);
+    expect(said.lines).toContain('measuring main again failed (exit 1)');
+    expect(said.lines).toContain(`${SWITCH}: NOT COMPARED: the older commit did not measure it`);
+  });
+
+  test('is red where nothing at all could be compared, and says it is no slowdown', async () => {
+    const none = await weekly({ [SWITCH]: 100 }, {});
+    expect(none.code).toBe(1);
+    expect(none.lines.at(-1)).toBe(
+      'nothing was compared with the week before: this is not a slowdown, and not a pass either (D-564)',
+    );
+    const down = await weekly(
+      { [SWITCH]: 100 },
+      {},
+      {
+        bench: {
+          start: () => Promise.reject(new Error('the server of main did not start: it exited')),
+        },
+      },
+    );
+    expect(down.code).toBe(1);
+    expect(down.lines.slice(-2)).toEqual([
+      'the server of main did not start: it exited',
+      none.lines.at(-1) ?? '',
+    ]);
+  });
+
+  test('is a failure with nobody to compare it with, though nothing jumped', async () => {
+    const folder = folderWith({ 'cold-load-chromium-dark.json': { elapsed: 400 } });
+    const said = await main(['--project', 'chromium-dark', '--from', folder, '--week']);
+    expect(said.code).toBe(1);
+  });
+});

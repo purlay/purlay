@@ -364,7 +364,9 @@ describe('the browser job', () => {
     for (const at of [reference, checkout, install, verdict])
       expect(steps[at]?.if, steps[at]?.name).toBe(asked);
     // Main is the commit `api-measurements` measures as main, checked out apart, its own dependencies installed.
-    expect(steps[reference]?.run).toBe('bun run ci:latency-reference');
+    expect(steps[reference]?.run).toBe('bun run ci:latency-reference -- --week');
+    for (const name of ['GH_TOKEN', 'REPOSITORY', 'RUN_ID'])
+      expect(Object.keys(steps[reference]?.env ?? {})).toContain(name);
     expect(steps[checkout]?.with?.['ref']).toBe('${{ steps.reference.outputs.commit }}');
     expect(steps[checkout]?.with?.['path']).toBe('.budget/main-source');
     expect(steps[checkout]?.with?.['persist-credentials']).toBe(false);
@@ -384,6 +386,19 @@ describe('the browser job', () => {
     expect(trials?.if).toBe(`!cancelled() && ${asked}`);
     expect(trials?.with?.['path']).toBe('.budget/browser-trials.json');
     expect(trials?.with?.['name']).toBe('browser-trials-${{ matrix.project }}-${{ matrix.shard }}');
+  });
+
+  // #3154: main's history takes what the days between let in, so the weekly run compares every number with the week before.
+  test('has the weekly run, and no other, compare with the last weekly run’s commit', () => {
+    const week = " ${{ github.event_name == 'schedule' && '--week' || '' }} ";
+    const judged = steps.filter((step) => step.run?.startsWith('bun run budget:browser '));
+    expect(judged).toHaveLength(2);
+    for (const step of judged) expect(step.run).toContain(week);
+    const said = steps.find((step) => step.name === 'the week could not be compared');
+    expect(said?.if).toStartWith(
+      "matrix.part == 'measurements' && failure() && github.event_name == 'schedule'",
+    );
+    expect(said?.run).toContain('This is not a slowdown.');
   });
 
   test('keeps, on a push that passed, the commit a later push measures as main, under a key a leg each', () => {

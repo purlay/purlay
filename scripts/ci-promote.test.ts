@@ -134,7 +134,12 @@ describe('main’s push of the commit the queue measured', () => {
       'the numbers join main’s history if they hold against it',
     );
     // Without what a leg says of a change to the server alone: no push asks that, and such a leg kept no numbers.
-    expect(forLeg(taken.run)).toBe(judged.run?.replace(/--needs-main .*$/, '--promote'));
+    expect(forLeg(taken.run)).toBe(
+      judged.run
+        // The weekly run's alone, which promotes nothing.
+        ?.replace("${{ github.event_name == 'schedule' && '--week' || '' }} ", '')
+        .replace(/--needs-main .*$/, '--promote'),
+    );
   });
 
   test('writes nothing for a leg whose numbers main’s history did not take: the next slow change is not cleared by it', () => {

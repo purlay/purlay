@@ -110,23 +110,45 @@ export interface Asked {
   readonly kept?: readonly Trial[] | null;
   /** When the job has no time for more: the verdict is then given on the rounds there are (D-537). */
   readonly timeIsUp?: AbortSignal | undefined;
+  /**
+   * Whether main is the commit of about a week before (the weekly run, D-564). It may not measure what is new or renamed
+   * since, or fail at it: those numbers are said not compared, and only a run that compared none of them is refused for it.
+   */
+  readonly weekOld?: boolean;
 }
 
 const isUp = (time: AbortSignal | undefined): boolean => time?.aborted === true;
 
-/** Every number's trials, one test at a time, and why they ended early if they did: a test that failed on a side. */
+const NOTHING_COMPARED =
+  'nothing was compared with the week before: this is not a slowdown, and not a pass either (D-564)';
+
+/**
+ * Every number's trials, one test at a time, and why they ended early if they did: a test that failed on a side. On a week-old
+ * main such a test does not end them; its numbers are not there, and `older` says so.
+ */
 const measureAll = async (
-  { titles, run, sources, folders, files, read, unused, first, timeIsUp }: Asked,
+  { titles, run, sources, folders, files, read, unused, first, timeIsUp, weekOld }: Asked,
   bench: Bench,
-): Promise<{ readonly trials: Trials; readonly failed?: string }> => {
+): Promise<{
+  readonly trials: Trials;
+  readonly failed?: string;
+  readonly older: readonly string[];
+}> => {
   let failed: string | undefined;
+  const older = new Set<string>();
   const measure = async (side: Side, title: string): Promise<Trial | undefined> => {
     if (failed !== undefined || isUp(timeIsUp)) return undefined;
     await forget(folders[side], run.project, files);
     const exit = await bench.runTest({ side, source: sources[side], run, title }, timeIsUp);
     if (exit === 0) return await read(side);
     // A test the time ended has not failed: its round is not there.
-    if (!isUp(timeIsUp)) failed = `measuring ${side} again failed (exit ${String(exit)})`;
+    if (isUp(timeIsUp)) return undefined;
+    const why = `measuring ${side} again failed (exit ${String(exit)})`;
+    if (weekOld === true && side === 'main') {
+      older.add(why);
+      return {};
+    }
+    failed = why;
     return undefined;
   };
   const asked = [...new Set(titles.values())];
@@ -142,7 +164,8 @@ const measureAll = async (
     Infinity,
     first,
   );
-  return failed === undefined ? { trials } : { trials, failed };
+  const said = { trials, older: [...older] };
+  return failed === undefined ? said : { ...said, failed };
 };
 
 /** Past this many times main's kept runs, main's own code says that the runner is slow. */
@@ -186,18 +209,39 @@ export const takeTrials = async (
   try {
     servers = await bench.start(asked.sources, asked.run);
   } catch (error) {
-    return { lines: [error instanceof Error ? error.message : String(error)], code: 1 };
+    const why = error instanceof Error ? error.message : String(error);
+    return { lines: asked.weekOld === true ? [why, NOTHING_COMPARED] : [why], code: 1 };
   }
   try {
-    const { trials, failed } = await measureAll(asked, bench);
+    const { trials, failed, older } = await measureAll(asked, bench);
     await Bun.write(asked.trialsFile, `${JSON.stringify(Object.fromEntries(trials), null, 2)}\n`);
     if (failed !== undefined) return { lines: [failed], code: 1 };
-    const { regressed, unjudged, lines } = judgeTrials(trials, Infinity, asked.first);
+    const { regressed, unjudged, uncompared, lines } = judgeTrials(
+      trials,
+      Infinity,
+      asked.first,
+      asked.weekOld,
+    );
     const what = 'the middle of the trials, main and the change measured in turn on this runner:';
+    const none = uncompared.length > 0 && uncompared.length === trials.size;
+    // An annotation, so that a green run shows it without its log being opened.
+    const warned =
+      uncompared.length === 0
+        ? []
+        : [
+            `::warning title=Not compared with the week before::${uncompared.join('; ')}: the older commit did not measure them`,
+          ];
     return {
-      lines: [...runnerSaid(trials, asked.kept), what, ...lines],
-      code: regressed || unjudged ? 1 : 0,
-      ...(unjudged && !regressed ? { unjudged } : {}),
+      lines: [
+        ...runnerSaid(trials, asked.kept),
+        ...older,
+        what,
+        ...lines,
+        ...warned,
+        ...(none ? [NOTHING_COMPARED] : []),
+      ],
+      code: regressed || unjudged || none ? 1 : 0,
+      ...(unjudged && !regressed && !none ? { unjudged } : {}),
     };
   } finally {
     await servers.stop();

@@ -312,6 +312,11 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
     publishes: 'publishSessionsEnded',
     calledFrom: 'apps/api/src/modules/auth/remove-identity.ts',
   },
+  // A removed passkey ends the person's other sessions, announced after its own transaction (D-566).
+  'apps/api/src/modules/auth/remove-passkey.ts#removePasskey': {
+    publishes: 'publishSessionsEnded',
+    calledFrom: 'apps/api/src/modules/auth/remove-passkey.ts',
+  },
   // A changed address ends the person's sessions as a new password does, and the sockets of exactly those are told once it has
   // committed, through the publisher `createAuth` hands it (D-565).
   'apps/api/src/modules/users/email-change.ts#confirmEmailChange': {

@@ -2297,6 +2297,8 @@ export const UNSCOPED: Readonly<Record<string, string>> = {
     'adds the caller’s own device’s key to their own account and names no workspace; a key somebody holds is an addition that failed (D-566)',
   'PATCH /api/me/passkeys/:passkeyId':
     'names a key of the caller’s own and no workspace; somebody else’s is the answer for one that is not there (`passkeys.integration.test.ts`, D-566)',
+  'POST /api/me/passkeys/:passkeyId/remove':
+    'removes a key of the caller’s own and names no workspace; somebody else’s is the answer for one that is not there (`passkey-removal.integration.test.ts`, D-566)',
   'POST /api/me/email-change':
     'asks for another address for the caller’s own account and names no workspace; whether somebody has that address is never said (D-565)',
   'DELETE /api/me/email-change':

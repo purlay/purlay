@@ -63,8 +63,18 @@ the ways in, erases an account or exports it has to know it before the first one
     reset, a link, the operator, the person’s own change, a change of address), and so does turning the second step on or off; new
     codes change neither. One that is being answered at that moment adds nothing.
 
-**Not yet.** There is no screen, and no route that removes a key. `passkey` of `AuthMethods` says whether this server takes them, not
-whether anybody has one.
+**Removing** (`modules/auth/remove-passkey.ts`).
+
+21. **Proof as for adding**, asked before the locks and again under them; the code is used last.
+22. **The last way in stays** (`409 LAST_WAY_IN`), by the one rule (3, 19). A key that signs nobody in goes wherever something else signs
+    in.
+23. **Every other session of the person ends**, whatever opened it, and their sockets are told. The native application’s codes, the sign-in
+    letters sent before and the addition that waits go with them. The session that asks goes on, also where the removed key opened it.
+24. **A server that takes no passkeys any more still removes them.** Adding and naming are `404` there; a key that signs nobody in is still
+    the person’s to remove.
+25. **A letter and `account.passkey_removed`.** The answer is the key’s host and credential id, for a client to tell the device.
+
+**Not yet.** There is no screen. `passkey` of `AuthMethods` says whether this server takes them, not whether anybody has one.
 
 **Linking asks the same rule.** Linking a company's identity, its directory's included, makes the account an organisation's, and its keys
 then count for nothing. The link asks the rule about the account as it will stand once linked, before it writes anything and with the

@@ -21,6 +21,9 @@ const EVIDENCE_NATIVE = 'apps/api/src/modules/auth/authentication-evidence-nativ
 const REMOVE_IDENTITY = 'apps/api/src/modules/auth/remove-identity.ts';
 const OWN_PROOF = 'apps/api/src/modules/auth/own-proof.ts';
 
+const PASSKEY_REMOVAL_TESTS = 'apps/api/src/ingress/http/passkey-removal.integration.test.ts';
+const PASSKEY_REMOVAL_RACE_TESTS =
+  'apps/api/src/ingress/http/passkey-removal-race.integration.test.ts';
 const REMOVE_IDENTITY_TESTS = 'apps/api/src/ingress/http/remove-identity.integration.test.ts';
 
 const FIRST_LINK_TESTS = 'apps/api/src/ingress/http/first-link.integration.test.ts';
@@ -1706,6 +1709,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/passkey-sign-in-race.integration.test.ts'],
   },
   {
+    id: 'passkey-last-way-removed',
+    why: 'a person removes the only thing that signs in to their account (D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: '  if (!mayRemovePasskey(account, server, passkeyId)) throw lastWayIn();\n',
+    replace: '',
+    tests: [PASSKEY_REMOVAL_TESTS],
+  },
+  {
     id: 'passkey-link-takes-the-last-way',
     why: 'a company identity is linked to an account that only a passkey signs in, and its person is left with no way of their own (D-566)',
     file: 'apps/api/src/modules/auth/ways-in.ts',
@@ -1792,6 +1803,127 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     find: 'removable: mayRemovePasskey(account, server, row.id),',
     replace: 'removable: mayRemovePasskey(account, server, row.id) || true,',
     tests: ['apps/api/src/ingress/http/passkeys.integration.test.ts'],
+  },
+  {
+    id: 'passkey-removal-beside-another',
+    why: 'two removals at once each see the other’s key and leave the account with no way in (D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: '    await holdOwnRow(transaction, userId);\n',
+    replace: '',
+    tests: [PASSKEY_REMOVAL_RACE_TESTS],
+  },
+  {
+    id: 'passkey-removal-by-an-ended-session',
+    why: 'a session ended while the removal waits removes a key all the same (D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: '    await holdOwnSessions(transaction, caller);\n',
+    replace: '',
+    tests: [PASSKEY_REMOVAL_RACE_TESTS],
+  },
+  {
+    id: 'passkey-removal-code-counted',
+    why: 'a right code is counted as a wrong guess (D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: '    await proof.settle();\n',
+    replace: '',
+    tests: [PASSKEY_REMOVAL_TESTS],
+  },
+  {
+    id: 'passkey-removal-code-not-spent',
+    why: 'a wrong code, or one used already, removes a key (D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: '    await proof.spend(transaction, account);\n',
+    replace: '',
+    tests: [PASSKEY_REMOVAL_TESTS],
+  },
+  {
+    id: 'passkey-removal-keeps-native-codes',
+    why: 'a code the application has not traded yet opens a session after the removal (D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: "    await transaction.deleteFrom('native_authorizations').where('user_id', '=', userId).execute();\n",
+    replace: '',
+    tests: [PASSKEY_REMOVAL_TESTS],
+  },
+  {
+    id: 'passkey-removal-keeps-sessions',
+    why: 'whoever signed in with the removed key stays signed in (D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: 'await endSessionsOf(transaction, userId, caller.sessionId);',
+    replace: '[] as readonly string[];',
+    tests: [PASSKEY_REMOVAL_TESTS],
+  },
+  {
+    id: 'passkey-removal-keeps-sign-in-letters',
+    why: 'a sign-in letter sent before opens a session after the removal (D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: '    await forgetSignInLetters(transaction, userId);\n',
+    replace: '',
+    tests: [PASSKEY_REMOVAL_TESTS],
+  },
+  {
+    id: 'passkey-removal-keeps-the-addition',
+    why: 'an addition that waited is finished after a key was removed (D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: '    await forgetPasskeyAddition(transaction, userId);\n',
+    replace: '',
+    tests: [PASSKEY_REMOVAL_TESTS],
+  },
+  {
+    id: 'passkey-removal-not-told',
+    why: 'the person is not told that a way into their account was removed (D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: '  await tell(userId);\n',
+    replace: '',
+    tests: [PASSKEY_REMOVAL_TESTS],
+  },
+  {
+    id: 'passkey-removal-off-the-trail',
+    why: 'a removed key leaves nothing on the server’s trail (D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: '    await dependencies.trail(transaction, userId);\n',
+    replace: '',
+    tests: [PASSKEY_REMOVAL_TESTS],
+  },
+  {
+    id: 'passkey-removal-proof-not-asked-again',
+    why: 'a password changed while the removal waits still removes the key (D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: '    await proof.stillStands(transaction, account);\n',
+    replace: '',
+    tests: [PASSKEY_REMOVAL_RACE_TESTS],
+  },
+  {
+    id: 'passkey-removal-says-whose-it-is',
+    why: 'somebody else’s key is answered unlike one that is not there (D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: '  if (!account.passkeys.some(({ id }) => id === passkeyId)) throw passkeyNotFound();\n',
+    replace: '',
+    tests: [PASSKEY_REMOVAL_TESTS],
+  },
+  {
+    id: 'passkey-removal-sockets-not-told',
+    why: 'the sockets of the ended sessions go on receiving (D-85, D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: '    done.ended.map(',
+    replace: '    ([] as string[]).map(',
+    tests: [PASSKEY_REMOVAL_TESTS],
+  },
+  {
+    id: 'passkey-removal-without-a-recent-sign-in',
+    why: 'a stolen cookie of an account without a password removes its keys (D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: '  of: (account) => account.passwordHash === null,\n',
+    replace: '  of: () => false,\n',
+    tests: [PASSKEY_REMOVAL_TESTS],
+  },
+  {
+    id: 'passkey-removed-without-proof',
+    why: 'whoever holds a stolen cookie removes the ways in of its owner (D-566)',
+    file: 'apps/api/src/modules/auth/remove-passkey.ts',
+    find: 'const proof = await proveOwn(dependencies, caller, before, sent, RECENT);',
+    replace:
+      'const proof = { stillStands: async () => {}, spend: async () => {}, settle: async () => {} };',
+    tests: [PASSKEY_REMOVAL_TESTS],
   },
   {
     id: 'passkey-right-code-kept-counted',

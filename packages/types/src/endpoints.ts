@@ -127,7 +127,9 @@ import {
   PasskeyAdditionRequest,
   PasskeyCreationOptions,
   PasskeyOptionsRequest,
+  PasskeyRemovalRequest,
   PasskeyRename,
+  RemovedPasskey,
   SetLocaleRequest,
   WorkspaceMember,
   WorkspaceMemberList,
@@ -606,7 +608,7 @@ export const ENDPOINTS = [
     responses: { 204: null },
   }),
   // A passkey is added in two requests: the proof for what the device is asked, then the device's answer, from the same
-  // session (D-566). `GET /api/me/sign-in` lists the keys. Where the server takes no passkeys each is `404`.
+  // session (D-566). `GET /api/me/sign-in` lists the keys. Where the server takes no passkeys these and the naming are `404`.
   read({
     id: 'askMyPasskeyOptions',
     method: 'POST',
@@ -630,6 +632,16 @@ export const ENDPOINTS = [
     auth: 'session',
     body: PasskeyRename,
     responses: { 204: null },
+  }),
+  // A passkey stops signing in (D-566). Every other session of the person ends, and a letter tells them. Taken also where
+  // the server takes no passkeys any more: a key that signs nobody in is still the person's to remove.
+  read({
+    id: 'removeMyPasskey',
+    method: 'POST',
+    path: '/api/me/passkeys/:passkeyId/remove',
+    auth: 'session',
+    body: PasskeyRemovalRequest,
+    responses: { 200: RemovedPasskey },
   }),
   // Another address for the caller's account (D-565): a letter to it, and word to the one it has. `202` whatever the address.
   // A client reads the change that waits in `GET /api/me/sign-in`.

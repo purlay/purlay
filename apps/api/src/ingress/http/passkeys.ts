@@ -1,15 +1,17 @@
 /**
- * The caller's own passkeys over HTTP (#2517, D-566): one asked for, added and named. Validated, handed to `modules/auth`,
+ * The caller's own passkeys over HTTP (#2517, D-566): one asked for, added, named and removed. Validated, handed to `modules/auth`,
  * and answered. `GET /api/me/sign-in` lists them (`my-sign-in.ts`).
  */
 import { Value } from '@sinclair/typebox/value';
 import {
   PasskeyAdditionRequest,
   PasskeyOptionsRequest,
+  PasskeyRemovalRequest,
   PasskeyRename,
   Uuid,
   type Passkey,
   type PasskeyCreationOptions,
+  type RemovedPasskey,
 } from '@purlay/types';
 import { recordServerAudit } from '../../modules/audit/server-audit';
 import { passkeyPartyOf, type PasskeyParty } from '../../modules/auth/passkey-party';
@@ -19,9 +21,10 @@ import {
   passkeyNotFound,
   renamePasskey,
 } from '../../modules/auth/passkeys';
+import { removePasskey } from '../../modules/auth/remove-passkey';
 import type { Network } from '../../platform/client-key';
 import { AppError } from '../../platform/errors';
-import type { AuthDependencies } from './auth';
+import type { AuthDependencies, SignOutDependencies } from './auth';
 import { requireIndependentSession } from './session';
 import { signInServerOf } from './sign-in-server';
 import { IN_CHARACTERS, validated } from './validate';
@@ -77,7 +80,9 @@ export const addMyPasskey = async (
           targetUserId: userId,
         });
       },
-      tell: auth.tellPasskeyAdded,
+      tell: async (userId) => {
+        await auth.tellPasskey(userId, 'added');
+      },
     },
     caller,
     answer,
@@ -96,4 +101,44 @@ export const renameMyPasskey = async (
   const { name } = validated(PasskeyRename, body, IN_CHARACTERS);
   if (!Value.Check(Uuid, passkeyId)) throw passkeyNotFound();
   await renamePasskey(dependencies.database, userId, passkeyId, name.trim());
+};
+
+/**
+ * `POST /api/me/passkeys/:passkeyId/remove` — a key of the caller's own stops signing in. Not asked whether the server takes
+ * passkeys: one it takes no more is still the caller's to remove.
+ */
+export const removeMyPasskey = async (
+  { auth, database, clock, log, bus }: SignOutDependencies,
+  request: Request,
+  passkeyId: string,
+  body: unknown,
+  network: Network,
+): Promise<RemovedPasskey> => {
+  const { userId, sessionId } = await requireIndependentSession(auth, request);
+  const sent = validated(PasskeyRemovalRequest, body);
+  if (!Value.Check(Uuid, passkeyId)) throw passkeyNotFound();
+  return await removePasskey(
+    {
+      database,
+      clock,
+      log,
+      bus,
+      server: signInServerOf(auth),
+      secret: auth.librarySecret,
+      turns: auth.passwordTurns,
+      trail: async (transaction, actor) => {
+        await recordServerAudit(transaction, clock, {
+          actorUserId: actor,
+          action: 'account.passkey_removed',
+          targetUserId: actor,
+        });
+      },
+      tell: async (userId) => {
+        await auth.tellPasskey(userId, 'removed');
+      },
+    },
+    { userId, sessionId, network, signal: request.signal },
+    passkeyId,
+    sent,
+  );
 };

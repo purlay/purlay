@@ -38,6 +38,7 @@ export const ServerAuditAction = Type.Union([
   Type.Literal('account.identity_linked'),
   Type.Literal('account.identity_removed'),
   Type.Literal('account.passkey_added'),
+  Type.Literal('account.passkey_removed'),
   Type.Literal('account.email_change_asked'),
   Type.Literal('account.email_change_given_up'),
   Type.Literal('account.email_changed'),

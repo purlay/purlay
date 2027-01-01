@@ -853,6 +853,15 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/server.integration.test.ts'],
   },
   {
+    id: 'passkey-removal-only-where-offered',
+    why: 'a key a server takes no more cannot be removed from the account (D-566)',
+    file: 'apps/api/src/ingress/http/passkeys.ts',
+    find: '  const sent = validated(PasskeyRemovalRequest, body);\n',
+    replace:
+      '  if (auth.providers.passkeyHost === null) throw passkeyNotFound();\n  const sent = validated(PasskeyRemovalRequest, body);\n',
+    tests: ['apps/api/src/ingress/http/passkey-removal.integration.test.ts'],
+  },
+  {
     id: 'passport-cookie-outlives-its-hour',
     why: "the invite cookie is kept by the browser far past the passport's hour",
     file: 'apps/api/src/ingress/http/invitations.ts',

@@ -7,7 +7,7 @@ import type { Logger } from '../../platform/logging';
 import type { MailMessage, Outbox } from '../../platform/mail';
 import { accountNewsLetter, type AccountNews } from './account-letters';
 import { identityRemovedLetter } from './identity-letters';
-import { passkeyAddedLetter } from './passkey-letters';
+import { passkeyLetter, type PasskeyChange } from './passkey-letters';
 import { secondStepLetter, type SecondStepChange } from './second-step-letters';
 import type { SignInLocale } from './sign-in-letters';
 import type { RemovableProvider } from './ways-in';
@@ -28,8 +28,8 @@ export interface AccountTellers {
   ) => Promise<void>;
   /** A change of the second step. */
   readonly tell: (userId: string, change: SecondStepChange) => Promise<void>;
-  /** A passkey added to the account (D-566). */
-  readonly tellPasskeyAdded: (userId: string) => Promise<void>;
+  /** A passkey added to the account or removed from it (D-566). */
+  readonly tellPasskey: (userId: string, change: PasskeyChange) => Promise<void>;
   /** A provider the person removed (D-507). */
   readonly tellRemoved: (userId: string, provider: RemovableProvider) => Promise<void>;
   /** What an administrator decided about the account (D-560), or made for it (D-567). */
@@ -78,10 +78,10 @@ export const accountTellers = (deps: {
     await write(userId, (to, locale) => secondStepLetter(to, locale, change, deps.baseUrl));
   };
 
-  const tellPasskeyAdded: AccountTellers['tellPasskeyAdded'] = async (userId) => {
-    await write(userId, (to, locale) => passkeyAddedLetter(to, locale, deps.baseUrl), {
+  const tellPasskey: AccountTellers['tellPasskey'] = async (userId, change) => {
+    await write(userId, (to, locale) => passkeyLetter(to, locale, change, deps.baseUrl), {
       purpose: 'passkey',
-      failed: 'a passkey added to an account could not be told by mail',
+      failed: 'a change of an account’s passkeys could not be told by mail',
     });
   };
 
@@ -104,5 +104,5 @@ export const accountTellers = (deps: {
     );
   };
 
-  return { write, tell, tellPasskeyAdded, tellRemoved, tellDecision };
+  return { write, tell, tellPasskey, tellRemoved, tellDecision };
 };

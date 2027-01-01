@@ -30,6 +30,7 @@ import { createApp, type HttpApplication } from './app';
 import { fixedClock } from '../../platform/clock';
 import { aSignedInUser, type SignedInUser } from '../../testing/signed-in';
 import { aSoftwareAuthenticator } from '../../testing/software-authenticator';
+import { aPasskeyRow } from '../../testing/passkeys';
 import { testConfig, testDependencies } from '../../testing/doubles';
 import { twoColourPng } from '../../testing/png';
 import { aMemoryStore } from '../../testing/storage';
@@ -1550,6 +1551,12 @@ const STEPS: readonly Step[] = [
     spec: (c) => ({ params: { sessionId: c.aliceDeviceId } }),
     status: 204,
   },
+  // It ends Alice's other sessions, so it comes after the steps that use one.
+  {
+    id: 'removeMyPasskey',
+    spec: (c) => ({ params: { passkeyId: c.passkeyId }, json: {} }),
+    status: 200,
+  },
   { id: 'logout', as: 'aliceElsewhere', spec: () => ({}), status: 204 },
   { id: 'blockPerson', spec: (c) => ({ params: { userId: c.bob.userId } }), status: 200 },
   { id: 'getMyBlocks', spec: () => ({}), status: 200 },
@@ -1623,6 +1630,8 @@ const world = async (): Promise<Context> => {
   const second = await aSession(db, clock, alice.userId);
   aliceElsewhere.cookie = `__Host-purlay_session=${second.token}`;
   const device = await aSession(db, clock, alice.userId, 30, { deviceName: 'A test Mac' });
+  // Another way in of hers: the passkey the table adds may then be removed (D-566).
+  await aPasskeyRow(db, alice.userId, { rpId: new URL(origin).hostname });
 
   const slug = aUniqueSlug('contract');
   const made = await app.handle(

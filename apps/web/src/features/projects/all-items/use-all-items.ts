@@ -4,7 +4,12 @@
  * item whose day moved between two pages is still drawn once.
  */
 import { useMemo } from 'react';
-import { keepPreviousData, useInfiniteQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import type { WorkItem, WorkItemPage } from '@purlay/types';
 import { keys } from '../../../data/keys';
 import { useWorkspace } from '../../shell/workspace';
@@ -16,6 +21,8 @@ const ALL_ITEMS_PAGE_SIZE = 100;
 export interface AllItems {
   /** `undefined` until the first page is read. */
   readonly items: readonly WorkItem[] | undefined;
+  /** The items as the cache holds them now, for what is asked once the list is drawn no more. */
+  readonly heldNow: () => readonly WorkItem[];
   /** Every page is read: the items are the whole list, and their number may be said. */
   readonly whole: boolean;
   /** The rows of the filter before, drawn while the one asked for is read. */
@@ -38,6 +45,7 @@ const distinct = (pages: readonly WorkItemPage[]): readonly WorkItem[] => {
 export const useAllItems = (state: ListState, enabled = true): AllItems => {
   const api = useProjectsApi();
   const { workspace } = useWorkspace();
+  const client = useQueryClient();
   const asked = requestOf(state);
   const query = useInfiniteQuery({
     queryKey: keys.allItems(workspace.id, asked),
@@ -63,6 +71,11 @@ export const useAllItems = (state: ListState, enabled = true): AllItems => {
   const { hasNextPage, isFetching, isFetchNextPageError, fetchNextPage, refetch } = query;
   return {
     items,
+    heldNow: () =>
+      distinct(
+        client.getQueryData<InfiniteData<WorkItemPage>>(keys.allItems(workspace.id, asked))
+          ?.pages ?? [],
+      ),
     whole: pages !== undefined && !hasNextPage && !query.isPlaceholderData,
     stale: query.isPlaceholderData,
     error: query.error,

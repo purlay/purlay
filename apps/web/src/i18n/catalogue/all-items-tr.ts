@@ -71,6 +71,17 @@ export const allItemsTr: Words = {
   'projects.allItems.noMatch.clear': 'Filtreleri temizle',
   'projects.allItems.error': 'İşler yüklenemedi',
   'projects.allItems.loading': 'İşler yükleniyor',
+  'projects.allItems.selectRead': { other: 'Şimdiye kadar yüklenen {count} işi seç' },
+  'projects.allItems.choseRead': { other: 'Yüklenen {count} iş seçildi' },
+  'projects.allItems.choseReadMore': 'Liste aşağıda sürüyor. Henüz yüklenmeyen işler seçilmedi.',
+  'projects.allItems.bulk.archived': 'projesi arşivde',
+  'projects.allItems.bulk.allArchived':
+    'Bu işlerin projesi arşivde. Değiştirmek için önce projeyi geri getirin.',
+  'projects.allItems.bulk.statusOfMany':
+    'Her projenin durumları ayrıdır. Durum değiştirmek için tek bir projenin işlerini seçin.',
+  'projects.allItems.bulk.statusUnread': 'Projenin durumları hâlâ yükleniyor.',
+  'projects.allItems.bulk.notYours':
+    'Bir işi yalnızca onu ekleyen, çalışma alanının sahibi ya da bir yönetici silebilir.',
   'projects.allItems.more': 'Diğer işler yükleniyor',
   'projects.allItems.moreFailed': 'Kalanı yüklenemedi.',
 };

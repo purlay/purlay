@@ -30,7 +30,7 @@ import { DueDay } from './due-day';
 import { titleCell } from './list-title-cell';
 import type { ProjectWork } from './project-views';
 import type { RowCell } from './row-cell';
-import { COL, PINNED_BOX, chooseBoxClasses } from './row-look';
+import { COL, PINNED_BOX, chooseBoxClasses, phoneChooseCellClasses } from './row-look';
 import { Assignee, Person, StatusMenu } from './row-parts';
 
 /**
@@ -121,14 +121,6 @@ const FieldCellEditor = ({
   // The editor is not drawn again with the row, so what it may still offer reaches it by context (#2179).
   return <LiveFields value={work.fields}>{editor}</LiveFields>;
 };
-
-/**
- * On a phone the box's column costs a title's room (D-383), so it is drawn only while rows are chosen (`data-choosing` on the
- * List, set once a held row or Space chose one, D-415); at rest it stays out of the flow, unseen and untouched, for a screen
- * reader to reach.
- */
-const phoneChooseCellClasses =
-  'max-phone:pointer-events-none max-phone:absolute max-phone:opacity-0 max-phone:[[data-choosing]_&]:pointer-events-auto max-phone:[[data-choosing]_&]:static max-phone:[[data-choosing]_&]:opacity-100';
 
 const chooseCell = ({ row: { isChosen, ctx }, item, at, t }: RowCell): React.JSX.Element => {
   // Where the List shows its manual order at a desk, a row is carried from its grip, beside its box under the pointer (D-458): a press anywhere else on the row is a click (a cell edits, the title opens), never the start of a drag (D-448).

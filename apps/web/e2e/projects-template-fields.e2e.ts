@@ -7,6 +7,9 @@ import { expect, test } from './fixtures';
 import { addItem, makeProject, projectReady } from './projects-world';
 import { isNarrow, uniqueName } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: {} });
+
 const TEMPLATES = [
   { templateId: 'software-team', fields: ['Environment'] },
   { templateId: 'staged-delivery', fields: ['Waiting for', 'Document link'] },

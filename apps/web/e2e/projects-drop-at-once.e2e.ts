@@ -11,6 +11,9 @@ import { expect, test } from './fixtures';
 import { addItem, gripX, itemRow, makeProject, projectReady } from './projects-world';
 import { isNarrow, shellReady, uniqueName } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: {} });
+
 interface Point {
   readonly x: number;
   readonly y: number;

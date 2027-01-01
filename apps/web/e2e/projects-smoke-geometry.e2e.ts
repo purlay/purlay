@@ -9,6 +9,9 @@ import { expect, test } from './fixtures';
 import { addItem, makeProject, projectReady } from './projects-world';
 import { uniqueName } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: {} });
+
 /** A name as long as a person's own: what the smoke test's column held, and what was cut to "Bekleme lis…" at a desk. */
 const LONG_STATUS = 'Bekleme listesi';
 

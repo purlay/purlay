@@ -7,6 +7,9 @@ import { expect, test } from './fixtures';
 import { itemRow, makeProject, populate, projectReady } from './projects-world';
 import { uniqueName } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: {} });
+
 const REFUSAL = {
   status: 503,
   contentType: 'application/json',

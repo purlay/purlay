@@ -10,6 +10,9 @@ import { expect, test } from './fixtures';
 import { addItem, makeProject, projectReady } from './projects-world';
 import { isNarrow, uniqueName } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: {} });
+
 const cardOf = (page: Page, title: string): Locator =>
   page.getByRole('main').locator('[data-board-card]').filter({ hasText: title });
 

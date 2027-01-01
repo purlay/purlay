@@ -3,6 +3,9 @@ import { expectFocused } from './arrows';
 import { expect, test } from './fixtures';
 import { openNavigation } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: { others: ['alice', 'carol'] } });
+
 test('a delayed group view keeps grouped channels reachable until their heading arrives', async ({
   page,
   signIn,

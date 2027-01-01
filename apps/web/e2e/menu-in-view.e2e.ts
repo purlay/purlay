@@ -7,6 +7,9 @@ import { expect, test } from './fixtures';
 import { addItem, itemRow, makeProject, populate } from './projects-world';
 import { isNarrow, shellReady, uniqueName } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: { others: ['carol'] } });
+
 /** Low enough that what a list holds runs past it. */
 const LOW = 360;
 
@@ -46,12 +49,13 @@ test.describe('a menu opened by the keys on a row out of sight (#2794)', () => {
     test.skip(isNarrow(page), 'the keys walk these at a desk');
   });
 
-  test('a channel of the sidebar @look', async ({ page, signIn, world, tenant, room }) => {
+  test('a channel of the sidebar @look', async ({ page, signIn, room }) => {
     // Enough of them that the first can be scrolled far out of sight.
-    for (let n = 0; n < 20; n++) await room({ members: ['dogancan'] });
+    const opened = await room({ members: ['dogancan'] });
+    for (let n = 1; n < 20; n++) await room({ members: ['dogancan'] });
     await page.setViewportSize({ width: 1280, height: LOW });
     await signIn();
-    await page.goto(`/w/${tenant.slug}/c/${world.channels.api}`);
+    await page.goto(opened.path);
     await shellReady(page);
     // Hidden ones too: an open menu takes the page from the accessibility tree.
     const row = page

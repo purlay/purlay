@@ -12,6 +12,9 @@ import { expect, test } from './fixtures';
 import { addItem, makeProject, projectReady, type MadeProject } from './projects-world';
 import { uniqueName, wallClock, type ApiClient } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: {} });
+
 const METHODS = {
   github: false,
   email: true,

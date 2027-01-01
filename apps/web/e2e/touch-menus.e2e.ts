@@ -7,6 +7,9 @@ import { expect, test } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady, snapshotOf } from './projects-world';
 import { uniqueName, wallClock } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: {} });
+
 /** Enough rows that one can stand at the foot of a phone, where its pill's menu has room only above it. */
 const ROWS = 16;
 /** Above the drawn pill and still on it: a 24px pill takes a finger's 44 (`row-parts.tsx`). */

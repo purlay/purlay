@@ -6,6 +6,9 @@ import { expect, test } from './fixtures';
 import { addItem, itemRow, makeProject, projectReady } from './projects-world';
 import { isNarrow, uniqueName } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: {} });
+
 test('after a click, the first Tab onto a toast’s button beside a sheet wears the ring (#2592) @look', async ({
   page,
   signIn,

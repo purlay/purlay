@@ -205,8 +205,9 @@ interface Fixtures {
   readonly ownPeople: OwnPeople | null;
   /**
    * The write budget is per person, and a test that is refused it fails in some unrelated assertion a few seconds later:
-   * this says so in one line. An answer `429` to a page the fixtures made fails the test; one that failed nothing where it
-   * was met (`quietRefusals`) is named only beside another failure. (Automatic: every test has it.)
+   * this says so in one line. An answer `429`, or a send refused on the socket, to a page the fixtures made fails the
+   * test; one that failed nothing where it was met (`quietRefusals`) is named only beside another failure. (Automatic:
+   * every test has it.)
    */
   readonly throttling: { readonly watch: (context: BrowserContext) => void };
   /**
@@ -317,6 +318,15 @@ export const test = base.extend<Fixtures>({
           if (response.status() === 429) {
             into.push(`${response.request().method()} ${new URL(response.url()).pathname}`);
           }
+        });
+        // A send goes over the socket, where the refusal is a frame and no response says it.
+        watched.on('page', (page) => {
+          page.on('websocket', (socket) => {
+            socket.on('framereceived', ({ payload }) => {
+              if (String(payload).includes('"code":"RATE_LIMITED"'))
+                into.push('a send on the socket');
+            });
+          });
         });
       };
       // Every browser the test makes, the fixtures' own too (named once, below).

@@ -7,6 +7,9 @@ import { expect, test } from './fixtures';
 import { uniqueName, wallClock } from './support';
 import { addItem, makeProject } from './projects-world';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: {} });
+
 const KINDS = ['text', 'person', 'checkbox'] as const;
 
 for (const width of [1280, 390] as const) {

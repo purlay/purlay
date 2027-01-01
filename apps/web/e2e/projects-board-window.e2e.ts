@@ -10,6 +10,9 @@ import { expect, test } from './fixtures';
 import { addItem, copiesOf, makeProject } from './projects-world';
 import { isNarrow, uniqueName, wallClock } from './support';
 
+// Its writes spend nobody else's budget (#3029).
+test.use({ ownPeople: {} });
+
 /** `WINDOW_ALL_BELOW` (`ui/windowed-rows.tsx`): the column of that many cards is windowed. */
 const WINDOWED = 200;
 

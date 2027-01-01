@@ -2084,6 +2084,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/messages/message-keys.test.tsx'],
   },
   {
+    id: 'my-work-changes-of-an-item-not-in-turn',
+    why: 'Two dates of one item in My work are sent at once: answered in the other order, the Undo of the second goes back past the first (#3139)',
+    file: 'apps/web/src/features/projects/my-work/item-changes.ts',
+    find: 'turns.inTurn([item.id], () => turns.send(item.id, request, against()))',
+    replace: 'turns.send(item.id, request, against())',
+    tests: ['apps/web/src/features/projects/my-work/my-work-screen.test.tsx'],
+  },
+  {
     id: 'my-work-done-lately-unbounded',
     why: 'Done lately draws every finish of the week, however many, instead of the newest ten and a count.',
     file: 'apps/web/src/features/projects/my-work/done-lately.tsx',
@@ -5704,6 +5712,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/project-screen.test.tsx'],
   },
   {
+    id: 'their-value-like-a-refused-one-written-over',
+    why: 'A value somebody else wrote, the same as one refused here, is taken for the person’s own and written over without a word (#3139)',
+    file: 'apps/web/src/features/projects/changes-in-flight.ts',
+    find: "unanswered === 'landed' && unknown.has(pending)",
+    replace: "unanswered === 'landed'",
+    tests: ['apps/web/src/features/projects/way-back.test.ts'],
+  },
+  {
     id: 'thread-beside-the-feed-closed-by-back',
     why: 'On a wide window going back within the channel would close a thread that took no step.',
     file: 'apps/web/src/features/chat/threads/thread-step.ts',
@@ -5887,7 +5903,7 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'undo-writes-a-refused-value',
     why: 'The Undo of a change made over one the server refused since writes the refused value, which the server never held (#3139)',
     file: 'apps/web/src/features/projects/changes-in-flight.ts',
-    find: "      if (end === 'refused') refused.add(pending);\n",
+    find: "      if (end !== 'taken') refused.add(pending);\n",
     replace: '',
     tests: ['apps/web/src/features/projects/way-back.test.ts'],
   },

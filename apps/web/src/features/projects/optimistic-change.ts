@@ -21,6 +21,7 @@ import {
 } from './project-store';
 import {
   changesInFlight,
+  endOfFailed,
   owedRead,
   type OptimisticFields,
   type Pending,
@@ -256,7 +257,7 @@ export const optimisticChanges = ({
         const changedBy = changedElsewhere.length === 0 ? null : item.previousUpdatedBy;
         return { kind: 'settled', item, changedElsewhere, changedBy };
       } catch (failure) {
-        settle(itemId, pending, 'refused');
+        settle(itemId, pending, endOfFailed(failure));
         if (
           before !== undefined &&
           seenRow !== undefined &&

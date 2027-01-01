@@ -1,16 +1,12 @@
 /** An item finished or given a due date from My work: shown at once, taken back if refused, and to be undone (D-530). */
 import { useCallback, useMemo, useRef } from 'react';
-import { useQueryClient } from '@tanstack/react-query';
 import type { UpdateWorkItemRequest, WorkItem } from '@purlay/types';
 import { useDescribeFailure } from '../../../data/failure';
-import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { useWorkspace } from '../../shell/workspace';
 import { shortDay } from '../health-words';
 import { asChange } from '../parts/last-changes';
 import { useUndoable } from '../parts/undoable';
 import { requestDetail } from '../parts/work-toast';
-import { useProjectsApi } from '../projects-api';
 import { useMineCache, type MineCache } from './mine-cache';
 import type { RowProject } from './my-work-data';
 import { useStableToast } from './stable-toast';
@@ -33,29 +29,31 @@ export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemCh
   const names = useRef(naming);
   names.current = naming;
   const name = useCallback((item: WorkItem): string => names.current(item), []);
-  const api = useProjectsApi();
-  const client = useQueryClient();
-  const { workspace } = useWorkspace();
   const { t, locale } = useI18n();
   const describe = useDescribeFailure();
   const show = useStableToast();
   const undoable = useUndoable();
   const cache = useMineCache();
+  const { turns } = cache;
 
   const change = useCallback(
     async (
       item: WorkItem,
       request: UpdateWorkItemRequest,
       failed: string,
-      // An item in a project is changed only as it was read; one in no project, last write wins here: a change here carries no
-      // words, and is carried on by nothing that a later write is guarded with. An Undo is always guarded: it takes back what
-      // was done here, never what somebody did since.
-      guard: 'as-read' | 'last-write' = item.projectId === null ? 'last-write' : 'as-read',
+      // An item in a project is changed only as it was read, carried on by the person's own writes since; one in no project, last
+      // write wins here: a change here carries no words, and is carried on by nothing that a later write is guarded with. An Undo
+      // is always guarded, and as it was answered: it takes back what was done here, never what anybody did since.
+      guard: 'as-read' | 'carried-on' | 'last-write' = item.projectId === null
+        ? 'last-write'
+        : 'carried-on',
     ): Promise<WorkItem | null> => {
-      const guarded =
-        guard === 'last-write' ? request : { ...request, expectedUpdatedAt: item.updatedAt };
+      const against = (): string | undefined => {
+        if (guard === 'last-write') return undefined;
+        return guard === 'as-read' ? item.updatedAt : turns.expectedAt(item.id, item.updatedAt);
+      };
       try {
-        return await api.updateWorkItem(workspace.id, item.id, guarded);
+        return await turns.inTurn([item.id], () => turns.send(item.id, request, against()));
       } catch (failure: unknown) {
         show({
           tone: 'error',
@@ -64,12 +62,9 @@ export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemCh
           ...requestDetail(t, failure),
         });
         return null;
-      } finally {
-        // The sidebar's count, the project's own screen, and this list from the server.
-        void client.invalidateQueries({ queryKey: keys.workItems(workspace.id) });
       }
     },
-    [api, client, workspace.id, show, describe, t],
+    [turns, show, describe, t],
   );
 
   const markDone = useCallback(
@@ -100,8 +95,11 @@ export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemCh
               }),
               tag: `change:${item.id}`,
             },
-            async () =>
-              (await change(answer, was, failed, 'as-read')) === null ? 'said' : 'undone',
+            async () => {
+              const back = await change(answer, was, failed, 'as-read');
+              cache.readAgain();
+              return back === null ? 'said' : 'undone';
+            },
           );
         },
       );
@@ -125,9 +123,9 @@ export const useMyWorkItemChanges = (naming: (item: WorkItem) => string): ItemCh
               : t('projects.list.edit.dueSet', { key: name(item), value: shortDay(locale, day) });
           undoable.keep(words, async () => {
             const back = await change(answer, { dueOn }, failed, 'as-read');
-            if (back === null) return 'said';
-            cache.patch(new Map([[item.id, (): WorkItem => back]]));
-            return 'undone';
+            if (back !== null) cache.patch(new Map([[item.id, (): WorkItem => back]]));
+            cache.readAgain();
+            return back === null ? 'said' : 'undone';
           });
         },
       );

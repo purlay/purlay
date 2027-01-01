@@ -2412,6 +2412,12 @@ not answer. Try again in a moment, or sign in another way." (*Google yanıt verm
 başka bir yolla gir.*); an address Google does not vouch for — unverified, or an existing account's at a domain
 that is neither Gmail nor the token's Workspace domain — is the shared *`email-unverified`* above.
 
+**An account the server lets in nowhere** (D-278, #3190) — one that waits for approval, one that was not
+admitted, one whose address is still to be verified — is not a sign-in that did not finish. After a right proof
+(a password, a passkey, a code, a letter's link or a provider's round trip) the card goes on to the front door,
+which says where the account stands, with focus on its heading and the sentence under it read with it; **Sign out**
+there is the way back to the card, for another account. Before a right proof nothing of it is told.
+
 **When a GitHub sign-in did not finish**, one sentence says what happened and what to do, above the
 button, and never blames the person (D-121). Two are new with D-179 §5. *`signup-closed`* — an
 *invite-only* server and no invitation: "This Purlay server makes accounts by invitation only — ask

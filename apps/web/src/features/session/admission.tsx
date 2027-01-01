@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import type { InstanceInfo, OwnAdmission } from '@purlay/types';
 import { useApi } from '../../data/api-provider';
@@ -10,6 +10,12 @@ import { LogoMark } from '../../ui/notice';
 import { DoorCard, DoorMark } from '../sign-in/door-card';
 
 const OWN_ADMISSION = ['own-admission'];
+
+/** Whether the server's answer is one that holds the account at the door: every state but let in, and nothing said. */
+export const heldAtTheDoor = (
+  state: OwnAdmission['state'] | undefined,
+): state is 'pending' | 'denied' | 'verify-email' =>
+  state === 'pending' || state === 'denied' || state === 'verify-email';
 
 /**
  * Where an account that is let in nowhere stands: asked while the page is signed out, and forgotten only once it is `letIn`.
@@ -126,6 +132,12 @@ export const AdmissionScreen = ({
   const { navigate } = useRoute();
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const bodyId = useId();
+  // The page came to it by itself, from a sign-in's button or a provider's round trip: focus goes to what it says.
+  useEffect(() => {
+    heading.current?.focus();
+  }, [state]);
   const leave = async (): Promise<void> => {
     if (busy) return;
     setBusy(true);
@@ -143,8 +155,17 @@ export const AdmissionScreen = ({
     <DoorCard>
       <LogoMark />
       <div className="flex flex-col items-center gap-2">
-        <h1 className="text-balance text-display">{t(`admission.${state}.title`)}</h1>
-        <p className="text-balance text-body text-ink-muted">{t(`admission.${state}.body`)}</p>
+        <h1
+          ref={heading}
+          tabIndex={-1}
+          aria-describedby={bodyId}
+          className="text-balance text-display"
+        >
+          {t(`admission.${state}.title`)}
+        </h1>
+        <p id={bodyId} className="text-balance text-body text-ink-muted">
+          {t(`admission.${state}.body`)}
+        </p>
       </div>
       <InstanceIdentity />
       {failed && (

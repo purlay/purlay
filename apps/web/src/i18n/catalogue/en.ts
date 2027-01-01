@@ -5076,6 +5076,10 @@ export const en = {
   'settings.account.oidcKept': 'Only an administrator of this server can change that.',
   'settings.account.onlyWayIn': 'This is the only way into your account, so it cannot be removed.',
   'settings.account.onlyWayInSetPassword': 'Set a password first.',
+  'settings.account.onlyWayInAddPasskey': 'Add a passkey first.',
+  'settings.account.onlyWayInAddPasskeyOrPassword': 'Add a passkey or set a password first.',
+  'settings.account.onlyWayInAddAnother': 'Add another passkey first.',
+  'settings.account.onlyWayInAddAnotherOrPassword': 'Add another passkey or set a password first.',
   'settings.account.linkedOn': 'Linked on {date}.',
   'settings.account.remove.entry': 'Remove…',
   'settings.account.remove.entryName': 'Remove {provider}…',
@@ -5110,7 +5114,8 @@ export const en = {
     'It was made for another address of this server, so it no longer signs you in.',
   'settings.account.passkeys.unused':
     'It does not sign you in here now: the server’s address changed, or your organisation signs you in.',
-  'settings.account.passkeys.full': 'To add another passkey, remove one first.',
+  'settings.account.passkeys.full':
+    'An account holds at most {count} passkeys. To add another, remove one first.',
   'settings.account.passkeys.unsupported': 'This browser cannot create passkeys.',
   'settings.account.passkeys.addDialog.title': 'Add a passkey',
   'settings.account.passkeys.addDialog.proof':
@@ -5132,12 +5137,22 @@ export const en = {
   'settings.account.passkeys.notAdded.failed':
     'This browser or device could not make a passkey. Nothing changed.',
   'settings.account.passkeys.notAdded.refused':
-    'The server did not accept the passkey. Nothing changed.',
+    'The server did not accept the passkey, so your account did not get it.',
   'settings.account.passkeys.notAdded.limit':
     'Your account has as many passkeys as one may. Remove one first.',
   'settings.account.passkeys.notAdded.organisation':
     'Your organisation signs you in, so your account takes no passkeys.',
-  'settings.account.passkeys.notAdded.unknown': 'The passkey may not have been saved.',
+  'settings.account.passkeys.notAdded.unknown':
+    'It is not clear whether the passkey was saved; if it was, this page lists it.',
+  'settings.account.passkeys.notAdded.leftOnDevice':
+    'The one your device just made may still show in its password manager; delete it there.',
+  'settings.account.passkeys.notAdded.unloaded':
+    'Part of this page could not be loaded. Check your connection, then try again or reload the page.',
+  'settings.account.passkeys.saving.title': 'Saving your passkey',
+  'settings.account.passkeys.saving.body': 'Your device made it; the server is saving it.',
+  'settings.account.passkeys.saving.status': 'Saving',
+  'settings.account.passkeys.addDialog.spent':
+    'The first try cannot be used again, so this starts over.',
   'settings.account.passkeys.added.title': 'Your passkey was added',
   'settings.account.passkeys.added.body': 'Name it, so you know later which one it is.',
   'settings.account.passkeys.name.label': 'Passkey name',

@@ -21,8 +21,9 @@ import { SettingsCard, cardBodyClasses, cardRowClasses } from '../page';
 import { AccountNote, AccountRow } from './account-row';
 import { EmailRow } from './email-row';
 import { PasskeysRow } from './passkeys-row';
-import { maySetPassword, PasswordRow } from './password-row';
+import { PasswordRow } from './password-row';
 import { RemoveIdentityDialog, type RemovableProvider } from './remove-identity-dialog';
+import { wayOn, type WayOn } from './way-on';
 
 const GLYPHS = {
   oidc: 'lock',
@@ -36,8 +37,8 @@ interface ProviderRowProps {
   readonly account?: string | undefined;
   /** Absent from a server that does not say. */
   readonly link: LinkedIdentity | undefined;
-  /** Whether the person may set a password, which is then the way out of having one way in. */
-  readonly maySet: boolean;
+  /** What the person may do about this being the only way in, where there is anything. */
+  readonly on: WayOn | undefined;
   readonly onRemove: (provider: RemovableProvider) => void;
 }
 
@@ -46,7 +47,7 @@ const ProviderRow = ({
   provider,
   account,
   link,
-  maySet,
+  on,
   onRemove,
 }: ProviderRowProps): React.JSX.Element => {
   const { t, format } = useI18n();
@@ -62,7 +63,7 @@ const ProviderRow = ({
   const kept =
     provider === 'oidc'
       ? t('settings.account.oidcKept')
-      : `${t('settings.account.onlyWayIn')}${maySet ? ` ${t('settings.account.onlyWayInSetPassword')}` : ''}`;
+      : `${t('settings.account.onlyWayIn')}${on === undefined ? '' : ` ${t(on)}`}`;
   return (
     <AccountRow
       glyph={GLYPHS[provider]}
@@ -101,7 +102,7 @@ const WaysInRows = ({ signIn }: { readonly signIn: MySignIn }): React.JSX.Elemen
       provider={provider}
       account={account}
       link={signIn.linked?.find((link) => link.provider === provider)}
-      maySet={maySetPassword(signIn)}
+      on={wayOn(signIn, 'provider')}
       onRemove={(chosen) => {
         setRemoving(chosen);
         setAsking(true);

@@ -37,6 +37,11 @@ const useHead = ({ step }: PasskeyAddition, proves: boolean): Head => {
         title: t('settings.account.passkeys.waiting.title'),
         description: t('settings.account.passkeys.waiting.body'),
       };
+    case 'saving':
+      return {
+        title: t('settings.account.passkeys.saving.title'),
+        description: t('settings.account.passkeys.saving.body'),
+      };
     case 'not-added':
       return { title: t('settings.account.passkeys.notAdded.title'), description: step.why };
     case 'named':
@@ -71,6 +76,7 @@ const useStepFocus = ({ step }: PasskeyAddition, head: Head): Targets => {
       proof:
         form.current?.querySelector<HTMLInputElement>('input:not([tabindex])') ?? proceed.current,
       waiting: cancel.current,
+      saving: cancel.current,
       'not-added': cancel.current,
       named: name.current,
     }[step.at];
@@ -88,8 +94,10 @@ interface AddPasskeyDialogProps {
   readonly onOpenChange: (open: boolean) => void;
   /** The way to a fresh sign-in, when the session is too old for this. */
   readonly onSignOut: () => void;
-  /** What takes the focus afterwards: the button that asked may have gone, with the last key an account takes. */
-  readonly returnFocus: () => HTMLElement | null;
+  /** The button that asked, which takes the focus afterwards where it still stands. */
+  readonly addButton: () => HTMLElement | null;
+  /** The card's list, which takes it where that button, or the key just added, has gone. */
+  readonly listFocus: () => HTMLElement | null;
 }
 
 const AddPasskeyForm = ({
@@ -97,7 +105,8 @@ const AddPasskeyForm = ({
   open,
   onOpenChange,
   onSignOut,
-  returnFocus,
+  addButton,
+  listFocus,
 }: AddPasskeyDialogProps): React.JSX.Element => {
   const { t } = useI18n();
   const formId = useId();
@@ -151,15 +160,20 @@ const AddPasskeyForm = ({
       title={head.title}
       description={head.description}
       closeLabel={t('common.close')}
-      returnFocus={returnFocus}
+      // With the last key an account takes the button goes too, and the dialog finds the list itself.
+      returnFocus={() => (naming.wentAway() ? listFocus() : addButton())}
       footer={buttons}
     >
-      {step.at === 'waiting' && (
+      {(step.at === 'waiting' || step.at === 'saving') && (
         <p role="status" className="flex items-center gap-2 text-body text-ink">
           <span aria-hidden="true" className="action-spin inline-flex">
             <Icon name="working" />
           </span>
-          {t('settings.account.passkeys.waiting.status')}
+          {t(
+            step.at === 'waiting'
+              ? 'settings.account.passkeys.waiting.status'
+              : 'settings.account.passkeys.saving.status',
+          )}
         </p>
       )}
       {(step.at === 'proof' || step.at === 'named') && (
@@ -178,9 +192,9 @@ const AddPasskeyForm = ({
             <NameFields naming={naming} ref={targets.name} />
           ) : (
             <>
-              {step.expired === true && (
+              {step.again !== undefined && (
                 <p role="alert" className="text-label text-danger-text">
-                  {t('settings.account.passkeys.addDialog.expired')}
+                  {t(`settings.account.passkeys.addDialog.${step.again}`)}
                 </p>
               )}
               <ProofFields signIn={signIn} said={said} proof={proof} onTyped={addition.typed} />

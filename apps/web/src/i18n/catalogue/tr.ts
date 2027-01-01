@@ -4962,6 +4962,12 @@ export const tr = {
   'settings.account.oidcKept': 'Bunu yalnızca bu sunucunun yöneticisi değiştirebilir.',
   'settings.account.onlyWayIn': 'Hesabınıza açılan tek yol bu, o yüzden kaldırılamaz.',
   'settings.account.onlyWayInSetPassword': 'Önce parola belirleyin.',
+  'settings.account.onlyWayInAddPasskey': 'Önce bir geçiş anahtarı ekleyin.',
+  'settings.account.onlyWayInAddPasskeyOrPassword':
+    'Önce bir geçiş anahtarı ekleyin ya da parola belirleyin.',
+  'settings.account.onlyWayInAddAnother': 'Önce başka bir geçiş anahtarı ekleyin.',
+  'settings.account.onlyWayInAddAnotherOrPassword':
+    'Önce başka bir geçiş anahtarı ekleyin ya da parola belirleyin.',
   'settings.account.linkedOn': '{date} tarihinde bağlandı.',
   'settings.account.remove.entry': 'Kaldır…',
   'settings.account.remove.entryName': '{provider} bağlantısını kaldır…',
@@ -4997,7 +5003,8 @@ export const tr = {
     'Bu sunucunun başka bir adresi için oluşturuldu, artık oturum açtırmıyor.',
   'settings.account.passkeys.unused':
     'Şu an burada oturum açtırmıyor: sunucunun adresi değişmiş ya da oturumunuzu kuruluşunuz açıyor.',
-  'settings.account.passkeys.full': 'Yeni bir geçiş anahtarı eklemek için önce birini kaldırın.',
+  'settings.account.passkeys.full':
+    'En fazla {count} geçiş anahtarı olabilir. Yenisini eklemek için önce birini kaldırın.',
   'settings.account.passkeys.unsupported': 'Bu tarayıcı geçiş anahtarı oluşturamıyor.',
   'settings.account.passkeys.addDialog.title': 'Geçiş anahtarı ekleyin',
   'settings.account.passkeys.addDialog.proof':
@@ -5018,12 +5025,22 @@ export const tr = {
   'settings.account.passkeys.notAdded.failed':
     'Bu tarayıcı ya da cihaz geçiş anahtarı oluşturamadı. Hiçbir şey değişmedi.',
   'settings.account.passkeys.notAdded.refused':
-    'Sunucu geçiş anahtarını kabul etmedi. Hiçbir şey değişmedi.',
+    'Sunucu geçiş anahtarını kabul etmedi; hesabınıza eklenmedi.',
   'settings.account.passkeys.notAdded.limit':
     'Hesabınızda olabilecek en çok sayıda geçiş anahtarı var. Önce birini kaldırın.',
   'settings.account.passkeys.notAdded.organisation':
     'Oturumunuzu kuruluşunuz açtığı için hesabınıza geçiş anahtarı eklenemez.',
-  'settings.account.passkeys.notAdded.unknown': 'Geçiş anahtarı kaydedilmemiş olabilir.',
+  'settings.account.passkeys.notAdded.unknown':
+    'Geçiş anahtarının kaydedilip kaydedilmediği belli değil; kaydedildiyse bu sayfada listelenir.',
+  'settings.account.passkeys.notAdded.leftOnDevice':
+    'Cihazınızın az önce oluşturduğu anahtar parola yöneticisinde hâlâ görünebilir; oradan silin.',
+  'settings.account.passkeys.notAdded.unloaded':
+    'Sayfanın bir parçası yüklenemedi. Bağlantınızı denetleyip yeniden deneyin ya da sayfayı yenileyin.',
+  'settings.account.passkeys.saving.title': 'Geçiş anahtarınız kaydediliyor',
+  'settings.account.passkeys.saving.body': 'Cihazınız anahtarı oluşturdu; sunucu kaydediyor.',
+  'settings.account.passkeys.saving.status': 'Kaydediliyor',
+  'settings.account.passkeys.addDialog.spent':
+    'İlk deneme yeniden kullanılamadığı için baştan başlanıyor.',
   'settings.account.passkeys.added.title': 'Geçiş anahtarınız eklendi',
   'settings.account.passkeys.added.body': 'Bir ad verin ki sonra hangisi olduğunu bilesiniz.',
   'settings.account.passkeys.name.label': 'Anahtarın adı',

@@ -28,6 +28,7 @@ import { updateMyProfile } from '../profile';
 import { readMyQuietHours, setMyQuietHours } from '../quiet-hours';
 import { setMyAway } from '../away';
 import { Elysia, type AnyElysia } from 'elysia';
+import { passkeyRoutes } from './passkey-routes';
 import { creatingOf, sendingOf, type RouteContext } from '../route-context';
 import { respond } from '../route-answers';
 
@@ -177,5 +178,6 @@ export const meRoutes = (
         set.status = 204;
         return null;
       })
+      .use(passkeyRoutes(context))
   );
 };

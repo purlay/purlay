@@ -164,11 +164,24 @@ type EmailChangeRefusal = keyof typeof EMAIL_CHANGE_REFUSALS;
 export const isEmailChangeRefusal = (code: FailureCode): code is EmailChangeRefusal =>
   Object.hasOwn(EMAIL_CHANGE_REFUSALS, code);
 
+/** What is refused of a passkey (D-566): no screen adds one yet, so none has words of its own. */
+const PASSKEY_REFUSALS = {
+  PASSKEY_NOT_FOUND: 'failure.gone',
+  PASSKEY_NOT_OFFERED: 'failure.refused',
+  PASSKEY_NOT_ADDED: 'failure.refused',
+  PASSKEYS_LIMIT: 'failure.refused',
+} as const satisfies Partial<Record<FailureCode, FailureKey>>;
+type PasskeyRefusal = keyof typeof PASSKEY_REFUSALS;
+
+export const isPasskeyRefusal = (code: FailureCode): code is PasskeyRefusal =>
+  Object.hasOwn(PASSKEY_REFUSALS, code);
+
 /** Which sentence says it. Exhaustive: a new server code is a compile error until it is placed. */
 export const failureKey = (code: FailureCode): FailureKey => {
   if (isProjectPartRefusal(code)) return 'failure.refused';
   if (isWebhookRefusal(code)) return WEBHOOK_REFUSALS[code];
   if (isEmailChangeRefusal(code)) return EMAIL_CHANGE_REFUSALS[code];
+  if (isPasskeyRefusal(code)) return PASSKEY_REFUSALS[code];
   switch (code) {
     case 'WORKSPACE_ACCESS_REQUIRED':
       return 'failure.workspaceAccess';
@@ -251,7 +264,6 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'ATTACHMENT_NOT_FOUND':
     case 'SESSION_NOT_FOUND':
     case 'IDENTITY_NOT_LINKED':
-    case 'PASSKEY_NOT_FOUND':
     case 'INVITATION_NOT_FOUND':
     case 'EXPORT_NOT_FOUND':
     case 'SIGN_IN_LINK_NOT_FOUND':
@@ -342,10 +354,6 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'LAST_CHANNEL_MEMBER':
     // Said by the dialog that removes a way to sign in, in words of its own (D-507).
     case 'LAST_WAY_IN':
-    // A passkey that cannot be added (D-566); no screen adds one yet.
-    case 'PASSKEY_NOT_OFFERED':
-    case 'PASSKEY_NOT_ADDED':
-    case 'PASSKEYS_LIMIT':
     // Said in words of its own by the channel's retention form (D-225); anywhere else, refused.
     case 'RETENTION_TOO_SHORT':
     // Saved views (D-377): the bar that says them in words of their own is built with the views' screens.

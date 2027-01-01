@@ -27,9 +27,12 @@ import {
   type Tenant,
 } from './support';
 
-const RICH = [
+test.use({ ownPeople: { others: ['alice', 'bob', 'carol'] } });
+
+const rich = ({ usernames }: Tenant): readonly string[] => [
   'Plain words with a **bold** claim and a link to https://example.com/a/very/long/path?with=query.',
-  'Inline `code` and a mention of @alice and @bob, and a long unbroken token ' + 'x'.repeat(120),
+  `Inline \`code\` and a mention of @${usernames.alice} and @${usernames.bob}, and a long unbroken token ` +
+    'x'.repeat(120),
   '```ts\nconst answer: number = 42;\nconsole.log(`the answer is ${answer}`);\n```',
   'A line\nand another line\n\nand a paragraph after a blank one',
 ];
@@ -42,11 +45,13 @@ test.describe('a populated channel', () => {
     signIn,
     room,
     api,
+    tenant,
     expectNoAxe,
   }) => {
     const made = await room({ members: ['dogancan', 'alice', 'bob'] });
-    const first = await api('carol').say(made.id, RICH[0] ?? '');
-    for (const text of RICH.slice(1)) await api('bob').say(made.id, text);
+    const texts = rich(tenant);
+    const first = await api('carol').say(made.id, texts[0] ?? '');
+    for (const text of texts.slice(1)) await api('bob').say(made.id, text);
     await api('carol').react(first.id, '🚀');
     await api('bob').react(first.id, '🚀');
     await api('bob').react(first.id, '👀');
@@ -138,13 +143,14 @@ test.describe('the other screens', () => {
     signIn,
     room,
     api,
+    tenant,
     expectNoAxe,
   }) => {
     const made = await room({ members: ['dogancan', 'alice', 'bob'] });
     const root = await api('carol').say(made.id, 'is this audited?');
     await api('bob').say(made.id, 'yes', { parentId: root.id });
     await signIn();
-    await page.goto('/w/acme-eng/questions');
+    await page.goto(`/w/${tenant.slug}/questions`);
     await ready(page);
     await expect(page.getByText('is this audited?').first()).toBeVisible();
     await expectNoAxe();

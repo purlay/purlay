@@ -107,6 +107,8 @@ export interface Tenant {
   readonly workspaceId: string;
   readonly tokens: Readonly<Record<Persona, string>>;
   readonly userIds: Readonly<Record<Persona, string>>;
+  /** What `@` mentions them by: a person of the test's own has one no run drew before. */
+  readonly usernames: Readonly<Record<Persona, string>>;
 }
 
 export interface ApiClient {

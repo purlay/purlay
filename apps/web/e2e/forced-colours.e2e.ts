@@ -10,6 +10,8 @@ import { expect, test } from './fixtures';
 import { makeProject, populate, projectReady } from './projects-world';
 import { isNarrow, onEngine, shellReady, uniqueName } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'bob', 'carol'] } });
+
 const forced = (page: Page): Promise<void> => page.emulateMedia({ forcedColors: 'active' });
 
 /** The ids of the rows drawn with an edge, and of the one the field that walks them names. */
@@ -51,7 +53,7 @@ test.describe('forced colours keep what a fill alone would tell (#2785)', () => 
     signIn,
     api,
     tenant,
-    world,
+    room,
   }) => {
     const owner = api('dogancan');
     const made = await makeProject(
@@ -61,9 +63,11 @@ test.describe('forced colours keep what a fill alone would tell (#2785)', () => 
       { leadId: tenant.userIds.dogancan },
     );
     await populate(owner, tenant.workspaceId, made, tenant.userIds.dogancan);
+    // Two people to mention whose names begin alike, and the viewer's own.
+    const channel = await room({ members: ['dogancan', 'alice'] });
     await signIn();
     await forced(page);
-    await page.goto(`/w/${tenant.slug}/c/${world.channels.api}`);
+    await page.goto(channel.path);
     await shellReady(page);
 
     await page.keyboard.press('ControlOrMeta+k');
@@ -134,12 +138,12 @@ test.describe('forced colours keep what a fill alone would tell (#2785)', () => 
   test('a chosen radio, filter and emoji are told from the rest @look', async ({
     page,
     signIn,
-    world,
+    tenant,
     room,
   }) => {
     await signIn();
     await forced(page);
-    await page.goto(`/w/${world.workspace.slug}/settings/preferences`);
+    await page.goto(`/w/${tenant.slug}/settings/preferences`);
     await shellReady(page);
     // The dot is what a chosen radio draws: in the highlight, not in the ground's own colour.
     const radio = page.getByRole('radio', { name: /English/ });
@@ -150,7 +154,7 @@ test.describe('forced colours keep what a fill alone would tell (#2785)', () => 
       await radio.evaluate((element) => getComputedStyle(element).backgroundColor),
     );
 
-    await page.goto(`/w/${world.workspace.slug}/settings/members`);
+    await page.goto(`/w/${tenant.slug}/settings/members`);
     const filter = page.getByRole('group', { name: 'Membership access' });
     await expect(filter.getByRole('button', { name: 'Members' })).toHaveCSS(
       'outline-style',

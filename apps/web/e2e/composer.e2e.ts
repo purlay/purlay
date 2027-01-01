@@ -12,6 +12,8 @@ import { MeResponse } from '@purlay/types';
 import { expect, test } from './fixtures';
 import { navLink, onEngine, rowWith } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'bob', 'carol'] } });
+
 const boxOf = (page: Page, name: string): Locator =>
   page.getByRole('textbox', { name: `Message ${name}` });
 
@@ -424,6 +426,7 @@ test.describe('what is refused before it leaves', () => {
     signIn,
     room,
     api,
+    tenant,
   }) => {
     const made = await room({ members: ['dogancan', 'alice'] });
     await signIn();
@@ -437,7 +440,7 @@ test.describe('what is refused before it leaves', () => {
     }
     expect(await stored((path) => api('dogancan').get(path), made.id)).toEqual([]);
 
-    await box.fill('`@here` is how Slack does it, @alice');
+    await box.fill(`\`@here\` is how Slack does it, @${tenant.usernames.alice}`);
     await box.press('Enter');
     await expect(rowWith(page, 'is how Slack does it')).toBeVisible();
     await expect(box).toHaveValue('');
@@ -791,7 +794,7 @@ test.describe('@ and a name', () => {
       page,
       signIn,
       room,
-      world,
+      tenant,
       api,
       expectNoAxe,
     }, testInfo) => {
@@ -808,7 +811,7 @@ test.describe('@ and a name', () => {
           json: {
             ...body,
             memberships: body.memberships.map((membership) =>
-              membership.workspace.id === world.workspace.id
+              membership.workspace.id === tenant.workspaceId
                 ? {
                     ...membership,
                     role: 'member',
@@ -877,7 +880,7 @@ test.describe('@ and a name', () => {
         await box.fill('Can you check, @ali');
         await expect(list.getByRole('option', { name: /Alice Chen/ })).toBeVisible();
         await box.press('Enter');
-        await expect(box).toHaveValue('Can you check, @alice ');
+        await expect(box).toHaveValue(`Can you check, @${tenant.usernames.alice} `);
         await expect(box).toBeFocused();
         expect(await stored((path) => api('dogancan').get(path), made.id)).toEqual([]);
         await box.fill('');
@@ -890,9 +893,11 @@ test.describe('@ and a name', () => {
     signIn,
     room,
     api,
+    tenant,
     expectNoAxe,
   }) => {
     const made = await room({ members: ['dogancan', 'alice'] });
+    const handle = `@${tenant.usernames.alice}`;
     await signIn();
     await page.goto(made.path);
     const box = boxOf(page, made.name);
@@ -909,15 +914,15 @@ test.describe('@ and a name', () => {
     await expectNoAxe();
     await alice.click();
     await expect(list).toHaveCount(0);
-    await expect(box).toHaveValue('can you look, @alice ');
+    await expect(box).toHaveValue(`can you look, ${handle} `);
     await expect(box).toBeFocused();
     await box.pressSequentially('please?');
     await box.press('Enter');
     await expectDelivered(page, 'please?');
     // Drawn as a mention: the server resolved the handle to Alice.
-    await expect(rowWith(page, 'please?').locator('[data-mention]')).toHaveText('@alice');
+    await expect(rowWith(page, 'please?').locator('[data-mention]')).toHaveText(handle);
     expect(await stored((path) => api('dogancan').get(path), made.id)).toEqual([
-      'can you look, @alice please?',
+      `can you look, ${handle} please?`,
     ]);
   });
 
@@ -925,13 +930,14 @@ test.describe('@ and a name', () => {
     page,
     signIn,
     room,
+    tenant,
   }) => {
     const made = await room({ members: ['dogancan', 'alice'] });
     await page.route('**/api/workspaces/*/members*', async (route) => {
       const response = await route.fetch();
       const body = (await response.text())
         .replaceAll('"Alice Chen"', '"Alice Alexandra Chen-Featherstonehaugh"')
-        .replaceAll('"alice"', '"alice-chen-featherstonehaugh"');
+        .replaceAll(`"${tenant.usernames.alice}"`, '"alice-chen-featherstonehaugh"');
       await route.fulfill({ response, body });
     });
     await page.setViewportSize({ width: 320, height: 640 });
@@ -951,8 +957,10 @@ test.describe('@ and a name', () => {
     signIn,
     room,
     api,
+    tenant,
   }) => {
     const made = await room({ members: ['dogancan', 'alice'] });
+    const handle = `@${tenant.usernames.alice}`;
     await signIn();
     await page.goto(made.path);
     const box = boxOf(page, made.name);
@@ -961,12 +969,12 @@ test.describe('@ and a name', () => {
     // The list is there before Enter is pressed: Enter with no list is a send, as it should be.
     await expect(list.getByRole('option', { name: /Alice Chen/ })).toBeVisible();
     await box.press('Enter');
-    await expect(box).toHaveValue('@alice ');
+    await expect(box).toHaveValue(`${handle} `);
     await box.pressSequentially('and @bo');
     await expect(list.getByRole('option', { name: /Bob Okafor/ })).toBeVisible();
     await box.press('Escape');
     await expect(list).toHaveCount(0);
-    await expect(box).toHaveValue('@alice and @bo');
+    await expect(box).toHaveValue(`${handle} and @bo`);
     await expect(box).toBeFocused();
     expect(await stored((path) => api('dogancan').get(path), made.id)).toEqual([]);
   });

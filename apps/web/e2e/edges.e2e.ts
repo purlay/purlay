@@ -17,6 +17,8 @@ import { expect, test } from './fixtures';
 import { addItem, makeProject, populate, projectReady, type MadeProject } from './projects-world';
 import { isNarrow, shellReady, uniqueName, wallClock, type ApiClient } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'bob', 'carol'] } });
+
 const THEMES = ['light', 'dark', 'midnight'] as const;
 type Theme = (typeof THEMES)[number];
 
@@ -186,13 +188,13 @@ const world = async (
 };
 
 /** A conversation's every kind of content: a link, code inline and in a block, a quote, a table, a rule, a list. */
-const RICH = [
+const rich = (mentioned: string): readonly [string, ...string[]] => [
   'Plain words with a **bold** claim, then a link: https://example.com/a/path.',
-  'Inline `code`, a mention of @alice, and a block:\n```ts\nconst yanıt: number = 42;\n```',
+  `Inline \`code\`, a mention of @${mentioned}, and a block:\n\`\`\`ts\nconst yanıt: number = 42;\n\`\`\``,
   '> quoted from the runbook\n\n- one\n- two',
   '| Depo | Durum |\n| --- | --- |\n| Gebze | açık |\n| Iğdır | kapalı |',
   'above the rule\n\n---\n\nbelow the rule',
-] as const;
+];
 
 test.describe('no edge the screens draw is black', () => {
   test.beforeEach(({ page }) => {
@@ -296,13 +298,15 @@ test.describe('no edge the screens draw is black', () => {
     signIn,
     room,
     api,
+    tenant,
   }) => {
     await page.route('**/api/messages/*/link-preview', async (route) => {
       await route.fulfill({ status: 200, contentType: 'application/json', body: 'null' });
     });
     const made = await room({ members: ['dogancan', 'alice', 'bob'] });
-    const first = await api('alice').say(made.id, RICH[0]);
-    for (const text of RICH.slice(1)) await api('bob').say(made.id, text);
+    const [opening, ...rest] = rich(tenant.usernames.alice);
+    const first = await api('alice').say(made.id, opening);
+    for (const text of rest) await api('bob').say(made.id, text);
     await api('bob').react(first.id, '🚀');
     await api('alice').say(made.id, 'a first answer', { parentId: first.id });
     await signIn();

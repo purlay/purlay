@@ -5,7 +5,7 @@
  * application the browser no longer provides on its own.
  */
 import { expect, focused, tabTo, test } from './fixtures';
-import { onEngine, shellReady, uniqueName, WEBKIT_TAB } from './support';
+import { history, onEngine, shellReady, uniqueName, WEBKIT_TAB } from './support';
 import { STILL } from '../screenshot-tolerance';
 
 test.describe('the keyboard', () => {
@@ -192,12 +192,15 @@ test.describe('the permissions the page keeps (#638)', () => {
 });
 
 test.describe('the frame never scrolls the page', () => {
+  // The projects it makes are written by people of its own; the rest of this file reads the seeded world.
+  test.use({ ownPeople: { others: ['alice', 'bob', 'carol'] } });
+
   test('at a laptop’s and a phone’s height, with more projects than the sidebar shows, only the regions inside scroll', async ({
     page,
     signIn,
     api,
     tenant,
-    world,
+    room,
   }) => {
     test.setTimeout(90_000);
     const owner = api('dogancan');
@@ -218,12 +221,17 @@ test.describe('the frame never scrolls the page', () => {
       );
     }
     const project = `/w/${tenant.slug}/projects/p/${made[0]?.id ?? ''}`;
+    // A conversation longer than the window, with a code block in it.
+    const channel = await room({
+      members: ['dogancan', 'alice', 'bob', 'carol'],
+      messages: [...history(30), { by: 'carol', text: '```ts\nconst answer: number = 42;\n```' }],
+    });
     const places = [
       `/w/${tenant.slug}/projects`,
       project,
       `${project}?view=board`,
       `/w/${tenant.slug}/settings/profile`,
-      `/w/${world.workspace.slug}/c/${world.channels.api}`,
+      channel.path,
     ];
     await signIn();
     for (const viewport of [

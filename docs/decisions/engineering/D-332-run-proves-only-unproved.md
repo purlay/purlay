@@ -4,6 +4,7 @@
 *Amended by D-409: a light pull request also skips the browser, module-cell and measurement jobs; the merge queue runs them.*
 *Amended by D-469: a merge queue entry with the very tree of its pull request is proved by that pull request's run, on stricter terms than main's.*
 *Amended by D-472: main does not measure a commit the merge queue measured, nor run its module matrix and mutations again; the queue's numbers become main's baselines.*
+*Amended 2027-01-01 (#3179): the parts of `lint` run at once; see the last paragraph.*
 
 **Decided under the owner's standing instruction to decide and proceed**, from the request that a merge take minutes and a release ten, without raising the risk. A pull request took 26 minutes, all of it the `schema` job's coverage run of 29,889 tests (the browser suites, 10–12 minutes, ran beside it); main then ran the same 26 minutes again on a commit whose content a pull request had just passed, and the release's own pull request, which changes a version and some notes, paid it a third time. Measured, not guessed: there is no single slow test (the largest file is 6% of the time); the suite is simply large.
 
@@ -17,3 +18,5 @@
 **Time.** A light pull request (a release's, a documents') takes about five minutes where it took 26. A code pull request still takes the coverage run's 26 minutes — about twelve on a larger runner, which is the owner's cost to decide. Main takes about six minutes for content a pull request had passed, where it took 26, so a release is published about fifteen minutes after its pull request is opened, where it took an hour.
 
 **Cost of reversing.** Delete the `scope` job and its `needs`; `schema` and `static` run on everything again.
+
+**`static`'s lint runs its parts at once (2027-01-01, #3179).** `static` reached its 15 minutes on a slow runner and put two pull requests out of the merge queue: lint alone took 284 to 606 s, one ESLint process after another, and two of them (`apps/web`, `apps/api`) were nearly all of it. The same files and rules are now linted in parts: a workspace with more than 500 sources is split by its directories, the largest part starts first, and as many run at once as there are cores, and 4 GiB for each after 2 GiB left over (3 on a 4-core, 16 GB runner; a `--fix` run takes one at a time). Measured on a 10-core Mac: 280 s one after another; 93 s at 7 at once; 141 s at 3, the largest process holding 3.2 GiB. The list of files linted is the same before and after (4,908). The job's limit is unchanged. *Rejected:* raising the limit; a job of its own for lint, not needed while the job ends well under its limit; running `typecheck:ts6` beside lint, since 3.2 GiB more does not fit beside three linters. *Cost of reversing:* a bound of one.

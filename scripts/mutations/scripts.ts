@@ -1535,10 +1535,10 @@ export const SCRIPTS: readonly Mutation[] = [
   },
   {
     id: 'lint-child-failure-accepted',
-    why: 'A failed or killed ESLint child is hidden by a successful final process.',
+    why: "a group's failure is lost: a failed or killed ESLint child is hidden by a successful final one",
     file: 'scripts/lint-runner.ts',
-    find: '    if (code !== 0) return code;',
-    replace: '',
+    find: 'codes.find((code) => code !== 0) ?? 0',
+    replace: 'codes.at(-1) ?? 0',
     tests: ['scripts/lint.test.ts'],
   },
   {
@@ -1553,7 +1553,7 @@ export const SCRIPTS: readonly Mutation[] = [
     id: 'lint-root-sources-forgotten',
     why: 'Root configuration and newly added root sources are never checked.',
     file: 'scripts/lint-runner.ts',
-    find: '  if (files.length > 0) groups.push(files);',
+    find: '  if (files.length > 0) groups.push({ paths: files, files: files.length });',
     replace: '',
     tests: ['scripts/lint.test.ts'],
   },
@@ -1577,8 +1577,8 @@ export const SCRIPTS: readonly Mutation[] = [
     id: 'lint-workspace-sources-forgotten',
     why: 'Workspace expansion omits existing and new workspace sources.',
     file: 'scripts/lint-runner.ts',
-    find: '          groups.push([join(entry.name, child)]);',
-    replace: '          void child;',
+    find: 'groups.push(...packed(piecesOf(root, path, partFiles), partFiles));',
+    replace: '          void path;',
     tests: ['scripts/lint.test.ts'],
   },
   {

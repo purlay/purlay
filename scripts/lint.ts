@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import packageJson from '../package.json' with { type: 'json' };
 import { lintMain } from './lint-runner';
 
-process.exitCode = lintMain(
+process.exitCode = await lintMain(
   resolve(import.meta.dirname, '..'),
   packageJson.workspaces,
   Bun.argv.slice(2),

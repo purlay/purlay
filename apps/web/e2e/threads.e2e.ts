@@ -8,6 +8,8 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test, type Persona, type Room } from './fixtures';
 import { history, writeInParallel, type ApiClient, skipReleaseNotes, rowWith } from './support';
 
+test.use({ ownPeople: { others: ['alice', 'bob', 'carol'] } });
+
 interface Question extends Room {
   readonly rootId: string;
   readonly question: string;
@@ -254,7 +256,7 @@ test.describe('resolving', () => {
     baseURL,
     room,
     api,
-    world,
+    tenant,
     securityPolicy,
   }, info) => {
     const made = await aQuestion(room, api);
@@ -280,7 +282,7 @@ test.describe('resolving', () => {
       await context.addCookies([
         {
           name: '__Host-purlay_session',
-          value: world.personas.dogancan.token,
+          value: tenant.tokens.dogancan,
           domain: new URL(baseURL ?? 'http://localhost').hostname,
           path: '/',
           httpOnly: true,
@@ -365,10 +367,11 @@ test.describe('the open questions', () => {
     signIn,
     room,
     api,
+    tenant,
   }) => {
     const made = await aQuestion(room, api);
     await signIn();
-    await page.goto('/w/acme-eng/questions');
+    await page.goto(`/w/${tenant.slug}/questions`);
     const group = page.getByRole('region', { name: new RegExp(made.name) });
     await expect(group).toBeVisible();
     await expect(group).toContainText('1');
@@ -380,7 +383,7 @@ test.describe('the open questions', () => {
     await expect(threadOf(page, made.rootId)).toBeVisible();
 
     // Back in the list, a thread resolved by somebody else is gone without a reload.
-    await page.goto('/w/acme-eng/questions');
+    await page.goto(`/w/${tenant.slug}/questions`);
     await expect(group).toBeVisible();
     await api('carol').resolve(made.rootId);
     await expect(group).toHaveCount(0, { timeout: 5_000 });
@@ -426,12 +429,12 @@ test.describe('the open questions', () => {
     expect(box?.y ?? 1e9).toBeLessThanOrEqual((frame?.y ?? 0) + (frame?.height ?? 0));
   });
 
-  test('says so when every thread is resolved', async ({ page, signIn }) => {
+  test('says so when every thread is resolved', async ({ page, signIn, tenant }) => {
     // A workspace-wide view cannot be emptied by one test; the empty state is asserted on the
     // component with the API faked (`questions-screen.test.tsx`). Here: the screen is reachable
     // and its header says what it is.
     await signIn();
-    await page.goto('/w/acme-eng/questions');
+    await page.goto(`/w/${tenant.slug}/questions`);
     await expect(page.getByRole('heading', { level: 1, name: 'Open questions' })).toBeVisible();
   });
 });

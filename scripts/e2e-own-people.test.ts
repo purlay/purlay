@@ -18,7 +18,6 @@ const FROM_FIXTURES = /from '\.\/(?:guest-)?fixtures?'/;
 
 /** Still on the seeded people: they read the seeded world, or were not moved yet (#3029). */
 const STILL_SHARED: readonly string[] = [
-  'a11y',
   'about',
   'account-changed',
   'announcement',
@@ -29,12 +28,10 @@ const STILL_SHARED: readonly string[] = [
   'channel-settings',
   'chat-feed-motion',
   'chat-polish',
-  'composer',
   'conversations',
   'dialogs',
   'diff',
   'draft-each-tab',
-  'edges',
   'edit-history',
   'editing',
   'export',
@@ -42,8 +39,6 @@ const STILL_SHARED: readonly string[] = [
   'feeds',
   'focus',
   'followed',
-  'forced-colours',
-  'frame',
   'github',
   'hostile',
   'ideas-new-on-phone',
@@ -105,7 +100,6 @@ const STILL_SHARED: readonly string[] = [
   'status-clears',
   'submenu-crossing',
   'thread-back',
-  'threads',
   'timed-mute',
   'tokens',
   'unavailable-buttons',

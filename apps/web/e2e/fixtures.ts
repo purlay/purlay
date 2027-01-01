@@ -425,9 +425,11 @@ export const test = base.extend<Fixtures>({
   tenant: async ({ world, baseURL, ownPeople, newcomer }, use) => {
     const tokens = {} as Record<Persona, string>;
     const userIds = {} as Record<Persona, string>;
+    const usernames = {} as Record<Persona, string>;
     for (const persona of ['dogancan', 'alice', 'bob', 'carol'] as const) {
       tokens[persona] = world.personas[persona].token;
       userIds[persona] = world.personas[persona].userId;
+      usernames[persona] = world.personas[persona].username;
     }
     let workspace: Pick<OwnWorkspace, 'id' | 'slug'> = world.workspace;
     if (ownPeople !== null) {
@@ -436,11 +438,14 @@ export const test = base.extend<Fixtures>({
         const person = await newcomer(persona, world.personas[persona].displayName);
         tokens[persona] = person.token;
         userIds[persona] = person.userId;
+        usernames[persona] = person.username;
         return person;
       };
-      const owner = await own('dogancan');
-      const others: Newcomer[] = [];
-      for (const persona of ownPeople.others ?? []) others.push(await own(persona));
+      // Made at once: each is a process of its own, and one after another they are most of what own people cost a test.
+      const [owner, ...others] = await Promise.all([
+        own('dogancan'),
+        ...(ownPeople.others ?? []).map(own),
+      ]);
       workspace = await workspaceFor(owner, ...others);
     }
     await use({
@@ -449,6 +454,7 @@ export const test = base.extend<Fixtures>({
       workspaceId: workspace.id,
       tokens,
       userIds,
+      usernames,
     });
   },
 

@@ -646,6 +646,18 @@ it. On a narrow window the navigation opens as the sidebar does.
   no longer linked, with nothing about devices. A first password then asks to sign in again first, with the way to it. Where nothing else signs in the row
   says that it is the only way in, with what to do first where a password may be set, and has no button, and single sign-on's says that an administrator of the server can change it (D-507). There is no **Connect GitHub**: one verified address is one account (D-179 §5), so a
   person who signs in with GitHub on an address they verified by link arrives in the account they have.
+  The **Passkeys** row (*Geçiş anahtarları*, D-566) stands after the password, with **Add a passkey…** at its end and the keys in rows
+  of their own under its words: the name, or *Passkey* where it has none, the day it was added and the day it last signed in, or *Not used
+  yet*. It is not drawn where the account has no key and none may be added. A browser without passkeys lists the keys and says so where
+  the button stands; an account at its limit says to remove one first. A key that signs nobody in here says why, and one that is the only
+  way in says so and has no **Remove…**. The row's **…** opens **Rename…** and **Remove…**; a server that takes no passkeys offers no
+  renaming. Adding is one dialog of steps: the proof (the password where the account has one, a code where its second step is on, and
+  otherwise only **Continue**), *Waiting for you* while the browser's own prompt is open, and then the name, or *Passkey not added* with
+  why. **Cancel** closes the prompt. **Retry** (*Yeniden dene*) asks the device again with the same options while they live, so no code
+  is typed twice, and asks for the proof anew past their five minutes. Closed at the name, the key stays unnamed. The focus goes with
+  each step and the step is read out. The wait is a person's, not a load's, so it is a turning glyph beside words. Removing asks
+  *Remove {name}?*, says that the other devices are signed out and that the device's password manager may go on showing the key; after
+  it the focus is on the list, and the browser is told that the key is gone, which nothing waits for.
   The **Password** row says since when it is the account's and when it last signed in, or that the server takes no passwords now, and **Change…**
   (*Değiştir…*) opens a dialog: *Current password* and *New password*, with the policy's rules shown as met, broken or not yet known as
   the new one is typed (the same `passwordProblem` the server runs, §11). A
@@ -1850,6 +1862,7 @@ missing specified behaviour and does not merge.
 | Exporting the workspace (owner) | "You have not exported this workspace yet." | Skeleton in the dialog; one being made says so, and the list is read again until it is not | Retry in the dialog; one already being made is said, and the list read again; any other refusal above the buttons. A failed export says why by its code; a ready one is a link that works once; once followed it reads "Downloaded", says to export again if no file arrived, and the list is read again so what the server holds replaces the guess (D-140) |
 | Your data (Sessions & account) | "You have not exported your data yet." | Skeleton in the card; one being made says so, and the list is read again until it is not | Retry in the card; one already being made is said, and the list read again; past the day's limit, how many a day; any other refusal beside the button. An account suspended or erased before it was made is said as such; the rest as an owner's export (D-241) |
 | How you sign in (Sessions & account) | n/a — always an address, and whether a link to it signs in; a provider's row is there only when it is linked, and is not offered otherwise | Skeleton in the card; while a provider is removed the button is busy and the question stays open | Retry in the card (D-176, D-179). A removal refused: under the field it is about, or over the buttons — nothing else signs in any more, a wait in minutes, a sign-in too old with the way to a fresh one, anything else with its reason; the typing kept (D-507) |
+| Passkeys (Sessions & account, a row and its dialogs) | No key: the sentence and the button. None and none to be added: no row | Part of the ways-in card; while the device is asked, *Waiting for you* with **Cancel** | Not added: why, with **Retry** where trying again can help. A removal or a name refused: over the buttons or under the field, the typing kept. One gone already is said, and the list read again (D-566) |
 | Set a password (Sessions & account, a dialog) | n/a — offered only where the account may choose one | Not drawn until how the person signs in is known | A broken rule beside the field, before anything is sent; a sign-in too old, with the way to a fresh one; a wait in minutes; any other refusal above the button, the typing kept; one set elsewhere meanwhile closes it with a toast, and the row says what is so now (D-481) |
 | Where you are signed in (Sessions & account) | n/a — this session is always there | Skeleton in the card | Retry in the card; a sign-out refused puts the row back and says why in a toast (D-193) |
 | Archived channels (General) | "No channel is archived." | Skeleton in the card | Retry in the card; a restore refused because the name is taken says to rename the other channel first (D-232) |

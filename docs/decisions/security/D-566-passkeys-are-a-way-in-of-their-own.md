@@ -74,7 +74,7 @@ the ways in, erases an account or exports it has to know it before the first one
     the person’s to remove.
 25. **A letter and `account.passkey_removed`.** The answer is the key’s host and credential id, for a client to tell the device.
 
-**Not yet.** There is no screen. `passkey` of `AuthMethods` says whether this server takes them, not whether anybody has one.
+**Not yet.** The account page sees, adds, names and removes keys; the sign-in screen offers none. `passkey` of `AuthMethods` says whether this server takes them, not whether anybody has one.
 
 **Linking asks the same rule.** Linking a company's identity, its directory's included, makes the account an organisation's, and its keys
 then count for nothing. The link asks the rule about the account as it will stand once linked, before it writes anything and with the

@@ -21,7 +21,6 @@ import {
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import { atomicallyOn } from '../../platform/transactions';
-import { recordServerAudit } from '../audit/server-audit';
 import { counted, openCounts, type Count } from './counters';
 import { passkeyAdditionIdentifier, passkeyAdditionsKey } from './held-passkeys';
 import {
@@ -221,6 +220,8 @@ export interface PasskeyAddDependencies {
   readonly clock: Clock;
   readonly party: PasskeyParty;
   readonly server: SignInServer;
+  /** The line of the server's trail about it, in the addition's transaction: the trail's module is above this one. */
+  readonly trail: (transaction: Transaction, userId: string) => Promise<void>;
   /** The letter about it, after the commit; it throws nothing. */
   readonly tell: (userId: string) => Promise<void>;
 }
@@ -278,11 +279,7 @@ export const addPasskey = async (
     const held = await accountWithRoom(transaction, userId);
     if (!isProvedAlike(begun, held)) throw notAdded();
     const passkeyId = await kept(transaction, dependencies, userId, key);
-    await recordServerAudit(transaction, clock, {
-      actorUserId: userId,
-      action: 'account.passkey_added',
-      targetUserId: userId,
-    });
+    await dependencies.trail(transaction, userId);
     const account = await signInAccount(transaction, userId);
     const listed =
       account === undefined ? [] : await listPasskeys(transaction, userId, account, server);

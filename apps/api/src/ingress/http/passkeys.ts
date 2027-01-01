@@ -10,6 +10,7 @@ import {
   type Passkey,
   type PasskeyCreationOptions,
 } from '@purlay/types';
+import { recordServerAudit } from '../../modules/audit/server-audit';
 import { passkeyPartyOf, type PasskeyParty } from '../../modules/auth/passkey-party';
 import {
   addPasskey,
@@ -66,6 +67,13 @@ export const addMyPasskey = async (
       database,
       clock,
       server: signInServerOf(auth),
+      trail: async (transaction, userId) => {
+        await recordServerAudit(transaction, clock, {
+          actorUserId: userId,
+          action: 'account.passkey_added',
+          targetUserId: userId,
+        });
+      },
       tell: auth.tellPasskeyAdded,
     },
     caller,

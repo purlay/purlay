@@ -9,6 +9,7 @@ const pillTones = {
   quiet: 'bg-surface-200 text-ink-muted',
   success: 'bg-success-subtle text-success-text',
   warning: 'bg-warning-subtle text-warning-text',
+  danger: 'bg-danger-subtle text-danger-text',
 } as const;
 
 /** A short state beside a row's name. */

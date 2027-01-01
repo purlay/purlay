@@ -49,7 +49,9 @@ export const ADMIN_WORKSPACE: ServerWorkspace = {
   purgedAt: null,
   memberCount: 4,
   ownerCount: 1,
-  owners: [{ id: ADMIN_USER.id, displayName: ADMIN_USER.displayName, suspended: false }],
+  owners: [
+    { id: ADMIN_USER.id, displayName: ADMIN_USER.displayName, suspended: false, canSignIn: true },
+  ],
   hasUsableOwner: true,
   usedBytes: '2048',
   quotaBytes: '4096',

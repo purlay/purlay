@@ -14,7 +14,6 @@ import {
   readAdministrationMail,
   readAdministrationUsers,
   readAdministrationUser,
-  readAdministrationWorkspaces,
   readAdministrationAudit,
   downloadAdministrationAudit,
   readAdministrationOverview,
@@ -23,10 +22,8 @@ import {
   readAdministrationOutbox,
   readAdministrationOutboxFact,
   writeAdministrationOutbox,
-  writeAdministrationModule,
   writeAdministrationModuleSuspension,
   readAdministrationModules,
-  writeAdministrationQuota,
   turnOffAdministrationTwoFactor,
   writeAdministrationSessions,
   type AdministrationDependencies,
@@ -51,13 +48,16 @@ import {
 } from '../server';
 import { Elysia, type AnyElysia } from 'elysia';
 import type { RouteContext } from '../route-context';
+import { serverWorkspaceRoutes } from './server-workspace-routes';
+import type { ServerWorkspaceDependencies } from '../server-workspaces';
 
 export const serverRoutes = (
   context: RouteContext,
   setup: SetupDependencies,
   administration: AdministrationDependencies &
     ModuleGrantDependencies &
-    ModuleSuspensionDependencies,
+    ModuleSuspensionDependencies &
+    ServerWorkspaceDependencies,
 ): AnyElysia => {
   const { dependencies, sockets } = context;
 
@@ -117,10 +117,6 @@ export const serverRoutes = (
           await readAdministrationUser(administration, request, params.userId),
       )
       .get(
-        '/api/server/workspaces',
-        async ({ request }) => await readAdministrationWorkspaces(administration, request),
-      )
-      .get(
         '/api/server/outbox',
         async ({ request }) => await readAdministrationOutbox(administration, request),
       )
@@ -167,11 +163,6 @@ export const serverRoutes = (
         set.status = 204;
         return '';
       })
-      .post('/api/server/workspaces/:workspaceId/quota', async ({ request, params, body, set }) => {
-        await writeAdministrationQuota(administration, request, params.workspaceId, body);
-        set.status = 204;
-        return '';
-      })
       .get(
         '/api/server/modules',
         async ({ request }) => await readAdministrationModules(administration, request),
@@ -180,14 +171,6 @@ export const serverRoutes = (
         '/api/server/modules/:moduleId/suspension',
         async ({ request, params, body }) =>
           await writeAdministrationModuleSuspension(administration, request, params.moduleId, body),
-      )
-      .post(
-        '/api/server/workspaces/:workspaceId/modules',
-        async ({ request, params, body, set }) => {
-          await writeAdministrationModule(administration, request, params.workspaceId, body);
-          set.status = 204;
-          return '';
-        },
       )
       .get('/api/server/settings', async ({ request }) => await readServerSettings(setup, request))
       .post(
@@ -261,5 +244,6 @@ export const serverRoutes = (
         return '';
       })
       .use(admissionRoutes(administration))
+      .use(serverWorkspaceRoutes(administration))
   );
 };

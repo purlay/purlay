@@ -2,6 +2,7 @@
 import { sql, type Executor } from '@purlay/db';
 import {
   SERVER_SOLE_OWNERSHIPS_MAX,
+  SERVER_WORKSPACE_OWNERS_MAX,
   type ServerAuditPage,
   type ServerAuditQuery,
   type ServerUser,
@@ -14,6 +15,7 @@ import {
   type ServerWorkspacesQuery,
 } from '@purlay/types';
 import { asGrants } from '../../platform/grants';
+import { workspaceNotFound } from '../../platform/tenancy';
 import { effectiveModules } from '../../platform/module-kit/entitlement';
 import type { EntitlementCatalogue } from '../entitlements/apply';
 import { administratorCandidates } from './administrator-candidate';
@@ -25,6 +27,9 @@ import { LAST_USED_STALE_AFTER_MS } from '../auth/sessions';
 import { lapseCutoffs, type SessionLifetime } from '../auth/session-lifetime';
 import { snapshotOn } from '../../platform/transactions';
 import { accountMaySignIn } from '../../platform/may-sign-in';
+
+/** How many owners the list names of each workspace; its own page names more. */
+const LISTED_OWNERS = 3;
 
 const userColumns = [
   'id',
@@ -251,6 +256,133 @@ const grantsOf = async (
   return result;
 };
 
+/** One row of the console's inventory, as the database answers it. */
+interface WorkspaceRow {
+  readonly id: string;
+  readonly name: string;
+  readonly slug: string;
+  readonly created_at: Date;
+  readonly deleted_at: Date | null;
+  readonly purged_at: Date | null;
+  readonly storage_quota_bytes: string;
+  readonly used: string;
+  readonly members: string;
+  readonly owners_count: string;
+  readonly owners: ServerWorkspace['owners'];
+  readonly has_usable_owner: boolean;
+}
+
+/** Which workspaces to read: one by its id, or a page of those a search and a status leave. */
+interface WorkspaceSelection {
+  readonly id?: string;
+  readonly after?: string;
+  readonly status?: ServerWorkspacesQuery['status'];
+  readonly q?: string;
+  readonly ownersShown: number;
+  readonly limit: number;
+}
+
+// Pending uploads already consume space in the store, just as storageOf counts them for an upload.
+const used = sql<string>`(w.storage_used_bytes + coalesce((select sum(a.size_bytes) from attachments a where a.workspace_id = w.id and a.claimed_at is null), 0))`;
+
+/** What the console reads of a workspace: its own row, its size and its owners, and nothing of what is inside. */
+const workspaceRows = async (
+  tx: Executor,
+  selection: WorkspaceSelection,
+): Promise<readonly WorkspaceRow[]> => {
+  let statement = tx
+    .selectFrom('workspaces as w')
+    .select([
+      'w.id',
+      'w.name',
+      'w.slug',
+      'w.created_at',
+      'w.deleted_at',
+      'w.purged_at',
+      'w.storage_quota_bytes',
+    ])
+    .select([
+      used.as('used'),
+      sql<string>`(select count(*) from workspace_members m where m.workspace_id = w.id)`.as(
+        'members',
+      ),
+      sql<string>`(select count(*) from workspace_members m where m.workspace_id = w.id and m.role = 'owner')`.as(
+        'owners_count',
+      ),
+      sql<
+        ServerWorkspace['owners']
+      >`(select coalesce(json_agg(o), '[]'::json) from (select u.id, u.display_name as "displayName", u.suspended_at is not null as "suspended", ${accountMaySignIn('u')} as "canSignIn" from workspace_members m join users u on u.id = m.user_id where m.workspace_id = w.id and m.role = 'owner' order by u.id limit ${selection.ownersShown}) o)`.as(
+        'owners',
+      ),
+      sql<boolean>`exists (select 1 from workspace_members m join users u on u.id = m.user_id where m.workspace_id = w.id and m.role = 'owner' and ${accountMaySignIn('u')})`.as(
+        'has_usable_owner',
+      ),
+    ])
+    .orderBy('w.id', 'desc')
+    .limit(selection.limit);
+  if (selection.id !== undefined) statement = statement.where('w.id', '=', selection.id);
+  if (selection.after !== undefined) statement = statement.where('w.id', '<', selection.after);
+  if (selection.status === 'deleted') statement = statement.where('w.deleted_at', 'is not', null);
+  else if (selection.status === 'active' || selection.status === 'full')
+    statement = statement.where('w.deleted_at', 'is', null);
+  if (selection.status === 'full')
+    statement = statement.where(used, '>=', sql<string>`w.storage_quota_bytes`);
+  const words = selection.q?.trim();
+  if (words) {
+    const pattern = literalPattern(words);
+    statement = statement.where((eb) =>
+      eb.or([eb('w.name', 'ilike', pattern), eb('w.slug', 'ilike', pattern)]),
+    );
+  }
+  return await statement.execute();
+};
+
+const workspaceViews = async (
+  tx: Executor,
+  admin: ServerAdminSession,
+  rows: readonly WorkspaceRow[],
+  catalogue: EntitlementCatalogue,
+  running: readonly string[],
+): Promise<ServerWorkspace[]> => {
+  const ids = rows.map((row) => row.id);
+  const retention = await serverRetention(tx, admin, ids);
+  const grants = await grantsOf(tx, catalogue, running, ids);
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name,
+    slug: row.slug,
+    createdAt: row.created_at.toISOString(),
+    deletedAt: iso(row.deleted_at),
+    purgedAt: iso(row.purged_at),
+    memberCount: Number(row.members),
+    ownerCount: Number(row.owners_count),
+    owners: row.owners,
+    hasUsableOwner: row.has_usable_owner,
+    usedBytes: row.used,
+    quotaBytes: row.storage_quota_bytes,
+    retentionDays: retention.get(row.id) ?? null,
+    modules: grants.get(row.id) ?? [],
+  }));
+};
+
+export const readServerWorkspace = async (
+  db: Executor,
+  admin: ServerAdminSession,
+  workspaceId: string,
+  catalogue: EntitlementCatalogue,
+  running: readonly string[],
+): Promise<ServerWorkspace> =>
+  await snapshotOn(db)(async (tx) => {
+    const rows = await workspaceRows(tx, {
+      id: workspaceId,
+      ownersShown: SERVER_WORKSPACE_OWNERS_MAX,
+      limit: 1,
+    });
+    const [workspace] = await workspaceViews(tx, admin, rows, catalogue, running);
+    if (workspace === undefined) throw workspaceNotFound();
+    return workspace;
+  });
+
 export const listServerWorkspaces = async (
   db: Executor,
   admin: ServerAdminSession,
@@ -262,80 +394,12 @@ export const listServerWorkspaces = async (
 ): Promise<ServerWorkspacePage> =>
   await snapshotOn(db)(async (tx) => {
     const limit = query.limit ?? 50;
-    // Pending uploads already consume space in the store, just as storageOf counts them for an upload.
-    const used = sql<string>`(w.storage_used_bytes + coalesce((select sum(a.size_bytes) from attachments a where a.workspace_id = w.id and a.claimed_at is null), 0))`;
-    let statement = tx
-      .selectFrom('workspaces as w')
-      .select([
-        'w.id',
-        'w.name',
-        'w.slug',
-        'w.created_at',
-        'w.deleted_at',
-        'w.purged_at',
-        'w.storage_quota_bytes',
-      ])
-      .select([
-        used.as('used'),
-        sql<string>`(select count(*) from workspace_members m where m.workspace_id = w.id)`.as(
-          'members',
-        ),
-        sql<string>`(select count(*) from workspace_members m where m.workspace_id = w.id and m.role = 'owner')`.as(
-          'owners_count',
-        ),
-        sql<
-          ServerWorkspace['owners']
-        >`(select coalesce(json_agg(o), '[]'::json) from (select u.id, u.display_name as "displayName", u.suspended_at is not null as "suspended" from workspace_members m join users u on u.id = m.user_id where m.workspace_id = w.id and m.role = 'owner' order by u.id limit 3) o)`.as(
-          'owners',
-        ),
-        sql<boolean>`exists (select 1 from workspace_members m join users u on u.id = m.user_id where m.workspace_id = w.id and m.role = 'owner' and ${accountMaySignIn('u')})`.as(
-          'has_usable_owner',
-        ),
-      ])
-      .orderBy('w.id', 'desc')
-      .limit(limit + 1);
-    if (query.after !== undefined) statement = statement.where('w.id', '<', query.after);
-    if (query.status === 'deleted') statement = statement.where('w.deleted_at', 'is not', null);
-    else if (query.status === 'active' || query.status === 'full')
-      statement = statement.where('w.deleted_at', 'is', null);
-    if (query.status === 'full')
-      statement = statement.where(used, '>=', sql<string>`w.storage_quota_bytes`);
-    const words = query.q?.trim();
-    if (words) {
-      const pattern = literalPattern(words);
-      statement = statement.where((eb) =>
-        eb.or([eb('w.name', 'ilike', pattern), eb('w.slug', 'ilike', pattern)]),
-      );
-    }
-    const rows = await statement.execute();
-    const visible = rows.slice(0, limit);
-    const retention = await serverRetention(
-      tx,
-      admin,
-      visible.map((row) => row.id),
-    );
-    const grants = await grantsOf(
-      tx,
-      catalogue,
-      running,
-      visible.map((row) => row.id),
-    );
-    const data = visible.map((row) => ({
-      id: row.id,
-      name: row.name,
-      slug: row.slug,
-      createdAt: row.created_at.toISOString(),
-      deletedAt: iso(row.deleted_at),
-      purgedAt: iso(row.purged_at),
-      memberCount: Number(row.members),
-      ownerCount: Number(row.owners_count),
-      owners: row.owners,
-      hasUsableOwner: row.has_usable_owner,
-      usedBytes: row.used,
-      quotaBytes: row.storage_quota_bytes,
-      retentionDays: retention.get(row.id) ?? null,
-      modules: grants.get(row.id) ?? [],
-    }));
+    const rows = await workspaceRows(tx, {
+      ...query,
+      ownersShown: LISTED_OWNERS,
+      limit: limit + 1,
+    });
+    const data = await workspaceViews(tx, admin, rows.slice(0, limit), catalogue, running);
     return { data, nextCursor: rows.length > limit ? (data.at(-1)?.id ?? null) : null };
   });
 

@@ -1,0 +1,58 @@
+/** Workspaces as the server's administrator sees and makes them (D-278, D-567): metadata, never what is inside. */
+import { Type, type Static } from '@sinclair/typebox';
+import { CreateWorkspaceRequest, Page } from './api';
+import { EMAIL_MAX } from './mailbox';
+import { FromClient, Timestamp, Uuid } from './models';
+
+/** Makes a workspace for somebody (D-567): its name and short name, as anybody's own are judged, and whose it is to be. */
+export const ServerWorkspaceCreateRequest = FromClient({
+  name: CreateWorkspaceRequest.properties.name,
+  slug: CreateWorkspaceRequest.properties.slug,
+  ownerEmail: Type.String({ format: 'email', maxLength: EMAIL_MAX }),
+});
+export type ServerWorkspaceCreateRequest = Static<typeof ServerWorkspaceCreateRequest>;
+/** How many owners one workspace's page names; `ownerCount` says how many there are. */
+export const SERVER_WORKSPACE_OWNERS_MAX = 50;
+/** What the operator has said of one module for one workspace, and what that comes to now (D-289). */
+export const ServerWorkspaceModule = Type.Object({
+  module: Type.String(),
+  /** What the row says: `inherit` when there is none (or it has run out), and the server's mode decides. */
+  state: Type.Union([Type.Literal('on'), Type.Literal('off'), Type.Literal('inherit')]),
+  /** Whether the workspace may use it now, the module it requires counted. */
+  effective: Type.Boolean(),
+  validUntil: Type.Union([Timestamp, Type.Null()]),
+  source: Type.Union([Type.String(), Type.Null()]),
+  /** Whether this process runs the module: a grant for one it does not is kept and does nothing here. */
+  running: Type.Boolean(),
+});
+export type ServerWorkspaceModule = Static<typeof ServerWorkspaceModule>;
+export const ServerWorkspace = Type.Object({
+  id: Uuid,
+  name: Type.String(),
+  slug: Type.String(),
+  createdAt: Timestamp,
+  deletedAt: Type.Union([Timestamp, Type.Null()]),
+  purgedAt: Type.Union([Timestamp, Type.Null()]),
+  memberCount: Type.Integer({ minimum: 0 }),
+  ownerCount: Type.Integer({ minimum: 0 }),
+  /** A list names the first three; one workspace's page up to `SERVER_WORKSPACE_OWNERS_MAX`. */
+  owners: Type.Array(
+    Type.Object({
+      id: Uuid,
+      displayName: Type.String(),
+      suspended: Type.Boolean(),
+      /** Whether the account may sign in: not erased, not suspended, admitted. */
+      canSignIn: Type.Boolean(),
+    }),
+  ),
+  /** Whether an owner can sign in; without one nobody can invite, change a role or delete the workspace. */
+  hasUsableOwner: Type.Boolean(),
+  usedBytes: Type.String({ pattern: '^[0-9]+$' }),
+  quotaBytes: Type.String({ pattern: '^[0-9]+$' }),
+  retentionDays: Type.Union([Type.Integer(), Type.Null()]),
+  /** One entry for each module of the build that a workspace can be granted (D-289). */
+  modules: Type.Array(ServerWorkspaceModule),
+});
+export type ServerWorkspace = Static<typeof ServerWorkspace>;
+export const ServerWorkspacePage = Page(ServerWorkspace);
+export type ServerWorkspacePage = Static<typeof ServerWorkspacePage>;

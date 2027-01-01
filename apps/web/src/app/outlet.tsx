@@ -214,6 +214,12 @@ const draw = (match: Match, gallery: ComponentType | null): Drawn => {
           <LazyAdministration section={match.params.section} />
         </SessionGate>,
       );
+    case 'serverWorkspace':
+      return bare(
+        <SessionGate>
+          <LazyAdministration section="workspaces" workspaceId={match.params.workspaceId} />
+        </SessionGate>,
+      );
     case 'invite':
       return bare(
         <Suspense

@@ -380,13 +380,12 @@ test('administration is independent, responsive, keyboard accessible and backed 
     expect(users.data.some((user) => user.email === 'applicant@example.test')).toBe(true);
     expect(users.data.some((user) => user.email === 'applicant-two@example.test')).toBe(true);
     await page.goto('/server/workspaces');
-    await page.getByRole('button', { name: 'Change quota' }).click();
+    await page.getByRole('link', { name: 'Manage Console team' }).click();
+    await page.getByRole('button', { name: 'Change quota…' }).click();
     await page.getByRole('dialog').getByLabel('Quota in bytes').fill('1024');
     await page.getByRole('dialog').getByLabel('Quota in bytes').press('Enter');
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await expect(
-      page.getByRole('region', { name: 'Console team' }).locator('[title="1024 B"]'),
-    ).toBeVisible();
+    await expect(page.getByText('0 bytes of 1 kB used')).toBeVisible();
     // A workspace whose one owner is suspended (#2527): named before it is done, and marked after.
     await send('/api/server/creators', { workspaceCreators: { kind: 'anyone' } });
     const made = await applicant.request.post('/api/workspaces', {
@@ -431,11 +430,14 @@ test('administration is independent, responsive, keyboard accessible and backed 
     await page.keyboard.press('Escape');
     await expect(more).toBeFocused();
     await page.goto('/server/workspaces');
-    const ownerless = page.getByRole('region', { name: 'Research' });
-    await expect(ownerless.getByText(/^No owner can sign in/)).toBeVisible();
+    const ownerless = page.getByRole('listitem').filter({ hasText: '/research ·' });
+    await expect(ownerless.getByText('No owner can sign in')).toBeVisible();
     await expect(ownerless.getByText(/ \(suspended\)$/)).toBeVisible();
     await expect(
-      page.getByRole('region', { name: 'Console team' }).getByText('No owner can sign in'),
+      page
+        .getByRole('listitem')
+        .filter({ hasText: 'Console team' })
+        .getByText('No owner can sign in'),
     ).toHaveCount(0);
     // Resize and retheme each loaded section without spending another metadata read for each layout.
     for (const section of [
@@ -452,8 +454,11 @@ test('administration is independent, responsive, keyboard accessible and backed 
     ]) {
       await page.goto(`/server/${section}`);
       await expect(page.getByRole('main').getByRole('heading', { level: 1 })).toBeVisible();
+      // The workspaces are the rows of one list; every other section's content is in named cards.
       await expect(
-        page.getByRole('region').first(),
+        section === 'workspaces'
+          ? page.getByRole('main').getByRole('listitem').first()
+          : page.getByRole('region').first(),
         `${section}: ${failedReads.join(', ')}`,
       ).toBeVisible();
       for (const theme of ['light', 'dark']) {

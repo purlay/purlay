@@ -6212,7 +6212,7 @@ export const en = {
   'admin.users.body':
     'Manage accounts, administrator access and active sessions across this server.',
   'admin.workspaces.body':
-    'Review owners, storage and workspace status. A quota change keeps existing content.',
+    'See who each one belongs to, its state and storage. What is inside is not shown here.',
   'admin.security.body':
     'Configure sign-in providers and the rules for joining and keeping a session.',
   'admin.email.body':
@@ -6281,6 +6281,56 @@ export const en = {
   'admin.full': 'Quota reached',
   'admin.status': 'Status',
   'admin.search': 'Search by name, username or email',
+  'admin.audit.action.server.workspace_created': 'Workspace made for somebody',
+  'admin.workspace.create': 'Make a workspace',
+  'admin.workspace.create.title': 'Make a workspace for somebody',
+  'admin.workspace.create.body':
+    'The workspace is the person’s you choose. You do not become a member and do not see inside it.',
+  'admin.workspace.create.slugHint': 'Shown in the address: /w/{slug}',
+  'admin.workspace.create.email': 'Their e-mail address',
+  'admin.workspace.create.emailHint':
+    'Somebody with an account on this server. If they have none, use Add a person first.',
+  'admin.workspace.create.submit': 'Make the workspace',
+  'admin.workspace.create.nobody': 'No account on this server has that address.',
+  'admin.workspace.create.unavailable':
+    'That account cannot sign in now (it is suspended or still waiting), so it cannot own a workspace.',
+  'admin.workspace.manage': 'Manage',
+  'admin.workspace.manageNamed': 'Manage {name}',
+  'admin.workspace.ownedBy': 'Owner: {names}',
+  'admin.workspace.ownerOut': 'No owner can sign in',
+  'admin.workspace.deleting': 'Being deleted',
+  'admin.workspace.erased': 'Deleted',
+  'admin.workspace.none': 'No workspaces yet',
+  'admin.workspace.none.body':
+    'Make one for somebody, or let people make their own under Identity and security.',
+  'admin.workspace.unseen': '/{slug} · You cannot see the messages, work or files inside it here.',
+  'admin.workspace.general': 'General',
+  'admin.workspace.signsIn': 'Can sign in',
+  'admin.workspace.signsInNot': 'Cannot sign in',
+  'admin.workspace.accountSuspended': 'Account suspended',
+  'admin.workspace.theirOwn': 'They hand over ownership themselves.',
+  'admin.workspace.storage': 'Storage and modules',
+  'admin.workspace.storageUsed': 'Storage',
+  'admin.workspace.storageOf': '{used} of {quota} used',
+  'admin.workspace.moduleOn': '{module}: on',
+  'admin.workspace.moduleOnByDefault': '{module}: on (the server’s default)',
+  'admin.workspace.moduleOff': '{module}: off',
+  'admin.workspace.moduleOffByDefault': '{module}: off (the server’s default)',
+  'admin.workspace.summary': {
+    one: '/{slug} · {count} member · {used} / {quota}',
+    other: '/{slug} · {count} members · {used} / {quota}',
+  },
+  'admin.workspace.moreOwners': {
+    one: 'And {count} more owner.',
+    other: 'And {count} more owners.',
+  },
+  'admin.workspace.create.name': 'Workspace name',
+  'admin.workspace.create.slug': 'Short name',
+  'admin.workspace.create.slugTaken':
+    'Another workspace already has that short name. Choose another.',
+  'admin.workspace.quotaChange': 'Change quota…',
+  'admin.workspace.modulesChange': 'Change modules…',
+  'admin.workspace.madeOn': 'Made on',
   'admin.workspaceSearch': 'Search by name or slug',
   'admin.find': 'Search',
   'admin.next': 'Next page',

@@ -47,6 +47,7 @@ export const CORE_ROUTES = {
   account: '/account',
   serverHome: '/server',
   serverSection: '/server/:section',
+  serverWorkspace: '/server/workspaces/:workspaceId',
   workspaceAccess: '/workspace-access',
   workspace: '/w/:slug',
   welcome: '/w/:slug/welcome',

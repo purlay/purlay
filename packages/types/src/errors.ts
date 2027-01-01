@@ -953,6 +953,8 @@ export type PasswordLineDetails = Static<typeof PasswordLineDetails>;
  * erased (on `POST /api/me/erase`): they are the last active one. Absent from every other `FORBIDDEN`.
  */
 export const AdministratorRoleDetails = Type.Object({ reason: Type.Literal('last-administrator') });
+/** The account named as a new workspace's owner cannot sign in now (D-567). */
+export const WorkspaceOwnerDetails = Type.Object({ reason: Type.Literal('owner-unavailable') });
 export type AdministratorRoleDetails = Static<typeof AdministratorRoleDetails>;
 
 /**
@@ -1155,7 +1157,7 @@ export const AppErrorBody = Type.Union([
   Type.Object({
     code: Type.Literal('FORBIDDEN'),
     message: Type.String(),
-    details: Type.Optional(AdministratorRoleDetails),
+    details: Type.Optional(Type.Union([AdministratorRoleDetails, WorkspaceOwnerDetails])),
   }),
   Type.Object({
     code: Type.Literal('STAGE_HAS_OPEN_ITEMS'),

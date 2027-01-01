@@ -48,6 +48,7 @@ export const ServerAuditAction = Type.Union([
   Type.Literal('server.sessions_revoked'),
   Type.Literal('server.two_factor_turned_off'),
   Type.Literal('server.quota_changed'),
+  Type.Literal('server.workspace_created'),
   Type.Literal('server.smtp_tested'),
   Type.Literal('server.admission_policy_changed'),
   Type.Literal('server.identity_changed'),
@@ -221,42 +222,6 @@ export const ServerUserDetail = Type.Object({
   }),
 });
 export type ServerUserDetail = Static<typeof ServerUserDetail>;
-/** What the operator has said of one module for one workspace, and what that comes to now (D-289). */
-export const ServerWorkspaceModule = Type.Object({
-  module: Type.String(),
-  /** What the row says: `inherit` when there is none (or it has run out), and the server's mode decides. */
-  state: Type.Union([Type.Literal('on'), Type.Literal('off'), Type.Literal('inherit')]),
-  /** Whether the workspace may use it now, the module it requires counted. */
-  effective: Type.Boolean(),
-  validUntil: Type.Union([Timestamp, Type.Null()]),
-  source: Type.Union([Type.String(), Type.Null()]),
-  /** Whether this process runs the module: a grant for one it does not is kept and does nothing here. */
-  running: Type.Boolean(),
-});
-export type ServerWorkspaceModule = Static<typeof ServerWorkspaceModule>;
-export const ServerWorkspace = Type.Object({
-  id: Uuid,
-  name: Type.String(),
-  slug: Type.String(),
-  createdAt: Timestamp,
-  deletedAt: Type.Union([Timestamp, Type.Null()]),
-  purgedAt: Type.Union([Timestamp, Type.Null()]),
-  memberCount: Type.Integer({ minimum: 0 }),
-  ownerCount: Type.Integer({ minimum: 0 }),
-  owners: Type.Array(
-    Type.Object({ id: Uuid, displayName: Type.String(), suspended: Type.Boolean() }),
-  ),
-  /** Whether an owner can sign in; without one nobody can invite, change a role or delete the workspace. */
-  hasUsableOwner: Type.Boolean(),
-  usedBytes: Type.String({ pattern: '^[0-9]+$' }),
-  quotaBytes: Type.String({ pattern: '^[0-9]+$' }),
-  retentionDays: Type.Union([Type.Integer(), Type.Null()]),
-  /** One entry for each module of the build that a workspace can be granted (D-289). */
-  modules: Type.Array(ServerWorkspaceModule),
-});
-export type ServerWorkspace = Static<typeof ServerWorkspace>;
-export const ServerWorkspacePage = Page(ServerWorkspace);
-export type ServerWorkspacePage = Static<typeof ServerWorkspacePage>;
 export const ServerAuditEntry = Type.Object({
   id: Uuid,
   action: Type.String(),

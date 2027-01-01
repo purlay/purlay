@@ -66,10 +66,12 @@ export const LazyAccountScreen = (): React.JSX.Element => (
 
 export const LazyAdministration = ({
   section,
+  workspaceId,
 }: {
   readonly section: string;
+  readonly workspaceId?: string;
 }): React.JSX.Element => (
   <Suspense fallback={<Waiting className="flex w-full flex-col gap-3 p-10" />}>
-    <Administration section={section} />
+    <Administration section={section} workspaceId={workspaceId} />
   </Suspense>
 );

@@ -52,7 +52,10 @@ export const racingWriter =
 const GIVE_UP_AFTER_MS = 10_000;
 
 /** True once a writer waits for a lock; false when `second` ended without having had to. Asked on a connection of its own. */
-const comesToWait = async (cloned: ClonedDatabase, second: Promise<string>): Promise<boolean> =>
+export const comesToWait = async (
+  cloned: ClonedDatabase,
+  second: Promise<string>,
+): Promise<boolean> =>
   await cloned.withFreshPool(async (watcher) => {
     const ending = { ended: false };
     const ends = second.then(() => {

@@ -452,7 +452,7 @@
       "functions": [155]
     },
     "apps/api/src/ingress/http/routes/server-routes.ts": {
-      "functions": [210]
+      "functions": [195]
     },
     "apps/api/src/ingress/http/routes/workspace-provisioning-routes.ts": {
       "functions": [240]

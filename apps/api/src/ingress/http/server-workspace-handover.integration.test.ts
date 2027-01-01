@@ -423,34 +423,65 @@ describe('integration: the console hands a workspace over', () => {
     const world = await aHandoverWorld(server);
     const kept = await aMember(server, world, 'ho-kept');
     const byHand = await aMember(server, world, 'ho-byhand');
+    const noLonger = await aMember(server, world, 'ho-nolonger');
     await db.transaction().execute(async (transaction) => {
       await sql`set local session_replication_role = replica`.execute(transaction);
-      for (const { userId } of [kept, byHand])
+      for (const { userId } of [kept, byHand, noLonger])
         await sql`insert into workspace_admission_controls
           (workspace_id, user_id, initialized_at, last_builtin_role, last_access_kind, updated_at)
           values (${world.workspaceId}, ${userId}, now(), 'member', 'member', now())`.execute(
           transaction,
         );
-      await sql`insert into workspace_access_sources
-        (id, workspace_id, user_id, kind, authorization_revision, state, builtin_role, access_kind, admitted_at, created_at, updated_at)
-        values (gen_random_uuid(), ${world.workspaceId}, ${byHand.userId}, 'manual', gen_random_uuid(), 'active', 'member', 'member', now(), now(), now())`.execute(
-        transaction,
-      );
+      for (const [{ userId }, state] of [
+        [byHand, 'active'],
+        [noLonger, 'inactive'],
+      ] as const)
+        await sql`insert into workspace_access_sources
+          (id, workspace_id, user_id, kind, authorization_revision, state, builtin_role, access_kind, admitted_at, created_at, updated_at)
+          values (gen_random_uuid(), ${world.workspaceId}, ${userId}, 'manual', gen_random_uuid(), ${state}, 'member', 'member', now(), now(), now())`.execute(
+          transaction,
+        );
     });
     expect(await candidateIds(server, world)).toEqual([byHand.userId]);
-    expect(await refusal(await handOver(server, world, kept.userId))).toEqual([
-      409,
-      'WORKSPACE_MEMBERSHIP_MANAGED',
-    ]);
+    for (const { userId } of [kept, noLonger])
+      expect(await refusal(await handOver(server, world, userId))).toEqual([
+        409,
+        'WORKSPACE_MEMBERSHIP_MANAGED',
+      ]);
+  });
+
+  /** More members than are asked about at a time, by name before anybody else's and nothing signs in to them. */
+  const hundredsWayless = async ({ workspaceId, slug }: HandoverWorld): Promise<void> => {
+    await sql`with made as (insert into users (username, display_name, email)
+        select ${slug}::text || n, 'Aaa ' || n, ${slug}::text || n || '@example.test'
+        from generate_series(1, 600) n returning id)
+      insert into workspace_members (workspace_id, user_id, role)
+      select ${workspaceId}, id, 'member' from made`.execute(db);
+  };
+
+  test('a page that is not full goes on after the last member asked about', async () => {
+    const world = await aHandoverWorld(silent);
+    await hundredsWayless(world);
+    const first = await aMember(silent, world, 'ho-first');
+    await db
+      .updateTable('users')
+      .set({ display_name: 'Aa' })
+      .where('id', '=', first.userId)
+      .execute();
+    const last = await aMember(silent, world, 'ho-zed');
+    const read = async (query: string): Promise<{ data: { id: string }[]; nextCursor: string }> =>
+      (await (await candidates(silent, world, query)).json()) as never;
+    const page = await read('?limit=2');
+    expect(page.data.map(({ id }) => id)).toEqual([first.userId]);
+    expect(await read(`?limit=2&after=${page.nextCursor}`)).toMatchObject({
+      data: [{ id: last.userId }],
+      nextCursor: null,
+    });
   });
 
   test('a page of one, past hundreds nothing signs in to, is asked for in a few steps', async () => {
     const world = await aHandoverWorld(silent);
-    await sql`with made as (insert into users (username, display_name, email)
-        select 'ho-bulk' || n, 'Aaa ' || n, 'ho-bulk' || n || '@example.test'
-        from generate_series(1, 450) n returning id)
-      insert into workspace_members (workspace_id, user_id, role)
-      select ${world.workspaceId}, id, 'member' from made`.execute(db);
+    await hundredsWayless(world);
     const last = await aMember(silent, world, 'ho-zed');
     let statements = 0;
     const counted = aLinkServer(

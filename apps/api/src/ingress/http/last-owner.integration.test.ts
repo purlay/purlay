@@ -511,6 +511,35 @@ describe('integration: an account is made an owner of another workspace while it
   });
 });
 
+describe('integration: the access of an owner is ended', () => {
+  test('not of the last one something signs in to on this server, and the preview says so', async () => {
+    const { workspaceId, ada, bob } = await aWorkspace();
+    // A letter would sign bob in, and this server sends none: he has no way in.
+    await db
+      .updateTable('users')
+      .set({ email_verified: true })
+      .where('id', '=', bob.userId)
+      .execute();
+    await db.deleteFrom('accounts').where('user_id', '=', bob.userId).execute();
+    const cookie = await cookieOf(ada.userId);
+    const access = `/api/workspaces/${workspaceId}/access/people/${ada.userId}`;
+    const ended = async (path: string): Promise<Response> => {
+      const { revision } = (await (
+        await send(cookie, 'GET', access)
+      ).json()) as WorkspaceMemberAccess;
+      const body = path === 'offboarding' ? { revision, confirm: true } : { revision };
+      return await send(cookie, 'POST', `${access}/${path}`, body);
+    };
+    expect(await (await ended('offboarding/preview')).json()).toMatchObject({
+      canOffboard: false,
+      reason: 'last_owner',
+    });
+    expect(await outcomeOf(await ended('offboarding'))).toBe('409 LAST_OWNER');
+    await aKeptPassword(db, bob.userId);
+    expect(await outcomeOf(await ended('offboarding'))).toBe('done');
+  });
+});
+
 describe('integration: somebody whose access was ended is let back in while their account is erased', () => {
   test.each([true, false])('let in first: %p', async (letInFirst) => {
     const world = await aWorkspace();

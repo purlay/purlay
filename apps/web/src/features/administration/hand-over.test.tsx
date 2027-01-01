@@ -31,7 +31,7 @@ const ADRIFT: ServerWorkspace = { ...ADMIN_WORKSPACE, hasUsableOwner: false, own
 const CANDIDATES = '/owner-candidates';
 
 interface Answers {
-  readonly workspace?: Partial<ServerWorkspace>;
+  readonly workspace?: Partial<ServerWorkspace> | (() => Partial<ServerWorkspace>);
   readonly members?: (path: string) => Response | Promise<Response>;
   readonly handOver?: () => Response;
   readonly mails?: boolean;
@@ -49,7 +49,7 @@ const page = ({
     if (call.path.includes('waiting-letters'))
       return adminJson({ on: false, sendsMail: mails, addressVerified: true, applies: false });
     return call.path.startsWith('/api/server/workspaces')
-      ? adminJson({ ...ADRIFT, ...workspace })
+      ? adminJson({ ...ADRIFT, ...(typeof workspace === 'function' ? workspace() : workspace) })
       : undefined;
   });
 
@@ -220,6 +220,25 @@ describe('handing a workspace over', () => {
     await waitFor(() => {
       expectFocusOn(view.getByRole('heading', { level: 1, name: 'Research team' }));
     });
+  });
+
+  test('the focus lands there too once the window that said an owner came back is closed', async () => {
+    let back = false;
+    const view = await opened({
+      workspace: () => (back ? { hasUsableOwner: true } : {}),
+      handOver: () => {
+        back = true;
+        return refusedWith('FORBIDDEN', 403, 'owner-can-sign-in');
+      },
+    });
+    await person().click(await view.findByRole('radio', { name: NEXT.displayName }));
+    await person().click(view.getByRole('button', { name: 'Hand over' }));
+    await view.findByText(/One of its owners can sign in now/);
+    await person().click(view.getAllByRole('button', { name: 'Close' }).at(-1) ?? document.body);
+    await waitFor(() => {
+      expect(view.queryByRole('button', { name: 'Hand over…' })).toBeNull();
+    });
+    expectFocusOn(view.getByRole('heading', { level: 1, name: 'Research team' }));
   });
 
   test('a session too old is asked to sign in again', async () => {

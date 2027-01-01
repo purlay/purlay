@@ -6190,6 +6190,8 @@ export const tr = {
   'admin.workspace.create.nobody': 'Bu sunucuda bu adresle bir hesap yok.',
   'admin.workspace.create.unavailable':
     'Bu hesap şu anda oturum açamıyor (askıda ya da onay bekliyor), bu yüzden alanın sahibi olamaz.',
+  'admin.workspace.create.noWayIn':
+    'Bu hesabın oturum açma yolu yok, bu yüzden alanın sahibi olamaz. Kullanıcılar ve yöneticiler bölümünden ona parola bağlantısı verebilirsiniz.',
   'admin.workspace.manage': 'Yönet',
   'admin.workspace.manageNamed': 'Yönet: {name}',
   'admin.workspace.ownedBy': 'Sahibi: {names}',

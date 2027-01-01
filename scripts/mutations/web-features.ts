@@ -646,6 +646,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/administration/hand-over.test.tsx'],
   },
   {
+    id: 'console-handover-focus-falls-once-refused',
+    why: 'the focus is on nothing once the window that said an owner came back is closed (D-567)',
+    file: 'apps/web/src/features/administration/hand-over-dialog.tsx',
+    find: '    buttonGoes.current = stillOwned;\n',
+    replace: '',
+    tests: ['apps/web/src/features/administration/hand-over.test.tsx'],
+  },
+  {
     id: 'console-handover-focus-falls-to-the-page',
     why: 'the focus is on nothing once the button has gone with what it did (D-567)',
     file: 'apps/web/src/features/administration/hand-over-dialog.tsx',

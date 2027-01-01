@@ -880,6 +880,14 @@ export const API_INGRESS_HTTP: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/password-links.integration.test.ts'],
   },
   {
+    id: 'provisioning-counts-letters-never-sent',
+    why: 'the access of the last owner who can sign in is ended, for another whom only a letter would on a server that sends none (D-567)',
+    file: 'apps/api/src/ingress/http/workspace-provisioning.ts',
+    find: '  signInServer: () => signInServerOf(dependencies.auth),\n',
+    replace: '  signInServer: () => ({ ...signInServerOf(dependencies.auth), mails: true }),\n',
+    tests: ['apps/api/src/ingress/http/last-owner.integration.test.ts'],
+  },
+  {
     id: 'readiness-forgets-the-modules-collated-columns',
     why: 'a channel name column restored without COLLATE "C" is called ready because only the core\'s columns are asked about (D-40, D-250)',
     file: 'apps/api/src/ingress/http/routes/probe-routes.ts',

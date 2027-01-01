@@ -9,10 +9,18 @@ import {
   sql,
   type ClonedDatabase,
   type Executor,
+  type Transaction,
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
 } from '@purlay/db';
-import { aHandoverWorld, aMember, roleIn, type HandoverWorld } from '../../testing/handover-world';
+import { systemClock } from '../../platform/clock';
+import {
+  aHandoverWorld,
+  aMember,
+  roleIn,
+  suspended,
+  type HandoverWorld,
+} from '../../testing/handover-world';
 import {
   aLinkPerson,
   aLinkServer,
@@ -118,12 +126,55 @@ describe('integration: one answer to who can sign in', () => {
     });
     expect([response.status, (await errorOf(response)).details?.reason]).toEqual([
       403,
-      'owner-unavailable',
+      'no-way-in',
     ]);
     expect(
       await db.selectFrom('workspaces').select('id').where('slug', '=', slug).execute(),
     ).toEqual([]);
   });
+
+  const closed: readonly [string, string, (tx: Transaction, userId: string) => Promise<void>][] = [
+    [
+      'suspended',
+      'owner-unavailable',
+      async (tx, userId): Promise<void> => {
+        await suspended(tx, userId, systemClock.now());
+      },
+    ],
+    [
+      'left with nothing to sign in with',
+      'no-way-in',
+      async (tx, userId): Promise<void> => {
+        await tx.selectFrom('users').select('id').where('id', '=', userId).forUpdate().execute();
+        await tx.deleteFrom('accounts').where('user_id', '=', userId).execute();
+      },
+    ],
+  ];
+
+  test.each(closed)(
+    'a workspace made for an account being %s at that moment waits, and is not made',
+    async (_, reason, close) => {
+      const admin = await aLinkPerson(server, 'cs-maker', { administers: true });
+      const owner = await aLinkPerson(server, 'cs-closing');
+      const slug = aUniqueSlug('cs');
+      const sent: Promise<Response>[] = [];
+      await holder.transaction().execute(async (transaction) => {
+        await close(transaction, owner.userId);
+        sent.push(
+          call(server, 'POST', '/api/server/workspaces', {
+            cookie: admin.cookie,
+            body: { name: 'For them', slug, ownerEmail: owner.email },
+          }),
+        );
+        await waitingFor(db, 1);
+      });
+      const [response] = await Promise.all(sent);
+      expect(response && (await errorOf(response)).details?.reason).toBe(reason);
+      expect(
+        await db.selectFrom('workspaces').select('id').where('slug', '=', slug).execute(),
+      ).toEqual([]);
+    },
+  );
 
   test('the last owner leaves while the other loses their way in: the leaving sees it', async () => {
     for (let round = 0; round < 20; round += 1) {

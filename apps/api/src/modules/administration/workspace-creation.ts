@@ -3,7 +3,7 @@
  * one piece of code that makes a workspace (D-174), and the administrator is given no membership in it.
  */
 import type { Executor, Transaction } from '@purlay/db';
-import type { ServerWorkspaceCreateRequest } from '@purlay/types';
+import type { ServerWorkspaceCreateRequest, WorkspaceOwnerRefusal } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import {
@@ -13,6 +13,7 @@ import {
   type EventBus,
 } from '../../platform/events';
 import type { Logger } from '../../platform/logging';
+import { accountMaySignIn } from '../../platform/may-sign-in';
 import { atomicallyOn } from '../../platform/transactions';
 import { recordServerAudit } from '../audit/server-audit';
 import { lockServerAdministrator, type ServerAdminSession } from '../auth/server-administrator';
@@ -41,6 +42,16 @@ interface MadeWorkspace {
 /** No workspace yet: a company's sign-in belongs to one, so only the account's own ways in count. */
 const NOT_MADE_YET = '00000000-0000-0000-0000-000000000000';
 
+const cannotOwn = (
+  reason: Extract<WorkspaceOwnerRefusal, 'owner-unavailable' | 'no-way-in'>,
+  why: string,
+): AppError =>
+  new AppError({
+    code: 'FORBIDDEN',
+    message: `${why}, so it cannot own a workspace.`,
+    details: { reason },
+  });
+
 /**
  * The account at `email`, held so it is not suspended, erased or left without its way in before the workspace is its
  * own. Only one that can sign in (`workspaces/who-can-sign-in.ts`) can be an owner: any other would leave a
@@ -49,21 +60,18 @@ const NOT_MADE_YET = '00000000-0000-0000-0000-000000000000';
 const ownerAt = async (tx: Transaction, server: SignInServer, email: string): Promise<string> => {
   const account = await tx
     .selectFrom('users')
-    .select('id')
+    .select(['id', accountMaySignIn().as('may_sign_in')])
     .where('email', '=', email.toLowerCase())
     .where('deleted_at', 'is', null)
     .forShare()
     .executeTakeFirst();
   if (account === undefined)
     throw new AppError({ code: 'USER_NOT_FOUND', message: 'No account has that address.' });
+  if (!account.may_sign_in)
+    throw cannotOwn('owner-unavailable', 'That account may not sign in now');
   const person = { workspaceId: NOT_MADE_YET, userId: account.id };
   const can = await whoCanSignIn(tx, server, [person]);
-  if (!can(person))
-    throw new AppError({
-      code: 'FORBIDDEN',
-      message: 'That account cannot sign in now, so it cannot own a workspace.',
-      details: { reason: 'owner-unavailable' },
-    });
+  if (!can(person)) throw cannotOwn('no-way-in', 'Nothing signs in to that account');
   return account.id;
 };
 

@@ -972,12 +972,15 @@ export type PasswordLineDetails = Static<typeof PasswordLineDetails>;
  */
 export const AdministratorRoleDetails = Type.Object({ reason: Type.Literal('last-administrator') });
 /**
- * Why an account was not made a workspace's owner from the console (D-567): it cannot sign in now; an owner of the
- * workspace can, so there is nothing to hand over; it is a guest there; or it is the administrator's own.
+ * Why an account was not made a workspace's owner from the console (D-567). `owner-unavailable`: it is suspended, waiting,
+ * denied or its address is not proved, and where a workspace is handed over, also that nothing signs in to it.
+ * `no-way-in`, where one is made for it: it may sign in, and nothing does. `owner-can-sign-in`: an owner of the workspace
+ * can, so there is nothing to hand over. `guest`: it is one there. `oneself`: it is the administrator's own.
  */
 export const WorkspaceOwnerDetails = Type.Object({
   reason: Type.Union([
     Type.Literal('owner-unavailable'),
+    Type.Literal('no-way-in'),
     Type.Literal('owner-can-sign-in'),
     Type.Literal('guest'),
     Type.Literal('oneself'),

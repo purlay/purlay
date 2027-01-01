@@ -3,6 +3,22 @@ import type { Mutation } from '../mutate';
 
 export const WEB_FEATURES: readonly Mutation[] = [
   {
+    id: 'account-change-said-away-from-its-row',
+    why: '"Saved" stands on no row, and a person with a long list does not see what was changed (#3036)',
+    file: 'apps/web/src/features/administration/users.tsx',
+    find: 'saved={user.id === changed}',
+    replace: 'saved={false}',
+    tests: ['apps/web/src/features/administration/users.test.tsx'],
+  },
+  {
+    id: 'account-waiting-reads-as-active',
+    why: 'an account that waits for approval is drawn as an active one (#3036)',
+    file: 'apps/web/src/features/administration/users.tsx',
+    find: "user.admissionState === 'pending'\n      ? 'bg-warning-subtle text-warning-text'",
+    replace: "user.admissionState === 'approved'\n      ? 'bg-warning-subtle text-warning-text'",
+    tests: ['apps/web/src/features/administration/users.test.tsx'],
+  },
+  {
     id: 'administrator-adds-said-of-an-older-server',
     why: 'somebody on a server too old to make an administrator’s link is told to ask for one (D-503)',
     file: 'apps/web/src/features/sign-in/administrator-adds.ts',

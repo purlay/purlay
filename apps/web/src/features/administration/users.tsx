@@ -139,6 +139,7 @@ const AccountRow = ({
   self,
   selection,
   selectColumn,
+  saved,
   onDetails,
   onAsk,
   onRestore,
@@ -154,6 +155,8 @@ const AccountRow = ({
   } | null;
   /** Some row in the list can be selected: one that cannot keeps the column empty, so every name starts on one edge. */
   readonly selectColumn: boolean;
+  /** The last change was to this account: said here, beside what changed. */
+  readonly saved: boolean;
   readonly onDetails: () => void;
   readonly onAsk: (action: AccountAction) => void;
   readonly onRestore: () => void;
@@ -169,6 +172,13 @@ const AccountRow = ({
         : user.suspendedAt === null
           ? t('admin.active')
           : t('admin.suspended');
+  // An account that cannot sign in, or not yet, does not read as an active one: its state in a tone, its words unchanged.
+  const tone =
+    user.admissionState === 'pending'
+      ? 'bg-warning-subtle text-warning-text'
+      : user.admissionState === 'denied' || (user.suspendedAt !== null && !user.isServerAdmin)
+        ? 'bg-danger-subtle text-danger-text'
+        : null;
   return (
     <li className="relative flex items-start gap-3 not-last:border-b-hairline border-border-subtle px-6 py-4 max-narrow:px-4">
       {selection !== null && (
@@ -202,8 +212,18 @@ const AccountRow = ({
             @{user.username} · {user.email}
           </p>
           <p className="text-caption text-ink-muted">
-            {status} · {t(user.emailVerified ? 'admin.verified' : 'admin.unverified')}
+            <span
+              {...(tone === null ? {} : { className: cn('rounded-pill px-2 font-medium', tone) })}
+            >
+              {status}
+            </span>{' '}
+            · {t(user.emailVerified ? 'admin.verified' : 'admin.unverified')}
           </p>
+          {saved && (
+            <p role="status" className="text-caption font-medium text-success-text">
+              {t('admin.saved')}
+            </p>
+          )}
         </div>
         <AccountActions
           user={user}
@@ -218,6 +238,23 @@ const AccountRow = ({
         />
       </div>
     </li>
+  );
+};
+
+/** A change is said on its row; one that took the row out of the list is said above it. */
+const SavedAway = ({
+  changed,
+  users,
+}: {
+  readonly changed: string | null;
+  readonly users: readonly ServerUser[] | undefined;
+}): React.JSX.Element | null => {
+  const { t } = useI18n();
+  if (changed === null || users?.some((user) => user.id === changed) !== false) return null;
+  return (
+    <p role="status" className="text-body text-ink-muted">
+      {t('admin.saved')}
+    </p>
   );
 };
 
@@ -251,14 +288,15 @@ const UserList = ({
   const signInAge = useSignInAge();
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
-  const [outcome, setOutcome] = useState(false);
+  /** Whose account was last changed. */
+  const [changed, setChanged] = useState<string | null>(null);
   const [approvals, setApprovals] = useState<ReadonlyMap<string, ServerUser>>(new Map());
   const working = (value: boolean): void => {
     setBusy(value);
     onBusy(value);
     if (value) {
       setFailure(null);
-      setOutcome(false);
+      setChanged(null);
     }
   };
   const refresh = async (): Promise<void> => {
@@ -289,7 +327,7 @@ const UserList = ({
       else if (action === 'restore') await providers.lift(user.id);
       else await providers.suspend(user.id);
       setAsking(null);
-      setOutcome(true);
+      setChanged(user.id);
       settleArrival();
     } catch (error) {
       setFailure(error);
@@ -312,11 +350,7 @@ const UserList = ({
         }}
       />
       {failure !== null && asking === null && <ChangeFailure failure={failure} />}
-      {outcome && (
-        <p role="status" className="text-body text-ink-muted">
-          {t('admin.saved')}
-        </p>
-      )}
+      <SavedAway changed={changed} users={query.data?.data} />
       <QueryState query={query}>
         {(data) => (
           <>
@@ -330,6 +364,7 @@ const UserList = ({
                       key={user.id}
                       user={user}
                       busy={busy}
+                      saved={user.id === changed}
                       self={user.id === session.user.id}
                       selectColumn={data.data.some(
                         (account) => account.admissionState === 'pending',

@@ -2211,7 +2211,7 @@ export const en = {
   'followed.unread': 'Unread',
   'followed.error': 'Conversations could not be loaded',
   'followed.refreshError': 'The list could not be updated',
-  'followed.errorBody': 'Try again. Conversations already shown remain available.',
+  'followed.errorBody': 'The server did not answer. Try again.',
   'followed.loading': 'Loading followed conversations…',
   'followed.empty': 'No followed conversations yet',
   'followed.emptyUnread': 'No unread replies in your followed conversations',

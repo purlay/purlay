@@ -147,6 +147,8 @@ describe('followed conversations', () => {
       },
     });
     await view.findByRole('heading', { name: 'Conversations could not be loaded' });
+    // The sentence the other lists use: nothing is shown, so nothing is said to remain (#3166).
+    expect(view.getByText('The server did not answer. Try again.')).toBeDefined();
     await person().click(view.getByRole('button', { name: 'Retry' }));
     await view.findByRole('link', { name: /Shift handover 1/ });
     expect(reads).toBe(2);

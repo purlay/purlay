@@ -2221,7 +2221,7 @@ export const tr = {
   'followed.unread': 'Okunmamış',
   'followed.error': 'Konuşmalar yüklenemedi',
   'followed.refreshError': 'Liste güncellenemedi',
-  'followed.errorBody': 'Yeniden deneyin. Görünen konuşmalar kullanılabilir durumda.',
+  'followed.errorBody': 'Sunucu yanıt vermedi. Yeniden deneyin.',
   'followed.loading': 'Takip edilen konuşmalar yükleniyor…',
   'followed.empty': 'Henüz takip edilen konuşma yok',
   'followed.emptyUnread': 'Takip ettiğiniz konuşmalarda okunmamış yanıt yok',

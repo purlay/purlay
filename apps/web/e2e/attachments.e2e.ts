@@ -3,6 +3,8 @@
  * sent with the words, and seen as an image by the other person — through the real API, its edge, its
  * re-encoding and the directory store the harness runs on.
  */
+import type { Locator, Page } from '@playwright/test';
+import { crc32, deflateSync } from 'node:zlib';
 import { expect, test } from './fixtures';
 import { openPanel, rowWith } from './support';
 
@@ -210,5 +212,144 @@ test.describe('a Markdown file’s preview (D-259)', () => {
     await row.getByRole('button', { name: 'Source' }).click();
     await expect(row.locator('pre')).toContainText('# Notes');
     await expect(row.locator('pre')).toContainText('- [item 0](https://example.com/0)');
+  });
+});
+
+const chunk = (type: string, data: Buffer): Buffer => {
+  const body = Buffer.concat([Buffer.from(type, 'latin1'), data]);
+  const frame = Buffer.alloc(8);
+  frame.writeUInt32BE(data.length, 0);
+  frame.writeUInt32BE(crc32(body), 4);
+  return Buffer.concat([frame.subarray(0, 4), body, frame.subarray(4)]);
+};
+
+/** A plain blue picture of the given size, larger than the box the feed draws it in. */
+const picture = (width: number, height: number): Buffer => {
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width, 0);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2, 0, 0, 0], 8);
+  const line = Buffer.alloc(1 + width * 3, Buffer.from([37, 99, 235]));
+  line[0] = 0;
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(Buffer.concat(Array.from({ length: height }, () => line)))),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+};
+
+const WIDE = [1200, 600] as const;
+const TALL = [600, 1200] as const;
+
+const send = async (
+  page: Page,
+  words: string,
+  shapes: readonly (readonly [number, number])[],
+): Promise<Locator> => {
+  await page.locator('input[type="file"]').setInputFiles(
+    shapes.map(([width, height], index) => ({
+      name: `resim-${String(index + 1)}.png`,
+      mimeType: 'image/png',
+      buffer: picture(width, height),
+    })),
+  );
+  const chosen = page.getByRole('list', { name: 'Files to send' });
+  await expect(chosen.getByRole('listitem')).toHaveCount(shapes.length);
+  await expect(chosen.getByText(/Uploading/)).toHaveCount(0);
+  const composer = page.getByRole('textbox', { name: /^Message / });
+  await composer.fill(words);
+  await composer.press('Enter');
+  const row = rowWith(page, words);
+  await expect(row.getByRole('link', { name: /^Open resim-/ })).toHaveCount(shapes.length);
+  await expect
+    .poll(
+      async () =>
+        await row
+          .getByRole('img')
+          .evaluateAll((images: HTMLImageElement[]) =>
+            images.every((image) => image.naturalWidth > 0),
+          ),
+    )
+    .toBe(true);
+  return row;
+};
+
+interface Box {
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
+
+const boxesOf = async (row: Locator): Promise<readonly Box[]> =>
+  await row.getByRole('link', { name: /^Open resim-/ }).evaluateAll((links) =>
+    links.map((link) => {
+      const { x, y, width, height } = link.getBoundingClientRect();
+      return { x, y, width, height };
+    }),
+  );
+
+/** Each picture is 8 from the one before it: beside it, or under the tallest of the line above. */
+const gapsOf = (boxes: readonly Box[]): readonly number[] => {
+  let lineBottom = 0;
+  return boxes.flatMap((box, index) => {
+    const before = boxes[index - 1];
+    const beside = before !== undefined && Math.abs(before.y - box.y) < 1;
+    const gap =
+      before === undefined
+        ? []
+        : [Math.round(beside ? box.x - before.x - before.width : box.y - lineBottom)];
+    lineBottom = beside ? Math.max(lineBottom, box.y + box.height) : box.y + box.height;
+    return gap;
+  });
+};
+
+test.describe('a message’s pictures', () => {
+  test('stand 8 apart, and no nearer or farther once they have loaded', async ({
+    page,
+    signIn,
+    room,
+  }) => {
+    const made = await room({ messages: [{ by: 'alice', text: 'send me the screens' }] });
+    await signIn();
+    await page.goto(made.path);
+    const sets = {
+      'iki resim': [WIDE, WIDE],
+      'üç resim': [WIDE, WIDE, WIDE],
+      'karışık resim': [TALL, WIDE, TALL],
+    } as const;
+    for (const [words, shapes] of Object.entries(sets)) {
+      const row = await send(page, words, shapes);
+      expect(gapsOf(await boxesOf(row)), words).toEqual(shapes.slice(1).map(() => 8));
+    }
+    // Held back: the boxes are the same before a single thumbnail has arrived.
+    await page.route('**/api/attachments/*/thumbnail', () => undefined);
+    await page.reload();
+    const row = rowWith(page, 'karışık resim');
+    await expect(row.getByRole('link', { name: /^Open resim-/ })).toHaveCount(3);
+    expect(gapsOf(await boxesOf(row))).toEqual([8, 8]);
+  });
+
+  test('has the whole width of a phone in the viewer, the arrows clear of it', async ({
+    page,
+    signIn,
+    room,
+  }) => {
+    const made = await room({ messages: [{ by: 'alice', text: 'send me the screens' }] });
+    await signIn();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto(made.path);
+    const row = await send(page, 'iki resim', [WIDE, WIDE]);
+    await row
+      .getByRole('link', { name: /^Open resim-/ })
+      .first()
+      .click();
+    const viewer = page.getByRole('dialog', { name: /^resim-/ });
+    const drawn = await viewer.getByRole('img', { name: /^resim-/ }).boundingBox();
+    const next = await viewer.getByRole('button', { name: 'Next image' }).boundingBox();
+    expect(drawn?.width).toBeGreaterThanOrEqual(389);
+    expect(next?.y).toBeGreaterThanOrEqual((drawn?.y ?? 0) + (drawn?.height ?? 0));
+    expect(Math.min(next?.width ?? 0, next?.height ?? 0)).toBeGreaterThanOrEqual(44);
   });
 });

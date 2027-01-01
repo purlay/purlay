@@ -37,6 +37,14 @@ import { EXTERNAL_LINK } from '../../../ui/external-link';
 
 const at = (attachment: Attachment): string => attachmentUrl(attachment.id);
 
+/**
+ * How wide a picture is drawn: fitted inside the token's square, never past its own width. The list item takes it, with no
+ * percentage in it: one there cannot be resolved while the item is being sized by its contents, so the item took the
+ * thumbnail's own width and left that much beside the picture.
+ */
+const pictureWidth = (width: number, height: number): string =>
+  `min(${String(width)}px, var(--size-attachment), calc(var(--size-attachment) * ${String(width)} / ${String(height)}))`;
+
 const ImageAttachment = ({
   attachment,
   width,
@@ -52,16 +60,13 @@ const ImageAttachment = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const [failed, setFailed] = useState(false);
-  // Fitted inside the token's square, never past the image's own width, and shaped like it.
-  const box = {
-    width: `min(100%, ${String(width)}px, var(--size-attachment), calc(var(--size-attachment) * ${String(width)} / ${String(height)}))`,
-    aspectRatio: `${String(width)} / ${String(height)}`,
-  };
+  // Shaped like the image, and as wide as its item.
+  const box = { aspectRatio: `${String(width)} / ${String(height)}` };
   if (failed) {
     return (
       <div
         style={box}
-        className="flex flex-col items-center justify-center gap-1 rounded-xl border-hairline border-border-subtle bg-surface-100 p-2 text-label text-ink-muted shadow-card"
+        className="flex w-full flex-col items-center justify-center gap-1 rounded-xl border-hairline border-border-subtle bg-surface-100 p-2 text-label text-ink-muted shadow-card"
       >
         <Icon name="failed" size="sm" />
         <span>{t('attachment.failed')}</span>
@@ -84,8 +89,7 @@ const ImageAttachment = ({
       aria-label={t('attachment.open', { name: attachment.fileName })}
       aria-haspopup="dialog"
       // As wide as the picture, so the focus ring it gets back from the viewer is drawn around it.
-      style={{ width: box.width }}
-      className="group relative block cursor-zoom-in rounded-xl"
+      className="group relative block w-full cursor-zoom-in rounded-xl"
       onPointerEnter={onPreload}
       onFocus={onPreload}
       onClick={(event) => {
@@ -99,7 +103,7 @@ const ImageAttachment = ({
         alt={attachment.fileName}
         loading="lazy"
         style={box}
-        className="block rounded-xl border-hairline border-border-subtle bg-surface-200 object-cover shadow-card"
+        className="block w-full rounded-xl border-hairline border-border-subtle bg-surface-200 object-cover shadow-card"
         onError={() => {
           setFailed(true);
         }}
@@ -274,6 +278,11 @@ export const Attachments = ({
       {attachments.map((attachment) => (
         <li
           key={attachment.id}
+          style={
+            isPicture(attachment)
+              ? { width: pictureWidth(attachment.width, attachment.height) }
+              : undefined
+          }
           className={
             previewOf(attachment.fileName, attachment.sizeBytes)?.kind === 'pdf'
               ? 'w-full min-w-0 max-w-full'

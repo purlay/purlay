@@ -173,7 +173,7 @@ interface HeldSessions<T> {
   readonly rest: T;
 }
 
-/** How often the locks are taken again for a session made meanwhile. Each time needs another one, made and at work by then. */
+/** How often the locks are taken before the act is refused as busy. */
 const HOLDING_ATTEMPTS_MAX = 10;
 
 /** The person's sessions, held without waiting for any; nothing where somebody else has one of them. */
@@ -187,7 +187,6 @@ const sessionsHeldNow = async (
         .selectFrom('sessions')
         .select('id')
         .where('user_id', '=', userId)
-        .orderBy('id')
         .forUpdate()
         .skipLocked(),
     )
@@ -224,7 +223,7 @@ export const holdSessionsWith = async <T>(
   // Nothing is changed, and it may be asked again.
   throw new AppError({
     code: 'DATABASE_UNAVAILABLE',
-    message: 'This account is being signed in to again and again. Try again shortly.',
+    message: 'This account is busy right now. Try again shortly.',
   });
 };
 

@@ -77,7 +77,8 @@ critique of the first plan found four of its answers wrong; what follows is what
    until the row is held, and its own request holds it and then wants the row. So a session made meanwhile is taken if it is
    free; where it is at work, every lock is let go and taken again in the same order, that session among them
    (`holdSessionsWith`). It holds for every such act: a new password, a way in removed, a new address, a suspension, a denial,
-   signing out everywhere and an erasure. After ten turns, each of which needs another new session, the answer is `503`.
+   signing out everywhere and an erasure. An act that cannot have the locks is refused as busy, `503`, with
+   nothing changed.
    A GitHub sign-in that read the account before it was
    erased writes nothing back onto the tombstone. *Rejected:* an operator's command — the process has no bus, so the person's open
    sockets would keep receiving every message until their session's natural end; erasing for somebody who

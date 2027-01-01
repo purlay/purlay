@@ -27,13 +27,14 @@
  *   same refusal. It does not revoke the session the first one made: an application that sent the
  *   request twice (a retry racing its own answer) must not lose the sign-in it just made, and without
  *   the verifier nobody else could have made a second one.
- * - **At most five live per person**, the oldest making room (never a refusal, so a retry never locks
- *   anyone out), counted under a lock on the person's row so two requests at once cannot both take the
- *   sixth.
+ * - **Five live per person**, the oldest making room (never a refusal, so a retry never locks anyone
+ *   out), counted under a lock on the person's row. A code that somebody holds at that moment, to spend it or
+ *   to end it, is not waited for: there may be more than five while it is held, and the next request after
+ *   makes the room for them all.
  * - **Two minutes**, on the server's clock. The application's clock decides nothing.
  */
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { sql, type Executor } from '@purlay/db';
+import { anyOf, sql, type Executor } from '@purlay/db';
 import { messageId, NATIVE_FRESH_SIGN_IN_MINUTES, type NativeSignInPrompt } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { randomToken, tokenDigest } from '../../platform/tokens';
@@ -191,7 +192,7 @@ export const authorizeNative = async (
           query
             .selectFrom('native_authorizations')
             .select('id')
-            .where('id', 'in', makingRoom)
+            .where('id', '=', anyOf(makingRoom))
             .forUpdate()
             .skipLocked(),
         )

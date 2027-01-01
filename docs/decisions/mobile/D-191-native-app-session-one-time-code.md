@@ -23,8 +23,10 @@ application a session of its own:
    another* beside *Authorize* — and only a click calls **`POST /api/native/authorize`**, which needs a session and
    is refused from any other site by D-80's `Origin` rule. It makes a **code** (32 random bytes, hex, digest stored,
    two minutes) bound to the challenge, and answers `purlay://auth?code=…&state=…`. **The address is the server's
-   own and fixed**; the request names none, so there is no open redirect to find. At most five codes are live for a
-   person; a sixth makes the oldest room, so a retry never locks anyone out.
+   own and fixed**; the request names none, so there is no open redirect to find. Five codes are live for a
+   person; a sixth makes the oldest room, so a retry never locks anyone out. *Amended 2027-01-02 (#3183): a code that is held
+   at that moment, being spent or ended, is not waited for*, so there may be more than five while it is held; the next
+   request makes the room for them all.
 3. The application — which has no session yet — calls the public **`POST /api/native/token`** with the code, the
    verifier and a device name. A session is minted for the person who authorised, **a session of its own**, labelled
    `Purlay for <platform>/<version> (<device>)`, answered as the usual cookie, which the application keeps and sends as

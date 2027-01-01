@@ -23,7 +23,7 @@ import { PERSON_HEADER } from '@purlay/types';
 import { admissionStateOf } from './admission';
 import { makeSignature } from 'better-auth/crypto';
 import { isAPIError } from 'better-auth/api';
-import { sessionTokenDigest, type Executor, type Transaction } from '@purlay/db';
+import { anyOf, sessionTokenDigest, type Executor, type Transaction } from '@purlay/db';
 import { systemClock, type Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import { currentRequest, withinRequest } from '../../platform/logging';
@@ -487,7 +487,7 @@ export const signOutDevices = async (
       await transaction
         .deleteFrom('sessions')
         .where('user_id', '=', userId)
-        .where('id', 'in', ended)
+        .where('id', '=', anyOf(ended))
         .execute();
     return ended;
   });

@@ -6173,7 +6173,7 @@ export const tr = {
   'admin.workspace.create': 'Çalışma alanı aç',
   'admin.workspace.create.title': 'Birisi için çalışma alanı açın',
   'admin.workspace.create.bodyMailed':
-    'Alan, seçtiğiniz kişinin olur. Ona bir e-posta gider. Siz üye olmazsınız ve içini görmezsiniz.',
+    'Alan, seçtiğiniz kişinin olur. Adresini doğruladıysa ona bir e-posta gider. Siz üye olmazsınız ve içini görmezsiniz.',
   'admin.workspace.create.body':
     'Alan, seçtiğiniz kişinin olur. Siz üye olmazsınız ve içini görmezsiniz.',
   'admin.workspace.create.slugHint': 'Adreste görünür: /w/{slug}',

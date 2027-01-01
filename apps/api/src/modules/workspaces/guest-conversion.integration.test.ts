@@ -17,6 +17,7 @@ import { acceptInvitation } from './invitations';
 import { changeRole } from './members';
 import { convertGuest } from './guest-conversion';
 import { noWorkspaceChannels, type WorkspaceChannels } from './channels-port';
+import { PASSWORDS_ONLY } from '../../testing/passwords-only';
 afterAll(async () => {
   await closeIntegrationDatabase();
 });
@@ -91,9 +92,9 @@ describe('integration: explicit guest conversion', () => {
           (m) => m.id,
         ),
       ).not.toContain(f.oldId);
-      expect(await attempt(db, () => changeRole(db, clock, f.owner, f.guest, 'admin'))).toBe(
-        'FORBIDDEN',
-      );
+      expect(
+        await attempt(db, () => changeRole(db, clock, f.owner, f.guest, 'admin', PASSWORDS_ONLY)),
+      ).toBe('FORBIDDEN');
       const state = await db
         .selectFrom('channel_members')
         .selectAll()
@@ -140,7 +141,7 @@ describe('integration: explicit guest conversion', () => {
         guest_modules: null,
         joined_at: new Date(result.member.joinedAt),
       });
-      await changeRole(db, clock, f.owner, f.guest, 'admin');
+      await changeRole(db, clock, f.owner, f.guest, 'admin', PASSWORDS_ONLY);
       const again = await convertGuest(db, clock, f.owner, f.guest, confirm, chatWorkspaceChannels);
       expect(again.changed).toBe(false);
       expect(again.member.role).toBe('admin');

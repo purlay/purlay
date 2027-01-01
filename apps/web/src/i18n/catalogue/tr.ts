@@ -6207,11 +6207,11 @@ export const tr = {
   'admin.workspace.accountSuspended': 'Hesabı askıda',
   'admin.workspace.theirOwn': 'Sahipliği kendileri devreder.',
   'admin.workspace.ownerless':
-    'Oturum açabilen sahibi yok: kimse kişi çağıramaz, rol değiştiremez.',
+    'Oturum açabilen sahibi yok: yalnız bir sahibin yapabildikleri (başka birini sahip yapmak, alanı silmek gibi) yapılamaz.',
   'admin.workspace.handOver': 'Sahipliği devret…',
   'admin.workspace.handOver.title': '{name} için yeni sahip',
   'admin.workspace.handOver.body':
-    '{names} oturum açamıyor. Seçtiğiniz üye alanın sahibi olur; kişileri, rolleri ve ayarları yönetir.',
+    '{names} oturum açamıyor. Seçtiğiniz üye alanın sahibi olur; kişileri, rolleri ve ayarları yönetir. Eski sahipler sahip olarak kalır.',
   'admin.workspace.handOver.bodyNobody':
     'Alanın sahibi yok. Seçtiğiniz üye alanın sahibi olur; kişileri, rolleri ve ayarları yönetir.',
   'admin.workspace.handOver.members': 'Alanın üyeleri',
@@ -6224,6 +6224,9 @@ export const tr = {
   'admin.workspace.handOver.submit': 'Sahipliği devret',
   'admin.workspace.handOver.stillOwned':
     'Sahiplerden biri artık oturum açabiliyor. Devretmeye gerek kalmadı; hiçbir şey değişmedi.',
+  'admin.workspace.handOver.managed':
+    'Bu kişinin üyeliğini şirket dizini yönetiyor; rolü buradan değiştirilemez. Başka bir üye seçin.',
+  'admin.workspace.handOver.moreFailed': 'Diğer üyeler okunamadı.',
   'admin.workspace.handOver.gone': 'Bu kişi artık seçilemiyor. Başka bir üye seçin.',
   'admin.workspace.storage': 'Depolama ve modüller',
   'admin.workspace.storageUsed': 'Depolama',
@@ -6336,7 +6339,7 @@ export const tr = {
   'admin.suspendEffect.unknown':
     '{name} adlı kişinin tek sahibi olduğu çalışma alanlarına bakılamadı. Kapatıp yeniden deneyin ya da bilmeden devam edin.',
   'admin.suspendEffect.ownerless':
-    'Şu alanlarda oturum açabilen sahip kalmayacak: {workspaces}. Askı kaldırılana kadar orada kimse başka bir sahip atayamaz ve alanı silemez.',
+    '{workspaces} içinde oturum açabilen sahip kalmayacak. Askı kalkana kadar oradaki hiç kimse yeni sahip atayamaz, alanı silemez; bir sunucu yöneticisi, Çalışma alanları altındaki sayfasından sahipliği bir üyeye devredebilir.',
   'admin.suspendEffect.more': { other: '{count} alan daha' },
   'admin.saved': 'Değişiklik kaydedildi',
   'admin.verified': 'E-posta doğrulanmış',

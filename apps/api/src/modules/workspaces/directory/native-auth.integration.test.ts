@@ -64,6 +64,7 @@ import type { WorkspaceDirectoryDependencies } from './authority';
 import { noDepartures, recordedDepartures } from '../../../testing/departures';
 import type { AuthDependencies } from '../../auth/better-auth';
 import type { MemberDepartures } from '../member-departures';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 type AuthDirectory = NonNullable<AuthDependencies['directory']>;
 
@@ -94,6 +95,7 @@ const setup = async (
     baseUrl: 'https://purlay.test',
     channels,
     departures,
+    signInServer: () => PASSWORDS_ONLY,
     bus,
     readersReady: () => Promise.resolve(true),
   };
@@ -104,7 +106,11 @@ const setup = async (
     directory:
       authDepartures === null
         ? ({ channels, readersReady: dependencies.readersReady } as AuthDirectory)
-        : { channels, departures: authDepartures, readersReady: dependencies.readersReady },
+        : {
+            channels,
+            departures: authDepartures,
+            readersReady: dependencies.readersReady,
+          },
   });
   const configured = { ...original, auth };
   await enableCompanyNative(configured);
@@ -238,6 +244,7 @@ describe('integration: a directory names somebody again while their account is e
                 { userId, sessionId },
                 username,
                 hookList(),
+                PASSWORDS_ONLY,
               ),
           ),
       );
@@ -490,7 +497,12 @@ describe('integration: native directory provisioning', () => {
         .execute();
       await projectWorkspaceAccess(
         transaction,
-        { clock: systemClock, channels: noWorkspaceChannels, departures: noDepartures },
+        {
+          clock: systemClock,
+          channels: noWorkspaceChannels,
+          departures: noDepartures,
+          signInServer: () => PASSWORDS_ONLY,
+        },
         scope,
         [person.id],
       );
@@ -899,7 +911,12 @@ describe('integration: native directory provisioning', () => {
         .execute();
       await projectWorkspaceAccess(
         tx,
-        { clock: systemClock, channels: noWorkspaceChannels, departures: noDepartures },
+        {
+          clock: systemClock,
+          channels: noWorkspaceChannels,
+          departures: noDepartures,
+          signInServer: () => PASSWORDS_ONLY,
+        },
         scope,
         [person.id],
       );

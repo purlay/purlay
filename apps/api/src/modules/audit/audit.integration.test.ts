@@ -28,6 +28,7 @@ import { aSession } from '../../testing/signed-in';
 import { withinRequest } from '../../platform/logging';
 import { chatWorkspaceChannels } from '../../features/chat/channels/workspace-channels';
 import { noDepartures } from '../../testing/departures';
+import { PASSWORDS_ONLY } from '../../testing/passwords-only';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -72,8 +73,8 @@ describe('integration: the audit trail', () => {
     await withRollback(async (db) => {
       const room = await aRoom(db, ['alice', 'bob']);
       const alice = await requireWorkspaceMembership(db, idOf(room, 'alice'), room.workspaceId);
-      await changeRole(db, clock, alice, idOf(room, 'bob'), 'admin');
-      await changeRole(db, clock, alice, idOf(room, 'bob'), 'admin');
+      await changeRole(db, clock, alice, idOf(room, 'bob'), 'admin', PASSWORDS_ONLY);
+      await changeRole(db, clock, alice, idOf(room, 'bob'), 'admin', PASSWORDS_ONLY);
       expect(await trail(db, room)).toEqual([
         {
           actor_user_id: idOf(room, 'alice'),
@@ -98,11 +99,20 @@ describe('integration: the audit trail', () => {
         idOf(room, 'alice'),
         chatWorkspaceChannels,
         noDepartures,
+        PASSWORDS_ONLY,
       ).catch((error: unknown) => {
         if (!(error instanceof AppError)) throw error;
       });
       expect(await trail(db, room)).toEqual([]);
-      await removeMember(db, clock, alice, idOf(room, 'bob'), chatWorkspaceChannels, noDepartures);
+      await removeMember(
+        db,
+        clock,
+        alice,
+        idOf(room, 'bob'),
+        chatWorkspaceChannels,
+        noDepartures,
+        PASSWORDS_ONLY,
+      );
       expect((await trail(db, room)).map((row) => [row.action, row.target_id])).toEqual([
         ['member.removed', idOf(room, 'bob')],
       ]);
@@ -150,11 +160,18 @@ describe('integration: reading the trail', () => {
       const alice = await requireWorkspaceMembership(db, idOf(room, 'alice'), room.workspaceId);
       for (let step = 0; step < 3; step += 1) {
         const at = fixedClock(new Date(NOW.getTime() + step * 1_000));
-        await changeRole(db, at, alice, idOf(room, 'bob'), step % 2 === 0 ? 'admin' : 'member');
+        await changeRole(
+          db,
+          at,
+          alice,
+          idOf(room, 'bob'),
+          step % 2 === 0 ? 'admin' : 'member',
+          PASSWORDS_ONLY,
+        );
       }
       const other = await aRoom(db, ['dave', 'erin']);
       const dave = await requireWorkspaceMembership(db, idOf(other, 'dave'), other.workspaceId);
-      await changeRole(db, clock, dave, idOf(other, 'erin'), 'admin');
+      await changeRole(db, clock, dave, idOf(other, 'erin'), 'admin', PASSWORDS_ONLY);
 
       const first = await auditTrail(db, alice, { limit: 2 });
       expect(first.data.map((entry) => entry.metadata)).toEqual([
@@ -201,7 +218,7 @@ describe('integration: the rows a role is not shown', () => {
       const alice = await requireWorkspaceMembership(db, idOf(room, 'alice'), room.workspaceId);
       if (!isTransaction(db)) throw new Error('withRollback gives a transaction');
       await createChannel(db, clock, alice, { name: 'hidden', type: 'public' });
-      await changeRole(db, clock, alice, idOf(room, 'bob'), 'admin');
+      await changeRole(db, clock, alice, idOf(room, 'bob'), 'admin', PASSWORDS_ONLY);
       const bob = await requireWorkspaceMembership(db, idOf(room, 'bob'), room.workspaceId);
       const actions = async (
         who: typeof alice,

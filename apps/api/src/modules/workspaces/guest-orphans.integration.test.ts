@@ -18,6 +18,7 @@ import { createGuestInvitation } from './guest-invitations';
 import { createInvitation, acceptInvitation } from './invitations';
 import { removeMember } from './members';
 import { noDepartures } from '../../testing/departures';
+import { PASSWORDS_ONLY } from '../../testing/passwords-only';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -147,6 +148,7 @@ describe('integration: workspace removal and orphaned conversation grants', () =
           target.userId,
           noWorkspaceChannels,
           noDepartures,
+          PASSWORDS_ONLY,
         );
         const grants = await db
           .selectFrom('channel_members')
@@ -204,7 +206,15 @@ describe('integration: workspace removal and orphaned conversation grants', () =
     await withRollback(async (db) => {
       const { owner, target, publicId, privateId, otherId } = await setup(db, 'guest');
       const clock = fixedClock(new Date(Date.now() - 1_000));
-      await removeMember(db, clock, owner, target.userId, noWorkspaceChannels, noDepartures);
+      await removeMember(
+        db,
+        clock,
+        owner,
+        target.userId,
+        noWorkspaceChannels,
+        noDepartures,
+        PASSWORDS_ONLY,
+      );
       // A restore/older runtime can have left this valid legacy row without a workspace membership.
       await db
         .insertInto('channel_members')

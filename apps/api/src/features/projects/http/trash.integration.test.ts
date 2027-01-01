@@ -38,6 +38,7 @@ import {
   type Answer,
   type World,
 } from '../../../testing/trash-world';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -633,6 +634,7 @@ describe('integration: ideas, people and the trash', () => {
         { userId: bob.userId, sessionId: bob.sessionId },
         username,
         composition.userErased,
+        PASSWORDS_ONLY,
       );
       const [row] = await db
         .selectFrom('work_items')

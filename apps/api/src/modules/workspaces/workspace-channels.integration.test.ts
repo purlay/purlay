@@ -24,6 +24,7 @@ import { askToDelete } from './deletion';
 import { removeMember } from './members';
 import { readRetention, setRetention } from './retention';
 import { noDepartures } from '../../testing/departures';
+import { PASSWORDS_ONLY } from '../../testing/passwords-only';
 
 const clock = fixedClock(new Date('2026-09-09T12:00:00.000Z'));
 
@@ -59,6 +60,7 @@ describe('integration: a workspace and its channels, asked through the port', ()
           idOf(room, 'bob'),
           chatWorkspaceChannels,
           noDepartures,
+          PASSWORDS_ONLY,
         ),
     );
     expect(channelIds).toEqual([room.channelId]);
@@ -86,6 +88,7 @@ describe('integration: a workspace and its channels, asked through the port', ()
           idOf(room, 'bob'),
           noWorkspaceChannels,
           noDepartures,
+          PASSWORDS_ONLY,
         ),
     );
     expect(channelIds).toEqual([]);

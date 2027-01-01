@@ -6317,11 +6317,12 @@ export const en = {
   'admin.workspace.signsInNot': 'Cannot sign in',
   'admin.workspace.accountSuspended': 'Account suspended',
   'admin.workspace.theirOwn': 'They hand over ownership themselves.',
-  'admin.workspace.ownerless': 'No owner can sign in: nobody can invite anyone or change a role.',
+  'admin.workspace.ownerless':
+    'No owner can sign in: what only an owner can do, such as making another owner or deleting the workspace, is out of reach.',
   'admin.workspace.handOver': 'Hand over…',
   'admin.workspace.handOver.title': 'A new owner for {name}',
   'admin.workspace.handOver.body':
-    '{names} cannot sign in. The member you choose becomes an owner, and manages its people, roles and settings.',
+    '{names} cannot sign in. The member you choose becomes an owner, and manages its people, roles and settings. Whoever owned it before stays an owner.',
   'admin.workspace.handOver.bodyNobody':
     'It has no owner. The member you choose becomes its owner, and manages its people, roles and settings.',
   'admin.workspace.handOver.members': 'Its members',
@@ -6334,6 +6335,9 @@ export const en = {
   'admin.workspace.handOver.submit': 'Hand over',
   'admin.workspace.handOver.stillOwned':
     'One of its owners can sign in now. There is nothing to hand over, and nothing was changed.',
+  'admin.workspace.handOver.managed':
+    'The company’s directory manages this person’s membership, so their role cannot be changed here. Choose another member.',
+  'admin.workspace.handOver.moreFailed': 'More members could not be read.',
   'admin.workspace.handOver.gone': 'That person can no longer be chosen. Choose another member.',
   'admin.workspace.storage': 'Storage and modules',
   'admin.workspace.storageUsed': 'Storage',
@@ -6451,7 +6455,7 @@ export const en = {
   'admin.suspendEffect.unknown':
     'Could not check which workspaces have {name} as their only owner. Close this and try again, or go on without knowing.',
   'admin.suspendEffect.ownerless':
-    'No owner who can sign in will be left in {workspaces}. Until the suspension is lifted, nobody can make another owner there or delete the workspace.',
+    'No owner who can sign in will be left in {workspaces}. Until the suspension is lifted, nobody there can make another owner or delete the workspace; a server administrator can hand it to a member from its page under Workspaces.',
   'admin.suspendEffect.more': { one: '{count} other', other: '{count} others' },
   'admin.saved': 'Change saved',
   'admin.verified': 'Email verified',

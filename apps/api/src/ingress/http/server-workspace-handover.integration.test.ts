@@ -90,7 +90,7 @@ const pageOf = async (
   const response = await call(on, 'GET', `/api/server/workspaces/${workspaceId}`, {
     cookie: admin.cookie,
   });
-  const body: unknown = await response.json();
+  const body = await response.json();
   if (!Value.Check(ServerWorkspace, body)) throw new Error('not a workspace of the console');
   return body;
 };
@@ -110,7 +110,7 @@ describe('integration: the console hands a workspace over', () => {
     const before = server.published.length;
     const response = await handOver(server, world, next.userId);
     expect(response.status).toBe(200);
-    const body: unknown = await response.json();
+    const body = await response.json();
     expect(Value.Check(ServerWorkspace, body)).toBe(true);
     expect(body).toMatchObject({ hasUsableOwner: true, ownerCount: 2, memberCount: 2 });
     expect([
@@ -419,6 +419,55 @@ describe('integration: the console hands a workspace over', () => {
     expect((await candidates(own, world)).status).toBe(200);
   });
 
+  test('a member a directory alone keeps is not offered, and one also added by hand is', async () => {
+    const world = await aHandoverWorld(server);
+    const kept = await aMember(server, world, 'ho-kept');
+    const byHand = await aMember(server, world, 'ho-byhand');
+    await db.transaction().execute(async (transaction) => {
+      await sql`set local session_replication_role = replica`.execute(transaction);
+      for (const { userId } of [kept, byHand])
+        await sql`insert into workspace_admission_controls
+          (workspace_id, user_id, initialized_at, last_builtin_role, last_access_kind, updated_at)
+          values (${world.workspaceId}, ${userId}, now(), 'member', 'member', now())`.execute(
+          transaction,
+        );
+      await sql`insert into workspace_access_sources
+        (id, workspace_id, user_id, kind, authorization_revision, state, builtin_role, access_kind, admitted_at, created_at, updated_at)
+        values (gen_random_uuid(), ${world.workspaceId}, ${byHand.userId}, 'manual', gen_random_uuid(), 'active', 'member', 'member', now(), now(), now())`.execute(
+        transaction,
+      );
+    });
+    expect(await candidateIds(server, world)).toEqual([byHand.userId]);
+    expect(await refusal(await handOver(server, world, kept.userId))).toEqual([
+      409,
+      'WORKSPACE_MEMBERSHIP_MANAGED',
+    ]);
+  });
+
+  test('a page of one, past hundreds nothing signs in to, is asked for in a few steps', async () => {
+    const world = await aHandoverWorld(silent);
+    await sql`with made as (insert into users (username, display_name, email)
+        select 'ho-bulk' || n, 'Aaa ' || n, 'ho-bulk' || n || '@example.test'
+        from generate_series(1, 450) n returning id)
+      insert into workspace_members (workspace_id, user_id, role)
+      select ${world.workspaceId}, id, 'member' from made`.execute(db);
+    const last = await aMember(silent, world, 'ho-zed');
+    let statements = 0;
+    const counted = aLinkServer(
+      db.withPlugin({
+        transformQuery: ({ node }) => node,
+        transformResult: ({ result }) => {
+          statements += 1;
+          return Promise.resolve(result);
+        },
+      }),
+      { mail: false },
+    );
+    const response = await candidates(counted, world, '?limit=1');
+    expect(await response.json()).toMatchObject({ data: [{ id: last.userId }], nextCursor: null });
+    expect(statements).toBeLessThan(80);
+  });
+
   test('a search that matches no workspace asks about nobody, and answers an empty page', async () => {
     const { admin } = await aHandoverWorld(server);
     const response = await call(
@@ -450,7 +499,7 @@ describe('integration: the console hands a workspace over', () => {
     const kaan = await named('ho-kaan', 'Kaan Gündoğdu', 'member');
     const defne = await named('ho-defne', 'defne yıldız', 'admin');
     const sukru = await named('ho-sukru', 'Şükrü Büyükkaraağaçlıgil', 'member');
-    const all: unknown = await (await candidates(server, world)).json();
+    const all = await (await candidates(server, world)).json();
     expect(Value.Check(ServerWorkspaceCandidatePage, all)).toBe(true);
     expect(all).toEqual({ data: [defne, kaan, sukru], nextCursor: null });
     const walked: unknown[] = [];

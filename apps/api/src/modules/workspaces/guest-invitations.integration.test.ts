@@ -39,6 +39,7 @@ import { tokenDigest } from '../../platform/tokens';
 import { changeRole, removeMember } from './members';
 import { AppError } from '../../platform/errors';
 import { noDepartures } from '../../testing/departures';
+import { PASSWORDS_ONLY } from '../../testing/passwords-only';
 
 let cloned: ClonedDatabase;
 beforeAll(async () => {
@@ -95,7 +96,14 @@ describe('integration: named guest invitations', () => {
         fixture.room.members['owner']?.userId ?? '',
         fixture.room.workspaceId,
       );
-      await changeRole(db, clock, creator, fixture.room.members['member']?.userId ?? '', 'owner');
+      await changeRole(
+        db,
+        clock,
+        creator,
+        fixture.room.members['member']?.userId ?? '',
+        'owner',
+        PASSWORDS_ONLY,
+      );
       return fixture;
     });
     const selected = Promise.withResolvers<undefined>();
@@ -153,6 +161,7 @@ describe('integration: named guest invitations', () => {
           room.members['owner']?.userId ?? '',
           chatWorkspaceChannels,
           noDepartures,
+          PASSWORDS_ONLY,
         );
       });
     } finally {
@@ -187,9 +196,17 @@ describe('integration: named guest invitations', () => {
         room.workspaceId,
       );
       const successorId = room.members['member']?.userId ?? '';
-      await changeRole(db, clock, creator, successorId, 'owner');
+      await changeRole(db, clock, creator, successorId, 'owner', PASSWORDS_ONLY);
       const successor = await requireWorkspaceMembership(db, successorId, room.workspaceId);
-      await removeMember(db, clock, successor, creator.userId, chatWorkspaceChannels, noDepartures);
+      await removeMember(
+        db,
+        clock,
+        successor,
+        creator.userId,
+        chatWorkspaceChannels,
+        noDepartures,
+        PASSWORDS_ONLY,
+      );
       expect(
         await attempt(db, () =>
           acceptInvitation(

@@ -12,15 +12,12 @@
 import type { Auth } from '../../modules/auth/better-auth';
 import type { Executor } from '@purlay/db';
 import {
-  AuditExportQuery,
-  AuditQuery,
   CreateWorkspaceRequest,
   DeleteWorkspaceRequest,
   SetDeepWorkRequest,
   ChangeForbiddenWordsRequest,
   SetUrgentMessagesRequest,
   SetWorkspaceTimeZoneRequest,
-  type AuditPage,
   UpdateMemberRoleRequest,
   UpdateWorkspaceRequest,
   type DeepWorkResponse,
@@ -66,9 +63,7 @@ import {
 } from '../../modules/workspaces/provisioning/authority';
 import { changeRole, leaveWorkspace, removeMember } from '../../modules/workspaces/members';
 import { askToDelete, takeBackDeletion } from '../../modules/workspaces/deletion';
-import { auditTrail, type TrailAccess } from '../../modules/audit/audit';
 import type { EntitlementPolicy } from '../../platform/module-kit/entitlement';
-import { exportTrail } from '../../modules/audit/audit-export';
 import { readRetention, setRetention } from '../../modules/workspaces/retention';
 import type { WorkspaceChannels } from '../../modules/workspaces/channels-port';
 import type { MemberDepartures } from '../../modules/workspaces/member-departures';
@@ -86,8 +81,9 @@ import {
 } from '../../platform/events';
 import type { Logger } from '../../platform/logging';
 import { requireSession, requireIndependentSession } from './session';
+import { signInServerOf } from './sign-in-server';
 import { standingPasswordLinkNotice } from './password-link-notice';
-import { queryOf, validated } from './validate';
+import { validated } from './validate';
 
 export interface WorkspaceDependencies {
   /** Who is calling: every session is resolved through it (`sessions.ts`, D-179). */
@@ -98,11 +94,6 @@ export interface WorkspaceDependencies {
   readonly workspaceChannels: WorkspaceChannels;
   /** Which modules a workspace may use, from its grants (D-289): what a membership tells the client. Left out, it tells nothing of them. */
   readonly effectiveModules?: EntitlementPolicy['effective'];
-}
-
-/** What the trail's two routes need besides: who reads which audit actions, in a process that runs these modules. */
-export interface AuditDependencies extends WorkspaceDependencies {
-  readonly auditAccess: TrailAccess;
 }
 
 /** What answers whether the caller may make a workspace (D-155): the server's setting (D-179 §6). */
@@ -384,7 +375,14 @@ export const updateMemberRole = async (
       'members.manage_nonowners',
       { endsAPlace: false },
     );
-    return await changeRole(transaction, clock, locked.context, userId, role);
+    return await changeRole(
+      transaction,
+      clock,
+      locked.context,
+      userId,
+      role,
+      signInServerOf(dependencies.auth),
+    );
   });
   await publishAfterCommit(log, [
     [
@@ -425,6 +423,7 @@ export const removeWorkspaceMember = async (
         userId,
         dependencies.workspaceChannels,
         dependencies.memberDepartures,
+        signInServerOf(dependencies.auth),
       );
     },
   );
@@ -472,6 +471,7 @@ export const leaveWorkspaceMembership = async (
         context,
         dependencies.workspaceChannels,
         dependencies.memberDepartures,
+        signInServerOf(dependencies.auth),
       );
     },
   );
@@ -551,54 +551,6 @@ export const cancelWorkspaceDeletion = async (
       ),
     ],
   ]);
-};
-
-/** `GET /api/workspaces/:workspaceId/audit` — the trail, newest first, narrowed (D-26, #70, D-222). */
-export const readAuditTrail = async (
-  dependencies: AuditDependencies,
-  request: Request,
-  workspaceId: string,
-): Promise<AuditPage> => {
-  const { database } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
-  const context = await requireWorkspaceMembership(database, userId, workspaceId);
-  const query = validated(AuditQuery, queryOf(new URL(request.url), { numbers: ['limit'] }));
-  return await auditTrail(database, context, query, dependencies.auditAccess);
-};
-
-/**
- * `GET /api/workspaces/:workspaceId/audit/export` — the narrowed trail as a CSV or NDJSON file, streamed
- * (D-222). An attachment the browser saves, never a page it renders.
- */
-export const exportAuditTrail = async (
-  dependencies: AuditDependencies & { readonly log: Logger },
-  request: Request,
-  workspaceId: string,
-): Promise<{
-  readonly body: ReadableStream<Uint8Array>;
-  readonly headers: Record<string, string>;
-}> => {
-  const { database, clock, log } = dependencies;
-  const { userId } = await requireSession(dependencies.auth, request);
-  const context = await requireWorkspaceMembership(database, userId, workspaceId);
-  const query = validated(AuditExportQuery, queryOf(new URL(request.url)));
-  const download = await exportTrail(
-    database,
-    clock,
-    log,
-    context,
-    query,
-    dependencies.auditAccess,
-  );
-  return {
-    body: download.body,
-    headers: {
-      'content-type': download.contentType,
-      'content-disposition': `attachment; filename="${download.filename}"`,
-      'cache-control': 'no-store',
-      'x-content-type-options': 'nosniff',
-    },
-  };
 };
 
 /** `GET /api/workspaces/:workspaceId/retention` — how long the history is kept; an owner's (D-139 §4). */

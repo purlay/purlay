@@ -55,6 +55,7 @@ import { aWorld, anItem, code, person, typeId, type World } from '../../../testi
 import { deleteItemRepeat, updateItemRepeat } from '../item-repeat-changes';
 import { deleteProject, updateProject } from '../projects';
 import { deleteWorkItem } from '../trash';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 setDefaultTimeout(60_000);
 
@@ -144,6 +145,7 @@ const removes =
         person(world, 'bob').userId,
         noWorkspaceChannels,
         () => Promise.resolve(),
+        PASSWORDS_ONLY,
       );
       return 'done';
     })(hold);
@@ -316,7 +318,7 @@ const MEETINGS: readonly Meeting[] = [
       writer(async (transaction) => {
         const bob = person(world, 'bob');
         // As they are signed in now: an old session may not.
-        await eraseAccount(transaction, makeClock, bob, bob.username, hookList());
+        await eraseAccount(transaction, makeClock, bob, bob.username, hookList(), PASSWORDS_ONLY);
       }),
     // Their inbox goes with them; what of theirs is taken off an item is the hooks' work, which are not run here.
     afterDay: ({ stageId }) => ({ made: [{ parentId: stageId }], told: 0 }),

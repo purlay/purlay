@@ -15,6 +15,7 @@ import { requireManualWorkspaceSource } from './native-state';
 import { projectWorkspaceAccess } from './projection';
 import { lockWorkspaceProjectionScope } from './scope';
 import { noDepartures } from '../../../testing/departures';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 const clock = fixedClock(new Date('2026-11-12T18:00:00Z'));
 const rejected = async (promise: Promise<unknown>): Promise<unknown> =>
@@ -73,26 +74,57 @@ describe('integration: existing writers preserve source authority', () => {
         .execute();
       await projectWorkspaceAccess(
         db,
-        { clock, channels: chatWorkspaceChannels, departures: noDepartures },
+        {
+          clock,
+          channels: chatWorkspaceChannels,
+          departures: noDepartures,
+          signInServer: () => PASSWORDS_ONLY,
+        },
         scope,
         [helper.userId],
       );
       const context = await requireWorkspaceMembership(db, helper.userId, room.workspaceId);
       expect((await createInvitation(db, clock, context)).invitation.id).toBeString();
-      expect(await rejected(changeRole(db, clock, context, person.userId, 'admin'))).toMatchObject({
+      expect(
+        await rejected(changeRole(db, clock, context, person.userId, 'admin', PASSWORDS_ONLY)),
+      ).toMatchObject({
         body: { code: 'FORBIDDEN' },
       });
       expect(
         await rejected(
-          removeMember(db, clock, context, admin.userId, chatWorkspaceChannels, noDepartures),
+          removeMember(
+            db,
+            clock,
+            context,
+            admin.userId,
+            chatWorkspaceChannels,
+            noDepartures,
+            PASSWORDS_ONLY,
+          ),
         ),
       ).toMatchObject({ body: { code: 'FORBIDDEN' } });
       expect(
         await rejected(
-          removeMember(db, clock, context, owner.userId, chatWorkspaceChannels, noDepartures),
+          removeMember(
+            db,
+            clock,
+            context,
+            owner.userId,
+            chatWorkspaceChannels,
+            noDepartures,
+            PASSWORDS_ONLY,
+          ),
         ),
       ).toMatchObject({ body: { code: 'FORBIDDEN' } });
-      await removeMember(db, clock, context, person.userId, chatWorkspaceChannels, noDepartures);
+      await removeMember(
+        db,
+        clock,
+        context,
+        person.userId,
+        chatWorkspaceChannels,
+        noDepartures,
+        PASSWORDS_ONLY,
+      );
       expect(
         (
           await db
@@ -105,7 +137,12 @@ describe('integration: existing writers preserve source authority', () => {
       ).not.toBeNull();
       await projectWorkspaceAccess(
         db,
-        { clock, channels: chatWorkspaceChannels, departures: noDepartures },
+        {
+          clock,
+          channels: chatWorkspaceChannels,
+          departures: noDepartures,
+          signInServer: () => PASSWORDS_ONLY,
+        },
         scope,
         [person.userId],
       );
@@ -161,7 +198,7 @@ describe('integration: existing writers preserve source authority', () => {
         })
         .execute();
       const context = await requireWorkspaceMembership(db, owner.userId, room.workspaceId);
-      await changeRole(db, clock, context, manual.userId, 'admin');
+      await changeRole(db, clock, context, manual.userId, 'admin', PASSWORDS_ONLY);
       expect(
         (
           await db
@@ -173,18 +210,23 @@ describe('integration: existing writers preserve source authority', () => {
       ).toBe('admin');
       await projectWorkspaceAccess(
         db,
-        { clock, channels: chatWorkspaceChannels, departures: noDepartures },
+        {
+          clock,
+          channels: chatWorkspaceChannels,
+          departures: noDepartures,
+          signInServer: () => PASSWORDS_ONLY,
+        },
         scope,
         [manual.userId],
       );
       expect((await requireWorkspaceMembership(db, manual.userId, room.workspaceId)).role).toBe(
         'admin',
       );
-      expect(await rejected(changeRole(db, clock, context, managed.userId, 'admin'))).toMatchObject(
-        {
-          body: { code: 'WORKSPACE_MEMBERSHIP_MANAGED' },
-        },
-      );
+      expect(
+        await rejected(changeRole(db, clock, context, managed.userId, 'admin', PASSWORDS_ONLY)),
+      ).toMatchObject({
+        body: { code: 'WORKSPACE_MEMBERSHIP_MANAGED' },
+      });
       expect(
         await db
           .selectFrom('workspace_access_sources')
@@ -238,7 +280,12 @@ describe('integration: existing writers preserve source authority', () => {
       await leaveChannel(db, await requireChannelById(db, person.userId, room.channelId));
       await projectWorkspaceAccess(
         db,
-        { clock, channels: chatWorkspaceChannels, departures: noDepartures },
+        {
+          clock,
+          channels: chatWorkspaceChannels,
+          departures: noDepartures,
+          signInServer: () => PASSWORDS_ONLY,
+        },
         scope,
         [person.userId],
       );

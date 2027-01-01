@@ -23,6 +23,7 @@ import { noWorkspaceChannels, type WorkspaceChannels } from './channels-port';
 import { withinRequest } from '../../platform/logging';
 import { effectiveModules } from '../../platform/module-kit/entitlement';
 import { aMovableClock } from '../../testing/doubles';
+import { PASSWORDS_ONLY } from '../../testing/passwords-only';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -117,7 +118,14 @@ describe('integration: workspace guest administration', () => {
       expect(JSON.stringify(guest)).not.toContain('expiresAt');
       expect(directory.find((row) => row.user.id === memberId)).not.toHaveProperty('accessKind');
       expect(
-        await changeRole(db, fixedClock(new Date()), owner, guestIds[0] ?? '', 'member'),
+        await changeRole(
+          db,
+          fixedClock(new Date()),
+          owner,
+          guestIds[0] ?? '',
+          'member',
+          PASSWORDS_ONLY,
+        ),
       ).toMatchObject({ accessKind: 'guest' });
     });
   });

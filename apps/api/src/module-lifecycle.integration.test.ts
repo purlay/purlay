@@ -77,6 +77,7 @@ import { moduleCells } from './testing/module-cells';
 import { aUniqueSlug, aUserRow } from './testing/users';
 import { requireManualWorkspaceSource } from './modules/workspaces/provisioning/native-state';
 import { lockWorkspaceProjectionScope } from './modules/workspaces/provisioning/scope';
+import { PASSWORDS_ONLY } from './testing/passwords-only';
 
 /** Every table projects' own set makes, in the order its export writes them. */
 const PROJECTS_TABLES = [
@@ -890,6 +891,7 @@ describe('integration: the data lifecycle in every cell of the module matrix', (
                     { userId: world.ada.userId, sessionId: world.sessionId },
                     world.ada.username,
                     processes.userErased,
+                    PASSWORDS_ONLY,
                   ),
               );
             expect(erased.userId).toBe(world.ada.userId);

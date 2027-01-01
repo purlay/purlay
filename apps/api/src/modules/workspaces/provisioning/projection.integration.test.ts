@@ -17,6 +17,8 @@ import { initializeWorkspaceAdmission, requireManualWorkspaceSource } from './na
 import { projectWorkspaceAccess } from './projection';
 import { lockWorkspaceProjectionScope, type WorkspaceProjectionScope } from './scope';
 import { noDepartures, recordedDepartures } from '../../../testing/departures';
+import { aKeptPassword } from '../../../testing/users';
+import { passwordsOnly } from '../../../testing/passwords-only';
 
 const now = new Date('2026-11-12T18:00:00Z');
 const clock = fixedClock(now);
@@ -118,6 +120,7 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
           clock,
           channels: noWorkspaceChannels,
           departures: recorded.departures,
+          signInServer: passwordsOnly,
         };
         const second = crypto.randomUUID();
         const never = crypto.randomUUID();
@@ -167,7 +170,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
         const sourceId = await directorySource(db, f.scope, f.personId);
         await projectWorkspaceAccess(
           db,
-          { clock, channels: noWorkspaceChannels, departures: noDepartures },
+          {
+            clock,
+            channels: noWorkspaceChannels,
+            departures: noDepartures,
+            signInServer: passwordsOnly,
+          },
           f.scope,
           [f.personId],
         );
@@ -189,7 +197,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
         await disable(db, sourceId);
         await projectWorkspaceAccess(
           db,
-          { clock, channels: noWorkspaceChannels, departures: noDepartures },
+          {
+            clock,
+            channels: noWorkspaceChannels,
+            departures: noDepartures,
+            signInServer: passwordsOnly,
+          },
           f.scope,
           [f.personId],
         );
@@ -209,7 +222,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
         await initializeWorkspaceAdmission(db, clock, f.scope, f.personId);
         await projectWorkspaceAccess(
           db,
-          { clock, channels: noWorkspaceChannels, departures: noDepartures },
+          {
+            clock,
+            channels: noWorkspaceChannels,
+            departures: noDepartures,
+            signInServer: passwordsOnly,
+          },
           f.scope,
           [f.personId],
         );
@@ -242,7 +260,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
         ];
         await projectWorkspaceAccess(
           db,
-          { clock, channels: noWorkspaceChannels, departures: noDepartures },
+          {
+            clock,
+            channels: noWorkspaceChannels,
+            departures: noDepartures,
+            signInServer: passwordsOnly,
+          },
           f.scope,
           [f.personId],
         );
@@ -255,7 +278,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
         await disable(db, a);
         await projectWorkspaceAccess(
           db,
-          { clock, channels: noWorkspaceChannels, departures: noDepartures },
+          {
+            clock,
+            channels: noWorkspaceChannels,
+            departures: noDepartures,
+            signInServer: passwordsOnly,
+          },
           f.scope,
           [f.personId],
         );
@@ -270,7 +298,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
         await disable(db, b);
         await projectWorkspaceAccess(
           db,
-          { clock, channels: noWorkspaceChannels, departures: noDepartures },
+          {
+            clock,
+            channels: noWorkspaceChannels,
+            departures: noDepartures,
+            signInServer: passwordsOnly,
+          },
           f.scope,
           [f.personId],
         );
@@ -319,7 +352,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
         await disable(db, sourceId);
         await projectWorkspaceAccess(
           db,
-          { clock, channels: noWorkspaceChannels, departures: noDepartures },
+          {
+            clock,
+            channels: noWorkspaceChannels,
+            departures: noDepartures,
+            signInServer: passwordsOnly,
+          },
           f.scope,
           [f.personId],
         );
@@ -386,7 +424,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
           .execute();
         await projectWorkspaceAccess(
           db,
-          { clock, channels: noWorkspaceChannels, departures: noDepartures },
+          {
+            clock,
+            channels: noWorkspaceChannels,
+            departures: noDepartures,
+            signInServer: passwordsOnly,
+          },
           f.scope,
           [f.personId],
         );
@@ -413,7 +456,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
         await disable(db, a);
         await projectWorkspaceAccess(
           db,
-          { clock, channels: noWorkspaceChannels, departures: noDepartures },
+          {
+            clock,
+            channels: noWorkspaceChannels,
+            departures: noDepartures,
+            signInServer: passwordsOnly,
+          },
           f.scope,
           [f.personId],
         );
@@ -425,7 +473,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
           .execute();
         await projectWorkspaceAccess(
           db,
-          { clock, channels: noWorkspaceChannels, departures: noDepartures },
+          {
+            clock,
+            channels: noWorkspaceChannels,
+            departures: noDepartures,
+            signInServer: passwordsOnly,
+          },
           f.scope,
           [f.personId],
         );
@@ -450,7 +503,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
         const sourceId = await directorySource(db, f.scope, f.personId);
         await projectWorkspaceAccess(
           db,
-          { clock, channels: noWorkspaceChannels, departures: noDepartures },
+          {
+            clock,
+            channels: noWorkspaceChannels,
+            departures: noDepartures,
+            signInServer: passwordsOnly,
+          },
           f.scope,
           [f.personId],
         );
@@ -473,7 +531,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
           .execute();
         await projectWorkspaceAccess(
           db,
-          { clock, channels: noWorkspaceChannels, departures: noDepartures },
+          {
+            clock,
+            channels: noWorkspaceChannels,
+            departures: noDepartures,
+            signInServer: passwordsOnly,
+          },
           f.scope,
           [f.personId],
         );
@@ -497,7 +560,14 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
     test('a projection keeps the last owner who can sign in, and of owners who cannot, the last who is not erased', async () => {
       await withRollback(async (db) => {
         const f = await fixture(db);
-        const dependencies = { clock, channels: noWorkspaceChannels, departures: noDepartures };
+        const dependencies = {
+          clock,
+          channels: noWorkspaceChannels,
+          departures: noDepartures,
+          signInServer: passwordsOnly,
+        };
+        // The one who stays has something to sign in with, which is what makes them count (D-567).
+        await aKeptPassword(db, f.ownerId);
         const [suspended, erased] = [crypto.randomUUID(), crypto.randomUUID()];
         await db
           .insertInto('users')
@@ -561,7 +631,12 @@ describe.skipIf(process.env['DATABASE_URL'] === undefined)(
           await rejected(
             projectWorkspaceAccess(
               db,
-              { clock, channels: noWorkspaceChannels, departures: noDepartures },
+              {
+                clock,
+                channels: noWorkspaceChannels,
+                departures: noDepartures,
+                signInServer: passwordsOnly,
+              },
               f.scope,
               [f.ownerId],
             ),
@@ -591,7 +666,12 @@ describe('integration: exact directory projection boundaries', () => {
   test('directory callbacks reject conflicting exact links, invalid labels, guest promotion and an unbounded source set', async () => {
     await withRollback(async (db) => {
       const f = await fixture(db);
-      const dependencies = { clock, channels: noWorkspaceChannels, departures: noDepartures };
+      const dependencies = {
+        clock,
+        channels: noWorkspaceChannels,
+        departures: noDepartures,
+        signInServer: passwordsOnly,
+      };
       const input = {
         directoryId: crypto.randomUUID(),
         directoryLinkReference: crypto.randomUUID(),

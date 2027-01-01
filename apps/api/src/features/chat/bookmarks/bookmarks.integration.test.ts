@@ -14,6 +14,7 @@ import { aSession } from '../../../testing/signed-in';
 import { eraseAccount } from '../../../modules/users/erasure';
 import { chatUserErased } from '../channels/user-hooks';
 import { addBookmark, channelBookmarks, removeBookmark } from './bookmarks';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -166,6 +167,7 @@ describe('integration: channel bookmarks', () => {
         { userId: bob.userId, sessionId },
         bob.username,
         chatUserErased(),
+        PASSWORDS_ONLY,
       );
       const [kept] = await channelBookmarks(db, contextOf(room, 'alice'));
       expect(kept?.url).toBe(DOCS.url);

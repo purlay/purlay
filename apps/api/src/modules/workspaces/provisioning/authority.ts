@@ -19,6 +19,7 @@ import {
 } from '../../../platform/tenancy';
 import { holdWorkspacesAlone } from '../../auth/person-locks';
 import { lapsed, type SessionLifetime } from '../../auth/session-lifetime';
+import type { SignInServer } from '../../auth/ways-in';
 import type { WorkspaceChannels } from '../channels-port';
 import type { MemberDepartures } from '../member-departures';
 
@@ -34,6 +35,7 @@ export interface WorkspaceProvisioningDependencies {
   readonly channels: WorkspaceChannels;
   /** Tells the modules of a membership a projection deletes, in its transaction (D-355). */
   readonly departures: MemberDepartures;
+  readonly signInServer: () => SignInServer;
   readonly readersReady: () => Promise<boolean>;
   readonly bus: EventBus;
   readonly log?: Logger;

@@ -28,7 +28,7 @@ import { lapseCutoffs, type SessionLifetime } from '../auth/session-lifetime';
 import { snapshotOn } from '../../platform/transactions';
 import { accountMaySignIn } from '../../platform/may-sign-in';
 import type { SignInServer } from '../auth/ways-in';
-import { whoCanSignIn } from './who-can-sign-in';
+import { whoCanSignIn } from '../workspaces/who-can-sign-in';
 
 /** How many owners the list names of each workspace; its own page names more. */
 const LISTED_OWNERS = 3;
@@ -119,34 +119,41 @@ export const listServerUsers = async (
 /** The workspaces that have no other owner who can sign in (`workspaces/owners.ts`); a deleted one needs none. */
 const soleOwnershipsOf = async (
   db: Executor,
+  server: SignInServer,
   userId: string,
 ): Promise<ServerUserDetail['soleOwnerships']> => {
-  const rows = await db
+  const owned = await db
     .selectFrom('workspace_members as m')
     .innerJoin('workspaces as w', 'w.id', 'm.workspace_id')
-    .select(['w.name', sql<string>`count(*) over ()`.as('count')])
+    .select(['w.id', 'w.name'])
     .where('m.user_id', '=', userId)
     .where('m.role', '=', 'owner')
     .where('w.deleted_at', 'is', null)
-    .where((eb) =>
-      eb.not(
-        eb.exists(
-          eb
-            .selectFrom('workspace_members as o')
-            .innerJoin('users as u', 'u.id', 'o.user_id')
-            .select('o.user_id')
-            .whereRef('o.workspace_id', '=', 'm.workspace_id')
-            .where('o.user_id', '<>', userId)
-            .where('o.role', '=', 'owner')
-            .where(accountMaySignIn('u')),
-        ),
-      ),
-    )
     .orderBy(sql`lower(w.name)`)
     .orderBy('w.id')
-    .limit(SERVER_SOLE_OWNERSHIPS_MAX)
     .execute();
-  return { count: Number(rows[0]?.count ?? 0), workspaceNames: rows.map((row) => row.name) };
+  const others =
+    owned.length === 0
+      ? []
+      : await db
+          .selectFrom('workspace_members')
+          .select(['workspace_id', 'user_id'])
+          .where(
+            'workspace_id',
+            'in',
+            owned.map(({ id }) => id),
+          )
+          .where('user_id', '<>', userId)
+          .where('role', '=', 'owner')
+          .execute();
+  const people = others.map((row) => ({ workspaceId: row.workspace_id, userId: row.user_id }));
+  const can = await whoCanSignIn(db, server, people);
+  const shared = new Set(people.filter(can).map((person) => person.workspaceId));
+  const sole = owned.filter(({ id }) => !shared.has(id));
+  return {
+    count: sole.length,
+    workspaceNames: sole.slice(0, SERVER_SOLE_OWNERSHIPS_MAX).map(({ name }) => name),
+  };
 };
 
 /** A session's last use is written once in this step (D-60): anything finer would be a guess, and is not sent. */
@@ -163,6 +170,7 @@ export const serverUserDetail = async (
   now: Date,
   lifetime: SessionLifetime,
   sendsMail: boolean,
+  server: SignInServer,
 ): Promise<ServerUserDetail> => {
   const user = await db
     .selectFrom('users')
@@ -207,7 +215,7 @@ export const serverUserDetail = async (
     nextCursor: rows.length > 50 ? (rows[49]?.id ?? null) : null,
     activeSessions: Number(sessions.count),
     lastSeenAt: startOfStep(sessions.last_used_at),
-    soleOwnerships: await soleOwnershipsOf(db, userId),
+    soleOwnerships: await soleOwnershipsOf(db, server, userId),
   };
 };
 

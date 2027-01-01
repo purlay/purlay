@@ -36,6 +36,7 @@ import {
   type Answer,
   type World,
 } from '../../../testing/trash-world';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 afterAll(closeIntegrationDatabase);
 
@@ -525,6 +526,7 @@ describe('integration: a reminder is its person’s alone (D-522)', () => {
         { userId: ada.userId, sessionId: ada.sessionId },
         username,
         composition.userErased,
+        PASSWORDS_ONLY,
       );
       expect((await rowsOf(db, world)).map((row) => row.id)).toEqual([bobs.id]);
     });

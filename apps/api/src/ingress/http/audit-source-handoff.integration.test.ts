@@ -31,6 +31,7 @@ import { testDependencies } from '../../testing/doubles';
 import { PUSH_QUIET_BUS } from '../../testing/pending-push';
 import { createApp } from './app';
 import { noDepartures } from '../../testing/departures';
+import { passwordsOnly } from '../../testing/passwords-only';
 
 let clone: ClonedDatabase;
 beforeAll(async () => {
@@ -49,6 +50,7 @@ const grantAudit = async (
     ...configured.fixture.dependencies,
     channels: noWorkspaceChannels,
     departures: noDepartures,
+    signInServer: passwordsOnly,
     bus: PUSH_QUIET_BUS,
     readersReady: (): Promise<boolean> => Promise.resolve(true),
   };

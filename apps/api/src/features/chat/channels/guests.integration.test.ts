@@ -42,6 +42,7 @@ import {
   visibleChannelIds,
 } from './guard';
 import { noDepartures } from '../../../testing/departures';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -184,6 +185,7 @@ describe('integration: restricted workspace guests', () => {
         userId,
         chatWorkspaceChannels,
         noDepartures,
+        PASSWORDS_ONLY,
       );
       expect(removed.channelIds).toEqual([room.channelId]);
       expect(
@@ -564,7 +566,9 @@ describe('integration: restricted workspace guests', () => {
         room.workspaceId,
       );
       expect(
-        await attempt(db, () => changeRole(db, fixedClock(new Date()), owner, userId, 'admin')),
+        await attempt(db, () =>
+          changeRole(db, fixedClock(new Date()), owner, userId, 'admin', PASSWORDS_ONLY),
+        ),
       ).toBe('FORBIDDEN');
     });
   });

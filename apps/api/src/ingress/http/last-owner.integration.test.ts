@@ -105,6 +105,8 @@ const aWorkspace = async (): Promise<World> => {
     .where('workspace_id', '=', room.workspaceId)
     .where('user_id', '=', bob.userId)
     .execute();
+  // The server here sends no mail: an owner counts only with something to sign in with (D-567).
+  for (const person of [ada, bob, cy]) await aKeptPassword(db, person.userId);
   const account = (person: { readonly userId: string }): Promise<TestUser> =>
     db
       .selectFrom('users')
@@ -587,8 +589,6 @@ const soleOwnerships = async (
 describe('integration: what the console says of owners', () => {
   test('a suspended owner is marked, and a workspace nobody who can sign in owns; lifting it takes both back', async () => {
     const { workspaceId, ada, bob } = await aWorkspace();
-    // The server here sends no mail: the console counts an owner who has something to sign in with.
-    for (const owner of [ada, bob]) await aKeptPassword(db, owner.userId);
     const administrator = await anAdministrator();
     const said = async (): Promise<unknown> => {
       const workspace = await listed(administrator, workspaceId);

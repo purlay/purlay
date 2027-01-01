@@ -26,6 +26,7 @@ import { fixedClock } from '../../../platform/clock';
 import { NOW, testDependencies } from '../../../testing/doubles';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -1521,6 +1522,7 @@ describe('integration: what a saved view leaves on the trail, and of an erased p
         { userId: world.mel.userId, sessionId: world.mel.sessionId },
         before.username,
         composition.userErased,
+        PASSWORDS_ONLY,
       );
       const rows = await db
         .selectFrom('project_saved_views')

@@ -51,6 +51,7 @@ import {
   signOutEverywhere as signOutEverywhereOf,
 } from '../../modules/auth/sign-in';
 import { requireIndependentSession } from './session';
+import { signInServerOf } from './sign-in-server';
 import { sessionFromHeaders } from '../../modules/auth/sessions';
 import {
   clearedRetryCookie,
@@ -588,7 +589,14 @@ export const eraseMyAccount = async (
   const { confirm } = validated(EraseAccountRequest, body);
   const erased = await atomicallyOn(database)(
     async (transaction) =>
-      await eraseAccount(transaction, clock, caller, confirm, dependencies.userErased),
+      await eraseAccount(
+        transaction,
+        clock,
+        caller,
+        confirm,
+        dependencies.userErased,
+        signInServerOf(dependencies.auth),
+      ),
   );
   // Each told on its own: one that fails is logged, and the rest are still told. The person's sockets
   // first — every one, whatever session it holds — then each workspace's members (D-139 §5).

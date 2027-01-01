@@ -33,6 +33,7 @@ import { receiveDelivery } from '../integrations/webhook';
 import { deliverScheduled, sendScheduledNow } from '../scheduled/delivery';
 import { scheduleMessage } from '../scheduled/scheduled';
 import { send } from './messages';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const clock = fixedClock(NOW);
@@ -277,6 +278,7 @@ describe('integration: a new message and the workspace’s gate', () => {
             world.alice.userId,
             chatWorkspaceChannels,
             noDepartures,
+            PASSWORDS_ONLY,
           ),
       );
       expect(await messagesIn(world)).toBe(0);

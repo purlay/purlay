@@ -2,6 +2,7 @@
  * A workspace and what belongs to it in the core: the person's workspaces, its members, invitations, exports, retention,
  * storage, search, audit trail, deletion, deep work and inbox. A module's own routes are the module's (`module-routes.ts`).
  */
+import { exportAuditTrail, readAuditTrail } from '../workspace-audit';
 import { archiveAnswer, askForExport, downloadExport, readExports } from '../exports';
 import { convertWorkspaceGuest, editWorkspaceGuest, readWorkspaceGuests } from '../guests';
 import {
@@ -9,8 +10,6 @@ import {
   listMyWorkspaces,
   setMyDeepWork,
   listWorkspaceMembers,
-  readAuditTrail,
-  exportAuditTrail,
   removeWorkspaceMember,
   leaveWorkspaceMembership,
   requestWorkspaceDeletion,

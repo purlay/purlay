@@ -30,7 +30,6 @@ export interface CompanyConnectionSnapshot {
   readonly directoryClaim: string | null;
 }
 
-/** The connections a person can sign in with now: enabled, tested as they stand, their domain still proved. */
 /** The tables a query over the open connections stands on. */
 type OpenConnectionTables = DB & {
   readonly connection: DB['workspace_identity_connections'];
@@ -38,6 +37,7 @@ type OpenConnectionTables = DB & {
   readonly workspace: DB['workspaces'];
 };
 
+/** The connections a person can sign in with now: enabled, tested as they stand, their domain still proved. */
 const openConnections = (
   executor: Executor,
 ): SelectQueryBuilder<OpenConnectionTables, 'connection' | 'domain' | 'workspace', object> =>

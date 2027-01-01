@@ -2,7 +2,7 @@
  * A workspace none of whose owners can sign in, handed to one of its members (D-567). The members are read when
  * this opens and not before: their names, addresses and roles are all the console says of a workspace's people.
  */
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ServerWorkspace, ServerWorkspaceCandidate } from '@purlay/types';
 import { keys } from '../../data/keys';
@@ -28,6 +28,10 @@ const isGoneMember = (failure: unknown): boolean =>
     failure.reason === 'guest' ||
     failure.reason === 'owner-unavailable');
 
+/** The company's directory keeps this person's membership: their role is not changed from here. */
+const isManaged = (failure: unknown): boolean =>
+  isSetupFailure(failure) && failure.code === 'WORKSPACE_MEMBERSHIP_MANAGED';
+
 const ROLE_WORDS = {
   owner: 'members.role.owner',
   admin: 'members.role.admin',
@@ -50,9 +54,12 @@ const useClosingNote = ():
 export const HandOverDialog = ({
   workspace,
   onClose,
+  home,
 }: {
   readonly workspace: ServerWorkspace;
   readonly onClose: () => void;
+  /** Where the focus goes once what opened this is gone with what it did. */
+  readonly home: () => HTMLElement | null;
 }): React.JSX.Element => {
   const client = useAdministrationClient();
   const { t, format } = useI18n();
@@ -61,6 +68,8 @@ export const HandOverDialog = ({
   const [chosen, setChosen] = useState<string | null>(null);
   const [failure, setFailure] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  // The button that opened this goes once the workspace has an owner who can sign in.
+  const buttonGoes = useRef(false);
   const note = useClosingNote();
   const members = useInfiniteQuery({
     queryKey: keys.serverOwnerCandidates(workspace.id),
@@ -76,6 +85,7 @@ export const HandOverDialog = ({
   const stillOwned = isStillOwned(failure) || isStillOwned(members.error);
 
   const close = (): void => {
+    buttonGoes.current = stillOwned;
     onClose();
     // The page behind says what is so now.
     if (stillOwned) void queries.invalidateQueries({ queryKey: keys.server });
@@ -87,12 +97,13 @@ export const HandOverDialog = ({
     setFailure(null);
     try {
       await client.handOver(workspace.id, chosen);
+      buttonGoes.current = true;
       onClose();
       void queries.invalidateQueries({ queryKey: keys.server });
     } catch (error) {
       setFailure(error);
       setBusy(false);
-      if (isGoneMember(error)) {
+      if (isGoneMember(error) || isManaged(error)) {
         setChosen(null);
         void members.refetch();
       }
@@ -107,10 +118,13 @@ export const HandOverDialog = ({
         if (!open && !busy) close();
       }}
       title={t('admin.workspace.handOver.title', { name: workspace.name })}
+      returnFocus={() => (buttonGoes.current ? home() : null)}
       description={
-        owners === ''
-          ? t('admin.workspace.handOver.bodyNobody')
-          : t('admin.workspace.handOver.body', { names: owners })
+        stillOwned
+          ? t('admin.workspace.handOver.stillOwned')
+          : owners === ''
+            ? t('admin.workspace.handOver.bodyNobody')
+            : t('admin.workspace.handOver.body', { names: owners })
       }
       closeLabel={t('common.close')}
       footer={
@@ -138,9 +152,7 @@ export const HandOverDialog = ({
         )
       }
     >
-      {stillOwned ? (
-        <Note tone="warn">{t('admin.workspace.handOver.stillOwned')}</Note>
-      ) : members.isPending ? (
+      {stillOwned ? null : members.isPending ? (
         <LoadingStatus label={t('common.loading')}>
           <Skeleton />
           <Skeleton />
@@ -172,6 +184,9 @@ export const HandOverDialog = ({
               setFailure(null);
             }}
           />
+          {members.isFetchNextPageError && (
+            <Note tone="warn">{t('admin.workspace.handOver.moreFailed')}</Note>
+          )}
           {members.hasNextPage && (
             <Button
               className="self-start"
@@ -180,19 +195,24 @@ export const HandOverDialog = ({
                 void members.fetchNextPage();
               }}
             >
-              {t('admin.workspace.handOver.more')}
+              {t(members.isFetchNextPageError ? 'common.retry' : 'admin.workspace.handOver.more')}
             </Button>
           )}
           {list.length > 0 && <p className="text-body text-ink-muted">{t(note)}</p>}
-          {isGoneMember(failure) ? (
-            <Note tone="warn">{t('admin.workspace.handOver.gone')}</Note>
-          ) : (
-            failure !== null && <ChangeFailure failure={failure} />
-          )}
+          <Refusal failure={failure} />
         </form>
       )}
     </Dialog>
   );
+};
+
+/** What was answered where nothing was handed over and the window stays. */
+const Refusal = ({ failure }: { readonly failure: unknown }): React.JSX.Element | null => {
+  const { t } = useI18n();
+  if (failure === null) return null;
+  if (isManaged(failure)) return <Note tone="warn">{t('admin.workspace.handOver.managed')}</Note>;
+  if (isGoneMember(failure)) return <Note tone="warn">{t('admin.workspace.handOver.gone')}</Note>;
+  return <ChangeFailure failure={failure} />;
 };
 
 const Members = ({

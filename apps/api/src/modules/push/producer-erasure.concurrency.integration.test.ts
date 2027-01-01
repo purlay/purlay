@@ -9,6 +9,7 @@ import { holdWorkspace } from '../auth/person-locks';
 import { pendingPush, PUSH_QUIET_BUS } from '../../testing/pending-push';
 import { NOW } from '../../testing/doubles';
 import { eraseAccount } from '../users/erasure';
+import { PASSWORDS_ONLY } from '../../testing/passwords-only';
 
 afterAll(closeIntegrationDatabase);
 
@@ -59,6 +60,7 @@ describe('integration: producer erasure concurrency', () => {
           { userId: world.reader, sessionId: subscription.session_id },
           world.room.members['reader']!.username,
           chatUserErased(),
+          PASSWORDS_ONLY,
         );
       });
       finished = Promise.allSettled([sending, erasing]);

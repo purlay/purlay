@@ -502,7 +502,7 @@ describe('server account operations', () => {
     answer(detail({ count: 1, workspaceNames: ['Research'] }));
     expect(
       await dialog.findByText(
-        'No owner who can sign in will be left in Research. Until the suspension is lifted, nobody can make another owner there or delete the workspace.',
+        'No owner who can sign in will be left in Research. Until the suspension is lifted, nobody there can make another owner or delete the workspace; a server administrator can hand it to a member from its page under Workspaces.',
       ),
     ).toBeDefined();
     expect(confirm(dialog).hasAttribute('disabled')).toBe(false);

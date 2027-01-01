@@ -20,6 +20,7 @@ import { aRoom } from '../../../testing/rooms';
 import { testConfig } from '../../../testing/doubles';
 import { createWebhook } from './incoming-webhooks';
 import { createOutgoingWebhook } from './outgoing-webhooks';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 let cloned: ClonedDatabase;
 const clock = fixedClock(new Date('2026-11-17T12:00:00Z'));
@@ -54,7 +55,7 @@ const actors = async (): Promise<Actors> => {
     room.workspaceId,
   );
   await cloned.db.transaction().execute(async (tx) => {
-    await changeRole(tx, clock, workspaceOwner, userId, 'admin');
+    await changeRole(tx, clock, workspaceOwner, userId, 'admin', PASSWORDS_ONLY);
   });
   return {
     owner,
@@ -83,7 +84,8 @@ const change = async (
   which: Change,
   { owner, workspaceOwner, admin }: Actors,
 ): Promise<void> => {
-  if (which === 'demotion') await changeRole(tx, clock, workspaceOwner, admin.userId, 'member');
+  if (which === 'demotion')
+    await changeRole(tx, clock, workspaceOwner, admin.userId, 'member', PASSWORDS_ONLY);
   else expect(await removeChannelMember(tx, clock, owner, admin.userId)).toBe('removed');
 };
 const pid = async (tx: Transaction, name: string): Promise<number> => {

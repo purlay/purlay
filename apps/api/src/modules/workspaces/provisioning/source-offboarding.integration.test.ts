@@ -39,6 +39,7 @@ import {
   revokeWorkspaceAccessSource,
 } from './source-offboarding';
 import { noDepartures } from '../../../testing/departures';
+import { PASSWORDS_ONLY } from '../../../testing/passwords-only';
 
 afterAll(closeIntegrationDatabase);
 const now = new Date('2026-11-12T18:00:00Z');
@@ -89,6 +90,7 @@ const fixture = async (
       lifetime: () => ({ sessionIdleTimeoutHours: null, sessionMaxAgeDays: null }),
       channels: noWorkspaceChannels,
       departures: noDepartures,
+      signInServer: () => PASSWORDS_ONLY,
       readersReady: () => Promise.resolve(true),
       afterCommit: (): void => undefined,
       bus: {
@@ -235,7 +237,12 @@ describe('integration: retained source offboarding lifecycle', () => {
       const scope = await lockWorkspaceProjectionScope(db, workspaceId);
       await projectWorkspaceAccess(
         db,
-        { clock, channels: noWorkspaceChannels, departures: noDepartures },
+        {
+          clock,
+          channels: noWorkspaceChannels,
+          departures: noDepartures,
+          signInServer: () => PASSWORDS_ONLY,
+        },
         scope,
         [f.userId],
       );

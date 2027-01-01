@@ -24,6 +24,7 @@ import type { WorkspaceAccessLifetime } from '../../platform/workspace-access-fa
 import { atomicallyOn } from '../../platform/transactions';
 import { tracer } from '../../platform/tracing';
 import { drainObjectDeletions, enqueueObjectDeletions } from '../attachments/deletions';
+import { forgetErasedPasskeys } from '../auth/held-passkeys';
 import { forgetErasedSignIns } from '../auth/last-sign-in';
 import { sweepAdminVerification } from '../setup/verification';
 
@@ -295,7 +296,8 @@ const sweepWorkspaceSecurityProofs = async (database: Executor, before: Date): P
  * closed), the invitation passports (D-179 §5), the native sign-in codes and the workspaces' proofs — the changes of address
  * past their hour (D-565), and the setup
  * administrator's address link once its day is over (`sweepAdminVerification`). It also clears the last day a letter signed in an
- * account that an older server erased (`forgetErasedSignIns`). A row that has not expired is never touched.
+ * account that an older server erased (`forgetErasedSignIns`), and takes the passkeys such an erasure left
+ * (`forgetErasedPasskeys`). A row that has not expired is never touched.
  */
 export const sweepEmailSignIns = async (dependencies: {
   readonly database: Executor;
@@ -359,6 +361,8 @@ export const sweepEmailSignIns = async (dependencies: {
   const workspaceProofs = await sweepWorkspaceSecurityProofs(dependencies.database, before);
   // No row goes with this, so it is not counted (D-562).
   await forgetErasedSignIns(dependencies.database);
+  // And the passkeys of an account a release from before them erased (D-566).
+  const erasedPasskeys = await forgetErasedPasskeys(dependencies.database);
   return {
     removed:
       oneTimeRows +
@@ -367,6 +371,7 @@ export const sweepEmailSignIns = async (dependencies: {
       Number(passports.numDeletedRows) +
       Number(nativeCodes.numDeletedRows) +
       Number(emailChanges.numDeletedRows) +
-      workspaceProofs,
+      workspaceProofs +
+      erasedPasskeys,
   };
 };

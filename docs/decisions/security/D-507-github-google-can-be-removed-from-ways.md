@@ -4,6 +4,8 @@
 
 *Amended by D-565:* an open session can change the account's address, by a link sent to the new one; it asks for the proof a removal asks for, and without a password always for a recent sign-in.
 
+*Amended by D-566:* a passkey made for the server's host is a way in too, so the last provider may be removed from an account that keeps one.
+
 **Decided (the maintainer, 2026-12-24).** A provider is linked by signing in with it (D-179 §3), and nothing took it away again:
 a person whose GitHub or Google account changed hands could only ask an administrator. *How you sign in* now says since when each
 provider is linked and lets the person remove GitHub and Google.

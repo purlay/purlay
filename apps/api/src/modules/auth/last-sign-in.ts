@@ -27,7 +27,8 @@ export const rememberSignIn = async (
   { method, authenticatedAt }: Pick<PrimaryAuthenticationProof, 'method' | 'authenticatedAt'>,
 ): Promise<void> => {
   // A company's sign-in is no way of the account's own; its binding keeps when it last was (`last_authenticated_at`).
-  if (method === 'company_oidc') return;
+  // A passkey has a row of its own and no row of `accounts`: its sign-in writes the day there (D-566).
+  if (method === 'company_oidc' || method === 'passkey') return;
   if (method === 'email_link') {
     await executor
       .updateTable('users')

@@ -239,6 +239,7 @@ export type CoreExcluded =
   | 'email_changes'
   | 'invitation_passports'
   | 'native_authorizations'
+  | 'passkeys'
   | 'setup_state'
   | 'github_app_installations'
   | 'github_user_authorizations'
@@ -336,6 +337,8 @@ export const CORE_EXCLUDED: Readonly<Record<CoreExcluded, string>> = {
     'the digest of the one link that verifies the setup administrator’s address: a credential, the server’s, never exported (D-179 §4.3)',
   email_changes:
     'the address a person asked their own account to have, for an hour, and the digest of the link that gives it: theirs and not a workspace’s, and a credential, never exported (D-565)',
+  passkeys:
+    'the keys a person signs in to their account with: theirs and not a workspace’s, and what opens the account, never exported (D-566)',
   invitation_passports:
     'digests of a cookie or of an address, each made from a live invitation link and spent by one sign-up: credentials, never exported (D-179 §5)',
   native_authorizations:

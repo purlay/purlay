@@ -20,6 +20,7 @@ import { requireWorkspaceMembership } from '../../platform/tenancy';
 import { atomicallyOn } from '../../platform/transactions';
 import { aDatabaseThatMustNotBeTouched, aRecordingLogger } from '../../testing/doubles';
 import { aRoom, type Room } from '../../testing/rooms';
+import { aPasskeyRow } from '../../testing/passkeys';
 import { aUserRow } from '../../testing/users';
 import { aMemoryStore, type MemoryStore } from '../../testing/storage';
 import { storeUpload } from '../attachments/uploads';
@@ -631,6 +632,50 @@ describe('integration: the sign-in mail sweep', () => {
       expect(await dayOf(erased.userId)).toBeNull();
       expect(await dayOf(living.userId)).toEqual(now);
     });
+  });
+
+  test('takes the passkeys of an account an older server erased, steps over one held, and nobody else’s (D-566)', async () => {
+    const clone = await cloneIntegrationDatabase();
+    try {
+      const now = new Date('2027-01-02T12:00:00.000Z');
+      const erased = await aUserRow(clone.db, 'erased-with-keys');
+      const living = await aUserRow(clone.db, 'keeps-keys');
+      const held = await aPasskeyRow(clone.db, erased.userId);
+      await aPasskeyRow(clone.db, erased.userId);
+      const kept = await aPasskeyRow(clone.db, living.userId);
+      // As v0.21.0 leaves it: the account gone, and a table it does not know still written.
+      await clone.db
+        .updateTable('users')
+        .set({ deleted_at: now })
+        .where('id', '=', erased.userId)
+        .execute();
+      const sweep = async (): Promise<number> =>
+        (await sweepEmailSignIns({ database: clone.db, clock: fixedClock(now) })).removed;
+      const left = async (): Promise<string[]> =>
+        (
+          await clone.db
+            .selectFrom('passkeys')
+            .select('credential_id')
+            .where('user_id', 'in', [erased.userId, living.userId])
+            .execute()
+        )
+          .map((row) => row.credential_id)
+          .toSorted();
+      await clone.db.transaction().execute(async (holding) => {
+        await holding
+          .selectFrom('passkeys')
+          .select('id')
+          .where('credential_id', '=', held.credentialId)
+          .forUpdate()
+          .execute();
+        expect(await sweep()).toBe(1);
+      });
+      expect(await left()).toEqual([held.credentialId, kept.credentialId].toSorted());
+      expect(await sweep()).toBe(1);
+      expect(await left()).toEqual([kept.credentialId]);
+    } finally {
+      await clone.drop();
+    }
   });
 
   test('takes the administrator’s address link once it no longer opens, and not before (D-179 §4.3)', async () => {

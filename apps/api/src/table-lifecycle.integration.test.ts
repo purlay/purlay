@@ -52,6 +52,7 @@ import { NO_LOG, type EventBus } from './platform/events';
 import { requireWorkspaceMembership } from './platform/tenancy';
 import { tokenDigest } from './platform/tokens';
 import { atomicallyOn } from './platform/transactions';
+import { aPasskeyRow } from './testing/passkeys';
 import { aRoom, type Room } from './testing/rooms';
 import { linkFile } from './testing/sent-files';
 import { aSession } from './testing/signed-in';
@@ -987,6 +988,9 @@ const ERASURE_PROBES: Readonly<Record<Table, Probe>> = {
         expires_at: new Date(NOW.getTime() + 3_600_000),
       })
       .execute();
+  }),
+  passkeys: ofAda('passkeys', async (db, world) => {
+    await aPasskeyRow(db, world.adaId);
   }),
   native_authorizations: ofAda('native_authorizations', async (db, world) => {
     await db

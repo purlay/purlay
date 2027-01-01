@@ -615,7 +615,7 @@ describe('integration: native authentication evidence', () => {
     for (const value of [
       'bad-json',
       '{}',
-      // A kind this release does not know, two kinds at once, and an identity that is not whole.
+      // A kind no second step follows (a passkey asks for none), two kinds at once, and an identity that is not whole.
       JSON.stringify({ ...waiting, method: 'passkey' }),
       JSON.stringify({ ...waiting, link: { ...links[1], provider: 'gitlab' } }),
       JSON.stringify({ ...waiting, method: 'password', link: links[1] }),

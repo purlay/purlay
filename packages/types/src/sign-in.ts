@@ -65,6 +65,7 @@ export const SessionAuthenticationMethod = /* @__PURE__ */ Type.Union([
   /* @__PURE__ */ Type.Literal('server_oidc'),
   /* @__PURE__ */ Type.Literal('google'),
   /* @__PURE__ */ Type.Literal('company_oidc'),
+  /* @__PURE__ */ Type.Literal('passkey'),
 ]);
 export type SessionAuthenticationMethod = Static<typeof SessionAuthenticationMethod>;
 

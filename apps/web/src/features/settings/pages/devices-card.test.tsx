@@ -152,7 +152,8 @@ describe('the list', () => {
     ['server_oidc', 'Opened with single sign-on, '],
     ['company_oidc', 'Opened with a company account, '],
     // A word of a newer server, and one that is a property of every object: when it was opened, and no guess at how.
-    ['passkey', 'Signed in '],
+    ['passkey', 'Opened with a passkey, '],
+    ['smart_card', 'Signed in '],
     ['toString', 'Signed in '],
   ])('one opened by %s says so', async (openedBy, words) => {
     const session = { ...OTHER_BROWSER, openedBy };

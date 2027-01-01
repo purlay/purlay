@@ -32,6 +32,8 @@ import { tokenDigest } from '../../platform/tokens';
 import { acceptInvitation, createInvitation, listInvitations } from '../workspaces/invitations';
 import { inviterMailKey } from '../workspaces/invitation-mail';
 import { aUserRow } from '../../testing/users';
+import { aPasskeyRow } from '../../testing/passkeys';
+import { passkeyAdditionIdentifier, passkeyAdditionsKey } from '../auth/held-passkeys';
 import { chatUserErased } from '../../features/chat/channels/user-hooks';
 import { channelPins, pinMessage } from '../../features/chat/pins/pins';
 import { linkProof, rememberSecondFactorPrimary } from '../auth/authentication-evidence';
@@ -1119,6 +1121,54 @@ describe('integration: keeping a server administrator during erasure', () => {
         .where('id', '=', ada.userId)
         .executeTakeFirstOrThrow();
       expect(erased.deleted_at).not.toBeNull();
+    });
+  });
+
+  test('takes the person’s passkeys, the addition that waits and its counter, and nobody else’s (D-566)', async () => {
+    await withRollback(async (db) => {
+      const room = await aRoom(db, ['bob', 'ada']);
+      const ada = member(room, 'ada');
+      const bob = member(room, 'bob');
+      for (const person of [ada, bob]) {
+        await aPasskeyRow(db, person.userId, { name: 'Laptop' });
+        await db
+          .insertInto('verifications')
+          .values({
+            identifier: passkeyAdditionIdentifier(person.userId),
+            value: '{}',
+            expires_at: new Date(NOW.getTime() + 300_000),
+          })
+          .execute();
+        await db
+          .insertInto('rate_limits')
+          .values({
+            key: passkeyAdditionsKey(person.userId),
+            count: 1,
+            last_request: String(NOW.getTime()),
+          })
+          .execute();
+      }
+
+      await erase(db, await signedIn(db, room, 'ada'), ada.username);
+
+      const keys = await db
+        .selectFrom('passkeys')
+        .select('user_id')
+        .where('user_id', 'in', [ada.userId, bob.userId])
+        .execute();
+      expect(keys).toEqual([{ user_id: bob.userId }]);
+      const waiting = await db
+        .selectFrom('verifications')
+        .select('identifier')
+        .where('identifier', 'like', 'passkey-add:%')
+        .execute();
+      expect(waiting).toEqual([{ identifier: passkeyAdditionIdentifier(bob.userId) }]);
+      const counters = await db
+        .selectFrom('rate_limits')
+        .select('key')
+        .where('key', 'like', 'purlay:passkey-add:%')
+        .execute();
+      expect(counters).toEqual([{ key: passkeyAdditionsKey(bob.userId) }]);
     });
   });
 });

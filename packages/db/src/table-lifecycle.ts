@@ -65,6 +65,8 @@ export const TABLE_LIFECYCLE: Readonly<Record<keyof DB, TableLifecycle>> = {
     { kept: 'one row per job, replaced at each run' },
   ),
   native_authorizations: decided('deleted', 'swept'),
+  // A key stays until its person removes it; the sweep takes what an erasure by an earlier release left (D-566).
+  passkeys: decided('deleted', 'until-removed'),
   object_deletions: decided({ nobody: 'storage keys waiting to be deleted' }, 'swept'),
   // No column names a person, and an id inside a payload names the anonymised account after an erasure (D-256).
   // `sweep:outbox` takes what was delivered a day ago, the dead or discarded after OUTBOX_DEAD_KEPT_DAYS and what expired (D-288).

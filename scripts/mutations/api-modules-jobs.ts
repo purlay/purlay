@@ -121,6 +121,14 @@ export const API_MODULES_JOBS: readonly Mutation[] = [
     tests: ['apps/api/src/modules/jobs/jobs.integration.test.ts'],
   },
   {
+    id: 'passkeys-of-the-erased-not-swept',
+    why: 'the keys of an account a release before them erased are kept for ever (D-566)',
+    file: 'apps/api/src/modules/jobs/jobs.ts',
+    find: '  const erasedPasskeys = await forgetErasedPasskeys(dependencies.database);\n',
+    replace: '  const erasedPasskeys = 0;\n',
+    tests: [JOBS_TESTS],
+  },
+  {
     id: 'passport-sweep-forgets-the-spent',
     why: 'the daily sweep keeps a spent passport for ever',
     file: 'apps/api/src/modules/jobs/jobs.ts',

@@ -5214,6 +5214,7 @@ export const en = {
   'settings.devices.opened.google': 'Opened with Google, {when}',
   'settings.devices.opened.server_oidc': 'Opened with single sign-on, {when}',
   'settings.devices.opened.company_oidc': 'Opened with a company account, {when}',
+  'settings.devices.opened.passkey': 'Opened with a passkey, {when}',
   'settings.devices.signedIn': 'Signed in {when}',
   'settings.devices.lastUsed': 'Last active {when}',
   'settings.devices.failed': 'Could not read where you are signed in.',

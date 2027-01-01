@@ -29,6 +29,7 @@ import { atomicallyOn } from '../../platform/transactions';
 import { aRecordingLogger } from '../../testing/doubles';
 import { aRoom, type Room } from '../../testing/rooms';
 import { aSession } from '../../testing/signed-in';
+import { aPasskeyRow, type PasskeyRow } from '../../testing/passkeys';
 import { aMemoryStore, type MemoryStore } from '../../testing/storage';
 import { storeUpload } from '../attachments/uploads';
 import { sendMessage } from '../../features/chat/messages/messages';
@@ -228,6 +229,7 @@ interface Fixture {
   totpSecret: string;
   token: string;
   tokenHash: string;
+  passkey: PasskeyRow;
 }
 
 /** pat's own view, with the List table's sorts and columns (D-431): the export copies the definition as it is stored. */
@@ -561,6 +563,10 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
     )
     .execute();
 
+  // A passkey each (D-566): pat's name and days ride out, never the key or the authenticator's name for it.
+  const passkey = await aPasskeyRow(db, pat.userId, { name: 'Pat’s laptop' });
+  await aPasskeyRow(db, ann.userId, { name: 'ann’s own key' });
+
   // pat's secrets, each in its own table: none may ride out.
   const passwordHash = `scrypt:${crypto.randomUUID()}`;
   await db
@@ -623,6 +629,7 @@ const aPersonWithAFootprint = async (db: Transaction): Promise<Fixture> => {
     totpSecret,
     token,
     tokenHash,
+    passkey,
   };
 };
 
@@ -707,6 +714,7 @@ describe('integration: exporting a person’s own data', () => {
         totpSecret,
         token,
         tokenHash,
+        passkey,
       } = await aPersonWithAFootprint(db);
 
       const target = join(await mkdtemp(join(tmpdir(), 'purlay-personal-')), 'out');
@@ -878,6 +886,10 @@ describe('integration: exporting a person’s own data', () => {
         totpSecret,
         token,
         tokenHash,
+        passkey.credentialId,
+        passkey.publicKey.toString('base64'),
+        passkey.publicKey.toString('hex'),
+        'ann’s own key',
       ]) {
         expect({ absent, found: everything.includes(absent) }).toEqual({ absent, found: false });
       }
@@ -1050,6 +1062,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
   order: [
     'users',
     'accounts',
+    'passkeys',
     'workspaces',
     'workspace_members',
     'inbox_entries',
@@ -1109,6 +1122,7 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     'message_attachments.ndjson',
     'messages.ndjson',
     'my_work_placements.ndjson',
+    'passkeys.ndjson',
     'person_blocks.ndjson',
     'project_saved_views.ndjson',
     'project_view_prefs.ndjson',
@@ -1133,6 +1147,10 @@ const FROZEN_SHAPE: Record<string, unknown> = {
     accounts: {
       rows: 1,
       columns: ['created_at', 'id', 'last_sign_in_at', 'provider_id', 'updated_at'],
+    },
+    passkeys: {
+      rows: 1,
+      columns: ['created_at', 'last_sign_in_at', 'name'],
     },
     inbox_entries: {
       rows: 1,

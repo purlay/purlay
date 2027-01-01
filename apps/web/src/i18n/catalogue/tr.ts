@@ -5097,6 +5097,7 @@ export const tr = {
   'settings.devices.opened.google': 'Google ile açıldı, {when}',
   'settings.devices.opened.server_oidc': 'Tek oturum açmayla açıldı, {when}',
   'settings.devices.opened.company_oidc': 'Şirket hesabıyla açıldı, {when}',
+  'settings.devices.opened.passkey': 'Geçiş anahtarıyla açıldı, {when}',
   'settings.devices.signedIn': 'Oturum açılışı: {when}',
   'settings.devices.lastUsed': 'Son etkinlik: {when}',
   'settings.devices.failed': 'Oturumunuzun açık olduğu yerler okunamadı.',

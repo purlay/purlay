@@ -66,6 +66,7 @@ const providersOf = (...connected: readonly LinkedProvider[]): ConnectedProvider
   google: connected.includes('google'),
   singleSignOn: connected.includes('oidc'),
   takes: ({ provider }) => connected.includes(provider),
+  passkeyHost: null,
 });
 
 const GITHUB_ALONE = providersOf('github');

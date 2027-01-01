@@ -250,6 +250,14 @@ export const API_MODULES_EXPORT: readonly Mutation[] = [
     tests: ['apps/api/src/modules/export/export.integration.test.ts'],
   },
   {
+    id: 'passkey-key-in-the-export',
+    why: "a person's export carries the authenticator's name for their key (D-566)",
+    file: 'apps/api/src/modules/export/core-personal-export.ts',
+    find: "      credential_id: 'omit',\n",
+    replace: "      credential_id: 'export',\n",
+    tests: [PERSONAL_EXPORT_TESTS],
+  },
+  {
     id: 'personal-catalogue-core-workspaces-unasked',
     why: "the workspaces the person is a member of are left out of the workspaces file when the core's own rows are not asked (D-241, D-250)",
     file: PERSONAL_CATALOGUE,

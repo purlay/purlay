@@ -55,6 +55,7 @@ import { aGoogleStub, returnFromGoogle, startGoogleSignIn } from '../../testing/
 import { OIDC_STUB_CREDENTIALS, type OidcStub } from '../../testing/oidc-stub';
 import { aSession, aTestAuth, TEST_AUTH_SECRET } from '../../testing/signed-in';
 import { aWrongCode, codeAt, withDistinctCodes } from '../../testing/totp';
+import { aPasskeyRow } from '../../testing/passkeys';
 import { aUserRow } from '../../testing/users';
 import { createApp, type HttpApplication } from './app';
 
@@ -695,6 +696,26 @@ describe('integration: the last way in is never removed (D-507)', () => {
       }
     }
   });
+
+  test.each([
+    ['this server’s host', new URL(ORIGIN).hostname, true],
+    ['the host the server had before', 'old.purlay.test', false],
+  ])(
+    'an account with a passkey made for %s, and no other way but GitHub',
+    async (_which, rpId, gone) => {
+      const world = await madeBy('github');
+      await aPasskeyRow(db, world.userId, { rpId });
+      const server = aServer(world.providers, { mails: false });
+      expect(await cardOf(server, world.cookie)).toEqual({
+        removable: { github: gone },
+        onlyLink: [],
+      });
+      const answer = await remove(server, world.cookie, 'github');
+      if (gone) expect(answer.status).toBe(204);
+      else expect(await refusal(answer)).toEqual([409, 'LAST_WAY_IN']);
+      expect(await linkedTo(world.userId)).toEqual(gone ? [] : ['github']);
+    },
+  );
 
   test('what followed from the GitHub account ends with it: the name is the person’s own to change', async () => {
     const world = await madeBy('github');

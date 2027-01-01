@@ -810,7 +810,7 @@ page of the same name.
 - **Hover controls** are one floating bar — hairline edge, the float shadow — on the row's own top
   edge, in its right corner (D-150, amending D-119 §6; D-187 puts every message on the left, so the
   corner is the same for all). It never reaches above its row, so it never covers the row above or
-  the name over a message; it never reflows the row, and the row itself is not tinted. **One bar on
+  the name over a message; it never reflows the row, and the row under the pointer takes the lightest surface tint (`surface-050`). **One bar on
   the page**, across the feed and the thread panel: the row under the pointer, or the focused row
   while the keyboard is in use; a row whose menu is open keeps its bar. A thread's root, drawn in the
   feed and at the top of the open panel, is two rows: only the copy under the pointer shows it. On a

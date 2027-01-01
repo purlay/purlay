@@ -1,8 +1,5 @@
 /** A browser that signs in with a passkey, as far as the two routes see it (#2517, D-566): its cookies and its network. */
-import type {
-  AuthenticationResponseJSON,
-  PublicKeyCredentialRequestOptionsJSON,
-} from '@simplewebauthn/server';
+import type { PublicKeyCredentialRequestOptionsJSON } from '@simplewebauthn/server';
 import { PASSKEY_COOKIE, SESSION_COOKIE } from '../platform/cookies';
 import { cookiesFrom } from './github-sign-in';
 import { aClient, call, type LinkTestServer } from './password-link-server';
@@ -55,7 +52,7 @@ export const signInWith = async (
   said: Said = {},
 ): Promise<Response> => {
   const asked = await ask(server);
-  const answer: AuthenticationResponseJSON = device.answer(asked.options, said);
+  const answer = device.answer(asked.options, said);
   return await send(server, asked, answer);
 };
 

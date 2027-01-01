@@ -14,7 +14,7 @@ import { CORE_CLAIMS } from './platform/module-kit/core-claims';
 import { coreSources, shown, sourcesOf, textOf } from './testing/module-sources';
 
 const carried: readonly BundledModule[] = bundledModules;
-const CORE_ACTIONS: readonly string[] = CORE_CLAIMS.auditActions;
+const CORE_ACTIONS = CORE_CLAIMS.auditActions;
 const IDS = carried.map((module) => module.manifest.id);
 
 /** The actions a module declares to be read and never records, each with why that is right. */

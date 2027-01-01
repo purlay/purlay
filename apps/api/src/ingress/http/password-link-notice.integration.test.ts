@@ -64,7 +64,7 @@ const toldTo = async (
   server: LinkTestServer,
   cookie: string,
 ): Promise<PasswordLinkNotice | undefined> => {
-  const answer: unknown = await (await call(server, 'GET', '/api/me', { cookie })).json();
+  const answer = await (await call(server, 'GET', '/api/me', { cookie })).json();
   if (!Value.Check(MeResponse, answer)) throw new Error('not who is signed in');
   return answer.passwordLinkNotice;
 };
@@ -74,7 +74,7 @@ const stays = async (
   server: LinkTestServer,
   cookie: string,
 ): Promise<PasswordByLink | undefined> => {
-  const answer: unknown = await (await call(server, 'GET', '/api/me/sign-in', { cookie })).json();
+  const answer = await (await call(server, 'GET', '/api/me/sign-in', { cookie })).json();
   if (!Value.Check(MySignIn, answer)) throw new Error('not how they sign in');
   return answer.passwordByLink;
 };

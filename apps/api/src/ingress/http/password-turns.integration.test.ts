@@ -444,7 +444,7 @@ describe('integration: the line before a password is weighed', () => {
     const done = await turns.full();
     const refused = await signIn(server, email, OLD, client);
     expect(refused.status).toBe(429);
-    const said: unknown = await refused.json();
+    const said = await refused.json();
     expect(said).toMatchObject({ message: 'Too many wrong passwords. Wait, then try again.' });
     expect(said).not.toHaveProperty('reason');
     expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(LONGEST_WAIT_MS / 1000);

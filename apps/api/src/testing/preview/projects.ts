@@ -568,4 +568,4 @@ const seedProjectsAt =
     );
   };
 
-export const seedProjects: PreviewSeeder = seedProjectsAt(systemClock);
+export const seedProjects = seedProjectsAt(systemClock);

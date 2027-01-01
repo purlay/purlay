@@ -68,7 +68,7 @@ describe('integration: named guest invitation HTTP creation and reactivation', (
         const path = `/api/workspaces/${room.workspaceId}/guest-invitations`;
         const capability = await call(manager.cookie, 'GET', path);
         expect(capability.status).toBe(200);
-        const availability: unknown = await capability.json();
+        const availability = await capability.json();
         expect(Value.Check(GuestInvitationAvailability, availability)).toBe(true);
         expect(availability).toEqual({ enabled: ready, email: false });
         const input = {
@@ -81,7 +81,7 @@ describe('integration: named guest invitation HTTP creation and reactivation', (
         expect(made.status).toBe(ready ? 201 : 409);
         let token: string;
         if (ready) {
-          const created: unknown = await made.json();
+          const created = await made.json();
           if (!Value.Check(CreatedGuestInvitation, created))
             throw new Error('Invalid named guest creation response');
           expect(created.guest.email).toBe(row.email);
@@ -115,7 +115,7 @@ describe('integration: named guest invitation HTTP creation and reactivation', (
         const accepted = await call(recipient.cookie, 'POST', '/api/invitations/accept', { token });
         expect(accepted.status).toBe(ready ? 200 : 409);
         if (ready) {
-          const membership: unknown = await accepted.json();
+          const membership = await accepted.json();
           if (!Value.Check(Membership, membership))
             throw new Error('Invalid accepted guest membership');
           expect(membership.access?.kind).toBe('guest');
@@ -123,7 +123,7 @@ describe('integration: named guest invitation HTTP creation and reactivation', (
             token,
           });
           expect(preview.status).toBe(200);
-          const shown: unknown = await preview.json();
+          const shown = await preview.json();
           if (!Value.Check(InvitationPreview, shown)) throw new Error('Invalid invitation preview');
           expect(shown.guest).toEqual({ channelCount: 1, accessExpiresAt: null });
         } else {
@@ -145,7 +145,7 @@ describe('integration: named guest invitation HTTP creation and reactivation', (
           {},
         );
         expect(ordinary.status).toBe(201);
-        const full: unknown = await ordinary.json();
+        const full = await ordinary.json();
         if (!Value.Check(CreatedInvitation, full)) throw new Error('Invalid ordinary invitation');
         expect(full.invitation.guest === undefined).toBe(true);
         // Re-admission is independently guarded even when the original invitation was already accepted.
@@ -183,7 +183,7 @@ describe('integration: named guest invitation HTTP creation and reactivation', (
           { accessExpiresAt: null },
         );
         expect(renewed.status).toBe(ready ? 200 : 409);
-        const renewal: unknown = await renewed.json();
+        const renewal = await renewed.json();
         if (ready) {
           if (!Value.Check(UpdatedGuestAccess, renewal))
             throw new Error('Invalid renewed guest access');

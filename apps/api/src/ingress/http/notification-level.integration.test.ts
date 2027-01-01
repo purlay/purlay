@@ -86,7 +86,7 @@ const channelOf = async (
   channelId: string,
   at: Clock = clock,
 ): Promise<Channel> => {
-  const channel: unknown = await (
+  const channel = await (
     await call(db, 'GET', `/api/channels/${channelId}`, cookie, undefined, at)
   ).json();
   expect(Value.Check(Channel, channel)).toBe(true);
@@ -105,7 +105,7 @@ describe('integration: setting a notification level', () => {
       const world = await aWorld(db);
       expect((await put(db, world.alice, world.channelId, { level: 'none' })).status).toBe(204);
       const read = await call(db, 'GET', `/api/channels/${world.channelId}`, world.alice);
-      const channel: unknown = await read.json();
+      const channel = await read.json();
       expect(Value.Check(Channel, channel)).toBe(true);
       expect((channel as Channel).notificationLevel).toBe('none');
       // Somebody who can see it and is not in it has no level here.

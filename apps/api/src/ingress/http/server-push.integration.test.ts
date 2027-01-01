@@ -65,7 +65,7 @@ describe('integration: server browser push administration', () => {
         expect((await call(db, 'PUT', '/api/server/push', user, body)).status).toBe(400);
       const on = await call(db, 'PUT', '/api/server/push', user, { enabled: true });
       expect(on.status).toBe(200);
-      const publicView: unknown = await on.json();
+      const publicView = await on.json();
       expect(Value.Check(ServerPushSettings, publicView)).toBe(true);
       expect(publicView).toEqual({
         enabled: true,

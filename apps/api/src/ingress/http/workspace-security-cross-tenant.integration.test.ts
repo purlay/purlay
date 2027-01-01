@@ -370,7 +370,7 @@ describe('integration: dedicated native workspace-security crossings', () => {
         );
         expect(own.status).toBe(200);
         expect(own.headers.get('cache-control')).toBe('no-store');
-        const body: unknown = await own.json();
+        const body = await own.json();
         expect(Value.Check(prepared.schema, body)).toBe(true);
         await f.app.settled();
       });

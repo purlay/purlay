@@ -39,7 +39,6 @@ import {
   aGitHubPerson,
   cookiesFrom,
   signInWithGitHub,
-  type StartedSignIn,
 } from '../../testing/github-sign-in';
 import type { OidcBehaviour, OidcPerson, OidcStub } from '../../testing/oidc-stub';
 import {
@@ -242,7 +241,7 @@ describe('integration: GET /auth/google — the button', () => {
 
   test('where Google is connected the methods say so, and nothing was sent to Google for asking', async () => {
     const server = await aServer(aPerson());
-    const methods: unknown = await (
+    const methods = await (
       await server.app.handle(new Request(`${ORIGIN}/api/auth/methods`))
     ).json();
     expect(Value.Check(AuthMethods, methods)).toBe(true);
@@ -634,7 +633,7 @@ describe('integration: two first sign-ins of one Google account at once', () => 
     const lost = answers.find(
       (answer) => answer.headers.get('location') === `${ORIGIN}/auth/google`,
     );
-    const tab: StartedSignIn = lost === answers[0] ? one : two;
+    const tab = lost === answers[0] ? one : two;
     expect(
       lost?.headers.getSetCookie().some((cookie) => cookie.startsWith(`${RETRY_COOKIE}=`)),
     ).toBe(true);

@@ -202,7 +202,7 @@ const choose = async (
 ): Promise<void> => {
   const answer = await call(node, 'PUT', '/api/me/away', person.cookie, { away });
   expect(answer.status).toBe(200);
-  const body: unknown = await answer.json();
+  const body = await answer.json();
   expect(Value.Check(SetAwayResponse, body)).toBe(true);
   expect(body).toEqual({ away });
 };
@@ -216,7 +216,7 @@ const snapshot = async (
     headers: { cookie: reader.cookie, origin },
   });
   expect(answer.status).toBe(200);
-  const body: unknown = await answer.json();
+  const body = await answer.json();
   expect(Value.Check(PresenceSnapshot, body)).toBe(true);
   return body as PresenceSnapshot;
 };

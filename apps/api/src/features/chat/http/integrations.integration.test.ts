@@ -78,7 +78,7 @@ describe('integration: unfurling over HTTP', () => {
         url,
       });
       expect(answered.status).toBe(200);
-      const card: unknown = await answered.json();
+      const card = await answered.json();
       expect(Value.Check(UnfurlResponse, card)).toBe(true);
       expect(card).toMatchObject({ type: 'pr', repo: 'acme/api', number: 9 });
 

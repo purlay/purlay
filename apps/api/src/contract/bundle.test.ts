@@ -200,7 +200,7 @@ describe('the contract', () => {
   });
 
   test('sees one in an endpoint’s query, body and responses, named by the endpoint', () => {
-    const odd = { type: 'string', allOf: [] } as never;
+    const odd = { type: 'string', allOf: [] };
     const problems = vocabularyProblems({
       ...contract,
       schemas: {},

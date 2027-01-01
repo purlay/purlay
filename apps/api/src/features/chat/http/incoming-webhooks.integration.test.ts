@@ -99,17 +99,17 @@ describe('integration: incoming webhooks over HTTP', () => {
       const created = await made(world);
 
       const listed = await world.admin('GET', `/api/channels/${world.channelId}/incoming-webhooks`);
-      const list: unknown = await listed.json();
+      const list = await listed.json();
       expect(Value.Check(IncomingWebhookList, list)).toBe(true);
       expect(list).toEqual([created.webhook]);
 
       const posted = await world.anonymous('POST', created.path, { text: 'Deploy **finished**' });
       expect(posted.status).toBe(201);
-      const answer: unknown = await posted.json();
+      const answer = await posted.json();
       if (!Value.Check(IncomingWebhookAnswer, answer)) throw new Error('not the contract');
 
       const page = await world.member('GET', `/api/channels/${world.channelId}/messages`);
-      const read: unknown = await page.json();
+      const read = await page.json();
       if (!Value.Check(MessagePage, read)) throw new Error('not a page');
       expect(read.data).toHaveLength(1);
       expect(read.data[0]).toMatchObject({

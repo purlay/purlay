@@ -1038,7 +1038,7 @@ const sessionRefused = (error: APIError): boolean => error.body?.code === SESSIO
 
 /** A unique index refused a write: in a link's spend, a new account another spend made first. */
 const uniqueViolation = (error: unknown): boolean => {
-  for (let at: unknown = error; at instanceof Error; at = at.cause) {
+  for (let at = error; at instanceof Error; at = at.cause) {
     if ((at as { readonly code?: unknown }).code === '23505') return true;
   }
   return false;

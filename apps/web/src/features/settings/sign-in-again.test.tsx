@@ -82,7 +82,7 @@ const open = async (
 ): Promise<View> =>
   await renderAdministration(
     section,
-    (call: AdministrationCall) => {
+    (call) => {
       if (call.path.startsWith('/api/server/users?'))
         return adminJson({ data: [OTHER], nextCursor: null });
       return refuse && call.method !== 'GET' ? tooOld() : undefined;

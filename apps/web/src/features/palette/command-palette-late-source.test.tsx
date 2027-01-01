@@ -9,7 +9,6 @@ import { describe, expect, mock, test } from 'bun:test';
 import { act, fireEvent } from '@testing-library/react';
 import { use, useEffect, useState } from 'react';
 import type { FindHit, ProjectOverview } from '@purlay/types';
-import type { Api } from '../../data/api';
 import { installDom } from '../../testing/dom';
 import { ALICE, ME, WHEN, aSession, aSignedInApi, NO_PROFILE } from '../../testing/fixtures';
 import { renderApp } from '../../testing/render';
@@ -129,7 +128,7 @@ const other: FindHit = {
   key: 'LOJ-17',
 };
 
-const api: Api = aSignedInApi({
+const api = aSignedInApi({
   me: () => Promise.resolve({ ...aSession(), modules: ['chat', 'projects'] }),
   members: () =>
     Promise.resolve([

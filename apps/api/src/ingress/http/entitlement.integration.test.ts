@@ -54,7 +54,8 @@ const usableWithout = (off: string): string[] => {
   for (let before = 0; before !== gone.size;) {
     before = gone.size;
     for (const { manifest } of bundledModules) {
-      if (manifest.requires.some((required) => gone.has(required))) gone.add(manifest.id);
+      const requires: readonly string[] = manifest.requires;
+      if (requires.some((required) => gone.has(required))) gone.add(manifest.id);
     }
   }
   return RUNNING.filter((id) => !gone.has(id));

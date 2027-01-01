@@ -94,7 +94,7 @@ describe('integration: a delivery over HTTP', () => {
         }),
       );
       expect(answer.status).toBe(201);
-      const body: unknown = await answer.json();
+      const body = await answer.json();
       expect(Value.Check(WebhookAnswer, body)).toBe(true);
       expect(body).toEqual({ outcome: 'posted' });
       const events = await db

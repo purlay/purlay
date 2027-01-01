@@ -19,7 +19,7 @@
 import { NO_LOG } from '../../platform/events';
 import type { Logger } from '../../platform/logging';
 
-let sink: Logger = NO_LOG;
+let sink = NO_LOG;
 
 /** Where this process's audit lines go, from now on. */
 export const sendAuditLinesTo = (log: Logger): void => {

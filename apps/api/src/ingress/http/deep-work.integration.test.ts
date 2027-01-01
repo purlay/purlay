@@ -116,10 +116,10 @@ describe('integration: Deep Work over HTTP', () => {
       const path = `/api/workspaces/${workspaceId}/deep-work`;
       const started = await call(db, 'PUT', path, cookie, { active: true, until: inAnHour });
       expect(started.status).toBe(200);
-      const body: unknown = await started.json();
+      const body = await started.json();
       expect(Value.Check(DeepWorkResponse, body)).toBe(true);
       expect(body).toEqual({ until: inAnHour });
-      const me: unknown = await (await call(db, 'GET', '/api/me', cookie)).json();
+      const me = await (await call(db, 'GET', '/api/me', cookie)).json();
       expect(Value.Check(MeResponse, me)).toBe(true);
       expect((me as MeResponse).memberships[0]?.deepWorkUntil).toBe(inAnHour);
       const ended = await call(db, 'PUT', path, cookie, { active: false });

@@ -1,5 +1,5 @@
 /** The cohort's command leaves no database behind, however it is ended (D-505): the real command, real signals. */
-import { spawn, type ChildProcess } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { resolve } from 'node:path';
 import { afterAll, describe, expect, test } from 'bun:test';
@@ -33,7 +33,7 @@ const measuring = async (): Promise<{
   readonly group: number;
   readonly ended: Promise<unknown>;
 }> => {
-  const child: ChildProcess = spawn('bun', ['--no-env-file', 'run', 'budget:workspace-cohort'], {
+  const child = spawn('bun', ['--no-env-file', 'run', 'budget:workspace-cohort'], {
     cwd: REPOSITORY,
     env: { ...process.env, DATABASE_URL: SOURCE },
     detached: true,

@@ -83,7 +83,7 @@ describe('integration: the server’s push key', () => {
       const alice = await aSignedInUser(db, clock, 'push-key');
       const key = await call(db, 'GET', '/api/push/key', alice);
       expect(key.status).toBe(200);
-      const body: unknown = await key.json();
+      const body = await key.json();
       expect(Value.Check(PushKeyResponse, body)).toBe(true);
       expect(body).toEqual({ publicKey: SERVER_PUBLIC });
       // Environment values seed once; removing them does not revoke existing subscriptions.

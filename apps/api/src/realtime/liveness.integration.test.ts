@@ -367,7 +367,7 @@ describe('integration: the liveness sweep and the sign-in rules (D-239)', () => 
       await signedIn('rule-enrolled', { password: true, secondStep: true }),
       await signedIn('rule-no-password', { password: false, secondStep: false }),
     ];
-    let policy: SignInPolicy = NO_SIGN_IN_POLICY;
+    let policy = NO_SIGN_IN_POLICY;
     const database = counting();
     const ended: string[] = [];
     const heldBack: string[] = [];

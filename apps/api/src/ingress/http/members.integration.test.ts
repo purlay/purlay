@@ -65,7 +65,7 @@ describe('integration: managing members over HTTP', () => {
       const at = (userId: string): string => `/api/workspaces/${workspaceId}/members/${userId}`;
       const made = await call(db, 'PATCH', at(member.userId), owner, { role: 'admin' });
       expect(made.status).toBe(200);
-      const body: unknown = await made.json();
+      const body = await made.json();
       expect(Value.Check(WorkspaceMember, body)).toBe(true);
       expect(body).toMatchObject({ user: { id: member.userId }, role: 'admin' });
 
@@ -171,7 +171,7 @@ describe('integration: managing members over HTTP', () => {
         });
         const read = await call(db, 'GET', `/api/workspaces/${workspaceId}/audit?limit=10`, owner);
         expect(read.status).toBe(200);
-        const page: unknown = await read.json();
+        const page = await read.json();
         if (!Value.Check(AuditPage, page)) throw new Error('the page is not the contract’s');
         // Under the change, the channel the workspace started with, made by its creator (D-174) — both
         // at the frozen clock's one instant, so neither order is promised.

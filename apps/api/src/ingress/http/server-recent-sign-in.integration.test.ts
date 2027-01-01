@@ -739,7 +739,7 @@ describe('integration: a recent sign-in for what the server’s administrator ch
     const server = await aServer();
     const seconds = async (): Promise<number | undefined> => {
       const response = await call(server, 'GET', '/api/me/sign-in', undefined, server.admin.cookie);
-      const body: unknown = await response.json();
+      const body = await response.json();
       if (!Value.Check(MySignIn, body)) throw new Error('not the contract');
       return body.recentSignInSeconds;
     };

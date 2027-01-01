@@ -58,7 +58,4 @@ const controlCanvas = (): CanvasRenderingContext2D | null => {
   return made;
 };
 
-export const controlTextWidth: TextWidth = keptWidths(
-  controlCanvas,
-  () => document.fonts.status === 'loaded',
-);
+export const controlTextWidth = keptWidths(controlCanvas, () => document.fonts.status === 'loaded');

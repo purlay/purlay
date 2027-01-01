@@ -54,7 +54,7 @@ const post = async (path: string, cookie: string, body: unknown): Promise<Respon
   );
 
 const codeOf = async (response: Response): Promise<unknown> => {
-  const body: unknown = await response.json();
+  const body = await response.json();
   return typeof body === 'object' && body !== null && 'error' in body ? body.error : body;
 };
 

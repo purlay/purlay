@@ -132,7 +132,7 @@ const contrastOf = (page: Page, selector: string, theme: string): Promise<number
           .split(/[\s,/]+/)
           .filter((part) => part !== '')
           .map(Number);
-      let ground: HTMLElement | null = element instanceof HTMLElement ? element : null;
+      let ground = element instanceof HTMLElement ? element : null;
       let background = [255, 255, 255, 1];
       while (ground !== null) {
         const found = rgb(getComputedStyle(ground).backgroundColor);

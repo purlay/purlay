@@ -49,7 +49,7 @@ describe('integration: the repositories a person may choose (D-246 §2)', () => 
         world.owner,
       );
       expect(response.status).toBe(200);
-      const listed: unknown = await response.json();
+      const listed = await response.json();
       if (!Value.Check(GitHubRepositoryList, listed)) throw new Error('not a list');
       expect(listed.repositories.map((repository) => repository.fullName)).toEqual([
         'acme/api',
@@ -570,7 +570,7 @@ describe('integration: a guest and GitHub work (D-246, D-300)', () => {
       who,
     );
     expect(response.status).toBe(200);
-    const status: unknown = await response.json();
+    const status = await response.json();
     if (!Value.Check(GitHubAppStatus, status)) throw new Error('not a GitHubAppStatus');
     return status;
   };

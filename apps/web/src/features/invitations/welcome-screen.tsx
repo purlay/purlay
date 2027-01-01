@@ -55,7 +55,7 @@ const settleInTurn = async <T,>(
   jobs: readonly (() => Promise<T>)[],
   limit: number,
 ): Promise<PromiseSettledResult<T>[]> => {
-  const outcomes: PromiseSettledResult<T>[] = new Array<PromiseSettledResult<T>>(jobs.length);
+  const outcomes = new Array<PromiseSettledResult<T>>(jobs.length);
   let next = 0;
   const worker = async (): Promise<void> => {
     for (let at = next++; at < jobs.length; at = next++) {

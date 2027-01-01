@@ -17,7 +17,7 @@ import { aRecordingLogger } from '../../testing/doubles';
 import { aGrant } from '../../testing/facts';
 import { aRoom } from '../../testing/rooms';
 import { withRollback } from '@purlay/db';
-import { perWorkspaceWorker, type WorkerWork } from './module-workers';
+import { perWorkspaceWorker } from './module-workers';
 
 afterAll(async () => {
   await closeIntegrationDatabase();
@@ -70,7 +70,7 @@ describe('integration: a loop written per workspace', () => {
   ): Promise<void> => {
     const composition = compose([module], [module], 'open', undefined, suspension);
     const worker = composition.workers.find(({ name }) => name === 'sweep');
-    const work: WorkerWork | undefined = worker?.work;
+    const work = worker?.work;
     await work?.({
       database: db,
       clock: fixedClock(new Date()),

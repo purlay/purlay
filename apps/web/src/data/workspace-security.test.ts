@@ -23,7 +23,7 @@ const setup = (): {
   readonly refuse: (value: unknown) => void;
 } => {
   const seen: { url: string; init: RequestInit }[] = [];
-  let response: Response = Response.json(SECURITY_STATUS);
+  let response = Response.json(SECURITY_STATUS);
   const fetch: FetchPort = (url, init) => {
     seen.push({ url, init });
     return Promise.resolve(response.clone());

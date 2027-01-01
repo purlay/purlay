@@ -16,7 +16,7 @@ import {
   type Executor,
 } from '@purlay/db';
 import { messageId } from '@purlay/types';
-import { DAY_MS, fixedClock, HOUR_MS, type Clock } from '../../../platform/clock';
+import { DAY_MS, fixedClock, HOUR_MS } from '../../../platform/clock';
 import { AppError } from '../../../platform/errors';
 import { smtpMailer, type MailMessage, type SendMail } from '../../../platform/mail';
 import { aRecordingLogger, NOW } from '../../../testing/doubles';
@@ -695,7 +695,7 @@ describe('integration: two runs at once', () => {
 });
 
 describe('integration: the setting and its stop link', () => {
-  const clock: Clock = fixedClock(NOW);
+  const clock = fixedClock(NOW);
 
   test('off at first; on from now, kept as it was when turned on again; off; never on where mail cannot go', async () => {
     await withRollback(async (db) => {

@@ -182,7 +182,7 @@ const signInWith = async (server: Server, email: string, password: string): Prom
 const signInRead = async (server: Server, cookie: string): Promise<MySignIn> => {
   const response = await call(server, 'GET', '/api/me/sign-in', { cookie });
   expect(response.status).toBe(200);
-  const body: unknown = await response.json();
+  const body = await response.json();
   expect(Value.Check(MySignIn, body)).toBe(true);
   return body as MySignIn;
 };

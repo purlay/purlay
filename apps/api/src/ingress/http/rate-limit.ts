@@ -39,7 +39,7 @@ export const AUTH_BUDGET: RateBudget = { perSecond: 2, burst: 200 };
  * that for the socket, where two tabs would starve each other): HTTP has no
  * connection to key on, and a user's writes are one person's. Provisional (O-4).
  */
-export const WRITE_BUDGET: RateBudget = SOCKET_FRAME_BUDGET;
+export const WRITE_BUDGET = SOCKET_FRAME_BUDGET;
 
 /**
  * Reads that cost the server on the reader's behalf — a card's GitHub call, an image's fetch and

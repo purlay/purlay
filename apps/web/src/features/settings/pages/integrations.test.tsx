@@ -319,7 +319,7 @@ describe('the GitHub connection', () => {
   });
 
   test('a token GitHub does not accept is said in the field; a GitHub that cannot be asked, in the form (#884)', async () => {
-    let answer: ApiError = new ApiError(400, 'VALIDATION_FAILED', 'token');
+    let answer = new ApiError(400, 'VALIDATION_FAILED', 'token');
     const view = await openPage({
       githubIntegration: () => Promise.resolve(NOT_CONNECTED),
       setGitHubToken: () => Promise.reject(answer),

@@ -719,7 +719,7 @@ export const compositionFor = (
 ): Composition => composeFor(bundledModules, setting, entitlementMode, suspension, onWarning);
 
 /** What a process runs when nothing says otherwise: every module this build carries. */
-export const composition: Composition = compositionFor(undefined);
+export const composition = compositionFor(undefined);
 
 /**
  * What the boot says about modules: the ones this process runs and the ones the build carries but it does not,

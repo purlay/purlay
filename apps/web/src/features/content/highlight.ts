@@ -223,4 +223,4 @@ export const createHighlighter = (
   };
 };
 
-export const browserHighlighter: Highlighter = createHighlighter(GRAMMARS);
+export const browserHighlighter = createHighlighter(GRAMMARS);

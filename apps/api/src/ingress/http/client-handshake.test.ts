@@ -46,7 +46,7 @@ describe('GET /api/client', () => {
     ]) {
       const response = await server({ MIN_CLIENT_MACOS_CONTRACT: 2 })('/api/client', init);
       expect(response.status).toBe(200);
-      const body: unknown = await response.json();
+      const body = await response.json();
       expect(Value.Check(ClientInfo, body)).toBe(true);
       expect(body).toMatchObject({
         capabilities: {
@@ -186,7 +186,7 @@ describe('a client that is too old', () => {
       MACOS_DOWNLOAD_URL: 'https://example.test/purlay',
     })('/api/me', old);
     expect(response.status).toBe(426);
-    const body: unknown = await response.json();
+    const body = await response.json();
     expect(Value.Check(ErrorResponse, body)).toBe(true);
     expect(body).toMatchObject({
       error: {

@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, jest, test } from 'bun:test';
 import { act, fireEvent, render } from '@testing-library/react';
 import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
-import { ACTION_TIMING, nextCycle, RESTING, useActionCycle, type CycleState } from './action-cycle';
+import { ACTION_TIMING, nextCycle, RESTING, useActionCycle } from './action-cycle';
 import { ActionButton } from './action-button';
 
 installDom();
@@ -133,7 +133,7 @@ describe('the cycle’s rules', () => {
     const again = nextCycle(done, { type: 'press' });
     expect(again).toEqual({ phase: 'waiting', run: 2, shownLongEnough: false, early: null });
     expect(nextCycle(again, { type: 'answer', run: 1, outcome: 'failed' })).toBe(again);
-    const rest: CycleState = nextCycle(done, { type: 'hold' });
+    const rest = nextCycle(done, { type: 'hold' });
     expect(rest.phase).toBe('idle');
   });
 });

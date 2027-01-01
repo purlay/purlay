@@ -339,7 +339,7 @@ describe('integration: one native owner across workspace inventories', () => {
       const ids = async (f: World): Promise<readonly string[]> => {
         const response = await f.call('GET', `/api/workspaces/${f.workspaceId}${suffix}`, a.owner);
         expect(response.status).toBe(200);
-        const value: unknown = await response.json();
+        const value = await response.json();
         if (
           typeof value !== 'object' ||
           value === null ||

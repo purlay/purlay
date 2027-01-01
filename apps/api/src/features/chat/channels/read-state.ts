@@ -278,7 +278,7 @@ export const markAllRead = async (
     const scope = scopes.get(member.channel_id);
     const current = member.last_read_message_id;
     const previousThreadBaseline =
-      scope?.unread_since == null ? current : (scope.thread_read_baseline_id ?? null);
+      scope?.unread_since == null ? current : scope.thread_read_baseline_id;
     const threadBaseline =
       previousThreadBaseline === null || previousThreadBaseline < newest
         ? newest

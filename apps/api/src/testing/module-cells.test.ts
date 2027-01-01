@@ -19,7 +19,7 @@ const idsOf = (carried: readonly BundledModule[]): string[] =>
 describe('the cells of the module matrix', () => {
   test('the build’s own cells are the subsets the matrix visits that a process can start, whatever the number of modules', () => {
     const carried = bundledModules.map((module) => module.manifest.id);
-    const requires = new Map(
+    const requires = new Map<string, readonly string[]>(
       bundledModules.map(({ manifest }) => [manifest.id, manifest.requires]),
     );
     const startable = subsetsOf(carried).filter((ids) =>

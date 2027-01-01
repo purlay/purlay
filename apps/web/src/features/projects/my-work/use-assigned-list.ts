@@ -19,7 +19,6 @@ import {
   useAdding,
   useFolds,
   useLineHeights,
-  type Adding,
   type Folds,
   type Line,
   type LineHeights,
@@ -32,7 +31,7 @@ import { sectionOf } from './model';
 import { useAssignedActions } from './use-assigned-actions';
 import { useAssignedChoice, type AssignedChoice } from './use-assigned-choice';
 import { useAssignedItems, type AssignedItems } from './use-assigned-items';
-import { useAssignedMoves, type AssignedMoves } from './use-assigned-moves';
+import { useAssignedMoves } from './use-assigned-moves';
 import { useRowFlip } from './use-row-flip';
 
 export interface AssignedList {
@@ -104,7 +103,7 @@ export const useAssignedList = (data: MyWorkRead, reminders: MyReminders): Assig
   const { projectOf, nameOf, keyOf, counts, byId } = items;
   const [search, setSearch] = useState('');
   const folds = useFolds();
-  const adding: Adding = useAdding();
+  const adding = useAdding();
   const [sheetFor, setSheetFor] = useState<string | null>(null);
   // One context menu for the whole list, opened for the row asked (D-417).
   const menu = useItemContextMenu<MineSubject>();
@@ -124,7 +123,7 @@ export const useAssignedList = (data: MyWorkRead, reminders: MyReminders): Assig
     dismissMenu: menu.dismiss,
   });
   const { chosen, letGo } = choice;
-  const moving: AssignedMoves = useAssignedMoves({
+  const moving = useAssignedMoves({
     items,
     flip,
     lines,

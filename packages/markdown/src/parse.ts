@@ -195,7 +195,7 @@ export const narrowTree = (root: Root, text: string, chat = false): MessageTree 
               children: inlines(cell.children, depth + 3),
             })),
           }));
-          const align: Align[] = (node.align ?? []).map((value) => value ?? null);
+          const align: Align[] = node.align ?? [];
           out.push({ type: 'table', align, children });
           break;
         }

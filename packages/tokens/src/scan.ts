@@ -513,7 +513,7 @@ export const scanSources = (sources: readonly Source[]): Scan => {
 
   /** The function a parameter belongs to, and whether it is the element a `.map` callback is handed. */
   const elementSource = (parameter: ts.Node): ts.Expression | undefined => {
-    let fn: ts.Node = parameter;
+    let fn = parameter;
     while (!isFunctionLike(fn) && !ts.isSourceFile(fn)) fn = fn.parent;
     const call = fn.parent;
     if (

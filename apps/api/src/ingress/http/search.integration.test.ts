@@ -80,7 +80,7 @@ describe('integration: the search door', () => {
       const world = await aWorld(db);
       const response = await search(db, world, `q=${encodeURIComponent('  DEPLOY  ')}&limit=10`);
       expect(response.status).toBe(200);
-      const page: unknown = await response.json();
+      const page = await response.json();
       expect(Value.Check(SearchPage, page)).toBe(true);
       expect((page as SearchPage).data.map((m) => m.content)).toEqual(['the deploy is at noon']);
     });

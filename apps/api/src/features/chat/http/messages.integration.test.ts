@@ -507,7 +507,7 @@ describe('integration: a send carrying attachments, over HTTP', () => {
 
       const sent = await post({ id: messageId(NOW), content: '', attachmentIds: [upload] });
       expect(sent.status).toBe(201);
-      const message: unknown = await sent.json();
+      const message = await sent.json();
       expect(Value.Check(Message, message)).toBe(true);
       expect(message).toMatchObject({ content: '', attachments: [{ id: upload, sizeBytes: 3 }] });
 

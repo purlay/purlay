@@ -2058,7 +2058,7 @@ describe('integration — server administration inventory', () => {
           body: { userIds: ids },
         });
         expect(answer.status).toBe(200);
-        const body: unknown = await answer.json();
+        const body = await answer.json();
         expect(body).toEqual({
           results: ids.map((userId, index) => ({
             userId,

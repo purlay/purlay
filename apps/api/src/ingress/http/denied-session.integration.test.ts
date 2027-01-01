@@ -95,7 +95,7 @@ const admissionOf = async (server: LinkTestServer, cookie?: string): Promise<Own
     cookie === undefined ? {} : { cookie },
   );
   expect(response.status).toBe(200);
-  const answer: unknown = await response.json();
+  const answer = await response.json();
   if (!Value.Check(OwnAdmission, answer)) throw new Error('not an admission');
   return answer;
 };

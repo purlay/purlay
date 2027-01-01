@@ -109,7 +109,7 @@ const call = async (
   );
 
 const statusOf = async (world: World, cookie: string): Promise<GitHubAppStatus> => {
-  const answer: unknown = await (
+  const answer = await (
     await call(world, 'GET', `/api/workspaces/${world.workspaceId}/github-app`, { cookie })
   ).json();
   if (!Value.Check(GitHubAppStatus, answer)) throw new Error('not a GitHubAppStatus');
@@ -118,7 +118,7 @@ const statusOf = async (world: World, cookie: string): Promise<GitHubAppStatus> 
 
 const redirectOf = async (response: Response): Promise<string> => {
   expect(response.status).toBe(200);
-  const answer: unknown = await response.json();
+  const answer = await response.json();
   if (!Value.Check(GitHubAppRedirect, answer)) throw new Error('not a GitHubAppRedirect');
   return answer.url;
 };

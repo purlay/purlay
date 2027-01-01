@@ -102,7 +102,7 @@ describe('integration: public web previews', () => {
       const f = await fixture(db);
       const response = await f.ask();
       expect(response.status).toBe(200);
-      const answer: unknown = await response.json();
+      const answer = await response.json();
       expect(Value.Check(WebLinkPreviewResponse, answer)).toBe(true);
       expect(answer).toEqual({ title: 'Vardiya planı', description: null, imageUrl: null });
       expect(f.origins()).toBe(1);

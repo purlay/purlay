@@ -90,7 +90,7 @@ describe('integration: workspace security HTTP', () => {
         Value.Check(WorkspaceAccessPolicy, await (await request(`${prefix}/policy`)).json()),
       ).toBe(true);
       expect(Value.Check(MyWorkspaceMfa, await (await request(`${prefix}/mfa`)).json())).toBe(true);
-      const recovery: unknown = await (
+      const recovery = await (
         await request(`${prefix}/recovery`, 'POST', { policyRevision: null })
       ).json();
       if (!Value.Check(WorkspacePolicyRecovery, recovery))
@@ -112,7 +112,7 @@ describe('integration: workspace security HTTP', () => {
           ).json(),
         ),
       ).toBe(true);
-      const tested: unknown = await (
+      const tested = await (
         await request(`${prefix}/policy/test`, 'POST', { revision: null, policy })
       ).json();
       if (!Value.Check(WorkspacePolicyTest, tested))
@@ -315,7 +315,7 @@ describe('integration: workspace security HTTP', () => {
       expect(await (await request(`${prefix}/access`)).json()).toMatchObject({
         state: 'mfa_enrollment_required',
       });
-      const enrollment: unknown = await (
+      const enrollment = await (
         await request(`${prefix}/mfa/enrollment`, 'POST', {
           policyRevision: policy.revision,
           factorRevision: null,
@@ -329,7 +329,7 @@ describe('integration: workspace security HTTP', () => {
         code: codeAt(key, clock.now().getTime()),
       });
       expect(verification.status).toBe(200);
-      const verified: unknown = await verification.json();
+      const verified = await verification.json();
       expect(Value.Check(WorkspaceMfaVerified, verified)).toBe(true);
       const content = `/api/channels/${room.channelId}/messages`;
       expect((await request(content)).status).toBe(200);
@@ -364,7 +364,7 @@ describe('integration: workspace security HTTP', () => {
       expect(await (await request(`${prefix}/access`)).json()).toMatchObject({
         state: 'mfa_required',
       });
-      const challenge: unknown = await (
+      const challenge = await (
         await request(`${prefix}/mfa/challenges`, 'POST', {
           policyRevision: policy.revision,
           purpose: 'step_up',

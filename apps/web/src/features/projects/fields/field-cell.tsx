@@ -36,7 +36,6 @@ import {
   personOf,
   personWords,
   shortAddress,
-  type FieldPerson,
 } from './field-text';
 import { nameOf } from '../../../lib/author';
 
@@ -73,7 +72,7 @@ const optionMark = (option: ProjectFieldOption, first = true): React.JSX.Element
  * screen is told no name, "a former member", faded.
  */
 const personMark = (t: Translate, people: readonly User[], id: string): React.JSX.Element => {
-  const person: FieldPerson | undefined = personOf(people, id);
+  const person = personOf(people, id);
   if (person === undefined)
     return <span className="truncate text-ink-tertiary">{t('projects.work.former')}</span>;
   const name = nameOf(person, t('user.erased'));

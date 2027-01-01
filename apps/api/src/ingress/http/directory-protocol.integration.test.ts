@@ -50,7 +50,7 @@ const withFilter = (
 const scimList = async (response: Response): Promise<unknown> => {
   expect(response.status).toBe(200);
   expect(response.headers.get('content-type')).toContain('application/scim+json');
-  const body: unknown = await response.json();
+  const body = await response.json();
   return body;
 };
 
@@ -492,7 +492,7 @@ describe('integration: mounted native directory protocol', () => {
       const beforeManual: unknown = await (await call('GET', removedAccess)).json();
       if (!Value.Check(WorkspaceMemberAccess, beforeManual))
         throw new Error('Invalid member access.');
-      const manual: unknown = await (
+      const manual = await (
         await call('POST', `${removedAccess}/manual`, {
           revision: beforeManual.revision,
           role: 'member',
@@ -506,7 +506,7 @@ describe('integration: mounted native directory protocol', () => {
         capabilities: ['audit.read'],
       });
       expect(roleResponse.status).toBe(201);
-      const role: unknown = await roleResponse.json();
+      const role = await roleResponse.json();
       if (!Value.Check(WorkspaceAccessRole, role)) throw new Error('Invalid audit role.');
       const target = await group();
       expect(
@@ -547,7 +547,7 @@ describe('integration: mounted native directory protocol', () => {
       });
       expect(await auditAccess(removed.cookie)).toBe(403);
       expect(await auditAccess(sibling.cookie)).toBe(200);
-      const remaining: unknown = await (await call('GET', removedAccess)).json();
+      const remaining = await (await call('GET', removedAccess)).json();
       if (!Value.Check(WorkspaceMemberAccess, remaining))
         throw new Error('Invalid remaining access.');
       expect(remaining).toMatchObject({

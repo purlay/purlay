@@ -101,7 +101,7 @@ describe('integration: GET /api/notifications', () => {
       for (const query of ['', '&unreadOnly=true', '&unreadOnly=false&limit=1']) {
         const response = await inbox(db, world, query);
         expect(response.status).toBe(200);
-        const page: unknown = await response.json();
+        const page = await response.json();
         expect(Value.Check(NotificationPage, page)).toBe(true);
         expect((page as NotificationPage).data.map((n) => [n.type, n.channelId])).toEqual([
           ['mention', world.channelId],
@@ -115,7 +115,7 @@ describe('integration: GET /api/notifications', () => {
       const world = await aWorld(db);
       const publicInfo = await call(db, 'GET', '/api/client', undefined);
       expect(publicInfo.status).toBe(200);
-      const handshake: unknown = await publicInfo.json();
+      const handshake = await publicInfo.json();
       if (!Value.Check(ClientInfo, handshake)) throw new Error('invalid handshake');
       expect(handshake.capabilities?.notificationTypeFilters).toBe(true);
       const signedIn = await call(db, 'GET', '/api/client', world.bob);
@@ -148,7 +148,7 @@ describe('integration: GET /api/notifications', () => {
             `&types=${type}&unreadOnly=${unreadOnly}&limit=1`,
           );
           expect(response.status).toBe(200);
-          const body: unknown = await response.json();
+          const body = await response.json();
           expect(Value.Check(NotificationPage, body)).toBe(true);
           if (!Value.Check(NotificationPage, body)) throw new Error('invalid page');
           expect(body.data.map((row) => row.type)).toEqual([type]);
@@ -190,7 +190,7 @@ describe('integration: GET /api/notifications', () => {
       ]) {
         const response = await inbox(db, world, `&types=${encodeURIComponent(value)}`);
         expect(response.status).toBe(400);
-        const error: unknown = await response.json();
+        const error = await response.json();
         if (!Value.Check(ErrorResponse, error)) throw new Error('invalid error envelope');
         expect(error.error.code).toBe('VALIDATION_FAILED');
         if (error.error.code !== 'VALIDATION_FAILED') throw new Error('wrong refusal');

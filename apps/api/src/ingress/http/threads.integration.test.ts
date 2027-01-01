@@ -101,12 +101,12 @@ describe('integration: replying over HTTP', () => {
       const root = await sentId(await send(db, world, world.alice, 'why is the backoff 4s?'));
       const reply = await send(db, world, world.bob, 'rate limit', root);
       expect(reply.status).toBe(201);
-      const body: unknown = await reply.json();
+      const body = await reply.json();
       expect(Value.Check(Message, body)).toBe(true);
       expect(body).toMatchObject({ parentId: root, thread: null });
 
       const feed = await call(db, 'GET', `/api/channels/${world.channelId}/messages`, world.alice);
-      const page: unknown = await feed.json();
+      const page = await feed.json();
       expect(Value.Check(MessagePage, page)).toBe(true);
       expect(page).toMatchObject({ data: [{ id: root, thread: { replyCount: 1 } }] });
     });
@@ -239,7 +239,7 @@ describe('integration: resolving over HTTP', () => {
 
       const closed = await call(db, 'POST', `/api/messages/${root}/resolve`, world.bob);
       expect(closed.status).toBe(200);
-      const body: unknown = await closed.json();
+      const body = await closed.json();
       expect(Value.Check(Message, body)).toBe(true);
       expect(body).toMatchObject({
         id: root,
@@ -300,7 +300,7 @@ describe('integration: the open questions over HTTP', () => {
           world.bob,
         );
         expect(response.status).toBe(200);
-        const page: unknown = await response.json();
+        const page = await response.json();
         expect(Value.Check(MessagePage, page)).toBe(true);
         return page as { data: { id: string }[]; nextCursor: string | null };
       };
@@ -351,7 +351,7 @@ describe('integration: one channel’s open questions over HTTP', () => {
       // order the workspace's pages put them in, so a channel's count needs no workspace page at all.
       const narrowed = await page(`?channelId=${world.channelId}`);
       expect(narrowed.status).toBe(200);
-      const body: unknown = await narrowed.json();
+      const body = await narrowed.json();
       expect(Value.Check(MessagePage, body)).toBe(true);
       expect((body as { data: { id: string }[] }).data.map((m) => m.id)).toEqual([quiet]);
       const busyPage = (await (await page(`?channelId=${busy}`)).json()) as {

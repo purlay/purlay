@@ -241,7 +241,7 @@ export interface FactHandling {
 /** What is said of a failure, and all that is: its class, never the message, which a database error fills with the row's values. */
 const errorClass = (error: unknown): string => {
   if (!(error instanceof Error)) return 'UnknownError';
-  const code: unknown = 'code' in error ? error.code : undefined;
+  const code = 'code' in error ? error.code : undefined;
   const text = typeof code === 'string' ? `${error.name}:${code}` : error.name;
   return text.slice(0, ERROR_MAX_CHARS);
 };

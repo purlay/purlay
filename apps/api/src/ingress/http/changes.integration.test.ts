@@ -618,7 +618,7 @@ describe('integration: who may read the changes', () => {
       });
       const asked = await changes(db, world, '', stranger.cookie);
       expect(asked.status).toBe(history.status);
-      const refusal: unknown = await history.json();
+      const refusal = await history.json();
       expect(asked.page as unknown).toEqual(refusal);
       expect((await changes(db, world, '', '')).status).toBe(401);
     });

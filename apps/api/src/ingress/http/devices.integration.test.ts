@@ -38,7 +38,7 @@ const call = async (
 const listed = async (db: Executor, cookie: string): Promise<DeviceSessionList> => {
   const response = await call(db, 'GET', '/api/me/sessions', cookie);
   expect(response.status).toBe(200);
-  const body: unknown = await response.json();
+  const body = await response.json();
   expect(Value.Check(DeviceSessionList, body)).toBe(true);
   return body as DeviceSessionList;
 };

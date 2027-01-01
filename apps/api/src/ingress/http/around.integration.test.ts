@@ -91,7 +91,7 @@ const around = async (db: Executor, world: World, id: string): Promise<Response>
 
 const windowOf = async (response: Response): Promise<MessageWindow> => {
   expect(response.status).toBe(200);
-  const body: unknown = await response.json();
+  const body = await response.json();
   expect(Value.Check(MessageWindow, body)).toBe(true);
   return body as MessageWindow;
 };

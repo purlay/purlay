@@ -78,7 +78,7 @@ const authOf = (auth: Auth | SessionAuth): Auth => {
   return auth;
 };
 
-export const SESSION_CLOCK: Clock = systemClock;
+export const SESSION_CLOCK = systemClock;
 
 export interface IssuedSession {
   readonly sessionId: string;

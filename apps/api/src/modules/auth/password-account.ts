@@ -59,7 +59,7 @@ export const makePasswordAccount = async (
 
 /** What of a new account somebody else had first, by the unique index that refused the write; `undefined` for any other failure. */
 export const takenMeanwhile = (error: unknown): 'address' | 'username' | undefined => {
-  for (let at: unknown = error; at instanceof Error; at = at.cause) {
+  for (let at = error; at instanceof Error; at = at.cause) {
     const { code, constraint } = at as { readonly code?: unknown; readonly constraint?: unknown };
     if (code !== '23505') continue;
     if (constraint === 'users_email_key') return 'address';

@@ -5,7 +5,7 @@ import { keys } from './keys';
 type KeyMaker = (...parts: readonly string[]) => unknown;
 
 const named = (key: unknown): string => {
-  const made: unknown =
+  const made =
     typeof key === 'function'
       ? (key as KeyMaker)(...Array.from({ length: key.length }, (_, at) => `part-${String(at)}`))
       : key;

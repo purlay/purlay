@@ -131,7 +131,7 @@ const start = async (): Promise<void> => {
         return Response.redirect(callback.toString(), 302);
       }
       if (request.method === 'POST' && url.pathname === '/dns') {
-        const record: unknown = await request.json();
+        const record = await request.json();
         if (
           typeof record !== 'object' ||
           record === null ||

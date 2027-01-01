@@ -595,7 +595,7 @@ describe('integration: what the link shows', () => {
       const token = await aChange(server, person, address, password ? undefined : {});
       for (const { cookie } of [person, device]) {
         const answer = await preview(server, token, cookie);
-        const body: unknown = await answer.json();
+        const body = await answer.json();
         expect([answer.status, Value.Check(EmailChangePreview, body)]).toEqual([200, true]);
         expect(body).toEqual({ email: address, currentEmail: person.email, signsIn: true });
       }

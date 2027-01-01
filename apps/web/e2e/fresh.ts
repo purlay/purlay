@@ -4,7 +4,7 @@
  * for a spec and stopped after it. One place for it, since two specs that each started their own would
  * each be the one that forgot a change to the other (`CONTRIBUTING.md` §6.1).
  */
-import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -53,7 +53,7 @@ export const portFor = (offset: number): number =>
 export const startFresh = async (port: number, forWebKit = false): Promise<FreshServer> => {
   const directory = mkdtempSync(join(tmpdir(), 'purlay-setup-e2e-'));
   const file = join(directory, 'fresh.json');
-  const child: ChildProcess = spawn(
+  const child = spawn(
     'bun',
     [
       '--no-env-file',

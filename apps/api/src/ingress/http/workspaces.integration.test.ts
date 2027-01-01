@@ -195,7 +195,7 @@ describe('integration: workspaces', () => {
       });
 
       expect(response.status).toBe(400);
-      const body: unknown = await response.json();
+      const body = await response.json();
       expect(Value.Check(ErrorResponse, body)).toBe(true);
       expect(body).toMatchObject({ error: { code: 'VALIDATION_FAILED' } });
 
@@ -234,7 +234,7 @@ describe('integration: workspaces', () => {
         cookie: alice.cookie,
       });
       expect(response.status).toBe(200);
-      const members: unknown = await response.json();
+      const members = await response.json();
       expect(JSON.stringify(members)).not.toContain('@example.test');
       expect(members).toMatchObject([{ role: 'owner', user: { username: alice.username } }]);
     });
@@ -455,7 +455,7 @@ describe('integration: renaming a workspace (D-124)', () => {
         .execute();
       const as = async (cookie: string, body: unknown): Promise<string> => {
         const response = await call(db, 'PATCH', `/api/workspaces/${made.id}`, { cookie, body });
-        const parsed: unknown = await response.json();
+        const parsed = await response.json();
         return Value.Check(ErrorResponse, parsed)
           ? `${String(response.status)} ${parsed.error.code}`
           : String(response.status);

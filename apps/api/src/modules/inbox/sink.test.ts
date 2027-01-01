@@ -10,6 +10,7 @@ import { NO_LOG } from '../../platform/events';
 import { serverMetrics } from '../../platform/metrics';
 import type { ModuleNotice } from '../../platform/ports/notification-sink';
 import { NOW, passingAsItsClass } from '../../testing/doubles';
+import type { WorkspaceContext } from '../../platform/tenancy';
 import { notificationSink } from './sink';
 
 /** A transaction that fails on any use: a refused notice reads nothing and writes nothing. */
@@ -24,7 +25,7 @@ const untouched: Transaction = passingAsItsClass(
   ),
 );
 /** The refusal comes before the context is read; a context cannot be made without a database, so none is given. */
-const noContext = undefined as never;
+const noContext: WorkspaceContext = passingAsItsClass({});
 
 const notice: ModuleNotice = {
   kind: 'thing_assigned',

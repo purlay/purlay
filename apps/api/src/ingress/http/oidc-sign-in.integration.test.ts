@@ -34,7 +34,6 @@ import {
   cookiesFrom,
   returnFromGitHub,
   startGitHubSignIn,
-  type StartedSignIn,
 } from '../../testing/github-sign-in';
 import { GITHUB_STUB_CREDENTIALS } from '../../testing/github-stub';
 import { aTestAuth } from '../../testing/signed-in';
@@ -856,7 +855,7 @@ describe('integration: the session it makes', () => {
 describe('integration: a started sign-in is a StartedSignIn', () => {
   test('the helper hands back what a test needs', async () => {
     const server = await aServer(aPerson());
-    const started: StartedSignIn = await startOidcSignIn(server.app, ORIGIN, server.stub);
+    const started = await startOidcSignIn(server.app, ORIGIN, server.stub);
     expect(started.state).not.toBe('');
     expect(started.code).not.toBe('a-code');
   });

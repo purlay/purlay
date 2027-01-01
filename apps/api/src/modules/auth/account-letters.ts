@@ -8,7 +8,7 @@ import type { MailMessage } from '../../platform/mail';
 import type { SignInLocale } from './sign-in-letters';
 
 /** What an administrator decided about an account. */
-export type AccountDecision = 'approved' | 'denied' | 'admin-granted' | 'admin-revoked';
+type AccountDecision = 'approved' | 'denied' | 'admin-granted' | 'admin-revoked';
 
 /** Whether the account is still as the decision left it. */
 const decisionStands = (

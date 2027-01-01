@@ -202,6 +202,14 @@ export const hasWayIn = (account: SignInAccount, server: SignInServer): boolean 
   return password || mailedLink || identities.length > 0 || passkeys.length > 0;
 };
 
+/** Whether something signs in to the account without this passkey of theirs. */
+export const mayRemovePasskey = (
+  account: SignInAccount,
+  server: SignInServer,
+  passkeyId: string,
+): boolean =>
+  hasWayIn({ ...account, passkeys: account.passkeys.filter(({ id }) => id !== passkeyId) }, server);
+
 /**
  * Whether linking a company's identity leaves nothing of the account's own that signs in: an organisation signs the person
  * in from then on, and no passkey does (D-566). An account nothing signs in to loses nothing by it.

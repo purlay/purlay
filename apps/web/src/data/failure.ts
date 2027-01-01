@@ -341,6 +341,10 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'LAST_CHANNEL_MEMBER':
     // Said by the dialog that removes a way to sign in, in words of its own (D-507).
     case 'LAST_WAY_IN':
+    // A passkey that cannot be added (D-566); no screen adds one yet.
+    case 'PASSKEY_NOT_OFFERED':
+    case 'PASSKEY_NOT_ADDED':
+    case 'PASSKEYS_LIMIT':
     // Said in words of its own by the channel's retention form (D-225); anywhere else, refused.
     case 'RETENTION_TOO_SHORT':
     // Saved views (D-377): the bar that says them in words of their own is built with the views' screens.

@@ -29,6 +29,7 @@ import { ENDPOINTS, messageId, type EndpointSpec } from '@purlay/types';
 import { createApp, type HttpApplication } from './app';
 import { fixedClock } from '../../platform/clock';
 import { aSignedInUser, type SignedInUser } from '../../testing/signed-in';
+import { aSoftwareAuthenticator } from '../../testing/software-authenticator';
 import { testConfig, testDependencies } from '../../testing/doubles';
 import { twoColourPng } from '../../testing/png';
 import { aMemoryStore } from '../../testing/storage';
@@ -180,6 +181,8 @@ interface Context {
   attachmentId: string;
   throwawayAttachmentId: string;
   nativeCode: string;
+  /** A device's answer to the options of an addition. */
+  passkey: unknown;
   bookmarkId: string;
   itemId: string;
   deletionId: string;
@@ -1481,6 +1484,22 @@ const STEPS: readonly Step[] = [
 
   // ── The person's settings and their exports
   { id: 'getMySignIn', spec: () => ({}), status: 200 },
+  // A passkey of Alice's, who has no password and signed in just now (D-566); the device is in software.
+  {
+    id: 'askMyPasskeyOptions',
+    spec: () => ({ json: {} }),
+    status: 200,
+    then: (c, body): void => {
+      c.passkey = aSoftwareAuthenticator({ origin }).register(
+        body as Parameters<ReturnType<typeof aSoftwareAuthenticator>['register']>[0],
+      );
+    },
+  },
+  {
+    id: 'addMyPasskey',
+    spec: (c) => ({ json: c.passkey }),
+    status: 201,
+  },
   {
     id: 'dismissMyPasswordLinkNotice',
     spec: () => ({ json: { usedAt: '2026-12-30T09:00:00.000Z' } }),
@@ -1664,6 +1683,7 @@ const world = async (): Promise<Context> => {
     attachmentId: '',
     throwawayAttachmentId: '',
     nativeCode: '',
+    passkey: undefined,
     bookmarkId: '',
     itemId: '',
     deletionId: '',

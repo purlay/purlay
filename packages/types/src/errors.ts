@@ -486,8 +486,20 @@ export const ErrorCode = Type.Union([
   Type.Literal('EMAIL_TAKEN'),
   /** The provider is not linked to the caller's account, or is not any more (D-507). */
   Type.Literal('IDENTITY_NOT_LINKED'),
-  /** Removing the provider would leave the account with nothing that signs in to it (D-507); nothing was changed. */
+  /**
+   * Removing the provider, or linking a company's identity, would leave the account with nothing of its own that signs in to
+   * it (D-507, D-566); nothing was changed.
+   */
   Type.Literal('LAST_WAY_IN'),
+  /** An organisation signs the caller in, so no passkey does (D-566). */
+  Type.Literal('PASSKEY_NOT_OFFERED'),
+  /**
+   * The device's answer added no passkey: its challenge was answered, expired or another session's, or the answer does not
+   * stand (D-566). One answer for all of it.
+   */
+  Type.Literal('PASSKEY_NOT_ADDED'),
+  /** The account has as many passkeys as one may (D-566). */
+  Type.Literal('PASSKEYS_LIMIT'),
   /**
    * A link that changes an address and does not open — unknown, used, replaced, given up, expired, its session ended, or its
    * address not to be had any more: one answer, and nothing was changed (D-565).
@@ -748,6 +760,9 @@ export const ERROR_STATUS: Record<ErrorCode, HttpStatus> = {
   EMAIL_TAKEN: 409,
   IDENTITY_NOT_LINKED: 404,
   LAST_WAY_IN: 409,
+  PASSKEY_NOT_OFFERED: 403,
+  PASSKEY_NOT_ADDED: 400,
+  PASSKEYS_LIMIT: 409,
   EMAIL_CHANGE_NOT_FOUND: 404,
   EMAIL_CHANGE_SESSION_NEEDED: 403,
   EMAIL_CHANGE_NOT_OFFERED: 409,

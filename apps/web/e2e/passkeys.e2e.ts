@@ -11,7 +11,7 @@ const SECOND = 'Yedek anahtarım';
 // A person of the test's own: adding a key changes what signs them in, and removing one ends their other sessions.
 test.use({ ownPeople: {} });
 
-test('a passkey is added, named and removed from the account page', async ({
+test('a passkey is added, named and removed from the account page @look', async ({
   context,
   expectNoAxe,
   page,

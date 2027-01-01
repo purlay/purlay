@@ -24,6 +24,10 @@ meant walking to a cell or opening the panel, and for the rows chosen, the bar.
   palette's are one set (`views/chosen-fields.ts`). One item's change is guarded by the item as it was when the choices were shown, so a
   value somebody else set meanwhile is not written over.
 - **Who may not edit has none of them**, as in the menus.
+- *(Amended 2027-01-01, #2386.)* **A row of the Overview's Items takes these keys too** (D-563). It has no cells to edit in, so
+  a field's key on one row opens that field in its panel. Status and digits go by the item's own project; over chosen rows of
+  more than one they say why not, and change nothing. `L` says that labels are changed in the project's own List, and stays
+  nobody's on an item of no project.
 - **My work has none of them yet.** Its rows are changed by their own list of actions, which has no picker for these fields; the item opened
   from there has them.
 

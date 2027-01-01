@@ -100,6 +100,7 @@ export const allItemsEn = {
     'These items are in an archived project. Restore the project to change them.',
   'projects.allItems.bulk.statusOfMany':
     'Each project has its own statuses. Select items of one project to change their status.',
+  'projects.allItems.key.labels': 'Labels are changed in the project’s own List.',
   'projects.allItems.bulk.statusUnread': 'The project’s statuses are still loading.',
   'projects.allItems.bulk.notYours':
     'Only the person who made an item, an owner or an admin can delete it.',

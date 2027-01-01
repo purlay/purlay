@@ -21,7 +21,10 @@ import { viewRoomClasses } from '../parts/work-page';
 import { tokenPixels } from '../views/row-parts';
 import { AllItemsBar } from './all-items-bar';
 import { useChosenRows, type ChosenRows } from './chosen-rows';
+import { useItemActs } from './item-acts';
+import type { PanelAsk } from '../views/project-views';
 import { ALL_COL, CELL, ItemRow } from './item-row';
+import { useRowActs } from './row-acts';
 
 /** How far past the list's end counts as near it: half its height, so a page is usually there before the person. */
 const NEAR_END = '50% 0px';
@@ -42,7 +45,7 @@ export interface ItemTableProps {
   readonly personOf: (userId: string) => User | undefined;
   readonly today: string;
   readonly openId: string | null;
-  readonly onOpen: (itemId: string) => void;
+  readonly onOpen: (itemId: string, what?: PanelAsk) => void;
   /** Items deleted from the bar: a panel open on one of them closes. */
   readonly onLeft: (itemIds: readonly string[]) => void;
 }
@@ -187,6 +190,15 @@ export const ItemTable = ({
     onOpen,
   });
   const choosing = chosen.size > 0;
+  const acts = useItemActs({
+    items,
+    chosen,
+    projects: projectOf,
+    view,
+    letGo,
+    onLeft,
+  });
+  const rowActs = useRowActs({ runs, choosable, chosen, items, acts, onOpen });
   const lines: Line[] = items.map((item) => ({ kind: 'item', item }));
   if (!whole) lines.push({ kind: 'more', failed: moreFailed });
   return (
@@ -245,23 +257,15 @@ export const ItemTable = ({
                 chosen={chosen.has(item.id)}
                 reduced={reduced}
                 attributes={attributes}
-                runs={runs}
+                runs={rowActs.runs}
               />
             );
           }}
         />
         {choosable ? (
-          <AllItemsBar
-            items={items}
-            chosen={chosen}
-            projects={projectOf}
-            view={view}
-            beside={openId !== null}
-            letGo={letGo}
-            onClear={clear}
-            onLeft={onLeft}
-          />
+          <AllItemsBar acts={acts} chosen={chosen} beside={openId !== null} onClear={clear} />
         ) : null}
+        {rowActs.layer}
       </div>
     </div>
   );

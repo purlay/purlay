@@ -2532,6 +2532,11 @@ the list and closing it gives the row the focus back. **Its rows are chosen as t
 keys, a held row on a phone, the head's box; a guest has none. The bar has Mark done, Assignee, Status, Priority, Due date, Estimate and Delete for items of any projects
 at once, one toast and one Undo for them. Status is off over items of more than one project, and any action none of them takes is off; each says why in its
 tip, to a screen reader and when it is pressed. An item of an archived project, and one the person may not delete, is left as it is, named with why and stays chosen.
+A row takes a List row's item keys and menu (a right click, Shift+F10 or the menu key), on the rows chosen where it is one
+of several chosen, else on that row alone (D-417, D-531): `I` and `1`…`9` change at once, `D` and `W` `P` `A` `G` open one row's
+field in its panel, or all the chosen ones' choices; `L` says that labels are changed in the project's own List, and is nobody's
+on an item of no project. The menu has Open, Assign to me, Change due date, Copy and Delete, and no move, duplicate, repeat,
+reminder or template, which are the project's own screen's. A held finger on a phone chooses the row, as on the List.
 The head's box and Ctrl or ⌘ A choose the rows loaded so far: while there are more, the box says how many and a toast that the rest are not chosen. A further page is read as the list's end comes near; one that fails
 leaves the rows read and offers Retry. On a phone a row is up to two lines of the title, then the project, the due day and
 who has it. Export is not offered here.

@@ -21,7 +21,7 @@ import { letGoFromBox } from '../parts/row-choice';
 import { rowKeyTaken } from '../parts/row-keys';
 import { WorkGlyph } from '../parts/work-glyph';
 import { phoneChooseCellClasses } from '../views/row-look';
-import type { ItemRowRuns } from './chosen-rows';
+import type { ItemRowActs } from './row-acts';
 
 export const ALL_COL = {
   check: MINE_COL.check,
@@ -72,7 +72,7 @@ interface ItemRowProps extends ItemCellsProps {
   readonly chosen: boolean;
   readonly reduced: boolean;
   readonly attributes: RowAttributes;
-  readonly runs: ItemRowRuns;
+  readonly runs: ItemRowActs;
 }
 
 const ProjectName = ({
@@ -180,9 +180,11 @@ export const ItemRow = ({
         attributes.onFocus(event);
         if (event.target === event.currentTarget) runs.focused(item.id);
       }}
-      onContextMenu={runs.hold.contextMenu}
+      onContextMenu={(event) => {
+        runs.contextMenu(event, item);
+      }}
       onPointerDown={(event) => {
-        runs.hold.pointerDown(event, item.id);
+        runs.pointerDown(event, item.id);
       }}
       onPointerMove={runs.hold.pointerMove}
       onPointerUp={runs.hold.letGo}
@@ -194,7 +196,10 @@ export const ItemRow = ({
         if (event.nativeEvent.isComposing || letGoFromBox(event, runs.letAllGo)) return;
         if (event.target !== event.currentTarget) return;
         if (event.key === 'F2') runs.open(item);
-        else if (!rowKeyTaken(event, item, runs)) return;
+        else if (!rowKeyTaken(event, item, runs)) {
+          runs.fieldKey(event, item);
+          return;
+        }
         event.preventDefault();
       }}
       className={cn(

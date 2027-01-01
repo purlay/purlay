@@ -21,6 +21,31 @@ export interface OpenedItem {
   readonly close: () => void;
 }
 
+/** What the panel of `id` was asked to open on; that item's alone, so Back to another after it was moved away opens nothing. */
+export const useAsked = (
+  id: string | null,
+): {
+  readonly ask: OpenedItem['ask'];
+  /** Asks for `what` on an item about to be opened; nothing asked forgets the last. */
+  readonly askFor: (itemId: string, what: PanelAsk | undefined) => void;
+  readonly forget: () => void;
+} => {
+  const [ask, setAsk] = useState<{
+    readonly itemId: string;
+    readonly what: PanelAsk;
+    readonly at: number;
+  } | null>(null);
+  const asks = useRef(0);
+  const askFor = useCallback((itemId: string, what: PanelAsk | undefined): void => {
+    asks.current += 1;
+    setAsk(what === undefined ? null : { itemId, what, at: asks.current });
+  }, []);
+  const forget = useCallback((): void => {
+    setAsk(null);
+  }, []);
+  return { ask: ask?.itemId === id ? ask : null, askFor, forget };
+};
+
 export const useOpenedItem = (
   /** Where the focus goes once the panel closes: the item's row or card, in the view drawn. */
   view: DrawnView,
@@ -30,30 +55,26 @@ export const useOpenedItem = (
   const id = new URLSearchParams(search).get(ITEM_PARAM);
   const [arrivedWith, setArrivedWith] = useState(id);
   if (arrivedWith !== null && id !== arrivedWith) setArrivedWith(null);
-  // That item's alone, so Back to another after it was moved away opens nothing there.
-  const [ask, setAsk] = useState<{
-    readonly itemId: string;
-    readonly what: PanelAsk;
-    readonly at: number;
-  } | null>(null);
-  const asks = useRef(0);
+  const { ask, askFor, forget } = useAsked(id);
   const latestGo = useRef(go);
   latestGo.current = go;
-  const open = useCallback((itemId: string, what?: PanelAsk): void => {
-    asks.current += 1;
-    setAsk(what === undefined ? null : { itemId, what, at: asks.current });
-    latestGo.current({ [ITEM_PARAM]: itemId });
-  }, []);
+  const open = useCallback(
+    (itemId: string, what?: PanelAsk): void => {
+      askFor(itemId, what);
+      latestGo.current({ [ITEM_PARAM]: itemId });
+    },
+    [askFor],
+  );
   const close = useCallback((): void => {
     // What the panel was asked to open on goes with it: Back to the item does not open its date field again.
-    setAsk(null);
+    forget();
     go({ [ITEM_PARAM]: null });
     if (id !== null) view.current?.focusItem(id);
-  }, [go, id, view]);
+  }, [forget, go, id, view]);
   return {
     id,
     arrived: id !== null && id === arrivedWith,
-    ask: ask?.itemId === id ? ask : null,
+    ask,
     open,
     close,
   };

@@ -1083,6 +1083,14 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/clock-waits.test.ts'],
   },
   {
+    id: 'connection-ends-of-another-place',
+    why: 'the kernel gives one local port to several connections, and the count of another one is read as the browser’s (#3174)',
+    file: 'scripts/connection-ends.ts',
+    find: 'if (here === browserPort && there === frontPort) browser = end;',
+    replace: 'if (here === browserPort) browser = end;',
+    tests: ['scripts/connection-ends.test.ts'],
+  },
+  {
     id: 'core-module-order-keeps-a-stale-entry',
     why: 'an import against the order that is gone stays listed, so it may come back and the list never shrinks',
     file: 'scripts/core-module-order.ts',

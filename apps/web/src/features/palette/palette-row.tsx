@@ -44,7 +44,9 @@ const Emphasised = ({
 };
 
 /** The ink of a row that is off or takes something away, its words' and its glyph's alike; none for any other. */
-const toneOf = ({ off, danger }: PaletteItem): string | null => {
+const toneOf = ({ off, danger, invalid }: PaletteItem): string | null => {
+  // Why a typed value is none is an explanation to be read, not a closed row.
+  if (invalid === true) return 'text-ink-muted';
   if (off !== undefined) return 'text-ink-faint';
   return danger === true ? 'text-pill-red-ink' : null;
 };

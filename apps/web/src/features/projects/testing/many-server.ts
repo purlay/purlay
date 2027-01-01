@@ -84,7 +84,15 @@ export interface ManyServer {
 /** What the answers read of an item, on a project's list or a person's own. */
 type Held = Pick<
   SnapshotItem | WorkItem,
-  'state' | 'statusId' | 'assigneeId' | 'priority' | 'dueOn' | 'startsOn' | 'parentId' | 'updatedAt'
+  | 'state'
+  | 'statusId'
+  | 'assigneeId'
+  | 'priority'
+  | 'dueOn'
+  | 'startsOn'
+  | 'estimateMinutes'
+  | 'parentId'
+  | 'updatedAt'
 >;
 
 interface Changes {
@@ -184,11 +192,12 @@ export const manyServer = ({
 
 /** Whether the item is as asked already, of the fields the screens change for many; a place among siblings is always a change. */
 const holds = (
-  { state, statusId, assigneeId, priority, dueOn, startsOn, parentId }: Held,
+  { state, statusId, assigneeId, priority, dueOn, startsOn, estimateMinutes, parentId }: Held,
   { after, status, ...set }: UpdateWorkItemRequest,
 ): boolean => {
   const own: Readonly<Record<string, unknown>> = {
     state,
+    estimateMinutes,
     assigneeId,
     priority,
     dueOn,

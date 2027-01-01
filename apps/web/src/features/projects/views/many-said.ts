@@ -200,6 +200,16 @@ export const leftOutReason = (
 };
 
 /**
+ * A server from before estimates were taken for many (v0.21), met while an update is under way: it refuses the whole request
+ * over the field it does not know, and nothing is written. A value it does not take is refused in other words.
+ */
+const takesNoEstimates = (failure: ApiError): boolean =>
+  failure.code === 'VALIDATION_FAILED' &&
+  Object.entries(failure.fields).some(
+    ([field, why]) => field.endsWith('/set/estimateMinutes') && why === 'Unexpected property',
+  );
+
+/**
  * A failure of a run in words. A server that does not know the route is one an update has not reached yet, for the minutes a
  * deploy takes: the items are there, so it is said to try again, not that they are gone.
  */
@@ -207,10 +217,13 @@ export const useDescribeRunFailure = (): ((failure: unknown) => string) => {
   const { t } = useI18n();
   const describe = useDescribeWorkFailure();
   return useCallback(
-    (failure) =>
-      isApiError(failure) && failure.code === 'ROUTE_NOT_FOUND'
+    (failure) => {
+      if (isApiError(failure) && takesNoEstimates(failure))
+        return t('projects.bulk.estimateOldServer');
+      return isApiError(failure) && failure.code === 'ROUTE_NOT_FOUND'
         ? t('failure.generic')
-        : describe(failure),
+        : describe(failure);
+    },
     [t, describe],
   );
 };

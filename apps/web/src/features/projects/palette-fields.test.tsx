@@ -285,6 +285,7 @@ describe('the rows chosen', () => {
       'Priority…',
       'Assignee…',
       'Labels…',
+      'Estimate…',
       'Copy IDs',
       'Copy links',
       'Delete',

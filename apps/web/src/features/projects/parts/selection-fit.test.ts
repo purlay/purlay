@@ -51,6 +51,27 @@ describe('how the bar for chosen rows fits its list (#2520)', () => {
     expect(shown(measures(10))).toEqual({ folded: ALL_FOLDED, counted: false });
   });
 
+  const folding = (room: number, id: string, folds: 'first' | 'always'): unknown => {
+    const base = measures(room);
+    return shown({
+      ...base,
+      actions: base.actions.map((each) => (each.id === id ? { ...each, folds } : each)),
+    });
+  };
+
+  test('one that folds first leaves before those after it, and stays on the bar where all fit', () => {
+    expect(folding(648, 'due', 'first')).toEqual({ folded: [], counted: true });
+    expect(folding(647, 'due', 'first')).toEqual({ folded: ['due'], counted: true });
+    expect(folding(577, 'due', 'first')).toEqual({ folded: ['due', 'delete'], counted: true });
+  });
+
+  test('one that is always in “⋯” is there with all the room in the world, and “⋯” is measured', () => {
+    // Without it, with ⋯: 578
+    expect(folding(10_000, 'due', 'always')).toEqual({ folded: ['due'], counted: true });
+    expect(folding(578, 'due', 'always')).toEqual({ folded: ['due'], counted: true });
+    expect(folding(577, 'due', 'always')).toEqual({ folded: ['due', 'delete'], counted: true });
+  });
+
   test('with something that could not be changed, the count gives way to it once every action that may leave has', () => {
     // 80 + (200 + 30 + 8) + 200 + 40 + 16 = 574
     expect(shown(measures(574, { failure: 200 }))).toEqual({

@@ -197,12 +197,8 @@ const offerDuplicates = (
   });
 };
 
-/** The fields ⌘K changes (D-531), for one item or the rows chosen; an estimate is given to one item at a time (D-511). */
-const offerFields = (
-  offer: Offer,
-  { count, rights, noLabels }: ItemActionFacts,
-  t: Translate,
-): void => {
+/** The fields ⌘K changes (D-531), for one item or the rows chosen. */
+const offerFields = (offer: Offer, { rights, noLabels }: ItemActionFacts, t: Translate): void => {
   offer('set-status', rights.edit, {
     group: 'item',
     label: t('projects.menu.setStatus'),
@@ -228,7 +224,7 @@ const offerFields = (
     shortcut: FIELD_KEYS.labels,
     state: stateOf(noLabels !== true, t('projects.menu.noLabelsYet')),
   });
-  offer('set-estimate', count === 1 && rights.edit, {
+  offer('set-estimate', rights.edit, {
     group: 'item',
     label: t('projects.menu.setEstimate'),
     glyph: 'clock',

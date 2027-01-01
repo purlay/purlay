@@ -80,6 +80,10 @@ export interface PaletteItem {
   readonly runs?: true;
   /** What cannot be taken back (Delete): drawn in the danger ink, as its menu draws it. */
   readonly danger?: boolean;
+  /** What was typed is no value a typed step reads: the row says why, and the field is marked wrong. */
+  readonly invalid?: true;
+  /** Never current until the person goes to it: what Enter would take away unasked (an estimate off several items). */
+  readonly held?: true;
   /** The current choice of a step (the stage an item is in): checked. */
   readonly checked?: boolean;
   /** Shown whatever is typed: what an item's key found is not matched again against the words that found it. */
@@ -105,7 +109,12 @@ export interface PaletteStep {
   readonly title: string;
   /** What it acts on, as the field's chip says it (KMY-7). */
   readonly subject: string;
-  readonly items: () => readonly PaletteItem[];
+  /** Its choices. One that reads what is typed (`reads`) is handed the words and asked again as they change. */
+  readonly items: (typed?: string) => readonly PaletteItem[];
+  /** Whether what is typed is a value it reads, not words that narrow its choices (an estimate's). */
+  readonly reads?: true;
+  /** What the field says before anything is typed, where its title does not say how. */
+  readonly placeholder?: string;
 }
 
 export interface Shown {

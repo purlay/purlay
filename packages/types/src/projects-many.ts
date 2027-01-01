@@ -31,8 +31,8 @@ export const writeCostOfItems = (items: number): number =>
 export const WORK_ITEM_CHANGES_BODY_MAX_BYTES = WORK_ITEMS_PER_REQUEST_MAX * 1_000;
 
 /**
- * What one item is to become, each as the item's own change takes it. Its words, type, estimate and project are not changed here,
- * nor is it finished over an open blocker: a reason is given for one item at a time.
+ * What one item is to become, each as the item's own change takes it. Its words, type and project are not changed here, nor is it
+ * finished over an open blocker: a reason is given for one item at a time.
  */
 export const WorkItemSet = /* @__PURE__ */ FromClient(
   {
@@ -42,6 +42,7 @@ export const WorkItemSet = /* @__PURE__ */ FromClient(
     assigneeId: UpdateWorkItemRequest.properties.assigneeId,
     startsOn: UpdateWorkItemRequest.properties.startsOn,
     dueOn: UpdateWorkItemRequest.properties.dueOn,
+    estimateMinutes: UpdateWorkItemRequest.properties.estimateMinutes,
     labelIds: UpdateWorkItemRequest.properties.labelIds,
     /** One field's value. The server holds it to one: the client generator's vocabulary has no `maxProperties` (D-431). */
     fieldValues: /* @__PURE__ */ Type.Optional(

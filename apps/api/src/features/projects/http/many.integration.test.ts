@@ -14,6 +14,7 @@ import {
   deleteMany,
   deletionsOf,
   itemNow,
+  itemRows,
   outcomes,
   restoreMany,
   standing,
@@ -26,7 +27,6 @@ import {
   anItem,
   code,
   person,
-  statusId,
   typeId,
   type World,
 } from '../../../testing/trash-world';
@@ -37,18 +37,6 @@ afterAll(async () => {
 
 let tick = 0;
 const anId = (): string => messageId(new Date(NOW.getTime() + 90_000 + (tick += 1)));
-
-/** `count` items at the top of the project, by Bob, as rows: a request names up to five hundred. */
-const itemRows = async (world: World, count: number): Promise<readonly string[]> => {
-  const { rows } = await sql<{ id: string }>`
-    insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number, depth, rank, created_by)
-    select gen_random_uuid(), ${world.workspaceId}::uuid, 'İş ' || n, ${world.project.id}::uuid,
-           ${typeId(world.project, false)}::uuid, ${statusId(world.project, 'open')}::uuid, 1000 + n, 1,
-           'b' || lpad(n::text, 4, '0') || '1', ${person(world, 'bob').userId}::uuid
-      from generate_series(1, ${count}::int) as n
-    returning id`.execute(world.db);
-  return rows.map(({ id }) => id);
-};
 
 const setEach = (ids: readonly string[], set: ItemChange['set']): ItemChange[] =>
   ids.map((itemId) => ({ itemId, set }));

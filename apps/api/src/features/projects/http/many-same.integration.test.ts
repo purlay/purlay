@@ -92,7 +92,7 @@ const SCENARIOS: readonly Scenario[] = [
       return [
         {
           itemId: items[0]?.id ?? '',
-          set: { status: secondOpen(world.project), priority: 'high' },
+          set: { status: secondOpen(world.project), priority: 'high', estimateMinutes: 90 },
         },
         {
           itemId: items[1]?.id ?? '',

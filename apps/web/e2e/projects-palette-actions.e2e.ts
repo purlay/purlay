@@ -117,7 +117,7 @@ test.describe('⌘K on an item', () => {
       .toEqual([true, true]);
   });
 
-  test('an item’s fields: a status chosen, Estimate… typed in the panel; for two rows a priority, taken back by Cmd+Z, and no Estimate…', async ({
+  test('an item’s fields: a status chosen, Estimate… typed in the panel; for two rows a priority, taken back by Cmd+Z, and an estimate', async ({
     page,
     signIn,
     api,
@@ -184,10 +184,14 @@ test.describe('⌘K on an item', () => {
     await expect(other).toBeFocused();
     await page.keyboard.press('ControlOrMeta+z');
     await expect.poll(() => held('priority')).toEqual(['none', 'none']);
-    // An estimate is given to one item at a time (D-511).
+    // Of two rows the estimate is typed in the palette itself, and given to both.
     await openPaletteOn(page, other);
-    await expect(palette(page).getByRole('option', { name: /^Priority…/ })).toBeVisible();
-    await expect(palette(page).getByRole('option', { name: /^Estimate…/ })).toHaveCount(0);
+    await page.keyboard.type('estimate');
+    await expect(current(page)).toHaveAccessibleName(/^Estimate…/);
+    await page.keyboard.press('Enter');
+    await page.keyboard.type('90m');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => held('estimateMinutes')).toEqual([90, 90]);
   });
 
   test('on the Board a card whose status is chosen goes to its column with the focus', async ({

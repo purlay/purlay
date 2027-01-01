@@ -39,7 +39,7 @@ const ENGLISH: Words = {
   bar: 'Selected items',
   more: 'More',
   clear: 'Clear selection',
-  actions: ['Status', 'Assignee', 'Priority', 'Due date', 'Move', 'Delete'],
+  actions: ['Status', 'Assignee', 'Priority', 'Due date', 'Estimate', 'Move', 'Delete'],
   mine: ['Mark done', 'Due date', 'Move to'],
 };
 const TURKISH: Words = {
@@ -47,7 +47,7 @@ const TURKISH: Words = {
   bar: 'Seçili işler',
   more: 'Daha fazla',
   clear: 'Seçimi temizle',
-  actions: ['Durum', 'Atanan kişi', 'Öncelik', 'Son tarih', 'Taşı', 'Sil'],
+  actions: ['Durum', 'Atanan kişi', 'Öncelik', 'Son tarih', 'Tahmin', 'Taşı', 'Sil'],
   mine: ['Bitti yap', 'Son tarih', 'Taşı'],
 };
 
@@ -268,7 +268,7 @@ test.describe('the bar for chosen rows fits its list', () => {
     });
   }
 
-  test('with the sidebar closed, and with 1440’s room nothing is in “⋯”', async ({
+  test('with the sidebar closed, and with 1440’s room only Estimate is in “⋯”', async ({
     page,
     signIn,
     api,
@@ -281,7 +281,12 @@ test.describe('the bar for chosen rows fits its list', () => {
     await projectReady(page, made.name);
     await chooseRow(page, TITLES[0]);
     const bar = barOf(page, ENGLISH);
-    await expect(bar.getByRole('button')).toHaveText([...ENGLISH.actions, '']);
+    // "⋯" and Clear are the two with no words. The List keeps Estimate in "⋯" at every width (#2939).
+    const onBar = ENGLISH.actions.filter((name) => name !== 'Estimate');
+    await expect(bar.getByRole('button')).toHaveText([...onBar, '', '']);
+    await bar.getByRole('button', { name: ENGLISH.more, exact: true }).click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Estimate']);
+    await page.keyboard.press('Escape');
     await page
       .getByRole('complementary', { name: 'Workspace' })
       .getByRole('button', { name: 'Hide sidebar' })
@@ -778,7 +783,8 @@ test.describe('what the bar keeps in “⋯” at 900', () => {
     await more.click();
     await expect(page.getByRole('menu', { name: 'More', exact: true })).toBeVisible();
     await page.setViewportSize({ width: 1440, height: HEIGHT });
-    await expect(more).toHaveCount(0);
+    // "⋯" stays, for what the List always keeps there, and the focus is on the bar.
+    await expect(more).toBeVisible();
     await expect(bar.locator('button:focus')).toHaveCount(1);
 
     await fromMore('Due date');
@@ -814,8 +820,9 @@ test.describe('what the bar keeps in “⋯” at 900', () => {
     await page.setViewportSize({ width: 900, height: HEIGHT });
     await expect(bar.getByRole('button', { name: 'More', exact: true })).toBeFocused();
     await page.setViewportSize({ width: 1440, height: HEIGHT });
-    await expect(bar.getByRole('button', { name: 'More', exact: true })).toHaveCount(0);
-    await expect(bar.locator('button:focus')).toHaveCount(1);
+    // Delete is a button again, and "⋯", there at every width of the List, keeps the focus it was given.
+    await expect(bar.getByRole('button', { name: 'Delete', exact: true })).toBeVisible();
+    await expect(bar.getByRole('button', { name: 'More', exact: true })).toBeFocused();
   });
 });
 

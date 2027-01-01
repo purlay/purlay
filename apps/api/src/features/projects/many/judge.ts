@@ -176,14 +176,16 @@ const withFields = (plan: Plan, item: HeldItem, set: Change['set']): HeldItem =>
     assignee_id: set.assigneeId === undefined ? item.assignee_id : set.assigneeId,
     starts_on: dayGiven(set.startsOn, item.starts_on),
     due_on: dayGiven(set.dueOn, item.due_on),
+    estimate_minutes:
+      set.estimateMinutes === undefined ? item.estimate_minutes : set.estimateMinutes,
   };
 };
 
 /** Whether a field of the item's own row differs. */
 const differs = (item: HeldItem, after: HeldItem): boolean =>
-  (['status_id', 'state', 'parent_id', 'priority', 'assignee_id'] as const).some(
-    (column) => after[column] !== item[column],
-  ) ||
+  (
+    ['status_id', 'state', 'parent_id', 'priority', 'assignee_id', 'estimate_minutes'] as const
+  ).some((column) => after[column] !== item[column]) ||
   dayOf(after.starts_on) !== dayOf(item.starts_on) ||
   dayOf(after.due_on) !== dayOf(item.due_on);
 

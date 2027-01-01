@@ -1,7 +1,7 @@
 /**
  * An item's fields in ⌘K (D-531): Status…, Priority…, Assignee… and Labels… go on to their choices in the palette
  * (`PaletteStep`), those of the field's own picker in its order, what the item is now checked. Estimate… opens the panel's field
- * and is one item's alone: the server gives an estimate to one item at a time (D-511).
+ * for one item; for the rows chosen it goes on to a value typed into the palette.
  *
  * A choice makes the change the mouse makes. One item's is guarded by the item as it was when its choices were shown, so a value
  * somebody else set meanwhile is not written over; a label put on or taken off leaves the others as they are by then.
@@ -18,6 +18,7 @@ import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
 import { StatusGlyph } from '../../ui/status-glyph';
 import type { PaletteItem, PaletteStep } from '../palette/rank';
+import { readEstimate, timeWords } from './estimate';
 import type { FieldActionId, ItemActionRuns } from './item-actions';
 import { LabelDot } from './parts/label-chip';
 import { assignableMembers } from './parts/person-picker';
@@ -26,7 +27,7 @@ import { WorkGlyph } from './parts/work-glyph';
 import { useStatusMove } from './status-moves';
 import { useAssigneeMove } from './views/assignee-move';
 import { fieldSave } from './views/cell-saves';
-import { wornWith, type FieldSets } from './views/chosen-fields';
+import { wornWith, type ChosenSets, type FieldSets } from './views/chosen-fields';
 import type { ProjectWork, WorkActions } from './views/project-views';
 import { useSaidSave } from './views/said-save';
 import type { DoneMomentPlace } from './views/use-done-moment';
@@ -161,6 +162,57 @@ const fieldSteps = ({ t, work, me, items, subject, sets }: FieldsInput): Steps =
   };
 };
 
+/**
+ * The estimate of the rows chosen (#2939): typed into the palette's field and read by the rule of an item's own (`estimate.ts`),
+ * the one row saying what Enter would do, or why the words are no estimate. Nothing typed, or zero, is No estimate.
+ */
+export const estimateStep = ({
+  t,
+  items,
+  subject,
+  setEstimate,
+}: Pick<FieldsInput, 't' | 'items' | 'subject'> &
+  Pick<ChosenSets, 'setEstimate'>): PaletteStep => ({
+  title: t('projects.menu.setEstimate'),
+  subject,
+  reads: true,
+  placeholder: t('projects.menu.estimatePlaceholder'),
+  items: (typed = ''): readonly PaletteItem[] => {
+    const read = readEstimate(typed);
+    const invalid = read === 'unreadable' || read === 'tooLong';
+    // An empty field says "No estimate" for all of them: over several that have one, that is asked for, not fallen into.
+    const wouldClearUnasked =
+      typed.trim() === '' &&
+      items.length > 1 &&
+      items.some((item) => item.estimateMinutes !== null);
+    return [
+      {
+        ...rowOf(t('projects.panel.estimate'), {
+          id: 'estimate',
+          label: invalid
+            ? t(
+                read === 'tooLong'
+                  ? 'projects.panel.estimate.tooLong'
+                  : 'projects.menu.estimateUnread',
+              )
+            : read === null
+              ? t('projects.list.noEstimate')
+              : t('projects.menu.estimateTyped', { value: timeWords(t, read) }),
+          tile: <WorkGlyph name="clock" />,
+          checked: !invalid && items.every((item) => item.estimateMinutes === read),
+          ...(invalid ? { off: { reason: null, said: false }, invalid } : {}),
+          ...(wouldClearUnasked ? { held: true } : {}),
+          run: (): void => {
+            if (!invalid) setEstimate(read);
+          },
+        }),
+        // The words typed are the value, never matched against the row's own.
+        always: true,
+      },
+    ];
+  },
+});
+
 /** No item in no project wears labels: theirs are not offered there. */
 const runsOf = ({ noProject }: ProjectWork): Runs => ({
   'set-status': nothing,
@@ -169,10 +221,15 @@ const runsOf = ({ noProject }: ProjectWork): Runs => ({
   ...(noProject ? {} : { 'set-labels': nothing }),
 });
 
-/** The fields of the rows chosen, each going on to its choices. */
-export const chosenFieldActions = (input: FieldsInput): FieldActions => ({
-  runs: runsOf(input.work),
-  steps: fieldSteps(input),
+/** The fields of the rows chosen, each going on to its choices; the estimate to its typed value. */
+export const chosenFieldActions = (
+  input: FieldsInput & { readonly sets: ChosenSets },
+): FieldActions => ({
+  runs: { ...runsOf(input.work), 'set-estimate': nothing },
+  steps: {
+    ...fieldSteps(input),
+    'set-estimate': estimateStep({ ...input, setEstimate: input.sets.setEstimate }),
+  },
 });
 
 /** One item's fields, as its place holds the changes: `placeOf` where the item is drawn, for the moment that marks work done. */

@@ -13,7 +13,19 @@ import {
   type ChangeWorkItemsRequest,
   type WorkItem,
 } from '@purlay/types';
-import type { Answer, World } from './trash-world';
+import { person, statusId, typeId, type Answer, type World } from './trash-world';
+
+/** `count` items at the top of the project, by Bob, as rows: a request names up to five hundred. */
+export const itemRows = async (world: World, count: number): Promise<readonly string[]> => {
+  const { rows } = await sql<{ id: string }>`
+    insert into work_items (id, workspace_id, title, project_id, type_id, status_id, number, depth, rank, created_by)
+    select gen_random_uuid(), ${world.workspaceId}::uuid, 'İş ' || n, ${world.project.id}::uuid,
+           ${typeId(world.project, false)}::uuid, ${statusId(world.project, 'open')}::uuid, 1000 + n, 1,
+           'b' || lpad(n::text, 4, '0') || '1', ${person(world, 'bob').userId}::uuid
+      from generate_series(1, ${count}::int) as n
+    returning id`.execute(world.db);
+  return rows.map(({ id }) => id);
+};
 
 export type ItemChange = ChangeWorkItemsRequest['changes'][number];
 export type ItemResult = ChangedWorkItems['results'][number];

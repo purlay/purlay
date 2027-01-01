@@ -110,6 +110,7 @@ const readFit = (bar: HTMLElement, ruler: HTMLElement, room: number): SelectionF
       id: action.dataset['measureAction'] ?? '',
       width: action.getBoundingClientRect().width,
       keeps: action.dataset['keeps'] !== undefined,
+      folds: action.dataset['folds'] as BarAction['folds'],
     })),
     more: width('icon'),
     failure: failure === 0 ? null : failure,
@@ -251,7 +252,10 @@ export const SelectionBar = ({
     },
   );
   const retry = useFocusAfterRetry(bar);
-  const folded = actions.filter((action) => fit.folded.has(action.id));
+  // One always in "⋯" is there before anything is measured too.
+  const isFolded = (action: BarAction): boolean =>
+    action.folds === 'always' || fit.folded.has(action.id);
+  const folded = actions.filter(isFolded);
   const wait = fit.waits ? said.wait : null;
   return (
     <div
@@ -279,9 +283,7 @@ export const SelectionBar = ({
       <div className="flex items-center gap-1 max-phone:order-last max-phone:w-full max-phone:gap-2">
         <WhereToastsStand.Provider value>
           {actions.map((action) =>
-            fit.folded.has(action.id) ? null : (
-              <OnBar key={action.id} action={action} waiting={isWaiting} />
-            ),
+            isFolded(action) ? null : <OnBar key={action.id} action={action} waiting={isWaiting} />,
           )}
           {folded.length === 0 ? null : (
             <BarMore

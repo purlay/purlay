@@ -227,6 +227,7 @@ describe('the item actions', () => {
       'set-priority',
       'set-assignee',
       'set-labels',
+      'set-estimate',
       'copy-id',
       'copy-link',
       'delete',

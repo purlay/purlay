@@ -1,7 +1,7 @@
 /**
  * An item's fields by their keys (D-531): W status, P priority, A assignee, L labels and G estimate open the field's own picker
  * at the item, in its List cell or in the panel. With several chosen and the focus on one of them every item key is for them
- * all: the fields' choices in ⌘K, I, D and a digit at once; G says that an estimate is one item's.
+ * all: the fields' choices in ⌘K (G's is a typed value, #2939), I, D and a digit at once.
  */
 import { afterEach, describe, expect, test } from 'bun:test';
 import { act, waitFor, within } from '@testing-library/react';
@@ -266,11 +266,11 @@ describe('the keys with several chosen', () => {
     await leave(world);
   });
 
-  test('G says an estimate is one item’s, and opens nothing', async () => {
+  test('G opens ⌘K at the estimate to type, and no cell or panel', async () => {
     const world = await open();
     await choose(world, RAF, KIRA);
     await press('g');
-    expect(world.view.getByText('An estimate is given to one item at a time')).toBeDefined();
+    expect(await stepField(world, 'Estimate…')).toBeDefined();
     expect(world.here()).not.toContain('item=');
     expect(isThere(document.querySelector('[data-cell-editor]'))).toBe(false);
     expect(world.updated).toEqual([]);
@@ -352,7 +352,8 @@ describe('the keys with several chosen', () => {
     const world = await open({ locale: 'tr' });
     await choose(world, RAF, KIRA);
     await press('g');
-    expect(world.view.getByText('Tahmin bir seferde tek işe verilir')).toBeDefined();
+    expect(await stepField(world, 'Tahmin…')).toBeDefined();
+    await press('{Escape}');
     await press('p');
     expect(await stepField(world, 'Öncelik…')).toBeDefined();
     await press('{Escape}');

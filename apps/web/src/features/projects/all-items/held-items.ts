@@ -44,6 +44,7 @@ const drawnOn = (item: WorkItem, row: SnapshotItem): WorkItem => ({
   priority: row.priority,
   assigneeId: row.assigneeId,
   dueOn: row.dueOn,
+  estimateMinutes: row.estimateMinutes,
   updatedAt: row.updatedAt,
 });
 

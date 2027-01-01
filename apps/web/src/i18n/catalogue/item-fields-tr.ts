@@ -18,10 +18,16 @@ export const itemFieldsTr: Words = {
   'projects.menu.dueWords': 'bitiş tarihi, son gün',
   'projects.bulk.labelOn': { other: '{count} işe “{label}” etiketi eklendi' },
   'projects.bulk.labelOff': { other: '{count} işten “{label}” etiketi çıkarıldı' },
-  'projects.menu.estimateOne': 'Tahmin bir seferde tek işe verilir',
+  'projects.menu.estimateTyped': 'Tahmini {value} yap',
+  'projects.menu.estimatePlaceholder': 'Örneğin 2 sa, 90 dk, 1:30',
+  'projects.menu.estimateUnread': 'Örneğin 6 sa ya da 1 sa 30 dk yazın',
+  'projects.bulk.estimated': { other: '{count} işe {value} tahmin verildi' },
+  'projects.bulk.unestimated': { other: '{count} işin tahmini kaldırıldı' },
+  'projects.bulk.estimateOldServer':
+    'Sunucu hâlâ güncelleniyor ve tahmini tek tek alıyor. Biraz sonra yeniden deneyin.',
   'shortcuts.projects.setStatus': 'Odaktaki işin ya da seçilenlerin durumu',
   'shortcuts.projects.setPriority': 'Odaktaki işin ya da seçilenlerin önceliği',
   'shortcuts.projects.setAssignee': 'Odaktaki işin ya da seçilenlerin atanan kişisi',
   'shortcuts.projects.setLabels': 'Odaktaki işin ya da seçilenlerin etiketleri',
-  'shortcuts.projects.setEstimate': 'Odaktaki işin tahmini',
+  'shortcuts.projects.setEstimate': 'Odaktaki işin ya da seçilenlerin tahmini',
 };

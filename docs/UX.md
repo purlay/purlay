@@ -1292,7 +1292,7 @@ hand left it, the row out of sight or not, until a key moves on.
 |---|---|---|
 | `I` | A focused row or card, the open panel | Assign the item to me (a Turkish layout's `ı` too) |
 | `W` `P` `A` `L` `G` | A focused row or card, the open panel | Change its status, priority, assignee, labels or estimate: the field's own picker, in its cell on a List row at a desk, else in the panel, once the panel has come in (D-531) |
-| `I` `D` `1`…`9`, `W` `P` `A` `L` | One of several chosen rows or cards | The same for all of them, one toast and one Undo: `D` opens the day picker at the row, `W` `P` `A` `L` open ⌘K at the field's choices, with how many are chosen; Escape closes it, the focus back on the row and the rows still chosen. `G` says that an estimate is given to one item at a time (D-531) |
+| `I` `D` `1`…`9`, `W` `P` `A` `L` `G` | One of several chosen rows or cards | The same for all of them, one toast and one Undo: `D` opens the day picker at the row, `W` `P` `A` `L` open ⌘K at the field's choices and `G` at the estimate to type, with how many are chosen; Escape closes it, the focus back on the row and the rows still chosen (D-531) |
 | `D` | A focused row or card, the open panel | Open the item in the panel with its due date's field open; on a List row or cell at a desk, for whoever may edit, the due date's day picker in its cell (D-448) |
 | `C` | In Fikirler | New idea: the capture dialog (D-452) |
 | `C` | Anywhere else in Projects | New item: the current stage's add line on a project's screen, No project's own there, and the **New item dialog** over the Overview anywhere else (Title, Project — No project to begin with —, Type, Create; ⌘/Ctrl Enter makes it and keeps the dialog open; a title closed unmade is back, with its project and type, when the dialog opens again; an item made in no project is said so in its toast). A pasted text of more than one line is refused with a reason under the field; one item per line is bulk create's (G8b) |
@@ -2523,7 +2523,7 @@ statuses differ from project to project. The **View** menu at the bar's end show
 order (due date or newest) and saves, renames, shares, moves and deletes the view shown, each offered only to whoever may; a dot
 marks a view changed and not saved. Filter, order, view and open item are in the address. A row opens the item in its panel over
 the list and closing it gives the row the focus back. **Its rows are chosen as the List's are** (D-563): a box at the start of each, Shift, the same
-keys, a held row on a phone, the head's box; a guest has none. The bar has Mark done, Assignee, Status, Priority, Due date and Delete for items of any projects
+keys, a held row on a phone, the head's box; a guest has none. The bar has Mark done, Assignee, Status, Priority, Due date, Estimate and Delete for items of any projects
 at once, one toast and one Undo for them. Status is off over items of more than one project, and any action none of them takes is off; each says why in its
 tip, to a screen reader and when it is pressed. An item of an archived project, and one the person may not delete, is left as it is, named with why and stays chosen.
 The head's box and Ctrl or ⌘ A choose the rows loaded so far: while there are more, the box says how many and a toast that the rest are not chosen. A further page is read as the list's end comes near; one that fails
@@ -2707,8 +2707,9 @@ item menu draws from. **⌘K on an item** (D-420): with a row, card or bar focus
 palette's first group is "Actions for KMY-7" (or the bar's "2 selected"), the same list: an action that is off stays, dimmed,
 with its reason. Move to stage… goes on to the stages in the palette, the current one checked, Backspace or Esc going back. In a project
 whoever may edit has the item's fields there too, which no menu has (D-531): Status…, Priority…, Assignee… and Labels… go on to their choices, what the
-item is checked, a label put on or taken off; Estimate… opens the panel's field, and is not
-there for the rows chosen. Each is said with Undo as the mouse's. An
+item is checked, a label put on or taken off; Estimate… opens the panel's field for one item,
+and for the rows chosen goes on to a typed value (`2sa`, `30dk`, `1:30`; nothing or `0` is No estimate; words that are no estimate
+say why, to a screen reader too; over several of which any has an estimate, an empty field's No estimate waits for an arrow or a press, D-531), which the bar's Estimate opens too (in a project from its "⋯" at every width; in the Overview on the bar, the first to go into "⋯"). Each is said with Undo as the mouse's. An
 item's key typed (`KMY-7`, or `7` here) offers Open and its actions whatever else matches. An action runs once the palette has
 closed, from the item. An empty project offers only its search and its one **New item**; **New item** is a
 split where the project has two types or more. **No project** is the same List for the items that belong to none, with its
@@ -2776,5 +2777,5 @@ with its one action.
 §7's. Every pointer action has a key; drag has Alt+arrows and the item menu's Move up and Move down.
 
 **Narrow.** On a phone the sidebar is a drawer, the views bar a strip that scrolls sideways, the panel covers the page and
-its Back returns to it, the bulk bar is a sheet along the foot with the touch height (the List's has Priority, Due date, Move and Delete in its ⋯) and the toasts stand above it while it is up, controls are pressed over the touch height (a panel's field row is drawn at it) and the Overview shows its
+its Back returns to it, the bulk bar is a sheet along the foot with the touch height (the List's has Priority, Due date, Estimate, Move and Delete in its ⋯) and the toasts stand above it while it is up, controls are pressed over the touch height (a panel's field row is drawn at it) and the Overview shows its
 short labels (*Review*, *Last 7 days*). Nothing needs a hover.

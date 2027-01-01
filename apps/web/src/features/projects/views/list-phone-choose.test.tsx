@@ -137,7 +137,7 @@ describe('choosing List rows on a phone', () => {
     });
   });
 
-  test('what the sheet has no room for is in its “⋯”: Priority, Due date, Move and Delete', async () => {
+  test('what the sheet has no room for is in its “⋯”: Priority, Due date, Estimate, Move and Delete', async () => {
     await onPhone(async () => {
       const world = await open({ items: ITEMS });
       await press(world, KIRA, LONG_PRESS_MS);
@@ -152,7 +152,7 @@ describe('choosing List rows on a phone', () => {
         within(menu)
           .getAllByRole('menuitem')
           .map((entry) => entry.textContent),
-      ).toEqual(['Priority', 'Due date', 'Move', 'Delete']);
+      ).toEqual(['Priority', 'Due date', 'Estimate', 'Move', 'Delete']);
       await person().click(within(menu).getByRole('menuitem', { name: 'Delete' }));
       await settle();
       expect(world.deleted).toEqual([id(3)]);

@@ -7,6 +7,9 @@ import type { ProjectStatus, SnapshotItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { StatusGlyph } from '../../../ui/status-glyph';
 import { useSession } from '../../session/session';
+import { useStepDoor } from '../../shell/overlay';
+import { headingOf } from '../palette-actions';
+import { estimateStep } from '../palette-fields';
 import { BulkDuePicker } from '../parts/bulk-due-picker';
 import { Face } from '../parts/face';
 import { assignableMembers } from '../parts/person-picker';
@@ -158,6 +161,28 @@ export const useDueAction = ({ setDue }: ChosenSets): BarAction => {
     label: t('projects.bulk.due'),
     glyph: 'calendar',
     picker: (trigger, from) => <BulkDuePicker onDue={setDue} trigger={trigger} from={from} />,
+  };
+};
+
+/** The estimate is typed, so its button opens ⌘K at the value, the very step its key does (D-531). */
+export const useEstimateAction = (
+  items: readonly SnapshotItem[],
+  { setEstimate }: ChosenSets,
+): BarAction => {
+  const { t } = useI18n();
+  const openStep = useStepDoor();
+  return {
+    kind: 'press',
+    id: 'estimate',
+    label: t('projects.panel.estimate'),
+    glyph: 'clock',
+    onPress: (): void => {
+      const subject = headingOf(
+        t,
+        items.map((item) => item.title),
+      );
+      openStep?.(estimateStep({ t, items, subject, setEstimate }));
+    },
   };
 };
 

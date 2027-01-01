@@ -12,8 +12,9 @@ export const passkeyAdditionsKey = (userId: string): string =>
   `purlay:passkey-add:person:${userId}`;
 
 /**
- * The addition that waits, ended: what the person was proved by when it was begun is another now. Called where a password
- * becomes another and where the second step is turned on or off, each in the transaction of that change.
+ * The addition that waits, ended: what the person was proved by when it was begun is another now, or a key of theirs is
+ * gone. Called where a password becomes another, where the second step is turned on or off and where a passkey is removed,
+ * each in the transaction of that change.
  */
 export const forgetPasskeyAddition = async (executor: Executor, userId: string): Promise<void> => {
   await executor

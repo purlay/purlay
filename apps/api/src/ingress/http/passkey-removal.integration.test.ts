@@ -26,10 +26,12 @@ import { MySignIn, PASSKEY_REMOVAL_SIGN_IN_MINUTES, RemovedPasskey } from '@purl
 import { Value } from '@sinclair/typebox/value';
 import { counted } from '../../modules/auth/counters';
 import { passkeyAdditionIdentifier } from '../../modules/auth/held-passkeys';
+import { removePasskey } from '../../modules/auth/remove-passkey';
 import { secondStepAttemptsKey } from '../../modules/auth/second-step-code';
+import type { Network } from '../../platform/client-key';
 import { SESSION_COOKIE } from '../../platform/cookies';
-import { sessionTopic } from '../../platform/events';
-import { aRecordingOutbox } from '../../testing/doubles';
+import { sessionTopic, type EventBus } from '../../platform/events';
+import { aRecordingLogger, aRecordingOutbox } from '../../testing/doubles';
 import { GITHUB_STUB_CREDENTIALS } from '../../testing/github-stub';
 import { signInWith } from '../../testing/passkey-sign-in';
 import { aHeldPasskey, aPasskeyRow, type PasskeyRow } from '../../testing/passkeys';
@@ -47,6 +49,7 @@ import {
 } from '../../testing/password-link-server';
 import { aSession } from '../../testing/signed-in';
 import { aWrongCode, codeAt } from '../../testing/totp';
+import { signInServerOf } from './sign-in-server';
 
 setDefaultTimeout(60_000);
 
@@ -67,6 +70,13 @@ interface Owner {
   readonly server: LinkTestServer;
   readonly person: LinkPerson;
 }
+
+const nobodyListening: EventBus = {
+  publish: () => Promise.resolve(),
+  subscribe: () => false,
+  unsubscribe: () => undefined,
+  forget: () => undefined,
+};
 
 const anOwner = async (
   name: string,
@@ -285,7 +295,10 @@ describe('integration: a passkey is removed', () => {
     const owner = await anOwner('moved');
     const old = await aPasskeyRow(db, owner.person.userId, { rpId: 'old.example' });
     const server = aLinkServer(db, { auth: { baseUrl: 'https://203.0.113.9' } });
-    expect((await remove({ ...owner, server }, old.id)).status).toBe(200);
+    const removed = await remove({ ...owner, server }, old.id);
+    expect(removed.status).toBe(200);
+    // What the client's signal to the device is given: the key's own host, not this server's.
+    expect(await removed.json()).toEqual({ rpId: 'old.example', credentialId: old.credentialId });
     expect(await keyIdsOf(owner)).toEqual([]);
   });
 });
@@ -376,6 +389,61 @@ describe('integration: the last way in is never removed', () => {
     await linkGitHub(owner);
     const key = await aKeyHere(owner.person.userId);
     expect((await remove(owner, key.id, {})).status).toBe(200);
+  });
+});
+
+describe('integration: a removal whose asker is no longer there', () => {
+  test('whoever hung up is given no turn: no password is weighed and the key stays', async () => {
+    const owner = await anOwner('hung-up');
+    const key = await aKeyHere(owner.person.userId);
+    const body = JSON.stringify({ password: OLD });
+    const answer = await owner.server.app.handle(
+      new Request(`${ORIGIN}/api/me/passkeys/${key.id}/remove`, {
+        method: 'POST',
+        headers: {
+          origin: ORIGIN,
+          cookie: owner.person.cookie,
+          'content-type': 'application/json',
+          'content-length': String(Buffer.byteLength(body)),
+        },
+        body,
+        signal: AbortSignal.abort(),
+      }),
+    );
+    expect(answer.status).toBe(429);
+    await nothingChanged(owner, [key.id]);
+  });
+
+  test('an account erased since its session was read is answered as signed out', async () => {
+    const owner = await anOwner('gone');
+    const { userId, sessionId } = owner.person;
+    const key = await aKeyHere(userId);
+    await db
+      .updateTable('users')
+      .set({ deleted_at: new Date() })
+      .where('id', '=', userId)
+      .execute();
+    const { auth, clock } = owner.server;
+    // Called past the route, whose own reading of the session would answer first.
+    const asked = removePasskey(
+      {
+        database: db,
+        clock,
+        log: aRecordingLogger().log,
+        bus: nobodyListening,
+        server: signInServerOf(auth),
+        secret: auth.librarySecret,
+        turns: auth.passwordTurns,
+        trail: () => Promise.resolve(),
+        tell: () => Promise.resolve(),
+      },
+      { userId, sessionId, network: '127.0.0.1' as Network },
+      key.id,
+      { password: OLD },
+    );
+    const refused = await asked.catch((error: unknown) => error);
+    expect(refused).toMatchObject({ status: 401, body: { code: 'UNAUTHENTICATED' } });
+    expect(await keyIdsOf(owner)).toEqual([key.id]);
   });
 });
 

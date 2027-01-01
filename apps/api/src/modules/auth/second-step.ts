@@ -156,7 +156,7 @@ export interface SecondStepGuard {
   readonly spend: (round: SecondStepRound | undefined, returned: unknown) => Promise<void>;
   readonly settle: (round: SecondStepRound, ok: boolean) => Promise<void>;
   readonly tell: (userId: string, change: SecondStepChange) => Promise<void>;
-  /** The same for a passkey added to the account (D-566). */
+  /** The same for a passkey added to the account or removed from it (D-566). */
   readonly tellPasskey: AccountTellers['tellPasskey'];
   /** The same for a provider the person removed (D-507). */
   readonly tellRemoved: (userId: string, provider: RemovableProvider) => Promise<void>;

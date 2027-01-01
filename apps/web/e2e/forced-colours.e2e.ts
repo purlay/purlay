@@ -10,7 +10,7 @@ import { expect, test } from './fixtures';
 import { makeProject, populate, projectReady } from './projects-world';
 import { isNarrow, onEngine, shellReady, uniqueName } from './support';
 
-test.use({ ownPeople: { others: ['alice', 'bob', 'carol'] } });
+test.use({ ownPeople: { others: ['alice', 'bob', 'carol'], per: 'file' } });
 
 const forced = (page: Page): Promise<void> => page.emulateMedia({ forcedColors: 'active' });
 

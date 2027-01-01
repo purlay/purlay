@@ -8,7 +8,7 @@ import type { Locator, Page } from '@playwright/test';
 import { expect, test, type Persona, type Room } from './fixtures';
 import { history, writeInParallel, type ApiClient, skipReleaseNotes, rowWith } from './support';
 
-test.use({ ownPeople: { others: ['alice', 'bob', 'carol'] } });
+test.use({ ownPeople: { others: ['alice', 'bob', 'carol'], per: 'file' } });
 
 interface Question extends Room {
   readonly rootId: string;

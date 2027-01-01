@@ -27,7 +27,7 @@ import {
   type Tenant,
 } from './support';
 
-test.use({ ownPeople: { others: ['alice', 'bob', 'carol'] } });
+test.use({ ownPeople: { others: ['alice', 'bob', 'carol'], per: 'file' } });
 
 const rich = ({ usernames }: Tenant): readonly string[] => [
   'Plain words with a **bold** claim and a link to https://example.com/a/very/long/path?with=query.',

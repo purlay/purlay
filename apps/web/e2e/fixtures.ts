@@ -160,10 +160,28 @@ const madePerson = async (
   return { userId, token };
 };
 
+/** Somebody made now (`demo-session.ts --new`) and what speaks for them: no browser is opened. */
+const aPerson = async (
+  world: World,
+  baseURL: string,
+  label: string,
+  displayName?: string,
+): Promise<Pick<Newcomer, 'userId' | 'username' | 'token' | 'api'>> => {
+  // Unique across tests, projects, attempts and runs; within the 39 a username may have.
+  const username = `${label}-${crypto.randomUUID().slice(0, 8)}`.toLowerCase().slice(0, 39);
+  const { userId, token } = await madePerson(world, username, displayName);
+  return {
+    userId,
+    username,
+    token,
+    api: sessionApi({ baseURL, workspaceId: undefined, token, who: username }),
+  };
+};
+
 /** A workspace the first newcomer makes, every other one invited by a link and joined. */
 export const workspaceFor = async (
-  owner: Newcomer,
-  ...others: readonly Newcomer[]
+  owner: Pick<Newcomer, 'username' | 'api'>,
+  ...others: readonly Pick<Newcomer, 'api'>[]
 ): Promise<OwnWorkspace> => {
   const slug = `${owner.username}-own`.slice(0, 64);
   const workspace = await owner.api.post<OwnWorkspace>('/api/workspaces', { name: slug, slug });
@@ -174,6 +192,73 @@ export const workspaceFor = async (
     await other.api.post('/api/invitations/accept', { token });
   }
   return workspace;
+};
+
+/** The people of a tenant, in the seeded ones' places or the seeded ones themselves, and their workspace. */
+interface People {
+  readonly workspace: Pick<OwnWorkspace, 'id' | 'slug'>;
+  readonly tokens: Readonly<Record<Persona, string>>;
+  readonly userIds: Readonly<Record<Persona, string>>;
+  readonly usernames: Readonly<Record<Persona, string>>;
+}
+
+const seededPeople = (world: World): People => {
+  const tokens = {} as Record<Persona, string>;
+  const userIds = {} as Record<Persona, string>;
+  const usernames = {} as Record<Persona, string>;
+  for (const persona of ['dogancan', 'alice', 'bob', 'carol'] as const) {
+    tokens[persona] = world.personas[persona].token;
+    userIds[persona] = world.personas[persona].userId;
+    usernames[persona] = world.personas[persona].username;
+  }
+  return { workspace: world.workspace, tokens, userIds, usernames };
+};
+
+const peopleOfOwn = async (
+  world: World,
+  baseURL: string,
+  others: readonly Exclude<Persona, 'dogancan'>[],
+): Promise<People> => {
+  const seeded = seededPeople(world);
+  const tokens = { ...seeded.tokens };
+  const userIds = { ...seeded.userIds };
+  const usernames = { ...seeded.usernames };
+  const own = async (persona: Persona): Promise<Pick<Newcomer, 'username' | 'api'>> => {
+    // Called as the seeded one is: a screen's head wraps by the length of a name.
+    const person = await aPerson(world, baseURL, persona, world.personas[persona].displayName);
+    tokens[persona] = person.token;
+    userIds[persona] = person.userId;
+    usernames[persona] = person.username;
+    return person;
+  };
+  // Made at once: each is a process of its own, and one after another they are most of what own people cost.
+  const [owner, ...invited] = await Promise.all([own('dogancan'), ...others.map(own)]);
+  return { workspace: await workspaceFor(owner, ...invited), tokens, userIds, usernames };
+};
+
+/** This worker's sets for files that share one: a worker begun anew, after a failure, has none. */
+const setsOfFiles = new Map<string, Promise<unknown>>();
+
+/**
+ * `make`'s answer, made on the first ask and kept for the file: another file, a retry, a repeat, or other people in it ask
+ * anew. One that failed is not kept.
+ */
+export const keptForFile = async <Made>(
+  { file, retry, repeatEachIndex }: Pick<TestInfo, 'file' | 'retry' | 'repeatEachIndex'>,
+  people: readonly string[],
+  make: () => Promise<Made>,
+): Promise<Made> => {
+  const key = [file, retry, repeatEachIndex, ...people].join('\n');
+  const kept = setsOfFiles.get(key) as Promise<Made> | undefined;
+  if (kept !== undefined) return await kept;
+  const making = make();
+  setsOfFiles.set(key, making);
+  try {
+    return await making;
+  } catch (error) {
+    setsOfFiles.delete(key);
+    throw error;
+  }
 };
 
 const SESSION_COOKIE = '__Host-purlay_session';
@@ -195,9 +280,13 @@ declare global {
  * workspace made for the test, and each persona named in `others` is a newcomer invited into it. `signIn`, `asPerson`, `api`
  * and `tenant` then speak of them, so a spec that writes much spends nobody else's write budget (#3029). The seeded channels,
  * messages and projects are not in that workspace, and a persona not named is the seeded one, who is no member of it.
+ *
+ * The people are the test's alone, or with `per: 'file'` one set for the tests of a file, which a worker runs one after
+ * another: what one of them wrote is there for the next. A test that needs an untouched workspace keeps its own.
  */
 interface OwnPeople {
   readonly others?: readonly Exclude<Persona, 'dogancan'>[];
+  readonly per?: 'test' | 'file';
 }
 
 interface Fixtures {
@@ -422,40 +511,16 @@ export const test = base.extend<Fixtures>({
     });
   },
 
-  tenant: async ({ world, baseURL, ownPeople, newcomer }, use) => {
-    const tokens = {} as Record<Persona, string>;
-    const userIds = {} as Record<Persona, string>;
-    const usernames = {} as Record<Persona, string>;
-    for (const persona of ['dogancan', 'alice', 'bob', 'carol'] as const) {
-      tokens[persona] = world.personas[persona].token;
-      userIds[persona] = world.personas[persona].userId;
-      usernames[persona] = world.personas[persona].username;
-    }
-    let workspace: Pick<OwnWorkspace, 'id' | 'slug'> = world.workspace;
+  tenant: async ({ world, baseURL, ownPeople }, use, testInfo) => {
+    const url = baseURL ?? '';
+    let people = seededPeople(world);
     if (ownPeople !== null) {
-      const own = async (persona: Persona): Promise<Newcomer> => {
-        // Called as the seeded one is: a screen's head wraps by the length of a name.
-        const person = await newcomer(persona, world.personas[persona].displayName);
-        tokens[persona] = person.token;
-        userIds[persona] = person.userId;
-        usernames[persona] = person.username;
-        return person;
-      };
-      // Made at once: each is a process of its own, and one after another they are most of what own people cost a test.
-      const [owner, ...others] = await Promise.all([
-        own('dogancan'),
-        ...(ownPeople.others ?? []).map(own),
-      ]);
-      workspace = await workspaceFor(owner, ...others);
+      const { others = [], per = 'test' } = ownPeople;
+      const make = (): Promise<People> => peopleOfOwn(world, url, others);
+      people = per === 'file' ? await keptForFile(testInfo, others, make) : await make();
     }
-    await use({
-      baseURL: baseURL ?? '',
-      slug: workspace.slug,
-      workspaceId: workspace.id,
-      tokens,
-      userIds,
-      usernames,
-    });
+    const { workspace, ...who } = people;
+    await use({ baseURL: url, slug: workspace.slug, workspaceId: workspace.id, ...who });
   },
 
   api: async ({ tenant }, use) => {
@@ -540,14 +605,10 @@ export const test = base.extend<Fixtures>({
       return await context.newPage();
     };
     await use(async (label, displayName) => {
-      // Unique across tests, projects, attempts and runs; within the 39 a username may have.
-      const username = `${label}-${crypto.randomUUID().slice(0, 8)}`.toLowerCase().slice(0, 39);
-      const { userId, token } = await madePerson(world, username, displayName);
+      const person = await aPerson(world, baseURL ?? '', label, displayName);
+      const { username, token } = person;
       return {
-        userId,
-        username,
-        token,
-        api: sessionApi({ baseURL: baseURL ?? '', workspaceId: undefined, token, who: username }),
+        ...person,
         page: async (): Promise<Page> => await pageSignedInWith(token),
         pageWithAnotherSession: async (): Promise<Page> =>
           await pageSignedInWith(freshSessionOf(world, username)),

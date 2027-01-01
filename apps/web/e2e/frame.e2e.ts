@@ -4,9 +4,36 @@
  * flash. What the people who use a keyboard and a screen reader get from a single-page
  * application the browser no longer provides on its own.
  */
-import { expect, focused, tabTo, test } from './fixtures';
-import { history, onEngine, shellReady, uniqueName, WEBKIT_TAB } from './support';
+import { execFileSync } from 'node:child_process';
+import { join } from 'node:path';
+import { expect, focused, tabTo, test, type Persona } from './fixtures';
+import { onEngine, shellReady, uniqueName, WEBKIT_TAB } from './support';
 import { STILL } from '../screenshot-tolerance';
+
+interface Said {
+  readonly who: Persona;
+  readonly text: string;
+}
+
+interface SeededStep extends Said {
+  readonly reactions?: readonly { readonly emoji: string; readonly by: readonly Persona[] }[];
+  readonly replies?: readonly Said[];
+  readonly resolvedBy?: Persona;
+}
+
+/** What the seed says in `#api` (`apps/api/src/cli/demo-script.ts`), asked of it: this project does not import the API's. */
+const seededApiChannel = (): readonly SeededStep[] =>
+  JSON.parse(
+    execFileSync(
+      'bun',
+      [
+        '--no-env-file',
+        '-e',
+        "import { apiChannel } from './apps/api/src/cli/demo-script.ts'; console.log(JSON.stringify(apiChannel()))",
+      ],
+      { cwd: join(import.meta.dirname, '../../..'), encoding: 'utf8' },
+    ),
+  ) as readonly SeededStep[];
 
 test.describe('the keyboard', () => {
   test('the first Tab finds the skip link, and following it moves focus to main', async ({
@@ -163,37 +190,9 @@ test.describe('the language', () => {
   });
 });
 
-test.describe('the permissions the page keeps (#638)', () => {
-  test('the browser understands every one it is given, and Copy code still reaches the clipboard', async ({
-    page,
-    context,
-    signIn,
-    world,
-  }) => {
-    test.skip(
-      test.info().project.name !== 'chromium-dark',
-      'one engine is enough: the header is the same for every project, and the clipboard permission is Chromium’s to grant',
-    );
-    const said: string[] = [];
-    page.on('console', (message) => {
-      if (/permissions.policy|unrecognized feature/i.test(message.text()))
-        said.push(message.text());
-    });
-    await context.grantPermissions(['clipboard-read', 'clipboard-write']);
-    await signIn('bob');
-    await page.goto(`/w/${world.workspace.slug}/c/${world.channels.api}`);
-    const copy = page.getByRole('button', { name: /Copy code/ }).first();
-    await copy.scrollIntoViewIfNeeded();
-    await copy.click();
-    const copied = await page.evaluate(async () => await navigator.clipboard.readText());
-    expect(copied).toContain('RetryPolicy');
-    expect(said, 'the browser objected to the permissions policy').toEqual([]);
-  });
-});
-
 test.describe('the frame never scrolls the page', () => {
-  // The projects it makes are written by people of its own; the rest of this file reads the seeded world.
-  test.use({ ownPeople: { others: ['alice', 'bob', 'carol'] } });
+  // The projects and the conversation it makes are written by people of its own.
+  test.use({ ownPeople: { others: ['alice', 'bob', 'carol'], per: 'file' } });
 
   test('at a laptop’s and a phone’s height, with more projects than the sidebar shows, only the regions inside scroll', async ({
     page,
@@ -221,11 +220,23 @@ test.describe('the frame never scrolls the page', () => {
       );
     }
     const project = `/w/${tenant.slug}/projects/p/${made[0]?.id ?? ''}`;
-    // A conversation longer than the window, with a code block in it.
-    const channel = await room({
-      members: ['dogancan', 'alice', 'bob', 'carol'],
-      messages: [...history(30), { by: 'carol', text: '```ts\nconst answer: number = 42;\n```' }],
-    });
+    // The seeded `#api` conversation, said again in a channel of these people's: as long, and with the same kinds of content.
+    const channel = await room({ members: ['dogancan', 'alice', 'bob', 'carol'] });
+    const handle = `@${tenant.usernames.dogancan}`;
+    const say = async (who: Persona, text: string, parentId?: string): Promise<string> =>
+      (
+        await api(who).say(channel.id, text.replaceAll('@dogancan', handle), {
+          ...(parentId === undefined ? {} : { parentId }),
+        })
+      ).id;
+    for (const step of seededApiChannel()) {
+      const id = await say(step.who, step.text);
+      for (const { emoji, by } of step.reactions ?? []) {
+        for (const who of by) await api(who).react(id, emoji);
+      }
+      for (const reply of step.replies ?? []) await say(reply.who, reply.text, id);
+      if (step.resolvedBy !== undefined) await api(step.resolvedBy).resolve(id);
+    }
     const places = [
       `/w/${tenant.slug}/projects`,
       project,

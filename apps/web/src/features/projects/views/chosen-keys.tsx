@@ -1,7 +1,7 @@
 /**
  * The item keys pressed on one of several chosen (D-531): each is for them all, never for that one alone. I and a digit change
- * them at once, D opens the day picker at the row, and W, P, A and L open ⌘K on the field's choices, which the bar has not all
- * of (labels) nor always in sight ("⋯"). G says why it does nothing: an estimate is given to one item at a time (D-511).
+ * them at once, D opens the day picker at the row, and W, P, A, L and G open ⌘K on the field's choices (G on a typed value),
+ * which the bar has not all of (labels) nor always in sight ("⋯").
  *
  * The choice of rows stays, and the focus goes back to the row the key was pressed on.
  */
@@ -82,10 +82,6 @@ export const useChosenKeys = ({
     if (to !== undefined) sets.setStatus(to);
   };
   const openField = (field: ItemField): void => {
-    if (field === 'estimate') {
-      show({ message: t('projects.menu.estimateOne'), tag: 'chosen-key' });
-      return;
-    }
     if (field === 'labels' && work.labels.length === 0) {
       // Items in no project wear none at all: the key is nobody's there, as in their panel.
       if (!work.noProject)

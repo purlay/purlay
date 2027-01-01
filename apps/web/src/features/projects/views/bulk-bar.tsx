@@ -5,6 +5,7 @@
  * kept. Escape lets the chosen rows go.
  *
  * - **Status and Assignee stay on the bar**; the rest go into its "⋯" from the end where the list has no room for them (#2520).
+ *   Estimate is in "⋯" at every width (#2939).
  * - **Delete is offered as the item menu offers it** (r3 M16): only where every chosen item is the person's to delete, a stage
  *   only to its lead or an admin.
  * - **The toasts stand above the bar** while it is shown (r3 M2), so what a change says never covers the next control.
@@ -20,6 +21,7 @@ import {
   useAssigneeAction,
   useDeleteAction,
   useDueAction,
+  useEstimateAction,
   usePriorityAction,
   useStatusAction,
 } from './bulk-actions';
@@ -59,6 +61,7 @@ export const BulkBar = ({
   const assignee = useAssigneeAction(work.members, items, sets);
   const priority = usePriorityAction(items, sets);
   const due = useDueAction(sets);
+  const estimate = useEstimateAction(items, sets);
   const remove = useDeleteAction(removeAll);
   const move: BarAction = {
     kind: 'picker',
@@ -92,6 +95,8 @@ export const BulkBar = ({
         { ...assignee, shortcut: FIELD_KEYS.assignee },
         { ...priority, shortcut: FIELD_KEYS.priority },
         { ...due, shortcut: 'D' },
+        // In "⋯" at every width: as a button it would lay the bar over the rows' titles at 1440, where they show beside it.
+        { ...estimate, shortcut: FIELD_KEYS.estimate, folds: 'always' },
         ...(work.noProject ? [] : [move]),
         ...(mayDelete ? [remove] : []),
       ]}

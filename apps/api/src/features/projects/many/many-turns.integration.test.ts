@@ -101,6 +101,7 @@ const heldOf = (items: readonly Given[]): readonly HeldItem[] => {
       assignee_id: null,
       starts_on: null,
       due_on: null,
+      estimate_minutes: null,
       rank,
       updated_at: AT,
     };

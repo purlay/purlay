@@ -73,6 +73,7 @@ const writeRows = async (
       assignee_id: after.assignee_id,
       starts_on: dayOf(after.starts_on),
       due_on: dayOf(after.due_on),
+      estimate_minutes: after.estimate_minutes,
       updated_at: changeStamp(before.updated_at, now).toISOString(),
       updated_by: plan.context.userId,
       // The moment it reached done, cleared when it reopens (design §6.13).
@@ -90,6 +91,7 @@ const writeRows = async (
     'assignee_id',
     'starts_on',
     'due_on',
+    'estimate_minutes',
     'updated_at',
     'updated_by',
   ] as const;

@@ -933,7 +933,7 @@ describe('the bar in a list with no room for all of it (#2520)', () => {
       within(menu)
         .getAllByRole('menuitem')
         .map((entry) => entry.textContent),
-    ).toEqual(['Priority', 'Due date', 'Move', 'Delete']);
+    ).toEqual(['Priority', 'Due date', 'Estimate', 'Move', 'Delete']);
     await leave(world);
   });
 

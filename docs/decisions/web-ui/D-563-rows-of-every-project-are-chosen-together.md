@@ -9,7 +9,7 @@ needed a rule: the chosen items have different projects, and not every item of t
 - **One act is one run.** The server takes items of any project in one request and judges each by itself, so there is one
   request for up to five hundred, one toast and one Undo, whatever their projects.
 - **What means the same in every project is offered for all**: Mark done (each to its own project's first done status), assignee,
-  priority, due date, Delete.
+  priority, due date, estimate (#2939), Delete.
 - **Status is offered where all of them are of one project.** Statuses are a project's own; matching them by name would change
   an item to what nobody chose. Otherwise it stays in its place, off, and says why. So does any action that none of the chosen
   takes: hidden, the person would look for it.

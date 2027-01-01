@@ -1063,9 +1063,9 @@
       "waits": [2]
     },
     "apps/web/src/features/palette/command-palette.tsx": {
-      "lines": [600],
-      "functions": [330],
-      "complexity": [35]
+      "lines": [575],
+      "functions": [310],
+      "complexity": [33]
     },
     "apps/web/src/features/palette/match.test.ts": {
       "bounds": [1]

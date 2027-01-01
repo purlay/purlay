@@ -3,7 +3,7 @@
  * (`views/bulk-actions.tsx`, `views/chosen-changes.ts`), over items whose projects differ.
  *
  * - **What means the same in every project is offered for all of them**: Mark done (each to its own project's first done status),
- *   who has it, the priority, the due day, Delete.
+ *   who has it, the priority, the due day, the estimate, Delete.
  * - **Status is offered where all of them are of one project**, as each project has its own. Otherwise it stays in its place, off,
  *   and says why. So does an action none of the chosen takes.
  * - **Where only some of them do not take a change** the others are changed, and those are named with why (`chosen-ground.ts`).
@@ -21,6 +21,7 @@ import {
   useAssigneeAction,
   useDeleteAction,
   useDueAction,
+  useEstimateAction,
   usePriorityAction,
   useStatusAction,
 } from '../views/bulk-actions';
@@ -172,6 +173,7 @@ export const AllItemsBar = ({
   const assignee = useAssigneeAction(members, rows, sets);
   const priority = usePriorityAction(rows, sets);
   const due = useDueAction(sets);
+  const estimate = useEstimateAction(rows, sets);
   const removal = useDeleteAction(remove);
   if (rows.length === 0) return null;
   return (
@@ -188,6 +190,7 @@ export const AllItemsBar = ({
         { ...status, keeps: false, off: noneTakesIt ?? noStatus },
         { ...priority, off: noneTakesIt },
         { ...due, off: noneTakesIt },
+        { ...estimate, off: noneTakesIt, folds: 'first' },
         { ...removal, off: noneTakesIt ?? noneGoes },
       ]}
     />

@@ -23,6 +23,8 @@ export interface SelectionMeasures {
     readonly width: number;
     /** In "⋯" only once all the others are. */
     readonly keeps: boolean;
+    /** Into "⋯" before the others where the bar has no room for all (`first`), or there with any room (`always`). */
+    readonly folds?: 'first' | 'always' | undefined;
   }[];
   readonly more: number;
   /** What could not be changed, with Retry; `null` while there is nothing to say. */
@@ -72,11 +74,16 @@ const widthOf = (m: SelectionMeasures, fit: SelectionFit): number => {
   );
 };
 
-/** Each step of the order after everything shown, from the roomiest. */
+const alwaysFolded = (m: SelectionMeasures): string[] =>
+  m.actions.filter(({ folds }) => folds === 'always').map(({ id }) => id);
+
+/** Each step of the order after the roomiest, from there. */
 function* narrower(m: SelectionMeasures): Generator<SelectionFit> {
-  const folded: string[] = [];
-  const fromTheEnd = m.actions.toReversed();
-  for (const { id } of fromTheEnd.filter(({ keeps }) => !keeps)) {
+  const folded = alwaysFolded(m);
+  const fromTheEnd = m.actions.toReversed().filter(({ folds }) => folds !== 'always');
+  const leaving = fromTheEnd.filter(({ keeps }) => !keeps);
+  const first = leaving.filter(({ folds }) => folds === 'first');
+  for (const { id } of [...first, ...leaving.filter(({ folds }) => folds === undefined)]) {
     folded.push(id);
     yield { ...ALL_SHOWN, folded: new Set(folded) };
   }
@@ -100,7 +107,7 @@ const hasRoomToWait = (m: SelectionMeasures, fit: SelectionFit): boolean => {
 
 export const fitSelection = (m: SelectionMeasures): SelectionFit => {
   const fit = firstThatFits(
-    ALL_SHOWN,
+    { ...ALL_SHOWN, folded: new Set(alwaysFolded(m)) },
     narrower(m),
     (each) => widthOf(m, each) - (each.tight === null ? 0 : m.sides),
     m.room,

@@ -31,10 +31,8 @@ import { CELL_EDITOR } from '../../ui/grid-focus';
 import { useI18n } from '../../i18n/i18n-provider';
 import type { Translate } from '../../i18n/types';
 import { SelectedAtOpening } from '../../lib/selection';
-import { cn } from '../../ui/cn';
 import { focusHome, type GoHome } from '../../ui/focus-home';
 import { pointerMoved } from '../../ui/pointer-moved';
-import { Kbd, keyHintsClasses } from '../../ui/kbd';
 import { VisuallyHidden } from '../../ui/visually-hidden';
 import { searchHref } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
@@ -46,7 +44,9 @@ import { useWorkspace } from '../shell/workspace';
 import { RenderBoundary } from '../shell/failure-boundary';
 import { foundItems, useFind } from './find';
 import { FieldLead } from './field-lead';
+import { PaletteHints } from './palette-hints';
 import { PaletteRow } from './palette-row';
+import { named, reachable, restingRow, saidOf, wrongMarks } from './standing';
 import {
   GROUPS,
   rank,
@@ -217,9 +217,6 @@ const ModuleSources = ({
   );
 };
 
-/** A row the arrows stop on: an off row stops only where it has a reason to say, as a menu's disabled item does. */
-const reachable = (entry: Shown): boolean => entry.item.off?.reason !== null;
-
 /** What runs once the palette has gone, and whether the focus goes back first (`PaletteItem['after']`). */
 interface Then {
   readonly after: 'return' | 'close';
@@ -232,9 +229,6 @@ interface OnStep {
   /** `null` for one the palette was opened on: there is nothing to go back to. */
   readonly before: { readonly query: string; readonly from: string } | null;
 }
-
-/** A second list's name within a sentence: the row that opens it ends on "…", which means it goes on. */
-const named = (step: PaletteStep): string => step.title.replace(/…$/, '');
 
 /** The dialog's description: what the list that is up is for. */
 const About = ({
@@ -256,14 +250,6 @@ const About = ({
   );
 };
 
-/** What a screen reader is told as the list changes: a second list's name and its count, or what the words typed left. */
-const saidOf = (t: Translate, step: PaletteStep | null, query: string, count: number): string => {
-  if (query.trim() === '')
-    return step === null ? '' : t('palette.step', { title: named(step), count });
-  if (count > 0) return t('palette.results', { count });
-  return t(step === null ? 'palette.empty' : 'palette.stepEmpty', { query: query.trim() });
-};
-
 /** The choices the palette was opened on, if any. */
 const openedOn = (step: PaletteStep | null): OnStep | null =>
   step === null ? null : { step, before: null };
@@ -275,6 +261,18 @@ const standingOf = (
   onStep === null
     ? { subject: null, before: null }
     : { subject: onStep.step.subject, before: onStep.before };
+
+/** A second list's choices: worked out as its step opens; only one that reads what is typed follows the words. */
+const useStepItems = (onStep: OnStep | null, query: string): readonly PaletteItem[] | null => {
+  const read = onStep?.step.reads === true ? query : '';
+  return useMemo(() => onStep?.step.items(read) ?? null, [onStep, read]);
+};
+
+/** What the field says before anything is typed: a second list's own words, else its title. */
+const placeholderOf = (t: Translate, onStep: OnStep | null, chat: boolean): string => {
+  if (onStep !== null) return onStep.step.placeholder ?? onStep.step.title;
+  return t(chat ? 'palette.placeholder' : 'palette.placeholder.noChat');
+};
 
 interface BodyProps {
   /** Closes the palette; `then` runs once it has gone (`PaletteItem['after']`). */
@@ -321,6 +319,8 @@ const Body = ({ onClose, from, stepBack, opensOn }: BodyProps): React.JSX.Elemen
   const sourceQuery = onStep === null ? query : '';
   const [failed, setFailed] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  // How often Enter met a value that is none: each time it is said anew.
+  const [insisted, setInsisted] = useState(0);
   const field = useRef<HTMLInputElement>(null);
 
   const { navigate } = useRoute();
@@ -331,7 +331,7 @@ const Body = ({ onClose, from, stepBack, opensOn }: BodyProps): React.JSX.Elemen
   const findFailure = found.failure === null ? null : describe(found.failure);
   // Searching the messages is chat's: a server without it offers no such last row.
   const chat = useRuns('chat');
-  const stepItems = useMemo(() => onStep?.step.items() ?? null, [onStep]);
+  const stepItems = useStepItems(onStep, query);
   // Whatever was typed can always be searched for in the messages: the last row, never the only
   // way to find a channel, but the way to find what somebody said (`PRD.md` §4.6) — its operators
   // read as the search field reads them (D-224).
@@ -379,7 +379,7 @@ const Body = ({ onClose, from, stepBack, opensOn }: BodyProps): React.JSX.Elemen
   }, [stepItems, matched, offered, query, t, navigate, workspace, operators, chat, found.groups]);
   const pinned =
     selectedId === null ? -1 : shown.findIndex((entry) => entry.item.id === selectedId);
-  const selected = pinned === -1 ? Math.max(shown.findIndex(reachable), 0) : pinned;
+  const selected = pinned === -1 ? restingRow(shown) : pinned;
   const current = shown[selected];
   // What Enter does to the current row, said in the foot: a second step's choice is chosen, an item's action is run, the rest open.
   const enterHint =
@@ -450,7 +450,9 @@ const Body = ({ onClose, from, stepBack, opensOn }: BodyProps): React.JSX.Elemen
   const activate = async (entry: Shown | undefined): Promise<void> => {
     if (entry === undefined || busy) return;
     const { item } = entry;
-    // An off row says why it is off (its reason is in its name); choosing it does nothing, as a menu's disabled item.
+    // An off row says why it is off (its reason is in its name); choosing it does nothing, as a menu's disabled item. A
+    // value that is none is said again.
+    if (item.invalid === true) setInsisted((times) => times + 1);
     if (item.off !== undefined) return;
     setFailed(null);
     if (item.step !== undefined) {
@@ -488,7 +490,8 @@ const Body = ({ onClose, from, stepBack, opensOn }: BodyProps): React.JSX.Elemen
         return;
       case 'ArrowUp':
         event.preventDefault();
-        move(selected - 1, -1);
+        // With no row current, up goes to the last.
+        move((selected < 0 ? shown.length : selected) - 1, -1);
         return;
       case 'Home':
         event.preventDefault();
@@ -536,13 +539,10 @@ const Body = ({ onClose, from, stepBack, opensOn }: BodyProps): React.JSX.Elemen
             aria-controls={shown.length > 0 ? listId : undefined}
             aria-autocomplete="list"
             aria-activedescendant={current === undefined ? undefined : optionId(selected)}
+            {...wrongMarks(shown, optionId)}
             autoComplete="off"
             spellCheck={false}
-            placeholder={
-              onStep !== null
-                ? onStep.step.title
-                : t(chat ? 'palette.placeholder' : 'palette.placeholder.noChat')
-            }
+            placeholder={placeholderOf(t, onStep, chat)}
             value={query}
             onChange={(event) => {
               setQuery(event.target.value);
@@ -632,24 +632,10 @@ const Body = ({ onClose, from, stepBack, opensOn }: BodyProps): React.JSX.Elemen
         </p>
       )}
       <VisuallyHidden role="status" aria-live="polite">
-        {saidOf(t, onStep?.step ?? null, query, listed)}
+        <span key={insisted}>{saidOf(t, onStep?.step ?? null, query, shown)}</span>
       </VisuallyHidden>
 
-      <div className={cn(keyHintsClasses, 'touch-only:hidden')}>
-        <span className="flex items-center gap-1">
-          <Kbd>↑</Kbd>
-          <Kbd>↓</Kbd>
-          <span className="ml-1">{t('palette.hint.move')}</span>
-        </span>
-        <span className="flex items-center gap-2">
-          <Kbd>Enter</Kbd>
-          {t(enterHint)}
-        </span>
-        <span className="flex items-center gap-2">
-          <Kbd>Esc</Kbd>
-          {t(goesBack ? 'palette.hint.back' : 'palette.hint.close')}
-        </span>
-      </div>
+      <PaletteHints enter={selected < 0 ? null : enterHint} goesBack={goesBack} />
     </>
   );
 };

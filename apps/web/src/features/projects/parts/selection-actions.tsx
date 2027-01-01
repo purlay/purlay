@@ -53,6 +53,8 @@ export type BarAction = {
   readonly shortcut?: string;
   /** The last to go into "⋯": what a person chooses rows for most. */
   readonly keeps?: boolean;
+  /** Into "⋯" before the others where the bar has no room for all (`first`), or there at every width (`always`). */
+  readonly folds?: 'first' | 'always';
   /** Drawn on a phone's sheet, a share of its second line; the others are in "⋯" there. */
   readonly onPhone?: boolean;
   /** Why it is not open to these rows, in words: it stays in its place, and says so to whoever reaches or presses it. */
@@ -200,6 +202,7 @@ export const ActionRuler = ({ action }: { readonly action: BarAction }): React.J
   <span
     data-measure-action={action.id}
     data-keeps={action.keeps === true ? '' : undefined}
+    data-folds={action.folds}
     className={workButtonClasses(tierOf(action))}
   >
     <WorkGlyph name={action.glyph} />

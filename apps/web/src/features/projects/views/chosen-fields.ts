@@ -1,6 +1,6 @@
 /**
  * A field of the chosen items set to one value, said once with one Undo (`bulk-changes.ts`), wherever it is asked: the bar's
- * menus, ⌘K, which has Labels… besides, and the item keys on one of them (D-531). An estimate is one item's at a time, as the server takes it (D-511).
+ * menus, ⌘K, which has Labels… besides, and the item keys on one of them (D-531).
  */
 import {
   LABELS_PER_ITEM_MAX,
@@ -12,6 +12,7 @@ import {
   type WorkItemPriority,
 } from '@purlay/types';
 import type { Locale, Translate } from '../../../i18n/types';
+import { timeWords } from '../estimate';
 import { shortDay } from '../health-words';
 import type { ProjectWork } from './project-views';
 import type { ChangeChosen } from './bulk-changes';
@@ -35,10 +36,12 @@ export interface FieldSets {
   readonly setLabel: (label: ProjectLabel, on: boolean) => void;
 }
 
-/** What the rows chosen have besides: their due date. */
+/** What the rows chosen have besides: their due date and their estimate. */
 export interface ChosenSets extends FieldSets {
   /** No date for `null`; an item that starts after the day is left out, with why. */
   readonly setDue: (day: string | null) => void;
+  /** No estimate for `null`. */
+  readonly setEstimate: (minutes: number | null) => void;
 }
 
 /** What an item wears once a label is put on it, last, or taken off, by id. */
@@ -121,6 +124,15 @@ export const chosenSets = ({
         day === null
           ? t('projects.bulk.undated', { count })
           : t('projects.bulk.dated', { count, date: shortDay(locale, day) }),
+      );
+    },
+    setEstimate: (minutes): void => {
+      const step = (item: SnapshotItem): BulkStep =>
+        savedStep(fieldSave(t, locale, item, { column: 'estimate', minutes }, []));
+      void change(items, step, (count) =>
+        minutes === null
+          ? t('projects.bulk.unestimated', { count })
+          : t('projects.bulk.estimated', { count, value: timeWords(t, minutes) }),
       );
     },
     setLabel: (label, on): void => {

@@ -46,6 +46,8 @@ describe('many work items in one request, on the wire (D-511)', () => {
       { state: 'done' },
       { assigneeId: null, dueOn: null, startsOn: null, parentId: null, after: null, labelIds: [] },
       { fieldValues: { [ID]: 'Öğle' } },
+      { estimateMinutes: 5 },
+      { estimateMinutes: null },
     ])
       expect(Value.Check(ChangeWorkItemsRequest, change(set))).toBe(true);
     for (const set of [
@@ -57,7 +59,8 @@ describe('many work items in one request, on the wire (D-511)', () => {
       { description: 'Başka' },
       { projectId: null },
       { typeId: ID },
-      { estimateMinutes: 5 },
+      { estimateMinutes: -5 },
+      { estimateMinutes: 1.5 },
       { override: { reason: 'öyle' } },
     ])
       expect(Value.Check(ChangeWorkItemsRequest, change(set))).toBe(false);

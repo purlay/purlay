@@ -20,6 +20,7 @@ export type HeldItem = Place &
     | 'assignee_id'
     | 'starts_on'
     | 'due_on'
+    | 'estimate_minutes'
     | 'rank'
     | 'updated_at'
   >;
@@ -38,6 +39,7 @@ export const HELD_COLUMNS = [
   'assignee_id',
   'starts_on',
   'due_on',
+  'estimate_minutes',
   'rank',
   'updated_at',
 ] as const;

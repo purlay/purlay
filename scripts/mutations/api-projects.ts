@@ -2149,6 +2149,22 @@ export const API_PROJECTS: readonly Mutation[] = [
     tests: ['apps/api/src/features/projects/http/many-trash.integration.test.ts'],
   },
   {
+    id: 'projects-many-estimate-alone-is-no-change',
+    why: 'an estimate alone is taken for the item as it was, and answered unchanged (D-511, #2939)',
+    file: 'apps/api/src/features/projects/many/judge.ts',
+    find: "'assignee_id', 'estimate_minutes'] as const",
+    replace: "'assignee_id'] as const",
+    tests: ['apps/api/src/features/projects/http/many-estimate.integration.test.ts'],
+  },
+  {
+    id: 'projects-many-estimate-is-not-written',
+    why: 'a change of many answers that an estimate was given and writes none (D-511, #2939)',
+    file: 'apps/api/src/features/projects/many/write.ts',
+    find: '      estimate_minutes: after.estimate_minutes,\n',
+    replace: '',
+    tests: ['apps/api/src/features/projects/http/many-estimate.integration.test.ts'],
+  },
+  {
     id: 'projects-many-guest-writes',
     why: 'a guest let into projects changes many items, whom every single write refuses (D-511, D-371)',
     file: 'apps/api/src/features/projects/http/many.ts',

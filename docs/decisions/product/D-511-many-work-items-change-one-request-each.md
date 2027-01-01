@@ -21,8 +21,11 @@ them; another person's edit in the same project 17.7 ms and 12.6; no deadlock.
 
 - **Three requests**, for items of any projects of one workspace: `POST …/work-items/changes`, `POST …/work-items/deletions` and
   `POST …/trash/restorations`, each of 1 to 500 items (`WORK_ITEMS_PER_REQUEST_MAX`), each item once. A change carries a value for
-  each item, not one for all: status, priority, assignee, dates, labels, one field's value, the item it is under and its place. An
-  item's words, type, estimate and project, and finishing it over an open blocker with a reason, stay with the item's own request.
+  each item, not one for all: status, priority, assignee, dates, estimate, labels, one field's value, the item it is under and its
+  place. An item's words, type and project, and finishing it over an open blocker with a reason, stay with the item's own request.
+  *(Amended 2027-01-01, #2939: the estimate joined, as the item's own change takes it, every item of any type or project taking one.
+  A server from before refuses the whole request over the field it does not know (`400`, nothing written), which the web says as a
+  server still being updated; nothing falls back to one request an item. An older client sends nothing new.)*
 - **What can be done is done.** The answer names every item, in the order asked, as `changed`, `unchanged` or `refused`, a refused one
   with the code and the words its own route gives. An item of another workspace is not found, as everywhere. The request itself is
   refused only for what no item could pass: its shape, a guest, a budget, or the workspace's queue of deliveries being full, and then

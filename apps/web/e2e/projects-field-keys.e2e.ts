@@ -349,7 +349,13 @@ test.describe('an item’s fields by their keys', () => {
       .toBe(true);
     await expect(row).toBeFocused();
     await page.keyboard.press('g');
-    await expect(page.getByText('An estimate is given to one item at a time')).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Estimate…' })).toBeFocused();
+    await page.keyboard.type('2h');
+    await page.keyboard.press('Enter');
+    await expect
+      .poll(async () => (await two.held()).map((item) => item?.estimateMinutes))
+      .toEqual([120, 120]);
+    await expect(row).toBeFocused();
 
     await page.goto(`${two.path}?view=board`);
     const card = (at: 0 | 1): ReturnType<Page['locator']> =>

@@ -43,9 +43,14 @@ interface FieldActions {
   readonly steps: Steps;
 }
 
+/** What the choices are read from: a project's work, or the little of it that rows of the list over every project have. */
+type ChoiceWork = Pick<ProjectWork, 'members' | 'labels' | 'noProject'> & {
+  readonly project: Pick<ProjectWork['project'], 'statuses' | 'leadId'>;
+};
+
 interface FieldsInput {
   readonly t: Translate;
-  readonly work: ProjectWork;
+  readonly work: ChoiceWork;
   readonly me: string;
   /** The items changed, as they are when the palette asks: one, or the rows chosen. */
   readonly items: readonly SnapshotItem[];
@@ -214,7 +219,7 @@ export const estimateStep = ({
 });
 
 /** No item in no project wears labels: theirs are not offered there. */
-const runsOf = ({ noProject }: ProjectWork): Runs => ({
+const runsOf = ({ noProject }: Pick<ProjectWork, 'noProject'>): Runs => ({
   'set-status': nothing,
   'set-priority': nothing,
   'set-assignee': nothing,

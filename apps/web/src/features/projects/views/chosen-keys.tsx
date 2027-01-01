@@ -23,7 +23,7 @@ import { assignChosenToMe, chosenSets } from './chosen-fields';
 import type { ProjectWork } from './project-views';
 
 /** The field's action in ⌘K, whose choices its key opens. */
-const ACTION_OF = {
+export const ACTION_OF = {
   status: 'set-status',
   priority: 'set-priority',
   assignee: 'set-assignee',
@@ -50,11 +50,70 @@ interface DueAsk {
   readonly box: MenuAnchor;
 }
 
+/**
+ * The keys themselves, over rows of one project or of several (#2386): what a digit and a field's letter do is the caller's.
+ */
+export const useItemKeysOfChosen = ({
+  editable,
+  me,
+  selected,
+  changes: { items, change },
+  context,
+  onDigit,
+  onField,
+}: {
+  readonly editable: boolean;
+  readonly me: string;
+  readonly selected: ReadonlySet<string>;
+  readonly changes: Pick<ChosenChanges, 'items' | 'change'>;
+  /** The labels and the members as they are when the change is made. */
+  readonly context: () => Pick<ProjectWork, 'labels' | 'members'>;
+  /** What a digit does to them, by its place from 0. */
+  readonly onDigit: (index: number) => void;
+  readonly onField: (field: ItemField) => void;
+}): ChosenKeys => {
+  const { t, locale } = useI18n();
+  const { allowed } = useSingleKeys();
+  const [due, setDue] = useState<DueAsk | null>(null);
+  const sets = chosenSets({ t, locale, items, work: context, change });
+
+  return {
+    press: (event, at, itemId, place): boolean => {
+      if (!editable || items.length < 2 || !selected.has(itemId)) return false;
+      const asked = itemKeyFrom(pressOf(event), place, allowed);
+      // Carried together too, by the Board the cards stand on.
+      if (asked === null || asked.kind === 'new-item') return false;
+      if (asked.kind === 'step' || asked.kind === 'carry') return false;
+      event.preventDefault();
+      if (asked.kind === 'assign-me') assignChosenToMe(t, change, items, me, context().members);
+      else if (asked.kind === 'status') onDigit(asked.index);
+      else if (asked.kind === 'due')
+        setDue((was) => ({ n: (was?.n ?? 0) + 1, at, box: boxInView(at) }));
+      else onField(asked.field);
+      return true;
+    },
+    picker:
+      due === null || items.length < 2 ? null : (
+        <ContextAnchor box={due.box}>
+          <BulkDuePicker
+            key={due.n}
+            onDue={sets.setDue}
+            trigger={contextTrigger(t('projects.bulk.due'))}
+            from={{
+              asked: due.n,
+              more: () => due.at,
+            }}
+          />
+        </ContextAnchor>
+      ),
+  };
+};
+
 export const useChosenKeys = ({
   work,
   me,
   selected,
-  changes: { items, change },
+  changes,
   onDigit,
 }: {
   readonly work: ProjectWork;
@@ -65,12 +124,11 @@ export const useChosenKeys = ({
   readonly onDigit?: (items: readonly SnapshotItem[], index: number) => void;
 }): ChosenKeys => {
   const { t, locale } = useI18n();
-  const { allowed } = useSingleKeys();
   const { show } = useWorkToast();
   const openStep = useStepDoor();
   const latest = useRef(work);
   latest.current = work;
-  const [due, setDue] = useState<DueAsk | null>(null);
+  const { items, change } = changes;
   const sets = chosenSets({ t, locale, items, work: () => latest.current, change });
 
   const digit = (index: number): void => {
@@ -100,35 +158,13 @@ export const useChosenKeys = ({
     if (step !== undefined) openStep?.(step);
   };
 
-  return {
-    press: (event, at, itemId, place): boolean => {
-      if (!work.rights.edit || items.length < 2 || !selected.has(itemId)) return false;
-      const asked = itemKeyFrom(pressOf(event), place, allowed);
-      // Carried together too, by the Board the cards stand on.
-      if (asked === null || asked.kind === 'new-item') return false;
-      if (asked.kind === 'step' || asked.kind === 'carry') return false;
-      event.preventDefault();
-      if (asked.kind === 'assign-me')
-        assignChosenToMe(t, change, items, me, latest.current.members);
-      else if (asked.kind === 'status') digit(asked.index);
-      else if (asked.kind === 'due')
-        setDue((was) => ({ n: (was?.n ?? 0) + 1, at, box: boxInView(at) }));
-      else openField(asked.field);
-      return true;
-    },
-    picker:
-      due === null || items.length < 2 ? null : (
-        <ContextAnchor box={due.box}>
-          <BulkDuePicker
-            key={due.n}
-            onDue={sets.setDue}
-            trigger={contextTrigger(t('projects.bulk.due'))}
-            from={{
-              asked: due.n,
-              more: () => due.at,
-            }}
-          />
-        </ContextAnchor>
-      ),
-  };
+  return useItemKeysOfChosen({
+    editable: work.rights.edit,
+    me,
+    selected,
+    changes,
+    context: () => latest.current,
+    onDigit: digit,
+    onField: openField,
+  });
 };

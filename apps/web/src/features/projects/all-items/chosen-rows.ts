@@ -27,6 +27,7 @@ export interface ItemRowRuns extends RowKeyRuns {
   /** A press on the row: it opens, or on a phone with rows chosen it is one more of them. */
   readonly press: (item: WorkItem) => void;
   readonly focused: (itemId: string) => void;
+  readonly focusRow: (itemId: string) => void;
   readonly hold: RowHold;
 }
 
@@ -133,6 +134,7 @@ export const useChosenRows = ({
     },
     menuUnder: null,
     focused: returns.focusedOn,
+    focusRow: focusItem,
   };
   return {
     choosable,

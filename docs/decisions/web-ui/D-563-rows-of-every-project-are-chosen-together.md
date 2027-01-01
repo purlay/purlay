@@ -24,6 +24,12 @@ seen. While there is more, the box's name has the number, and choosing them says
 every page first was left out: it is an unbounded read for one key press, and would let a person change thousands of items
 they never saw.
 
+**A row's keys and menu are a List row's** (D-417, D-531), from the same list of actions and the same runs as the bar: on the
+rows chosen where the row is one of several chosen, else on that row alone, which leaves the choice as it is. The menu has
+Open, Assign to me, Change due date, the copies and Delete. Move, duplicate, repeat, reminders and templates are the project's
+own screen's and are left out. A held finger on a phone keeps choosing the row, as on the List (D-415, D-417): the bar is the
+phone's way to the actions.
+
 **A guest** has no boxes here, as on a project's List (D-556).
 
 **Cost of reversing.** The bar is one file (`all-items/all-items-bar.tsx`) over the runs every list shares.

@@ -9,14 +9,10 @@
  * - **Where only some of them do not take a change** the others are changed, and those are named with why (`chosen-ground.ts`).
  * - **Labels, the place and a project's own fields** are changed in the project's own List: nothing here holds them.
  */
-import type { SnapshotItem, WorkItem } from '@purlay/types';
-import { useMembers } from '../../../data/queries';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { useWorkspace } from '../../shell/workspace';
-import type { RowProject } from '../my-work/my-work-data';
+import type { SnapshotItem } from '@purlay/types';
 import type { BarAction } from '../parts/selection-actions';
 import { SelectionBar } from '../parts/selection-bar';
-import type { DrawnView } from '../views/view-handle';
 import {
   useAssigneeAction,
   useDeleteAction,
@@ -25,42 +21,14 @@ import {
   usePriorityAction,
   useStatusAction,
 } from '../views/bulk-actions';
-import type { ChangeChosen } from '../views/bulk-changes';
-import { statusStep, type BulkStep, type StepOf } from '../views/bulk-steps';
-import { useChosenOn } from '../views/chosen-changes';
 import { chosenSets } from '../views/chosen-fields';
-import { useChosenGround, type ChosenGround } from './chosen-ground';
-import { rowOfItem } from './held-items';
+import type { ChosenGround } from './chosen-ground';
+import type { ItemActs } from './item-acts';
 
 const NO_STATUSES = [] as const;
-const NO_MEMBERS = [] as const;
-
-/** Why an item takes no change here, in words; none where it does. */
-type RefusedFor = (item: SnapshotItem) => string | undefined;
-
-const useRefusals = ({
-  projectOf,
-}: ChosenGround): { readonly change: RefusedFor; readonly status: RefusedFor } => {
-  const { t } = useI18n();
-  const change: RefusedFor = (item) =>
-    projectOf(item.id)?.archivedAt == null ? undefined : t('projects.allItems.bulk.archived');
-  return {
-    change,
-    status: (item) =>
-      projectOf(item.id) === undefined ? t('projects.mine.bulk.notRead') : change(item),
-  };
-};
-
-/** The step for those that take it; the others refused with why, and not asked of the server. */
-const unless =
-  (refusedFor: RefusedFor, step: StepOf): StepOf =>
-  (item): BulkStep => {
-    const reason = refusedFor(item);
-    return reason === undefined ? step(item) : { kind: 'refuse', reason };
-  };
 
 /** Why Status is off for these: they are of more than one project, or of one that is not read yet. */
-const useStatusesOf = (
+export const useStatusesOf = (
   items: readonly SnapshotItem[],
   { projectOf }: ChosenGround,
 ): { readonly statuses: Parameters<typeof useStatusAction>[0]; readonly off?: string } => {
@@ -79,60 +47,22 @@ const useStatusesOf = (
  * on a project's List.
  */
 export const AllItemsBar = ({
-  items,
+  acts,
   chosen,
-  projects,
-  view,
   beside,
-  letGo,
   onClear,
-  onLeft,
 }: {
-  /** The list as it is read, in the order drawn. */
-  readonly items: readonly WorkItem[];
+  /** The changes of these rows, which their keys and menu make too. */
+  readonly acts: ItemActs;
   /** The rows chosen among them. */
   readonly chosen: ReadonlySet<string>;
-  readonly projects: ReadonlyMap<string, RowProject>;
-  /** Where the focus goes once the chosen are deleted. */
-  readonly view: DrawnView;
   /** Whether the item panel is open over the list. */
   readonly beside: boolean;
-  readonly letGo: (itemIds: Iterable<string>) => void;
   readonly onClear: () => void;
-  /** The items have gone: a panel open on one of them closes. */
-  readonly onLeft: (itemIds: readonly string[]) => void;
 }): React.JSX.Element | null => {
   const { t, locale } = useI18n();
-  const { workspace } = useWorkspace();
-  const members = useMembers(workspace.id).data ?? NO_MEMBERS;
-  const ground = useChosenGround({
-    items,
-    projects,
-    leave: (gone) => {
-      onLeft(gone.map((item) => item.id));
-    },
-  });
-  const refusedFor = useRefusals(ground);
-  const rows = items.filter((item) => chosen.has(item.id)).map(rowOfItem);
-  const {
-    change: changeAll,
-    remove,
-    waiting,
-    failure,
-  } = useChosenOn({
-    ground: ground.ground,
-    deletes: ground.deletes,
-    view,
-    items: rows,
-    letGo,
-    focusAfter: () => {
-      const first = items.findIndex((item) => chosen.has(item.id));
-      const stays = (item: WorkItem): boolean => !chosen.has(item.id);
-      return (items.slice(first).find(stays) ?? items.slice(0, first).findLast(stays))?.id;
-    },
-  });
-  const change: ChangeChosen = (given, step, said) =>
-    changeAll(given, unless(refusedFor.change, step), said);
+  const { ground, members, refusedFor, changes, markDone } = acts;
+  const { items: rows, change, remove, waiting, failure } = changes;
   const sets = chosenSets({
     t,
     locale,
@@ -141,18 +71,6 @@ export const AllItemsBar = ({
     work: () => ({ labels: [], members }),
     change,
   });
-  const markDone = (): void => {
-    const toDone: StepOf = (item) => {
-      const done = ground.doneOf(item.id);
-      // One finished already, as its project's "Not needed" is, stays as it was finished.
-      return item.state === 'done' || done === undefined
-        ? { kind: 'skip' }
-        : statusStep(done)(item);
-    };
-    void changeAll(rows, unless(refusedFor.status, toDone), (count) =>
-      t('projects.mine.bulk.done', { count }),
-    );
-  };
   const { statuses, off: noStatus } = useStatusesOf(rows, ground);
   const noneTakesIt = rows.every((item) => refusedFor.change(item) !== undefined)
     ? t('projects.allItems.bulk.allArchived')
@@ -167,7 +85,9 @@ export const AllItemsBar = ({
     glyph: 'check',
     keeps: true,
     onPhone: true,
-    onPress: markDone,
+    onPress: () => {
+      markDone(rows);
+    },
   };
   const status = useStatusAction(statuses, rows, sets);
   const assignee = useAssigneeAction(members, rows, sets);
@@ -175,7 +95,7 @@ export const AllItemsBar = ({
   const due = useDueAction(sets);
   const estimate = useEstimateAction(rows, sets);
   const removal = useDeleteAction(remove);
-  if (rows.length === 0) return null;
+  if (rows.length === 0 || chosen.size === 0) return null;
   return (
     <SelectionBar
       count={rows.length}

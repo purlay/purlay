@@ -79,6 +79,7 @@ export const allItemsTr: Words = {
     'Bu işlerin projesi arşivde. Değiştirmek için önce projeyi geri getirin.',
   'projects.allItems.bulk.statusOfMany':
     'Her projenin durumları ayrıdır. Durum değiştirmek için tek bir projenin işlerini seçin.',
+  'projects.allItems.key.labels': 'Etiketler projenin kendi Listesinde değiştirilir.',
   'projects.allItems.bulk.statusUnread': 'Projenin durumları hâlâ yükleniyor.',
   'projects.allItems.bulk.notYours':
     'Bir işi yalnızca onu ekleyen, çalışma alanının sahibi ya da bir yönetici silebilir.',

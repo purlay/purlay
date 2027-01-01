@@ -26,7 +26,8 @@ import { SkeletonRows, WorkError, WorkState } from '../parts/work-states';
 import { knownPeople, useProjectsApi } from '../projects-api';
 import { useGo } from '../screen-address';
 import { useToday } from '../today';
-import { ITEM_PARAM, type OpenedItem } from '../use-opened-item';
+import { ITEM_PARAM, useAsked, type OpenedItem } from '../use-opened-item';
+import type { PanelAsk } from '../views/project-views';
 import type { FilterChoices } from '../views/filter-choices';
 import { filterClauses } from '@purlay/types';
 import { FilterBar } from './filter-bar';
@@ -131,19 +132,25 @@ const useOpenedOverList = (
   const latestGo = useRef(go);
   latestGo.current = go;
   const listed = items?.find((item) => item.id === id);
+  const { ask, askFor, forget } = useAsked(id);
   const read = useQuery({
     queryKey: keys.workItem(workspace.id, id ?? ''),
     queryFn: ({ signal }) => api.workItem(workspace.id, id ?? '', signal),
     enabled: id !== null && listed === undefined,
   });
-  const open = useCallback((itemId: string): void => {
-    // The view is named with the item: an item's address on the Overview that names no list goes to the item's own place.
-    latestGo.current({ view: 'items', [ITEM_PARAM]: itemId });
-  }, []);
+  const open = useCallback(
+    (itemId: string, what?: PanelAsk): void => {
+      askFor(itemId, what);
+      // The view is named with the item: an item's address on the Overview that names no list goes to the item's own place.
+      latestGo.current({ view: 'items', [ITEM_PARAM]: itemId });
+    },
+    [askFor],
+  );
   const close = useCallback((): void => {
+    forget();
     latestGo.current({ [ITEM_PARAM]: null });
     if (id !== null) focusRow(id);
-  }, [focusRow, id]);
+  }, [focusRow, forget, id]);
   // An item an address names that is gone, or out of reach: said, and no longer named.
   const { show } = useWorkToast();
   const { t } = useI18n();
@@ -163,7 +170,7 @@ const useOpenedOverList = (
   }, []);
   return {
     leave,
-    opened: { id, arrived: id !== null && id === arrivedWith, ask: null, open, close },
+    opened: { id, arrived: id !== null && id === arrivedWith, ask, open, close },
     projectId: found?.projectId,
   };
 };

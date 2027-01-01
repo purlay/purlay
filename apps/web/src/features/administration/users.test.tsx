@@ -689,6 +689,41 @@ describe('server account operations', () => {
     expect(view.getByRole('menuitem', { name: 'Lift suspension' })).toBeDefined();
     view.unmount();
   });
+  test('a change is said on its own row, and a suspended or waiting account does not read as an active one', async () => {
+    const waiting: ServerUser = {
+      ...account,
+      id: '00000000-0000-4000-8000-0000000000a3',
+      displayName: 'Bekleyen Kişi',
+      admissionState: 'pending',
+    };
+    let suspended = true;
+    const view = await renderAdministration('users', (call) => {
+      if (call.method === 'GET' && call.path.startsWith('/api/server/users?'))
+        return adminJson({
+          data: [{ ...account, suspendedAt: suspended ? ADMIN_STAMP : null }, waiting],
+          nextCursor: null,
+        });
+      if (call.path.endsWith('/suspension') && call.method === 'DELETE') {
+        suspended = false;
+        return new Response(null, { status: 204 });
+      }
+      return undefined;
+    });
+    expect((await view.findByText('Suspended', { selector: 'span' })).className).toContain(
+      'text-danger-text',
+    );
+    expect(view.getByText('Awaiting approval', { selector: 'span' }).className).toContain(
+      'text-warning-text',
+    );
+    await chooseAct(view, 'Lift suspension');
+    const saved = await view.findByText('Change saved');
+    expect(saved.getAttribute('role')).toBe('status');
+    expect(saved.closest('li')?.textContent).toContain(account.displayName);
+    expect((await view.findByText('Active', { selector: 'span' })).className).not.toContain(
+      'rounded-pill',
+    );
+    view.unmount();
+  });
   test('account details read last activity, active sessions and paginated memberships, and return focus when closed', async () => {
     const view = await renderAdministration('users', (call) => {
       if (call.path.startsWith('/api/server/users?'))

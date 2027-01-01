@@ -4,7 +4,7 @@
  * keys with the focus never under them; a card carried into another band by the mouse and by the keys; and axe, at a desk and on a phone, with long Turkish names.
  */
 import type { Locator, Page } from '@playwright/test';
-import { messageId, type ProjectField } from '@purlay/types';
+import { messageId, type ProjectField, type WorkItem } from '@purlay/types';
 import { expect, test } from './fixtures';
 import { addItem, makeProject, projectReady, snapshotOf, type MadeProject } from './projects-world';
 import { uniqueName, wallClock, type ApiClient, type Tenant } from './support';
@@ -281,6 +281,75 @@ test.describe('a Board cut across (D-542)', () => {
     await page.getByRole('button', { name: 'Undo' }).click();
     await expect.poll(() => standing(api('dogancan'), tenant, made, itemId)).toEqual(was);
     await expect(landed).toHaveCount(0);
+  });
+
+  test('a wheel turns under a card held still: its landing moves the bands, and it falls where the landing shows', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await page.setViewportSize(DESK);
+    const owner = api('dogancan');
+    const name = uniqueName('Sulama hattı');
+    const made = await makeProject(owner, { id: tenant.workspaceId, slug: tenant.slug }, name, {
+      leadId: tenant.userIds.dogancan,
+    });
+    const [first, second] = made.detail.statuses;
+    const add = (title: string, priority: string, status = first): Promise<WorkItem> =>
+      addItem(owner, tenant.workspaceId, made.detail.id, title, { priority, statusId: status?.id });
+    const carried = await add('Conta değişimi', 'urgent', second);
+    await add('Vana 1', 'urgent');
+    await add('Vana 2', 'urgent');
+    // Its first column is the shorter by a line, so a landing there makes the band taller by less than a card.
+    await add('Vana 3', 'high');
+    await add(LONG_TITLE, 'high', second);
+    await add('Vana 4', 'medium');
+    await add('Vana 5', 'low');
+    for (const title of ['Vana 6', 'Vana 7', 'Vana 8', 'Vana 9', 'Vana 10'])
+      await add(title, 'none');
+    await signIn();
+    await page.goto(`${made.path}?view=board&subgroup=priority`);
+    await projectReady(page, name);
+    await expect(bands(page)).toHaveCount(5);
+    await head(page, 2).click();
+    await expect(head(page, 2)).toHaveAttribute('aria-expanded', 'false');
+    // Folding it may have brought its head into sight.
+    await scroller(page).evaluate((box) => {
+      box.scrollTop = 0;
+    });
+
+    const boxOf = async (
+      what: Locator,
+    ): Promise<NonNullable<Awaited<ReturnType<Locator['boundingBox']>>>> => {
+      const box = await what.boundingBox();
+      if (box === null) throw new Error('not drawn');
+      return box;
+    };
+    const from = await boxOf(page.locator(`[data-item-id="${carried.id}"]`));
+    const column = await boxOf(page.locator(`section[data-board-column="${String(first?.id)}"]`));
+    const pointer = { x: column.x + column.width / 2, y: from.y + from.height / 2 };
+    await page.mouse.move(from.x + from.width / 2, pointer.y);
+    await page.mouse.down();
+    await page.mouse.move(pointer.x, pointer.y, { steps: 8 });
+    const landsIn = (at: number): Locator => bands(page).nth(at).locator('[data-board-landing]');
+    await expect(landsIn(0)).toHaveCount(1);
+    // So far that the second band's foot comes under the pointer: the landing gone from the first, what is below comes up.
+    const next = await boxOf(bands(page).nth(1));
+    await page.mouse.wheel(0, next.y + next.height - 8 - pointer.y);
+    await expect(landsIn(3)).toHaveCount(1);
+    const under = await boxOf(bands(page).nth(3));
+    expect(under.y).toBeLessThanOrEqual(pointer.y);
+    expect(under.y + under.height).toBeGreaterThan(pointer.y);
+    await page.mouse.up();
+    await expect(bands(page).nth(3).locator(`[data-item-id="${carried.id}"]`)).toBeVisible();
+    await expect
+      .poll(async () => {
+        const items = await snapshotOf(owner, tenant.workspaceId, made.detail.id);
+        const item = items.find((each) => each.id === carried.id);
+        return [item?.priority, item?.statusId];
+      })
+      .toEqual(['low', first?.id]);
   });
 
   test('carried by the keys it goes to another band with the focus; Escape puts it back; axe finds nothing meanwhile @look', async ({

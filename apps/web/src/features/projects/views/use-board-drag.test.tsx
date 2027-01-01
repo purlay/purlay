@@ -230,6 +230,60 @@ describe('a card carried over the Board’s places', () => {
     asked.mockRestore();
   });
 
+  /** Bands that stand where `topOf` says while the landing is in the band it is given. */
+  const bandsWhere = (
+    keys: readonly string[],
+    topOf: (key: string, landsIn: string | null) => number,
+  ): Board => {
+    const landsIn = { now: (): string | null => null };
+    const drawn = keys.map((key) => {
+      const element = document.createElement('div');
+      element.getBoundingClientRect = (): DOMRect =>
+        new DOMRect(0, topOf(key, landsIn.now()), 300, 100);
+      return [key, element] as const;
+    });
+    const made = board({ bands: { drawn: () => drawn, held: () => null } });
+    landsIn.now = (): string | null => made.latest().drag?.band ?? null;
+    made.scroller().getBoundingClientRect = (): DOMRect => new DOMRect(0, 0, 300, 2000);
+    return made;
+  };
+  const at = (type: 'pointermove' | 'pointerup', y: number): Event =>
+    new MouseEvent(type, { clientX: 40, clientY: y });
+
+  test('its landing moves the bands: it is over the one under the pointer then, and goes there', () => {
+    // Each as tall as it is, and by how much a landing in it makes it taller.
+    const BANDS = { ayse: [200, 150], ali: [150, 50], isik: [60, 0], nobody: [200, 0] } as const;
+    const keys = ['ayse', 'ali', 'isik', 'nobody'] as const;
+    const { latest, drops, press, send, leave } = bandsWhere(keys, (key, landsIn) =>
+      keys
+        .slice(
+          0,
+          keys.findIndex((each) => each === key),
+        )
+        .reduce((top, each) => top + BANDS[each][0] + (landsIn === each ? BANDS[each][1] : 0), 0),
+    );
+    press();
+    send(at('pointermove', 100));
+    expect(latest().drag?.band).toBe('ayse');
+    send(at('pointermove', 440));
+    expect(latest().drag?.band).toBe('nobody');
+    send(at('pointerup', 440));
+    expect(drops.map(({ band }) => band)).toEqual(['nobody']);
+    leave();
+  });
+
+  test('two bands that push each other from under the pointer: it comes to rest, and goes where its landing shows', () => {
+    const { latest, drops, press, send, leave } = bandsWhere(['ayse', 'ali'], (key, landsIn) =>
+      key === 'ayse' ? 0 : landsIn === 'ali' ? 300 : 100,
+    );
+    press();
+    send(at('pointermove', 200));
+    const shown = latest().drag?.band;
+    send(at('pointerup', 200));
+    expect(drops.map(({ band }) => band)).toEqual([shown ?? 'none']);
+    leave();
+  });
+
   test('held still by the board’s edge, it is over the place the board scrolls under it', () => {
     const frames: FrameRequestCallback[] = [];
     const asked = spyOn(globalThis, 'requestAnimationFrame').mockImplementation((run) =>

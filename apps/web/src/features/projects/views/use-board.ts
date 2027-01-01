@@ -220,7 +220,7 @@ export const useBoard = ({ work, view, actions }: BoardInput): Board => {
     settle,
     moves,
     dragging,
-    beginCarry: across.beginCarry,
+    across,
   });
   const inputs = useCardInputs(
     { work, view, actions, density, reduced, me, accent },

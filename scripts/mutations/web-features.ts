@@ -3285,6 +3285,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/testing/project-world.test.tsx'],
   },
   {
+    id: 'projects-board-across-carried-card-answers-chords',
+    why: 'Cmd Enter opens a card carried by the keys, Ctrl F2 opens its title under the carrying, and Cmd A chooses its column (D-542)',
+    file: 'apps/web/src/features/projects/views/use-card-events.ts',
+    find: 'if (event.target !== event.currentTarget || card.id === keyCarriedId) return;',
+    replace: 'if (event.target !== event.currentTarget) return;',
+    tests: ['apps/web/src/features/projects/views/board-across.test.tsx'],
+  },
+  {
     id: 'projects-board-across-chosen-cards-left-behind',
     why: 'chosen cards let go together take only what the held one lacks: one that stood in another column stays in it without a word (D-542)',
     file: 'apps/web/src/features/projects/views/use-crossing.ts',
@@ -3310,6 +3318,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
       'apps/web/src/features/projects/views/band-value.test.ts',
       'apps/web/src/features/projects/views/board-across.test.tsx',
     ],
+  },
+  {
+    id: 'projects-board-across-landing-not-asked-again',
+    why: 'the landing makes its band taller, another band comes under the pointer held still, and the landing stays where it was (D-542)',
+    file: 'apps/web/src/features/projects/views/use-board-drag.ts',
+    find: 'if (!cutAcross || held === null ||',
+    replace: 'if (cutAcross || held === null ||',
+    tests: ['apps/web/src/features/projects/views/use-board-drag.test.tsx'],
   },
   {
     id: 'projects-board-across-place-left-behind',
@@ -3467,8 +3483,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'projects-board-drop-at-the-last-move',
     why: 'a card let go past the last move the page was told of lands in the column it had passed (#1952)',
     file: 'apps/web/src/features/projects/views/use-board-drag.ts',
-    find: '      onMove(event);\n      press.current = null;',
-    replace: '      press.current = null;',
+    find: 'if (shown?.x !== event.clientX || shown.y !== event.clientY) onMove(event);',
+    replace: 'if (shown === null) onMove(event);',
     tests: ['apps/web/src/features/projects/views/board-choose.test.tsx'],
   },
   {

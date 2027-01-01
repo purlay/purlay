@@ -5,7 +5,7 @@
  * It knows the places a card can stand in by their keys alone (`board-place.ts`), and only ever compares them: a column, and on a
  * Board cut across (D-542) the band too.
  */
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
 import type { SnapshotItem } from '@purlay/types';
 import { useHeldDrag } from '../use-held-drag';
 import { placeUnder, type BoardPlaces, type PlaceUnder } from './board-place';
@@ -13,6 +13,11 @@ import { useEdgeScroll } from './use-edge-scroll';
 
 /** How far the pointer must travel before a press becomes a drag: a click that wobbles stays a click. */
 const DRAG_SLOP = 6;
+/**
+ * How often the place is asked again after one move or scroll, as a landing drawn in one band may bring another under the pointer.
+ * Going down it only ever goes on, and ends; the bound is for two bands that would push each other away for ever.
+ */
+const ASKED_AGAIN_MAX = 8;
 
 /** What is carried, and where: `over` the place under the pointer, `at` the place among its cards it would take. */
 export interface BoardDrag extends PlaceUnder {
@@ -82,6 +87,7 @@ export const useBoardDrag = ({
     [carriedList],
   );
 
+  const askedAgain = useRef(0);
   // A card held by the board's edge brings the columns past it, and is then over the one now under the pointer.
   const { bands } = places;
   useEdgeScroll(
@@ -89,11 +95,25 @@ export const useBoardDrag = ({
     drag,
     () => {
       const held = heldDrag.current;
-      if (held !== null) setDrag({ ...held, ...placeUnder(held, places, held.itemId) });
+      if (held === null) return;
+      askedAgain.current = 0;
+      setDrag({ ...held, ...placeUnder(held, places, held.itemId) });
     },
     // One that nothing cuts goes on with the page: only a Board of bands scrolls down by itself.
     bands === null ? {} : { down: (): number => bands.held()?.offsetHeight ?? 0 },
   );
+
+  // A band is as tall as the landing in it makes it: shown in another, it may have moved what stands under a pointer held still.
+  const cutAcross = bands !== null;
+  useLayoutEffect(() => {
+    const held = heldDrag.current;
+    if (!cutAcross || held === null || askedAgain.current === ASKED_AGAIN_MAX) return;
+    const under = placeUnder(held, places, held.itemId);
+    if (under.over === held.over && under.band === held.band && under.at === held.at) return;
+    askedAgain.current += 1;
+    setDrag({ ...held, ...under });
+    // Asked as the landing is shown elsewhere, not as the places are made anew for each drawing.
+  }, [cutAcross, drag?.over, drag?.band, drag?.at]);
 
   // While a press may become a drag, the window's pointer is followed: a drag goes where the pointer goes, off the card too.
   useEffect(() => {
@@ -101,6 +121,7 @@ export const useBoardDrag = ({
       const pressed = press.current;
       if (pressed === null) return;
       const pointer = { x: event.clientX, y: event.clientY };
+      askedAgain.current = 0;
       const held = heldDrag.current;
       if (held !== null) {
         setDrag({ ...held, ...pointer, ...placeUnder(pointer, places, held.itemId) });
@@ -124,9 +145,11 @@ export const useBoardDrag = ({
         carried: onPickUp(item.id),
       });
     };
-    // The release is the pointer's last move: no other may have been told of it.
+    // The release is the pointer's last move: no other may have been told of it. Where it was asked of already, the card goes
+    // where its landing shows.
     const onUp = (event: PointerEvent): void => {
-      onMove(event);
+      const shown = heldDrag.current;
+      if (shown?.x !== event.clientX || shown.y !== event.clientY) onMove(event);
       press.current = null;
       const held = heldDrag.current;
       if (held === null) return;

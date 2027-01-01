@@ -62,16 +62,21 @@ export const useRefetchOnWindowFocus = (
 interface SnapshotQuery {
   readonly queryKey: ReturnType<typeof projectSnapshotKey>;
   readonly queryFn: (context: { readonly signal: AbortSignal }) => Promise<ProjectSnapshot>;
+  readonly structuralSharing: typeof shareSnapshot;
 }
 
-/** A project's snapshot read: by its screen, and ahead of it when the sidebar sees the person reach for the project. */
+/**
+ * A project's snapshot read: by its screen, and ahead of it when the sidebar sees the person reach for the project. How it is
+ * shared goes with it: the cache holds the items as its last reader asked.
+ */
 export const projectSnapshotQuery = (
-  api: ProjectsApi,
+  api: Pick<ProjectsApi, 'projectSnapshot'>,
   workspaceId: string,
   projectId: string,
 ): SnapshotQuery => ({
   queryKey: projectSnapshotKey(workspaceId, projectId),
   queryFn: ({ signal }) => api.projectSnapshot(workspaceId, projectId, signal),
+  structuralSharing: shareSnapshot,
 });
 
 /** The held project's count of its fields, put beside the read's own state as the definitions are. */
@@ -123,9 +128,6 @@ export const useProjectSnapshot = (projectId: string): UseQueryResult<ProjectSna
     ...projectSnapshotQuery(api, workspace.id, projectId),
     // Asked again on every return to the window, however fresh: the browser makes an unchanged project a `304`.
     refetchOnWindowFocus: 'always',
-    // A patch already keeps every row it does not touch the same object: it is held as it is, not walked row by row against
-    // the last one. A read from the server is shared as usual, so a `304`'s rows stay the objects drawn.
-    structuralSharing: (held, next) => (isPatched(next) ? next : replaceEqualDeep(held, next)),
   });
   useRefetchOnWindowFocus(snapshot.refetch);
   const client = useQueryClient();
@@ -171,6 +173,14 @@ const positionsOf = (items: readonly SnapshotItem[]): ReadonlyMap<string, number
 const patched = new WeakSet<object>();
 const isPatched = (data: unknown): boolean =>
   typeof data === 'object' && data !== null && patched.has(data);
+
+/**
+ * How a held snapshot takes the next one. A patch already keeps every row it does not touch the same object: it is held as it is,
+ * not walked row by row against the last one, and the rows it draws are the very ones it was given, by which an Undo knows what
+ * was refused under them (`heldUnder`, #3139). A read from the server is shared as usual, so a `304`'s rows stay the objects drawn.
+ */
+export const shareSnapshot = (held: unknown, next: unknown): unknown =>
+  isPatched(next) ? next : replaceEqualDeep(held, next);
 
 /** A row of the held items, by its id. */
 export const snapshotRowOf = (
@@ -282,7 +292,7 @@ const afterRowsDrawn = (tell: () => void): void => {
 
 /**
  * Changes the held snapshot of one project, if it was read; leaves every row it does not touch the same object. Answers the items
- * the cache holds after it, which a snapshot read without this module's sharing (`useNoProjectSnapshot`) holds as a copy.
+ * the cache holds after it, which a snapshot no screen has read with this module's sharing (`shareSnapshot`) holds as a copy.
  */
 const change = (
   client: QueryClient,
@@ -466,9 +476,16 @@ export const heldItems = (
 export const useHeldItems = (projectId: string): HeldItems =>
   heldItems(useQueryClient(), useWorkspace().workspace.id, projectId);
 
+/** A project's labels and fields, whose places a row's `labelRefs` and `values` count into. */
+export interface Definitions {
+  readonly labels: ProjectSnapshot['labels'];
+  readonly fields: ProjectSnapshot['fields'];
+}
+
 /** A list's rows in the cache, as a change shown at once reads and draws them. */
 export interface HeldRows {
   readonly rowOf: (itemId: string) => SnapshotItem | undefined;
+  readonly definitions: () => Definitions;
   readonly patch: (...rows: readonly SnapshotItem[]) => void;
   /** Lets a read under way go: it would lay what was there before a change over it. */
   readonly stopReading: () => void;
@@ -481,6 +498,10 @@ export const heldRows = (client: QueryClient, workspaceId: string, projectId: st
     rowOf: (itemId): SnapshotItem | undefined => {
       const items = client.getQueryData<ProjectSnapshot>(queryKey)?.items;
       return items === undefined ? undefined : snapshotRowOf(items, itemId);
+    },
+    definitions: (): Definitions => {
+      const { labels, fields } = client.getQueryData<ProjectSnapshot>(queryKey) ?? {};
+      return { labels, fields };
     },
     patch: (...rows): void => {
       patchSnapshot(client, workspaceId, projectId, ...rows);

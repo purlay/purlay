@@ -23,6 +23,7 @@ import type { Undone } from '../parts/chosen-run';
 import { duringChange, type TakeBack } from '../parts/last-changes';
 import { useUndoable } from '../parts/undoable';
 import { useWorkToast } from '../parts/work-toast';
+import { wayBack } from '../way-back';
 import type { BulkGround } from './bulk-ground';
 import { blockedRefusalOf } from './project-views';
 import type { BulkBack, BulkStep, Changing } from './bulk-steps';
@@ -213,7 +214,7 @@ const useUndo = (
       else if (step.stays !== undefined) left(item, step.stays);
       else if (!holdsAll(from, step.shown)) left(item, t('projects.bulk.changedSince'));
       else {
-        const to = typeof step.back === 'function' ? step.back([...then.values()]) : step.back;
+        const to = wayBack(item, step.back, [...then.values()]);
         if (to === null) left(item, t('projects.bulk.placeWasGone'));
         else {
           asked.push({ ...each, from, to });

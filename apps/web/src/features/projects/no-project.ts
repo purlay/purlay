@@ -26,7 +26,7 @@ import { NO_PROJECT_ID } from '../../router/project-addresses';
 import { useWorkspace } from '../shell/workspace';
 import type { UnguardedRequest } from './item-turns';
 import type { ItemsServerOf } from './optimistic-change';
-import { projectSnapshotKey, useRefetchOnWindowFocus } from './project-store';
+import { projectSnapshotKey, shareSnapshot, useRefetchOnWindowFocus } from './project-store';
 import { useProjectsApi } from './projects-api';
 
 export { NO_PROJECT_ID };
@@ -175,6 +175,7 @@ export const useNoProjectSnapshot = (): UseQueryResult<ProjectSnapshot> => {
       items: await noProjectItems(api, workspace.id, signal),
     }),
     refetchOnWindowFocus: 'always',
+    structuralSharing: shareSnapshot,
   });
   useRefetchOnWindowFocus(snapshot.refetch);
   return snapshot;

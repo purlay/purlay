@@ -22,13 +22,12 @@ import {
 import type { ProjectsApi } from '../../data/endpoints/projects';
 import { isApiError } from '../../data/errors';
 import {
-  undone,
   type ChangesInFlight,
   type OptimisticFields,
   type OwedRead,
   type Pending,
 } from './changes-in-flight';
-import { conflictOf, courseOf } from './conflict';
+import { conflictOf, courseOf, measuredFrom } from './conflict';
 import { withShown } from './fields/field-values';
 import type { ItemTurns, UnguardedRequest } from './item-turns';
 import { jsonBytes, sendMany } from './many-items';
@@ -68,8 +67,6 @@ type Ends = ReadonlyMap<string, ManyChangeEnd>;
 const ITEMS_BYTES_MAX = WORK_ITEM_CHANGES_BODY_MAX_BYTES - 1_000;
 
 interface Showing extends ManyChange {
-  /** The row as the list had it before the change was shown; none where the list does not hold the item. */
-  readonly before: SnapshotItem | undefined;
   readonly pending: Pending;
 }
 
@@ -128,7 +125,7 @@ export const manyChanges = ({
   shape,
   readAll,
   rows: { rowOf, patch, stopReading },
-  flight: { add, settle, withPending },
+  flight: { add, settle, without, readInstead, withPending },
   turns: { inTurn, expectedAt, wrote },
   owed,
   onMoveBack,
@@ -164,7 +161,7 @@ export const manyChanges = ({
 
   /** Those refused as changed since that nobody else's value is in the way of, sent again against the rows as they are. */
   const sendStaleAgain = async (
-    changes: readonly ManyChange[],
+    changes: readonly Showing[],
     first: Ends,
     { here }: Options,
   ): Promise<Ends> => {
@@ -176,10 +173,12 @@ export const manyChanges = ({
     const held: [string, ManyChangeEnd][] = [];
     const again: ManyChange[] = [];
     for (const change of stale) {
-      const { from, shown, request } = change;
+      const { from, shown, request, pending } = change;
       const current = now.get(from.id);
       if (current === undefined) continue;
-      const course = courseOf(current, shown, conflictOf(from, current, request, shown).both);
+      const { both } = conflictOf(measuredFrom(from, current), current, request, shown);
+      const course = courseOf(current, shown, both);
+      readInstead(from.id, pending, current);
       if (course === 'held') held.push([from.id, { kind: 'unchanged' }]);
       else if (course === 'resend') again.push({ ...change, from: current });
     }
@@ -189,37 +188,33 @@ export const manyChanges = ({
 
   /** The rows as they are to be drawn once it is known what became of each. */
   const settled = (showing: readonly Showing[], ends: Ends): readonly SnapshotItem[] => {
-    for (const { from, pending } of showing) settle(from.id, pending);
-    return showing.flatMap(({ from, shown, before }) => {
+    return showing.flatMap(({ from, shown, pending }) => {
       const now = rowOf(from.id);
       const end = ends.get(from.id);
-      if (now === undefined || before === undefined || end === undefined) return [];
+      const isTaken = end?.kind === 'changed' || end?.kind === 'unchanged';
+      settle(from.id, pending, isTaken ? 'taken' : 'refused');
+      if (now === undefined || pending.before === undefined || end === undefined) return [];
+      const base = without(now, from.id, pending);
       if (end.kind === 'changed')
-        return [withPending({ ...withShown(now, shown), updatedAt: end.updatedAt }, from.id)];
-      if (end.kind === 'unchanged') return [withPending(withShown(now, shown), from.id)];
-      return [withPending(withShown(now, undone(before, shown)), from.id)];
+        return [withPending({ ...withShown(base, shown), updatedAt: end.updatedAt }, from.id)];
+      return [withPending(isTaken ? withShown(base, shown) : base, from.id)];
     });
   };
 
   return (changes, options) => {
     const showing = changes.map((change): Showing => ({
       ...change,
-      before: rowOf(change.from.id),
-      pending: { fields: change.shown },
+      pending: { fields: change.shown, before: rowOf(change.from.id) },
     }));
-    for (const { from, pending } of showing) add(from.id, pending);
+    const drawn = showing.flatMap(({ from, pending }) => add(from.id, pending) ?? []);
     owed.letGo();
     stopReading();
-    patch(
-      ...showing.flatMap(({ before, shown }) =>
-        before === undefined ? [] : [withShown(before, shown)],
-      ),
-    );
+    patch(...drawn);
     return inTurn(
       changes.map(({ from }) => from.id),
       async () => {
         const first = await send(changes, options);
-        const ends = await sendStaleAgain(changes, first, options);
+        const ends = await sendStaleAgain(showing, first, options);
         patch(...settled(showing, ends));
         // The person has gone, and what was held of them with them: nothing is read for the next one.
         if (!options.here()) return ends;

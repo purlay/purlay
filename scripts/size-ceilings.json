@@ -1214,7 +1214,7 @@
       "complexity": [30]
     },
     "apps/web/src/features/projects/optimistic-change.ts": {
-      "complexity": [30],
+      "complexity": [29],
       "depth": [4, 4]
     },
     "apps/web/src/features/projects/overview-screen.tsx": {

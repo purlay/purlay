@@ -10,15 +10,21 @@ import {
   MeResponse,
   MySignIn,
   NativeAuthorizeResponse,
+  Passkey,
+  PasskeyCreationOptions,
   PasswordResetPreview,
   PasswordSignInAnswer,
   Profile,
+  RemovedPasskey,
   TwoFactorEnrolment,
   WaitingLinkAnswer,
   type EmailChangeRequest,
   type EmailSignInRequest,
   type LinkedProvider,
   type NativeAuthorizeRequest,
+  type PasskeyAdditionRequest,
+  type PasskeyOptionsRequest,
+  type PasskeyRemovalRequest,
   type PasswordResetRequest,
   type RemoveIdentityRequest,
   type UpdateProfileRequest,
@@ -106,6 +112,16 @@ export interface AccountApi {
    * where the account has one and a code where its second step is on.
    */
   readonly removeMyIdentity: (input: RemoveIdentityRequest) => Promise<void>;
+  /** The proof, for what a device is asked to make a passkey with (D-566). */
+  readonly askPasskeyOptions: (input: PasskeyOptionsRequest) => Promise<PasskeyCreationOptions>;
+  /** The device's answer to those options, from the same session. */
+  readonly addPasskey: (answer: PasskeyAdditionRequest) => Promise<Passkey>;
+  readonly renamePasskey: (passkeyId: string, name: string) => Promise<void>;
+  /** A passkey stops signing in, ending every other session (D-566); the answer is what the device knows it by. */
+  readonly removePasskey: (
+    passkeyId: string,
+    proof: PasskeyRemovalRequest,
+  ) => Promise<RemovedPasskey>;
   /** Asks for another address, with the same proof; `202` whatever the address (D-565). */
   readonly askEmailChange: (input: EmailChangeRequest) => Promise<void>;
   /** Gives up the change that waits; nothing to give up is as good (D-565). */
@@ -204,6 +220,24 @@ export const createAccountApi = (http: Http): AccountApi => ({
     http.send('POST', '/api/me/password-link/seen', options({ body: { usedAt } })),
   removeMyIdentity: (input) =>
     http.send('POST', '/api/me/sign-in/remove', options({ body: input })),
+  askPasskeyOptions: (input) =>
+    http.request(
+      'POST',
+      '/api/me/passkeys/options',
+      PasskeyCreationOptions,
+      options({ body: input }),
+    ),
+  addPasskey: (answer) =>
+    http.request('POST', '/api/me/passkeys', Passkey, options({ body: answer })),
+  renamePasskey: (passkeyId, name) =>
+    http.send('PATCH', `/api/me/passkeys/${at(passkeyId)}`, options({ body: { name } })),
+  removePasskey: (passkeyId, proof) =>
+    http.request(
+      'POST',
+      `/api/me/passkeys/${at(passkeyId)}/remove`,
+      RemovedPasskey,
+      options({ body: proof }),
+    ),
   askEmailChange: (input) => http.send('POST', '/api/me/email-change', options({ body: input })),
   giveUpEmailChange: () => http.send('DELETE', '/api/me/email-change', options({})),
   previewEmailChange: (token, signal) =>

@@ -2,7 +2,7 @@
  * What the server is called and where its help is (`identity`), and who may make an account on it. The first, begun and left, is
  * there again (D-520); the second is not kept, for it decides who gets in.
  */
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useId, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ALLOWED_EMAIL_DOMAINS_MAX,
@@ -15,7 +15,7 @@ import { BegunNotice } from '../../ui/begun-notice';
 import { Button } from '../../ui/button';
 import { Checkbox } from '../../ui/checkbox';
 import { TextField } from '../../ui/text-field';
-import { SettingsCard } from '../settings/page';
+import { SaveOutcome, SettingsCard } from '../settings/page';
 import { ChangeFailure, Inset } from '../settings/server-parts';
 import { isSetupFailure } from '../setup/client';
 import { allowedDomains } from './allowed-domains';
@@ -153,14 +153,30 @@ const PreferencesCard = ({
 }): React.JSX.Element => {
   const { t } = useI18n();
   const form = useRef<HTMLFormElement>(null);
+  const formId = useId();
   useEffect(() => {
     if (typeof outcome === 'object' && outcome !== null && 'wrong' in outcome)
       form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [outcome]);
   return (
-    <SettingsCard title={title} description={description}>
+    // The button stands in the card's foot, as every other card's save does, and sends the form by its id.
+    <SettingsCard
+      title={title}
+      description={description}
+      footer={
+        <>
+          <SaveOutcome
+            outcome={outcome === 'saved' ? { ok: true, words: t('admin.saved') } : null}
+          />
+          <Button type="submit" form={formId} variant="primary" busy={busy}>
+            {t('admin.savePreferences')}
+          </Button>
+        </>
+      }
+    >
       <Inset>
         <form
+          id={formId}
           ref={form}
           className="flex max-w-dialog flex-col gap-4"
           onSubmit={(event) => {
@@ -177,14 +193,6 @@ const PreferencesCard = ({
           {typeof outcome === 'object' && outcome !== null && 'failure' in outcome && (
             <ChangeFailure failure={outcome.failure} />
           )}
-          {outcome === 'saved' && (
-            <p role="status" className="text-body text-ink-muted">
-              {t('admin.saved')}
-            </p>
-          )}
-          <Button type="submit" variant="primary" busy={busy} className="self-start">
-            {t('admin.savePreferences')}
-          </Button>
         </form>
       </Inset>
     </SettingsCard>

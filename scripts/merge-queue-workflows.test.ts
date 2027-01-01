@@ -225,9 +225,14 @@ describe('what a queue entry judges against', () => {
         strategy.replaceAll('${{ fromJSON(needs.changes.outputs.cells) }}', ''),
       )?.[0];
 
-    /** A line of a script that reads which event, or which branch, it runs for. */
+    /**
+     * A line of a script that reads which event, or which branch, it runs for. One does, and is allowed: a measuring leg with
+     * no time to judge a number passes on a pull request and fails in the queue. Scope refuses the run of such a leg (D-564).
+     */
     const runLeft = (run: string): string | undefined =>
-      /github[._](event|ref|base_ref|head_ref)|readonly-queue/i.exec(run)?.[0];
+      /github[._](event|ref|base_ref|head_ref)|readonly-queue/i.exec(
+        run.replace("${{ github.event_name == 'pull_request' && '--judged-later' || '' }}", ''),
+      )?.[0];
 
     test('leaves out no step only a queue entry runs: the pull request’s run would not have run it', () => {
       const leftOut = Object.entries(ci.jobs).filter(

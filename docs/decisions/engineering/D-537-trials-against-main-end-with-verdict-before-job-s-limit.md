@@ -1,5 +1,7 @@
 # D-537. The trials against main end with a verdict before the job's limit — amends D-505
 
+*Amended by D-564: two or three rounds clear a number and never call it slower; what they do not clear is not judged, which a pull request passes and the queue does not.*
+
 **Decided under the owner's standing instruction to decide and proceed (2026-12-30)** (#2987). A measuring leg met a runner about ten
 times as slow as usual. Its first look took 15 minutes where it takes 3 to 4, and 13 numbers were suspected. The trials then ran 16
 passes, alike on both sides, and the job was cancelled at its 50 minutes with no verdict. Two of the five tests had been measured

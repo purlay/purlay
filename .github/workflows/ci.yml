@@ -877,9 +877,16 @@ jobs:
         if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
         working-directory: .budget/main-source
         run: bun install --frozen-lockfile
+      # Rounds too few to judge a number by fail the queue and main. A pull request passes with that said, as the queue measures
+      # the same content again and has to judge it (D-564).
       - name: the browser budgets hold against main measured in turn on this runner
+        id: trials
         if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
-        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --main-source .budget/main-source --until "$MEASURING_ENDS" ${{ steps.server.outputs.unchanged == 'true' && '--server-only' || '' }}
+        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --main-source .budget/main-source --until "$MEASURING_ENDS" ${{ github.event_name == 'pull_request' && '--judged-later' || '' }} ${{ steps.server.outputs.unchanged == 'true' && '--server-only' || '' }}
+      # In a step, for scope to read: such a run does not stand for the queue's entry (D-469).
+      - name: what this runner had no time to judge, the merge queue has to
+        if: matrix.part == 'measurements' && steps.trials.outputs.unjudged == 'true'
+        run: echo "::warning title=Speed not judged::This runner was too slow to judge every number against main (D-564). The merge queue measures them again and has to. The numbers are in the step before this one."
       # The numbers themselves, when they held: main's push of the commit a queue entry measured takes them from here (D-472).
       # Not those of a machine so slow that main was measured beside it, which no history holds (D-443).
       - name: keep the numbers this leg took

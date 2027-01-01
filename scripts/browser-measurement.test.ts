@@ -373,9 +373,12 @@ describe('the browser job', () => {
     expect(steps[verdict]?.run).toBe(
       steps[budget]?.run?.replace(
         '--needs-main',
-        '--main-source .budget/main-source --until "$MEASURING_ENDS"',
+        // Unjudged passes on a pull request alone: the queue measures again, and after it nothing stops main (D-564).
+        '--main-source .budget/main-source --until "$MEASURING_ENDS" ' +
+          "${{ github.event_name == 'pull_request' && '--judged-later' || '' }}",
       ),
     );
+    expect(steps[verdict]?.id).toBe('trials');
     // Every trial is kept, whichever way the verdict went.
     const trials = steps.find((step) => step.name === 'keep the trials on this runner');
     expect(trials?.if).toBe(`!cancelled() && ${asked}`);

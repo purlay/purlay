@@ -1,0 +1,153 @@
+{
+  "about": "A runner about four times as slow as usual (#3131): browser (chromium-dark, measurements, 3) of run 53014826608, job 164153434026, 2026-12-31, its time up in the third round. In ms, as budget-browser-slow-runner.json: `kept` is the slowest of main’s kept runs, `first` the change’s pass before the trials, `rounds` every pass of the trials in order.",
+  "titles": {
+    "projects List scroll with Labels at 4× CPU, frame mean": "labels",
+    "projects labels editor at 4× CPU, to the frame, median": "labels",
+    "projects grouping by label at 4× CPU, to the frame, median": "labels",
+    "projects List scroll of two levels at 4× CPU, frame mean": "levels",
+    "projects grouping of two levels at 4× CPU, to the frame, median": "levels",
+    "projects sub-group fold at 4× CPU, to the frame, median": "levels",
+    "projects card picked up from a full column at 4× CPU, to the frame, median": "column",
+    "projects card put back with Escape on a full column at 4× CPU, to the frame painted, median": "column",
+    "projects Timeline scroll at 4× CPU, frame mean": "timeline",
+    "projects Timeline zoom at 4× CPU, frame mean": "timeline",
+    "projects Timeline with links, scroll at 4× CPU, frame mean": "links",
+    "projects Timeline with links, zoom at 4× CPU, frame mean": "links",
+    "projects Calendar drawn at 4× CPU, to the frame, median": "calendar",
+    "projects Calendar month changed at 4× CPU, to the frame, median": "calendar"
+  },
+  "kept": {
+    "projects List scroll with Labels at 4× CPU, frame mean": 84,
+    "projects labels editor at 4× CPU, to the frame, median": 90.5,
+    "projects grouping by label at 4× CPU, to the frame, median": 268.8,
+    "projects List scroll of two levels at 4× CPU, frame mean": 35.2,
+    "projects grouping of two levels at 4× CPU, to the frame, median": 196.5,
+    "projects sub-group fold at 4× CPU, to the frame, median": 129.3,
+    "projects card picked up from a full column at 4× CPU, to the frame, median": 47.2,
+    "projects card put back with Escape on a full column at 4× CPU, to the frame painted, median": 230.1,
+    "projects Timeline scroll at 4× CPU, frame mean": 23.8,
+    "projects Timeline zoom at 4× CPU, frame mean": 20.6,
+    "projects Timeline with links, scroll at 4× CPU, frame mean": 32.3,
+    "projects Timeline with links, zoom at 4× CPU, frame mean": 23.8,
+    "projects Calendar drawn at 4× CPU, to the frame, median": 260.8,
+    "projects Calendar month changed at 4× CPU, to the frame, median": 88.3
+  },
+  "first": {
+    "projects List scroll with Labels at 4× CPU, frame mean": 325.4,
+    "projects labels editor at 4× CPU, to the frame, median": 237.1,
+    "projects grouping by label at 4× CPU, to the frame, median": 535.2,
+    "projects List scroll of two levels at 4× CPU, frame mean": 312.9,
+    "projects grouping of two levels at 4× CPU, to the frame, median": 621.3,
+    "projects sub-group fold at 4× CPU, to the frame, median": 436,
+    "projects card picked up from a full column at 4× CPU, to the frame, median": 106.6,
+    "projects card put back with Escape on a full column at 4× CPU, to the frame painted, median": 470.5,
+    "projects Timeline scroll at 4× CPU, frame mean": 51.9,
+    "projects Timeline zoom at 4× CPU, frame mean": 61.9,
+    "projects Timeline with links, scroll at 4× CPU, frame mean": 183.8,
+    "projects Timeline with links, zoom at 4× CPU, frame mean": 60.6,
+    "projects Calendar drawn at 4× CPU, to the frame, median": 811.4,
+    "projects Calendar month changed at 4× CPU, to the frame, median": 219
+  },
+  "rounds": {
+    "labels": {
+      "main": [
+        {
+          "projects List scroll with Labels at 4× CPU, frame mean": 396.1,
+          "projects labels editor at 4× CPU, to the frame, median": 279.4,
+          "projects grouping by label at 4× CPU, to the frame, median": 584.8
+        },
+        { "projects grouping by label at 4× CPU, to the frame, median": 1098.4 },
+        { "projects grouping by label at 4× CPU, to the frame, median": 1240.1 }
+      ],
+      "change": [
+        {
+          "projects List scroll with Labels at 4× CPU, frame mean": 347.6,
+          "projects labels editor at 4× CPU, to the frame, median": 248,
+          "projects grouping by label at 4× CPU, to the frame, median": 764.8
+        },
+        { "projects grouping by label at 4× CPU, to the frame, median": 1126.4 },
+        { "projects grouping by label at 4× CPU, to the frame, median": 1270.2 }
+      ]
+    },
+    "levels": {
+      "main": [
+        {
+          "projects List scroll of two levels at 4× CPU, frame mean": 388.6,
+          "projects grouping of two levels at 4× CPU, to the frame, median": 982.6,
+          "projects sub-group fold at 4× CPU, to the frame, median": 398.7
+        },
+        { "projects sub-group fold at 4× CPU, to the frame, median": 550.1 }
+      ],
+      "change": [
+        {
+          "projects List scroll of two levels at 4× CPU, frame mean": 359,
+          "projects grouping of two levels at 4× CPU, to the frame, median": 815.3,
+          "projects sub-group fold at 4× CPU, to the frame, median": 595.6
+        },
+        { "projects sub-group fold at 4× CPU, to the frame, median": 631.1 }
+      ]
+    },
+    "column": {
+      "main": [
+        {
+          "projects card picked up from a full column at 4× CPU, to the frame, median": 110,
+          "projects card put back with Escape on a full column at 4× CPU, to the frame painted, median": 674.9
+        },
+        { "projects card picked up from a full column at 4× CPU, to the frame, median": 119.5 }
+      ],
+      "change": [
+        {
+          "projects card picked up from a full column at 4× CPU, to the frame, median": 156.3,
+          "projects card put back with Escape on a full column at 4× CPU, to the frame painted, median": 662.5
+        },
+        { "projects card picked up from a full column at 4× CPU, to the frame, median": 119.1 }
+      ]
+    },
+    "timeline": {
+      "main": [
+        {
+          "projects Timeline scroll at 4× CPU, frame mean": 101.1,
+          "projects Timeline zoom at 4× CPU, frame mean": 49.5
+        },
+        { "projects Timeline zoom at 4× CPU, frame mean": 58.9 }
+      ],
+      "change": [
+        {
+          "projects Timeline scroll at 4× CPU, frame mean": 85,
+          "projects Timeline zoom at 4× CPU, frame mean": 54
+        },
+        { "projects Timeline zoom at 4× CPU, frame mean": 61 }
+      ]
+    },
+    "links": {
+      "main": [
+        {
+          "projects Timeline with links, scroll at 4× CPU, frame mean": 203.3,
+          "projects Timeline with links, zoom at 4× CPU, frame mean": 70.9
+        }
+      ],
+      "change": [
+        {
+          "projects Timeline with links, scroll at 4× CPU, frame mean": 143.6,
+          "projects Timeline with links, zoom at 4× CPU, frame mean": 57.8
+        }
+      ]
+    },
+    "calendar": {
+      "main": [
+        {
+          "projects Calendar drawn at 4× CPU, to the frame, median": 1098.4,
+          "projects Calendar month changed at 4× CPU, to the frame, median": 321.7
+        },
+        { "projects Calendar month changed at 4× CPU, to the frame, median": 249.3 }
+      ],
+      "change": [
+        {
+          "projects Calendar drawn at 4× CPU, to the frame, median": 619.2,
+          "projects Calendar month changed at 4× CPU, to the frame, median": 363.2
+        },
+        { "projects Calendar month changed at 4× CPU, to the frame, median": 187.6 }
+      ]
+    }
+  }
+}

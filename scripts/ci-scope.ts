@@ -50,6 +50,12 @@ export const UNCHANGED_STEP = 'whether this change can move what is measured';
  */
 export const SERVER_ONLY_STEP = 'only what waits for the server is measured';
 
+/**
+ * The step a measuring leg of a pull request runs when its time was up before it could judge a number (D-564): it passed with
+ * that said, so its run is no proof for the queue, which measures again and has to judge.
+ */
+export const UNJUDGED_STEP = 'what this runner had no time to judge, the merge queue has to';
+
 /** The artifact a measuring leg keeps its numbers in when they held, and only then (`ci.yml`). */
 export const measurementsOf = (leg: MeasuringLeg): string =>
   `browser-measurements-${leg.project}-${String(leg.shard)}`;
@@ -194,8 +200,9 @@ const treeOfCommit = (repository: string, commit: string, spawn: Run): string =>
 
 /**
  * A job of a run as GitHub reports it: how it ended, whether it only reused a proof (`REUSED_STEP` succeeded), how its
- * `MEASURING_STEP` ended ('' when GitHub lists no such step), and whether it asked if it had anything to measure
- * (`UNCHANGED_STEP` succeeded), and whether it measured only what waits for the server (`SERVER_ONLY_STEP` succeeded).
+ * `MEASURING_STEP` ended ('' when GitHub lists no such step), whether it asked if it had anything to measure
+ * (`UNCHANGED_STEP` succeeded), whether it measured only what waits for the server (`SERVER_ONLY_STEP` succeeded), and whether
+ * it left a number unjudged (`UNJUDGED_STEP` succeeded).
  */
 interface Job {
   readonly conclusion: string;
@@ -203,6 +210,7 @@ interface Job {
   readonly measuring: string;
   readonly asked: boolean;
   readonly serverOnly: boolean;
+  readonly unjudged: boolean;
 }
 
 /**
@@ -245,12 +253,12 @@ const jobsOf = (repository: string, id: string, spawn: Run): Map<string, Job> =>
       `repos/${repository}/actions/runs/${id}/jobs`,
       '--paginate',
       '--jq',
-      `.jobs[] | "\\(.name)\\t\\(.conclusion)\\t${succeeded(REUSED_STEP)}\\t\\(${ended(MEASURING_STEP)} | first // "")\\t${succeeded(UNCHANGED_STEP)}\\t${succeeded(SERVER_ONLY_STEP)}"`,
+      `.jobs[] | "\\(.name)\\t\\(.conclusion)\\t${succeeded(REUSED_STEP)}\\t\\(${ended(MEASURING_STEP)} | first // "")\\t${succeeded(UNCHANGED_STEP)}\\t${succeeded(SERVER_ONLY_STEP)}\\t${succeeded(UNJUDGED_STEP)}"`,
     ])
       .split('\n')
       .filter(Boolean)
       .map((line) => {
-        const [name = '', conclusion = '', reused, measuring = '', asked, serverOnly] =
+        const [name = '', conclusion = '', reused, measuring = '', asked, serverOnly, unjudged] =
           line.split('\t');
         return [
           name,
@@ -260,6 +268,7 @@ const jobsOf = (repository: string, id: string, spawn: Run): Map<string, Job> =>
             measuring,
             asked: asked === 'true',
             serverOnly: serverOnly === 'true',
+            unjudged: unjudged === 'true',
           },
         ] as const;
       }),
@@ -565,6 +574,12 @@ export const pullRequestProof = (
     }
     if ([...jobs.values()].some((job) => job.reused)) {
       return refused(`a job of its run ${run} only reused a proof`);
+    }
+    const unjudged = [...jobs].find(([, job]) => job.unjudged)?.[0];
+    if (unjudged !== undefined) {
+      return refused(
+        `${unjudged} of its run ${run} had no time to judge a number: the queue has to`,
+      );
     }
     const missing = ['verify', ...LEFT_OUT].find((name) => !ran(jobs, name));
     if (missing !== undefined) return refused(`${missing} did not run and pass in its run ${run}`);

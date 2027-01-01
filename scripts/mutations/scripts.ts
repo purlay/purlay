@@ -907,11 +907,27 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/ci-scope.test.ts'],
   },
   {
+    id: 'ci-scope-queue-believes-an-unjudged-leg',
+    why: 'a pull request’s run that had no time to judge a number stands for the queue’s, so nothing ever judges it (D-564)',
+    file: 'scripts/ci-scope.ts',
+    find: 'if (unjudged !== undefined) {',
+    replace: 'if (false) {',
+    tests: ['scripts/ci-scope.test.ts'],
+  },
+  {
     id: 'ci-scope-queue-leaves-out-what-never-ran',
     why: 'the pull request skipped a job for its paths and the queue leaves it out for that run, so nobody ran it (D-469)',
     file: 'scripts/ci-scope.ts',
     find: "const LEFT_OUT = [...HEAVY, 'schema-area', 'api-measurements', 'cohort-measurements'] as const;",
     replace: "const LEFT_OUT = ['static'] as const;",
+    tests: ['scripts/ci-scope.test.ts'],
+  },
+  {
+    id: 'ci-scope-queue-never-asks-for-an-unjudged-leg',
+    why: 'GitHub is not asked whether a leg left a number unjudged, so every such run stands for the queue’s (D-564)',
+    file: 'scripts/ci-scope.ts',
+    find: '${succeeded(UNJUDGED_STEP)}',
+    replace: 'false',
     tests: ['scripts/ci-scope.test.ts'],
   },
   {

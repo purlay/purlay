@@ -4,7 +4,7 @@
  * to `test-results/performance/<measure>-<project>.json`), and the projects' 5 000-item project
  * (`apps/web/e2e/projects-performance.e2e.ts`, D-369).
  *
- *   bun run budget:browser -- --project <name> [--shard <1|2|3>] [--from <folder>] [--keep <file>] [--needs-main | --main-source <checkout> [--until <seconds since 1970>] | --promote] [--server-only]
+ *   bun run budget:browser -- --project <name> [--shard <1|2|3>] [--from <folder>] [--keep <file>] [--needs-main | --main-source <checkout> [--until <seconds since 1970>] [--judged-later] | --promote] [--server-only]
  *
  * **It blocks on a regression, never on the line**, by the same rule as `budget:latency`: on a hosted
  * runner the channel switch measured 120–170 ms where a laptop measures 33 ms, and moves by tens of
@@ -22,6 +22,10 @@
  * the rule of every time that has main's beside it (`budget-in-turn.ts`, D-505): a slow machine slows main as much, a slower
  * change is slower than main wherever it runs. A trial that fails, or a number either side did not measure, is a failure and
  * never a pass, and a run cleared by main is never kept, so the history stays what normal runners measure.
+ *
+ * **Rounds too few to judge by are neither** (D-564): a number the time was up for (`--until`) is NOT JUDGED and fails too, but
+ * not where the same content is measured again before it can reach main. There `--judged-later` passes it and says so
+ * (`unjudged=true`).
  *
  * **Where only the server's code changed (`--server-only`, D-505)**, the client is main's and only a number that waits for the
  * server can have moved. There is no first look then: one number does not tell a slow machine from a slow change, so those are
@@ -257,11 +261,11 @@ const TRIALS_FILE = '.budget/browser-trials.json';
 /** The verdict of the trials: each of these numbers, by the test that writes it, against main's in turn on this runner. */
 const againstMain = async (
   titles: ReadonlyMap<string, string>,
-  { project, shard, folder, mainSource, ...known }: LastLook,
+  { project, shard, folder, mainSource, judgedLater, ...known }: LastLook,
   bench: Bench,
 ): Promise<Said> => {
   const folders = { main: join(mainSource, FROM), change: folder };
-  return await takeTrials(
+  const { unjudged, ...verdict } = await takeTrials(
     {
       titles,
       run: { project, shard },
@@ -273,6 +277,15 @@ const againstMain = async (
     },
     bench,
   );
+  if (unjudged === undefined) return verdict;
+  if (!judgedLater) {
+    const again =
+      'not judged, and no later run would before main has it: run this again, for another runner (D-564)';
+    return { lines: [...verdict.lines, again], code: verdict.code };
+  }
+  const next =
+    'not judged here, and no failure here: the merge queue measures it again and has to judge it (D-564)';
+  return { lines: [...verdict.lines, next], code: 0, outputs: { unjudged: 'true' } };
 };
 
 interface LastLook {
@@ -286,6 +299,8 @@ interface LastLook {
   readonly first?: Measured;
   readonly kept?: readonly Measured[] | null;
   readonly timeIsUp: AbortSignal | undefined;
+  /** Whether a later run judges what this one had no time for, so that it does not fail here. */
+  readonly judgedLater: boolean;
 }
 
 /** What a change to the server alone is held to: asks for main, judges against it, or says there is nothing to measure. */
@@ -339,7 +354,13 @@ export const main = async (
     };
   }
   const folder = optionOf(args, '--from') ?? FROM;
-  const look = { project, shard, folder, trialsFile };
+  const look = {
+    project,
+    shard,
+    folder,
+    trialsFile,
+    judgedLater: args.includes('--judged-later'),
+  };
   if (args.includes('--server-only')) return await judgeServerOnly(args, look, bench);
   const now = await measured(folder, project, shard);
   if (Object.keys(now).length === 0) {
@@ -386,7 +407,7 @@ export const main = async (
     { ...look, mainSource, unused: false, first: now, kept: history, timeIsUp },
     bench,
   );
-  return { lines: [...lines, 'the numbers jumped:', ...verdict.lines], code: verdict.code };
+  return { ...verdict, lines: [...lines, 'the numbers jumped:', ...verdict.lines] };
 };
 
 if (import.meta.main) {

@@ -132,6 +132,14 @@ export const REPO: readonly Mutation[] = [
     tests: ['scripts/browser-measurement.test.ts'],
   },
   {
+    id: 'browser-budget-passes-the-queue-unjudged',
+    why: 'the queue passes a number it had no time to judge, as a pull request may, and nothing stands between it and main (D-564)',
+    file: '.github/workflows/ci.yml',
+    find: "github.event_name == 'pull_request' && '--judged-later' || ''",
+    replace: "'--judged-later'",
+    tests: ['scripts/browser-measurement.test.ts'],
+  },
+  {
     id: 'browser-container-accepts-a-different-client',
     why: 'the test client and browser revisions differ, so CI fails after startup instead of refusing the incompatible setup',
     file: '.github/actions/browsers/action.yml',

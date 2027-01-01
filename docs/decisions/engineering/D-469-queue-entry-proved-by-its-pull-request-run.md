@@ -1,5 +1,7 @@
 # D-469. A queue entry with the very tree of its pull request is proved by that pull request's run — amends D-399, D-332
 
+*Amended by D-564: a pull request’s run in which a measuring leg had no time to judge a number is no proof either.*
+
 **Decided by the owner (2026-12-22):** a test green on the pull request is not run again in the queue on the same content,
 and the gates stay reliable. When main has not moved under a pull request, the queue builds a commit with exactly the
 tree the pull request ran, and ran all of it again: about 200 runner-minutes and 23 minutes of waiting for the same answer.

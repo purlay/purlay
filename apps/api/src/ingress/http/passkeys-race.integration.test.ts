@@ -202,6 +202,31 @@ describe('integration: an account that changes between the asking and the answer
     expect(await keysOf(owner)).toBe(0);
   });
 
+  test.each([
+    ['on', false, true],
+    ['off', true, false],
+  ])(
+    'the second step turned %s while the answer waits: nothing is added',
+    async (_, was, becomes) => {
+      const owner = await anOwner();
+      const send = await anAddition(owner);
+      const turn = async (on: boolean, through: Executor): Promise<unknown> =>
+        await through
+          .updateTable('users')
+          .set({ two_factor_enabled: on })
+          .where('id', '=', owner.person.userId)
+          .execute();
+      await turn(was, db);
+      const [added] = await whileHeld(
+        owner,
+        [send],
+        async (holding) => await turn(becomes, holding),
+      );
+      expect(added?.status).toBe(400);
+      expect(await keysOf(owner)).toBe(0);
+    },
+  );
+
   test('the password changed while the asking waits: no options', async () => {
     const owner = await anOwner();
     const [asked] = await whileHeld(

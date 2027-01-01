@@ -1,17 +1,29 @@
 /**
- * The caller's own passkeys over HTTP (#2517, D-566): one asked for and added. Validated, handed to `modules/auth`, and
- * answered. `GET /api/me/sign-in` lists them (`my-sign-in.ts`).
+ * The caller's own passkeys over HTTP (#2517, D-566): one asked for, added and named. Validated, handed to `modules/auth`,
+ * and answered. `GET /api/me/sign-in` lists them (`my-sign-in.ts`).
  */
-import { PasskeyOptionsRequest, type Passkey, type PasskeyCreationOptions } from '@purlay/types';
+import { Value } from '@sinclair/typebox/value';
+import {
+  PasskeyOptionsRequest,
+  PasskeyRename,
+  Uuid,
+  type Passkey,
+  type PasskeyCreationOptions,
+} from '@purlay/types';
 import { passkeyPartyOf, type PasskeyParty } from '../../modules/auth/passkey-party';
 import { tellPasskeyAdded } from '../../modules/auth/passkey-letters';
-import { addPasskey, askPasskeyAddition } from '../../modules/auth/passkeys';
+import {
+  addPasskey,
+  askPasskeyAddition,
+  passkeyNotFound,
+  renamePasskey,
+} from '../../modules/auth/passkeys';
 import type { Network } from '../../platform/client-key';
 import { AppError } from '../../platform/errors';
 import type { AuthDependencies } from './auth';
 import { requireIndependentSession } from './session';
 import { signInServerOf } from './sign-in-server';
-import { validated } from './validate';
+import { IN_CHARACTERS, validated } from './validate';
 
 type PasskeyRoute = Pick<AuthDependencies, 'auth' | 'database' | 'clock' | 'config' | 'log'>;
 
@@ -63,4 +75,18 @@ export const addMyPasskey = async (
     caller,
     body,
   );
+};
+
+/** `PATCH /api/me/passkeys/:passkeyId` — what the caller calls a key of their own. */
+export const renameMyPasskey = async (
+  dependencies: PasskeyRoute,
+  request: Request,
+  passkeyId: string,
+  body: unknown,
+): Promise<void> => {
+  partyOf(dependencies);
+  const { userId } = await requireIndependentSession(dependencies.auth, request);
+  const { name } = validated(PasskeyRename, body, IN_CHARACTERS);
+  if (!Value.Check(Uuid, passkeyId)) throw passkeyNotFound();
+  await renamePasskey(dependencies.database, userId, passkeyId, name.trim());
 };

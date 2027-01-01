@@ -43,7 +43,7 @@ the ways in, erases an account or exports it has to know it before the first one
 13. **Counted by network**, a hundred challenges and a hundred answers in fifteen minutes, given back by a sign-in that works. There is no
     count by person: an answer that is not theirs names nobody.
 
-**Adding** (`modules/auth/passkeys.ts`; `API.md` has the routes).
+**Adding and naming** (`modules/auth/passkeys.ts`; `API.md` has the routes).
 
 14. **Proof before the options**, as for a change of address: the password where the account has one, a code where its second step is on,
     and without a password a sign-in of the last 15 minutes. The finished addition asks for the same session and the challenge, no more:
@@ -54,7 +54,8 @@ the ways in, erases an account or exports it has to know it before the first one
     person's row held, where the rule about an organisation is asked again too.
 17. **A key that is held already, by anybody, is an addition that failed** (`400 PASSKEY_NOT_ADDED`), which says no more than that.
 18. **Adding sends a letter and writes `account.passkey_added`**, neither with a name. It ends no session.
-19. **Whether a key may be removed** is the rule of (3) asked of the account without it.
+19. **Whether a key may be removed** is the rule of (3) asked of the account without it. Naming one asks for the session alone.
+
 **Not yet.** There is no screen, and no route that removes a key. `passkey` of `AuthMethods` says whether this server takes them, not
 whether anybody has one.
 

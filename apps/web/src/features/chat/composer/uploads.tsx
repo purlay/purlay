@@ -260,6 +260,7 @@ const uploadRefusal = (
     case 'PASSKEY_NOT_OFFERED':
     case 'PASSKEY_NOT_ADDED':
     case 'PASSKEYS_LIMIT':
+    case 'PASSKEY_NOT_FOUND':
     case 'FORBIDDEN':
     // The session gate takes the person to turn on two-step verification (D-239).
     case 'TWO_FACTOR_REQUIRED':

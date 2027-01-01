@@ -127,6 +127,7 @@ import {
   PasskeyAdditionRequest,
   PasskeyCreationOptions,
   PasskeyOptionsRequest,
+  PasskeyRename,
   SetLocaleRequest,
   WorkspaceMember,
   WorkspaceMemberList,
@@ -621,6 +622,14 @@ export const ENDPOINTS = [
     auth: 'session',
     body: PasskeyAdditionRequest,
     responses: { 201: Passkey },
+  }),
+  read({
+    id: 'renameMyPasskey',
+    method: 'PATCH',
+    path: '/api/me/passkeys/:passkeyId',
+    auth: 'session',
+    body: PasskeyRename,
+    responses: { 204: null },
   }),
   // Another address for the caller's account (D-565): a letter to it, and word to the one it has. `202` whatever the address.
   // A client reads the change that waits in `GET /api/me/sign-in`.

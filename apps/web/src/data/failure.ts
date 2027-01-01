@@ -251,6 +251,7 @@ export const failureKey = (code: FailureCode): FailureKey => {
     case 'ATTACHMENT_NOT_FOUND':
     case 'SESSION_NOT_FOUND':
     case 'IDENTITY_NOT_LINKED':
+    case 'PASSKEY_NOT_FOUND':
     case 'INVITATION_NOT_FOUND':
     case 'EXPORT_NOT_FOUND':
     case 'SIGN_IN_LINK_NOT_FOUND':

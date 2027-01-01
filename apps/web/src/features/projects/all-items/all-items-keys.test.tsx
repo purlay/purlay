@@ -199,7 +199,9 @@ const pickChoice = async (at: AllItemsWorld, name: RegExp): Promise<void> => {
 
 const ONE_PROJECT = [inGebze(1), inGebze(2)];
 
-const chooseTwo = async (items: Parameters<typeof openAllItems>[0]['items']) => {
+const chooseTwo = async (
+  items: Parameters<typeof openAllItems>[0]['items'],
+): Promise<AllItemsWorld> => {
   const at = await visit({ items });
   await choose(at, 1);
   await choose(at, 2);
@@ -277,7 +279,7 @@ describe('what the menu’s entries do', () => {
       await take(at, 1, /^Copy$/);
       await person().click(at.view.getByRole('menuitem', { name }));
       await settle();
-      return copied();
+      return await copied();
     };
     expect(await copy('Copy ID')).toBe('IZM-1');
     expect(await copy('Copy link')).toContain(id(1));

@@ -331,6 +331,17 @@
   }
 }
 
+/*
+ * A link a finger may hold for a menu of the app's own (a channel's bookmark, #3166): on a touch screen the browser selects
+ * nothing and draws no callout over it. A mouse is given nothing.
+ */
+@utility held-by-finger {
+  @media (pointer: coarse) and (hover: none) {
+    -webkit-touch-callout: none;
+    user-select: none;
+  }
+}
+
 /* Inside the dark toast the keyboard's line is the light blue that reads on it, in both themes (polish v5.2). */
 @utility work-inverse {
   --focus-ring: var(--focus-on-inverse);

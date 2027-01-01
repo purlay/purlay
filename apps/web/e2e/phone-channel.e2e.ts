@@ -104,7 +104,7 @@ for (const width of [360, 390]) {
       await expect(page.getByRole('img', { name: /^Notifications: nothing until/ })).toBeVisible();
     });
 
-    test('a bookmark’s chip draws no × on a finger’s screen, and is removed from what a long press opens', async ({
+    test('a bookmark’s chip draws no × on a finger’s screen, and is removed from what a long press opens @look', async ({
       page,
       signIn,
       tenant,
@@ -119,9 +119,16 @@ for (const width of [360, 390]) {
       const bar = page.getByRole('navigation', { name: 'Bookmarks' });
       const chip = bar.getByRole('link', { name: 'Nöbet defteri' });
       await expect(chip).toBeVisible();
-      // Kept for a screen reader, drawn nowhere a finger could meet it.
-      const cross = await boxOf(bar.getByRole('button', { name: /^Remove the bookmark/ }));
-      expect(Math.max(cross.width, cross.height)).toBeLessThanOrEqual(1);
+      // Kept for a screen reader, not drawn, and a finger on it meets the link under it.
+      const cross = bar.getByRole('button', { name: /^Remove the bookmark/ });
+      await expect(cross).toHaveCSS('opacity', '0');
+      const hidden = await boxOf(cross);
+      expect(
+        await page.evaluate(
+          ([px, py]) => document.elementFromPoint(px, py)?.closest('a')?.textContent,
+          [hidden.x + hidden.width / 2, hidden.y + hidden.height / 2] as const,
+        ),
+      ).toBe('Nöbet defteri');
       const drawn = await boxOf(chip);
       const middle = { x: drawn.x + drawn.width / 2, y: drawn.y + drawn.height / 2 };
       for (const y of [middle.y - 21, middle.y + 21]) {

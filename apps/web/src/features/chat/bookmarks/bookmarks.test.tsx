@@ -108,6 +108,73 @@ describe('what a person types for a bookmark', () => {
   });
 });
 
+const press = (chip: HTMLElement, pointerType: string): void => {
+  fireEvent.pointerDown(chip, { pointerType, clientX: 30, clientY: 20 });
+};
+
+describe('a bookmark under a finger', () => {
+  test('a held chip opens what can be done to it, and removing it there removes it', async () => {
+    const server = aServer([aBookmark()]);
+    const view = await mountChannel({ messages: page([]), api: server });
+    try {
+      const chip = within(barOf(view)).getByRole('link', { name: 'Runbook' });
+      press(chip, 'touch');
+      const sheet = within(await view.findByRole('dialog', { name: 'Runbook' }));
+      // The click that ends the press is the press's, not the link's.
+      expect(fireEvent.click(chip)).toBe(false);
+      await person().click(sheet.getByRole('button', { name: 'Remove the bookmark Runbook' }));
+      await settle();
+      expect(server.removed).toHaveLength(1);
+    } finally {
+      view.unmountAll();
+    }
+  });
+
+  for (const [outcome, said] of [
+    ['is copied', 'Link copied'],
+    ['that cannot be copied says so', 'Couldn’t copy. Select the text and copy it yourself.'],
+  ] as const) {
+    test(`its link ${outcome}, from the sheet a phone’s own long press opens`, async () => {
+      const view = await mountChannel({
+        messages: page([]),
+        api: aServer([aBookmark()]),
+        copy: () =>
+          said === 'Link copied' ? Promise.resolve() : Promise.reject(new Error('denied')),
+      });
+      try {
+        const chip = within(barOf(view)).getByRole('link', { name: 'Runbook' });
+        press(chip, 'touch');
+        expect(fireEvent.contextMenu(chip)).toBe(false);
+        const sheet = within(view.getByRole('dialog', { name: 'Runbook' }));
+        await person().click(sheet.getByRole('button', { name: 'Copy link' }));
+        await settle();
+        expect(view.getByText(said)).toBeDefined();
+      } finally {
+        view.unmountAll();
+      }
+    });
+  }
+
+  test('a mouse held and a finger that scrolls open nothing', async () => {
+    const server = aServer(['Mouse', 'Scrolled', 'Held'].map((title) => aBookmark({ title })));
+    const view = await mountChannel({ messages: page([]), api: server });
+    try {
+      const chip = (name: string): HTMLElement => within(barOf(view)).getByRole('link', { name });
+      const [mouse, scrolled, held] = [chip('Mouse'), chip('Scrolled'), chip('Held')];
+      press(mouse, 'mouse');
+      expect(fireEvent.contextMenu(mouse)).toBe(true);
+      press(scrolled, 'touch');
+      fireEvent.pointerMove(scrolled, { pointerType: 'touch', clientX: 90, clientY: 20 });
+      // Begun last: once its sheet is here, the earlier two have had their time.
+      press(held, 'touch');
+      await view.findByRole('dialog', { name: 'Held' });
+      expect(view.queryAllByRole('dialog', { hidden: true })).toHaveLength(1);
+    } finally {
+      view.unmountAll();
+    }
+  });
+});
+
 describe('a channel’s bookmarks', () => {
   test('a bookmark accepted before access changed cannot restore its private link when its response arrives late', async () => {
     const pending = Promise.withResolvers<ChannelBookmark>();

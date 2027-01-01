@@ -26,7 +26,8 @@ import { NO_PROJECT_ID } from '../../router/project-addresses';
 import { useWorkspace } from '../shell/workspace';
 import type { UnguardedRequest } from './item-turns';
 import type { ItemsServerOf } from './optimistic-change';
-import { projectSnapshotKey, shareSnapshot, useRefetchOnWindowFocus } from './project-store';
+import { projectSnapshotKey, shareSnapshot } from './project-store';
+import { useRefetchOnWindowFocus } from '../../data/use-refetch-on-window-focus';
 import { useProjectsApi } from './projects-api';
 
 export { NO_PROJECT_ID };

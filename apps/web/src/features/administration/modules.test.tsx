@@ -82,7 +82,7 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
   test('lists each module with its state, what a stop takes with it, and the stop’s reason', async () => {
     const server = serverOf();
     const view = await renderAdministration('modules', server.answer);
-    const projects = within(await view.findByRole('region', { name: 'projects' }));
+    const projects = within(await view.findByRole('region', { name: 'Projects' }));
     expect(projects.getByText('Running')).toBeDefined();
     expect(projects.getByText('tasks')).toBeDefined();
     expect(
@@ -109,9 +109,9 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
         : undefined,
     );
     const view = await renderAdministration('modules', server.answer);
-    const projects = within(await view.findByRole('region', { name: 'projects' }));
+    const projects = within(await view.findByRole('region', { name: 'Projects' }));
     await person().click(projects.getByRole('button', { name: 'Stop…' }));
-    const dialog = within(view.getByRole('dialog', { name: 'Stop projects' }));
+    const dialog = within(view.getByRole('dialog', { name: 'Stop Projects' }));
     expect(dialog.getByText('Also stops, because it requires this one: tasks')).toBeDefined();
     // Not a schema copied into the client: the server refuses, and the field says so.
     await person().click(dialog.getByRole('button', { name: 'Stop module' }));
@@ -128,11 +128,11 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
     expect(server.writes[1]?.path).toBe('/api/server/modules/projects/suspension');
     expect(
       await view.findByText(
-        'projects is stopped. Every node stops serving it within two seconds. Stopped with it: tasks.',
+        'Projects is stopped. Every node stops serving it within two seconds. Stopped with it: tasks.',
       ),
     ).toBeDefined();
     // The list is read again: the stop and its reason, and the module out because of it.
-    const stopped = within(await view.findByRole('region', { name: 'projects' }));
+    const stopped = within(await view.findByRole('region', { name: 'Projects' }));
     expect(await stopped.findByText('Stopped for every workspace')).toBeDefined();
     expect(stopped.getByText('leaks rows between tickets')).toBeDefined();
     expect(
@@ -147,9 +147,9 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
   test('a stop that takes the product down is sent only once it is meant, with force', async () => {
     const server = serverOf();
     const view = await renderAdministration('modules', server.answer);
-    const chat = within(await view.findByRole('region', { name: 'chat' }));
+    const chat = within(await view.findByRole('region', { name: 'Chat' }));
     await person().click(chat.getByRole('button', { name: 'Stop…' }));
-    const dialog = within(view.getByRole('dialog', { name: 'Stop chat' }));
+    const dialog = within(view.getByRole('dialog', { name: 'Stop Chat' }));
     await person().type(dialog.getByLabelText('Reason'), 'incident');
     const stop = dialog.getByRole('button', { name: 'Stop module' });
     expect(stop.hasAttribute('disabled')).toBe(true);
@@ -161,7 +161,7 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
     expect(server.writes).toEqual([]);
     await person().click(
       dialog.getByRole('checkbox', {
-        name: 'Stopping chat takes the product down for every workspace. I mean it.',
+        name: 'Stopping Chat takes the product down for every workspace. I mean it.',
       }),
     );
     await person().click(stop);
@@ -189,7 +189,7 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
     );
     const view = await renderAdministration('modules', server.answer);
     await person().click(
-      within(await view.findByRole('region', { name: 'projects' })).getByRole('button', {
+      within(await view.findByRole('region', { name: 'Projects' })).getByRole('button', {
         name: 'Stop…',
       }),
     );
@@ -221,7 +221,7 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
     );
     const view = await renderAdministration('modules', server.answer);
     await person().click(
-      within(await view.findByRole('region', { name: 'projects' })).getByRole('button', {
+      within(await view.findByRole('region', { name: 'Projects' })).getByRole('button', {
         name: 'Stop…',
       }),
     );
@@ -230,7 +230,7 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
     await person().click(dialog.getByRole('button', { name: 'Stop module' }));
     expect(
       await dialog.findByText(
-        'A node of this cluster does not read stopped modules yet, so it would go on serving projects. Finish the rollout, then stop it.',
+        'A node of this cluster does not read stopped modules yet, so it would go on serving Projects. Finish the rollout, then stop it.',
       ),
     ).toBeDefined();
     expect(view.getByRole('dialog')).toBeDefined();
@@ -242,17 +242,17 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
     const server = serverOf();
     const view = await renderAdministration('modules', server.answer);
     await person().click(
-      within(await view.findByRole('region', { name: 'projects' })).getByRole('button', {
+      within(await view.findByRole('region', { name: 'Projects' })).getByRole('button', {
         name: 'Stop…',
       }),
     );
     const dialog = within(view.getByRole('dialog'));
     await person().type(dialog.getByLabelText('Reason'), 'incident');
     await person().click(dialog.getByRole('button', { name: 'Stop module' }));
-    const stopped = within(await view.findByRole('region', { name: 'projects' }));
+    const stopped = within(await view.findByRole('region', { name: 'Projects' }));
     await person().click(await stopped.findByRole('button', { name: 'Let it run again' }));
     expect(
-      await view.findByText('projects is running again. Running again with it: tasks.'),
+      await view.findByText('Projects is running again. Running again with it: tasks.'),
     ).toBeDefined();
     expect(server.writes.at(-1)?.body).toEqual({ state: 'running' });
     view.unmount();
@@ -269,7 +269,7 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
       writes.push(call);
       return adminJson({ module: 'tasks', state: 'running', changed: false, alsoAffected: [] });
     });
-    const projects = within(await view.findByRole('region', { name: 'projects' }));
+    const projects = within(await view.findByRole('region', { name: 'Projects' }));
     await person().click(projects.getByRole('button', { name: 'Stop…' }));
     expect(view.getByRole('dialog')).toBeDefined();
     await person().keyboard('{Escape}');
@@ -294,7 +294,7 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
           ? adminError()
           : undefined,
     );
-    const projects = within(await view.findByRole('region', { name: 'projects' }));
+    const projects = within(await view.findByRole('region', { name: 'Projects' }));
     await person().click(projects.getByRole('button', { name: 'Let it run again' }));
     expect(await projects.findByRole('alert')).toBeDefined();
     expect(projects.getByText('Stopped for every workspace')).toBeDefined();
@@ -307,9 +307,9 @@ describe('stopping and resuming a module (D-296, D-323)', () => {
       isList(call) ? hold.promise : undefined,
     );
     expect(await loading.findByText('Loading')).toBeDefined();
-    expect(loading.queryByRole('region', { name: 'chat' })).toBeNull();
+    expect(loading.queryByRole('region', { name: 'Chat' })).toBeNull();
     hold.resolve(adminJson({ data: [CHAT] }));
-    expect(await loading.findByRole('region', { name: 'chat' })).toBeDefined();
+    expect(await loading.findByRole('region', { name: 'Chat' })).toBeDefined();
     loading.unmount();
     let reads = 0;
     const view = await renderAdministration('modules', (call) => {

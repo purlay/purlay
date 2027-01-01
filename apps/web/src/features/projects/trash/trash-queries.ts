@@ -7,7 +7,7 @@ import {
 import type { TrashPage } from '@purlay/types';
 import { keys } from '../../../data/keys';
 import { useWorkspace } from '../../shell/workspace';
-import { useRefetchOnWindowFocus } from '../project-store';
+import { useRefetchOnWindowFocus } from '../../../data/use-refetch-on-window-focus';
 import { useProjectsApi } from '../projects-api';
 
 export const useTrash = (

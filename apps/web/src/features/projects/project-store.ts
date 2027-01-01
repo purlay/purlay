@@ -15,7 +15,7 @@ import {
   type QueryClient,
   type UseQueryResult,
 } from '@tanstack/react-query';
-import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useSyncExternalStore } from 'react';
 import type {
   ProjectDetail,
   FieldValue,
@@ -29,34 +29,12 @@ import { keys } from '../../data/keys';
 import { keepDefinitions, readItemsAgain, dropDefinitionsRead } from '../../data/project-cache';
 import { rowValuesOf, underFields, withRowValues } from './fields/field-values';
 import { useWorkspace } from '../shell/workspace';
+import { useRefetchOnWindowFocus } from '../../data/use-refetch-on-window-focus';
 import type { ProjectsApi } from '../../data/endpoints/projects';
 import { useProjectsApi } from './projects-api';
 import { tookAway } from './taken-away';
 
 export const projectSnapshotKey = keys.projectSnapshot;
-
-/**
- * Reads a query again when the window itself takes the focus back (G0c CO-P9). The query's own `refetchOnWindowFocus` hears
- * only a tab shown again (`visibilitychange`); a person who comes back from another window in front of the browser, the tab
- * never hidden, was shown the list as it was. A read already on its way is not asked twice.
- */
-export const useRefetchOnWindowFocus = (
-  refetch: UseQueryResult['refetch'],
-  enabled = true,
-): void => {
-  const latest = useRef(refetch);
-  latest.current = refetch;
-  useEffect(() => {
-    if (!enabled) return;
-    const again = (): void => {
-      void latest.current({ cancelRefetch: false });
-    };
-    window.addEventListener('focus', again);
-    return (): void => {
-      window.removeEventListener('focus', again);
-    };
-  }, [enabled]);
-};
 
 /** How a project's snapshot is read: its key and its request, for its screen and for a read ahead of it. */
 interface SnapshotQuery {

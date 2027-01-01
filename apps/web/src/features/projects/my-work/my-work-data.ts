@@ -30,7 +30,7 @@ import { keys } from '../../../data/keys';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useSession } from '../../session/session';
 import { useWorkspace } from '../../shell/workspace';
-import { useRefetchOnWindowFocus } from '../project-store';
+import { useRefetchOnWindowFocus } from '../../../data/use-refetch-on-window-focus';
 import { keepAcrossDayTurn } from '../today';
 import { useWorkspaceDays } from '../workspace-days';
 import { projectQuery } from '../project-work';

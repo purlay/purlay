@@ -1513,6 +1513,45 @@ describe('the endpoints', () => {
       body: { provider: 'google', password: 'pw', code: '123456' },
     });
 
+    const made = {
+      id: '0199a000-0000-7000-8000-00000000000a',
+      name: null,
+      createdAt: '2026-12-02T08:00:00.000Z',
+      usable: true,
+      removable: true,
+    };
+    const device = {
+      id: 'Y3JlZA',
+      rawId: 'Y3JlZA',
+      type: 'public-key',
+      response: { clientDataJSON: 'eA', attestationObject: 'eQ' },
+    } as const;
+    const options = harness({
+      challenge: 'c',
+      rp: { name: 'Purlay' },
+      user: { id: 'u', name: 'n', displayName: 'd' },
+      pubKeyCredParams: [],
+    });
+    await options.api.askPasskeyOptions({ password: 'pw' });
+    const addition = harness(made);
+    await addition.api.addPasskey(device);
+    const naming = harness(null);
+    await naming.api.renamePasskey(made.id, 'Laptop');
+    const removal = harness({ rpId: 'localhost', credentialId: 'Y3JlZA' });
+    await removal.api.removePasskey(made.id, { code: '123456' });
+    expect(
+      [options, addition, naming, removal].map((each) => [
+        each.calls[0]?.method,
+        each.calls[0]?.url,
+        each.calls[0]?.body,
+      ]),
+    ).toEqual([
+      ['POST', '/api/me/passkeys/options', { password: 'pw' }],
+      ['POST', '/api/me/passkeys', device],
+      ['PATCH', `/api/me/passkeys/${made.id}`, { name: 'Laptop' }],
+      ['POST', `/api/me/passkeys/${made.id}/remove`, { code: '123456' }],
+    ]);
+
     const shown = { email: 'new@example.test', currentEmail: 'old@example.test', signsIn: true };
     const address = harness(shown);
     const spent = 'c'.repeat(64);

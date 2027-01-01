@@ -21,7 +21,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { pointerMoved } from '../../../ui/pointer-moved';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
-import { useActiveOption } from '../parts/active-option';
+import { useActiveOption } from '../../../ui/active-option';
 import { DayPicker } from '../parts/day-picker';
 import { LabelDot } from '../parts/label-chip';
 import { LabelPicker } from '../parts/label-picker';

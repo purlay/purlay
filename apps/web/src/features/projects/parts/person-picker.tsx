@@ -18,7 +18,7 @@ import { pointerMoved } from '../../../ui/pointer-moved';
 import { peopleMatching } from '../person-match';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
 import type { EditEnd } from '../views/cell-edit';
-import { useActiveOption } from './active-option';
+import { useActiveOption } from '../../../ui/active-option';
 import { Face } from './face';
 import { useAsked } from './use-asked';
 import { WorkGlyph } from './work-glyph';

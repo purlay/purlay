@@ -37,7 +37,7 @@ import { projectSnapshotKey } from './project-store';
 import { useProjectsApi } from './projects-api';
 import { branchOf, mayUnlink, useUnlinkRights } from './project-work';
 import { StatusGlyph } from '../../ui/status-glyph';
-import { useActiveOption } from './parts/active-option';
+import { useActiveOption } from '../../ui/active-option';
 import { WorkButton, WorkIconButton } from './parts/work-button';
 import { workMenuContentClasses } from './parts/work-menu';
 import { duringChange } from './parts/last-changes';

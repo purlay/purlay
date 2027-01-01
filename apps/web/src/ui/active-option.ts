@@ -7,10 +7,12 @@
  * that one. A find, which holds nothing, marks none (#2480). The pointer makes a choice active only when it has moved itself
  * (`pointerMoved`).
  *
+ * Here, not with one module’s pickers: Chat’s New message walks the same way.
+ *
  * Not the lists that open at a caret (a comment's people, Chat's suggestions): there Home and End belong to the words.
  */
 import { useCallback, useEffect, useState } from 'react';
-import { duringComposition, useCompositionOfMounted } from '../../../ui/ime-composition';
+import { duringComposition, useCompositionOfMounted } from './ime-composition';
 
 const modified = (event: React.KeyboardEvent): boolean =>
   event.shiftKey || event.ctrlKey || event.altKey || event.metaKey;

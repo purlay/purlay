@@ -99,9 +99,9 @@ describe('New message', () => {
       true,
     );
     // The person themselves is not offered.
-    expect(view.queryByRole('button', { name: new RegExp(`^${ME.displayName}`) })).toBeNull();
-    await person().click(view.getByRole('button', { name: new RegExp(`^${ALICE.displayName}`) }));
-    await person().click(view.getByRole('button', { name: new RegExp(`^${BOB.displayName}`) }));
+    expect(view.queryByRole('option', { name: new RegExp(`^${ME.displayName}`) })).toBeNull();
+    await person().click(view.getByRole('option', { name: new RegExp(`^${ALICE.displayName}`) }));
+    await person().click(view.getByRole('option', { name: new RegExp(`^${BOB.displayName}`) }));
     expect(dialog.textContent).toContain(`To: ${ALICE.displayName}, ${BOB.displayName}`);
     await expectNoAxeViolations(dialog);
     await person().click(view.getByRole('button', { name: 'Start conversation' }));
@@ -132,22 +132,22 @@ describe('New message', () => {
     });
     await startNew(view);
     for (const one of crowd.slice(0, CONVERSATION_PEOPLE_MAX - 1)) {
-      await person().click(view.getByRole('button', { name: new RegExp(`^${one.displayName}`) }));
+      await person().click(view.getByRole('option', { name: new RegExp(`^${one.displayName}`) }));
     }
     expect(
       view.getByText('That is as many as a conversation holds; a channel holds more.'),
     ).toBeDefined();
     const next = crowd[CONVERSATION_PEOPLE_MAX - 1]?.displayName ?? '';
     expect(
-      view.getByRole('button', { name: new RegExp(`^${next}`) }).hasAttribute('disabled'),
-    ).toBe(true);
+      view.getByRole('option', { name: new RegExp(`^${next}`) }).getAttribute('aria-disabled'),
+    ).toBe('true');
     // One picked can still be unpicked.
     const first = crowd[0]?.displayName ?? '';
     expect(
       view
-        .getByRole('button', { name: new RegExp(`^${first}`), pressed: true })
-        .hasAttribute('disabled'),
-    ).toBe(false);
+        .getByRole('option', { name: new RegExp(`^${first}`), selected: true })
+        .getAttribute('aria-disabled'),
+    ).toBeNull();
     view.unmount();
   });
 
@@ -155,8 +155,8 @@ describe('New message', () => {
     const view = await open();
     await startNew(view);
     await person().type(view.getByLabelText('Find a person'), 'bo');
-    expect(view.queryByRole('button', { name: new RegExp(`^${ALICE.displayName}`) })).toBeNull();
-    expect(view.getByRole('button', { name: new RegExp(`^${BOB.displayName}`) })).toBeDefined();
+    expect(view.queryByRole('option', { name: new RegExp(`^${ALICE.displayName}`) })).toBeNull();
+    expect(view.getByRole('option', { name: new RegExp(`^${BOB.displayName}`) })).toBeDefined();
     await person().type(view.getByLabelText('Find a person'), 'zzz');
     expect(view.getByText('Nobody by that name')).toBeDefined();
     view.unmount();
@@ -183,8 +183,8 @@ describe('New message', () => {
       const field = view.getByLabelText('Find a person');
       await person().clear(field);
       await person().type(field, typed);
-      expect(view.getByRole('button', { name: new RegExp(`^${isik.displayName}`) })).toBeDefined();
-      expect(view.queryByRole('button', { name: new RegExp(`^${ALICE.displayName}`) })).toBeNull();
+      expect(view.getByRole('option', { name: new RegExp(`^${isik.displayName}`) })).toBeDefined();
+      expect(view.queryByRole('option', { name: new RegExp(`^${ALICE.displayName}`) })).toBeNull();
     }
     view.unmount();
   });
@@ -192,13 +192,13 @@ describe('New message', () => {
   test('a person picked twice is unpicked', async () => {
     const view = await open();
     await startNew(view);
-    const pick = view.getByRole('button', { name: new RegExp(`^${ALICE.displayName}`) });
+    const pick = view.getByRole('option', { name: new RegExp(`^${ALICE.displayName}`) });
     await person().click(pick);
-    const picked = view.getByRole('button', {
+    const picked = view.getByRole('option', {
       name: new RegExp(`^${ALICE.displayName}`),
-      pressed: true,
+      selected: true,
     });
-    expect(picked.getAttribute('aria-pressed')).toBe('true');
+    expect(picked.getAttribute('aria-selected')).toBe('true');
     await person().click(picked);
     expect(view.getByRole('dialog').textContent).toContain('To: nobody yet');
     view.unmount();
@@ -207,13 +207,13 @@ describe('New message', () => {
   test('a picked person is a chip in To:, and taken off from it', async () => {
     const view = await open();
     await startNew(view);
-    await person().click(view.getByRole('button', { name: new RegExp(`^${ALICE.displayName}`) }));
+    await person().click(view.getByRole('option', { name: new RegExp(`^${ALICE.displayName}`) }));
     const off = view.getByRole('button', { name: `Take ${ALICE.displayName} off` });
     await person().click(off);
     expect(
       view
-        .getByRole('button', { name: new RegExp(`^${ALICE.displayName}`) })
-        .getAttribute('aria-pressed'),
+        .getByRole('option', { name: new RegExp(`^${ALICE.displayName}`) })
+        .getAttribute('aria-selected'),
     ).toBe('false');
     expect(view.queryByRole('button', { name: `Take ${ALICE.displayName} off` })).toBeNull();
     view.unmount();
@@ -228,7 +228,7 @@ describe('New message', () => {
       },
     });
     await startNew(view);
-    await person().click(view.getByRole('button', { name: new RegExp(`^${ALICE.displayName}`) }));
+    await person().click(view.getByRole('option', { name: new RegExp(`^${ALICE.displayName}`) }));
     await person().click(view.getByRole('button', { name: 'Cancel' }));
     await settle();
     expect(view.queryByRole('dialog')).toBeNull();
@@ -244,7 +244,7 @@ describe('New message', () => {
       openConversation: () => Promise.reject(new ApiError(0, 'NETWORK', 'offline')),
     });
     await startNew(view);
-    await person().click(view.getByRole('button', { name: new RegExp(`^${ALICE.displayName}`) }));
+    await person().click(view.getByRole('option', { name: new RegExp(`^${ALICE.displayName}`) }));
     await person().click(view.getByRole('button', { name: 'Start conversation' }));
     await settle();
     expect(view.getByRole('alert').textContent).toMatch(/^The conversation could not be started\./);
@@ -257,7 +257,7 @@ describe('New message', () => {
     await startNew(view);
     const dialog = within(view.getByRole('dialog'));
     expect(dialog.getByRole('status').textContent).toBe('Loading people…');
-    expect(dialog.queryByRole('button', { name: new RegExp(`^${ALICE.displayName}`) })).toBeNull();
+    expect(dialog.queryByRole('option', { name: new RegExp(`^${ALICE.displayName}`) })).toBeNull();
     view.unmount();
   });
 
@@ -273,7 +273,7 @@ describe('New message', () => {
     fail = false;
     await person().click(view.getByRole('button', { name: 'Retry' }));
     await settle();
-    expect(view.getByRole('button', { name: new RegExp(`^${ALICE.displayName}`) })).toBeDefined();
+    expect(view.getByRole('option', { name: new RegExp(`^${ALICE.displayName}`) })).toBeDefined();
     view.unmount();
   });
 
@@ -288,12 +288,95 @@ describe('New message', () => {
     view.getByRole('button', { name: 'New message' }).focus();
     await person().keyboard('{Enter}');
     await settle();
-    view.getByRole('button', { name: new RegExp(`^${BOB.displayName}`) }).focus();
-    await person().keyboard('{Enter}');
+    view.getByRole('combobox', { name: 'Find a person' }).focus();
+    await person().keyboard('Bob{Enter}');
     view.getByRole('button', { name: 'Start conversation' }).focus();
     await person().keyboard('{Enter}');
     await settle();
     expect(asked).toEqual([[BOB.id]]);
+    view.unmount();
+  });
+
+  const pressed = (view: View, name: string): string | null =>
+    view.getByRole('option', { name: new RegExp(`^${name}`) }).getAttribute('aria-selected');
+
+  test('Enter chooses the first match and empties the search, and says who was chosen (#3166)', async () => {
+    const view = await open();
+    await startNew(view);
+    const field = view.getByRole('combobox', { name: 'Find a person' });
+    await person().type(field, 'bo{Enter}');
+    expect(pressed(view, BOB.displayName)).toBe('true');
+    expect((field as HTMLInputElement).value).toBe('');
+    expect(view.getByRole('dialog').textContent).toContain(`To: ${BOB.displayName}`);
+    // A match already picked stays picked: Enter chooses, it does not take back.
+    await person().type(field, 'bo{Enter}');
+    expect(pressed(view, BOB.displayName)).toBe('true');
+    expect((field as HTMLInputElement).value).toBe('');
+    view.unmount();
+  });
+
+  test('Enter with nothing typed picks nobody, until the arrows have walked to somebody', async () => {
+    const view = await open();
+    await startNew(view);
+    const field = view.getByRole('combobox', { name: 'Find a person' });
+    field.focus();
+    await person().keyboard('{Enter}');
+    expect(view.getByRole('dialog').textContent).toContain('To: nobody yet');
+    expect(field.getAttribute('aria-activedescendant')).toBeNull();
+    const options = view.getAllByRole('option');
+    await person().keyboard('{ArrowDown}');
+    expect(field.getAttribute('aria-activedescendant')).toBe(options[0]?.id ?? '');
+    await person().keyboard('{ArrowDown}');
+    expect(field.getAttribute('aria-activedescendant')).toBe(options[1]?.id ?? '');
+    await person().keyboard('{Enter}');
+    expect(options[1]?.getAttribute('aria-selected')).toBe('true');
+    await person().keyboard('{Enter}');
+    expect(options[1]?.getAttribute('aria-selected')).toBe('false');
+    view.unmount();
+  });
+
+  test('Enter picks nobody past the most a conversation holds, and keeps the search', async () => {
+    const view = await open();
+    await startNew(view);
+    const field = view.getByRole('combobox', { name: 'Find a person' });
+    await person().type(field, 'nobody-like-this{Enter}');
+    expect((field as HTMLInputElement).value).toBe('nobody-like-this');
+    expect(view.getByRole('dialog').textContent).toContain('To: nobody yet');
+    view.unmount();
+  });
+
+  test('lists the people by name, in the Turkish order for a Turkish reader', async () => {
+    const names = ['Zeynep', 'Öykü', 'İpek', 'Onur', 'Çağla', 'Irmak', 'Cem'];
+    const people = names.map((name, n) => ({
+      ...aUser(
+        `person${String(n)}`,
+        `00000000-0000-4000-8000-0000000002${String(n).padStart(2, '0')}`,
+      ),
+      displayName: name,
+    }));
+    const view = await renderApp(<Outlet />, {
+      path: `/w/acme/c/${IDS.api}`,
+      locale: 'tr',
+      api: aSignedInApi({
+        members: () =>
+          Promise.resolve(
+            [ME, ...people].map((user) => ({
+              user,
+              role: 'member' as const,
+              joinedAt: WHEN,
+              profile: NO_PROFILE,
+            })),
+          ),
+      }),
+    });
+    await settle();
+    await person().click(view.getByRole('button', { name: 'Yeni mesaj' }));
+    await view.findByRole('dialog');
+    await settle();
+    const drawn = view
+      .getAllByRole('option')
+      .map((option) => names.find((name) => option.textContent.includes(name)));
+    expect(drawn).toEqual(['Cem', 'Çağla', 'Irmak', 'İpek', 'Onur', 'Öykü', 'Zeynep']);
     view.unmount();
   });
 });

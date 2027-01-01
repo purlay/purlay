@@ -15,7 +15,7 @@ import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
 import { pointerMoved } from '../../../ui/pointer-moved';
 import type { Place } from '../project-work';
-import { useActiveOption } from './active-option';
+import { useActiveOption } from '../../../ui/active-option';
 import { WorkGlyph } from './work-glyph';
 import { useWorkMenuContentClasses, workMenuItemClasses, workMenuSearchClasses } from './work-menu';
 

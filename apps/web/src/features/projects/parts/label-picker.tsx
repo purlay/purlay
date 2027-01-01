@@ -33,7 +33,7 @@ import { sameValue } from '../same-value';
 import { CELL_EDITOR } from '../../../ui/grid-focus';
 import type { EditEnd } from '../views/cell-edit';
 import { useSaidCount } from '../fields/use-said-count';
-import { useActiveOption } from './active-option';
+import { useActiveOption } from '../../../ui/active-option';
 import { LabelDot } from './label-chip';
 import { hueOfTone } from './pill';
 import { WorkButton } from './work-button';

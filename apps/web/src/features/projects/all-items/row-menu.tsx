@@ -3,26 +3,17 @@
  * (`item-actions.ts`), on the chosen rows where the row is one of several chosen, else on that row alone (`chosenSubject`).
  * Move, a copy of the item, its repeats, reminders and templates are the project's own screen's, and are left out.
  */
-import type { SnapshotItem, WorkItem } from '@purlay/types';
+import { itemKeyOf, type SnapshotItem, type WorkItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { NO_PROJECT_ID } from '../../../router/project-addresses';
 import { useSession } from '../../session/session';
 import { everyRight, itemActions, type ItemAction, type ItemRights } from '../item-actions';
 import {
-  ContextAnchor,
-  contextTrigger,
   useItemContextMenu,
   type ContextTarget,
   type ItemContextMenu,
 } from '../parts/item-context-menu';
-import {
-  ItemActionEntries,
-  ItemActionMenu,
-  useCopyItemAddresses,
-  useCopyItemIds,
-} from '../parts/item-menu';
-import { WorkMenuLabel } from '../parts/work-menu';
-import { useCopyBranchName, useCopyItemMarkdown } from '../use-copy-item-words';
+import { ItemActionEntries } from '../parts/item-menu';
+import { RowsContextMenu, useCopyRuns } from '../parts/rows-menu';
 import { assignChosenToMe } from '../views/chosen-fields';
 import { chosenSubject, type ChosenSubject } from '../views/chosen-menu';
 import type { PanelAsk } from '../views/project-views';
@@ -64,17 +55,11 @@ const useRowActions = ({
 ) => readonly ItemAction[]) => {
   const { t } = useI18n();
   const { user } = useSession();
-  const copyIds = useCopyItemIds();
-  const copyLinks = useCopyItemAddresses();
-  const copyBranch = useCopyBranchName();
-  const copyMarkdown = useCopyItemMarkdown();
+  const copies = useCopyRuns();
   const { ground, members, changes, changeOne } = acts;
   return (on) => {
     const rows = on.map(acts.rowOf);
     const [only] = rows.length === 1 ? rows : [];
-    // An item of no project has no key: nothing to copy, nor to name a branch by.
-    const keyed = on.every((item) => item.number !== null);
-    const keys = rows.map((row) => ground.ground.keyOf(row));
     return itemActions(
       {
         count: rows.length,
@@ -91,16 +76,6 @@ const useRowActions = ({
               'change-due': (): void => {
                 onOpen(only.id, 'due');
               },
-              'copy-markdown': (): void => {
-                copyMarkdown(only.id, ground.projectOf(only.id)?.key ?? '');
-              },
-              ...(keyed
-                ? {
-                    'copy-branch': (): void => {
-                      copyBranch(ground.ground.keyOf(only), only.title);
-                    },
-                  }
-                : {}),
             }),
         'assign-me': (): void => {
           assignChosenToMe(
@@ -111,18 +86,19 @@ const useRowActions = ({
             members,
           );
         },
-        ...(keyed
-          ? {
-              'copy-id': (): void => {
-                copyIds(keys);
-              },
-            }
-          : {}),
-        'copy-link': (): void => {
-          copyLinks(
-            on.map((item) => ({ itemId: item.id, projectId: item.projectId ?? NO_PROJECT_ID })),
-          );
-        },
+        ...copies(
+          on.map((item) => {
+            const projectKey = ground.projectOf(item.id)?.key ?? '';
+            return {
+              itemId: item.id,
+              projectId: item.projectId,
+              // None for an item of no project, and none while its project is not read.
+              key: item.number === null ? null : itemKeyOf(projectKey, item.number) || null,
+              title: item.title,
+              projectKey,
+            };
+          }),
+        ),
         delete: (): void => {
           if (only === undefined) changes.remove();
           else acts.removeOne(only.id);
@@ -161,30 +137,28 @@ const OpenRowMenu = ({
       ? t('projects.menu.forChosen', { count: on.length })
       : t('projects.list.moreFor', { key: nameOf(item) });
   return (
-    <ContextAnchor box={target.box}>
-      <ItemActionMenu
-        key={target.n}
-        align="start"
-        label={label}
-        trigger={contextTrigger(label)}
-        open={target.open}
-        onOpenChange={(open) => {
-          if (!open) menu.close(target.n);
-        }}
-        onClosed={() => {
-          menu.closed(target.n, () => {
-            focusRow(itemId);
-          });
-        }}
-      >
-        {on.length > 1 ? (
-          <WorkMenuLabel>{t('projects.list.selected', { count: on.length })}</WorkMenuLabel>
-        ) : null}
-        <ItemActionEntries actions={actionsOf(on)} />
-      </ItemActionMenu>
-    </ContextAnchor>
+    <RowsContextMenu
+      menu={menu}
+      target={target}
+      label={label}
+      count={on.length}
+      onFocusBack={() => {
+        focusRow(itemId);
+      }}
+    >
+      <RowEntries actionsOf={actionsOf} on={on} />
+    </RowsContextMenu>
   );
 };
+
+/** Drawn with the menu alone, so the entries are worked out only while it is open. */
+const RowEntries = ({
+  actionsOf,
+  on,
+}: {
+  readonly actionsOf: (on: readonly WorkItem[]) => readonly ItemAction[];
+  readonly on: readonly WorkItem[];
+}): React.JSX.Element => <ItemActionEntries actions={actionsOf(on)} />;
 
 export const useRowMenu = (
   input: RowMenuInput,

@@ -10,7 +10,6 @@
  * - **Labels, the place and a project's own fields** are changed in the project's own List: nothing here holds them.
  */
 import { useI18n } from '../../../i18n/i18n-provider';
-import type { SnapshotItem } from '@purlay/types';
 import type { BarAction } from '../parts/selection-actions';
 import { SelectionBar } from '../parts/selection-bar';
 import {
@@ -22,25 +21,9 @@ import {
   useStatusAction,
 } from '../views/bulk-actions';
 import { chosenSets } from '../views/chosen-fields';
-import type { ChosenGround } from './chosen-ground';
 import type { ItemActs } from './item-acts';
 
 const NO_STATUSES = [] as const;
-
-/** Why Status is off for these: they are of more than one project, or of one that is not read yet. */
-const useStatusesOf = (
-  items: readonly SnapshotItem[],
-  { projectOf }: ChosenGround,
-): { readonly statuses: Parameters<typeof useStatusAction>[0]; readonly off?: string } => {
-  const { t } = useI18n();
-  const projects = new Map(items.map((item) => [projectOf(item.id)?.id, projectOf(item.id)]));
-  if (projects.size > 1)
-    return { statuses: NO_STATUSES, off: t('projects.allItems.bulk.statusOfMany') };
-  const [project] = projects.values();
-  return project === undefined
-    ? { statuses: NO_STATUSES, off: t('projects.allItems.bulk.statusUnread') }
-    : { statuses: project.statuses };
-};
 
 /**
  * It stands with the table, and draws nothing while no row is chosen: a change on its way is known of by the rows chosen next, as
@@ -61,7 +44,7 @@ export const AllItemsBar = ({
   readonly onClear: () => void;
 }): React.JSX.Element | null => {
   const { t, locale } = useI18n();
-  const { ground, members, refusedFor, changes, markDone } = acts;
+  const { ground, members, changes, markDone } = acts;
   const { items: rows, change, remove, waiting, failure } = changes;
   const sets = chosenSets({
     t,
@@ -71,10 +54,8 @@ export const AllItemsBar = ({
     work: () => ({ labels: [], members }),
     change,
   });
-  const { statuses, off: noStatus } = useStatusesOf(rows, ground);
-  const noneTakesIt = rows.every((item) => refusedFor.change(item) !== undefined)
-    ? t('projects.allItems.bulk.allArchived')
-    : undefined;
+  const of = ground.statusesOf(rows);
+  const noneTakesIt = acts.noneTakesIt(rows);
   const noneGoes = rows.every((item) => ground.deletes.refuses(item) !== null)
     ? t('projects.allItems.bulk.notYours')
     : undefined;
@@ -89,7 +70,7 @@ export const AllItemsBar = ({
       markDone(rows);
     },
   };
-  const status = useStatusAction(statuses, rows, sets);
+  const status = useStatusAction('project' in of ? of.project.statuses : NO_STATUSES, rows, sets);
   const assignee = useAssigneeAction(members, rows, sets);
   const priority = usePriorityAction(rows, sets);
   const due = useDueAction(sets);
@@ -107,7 +88,7 @@ export const AllItemsBar = ({
       actions={[
         { ...done, off: noneTakesIt },
         { ...assignee, off: noneTakesIt },
-        { ...status, keeps: false, off: noneTakesIt ?? noStatus },
+        { ...status, keeps: false, off: noneTakesIt ?? ('off' in of ? of.off : undefined) },
         { ...priority, off: noneTakesIt },
         { ...due, off: noneTakesIt },
         { ...estimate, off: noneTakesIt, folds: 'first' },

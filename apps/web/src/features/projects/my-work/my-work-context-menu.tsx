@@ -7,7 +7,6 @@
  */
 import type { WorkItem } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { NO_PROJECT_ID } from '../../../router/project-addresses';
 import {
   everyRight,
   itemActions,
@@ -15,20 +14,9 @@ import {
   type ItemActionRuns,
   type ItemRights,
 } from '../item-actions';
-import {
-  ContextAnchor,
-  contextTrigger,
-  type ContextTarget,
-  type ItemContextMenu,
-} from '../parts/item-context-menu';
-import {
-  ItemActionEntries,
-  ItemActionMenu,
-  useCopyItemAddresses,
-  useCopyItemIds,
-} from '../parts/item-menu';
-import { WorkMenuLabel } from '../parts/work-menu';
-import { useCopyBranchName, useCopyItemMarkdown } from '../use-copy-item-words';
+import type { ContextTarget, ItemContextMenu } from '../parts/item-context-menu';
+import { ItemActionEntries } from '../parts/item-menu';
+import { RowsContextMenu, useCopyRuns } from '../parts/rows-menu';
 import type { MyWorkBulk } from './my-work-bulk';
 import type { RowProject } from './my-work-data';
 import type { RowActions } from './my-work-row';
@@ -79,14 +67,9 @@ const readable = (item: WorkItem, projectOf: Entries['projectOf']): boolean =>
 /** What can be done to My work's rows, as their menu and the palette offer it (D-417, D-420), worked out when asked. */
 export const useMineActions = (): ((input: Entries) => readonly ItemAction[]) => {
   const { t } = useI18n();
-  const copyIds = useCopyItemIds();
-  const copyLinks = useCopyItemAddresses();
-  const copyBranch = useCopyBranchName();
-  const copyMarkdown = useCopyItemMarkdown();
+  const copies = useCopyRuns();
   return ({ items, canEdit, projectOf, keyOf, actions, bulk, askMove, letGo }) => {
     const [only] = items;
-    const keys = items.flatMap((item) => keyOf(item) ?? []);
-    const [onlyKey] = keys;
     const runs: ItemActionRuns = {
       ...(only === undefined || items.length > 1
         ? {}
@@ -104,16 +87,6 @@ export const useMineActions = (): ((input: Entries) => readonly ItemAction[]) =>
                     askMove(only);
                   },
                 }),
-            ...(onlyKey === undefined
-              ? {}
-              : {
-                  'copy-branch': (): void => {
-                    copyBranch(onlyKey, only.title);
-                  },
-                }),
-            'copy-markdown': (): void => {
-              copyMarkdown(only.id, projectOf(only)?.detail.key ?? '');
-            },
           }),
       'mark-done': (): void => {
         if (only !== undefined && items.length === 1) {
@@ -124,19 +97,15 @@ export const useMineActions = (): ((input: Entries) => readonly ItemAction[]) =>
           letGo(items.map((item) => item.id).filter((itemId) => !ids.includes(itemId)));
         });
       },
-      // Copy ID is offered where every item has a key: an item in no project has none.
-      ...(keys.length === items.length
-        ? {
-            'copy-id': (): void => {
-              copyIds(keys);
-            },
-          }
-        : {}),
-      'copy-link': (): void => {
-        copyLinks(
-          items.map((item) => ({ itemId: item.id, projectId: item.projectId ?? NO_PROJECT_ID })),
-        );
-      },
+      ...copies(
+        items.map((item) => ({
+          itemId: item.id,
+          projectId: item.projectId,
+          key: keyOf(item),
+          title: item.title,
+          projectKey: projectOf(item)?.detail.key ?? '',
+        })),
+      ),
     };
     return itemActions(
       {
@@ -153,16 +122,8 @@ export const useMineActions = (): ((input: Entries) => readonly ItemAction[]) =>
 };
 
 const MineEntries = (input: Entries): React.JSX.Element => {
-  const { t } = useI18n();
   const actionsOf = useMineActions();
-  return (
-    <>
-      {input.items.length > 1 ? (
-        <WorkMenuLabel>{t('projects.list.selected', { count: input.items.length })}</WorkMenuLabel>
-      ) : null}
-      <ItemActionEntries actions={actionsOf(input)} />
-    </>
-  );
+  return <ItemActionEntries actions={actionsOf(input)} />;
 };
 
 interface MyWorkContextMenuProps extends Omit<Entries, 'items'> {
@@ -191,24 +152,16 @@ export const MyWorkContextMenu = ({
       ? t('projects.menu.forChosen', { count: items.length })
       : t('projects.mine.moreFor', { key: nameOf(item) });
   return (
-    <ContextAnchor box={target.box}>
-      <ItemActionMenu
-        key={target.n}
-        align="start"
-        label={label}
-        trigger={contextTrigger(label)}
-        open={target.open}
-        onOpenChange={(open) => {
-          if (!open) menu.close(target.n);
-        }}
-        onClosed={() => {
-          menu.closed(target.n, () => {
-            entries.actions.focusRow(itemId);
-          });
-        }}
-      >
-        <MineEntries items={items} {...entries} />
-      </ItemActionMenu>
-    </ContextAnchor>
+    <RowsContextMenu
+      menu={menu}
+      target={target}
+      label={label}
+      count={items.length}
+      onFocusBack={() => {
+        entries.actions.focusRow(itemId);
+      }}
+    >
+      <MineEntries items={items} {...entries} />
+    </RowsContextMenu>
   );
 };

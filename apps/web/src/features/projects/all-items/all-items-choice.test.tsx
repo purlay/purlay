@@ -23,6 +23,7 @@ import {
   inIzmir,
   inNone,
   inOld,
+  onPhone,
   openAllItems,
   type AllItemsWorld,
 } from '../testing/all-items-world';
@@ -96,28 +97,6 @@ const priorities = (at: AllItemsWorld): Record<number, string> =>
   Object.fromEntries(
     [...at.held.values()].map((each) => [Number(each.title.slice(6)), each.priority]),
   );
-
-/** Runs `body` at a phone's width. */
-const onPhone = async (body: () => Promise<void>): Promise<void> => {
-  const real = Object.getOwnPropertyDescriptor(window, 'matchMedia');
-  Object.defineProperty(window, 'matchMedia', {
-    configurable: true,
-    writable: true,
-    value: (query: string): MediaQueryList =>
-      ({
-        matches: query.includes('max-width') || query.startsWith('(width <'),
-        media: query,
-        addEventListener: (): void => undefined,
-        removeEventListener: (): void => undefined,
-      }) as unknown as MediaQueryList,
-  });
-  try {
-    await body();
-  } finally {
-    if (real === undefined) Reflect.deleteProperty(window, 'matchMedia');
-    else Object.defineProperty(window, 'matchMedia', real);
-  }
-};
 
 const BLOCKERS = [
   { id: id(4), projectId: PROJECT_ID, key: 'IZM-4', title: 'Madde 4', archived: false },

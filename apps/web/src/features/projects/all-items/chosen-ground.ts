@@ -33,6 +33,10 @@ export interface ChosenGround {
   readonly projectOf: (itemId: string) => ProjectDetail | undefined;
   /** The status that finishes the item in its project. */
   readonly doneOf: (itemId: string) => ProjectStatus | undefined;
+  /** The one project of these rows, whose statuses they take, or why they take none: each project has its own. */
+  readonly statusesOf: (
+    rows: readonly SnapshotItem[],
+  ) => { readonly project: ProjectDetail } | { readonly off: string };
 }
 
 /** What else shows the items: all of it but this list, whose run reads it by itself. */
@@ -79,6 +83,14 @@ export const useChosenGround = ({
     held,
     projectOf,
     doneOf: (itemId) => rowProjectOf(itemId)?.done,
+    statusesOf: (rows): ReturnType<ChosenGround['statusesOf']> => {
+      const projects = new Map(rows.map((row) => [projectOf(row.id)?.id, projectOf(row.id)]));
+      if (projects.size > 1) return { off: t('projects.allItems.bulk.statusOfMany') };
+      const [project] = projects.values();
+      return project === undefined
+        ? { off: t('projects.allItems.bulk.statusUnread') }
+        : { project };
+    },
     ground: {
       changeMany,
       held: {

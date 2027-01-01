@@ -97,6 +97,8 @@ interface Options {
   readonly refuse?: (itemId: string) => ApiError | null;
   /** Runs as a request of many changes arrives, before any is judged: somebody else's write of that moment. */
   readonly arrives?: (held: Map<string, WorkItem>) => void | Promise<void>;
+  /** Runs as a delete of many arrives, before anything is deleted. */
+  readonly deleting?: () => void | Promise<void>;
   /** Runs as a page of the list has been put together, before it is answered. */
   readonly pageMade?: () => void | Promise<void>;
 }
@@ -135,6 +137,7 @@ export const openAllItems = async ({
   refuse = (): ApiError | null => null,
   arrives = (): void => undefined,
   pageMade = (): void => undefined,
+  deleting = (): void => undefined,
 }: Options): Promise<AllItemsWorld> => {
   await Promise.all([
     import('../all-items/all-items-view'),
@@ -272,9 +275,10 @@ export const openAllItems = async ({
           await arrives(held);
           return await many.changeWorkItems(workspaceId, input);
         },
-        deleteWorkItems: (workspaceId, input) => {
+        deleteWorkItems: async (workspaceId, input) => {
           deleted.push(input);
-          return many.deleteWorkItems(workspaceId, input);
+          await deleting();
+          return await many.deleteWorkItems(workspaceId, input);
         },
         restoreWorkItems: many.restoreWorkItems,
         itemReminders: (_workspace, itemId) => Promise.resolve({ itemId, reminders: [] }),
@@ -308,6 +312,28 @@ export const openAllItems = async ({
     chosen: () => numbers('[data-item-row][aria-selected="true"]'),
     bar: () => main().querySelector<HTMLElement>('[data-selection-bar]'),
   };
+};
+
+/** Runs `body` at a phone's width. */
+export const onPhone = async (body: () => Promise<void>): Promise<void> => {
+  const real = Object.getOwnPropertyDescriptor(window, 'matchMedia');
+  Object.defineProperty(window, 'matchMedia', {
+    configurable: true,
+    writable: true,
+    value: (query: string): MediaQueryList =>
+      ({
+        matches: query.includes('max-width') || query.startsWith('(width <'),
+        media: query,
+        addEventListener: (): void => undefined,
+        removeEventListener: (): void => undefined,
+      }) as unknown as MediaQueryList,
+  });
+  try {
+    await body();
+  } finally {
+    if (real === undefined) Reflect.deleteProperty(window, 'matchMedia');
+    else Object.defineProperty(window, 'matchMedia', real);
+  }
 };
 
 /** Chooses the rows by their boxes. */

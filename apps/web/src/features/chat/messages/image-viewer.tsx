@@ -13,12 +13,14 @@
  *   feed already loaded stands in it until the full image has.
  * - **←/→ step** through the pictures it was opened with — a message's, or the files panel's — and the
  *   controls for them keep their place when there is nothing that way, so the picture never moves.
+ *   Under `size-narrow` they stand at the foot, either side of "1 / 2", and the picture has the window's width.
  * - **A click beside the picture closes it**, as a click on a scrim does.
  */
 import * as RadixDialog from '@radix-ui/react-dialog';
 import { useState } from 'react';
 import { Icon, type GlyphName } from '../../../components/icon';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { cn } from '../../../ui/cn';
 import { IconButton } from '../../../ui/icon-button';
 import { LoadingStatus } from '../../../ui/skeleton';
 import { Tooltip } from '../../../ui/tooltip';
@@ -160,7 +162,12 @@ export const ImageViewer = ({
 
   const stepper = (to: number | null, glyph: 'previous' | 'next'): React.JSX.Element => (
     // The slot is there either way, so the picture keeps its place at the first and the last.
-    <div className="flex size-control max-narrow:size-touch shrink-0 items-center justify-center">
+    <div
+      className={cn(
+        'flex size-control shrink-0 items-center justify-center max-narrow:absolute max-narrow:bottom-4 max-narrow:size-touch',
+        glyph === 'previous' ? 'max-narrow:left-4' : 'max-narrow:right-4',
+      )}
+    >
       {to !== null && (
         <IconButton
           size="nav"
@@ -250,7 +257,7 @@ export const ImageViewer = ({
             </RadixDialog.Close>
           </header>
           <div
-            className="flex min-h-0 flex-1 items-center gap-2 px-4 py-6 max-narrow:px-2 max-narrow:py-4"
+            className="flex min-h-0 flex-1 items-center gap-2 px-4 py-6 max-narrow:px-0 max-narrow:py-4"
             onClick={closeOnBackdrop}
           >
             {stepper(previous, 'previous')}
@@ -263,7 +270,7 @@ export const ImageViewer = ({
             </div>
             {stepper(next, 'next')}
           </div>
-          <footer className="flex h-control shrink-0 items-center justify-center pb-4 text-caption text-nav-ink-muted tabular-nums">
+          <footer className="flex h-control shrink-0 items-center justify-center pb-4 max-narrow:mb-4 max-narrow:h-touch max-narrow:pb-0 text-caption text-nav-ink-muted tabular-nums">
             {images.length > 1 && (
               <span className="rounded-pill bg-nav-surface px-3 py-1">
                 {t('viewer.position', { index: index + 1, count: images.length })}

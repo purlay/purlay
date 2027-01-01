@@ -391,6 +391,22 @@ describe('integration: signing in with a passkey', () => {
     expect(await seen(await send(server, wrong, signed))).toEqual(ofNobody);
   });
 
+  test('a field the contract did not declare is refused, to the byte as any other answer (D-57)', async () => {
+    const holder = await aHolder('passkey-undeclared');
+    const { server, key } = holder;
+    const unknown = await ask(server);
+    const name = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
+    const answer = key.device.answer(unknown.options);
+    const ofNobody = await seen(await send(server, unknown, { ...answer, id: name, rawId: name }));
+    for (const more of [{ more: 'x' }, { clientExtensionResults: {} }]) {
+      const asked = await ask(server);
+      const body = { ...key.device.answer(asked.options), ...more };
+      expect(await seen(await send(server, asked, body))).toEqual(ofNobody);
+    }
+    // The same key's sound answer signs in, so it was the field that was refused.
+    expect((await signInWith(server, key)).status).toBe(200);
+  });
+
   test.each<[string, unknown]>([
     ['nothing', undefined],
     ['null', null],

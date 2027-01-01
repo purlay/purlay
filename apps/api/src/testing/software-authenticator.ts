@@ -1,11 +1,10 @@
 /**
  * An authenticator in software, for tests of passkeys (#2517, D-566): it makes a key and signs with it as a device does, and
  * lets a test say what a browser's own virtual one cannot (`docs/spikes/webauthn.md`): a counter of zero, a flag unset, a
- * backup flag that changed, another origin. What it answers is what `@simplewebauthn/browser` sends.
+ * backup flag that changed, another origin. What it answers is what the product's page sends: the declared fields.
  */
 import { createHash, generateKeyPairSync, sign, type KeyObject } from 'node:crypto';
-import type { PasskeyAdditionRequest } from '@purlay/types';
-import type { AuthenticationResponseJSON } from '@simplewebauthn/server';
+import type { PasskeyAdditionRequest, PasskeySignInRequest } from '@purlay/types';
 
 /** The algorithms it can sign with, by COSE's number; the last is one the product does not take. */
 const ALGORITHMS = { EdDSA: -8, ES256: -7, RS256: -257, ES384: -35 } as const;
@@ -96,7 +95,7 @@ export interface SoftwareAuthenticator {
   readonly answer: (
     options: { readonly challenge: string; readonly rpId?: string },
     said?: Said,
-  ) => AuthenticationResponseJSON;
+  ) => PasskeySignInRequest;
 }
 
 export const aSoftwareAuthenticator = ({
@@ -159,7 +158,7 @@ export const aSoftwareAuthenticator = ({
         },
       };
     },
-    answer: (options, said = {}): AuthenticationResponseJSON => {
+    answer: (options, said = {}): PasskeySignInRequest => {
       if (counts) counter += 1;
       const data = authenticatorData(options.rpId ?? '', said);
       const client = clientData('webauthn.get', options.challenge, said);
@@ -169,7 +168,6 @@ export const aSoftwareAuthenticator = ({
         id: credentialId,
         rawId: credentialId,
         type: 'public-key',
-        clientExtensionResults: {},
         response: {
           clientDataJSON: base64url(client),
           authenticatorData: base64url(data),

@@ -106,6 +106,25 @@ describe('a browser with passkeys', () => {
     if (!('response' in result)) throw new Error('refused');
     expect(result.response.response.signature).not.toBe('');
   });
+
+  test('sends of the browser’s answer what the server declares, and no other (D-57)', async () => {
+    device = aPasskeyDevice();
+    const signed = signWithPasskey(
+      { challenge: 'c2lnbi1pbg', rpId: 'localhost' },
+      new AbortController().signal,
+    );
+    await asked(device);
+    device.prompt().answer();
+    const result = await signed;
+    if (!('response' in result)) throw new Error('refused');
+    expect(Object.keys(result.response).sort()).toEqual(['id', 'rawId', 'response', 'type']);
+    // The device named nobody, and a field that holds nothing is not sent.
+    expect(Object.keys(result.response.response).sort()).toEqual([
+      'authenticatorData',
+      'clientDataJSON',
+      'signature',
+    ]);
+  });
 });
 
 describe('a key that is gone', () => {

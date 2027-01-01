@@ -7,6 +7,7 @@
  */
 import { Type, type Static, type TString } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
+import { FromClient } from '@purlay/types';
 import type * as WebAuthn from '@simplewebauthn/server';
 import type {
   AuthenticatorTransport,
@@ -47,12 +48,12 @@ const base64url = (maxLength: number): TString =>
 
 const CredentialId = base64url(CREDENTIAL_ID_MAX_LENGTH);
 
-/** A device's answer to a sign-in, as the browser library sends it. What is not named here is not read. */
-const SentAnswer = Type.Object({
+/** A device's answer to a sign-in, as `PasskeySignInRequest` declares it: a field it does not name is refused (D-57). */
+const SentAnswer = FromClient({
   id: CredentialId,
   rawId: CredentialId,
   type: Type.Literal('public-key'),
-  response: Type.Object({
+  response: FromClient({
     clientDataJSON: base64url(4096),
     authenticatorData: base64url(4096),
     signature: base64url(2048),

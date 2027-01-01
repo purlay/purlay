@@ -49,7 +49,7 @@ export const accountTellers = (deps: {
    * address that was proven, and nothing where the server sends no mail. Never thrown: the change is made. `letter`
    * sees the account as it is just before sending, and may find that there is nothing to say any more.
    */
-  const write: AccountTellers['write'] = async (
+  const write = async (
     userId: string,
     letter: (to: string, locale: SignInLocale, account: AccountNow) => MailMessage | undefined,
     told = {

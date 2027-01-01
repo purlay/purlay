@@ -129,7 +129,7 @@ const rename = async (
   await call(server, 'PATCH', `${ADD}/${passkeyId}`, { body, cookie: person.cookie });
 
 const signInCard = async ({ server, person }: Owner): Promise<MySignIn> => {
-  const body: unknown = await (
+  const body = await (
     await call(server, 'GET', '/api/me/sign-in', { cookie: person.cookie })
   ).json();
   if (!Value.Check(MySignIn, body)) throw new Error(`no card: ${JSON.stringify(body)}`);

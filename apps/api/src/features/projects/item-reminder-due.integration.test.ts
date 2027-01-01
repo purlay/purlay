@@ -113,11 +113,13 @@ describe('integration: what the worker of reminders reads (D-522)', () => {
     }, cloned.db);
   });
 
-  test('never another workspace’s reminders, nor the items once for each, whatever the statistics say', async () => {
-    await withRollback(async (db: Transaction) => {
-      const large = await aWorkspace(db, 4);
-      const small = await aProjectWorld(db, { stages: 1, tasks: 2, subTasks: 2 });
-      for (const state of STATES_IN_ONE_TRANSACTION) {
+  // A test for each, with a world of its own: one that went through them all took half of its time on a quiet machine.
+  test.each(STATES_IN_ONE_TRANSACTION)(
+    'never another workspace’s reminders, nor the items once for each, where the statistics are: %s',
+    async (state) => {
+      await withRollback(async (db: Transaction) => {
+        const large = await aWorkspace(db, 4);
+        const small = await aProjectWorld(db, { stages: 1, tasks: 2, subTasks: 2 });
         for (const table of TABLES) await statisticsSay(db, cloned.db, table, state);
         const read = async (workspaceId: string, now: Date): Promise<number> =>
           await mostRowsReadByANode(
@@ -133,15 +135,14 @@ describe('integration: what the worker of reminders reads (D-522)', () => {
           async (watched) => await dueReminders(watched, large.workspaceId, BEFORE_ALL),
         );
         expect({
-          state,
           people: asked.has('workspace_members') || asked.has('users'),
           elsewhere: elsewhere <= 10 || elsewhere,
           idle: idle <= large.reminders || idle,
           all: all <= large.reminders || all,
-        }).toEqual({ state, people: false, elsewhere: true, idle: true, all: true });
-      }
-    }, cloned.db);
-  });
+        }).toEqual({ people: false, elsewhere: true, idle: true, all: true });
+      }, cloned.db);
+    },
+  );
 
   test('a project and a person are asked for once for each reminder that is due, never for those that are not', async () => {
     await withRollback(async (db: Transaction) => {

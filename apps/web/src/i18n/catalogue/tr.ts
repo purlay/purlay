@@ -4980,6 +4980,66 @@ export const tr = {
   'settings.account.remove.lastWayIn':
     'Hesabınıza artık başka bir yolla oturum açılamadığı için {provider} kaldırılmadı.',
   'settings.account.remove.failed': '{provider} kaldırılmadı.',
+  'settings.account.passkeys.title': 'Geçiş anahtarları',
+  'settings.account.passkeys.hint':
+    'Parola yazmadan, parmak iziniz, yüzünüz ya da cihazınızın ekran kilidiyle oturum açarsınız.',
+  'settings.account.passkeys.add': 'Geçiş anahtarı ekle…',
+  'settings.account.passkeys.list': 'Geçiş anahtarlarınız',
+  'settings.account.passkeys.unnamed': 'Geçiş anahtarı',
+  'settings.account.passkeys.addedOn': '{date} tarihinde eklendi.',
+  'settings.account.passkeys.neverUsed': 'Henüz kullanılmadı',
+  'settings.account.passkeys.menu': '{name} için işlemler',
+  'settings.account.passkeys.rename': 'Adını değiştir…',
+  'settings.account.passkeys.oldAddress':
+    'Bu sunucunun başka bir adresi için oluşturuldu, artık oturum açtırmıyor.',
+  'settings.account.passkeys.unused':
+    'Şu an burada oturum açtırmıyor: sunucunun adresi değişmiş ya da oturumunuzu kuruluşunuz açıyor.',
+  'settings.account.passkeys.full': 'Yeni bir geçiş anahtarı eklemek için önce birini kaldırın.',
+  'settings.account.passkeys.unsupported': 'Bu tarayıcı geçiş anahtarı oluşturamıyor.',
+  'settings.account.passkeys.addDialog.title': 'Geçiş anahtarı ekleyin',
+  'settings.account.passkeys.addDialog.proof':
+    'Önce siz olduğunuzu doğrulayın. Sonra tarayıcınız parmak izinizi, yüzünüzü ya da ekran kilidinizi sorar.',
+  'settings.account.passkeys.addDialog.noProof':
+    'Tarayıcınız parmak izinizi, yüzünüzü ya da ekran kilidinizi sorar.',
+  'settings.account.passkeys.addDialog.continue': 'Devam et',
+  'settings.account.passkeys.addDialog.expired': 'Süre doldu. Siz olduğunuzu yeniden doğrulayın.',
+  'settings.account.passkeys.addDialog.notStarted': 'Geçiş anahtarı eklenmedi.',
+  'settings.account.passkeys.waiting.title': 'Cihazınız onayınızı bekliyor',
+  'settings.account.passkeys.waiting.body':
+    'Tarayıcınızın açtığı pencerede devam edin. Parmak iziniz ya da yüzünüz cihazınızdan çıkmaz; Purlay onları görmez.',
+  'settings.account.passkeys.waiting.status': 'Onay bekleniyor',
+  'settings.account.passkeys.notAdded.title': 'Geçiş anahtarı eklenmedi',
+  'settings.account.passkeys.notAdded.cancelled':
+    'Tarayıcının penceresi kapatıldı ya da süre doldu. Hiçbir şey değişmedi; yeniden deneyebilirsiniz.',
+  'settings.account.passkeys.notAdded.held': 'Bu cihazda hesabınızın bir geçiş anahtarı zaten var.',
+  'settings.account.passkeys.notAdded.failed':
+    'Bu tarayıcı ya da cihaz geçiş anahtarı oluşturamadı. Hiçbir şey değişmedi.',
+  'settings.account.passkeys.notAdded.refused':
+    'Sunucu geçiş anahtarını kabul etmedi. Hiçbir şey değişmedi.',
+  'settings.account.passkeys.notAdded.limit':
+    'Hesabınızda olabilecek en çok sayıda geçiş anahtarı var. Önce birini kaldırın.',
+  'settings.account.passkeys.notAdded.organisation':
+    'Oturumunuzu kuruluşunuz açtığı için hesabınıza geçiş anahtarı eklenemez.',
+  'settings.account.passkeys.notAdded.unknown': 'Geçiş anahtarı kaydedilmemiş olabilir.',
+  'settings.account.passkeys.added.title': 'Geçiş anahtarınız eklendi',
+  'settings.account.passkeys.added.body': 'Bir ad verin ki sonra hangisi olduğunu bilesiniz.',
+  'settings.account.passkeys.name.label': 'Anahtarın adı',
+  'settings.account.passkeys.name.hint': 'Örneğin durduğu cihaz. Bunu yalnız siz görürsünüz.',
+  'settings.account.passkeys.name.save': 'Adı kaydet',
+  'settings.account.passkeys.name.missing': 'Bir ad girin.',
+  'settings.account.passkeys.name.invalid': 'Bu ad kullanılamaz.',
+  'settings.account.passkeys.name.failed': 'Ad kaydedilmedi.',
+  'settings.account.passkeys.renameTitle': 'Geçiş anahtarının adını değiştirin',
+  'settings.account.passkeys.remove.title': '{name} kaldırılsın mı?',
+  'settings.account.passkeys.remove.body':
+    'Bu geçiş anahtarıyla artık oturum açamazsınız. Diğer oturumlarınız kapanır; bu cihazda oturumunuz açık kalır.',
+  'settings.account.passkeys.remove.manager':
+    'Anahtar cihazınızın parola yöneticisinde görünmeye devam edebilir; oradan da silin.',
+  'settings.account.passkeys.remove.submit': 'Geçiş anahtarını kaldır',
+  'settings.account.passkeys.remove.done':
+    'Geçiş anahtarı kaldırıldı. Diğer cihazlarınızdaki oturumlar kapatıldı.',
+  'settings.account.passkeys.remove.gone': 'Bu geçiş anahtarı zaten kaldırılmış.',
+  'settings.account.passkeys.remove.failed': 'Geçiş anahtarı kaldırılmadı.',
   'settings.account.password.byLink':
     'Parolanız {when} tarihinde, {name} tarafından oluşturulan bağlantıyla belirlendi.',
   'settings.account.password.title': 'Parola',

@@ -12,6 +12,7 @@ import { AUTH_BASE_PATH } from '@purlay/types';
 import { systemClock } from '../../../platform/clock';
 import { SESSION_COOKIE, COMPANY_SESSION_COOKIE } from '../../../platform/cookies';
 import { sessionFromHeaders } from '../../auth/sessions';
+import { aPasskeyRow } from '../../../testing/passkeys';
 import { aSession } from '../../../testing/signed-in';
 import {
   setupCompanyNative,
@@ -597,5 +598,67 @@ describe('integration: native company identity', () => {
     expect(
       (await listCompanyConnections(fixture.dependencies, fixture.actor)).data[0]?.testedAt,
     ).toBeNull();
+  });
+});
+
+describe('integration: linking never takes the last way in (D-566)', () => {
+  /** An enabled connection, and a member of its workspace who holds a passkey of this server. */
+  const aKeyHolder = async (): Promise<{ userId: string; link: () => Promise<Response> }> => {
+    const configured = await setup();
+    const enabled = await enable(configured);
+    const { userId, workspaceId } = configured.fixture.member.context;
+    await aPasskeyRow(clone.db, userId, { rpId: 'purlay.test' });
+    configured.idp.person = { sub: `key-holder-${userId}`, email: 'holder@company.example' };
+    const link = async (): Promise<Response> =>
+      await roundtrip(
+        configured,
+        {
+          workspaceId,
+          connectionId: configured.connection.id,
+          revision: enabled.revision,
+          intent: 'link',
+        },
+        configured.memberCookie,
+      );
+    return { userId, link };
+  };
+
+  const written = async (userId: string): Promise<Record<string, number>> => {
+    const bindings = await clone.db
+      .selectFrom('workspace_identity_bindings')
+      .select('id')
+      .where('user_id', '=', userId)
+      .execute();
+    const accounts = await clone.db
+      .selectFrom('accounts')
+      .select('id')
+      .where('user_id', '=', userId)
+      .where('provider_id', '!=', 'credential')
+      .execute();
+    const audit = await clone.db
+      .selectFrom('audit_log')
+      .select('id')
+      .where('actor_user_id', '=', userId)
+      .where('action', '=', 'identity.linked')
+      .execute();
+    return { bindings: bindings.length, accounts: accounts.length, audit: audit.length };
+  };
+
+  test('refuses where a passkey is the only way in, and writes nothing', async () => {
+    const { userId, link } = await aKeyHolder();
+    const refused = await link();
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toMatchObject({ code: 'LAST_WAY_IN' });
+    expect(await written(userId)).toEqual({ bindings: 0, accounts: 0, audit: 0 });
+  });
+
+  test('links beside a password, which signs in still', async () => {
+    const { userId, link } = await aKeyHolder();
+    await clone.db
+      .insertInto('accounts')
+      .values({ user_id: userId, provider_id: 'credential', account_id: userId, password: 'held' })
+      .execute();
+    expect((await link()).status).toBe(302);
+    expect(await written(userId)).toEqual({ bindings: 1, accounts: 1, audit: 1 });
   });
 });

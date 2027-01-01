@@ -202,6 +202,13 @@ export const hasWayIn = (account: SignInAccount, server: SignInServer): boolean 
   return password || mailedLink || identities.length > 0 || passkeys.length > 0;
 };
 
+/**
+ * Whether linking a company's identity leaves nothing of the account's own that signs in: an organisation signs the person
+ * in from then on, and no passkey does (D-566). An account nothing signs in to loses nothing by it.
+ */
+export const linkingTakesTheLastWayIn = (account: SignInAccount, server: SignInServer): boolean =>
+  hasWayIn(account, server) && !hasWayIn({ ...account, organisationSignsIn: true }, server);
+
 /** The columns of the person a provider's identity wrote, as they are without it (D-507). */
 export const columnsWithout = {
   github: { github_id: null, github_login: null, github_connected_at: null },

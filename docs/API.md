@@ -598,6 +598,8 @@ The native Better Auth handler under `/auth/*` accepts `POST /auth/company/start
 `CompanyIdentityStartRequest` for an independent member's explicit link, or an independent administrator's
 test. Public `POST /auth/company/sign-in` accepts `CompanySignInRequest`; both return an HTTPS provider
 URL, with authenticated server state and PKCE. The provider returns to `/auth/company/callback`.
+A link is refused with `409 LAST_WAY_IN`, and writes nothing, where it would leave nothing of the account's own that signs in:
+an organisation signs the person in once it stands, and no passkey does then (D-566).
 `AuthMethods.company.callbackUrl` supplies the exact callback to register, and is omitted on older servers.
 
 `GET /api/me` includes `companyWorkspaceId` for a source-limited company session and

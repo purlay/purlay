@@ -64,7 +64,7 @@ const listed = (values: readonly number[]): string =>
   values.map((value) => value.toFixed(1)).join(', ');
 
 interface Verdict {
-  readonly says: 'held' | 'regressed' | 'not judged';
+  readonly says: 'held' | 'regressed' | 'not judged' | 'not compared';
   readonly line: string;
 }
 
@@ -95,12 +95,22 @@ const compared = (
   };
 };
 
-const verdictOn = (name: string, { main, change }: Taken, line: number): Verdict => {
+const verdictOn = (
+  name: string,
+  { main, change }: Taken,
+  line: number,
+  mainMayLack: boolean,
+): Verdict => {
   const [before, value] = [measuredIn(main), measuredIn(change)];
   if (value.length < change.length || value.length === 0)
     return { says: 'regressed', line: `${name}: not measured in every trial — REGRESSED` };
   if (before.length < main.length || before.length === 0)
-    return { says: 'regressed', line: `${name}: main did not measure it here — REGRESSED` };
+    return mainMayLack
+      ? {
+          says: 'not compared',
+          line: `${name}: NOT COMPARED: the older commit did not measure it`,
+        }
+      : { says: 'regressed', line: `${name}: main did not measure it here — REGRESSED` };
   const { said, slower } = compared(before, value, line);
   return slower.length === 0
     ? { says: 'held', line: `${name}: ${said}` }
@@ -187,20 +197,31 @@ export interface Judgement {
   readonly regressed: boolean;
   /** Whether the time was up before the rounds that would have judged a number. Who asked decides what that means. */
   readonly unjudged: boolean;
+  /** The numbers an older main does not measure, where it may (`mainMayLack`): neither held nor slower. */
+  readonly uncompared: readonly string[];
   readonly lines: readonly string[];
 }
 
 /**
  * Each number's verdict once `inTurn` has settled it under the same `line`, or ended with some still open for want of time,
  * with `first`, what the change measured on this machine before the trials. No number at all is a failure too.
+ * `mainMayLack` is for a main days older than the change (the weekly run, D-564): what it does not measure is new or renamed
+ * since, and is not compared.
  */
-export const judgeTrials = (trials: Trials, line = Infinity, first: Trial = {}): Judgement => {
-  const verdicts = [...trials].map(([name, taken]) =>
-    isOpen(taken, line)
+export const judgeTrials = (
+  trials: Trials,
+  line = Infinity,
+  first: Trial = {},
+  mainMayLack = false,
+): Judgement => {
+  const verdicts = [...trials].map(([name, taken]) => ({
+    name,
+    ...(isOpen(taken, line)
       ? verdictCutShort(name, taken, line, first[name])
-      : verdictOn(name, taken, line),
-  );
+      : verdictOn(name, taken, line, mainMayLack)),
+  }));
   return {
+    uncompared: verdicts.filter(({ says }) => says === 'not compared').map(({ name }) => name),
     regressed: verdicts.length === 0 || verdicts.some(({ says }) => says === 'regressed'),
     unjudged: verdicts.some(({ says }) => says === 'not judged'),
     lines: verdicts.map((verdict) => verdict.line),

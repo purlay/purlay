@@ -9,7 +9,7 @@ on:
   # A GitHub merge queue entry: the same checks, on the queued commit (docs/runbooks/merge-queue.md).
   merge_group:
   # Once a week, from main's head: every leg runs, none reuses a proof, and the measurements compare with main's
-  # previous commit (D-399). What a fingerprint cannot see — the date, the network, an image — is met here.
+  # previous commit (D-399), the browser's with the commit the last weekly run measured (D-564). What a fingerprint cannot see — the date, the network, an image — is met here.
   schedule:
     - cron: '0 3 * * 1'
 
@@ -633,6 +633,7 @@ jobs:
     # dark one (D-497), and are three shards, by file and not by test (`MEASURING_SHARDS`, `playwright.config.ts`). The second
     # and third are the projects' 5 000-item world, in two files because its one file was the longest leg of the run; the
     # narrow project does not measure it, so it keeps one leg, as `exclude` says. A shard past the second is `include`d, not listed.
+    # The weekly run measures every judged number again, beside the last weekly run's commit (D-564).
     # A measuring leg whose numbers jumped runs the tests that took them up to eight times more, main's and the change's in
     # turn on servers that stay up (D-505): with every judged test of the second shard to be run again that is about half an
     # hour, on a slow runner whose pass took 10, so the measuring legs get 50. A leg with nothing to run again takes 5 to 13.
@@ -836,7 +837,7 @@ jobs:
       - name: the browser budgets hold against main's last measurement
         id: budget
         if: matrix.part == 'measurements' && steps.unchanged.outputs.unchanged != 'true'
-        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --needs-main ${{ steps.server.outputs.unchanged == 'true' && '--server-only' || '' }}
+        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json ${{ github.event_name == 'schedule' && '--week' || '' }} --needs-main ${{ steps.server.outputs.unchanged == 'true' && '--server-only' || '' }}
       # Numbers that jumped are judged against main on this same runner (D-443, #1933): main's kept runs were measured on
       # other machines, and a slow one measured the projects' List at three times them with no change to the projects. A slow
       # machine slows main as much; a slower change is slower than main wherever it runs. One trial of each is not enough:
@@ -860,7 +861,10 @@ jobs:
           MERGE_GROUP_BASE: ${{ github.event.merge_group.base_sha }}
           BEFORE: ${{ github.event.before }}
           PASSED_FILE: .budget/browser-passed
-        run: bun run ci:latency-reference
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: bun run ci:latency-reference -- --week
       - id: main-source
         name: check out main's browser comparison source
         if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
@@ -874,15 +878,19 @@ jobs:
       - *main-source-token
       - *main-source-again
       - name: install main's pinned browser dependencies
+        id: main-install
         if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
         working-directory: .budget/main-source
         run: bun install --frozen-lockfile
+      - name: the week could not be compared
+        if: matrix.part == 'measurements' && failure() && github.event_name == 'schedule' && (steps.reference.outcome == 'failure' || steps.main-install.outcome == 'failure')
+        run: echo "::error title=Week not compared::The commit of the last weekly run could not be made ready, so nothing was compared (D-564). This is not a slowdown."
       # Rounds too few to judge a number by fail the queue and main. A pull request passes with that said, as the queue measures
       # the same content again and has to judge it (D-564).
       - name: the browser budgets hold against main measured in turn on this runner
         id: trials
         if: matrix.part == 'measurements' && steps.budget.outputs.main == 'true'
-        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --main-source .budget/main-source --until "$MEASURING_ENDS" ${{ github.event_name == 'pull_request' && '--judged-later' || '' }} ${{ steps.server.outputs.unchanged == 'true' && '--server-only' || '' }}
+        run: bun run budget:browser -- --project ${{ matrix.project }} --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json ${{ github.event_name == 'schedule' && '--week' || '' }} --main-source .budget/main-source --until "$MEASURING_ENDS" ${{ github.event_name == 'pull_request' && '--judged-later' || '' }} ${{ steps.server.outputs.unchanged == 'true' && '--server-only' || '' }}
       # In a step, for scope to read: such a run does not stand for the queue's entry (D-469).
       - name: what this runner had no time to judge, the merge queue has to
         if: matrix.part == 'measurements' && steps.trials.outputs.unjudged == 'true'

@@ -4,7 +4,7 @@
  * to `test-results/performance/<measure>-<project>.json`), and the projects' 5 000-item project
  * (`apps/web/e2e/projects-performance.e2e.ts`, D-369).
  *
- *   bun run budget:browser -- --project <name> [--shard <1|2|3>] [--from <folder>] [--keep <file>] [--needs-main | --main-source <checkout> [--until <seconds since 1970>] [--judged-later] | --promote] [--server-only]
+ *   bun run budget:browser -- --project <name> [--shard <1|2|3>] [--from <folder>] [--keep <file>] [--week] [--needs-main | --main-source <checkout> [--until <seconds since 1970>] [--judged-later] | --promote] [--server-only]
  *
  * **It blocks on a regression, never on the line**, by the same rule as `budget:latency`: on a hosted
  * runner the channel switch measured 120–170 ms where a laptop measures 33 ms, and moves by tens of
@@ -22,6 +22,10 @@
  * the rule of every time that has main's beside it (`budget-in-turn.ts`, D-505): a slow machine slows main as much, a slower
  * change is slower than main wherever it runs. A trial that fails, or a number either side did not measure, is a failure and
  * never a pass, and a run cleared by main is never kept, so the history stays what normal runners measure.
+ *
+ * **The weekly run looks for the week's slowdowns (`--week`, D-564)**: main there is the commit the last weekly run measured, and
+ * every judged number goes to the trials, jumped or not, as main's history holds what the days between let in. A number that
+ * commit does not measure is not compared, which is said; a run that compares none fails.
  *
  * **Rounds too few to judge by are neither** (D-564): a number the time was up for (`--until`) is NOT JUDGED and fails too, but
  * not where the same content is measured again before it can reach main. There `--judged-later` passes it and says so
@@ -301,6 +305,8 @@ interface LastLook {
   readonly timeIsUp: AbortSignal | undefined;
   /** Whether a later run judges what this one had no time for, so that it does not fail here. */
   readonly judgedLater: boolean;
+  /** Whether main is the commit of about a week before, which may not measure everything (D-564). */
+  readonly weekOld?: boolean;
 }
 
 /** What a change to the server alone is held to: asks for main, judges against it, or says there is nothing to measure. */
@@ -332,6 +338,53 @@ interface Said {
   readonly code: number;
   readonly outputs?: Readonly<Record<string, string>>;
 }
+
+/** What the first look found, which the look against main starts from. */
+interface FirstLook {
+  readonly lines: readonly string[];
+  readonly now: Measured;
+  readonly history: readonly Measured[] | null;
+  readonly pastLimit: readonly string[];
+}
+
+/** Asks for main, or judges against it: the numbers that jumped, and on the weekly run every judged one it measured. */
+const judgeBesideMain = async (
+  args: readonly string[],
+  look: Omit<LastLook, 'mainSource' | 'unused' | 'timeIsUp'>,
+  { lines, now, history, pastLimit }: FirstLook,
+  bench: Bench,
+): Promise<Said> => {
+  const week = args.includes('--week');
+  const { project, shard, folder } = look;
+  if (args.includes('--needs-main')) {
+    const next = week
+      ? 'the week: the commit the last weekly run measured is measured beside every number next, and judges'
+      : 'the numbers jumped: main is measured beside them on this runner next, and judges';
+    return { lines: [...lines, next], code: 0, outputs: { main: 'true' } };
+  }
+  const mainSource = optionOf(args, '--main-source');
+  if (mainSource === undefined) return { lines, code: 1 };
+
+  const asked = week
+    ? ownedBy(shard).flatMap(({ name, context }) =>
+        context !== true && now[name] !== undefined ? [name] : [],
+      )
+    : pastLimit;
+
+  const timeIsUp = timeIsUpAt(args, systemClock);
+  const titles = new Map<string, string>();
+  for (const { name, file } of ownedBy(shard))
+    if (asked.includes(name)) titles.set(name, await testOf(folder, file, project));
+  const verdict = await againstMain(
+    titles,
+    { ...look, mainSource, unused: false, first: now, kept: history, timeIsUp, weekOld: week },
+    bench,
+  );
+  const heading = week
+    ? 'the week: “main” from here on is the commit the last weekly run measured'
+    : 'the numbers jumped:';
+  return { ...verdict, lines: [...lines, heading, ...verdict.lines] };
+};
 
 /**
  * The command: read, judge against `--keep` if it exists, and keep the run only if it passed. A run whose numbers jumped is
@@ -390,24 +443,9 @@ export const main = async (
       outputs: { kept: String(!regressed) },
     };
   }
-  if (!regressed || missing) return { lines, code: regressed ? 1 : 0 };
-  if (args.includes('--needs-main')) {
-    const next = 'the numbers jumped: main is measured beside them on this runner next, and judges';
-    return { lines: [...lines, next], code: 0, outputs: { main: 'true' } };
-  }
-  const mainSource = optionOf(args, '--main-source');
-  if (mainSource === undefined) return { lines, code: 1 };
-
-  const timeIsUp = timeIsUpAt(args, systemClock);
-  const titles = new Map<string, string>();
-  for (const { name, file } of ownedBy(shard))
-    if (pastLimit.includes(name)) titles.set(name, await testOf(folder, file, project));
-  const verdict = await againstMain(
-    titles,
-    { ...look, mainSource, unused: false, first: now, kept: history, timeIsUp },
-    bench,
-  );
-  return { ...verdict, lines: [...lines, 'the numbers jumped:', ...verdict.lines] };
+  const week = args.includes('--week');
+  if (missing || (!regressed && !week)) return { lines, code: regressed ? 1 : 0 };
+  return await judgeBesideMain(args, look, { lines, now, history, pastLimit }, bench);
 };
 
 if (import.meta.main) {

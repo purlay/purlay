@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Run } from './ci-changes';
-import { main, referenceOf } from './ci-latency-reference';
+import { lastWeeklyHead, main, referenceOf } from './ci-latency-reference';
 
 const PULL_BASE = 'a'.repeat(40);
 const QUEUE_BASE = 'b'.repeat(40);
@@ -88,6 +88,43 @@ describe('the commit the latency budgets measure as main, on the same runner (#1
       () => ({ exitCode, stdout: `${BEFORE}\n`, stderr: '' });
     expect(main({ EVENT: 'schedule' }, [], git(0))).toBe(`commit=${BEFORE}`);
     expect(() => main({ EVENT: 'schedule' }, [], git(128))).toThrow(/not a full commit hash/);
+  });
+
+  test('with --week a scheduled run measures the commit the last weekly run before it measured (#3154)', () => {
+    const runs = [
+      { id: 40, conclusion: null, head_sha: PASSED },
+      { id: 30, conclusion: 'cancelled', head_sha: QUEUE_BASE },
+      { id: 20, conclusion: 'failure', head_sha: PULL_BASE },
+      { id: 10, conclusion: 'success', head_sha: BEFORE },
+    ];
+    // Not this run, not a later one when it is run again, not one that was stopped; a red one did measure its week.
+    expect(lastWeeklyHead(runs, 40)).toBe(PULL_BASE);
+    expect(lastWeeklyHead(runs.toReversed(), 40)).toBe(PULL_BASE);
+    expect(lastWeeklyHead(runs, 20)).toBe(BEFORE);
+    expect(() => lastWeeklyHead(runs, 10)).toThrow(/no weekly run before this one/);
+
+    const asked: (readonly string[])[] = [];
+    const github =
+      (exitCode: number): Run =>
+      (command) => {
+        asked.push(command);
+        return { exitCode, stdout: JSON.stringify({ workflow_runs: runs }), stderr: 'no' };
+      };
+    const weekly = { EVENT: 'schedule', REPOSITORY: 'owner/name', RUN_ID: '40' };
+    expect(main(weekly, ['--week'], github(0))).toBe(`commit=${PULL_BASE}`);
+    expect(asked).toEqual([
+      [
+        'gh',
+        'api',
+        'repos/owner/name/actions/workflows/ci.yml/runs?event=schedule&branch=main&per_page=20',
+      ],
+    ]);
+    expect(() => main(weekly, ['--week'], github(1))).toThrow(/gh api/);
+    expect(() => main({ ...weekly, RUN_ID: '' }, ['--week'], github(0))).toThrow(/RUN_ID/);
+    // Any other run takes what it took.
+    expect(main({ EVENT: 'merge_group', MERGE_GROUP_BASE: QUEUE_BASE }, ['--week'])).toBe(
+      `commit=${QUEUE_BASE}`,
+    );
   });
 
   test('--passed keeps this commit as the next push’s reference, and refuses anything but a commit', () => {

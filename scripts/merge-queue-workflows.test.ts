@@ -228,10 +228,13 @@ describe('what a queue entry judges against', () => {
     /**
      * A line of a script that reads which event, or which branch, it runs for. One does, and is allowed: a measuring leg with
      * no time to judge a number passes on a pull request and fails in the queue. Scope refuses the run of such a leg (D-564).
+     * `--week` is the scheduled run's alone, and empty on a pull request and in the queue alike.
      */
     const runLeft = (run: string): string | undefined =>
       /github[._](event|ref|base_ref|head_ref)|readonly-queue/i.exec(
-        run.replace("${{ github.event_name == 'pull_request' && '--judged-later' || '' }}", ''),
+        run
+          .replace("${{ github.event_name == 'pull_request' && '--judged-later' || '' }}", '')
+          .replace("${{ github.event_name == 'schedule' && '--week' || '' }}", ''),
       )?.[0];
 
     test('leaves out no step only a queue entry runs: the pull request’s run would not have run it', () => {

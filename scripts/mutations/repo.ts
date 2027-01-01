@@ -111,8 +111,8 @@ export const REPO: readonly Mutation[] = [
     id: 'browser-budget-never-asks-for-main',
     why: 'a change measured slower on a slow runner fails without main being measured on that runner, as an unchanged one did on #1929 and #1934 (D-443)',
     file: '.github/workflows/ci.yml',
-    find: '--keep .budget/browser-${{ matrix.project }}.json --needs-main',
-    replace: '--keep .budget/browser-${{ matrix.project }}.json',
+    find: "'' }} --needs-main",
+    replace: "'' }}",
     tests: ['scripts/browser-measurement.test.ts'],
   },
   {
@@ -127,8 +127,8 @@ export const REPO: readonly Mutation[] = [
     id: 'browser-budget-never-measures-again',
     why: 'the pipeline judges one measurement, and a runner’s bad minute fails a change that cannot have moved a screen (D-497)',
     file: '.github/workflows/ci.yml',
-    find: '.json --main-source .budget/main-source',
-    replace: '.json',
+    find: "'' }} --main-source .budget/main-source",
+    replace: "'' }}",
     tests: ['scripts/browser-measurement.test.ts'],
   },
   {
@@ -239,8 +239,9 @@ export const REPO: readonly Mutation[] = [
     id: 'browser-main-measured-another-shard',
     why: 'the numbers that jumped are judged against every shard’s history, and those this leg never took read as missing (D-497)',
     file: '.github/workflows/ci.yml',
-    find: ' --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json --main-source',
-    replace: ' --keep .budget/browser-${{ matrix.project }}.json --main-source',
+    find: " --shard ${{ matrix.shard }} --keep .budget/browser-${{ matrix.project }}.json ${{ github.event_name == 'schedule' && '--week' || '' }} --main-source",
+    replace:
+      " --keep .budget/browser-${{ matrix.project }}.json ${{ github.event_name == 'schedule' && '--week' || '' }} --main-source",
     tests: ['scripts/browser-measurement.test.ts'],
   },
   {

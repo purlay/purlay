@@ -85,3 +85,37 @@ runner. *Handing the suspicion to the queue:* it needs the pull request's number
 
 **Cost of reversing.** `verdictCutShort` in `budget-in-turn.ts` says REGRESSED again. Without `--judged-later` in `ci.yml` a pull request fails
 too; the step after it, `UNJUDGED_STEP` in `ci-scope.ts` and the exception in `merge-queue-workflows.test.ts` go with it.
+
+## Amended 2027-01-01 (#3154): the weekly run looks for the week's slowdowns
+
+*Replaces what is said above of the weekly run.* A slowdown that got by the queue was red nowhere: main's history had taken it, or
+left it out in the log of `promote-browser`, and the weekly run compared main's head with the commit before it.
+
+**What changed**, in the weekly run alone:
+
+- **Main is the commit the last weekly run measured** (`ci:latency-reference -- --week`): the newest scheduled run of `ci` before
+  this one that was not cancelled, whatever it said. No day between two runs is left out, however late GitHub starts one, and the
+  same run run again compares with the same commit.
+- **Every judged number is measured beside it** (`budget:browser -- --week`), not only those past main's history, by the same
+  trials, factors and rounds.
+
+**A slowdown accepted on purpose** is red in one weekly run, the one whose week it landed in. The next compares with a commit that
+has it. There is no list of accepted numbers to keep. The other side of it: one red run is the only call, and nobody is reminded.
+
+**What the older commit cannot do.** It is built and measured by its own tests, so a screen that is new, or a measure renamed or a
+test retitled since, is not in what it writes. Such a number is **NOT COMPARED**, as is one whose test fails there: it is named in a
+warning on the run, and the others are judged. A leg that could compare **none** is red and says that this is no slowdown: its
+server does not start, its dependencies do not install, or a change of Playwright's version since leaves it without a browser
+server. A measure that changed what it times under the same name is compared as if it had not: a measure that changes takes a new
+name (D-443).
+
+**Not measured.** No weekly run has run this way. With every number measured again, a leg takes what D-505 reckons for all of the
+longest shard to be run again, about half an hour on a slow runner, inside the 50 minutes; a number the time is up for fails the
+weekly run as NOT JUDGED, as before. No pull request's or queue entry's leg runs anything it did not.
+
+**Rejected.** *The last release:* it is hours old or weeks old, so a slowdown before it is never compared, and one accepted after
+it is red every week until the next. *The commit of seven days ago by date:* a run GitHub starts late leaves hours no run looks
+at. *A list of accepted slowdowns:* the rolling week needs none. *The API's and the cohort's times too:* the issue is the
+browser's; they compare with the commit before main's head as before.
+
+**Cost of reversing.** Take `--week` out of `ci.yml` (both commands), with the tests and mutations of it.

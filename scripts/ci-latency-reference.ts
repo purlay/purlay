@@ -8,7 +8,11 @@
  * is the last that passed would otherwise measure the head against itself. With none kept, a push measures the commit main
  * was before it. `cohort-measurements` asks the same (D-505), with a kept file of its own.
  *
+ * The browser's measuring legs ask with `--week` (#3154, D-564): their weekly run measures the commit the last weekly run before
+ * it measured, so a slowdown of the days between is looked for once, and one that was accepted is not red again the week after.
+ *
  *   EVENT=push BEFORE=<sha> PASSED_FILE=<file> bun run ci:latency-reference                 which commit to measure
+ *   EVENT=schedule REPOSITORY=<owner/name> RUN_ID=<id> bun run ci:latency-reference -- --week   the last weekly run's commit
  *   COMMIT=<sha> PASSED_FILE=<file> bun run ci:latency-reference -- --passed              keep it after a passing push
  */
 import { run, type Run } from './ci-changes';
@@ -24,7 +28,7 @@ export interface ReferenceInput {
   readonly pullRequestBase?: string | undefined;
   readonly mergeGroupBase?: string | undefined;
   readonly before?: string | undefined;
-  /** On a scheduled run, the commit before main's head (`git rev-parse HEAD^`). */
+  /** On a scheduled run, the commit before main's head (`git rev-parse HEAD^`), or with `--week` the last weekly run's. */
   readonly scheduleParent?: string | undefined;
   /** The kept file's contents: the last commit whose push passed, if one was kept. */
   readonly passed?: string | undefined;
@@ -52,6 +56,40 @@ export const referenceOf = (input: ReferenceInput): string => {
     default:
       throw new Error(`no commit to measure as main for a ${input.event} run`);
   }
+};
+
+/** A run of this workflow, as GitHub lists it. */
+export interface ListedRun {
+  readonly id: number;
+  readonly conclusion: string | null;
+  readonly head_sha: string;
+}
+
+/** The runs that measured nothing of their week. */
+const NEVER_LOOKED: ReadonlySet<string | null> = new Set(['cancelled', 'skipped']);
+
+/** The commit of the newest scheduled run before this one that looked. Run again, this run gets the same answer. */
+export const lastWeeklyHead = (runs: readonly ListedRun[], runId: number): string => {
+  const [last] = runs
+    .filter(({ id, conclusion }) => id < runId && !NEVER_LOOKED.has(conclusion))
+    .toSorted((one, other) => other.id - one.id);
+  if (last === undefined) throw new Error('no weekly run before this one to compare with');
+  return last.head_sha;
+};
+
+const askedForTheLastWeek = (
+  environment: Readonly<Record<string, string | undefined>>,
+  spawn: Run,
+): string => {
+  const runId = Number(environment['RUN_ID']);
+  if (!Number.isInteger(runId) || runId <= 0) throw new Error('RUN_ID is not this run’s id');
+  const path = `repos/${environment['REPOSITORY'] ?? ''}/actions/workflows/ci.yml/runs?event=schedule&branch=main&per_page=20`;
+  const done = spawn(['gh', 'api', path]);
+  if (done.exitCode !== 0) throw new Error(`gh api ${path} failed: ${done.stderr}`);
+  const { workflow_runs: runs } = JSON.parse(done.stdout) as {
+    readonly workflow_runs: readonly ListedRun[];
+  };
+  return lastWeeklyHead(runs, runId);
 };
 
 /** Keeps the commit whose push passed, for the next push to measure as main. */
@@ -101,7 +139,12 @@ export const main = (
       environment['PULL_REQUEST_BASE'],
     mergeGroupBase: environment['MERGE_GROUP_BASE'],
     before: environment['BEFORE'],
-    scheduleParent: event === 'schedule' ? parentOfHead(spawn) : undefined,
+    scheduleParent:
+      event !== 'schedule'
+        ? undefined
+        : args.includes('--week')
+          ? askedForTheLastWeek(environment, spawn)
+          : parentOfHead(spawn),
     passed: kept !== undefined && existsSync(kept) ? readFileSync(kept, 'utf8') : undefined,
   })}`;
   const output = environment['GITHUB_OUTPUT'];

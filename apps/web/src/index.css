@@ -2275,6 +2275,12 @@ body:has(.over-toasts, .covers-toasts) .toasts-layer {
     color: var(--ink);
     cursor: pointer;
   }
+  /* A finger's height for a tick row: the rows themselves grow, so that no two areas overlap. */
+  @media (hover: none), (pointer: coarse) {
+    & [data-d~='chk'] {
+      min-height: var(--size-touch);
+    }
+  }
   /* The product's check box (D-182), centred on its words: its own top margin is for a box set against a first line. */
   & [data-d~='chk'] > span:has(> input) {
     margin-top: 0;

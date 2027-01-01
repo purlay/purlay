@@ -1245,6 +1245,7 @@ export type Auth = ReturnType<typeof betterAuth> & {
   readonly tellSecondStep: (userId: string, change: SecondStepChange) => Promise<void>;
   /** The same for a provider the person removed from their account (D-507). */
   readonly tellIdentityRemoved: (userId: string, provider: RemovableProvider) => Promise<void>;
+  readonly tellPasskeyAdded: (userId: string) => Promise<void>;
   /** The same for what an administrator of the server decided about the account (D-560), or made for it (D-567). */
   readonly tellDecision: (userId: string, news: AccountNews) => Promise<void>;
   /** The outside providers connected on this instance, and which identities of theirs sign in (D-507). */
@@ -2269,6 +2270,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     signInPolicy: policy,
     tellSecondStep: secondStep.tell,
     tellIdentityRemoved: secondStep.tellRemoved,
+    tellPasskeyAdded: secondStep.tellPasskeyAdded,
     tellDecision: secondStep.tellDecision,
     providers,
     librarySecret,

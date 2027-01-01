@@ -11,7 +11,6 @@ import {
   type PasskeyCreationOptions,
 } from '@purlay/types';
 import { passkeyPartyOf, type PasskeyParty } from '../../modules/auth/passkey-party';
-import { tellPasskeyAdded } from '../../modules/auth/passkey-letters';
 import {
   addPasskey,
   askPasskeyAddition,
@@ -59,7 +58,7 @@ export const addMyPasskey = async (
   body: unknown,
 ): Promise<Passkey> => {
   const party = partyOf(dependencies);
-  const { auth, database, clock, log, config } = dependencies;
+  const { auth, database, clock } = dependencies;
   const caller = await requireIndependentSession(auth, request);
   return await addPasskey(
     {
@@ -67,10 +66,7 @@ export const addMyPasskey = async (
       database,
       clock,
       server: signInServerOf(auth),
-      tell: async (userId) => {
-        const outbox = auth.passwordReset?.outbox;
-        await tellPasskeyAdded({ database, log, appUrl: config.APP_URL, outbox }, userId);
-      },
+      tell: auth.tellPasskeyAdded,
     },
     caller,
     body,

@@ -24,9 +24,15 @@ import {
   type Executor,
   type Selectable,
 } from '@purlay/db';
-import { MySignIn, Passkey, PASSKEY_ADD_SIGN_IN_MINUTES } from '@purlay/types';
+import {
+  MySignIn,
+  Passkey,
+  PASSKEY_ADD_SIGN_IN_MINUTES,
+  PasskeyCreationOptions,
+} from '@purlay/types';
 import { Value } from '@sinclair/typebox/value';
 import { counted } from '../../modules/auth/counters';
+import { secondStepAttemptsKey } from '../../modules/auth/second-step-code';
 import { passkeyAdditionIdentifier, passkeyAdditionsKey } from '../../modules/auth/held-passkeys';
 import { PASSKEY_ADDITIONS_PER_HOUR, PASSKEYS_PER_PERSON } from '../../modules/auth/passkeys';
 import { SESSION_COOKIE } from '../../platform/cookies';
@@ -532,5 +538,122 @@ describe('integration: naming a passkey', () => {
       expect(await errorOf(response)).toMatchObject({ code: 'PASSKEY_NOT_FOUND' });
     }
     expect(await nameOf(theirs.id)).toBe('Theirs');
+  });
+});
+
+/** An addition that waits, as the asking leaves it. */
+const aWaitingAddition = async ({ server, person }: Owner): Promise<void> => {
+  await db
+    .insertInto('verifications')
+    .values({
+      id: crypto.randomUUID(),
+      identifier: passkeyAdditionIdentifier(person.userId),
+      value: `${person.sessionId}:challenge`,
+      expires_at: new Date(server.clock.now().getTime() + 60_000),
+    })
+    .execute();
+};
+
+describe('integration: what ends an addition that waits', () => {
+  test('a password changed after the asking: nothing is added', async () => {
+    const owner = await anOwner('changed-password');
+    const device = aSoftwareAuthenticator({ origin: ORIGIN });
+    const options = (await (await askFor(owner)).json()) as Parameters<
+      (typeof device)['register']
+    >[0];
+    const changed = await call(owner.server, 'POST', '/auth/change-password', {
+      body: { currentPassword: OLD, newPassword: 'another long passphrase 9' },
+      cookie: owner.person.cookie,
+    });
+    expect(changed.status).toBe(200);
+    const finished = await send(owner, device.register(options));
+    expect(finished.status).toBe(400);
+    expect(await errorOf(finished)).toMatchObject({ code: 'PASSKEY_NOT_ADDED' });
+    expect(await rowsOf(owner.person.userId)).toEqual([]);
+  });
+
+  test('the second step turned on ends it', async () => {
+    const owner = await anOwner('step-on');
+    await aWaitingAddition(owner);
+    await turnSecondStepOn(owner.server, owner.person, owner.server.clock.now().getTime());
+    expect(await waiting(owner.person.userId)).toBe(0);
+  });
+
+  test('the second step turned off ends it', async () => {
+    const owner = await anOwner('step-off');
+    const now = owner.server.clock.now().getTime();
+    const key = await turnSecondStepOn(owner.server, owner.person, now);
+    await aWaitingAddition(owner);
+    const off = await call(owner.server, 'POST', '/auth/two-factor/disable', {
+      body: { password: OLD, code: codeAt(key, now, 1) },
+      cookie: owner.person.cookie,
+    });
+    expect(off.status).toBe(200);
+    expect(await waiting(owner.person.userId)).toBe(0);
+  });
+
+  test('the second step turned off by an administrator ends it', async () => {
+    const owner = await anOwner('step-off-by-admin');
+    await turnSecondStepOn(owner.server, owner.person, owner.server.clock.now().getTime());
+    await aWaitingAddition(owner);
+    const admin = await aLinkPerson(owner.server, 'passkey-admin', { administers: true });
+    const off = await call(
+      owner.server,
+      'POST',
+      `/api/server/users/${owner.person.userId}/two-factor/off`,
+      { body: {}, cookie: admin.cookie },
+    );
+    expect(off.status).toBe(204);
+    expect(await waiting(owner.person.userId)).toBe(0);
+  });
+});
+
+describe('integration: what the asking holds to', () => {
+  test('writes no letter to an address that was never proven', async () => {
+    const server = aLinkServer(db);
+    const person = await aLinkPerson(server, 'unproven', { verified: false });
+    const device = aSoftwareAuthenticator({ origin: ORIGIN });
+    const asked = await askFor({ server, person });
+    const options = (await asked.json()) as Parameters<(typeof device)['register']>[0];
+    expect((await send({ server, person }, device.register(options))).status).toBe(201);
+    await server.app.settled();
+    expect(lettersTo({ server, person })).toEqual([]);
+  });
+
+  test('gives back the attempt of a code that was right', async () => {
+    const owner = await anOwner('code-given-back');
+    const now = owner.server.clock.now().getTime();
+    const key = await turnSecondStepOn(owner.server, owner.person, now);
+    const asked = await askFor(owner, { password: OLD, code: codeAt(key, now, 1) });
+    expect(asked.status).toBe(200);
+    const left = await db
+      .selectFrom('rate_limits')
+      .select('count')
+      .where('key', '=', secondStepAttemptsKey(owner.person.userId))
+      .executeTakeFirst();
+    expect(left?.count ?? 0).toBe(0);
+  });
+
+  test('tells the device of the keys of this server’s host alone', async () => {
+    const owner = await anOwner('other-host');
+    const here = await aPasskeyRow(db, owner.person.userId, { rpId: new URL(ORIGIN).hostname });
+    await aPasskeyRow(db, owner.person.userId, { rpId: 'other.example' });
+    const mine = await db
+      .selectFrom('passkeys')
+      .select('credential_id')
+      .where('id', '=', here.id)
+      .executeTakeFirstOrThrow();
+    const options = (await (await askFor(owner)).json()) as {
+      excludeCredentials: { id: string }[];
+    };
+    expect(options.excludeCredentials.map(({ id }) => id)).toEqual([mine.credential_id]);
+  });
+
+  test('says every field of its answer in the contract', async () => {
+    const owner = await anOwner('contract');
+    const options = (await (await askFor(owner)).json()) as Record<string, unknown>;
+    expect(
+      Object.keys(options).filter((key) => !(key in PasskeyCreationOptions.properties)),
+    ).toEqual([]);
   });
 });

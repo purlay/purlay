@@ -210,6 +210,12 @@ const spentChallenge = async (
     : undefined;
 };
 
+/** Whether what a person is proved by is what it was: the address, the password and the second step. */
+const isProvedAlike = (before: SignInAccount, now: SignInAccount): boolean =>
+  before.email === now.email &&
+  before.passwordHash === now.passwordHash &&
+  before.two_factor_enabled === now.two_factor_enabled;
+
 export interface PasskeyAddDependencies {
   readonly database: Executor;
   readonly clock: Clock;
@@ -257,6 +263,8 @@ export const addPasskey = async (
 ): Promise<Passkey> => {
   const { database, clock, party, server, tell } = dependencies;
   const { userId } = caller;
+  const begun = await signInAccount(database, userId);
+  if (begun === undefined) throw signedOut();
   const challenge = await spentChallenge(database, caller, clock.now());
   if (challenge === undefined) throw notAdded();
   const key = await checkedPasskeyAddition(party, challenge, answer);
@@ -265,7 +273,10 @@ export const addPasskey = async (
   const added = await atomicallyOn(database)(async (transaction) => {
     await holdOwnSessions(transaction, caller);
     await holdOwnRow(transaction, userId);
-    await accountWithRoom(transaction, userId);
+    // A change of what proved the person ends the addition that waits; one that is being answered has spent its
+    // challenge already, and is known by the account having changed under it.
+    const held = await accountWithRoom(transaction, userId);
+    if (!isProvedAlike(begun, held)) throw notAdded();
     const passkeyId = await kept(transaction, dependencies, userId, key);
     await recordServerAudit(transaction, clock, {
       actorUserId: userId,

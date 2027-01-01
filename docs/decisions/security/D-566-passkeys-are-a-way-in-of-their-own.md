@@ -53,8 +53,13 @@ the ways in, erases an account or exports it has to know it before the first one
 16. **Twenty keys, ten additions an hour.** Both are asked before a device makes a key the server would refuse, and again with the
     person's row held, where the rule about an organisation is asked again too.
 17. **A key that is held already, by anybody, is an addition that failed** (`400 PASSKEY_NOT_ADDED`), which says no more than that.
-18. **Adding sends a letter and writes `account.passkey_added`**, neither with a name. It ends no session.
+18. **Adding sends a letter and writes `account.passkey_added`**, neither with a name; the letter goes to an address that was
+    proven, as every word about how a person signs in does. It ends no session.
 19. **Whether a key may be removed** is the rule of (3) asked of the account without it. Naming one asks for the session alone.
+
+20. **An addition that waits ends with what proved it.** Whatever ends what a password opened ends it, in the same transaction (a
+    reset, a link, the operator, the person’s own change, a change of address), and so does turning the second step on or off; new
+    codes change neither. One that is being answered at that moment adds nothing.
 
 **Not yet.** There is no screen, and no route that removes a key. `passkey` of `AuthMethods` says whether this server takes them, not
 whether anybody has one.

@@ -1,11 +1,9 @@
 /**
  * The word to a person that a passkey was added to their account (D-566), in their language, as a letter (`composeLetter`).
- * Sent after the addition is committed: a server that sends no mail sends none, and nothing here fails the addition.
+ * Written here, and sent as every word about how a person signs in is (`second-step.ts`).
  */
-import type { Executor } from '@purlay/db';
 import { composeLetter } from '../../platform/letter';
-import type { Logger } from '../../platform/logging';
-import type { MailMessage, Outbox } from '../../platform/mail';
+import type { MailMessage } from '../../platform/mail';
 import type { SignInLocale } from './sign-in-letters';
 
 const WORDS = {
@@ -43,32 +41,4 @@ export const passkeyAddedLetter = (
       { kind: 'note', text: words.ignore },
     ],
   });
-};
-
-export interface PasskeyTelling {
-  readonly database: Executor;
-  readonly log: Logger;
-  readonly appUrl: string;
-  /** Absent where the server sends no mail. */
-  readonly outbox: Outbox | undefined;
-}
-
-export const tellPasskeyAdded = async (
-  { database, log, appUrl, outbox }: PasskeyTelling,
-  userId: string,
-): Promise<void> => {
-  if (outbox === undefined) return;
-  try {
-    const person = await database
-      .selectFrom('users')
-      .select(['email', 'locale'])
-      .where('id', '=', userId)
-      .where('deleted_at', 'is', null)
-      .executeTakeFirst();
-    if (person === undefined) return;
-    const locale = person.locale === 'tr' ? 'tr' : 'en';
-    outbox.post(passkeyAddedLetter(person.email, locale, appUrl), 'passkey');
-  } catch (error) {
-    log.error('a passkey added to an account could not be told by mail', { err: error });
-  }
 };

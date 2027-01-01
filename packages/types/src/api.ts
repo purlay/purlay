@@ -2581,6 +2581,34 @@ export const PasskeyCreationOptions = /* @__PURE__ */ Type.Object({
       alg: /* @__PURE__ */ Type.Integer(),
     }),
   ),
+  /** How long the device has, in milliseconds. */
+  timeout: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Integer()),
+  attestation: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String()),
+  /** The person's keys for this host, so that a device does not make a second. */
+  excludeCredentials: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Array(
+      /* @__PURE__ */ Type.Object({
+        type: /* @__PURE__ */ Type.String(),
+        id: /* @__PURE__ */ Type.String(),
+        transports: /* @__PURE__ */ Type.Optional(
+          /* @__PURE__ */ Type.Array(/* @__PURE__ */ Type.String()),
+        ),
+      }),
+    ),
+  ),
+  authenticatorSelection: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Object({
+      residentKey: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String()),
+      requireResidentKey: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Boolean()),
+      userVerification: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String()),
+    }),
+  ),
+  extensions: /* @__PURE__ */ Type.Optional(
+    /* @__PURE__ */ Type.Object({
+      credProps: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Boolean()),
+    }),
+  ),
+  hints: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Array(/* @__PURE__ */ Type.String())),
 });
 export type PasskeyCreationOptions = Static<typeof PasskeyCreationOptions>;
 

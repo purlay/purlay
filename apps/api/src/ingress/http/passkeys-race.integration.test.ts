@@ -184,7 +184,41 @@ describe('integration: adding a passkey beside another addition', () => {
   });
 });
 
+const changePassword = async ({ server, person }: Owner): Promise<Response> =>
+  await call(server, 'POST', '/auth/change-password', {
+    body: { currentPassword: OLD, newPassword: 'another long passphrase 9' },
+    cookie: person.cookie,
+  });
+
 describe('integration: an account that changes between the asking and the answer', () => {
+  test('the password changed first, while the answer waits: nothing is added', async () => {
+    const owner = await anOwner();
+    const send = await anAddition(owner);
+    const [changed, added] = await whileHeld(owner, [
+      async (): Promise<Response> => await changePassword(owner),
+      send,
+    ]);
+    expect([changed?.status, added?.status]).toEqual([200, 400]);
+    expect(await keysOf(owner)).toBe(0);
+  });
+
+  test('the password changed while the asking waits: no options', async () => {
+    const owner = await anOwner();
+    const [asked] = await whileHeld(
+      owner,
+      [async (): Promise<Response> => await ask(owner)],
+      async (holding) => {
+        await holding
+          .updateTable('accounts')
+          .set({ password: 'another hash' })
+          .where('user_id', '=', owner.person.userId)
+          .execute();
+      },
+    );
+    expect(asked?.status).toBe(400);
+    expect(await errorOf(asked!)).toMatchObject({ code: 'VALIDATION_FAILED' });
+  });
+
   test.each<[string, { suspended_at: Date } | { deleted_at: Date }]>([
     ['suspended', { suspended_at: new Date() }],
     ['erased', { deleted_at: new Date() }],
@@ -223,12 +257,12 @@ describe('integration: an account that changes between the asking and the answer
     expect(await keysOf(owner)).toBe(1);
   });
 
-  test('the address changed in the session that adds: the key is the account’s, and is added', async () => {
+  test('the address changed in the session that adds: what was begun ends with what it ended', async () => {
     const owner = await anOwner();
     const confirm = await anAddressChange(owner, owner.person.cookie);
     const send = await anAddition(owner);
     const [changed, added] = await whileHeld(owner, [confirm, send]);
-    expect([changed?.status, added?.status]).toEqual([204, 201]);
-    expect(await keysOf(owner)).toBe(1);
+    expect([changed?.status, added?.status]).toEqual([204, 400]);
+    expect(await keysOf(owner)).toBe(0);
   });
 });

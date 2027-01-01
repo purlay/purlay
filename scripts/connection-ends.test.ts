@@ -9,7 +9,7 @@ const BROWSER =
 
 describe('the ends of a connection', () => {
   test('are told apart by the browser’s port, with counts alone', () => {
-    const ends = endsIn(`${FRONT}\n${BROWSER}\n`, 53746);
+    const ends = endsIn(`${FRONT}\n${BROWSER}\n`, 53746, 4173);
     expect(ends).toEqual({
       browser: {
         state: 'ESTAB',
@@ -35,13 +35,25 @@ describe('the ends of a connection', () => {
   });
 
   test('may be one, when the other has gone, and none is nothing to say', () => {
-    expect(endsIn(FRONT, 53746)).toMatchObject({ browser: null, front: { state: 'ESTAB' } });
-    expect(endsIn('\n', 53746)).toBeNull();
-    expect(endsIn(FRONT, 1)).toBeNull();
+    expect(endsIn(FRONT, 53746, 4173)).toMatchObject({ browser: null, front: { state: 'ESTAB' } });
+    expect(endsIn('\n', 53746, 4173)).toBeNull();
+    expect(endsIn(FRONT, 1, 4173)).toBeNull();
+  });
+
+  // The kernel gives one local port to several connections, each to another place.
+  test('are those between the two ports, whatever else is open at the browser’s', () => {
+    const elsewhere = [
+      'ESTAB 9 0 10.1.0.4:53746 203.0.113.7:443 cubic bytes_received:14175',
+      'ESTAB 9 0 127.0.0.1:5432 127.0.0.1:53746 cubic bytes_received:47527',
+    ].join('\n');
+    const own = endsIn(`${FRONT}\n${BROWSER}\n`, 53746, 4173);
+    expect(endsIn(`${elsewhere}\n${FRONT}\n${BROWSER}\n`, 53746, 4173)).toEqual(own);
+    expect(endsIn(`${FRONT}\n${BROWSER}\n${elsewhere}\n`, 53746, 4173)).toEqual(own);
+    expect(endsIn(elsewhere, 53746, 4173)).toBeNull();
   });
 
   test('are nothing to say where the program that lists them is missing', async () => {
-    expect(await connectionEnds(1, 'purlay-no-such-program')).toBeNull();
+    expect(await connectionEnds(1, 4173, 'purlay-no-such-program')).toBeNull();
   });
 
   // The real command, on the system the browser jobs run on; no other has it.
@@ -70,7 +82,7 @@ describe('the ends of a connection', () => {
     });
     try {
       await Promise.all([accepted.promise, read.promise]);
-      const ends = await connectionEnds(client.localPort);
+      const ends = await connectionEnds(client.localPort, server.port);
       if (process.platform !== 'linux') expect(ends).toBeNull();
       else {
         expect(ends).toMatchObject({

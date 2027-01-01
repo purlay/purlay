@@ -379,11 +379,12 @@ describe('the API proxy', () => {
     ): {
       origin: string;
       receipts: DocumentEvent[];
-      asked: number[];
+      /** The browser’s port and the front’s, of each connection read. */
+      asked: (readonly [number, number])[];
       stop: () => Promise<void>;
     } => {
       const receipts: DocumentEvent[] = [];
-      const asked: number[] = [];
+      const asked: (readonly [number, number])[] = [];
       const front = startFront({
         api: `http://localhost:${String(fakeApi.port)}`,
         sessions: {},
@@ -391,8 +392,8 @@ describe('the API proxy', () => {
         documentLog: (event) => {
           receipts.push(event);
         },
-        connectionEnds: (port) => {
-          asked.push(port);
+        connectionEnds: (browserPort, frontPort) => {
+          asked.push([browserPort, frontPort]);
           return Promise.resolve(ends);
         },
         silentMs: 1000,
@@ -431,7 +432,7 @@ describe('the API proxy', () => {
         const written = receipts.filter((event) => event.stage === 'unanswered');
         expect(written).toHaveLength(1);
         expect(written[0]).toMatchObject({ id: 1, bodyBytes: '{"ok":true}'.length, ends: ENDS });
-        expect(asked).toEqual([receipts[0]?.port ?? -1]);
+        expect(asked).toEqual([[receipts[0]?.port ?? -1, Number(new URL(origin).port)]]);
         await open(origin, 'session=second-secret');
         await pass(1000);
         expect(receipts.filter((event) => event.stage === 'unanswered')).toHaveLength(2);

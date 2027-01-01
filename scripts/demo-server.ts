@@ -35,10 +35,13 @@ export interface FrontOptions {
   /** Records document handling in the WebKit harness. */
   readonly documentLog?: (event: DocumentEvent) => void;
   /**
-   * Reads both ends of the connection a browser holds at a port. With `documentLog`, the first document answered and followed
-   * by nothing has them written: the answer left the front, so they say how far it got (#1368).
+   * Reads both ends of the connection between a browser’s port and the front’s. With `documentLog`, the first document
+   * answered and followed by nothing has them written: the answer left the front, so they say how far it got (#1368).
    */
-  readonly connectionEnds?: (browserPort: number) => Promise<ConnectionEnds | null>;
+  readonly connectionEnds?: (
+    browserPort: number,
+    frontPort: number,
+  ) => Promise<ConnectionEnds | null>;
   /** How long an answered document may be followed by nothing before its connection is read (`SILENT_MS` where absent). */
   readonly silentMs?: number;
 }
@@ -231,6 +234,7 @@ const traceDocumentBody = (
 
 interface AnsweredDocument {
   readonly receipt: DocumentReceipt;
+  readonly frontPort: number | undefined;
   bodyBytes: number;
 }
 
@@ -241,7 +245,7 @@ interface AnsweredDocument {
  */
 const watchSilence = (
   documentLog: (event: DocumentEvent) => void,
-  readEnds: (browserPort: number) => Promise<ConnectionEnds | null>,
+  readEnds: NonNullable<FrontOptions['connectionEnds']>,
   silentMs: number,
 ): {
   readonly heard: (port: number | null) => void;
@@ -250,9 +254,9 @@ const watchSilence = (
   const waiting = new Map<AnsweredDocument, ReturnType<typeof setTimeout>>();
   const readConnection = async (document: AnsweredDocument): Promise<void> => {
     waiting.delete(document);
-    const { receipt, bodyBytes } = document;
-    if (receipt.port === null) return;
-    const ends = await readEnds(receipt.port);
+    const { receipt, frontPort, bodyBytes } = document;
+    if (receipt.port === null || frontPort === undefined) return;
+    const ends = await readEnds(receipt.port, frontPort);
     if (ends !== null)
       documentLog({ ...receipt, stage: 'unanswered', at: Date.now(), bodyBytes, ends });
   };
@@ -374,7 +378,11 @@ export const startFront = (options: FrontOptions): ReturnType<typeof Bun.serve<S
               at: Date.now(),
               status: response.status,
             });
-            const document: AnsweredDocument = { receipt, bodyBytes: 0 };
+            const document: AnsweredDocument = {
+              receipt,
+              frontPort: server.port,
+              bodyBytes: 0,
+            };
             silence?.answered(document);
             return traceDocumentBody(
               response,

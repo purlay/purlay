@@ -30,8 +30,15 @@ const COUNTERS = [
 
 const portOf = (address: string): number => Number(address.slice(address.lastIndexOf(':') + 1));
 
-/** What `ss --oneline` says of the connection the browser holds at `browserPort`; `null` where it lists neither end. */
-export const endsIn = (listing: string, browserPort: number): ConnectionEnds | null => {
+/**
+ * What `ss --oneline` says of the connection between the browser at `browserPort` and the front at `frontPort`; `null` where
+ * it lists neither end. Both are asked for: the kernel gives one local port to several connections, each to another place.
+ */
+export const endsIn = (
+  listing: string,
+  browserPort: number,
+  frontPort: number,
+): ConnectionEnds | null => {
   let browser: ConnectionEnd | null = null;
   let front: ConnectionEnd | null = null;
   for (const line of listing.split('\n')) {
@@ -48,8 +55,9 @@ export const endsIn = (listing: string, browserPort: number): ConnectionEnds | n
       unacknowledged: Number(unacknowledged),
       counters,
     };
-    if (portOf(local) === browserPort) browser = end;
-    else if (portOf(peer) === browserPort) front = end;
+    const [here, there] = [portOf(local), portOf(peer)];
+    if (here === browserPort && there === frontPort) browser = end;
+    else if (here === frontPort && there === browserPort) front = end;
   }
   return browser === null && front === null ? null : { browser, front };
 };
@@ -57,6 +65,7 @@ export const endsIn = (listing: string, browserPort: number): ConnectionEnds | n
 /** Asks the kernel through `ss`, which only Linux has: elsewhere, or when it does not answer, there is nothing to say. */
 export const connectionEnds = async (
   browserPort: number,
+  frontPort: number,
   program = 'ss',
 ): Promise<ConnectionEnds | null> => {
   const port = `:${String(browserPort)}`;
@@ -68,7 +77,7 @@ export const connectionEnds = async (
       ),
       { stdout: 'pipe', stderr: 'ignore', timeout: 5000 },
     );
-    return endsIn(await new Response(asked.stdout).text(), browserPort);
+    return endsIn(await new Response(asked.stdout).text(), browserPort, frontPort);
   } catch {
     return null;
   }

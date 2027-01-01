@@ -133,6 +133,23 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/all-items/all-items-choice.test.tsx'],
   },
   {
+    id: 'all-items-bar-forgets-its-run',
+    why: 'the same rows chosen again while a change of them is on its way are changed a second time over it, and told as changed by somebody else (D-563)',
+    file: 'apps/web/src/features/projects/all-items/item-table.tsx',
+    find: '{choosable ? (',
+    replace: '{choosable && choosing ? (',
+    tests: ['apps/web/src/features/projects/all-items/all-items-choice.test.tsx'],
+  },
+  {
+    id: 'all-items-change-drawn-late',
+    why: 'a change of many is drawn only once the server has answered (D-511)',
+    file: 'apps/web/src/features/projects/all-items/held-items.ts',
+    find: 'client.setQueriesData<Pages>(family, (held) =>\n        held === undefined\n',
+    replace:
+      'client.setQueriesData<Pages>(family, (held) =>\n        held === undefined || drawn.size > 0\n',
+    tests: ['apps/web/src/features/projects/all-items/all-items-choice.test.tsx'],
+  },
+  {
     id: 'all-items-chip-hides-an-or-set',
     why: 'a chip says "All" while an "or" set narrows its fact, so a filtered list reads as the whole (#2386)',
     file: 'apps/web/src/features/projects/all-items/filter-words.ts',
@@ -205,6 +222,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/all-items/all-items-screen.test.tsx'],
   },
   {
+    id: 'all-items-older-page-over-a-change',
+    why: 'a page asked for before a change lands over it, and the rows show what they were (D-511)',
+    file: 'apps/web/src/features/projects/all-items/held-items.ts',
+    find: '      void client.cancelQueries(family);\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/all-items/all-items-choice.test.tsx'],
+  },
+  {
     id: 'all-items-one-or-set-asked-alone',
     why: 'one "or" set alone is asked of the server, which takes two at least: the list fails and Retry never helps (#2386)',
     file: 'apps/web/src/features/projects/all-items/view-model.ts',
@@ -227,6 +252,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: 'return [...seen.values()];',
     replace: 'return pages.flatMap((page) => page.data);',
     tests: ['apps/web/src/features/projects/all-items/all-items-screen.test.tsx'],
+  },
+  {
+    id: 'all-items-read-lands-over-a-save',
+    why: 'a project’s items are read while a change of them is on its way, and its own List shows them as they were (D-514)',
+    file: 'apps/web/src/features/projects/all-items/held-items.ts',
+    find: 'const saved = projectIds.map((projectId) => savingItems(client, workspaceId, projectId));',
+    replace: 'const saved: (() => void)[] = [];',
+    tests: ['apps/web/src/features/projects/all-items/all-items-choice.test.tsx'],
+  },
+  {
+    id: 'all-items-read-twice-after-a-change',
+    why: 'every change of many reads the whole list twice (D-563)',
+    file: 'apps/web/src/features/projects/all-items/chosen-ground.ts',
+    find: "queryKey[2] !== 'all-items';",
+    replace: 'queryKey.length > 0;',
+    tests: ['apps/web/src/features/projects/all-items/all-items-choice.test.tsx'],
   },
   {
     id: 'all-items-remembered-over-an-opened-project',
@@ -371,6 +412,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     find: '      if (notDone.length > 0) letGo(',
     replace: '      if (notDone.length < 0) letGo(',
     tests: ['apps/web/src/features/projects/views/chosen-changes.test.tsx'],
+  },
+  {
+    id: 'bulk-delete-loses-what-is-under-one-kept',
+    why: 'a sub-item chosen with an item the server keeps is neither deleted nor named (D-511)',
+    file: 'apps/web/src/features/projects/views/bulk-delete.ts',
+    find: "          if (end?.kind === 'refused' && !isNotFound(end)) turns.stays(item.id);\n",
+    replace: '',
+    tests: ['apps/web/src/features/projects/views/bulk-bar.test.tsx'],
   },
   {
     id: 'bulk-double-press-sent-twice',

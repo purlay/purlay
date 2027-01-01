@@ -97,6 +97,8 @@ interface Options {
   readonly refuse?: (itemId: string) => ApiError | null;
   /** Runs as a request of many changes arrives, before any is judged: somebody else's write of that moment. */
   readonly arrives?: (held: Map<string, WorkItem>) => void | Promise<void>;
+  /** Runs as a page of the list has been put together, before it is answered. */
+  readonly pageMade?: () => void | Promise<void>;
 }
 
 export interface AllItemsWorld {
@@ -109,6 +111,8 @@ export interface AllItemsWorld {
   readonly deleted: DeleteWorkItemsRequest[];
   /** The snapshots read whole, by project. */
   readonly snapshots: string[];
+  /** How many pages of the list were asked for. */
+  readonly pages: () => number;
   readonly row: (n: number) => HTMLElement;
   readonly box: (n: number) => HTMLElement;
   /** The numbers of the rows drawn, and of those chosen among them. */
@@ -130,6 +134,7 @@ export const openAllItems = async ({
   unread = false,
   refuse = (): ApiError | null => null,
   arrives = (): void => undefined,
+  pageMade = (): void => undefined,
 }: Options): Promise<AllItemsWorld> => {
   await Promise.all([
     import('../all-items/all-items-view'),
@@ -142,6 +147,7 @@ export const openAllItems = async ({
   const deleted: DeleteWorkItemsRequest[] = [];
   const snapshots: string[] = [];
   let writes = 0;
+  let pages = 0;
   const now = (): string => {
     writes += 1;
     return new Date(Date.parse(WHEN) + writes * 1_000).toISOString();
@@ -240,7 +246,8 @@ export const openAllItems = async ({
         },
         projectViews: () => Promise.resolve({ views: [], defaults: { project: null, mine: null } }),
         workspaceViews: () => Promise.resolve({ views: [] }),
-        allItems: (_workspace, { filter, after }): Promise<WorkItemPage> => {
+        allItems: async (_workspace, { filter, after }): Promise<WorkItemPage> => {
+          pages += 1;
           const asked = JSON.parse(filter ?? '{}') as {
             hideFinished?: boolean;
             priorities?: string[];
@@ -251,11 +258,13 @@ export const openAllItems = async ({
             .toSorted((one, two) => (one.id < two.id ? -1 : 1));
           const from = after === undefined ? 0 : listed.findIndex((each) => each.id === after) + 1;
           const data = listed.slice(from, from + pageSize);
-          return Promise.resolve({
+          const page = {
             data,
             nextCursor: from + pageSize < listed.length ? (data.at(-1)?.id ?? null) : null,
             blocked: {},
-          });
+          };
+          await pageMade();
+          return page;
         },
         workItem: (_workspace, itemId) => Promise.resolve(judged(itemId)),
         changeWorkItems: async (workspaceId, input) => {
@@ -292,6 +301,7 @@ export const openAllItems = async ({
     changed,
     deleted,
     snapshots,
+    pages: () => pages,
     row,
     box: (n) => must(row(n).querySelector<HTMLElement>('[role="checkbox"]')),
     rows: () => numbers('[data-item-row]'),

@@ -15,6 +15,7 @@ needed a rule: the chosen items have different projects, and not every item of t
   takes: hidden, the person would look for it.
 - **Where only some of them do not take a change, the others get it** and those are named with why: an item of an archived
   project, a delete of an item somebody else made. They are not sent, as the answer is known, and they stay chosen.
+  A chosen sub-item of an item that stays is deleted by itself, as the server judges it (D-511).
 - **Move, labels and a project's own fields are not offered here**: each means something in one project alone. The project's own
   List has them.
 

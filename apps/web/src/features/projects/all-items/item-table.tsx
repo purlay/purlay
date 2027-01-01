@@ -1,6 +1,6 @@
 /**
- * The table of the list over every project: the rows chosen and their bar (`chosen-rows.ts`, `all-items-bar.tsx`), its column names, held at the top, over windowed rows, and after the last row read
- * a line that asks for the next page as it comes near (`data-more`), and says so where it cannot be had.
+ * The table of the list over every project: the rows chosen and their bar (`chosen-rows.ts`, `all-items-bar.tsx`), its column
+ * names, held at the top, over windowed rows, and after the last row read a line that asks for the next page as it comes near (`data-more`), and says so where it cannot be had.
  */
 import { useEffect, useRef } from 'react';
 import type { User, WorkItem } from '@purlay/types';
@@ -203,6 +203,7 @@ export const ItemTable = ({
         <WindowedRows
           label={t('projects.allItems.list')}
           role="grid"
+          multiselectable={choosable || undefined}
           rows={lines}
           rowHeight={tokenPixels(phone ? '--size-row-phone' : '--size-row-medium')}
           flowWhenShort={phone}
@@ -249,7 +250,7 @@ export const ItemTable = ({
             );
           }}
         />
-        {choosable && choosing ? (
+        {choosable ? (
           <AllItemsBar
             items={items}
             chosen={chosen}

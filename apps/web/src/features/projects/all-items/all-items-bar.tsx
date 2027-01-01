@@ -73,6 +73,10 @@ const useStatusesOf = (
     : { statuses: project.statuses };
 };
 
+/**
+ * It stands with the table, and draws nothing while no row is chosen: a change on its way is known of by the rows chosen next, as
+ * on a project's List.
+ */
 export const AllItemsBar = ({
   items,
   chosen,
@@ -96,7 +100,7 @@ export const AllItemsBar = ({
   readonly onClear: () => void;
   /** The items have gone: a panel open on one of them closes. */
   readonly onLeft: (itemIds: readonly string[]) => void;
-}): React.JSX.Element => {
+}): React.JSX.Element | null => {
   const { t, locale } = useI18n();
   const { workspace } = useWorkspace();
   const members = useMembers(workspace.id).data ?? NO_MEMBERS;
@@ -138,10 +142,7 @@ export const AllItemsBar = ({
   });
   const markDone = (): void => {
     const toDone: StepOf = (item) => {
-      const done = ground
-        .projectOf(item.id)
-        ?.statuses.filter((status) => status.category === 'done')
-        .toSorted((one, two) => one.position - two.position)[0];
+      const done = ground.doneOf(item.id);
       // One finished already, as its project's "Not needed" is, stays as it was finished.
       return item.state === 'done' || done === undefined
         ? { kind: 'skip' }
@@ -172,6 +173,7 @@ export const AllItemsBar = ({
   const priority = usePriorityAction(rows, sets);
   const due = useDueAction(sets);
   const removal = useDeleteAction(remove);
+  if (rows.length === 0) return null;
   return (
     <SelectionBar
       count={rows.length}

@@ -203,3 +203,61 @@ test('keeps inside a phone’s window, a row in two lines @look', async ({
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await expectNoAxe(page.getByRole('main'));
 });
+
+test('a row takes a List row’s keys and menu; a held finger chooses it @look', async ({
+  page,
+  signIn,
+  api,
+  tenant,
+  expectNoAxe,
+}) => {
+  const owner = api('dogancan');
+  const workspace = { id: tenant.workspaceId, slug: tenant.slug };
+  for (const [name, title] of [
+    ['Bandırma depo', 'Raf kurulumu'],
+    ['Gebze hattı', 'Forklift eğitimi'],
+  ] as const) {
+    const made = await makeProject(owner, workspace, name, { templateId: 'blank' });
+    await addItem(owner, tenant.workspaceId, made.detail.id, title);
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await signIn();
+  await page.goto(`/w/${tenant.slug}/projects?view=items`);
+  const rows = page.getByRole('main').locator('[data-item-row]');
+  await expect(rows).toHaveCount(2);
+
+  await rows.first().click({ button: 'right' });
+  const menu = page.getByRole('menu');
+  await expect(menu.getByRole('menuitem', { name: /^Change due date/ })).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: /^Move/ })).toHaveCount(0);
+  await expectNoAxe(menu);
+  await page.keyboard.press('Escape');
+  await expect(rows.first()).toBeFocused();
+
+  await page.keyboard.press('Shift+F10');
+  await expect(menu).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+  await expect(rows.first()).toBeFocused();
+
+  await page.keyboard.press('i');
+  await expect(page.getByText('Assigned 1 item to you').first()).toBeVisible();
+  await page.getByRole('button', { name: 'Undo' }).click();
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const row = rows.first();
+  const box = await row.boundingBox();
+  if (box === null) throw new Error('no row');
+  const at = {
+    pointerType: 'touch',
+    isPrimary: true,
+    button: 0,
+    clientX: box.x + 60,
+    clientY: box.y + 14,
+  };
+  await row.dispatchEvent('pointerdown', at);
+  await expect(page.getByRole('toolbar', { name: 'Selected items' })).toBeVisible();
+  await row.dispatchEvent('pointerup', at);
+  await expect(row.getByRole('checkbox')).toBeChecked();
+  await expect(page.getByRole('menu')).toHaveCount(0);
+});

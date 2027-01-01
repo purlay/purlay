@@ -639,6 +639,57 @@ describe('a change on its way', () => {
   });
 });
 
+describe('a change made over an Undo still on its way (#3139)', () => {
+  /** The bar holds a second change until the first is over, but not an Undo: one pressed, then the same rows changed again. */
+  const overUndo = async (refusedBack: readonly number[]): Promise<AllItemsWorld> => {
+    const gate = Promise.withResolvers<undefined>();
+    let requests = 0;
+    const at = await visit({
+      items: [inIzmir(1, { priority: 'urgent' }), inNone(2, { priority: 'medium' })],
+      arrives: async () => {
+        requests += 1;
+        if (requests === 2) await gate.promise;
+      },
+      refuse: (itemId) =>
+        requests === 2 && refusedBack.some((n) => id(n) === itemId)
+          ? new ApiError(403, 'FORBIDDEN', 'no')
+          : null,
+    });
+    await choose(at, 1, 2);
+    await pick(at, 'Priority', 'High');
+    await undo(at);
+    expect(at.row(1).textContent).toContain('Urgent');
+    if (at.chosen().length === 0) await choose(at, 1, 2);
+    await pick(at, 'Priority', 'Low');
+    expect(at.changed).toHaveLength(2);
+    gate.resolve(undefined);
+    await settle();
+    await settle();
+    return at;
+  };
+  const undoNewest = async (at: AllItemsWorld): Promise<void> => {
+    await person().click(must(at.view.getAllByRole('button', { name: 'Undo' }).at(-1)));
+    await settle();
+    await settle();
+  };
+
+  scene(
+    'the Undo refused, goes back to what the server held, not to what it had drawn',
+    async () => {
+      const at = await overUndo([1, 2]);
+      expect(priorities(at)).toEqual({ 1: 'low', 2: 'low' });
+      await undoNewest(at);
+      expect(priorities(at)).toEqual({ 1: 'high', 2: 'high' });
+    },
+  );
+
+  scene('refused for one and taken for the other, each goes back to its own', async () => {
+    const at = await overUndo([1]);
+    await undoNewest(at);
+    expect(priorities(at)).toEqual({ 1: 'high', 2: 'medium' });
+  });
+});
+
 describe('deleting', () => {
   scene(
     'an own sub-item of somebody else’s item goes by itself, and only that item is named',

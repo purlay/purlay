@@ -23,9 +23,18 @@ import { useProjectsApi } from '../projects-api';
 
 type Pages = InfiniteData<WorkItemPage>;
 
+/**
+ * The row of each held item: the very one a run drew, where one did, by which its Undo knows what was refused under it
+ * (`heldUnder`, #3139).
+ */
+const drawnRows = new WeakMap<WorkItem, SnapshotItem>();
+
 /** An item as the runs over many take it. */
-export const rowOfItem = (item: WorkItem): SnapshotItem =>
-  snapshotItemOf(item) ?? noProjectRow(item);
+export const rowOfItem = (item: WorkItem): SnapshotItem => {
+  const row = drawnRows.get(item) ?? snapshotItemOf(item) ?? noProjectRow(item);
+  drawnRows.set(item, row);
+  return row;
+};
 
 /** The item with what a run drew on its row. What an item of no project is given there is not its own. */
 const drawnOn = (item: WorkItem, row: SnapshotItem): WorkItem => ({
@@ -51,6 +60,10 @@ export interface HeldAllItems extends HeldRows {
 const heldAllItems = (client: QueryClient, workspaceId: string): HeldAllItems => {
   const family = { queryKey: keys.allItems(workspaceId) };
   const homes = new Map<string, string | null>();
+  const heldCopies = (): readonly WorkItem[] =>
+    client
+      .getQueriesData<Pages>(family)
+      .flatMap(([, held]) => held?.pages.flatMap((page) => page.data) ?? []);
   // A run asks for each of its items by itself: the pages are walked once for as long as they stay the same.
   let walked: { readonly of: readonly Pages[]; readonly items: ReadonlyMap<string, WorkItem> } = {
     of: [],
@@ -101,6 +114,11 @@ const heldAllItems = (client: QueryClient, workspaceId: string): HeldAllItems =>
               ),
             },
       );
+      // Once they are in the cache, which holds copies of what it is given.
+      for (const item of heldCopies()) {
+        const row = drawn.get(item.id);
+        if (row !== undefined) drawnRows.set(item, row);
+      }
     },
     // Its bar changes neither labels nor a project's own fields.
     definitions: () => ({ labels: undefined, fields: undefined }),

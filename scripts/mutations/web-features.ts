@@ -294,6 +294,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/all-items/all-items-screen.test.tsx'],
   },
   {
+    id: 'all-items-undo-writes-a-refused-value',
+    why: 'In the Overview, the Undo of a change made over one the server refused since writes the refused value (#3139)',
+    file: 'apps/web/src/features/projects/all-items/held-items.ts',
+    find: 'if (row !== undefined) drawnRows.set(item, row);',
+    replace: '',
+    tests: ['apps/web/src/features/projects/all-items/all-items-choice.test.tsx'],
+  },
+  {
     id: 'all-items-unopened-item-kept-in-address',
     why: 'a link to an item that is gone leaves a screen with no panel and no word why (#2386)',
     file: 'apps/web/src/features/projects/all-items/all-items-view.tsx',

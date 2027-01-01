@@ -67,6 +67,14 @@ The built-in `C.UTF-8` locale of PostgreSQL does as well. With another collation
 ICU locale) the server works and answers the same, but sign-in links and attempt counters, which are read by how their key
 begins, are then read from their whole table: slower as those tables grow. The server says so once in its log when it starts.
 
+### Changing the server's domain
+
+Passkeys are offered where `APP_URL` is a domain over HTTPS, or `localhost`, and not on an IP address. A passkey belongs to the
+host name `APP_URL` had when it was made (D-566). After the host name changes, an earlier passkey signs nobody in and no longer
+counts as a way into its account; its row under *How you sign in* says so, where it can be removed and a new one added. **Before
+the change**, tell the people who use one, and see that each of them has another way to sign in: a password, GitHub, Google,
+single sign-on or a sign-in link by email.
+
 ## Automatic updates
 
 The `deploy` workflow publishes tested releases on GitHub-hosted runners. It does not connect to

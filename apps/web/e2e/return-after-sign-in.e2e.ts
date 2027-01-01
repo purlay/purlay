@@ -44,7 +44,7 @@ const ageSessions = (database: string): void => {
 const fillAndSignIn = async (page: Page): Promise<void> => {
   await page.getByRole('textbox', { name: 'Email address' }).fill(EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 };
 
 test('the console’s page is there after signing in again, and nothing was done', async ({

@@ -12,8 +12,11 @@ import {
   NativeAuthorizeResponse,
   Passkey,
   PasskeyCreationOptions,
+  PasskeyRequestOptions,
   PasswordResetPreview,
   PasswordSignInAnswer,
+  PASSKEY_OPTIONS_ROUTE,
+  PASSKEY_SIGN_IN_ROUTE,
   Profile,
   RemovedPasskey,
   TwoFactorEnrolment,
@@ -25,6 +28,7 @@ import {
   type PasskeyAdditionRequest,
   type PasskeyOptionsRequest,
   type PasskeyRemovalRequest,
+  type PasskeySignInRequest,
   type PasswordResetRequest,
   type RemoveIdentityRequest,
   type UpdateProfileRequest,
@@ -112,6 +116,10 @@ export interface AccountApi {
    * where the account has one and a code where its second step is on.
    */
   readonly removeMyIdentity: (input: RemoveIdentityRequest) => Promise<void>;
+  /** A challenge for a passkey to sign, tied to this browser by a cookie; a refusal is a `LibraryFailure` (D-566). */
+  readonly askPasskeySignIn: () => Promise<PasskeyRequestOptions>;
+  /** The device's answer to it; the session cookie is set. A refusal is a `LibraryFailure`. */
+  readonly signInWithPasskey: (answer: PasskeySignInRequest) => Promise<void>;
   /** The proof, for what a device is asked to make a passkey with (D-566). */
   readonly askPasskeyOptions: (input: PasskeyOptionsRequest) => Promise<PasskeyCreationOptions>;
   /** The device's answer to those options, from the same session. */
@@ -187,6 +195,9 @@ export const createAccountApi = (http: Http): AccountApi => ({
       .twoFactorRedirect === true
       ? 'second-step'
       : 'signed-in',
+  askPasskeySignIn: () =>
+    http.libraryRequest(`${AUTH_BASE_PATH}${PASSKEY_OPTIONS_ROUTE}`, PasskeyRequestOptions, {}),
+  signInWithPasskey: (answer) => http.library(`${AUTH_BASE_PATH}${PASSKEY_SIGN_IN_ROUTE}`, answer),
   verifySignInCode: ({ code, kind, linking }) =>
     http.library(
       kind === 'app' ? '/auth/two-factor/verify-totp' : '/auth/two-factor/verify-backup-code',

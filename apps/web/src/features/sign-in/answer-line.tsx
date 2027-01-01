@@ -3,6 +3,8 @@
  * under it. It is not a live region. The field it is about is described by it (`id`), so moving focus there reads it, and a
  * wait can count its minutes down here without being read out each time (`ui/announcer` says what focus does not).
  *
+ * A way in that is a button alone keeps no line for its answer (`reserved`): the ways in stand close under one another.
+ *
  * A sentence of two lines makes what is under it (`data-glides`) glide to its new place, on `transform` alone, never jump;
  * under reduced motion it is there at once.
  */
@@ -34,20 +36,31 @@ const glide = (line: HTMLElement, by: number): void => {
   }
 };
 
+/** `quiet` is said of what is nobody's mistake and asks for nothing, as a prompt that was closed. */
+const INKS = {
+  refused: 'text-danger-text',
+  wait: 'text-warning-text',
+  quiet: 'text-ink-muted',
+} as const;
+const GLYPHS = { refused: 'failed', wait: 'history', quiet: null } as const;
+
 export const AnswerLine = ({
   id,
   tone = 'refused',
   words,
   capsLock = null,
+  reserved = true,
 }: {
   readonly id: string;
-  readonly tone?: 'refused' | 'wait';
+  readonly tone?: keyof typeof INKS;
+  readonly reserved?: boolean;
   readonly words: string | null;
   /** The words that say Caps Lock is on, while it is. */
   readonly capsLock?: string | null;
 }): React.JSX.Element => {
   const line = useRef<HTMLDivElement>(null);
   const drawn = useRef<Box | null>(null);
+  const glyph = GLYPHS[tone];
   useLayoutEffect(() => {
     const element = line.current;
     if (element === null) return;
@@ -62,18 +75,19 @@ export const AnswerLine = ({
     <div
       ref={line}
       id={id}
-      className="mt-1 mb-2 flex min-h-5 flex-col gap-1 text-label font-normal"
+      className={cn(
+        'flex flex-col gap-1 text-label font-normal',
+        (reserved || words !== null) && 'mt-1 mb-2',
+        reserved && 'min-h-5',
+      )}
     >
       {words !== null && (
-        <p
-          className={cn(
-            'sign-in-says flex items-start gap-1-5 text-pretty',
-            tone === 'wait' ? 'text-warning-text' : 'text-danger-text',
+        <p className={cn('sign-in-says flex items-start gap-1-5 text-pretty', INKS[tone])}>
+          {glyph !== null && (
+            <span className="mt-0-5 inline-flex shrink-0">
+              <Icon name={glyph} />
+            </span>
           )}
-        >
-          <span className="mt-0-5 inline-flex shrink-0">
-            <Icon name={tone === 'wait' ? 'history' : 'failed'} />
-          </span>
           {words}
         </p>
       )}

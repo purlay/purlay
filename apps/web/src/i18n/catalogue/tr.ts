@@ -696,6 +696,9 @@ export const tr = {
   'signIn.lede': 'Bir sorunun, biri kapatana kadar açık kaldığı ekip sohbeti.',
   'signIn.github': 'GitHub ile devam et',
   'signIn.google': 'Google ile devam et',
+  'signIn.passkey': 'Geçiş anahtarıyla oturum aç',
+  'signIn.passkey.cancelled': 'Geçiş anahtarı kullanılmadı.',
+  'signIn.passkey.refused': 'Bu geçiş anahtarıyla oturum açılamadı. Başka bir yolla oturum açın.',
   // Tek oturum açma (D-200). `{name}` düğmenin işletmece verilen adı ya da aşağıdaki varsayılandır.
   'signIn.oidc': '{name} ile devam et',
   'signIn.oidc.default': 'tek oturum açma',
@@ -5107,7 +5110,7 @@ export const tr = {
   'settings.account.twoFactor.description':
     'Oturum açarken telefonunuzdaki bir doğrulama uygulamasının kodu da istenir.',
   'settings.account.twoFactor.otherWays':
-    'GitHub, Google ya da tek oturum açma ile girişte kod yalnızca bir kez, hesabınıza bağlanırken istenir. Sonrasında o sağlayıcının kendi güvenliği geçerlidir.',
+    'Geçiş anahtarıyla girişte kod istenmez; siz olduğunuzu cihazınız doğrular. GitHub, Google ya da tek oturum açma ile girişte kod yalnızca bir kez, hesabınıza bağlanırken istenir. Sonrasında o sağlayıcının kendi güvenliği geçerlidir.',
   'settings.account.twoFactor.required':
     'Bu sunucu parolası olan hesaplarda bunu zorunlu tutuyor; bu yüzden açık kalır.',
   'settings.account.twoFactor.requiredOff':

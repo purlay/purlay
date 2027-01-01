@@ -93,7 +93,7 @@ describe('two-step verification', () => {
     expect(here.getByText('Off')).toBeDefined();
     expect(
       here.getByText(
-        'Signing in with GitHub, Google or single sign-on asks for a code only once, to link it to your account. After that it relies on that provider’s own security.',
+        'Signing in with a passkey asks for no code: your device checks that it is you. Signing in with GitHub, Google or single sign-on asks for a code only once, to link it to your account. After that it relies on that provider’s own security.',
       ),
     ).toBeDefined();
     expect(here.getByRole('button', { name: 'Turn on…' })).toBeDefined();

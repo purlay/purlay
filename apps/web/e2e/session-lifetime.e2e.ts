@@ -79,7 +79,7 @@ test('an idle timeout chosen on the page signs out a session left unused, at its
   await page.goto('/sign-in');
   await page.getByRole('textbox', { name: 'Email address' }).fill(EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Sign in to Purlay' })).toHaveCount(0);
   await page.goto('/server/security');
   await expect(

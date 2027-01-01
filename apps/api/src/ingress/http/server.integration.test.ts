@@ -66,7 +66,7 @@ import { chatWorkspaceHooks } from '../../features/chat/channels/workspace-hooks
 import { atomicallyOn } from '../../platform/transactions';
 import { inProcessEventBus } from '../../realtime/bus';
 import type { RateBudget } from '../../realtime/rate-limiter';
-import { testConfig, testDependencies } from '../../testing/doubles';
+import { aDayFromNow, testConfig, testDependencies } from '../../testing/doubles';
 import { aGitHubPerson, cookiesFrom, signInWithGitHub } from '../../testing/github-sign-in';
 import { aGitHubStub, GITHUB_STUB_CREDENTIALS, type GitHubStub } from '../../testing/github-stub';
 import { aGitHubAppStub, GITHUB_APP_STUB } from '../../testing/github-app-stub';
@@ -3837,7 +3837,7 @@ describe('integration — administration filters and refusal states', () => {
       await call(
         server,
         'GET',
-        '/api/server/audit?limit=1&from=2020-01-01T00:00:00Z&to=2090-01-01T00:00:00Z',
+        `/api/server/audit?limit=1&from=2020-01-01T00:00:00Z&to=${aDayFromNow().toISOString()}`,
         { cookie },
       )
     ).json()) as ServerAuditPage;

@@ -9,11 +9,11 @@ import {
   type WorkspaceMfaChallenge,
 } from '@purlay/types/workspace-security';
 import { aWrongCode, codeAt, keyOf, withDistinctCodes } from '../../../testing/totp';
+import { aDayFromNow } from '../../../testing/doubles';
 import { attempt } from '../../../testing/attempt';
 import { requireWorkspaceSecurityMembership } from '../../../platform/tenancy';
 import { recordPrimaryAuthentication } from '../../auth/authentication-evidence';
 import {
-  aDayFromNow,
   companyWorkspaceMfaActor,
   securityOutcome,
   workspaceMfaFixture,

@@ -26,9 +26,12 @@ import { dayWithYear } from './health-words';
 import { monthsAfter } from './new-project-form';
 import { settleHold } from './testing/settle-hold';
 import { person } from '../../testing/user';
+import { holdDay } from '../../testing/hold-day';
 import { personLeft } from '../../lib/page-person';
 
 installDom();
+// A project starts today, and days typed below must come after its start.
+holdDay('2026-11-12');
 // What a test typed and did not send waits for the page's life: the next one starts with nobody's.
 afterEach(personLeft);
 

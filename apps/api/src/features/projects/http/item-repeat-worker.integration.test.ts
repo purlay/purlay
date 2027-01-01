@@ -30,6 +30,7 @@ import {
   type ItemRepeats,
   type WorkItem,
 } from '@purlay/types';
+import { aDayFromNow } from '../../../testing/doubles';
 import { aGrant } from '../../../testing/facts';
 import { passAt } from '../../../testing/repeat-pass';
 import {
@@ -239,7 +240,7 @@ describe('integration: an item that repeats is made on its day (make:repeats)', 
       // The spring after is further off than a session lasts.
       await cloned.db
         .updateTable('sessions')
-        .set({ expires_at: new Date('2028-01-01') })
+        .set({ expires_at: aDayFromNow(new Date(first)) })
         .where('user_id', '=', person(world, 'bob').userId)
         .execute();
       const repeat = await setToRepeat(world, {
@@ -424,7 +425,9 @@ describe('integration: what is said to come is what the passes make', () => {
 
   test('whatever was missed, made already, changed or paused before', async () => {
     const world = await aWorld(cloned.db);
-    await sql`update sessions set expires_at = '2045-01-01'`.execute(cloned.db);
+    // The walk's days end well before this one, whatever the seeds choose.
+    const pastTheWalk = aDayFromNow(new Date('2045-01-01'));
+    await sql`update sessions set expires_at = ${pastTheWalk}`.execute(cloned.db);
     const seen = { missed: 0, madeToday: 0, resumed: 0, changed: 0, ended: 0 };
     for (let seed = 1; seed <= SEEDS; seed += 1) {
       await cloned.db.deleteFrom('project_item_repeats').execute();

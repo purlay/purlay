@@ -2925,7 +2925,8 @@ describe('the List’s other shapes', () => {
       const cells = within(row).getAllByRole('gridcell');
       expect(cells).toHaveLength(2);
       within(must(cells[1])).getByRole('button', { name: /^Status of Tadilat firması seçimi: / });
-      expect(row.textContent).toMatch(/Nov 25, \d+ days? overdue/);
+      // A count of a thousand days and more is written with its comma.
+      expect(row.textContent).toMatch(/Nov 25, [\d,]+ days? overdue/);
       // Its key is out of sight but first in what a screen reader hears.
       expect(within(row).getByText(/^[A-Z]+-4$/).className).toContain('max-phone:sr-only');
       // An item here has items under it, so every row keeps a chevron's room before its title.

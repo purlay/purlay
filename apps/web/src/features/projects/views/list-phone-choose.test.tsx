@@ -435,7 +435,8 @@ describe('a phone’s card (D-458)', () => {
       expect(title.className).toContain('max-phone:[[data-windowed]_&]:line-clamp-1');
       const line = within(row).getByRole('button', { name: /^Status of / }).parentElement;
       // The first label alone, last: the one the line cuts short where it runs out of room.
-      expect(line?.textContent).toMatch(/^In progressNov 25, \d+ days? overdueHighTadilat$/);
+      // A count of a thousand days and more is written with its comma.
+      expect(line?.textContent).toMatch(/^In progressNov 25, [\d,]+ days? overdueHighTadilat$/);
       // Crowded, the priority keeps its mark and drops its word whole, never cut to a letter: the word wraps under the mark
       // in a one-line box that hides it, and stays in the row's text for a screen reader.
       const priority = must(line?.querySelector('[data-priority]'));

@@ -7,10 +7,13 @@ import { I18nProvider } from '../../../i18n/i18n-provider';
 import { installDom } from '../../../testing/dom';
 import { memoryStorage } from '../../../testing/fakes';
 import { expectFocusOn } from '../../../testing/focus';
+import { holdDay } from '../../../testing/hold-day';
 import { ITEMS, id, must, recordOf } from '../testing/project-world';
 import { ItemRepeatLine } from './item-repeat-line';
 
 installDom();
+// The line says its next day by how far it is from today.
+holdDay('2098-12-28');
 
 const PLAIN: ItemRead = recordOf(must(ITEMS[0]));
 const REPEATING: ItemRead = {

@@ -26,7 +26,7 @@ import {
 import { composition, compositionFor } from '../../../composition';
 import { fixedClock } from '../../../platform/clock';
 import { liveItems } from '../live-items';
-import { NOW, testDependencies } from '../../../testing/doubles';
+import { aDayFromNow, NOW, testDependencies } from '../../../testing/doubles';
 import { analyzed } from '../../../testing/planner-statistics';
 import { aSignedInUser, type SignedInUser } from '../../../testing/signed-in';
 import { aUniqueSlug } from '../../../testing/users';
@@ -487,11 +487,16 @@ describe('integration: a session that has ended writes nothing', () => {
       const bob = person(w, 'bob');
       const made = (await call('POST', w.path, bob, { title: 'Alive' })).body as WorkItem;
       // The request is read as signed in, and by the time the transaction looks the session is past its end: the
-      // transaction's clock is a month beyond it (a revocation in that gap is the same row, gone).
+      // transaction's clock is a day beyond it (a revocation in that gap is the same row, gone).
+      const { expires_at: sessionEnd } = await db
+        .selectFrom('sessions')
+        .select('expires_at')
+        .where('id', '=', bob.sessionId)
+        .executeTakeFirstOrThrow();
       const later = createApp(
         testDependencies({
           database: db,
-          clock: fixedClock(new Date(NOW.getTime() + 400 * 24 * 3_600_000)),
+          clock: fixedClock(aDayFromNow(new Date(sessionEnd))),
           composition,
         }),
       );

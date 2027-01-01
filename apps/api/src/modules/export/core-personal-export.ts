@@ -234,6 +234,7 @@ export type CorePersonalExcluded =
   | 'native_authorizations'
   | 'invitation_passports'
   | 'admin_email_verification'
+  | 'email_changes'
   | 'rate_limits'
   | 'audit_log'
   | 'server_audit_log'
@@ -313,6 +314,8 @@ export const CORE_PERSONAL_EXCLUDED: Readonly<Record<CorePersonalExcluded, strin
   native_authorizations: 'digests of one-time codes: credentials (D-191)',
   invitation_passports: 'digests of a cookie or an address: credentials (D-179 §5)',
   admin_email_verification: 'the digest of a link that verifies an address: a credential',
+  email_changes:
+    'a change of address that waits an hour for its link, shown in Sessions & account until then, and the digest of that link: a credential (D-565)',
   rate_limits: 'counters by client address or digest, nobody’s record',
   audit_log: 'a workspace’s trail: its owners’ record, not the person’s',
   server_audit_log: 'the server’s trail: the operator’s record',

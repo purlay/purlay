@@ -312,6 +312,12 @@ const DECISIONS: Readonly<Record<string, Decision>> = {
     publishes: 'publishSessionsEnded',
     calledFrom: 'apps/api/src/modules/auth/remove-identity.ts',
   },
+  // A changed address ends the person's sessions as a new password does, and the sockets of exactly those are told once it has
+  // committed, through the publisher `createAuth` hands it (D-565).
+  'apps/api/src/modules/users/email-change.ts#confirmEmailChange': {
+    publishes: 'publishSessionsEnded',
+    calledFrom: 'apps/api/src/modules/auth/better-auth.ts',
+  },
   // Everything else the library ends — /sign-out, /revoke-session, a password reset — goes through its delete hooks, which run after the
   // commit and never for a rolled-back one, and announce each session (#194).
   'apps/api/src/modules/auth/better-auth.ts#createAuth': {

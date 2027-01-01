@@ -52,6 +52,7 @@ import {
   linksMadeByKey,
 } from '../auth/chosen-password';
 import { firstPasswordKey, firstPasswordLetterKey } from '../auth/first-password';
+import { emailChangesOfKey, emailChangesToKey } from './email-change';
 import { secondStepAttemptsKey } from '../auth/second-step-code';
 import { eraseDirectoryUser } from '../workspaces/directory/erasure';
 import { forgetGitHubConnectionOf } from '../github/erasure';
@@ -108,6 +109,11 @@ const forgetActCounters = async (
     .deleteFrom('rate_limits')
     .where('key', 'in', [await linksForAddressKey(person.email), linksMadeByKey(person.id)])
     .execute();
+  // And the changes of address the person asked for, and the letters their address was sent by others' (D-565).
+  await executor
+    .deleteFrom('rate_limits')
+    .where('key', 'in', [emailChangesOfKey(person.id), await emailChangesToKey(person.email)])
+    .execute();
   // And the codes of the second step counted on the person's open sessions (D-504), under their id as well.
   await executor
     .deleteFrom('rate_limits')
@@ -132,6 +138,8 @@ const forgetOneTimeRows = async (
                then (value::jsonb) ->> 'userId' = ${person.id} or lower((value::jsonb) #>> '{link,address}') = ${person.email} end`.execute(
     executor,
   );
+  // The address they asked to have instead (D-565); it ends with their sessions too.
+  await executor.deleteFrom('email_changes').where('user_id', '=', person.id).execute();
   await forgetAdministratorLinks(executor, person);
   await forgetLinksMadeBy(executor, person.id);
 };

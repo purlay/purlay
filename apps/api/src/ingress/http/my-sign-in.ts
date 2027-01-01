@@ -17,17 +17,21 @@ import { mySignIn } from '../../modules/auth/my-sign-in';
 import { recentSignInSeconds } from '../../modules/auth/recent-sign-in';
 import { removeIdentity } from '../../modules/auth/remove-identity';
 import { backupCodesLeft } from '../../modules/auth/second-step-code';
+import { emailChangeOffer } from '../../modules/users/email-change';
 import type { Network } from '../../platform/client-key';
 import type { AuthDependencies, SignOutDependencies } from './auth';
 import { lastingPasswordLink } from './password-link-notice';
+import { emailChangeServer } from './email-change';
 import { requireIndependentSession } from './session';
+import { signInServerOf } from './sign-in-server';
 import { validated } from './validate';
 
 /** `GET /api/me/sign-in` — the ways the caller signs in, their own only (D-176). */
 export const readMySignIn = async (
-  { auth, database, clock, log }: Pick<AuthDependencies, 'auth' | 'database' | 'clock' | 'log'>,
+  dependencies: Pick<AuthDependencies, 'auth' | 'database' | 'clock' | 'log' | 'config'>,
   request: Request,
 ): Promise<MySignIn> => {
+  const { auth, database, clock, log } = dependencies;
   const caller = await requireIndependentSession(auth, request, 'enrolment');
   return {
     ...(await mySignIn(
@@ -38,6 +42,7 @@ export const readMySignIn = async (
       auth.passwordReset,
     )),
     ...(await lastingPasswordLink({ auth, database }, caller.userId)),
+    ...(await emailChangeOffer(emailChangeServer(dependencies), caller.userId)),
     // The caller's own, as everything here is: no route says it of anybody else.
     backupCodesLeft: await backupCodesLeft(
       { executor: database, secret: auth.librarySecret, log },
@@ -67,11 +72,7 @@ export const removeMyIdentity = async (
       clock,
       log,
       bus,
-      server: {
-        providers: auth.providers,
-        passwordSignIn: auth.signInPolicy.passwordSignIn,
-        mails: auth.passwordReset !== undefined,
-      },
+      server: signInServerOf(auth),
       secret: auth.librarySecret,
       tell: auth.tellIdentityRemoved,
       turns: auth.passwordTurns,

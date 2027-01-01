@@ -356,8 +356,8 @@ describe('integration: a password is weighed or made in turn', () => {
     expect(found.toSorted()).toEqual([
       // The library's own check, in the turn its hook took; and the turn's own hash.
       'modules/auth/new-password.ts',
+      'modules/auth/own-proof.ts',
       'modules/auth/password-turns.ts',
-      'modules/auth/remove-identity.ts',
       // Once in a server's life, behind the setup's claim, and one at a time by its row.
       'modules/setup/admin.ts',
       // A command: a process of its own.

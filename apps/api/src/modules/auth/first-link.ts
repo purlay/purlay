@@ -88,6 +88,13 @@ export const identityRemoved = (): APIError =>
     message: 'That way to sign in was just removed. Start again.',
   });
 
+/** The account the address led to has another address by now (D-565): whoever begins again is led by what is true then. */
+export const addressLeft = (): APIError =>
+  new APIError('FORBIDDEN', {
+    code: 'address_left',
+    message: 'The address of that account was just changed. Start again.',
+  });
+
 /** The account already has a GitHub identity, and it is not this one. */
 const holdsAnotherGitHubIdentity = async (
   database: Executor,

@@ -622,6 +622,14 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/invitation-passport.integration.test.ts'],
   },
   {
+    id: 'identity-linked-by-an-address-left',
+    why: 'a provider’s identity is linked to an account whose address is another by then (D-565)',
+    file: 'apps/api/src/modules/auth/better-auth.ts',
+    find: '              if (!(await stillAtAddress(executor, round, account.userId))) throw addressLeft();\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/email-change-race.integration.test.ts'],
+  },
+  {
     id: 'lapse-told-twice',
     why: 'two requests at the instant a session lapses each tell its sockets it ended (D-244)',
     file: 'apps/api/src/modules/auth/better-auth.ts',
@@ -841,6 +849,14 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     find: '            if (!(await holdLivePerson(executor, session.userId))) throw refusedSession();\n',
     replace: '',
     tests: ['apps/api/src/ingress/http/erasure-order.integration.test.ts'],
+  },
+  {
+    id: 'session-opened-by-an-address-left',
+    why: 'a sign-in under way by the old address outlives the change (D-565)',
+    file: 'apps/api/src/modules/auth/better-auth.ts',
+    find: '            if (!(await stillAtAddress(executor, round, session.userId))) throw refusedSession();\n',
+    replace: '',
+    tests: ['apps/api/src/ingress/http/email-change-race.integration.test.ts'],
   },
   {
     id: 'sign-in-link-account-unnamed',

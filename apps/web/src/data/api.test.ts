@@ -1513,6 +1513,20 @@ describe('the endpoints', () => {
       body: { provider: 'google', password: 'pw', code: '123456' },
     });
 
+    const shown = { email: 'new@example.test', currentEmail: 'old@example.test', signsIn: true };
+    const address = harness(shown);
+    const spent = 'c'.repeat(64);
+    await address.api.askEmailChange({ email: 'new@example.test', password: 'pw' });
+    await address.api.giveUpEmailChange();
+    expect(await address.api.previewEmailChange(spent)).toEqual(shown);
+    await address.api.confirmEmailChange(spent);
+    expect(address.calls.map((call) => [call.method, call.url, call.body])).toEqual([
+      ['POST', '/api/me/email-change', { email: 'new@example.test', password: 'pw' }],
+      ['DELETE', '/api/me/email-change', undefined],
+      ['POST', '/api/auth/email-change/preview', { token: spent }],
+      ['POST', '/api/auth/email-change/confirm', { token: spent }],
+    ]);
+
     const token = 'b'.repeat(64);
     const passport = harness(null);
     await passport.api.openInvitationPassport({ token });

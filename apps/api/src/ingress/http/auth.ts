@@ -243,6 +243,8 @@ const FAILURE_FOR_LIBRARY_CODE: Readonly<
   // The person removed the provider while this sign-in was under way (D-507), before its last step or, where the
   // library writes the row of a link that is gone, in its own words.
   identity_removed: { failure: 'expired', level: 'info' },
+  // The account the provider's address led to was given another address while this sign-in was under way (D-565).
+  address_left: { failure: 'expired', level: 'info' },
   unable_to_update_account: { failure: 'expired', level: 'warn' },
   internal_server_error: { failure: 'failed', level: 'error' },
 };

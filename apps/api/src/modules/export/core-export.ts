@@ -236,6 +236,7 @@ export type CoreExcluded =
   | 'server_settings'
   | 'server_audit_log'
   | 'admin_email_verification'
+  | 'email_changes'
   | 'invitation_passports'
   | 'native_authorizations'
   | 'setup_state'
@@ -333,6 +334,8 @@ export const CORE_EXCLUDED: Readonly<Record<CoreExcluded, string>> = {
     'who changed which of the server’s own settings, and when, and which deleted workspace was erased: the operator’s trail, not a workspace’s, and never exported (D-179 §4.8, D-242)',
   admin_email_verification:
     'the digest of the one link that verifies the setup administrator’s address: a credential, the server’s, never exported (D-179 §4.3)',
+  email_changes:
+    'the address a person asked their own account to have, for an hour, and the digest of the link that gives it: theirs and not a workspace’s, and a credential, never exported (D-565)',
   invitation_passports:
     'digests of a cookie or of an address, each made from a live invitation link and spent by one sign-up: credentials, never exported (D-179 §5)',
   native_authorizations:

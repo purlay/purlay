@@ -917,6 +917,28 @@ export const tr = {
   'signIn.first.staleBody':
     'Parola belirlemek için oturumunuz çok eski. Yeniden oturum açın, sonra e-postadaki bağlantıyı bir kez daha açın. Bağlantı kullanılmadı.',
   'signIn.first.unreadable': 'Hesabınız okunamadı.',
+  'signIn.address.title': 'Yeni adresiniz bu mu?',
+  'signIn.address.body':
+    'Onaylayınca Purlay’e bu adresle girersiniz. {email} artık işe yaramaz ve diğer oturumlarınız kapanır.',
+  'signIn.address.bodyLetters':
+    'Onaylayınca hesabınızla ilgili güvenlik e-postaları {email} yerine bu adrese gelir. Oturum açma şekliniz değişmez, diğer oturumlarınız kapanır.',
+  'signIn.address.submit': 'Adresimi değiştir',
+  'signIn.address.failed': 'Adresiniz değiştirilmedi.',
+  'signIn.address.doneTitle': 'Adresiniz değişti',
+  'signIn.address.doneBody':
+    'Bundan sonra bu adresle oturum açın. Eski adresinize haber verdik, diğer oturumlarınızı kapattık.',
+  'signIn.address.doneLetters':
+    'Hesabınızla ilgili güvenlik e-postaları artık buraya gelir, oturum açma şekliniz değişmedi. Eski adresinize haber verdik, diğer oturumlarınızı kapattık.',
+  'signIn.address.toPurlay': 'Purlay’e dön',
+  'signIn.address.gone': 'Bu bağlantı artık geçerli değil',
+  'signIn.address.goneBody':
+    'Süresi dolmuş, kullanılmış ya da değişiklikten vazgeçilmiş olabilir. Bu bağlantıyla adresiniz değişmedi; hesap sayfanızdan yenisini isteyebilirsiniz.',
+  'signIn.address.elsewhere': 'Önce oturum açın',
+  'signIn.address.elsewhereBody':
+    'Bağlantıyı, istendiği hesapta oturumunuzun açık olduğu tarayıcıda açın. Ya da burada o hesapla oturum açıp e-postadaki bağlantıyı yeniden açın. Bağlantı kullanılmadı.',
+  'signIn.address.incompleteBody':
+    'E-postadan yeniden açın. Yine açılmazsa hesap sayfanızdan yenisini isteyin.',
+  'signIn.address.toAccount': 'Hesap sayfasına git',
   'signIn.code.form': 'İki adımlı doğrulama',
   'signIn.code.appHint': 'Doğrulama uygulamanızdaki {digits} haneli kodu girin.',
   'signIn.code.backupHint':
@@ -4904,9 +4926,32 @@ export const tr = {
   'settings.account.lastByLink': 'Bağlantıyla son giriş: {date}',
   'settings.account.email': 'E-posta adresi',
   'settings.account.emailLinks': 'Oturum açma bağlantıları ve güvenlik e-postaları buraya gelir.',
-  'settings.account.emailGitHub': 'GitHub hesabınızın adresi. Güvenlik e-postaları buraya gelir.',
+  'settings.account.emailLetters':
+    'Güvenlik e-postaları bu adrese gelir. Bu hesaba e-posta bağlantısıyla oturum açılamıyor.',
+  'settings.account.changeEmail.entry': 'Değiştir…',
+  'settings.account.changeEmail.entryName': 'E-posta adresini değiştir…',
+  'settings.account.changeEmail.title': 'E-posta adresinizi değiştirin',
+  'settings.account.changeEmail.body':
+    'Yeni adrese bir bağlantı göndeririz. Siz onu oturumunuzun açık olduğu bir tarayıcıda açıp onaylayana kadar hiçbir şey değişmez. Şimdiki adresinize de haber veririz.',
+  'settings.account.changeEmail.new': 'Yeni adres',
+  'settings.account.changeEmail.submit': 'Bağlantı gönder',
+  'settings.account.changeEmail.missing': 'Yeni adresi girin.',
+  'settings.account.changeEmail.current': 'Bu zaten sizin adresiniz.',
+  'settings.account.changeEmail.invalid': 'Bu, burada kullanılabilecek bir e-posta adresi değil.',
+  'settings.account.changeEmail.domain':
+    'Bu sunucu, bu alan adındaki adreslerle hesap kabul etmiyor.',
+  'settings.account.changeEmail.notOffered': 'Bu hesabın adresi artık buradan değiştirilemiyor.',
+  'settings.account.changeEmail.failed': 'Bağlantı gönderilmedi.',
+  'settings.account.changeEmail.sent': '{email} adresine bir bağlantı gönderdik.',
+  'settings.account.changeEmail.waiting': 'Onay bekliyor',
+  'settings.account.changeEmail.waitingName': 'Onay bekleyen adres değişikliği',
+  'settings.account.changeEmail.waitingBody':
+    'Bu adrese gönderdiğimiz bağlantıyı bir saat içinde, oturumunuzun açık olduğu bir tarayıcıda açın. O zamana kadar hiçbir şey değişmez. Şimdiki adresinize de haber verdik.',
+  'settings.account.changeEmail.again': 'Yeni bağlantı gönder…',
+  'settings.account.changeEmail.giveUp': 'Değişiklikten vazgeç',
+  'settings.account.changeEmail.givenUp': 'Değişiklikten vazgeçildi. Adresiniz aynı kaldı.',
+  'settings.account.changeEmail.notGivenUp': 'Değişiklikten vazgeçilemedi.',
   'settings.account.github': 'GitHub',
-  'settings.account.emailGoogle': 'Google hesabınızın adresi. Güvenlik e-postaları buraya gelir.',
   'settings.account.google': 'Google',
   'settings.account.oidc': 'Tek oturum açma',
   'settings.account.oidcSignsIn':
@@ -5711,6 +5756,8 @@ export const tr = {
     'Yeniden oturum açtınız. Hiçbir şey silinmedi: hesabınızı {count} dakika içinde silebilirsiniz.',
   'returned.identity':
     'Yeniden oturum açtınız. Henüz hiçbir şey yapılmadı: sağlayıcıyı {count} dakika içinde kaldırabilirsiniz.',
+  'returned.email':
+    'Yeniden oturum açtınız. Henüz hiçbir şey yapılmadı: adresinizi {count} dakika içinde değiştirebilirsiniz.',
   'signInAgain.refused':
     'Hiçbir şey değişmedi: oturum açmanızın üzerinden {count} dakikadan fazla geçti. Yeniden oturum açın, sonra değişikliği yapın.',
   'signInAgain.typed':
@@ -6006,6 +6053,9 @@ export const tr = {
   'admin.audit.action.account.password_set_by_link': 'Yöneticinin bağlantısıyla parola belirlendi',
   'admin.audit.action.account.identity_linked': 'Kişi başka bir giriş yolu bağladı',
   'admin.audit.action.account.identity_removed': 'Kişi bir giriş yolunu kaldırdı',
+  'admin.audit.action.account.email_change_asked': 'Kişi başka bir adres istedi',
+  'admin.audit.action.account.email_change_given_up': 'Kişi adres değişikliğinden vazgeçti',
+  'admin.audit.action.account.email_changed': 'Kişi adresini değiştirdi',
   'admin.audit.action.account.export_requested': 'Kişisel veri dışa aktarımı istendi',
   'admin.audit.action.account.export_downloaded': 'Kişisel veri dışa aktarımı indirildi',
   'admin.audit.action.server.workspace_purged': 'Silinen çalışma alanının verileri temizlendi',

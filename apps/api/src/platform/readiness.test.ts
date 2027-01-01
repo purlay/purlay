@@ -21,7 +21,8 @@ const collatedIn = (source: string): string[] => {
   const sql = source.replace(/--[^\n]*/g, '');
   for (const table of sql.matchAll(/CREATE TABLE (?:IF NOT EXISTS )?"?(\w+)"? \(([\s\S]*?)\);/gi)) {
     for (const column of (table[2] ?? '').matchAll(
-      /(?:^|[,\n])\s*"?(\w+)"?\s+[^,\n]*?\bCOLLATE\s+"([^"]+)"/gi,
+      // A constraint may fold a value by a collation, and is no column.
+      /(?:^|[,\n])\s*(?!CONSTRAINT\b)"?(\w+)"?\s+[^,\n]*?\bCOLLATE\s+"([^"]+)"/gi,
     )) {
       if (column[2] === 'C') found.push(`${table[1] ?? ''}.${column[1] ?? ''}`);
     }
@@ -44,7 +45,8 @@ CREATE TABLE ordinary (
   key TEXT COLLATE "C",
   label TEXT,
   -- ignored TEXT COLLATE "C"
-  other TEXT COLLATE "default"
+  other TEXT COLLATE "default",
+  CONSTRAINT folded CHECK (label = lower(label COLLATE "C"))
 );`),
     ).toEqual(['native_resource.connection_key', 'ordinary.key']);
   });

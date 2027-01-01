@@ -975,6 +975,19 @@ const ERASURE_PROBES: Readonly<Record<Table, Probe>> = {
   inbox_entries: ofAda('inbox_entries', async (db, world) => {
     await anInboxEntry(db, world, { read: false, at: NOW });
   }),
+  email_changes: ofAda('email_changes', async (db, world) => {
+    await db
+      .insertInto('email_changes')
+      .values({
+        user_id: world.adaId,
+        session_id: world.sessionId,
+        email: 'ada.new@example.test',
+        token_digest: 'd'.repeat(64),
+        requested_at: NOW,
+        expires_at: new Date(NOW.getTime() + 3_600_000),
+      })
+      .execute();
+  }),
   native_authorizations: ofAda('native_authorizations', async (db, world) => {
     await db
       .insertInto('native_authorizations')
@@ -2591,6 +2604,27 @@ const RETENTION_PROBES: Readonly<Record<Table, RetentionProbe>> = {
           kind: 'email',
           address_digest: row.mark,
           expires_at: row.at,
+        })
+        .execute();
+    },
+  ),
+  // One a person: the expired row is one person's, the live one another's.
+  email_changes: marked(
+    'sweep:email-sign-ins',
+    'email_changes',
+    'email',
+    async (db, world, row) => {
+      const userId = row.until > NOW ? world.bobId : world.adaId;
+      const { sessionId } = await aSession(db, clock, userId);
+      await db
+        .insertInto('email_changes')
+        .values({
+          user_id: userId,
+          session_id: sessionId,
+          email: row.mark,
+          token_digest: await tokenDigest(row.mark),
+          requested_at: new Date(row.until.getTime() - HOUR_MS),
+          expires_at: row.until,
         })
         .execute();
     },

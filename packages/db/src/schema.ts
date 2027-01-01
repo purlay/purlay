@@ -261,6 +261,15 @@ export interface ContentReports {
   workspace_id: string;
 }
 
+export interface EmailChanges {
+  email: string;
+  expires_at: Timestamp;
+  requested_at: Timestamp;
+  session_id: string;
+  token_digest: string;
+  user_id: string;
+}
+
 export interface GithubAppDeliveries {
   body_digest: string;
   delivery_id: string;
@@ -2019,6 +2028,7 @@ export interface DB {
   channel_read_scopes: ChannelReadScopes;
   channels: Channels;
   content_reports: ContentReports;
+  email_changes: EmailChanges;
   github_app_deliveries: GithubAppDeliveries;
   github_app_handshakes: GithubAppHandshakes;
   github_app_installations: GithubAppInstallations;

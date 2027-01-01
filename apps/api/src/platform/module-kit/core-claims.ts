@@ -14,6 +14,8 @@ import { CORE_PERMISSIONS } from './permissions';
 export const CORE_ROUTES: readonly string[] = [
   '/api/attachments/:attachmentId',
   '/api/attachments/:attachmentId/thumbnail',
+  '/api/auth/email-change/confirm',
+  '/api/auth/email-change/preview',
   '/api/auth/methods',
   '/api/client',
   // The GitHub App's connection: a person's authorization and GitHub's way back (D-461).
@@ -25,6 +27,7 @@ export const CORE_ROUTES: readonly string[] = [
   '/api/invitations/preview',
   '/api/me',
   '/api/me/away',
+  '/api/me/email-change',
   '/api/me/erase',
   '/api/me/exports',
   '/api/me/exports/:exportId/download',

@@ -53,6 +53,7 @@ describe('integration: how the caller signs in', () => {
       const ada = await aVerifiedUser(db, 'signin-ada');
       expect(await answerTo(db, ada)).toEqual({
         email: ada.email,
+        canChangeEmail: true,
         emailLinks: true,
         hasPassword: false,
         passwordSignIn: false,
@@ -115,6 +116,8 @@ describe('integration: how the caller signs in', () => {
         .execute();
       expect(await answerTo(db, made)).toEqual({
         email: made.email,
+        // This server has no GitHub, so nothing signs in to the account, and it is given no other address (D-565).
+        canChangeEmail: false,
         emailLinks: false,
         hasPassword: false,
         passwordSignIn: false,
@@ -146,6 +149,7 @@ describe('integration: how the caller signs in', () => {
         .execute();
       expect(await answerTo(db, linked)).toEqual({
         email: linked.email,
+        canChangeEmail: true,
         emailLinks: true,
         hasPassword: false,
         passwordSignIn: false,

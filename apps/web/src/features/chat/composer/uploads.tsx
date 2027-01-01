@@ -32,6 +32,7 @@ import { accountChanged, isApiError } from '../../../data/errors';
 import {
   codeOf,
   isProjectPartRefusal,
+  isEmailChangeRefusal,
   isWebhookRefusal,
   useDescribeFailure,
   type FailureCode,
@@ -202,7 +203,7 @@ const uploadRefusal = (
   t: Translate,
   format: Formatters,
 ): { readonly text: string; readonly retry: boolean } => {
-  if (isProjectPartRefusal(reason) || isWebhookRefusal(reason))
+  if (isProjectPartRefusal(reason) || isWebhookRefusal(reason) || isEmailChangeRefusal(reason))
     return { text: t('upload.failed'), retry: true };
   switch (reason) {
     case 'PAYLOAD_TOO_LARGE':

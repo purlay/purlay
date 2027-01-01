@@ -2291,6 +2291,14 @@ export const UNSCOPED: Readonly<Record<string, string>> = {
     'dismisses the caller’s own notice that a link chose their password and names no workspace (D-503)',
   'POST /api/me/sign-in/remove':
     'removes a provider from the ways the caller’s own account signs in and names no workspace (D-507)',
+  'POST /api/me/email-change':
+    'asks for another address for the caller’s own account and names no workspace; whether somebody has that address is never said (D-565)',
+  'DELETE /api/me/email-change':
+    'gives up the caller’s own change of address and names no workspace (D-565)',
+  'POST /api/auth/email-change/preview':
+    'the token in the body names one change of the caller’s own account, shown to nobody else, and no workspace (D-565)',
+  'POST /api/auth/email-change/confirm':
+    'the token in the body changes the address of the caller’s own account, done for nobody else, and names no workspace (D-565)',
   'GET /api/me/sign-in':
     'the ways the caller signs in, their own only, read only, and names no workspace (D-176, D-179 §5)',
   'GET /api/me/sessions':

@@ -57,6 +57,7 @@ import { signInRoutes } from './routes/sign-in-routes';
 import { setupRoutes } from './routes/setup-routes';
 import { passwordLinkRoutes } from './routes/password-link-routes';
 import { serverRoutes } from './routes/server-routes';
+import { emailChangeRoutes } from './routes/email-change-routes';
 import { meRoutes } from './routes/me-routes';
 import { workspaceRoutes } from './routes/workspace-routes';
 import { companyIdentityRoutes } from './routes/company-identity-routes';
@@ -338,6 +339,7 @@ export const createApp = (given: Dependencies): HttpApplication => {
   const routes: AnyElysia[] = [
     probes.routes,
     signInRoutes(context, afterSignInAnswers.run, given.apnsScope !== undefined),
+    emailChangeRoutes(context, afterSignInAnswers.run),
     setupRoutes(context, setup),
     serverRoutes(context, setup, administration),
     passwordLinkRoutes(context),

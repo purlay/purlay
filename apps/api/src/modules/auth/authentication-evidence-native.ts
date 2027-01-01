@@ -25,6 +25,7 @@ import {
   type SecondStepPrimary,
 } from './authentication-evidence';
 import { challengeOver, nameTheWaitingPerson, type LinkMade } from './first-link';
+import { noteWhomAnAddressFinds, type AddressRound } from './found-by-address';
 import { rememberSignIn } from './last-sign-in';
 import { holdLivePerson } from './person-locks';
 import { fieldOf } from './request-field';
@@ -76,7 +77,7 @@ interface MfaCapture {
 }
 
 /** Stored only in the native request's existing AsyncLocalStorage round. */
-export interface NativeAuthenticationRound {
+export interface NativeAuthenticationRound extends AddressRound {
   primaryAuthentication?: PrimaryCapture | undefined;
   authenticationChallenge?: string | undefined;
   /** Whom an identity behind that challenge waits for: the challenge's own row names nobody (D-506). */
@@ -277,6 +278,7 @@ export const nativeAuthenticationEvidence = (
     });
     context.adapter = evidenceAdapter;
     nameTheWaitingPerson(context.internalAdapter, dependencies.round);
+    noteWhomAnAddressFinds(context, dependencies.round);
     const create = context.internalAdapter.createSession.bind(context.internalAdapter);
     context.internalAdapter.createSession = async (
       ...args: Parameters<typeof create>

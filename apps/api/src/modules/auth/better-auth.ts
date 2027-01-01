@@ -75,6 +75,7 @@ import { linkOpens } from '../workspaces/invitations';
 import { randomToken, tokenDigest } from '../../platform/tokens';
 import { linkProof } from './authentication-evidence';
 import {
+  addressLeft,
   challenged,
   firstLinks,
   identityRemoved,
@@ -83,6 +84,7 @@ import {
   secondStepRequired,
   waitingLinkRoute,
 } from './first-link';
+import { stillAtAddress } from './found-by-address';
 import type { GitHubProfile } from './github';
 import {
   availableUsername,
@@ -117,7 +119,7 @@ import {
 import { callerOf, nobody, type Caller } from './caller';
 import { SESSION_CLOCK, asksAuthorityNext, requireSessionFromHeaders } from './sessions';
 import { libraryPassword, type PasswordRound } from './new-password';
-import { holdLivePerson } from './person-locks';
+import { holdLivePerson, holdPersonRow } from './person-locks';
 import {
   companySessionCookies,
   readSessionAuthority,
@@ -1847,6 +1849,11 @@ export const createAuth = (deps: AuthDependencies): Auth => {
           before: async (account, context) => {
             const executor = inHand();
             const round = signInRounds.getStore();
+            if (round?.foundByAddress !== undefined) {
+              // Held until the identity is written, and only then asked whose the address is (D-565).
+              await holdPersonRow(executor, account.userId);
+              if (!(await stillAtAddress(executor, round, account.userId))) throw addressLeft();
+            }
             const link = await firstLink.waiting(executor, account, context?.path, round?.profile);
             if (link !== undefined) {
               if (round !== undefined)
@@ -2000,6 +2007,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
             // Held until the session is committed, and asked again: an erasure or a suspension that this waited for leaves an
             // account that no session is made for, and one that comes now waits, and ends this session with the rest (D-139 §5).
             if (!(await holdLivePerson(executor, session.userId))) throw refusedSession();
+            if (!(await stillAtAddress(executor, round, session.userId))) throw refusedSession();
             if (!(await password.opens(executor, session.userId))) throw refusedSession();
             if (invitationId !== undefined)
               await recordInvitationApplicant(executor, deps.clock, session.userId, invitationId);

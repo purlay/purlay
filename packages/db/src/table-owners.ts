@@ -20,6 +20,7 @@ export const TABLE_OWNERS = {
   apns_subscriptions: 'core',
   attachments: 'core',
   audit_log: 'core',
+  email_changes: 'core',
   // The workspace's GitHub App installation, a person's own authorization of the App and the trips to GitHub between
   // them: workspace infrastructure any module acts through, as the App's settings are (D-461).
   github_app_handshakes: 'core',

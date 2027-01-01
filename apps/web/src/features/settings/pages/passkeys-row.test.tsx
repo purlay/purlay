@@ -20,7 +20,7 @@ import type { Api } from '../../../data/api';
 import { ApiError } from '../../../data/errors';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
-import { aSignedInApi } from '../../../testing/fixtures';
+import { aSession, aSignedInApi } from '../../../testing/fixtures';
 import { expectFocusOn } from '../../../testing/focus';
 import { aPasskeyDevice, type PasskeyDevice } from '../../../testing/passkey-device';
 import { renderApp } from '../../../testing/render';
@@ -650,6 +650,66 @@ describe('naming and removing a passkey', () => {
       'This is the only way into your account, so it cannot be removed.',
     );
     expect(question.getByLabelText<HTMLInputElement>('Your password').value).toBe(PASSWORD);
+    view.unmount();
+  });
+
+  test('a session too old is sent to sign in again, from adding and from removing', async () => {
+    for (const from of ['add', 'remove'] as const) {
+      let signedOut = false;
+      const stale = (): Promise<never> =>
+        Promise.reject(new ApiError(403, 'REAUTHENTICATION_REQUIRED', 'no'));
+      const view = await open({
+        mySignIn: () => Promise.resolve(signIn({ passkeys: [key()] })),
+        askPasskeyOptions: stale,
+        removePasskey: stale,
+        me: () =>
+          signedOut
+            ? Promise.reject(new ApiError(401, 'UNAUTHENTICATED', 'no'))
+            : Promise.resolve(aSession()),
+        signOut: () => {
+          signedOut = true;
+          return Promise.resolve();
+        },
+      });
+      if (from === 'add') await press(card(view), ADD);
+      else await choose(view, 'Options for My laptop', 'Remove…');
+      const asking = dialog(view, from === 'add' ? 'Add a passkey' : 'Remove My laptop?');
+      await type(asking, 'Your password', PASSWORD);
+      await type(asking, 'Code from the app, or a backup code', '482913');
+      await press(asking, from === 'add' ? 'Continue' : 'Remove passkey');
+      await press(asking, 'Sign out to sign in again');
+      expect(signedOut).toBe(true);
+      view.unmount();
+    }
+  });
+
+  test('Escape and Cancel leave a rename or a removal with nothing sent', async () => {
+    const view = await open({ mySignIn: () => Promise.resolve(signIn({ passkeys: [key()] })) });
+    await choose(view, 'Options for My laptop', 'Rename…');
+    await press(dialog(view, 'Rename the passkey'), 'Cancel');
+    expect(view.queryByRole('dialog')).toBeNull();
+    for (const item of ['Rename…', 'Remove…']) {
+      await choose(view, 'Options for My laptop', item);
+      await person().keyboard('{Escape}');
+      await settle();
+      expect(view.queryByRole('dialog')).toBeNull();
+    }
+    view.unmount();
+  });
+
+  test('a name the server did not save is said, and one for a key already gone closes', async () => {
+    let answer = new ApiError(500, 'INTERNAL', 'no');
+    const view = await open({
+      mySignIn: () => Promise.resolve(signIn({ passkeys: [key()] })),
+      renamePasskey: () => Promise.reject(answer),
+    });
+    await choose(view, 'Options for My laptop', 'Rename…');
+    const naming = dialog(view, 'Rename the passkey');
+    await press(naming, 'Save name');
+    expect(naming.getByRole('alert').textContent).toStartWith('The name was not saved.');
+    answer = new ApiError(404, 'PASSKEY_NOT_FOUND', 'no');
+    await press(naming, 'Save name');
+    expect(view.queryByRole('dialog')).toBeNull();
     view.unmount();
   });
 

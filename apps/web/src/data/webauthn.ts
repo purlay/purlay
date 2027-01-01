@@ -10,10 +10,13 @@ const library = async (): Promise<typeof Library> => await import('@simplewebaut
 /** Whether this browser makes and uses passkeys: answered at once, so nothing on the page jumps. */
 export const supportsPasskeys = (): boolean => typeof globalThis.PublicKeyCredential === 'function';
 
+/** For what nobody waits on and nothing can be done about. */
+const ignored = (): undefined => undefined;
+
 /** Reads the library ahead of a press that will ask the device: a browser wants its prompt close behind the press. */
 export const preparePasskeys = (): void => {
   // A page that cannot read it now says so when the ceremony asks again.
-  library().catch(() => undefined);
+  library().catch(ignored);
 };
 
 /**
@@ -109,5 +112,5 @@ export const forgetPasskey = ({ rpId, credentialId }: RemovedPasskey): void => {
   const say = async (): Promise<void> => {
     await credentials?.signalUnknownCredential?.({ rpId, credentialId });
   };
-  say().catch(() => undefined);
+  say().catch(ignored);
 };

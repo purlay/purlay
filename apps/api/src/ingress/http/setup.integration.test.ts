@@ -410,6 +410,17 @@ describe('integration: the setup over HTTP, start to finish', () => {
       const token = session.split('=')[1]?.split('.')[0] ?? '';
       expect(token.length).toBeGreaterThan(16);
       expect(adminBody).not.toContain(token);
+      // Opened with the password just chosen, and recorded so as any sign-in with one is (D-562).
+      const opened = await wizard.db
+        .selectFrom('session_authentication_evidence')
+        .innerJoin('accounts', 'accounts.user_id', 'session_authentication_evidence.user_id')
+        .innerJoin('users', 'users.id', 'accounts.user_id')
+        .select(['method', 'authenticated_at', 'last_sign_in_at'])
+        .where('users.email', '=', ADMIN.email)
+        .execute();
+      expect(opened).toHaveLength(1);
+      expect(opened[0]?.method).toBe('password');
+      expect(opened[0]?.last_sign_in_at).toEqual(opened[0]?.authenticated_at ?? null);
 
       const address = await call(wizard, 'POST', '/setup/address', {
         cookie,

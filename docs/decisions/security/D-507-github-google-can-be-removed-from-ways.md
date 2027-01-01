@@ -1,5 +1,7 @@
 # D-507. GitHub and Google can be removed from the ways an account signs in — amends D-176, D-179, D-251, D-481, D-506
 
+*Amended by D-562:* each provider's row says when it last signed in too, and the only way in says what to do first where a password may be set.
+
 **Decided (the maintainer, 2026-12-24).** A provider is linked by signing in with it (D-179 §3), and nothing took it away again:
 a person whose GitHub or Google account changed hands could only ask an administrator. *How you sign in* now says since when each
 provider is linked and lets the person remove GitHub and Google.

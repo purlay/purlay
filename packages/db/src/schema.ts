@@ -64,6 +64,7 @@ export interface Accounts {
   created_at: Generated<Timestamp>;
   id: Generated<string>;
   id_token: string | null;
+  last_sign_in_at: Timestamp | null;
   password: string | null;
   provider_id: string;
   refresh_token: string | null;
@@ -1262,6 +1263,7 @@ export interface Users {
   deleted_at: Timestamp | null;
   display_name: string;
   email: string;
+  email_sign_in_at: Timestamp | null;
   email_verified: Generated<boolean>;
   github_connected_at: Timestamp | null;
   github_id: Int8 | null;

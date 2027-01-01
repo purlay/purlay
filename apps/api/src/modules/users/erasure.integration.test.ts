@@ -294,6 +294,8 @@ describe('integration: erasing an account', () => {
           // An administrator's link gave her a password, and she dismissed the notice of it (D-503).
           password_link_used_at: NOW,
           password_link_seen_at: NOW,
+          // A letter signed her in (D-562).
+          email_sign_in_at: NOW,
           // Somebody decided on her account, and she had turned the letters about waiting ones off (D-559).
           admission_decided_at: NOW,
           waiting_letters: false,
@@ -435,6 +437,7 @@ describe('integration: erasing an account', () => {
         missed_mail_since: null,
         password_link_used_at: null,
         password_link_seen_at: null,
+        email_sign_in_at: null,
         admission_decided_at: null,
         waiting_letters: true,
         waiting_letter_at: null,

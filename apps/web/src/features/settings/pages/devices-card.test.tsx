@@ -1,7 +1,7 @@
 /**
  * Where you are signed in (D-193), on the Sessions & account page through the real frame: each session
- * named as the server names it, this one marked and not offered, and signing another out — taken off at
- * once, put back and said when refused.
+ * named as the server names it and told apart by how it was opened (D-562), this one marked, and signing another out —
+ * taken off at once, put back and said when refused.
  */
 import { describe, expect, test } from 'bun:test';
 import { act, within } from '@testing-library/react';
@@ -13,7 +13,7 @@ import { ApiError } from '../../../data/errors';
 import type { Locale } from '../../../i18n/types';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { installDom } from '../../../testing/dom';
-import { aSignedInApi } from '../../../testing/fixtures';
+import { aSession, aSignedInApi } from '../../../testing/fixtures';
 import { renderApp } from '../../../testing/render';
 import { person } from '../../../testing/user';
 import { Toaster } from '../../../ui/toast';
@@ -96,7 +96,7 @@ const row = (card: Scope, index: number): Scope => {
 };
 
 describe('the list', () => {
-  test('names each session as the server does, marks this one, and offers Sign out on the others alone', async () => {
+  test('names each session as the server does, marks this one, and offers Sign out on each', async () => {
     const server = held(HERE, MAC, OTHER_BROWSER);
     const { view, card } = await open({
       mySessions: () => Promise.resolve({ data: server.sessions }),
@@ -105,30 +105,31 @@ describe('the list', () => {
     expect(rows(card)).toHaveLength(3);
     const [here, mac, browser] = [row(card, 0), row(card, 1), row(card, 2)];
 
-    // This browser: marked, when it was signed in, and nothing to press.
+    // This browser: marked, and when it was signed in.
     expect(here.getByText('Web browser')).toBeDefined();
     expect(here.getByText('This device')).toBeDefined();
     expect(here.getByText(/^Signed in Sep 9, 2026\D+8:00\sAM$/)).toBeDefined();
     expect(here.queryByText(/Last active/)).toBeNull();
-    expect(here.queryByRole('button')).toBeNull();
 
     // The Mac by the name it sent; another browser by its dates, never by a guess at what it is.
-    expect(mac.getByText(/^Last active Sep 11, 2026\D+3:00\sPM$/)).toBeDefined();
+    expect(mac.getByText(/^Purlay app\. Last active Sep 11, 2026\D+3:00\sPM$/)).toBeDefined();
     expect(mac.queryByText('This device')).toBeNull();
     expect(browser.getByText('Web browser')).toBeDefined();
-    expect(browser.getByText(/^Signed in Aug 20, 2026\D+9:00\sAM$/)).toBeDefined();
+    expect(
+      browser.getByText(/^Signed in Aug 20, 2026\D+9:00\sAM\. Last active Sep 2, 2026/),
+    ).toBeDefined();
 
     // Each Sign out says, to a screen reader, which device it ends.
     const buttons = card.getAllByRole('button', { name: 'Sign out' });
-    expect(buttons).toHaveLength(2);
+    expect(buttons).toHaveLength(3);
     const describedBy = buttons.map(
       (button) =>
         view.container.ownerDocument.getElementById(button.getAttribute('aria-describedby') ?? '')
           ?.textContent,
     );
-    expect(describedBy[0]).toMatch(/^Doğan’s MacBook ProSigned in .+Last active .+/);
-    expect(describedBy[1]).toMatch(/^Web browserSigned in Aug 20/);
-    expect(card.queryByText('You are not signed in anywhere else')).toBeNull();
+    expect(describedBy[0]).toMatch(/^Web browserThis deviceSigned in Sep 9/);
+    expect(describedBy[1]).toMatch(/^Doğan’s MacBook ProPurlay app\. Last active .+/);
+    expect(describedBy[2]).toMatch(/^Web browserSigned in Aug 20/);
     await expectNoAxeViolations(view.getByRole('main'));
     view.unmount();
   });
@@ -138,6 +139,28 @@ describe('the list', () => {
       mySessions: () => Promise.resolve({ data: [HERE, { ...MAC, name: null }] }),
     });
     expect(await card.findByText('Purlay app')).toBeDefined();
+    // Its name is what it is, which is not said twice.
+    expect(card.getByText(/^Last active/)).toBeDefined();
+    view.unmount();
+  });
+
+  test.each([
+    ['password', 'Opened with a password, '],
+    ['email_link', 'Opened with an email link, '],
+    ['github', 'Opened with GitHub, '],
+    ['google', 'Opened with Google, '],
+    ['server_oidc', 'Opened with single sign-on, '],
+    ['company_oidc', 'Opened with a company account, '],
+    // A word of a newer server, and one that is a property of every object: when it was opened, and no guess at how.
+    ['passkey', 'Signed in '],
+    ['toString', 'Signed in '],
+  ])('one opened by %s says so', async (openedBy, words) => {
+    const session = { ...OTHER_BROWSER, openedBy } as DeviceSession;
+    const { view, card } = await open({
+      mySessions: () => Promise.resolve({ data: [HERE, session] }),
+    });
+    await card.findByText('This device');
+    expect(rows(card)[1]?.textContent).toStartWith(`Web browser${words}Aug 20, 2026`);
     view.unmount();
   });
 
@@ -149,23 +172,32 @@ describe('the list', () => {
     await card.findByText('Doğan’s MacBook Pro');
     expect(card.getByText('Bu cihaz')).toBeDefined();
     expect(card.getByText('Web tarayıcısı')).toBeDefined();
-    expect(card.getAllByText(/^Oturum açılışı: /)).toHaveLength(2);
-    expect(card.getByRole('button', { name: 'Oturumu kapat' })).toBeDefined();
+    expect(card.getByText(/^Oturum açılışı: 9 Eyl 2026/)).toBeDefined();
+    expect(card.getByText(/^Purlay uygulaması\. Son etkinlik: /)).toBeDefined();
+    expect(card.getAllByRole('button', { name: 'Oturumu kapat' })).toHaveLength(2);
     view.unmount();
   });
 
-  test('signed in here alone, it says nowhere else is', async () => {
-    const { view, card } = await open({ mySessions: () => Promise.resolve({ data: [HERE] }) });
-    expect(await card.findByText('You are not signed in anywhere else')).toBeDefined();
+  test('signed in here alone, this one is the whole list, and signing it out is signing out', async () => {
+    let signedOut = false;
+    const { view, card } = await open({
+      me: () =>
+        signedOut
+          ? Promise.reject(new ApiError(401, 'UNAUTHENTICATED', 'no'))
+          : Promise.resolve(aSession()),
+      mySessions: () => Promise.resolve({ data: [HERE] }),
+      endMySession: () => Promise.reject(new Error('this session is signed out, not ended')),
+      signOut: () => {
+        signedOut = true;
+        return Promise.resolve();
+      },
+    });
+    await card.findByText('This device');
     expect(rows(card)).toHaveLength(1);
-    expect(card.queryByRole('button')).toBeNull();
-    view.unmount();
-  });
-
-  test('an answer with no session at all still says so, and offers nothing', async () => {
-    const { view, card } = await open({ mySessions: () => Promise.resolve({ data: [] }) });
-    expect(await card.findByText('You are not signed in anywhere else')).toBeDefined();
-    expect(card.queryByRole('button')).toBeNull();
+    await person().click(card.getByRole('button', { name: 'Sign out' }));
+    await settle();
+    expect(signedOut).toBe(true);
+    expect(view.world.history.stack).toEqual(['/sign-in']);
     view.unmount();
   });
 
@@ -193,6 +225,12 @@ describe('the list', () => {
 });
 
 describe('signing another device out', () => {
+  /** Presses Sign out on the second row, the one that is not this browser. */
+  const signOutTheOther = async (card: Scope): Promise<void> => {
+    await card.findByText('This device');
+    await person().click(row(card, 1).getByRole('button', { name: 'Sign out' }));
+  };
+
   /** A server whose `DELETE` waits for the test to answer it. */
   const pending = (server: {
     sessions: DeviceSession[];
@@ -259,34 +297,34 @@ describe('signing another device out', () => {
     view.unmount();
   });
 
-  test('the last other one gone, it says nowhere else is', async () => {
+  test('the last other one gone, this one is left', async () => {
     const fake = pending(held(HERE, OTHER_BROWSER));
     const { view, card } = await open(fake.api);
-    await person().click(await card.findByRole('button', { name: 'Sign out' }));
-    expect(card.getByText('You are not signed in anywhere else')).toBeDefined();
+    await signOutTheOther(card);
     await fake.answer('ok');
     expect(view.getByText('Web browser was signed out.')).toBeDefined();
-    expect(card.getByText('You are not signed in anywhere else')).toBeDefined();
+    expect(rows(card)).toHaveLength(1);
+    expect(row(card, 0).getByText('This device')).toBeDefined();
     view.unmount();
   });
 
   test('refused, it is put back and the refusal is said', async () => {
     const fake = pending(held(HERE, MAC));
     const { view, card } = await open(fake.api);
-    await person().click(await card.findByRole('button', { name: 'Sign out' }));
+    await signOutTheOther(card);
     expect(card.queryByText('Doğan’s MacBook Pro')).toBeNull();
 
     await fake.answer(new ApiError(429, 'RATE_LIMITED', 'slow down'));
     expect(await card.findByText('Doğan’s MacBook Pro')).toBeDefined();
     expect(view.getByText(/^Doğan’s MacBook Pro was not signed out\. .+/)).toBeDefined();
-    expect(card.getByRole('button', { name: 'Sign out' })).toBeDefined();
+    expect(rows(card)).toHaveLength(2);
     view.unmount();
   });
 
   test('not reached at all, it is put back and said the same way', async () => {
     const fake = pending(held(HERE, MAC));
     const { view, card } = await open(fake.api);
-    await person().click(await card.findByRole('button', { name: 'Sign out' }));
+    await signOutTheOther(card);
     await fake.answer(new ApiError(0, 'NETWORK', 'offline'));
     expect(await card.findByText('Doğan’s MacBook Pro')).toBeDefined();
     expect(view.getByText(/^Doğan’s MacBook Pro was not signed out\./)).toBeDefined();
@@ -297,13 +335,13 @@ describe('signing another device out', () => {
     const server = held(HERE, MAC);
     const fake = pending(server);
     const { view, card } = await open(fake.api);
-    await person().click(await card.findByRole('button', { name: 'Sign out' }));
+    await signOutTheOther(card);
     // The Mac signed itself out meanwhile: the server has it no longer, and answers as for any unknown id.
     server.sessions = [HERE];
     await fake.answer(new ApiError(404, 'SESSION_NOT_FOUND', 'gone'));
     expect(card.queryByText('Doğan’s MacBook Pro')).toBeNull();
     expect(view.queryByText(/was not signed out/)).toBeNull();
-    expect(card.getByText('You are not signed in anywhere else')).toBeDefined();
+    expect(rows(card)).toHaveLength(1);
     view.unmount();
   });
 });

@@ -777,6 +777,7 @@ const WRITERS: readonly Writer[] = [
   },
   {
     name: 'a link spent',
+    writes: ['auth/last-sign-in.ts#rememberSignIn'],
     signsIn: true,
     ready: async ({ email }) => {
       const token = await mailedToken(

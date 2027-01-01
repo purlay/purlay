@@ -12,16 +12,6 @@ export const WORKSPACE_MFA_CHALLENGE_SECONDS = 5 * 60;
 export const WORKSPACE_MFA_PENDING_SECONDS = 10 * 60;
 export const WORKSPACE_SECURITY_FRESH_SECONDS = 5 * 60;
 
-export const SessionAuthenticationMethod = /* @__PURE__ */ Type.Union([
-  /* @__PURE__ */ Type.Literal('password'),
-  /* @__PURE__ */ Type.Literal('email_link'),
-  /* @__PURE__ */ Type.Literal('github'),
-  /* @__PURE__ */ Type.Literal('server_oidc'),
-  /* @__PURE__ */ Type.Literal('google'),
-  /* @__PURE__ */ Type.Literal('company_oidc'),
-]);
-export type SessionAuthenticationMethod = Static<typeof SessionAuthenticationMethod>;
-
 const nullableRevision = /* @__PURE__ */ Type.Union([Uuid, /* @__PURE__ */ Type.Null()]);
 const nullableTimestamp = /* @__PURE__ */ Type.Union([Timestamp, /* @__PURE__ */ Type.Null()]);
 const opaqueToken = /* @__PURE__ */ Type.String({

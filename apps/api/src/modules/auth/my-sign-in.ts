@@ -18,9 +18,17 @@ import {
   type SignInServer,
 } from './ways-in';
 
+/** A last sign-in under its name, and nothing where none is known: no date stands in for it (D-562). */
+const signedInAt = <Name extends string>(
+  name: Name,
+  at: Date | null,
+): Partial<Record<Name, string>> =>
+  at === null ? {} : ({ [name]: at.toISOString() } as Record<Name, string>);
+
 /**
  * The ways an account signs in: its address, whether a link to it signs in (`mailedLinkFate`), only where a link is
- * sent, its GitHub account, if any, and each identity linked to it with the day it was.
+ * sent, its GitHub account, if any, and each identity linked to it with the day it was. Each way with its last sign-in,
+ * where one is known (`last-sign-in.ts`).
  * `resets` is absent on a server that sends no mail.
  */
 export const mySignIn = async (
@@ -58,9 +66,15 @@ export const mySignIn = async (
     oidc: linked('oidc'),
     // Linked by its `sub`, whether Google made the account or it was linked by its address (D-251).
     google: linked('google'),
-    linked: account.identities.map(({ provider, linkedAt }) => ({
+    ...(account.passwordTimes !== undefined && {
+      passwordChosenAt: account.passwordTimes.chosenAt.toISOString(),
+      ...signedInAt('passwordLastSignInAt', account.passwordTimes.lastSignInAt),
+    }),
+    ...signedInAt('emailLastSignInAt', account.email_sign_in_at),
+    linked: account.identities.map(({ provider, linkedAt, lastSignInAt }) => ({
       provider,
       linkedAt: linkedAt.toISOString(),
+      ...signedInAt('lastSignInAt', lastSignInAt),
       removable: mayRemove(account, server, provider),
       leavesOnlyEmailLink: leavesOnlyEmailLink(account, server, provider),
     })),

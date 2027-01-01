@@ -30,7 +30,8 @@ import { VisuallyHidden } from '../../../ui/visually-hidden';
 import { useCopier } from '../../content/content-ports';
 import { CODE_FIELD_MAX, withoutSpaces } from '../../password/code-field';
 import { PASSWORD_FIELD_MAX } from '../../password/password-rules';
-import { SettingsCard, SettingsRow } from '../page';
+import { SettingsCard } from '../page';
+import { AccountPill, AccountRow } from './account-row';
 import { BackupCodesRow } from './backup-codes-row';
 import { TwoFactorQr } from './two-factor-qr';
 import { refusedWait, type WaitWords } from '../../sign-in/wait-words';
@@ -121,30 +122,59 @@ export const TwoFactorWithoutPassword = ({
       title={t('settings.account.twoFactor.title')}
       description={t('settings.account.twoFactor.otherWays')}
     >
-      <SettingsRow
-        label={t('settings.account.twoFactor.status')}
-        description={t('settings.account.twoFactor.noPassword')}
-      >
-        <span className="text-label text-ink">{t('settings.account.twoFactor.on')}</span>
-      </SettingsRow>
-      {typeof backupCodesLeft === 'number' && <BackupCodesRow left={backupCodesLeft} />}
+      <ul className="flex flex-col">
+        <AccountRow
+          glyph="authenticator"
+          title={t('settings.account.twoFactor.app')}
+          pill={<AccountPill tone="success">{t('settings.account.twoFactor.on')}</AccountPill>}
+          small={t('settings.account.twoFactor.noPassword')}
+        />
+        {typeof backupCodesLeft === 'number' && <BackupCodesRow left={backupCodesLeft} />}
+      </ul>
     </SettingsCard>
   );
 };
 
-/** Whether it is on, and what the server or the other ways in make of that. */
-const StatusRow = ({
+/** Whether it is on, what the server or the other ways in make of that, and turning it on or off. */
+const AppRow = ({
   enabled,
   required,
+  onOpen,
 }: {
   readonly enabled: boolean;
   readonly required: boolean;
+  readonly onOpen: (purpose: Purpose) => void;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const button = enabled ? (
+    <Button
+      variant="dangerQuiet"
+      onClick={() => {
+        onOpen('stop');
+      }}
+    >
+      {t('settings.account.twoFactor.stop')}
+    </Button>
+  ) : (
+    <Button
+      variant="primary"
+      onClick={() => {
+        onOpen('start');
+      }}
+    >
+      {t('settings.account.twoFactor.start')}
+    </Button>
+  );
   return (
-    <SettingsRow
-      label={t('settings.account.twoFactor.status')}
-      description={t(
+    <AccountRow
+      glyph="authenticator"
+      title={t('settings.account.twoFactor.app')}
+      pill={
+        <AccountPill tone={enabled ? 'success' : 'quiet'}>
+          {t(enabled ? 'settings.account.twoFactor.on' : 'settings.account.twoFactor.off')}
+        </AccountPill>
+      }
+      small={t(
         !required
           ? 'settings.account.twoFactor.otherWays'
           : enabled
@@ -152,10 +182,8 @@ const StatusRow = ({
             : 'settings.account.twoFactor.requiredOff',
       )}
     >
-      <span className="text-label text-ink">
-        {t(enabled ? 'settings.account.twoFactor.on' : 'settings.account.twoFactor.off')}
-      </span>
-    </SettingsRow>
+      {enabled && required ? undefined : button}
+    </AccountRow>
   );
 };
 
@@ -171,8 +199,8 @@ const IdleRows = ({
   readonly backupCodesLeft: number | null | undefined;
   readonly onOpen: (purpose: Purpose) => void;
 }): React.JSX.Element => (
-  <>
-    <StatusRow enabled={enabled} required={required} />
+  <ul className="flex flex-col">
+    <AppRow enabled={enabled} required={required} onOpen={onOpen} />
     {enabled && (
       <BackupCodesRow
         left={backupCodesLeft}
@@ -181,56 +209,8 @@ const IdleRows = ({
         }}
       />
     )}
-  </>
+  </ul>
 );
-
-/** What can be begun from those rows, and what was just done. */
-const IdleFooter = ({
-  enabled,
-  required,
-  done,
-  onOpen,
-}: {
-  readonly enabled: boolean;
-  readonly required: boolean;
-  readonly done: PlainKey | null;
-  readonly onOpen: (purpose: Purpose) => void;
-}): React.JSX.Element => {
-  const { t } = useI18n();
-  return (
-    <>
-      {done !== null && (
-        <p role="status" className="mr-auto text-label text-success-text">
-          {t(done)}
-        </p>
-      )}
-      {enabled ? (
-        !required && (
-          <Button
-            variant="dangerQuiet"
-            onClick={() => {
-              onOpen('stop');
-            }}
-          >
-            {t('settings.account.twoFactor.stop')}
-          </Button>
-        )
-      ) : (
-        // Its own key: React would else keep this element and make it the next step's submit within the press, and the
-        // browser, which reads the type after it, would send the empty form.
-        <Button
-          key="start"
-          variant="primary"
-          onClick={() => {
-            onOpen('start');
-          }}
-        >
-          {t('settings.account.twoFactor.start')}
-        </Button>
-      )}
-    </>
-  );
-};
 
 export const TwoFactorCard = ({
   email,
@@ -508,9 +488,12 @@ export const TwoFactorCard = ({
         </>
       );
     }
-    // On and required, with nothing just done, there is nothing to put under the rows.
-    if (enabled && required && done === null) return undefined;
-    return <IdleFooter enabled={enabled} required={required} done={done} onOpen={open} />;
+    // With nothing just done, there is nothing to put under the rows.
+    return done === null ? undefined : (
+      <p role="status" className="mr-auto text-label text-success-text">
+        {t(done)}
+      </p>
+    );
   })();
 
   return (

@@ -12,6 +12,7 @@ import { Value } from '@sinclair/typebox/value';
 import { createApp } from './app';
 import { fixedClock } from '../../platform/clock';
 import { NOW, testDependencies } from '../../testing/doubles';
+import { SESSION_CLOCK } from '../../modules/auth/sessions';
 import { aSession, aSignedInUser } from '../../testing/signed-in';
 import { SESSION_COOKIE } from '../../platform/cookies';
 
@@ -89,6 +90,26 @@ describe('integration: where the caller is signed in', () => {
       for (const forbidden of ['203.0.113.9', 'identifying agent', 'token', 'ip', 'agent']) {
         expect(text.toLowerCase()).not.toContain(forbidden.toLowerCase());
       }
+    });
+  });
+
+  test('this one leads another used later in the same hour, when its own use is not written again', async () => {
+    await withRollback(async (db) => {
+      const ada = await aSignedInUser(db, clock, 'devices-same-hour');
+      const other = await aSession(db, clock, ada.userId);
+      // The clock a session's use is judged by, which is not this file's.
+      const now = SESSION_CLOCK.now().getTime();
+      for (const [id, minutesAgo] of [
+        [ada.sessionId, 20],
+        [other.sessionId, 5],
+      ] as const)
+        await db
+          .updateTable('sessions')
+          .set({ last_used_at: new Date(now - minutesAgo * 60_000) })
+          .where('id', '=', id)
+          .execute();
+      const { data } = await listed(db, ada.cookie);
+      expect(data.map(({ id }) => id)).toEqual([ada.sessionId, other.sessionId]);
     });
   });
 

@@ -57,7 +57,7 @@ import { EMAIL_MAX } from './mailbox';
 import { REPLAY_OVERLAP_MS } from './message-id';
 import { ModuleId } from './modules';
 import { PasswordByLink, PasswordLinkNotice } from './password-link-notice';
-import { LinkedProvider } from './sign-in';
+import { LinkedProvider, SessionAuthenticationMethod } from './sign-in';
 
 /**
  * Keyset pagination, always. `nextCursor` is the id to pass back **as whichever
@@ -2464,6 +2464,8 @@ export type PasswordResetPreview = Static<typeof PasswordResetPreview>;
 export const LinkedIdentity = Type.Object({
   provider: LinkedProvider,
   linkedAt: Timestamp,
+  /** When somebody last signed in with it (D-562). Absent where it is not known, and on an older server. */
+  lastSignInAt: Type.Optional(Timestamp),
   removable: Type.Boolean(),
   /** Whether nothing but a link sent to the account's address signs in once it is removed: the question says so. */
   leavesOnlyEmailLink: Type.Boolean(),
@@ -2534,6 +2536,14 @@ export const MySignIn = Type.Object({
   oidc: Type.Boolean(),
   /** Whether the account is linked to a Google identity (D-251); only ever the caller's own. */
   google: Type.Boolean(),
+  /** When the password the account has was chosen (D-562). Absent without one, and on an older server. */
+  passwordChosenAt: Type.Optional(Type.String({ format: 'date-time' })),
+  /**
+   * When somebody last signed in with the password, and by a letter to the address (D-562). Absent where it is not known, as
+   * it is not for a sign-in before the server kept it: a client then says nothing of it.
+   */
+  passwordLastSignInAt: Type.Optional(Type.String({ format: 'date-time' })),
+  emailLastSignInAt: Type.Optional(Type.String({ format: 'date-time' })),
   /** The outside identities linked to the account (D-507). Absent on a server older than that: a client offers no removal. */
   linked: Type.Optional(Type.Array(LinkedIdentity)),
   /** Whether a password sign-in asks for a code from an authenticator app too (D-236). */
@@ -2558,7 +2568,7 @@ export const MySignIn = Type.Object({
 export type MySignIn = Static<typeof MySignIn>;
 
 /**
- * `GET /api/me/sessions` — where the caller is signed in (D-193): each live session of theirs, newest use first. A
+ * `GET /api/me/sessions` — where the caller is signed in (D-193): each live session of theirs, this one first, then newest use first. A
  * session is named by what the person chose, never by what the server knows of it: the native application's
  * device name, and `null` for a browser's. No address, no user agent and nothing that could end the session
  * but its own `id` (D-179 §3).
@@ -2574,6 +2584,11 @@ export const DeviceSession = Type.Object({
   expiresAt: Type.String({ format: 'date-time' }),
   /** The session this request came in on: ending it is signing out. */
   current: Type.Boolean(),
+  /**
+   * What the person signed in with in this browser (D-562). Absent where that is not recorded, for a session handed to the
+   * application, and on an older server: a client then says nothing of it.
+   */
+  openedBy: Type.Optional(SessionAuthenticationMethod),
 });
 export type DeviceSession = Static<typeof DeviceSession>;
 

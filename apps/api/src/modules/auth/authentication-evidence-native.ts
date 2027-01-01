@@ -10,7 +10,7 @@ import {
   tryGetCurrentAuthEndpointContext,
 } from '@better-auth/core/context';
 import { isTransaction, type Executor } from '@purlay/db';
-import type { SessionAuthenticationMethod } from '@purlay/types/workspace-security';
+import type { SessionAuthenticationMethod } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
 import { heldTransaction } from './sign-up-transaction';
 import { SESSION_CLOCK } from './sessions';
@@ -25,6 +25,7 @@ import {
   type SecondStepPrimary,
 } from './authentication-evidence';
 import { challengeOver, nameTheWaitingPerson, type LinkMade } from './first-link';
+import { rememberSignIn } from './last-sign-in';
 import { holdLivePerson } from './person-locks';
 import { fieldOf } from './request-field';
 import { authenticatorKey, isUsedPeriod } from './second-step-code';
@@ -99,6 +100,25 @@ interface NativeEvidenceDependencies {
   readonly link: (executor: Executor, userId: string, link: FirstLink) => Promise<LinkMade>;
 }
 
+/** The session a request made, as the library has it on its context. */
+interface MadeSession {
+  readonly session: { readonly id: string };
+  readonly user: Readonly<Record<string, unknown>>;
+}
+
+/** What a first step leaves once it made a session: the record of a password's, and when the person last signed in so. */
+const keepFirstStep = async (
+  executor: Executor | undefined,
+  path: string,
+  { session, user }: MadeSession,
+  { userId, proof }: PrimaryCapture,
+): Promise<void> => {
+  if (executor === undefined) throw new Error('Primary authentication transaction was lost');
+  if (path === PASSWORD) await recordPrimaryAuthentication(executor, session.id, userId, proof);
+  // The library asks the same of the same user a moment later, and takes this session back for the code.
+  if (user['twoFactorEnabled'] !== true) await rememberSignIn(executor, userId, proof);
+};
+
 interface NativeEvidenceCapture {
   readonly ready: Promise<unknown>;
   readonly around: (path: string, body: () => Promise<Response>) => Promise<Response>;
@@ -118,11 +138,7 @@ interface NativeEvidenceCapture {
     body: unknown,
     readChallenge: () => Promise<string | null | false>,
   ) => Promise<void>;
-  readonly after: (
-    path: string,
-    failed: boolean,
-    madeSessionId: string | undefined,
-  ) => Promise<void>;
+  readonly after: (path: string, failed: boolean, made: MadeSession | null) => Promise<void>;
 }
 
 /** A queued after-commit hook as Better Auth keeps it; taken from its own type so a change there stops the build. */
@@ -268,10 +284,11 @@ export const nativeAuthenticationEvidence = (
       const round = dependencies.round();
       const path = tryGetCurrentAuthEndpointContext()?.path ?? '';
       const firstStep = FIRST_STEPS.get(path);
+      const authenticatedAt = clock.now();
       if (round !== undefined && firstStep !== undefined)
         round.primaryAuthentication = {
           userId: args[0],
-          proof: { method: firstStep, authenticatedAt: clock.now() },
+          proof: { method: firstStep, authenticatedAt },
         };
       return await runWithTransaction(context.adapter, async () => {
         const executor = evidenceTransaction(database);
@@ -282,6 +299,7 @@ export const nativeAuthenticationEvidence = (
             primary = await firstStepSpent(executor, round, args[0], dependencies.link);
             const session = await create(...args);
             await recordPrimaryAuthentication(executor, session.id, args[0], primary);
+            await rememberSignIn(executor, args[0], primary);
             return session;
           } catch (error) {
             if (!isAPIError(error)) throw error;
@@ -299,11 +317,12 @@ export const nativeAuthenticationEvidence = (
         if (round === undefined) return session;
         if (executor === undefined) throw new Error('Native authentication transaction was lost');
         const method = dependencies.verifiedMethod(path);
-        if (method !== undefined)
-          await recordPrimaryAuthentication(executor, session.id, args[0], {
-            method,
-            authenticatedAt: clock.now(),
-          });
+        if (method !== undefined) {
+          const proof = { method, authenticatedAt };
+          await recordPrimaryAuthentication(executor, session.id, args[0], proof);
+          // A first step may still wait for its code, and then nobody has signed in yet (`after`).
+          if (firstStep === undefined) await rememberSignIn(executor, args[0], proof);
+        }
         return session;
       });
     };
@@ -486,23 +505,13 @@ export const nativeAuthenticationEvidence = (
         usedBefore,
       };
     },
-    after: async (path, failed, madeSessionId): Promise<void> => {
+    after: async (path, failed, made): Promise<void> => {
+      const madeSessionId = made?.session.id;
       const round = dependencies.round();
       if (failed || round === undefined) return;
       const executor = evidenceTransaction(database);
-      if (
-        path === PASSWORD &&
-        madeSessionId !== undefined &&
-        round.primaryAuthentication !== undefined
-      ) {
-        if (executor === undefined) throw new Error('Primary authentication transaction was lost');
-        await recordPrimaryAuthentication(
-          executor,
-          madeSessionId,
-          round.primaryAuthentication.userId,
-          round.primaryAuthentication.proof,
-        );
-      }
+      if (FIRST_STEPS.has(path) && made !== null && round.primaryAuthentication !== undefined)
+        await keepFirstStep(executor, path, made, round.primaryAuthentication);
       const mfa = round.nativeMfa;
       if (!nativeMfaPath(path) || mfa === undefined || executor === undefined) return;
       const sessionId = mfa.retainedSessionId ?? madeSessionId;

@@ -57,6 +57,17 @@ export const LinkedProvider = Type.Union([
 ]);
 export type LinkedProvider = Static<typeof LinkedProvider>;
 
+/** What a person signed in with, as the record of a session's opening keeps it. */
+export const SessionAuthenticationMethod = /* @__PURE__ */ Type.Union([
+  /* @__PURE__ */ Type.Literal('password'),
+  /* @__PURE__ */ Type.Literal('email_link'),
+  /* @__PURE__ */ Type.Literal('github'),
+  /* @__PURE__ */ Type.Literal('server_oidc'),
+  /* @__PURE__ */ Type.Literal('google'),
+  /* @__PURE__ */ Type.Literal('company_oidc'),
+]);
+export type SessionAuthenticationMethod = Static<typeof SessionAuthenticationMethod>;
+
 /**
  * The library's route, under `AUTH_BASE_PATH`, that says which identity waits behind this browser's own challenge
  * (D-506), and its answer. `name` is what the person knows it by: the GitHub name, or the address.

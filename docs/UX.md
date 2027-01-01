@@ -627,30 +627,32 @@ it. On a narrow window the navigation opens as the sidebar does.
 - **Sessions & account** — a **Create issues as you** card (D-246) only where the server has a GitHub App:
   off until the person chooses, *Not allowed. Purlay writes nothing to GitHub as you.*, with **Let Purlay create
   issues as me** — GitHub's authorization screen, coming back to this page with the outcome in one line — and, once
-  allowed, *Allowed, as `login`* with **Stop allowing**. Never asked at sign-in. Also first *How you sign in* (D-176, amended by D-179): the address and whether a
-  link sent to it signs in — never on a server that sends no mail — a **Password** row where the account has one that signs
-  in here, and a row for each provider that is linked, with the login where it is GitHub's: *Linked on Oct 3, 2026.* and **Remove…**
+  allowed, *Allowed, as `login`* with **Stop allowing**. Never asked at sign-in. Also first *How you sign in* (D-176, D-562): one list of the ways in, a row
+  each with a mark, its name, what is known of it in small print and its own button at the end, under the words on a narrow window.
+  *Email address*: the address, what it is for (whether a link sent to it signs in, never on a server that sends no mail), and when a
+  link last did. *Password* (below). A row for each provider that is linked, with the login where it is GitHub's: *Linked on Oct 3, 2026. Last
+  sign-in: Dec 8, 2026*. A day that is not known is not drawn and nothing stands in for it. **Remove…**
   (*Kaldır…*), which asks *Remove GitHub?* and says that it will no longer sign them in, that their other devices are signed
   out, that signing in with it again links it again, where nothing else will sign in that only a link sent to the address
   does, with the address, and, to whoever allowed it, that Purlay may still create issues as them; below, the password where the account has one, a code where its second
   step is on, and, with a password and no step, one line that offers the step. A wrong one is said under its field and what was
-  typed stays. Afterwards the row is gone, a toast says so, and the focus is on the rows; one that was gone already is said to be
+  typed stays. Afterwards the row is gone, a toast says so, and the focus is on the list; one that was gone already is said to be
   no longer linked, with nothing about devices. A first password then asks to sign in again first, with the way to it. Where nothing else signs in the row
-  says so and has no button, and single sign-on's says that an administrator of the server can change it (D-507). There is no **Connect GitHub**: one verified address is one account (D-179 §5), so a
+  says that it is the only way in, with what to do first where a password may be set, and has no button, and single sign-on's says that an administrator of the server can change it (D-507). There is no **Connect GitHub**: one verified address is one account (D-179 §5), so a
   person who signs in with GitHub on an address they verified by link arrives in the account they have.
-  Next, **Password** — only for an account that has one (`hasPassword`):
-  *Current password* and *New password*, with the policy's rules shown as met, broken or not yet known as
-  the new one is typed (the same `passwordProblem` the server runs, §11), and **Change password**. A
-  success says *Your other sessions were signed out.* and keeps this one — the page stays on Settings, the session is the same row; a wrong current password is one
-  sentence, a refused new one is named by rule, and a wait is told in minutes.
-  In its place, for an account that has none and may choose one (`canSetPassword`, D-481), **Set a password**: what it
+  The **Password** row says since when it is the account's and when it last signed in, or that the server takes no passwords now, and **Change…**
+  (*Değiştir…*) opens a dialog: *Current password* and *New password*, with the policy's rules shown as met, broken or not yet known as
+  the new one is typed (the same `passwordProblem` the server runs, §11). A
+  success closes it, says *Your password was changed. Your other sessions were signed out.* and keeps this one; a wrong current password is one
+  sentence, a refused new one is named by rule, and a wait is told in minutes. Closed, it forgets what was typed.
+  For an account that has none and may choose one (`canSetPassword`, D-481) the row says *Not set.* with **Set password…**, whose dialog says what it
   gives — this address and the password sign in too, beside a link — and what follows: the other sessions are signed
   out, an email tells, and where the server requires a second step it is turned on next. One field, *New password*, with
   the same rules, and **Set password**. A session signed in too long ago is told so with *Sign out to sign in again*, as
   deleting the account is; signing in again from either, and from removing a provider, comes back to this page (D-546). Set, a toast
-  says so and the two cards of an account with a password take its place. An account
-  GitHub or Google made has the same card without a field (`passwordAfterLetter`, D-540): one line, that a password is
-  possible and that a link comes first, and **Email me a link**, a quiet button. Sent, the card says where to and for how long, and the button is
+  says so, the row is that of an account with a password, and the focus is on its button. For an account
+  GitHub or Google made (`passwordAfterLetter`, D-540) the row says that a link is sent to the address first, and the dialog has no field: that a password is
+  possible, and **Email me a link**. Sent, it says where to and for how long, and the button is
   **Send another link**. It is an option: no other screen, badge or reminder speaks of it, least of all on the way in. Not
   drawn where it may not be, with nothing said: the way in of those accounts is the organisation's.
   Then **Two-step verification** (D-236), for an account with a password only — other ways in say their
@@ -665,16 +667,16 @@ it. On a narrow window the navigation opens as the sidebar does.
   password, the form asks for the app's code, or a backup code instead; a wrong code is one sentence, a spent
   or expired step says to start over, and a lock says for how long. The card says that GitHub, Google and single sign-on
   ask for a code only once, to be linked (D-506).
-  Next, *Where you are signed in* (D-193): each live session, the one used last first — a Mac by the name it
-  sent (*Purlay app* without one), any browser as *Web browser*, each with when it was signed in and, but
-  for this one, when it was last active. This one is marked *This device* and has no button; every other has
-  **Sign out**, which asks nothing, takes the row off at once and says it was signed out, or puts it back and
-  says why when refused; one already ended elsewhere stays gone, unsaid.
+  Next, *Where you are signed in* (D-193, D-562): each live session, this one first, marked *This device*, then the one used last — a Mac by the name it
+  sent (*Purlay app* without one) and when it was last active, any browser as *Web browser* with what it was opened with and when
+  (*Opened with a password, …*; *Signed in …* where that is not recorded) and, but for this one, when it was last active. Each has
+  **Sign out**. On this one it signs out here; on another it asks nothing, takes the row off at once and says it was signed out, or puts it back and
+  says why when refused; one already ended elsewhere stays gone, unsaid. At the card's foot *Sign out everywhere…*, which asks first.
   Next, **Your data** (D-241): what an export of the person's own data holds, in a sentence — their account,
   the workspaces they are in, every message they wrote that stands, their reactions, saved items and files,
   and nobody else's words — **Export my data**, and their exports, newest first, as an owner's export lists
   them: being made, a link that works once, downloaded, expired, failed by its reason.
-  Then *Sign out everywhere…*, *Leave <workspace>…* (D-152; the last owner is told
+  Then *Leave <workspace>…* (D-152; the last owner is told
   to make somebody else an owner first) and *Delete my account…*, each asking first.
 - **General** — the workspace's name, its address (which stays), the **archived channels** (D-232) — each with
   when it was archived, a private one only to its members, and **Restore**; a name taken since says to rename the
@@ -690,8 +692,8 @@ it. On a narrow window the navigation opens as the sidebar does.
   A link of a server administrator that chose the person's password (D-503 §12) is said in the same places, in a calm
   accent bar: when, from whom, the uses before it on a line each, **Reset password** where a reset would be mailed (else the
   words that send them to the people who run the server) and **Got it**, after which the focus is on the page.
-  A screen reader hears it once, politely. What it says stays on the **Password** card in Sessions & account, dismissed or not: one
-  quiet line above the fields with the same way out, until the person chooses another password.
+  A screen reader hears it once, politely. What it says stays on the **Password** row in Sessions & account, dismissed or not: one
+  quiet line with the same way out, until the person chooses another password.
   On the front door the notice's card stands in the upper part of the page, not centred, so it does not move when its
   creation form finishes loading, and **Keep** is where the pointer went.
 - **Members** — a table: person, role, and actions, with a search field and a role filter above it;
@@ -1838,8 +1840,8 @@ missing specified behaviour and does not merge.
 | Exporting the workspace (owner) | "You have not exported this workspace yet." | Skeleton in the dialog; one being made says so, and the list is read again until it is not | Retry in the dialog; one already being made is said, and the list read again; any other refusal above the buttons. A failed export says why by its code; a ready one is a link that works once; once followed it reads "Downloaded", says to export again if no file arrived, and the list is read again so what the server holds replaces the guess (D-140) |
 | Your data (Sessions & account) | "You have not exported your data yet." | Skeleton in the card; one being made says so, and the list is read again until it is not | Retry in the card; one already being made is said, and the list read again; past the day's limit, how many a day; any other refusal beside the button. An account suspended or erased before it was made is said as such; the rest as an owner's export (D-241) |
 | How you sign in (Sessions & account) | n/a — always an address, and whether a link to it signs in; a provider's row is there only when it is linked, and is not offered otherwise | Skeleton in the card; while a provider is removed the button is busy and the question stays open | Retry in the card (D-176, D-179). A removal refused: under the field it is about, or over the buttons — nothing else signs in any more, a wait in minutes, a sign-in too old with the way to a fresh one, anything else with its reason; the typing kept (D-507) |
-| Set a password (Sessions & account) | n/a — drawn only where the account may choose one | Not drawn until how the person signs in is known | A broken rule beside the field, before anything is sent; a sign-in too old, with the way to a fresh one; a wait in minutes; any other refusal above the button, the typing kept; one set elsewhere meanwhile, the page reads again and shows **Password** (D-481) |
-| Where you are signed in (Sessions & account) | "You are not signed in anywhere else." under this device's row | Skeleton in the card | Retry in the card; a sign-out refused puts the row back and says why in a toast (D-193) |
+| Set a password (Sessions & account, a dialog) | n/a — offered only where the account may choose one | Not drawn until how the person signs in is known | A broken rule beside the field, before anything is sent; a sign-in too old, with the way to a fresh one; a wait in minutes; any other refusal above the button, the typing kept; one set elsewhere meanwhile closes it with a toast, and the row says what is so now (D-481) |
+| Where you are signed in (Sessions & account) | n/a — this session is always there | Skeleton in the card | Retry in the card; a sign-out refused puts the row back and says why in a toast (D-193) |
 | Archived channels (General) | "No channel is archived." | Skeleton in the card | Retry in the card; a restore refused because the name is taken says to rename the other channel first (D-232) |
 | Quiet hours (Notifications) | Off, with the profile's zone named; without a zone, a link to Profile | Skeleton in the card | A save refused or failed is said beside Save, and what was set stays (D-234) |
 | Email (Notifications) | Not drawn where the server cannot send mail or the address is not verified | Not drawn until the server has said whether it can be offered | Whether it can be offered could not be read: said in the card, with Retry; a change refused is put back and said in a toast (D-240) |
@@ -2341,7 +2343,7 @@ open the account that uses it. Sign in the way you did before, or ask for an inv
 olduğunu kanıtlamadı; bu yüzden o adresi kullanan hesabı açamaz. Daha önce nasıl giriyorsan öyle gir ya da bir davet
 iste.*) — one sentence for single sign-on and Google alike, since either refuses by it: the provider did not say the
 address is verified, or (Google) the address belongs to an existing account and is not Google's to vouch for. Neither
-says which check failed. *Sessions & account* names it under *How you sign in* (*Single sign-on — Linked*), and says an emailed link no
+says which check failed. *Sessions & account* names it under *How you sign in* (*Single sign-on*), and says an emailed link no
 longer signs in to that account.
 
 **Google** (D-251) is a button of its own, *Continue with Google* (*Google ile devam et*), marked with Google's

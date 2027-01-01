@@ -2,8 +2,7 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { Value } from '@sinclair/typebox/value';
 import { sql, type Executor } from '@purlay/db';
-import type { LinkedProvider } from '@purlay/types';
-import type { SessionAuthenticationMethod } from '@purlay/types/workspace-security';
+import type { LinkedProvider, SessionAuthenticationMethod } from '@purlay/types';
 import { tokenDigest } from '../../platform/tokens';
 
 export type PrimaryAuthenticationProof =

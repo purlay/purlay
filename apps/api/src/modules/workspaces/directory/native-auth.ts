@@ -1,6 +1,5 @@
 /** The pinned native SCIM handler joins a verified principal's prelocked native transaction. */
 import type { BetterAuthPlugin, betterAuth } from 'better-auth';
-import { APIError } from 'better-auth/api';
 import type {
   SCIMIdentityResolution,
   SCIMProjectedUserState,
@@ -33,6 +32,7 @@ import {
 import { directoryScimSchema } from './scim-schema';
 import { nativeDirectoryTransactions, type ActiveDirectoryTransaction } from './native-transaction';
 import { verifyDirectoryToken, type VerifiedDirectoryCredential } from './credentials';
+import { cannotBeAdded, directoryRefusal, forbidden, inProtocolWords } from './refusals';
 
 export interface DirectoryNativeDependencies {
   readonly database: Executor;
@@ -63,24 +63,6 @@ interface ResourceIdentity {
   readonly externalId: string | null;
   readonly userId: string;
 }
-const forbidden = (): APIError =>
-  new APIError('FORBIDDEN', {
-    schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],
-    status: '403',
-    detail: 'An exact authorized directory identity is required.',
-  });
-/** A person the directory asks for who cannot be added, in the protocol's own kinds of refusal (RFC 7644 §3.12). */
-const cannotBeAdded = (
-  status: 'BAD_REQUEST' | 'CONFLICT',
-  scimType: 'invalidValue' | 'uniqueness',
-  detail: string,
-): APIError =>
-  new APIError(status, {
-    schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],
-    status: status === 'CONFLICT' ? '409' : '400',
-    scimType,
-    detail,
-  });
 /** The address of somebody new, which is on a domain the workspace has proved. */
 const addressToAdd = async (
   transaction: Transaction,
@@ -92,7 +74,7 @@ const addressToAdd = async (
   // Asked before the address is looked up: of one that is not the company's, nothing says whether it has an account.
   if (!(await isOnProvedDomain(transaction, workspaceId, email)))
     throw cannotBeAdded(
-      'BAD_REQUEST',
+      400,
       'invalidValue',
       'The address is not on a domain this workspace has proved.',
     );
@@ -101,23 +83,7 @@ const addressToAdd = async (
 /** Whether an account has the address is known only as one is made with it, also by two requests at once. */
 const sayWhereTaken = (error: unknown): never => {
   if (takenMeanwhile(error) !== 'address') throw error;
-  throw cannotBeAdded('CONFLICT', 'uniqueness', 'An account has this address already.');
-};
-/** What a directory is told of a change that failed, in the words of its protocol. */
-const directoryRefusal = (error: unknown): Response => {
-  const status = error instanceof AppError ? error.status : 500;
-  return Response.json(
-    {
-      schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],
-      status: String(status),
-      ...(status === 400 ? { scimType: 'invalidValue' } : {}),
-      detail:
-        error instanceof AppError
-          ? error.body.message
-          : 'The directory operation could not be completed.',
-    },
-    { status, headers: { 'content-type': 'application/scim+json' } },
-  );
+  throw cannotBeAdded(409, 'uniqueness', 'An account has this address already.');
 };
 const record = (value: unknown): Readonly<Record<string, unknown>> | undefined =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -493,7 +459,11 @@ export const workspaceDirectoryNative = (
         if (!input.active) transactions.expectInactiveDelete(native.database, input.userId);
       },
     },
-    projection: { reconcileUser: project },
+    projection: {
+      reconcileUser: async (input, native) => {
+        await project(input, native).catch(inProtocolWords);
+      },
+    },
   });
   return {
     plugin:

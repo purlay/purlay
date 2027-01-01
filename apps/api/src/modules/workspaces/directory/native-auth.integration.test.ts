@@ -311,52 +311,6 @@ describe('integration: native directory provisioning', () => {
     ]);
   });
 
-  test('a deactivation does not take the last owner something signs in to on this server (D-567)', async () => {
-    const f = await setup();
-    const { workspaceId, userId: otherId } = f.configured.fixture.actor.context;
-    const external = crypto.randomUUID();
-    const resource = await resourceId(await call(f, 'POST', 'Users', user(external)));
-    const ownerId = (
-      await clone.db
-        .updateTable('workspace_members')
-        .set({ role: 'owner' })
-        .where('workspace_id', '=', workspaceId)
-        .where('user_id', '=', (eb) =>
-          eb
-            .selectFrom('workspace_directory_identity_links')
-            .select('user_id')
-            .where('directory_id', '=', f.directory.id)
-            .where('external_id', '=', external),
-        )
-        .returning('user_id')
-        .executeTakeFirstOrThrow()
-    ).user_id;
-    // A letter would sign the other owner in, and this server sends none: nothing does.
-    await clone.db
-      .updateTable('users')
-      .set({ email_verified: true })
-      .where('id', '=', otherId)
-      .execute();
-    await clone.db
-      .deleteFrom('workspace_identity_bindings')
-      .where('workspace_id', '=', workspaceId)
-      .where('user_id', '=', otherId)
-      .execute();
-    const inactive = { ...(user(external) as object), active: false };
-    const roles = async (): Promise<readonly unknown[]> =>
-      await clone.db
-        .selectFrom('workspace_members')
-        .select('role')
-        .where('workspace_id', '=', workspaceId)
-        .where('user_id', '=', ownerId)
-        .execute();
-    expect((await call(f, 'PUT', `Users/${resource}`, inactive)).ok).toBe(false);
-    expect(await roles()).toEqual([{ role: 'owner' }]);
-    await aKeptPassword(clone.db, otherId);
-    expect((await call(f, 'PUT', `Users/${resource}`, inactive)).status).toBe(200);
-    expect(await roles()).toEqual([]);
-  });
-
   test('a change sent while others are at work and do not end in time is answered as busy, with nothing changed; sent again, it is done', async () => {
     await clone.withFreshPool(async (impatient) => {
       await sql`set lock_timeout = '20ms'`.execute(impatient);
@@ -1351,6 +1305,165 @@ describe('integration: native directory provisioning', () => {
   });
   const accountsOf = async (email: string): Promise<number> =>
     (await clone.db.selectFrom('users').select('id').where('email', '=', email).execute()).length;
+
+  /**
+   * A workspace whose only owner who can sign in is the one the directory added: the other is left with
+   * a letter alone, and this server sends none (D-567).
+   */
+  const theLastOwnerIsTheDirectorys = async (): Promise<{
+    readonly f: Awaited<ReturnType<typeof setup>>;
+    readonly external: string;
+    readonly resource: string;
+    readonly standing: () => Promise<unknown>;
+    readonly anotherOwnerStands: () => Promise<void>;
+  }> => {
+    const f = await setup();
+    const { workspaceId, userId: otherId } = f.configured.fixture.actor.context;
+    const external = crypto.randomUUID();
+    const resource = await resourceId(await call(f, 'POST', 'Users', user(external)));
+    const { user_id: ownerId } = await clone.db
+      .selectFrom('workspace_directory_identity_links')
+      .select('user_id')
+      .where('directory_id', '=', f.directory.id)
+      .where('external_id', '=', external)
+      .executeTakeFirstOrThrow();
+    await clone.db
+      .updateTable('workspace_members')
+      .set({ role: 'owner' })
+      .where('workspace_id', '=', workspaceId)
+      .where('user_id', '=', ownerId)
+      .execute();
+    await clone.db
+      .updateTable('users')
+      .set({ email_verified: true })
+      .where('id', '=', otherId)
+      .execute();
+    await clone.db
+      .deleteFrom('workspace_identity_bindings')
+      .where('workspace_id', '=', workspaceId)
+      .where('user_id', '=', otherId)
+      .execute();
+    /** Everything a directory's change writes, as it stands. */
+    const standing = async (): Promise<unknown> => ({
+      members: await clone.db
+        .selectFrom('workspace_members')
+        .select(['user_id', 'role'])
+        .where('workspace_id', '=', workspaceId)
+        .orderBy('user_id')
+        .execute(),
+      sources: await clone.db
+        .selectFrom('workspace_access_sources')
+        .select(['id', 'state', 'revision'])
+        .where('workspace_id', '=', workspaceId)
+        .orderBy('id')
+        .execute(),
+      resources: await clone.db
+        .selectFrom('workspace_directory_scim_users')
+        .selectAll()
+        .where('connection_id', '=', f.directory.id)
+        .execute(),
+      groups: await clone.db
+        .selectFrom('workspace_access_groups')
+        .select(['id', 'name', 'revision'])
+        .where('workspace_id', '=', workspaceId)
+        .execute(),
+    });
+    return {
+      f,
+      external,
+      resource,
+      standing,
+      anotherOwnerStands: async (): Promise<void> => {
+        await aKeptPassword(clone.db, otherId);
+      },
+    };
+  };
+  const LAST_OWNER_REFUSAL = {
+    sent: 409,
+    type: 'application/scim+json',
+    body: {
+      schemas: ['urn:ietf:params:scim:api:messages:2.0:Error'],
+      status: '409',
+      detail:
+        'A workspace keeps at least one owner who can sign in: make somebody else an owner first.',
+    },
+  };
+  const TAKES_THE_OWNER: readonly (readonly [
+    string,
+    string,
+    number,
+    (external: string) => unknown,
+  ])[] = [
+    ['a deletion', 'DELETE', 204, (): unknown => undefined],
+    [
+      'a deactivation by replacement',
+      'PUT',
+      200,
+      (external): unknown => ({ ...(user(external) as object), active: false }),
+    ],
+    [
+      'a deactivation by patch',
+      'PATCH',
+      200,
+      (): unknown => ({
+        schemas: ['urn:ietf:params:scim:api:messages:2.0:PatchOp'],
+        Operations: [{ op: 'replace', path: 'active', value: false }],
+      }),
+    ],
+  ];
+  test.each(TAKES_THE_OWNER)(
+    '%s of the last owner who can sign in is a conflict that changes nothing, and is done once another stands (D-567)',
+    async (_what, method, done, body) => {
+      const { f, external, resource, standing, anotherOwnerStands } =
+        await theLastOwnerIsTheDirectorys();
+      const send = async (): Promise<Response> =>
+        await call(f, method, `Users/${resource}`, body(external));
+      const before = await standing();
+      expect(await refusalOf(await send())).toEqual(LAST_OWNER_REFUSAL);
+      expect(await standing()).toEqual(before);
+      await anotherOwnerStands();
+      expect((await send()).status).toBe(done);
+    },
+  );
+
+  test('a group change that would take the last owner’s role is the same conflict, with no group made', async () => {
+    const { f, resource, standing } = await theLastOwnerIsTheDirectorys();
+    const before = await standing();
+    const created = await call(f, 'POST', 'Groups', {
+      schemas: ['urn:ietf:params:scim:schemas:core:2.0:Group'],
+      displayName: 'Finance',
+      members: [{ value: resource }],
+    });
+    expect(await refusalOf(created)).toEqual(LAST_OWNER_REFUSAL);
+    expect(await standing()).toEqual(before);
+  });
+
+  test('another refusal of the same projection is said in the protocol’s words too: a guest is not made a member', async () => {
+    const f = await setup();
+    const external = crypto.randomUUID();
+    const resource = await resourceId(await call(f, 'POST', 'Users', user(external)));
+    await clone.db
+      .updateTable('workspace_members')
+      .set({ access_kind: 'guest', guest_since: systemClock.now(), guest_modules: ['chat'] })
+      .where('workspace_id', '=', f.configured.fixture.actor.context.workspaceId)
+      .where('user_id', '=', (eb) =>
+        eb
+          .selectFrom('workspace_directory_identity_links')
+          .select('user_id')
+          .where('directory_id', '=', f.directory.id)
+          .where('external_id', '=', external),
+      )
+      .execute();
+    const refused = await call(f, 'PUT', `Users/${resource}`, {
+      ...(user(external) as object),
+      displayName: 'Renamed',
+    });
+    expect(await refusalOf(refused)).toMatchObject({
+      sent: 403,
+      type: 'application/scim+json',
+      body: { status: '403' },
+    });
+  });
 
   test('the directory adds people on the company’s proved domains, and on no other', async () => {
     const f = await setup();

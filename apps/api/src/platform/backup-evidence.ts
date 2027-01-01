@@ -33,8 +33,8 @@ export const readBackupEvidence = async (
   };
   if (directory === undefined) return { ...empty, state: 'unconfigured' };
   try {
-    const backup: unknown = await readBounded(join(directory, 'backup.json'));
-    const restore: unknown = await readBounded(join(directory, 'restore.json'));
+    const backup = await readBounded(join(directory, 'backup.json'));
+    const restore = await readBounded(join(directory, 'restore.json'));
     if (backup === null && restore === null) return { ...empty, state: 'unreported' };
     if (
       (backup !== null && !Value.Check(BackupEvidence, backup)) ||

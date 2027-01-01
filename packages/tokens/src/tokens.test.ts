@@ -45,7 +45,7 @@ const damage = (
   token: string,
   change: Record<string, unknown>,
 ): void => {
-  const group: unknown = family === 'color' ? file['color'] : file[family];
+  const group = family === 'color' ? file['color'] : file[family];
   if (
     typeof group !== 'object' ||
     group === null ||

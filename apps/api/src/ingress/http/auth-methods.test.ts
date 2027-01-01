@@ -132,7 +132,7 @@ describe('the ways in', () => {
       fetch: stub.fetch,
     });
     const app = createApp(testDependencies({ database: unconnectedDatabase(), auth }));
-    const body: unknown = await (
+    const body = await (
       await app.handle(new Request('https://purlay.test/api/auth/methods'))
     ).json();
     expect(Value.Check(AuthMethods, body)).toBe(true);

@@ -189,7 +189,7 @@ describe('integration: a person is added', () => {
     const response = await call(server, 'GET', '/api/server/password-links', {
       cookie: admin.cookie,
     });
-    const page: unknown = await response.json();
+    const page = await response.json();
     if (!Value.Check(ServerPasswordLinkPage, page)) throw new Error('not the contract');
     const listed = page.data.filter((link) => link.email === email);
     expect(listed).toMatchObject([{ name: 'Ada', userId: null }]);

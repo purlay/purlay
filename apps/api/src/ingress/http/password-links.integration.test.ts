@@ -143,7 +143,7 @@ describe('integration: the link is mailed where the server can send mail', () =>
     const person = await aLinkPerson(server, 'pl-mailed');
     const made = await makeLink(server, admin, person.userId, 'tr');
     expect(made.status).toBe(201);
-    const answer: unknown = await made.json();
+    const answer = await made.json();
     expect(answer).toEqual({
       delivery: 'mailed',
       expiresAt: new Date(

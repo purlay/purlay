@@ -396,7 +396,7 @@ export const publishWorkspaceUpdated = async (
  * wiring always passes the real one (a test through `createApp` proves it), so this is for the
  * module-level tests that drive a function without an application around it.
  */
-export const NO_LOG: Logger = createLogger({ level: 'silent' });
+export const NO_LOG = createLogger({ level: 'silent' });
 
 /** One thing to tell the room or a person after a commit, named for the log. */
 export interface Publish {

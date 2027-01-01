@@ -6,7 +6,7 @@ import { createECDH } from 'node:crypto';
 import type { PushPost } from '../modules/push/sender';
 import type { VapidKeys } from '../modules/push/vapid';
 
-export const KEYS: VapidKeys = ((): VapidKeys => {
+export const KEYS = ((): VapidKeys => {
   const pair = createECDH('prime256v1');
   pair.generateKeys();
   return {

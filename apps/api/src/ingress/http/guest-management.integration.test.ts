@@ -185,7 +185,7 @@ describe('integration: administrator guest HTTP reads', () => {
         );
       const response = await read(admin.cookie);
       expect(response.status).toBe(200);
-      const body: unknown = await response.json();
+      const body = await response.json();
       expect(Value.Check(WorkspaceGuestPage, body)).toBe(true);
       expect(body).toMatchObject({
         data: [{ user: { id: guest.userId }, channelIds: [room.channelId], hiddenChannelCount: 1 }],
@@ -224,7 +224,7 @@ describe('integration: administrator guest HTTP reads', () => {
       await aRoom(db, ['owner']);
       const edited = await patch(admin.cookie, { channelIds: [] });
       expect(edited.status).toBe(200);
-      const accepted: unknown = await edited.json();
+      const accepted = await edited.json();
       expect(Value.Check(UpdatedGuestAccess, accepted)).toBe(true);
       expect(accepted).toMatchObject({ channelIds: [], hiddenChannelCount: 1 });
       expect(JSON.stringify(accepted)).not.toContain(privateChannel.id);

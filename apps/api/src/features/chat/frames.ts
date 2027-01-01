@@ -258,4 +258,4 @@ export const chatFrames = (
   return { ...subscriptions, ...channelWrites };
 };
 
-export const chatFrameHandlers: FrameHandlers<ChatFrameContext> = chatFrames();
+export const chatFrameHandlers = chatFrames();

@@ -29,7 +29,7 @@ const isUuid = (value: unknown): value is string => Value.Check(Uuid, value);
  */
 export const idIn = (body: unknown, field: string): string | null => {
   if (typeof body !== 'object' || body === null) return null;
-  const value: unknown = (body as Record<string, unknown>)[field];
+  const value = (body as Record<string, unknown>)[field];
   return isUuid(value) ? value : null;
 };
 

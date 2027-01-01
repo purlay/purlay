@@ -90,7 +90,7 @@ import { liveItems } from './live-items';
 import { personMaking } from './item-maker';
 import { createWorkItems } from './make-items';
 import { moveBranchBelow, nextItemNumber, placeAfter } from './place';
-import { rankFor, requireStill, targetSet, whereaboutsOf, type SiblingSet } from './rank';
+import { rankFor, requireStill, targetSet, whereaboutsOf } from './rank';
 import { followAutomatically, followersToTell } from './followers';
 import type { ProjectWatch } from './events';
 import { recordItemChange, watchesOf } from './item-changes';
@@ -302,7 +302,7 @@ export const updateWorkItem = async (
       ? undefined
       : await whereaboutsOf(transaction, context, itemId);
   const found = input.after === undefined ? undefined : seen;
-  const landing: SiblingSet | null = found === undefined ? null : targetSet(found, input);
+  const landing = found === undefined ? null : targetSet(found, input);
   // A project named is held for no key update before any item: a move into it numbers the item under its row (design §6.26).
   // Two reorders in one project take turns on it the same way; a renumber takes the same row first, so neither waits on the
   // other in a circle. The projects whose leads the change may ask are held for share in the same pass, by id.

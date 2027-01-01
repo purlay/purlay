@@ -14,7 +14,7 @@ import type {
   WorkItem,
 } from '@purlay/types';
 import { ApiError } from '../../data/errors';
-import { optimisticChanges, type ChangeOutcome } from './optimistic-change';
+import { optimisticChanges } from './optimistic-change';
 import { projectSnapshotKey } from './project-store';
 
 const WORKSPACE = '0199155c-8100-7b7f-8c11-2a4d3f9e1b70';
@@ -168,7 +168,7 @@ describe('a change shown at once', () => {
       const settled = changes.change(ITEM, { statusId: DONE, state: 'done' }, { status: DONE });
       expect(rowOf(ITEM)?.state).toBe('done');
       server.refuse(failure);
-      const outcome: ChangeOutcome = await settled;
+      const outcome = await settled;
       expect(outcome).toEqual({ kind: 'refused', failure, restored: row(ITEM) });
       expect(rowOf(ITEM)).toEqual(row(ITEM));
       expect(movedBack).toEqual([ITEM]);

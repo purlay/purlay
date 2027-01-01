@@ -50,7 +50,7 @@ export const changedByOthers = (
   profile: Profile,
   minute: number,
 ): readonly (keyof ProfileFields)[] => {
-  const ranOut = (profile.status ?? null) !== null && statusLineAt(profile, minute) === null;
+  const ranOut = profile.status !== null && statusLineAt(profile, minute) === null;
   return ranOut ? meanwhile.filter((name) => !LINE.some((field) => field === name)) : meanwhile;
 };
 

@@ -40,7 +40,7 @@ describe('integration: Shared HTTP', () => {
       expect(await files.json()).toEqual({ data: [], nextCursor: null, indexing: false });
       const response = await get('?view=links&limit=1');
       expect(response.status).toBe(200);
-      const body: unknown = await response.json();
+      const body = await response.json();
       if (!Value.Check(SharedPage, body)) throw new Error('not a SharedPage');
       expect(body.data).toHaveLength(1);
       expect(body.nextCursor).not.toBeNull();
@@ -114,7 +114,7 @@ describe('integration: Shared HTTP', () => {
         }),
       );
       expect(response.status).toBe(200);
-      const body: unknown = await response.json();
+      const body = await response.json();
       if (!Value.Check(SharedPage, body)) throw new Error('not a SharedPage');
       expect(body.data.map((item) => (item.kind === 'link' ? item.link.url : ''))).toEqual([
         'https://example.com/after',

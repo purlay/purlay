@@ -17,7 +17,6 @@ import { fixedClock } from '../platform/clock';
 import { NO_LOG } from '../platform/events';
 import { serverMetrics } from '../platform/metrics';
 import { permissionTable } from '../platform/module-kit/permissions';
-import type { NotificationSink } from '../platform/ports/notification-sink';
 import type { WorkspaceContext } from '../platform/tenancy';
 import { atomicallyOn } from '../platform/transactions';
 import { memberAtWork } from './at-work';
@@ -31,7 +30,7 @@ let tick = 0;
 export const anId = (): string => messageId(new Date(NOW.getTime() + (tick += 1)));
 
 /** The core's own inbox, so what is told is what is written. */
-export const realInbox: NotificationSink = notificationSink({
+export const realInbox = notificationSink({
   module: 'projects',
   clock: makeClock,
   kinds: new Map([['work_item_assigned', 'projects']]),

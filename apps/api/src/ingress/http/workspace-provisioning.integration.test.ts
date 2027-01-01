@@ -59,7 +59,7 @@ const decoded = async <Schema extends TSchema>(
   response: Response,
   schema: Schema,
 ): Promise<Static<Schema>> => {
-  const body: unknown = await response.json();
+  const body = await response.json();
   const failure = Value.Check(ErrorResponse, body) ? body.error.code : 'contract';
   if (!Value.Check(schema, body))
     throw new Error(`Invalid access response (${String(response.status)} ${failure})`);

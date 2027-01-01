@@ -40,7 +40,7 @@ import { NOTE_CREATED, NOTE_CREATED_V2, NOTE_PINNED, NOTES, WIKI } from './testi
 const bundle: readonly BundledModule[] = bundledModules;
 
 /** The bundle in the order a process starts it: what a composition holds is compared with this and not with `bundledModules`. */
-const started: readonly BundledModule[] = inStartOrder(bundle);
+const started = inStartOrder(bundle);
 
 const another: BundledModule = {
   manifest: {

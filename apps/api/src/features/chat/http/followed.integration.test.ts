@@ -44,7 +44,7 @@ describe('integration: followed conversations through HTTP', () => {
         .execute();
       const response = await get('?limit=1&unreadOnly=false');
       expect(response.status).toBe(200);
-      const body: unknown = await response.json();
+      const body = await response.json();
       if (!Value.Check(FollowedThreadsPage, body)) throw new Error('Invalid follow-list response');
       expect(body.data.map((row) => row.root.id)).toEqual([rootId]);
       for (const query of [

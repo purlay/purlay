@@ -1612,7 +1612,7 @@ describe('the views bar (G1.V)', () => {
     });
 
     test('a save the server says someone else changed, or that the view is gone, is told in its own words', async () => {
-      let refusal: ApiError = new ApiError(409, 'SAVED_VIEW_CHANGED', 'changed');
+      let refusal = new ApiError(409, 'SAVED_VIEW_CHANGED', 'changed');
       const world = await open({
         path: `?view=${MINE.id}&sort=due`,
         over: {

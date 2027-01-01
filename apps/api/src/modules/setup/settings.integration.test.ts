@@ -398,7 +398,7 @@ describe('integration: the server settings (D-179 §6)', () => {
   });
 });
 
-const SEED: SettingsSeed = envSeedOf(
+const SEED = envSeedOf(
   testConfig({
     GITHUB_CLIENT_ID: GITHUB.clientId,
     GITHUB_CLIENT_SECRET: GITHUB.clientSecret,

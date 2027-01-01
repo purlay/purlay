@@ -60,7 +60,7 @@ interface HeldProject {
 
 /** A held project on screen over a server that answers each read when the test says. */
 const aProject = (held: ProjectSnapshot, { watched = true } = {}): HeldProject => {
-  const client: QueryClient = createQueryClient({ retries: 0, random: () => 0 });
+  const client = createQueryClient({ retries: 0, random: () => 0 });
   client.mount();
   const items: Asked<ProjectSnapshot>[] = [];
   const fields: Asked<readonly ProjectField[]>[] = [];

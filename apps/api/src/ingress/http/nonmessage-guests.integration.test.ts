@@ -171,13 +171,13 @@ describe('integration: guest timestamped channel content', () => {
         const path = `/api/channels/${setup.room.channelId}/bookmarks`;
         const fullResponse = await full('GET', path);
         expect(fullResponse.status).toBe(200);
-        const fullData: unknown = await fullResponse.json();
+        const fullData = await fullResponse.json();
         if (!Value.Check(BookmarkList, fullData))
           throw new Error('Malformed full bookmark response');
         expect(fullData.some((row) => row.id === setup.oldBookmark.id)).toBe(true);
         const response = await guest('GET', path);
         expect(response.status).toBe(200);
-        const data: unknown = await response.json();
+        const data = await response.json();
         if (!Value.Check(BookmarkList, data)) throw new Error('Malformed guest bookmark response');
         expect(data.map((row) => row.id)).toEqual([setup.freshBookmark.id]);
         expect(JSON.stringify(data).includes(setup.oldBookmark.url)).toBe(false);
@@ -191,13 +191,13 @@ describe('integration: guest timestamped channel content', () => {
       const full = await caller(db, setup.freshClock, setup.owner.userId);
       const guest = await caller(db, setup.freshClock, setup.guest.userId);
       const path = `/api/channels/${setup.room.channelId}/incident`;
-      const fullData: unknown = await (await full('GET', path)).json();
+      const fullData = await (await full('GET', path)).json();
       if (!Value.Check(IncidentResponse, fullData))
         throw new Error('Malformed full incident response');
       expect(fullData.incident?.postmortem).toBe('Private pre-admission postmortem');
       const response = await guest('GET', path);
       expect(response.status).toBe(200);
-      const data: unknown = await response.json();
+      const data = await response.json();
       if (!Value.Check(IncidentResponse, data))
         throw new Error('Malformed guest incident response');
       expect(data.incident === null).toBe(true);
@@ -223,7 +223,7 @@ describe('integration: guest timestamped channel content', () => {
       const guest = await caller(db, setup.freshClock, setup.guest.userId);
       const response = await guest('GET', `/api/channels/${setup.room.channelId}/incident`);
       expect(response.status).toBe(200);
-      const data: unknown = await response.json();
+      const data = await response.json();
       if (!Value.Check(IncidentResponse, data))
         throw new Error('Malformed fresh incident response');
       expect(data.incident?.id).toBe(id);
@@ -309,7 +309,7 @@ describe('integration: guest timestamped channel content', () => {
         title: 'Our new share',
       });
       expect(response.status).toBe(201);
-      const data: unknown = await response.json();
+      const data = await response.json();
       if (!Value.Check(ChannelBookmark, data)) throw new Error('Malformed new bookmark response');
       expect(data.id === setup.oldBookmark.id).toBe(false);
       expect(data.title).toBe('Our new share');
@@ -410,7 +410,7 @@ describe('integration: guest timestamped channel content', () => {
       const root = `/api/channels/${setup.room.channelId}/incident`;
       const changed = await guest('PATCH', `${root}/${id}`, { severity: 3 });
       expect(changed.status).toBe(200);
-      const data: unknown = await changed.json();
+      const data = await changed.json();
       if (!Value.Check(Incident, data)) throw new Error('Malformed incident edit');
       expect(data.severity).toBe(3);
       await savePostmortem(db, setup.freshClock, setup.guest, id, {
@@ -430,7 +430,7 @@ describe('integration: guest timestamped channel content', () => {
       expect(retry.incident.postmortem).toBe('Guest writeup');
       const timeline = await guest('GET', `${root}/${id}/updates?limit=2`);
       expect(timeline.status).toBe(200);
-      const page: unknown = await timeline.json();
+      const page = await timeline.json();
       if (!Value.Check(IncidentUpdatePage, page)) throw new Error('Malformed incident timeline');
       expect(page.data).toHaveLength(2);
       expect(page.nextCursor === null).toBe(false);
@@ -567,7 +567,7 @@ describe('integration: guest timestamped channel content', () => {
         `/api/channels/${setup.room.channelId}/incident/${id}/updates?limit=1`,
       );
       expect(response.status).toBe(200);
-      const page: unknown = await response.json();
+      const page = await response.json();
       if (!Value.Check(IncidentUpdatePage, page)) throw new Error('Malformed timestamped timeline');
       expect(page.data).toHaveLength(1);
       expect(page.data[0]?.change.kind).toBe('postmortem');
@@ -593,7 +593,7 @@ describe('integration: guest timestamped channel content', () => {
               ? await guest('PUT', `${root}/postmortem`, { content: 'Wrong version', version: 0 })
               : await guest('PUT', `${root}/responders/${messageId(setup.floor)}`);
         expect(response.status).toBe(404);
-        const data: unknown = await response.json();
+        const data = await response.json();
         expect(Value.Check(ErrorResponse, data) && data.error.code === 'INCIDENT_NOT_FOUND').toBe(
           true,
         );

@@ -59,7 +59,7 @@ describe('integration: outgoing webhooks over HTTP', () => {
       const created: unknown = await response.json();
       if (!Value.Check(CreatedOutgoingWebhook, created)) throw new Error('bad hook');
       const path = `outgoing-webhooks/${created.webhook.id}`;
-      const listed: unknown = await (await call('GET', 'outgoing-webhooks')).json();
+      const listed = await (await call('GET', 'outgoing-webhooks')).json();
       expect(Value.Check(OutgoingWebhookList, listed)).toBe(true);
       expect(JSON.stringify(listed)).not.toContain(created.secret);
       expect((await call('POST', `${path}/test`)).status).toBe(204);
@@ -71,14 +71,12 @@ describe('integration: outgoing webhooks over HTTP', () => {
       expect((await call('GET', `${path}/deliveries?limit=bad`)).status).toBe(400);
       expect((await call('PATCH', path, { paused: true })).status).toBe(204);
       expect((await call('PATCH', path, { paused: false })).status).toBe(204);
-      const rotated: unknown = await (await call('POST', `${path}/secret`)).json();
+      const rotated = await (await call('POST', `${path}/secret`)).json();
       if (!Value.Check(CreatedOutgoingWebhook, rotated)) throw new Error('bad rotated hook');
       expect(rotated.secret).not.toBe(created.secret);
       expect((await call('DELETE', path)).status).toBe(204);
       expect((await call('POST', `${path}/test`)).status).toBe(404);
-      const incoming: unknown = await (
-        await call('POST', 'incoming-webhooks', { name: 'CI' })
-      ).json();
+      const incoming = await (await call('POST', 'incoming-webhooks', { name: 'CI' })).json();
       if (!Value.Check(CreatedIncomingWebhook, incoming)) throw new Error('bad incoming');
       expect((await call('POST', `incoming-webhooks/${incoming.webhook.id}/secret`)).status).toBe(
         200,

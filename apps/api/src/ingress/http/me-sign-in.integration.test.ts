@@ -31,7 +31,7 @@ const readAs = async (
 const answerTo = async (db: Executor, user: SignedInUser, server?: Server): Promise<MySignIn> => {
   const response = await readAs(db, user.cookie, server);
   expect(response.status).toBe(200);
-  const body: unknown = await response.json();
+  const body = await response.json();
   expect(Value.Check(MySignIn, body)).toBe(true);
   return body as MySignIn;
 };

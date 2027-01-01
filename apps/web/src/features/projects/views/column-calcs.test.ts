@@ -3,7 +3,13 @@
  * D-542): an empty value is no zero, no value at all says nothing, and a group counts its own items alone.
  */
 import { describe, expect, test } from 'bun:test';
-import type { ProjectDetail, ProjectField, SavedCalcs, SnapshotItem } from '@purlay/types';
+import type {
+  ProjectDetail,
+  ProjectField,
+  ProjectLabel,
+  SavedCalcs,
+  SnapshotItem,
+} from '@purlay/types';
 import { calcColumnsOf, calcsWith, type CalcColumnModel } from './calc-columns';
 import { countedOn, everyCalcOf, summariesOfItems } from './calc-tally';
 import { groupSummariesOf } from './group-calcs';
@@ -40,7 +46,7 @@ const item = (over: Partial<SnapshotItem> & { readonly id: string }): SnapshotIt
   }) as SnapshotItem;
 
 const fields = new Map([[BUDGET_KEY, { field: BUDGET, place: 0 }]]);
-const LABELS = [{ id: 'l1', name: 'Saha', tone: 'blue' }] as never;
+const LABELS: ProjectLabel[] = [{ id: 'l1', name: 'Saha', tone: 'blue' }];
 const EVERY = [
   'title',
   'status',

@@ -77,7 +77,7 @@ const integration = (world: World): string =>
 
 const read = async (world: World): Promise<GitHubIntegration> => {
   const response = await world.as('alice')('GET', integration(world));
-  const body: unknown = await response.json();
+  const body = await response.json();
   if (!Value.Check(GitHubIntegration, body)) throw new Error('not a GitHubIntegration');
   return body;
 };
@@ -161,7 +161,7 @@ describe('integration: saving the workspace’s GitHub token', () => {
       stub.accept('ghp_receipt', 'repo');
       const saved = await world.as('alice')('PUT', integration(world), { token: 'ghp_receipt' });
       expect(saved.status).toBe(200);
-      const receipt: unknown = await saved.json();
+      const receipt = await saved.json();
       expect(receipt).toEqual(await read(world));
       expect(receipt).toMatchObject({ configured: true, broadScopes: true, invalidSince: null });
       expect(JSON.stringify(receipt)).not.toContain('ghp_receipt');

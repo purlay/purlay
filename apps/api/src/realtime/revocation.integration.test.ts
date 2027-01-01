@@ -386,7 +386,7 @@ describe('integration: restricted guest history on real sockets', () => {
             ),
           'current membership at captured expiry',
         );
-        const me: unknown = await (await send(guest.cookie, 'GET', '/api/me')).json();
+        const me = await (await send(guest.cookie, 'GET', '/api/me')).json();
         if (!Value.Check(MeResponse, me)) throw new Error('Invalid expiry account receipt');
         if (change === 'expired') {
           expect(

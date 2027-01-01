@@ -40,7 +40,7 @@ const noFacts: FactPublisher = () => Promise.reject(new Error('an assignment pub
 /** Nothing here passes a gate, so no permission is asked. */
 const noPermissions = permissionTable([]);
 
-const sink: NotificationSink = notificationSink({
+const sink = notificationSink({
   module: 'projects',
   clock: fixedClock(NOW),
   kinds: new Map([['work_item_assigned', 'projects']]),

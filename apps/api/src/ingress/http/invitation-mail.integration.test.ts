@@ -505,7 +505,7 @@ describe('integration: inviting by e-mail over HTTP', () => {
         accessExpiresAt: null,
       });
       expect(response.status).toBe(201);
-      const made: unknown = await response.json();
+      const made = await response.json();
       if (!Value.Check(CreatedGuestInvitation, made)) throw new Error('Invalid guest mail receipt');
       expect(made.mail).toEqual([{ address, outcome: 'queued' }]);
       expect(

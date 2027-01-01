@@ -243,12 +243,12 @@ describe('integration: company session authority', () => {
     expect((await read(`/api/workspaces/${other.workspaceId}`)).status).toBe(404);
     expect((await read('/api/server/preferences')).status).toBe(404);
     expect((await read(`/api/channels/${other.channelId}/messages`)).status).toBe(404);
-    const memberships: unknown = await (await read('/api/workspaces')).json();
+    const memberships = await (await read('/api/workspaces')).json();
     if (!Value.Check(MembershipList, memberships)) throw new Error('Invalid workspace list');
     expect(memberships.map((item) => item.workspace.id)).toEqual([
       fixture.member.context.workspaceId,
     ]);
-    const me: unknown = await (await read('/api/me')).json();
+    const me = await (await read('/api/me')).json();
     if (!Value.Check(MeResponse, me)) throw new Error('Invalid current person');
     expect(me.isServerAdmin).toBe(false);
     expect(me).not.toHaveProperty('waitingAccounts');
@@ -256,7 +256,7 @@ describe('integration: company session authority', () => {
     expect(me.companyWorkspaceId).toBe(fixture.member.context.workspaceId);
     expect(me.companySignInAvailable).toBe(true);
     expect(me.scheduledDeletions).toEqual([]);
-    const methods: unknown = await (await read('/api/auth/methods')).json();
+    const methods = await (await read('/api/auth/methods')).json();
     if (!Value.Check(AuthMethods, methods)) throw new Error('Invalid company auth methods');
     expect(methods.company?.callbackUrl).toBe('https://purlay.test/auth/company/callback');
     const profile = await app.handle(

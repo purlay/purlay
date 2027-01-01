@@ -73,7 +73,7 @@ describe('the administrator’s form', () => {
 
   test('sends the trimmed name and address and the password as typed, then moves on from the new state', async () => {
     const sent: Admin[] = [];
-    let state: SetupState = aState();
+    let state = aState();
     const view = await openSetup(
       aClient({
         state: () => Promise.resolve(state),
@@ -140,7 +140,7 @@ describe('the administrator’s form', () => {
   });
 
   test('reads the state again when the server says the administrator exists already', async () => {
-    let state: SetupState = aState();
+    let state = aState();
     const view = await openSetup(
       aClient({
         state: () => Promise.resolve(state),
@@ -187,7 +187,7 @@ describe('the administrator’s form', () => {
   });
 
   test('says the account was made but this browser is not signed in, and goes on only when told to', async () => {
-    let state: SetupState = aState();
+    let state = aState();
     const view = await openSetup(
       aClient({
         state: () => Promise.resolve(state),

@@ -1439,7 +1439,7 @@ describe('integration: two real sockets', () => {
           });
         const answer = await read(room.bob);
         expect(answer.status).toBe(200);
-        const body: unknown = await answer.json();
+        const body = await answer.json();
         expect(Value.Check(PresenceSnapshot, body)).toBe(true);
         expect((body as { online: { userId: string }[] }).online.map((o) => o.userId)).toEqual([
           room.aliceId,

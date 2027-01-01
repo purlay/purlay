@@ -94,7 +94,7 @@ describe('a control the keyboard focused inside a scroller', () => {
     const { scroller, control } = scene(450, 520, true);
     const scrolled = spyOn(scroller, 'scrollBy').mockImplementation(() => undefined);
     const media = spyOn(globalThis, 'matchMedia').mockImplementation(
-      (query: string) => ({ matches: query.includes('reduce') }) as MediaQueryList,
+      (query) => ({ matches: query.includes('reduce') }) as MediaQueryList,
     );
     try {
       revealFocused(scroller, control);

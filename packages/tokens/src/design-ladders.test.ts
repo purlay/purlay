@@ -4,14 +4,14 @@
  */
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
-import { parseTokens, type Model } from './model';
+import { parseTokens } from './model';
 import { offScale } from './scale';
 
 const parsed = parseTokens(
   JSON.parse(readFileSync(new URL('../tokens.json', import.meta.url), 'utf8')),
 );
 if (!parsed.ok) throw new Error(parsed.problems.join('\n'));
-const model: Model = parsed.model;
+const model = parsed.model;
 
 const radius = (name: string): string | undefined =>
   model.radius.find((token) => token.name === name)?.value;

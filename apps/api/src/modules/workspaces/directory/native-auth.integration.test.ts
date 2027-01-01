@@ -147,7 +147,7 @@ const user = (id: string, email = `${id}@company.example`): unknown => ({
   active: true,
 });
 const resourceId = async (response: Response): Promise<string> => {
-  const value: unknown = await response.json();
+  const value = await response.json();
   if (
     typeof value !== 'object' ||
     value === null ||

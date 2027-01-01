@@ -181,10 +181,10 @@ export type IdeaName = { readonly id: string } | { readonly number: number };
 
 /** What a path's id or key names; anything else names no idea (`404`), before the database is asked. */
 export const ideaNameOf = (idOrKey: string): IdeaName => {
-  if (Value.Check(Uuid, idOrKey)) return { id: idOrKey };
   const number = parseIdeaKey(idOrKey);
-  if (number === null) throw ideaNotFound();
-  return { number };
+  if (number !== null) return { number };
+  if (Value.Check(Uuid, idOrKey)) return { id: idOrKey };
+  throw ideaNotFound();
 };
 
 /**

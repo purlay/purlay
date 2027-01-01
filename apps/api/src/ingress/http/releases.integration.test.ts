@@ -61,7 +61,7 @@ describe('integration: the newest release', () => {
       const stand = github((): Response => json(RELEASE));
       const response = await ask(db, stand.fetch, ada.cookie);
       expect(response.status).toBe(200);
-      const body: unknown = await response.json();
+      const body = await response.json();
       expect(Value.Check(LatestReleaseAnswer, body)).toBe(true);
       expect(body).toEqual({
         current: SERVER_VERSION,

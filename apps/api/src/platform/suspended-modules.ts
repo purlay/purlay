@@ -59,7 +59,7 @@ export const suspensionCache = ({
   readonly now?: () => number;
   readonly ttlMs?: number;
 }): Suspension => {
-  let held: ReadonlySet<string> = NONE;
+  let held = NONE;
   let readAt = Number.NEGATIVE_INFINITY;
   let generation = 0;
   let inFlight: Promise<ReadonlySet<string>> | undefined;

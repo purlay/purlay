@@ -60,11 +60,11 @@ describe('integration: a channel’s feeds over HTTP', () => {
         events: ['push', 'release'],
       });
       expect(made.status).toBe(201);
-      const created: unknown = await made.json();
+      const created = await made.json();
       if (!Value.Check(CreatedGitHubFeed, created)) throw new Error('not a CreatedGitHubFeed');
 
       const listed = await call('GET', `/api/channels/${channelId}/github-feeds`);
-      const feeds: unknown = await listed.json();
+      const feeds = await listed.json();
       expect(Value.Check(GitHubFeedList, feeds)).toBe(true);
       expect(feeds).toEqual([created.feed]);
 
@@ -91,7 +91,7 @@ describe('integration: a channel’s feeds over HTTP', () => {
 
       const response = await call('POST', path);
       expect(response.status).toBe(200);
-      const again: unknown = await response.json();
+      const again = await response.json();
       if (!Value.Check(CreatedGitHubFeed, again)) throw new Error('not a CreatedGitHubFeed');
       expect(again.feed).toEqual(made.feed);
       expect(again.webhookPath).toBe(made.webhookPath);
@@ -102,7 +102,7 @@ describe('integration: a channel’s feeds over HTTP', () => {
       expect(listed).not.toContain(again.secret);
 
       // Each regeneration is its own secret.
-      const third: unknown = await (await call('POST', path)).json();
+      const third = await (await call('POST', path)).json();
       if (!Value.Check(CreatedGitHubFeed, third)) throw new Error('not a CreatedGitHubFeed');
       expect(third.secret).not.toBe(again.secret);
 

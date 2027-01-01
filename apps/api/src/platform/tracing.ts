@@ -193,7 +193,7 @@ export const createTracer = (options: {
 };
 
 /** The tracer the process runs with: set once at start, read wherever a span is made. Off until `useTracer` says otherwise. */
-let current: Tracer = noTracer;
+let current = noTracer;
 
 export const tracer = (): Tracer => current;
 

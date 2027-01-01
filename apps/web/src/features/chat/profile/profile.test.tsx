@@ -481,7 +481,7 @@ describe('the name on Profile (D-235)', () => {
   });
 
   test('a name the server refuses is said under the field; any other failure beside Save', async () => {
-    let answer: ApiError = new ApiError(400, 'VALIDATION_FAILED', 'no', { displayName: 'bad' });
+    let answer = new ApiError(400, 'VALIDATION_FAILED', 'no', { displayName: 'bad' });
     const view = await openAs(false, {
       updateProfile: () => Promise.reject(answer),
     });

@@ -29,7 +29,7 @@ const send = async (
   await app(appUrl).handle(new Request(`${appUrl}${path}`, { method, headers }));
 
 const code = async (response: Response): Promise<unknown> => {
-  const body: unknown = await response.json();
+  const body = await response.json();
   return typeof body === 'object' && body !== null && 'error' in body
     ? (body.error as { code: unknown }).code
     : undefined;

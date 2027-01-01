@@ -171,7 +171,7 @@ describe('one edge (D-187)', () => {
     const row = view.getByRole('article');
     const time = row.querySelector('time');
     expect(time?.className).toContain('opacity-0');
-    expect(row.firstElementChild?.contains(time ?? null)).toBe(true);
+    expect(row.firstElementChild?.contains(time)).toBe(true);
     act(() => {
       fireEvent.pointerOver(row);
     });

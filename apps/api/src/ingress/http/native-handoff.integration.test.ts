@@ -183,7 +183,7 @@ describe('integration: POST /api/native/authorize', () => {
     const { challenge, state } = aVerifier();
     const { response, code, state: echoed } = await authorize(person, { challenge, state });
     expect(response.status).toBe(200);
-    const body: unknown = await response.json();
+    const body = await response.json();
     expect(Value.Check(NativeAuthorizeResponse, body)).toBe(true);
     expect(code).toMatch(/^[0-9a-f]{64}$/);
     expect(echoed).toBe(state);

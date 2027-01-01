@@ -96,7 +96,7 @@ const page = async (db: Executor, setup: Room, query = ''): Promise<ChannelCatch
     setup.reader.cookie,
   );
   expect(response.status).toBe(200);
-  const data: unknown = await response.json();
+  const data = await response.json();
   if (!Value.Check(ChannelCatchUp, data)) throw new Error('Invalid catch-up response');
   return data;
 };

@@ -80,7 +80,7 @@ describe('integration: the upload door', () => {
       const path = `/api/workspaces/${workspaceId}/uploads?id=${id}&name=${encodeURIComponent('a b.txt')}`;
       const first = await send(db, path, { cookie });
       expect(first.status).toBe(201);
-      const body: unknown = await first.json();
+      const body = await first.json();
       expect(Value.Check(Attachment, body)).toBe(true);
       expect(body).toMatchObject({ id, fileName: 'a b.txt', sizeBytes: 3 });
       const again = await send(db, path, { cookie });

@@ -139,7 +139,7 @@ describe('integration: reacting over HTTP', () => {
       const room = await aRoom(db, await aSignedInUser(db, clock, 'rxh-a'));
       const put = await call(db, 'PUT', reactionPath(room.root, '👍'), room.owner.cookie);
       expect(put.status).toBe(200);
-      const set: unknown = await put.json();
+      const set = await put.json();
       expect(Value.Check(ReactionsResponse, set)).toBe(true);
       expect(set).toEqual({ reactions: [{ emoji: '👍', userIds: [room.owner.userId] }] });
 

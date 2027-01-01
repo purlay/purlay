@@ -11,13 +11,7 @@ import {
   type ClonedDatabase,
 } from '@purlay/db';
 import { fixedClock } from '../../platform/clock';
-import {
-  createTracer,
-  noTracer,
-  useTracer,
-  type EndedSpan,
-  type Tracer,
-} from '../../platform/tracing';
+import { createTracer, noTracer, useTracer, type EndedSpan } from '../../platform/tracing';
 import { eventually } from '../../testing/cluster-node';
 import { NOW, aRecordingLogger, testDependencies } from '../../testing/doubles';
 import { createApp, type HttpApplication } from './app';
@@ -39,7 +33,7 @@ afterAll(async () => {
 }, DROP_HOOK_MS);
 
 let ended: EndedSpan[] = [];
-let before: Tracer = noTracer;
+let before = noTracer;
 const tracingOn = (ratio = 1): void => {
   before = useTracer(
     createTracer({

@@ -217,7 +217,7 @@ describe('integration: personal channel groups', () => {
         starred: false,
       });
       expect((await call('DELETE', `${path}/${groupId}`, alice)).status).toBe(204);
-      const channels: unknown = await (
+      const channels = await (
         await call('GET', `/api/workspaces/${room.workspaceId}/channels`, alice)
       ).json();
       if (!Value.Check(ChannelList, channels)) throw new Error('Invalid channel response');

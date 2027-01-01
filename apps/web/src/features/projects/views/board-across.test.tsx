@@ -73,8 +73,7 @@ const said = (world: World): string =>
   [...world.view.baseElement.querySelectorAll('[role="status"]')]
     .map((each) => each.textContent)
     .join('\n');
-const cantGo = (): string | undefined =>
-  document.querySelector('[data-cant-go]')?.textContent ?? undefined;
+const cantGo = (): string | undefined => document.querySelector('[data-cant-go]')?.textContent;
 /** What each change asked for, but the guard it carries as any change does. */
 const asked = (world: World): [string, object][] =>
   world.updated.map(({ itemId, request }) => [

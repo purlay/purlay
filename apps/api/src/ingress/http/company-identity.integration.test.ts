@@ -42,7 +42,7 @@ const decoded = async <Schema extends TSchema>(
   response: Response,
   schema: Schema,
 ): Promise<Static<Schema>> => {
-  const body: unknown = await response.json();
+  const body = await response.json();
   if (!Value.Check(schema, body))
     throw new Error(`Invalid company response, status ${String(response.status)}`);
   return body;

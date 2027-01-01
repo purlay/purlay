@@ -50,7 +50,7 @@ export type SettingsSectionId = SettingsSection['id'];
  * Every page, in the navigation's order: the core's, with each module's pages after the page its manifest names
  * (or last), so a module's page sits where it belongs and not at the end.
  */
-const SETTINGS_SECTIONS: readonly SettingsSection[] = MODULES.reduce<readonly SettingsSection[]>(
+const SETTINGS_SECTIONS = MODULES.reduce<readonly SettingsSection[]>(
   (sections, module) =>
     module.settings.reduce<readonly SettingsSection[]>((all, page) => {
       const after = all.findIndex((section) => section.id === page.after);

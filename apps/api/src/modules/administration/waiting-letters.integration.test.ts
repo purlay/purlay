@@ -361,7 +361,7 @@ describe('integration — an administrator’s choice of these letters', () => {
     const other = await aLinkPerson(server, 'other', { administers: true });
     const path = '/api/server/waiting-letters';
     const read = async (cookie: string): Promise<ServerWaitingLetters> => {
-      const answer: unknown = await (await call(server, 'GET', path, { cookie })).json();
+      const answer = await (await call(server, 'GET', path, { cookie })).json();
       if (!Value.Check(ServerWaitingLetters, answer)) throw new Error('not the choice');
       return answer;
     };

@@ -196,7 +196,7 @@ describe('widths', () => {
   });
 
   test('kept widths read only own known keys, snapped, defaults dropped, sorted', () => {
-    const kept: Record<string, number> = JSON.parse(
+    const kept = JSON.parse(
       '{"constructor":200,"toString":120,"valueOf":64,"due":120,"title":360,"status":1000,"stickers":200}',
     ) as Record<string, number>;
     expect(widthsOf(kept)).toEqual([

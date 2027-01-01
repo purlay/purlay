@@ -368,12 +368,12 @@ describe('integration: restricted guest thread containers', () => {
         );
       const thread = await call('GET', `/api/messages/${value.oldId}/thread`);
       expect(thread.status).toBe(200);
-      const page: unknown = await thread.json();
+      const page = await thread.json();
       expect(JSON.stringify(page).includes('A readable new answer')).toBe(true);
       expect(JSON.stringify(page).includes('PRIVATE_BEFORE_ADMISSION')).toBe(false);
       const around = await call('GET', `/api/messages/${value.freshReplyId}/around`);
       expect(around.status).toBe(200);
-      const window: unknown = await around.json();
+      const window = await around.json();
       expect(JSON.stringify(window).includes('"historyHidden":true')).toBe(true);
       expect(JSON.stringify(window).includes(value.formerId)).toBe(false);
       expect((await call('GET', `/api/messages/${value.oldId}`)).status).toBe(404);
@@ -413,7 +413,7 @@ describe('integration: restricted guest thread containers', () => {
         content: 'A real guest HTTP reply',
       });
       expect(sent.ok).toBe(true);
-      const echo: unknown = await sent.json();
+      const echo = await sent.json();
       expect(JSON.stringify(echo).includes('A real guest HTTP reply')).toBe(true);
       expect(JSON.stringify(echo).includes('OLD_PRIVATE_DECISION')).toBe(false);
       expect(JSON.stringify(echo).includes(value.formerId)).toBe(false);

@@ -38,4 +38,4 @@ export const createBrowserSocket =
     };
   };
 
-export const browserSocket: OpenSocket = createBrowserSocket(WebSocket);
+export const browserSocket = createBrowserSocket(WebSocket);

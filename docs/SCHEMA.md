@@ -402,6 +402,35 @@ CREATE INDEX idx_email_changes_session ON email_changes (session_id);
 CREATE INDEX idx_email_changes_expiry ON email_changes (expires_at);
 ```
 
+The keys a person's devices sign in with are in `passkeys` (D-566, 0147), one row a key. A key is a way into the account only while the
+server's host is the `rp_id` it was made for and no organisation signs the person in (`modules/auth/ways-in.ts`). The person's erasure deletes
+their keys; those an earlier release's erasure left go with `sweep:email-sign-ins`. Instance-wide; a person's own export has each key's name and
+days, never the key.
+
+```sql
+CREATE TABLE passkeys (
+    id              UUID PRIMARY KEY DEFAULT uuidv7(),
+    user_id         UUID NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    credential_id   TEXT NOT NULL,       -- base64url, the authenticator's name for the key
+    public_key      BYTEA NOT NULL,
+    counter         BIGINT NOT NULL,     -- the authenticator's; 0 where it keeps none
+    backup_eligible BOOLEAN NOT NULL,    -- fixed at registration
+    transports      TEXT[] NOT NULL,
+    rp_id           TEXT NOT NULL,       -- the host the key was made for
+    name            TEXT,                -- NULL until the person gives one
+    created_at      TIMESTAMPTZ NOT NULL DEFAULT now(),
+    last_sign_in_at TIMESTAMPTZ,
+    CONSTRAINT passkeys_credential_id_key UNIQUE (credential_id),
+    CONSTRAINT passkeys_credential_id CHECK (credential_id ~ '^[A-Za-z0-9_-]+$' AND char_length(credential_id) <= 1364),
+    CONSTRAINT passkeys_public_key CHECK (octet_length(public_key) BETWEEN 1 AND 2048),
+    CONSTRAINT passkeys_counter CHECK (counter >= 0),
+    CONSTRAINT passkeys_transports CHECK (cardinality(transports) <= 8),
+    CONSTRAINT passkeys_rp_id CHECK (char_length(rp_id) BETWEEN 1 AND 253),
+    CONSTRAINT passkeys_name CHECK (char_length(name) BETWEEN 1 AND 64 AND name = btrim(name) AND name !~ '[[:cntrl:]]')
+);
+CREATE INDEX idx_passkeys_user ON passkeys (user_id);
+```
+
 ```sql
 CREATE TABLE two_factors (
     id                         UUID PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -603,7 +632,7 @@ CREATE TABLE session_authentication_evidence (
     session_id UUID PRIMARY KEY,
     user_id UUID NOT NULL,
     revision UUID NOT NULL DEFAULT gen_random_uuid(),
-    method TEXT CHECK (method IN ('password', 'email_link', 'github', 'server_oidc', 'google', 'company_oidc')),
+    method TEXT,
     authenticated_at TIMESTAMPTZ,
     company_workspace_id UUID,
     company_connection_id UUID,
@@ -617,6 +646,8 @@ CREATE TABLE session_authentication_evidence (
     updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (session_id, user_id, revision),
     FOREIGN KEY (session_id, user_id) REFERENCES sessions(id, user_id) ON DELETE CASCADE,
+    CONSTRAINT session_authentication_evidence_method_check
+    CHECK (method IN ('password', 'email_link', 'github', 'server_oidc', 'google', 'company_oidc', 'passkey')),
     CHECK ((method IS NULL) = (authenticated_at IS NULL)),
     CHECK ((method = 'company_oidc' AND company_workspace_id IS NOT NULL AND company_connection_id IS NOT NULL AND company_authentication_revision IS NOT NULL)
         OR (method IS DISTINCT FROM 'company_oidc' AND company_workspace_id IS NULL AND company_connection_id IS NULL AND company_authentication_revision IS NULL)),
@@ -5752,6 +5783,7 @@ file that leaves its transaction runs statement by statement and must be safe to
 0144_waiting_accounts.sql  users.admission_decided_at, waiting_letters, waiting_letter_at and waiting_told_until: when an account was decided on, and an administrator's letters that accounts wait; undone by dropping the four  (D-559)
 0145_last_sign_in.sql  accounts.last_sign_in_at and users.email_sign_in_at: when each way into an account last signed in; nullable, old rows stay NULL, undone by dropping both  (D-562)
 0146_email_changes.sql  email_changes: a change of a person's own address that waits for its letter to be opened; undone by dropping it  (D-565)
+0147_passkeys.sql  passkeys, and `passkey` among the ways a session was opened; undone by dropping the table, the wider check stays  (D-566)
 chat/0001_message_attachments.sql  chat's set: message_attachments, the link of a file to its message  (D-250)
 chat/0002_scheduled_messages.sql  scheduled_messages, scheduled_message_attachments: durable personal scheduled messages and the files they reserve
 chat/0003_message_reminders.sql   message_reminders; notification_type gains reminder

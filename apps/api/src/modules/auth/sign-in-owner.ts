@@ -5,10 +5,17 @@
  * It says nothing of an account that has a password: nobody loses one by it.
  */
 import type { Executor } from '@purlay/db';
+import type { LinkedProvider } from '@purlay/types';
+import { GOOGLE_PROVIDER_ID } from './google';
 import { HOLDS_PASSWORD, PASSWORD_PROVIDER_ID } from './held-password';
 import { madeByGitHub, madeByGoogle, type MailedAccount } from './magic-link';
-import { linkedProvider } from './ways-in';
 import { OIDC_PROVIDER_ID } from './oidc';
+
+/** The library's name for a provider's rows, as the closed word; nothing for a password or a company's own provider. */
+export const linkedProvider = (providerId: string): LinkedProvider | undefined =>
+  providerId === 'github' || providerId === GOOGLE_PROVIDER_ID || providerId === OIDC_PROVIDER_ID
+    ? providerId
+    : undefined;
 
 /**
  * `organisation` — single sign-on, a company's own provider or its directory signs the person in, and decides who still

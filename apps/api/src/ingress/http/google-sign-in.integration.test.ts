@@ -289,7 +289,7 @@ describe('integration: a new person', () => {
         db,
         userId,
         { requireTwoFactor: false, passwordSignIn: true },
-        { google: true, singleSignOn: false, takes: () => true },
+        { google: true, singleSignOn: false, takes: () => true, passkeyHost: null },
       ),
     ).toMatchObject({
       google: true,

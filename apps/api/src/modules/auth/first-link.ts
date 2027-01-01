@@ -31,7 +31,7 @@ import { recordGitHubSignIn } from './identity';
 import { OIDC_PROVIDER_ID } from './oidc';
 import { removedSince } from './removed-identity';
 import { SESSION_CLOCK } from './sessions';
-import { linkedProvider } from './ways-in';
+import { linkedProvider } from './sign-in-owner';
 
 /** The library's callback, as its hooks name it: the one route a first link may wait for its code from. */
 export const PROVIDER_CALLBACK = '/callback/:id';

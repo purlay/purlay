@@ -31,6 +31,7 @@ export const TABLE_OWNERS = {
   invitation_passports: 'core',
   job_runs: 'core',
   native_authorizations: 'core',
+  passkeys: 'core',
   object_deletions: 'core',
   // The facts one module tells another, a row for each consumer (D-288): only `platform/outbox*.ts` names it.
   outbox: 'core',

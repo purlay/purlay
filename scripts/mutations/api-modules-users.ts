@@ -436,6 +436,14 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
   },
   {
+    id: 'passkeys-left-by-an-erasure',
+    why: 'the keys of an erased account stay, since a soft deletion fires no cascade (D-566)',
+    file: 'apps/api/src/modules/users/erasure.ts',
+    find: '  await forgetPasskeys(executor, person.id);\n',
+    replace: '',
+    tests: ['apps/api/src/modules/users/erasure.integration.test.ts'],
+  },
+  {
     id: 'passport-erasure-keeps-the-address',
     why: "an erased person's passports stay, keyed by a digest of an address that is no longer anybody's but could be again",
     file: 'apps/api/src/modules/users/erasure.ts',

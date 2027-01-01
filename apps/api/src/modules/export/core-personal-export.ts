@@ -82,6 +82,25 @@ const head = [
     },
     ownedBy('user_id'),
   ),
+  // Their passkeys (D-566): what they called each, when it was added and last used. Never the key or the authenticator's
+  // name for it.
+  personalTableExport(
+    'passkeys',
+    {
+      id: 'omit',
+      user_id: 'omit',
+      credential_id: 'omit',
+      public_key: 'omit',
+      counter: 'omit',
+      backup_eligible: 'omit',
+      transports: 'omit',
+      rp_id: 'omit',
+      name: 'export',
+      created_at: 'export',
+      last_sign_in_at: 'export',
+    },
+    ownedBy('user_id'),
+  ),
   personalTableExport(
     'workspaces',
     {

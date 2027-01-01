@@ -766,6 +766,20 @@ export interface OutgoingWebhooks {
   workspace_id: string;
 }
 
+export interface Passkeys {
+  backup_eligible: boolean;
+  counter: Int8;
+  created_at: Generated<Timestamp>;
+  credential_id: string;
+  id: Generated<string>;
+  last_sign_in_at: Timestamp | null;
+  name: string | null;
+  public_key: Buffer;
+  rp_id: string;
+  transports: string[];
+  user_id: string;
+}
+
 export interface PersonalExports {
   created_at: Timestamp;
   downloaded_at: Timestamp | null;
@@ -2073,6 +2087,7 @@ export interface DB {
   outbox_expired: OutboxExpired;
   outbox_ledger: OutboxLedger;
   outgoing_webhooks: OutgoingWebhooks;
+  passkeys: Passkeys;
   person_blocks: PersonBlocks;
   personal_exports: PersonalExports;
   pinned_messages: PinnedMessages;

@@ -98,6 +98,7 @@ import {
 } from './identity';
 import { giveBack } from './password-attempts';
 import { passwordTurns, type PasswordTurns } from './password-turns';
+import { connectedProviders } from './connected-providers';
 import {
   CHANGE_PASSWORD,
   DISABLE_TWO_FACTOR,
@@ -153,7 +154,6 @@ import { heldTransaction, rememberingTransactions } from './sign-up-transaction'
 import type { ConnectedProviders, RemovableProvider } from './ways-in';
 import { consumePassport, passportAllows } from '../workspaces/invitation-passport';
 import {
-  accountKeyOf,
   createOidcProvider,
   OIDC_PROVIDER_ID,
   type OidcCredentials,
@@ -362,17 +362,6 @@ const requireStillLinked = async (
   const { provider, accountId } = vouched;
   if (!(await stillLinked(executor, { userId, provider }, accountId))) throw identityRemoved();
 };
-
-/** The outside providers these settings connect. */
-const connectedProviders = ({ github, google, oidc }: AuthSettings): ConnectedProviders => ({
-  google: google !== undefined,
-  singleSignOn: oidc !== undefined,
-  takes: ({ provider, accountId }): boolean => {
-    if (provider === 'github') return github !== undefined;
-    if (provider === 'google') return google !== undefined;
-    return oidc !== undefined && accountId.startsWith(accountKeyOf(oidc.issuer, ''));
-  },
-});
 
 /**
  * The invitation a mailed link carried, where spending the link signs its person in. Not where the second step is
@@ -1420,7 +1409,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     }
   };
 
-  const providers = connectedProviders(settings);
+  const providers = connectedProviders(settings, deps.baseUrl);
 
   const firstLink = firstLinks({
     clock: deps.clock,

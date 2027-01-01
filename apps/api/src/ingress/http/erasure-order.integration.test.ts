@@ -1215,6 +1215,7 @@ const WRITERS: readonly Writer[] = [
       'users/erasure.ts#eraseAccount',
       'auth/chosen-password.ts#forgetSignInLetters',
       'users/erasure.ts#forgetOneTimeRows',
+      'auth/held-passkeys.ts#forgetPasskeys',
     ],
     ready: ({ username, other }) => erasing({ username, ending: other }),
   },

@@ -38,6 +38,7 @@ const OPENED_BY = {
   google: 'settings.devices.opened.google',
   server_oidc: 'settings.devices.opened.server_oidc',
   company_oidc: 'settings.devices.opened.company_oidc',
+  passkey: 'settings.devices.opened.passkey',
 } as const satisfies Record<SessionAuthenticationMethod, string>;
 
 const isKnownOpening = (openedBy: string): openedBy is SessionAuthenticationMethod =>

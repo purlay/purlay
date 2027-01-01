@@ -52,6 +52,7 @@ import {
   linksMadeByKey,
 } from '../auth/chosen-password';
 import { firstPasswordKey, firstPasswordLetterKey } from '../auth/first-password';
+import { forgetPasskeys } from '../auth/held-passkeys';
 import { emailChangesOfKey, emailChangesToKey } from './email-change';
 import { secondStepAttemptsKey } from '../auth/second-step-code';
 import { eraseDirectoryUser } from '../workspaces/directory/erasure';
@@ -485,6 +486,8 @@ export const eraseAccount = async (
   await executor.deleteFrom('accounts').where('user_id', '=', person.id).execute();
   // And the second step's sealed key and backup codes (D-236): a credential, with the password it guarded.
   await executor.deleteFrom('two_factors').where('user_id', '=', person.id).execute();
+  // And their passkeys, with the addition that waits (D-566): the soft deletion fires no cascade.
+  await forgetPasskeys(executor, person.id);
   // A link that would verify the address they had as the setup's administrator (D-179 §4.3): the row
   // outlives a soft deletion, which its key's cascade does not see.
   await executor.deleteFrom('admin_email_verification').where('user_id', '=', person.id).execute();

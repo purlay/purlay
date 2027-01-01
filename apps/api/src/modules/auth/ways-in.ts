@@ -1,14 +1,15 @@
 /**
- * What signs in to an account on this server as it is set now (D-507): its password, a link sent to its address, and
- * each outside identity linked to it. One answer for the card that shows it (`my-sign-in.ts`) and for the rule that the
- * last of them is never removed (`remove-identity.ts`), so the two cannot disagree.
+ * What signs in to an account on this server as it is set now (D-507): its password, a link sent to its address, each
+ * outside identity linked to it, and each passkey made for this server's host (D-566). One answer for the card that shows
+ * it (`my-sign-in.ts`) and for the rule that the last of them is never removed (`remove-identity.ts`), so the two cannot
+ * disagree.
  */
 import type { Executor } from '@purlay/db';
 import type { LinkedProvider } from '@purlay/types';
-import { GOOGLE_PROVIDER_ID } from './google';
 import { HOLDS_PASSWORD } from './held-password';
 import { mailedLinkFate, type MailedAccount } from './magic-link';
 import { OIDC_PROVIDER_ID } from './oidc';
+import { linkedProvider, signInsOf } from './sign-in-owner';
 
 /** An outside identity as `accounts` keeps it. */
 interface HeldIdentity {
@@ -16,6 +17,13 @@ interface HeldIdentity {
   readonly accountId: string;
   readonly linkedAt: Date;
   readonly lastSignInAt: Date | null;
+}
+
+/** A passkey as far as signing in with it goes. */
+interface HeldPasskey {
+  readonly id: string;
+  /** The host it was made for. */
+  readonly rpId: string;
 }
 
 interface PasswordTimes {
@@ -35,6 +43,9 @@ export interface SignInAccount extends MailedAccount {
   /** When a letter to the address last signed in. */
   readonly email_sign_in_at: Date | null;
   readonly identities: readonly HeldIdentity[];
+  readonly passkeys: readonly HeldPasskey[];
+  /** Whether an organisation signs the person in (`signInsOf`): then no passkey does. */
+  readonly organisationSignsIn: boolean;
 }
 
 /** The outside providers this server signs in with now. */
@@ -43,6 +54,8 @@ export interface ConnectedProviders {
   readonly singleSignOn: boolean;
   /** Whether this very identity may sign in: its provider is connected and, for single sign-on, of the same issuer. */
   readonly takes: (identity: Pick<HeldIdentity, 'provider' | 'accountId'>) => boolean;
+  /** The host passkeys are taken for (`passkey-party.ts`); `null` where this server offers none. */
+  readonly passkeyHost: string | null;
 }
 
 export interface SignInServer {
@@ -52,12 +65,6 @@ export interface SignInServer {
   /** Whether the server can send mail, so a link can be asked for. */
   readonly mails: boolean;
 }
-
-/** The library's name for a provider's rows, as the closed word; nothing for a password or a company's own provider. */
-export const linkedProvider = (providerId: string): LinkedProvider | undefined =>
-  providerId === 'github' || providerId === GOOGLE_PROVIDER_ID || providerId === OIDC_PROVIDER_ID
-    ? providerId
-    : undefined;
 
 /** The account as it is now; `undefined` for one that is erased or was never there. */
 export const signInAccount = async (
@@ -96,8 +103,18 @@ export const signInAccount = async (
     .orderBy('id')
     .execute();
   const password = accounts.find((each) => each.holds_password);
+  const passkeys = await executor
+    .selectFrom('passkeys')
+    .select(['id', 'rp_id'])
+    .where('user_id', '=', userId)
+    .orderBy('created_at')
+    .orderBy('id')
+    .execute();
+  const signIn = (await signInsOf(executor, [{ id: userId, ...person }])).get(userId);
   return {
     ...person,
+    passkeys: passkeys.map(({ id, rp_id: rpId }) => ({ id, rpId })),
+    organisationSignsIn: signIn?.owner === 'organisation',
     passwordHash: password?.password ?? null,
     passwordTimes: password && {
       chosenAt: password.updated_at,
@@ -123,6 +140,7 @@ export interface WaysIn {
   readonly password: boolean;
   readonly mailedLink: boolean;
   readonly identities: readonly HeldIdentity[];
+  readonly passkeys: readonly HeldPasskey[];
 }
 
 export const waysIn = (account: SignInAccount, server: SignInServer): WaysIn => ({
@@ -136,12 +154,15 @@ export const waysIn = (account: SignInAccount, server: SignInServer): WaysIn => 
       googleConnected: server.providers.google,
     }) === 'link',
   identities: account.identities.filter(server.providers.takes),
+  passkeys: account.organisationSignsIn
+    ? []
+    : account.passkeys.filter(({ rpId }) => rpId === server.providers.passkeyHost),
 });
 
 /** Whether anything signs in to the account. */
 export const hasWayIn = (account: SignInAccount, server: SignInServer): boolean => {
-  const { password, mailedLink, identities } = waysIn(account, server);
-  return password || mailedLink || identities.length > 0;
+  const { password, mailedLink, identities, passkeys } = waysIn(account, server);
+  return password || mailedLink || identities.length > 0 || passkeys.length > 0;
 };
 
 /** The columns of the person a provider's identity wrote, as they are without it (D-507). */
@@ -177,6 +198,6 @@ export const leavesOnlyEmailLink = (
   provider: LinkedProvider,
 ): boolean => {
   if (!isRemovable(provider)) return false;
-  const { password, mailedLink, identities } = waysIn(without(account, provider), server);
-  return mailedLink && !password && identities.length === 0;
+  const { password, mailedLink, identities, passkeys } = waysIn(without(account, provider), server);
+  return mailedLink && !password && identities.length === 0 && passkeys.length === 0;
 };

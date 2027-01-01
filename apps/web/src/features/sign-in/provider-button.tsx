@@ -36,8 +36,9 @@ export const ProviderButton = ({
   const way = useWay();
 
   const pressed = (event: React.MouseEvent): void => {
-    // Into another tab or window: this page stays, and so does its card.
-    if (event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0) return;
+    // Into another tab or window: this page stays, and so does its card. Not where something must be done before leaving.
+    const elsewhere = event.metaKey || event.ctrlKey || event.shiftKey || event.button !== 0;
+    if (elsewhere && before === undefined) return;
     if (busy || !way.take()) {
       event.preventDefault();
       return;

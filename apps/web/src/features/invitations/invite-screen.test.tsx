@@ -285,6 +285,25 @@ describe('an invitation, opened by somebody who is not signed in', () => {
     left.mockRestore();
   });
 
+  test('GitHub, pressed for another tab: the passport is asked for all the same, and this page leaves', async () => {
+    const order: string[] = [];
+    const left = spyOn(leave, 'to').mockImplementation((url) => {
+      order.push(`leave ${url}`);
+    });
+    const view = await asSignedOut({
+      openInvitationPassport: async () => {
+        order.push('passport');
+        await Promise.resolve();
+      },
+    });
+    const stayed = !fireEvent.click(view.getByRole('link', { name: 'Continue with GitHub' }), {
+      metaKey: true,
+    });
+    await settle();
+    expect({ stayed, order }).toEqual({ stayed: true, order: ['passport', 'leave /auth/github'] });
+    left.mockRestore();
+  });
+
   test.each([
     [new ApiError(400, 'VALIDATION_FAILED', 'invalid'), 'That is not an email address.'],
     [

@@ -163,6 +163,24 @@ test.describe('under a finger', () => {
     await expect(bar).toHaveCount(0);
   });
 
+  test('on a phone each tick row of the export window takes a finger', async ({
+    page,
+    signIn,
+    api,
+    tenant,
+  }) => {
+    await projectOfTwo(api('dogancan'), tenant);
+    await page.setViewportSize(PHONE);
+    await signIn();
+    await page.goto(`/w/${tenant.slug}/projects`);
+    await expect(page.getByRole('region', { name: 'Portfolio health' })).toBeVisible();
+    await page.getByRole('button', { name: 'Export', exact: true }).tap();
+    const rows = page.getByRole('dialog').locator('label[data-d="chk"]');
+    await expect(rows.first()).toBeVisible();
+    for (const row of await rows.all())
+      expect((await boxOf(row)).height).toBeGreaterThanOrEqual(44);
+  });
+
   test('My work draws its row menu and a section’s button on a wide touch screen @look', async ({
     newcomer,
   }) => {

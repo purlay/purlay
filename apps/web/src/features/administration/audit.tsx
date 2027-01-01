@@ -239,22 +239,26 @@ const AuditList = ({
                       </time>
                     </div>
                     <AuditTarget entry={entry} />
-                    {entry.actorUserId === null ? (
-                      <p className="text-body text-ink-muted">
-                        {entry.actorName ?? t('admin.system')}
-                      </p>
-                    ) : (
-                      <button
-                        type="button"
-                        className="w-fit max-w-full cursor-pointer rounded-sm text-left text-body text-accent-text break-words hover:underline"
-                        onClick={() => {
-                          if (entry.actorUserId !== null)
-                            chooseActor(entry.actorUserId, entry.actorName ?? t('admin.system'));
-                        }}
-                      >
-                        {entry.actorName ?? t('admin.system')}
-                      </button>
-                    )}
+                    {/* Said as who did it: under the account it was done to, a bare name read as that account's. */}
+                    <p className="flex min-w-0 flex-wrap items-baseline gap-x-1 text-body text-ink-muted">
+                      <span>{t('admin.audit.actor')}</span>{' '}
+                      {entry.actorUserId === null ? (
+                        <span className="min-w-0 break-words">
+                          {entry.actorName ?? t('admin.system')}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="max-w-full cursor-pointer rounded-sm text-left text-accent-text break-words hover:underline"
+                          onClick={() => {
+                            if (entry.actorUserId !== null)
+                              chooseActor(entry.actorUserId, entry.actorName ?? t('admin.system'));
+                          }}
+                        >
+                          {entry.actorName ?? t('admin.system')}
+                        </button>
+                      )}
+                    </p>
                     <Disclosure
                       className="text-caption text-ink-muted"
                       summary={t('admin.audit.details')}

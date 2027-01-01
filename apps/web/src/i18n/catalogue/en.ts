@@ -6147,6 +6147,7 @@ export const en = {
   'admin.audit.selectPerson': 'Select {name}',
   'admin.audit.details': 'Technical details',
   'admin.audit.account': 'Account: {name}',
+  'admin.audit.actor': 'Done by:',
   'admin.audit.newPerson': 'For a person who had no account yet. The log keeps no address.',
   'admin.audit.workspace': 'Workspace: {name}',
   'admin.audit.workspaceDeleted': 'Workspace: {name} (deleted)',

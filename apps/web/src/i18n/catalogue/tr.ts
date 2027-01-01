@@ -6036,6 +6036,7 @@ export const tr = {
   'admin.audit.selectPerson': '{name} kişisini seç',
   'admin.audit.details': 'Teknik ayrıntılar',
   'admin.audit.account': 'Hesap: {name}',
+  'admin.audit.actor': 'Yapan:',
   'admin.audit.newPerson': 'O sırada hesabı olmayan biri için. Kayıt, adresi tutmaz.',
   'admin.audit.workspace': 'Çalışma alanı: {name}',
   'admin.audit.workspaceDeleted': 'Çalışma alanı: {name} (silindi)',

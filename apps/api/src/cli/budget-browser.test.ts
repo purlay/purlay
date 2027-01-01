@@ -1,5 +1,5 @@
 /** The browser budgets' gate: what the browser tests measured, judged against main's last (D-49). */
-import { describe, expect, test } from 'bun:test';
+import { describe, expect, spyOn, test } from 'bun:test';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -537,7 +537,8 @@ describe('the week’s failures, through the first look as it is now (D-497)', (
       );
       const alone = (run: Measured): number =>
         machineOf(run, history, numbers)?.without(MONTH, 'to a frame', run[MONTH] ?? 0) ?? 0;
-      const trials = { main: history.map(alone), change: [alone(look)] };
+      // As if each of four rounds had measured what the leg did: on fewer nothing is called slower (D-564).
+      const trials = { main: history.map(alone), change: Array(4).fill(alone(look)) };
       expect(judgeTrials(new Map([[MONTH, trials]])).regressed).toBe(true);
     },
   );
@@ -702,7 +703,11 @@ describe('numbers that jumped, judged against main measured in turn on this runn
     const { result, asked } = await verdict({ main: [290], change: [300] }, 0, ['--until', '1']);
     expect(asked).toEqual([]);
     expect(result.code).toBe(1);
-    expect(result.lines.at(-1)).toBe(`${SWITCH}: NOT JUDGED: the time was up before a round of it`);
+    expect(result.outputs).toBeUndefined();
+    expect(result.lines.slice(-2)).toEqual([
+      `${SWITCH}: NOT JUDGED: the time was up before a round of it`,
+      'not judged, and no later run would before main has it: run this again, for another runner (D-564)',
+    ]);
     const later = String(Math.ceil(Date.now() / 1000) + 3600);
     const inTime = await verdict({ main: [290], change: [300] }, 0, ['--until', later]);
     expect(inTime.result.code).toBe(0);
@@ -717,6 +722,65 @@ describe('numbers that jumped, judged against main measured in turn on this runn
           (error: unknown) => String(error),
         ),
       ).toContain('--until');
+  });
+
+  test('pass unjudged where a later run judges, and say so to the pipeline: only for want of time (D-564)', async () => {
+    const late = ['--judged-later', '--until', '1'];
+    const { result, kept } = await verdict({ main: [], change: [] }, 0, late);
+    expect(result).toMatchObject({ code: 0, outputs: { unjudged: 'true' } });
+    expect(result.lines.at(-2)).toContain('NOT JUDGED');
+    expect(kept).toBe(false);
+    const slower = { main: [150, 160, 155, 150], change: [300, 290, 310, 295] };
+    const judged = await verdict(slower, 0, ['--judged-later']);
+    expect(judged.result.code).toBe(1);
+    expect(judged.result.outputs).toBeUndefined();
+    const failed = await verdict({ main: [150], change: [150] }, 3, ['--judged-later']);
+    expect(failed.result.code).toBe(1);
+  });
+
+  test('fail for a number that is slower, whatever else was not judged and a later run would judge (D-564)', async () => {
+    const COLD = 'cold load, median of five';
+    const folder = measuredWith(300);
+    writeFileSync(join(folder, 'cold-load-chromium-dark.json'), JSON.stringify({ elapsed: 700 }));
+    writeFileSync(join(folder, 'cold-load-chromium-dark.test.txt'), 'the cold load');
+    const mainSource = mkdtempSync(join(tmpdir(), 'purlay-budget-main-'));
+    mkdirSync(join(mainSource, FOLDER), { recursive: true });
+    const time = new AbortController();
+    const clock = spyOn(AbortSignal, 'timeout').mockReturnValue(time.signal);
+    // Four rounds of the cold load and three of the switch, whose fourth the time falls in.
+    const PASSES = (4 + 3) * 2;
+    let passes = 0;
+    try {
+      const args = ['--project', 'chromium-dark', '--from', folder, '--keep', await keptWith(140)];
+      const later = String(Math.ceil(Date.now() / 1000) + 3600);
+      const result = await main(
+        [...args, '--main-source', mainSource, '--judged-later', '--until', later],
+        benchWith(({ side, title }) => {
+          passes += 1;
+          if (passes > PASSES) {
+            time.abort();
+            return Promise.resolve(143);
+          }
+          const into = side === 'main' ? join(mainSource, FOLDER) : folder;
+          const took = side === 'main' ? 200 : 300;
+          const [file, content] =
+            title === TITLE ? ['channel-switch', { p50: took }] : ['cold-load', { elapsed: took }];
+          writeFileSync(join(into, `${file}-chromium-dark.json`), JSON.stringify(content));
+          return Promise.resolve(0);
+        }),
+        join(mainSource, 'trials.json'),
+      );
+      const said = result.lines.slice(-2);
+      expect(said[0]).toStartWith(`${COLD}: 300.0 ms`);
+      expect(said[0]).toContain('REGRESSED: 1.50 times main');
+      expect(said[1]).toStartWith(`${SWITCH}: NOT JUDGED: `);
+      expect(result.code).toBe(1);
+      expect(result.outputs).toBeUndefined();
+    } finally {
+      clock.mockRestore();
+      rmSync(mainSource, { recursive: true, force: true });
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 
   test('fail when a side did not measure the number: nothing it wrote before is read as a trial', async () => {

@@ -73,6 +73,9 @@ request's run and the weekly run are its signal. A workflow that is not listed (
 - **An entry its pull request did not prove runs the full suite but its proven legs**, 25–45 minutes, with the rehearsal and the measurements (a
   measurement whose base has exactly the change's inputs is not taken: the same code can differ only by noise).
   The documents-only shortcut (`light`) applies when the entry's base is proved on `main` (D-410). Plan runner minutes accordingly.
+- **A measuring leg red with `NOT JUDGED` and nothing `REGRESSED`** met a runner too slow to measure four rounds (D-564). It says nothing
+  of the change. Queue the pull request again, or on `main` use "Re-run failed jobs": another runner judges. On a pull request
+  the same is a warning, *Speed not judged*, and such a run does not prove the queue's entry.
 - **After the merge, `ci` runs again on the push to `main`**, and reuses the queue's run of that very commit: the queue
   moves main to the commit it tested, so `static`, the suite, the browser suites and the suites per cell are not run
   again. Nor is what the queue measured (D-472): `promote-browser` and `promote-latency` put the queue's numbers where main's

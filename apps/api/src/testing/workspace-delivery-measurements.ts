@@ -232,8 +232,8 @@ const againstMain = async (
   take: (side: Side) => Promise<number>,
 ): Promise<Pick<Result, 'verdict' | 'refused'>> => {
   const trials = await inTurn([[name]], async (side) => ({ [name]: await take(side) }), LINE);
-  const { regressed, lines } = judgeTrials(trials, LINE);
-  return { verdict: lines.join('\n'), refused: regressed };
+  const { regressed, unjudged, lines } = judgeTrials(trials, LINE);
+  return { verdict: lines.join('\n'), refused: regressed || unjudged };
 };
 
 /** What the run measured, for the job's summary: each verdict, and how far the change is from the level that does not move. */

@@ -38,8 +38,8 @@ export const API_TESTING: readonly Mutation[] = [
     id: 'workspace-cohort-forgets-the-line',
     why: 'the cohort is only compared with main, and one that crosses the 200 ms line main holds passes when it is not much slower (D-505).',
     file: 'apps/api/src/testing/workspace-delivery-measurements.ts',
-    find: 'const { regressed, lines } = judgeTrials(trials, LINE);',
-    replace: 'const { regressed, lines } = judgeTrials(trials);',
+    find: 'judgeTrials(trials, LINE);',
+    replace: 'judgeTrials(trials);',
     tests: ['apps/api/src/testing/workspace-delivery-measurements.test.ts'],
   },
   {

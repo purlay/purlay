@@ -2,7 +2,8 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { inTurn, judgeTrials, type Trial, type Trials } from './budget-in-turn';
+import { inTurn, judgeTrials, type Judgement, type Trial, type Trials } from './budget-in-turn';
+import { middleOf } from './budget-latency-verdict';
 
 const LINE = 200;
 
@@ -140,32 +141,69 @@ describe('when the time is up first (#2987)', () => {
     expect(Object.fromEntries(trials)).toEqual({ a: once, b: once, c: once });
   });
 
-  test('two rounds are judged by the same two factors, and say that they are two', () => {
+  test('two rounds or three clear a number by the same two factors, and say how many they are', () => {
     expect(cut([110, 112])).toEqual({
       regressed: false,
+      unjudged: false,
       lines: [
         'a: 111.0 ms (110.0, 112.0), main 100.0 ms (100.0, 100.0) (rounds: 2 of 4, the time was up)',
       ],
     });
-    const slower = cut([150, 151]);
-    expect(slower.regressed).toBe(true);
-    expect(slower.lines[0]).toContain('REGRESSED: 1.50 times main (rounds: 2 of 4');
+    expect(cut([110, 112, 130])).toMatchObject({ regressed: false, unjudged: false });
+  });
+
+  test('two rounds or three call no number slower, however far apart the sides are: it was not judged (#3131)', () => {
+    expect(cut([150, 151])).toEqual({
+      regressed: false,
+      unjudged: true,
+      lines: [
+        'a: NOT JUDGED: 150.5 ms (150.0, 151.0), main 100.0 ms (100.0, 100.0), 1.50 times main on too few rounds to call it slower (rounds: 2 of 4, the time was up)',
+      ],
+    });
+    expect(cut([900, 900, 900])).toMatchObject({ regressed: false, unjudged: true });
+    expect(cut([150, 151, 150, 151])).toMatchObject({ regressed: true, unjudged: false });
+  });
+
+  test('a number that is slower is a regression, whatever else was not judged', () => {
+    const slower = { main: [100, 100, 100, 100], change: [150, 150, 150, 150] };
+    const trials: Trials = new Map([
+      ['a', { main: [], change: [] }],
+      ['b', slower],
+    ]);
+    expect(judgeTrials(trials)).toMatchObject({ regressed: true, unjudged: true });
+  });
+
+  test('the numbers in doubt are measured first, once each had its round', async () => {
+    const asked: string[] = [];
+    // Neither is settled by its first round: the time being up, a would be cleared and b would not.
+    const change: Trial = { a: 110, b: 150 };
+    await inTurn(
+      [['a'], ['b']],
+      (side, [name = '']) => {
+        if (side === 'main') asked.push(name);
+        return Promise.resolve(side === 'main' ? { a: 100, b: 100 } : change);
+      },
+      Infinity,
+      { a: 110, b: 150 },
+    );
+    expect(asked).toEqual(['a', 'b', 'b', 'b', 'b', 'a', 'a']);
   });
 
   test('one round clears only a change that was near main in it and before it', () => {
-    expect(cut([112], 114).regressed).toBe(false);
-    expect(cut([112], 118).regressed).toBe(true);
-    expect(cut([118], 112).regressed).toBe(true);
+    expect(cut([112], 114).unjudged).toBe(false);
+    expect(cut([112], 118).unjudged).toBe(true);
+    expect(cut([118], 112).unjudged).toBe(true);
     // Nothing before it to go by, as where only the server changed.
-    expect(cut([112]).regressed).toBe(true);
+    expect(cut([112]).unjudged).toBe(true);
     expect(cut([118], 112).lines[0]).toBe(
       'a: NOT JUDGED: 118.0 ms and 112.0 before it, main 100.0 ms, and the time was up after one round',
     );
   });
 
-  test('a number without a round is refused, never passed for want of a measurement', () => {
+  test('a number without a round is not judged, never cleared for want of a measurement', () => {
     expect(cut([], 100)).toEqual({
-      regressed: true,
+      regressed: false,
+      unjudged: true,
       lines: ['a: NOT JUDGED: the time was up before a round of it'],
     });
   });
@@ -173,6 +211,7 @@ describe('when the time is up first (#2987)', () => {
   test('a first round as quick as main’s had its verdict already', () => {
     expect(cut([104])).toEqual({
       regressed: false,
+      unjudged: false,
       lines: ['a: 104.0 ms (104.0), main 100.0 ms (100.0)'],
     });
   });
@@ -210,7 +249,6 @@ describe('the verdict', () => {
 
   test('of nothing is a failure, and so is a number either side missed in any trial', () => {
     expect(judgeTrials(new Map()).regressed).toBe(true);
-    expect(judgeTrials(trialsOf([], [])).regressed).toBe(true);
     expect(judgeTrials(trialsOf([100, 100], [100, null])).lines).toEqual([
       'a: not measured in every trial — REGRESSED',
     ]);
@@ -280,17 +318,95 @@ describe('a line main holds', () => {
 describe('on the browser trials the rule before refused (D-497)', () => {
   // Each as CI measured it, in three rounds or two: job 159193763713 was of a client byte for byte main's, the other two of a
   // Calendar made slower on purpose.
-  const refused = (main: readonly number[], change: readonly number[]): boolean =>
-    judgeTrials(new Map([['a', { main, change }]])).regressed;
+  const cleared = (main: readonly number[], change: readonly number[]): boolean => {
+    const { regressed, unjudged } = judgeTrials(trialsOf(main, change));
+    return !regressed && !unjudged;
+  };
 
-  test('unchanged code is not refused: its quickest trial is main’s', () => {
-    expect(refused([225.6, 151.8, 150.4], [246.7, 160.9, 205])).toBe(false);
-    expect(refused([184.8, 183.1, 271.4], [305.7, 260.8, 189.2])).toBe(false);
+  test('unchanged code is cleared: its quickest trial is main’s', () => {
+    expect(cleared([225.6, 151.8, 150.4], [246.7, 160.9, 205])).toBe(true);
+    expect(cleared([184.8, 183.1, 271.4], [305.7, 260.8, 189.2])).toBe(true);
   });
 
-  test('code made slower still is', () => {
-    expect(refused([88.4, 90.3, 91.4], [118.2, 112.3, 114])).toBe(true);
-    expect(refused([83.6, 84.7], [111.3, 124.7])).toBe(true);
+  test('code made slower is not', () => {
+    expect(cleared([88.4, 90.3, 91.4], [118.2, 112.3, 114])).toBe(false);
+    expect(cleared([83.6, 84.7], [111.3, 124.7])).toBe(false);
+  });
+});
+
+describe('on the browser trials GitHub kept (#3131)', () => {
+  type Sides = readonly [main: readonly number[], change: readonly number[]];
+  const { slower, rounds } = JSON.parse(
+    readFileSync(join(import.meta.dir, 'budget-in-turn-recorded.json'), 'utf8'),
+  ) as { readonly slower: readonly Sides[]; readonly rounds: Record<string, readonly Sides[]> };
+  const recorded = Object.values(rounds).flat();
+  const cutAfter = (count: number, [main, change]: Sides, times = 1): Judgement =>
+    judgeTrials(
+      trialsOf(
+        main.slice(0, count),
+        change.slice(0, count).map((value) => value * times),
+      ),
+    );
+  /** What share of these are as asked. */
+  const share = (all: readonly Judgement[], is: (judgement: Judgement) => boolean): number =>
+    all.filter(is).length / all.length;
+
+  /**
+   * Four rounds of every recorded number: its own, then those of the next of the same number brought to its level. Of each
+   * round either side may be main's, as none of these changes was slower.
+   */
+  const fourRounds = Object.values(rounds).flatMap((legs) =>
+    legs.flatMap(([main, change], at) => {
+      const level = middleOf([...main, ...change]);
+      const more = [...legs.slice(at), ...legs.slice(0, at)].flatMap(([mains, changes]) => {
+        const its = middleOf([...mains, ...changes]);
+        return mains.map((value, round) => [value / its, (changes[round] ?? NaN) / its] as const);
+      });
+      if (more.length < 4) return [];
+      const four = more.slice(0, 4);
+      return ([0, 1] as const).map((side): Sides => [
+        four.map((round) => round[side] * level),
+        four.map((round) => round[side === 0 ? 1 : 0] * level),
+      ]);
+    }),
+  );
+
+  test('no change is called slower, with the time up after any round', () => {
+    for (const count of [1, 2, 3, 4])
+      for (const sides of recorded) expect(cutAfter(count, sides).regressed).toBe(false);
+  });
+
+  test('a change that four rounds cleared was past both factors on its first two or three', () => {
+    const cleared = recorded.filter(([main]) => main.length === 4);
+    const tooSoon = cleared.filter((sides) =>
+      [2, 3].some((count) => cutAfter(count, sides).unjudged),
+    );
+    expect(tooSoon.length).toBeGreaterThan(0);
+    for (const sides of tooSoon)
+      expect(cutAfter(4, sides)).toMatchObject({ regressed: false, unjudged: false });
+  });
+
+  test('the client made 80 ms slower is called so on four rounds, and never cleared on fewer', () => {
+    expect(slower).toHaveLength(6);
+    for (const sides of slower) {
+      expect(cutAfter(4, sides)).toMatchObject({ regressed: true, unjudged: false });
+      for (const count of [1, 2, 3])
+        expect(cutAfter(count, sides)).toMatchObject({ regressed: false, unjudged: true });
+    }
+  });
+
+  test('with time for four rounds the noise alone is not called slower, and half as slow again is', () => {
+    const made = (times: number): readonly Judgement[] =>
+      fourRounds.map((sides) => cutAfter(4, sides, times));
+    expect(share(made(1), ({ regressed }) => regressed)).toBeLessThan(0.01);
+    expect(share(made(1.5), ({ regressed }) => regressed)).toBeGreaterThan(0.9);
+  });
+
+  test('with time for two rounds or three, half as slow again is seldom cleared', () => {
+    for (const count of [2, 3]) {
+      const cut = fourRounds.map((sides) => cutAfter(count, sides, 1.5));
+      expect(share(cut, ({ unjudged }) => unjudged)).toBeGreaterThan(0.9);
+    }
   });
 });
 

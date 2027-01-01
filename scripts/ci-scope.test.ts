@@ -1,14 +1,19 @@
 /** What a run has to prove: when a change is light, and when a commit on main was verified before it got there (D-332). */
 import { describe, expect, test } from 'bun:test';
 import type { Run } from './ci-changes';
+import { REUSED_STEP } from './ci-proof';
 import {
   DEPTH,
   filesBetween,
   isLight,
   main,
+  MEASURING_STEP,
   movesOnlyTheVersion,
   pullRequestProof,
   reuses as askReuse,
+  SERVER_ONLY_STEP,
+  UNCHANGED_STEP,
+  UNJUDGED_STEP,
 } from './ci-scope';
 
 const bump = [
@@ -789,6 +794,39 @@ describe('the merge queue’s commit with the very tree of its pull request (D-4
 
   test('is proved by that run, the measurements included', () => {
     expect(verdict(proved())).toBe(PROVED);
+  });
+
+  test('is run when a measuring leg of that run had no time to judge a number: it passed unjudged (D-564)', () => {
+    const jobs = [
+      ...JOBS,
+      'browser (chromium-dark, measurements, 2)\tsuccess\tfalse\tsuccess\ttrue\tfalse\tfalse',
+    ];
+    expect(verdict(proved({ jobs }))).toBe(PROVED);
+    const leg = 'browser (chromium-dark, measurements, 3)';
+    jobs.push(`${leg}\tsuccess\tfalse\tsuccess\ttrue\tfalse\ttrue`);
+    expect(verdict(proved({ jobs }))).toBe(RUN_ALL);
+  });
+
+  test('reads each step of a job in its own column of GitHub’s answer, the unjudged one last', () => {
+    const answer = github(proved());
+    const asked: string[] = [];
+    main(
+      entry,
+      (command) => {
+        if (command[2]?.endsWith('/attempts/1/jobs')) asked.push(command.at(-1) ?? '');
+        return answer(command);
+      },
+      now,
+    );
+    expect(asked).toHaveLength(1);
+    const columns = (asked[0] ?? '').split(String.raw`\t`).slice(2);
+    expect(columns.map((column) => /\.name == "([^"]+)"/.exec(column)?.[1])).toEqual([
+      REUSED_STEP,
+      MEASURING_STEP,
+      UNCHANGED_STEP,
+      SERVER_ONLY_STEP,
+      UNJUDGED_STEP,
+    ]);
   });
 
   test('is run when its tree is not the pull request’s: main moved, or another entry is under it', () => {

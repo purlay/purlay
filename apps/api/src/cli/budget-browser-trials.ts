@@ -116,7 +116,7 @@ const isUp = (time: AbortSignal | undefined): boolean => time?.aborted === true;
 
 /** Every number's trials, one test at a time, and why they ended early if they did: a test that failed on a side. */
 const measureAll = async (
-  { titles, run, sources, folders, files, read, unused, timeIsUp }: Asked,
+  { titles, run, sources, folders, files, read, unused, first, timeIsUp }: Asked,
   bench: Bench,
 ): Promise<{ readonly trials: Trials; readonly failed?: string }> => {
   let failed: string | undefined;
@@ -136,7 +136,12 @@ const measureAll = async (
   const groups = asked.map((title) =>
     [...titles.keys()].filter((name) => titles.get(name) === title),
   );
-  const trials = await inTurn(groups, (side, [name = '']) => measure(side, titles.get(name) ?? ''));
+  const trials = await inTurn(
+    groups,
+    (side, [name = '']) => measure(side, titles.get(name) ?? ''),
+    Infinity,
+    first,
+  );
   return failed === undefined ? { trials } : { trials, failed };
 };
 
@@ -167,12 +172,16 @@ const runnerSaid = (trials: Trials, kept: Asked['kept']): readonly string[] => {
 
 /**
  * The verdict on these numbers, as the command says it. A server that does not start and a test that fails refuse the change on
- * either side.
+ * either side. `unjudged` says that nothing did but a time that was up too soon to judge a number (D-564).
  */
 export const takeTrials = async (
   asked: Asked,
   bench: Bench,
-): Promise<{ readonly lines: readonly string[]; readonly code: number }> => {
+): Promise<{
+  readonly lines: readonly string[];
+  readonly code: number;
+  readonly unjudged?: true;
+}> => {
   let servers: Servers;
   try {
     servers = await bench.start(asked.sources, asked.run);
@@ -183,11 +192,12 @@ export const takeTrials = async (
     const { trials, failed } = await measureAll(asked, bench);
     await Bun.write(asked.trialsFile, `${JSON.stringify(Object.fromEntries(trials), null, 2)}\n`);
     if (failed !== undefined) return { lines: [failed], code: 1 };
-    const { regressed, lines } = judgeTrials(trials, Infinity, asked.first);
+    const { regressed, unjudged, lines } = judgeTrials(trials, Infinity, asked.first);
     const what = 'the middle of the trials, main and the change measured in turn on this runner:';
     return {
       lines: [...runnerSaid(trials, asked.kept), what, ...lines],
-      code: regressed ? 1 : 0,
+      code: regressed || unjudged ? 1 : 0,
+      ...(unjudged && !regressed ? { unjudged } : {}),
     };
   } finally {
     await servers.stop();

@@ -6,7 +6,7 @@
 import { describe, expect, test } from 'bun:test';
 import { readFileSync } from 'node:fs';
 import { GATED } from './ci-gate';
-import { MEASURING_STEP, measurementsOf, SERVER_ONLY_STEP } from './ci-scope';
+import { MEASURING_STEP, measurementsOf, SERVER_ONLY_STEP, UNJUDGED_STEP } from './ci-scope';
 
 interface Step {
   readonly id?: string;
@@ -69,6 +69,14 @@ describe('a measuring leg of the browser', () => {
     expect(step('browser', SERVER_ONLY_STEP).if).toBe(
       "matrix.part == 'measurements' && steps.server.outputs.unchanged == 'true'",
     );
+  });
+
+  test('says in a step of its own, with a warning, that a number was not judged: the queue has to (D-564)', () => {
+    const said = step('browser', UNJUDGED_STEP);
+    expect(said.if).toBe(
+      "matrix.part == 'measurements' && steps.trials.outputs.unjudged == 'true'",
+    );
+    expect(said.run).toStartWith('echo "::warning title=');
   });
 
   test('takes them in the step scope reads', () => {

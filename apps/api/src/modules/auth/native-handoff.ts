@@ -183,7 +183,19 @@ export const authorizeNative = async (
       });
     const makingRoom = eligible.slice(eligible.length - excess).map((row) => row.id);
     if (makingRoom.length > 0) {
-      await transaction.deleteFrom('native_authorizations').where('id', 'in', makingRoom).execute();
+      // A code somebody holds is being spent, or ended with the person's sessions, and makes the room by itself. To wait for it
+      // with the person's row held is the wrong way round (`person-locks.ts`).
+      await transaction
+        .deleteFrom('native_authorizations')
+        .where('id', 'in', (query) =>
+          query
+            .selectFrom('native_authorizations')
+            .select('id')
+            .where('id', 'in', makingRoom)
+            .forUpdate()
+            .skipLocked(),
+        )
+        .execute();
     }
     await transaction
       .insertInto('native_authorizations')

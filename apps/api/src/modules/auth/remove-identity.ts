@@ -24,10 +24,8 @@ import {
 import { atomicallyOn } from '../../platform/transactions';
 import { recordServerAudit } from '../audit/server-audit';
 import { forgetWaitingLinks } from './authentication-evidence';
-import { forgetSignInLetters } from './chosen-password';
 import {
-  holdOwnRow,
-  holdOwnSessions,
+  holdOwnForRemoval,
   proveOwn,
   signedOut,
   type ProofDependencies,
@@ -94,10 +92,7 @@ export const removeIdentity = async (
   const proof = await proveOwn(dependencies, caller, before, sent, RECENT);
 
   const removed = async (transaction: Transaction): Promise<readonly string[]> => {
-    await holdOwnSessions(transaction, caller);
-    await transaction.deleteFrom('native_authorizations').where('user_id', '=', userId).execute();
-    await forgetSignInLetters(transaction, userId);
-    await holdOwnRow(transaction, userId);
+    await holdOwnForRemoval(transaction, caller);
     const account = await linkedAccount(transaction, userId, provider);
     await proof.stillStands(transaction, account);
     await transaction

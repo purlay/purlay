@@ -25,7 +25,8 @@ import {
   type Throttled,
 } from './password-attempts';
 import { takenTurn, type PasswordTurns } from './password-turns';
-import { holdSessionsOf } from './person-locks';
+import { forgetSignInLetters } from './chosen-password';
+import { holdSessionsOf, holdSessionsWith } from './person-locks';
 import { requireRecentSignIn } from './recent-sign-in';
 import {
   countCodeAttempt,
@@ -124,13 +125,20 @@ export const isOwnSession = async (
   return own !== undefined && new Date(own.expires_at) > SESSION_CLOCK.now();
 };
 
+const requireOwnSession = async (
+  transaction: Transaction,
+  caller: Pick<ProvingCaller, 'userId' | 'sessionId'>,
+): Promise<void> => {
+  if (!(await isOwnSession(transaction, caller))) throw signedOut();
+};
+
 /** The person's sessions held in one order, the caller's own among them and live. */
 export const holdOwnSessions = async (
   transaction: Transaction,
   caller: Pick<ProvingCaller, 'userId' | 'sessionId'>,
 ): Promise<void> => {
   await holdSessionsOf(transaction, caller.userId);
-  if (!(await isOwnSession(transaction, caller))) throw signedOut();
+  await requireOwnSession(transaction, caller);
 };
 
 /** The person's own row held, live and not suspended. */
@@ -144,6 +152,23 @@ export const holdOwnRow = async (transaction: Transaction, userId: string): Prom
     .forUpdate()
     .executeTakeFirst();
   if (person === undefined) throw signedOut();
+};
+
+/**
+ * The same of both for a way in that is removed, which ends the person's other sessions: what could still open one goes
+ * between the two, the native application's codes and the sign-in letters sent before.
+ */
+export const holdOwnForRemoval = async (
+  transaction: Transaction,
+  caller: Pick<ProvingCaller, 'userId' | 'sessionId'>,
+): Promise<void> => {
+  const { userId } = caller;
+  await holdSessionsWith(transaction, userId, async () => {
+    await requireOwnSession(transaction, caller);
+    await transaction.deleteFrom('native_authorizations').where('user_id', '=', userId).execute();
+    await forgetSignInLetters(transaction, userId);
+    await holdOwnRow(transaction, userId);
+  });
 };
 
 /** Refuses unless the caller proved that the account is theirs; `before` is the account as it was read for it. */

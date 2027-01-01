@@ -34,7 +34,7 @@ import { capturedCompanySessionProof } from '../../platform/company-session';
 import { randomToken } from '../../platform/tokens';
 import type { Auth } from './better-auth';
 import { forgetSignInLetters } from './chosen-password';
-import { endSessionsOf, holdSessionsOf, holdWorkspace } from './person-locks';
+import { endSessionsOf, holdSessionsWith, holdWorkspace } from './person-locks';
 import { ACTIVITY_STALE_AFTER_MS, fixedEnd } from './session-lifetime';
 import { accountMaySignIn } from '../../platform/may-sign-in';
 
@@ -470,7 +470,8 @@ export const revokeSession = async (
 
 /**
  * A person signing their devices out, all of them or all but `keeping`: the sign-in letters sent before go in the same
- * transaction, and the sessions that ended are answered.
+ * transaction, and the sessions that ended are answered. The person's row is not taken: a session made after they were held is
+ * a sign-in after this, and stays.
  */
 export const signOutDevices = async (
   database: Executor,
@@ -478,14 +479,23 @@ export const signOutDevices = async (
   keeping?: string,
 ): Promise<readonly string[]> =>
   await atomicallyOn(database)(async (transaction) => {
-    await holdSessionsOf(transaction, userId);
-    await forgetSignInLetters(transaction, userId);
-    return await endSessionsOf(transaction, userId, keeping);
+    const { sessionIds } = await holdSessionsWith(transaction, userId, async () => {
+      await forgetSignInLetters(transaction, userId);
+    });
+    const ended = sessionIds.filter((id) => id !== keeping);
+    if (ended.length > 0)
+      await transaction
+        .deleteFrom('sessions')
+        .where('user_id', '=', userId)
+        .where('id', 'in', ended)
+        .execute();
+    return ended;
   });
 
 /**
- * Sign out everywhere. Returns the ids of the sessions that were live, so the caller can end the
- * connections they hold — a revoked session with an open socket is not signed out (#194).
+ * Ends every session of a person who is held (`holdSessionsWith`), for an act on their account. Returns the ids of the
+ * sessions that were live, so the caller can end the connections they hold — a revoked session with an open socket is not
+ * signed out (#194).
  */
 export const revokeAllSessions = async (
   executor: Executor,

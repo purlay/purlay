@@ -41,7 +41,7 @@ import { addressCounterKey } from '../auth/magic-link';
 import { resetAddressCounterKey } from '../auth/password-reset';
 import { passportAddressDigest } from '../workspaces/invitation-passport';
 import { addressAttemptsPrefix } from '../auth/password-attempts';
-import { holdSessionsOf, holdWorkspacesAlone } from '../auth/person-locks';
+import { holdSessionsWith, holdWorkspacesAlone } from '../auth/person-locks';
 import { forgetSignInLetters } from '../auth/chosen-password';
 import { revokeAllSessions } from '../auth/sessions';
 import { requireRecentSignIn } from '../auth/recent-sign-in';
@@ -282,6 +282,42 @@ const NOTICES_FORGOTTEN = {
   waiting_told_until: null,
 } as const;
 
+/** What goes before the person's row is held, in the order of `auth/person-locks.ts`: what could still open a session, and the counters. */
+const forgetWaysInAndCounters = async (
+  executor: Transaction,
+  person: { readonly id: string; readonly email: string },
+): Promise<void> => {
+  await forgetSignInLetters(executor, person.id);
+  // And how many links the address was sent this hour, from whichever clients: kept under its digest.
+  await executor
+    .deleteFrom('rate_limits')
+    .where('key', 'like', `${await addressCounterKey(person.email)}%`)
+    .execute();
+  // And how many password-reset letters it was sent this hour (D-363), under its digest the same way.
+  await executor
+    .deleteFrom('rate_limits')
+    .where('key', 'like', `${await resetAddressCounterKey(person.email)}%`)
+    .execute();
+  // And the passports an invitation made for the address (D-179 §5), kept by its digest: read here, before
+  // the tombstone replaces the address, or nothing could find them.
+  const passportDigest = await passportAddressDigest(person.email);
+  if (passportDigest !== undefined) {
+    await executor
+      .deleteFrom('invitation_passports')
+      .where('address_digest', '=', passportDigest)
+      .execute();
+  }
+  // And the codes that handed the person's session to the native application (D-191): by their id, since the
+  // tombstone keeps the row. Digests, long since spent or expired, but theirs.
+  await executor.deleteFrom('native_authorizations').where('user_id', '=', person.id).execute();
+  // And the wrong passwords counted for the address, from whichever clients: kept under its digest.
+  await executor
+    .deleteFrom('rate_limits')
+    .where('key', 'like', `${await addressAttemptsPrefix(person.email)}%`)
+    .execute();
+  await forgetActCounters(executor, person);
+};
+
 export const eraseAccount = async (
   executor: Transaction,
   clock: Clock,
@@ -331,46 +367,18 @@ export const eraseAccount = async (
   // The sessions are held now and ended last: a trail row naming a session already deleted would be
   // refused by its key. Deleting them nulls that `session_id` in this same transaction (D-116 as
   // amended by D-179), so the trail of an erasure keeps who acted, not the session.
-  await holdSessionsOf(executor, person.id);
-  // The session as it is now — live, and signed in recently enough (D-139 §5).
-  await requireRecentSignIn(
-    executor,
-    caller,
-    now,
-    ERASURE_SIGN_IN_MINUTES,
-    'Sign in again to erase your account: this session is not recent enough.',
-  );
-
-  await forgetSignInLetters(executor, person.id);
-  // And how many links the address was sent this hour, from whichever clients: kept under its digest.
-  await executor
-    .deleteFrom('rate_limits')
-    .where('key', 'like', `${await addressCounterKey(person.email)}%`)
-    .execute();
-  // And how many password-reset letters it was sent this hour (D-363), under its digest the same way.
-  await executor
-    .deleteFrom('rate_limits')
-    .where('key', 'like', `${await resetAddressCounterKey(person.email)}%`)
-    .execute();
-  // And the passports an invitation made for the address (D-179 §5), kept by its digest: read here, before
-  // the tombstone replaces the address, or nothing could find them.
-  const passportDigest = await passportAddressDigest(person.email);
-  if (passportDigest !== undefined) {
-    await executor
-      .deleteFrom('invitation_passports')
-      .where('address_digest', '=', passportDigest)
-      .execute();
-  }
-  // And the codes that handed the person's session to the native application (D-191): by their id, since the
-  // tombstone keeps the row. Digests, long since spent or expired, but theirs.
-  await executor.deleteFrom('native_authorizations').where('user_id', '=', person.id).execute();
-  // And the wrong passwords counted for the address, from whichever clients: kept under its digest.
-  await executor
-    .deleteFrom('rate_limits')
-    .where('key', 'like', `${await addressAttemptsPrefix(person.email)}%`)
-    .execute();
-  await forgetActCounters(executor, person);
-  const memberships = await holdWorkspacesAndPerson(executor, person.id);
+  const { rest: memberships } = await holdSessionsWith(executor, person.id, async () => {
+    // The session as it is now — live, and signed in recently enough (D-139 §5).
+    await requireRecentSignIn(
+      executor,
+      caller,
+      now,
+      ERASURE_SIGN_IN_MINUTES,
+      'Sign in again to erase your account: this session is not recent enough.',
+    );
+    await forgetWaysInAndCounters(executor, person);
+    return await holdWorkspacesAndPerson(executor, person.id);
+  });
   if (memberships === undefined) return { userId: person.id, workspaces: [], afterCommit: [] };
   await forgetOneTimeRows(executor, person);
   // Capture owns the workspace before this lock; claims try it and provider answers wait before

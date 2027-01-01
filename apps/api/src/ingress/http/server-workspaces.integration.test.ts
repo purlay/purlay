@@ -20,6 +20,7 @@ import { systemClock } from '../../platform/clock';
 import { SESSION_COOKIE } from '../../platform/cookies';
 import { comesToWait } from '../../testing/in-turn';
 import { aRecordingLogger, testConfig, testDependencies } from '../../testing/doubles';
+import { testNeeding } from '../../testing/needs';
 import { aSession } from '../../testing/signed-in';
 import { aUniqueSlug, aUserRow, type TestUser } from '../../testing/users';
 import { createApp, type HttpApplication } from './app';
@@ -152,7 +153,18 @@ describe('integration: Administration → Server — a workspace made for somebo
     expect(await workspacesAt(body.slug)).toEqual([]);
   });
 
-  test('the owner has it, with what a new workspace starts with, and the administrator is no member of it', async () => {
+  testNeeding('chat')('it starts with the channel every new workspace starts with', async () => {
+    const workspace = await made(await create(asked(await signedIn('defne'))));
+    expect(
+      await db
+        .selectFrom('channels')
+        .select('name')
+        .where('workspace_id', '=', workspace.id)
+        .execute(),
+    ).toEqual([{ name: 'general' }]);
+  });
+
+  test('the owner has it, and the administrator is no member of it', async () => {
     const told = spyOn(events, 'publishWorkspaceUpdated');
     const owner = await signedIn('defne');
     const body = asked(owner);
@@ -175,13 +187,6 @@ describe('integration: Administration → Server — a workspace made for somebo
         .where('workspace_id', '=', workspace.id)
         .execute(),
     ).toEqual([{ user_id: owner.userId, role: 'owner' }]);
-    expect(
-      await db
-        .selectFrom('channels')
-        .select('name')
-        .where('workspace_id', '=', workspace.id)
-        .execute(),
-    ).toEqual([{ name: 'general' }]);
     // The session the owner already holds reads it.
     const theirs = (await (await send(owner.cookie, 'GET', '/api/workspaces')).json()) as readonly {
       workspace: Workspace;

@@ -37,7 +37,7 @@ const NO_PROJECT_OPEN = '00000000-0000-4000-8000-000000000002';
 const NO_PROJECT_DONE = '00000000-0000-4000-8000-000000000003';
 
 /** An item of the list as a row of the snapshot: the task type, the status its state stands for, no number. */
-const noProjectRow = (item: WorkItem): SnapshotItem => ({
+export const noProjectRow = (item: WorkItem): SnapshotItem => ({
   id: item.id,
   // No key is drawn for it (`itemKeyOf` with no project's key): the number is only there to fill the row's shape.
   number: 1,
@@ -78,6 +78,12 @@ const asHere = <Item extends WorkItem>(item: Item): Item =>
 /** A change as the server takes it for an item in no project: a status is its state. */
 const noProjectRequest = ({ status, ...rest }: UnguardedRequest): UnguardedRequest =>
   status === undefined ? rest : { ...rest, state: status === NO_PROJECT_DONE ? 'done' : 'open' };
+
+/** The same in a list of every project's items: a status of a project's own is sent as it is. */
+export const requestAnywhere = (change: UnguardedRequest): UnguardedRequest =>
+  change.status === NO_PROJECT_OPEN || change.status === NO_PROJECT_DONE
+    ? noProjectRequest(change)
+    : change;
 
 /** The project these items are drawn as: named "No project", one task type, To do and Done, nobody's to lead. */
 export const noProjectDetail = (

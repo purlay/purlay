@@ -4,14 +4,16 @@
  * menu is a submenu there, a picker opens beside "⋯" once its menu has gone and gives the focus back to it, and Delete keeps its
  * red and its question.
  */
-import { useRef, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { cn } from '../../../ui/cn';
+import { Tooltip } from '../../../ui/tooltip';
 import { useSingleKeys } from '../../shortcuts/single-keys-context';
 import { ItemActionMenu, ItemMenuOpener } from './item-menu';
 import { workButtonClasses, WorkButton, WorkIconButton } from './work-button';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
-import { WorkMenu, WorkMenuLabel, WorkMenuSeparator, WorkMenuSub } from './work-menu';
+import { WorkMenu, WorkMenuItem, WorkMenuLabel, WorkMenuSeparator, WorkMenuSub } from './work-menu';
+import { useWorkToast } from './work-toast';
 
 /** A bar's button while what it opens is open: the pressed fill, the keyboard's ring left for focus (addendum Q1). */
 const OPEN_PRESSED = 'data-[state=open]:bg-button-press data-[state=open]:text-ink';
@@ -53,6 +55,8 @@ export type BarAction = {
   readonly keeps?: boolean;
   /** Drawn on a phone's sheet, a share of its second line; the others are in "⋯" there. */
   readonly onPhone?: boolean;
+  /** Why it is not open to these rows, in words: it stays in its place, and says so to whoever reaches or presses it. */
+  readonly off?: string | undefined;
 } & (
   | {
       readonly kind: 'press';
@@ -73,6 +77,10 @@ export type BarAction = {
       readonly picker: (trigger: React.ReactElement, from?: FromMore) => React.ReactNode;
     }
 );
+
+/** An action not open to the chosen rows: it looks as any disabled one does, and takes the focus so its reason is heard. */
+const OFF =
+  'aria-disabled:cursor-not-allowed aria-disabled:bg-transparent aria-disabled:text-disabled-ink';
 
 const tierOf = (action: BarAction): 'ghost' | 'quiet' =>
   action.kind === 'press' && action.danger === true ? 'quiet' : 'ghost';
@@ -109,6 +117,44 @@ const MenuOnBar = ({
   );
 };
 
+/**
+ * An action not open to these rows, on the bar: its reason is its tip, read out with its name, and said on a press, as a finger
+ * draws no tip.
+ */
+const OffOnBar = ({
+  action,
+  reason,
+}: {
+  readonly action: BarAction;
+  readonly reason: string;
+}): React.JSX.Element => {
+  const { show } = useWorkToast();
+  const said = useId();
+  return (
+    <>
+      <Tooltip look="slip" side="top" content={reason}>
+        <WorkButton
+          tier={tierOf(action)}
+          glyph={action.glyph}
+          data-bar-action={action.id}
+          aria-disabled
+          aria-describedby={said}
+          {...(action.onPhone === true ? { phone: 'touch' as const } : {})}
+          onClick={() => {
+            show({ tag: `off:${action.id}`, message: reason });
+          }}
+          className={cn(FINGER_PRESS, OFF, action.onPhone === true && 'max-phone:flex-1')}
+        >
+          {action.label}
+        </WorkButton>
+      </Tooltip>
+      <span id={said} hidden>
+        {reason}
+      </span>
+    </>
+  );
+};
+
 /** An action on the bar. While a change of the chosen rows runs it waits: it says so and keeps the focus. */
 export const OnBar = ({
   action,
@@ -118,6 +164,7 @@ export const OnBar = ({
   readonly waiting: boolean;
 }): React.ReactNode => {
   const { shown } = useSingleKeys();
+  if (action.off !== undefined) return <OffOnBar action={action} reason={action.off} />;
   const opens = action.kind !== 'press';
   const onClick = (event: React.MouseEvent): void => {
     // Prevented, a picker's button does not open it either.
@@ -203,6 +250,12 @@ export const BarMore = ({
     more: () => button.current,
   });
   const entryOf = (action: BarAction): React.JSX.Element => {
+    if (action.off !== undefined)
+      return (
+        <WorkMenuItem key={action.id} glyph={action.glyph} disabled description={action.off}>
+          {action.label}
+        </WorkMenuItem>
+      );
     if (action.kind === 'menu')
       return (
         <WorkMenuSub
@@ -243,7 +296,7 @@ export const BarMore = ({
       {/* A grid, so what a picker draws at its anchor fills it and the picker opens from the button's edge. */}
       <span className="pointer-events-none absolute inset-0 grid">
         {actions.map((action) =>
-          action.kind === 'picker' ? (
+          action.kind === 'picker' && action.off === undefined ? (
             <span key={action.id} className="col-start-1 row-start-1 grid">
               {action.picker(AT_MORE, fromMore(action.id))}
             </span>

@@ -15,18 +15,17 @@ import { isNowhere, takesGround } from '../../../ui/focus-home';
 import { covering } from '../../../ui/layers';
 import { useWorkspace } from '../../shell/workspace';
 
-import { useLeaveItem } from '../item-leaving';
 import { sendMany, type ManyEnd } from '../many-items';
 import { isOnItsWay, itemMoveOf, settleItemMove, startItemMove } from '../moves-under-way';
 import { useProjectsApi } from '../projects-api';
-import { branchOf, deleteRefusalWords, linksOf } from '../project-work';
+import { branchOf } from '../project-work';
 import type { Undone } from '../parts/chosen-run';
 import { pageHeading } from '../parts/kept-place';
 import { duringChange } from '../parts/last-changes';
 import { useUndoable } from '../parts/undoable';
 import { useWorkToast } from '../parts/work-toast';
 import { useReadItemsAgain } from '../trash-acts';
-import { useDeleteItem } from '../use-delete-item';
+import type { DeleteGround } from './bulk-ground';
 import { outermostChosen } from './bulk-steps';
 import {
   byReason,
@@ -34,12 +33,10 @@ import {
   nextRunTag,
   noneWords,
   useDescribeRunFailure,
-  useKeyOf,
   useListed,
   useRunOfMany,
   type LeftOut,
 } from './many-said';
-import type { ProjectWork } from './project-views';
 import type { DrawnView } from './view-handle';
 
 /** An item in the trash, with what puts it back. */
@@ -172,23 +169,24 @@ const useRestoreMany = (
 const ALL_DONE: Undone = { ids: [], unsure: false };
 
 /** Deletes the chosen items, resolving once the items are read again, with those it could not delete. */
-export const useBulkDelete = (
-  work: ProjectWork,
-  view: DrawnView,
-): ((chosen: ReadonlySet<string>) => Promise<Undone>) => {
+export const useBulkDelete = ({
+  items: itemsNow,
+  keyOf,
+  projectIdOf,
+  refuses,
+  refusalOf,
+  deleteOne,
+  leave,
+}: DeleteGround): ((chosen: ReadonlySet<string>) => Promise<Undone>) => {
   const { t } = useI18n();
   const { workspace } = useWorkspace();
   const api = useProjectsApi();
   const client = useQueryClient();
   const readAgain = useReadItemsAgain();
-  const describe = useDescribeRunFailure();
   const { show } = useWorkToast();
   const undoable = useUndoable();
   const listed = useListed();
   const run = useRunOfMany();
-  const deleteOne = useDeleteItem(work, view);
-  const leave = useLeaveItem(work, view);
-  const keyOf = useKeyOf(work.project);
   const restoreMany = useRestoreMany(keyOf);
   /** What the toast says first: what was deleted, else what somebody else had, else that nothing was, as far as is known. */
   const headline = (moved: number, already: number, otherwise: PlainKey): string => {
@@ -197,20 +195,24 @@ export const useBulkDelete = (
     return t(otherwise);
   };
   return async (chosen) => {
-    const from = work.project.id;
-    const all = work.allItems ?? work.items;
+    const all = itemsNow();
     /** The items with everything under them. */
     const under = (rows: readonly SnapshotItem[]): readonly SnapshotItem[] => {
       const ids = new Set(rows.flatMap((row) => [...branchOf(all, row.id)]));
       return all.filter((each) => ids.has(each.id));
     };
     // Asked once: the bar stands until the items are gone, and may be pressed again.
-    const items = outermostChosen(all, chosen).filter(
-      (item) => !isOnItsWay(itemMoveOf(client, from, item.id)),
+    const asked = outermostChosen(all, chosen).filter(
+      (item) => !isOnItsWay(itemMoveOf(client, projectIdOf(item), item.id)),
     );
-    const [only] = items;
+    const notAsked = asked.flatMap((item) => {
+      const reason = refuses(item);
+      return reason === null ? [] : [{ item, reason }];
+    });
+    const items = asked.filter((item) => !notAsked.some((each) => each.item === item));
+    const [only] = asked;
     if (only === undefined) return ALL_DONE;
-    if (items.length === 1) {
+    if (asked.length === 1 && notAsked.length === 0 && deleteOne !== null) {
       const state = await deleteOne(only);
       return state === 'refused' || state === 'unsure'
         ? { ids: [only.id], unsure: state === 'unsure' }
@@ -220,7 +222,8 @@ export const useBulkDelete = (
     const here = whilePersonHere();
     return await duringChange(async (change) => {
       const going = under(items);
-      for (const row of going) startItemMove(client, from, row.id, { state: 'deleting', row });
+      for (const row of going)
+        startItemMove(client, projectIdOf(row), row.id, { state: 'deleting', row });
       const ends = await run(
         (onProgress) =>
           sendMany(items, {
@@ -232,10 +235,13 @@ export const useBulkDelete = (
         { total: items.length, tag, doing: 'delete' },
       );
       const { gone, already, unsure, left } = endedAs(items, ends);
-      const notMoved = left.map(({ item, failure }) => ({
-        key: keyOf(item),
-        reason: deleteRefusalWords(t, describe, failure, work.project, item, linksOf(work)),
-      }));
+      const notMoved = [
+        ...notAsked.map(({ item, reason }) => ({ key: keyOf(item), reason })),
+        ...left.map(({ item, failure }) => ({
+          key: keyOf(item),
+          reason: refusalOf(item, failure),
+        })),
+      ];
       const subItems = gone.reduce((sum, each) => sum + each.subItems, 0);
       const said = {
         tag,
@@ -272,9 +278,9 @@ export const useBulkDelete = (
         leave(under([...gone.map((each) => each.item), ...already]));
         await readAgain();
       }
-      for (const row of going) settleItemMove(client, from, row.id, null);
+      for (const row of going) settleItemMove(client, projectIdOf(row), row.id, null);
       return {
-        ids: [...left.map(({ item }) => item.id), ...unsure.map((item) => item.id)],
+        ids: [...notAsked, ...left].map(({ item }) => item.id).concat(unsure.map(({ id }) => id)),
         unsure: unsure.length > 0,
       };
     });

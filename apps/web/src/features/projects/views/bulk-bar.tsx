@@ -9,175 +9,24 @@
  *   only to its lead or an admin.
  * - **The toasts stand above the bar** while it is shown (r3 M2), so what a change says never covers the next control.
  */
-import { Fragment } from 'react';
-import type { SnapshotItem, TreeSort } from '@purlay/types';
+import type { TreeSort } from '@purlay/types';
 import { useI18n } from '../../../i18n/i18n-provider';
-import { Face } from '../parts/face';
-import {
-  DOT_TEXT,
-  PRIORITIES_MOST_FIRST,
-  PriorityGlyph,
-  hueOfTone,
-  priorityKey,
-  priorityOfKey,
-} from '../parts/pill';
-import { StatusGlyph } from '../../../ui/status-glyph';
-import { useSession } from '../../session/session';
 import { everyRight } from '../item-actions';
 import { useItemRights } from '../item-rights';
-import { assignableMembers } from '../parts/person-picker';
-import { BulkDuePicker } from '../parts/bulk-due-picker';
 import type { BarAction } from '../parts/selection-actions';
 import { SelectionBar } from '../parts/selection-bar';
-import { WorkGlyph } from '../parts/work-glyph';
-import { WorkMenuChoice, WorkMenuGroup, WorkMenuSeparator } from '../parts/work-menu';
 import { FIELD_KEYS } from '../keys';
-import { statusOfKey } from '../project-work';
+import {
+  useAssigneeAction,
+  useDeleteAction,
+  useDueAction,
+  usePriorityAction,
+  useStatusAction,
+} from './bulk-actions';
 import { BulkMove } from './bulk-move';
 import type { ChosenChanges } from './chosen-changes';
-import { chosenSets, type ChosenSets, type FieldSets } from './chosen-fields';
+import { chosenSets } from './chosen-fields';
 import type { ProjectWork, WorkActions } from './project-views';
-
-/** Runs `choose` for a key that names one of a menu's choices, as the menu shows beside each; says whether it did. */
-const chosenByKey =
-  <Choice,>(ofKey: (key: string) => Choice | undefined, choose: (choice: Choice) => void) =>
-  (key: string): boolean => {
-    const choice = ofKey(key);
-    if (choice === undefined) return false;
-    choose(choice);
-    return true;
-  };
-
-const useStatusAction = (
-  work: ProjectWork,
-  items: readonly SnapshotItem[],
-  { setStatus }: FieldSets,
-): BarAction => {
-  const { t } = useI18n();
-  return {
-    kind: 'menu',
-    id: 'status',
-    label: t('projects.list.column.status'),
-    glyph: 'task',
-    shortcut: FIELD_KEYS.status,
-    keeps: true,
-    onPhone: true,
-    // A status's number chooses it, as a row's menu does.
-    onKey: chosenByKey((key) => statusOfKey(work.project.statuses, key), setStatus),
-    entries: (
-      <WorkMenuGroup label={t('projects.work.status')}>
-        {work.project.statuses.map((status, at) => (
-          <WorkMenuChoice
-            key={status.id}
-            checked={items.every((item) => item.statusId === status.id)}
-            shortcut={String(at + 1)}
-            mark={
-              <span className={DOT_TEXT[hueOfTone(status.tone)]}>
-                <StatusGlyph shape={status.glyph} size="sm" />
-              </span>
-            }
-            onSelect={() => {
-              setStatus(status);
-            }}
-          >
-            {status.name}
-          </WorkMenuChoice>
-        ))}
-      </WorkMenuGroup>
-    ),
-  };
-};
-
-const useAssigneeAction = (
-  work: ProjectWork,
-  items: readonly SnapshotItem[],
-  { setAssignee }: FieldSets,
-): BarAction => {
-  const { t } = useI18n();
-  const { user } = useSession();
-  return {
-    kind: 'menu',
-    id: 'assignee',
-    label: t('projects.list.column.assignee'),
-    glyph: 'user',
-    shortcut: FIELD_KEYS.assignee,
-    keeps: true,
-    onPhone: true,
-    // As every picker lists them: Nobody, then the people an item may be given to, the person first, then by name (r5 Coord 4).
-    entries: (
-      <>
-        <WorkMenuChoice
-          checked={items.every((item) => item.assigneeId === null)}
-          mark={<WorkGlyph name="user" className="text-ink-tertiary" />}
-          onSelect={() => {
-            setAssignee(null);
-          }}
-        >
-          {t('projects.items.nobody')}
-        </WorkMenuChoice>
-        {assignableMembers(work.members, user.id).map((member) => (
-          <WorkMenuChoice
-            key={member.user.id}
-            checked={items.every((item) => item.assigneeId === member.user.id)}
-            mark={<Face name={member.user.displayName} username={member.user.username} size="xs" />}
-            onSelect={() => {
-              setAssignee(member.user);
-            }}
-          >
-            {member.user.displayName}
-          </WorkMenuChoice>
-        ))}
-      </>
-    ),
-  };
-};
-
-const usePriorityAction = (
-  items: readonly SnapshotItem[],
-  { setPriority }: FieldSets,
-): BarAction => {
-  const { t } = useI18n();
-  return {
-    kind: 'menu',
-    id: 'priority',
-    label: t('projects.list.column.priority'),
-    glyph: 'signal',
-    shortcut: FIELD_KEYS.priority,
-    // A priority's key chooses it: 1 urgent to 4 low, 0 none.
-    onKey: chosenByKey(priorityOfKey, setPriority),
-    entries: PRIORITIES_MOST_FIRST.map((priority) => (
-      <Fragment key={priority}>
-        {priority === 'none' ? <WorkMenuSeparator /> : null}
-        <WorkMenuChoice
-          checked={items.every((item) => item.priority === priority)}
-          shortcut={priorityKey(priority)}
-          mark={
-            <span className="inline-grid w-4 shrink-0 place-items-center">
-              <PriorityGlyph priority={priority} />
-            </span>
-          }
-          onSelect={() => {
-            setPriority(priority);
-          }}
-        >
-          {t(`projects.priority.${priority}`)}
-        </WorkMenuChoice>
-      </Fragment>
-    )),
-  };
-};
-
-const useDueAction = ({ setDue }: ChosenSets): BarAction => {
-  const { t } = useI18n();
-  return {
-    kind: 'picker',
-    id: 'due',
-    label: t('projects.bulk.due'),
-    glyph: 'calendar',
-    shortcut: 'D',
-    picker: (trigger, from) => <BulkDuePicker onDue={setDue} trigger={trigger} from={from} />,
-  };
-};
 
 export const BulkBar = ({
   work,
@@ -206,10 +55,11 @@ export const BulkBar = ({
   const rightsOf = useItemRights();
   const mayDelete = everyRight(items.map((item) => rightsOf(work, item))).delete;
   const sets = chosenSets({ t, locale, items, work: () => work, change });
-  const status = useStatusAction(work, items, sets);
-  const assignee = useAssigneeAction(work, items, sets);
+  const status = useStatusAction(work.project.statuses, items, sets);
+  const assignee = useAssigneeAction(work.members, items, sets);
   const priority = usePriorityAction(items, sets);
   const due = useDueAction(sets);
+  const remove = useDeleteAction(removeAll);
   const move: BarAction = {
     kind: 'picker',
     id: 'move',
@@ -227,14 +77,6 @@ export const BulkBar = ({
       />
     ),
   };
-  const remove: BarAction = {
-    kind: 'press',
-    id: 'delete',
-    label: t('projects.list.delete'),
-    glyph: 'trash',
-    danger: true,
-    onPress: removeAll,
-  };
   return (
     <SelectionBar
       count={selected.size}
@@ -245,10 +87,11 @@ export const BulkBar = ({
       above={above}
       beside={beside}
       actions={[
-        status,
-        assignee,
-        priority,
-        due,
+        // Each does from a chosen row what its key does (D-531).
+        { ...status, onPhone: true, shortcut: FIELD_KEYS.status },
+        { ...assignee, shortcut: FIELD_KEYS.assignee },
+        { ...priority, shortcut: FIELD_KEYS.priority },
+        { ...due, shortcut: 'D' },
         ...(work.noProject ? [] : [move]),
         ...(mayDelete ? [remove] : []),
       ]}

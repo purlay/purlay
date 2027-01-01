@@ -41,6 +41,14 @@ describe('server identity and admission forms', () => {
     expect(await card.findByRole('alert')).toBeDefined();
     view.unmount();
   });
+  test('the button stands in the card’s foot, as the other cards’ save does, and still sends its form', async () => {
+    const view = await renderAdministration('overview');
+    const card = within(await view.findByRole('region', { name: 'Server identity' }));
+    const save = card.getByRole<HTMLButtonElement>('button', { name: 'Save settings' });
+    expect(save.closest('footer')).not.toBeNull();
+    expect(save.form).toBe(card.getByLabelText('Server display name').closest('form'));
+    view.unmount();
+  });
   test('a name is required, domain lists are validated, and approval can be turned on and back off', async () => {
     const view = await renderAdministration('overview');
     const identity = within(await view.findByRole('region', { name: 'Server identity' }));

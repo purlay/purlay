@@ -88,11 +88,12 @@ const Configuration = ({
       {(view) =>
         section === 'security' ? (
           <>
-            <ServerPreferencesCard />
             <GitHubCard view={view} />
             <GoogleCard view={view} />
             <OidcCard view={view} />
+            {/* Who may make an account, and on what terms it is let in: one question, two cards side by side. */}
             <PolicyCard view={view} />
+            <ServerPreferencesCard />
             <SignInPolicyCard view={view} />
             <SessionLifetimeCard view={view} />
             <CreatorsCard view={view} />

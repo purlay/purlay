@@ -107,6 +107,16 @@ describe('server administration outside a workspace', () => {
     view.unmount();
   });
 
+  test('the two cards on who may join stand together', async () => {
+    const view = await renderAdministration('security');
+    await view.findByRole('region', { name: 'Who can create an account' });
+    await view.findByRole('region', { name: 'New account admission' });
+    const titles = view.getAllByRole('heading', { level: 2 }).map((each) => each.textContent);
+    expect(titles.indexOf('New account admission')).toBe(
+      titles.indexOf('Who can create an account') + 1,
+    );
+    view.unmount();
+  });
   test('an old workspace bookmark reaches the console without membership in that workspace', async () => {
     const client = createAdministrationClient((path) =>
       Promise.resolve(

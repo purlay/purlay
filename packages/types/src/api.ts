@@ -2634,6 +2634,35 @@ export const PasskeyAdditionRequest = /* @__PURE__ */ FromClient({
 });
 export type PasskeyAdditionRequest = Static<typeof PasskeyAdditionRequest>;
 
+/**
+ * `POST /api/auth/sign-in/passkey/options`: what `navigator.credentials.get` is given, as JSON: WebAuthn's
+ * `PublicKeyCredentialRequestOptionsJSON`. It names no key and nobody.
+ */
+export const PasskeyRequestOptions = /* @__PURE__ */ Type.Object({
+  challenge: /* @__PURE__ */ Type.String(),
+  rpId: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String()),
+  timeout: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.Number()),
+  userVerification: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String()),
+});
+export type PasskeyRequestOptions = Static<typeof PasskeyRequestOptions>;
+
+/**
+ * `POST /api/auth/sign-in/passkey`: what the server reads of the device's answer, and nothing else, as for an addition. Their
+ * values and sizes are checked by the ceremony (`passkey-ceremony.ts`), which refuses every answer in the same words.
+ */
+export const PasskeySignInRequest = /* @__PURE__ */ FromClient({
+  id: /* @__PURE__ */ Type.String(),
+  rawId: /* @__PURE__ */ Type.String(),
+  type: /* @__PURE__ */ Type.Literal('public-key'),
+  response: /* @__PURE__ */ FromClient({
+    clientDataJSON: /* @__PURE__ */ Type.String(),
+    authenticatorData: /* @__PURE__ */ Type.String(),
+    signature: /* @__PURE__ */ Type.String(),
+    userHandle: /* @__PURE__ */ Type.Optional(/* @__PURE__ */ Type.String()),
+  }),
+});
+export type PasskeySignInRequest = Static<typeof PasskeySignInRequest>;
+
 /** `PATCH /api/me/passkeys/:passkeyId`: what the person calls their key. */
 export const PasskeyRename = /* @__PURE__ */ FromClient({
   name: /* @__PURE__ */ Type.String({ minLength: 1, maxLength: PASSKEY_NAME_MAX, format: 'name' }),

@@ -192,8 +192,7 @@ describe('an answer as it is sent', () => {
     aSoftwareAuthenticator({ origin: PARTY.origin }).answer({ challenge: 'YQ', rpId: PARTY.host });
 
   test('only what is checked is read from it', () => {
-    const body = { ...sent(), authenticatorAttachment: 'platform', more: 'x' };
-    expect(Object.keys(readAnswer(body)).sort()).toEqual(['id', 'response']);
+    expect(Object.keys(readAnswer(sent())).sort()).toEqual(['id', 'response']);
   });
 
   test('a handle that is null is none', () => {
@@ -216,6 +215,16 @@ describe('an answer as it is sent', () => {
       (body): unknown => ({ ...body, id: 'a'.repeat(1365), rawId: 'a'.repeat(1365) }),
     ],
     ['no response', ({ id, rawId, type }): unknown => ({ id, rawId, type })],
+    // Declared or refused (D-57): what a browser adds is picked away by the page, not passed over here.
+    ['a field beside it that is not declared', (body): unknown => ({ ...body, more: 'x' })],
+    [
+      'what the browser adds beside it',
+      (body): unknown => ({ ...body, clientExtensionResults: {} }),
+    ],
+    [
+      'a field of the response that is not declared',
+      (body): unknown => ({ ...body, response: { ...body.response, more: 'x' } }),
+    ],
     [
       'a signature that is a number',
       (body): unknown => ({ ...body, response: { ...body.response, signature: 1 } }),

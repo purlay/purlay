@@ -2,7 +2,13 @@
  * The browser's side of a passkey (#2517, D-566): the one place the browser library is imported, read when a ceremony is first
  * wanted, so it is in no first load. A ceremony the browser refuses comes back as one word, never as what it threw.
  */
-import type { PasskeyAdditionRequest, PasskeyCreationOptions, RemovedPasskey } from '@purlay/types';
+import type {
+  PasskeyAdditionRequest,
+  PasskeyCreationOptions,
+  PasskeyRequestOptions,
+  PasskeySignInRequest,
+  RemovedPasskey,
+} from '@purlay/types';
 import type * as Library from '@simplewebauthn/browser';
 
 const library = async (): Promise<typeof Library> => await import('@simplewebauthn/browser');
@@ -98,12 +104,41 @@ export const createPasskey = (
     signal,
   );
 
+/** The same of a sign-in's answer. A device that names nobody sends no `userHandle`. */
+const answerOf = ({
+  id,
+  rawId,
+  type,
+  response,
+}: Library.AuthenticationResponseJSON): PasskeySignInRequest => {
+  const { clientDataJSON, authenticatorData, signature, userHandle } = response;
+  return {
+    id,
+    rawId,
+    type,
+    response: {
+      clientDataJSON,
+      authenticatorData,
+      signature,
+      ...(userHandle === undefined ? {} : { userHandle }),
+    },
+  };
+};
+
 /** Asks the device to sign in with a key it holds. */
 export const signWithPasskey = (
-  options: Library.PublicKeyCredentialRequestOptionsJSON,
+  options: PasskeyRequestOptions,
   signal: AbortSignal,
-): Promise<Ceremony<Library.AuthenticationResponseJSON>> =>
-  ceremony(({ startAuthentication }) => startAuthentication({ optionsJSON: options }), signal);
+): Promise<Ceremony<PasskeySignInRequest>> =>
+  ceremony(
+    async ({ startAuthentication }) =>
+      answerOf(
+        await startAuthentication({
+          optionsJSON: options as Library.PublicKeyCredentialRequestOptionsJSON,
+        }),
+      ),
+    signal,
+  );
 
 type SignalsUnknown = (credential: RemovedPasskey) => Promise<void>;
 

@@ -364,6 +364,13 @@ describe('a workspace made for somebody', () => {
       'Their e-mail address',
       /cannot sign in now/,
     ],
+    [
+      'FORBIDDEN',
+      403,
+      { reason: 'no-way-in' },
+      'Their e-mail address',
+      /no way to sign in.*a password link under Users and administrators/,
+    ],
     ['VALIDATION_FAILED', 400, { fields: { name: 'name' } }, 'Workspace name', /name/i],
     [
       'VALIDATION_FAILED',

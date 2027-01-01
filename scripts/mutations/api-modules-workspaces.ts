@@ -156,6 +156,14 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/identity/sign-in-membership.integration.test.ts'],
   },
   {
+    id: 'console-handover-offers-whose-place-by-hand-ended',
+    why: 'a member whose place by hand has ended is offered, and the server then always refuses them (D-567)',
+    file: 'apps/api/src/modules/workspaces/provisioning/legacy-writers.ts',
+    find: "source.kind = 'manual' and source.state = 'active'))`",
+    replace: "source.kind = 'manual'))`",
+    tests: ['apps/api/src/ingress/http/server-workspace-handover.integration.test.ts'],
+  },
+  {
     id: 'console-sign-in-by-a-company-switched-off',
     why: 'a connection switched off counts as a way in (D-567)',
     file: 'apps/api/src/modules/workspaces/identity/catalogue.ts',

@@ -27,17 +27,18 @@ const existingControl = async (
 
 /**
  * The members whose role `synchronizeLegacyManualRole` changes, for a statement that names `workspace_members` by
- * `member`: everybody but the ones a retained admission keeps without a place added by hand.
+ * `member`: everybody but the ones a retained admission keeps without a place added by hand. A blocked admission is not
+ * asked about: whoever blocks one takes the membership away with it.
  */
 export const roleChangesByHand = (member: string): RawBuilder<boolean> => {
   const column = (name: string): RawBuilder<unknown> => sql.ref(`${member}.${name}`);
   return sql<boolean>`not exists (
     select 1 from workspace_admission_controls as control
     where control.workspace_id = ${column('workspace_id')} and control.user_id = ${column('user_id')}
-      and (control.blocked_at is not null or not exists (
+      and not exists (
         select 1 from workspace_access_sources as source
         where source.workspace_id = control.workspace_id and source.user_id = control.user_id
-          and source.kind = 'manual' and source.state = 'active')))`;
+          and source.kind = 'manual' and source.state = 'active'))`;
 };
 
 /** An ordinary PATCH edits an existing manual authority or refuses a directory-only employee. */

@@ -51,6 +51,8 @@ export const CreateWorkspaceDialog = ({
       return { field: 'ownerEmail', message: t('admin.workspace.create.nobody') };
     if (failure.reason === 'owner-unavailable')
       return { field: 'ownerEmail', message: t('admin.workspace.create.unavailable') };
+    if (failure.reason === 'no-way-in')
+      return { field: 'ownerEmail', message: t('admin.workspace.create.noWayIn') };
     if (failure.code === 'VALIDATION_FAILED') {
       if ('name' in failure.fields)
         return { field: 'name', message: t('workspace.nameInvalid', { max: WORKSPACE_NAME_MAX }) };

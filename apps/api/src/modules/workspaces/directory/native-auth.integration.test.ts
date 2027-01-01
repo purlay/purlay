@@ -48,7 +48,7 @@ import { unlinkCompanyIdentity } from '../identity/bindings';
 import { listCompanyConnections, createCompanyConnection } from '../identity/connections';
 import { OIDC_STUB_CREDENTIALS } from '../../../testing/oidc-stub';
 import { AppError } from '../../../platform/errors';
-import { aUserRow } from '../../../testing/users';
+import { aKeptPassword, aUserRow } from '../../../testing/users';
 import { blockWorkspaceAdmission } from '../provisioning/source-offboarding';
 import { tokenDigest } from '../../../platform/tokens';
 import { SCIM_CROSS_TENANT } from '../../../testing/cross-tenant';
@@ -309,6 +309,52 @@ describe('integration: native directory provisioning', () => {
       { workspaceId, userId: firstId, reason: 'provisioning' },
       { workspaceId, userId: secondId, reason: 'provisioning' },
     ]);
+  });
+
+  test('a deactivation does not take the last owner something signs in to on this server (D-567)', async () => {
+    const f = await setup();
+    const { workspaceId, userId: otherId } = f.configured.fixture.actor.context;
+    const external = crypto.randomUUID();
+    const resource = await resourceId(await call(f, 'POST', 'Users', user(external)));
+    const ownerId = (
+      await clone.db
+        .updateTable('workspace_members')
+        .set({ role: 'owner' })
+        .where('workspace_id', '=', workspaceId)
+        .where('user_id', '=', (eb) =>
+          eb
+            .selectFrom('workspace_directory_identity_links')
+            .select('user_id')
+            .where('directory_id', '=', f.directory.id)
+            .where('external_id', '=', external),
+        )
+        .returning('user_id')
+        .executeTakeFirstOrThrow()
+    ).user_id;
+    // A letter would sign the other owner in, and this server sends none: nothing does.
+    await clone.db
+      .updateTable('users')
+      .set({ email_verified: true })
+      .where('id', '=', otherId)
+      .execute();
+    await clone.db
+      .deleteFrom('workspace_identity_bindings')
+      .where('workspace_id', '=', workspaceId)
+      .where('user_id', '=', otherId)
+      .execute();
+    const inactive = { ...(user(external) as object), active: false };
+    const roles = async (): Promise<readonly unknown[]> =>
+      await clone.db
+        .selectFrom('workspace_members')
+        .select('role')
+        .where('workspace_id', '=', workspaceId)
+        .where('user_id', '=', ownerId)
+        .execute();
+    expect((await call(f, 'PUT', `Users/${resource}`, inactive)).ok).toBe(false);
+    expect(await roles()).toEqual([{ role: 'owner' }]);
+    await aKeptPassword(clone.db, otherId);
+    expect((await call(f, 'PUT', `Users/${resource}`, inactive)).status).toBe(200);
+    expect(await roles()).toEqual([]);
   });
 
   test('a change sent while others are at work and do not end in time is answered as busy, with nothing changed; sent again, it is done', async () => {

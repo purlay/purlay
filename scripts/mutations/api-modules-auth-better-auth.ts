@@ -483,6 +483,14 @@ export const API_MODULES_AUTH_BETTER_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/company-proof-reads.integration.test.ts'],
   },
   {
+    id: 'directory-counts-letters-never-sent',
+    why: 'a directory takes the last owner who can sign in, for another whom only a letter would on a server that sends none (D-567)',
+    file: 'apps/api/src/modules/auth/better-auth.ts',
+    find: '    signInServer: () => signInServerNow(providers, policy, mailer),\n',
+    replace: '    signInServer: () => signInServerNow(providers, policy, {}),\n',
+    tests: ['apps/api/src/modules/workspaces/directory/native-auth.integration.test.ts'],
+  },
+  {
     id: 'evidence-native-retention-marker-lost',
     why: 'The retained enrollment marker must survive the nested get-session hook so native MFA never replaces the original session.',
     file: 'apps/api/src/modules/auth/better-auth.ts',

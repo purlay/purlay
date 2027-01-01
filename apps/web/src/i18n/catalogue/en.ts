@@ -6302,6 +6302,8 @@ export const en = {
   'admin.workspace.create.nobody': 'No account on this server has that address.',
   'admin.workspace.create.unavailable':
     'That account cannot sign in now (it is suspended or still waiting), so it cannot own a workspace.',
+  'admin.workspace.create.noWayIn':
+    'That account has no way to sign in, so it cannot own a workspace. You can give it a password link under Users and administrators.',
   'admin.workspace.manage': 'Manage',
   'admin.workspace.manageNamed': 'Manage {name}',
   'admin.workspace.ownedBy': 'Owner: {names}',

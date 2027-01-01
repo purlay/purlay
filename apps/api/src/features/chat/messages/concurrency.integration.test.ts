@@ -307,8 +307,11 @@ describe('integration: an edit racing a delete', () => {
       async (transaction) =>
         await reviseMessage(transaction, clock, idOf(room, 'alice'), id, 'back'),
     );
-    expect(await settlesWithin(editing, BLOCKED_FOR_MS)).toBe(false);
-    deleting.release();
+    try {
+      expect(await settlesWithin(editing, BLOCKED_FOR_MS)).toBe(false);
+    } finally {
+      deleting.release();
+    }
     await deleted;
     const outcome = await editing.then(
       () => 'edited',
@@ -381,8 +384,12 @@ describe('integration: an edit waiting on another', () => {
     const two = atomicallyOn(db)(
       async (transaction) => await reviseMessage(transaction, clock, alice.userId, id, 'v0'),
     );
-    expect(await settlesWithin(two, BLOCKED_FOR_MS)).toBe(false);
-    first.release();
+    try {
+      expect(await settlesWithin(two, BLOCKED_FOR_MS)).toBe(false);
+    } finally {
+      // A holder left open keeps its locks and connection: later cases and the drop wait out their limits.
+      first.release();
+    }
     await Promise.all([one, two]);
     const row = await db
       .selectFrom('messages')

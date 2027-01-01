@@ -22,6 +22,7 @@ import { lapsed, type SessionLifetime } from '../../auth/session-lifetime';
 import type { SignInServer } from '../../auth/ways-in';
 import type { WorkspaceChannels } from '../channels-port';
 import type { MemberDepartures } from '../member-departures';
+import { existingWorkspace } from '../../../platform/workspace-standing';
 
 export interface WorkspaceProvisioningActor {
   readonly context: WorkspaceContext;
@@ -185,7 +186,7 @@ export const lockWorkspaceProvisioningActor = async (
     .selectFrom('workspaces')
     .select('id')
     .where('id', '=', actor.context.workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .forUpdate()
     .executeTakeFirst();
   if (workspace === undefined) throw workspaceNotFound();

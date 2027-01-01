@@ -18,6 +18,7 @@ import {
 } from '../../platform/module-kit/entitlement';
 import { recordServerAudit } from '../audit/server-audit';
 import type { ServerAuditAction } from '../audit/server-audit';
+import { existingWorkspace } from '../../platform/workspace-standing';
 
 /** What a write needs to know of the build: every module it carries, run or not, and the server's mode. */
 export interface EntitlementCatalogue {
@@ -95,7 +96,7 @@ export const applyEntitlements = async (
     .selectFrom('workspaces')
     .select('id')
     .where('id', 'in', workspaceIds)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .orderBy('id')
     .forUpdate()
     .execute();

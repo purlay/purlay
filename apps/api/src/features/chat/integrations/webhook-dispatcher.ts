@@ -19,6 +19,7 @@ import {
   type FetchOptions,
 } from '../../../modules/images/fetch-external';
 import { DELIVERY_LIFETIME_MS, webhookTarget } from './outgoing-webhooks';
+import { openWorkspace } from '../../../platform/workspace-standing';
 
 const LEASE = 60_000;
 const RETENTION = 7 * DELIVERY_LIFETIME_MS;
@@ -159,7 +160,7 @@ const dispatchBatch = async ({
       .where('h.paused', '=', false)
       .where('h.revoked_at', 'is', null)
       .where('c.deleted_at', 'is', null)
-      .where('w.deleted_at', 'is', null)
+      .where(openWorkspace('w'))
       .where('c.type', '!=', 'direct_message')
       .where((eb) =>
         eb.or([
@@ -225,7 +226,7 @@ const dispatchBatch = async ({
           .where('h.revoked_at', 'is', null)
           .where('h.paused', '=', false)
           .where('c.deleted_at', 'is', null)
-          .where('w.deleted_at', 'is', null)
+          .where(openWorkspace('w'))
           .where((eb) =>
             eb.or([
               eb('d.message_id', 'is', null),

@@ -1,5 +1,7 @@
 # D-242. An owner deletes a workspace: gone at once, kept for a week, then erased — builds on D-9, D-26, D-27, D-140, D-141; closes #870
 
+*Amended by D-568: the condition the guard and every other door ask is written in one file.*
+
 **Context.** Once made, a workspace could not be removed: the API reserved `DELETE /api/workspaces/:workspaceId` as
 "not built", and `workspaces.deleted_at` (0003) was honoured by the tenancy guard but written by nothing. A team that
 leaves, or a workspace made by mistake, stayed on the server with every message and file in it — personal data kept

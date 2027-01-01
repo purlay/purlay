@@ -13,6 +13,7 @@ import type { WorkspaceContext } from '../../platform/tenancy';
 import type { WorkspaceChannels } from './channels-port';
 import { recordAudit } from '../audit/audit';
 import { requireWorkspaceMembership } from '../../platform/tenancy';
+import { existingWorkspace, openWorkspace } from '../../platform/workspace-standing';
 
 const ownersOnly = (): AppError =>
   new AppError({
@@ -33,7 +34,7 @@ export const readRetention = async (
     .selectFrom('workspaces')
     .select('retention_days')
     .where('id', '=', context.workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(openWorkspace())
     .executeTakeFirstOrThrow();
   return {
     retentionDays: row.retention_days,
@@ -57,7 +58,7 @@ export const setRetention = async (
     .selectFrom('workspaces')
     .select('retention_days')
     .where('id', '=', context.workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .forUpdate()
     .executeTakeFirstOrThrow();
   const now = await requireWorkspaceMembership(executor, context.userId, context.workspaceId);

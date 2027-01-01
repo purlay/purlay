@@ -41,6 +41,7 @@ import { authMethods } from '../auth-methods';
 import type { RouteContext } from '../route-context';
 import { requireSession } from '../session';
 import { queryOf, validated } from '../validate';
+import { existingWorkspace } from '../../../platform/workspace-standing';
 
 export const workspaceSecurityRoutes = (
   { dependencies }: RouteContext,
@@ -82,7 +83,7 @@ export const workspaceSecurityRoutes = (
         .selectFrom('workspaces')
         .select(['id', 'name', 'slug'])
         .where('slug', '=', input.workspace)
-        .where('deleted_at', 'is', null)
+        .where(existingWorkspace())
         .executeTakeFirst();
       if (row === undefined) throw workspaceNotFound();
       const context = await requireWorkspaceSecurityMembership(

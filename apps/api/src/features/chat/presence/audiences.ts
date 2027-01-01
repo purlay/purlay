@@ -9,6 +9,7 @@
 import { sql } from '@purlay/db';
 import type { ChatDb } from '../schema';
 import { channelAudienceQuery } from '../channels/guard';
+import { openWorkspace } from '../../../platform/workspace-standing';
 
 interface Member {
   readonly workspace_id: string;
@@ -38,7 +39,7 @@ const membersAround = async (
       'workspace_members.user_id',
       'workspace_members.access_kind',
     ])
-    .where('workspaces.deleted_at', 'is', null)
+    .where(openWorkspace('workspaces'))
     .where('workspace_members.workspace_id', 'in', (eb) =>
       eb
         .selectFrom('workspace_members as theirs')

@@ -49,6 +49,7 @@ import {
   type UserTokens,
 } from '../../platform/github-app-api';
 import { appJwt } from '../../platform/github-app-key';
+import { existingWorkspace, openWorkspace } from '../../platform/workspace-standing';
 
 /** How long a trip to GitHub and back may take: GitHub's own codes last ten minutes. */
 const HANDSHAKE_TTL_MS = 10 * 60 * 1000;
@@ -420,7 +421,7 @@ const placeOf = async (database: Executor, trip: Handshake): Promise<string> => 
           .selectFrom('workspaces')
           .select('slug')
           .where('id', '=', trip.workspace_id)
-          .where('deleted_at', 'is', null)
+          .where(existingWorkspace())
           .executeTakeFirst();
   return workspace === undefined ? '/' : `/w/${workspace.slug}/settings/integrations`;
 };
@@ -512,7 +513,7 @@ const connect = async (
       .select('workspace_members.role')
       .where('workspace_members.workspace_id', '=', workspaceId)
       .where('workspace_members.user_id', '=', trip.user_id)
-      .where('workspaces.deleted_at', 'is', null)
+      .where(openWorkspace('workspaces'))
       .forShare()
       .executeTakeFirst();
     if (owner?.role !== 'owner') return 'not-yours';

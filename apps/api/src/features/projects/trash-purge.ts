@@ -19,6 +19,7 @@ import { holdProjects, lockItems } from './lock-order';
 import type { ProjectsDb, ProjectsTx } from './schema';
 import { deletedItemOf, mayPurge } from './trash';
 import { projectArchived } from './write-rule';
+import { retainableWorkspace } from '../../platform/workspace-standing';
 
 /** The items one turn of the clock's purge looks at: what they are part of goes whole, in one transaction. */
 export const PURGE_BATCH_ITEMS = 500;
@@ -147,7 +148,7 @@ export const purgeTrashOfAll = async (
     .distinct()
     .where('work_items.deletion_id', 'is not', null)
     .where('work_items.deleted_at', '<=', dueBefore(clock))
-    .where('workspaces.deleted_at', 'is', null)
+    .where(retainableWorkspace('workspaces'))
     .execute();
   let deletions = 0;
   const failed: { readonly workspaceId: string; readonly error: unknown }[] = [];
@@ -162,7 +163,7 @@ export const purgeTrashOfAll = async (
             .selectFrom('workspaces')
             .select('id')
             .where('id', '=', workspaceId)
-            .where('deleted_at', 'is', null)
+            .where(retainableWorkspace())
             .executeTakeFirst();
           if (standing === undefined) return 0;
           return await purgeTrash(transaction, clock, workspaceId);

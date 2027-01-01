@@ -47,6 +47,7 @@ import { scheduledDeletionsOf } from './deletion';
 import { activeWorkspaceMembership } from '../../platform/membership-access';
 import { noWorkspaceChannels, type WorkspaceChannels } from './channels-port';
 import { knownTimeZone } from './time-zone';
+import { existingWorkspace, openWorkspace } from '../../platform/workspace-standing';
 
 /** The database speaks snake_case; the wire speaks camelCase. Mapped here, once. */
 interface WorkspaceRow {
@@ -192,7 +193,7 @@ export const membershipsOf = async (
       ...grantColumns,
     ])
     .where('workspace_members.user_id', '=', userId)
-    .where('workspaces.deleted_at', 'is', null)
+    .where(openWorkspace('workspaces'))
     .where(activeWorkspaceMembership({ visibilityOnly: true }))
     .orderBy('workspace_members.joined_at', 'asc')
     // Workspaces joined at the same moment must not change places from one read to the next.
@@ -349,7 +350,7 @@ export const workspaceIn = async (
     .selectFrom('workspaces')
     .select(['id', 'name', 'slug', 'avatar_url'])
     .where('id', '=', context.workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(openWorkspace())
     .executeTakeFirstOrThrow();
   return asWorkspace(row);
 };
@@ -385,7 +386,7 @@ export const renameWorkspace = async (
     .selectFrom('workspaces')
     .select(['id', 'name', 'slug', 'avatar_url'])
     .where('id', '=', context.workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .forUpdate()
     .executeTakeFirstOrThrow();
   // The role as it is now, under the lock a role change takes too: an admin demoted after the

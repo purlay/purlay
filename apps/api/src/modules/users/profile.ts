@@ -26,6 +26,7 @@ import type { Clock } from '../../platform/clock';
 import { requireEndAhead } from '../../platform/ends-ahead';
 import { AppError } from '../../platform/errors';
 import { asProfile, isNameGitHubs, type ProfileRow } from '../workspaces/profile';
+import { openWorkspace } from '../../platform/workspace-standing';
 
 /**
  * The status line a request writes, whole (D-330), or undefined when it names none of its three fields. Words are
@@ -159,7 +160,7 @@ const workspacesOf = async (executor: Executor, userId: string): Promise<Profile
     .innerJoin('workspace_members as everyone', 'everyone.workspace_id', 'mine.workspace_id')
     .select(['mine.workspace_id as workspaceId', 'everyone.user_id as memberId'])
     .where('mine.user_id', '=', userId)
-    .where('workspaces.deleted_at', 'is', null)
+    .where(openWorkspace('workspaces'))
     .orderBy('mine.workspace_id')
     .execute();
   const byWorkspace = new Map<string, string[]>();

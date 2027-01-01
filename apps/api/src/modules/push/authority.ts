@@ -11,6 +11,7 @@ import type { WorkspaceAccessLifetime } from '../../platform/workspace-access-fa
 import { readonlyWorkspaceAccess } from '../../platform/workspace-delivery-access';
 import { withinRequest } from '../../platform/logging';
 import { AppError } from '../../platform/errors';
+import { openWorkspace } from '../../platform/workspace-standing';
 
 interface PushAuthority {
   readonly database: Executor;
@@ -39,7 +40,7 @@ export const currentPushDevice = async (
     .where(companySessionAllowsWorkspace('live', claim.workspaceId))
     .where('person.deleted_at', 'is', null)
     .where('person.suspended_at', 'is', null)
-    .where('workspace.deleted_at', 'is', null);
+    .where(openWorkspace('workspace'));
   const device =
     claim.apnsScope === undefined
       ? await liveSession
@@ -128,7 +129,7 @@ export const currentPushSource = async (
           .where('e.module', '=', claim.module)
           .where('e.kind', '=', claim.kind)
           .where('e.read_at', 'is', null)
-          .where('w.deleted_at', 'is', null)
+          .where(openWorkspace('w'))
           .where('person.deleted_at', 'is', null)
           .where('person.suspended_at', 'is', null)
           .executeTakeFirst()) !== undefined

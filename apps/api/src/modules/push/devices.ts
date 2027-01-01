@@ -16,6 +16,7 @@ import type { VapidKeys } from './vapid';
 import { pushBody, saidOf } from './words';
 import type { WorkspaceAccessLifetime } from '../../platform/workspace-access-facts';
 import { eligiblePushSources } from './workspace-access';
+import { openWorkspace } from '../../platform/workspace-standing';
 
 /** The server's push keys, or where to ask for them when an administrator can change them while the server runs. */
 export type PushKeys = VapidKeys | (() => Promise<VapidKeys | undefined>);
@@ -266,7 +267,7 @@ export const routeInbox = async (
     .where('e.id', 'in', entryIds)
     // What was read meanwhile, or whose person or workspace is gone, is not worth a push.
     .where('e.read_at', 'is', null)
-    .where('w.deleted_at', 'is', null)
+    .where(openWorkspace('w'))
     .where('person.deleted_at', 'is', null)
     .where('person.suspended_at', 'is', null)
     .execute();

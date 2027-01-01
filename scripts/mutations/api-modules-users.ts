@@ -471,7 +471,7 @@ export const API_MODULES_USERS: readonly Mutation[] = [
     id: 'profile-told-in-archived-workspaces',
     why: 'a profile change reaches the people of a workspace that is gone',
     file: 'apps/api/src/modules/users/profile.ts',
-    find: "    .where('workspaces.deleted_at', 'is', null)\n",
+    find: "    .where(openWorkspace('workspaces'))\n",
     replace: '',
     tests: ['apps/api/src/modules/users/profile.integration.test.ts'],
   },

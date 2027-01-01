@@ -12,6 +12,7 @@ import { isServerAdmin, requireWorkspaceMembership } from '../../../platform/ten
 import { requireAttachmentById } from '../channels/guard';
 import type { ChatDb } from '../schema';
 import { runsTheWorkspace } from './reports';
+import { existingWorkspace } from '../../../platform/workspace-standing';
 
 /** The workspaces with an open report of the message this file hangs on, by somebody other than about the reader. */
 const reportedFile = async (
@@ -34,7 +35,7 @@ const reportedFile = async (
     ])
     .where('attachments.id', '=', attachmentId)
     .where('messages.deleted_at', 'is', null)
-    .where('workspaces.deleted_at', 'is', null)
+    .where(existingWorkspace('workspaces'))
     .where((eb) =>
       eb.exists(
         eb

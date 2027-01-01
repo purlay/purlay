@@ -35,6 +35,7 @@ import { countArrival } from '../messages/delivery';
 import { publishArrival } from '../messages/messages';
 import { readBuilt } from '../messages/reader';
 import { readDelivery, summaryOf } from './github-events';
+import { openWorkspace } from '../../../platform/workspace-standing';
 
 export interface WebhookDependencies {
   readonly database: ChatDb;
@@ -109,7 +110,7 @@ const feedOf = async (executor: ChatDb, feedId: string): Promise<FeedRow | undef
     ])
     .select('channels.deleted_at as archived_at')
     .where('github_repo_feeds.id', '=', feedId)
-    .where('workspaces.deleted_at', 'is', null)
+    .where(openWorkspace('workspaces'))
     .executeTakeFirst();
 
 /**

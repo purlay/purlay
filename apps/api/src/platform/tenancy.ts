@@ -32,6 +32,7 @@ import { currentRequest } from './logging';
 import { asGrants, grantColumns } from './grants';
 import { inTheCore } from './module-budget';
 import { activeWorkspaceMembership } from './membership-access';
+import { openWorkspace } from './workspace-standing';
 import { requireWorkspaceContentAccess } from './workspace-content-access';
 
 export {
@@ -175,7 +176,7 @@ const readWorkspaceMembership = async (
     ])
     .where('workspace_members.workspace_id', '=', workspaceId)
     .where('workspace_members.user_id', '=', userId)
-    .where('workspaces.deleted_at', 'is', null)
+    .where(openWorkspace('workspaces'))
     .where(activeWorkspaceMembership({ visibilityOnly: true }))
     .executeTakeFirst();
 
@@ -244,7 +245,7 @@ export const requireStillAtWork = async (
     .select(['workspace_members.role', 'workspace_members.access_kind'])
     .where('workspace_members.workspace_id', '=', workspaceId)
     .where('workspace_members.user_id', '=', userId)
-    .where('workspaces.deleted_at', 'is', null)
+    .where(openWorkspace('workspaces'))
     .where(activeWorkspaceMembership({ visibilityOnly: true }))
     .executeTakeFirst();
   if (now === undefined) throw workspaceNotFound();

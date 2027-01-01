@@ -9,6 +9,7 @@ import { AppError } from '../../../platform/errors';
 import { atomicallyOn } from '../../../platform/transactions';
 import type { ChatDb } from '../schema';
 import { chatPushNotices, URGENT_REPEAT_WINDOW_MS } from './push-notices';
+import { openWorkspace } from '../../../platform/workspace-standing';
 
 const INTERVAL_MS = 2 * 60_000;
 const BATCH_SIZE = 100;
@@ -82,7 +83,7 @@ export const deliverUrgentRepeats = async ({
           'notice.workspace_id as workspaceId',
           'repeat.next_at as nextAt',
           'workspace.urgent_messages_enabled as enabled',
-          'workspace.deleted_at as workspaceDeletedAt',
+          openWorkspace('workspace').as('workspaceOpen'),
         ])
         .where('repeat.next_at', '<=', now)
         .orderBy('repeat.next_at')
@@ -125,7 +126,7 @@ export const deliverUrgentRepeats = async ({
       const createdAt = new Date(at + slot * INTERVAL_MS);
       const expiresAt = new Date(createdAt.getTime() + INTERVAL_MS);
       const eligible =
-        candidate.workspaceDeletedAt === null &&
+        candidate.workspaceOpen &&
         candidate.enabled &&
         row.readAt === null &&
         !(await inDeepWork(tx, candidate.workspaceId, [row.userId], now)).has(row.userId) &&

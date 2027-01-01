@@ -42,6 +42,7 @@ import { gathered } from './many/notices';
 import type { ProjectsTx } from './schema';
 import { isAway } from '../../platform/errors';
 import { gaveWay } from './worker-failures';
+import { openWorkspace } from '../../platform/workspace-standing';
 
 /** The rows it needed were held too long by somebody else: kept as a refusal so that it waits its turn, and said to nobody. */
 const BUSY = 'BUSY';
@@ -108,7 +109,7 @@ const dayHere = async (
     .selectFrom('workspaces')
     .select('time_zone')
     .where('id', '=', workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(openWorkspace())
     .where(entitled.has('workspaces.id'))
     .executeTakeFirst();
   return workspace === undefined ? null : dayInZone(zoneOfDays(workspace.time_zone), now);

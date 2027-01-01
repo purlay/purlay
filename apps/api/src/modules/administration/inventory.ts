@@ -29,6 +29,7 @@ import { snapshotOn } from '../../platform/transactions';
 import { accountMaySignIn } from '../../platform/may-sign-in';
 import type { SignInServer } from '../auth/ways-in';
 import { whoCanSignIn } from '../workspaces/who-can-sign-in';
+import { existingWorkspace } from '../../platform/workspace-standing';
 
 /** How many owners the list names of each workspace; its own page names more. */
 const LISTED_OWNERS = 3;
@@ -128,7 +129,7 @@ const soleOwnershipsOf = async (
     .select(['w.id', 'w.name'])
     .where('m.user_id', '=', userId)
     .where('m.role', '=', 'owner')
-    .where('w.deleted_at', 'is', null)
+    .where(existingWorkspace('w'))
     .orderBy(sql`lower(w.name)`)
     .orderBy('w.id')
     .execute();
@@ -185,7 +186,7 @@ export const serverUserDetail = async (
     .innerJoin('workspaces as w', 'w.id', 'm.workspace_id')
     .select(['w.id', 'w.name', 'w.slug', 'm.role'])
     .where('m.user_id', '=', userId)
-    .where('w.deleted_at', 'is', null)
+    .where(existingWorkspace('w'))
     .orderBy('w.id', 'desc')
     .limit(51);
   if (after !== undefined) memberships = memberships.where('w.id', '<', after);
@@ -330,7 +331,7 @@ const workspaceRows = async (
   if (selection.after !== undefined) statement = statement.where('w.id', '<', selection.after);
   if (selection.status === 'deleted') statement = statement.where('w.deleted_at', 'is not', null);
   else if (selection.status === 'active' || selection.status === 'full')
-    statement = statement.where('w.deleted_at', 'is', null);
+    statement = statement.where(existingWorkspace('w'));
   if (selection.status === 'full')
     statement = statement.where(used, '>=', sql<string>`w.storage_quota_bytes`);
   const words = selection.q?.trim();

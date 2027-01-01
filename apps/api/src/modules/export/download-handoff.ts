@@ -13,6 +13,7 @@ import { atomicallyOn } from '../../platform/transactions';
 import { workspaceNativeDeadline } from '../../platform/workspace-access';
 import { requireLegacyPersonalArchive, requirePreparedWorkspaceSet } from './source';
 import { accountMaySignIn } from '../../platform/may-sign-in';
+import { openWorkspace } from '../../platform/workspace-standing';
 
 export type ArchiveDownloadHandoff = (dependencies: DeferredSourceDependencies) => Promise<void>;
 
@@ -248,7 +249,7 @@ export const archiveDownloadHandoff = (input: {
           on download_workspace.id = download_owner.workspace_id
         where download_owner.workspace_id = ${claimed.workspaceIds[0] ?? null}::uuid
           and download_owner.user_id = ${claimed.userId} and download_owner.role = 'owner'
-          and download_owner.access_kind = 'member' and download_workspace.deleted_at is null
+          and download_owner.access_kind = 'member' and ${openWorkspace('download_workspace')}
       )`;
       const value = {
         predicate: sql<boolean>`(${identity} and ${caller} and ${original} and ${native} and ${owner})`,

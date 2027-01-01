@@ -14,6 +14,7 @@ import {
 } from '../../../platform/tenancy';
 import { lapsed, type SessionLifetime } from '../../auth/session-lifetime';
 import { accountMaySignIn } from '../../../platform/may-sign-in';
+import { existingWorkspace } from '../../../platform/workspace-standing';
 
 export interface CompanyIdentityActor {
   readonly context: WorkspaceContext;
@@ -91,7 +92,7 @@ const lockIdentityMemberRows = async (
     .selectFrom('workspaces')
     .select('id')
     .where('id', '=', workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .forUpdate()
     .executeTakeFirst();
   if (workspace === undefined) throw workspaceNotFound();

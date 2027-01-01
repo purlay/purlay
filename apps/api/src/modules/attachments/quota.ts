@@ -16,6 +16,7 @@ import type { Clock } from '../../platform/clock';
 import { AppError } from '../../platform/errors';
 import type { WorkspaceContext } from '../../platform/tenancy';
 import { recordAudit } from '../audit/audit';
+import { existingWorkspace } from '../../platform/workspace-standing';
 
 export interface Storage {
   readonly quotaBytes: bigint;
@@ -125,7 +126,7 @@ export const operateQuota = async (
     .selectFrom('workspaces')
     .select('id')
     .where('slug', '=', slug)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .executeTakeFirst();
   if (workspace === undefined) return null;
   const now = await storageOf(executor, workspace.id, { lock: quotaBytes !== null });

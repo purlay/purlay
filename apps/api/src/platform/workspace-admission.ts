@@ -10,6 +10,7 @@ import { liveCompanySessionProof } from './company-session';
 import { reachesModuleOf } from './membership-access';
 import type { WorkspaceAccessLifetime } from './workspace-access-facts';
 import { admittedSessions, type StandingSessions } from './workspace-content-fence';
+import { openWorkspace } from './workspace-standing';
 
 export interface AskingSession {
   readonly sessionId: string;
@@ -98,7 +99,7 @@ export const readAdmittedSessions = async (
         (join) => join.onTrue(),
       )
       .where('workspaces.id', '=', workspaceId)
-      .where('workspaces.deleted_at', 'is', null)
+      .where(openWorkspace('workspaces'))
       .select((eb) => [
         sql<string>`asked.place`.as('place'),
         'workspaces.id as workspaceId',

@@ -41,6 +41,7 @@ import {
   synchronizeLegacyManualRole,
 } from '../workspaces/provisioning/legacy-writers';
 import { whoCanSignIn } from '../workspaces/who-can-sign-in';
+import { existingWorkspace } from '../../platform/workspace-standing';
 
 export interface HandoverDependencies {
   readonly database: Executor;
@@ -72,7 +73,7 @@ const liveWorkspace = async (
     .selectFrom('workspaces')
     .select(['name', 'slug'])
     .where('id', '=', workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .executeTakeFirst();
   if (workspace === undefined) throw workspaceNotFound();
   return workspace;

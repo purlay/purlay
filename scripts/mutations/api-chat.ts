@@ -962,8 +962,8 @@ export const API_CHAT: readonly Mutation[] = [
     id: 'report-about-its-reader',
     why: 'an owner reads that they were reported, by whom and in what words',
     file: 'apps/api/src/features/chat/reports/reports.ts',
-    find: "    .where('workspaces.deleted_at', 'is', null)\n    .where('content_reports.reported_user_id', '<>', scope.userId);",
-    replace: "    .where('workspaces.deleted_at', 'is', null);",
+    find: "    .where(existingWorkspace('workspaces'))\n    .where('content_reports.reported_user_id', '<>', scope.userId);",
+    replace: "    .where(existingWorkspace('workspaces'));",
     tests: ['apps/api/src/features/chat/http/reports.integration.test.ts'],
   },
   {

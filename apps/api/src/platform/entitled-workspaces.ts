@@ -18,6 +18,7 @@ import type {
 } from './module-kit/entitlement';
 import type { WorkspaceScope } from './ports/record-ref';
 import { mintTurn } from './workspace-turn';
+import { openWorkspace } from './workspace-standing';
 
 /** Workspaces read at a time: a page is one statement and one read of the grants, however many workspaces there are. */
 export const ENTITLED_PAGE_SIZE = 100;
@@ -95,7 +96,7 @@ export const entitledWorkspaces = (
       const found = await database
         .selectFrom('workspaces')
         .select(['id', sql<Date>`now()`.as('read_at')])
-        .where('deleted_at', 'is', null)
+        .where(openWorkspace())
         .$if(after !== undefined, (query) => query.where('id', '>', after ?? ''))
         .where(has('workspaces.id'))
         .orderBy('id')

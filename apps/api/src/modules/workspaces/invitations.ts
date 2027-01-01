@@ -57,6 +57,7 @@ import {
   requireLegacyAdmissionOpen,
   recordLegacyManualAdmission,
 } from './provisioning/legacy-writers';
+import { openWorkspace } from '../../platform/workspace-standing';
 
 export const notFound = (): AppError =>
   new AppError({
@@ -77,7 +78,7 @@ export const linkOpens = (
   eb.and([
     eb('workspace_invitations.revoked_at', 'is', null),
     eb('workspace_invitations.expires_at', '>', now),
-    eb('workspaces.deleted_at', 'is', null),
+    openWorkspace('workspaces'),
     eb.or([
       eb('workspace_invitations.access_kind', '=', 'member'),
       eb.and([

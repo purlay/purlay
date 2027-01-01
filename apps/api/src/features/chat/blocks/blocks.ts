@@ -17,6 +17,7 @@ import { memberReadScope } from '../channels/read-scope';
 import { waitingNotifications } from '../channels/read-state';
 import { unreadCondition, unreadMessages } from '../channels/unread';
 import type { Told } from '../notifications/notifications';
+import { openWorkspace } from '../../../platform/workspace-standing';
 
 /** What a block, or lifting one, did: whether it changed the list, and the channels whose numbers moved. */
 export interface BlockChange {
@@ -110,7 +111,7 @@ const canSee = async (
     .innerJoin('workspace_members as theirs', 'theirs.workspace_id', 'workspaces.id')
     .innerJoin('users as other', 'other.id', 'theirs.user_id')
     .select('workspaces.id')
-    .where('workspaces.deleted_at', 'is', null)
+    .where(openWorkspace('workspaces'))
     .where('workspace_members.user_id', '=', userId)
     .where(activeWorkspaceMembership())
     .where('theirs.user_id', '=', otherId)

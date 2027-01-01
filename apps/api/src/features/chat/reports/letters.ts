@@ -15,6 +15,7 @@ import type { Logger } from '../../../platform/logging';
 import type { MailMessage, SendMail } from '../../../platform/mail';
 import { atomicallyOn } from '../../../platform/transactions';
 import type { ChatDb, ChatTx } from '../schema';
+import { existingWorkspace } from '../../../platform/workspace-standing';
 
 export interface ReportMailDependencies {
   readonly database: ChatDb;
@@ -117,7 +118,7 @@ const waitingFor = async (transaction: ChatTx, now: Date, userId: string): Promi
     ])
     .where('content_reports.closed_at', 'is', null)
     .where('content_reports.reported_user_id', '<>', userId)
-    .where('workspaces.deleted_at', 'is', null)
+    .where(existingWorkspace('workspaces'))
     .where((eb) =>
       eb.or([
         eb.exists(

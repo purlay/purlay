@@ -1,6 +1,7 @@
 # D-503. A server administrator adds a person, and sends a link to choose a password — amends D-179, D-363, D-481
 
 *Amended by D-567: a person who has been added can be given a workspace of their own from the console.*
+*Amended by D-568: what the console reads of a person’s workspaces is asked in one file.*
 
 *Amended by D-540: whose sign-in an account is has one answer for this link and for the person's own first password; whom the link is refused for is as it was (§4).*
 

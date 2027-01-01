@@ -1,5 +1,7 @@
 # D-567. The server's administrator makes a workspace for somebody, and reads one workspace's page — amends D-278, D-503
 
+*Amended by D-568: which workspaces its acts reach is asked in one file, as `existingWorkspace`.*
+
 **Context.** The console listed workspaces and changed their quota and modules (D-278). Where not everybody may make a workspace (D-155), whoever may had to make one and then hand it on, being a member of it meanwhile. An administrator who adds a person (D-503) had no way to give them a place to work.
 
 **Decision.**

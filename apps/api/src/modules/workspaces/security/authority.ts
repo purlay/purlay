@@ -14,6 +14,7 @@ import {
 } from '../../../platform/tenancy';
 import { lapsed, type SessionLifetime } from '../../auth/session-lifetime';
 import { accountMaySignIn } from '../../../platform/may-sign-in';
+import { existingWorkspace } from '../../../platform/workspace-standing';
 
 export interface WorkspaceSecurityActor {
   readonly context: WorkspaceSecurityContext;
@@ -95,7 +96,7 @@ export const lockWorkspaceSecurityActor = async (
     .selectFrom('workspaces')
     .selectAll()
     .where('id', '=', actor.context.workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .forUpdate()
     .executeTakeFirst();
   if (workspace === undefined) throw workspaceNotFound();

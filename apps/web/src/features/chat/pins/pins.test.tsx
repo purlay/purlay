@@ -10,6 +10,8 @@ import { act, within } from '@testing-library/react';
 import type { Message, PinList, PinnedMessage, ThreadPage } from '@purlay/types';
 import { ApiError } from '../../../data/errors';
 import { workspaceAccessChanged } from '../../../data/access-change';
+import { en } from '../../../i18n/catalogue/en';
+import { tr } from '../../../i18n/catalogue/tr';
 import { keys } from '../../../data/keys';
 import { expectNoAxeViolations } from '../../../testing/axe';
 import { mountChannel, page, settle, type ChannelView } from '../../../testing/channel-harness';
@@ -83,6 +85,15 @@ const openPins = async (view: ChannelView): Promise<void> => {
 
 const panelOf = (view: ChannelView): HTMLElement =>
   view.getByRole('complementary', { name: /^Pinned/ });
+
+describe('the names of a pin’s buttons', () => {
+  test('begin with the words seen on them, in every language (#3166, WCAG 2.5.3)', () => {
+    for (const words of [en, tr]) {
+      expect(words['pins.jumpTo'].startsWith(words['pins.jump'])).toBe(true);
+      expect(words['pins.unpinOf'].startsWith(words['pins.unpin'])).toBe(true);
+    }
+  });
+});
 
 describe('pinning a message', () => {
   test.each(['pending-overlay', 'late-confirmed-fallback'] as const)(
@@ -812,7 +823,7 @@ describe('the Pins panel', () => {
     });
     await openPins(view);
     await person().click(
-      within(panelOf(view)).getByRole('button', { name: /^Go to the message from/ }),
+      within(panelOf(view)).getByRole('button', { name: /^Go to message from/ }),
     );
     await settle();
     expect(view.world.history.stack.at(-1)).toBe(`/w/acme/c/${IDS.api}?message=${reply.id}`);

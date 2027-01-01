@@ -7,6 +7,8 @@
  *   not be read says so, with Retry, rather than passing for an empty one.
  * - **Members change it**: Add a bookmark, and × on a chip, are a member's; anyone else who can see the
  *   channel reads the row, and sees nothing at all when it is empty.
+ * - **Under a finger no × is drawn** over the chip's glyph: a chip held still opens a sheet (D-539) that
+ *   copies its link or removes it, by name. The button stays for a screen reader.
  * - **Undo** for a removal: the toast adds the same address and name back.
  * - A chip opens its address in a new tab, without telling the site where it came from.
  */
@@ -16,6 +18,7 @@ import type { BookmarkList, Channel, ChannelBookmark } from '@purlay/types';
 import { BOOKMARK_TITLE_MAX, BOOKMARKS_MAX } from '@purlay/types';
 import { Icon } from '../../../components/icon';
 import { useApi } from '../../../data/api-provider';
+import { useContentPorts } from '../../content/content-ports';
 import { withoutPassword } from '../../../data/address-with-password';
 import { isApiError } from '../../../data/errors';
 import { useDescribeFailure } from '../../../data/failure';
@@ -23,6 +26,7 @@ import { keys } from '../../../data/keys';
 import { captureAccess } from '../../../data/access-revision';
 import { begunDraft, useBegunDraft } from '../../../data/use-begun-draft';
 import { useI18n } from '../../../i18n/i18n-provider';
+import { ActionSheet } from '../../../ui/action-sheet';
 import { useArrivals, type ArrivalProps } from '../../../ui/arrival';
 import { BegunNotice } from '../../../ui/begun-notice';
 import { Button } from '../../../ui/button';
@@ -32,10 +36,12 @@ import { Dialog } from '../../../ui/dialog';
 import { perOpening, useStillHere } from '../../../ui/per-opening';
 import { TextField } from '../../../ui/text-field';
 import { useToast } from '../../../ui/toast';
+import { MenuItem } from '../../../ui/menu';
 import { PRESS_AREA } from '../../../ui/press-area';
 import { useSession } from '../../session/session';
 import { bookmarkTitle, bookmarkUrl } from './bookmark-input';
 import { EXTERNAL_LINK } from '../../../ui/external-link';
+import { useHeld } from './use-held';
 
 interface Added {
   readonly url: string;
@@ -187,23 +193,36 @@ const Chip = ({
   readonly arrival: ArrivalProps;
 }): React.JSX.Element => {
   const { t } = useI18n();
+  const { show } = useToast();
+  const { copy } = useContentPorts();
+  const link = useRef<HTMLAnchorElement>(null);
+  const held = useHeld(onRemove !== null);
   return (
     <li
       {...arrival}
       className="group/chip relative flex shrink-0 items-center rounded-pill border-hairline border-border-subtle bg-surface-050 transition-colors duration-hover ease-standard hover:bg-surface-200 data-arrived:animate-arrive"
     >
       <a
+        ref={link}
         href={bookmark.url}
         {...EXTERNAL_LINK}
         title={bookmark.url}
-        className="flex max-w-field items-center gap-1 rounded-pill px-3 py-1 text-label text-ink"
+        draggable={held.handlers === null}
+        {...held.handlers}
+        className={cn(
+          'flex max-w-field items-center gap-1 rounded-pill px-3 py-1 text-label text-ink',
+          // A held finger is this chip's: no selection and no callout of the browser's own over the sheet.
+          onRemove !== null && 'held-by-finger',
+          PRESS_AREA,
+        )}
       >
         {/* The × takes this glyph's place under the pointer or focus, so the chip never changes width. */}
         <span
           aria-hidden="true"
           className={cn(
             'inline-flex size-icon-md shrink-0 items-center justify-center text-ink-subtle',
-            onRemove !== null && 'group-focus-within/chip:invisible group-hover/chip:invisible',
+            onRemove !== null &&
+              'group-focus-within/chip:invisible group-hover/chip:invisible touch-only:group-focus-within/chip:visible',
           )}
         >
           <Icon name="link" size="sm" />
@@ -215,10 +234,41 @@ const Chip = ({
           type="button"
           aria-label={t('bookmarks.removeOf', { name: bookmark.title })}
           onClick={onRemove}
-          className="absolute inset-y-0 left-3 my-auto hidden size-icon-md items-center justify-center rounded-pill text-ink-muted hover:text-ink focus-visible:flex group-hover/chip:flex group-focus-within/chip:flex touch-only:flex"
+          className="absolute inset-y-0 left-3 z-raised my-auto hidden size-icon-md items-center justify-center rounded-pill text-ink-muted hover:text-ink focus-visible:flex group-hover/chip:flex group-focus-within/chip:flex touch-only:pointer-events-none touch-only:flex touch-only:opacity-0"
         >
           <Icon name="close" size="sm" />
         </button>
+      )}
+      {onRemove !== null && held.asked && (
+        <ActionSheet
+          title={bookmark.title}
+          open={held.open}
+          onClose={held.close}
+          onClosed={() => {
+            held.closed();
+            link.current?.focus();
+          }}
+        >
+          <MenuItem
+            glyph="invite"
+            withinPress
+            onSelect={() => {
+              copy(bookmark.url).then(
+                () => {
+                  show({ message: t('rowMenu.linkCopied') });
+                },
+                () => {
+                  show({ message: t('failure.copy'), tone: 'error' });
+                },
+              );
+            }}
+          >
+            {t('rowMenu.copyLink')}
+          </MenuItem>
+          <MenuItem glyph="delete" tone="danger" onSelect={onRemove}>
+            {t('bookmarks.removeOf', { name: bookmark.title })}
+          </MenuItem>
+        </ActionSheet>
       )}
     </li>
   );
@@ -299,7 +349,8 @@ export const BookmarkBar = ({
     >
       {/* The chips scroll on their own, so a long row never pushes "Add a bookmark" out of sight. */}
       {bookmarks.length > 0 && (
-        <ul className="flex min-w-0 items-center gap-2 overflow-x-auto">
+        // Room for a finger's press area, which a row that scrolls would cut off; nothing drawn moves.
+        <ul className="flex min-w-0 items-center gap-2 overflow-x-auto coarse:-my-3 coarse:py-3">
           {bookmarks.map((bookmark) => (
             <Chip
               key={bookmark.id}

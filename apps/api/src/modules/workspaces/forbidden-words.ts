@@ -18,6 +18,7 @@ import {
 } from '../../platform/tenancy';
 import { recordAudit } from '../audit/audit';
 import { STARTER_WORDS } from './forbidden-words-starter';
+import { existingWorkspace, openWorkspace } from '../../platform/workspace-standing';
 
 const managersOnly = (): AppError =>
   new AppError({
@@ -38,7 +39,7 @@ export const readForbiddenWords = async (
     .selectFrom('workspaces')
     .select('forbidden_words')
     .where('id', '=', context.workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(openWorkspace())
     .executeTakeFirst();
   if (workspace === undefined) throw workspaceNotFound();
   return { words: inOrder(workspace.forbidden_words) };
@@ -72,7 +73,7 @@ export const changeForbiddenWords = async (
     .selectFrom('workspaces')
     .select('forbidden_words')
     .where('id', '=', context.workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .forUpdate()
     .executeTakeFirst();
   if (workspace === undefined) throw workspaceNotFound();

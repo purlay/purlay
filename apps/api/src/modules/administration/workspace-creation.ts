@@ -20,6 +20,7 @@ import { lockServerAdministrator, type ServerAdminSession } from '../auth/server
 import type { SignInServer } from '../auth/ways-in';
 import { whoCanSignIn } from '../workspaces/who-can-sign-in';
 import { createWorkspace, type WorkspaceCreated } from '../workspaces/workspaces';
+import { existingWorkspace } from '../../platform/workspace-standing';
 
 /** What making a workspace for somebody needs: what the modules start one with (D-174), and who is told. */
 export interface WorkspaceMaking {
@@ -100,7 +101,7 @@ const madeBefore = async (
     .select('w.id')
     .where('w.slug', '=', request.slug)
     .where('w.name', '=', request.name)
-    .where('w.deleted_at', 'is', null)
+    .where(existingWorkspace('w'))
     .executeTakeFirst();
   return row?.id;
 };

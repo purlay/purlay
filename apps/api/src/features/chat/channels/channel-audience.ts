@@ -22,6 +22,7 @@ import { activeAccounts, guestAccessOf, visibleChannels } from './guard';
 import { guestMessageHistoryFor } from './history-access';
 import { channelScopeKey } from './live-history';
 import { NOBODYS_WORDS, wordsWithheld, withoutWords } from './withheld-frames';
+import { openWorkspace } from '../../../platform/workspace-standing';
 
 /** One socket, one frame of the channel, and what the socket subscribed under: absent for a frame told to the person. */
 export interface ChannelQuestion {
@@ -117,7 +118,7 @@ const readRecipients = async (
       ),
       eb
         .and([
-          eb('house.deleted_at', 'is', null),
+          openWorkspace('house'),
           reachesModuleOf('chat', recipient, sql.ref('house.id')),
           stands,
         ])

@@ -44,6 +44,7 @@ import { countArrival } from '../messages/delivery';
 import { publishArrival } from '../messages/messages';
 import { readBuilt } from '../messages/reader';
 import { webhookIdFor, webhookIdTaken } from './webhook-id';
+import { openWorkspace } from '../../../platform/workspace-standing';
 
 /** What a message a hook posted holds as its metadata: the kind `messages_event_known` knows, and the name. */
 const INCOMING_WEBHOOK_KIND = 'incoming_webhook';
@@ -305,7 +306,7 @@ const liveHook = async (executor: ChatDb, webhookId: string): Promise<LiveHook |
     ])
     .where('incoming_webhooks.id', '=', webhookId)
     .where('channels.deleted_at', 'is', null)
-    .where('workspaces.deleted_at', 'is', null)
+    .where(openWorkspace('workspaces'))
     .executeTakeFirst();
 
 /** `POST /api/webhooks/incoming/:webhookId/:secret` — the message posted, by its id. */
@@ -368,7 +369,7 @@ export const receivePost = async (
       .selectFrom('workspaces')
       .select('id')
       .where('id', '=', hook.workspace_id)
-      .where('deleted_at', 'is', null)
+      .where(openWorkspace())
       .forShare()
       .executeTakeFirst();
     if (workspace === undefined) return null;

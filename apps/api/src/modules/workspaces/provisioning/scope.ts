@@ -1,6 +1,7 @@
 /** A source projection can run only under this native transaction's workspace mutex. */
 import type { Transaction } from '@purlay/db';
 import { workspaceNotFound } from '../../../platform/tenancy';
+import { existingWorkspace } from '../../../platform/workspace-standing';
 
 const locked: unique symbol = Symbol('WorkspaceProjectionScope');
 const transactions = new WeakMap<object, Transaction>();
@@ -23,7 +24,7 @@ export const lockWorkspaceProjectionScope = async (
     .selectFrom('workspaces')
     .select('id')
     .where('id', '=', workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .forUpdate()
     .executeTakeFirst();
   if (workspace === undefined) throw workspaceNotFound();

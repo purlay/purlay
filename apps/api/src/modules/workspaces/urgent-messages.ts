@@ -7,6 +7,7 @@ import {
   type WorkspaceContext,
 } from '../../platform/tenancy';
 import { recordAudit } from '../audit/audit';
+import { existingWorkspace } from '../../platform/workspace-standing';
 
 const managersOnly = (): AppError =>
   new AppError({
@@ -28,7 +29,7 @@ export const setUrgentMessages = async (
     .selectFrom('workspaces')
     .select('urgent_messages_enabled')
     .where('id', '=', context.workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .forUpdate()
     .executeTakeFirst();
   if (workspace === undefined) throw workspaceNotFound();

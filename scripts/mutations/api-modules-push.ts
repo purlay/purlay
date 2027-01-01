@@ -383,7 +383,7 @@ export const API_MODULES_PUSH: readonly Mutation[] = [
     id: 'push-queued-inbox-ignores-workspace-deleted',
     why: 'a queued module push no longer respects the current workspace-deleted state',
     file: 'apps/api/src/modules/push/authority.ts',
-    find: "      .where('w.deleted_at', 'is', null)\n",
+    find: "      .where(openWorkspace('w'))\n",
     replace: '',
     tests: ['apps/api/src/modules/push/authority-recovery.integration.test.ts'],
   },

@@ -35,6 +35,7 @@ import {
   guestMessageHistoryFor,
   guestThreadHistoryFor,
 } from './history-access';
+import { openWorkspace } from '../../../platform/workspace-standing';
 
 /** Not exported. Naming this key is the capability, and it stays in this file. */
 const visibility: unique symbol = Symbol('ChannelContext');
@@ -108,7 +109,7 @@ export const visibleChannels = (
         .onRef('channel_members.channel_id', '=', 'channels.id')
         .on('channel_members.user_id', '=', userId),
     )
-    .where('workspaces.deleted_at', 'is', null)
+    .where(openWorkspace('workspaces'))
     .where(activeWorkspaceMembership(options))
     .where(
       sql<boolean>`(workspace_members.access_kind = 'member'

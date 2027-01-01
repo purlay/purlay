@@ -19,6 +19,7 @@ import {
   type EntitlementCatalogue,
   type EntitlementWrite,
 } from '../entitlements/apply';
+import { existingWorkspace } from '../../platform/workspace-standing';
 
 export const changeServerAdministrator = async (
   tx: Transaction,
@@ -161,7 +162,7 @@ export const changeServerQuota = async (
     .selectFrom('workspaces')
     .select(['slug', 'storage_quota_bytes'])
     .where('id', '=', workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .forUpdate()
     .executeTakeFirst();
   if (workspace === undefined)

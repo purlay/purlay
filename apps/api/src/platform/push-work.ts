@@ -3,6 +3,7 @@ import { isTransaction, sql, type Executor } from '@purlay/db';
 import { PUSH_PENDING_PER_PERSON, PUSH_PERSON_LOCK, PUSH_TTL_SECONDS } from './push-policy';
 import { companySessionAllowsWorkspace } from './company-session';
 import { readWorkspaceSessionAccessDecisions } from './workspace-delivery-access';
+import { openWorkspace } from './workspace-standing';
 
 export const URGENT_REPEAT_KIND = 'urgent_repeat';
 
@@ -115,7 +116,7 @@ export const enqueuePush = async (
     .selectFrom('workspaces')
     .select(['id', 'access_policy_epoch'])
     .where('id', 'in', [...new Set(work.map((item) => item.workspaceId))])
-    .where('deleted_at', 'is', null)
+    .where(openWorkspace())
     .execute();
   const epochs = new Map(workspaces.map((row) => [row.id, row.access_policy_epoch]));
   const eligible = new Map<string, ReadonlySet<string>>();

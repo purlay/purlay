@@ -16,6 +16,7 @@ import {
   type QuotaKind,
 } from '../../platform/quotas';
 import { recordAudit } from '../audit/audit';
+import { existingWorkspace } from '../../platform/workspace-standing';
 
 export interface QuotaLine {
   readonly kind: QuotaKind;
@@ -35,7 +36,7 @@ const workspaceBySlug = async (executor: Executor, slug: string): Promise<string
       .selectFrom('workspaces')
       .select('id')
       .where('slug', '=', slug)
-      .where('deleted_at', 'is', null)
+      .where(existingWorkspace())
       .executeTakeFirst()
   )?.id ?? null;
 
@@ -109,7 +110,7 @@ export const operateQuota = async (
     .selectFrom('workspaces')
     .select('id')
     .where('id', '=', workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .forNoKeyUpdate()
     .executeTakeFirst();
   if (locked === undefined) return { kind: 'no-workspace' };

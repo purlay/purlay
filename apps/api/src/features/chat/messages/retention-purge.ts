@@ -52,6 +52,7 @@ import {
   tombstoneRows,
   type RemovedRow,
 } from './tombstone';
+import { retainableWorkspace } from '../../../platform/workspace-standing';
 
 /** Messages one transaction takes, so a long history is a loop and not one long lock. */
 export const PURGE_BATCH = 500;
@@ -441,7 +442,7 @@ const retainingWorkspaces = async (
       .selectFrom('workspaces')
       .select(['id', 'retention_days'])
       .where('retention_days', 'is not', null)
-      .where('deleted_at', 'is', null)
+      .where(retainableWorkspace())
       .orderBy('id')
       .execute()
   ).flatMap((row) =>

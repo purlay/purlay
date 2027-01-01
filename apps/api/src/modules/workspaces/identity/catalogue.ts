@@ -13,6 +13,7 @@ import {
   type CompanyIdentityDependencies,
 } from './authority';
 import { isProvedDomain } from './domains';
+import { existingWorkspace } from '../../../platform/workspace-standing';
 
 export const COMPANY_PROVIDER_PREFIX = 'workspace-oidc:';
 export const companyProviderId = (connectionId: string): string =>
@@ -46,7 +47,7 @@ const openConnections = (
     .innerJoin('workspace_identity_domains as domain', 'domain.id', 'connection.domain_id')
     .innerJoin('workspaces as workspace', 'workspace.id', 'connection.workspace_id')
     .whereRef('domain.workspace_id', '=', 'connection.workspace_id')
-    .where('workspace.deleted_at', 'is', null)
+    .where(existingWorkspace('workspace'))
     .where('connection.deleted_at', 'is', null)
     .where('domain.revoked_at', 'is', null)
     .where('domain.verified_at', 'is not', null)
@@ -155,7 +156,7 @@ export const companyConnectionSnapshot = async (
     ])
     .where('connection.id', '=', connectionId)
     .where('connection.deleted_at', 'is', null)
-    .where('workspace.deleted_at', 'is', null);
+    .where(existingWorkspace('workspace'));
   query =
     'workspaceId' in scope
       ? query.where('connection.workspace_id', '=', scope.workspaceId)

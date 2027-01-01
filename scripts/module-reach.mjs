@@ -33,6 +33,8 @@ const BASE = [
   ['platform/ports/*'],
   ['platform/tenancy'],
   ['platform/transactions'],
+  // Whether a workspace stands is written once: a query of a module's own asks it as the core does (D-568).
+  ['platform/workspace-standing'],
   ['modules/audit/audit'],
   // The workspace, held before anybody it names (D-139); how an account is erased stays the core's.
   ['modules/auth/person-locks', ['holdWorkspace', 'throughGate']],

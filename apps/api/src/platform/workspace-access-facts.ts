@@ -7,6 +7,7 @@ export {
   readWorkspacePolicyPreviewPage,
   type WorkspacePolicyPreviewCursor,
 } from './workspace-policy-preview';
+import { existingWorkspace } from './workspace-standing';
 
 export interface WorkspaceAccessLifetime {
   readonly sessionIdleTimeoutHours: number | null;
@@ -89,7 +90,9 @@ export const readWorkspaceAccessFacts = async (
           'workspace_members.guest_expires_at as guestExpiresAt',
         ])
         .where('workspaces.id', 'in', ids)
-        .where('workspaces.deleted_at', 'is', null)
+        // Standing is not asked here: a guard before the caller asks it, but for a person's own export, which holds what
+        // they wrote wherever they still are a member (D-568).
+        .where(existingWorkspace('workspaces'))
         .where('workspace_members.user_id', '=', input.userId)
         .execute(),
       transaction

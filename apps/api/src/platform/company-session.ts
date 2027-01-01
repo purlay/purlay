@@ -1,6 +1,7 @@
 /** Current company authority, shared by session resolution and canonical resource guards (D-309). */
 import { sql, type RawBuilder } from '@purlay/db';
 import { accountMaySignIn } from './may-sign-in';
+import { existingWorkspace } from './workspace-standing';
 
 interface CompanyProofCompanions {
   readonly member: string;
@@ -149,7 +150,7 @@ const canonicalLiveCompanySessionProof = (
     and ${source}
     and ${sql.ref(`${member}.access_kind`)} = 'member'
     and ${accountMaySignIn(person)}
-    and ${sql.ref(`${workspace}.deleted_at`)} is null
+    and ${existingWorkspace(workspace)}
   offset 0
 )`;
 };

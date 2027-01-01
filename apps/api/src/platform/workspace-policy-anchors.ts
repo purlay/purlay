@@ -8,6 +8,7 @@
  * turns into a read of all of them.
  */
 import { sql, type Executor, type RawBuilder } from '@purlay/db';
+import { openWorkspace } from './workspace-standing';
 
 export interface WorkspacePolicyPreviewCursor {
   readonly userId: string;
@@ -118,7 +119,7 @@ export const readWorkspacePolicyAnchors = async (
       workspaces.access_policy_epoch as "epoch", held.id as "sessionId"
     from ${source}
     cross join workspaces
-    where workspaces.id = ${workspaceId} and workspaces.deleted_at is null and ${behind}
+    where workspaces.id = ${workspaceId} and ${openWorkspace('workspaces')} and ${behind}
     order by member.user_id, held.id
     limit ${input.limit + 1}`.execute(executor);
   return rows;

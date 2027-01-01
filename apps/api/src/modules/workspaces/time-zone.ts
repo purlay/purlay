@@ -13,6 +13,7 @@ import {
   type WorkspaceContext,
 } from '../../platform/tenancy';
 import { recordAudit } from '../audit/audit';
+import { existingWorkspace } from '../../platform/workspace-standing';
 
 const managersOnly = (): AppError =>
   new AppError({
@@ -56,7 +57,7 @@ export const setWorkspaceTimeZone = async (
     .selectFrom('workspaces')
     .select('time_zone')
     .where('id', '=', context.workspaceId)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .forNoKeyUpdate()
     .executeTakeFirst();
   if (workspace === undefined) throw workspaceNotFound();

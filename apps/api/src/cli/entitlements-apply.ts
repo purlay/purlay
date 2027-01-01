@@ -19,6 +19,7 @@ import { createLogger } from '../platform/logging';
 import { SERVER_VERSION } from '../platform/server-version';
 import { sendAuditLinesTo } from '../modules/audit/lines';
 import { AppError } from '../platform/errors';
+import { existingWorkspace } from '../platform/workspace-standing';
 
 const USAGE =
   'usage: bun run entitlements:apply --file <editions.json> [--dry-run] [--cluster-ready]\nexit codes: 0 applied (or nothing to do), 1 the file takes grants away on a clustered server without --cluster-ready, 2 the file or a workspace cannot be used';
@@ -64,7 +65,7 @@ if (
         .selectFrom('workspaces')
         .select(['id', 'slug'])
         .where('slug', 'in', Object.keys(file.workspaces))
-        .where('deleted_at', 'is', null)
+        .where(existingWorkspace())
         .execute();
       const resolved = new Map(found.map((workspace) => [workspace.slug, workspace.id]));
       const plan = planEdition(file, catalogue, resolved, systemClock.now(), SERVER_VERSION);

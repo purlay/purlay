@@ -44,6 +44,7 @@ import { assertMinted, type WorkspaceContext } from '../../platform/tenancy';
 import { assertTurn } from '../../platform/workspace-turn';
 import type { PushSender } from '../push/sender';
 import { enqueuePush } from '../../platform/push-work';
+import { existingWorkspace } from '../../platform/workspace-standing';
 
 /** What the table's CHECK holds as well, so a mistake is named here and not as a database error. */
 const PARAMS_MAX_BYTES = 1024;
@@ -252,7 +253,7 @@ export const notificationSink = (dependencies: {
       .selectFrom('workspaces')
       .select('id')
       .where('id', '=', who.workspaceId)
-      .where('deleted_at', 'is', null)
+      .where(existingWorkspace())
       .forKeyShare()
       .executeTakeFirst();
     if (workspace === undefined) return [];

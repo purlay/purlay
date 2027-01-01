@@ -7,6 +7,7 @@
  */
 import type { Executor } from '@purlay/db';
 import { LEDGER_READ_MAX, readLedger } from './outbox-ledger';
+import { existingWorkspace } from './workspace-standing';
 
 const LEDGER_USAGE =
   'usage: bun run outbox:ledger <workspace slug> [--fact <id>] [--consumer <module>] [--limit <n>]';
@@ -60,7 +61,7 @@ export const runLedger = async (
     .selectFrom('workspaces')
     .select('id')
     .where('slug', '=', slug)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .executeTakeFirst();
   if (workspace === undefined) return refuse(`no workspace has the address "${slug}"`);
 

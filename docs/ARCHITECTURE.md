@@ -711,6 +711,11 @@ filter internally. A caller who has not passed through the guard has no way to o
 an unscoped query does not compile. An assertion would be the way around it, so asserting a
 `*Context` into existence is a lint error everywhere, with no exemption. (D-54)
 
+**Whether the workspace stands** is asked in one file, `platform/workspace-standing.ts`, by the guard and by every
+query of its own: `openWorkspace` for those inside, `existingWorkspace` for the console and the rules about owners,
+`retainableWorkspace` for a removal by age. A test fails on a condition written by hand
+elsewhere, but for those it lists with a reason: the deletion, the purge and the console's columns. (D-568)
+
 **Not-found over forbidden.** Requesting another workspace's resource returns **404**, never
 403. A 403 confirms the resource exists, which is itself a leak. The guard has one refusal and
 raises it for both "no such workspace" and "not your workspace", so the two are indistinguishable

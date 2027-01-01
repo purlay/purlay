@@ -30,6 +30,7 @@ import {
 import { requireMessageById } from '../channels/guard';
 import { attachmentSets } from '../messages/sets';
 import type { ChatDb, ChatSchema, ChatTx } from '../schema';
+import { existingWorkspace } from '../../../platform/workspace-standing';
 
 /** Who runs a workspace, and so decides on its reports. */
 const HANDLERS = ['owner', 'admin'] as const;
@@ -264,7 +265,7 @@ const reportsOf = (executor: ChatDb, scope: ReportScope): Reports => {
   const reports: Reports = executor
     .selectFrom('content_reports')
     .innerJoin('workspaces', 'workspaces.id', 'content_reports.workspace_id')
-    .where('workspaces.deleted_at', 'is', null)
+    .where(existingWorkspace('workspaces'))
     .where('content_reports.reported_user_id', '<>', scope.userId);
   return scope.kind === 'server'
     ? reports

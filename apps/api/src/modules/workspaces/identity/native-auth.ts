@@ -48,6 +48,7 @@ import {
   companyProviderAddress,
   companyProviderFetch,
 } from './provider-fetch';
+import { existingWorkspace } from '../../../platform/workspace-standing';
 
 interface NativeCompanyIdentityDependencies extends CompanyIdentityDependencies {
   readonly baseUrl: string;
@@ -318,7 +319,7 @@ export const companyIdentityPlugin = (
                     .selectFrom('workspaces')
                     .select('id')
                     .where('id', '=', flow.workspaceId)
-                    .where('deleted_at', 'is', null)
+                    .where(existingWorkspace())
                     .forUpdate()
                     .executeTakeFirstOrThrow();
                   const directory = await activeDirectoryIdentity(

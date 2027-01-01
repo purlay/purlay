@@ -4,6 +4,7 @@ import { currentRequest } from './logging';
 import { capturedCompanySessionProof } from './company-session';
 import { currentWorkspaceContentFence } from './workspace-content-fence';
 import { workspaceAccessRequired } from './workspace-content-access';
+import { openWorkspace } from './workspace-standing';
 
 /** A guest's access has begun and not ended, by the database's clock: expiry is read here, whatever the cleanup has done. */
 const liveGuestWindow = (): RawBuilder<boolean> => sql<boolean>`(
@@ -55,7 +56,7 @@ export const requireCapturedWorkspaceAccess = async (
     .select('workspace_members.workspace_id')
     .where('workspace_members.user_id', '=', userId)
     .where('workspace_members.workspace_id', '=', workspaceId)
-    .where('workspaces.deleted_at', 'is', null)
+    .where(openWorkspace('workspaces'))
     .where(activeWorkspaceMembership())
     .executeTakeFirst();
   if (live === undefined) throw workspaceAccessRequired(workspaceId);

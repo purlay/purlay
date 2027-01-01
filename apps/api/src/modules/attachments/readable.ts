@@ -11,6 +11,7 @@ import type { Database, Executor, Expression, ExpressionBuilder, SqlBool } from 
 import { attachmentNotFound } from '../../platform/errors';
 import { activeWorkspaceMembership } from '../../platform/membership-access';
 import { requireWorkspaceContentAccess } from '../../platform/workspace-content-access';
+import { openWorkspace } from '../../platform/workspace-standing';
 
 /** An attachment the caller may read, with where its bytes are. */
 export interface ReadableAttachment {
@@ -46,7 +47,7 @@ export const isUnsentUploadOf = (
         .whereRef('workspace_members.workspace_id', '=', 'attachments.workspace_id')
         .where('workspace_members.user_id', '=', userId)
         .where(activeWorkspaceMembership(options))
-        .where('workspaces.deleted_at', 'is', null),
+        .where(openWorkspace('workspaces')),
     ),
   ]);
 

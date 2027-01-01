@@ -12,6 +12,7 @@ import { Value } from '@sinclair/typebox/value';
 import { Uuid, type RevokedReason } from '@purlay/types';
 import { sql, type SelectQueryBuilder } from '@purlay/db';
 import type { ChatDb, ChatSchema } from '../schema';
+import { openWorkspace } from '../../../platform/workspace-standing';
 
 export type Departure = Extract<RevokedReason, 'left' | 'removed'>;
 
@@ -50,7 +51,7 @@ const inWorkspaceOf = (executor: ChatDb, userId: string): StillInWorkspace =>
         .onRef('workspace_members.workspace_id', '=', 'channels.workspace_id')
         .on('workspace_members.user_id', '=', userId),
     )
-    .where('workspaces.deleted_at', 'is', null);
+    .where(openWorkspace('workspaces'));
 
 /**
  * Of these channels, the ones the person was in and is not, each with why. Only a channel they were in is

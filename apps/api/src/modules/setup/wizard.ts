@@ -67,6 +67,7 @@ import {
   restoreAdminVerification,
   VerificationRefused,
 } from './verification';
+import { existingWorkspace } from '../../platform/workspace-standing';
 
 /** The setup's finish refused, with every reason that holds (`FinishProblem`). */
 export class FinishRefused extends Error {
@@ -125,7 +126,7 @@ const firstWorkspace = async (
     .selectFrom('workspaces')
     .select(['id', 'name', 'slug', 'avatar_url'])
     .where('created_by', '=', adminUserId)
-    .where('deleted_at', 'is', null)
+    .where(existingWorkspace())
     .orderBy('created_at', 'asc')
     .limit(1)
     .executeTakeFirst();

@@ -49,6 +49,7 @@ import type { WorkspaceAccessLifetime } from '../../platform/workspace-access-fa
 import { withinDeferredSource } from '../../platform/deferred-source';
 import { requirePreparedWorkspaceSet, type ExportSourceOptions } from './source';
 import { archiveDownloadHandoff, type ArchiveDownloadHandoff } from './download-handoff';
+import { openWorkspace } from '../../platform/workspace-standing';
 
 /** How often a run says it is alive, and how long silent before the sweep takes it for cut off. */
 const HEARTBEAT_MS = 60_000;
@@ -317,7 +318,7 @@ const makeExport = async (dependencies: RunDependencies, exportId: string): Prom
     ])
     .where('workspace_exports.id', '=', exportId)
     .where('workspace_exports.status', '=', 'pending')
-    .where('workspaces.deleted_at', 'is', null)
+    .where(openWorkspace('workspaces'))
     .executeTakeFirst();
   if (row === undefined) {
     log.warn('an export to make is no longer waiting', { exportId });

@@ -12,12 +12,10 @@
  * A run belongs to the module, not to the bar or the List, so leaving the List for another screen lets it go on to its end; it
  * ends with its person. A reload that is let go stops what was not yet sent; nothing is sent again by itself after a reload.
  */
-import { useQueryClient } from '@tanstack/react-query';
 import type { SnapshotItem } from '@purlay/types';
 import { isApiError } from '../../../data/errors';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { whilePersonHere } from '../../../lib/page-person';
-import { useWorkspace } from '../../shell/workspace';
 import { holdsAll } from '../conflict';
 import { withShown } from '../fields/field-values';
 import type { ManyChange, ManyChangeEnd } from '../many-changes';
@@ -25,17 +23,14 @@ import type { Undone } from '../parts/chosen-run';
 import { duringChange, type TakeBack } from '../parts/last-changes';
 import { useUndoable } from '../parts/undoable';
 import { useWorkToast } from '../parts/work-toast';
-import { readAroundSnapshot, useHeldItems } from '../project-store';
-import { isContainer } from '../project-work';
-import { blockedRefusalOf, type ProjectWork, type WorkActions } from './project-views';
-import { refusalToastAction } from './row-parts';
+import type { BulkGround } from './bulk-ground';
+import { blockedRefusalOf } from './project-views';
 import type { BulkBack, BulkStep, Changing } from './bulk-steps';
 import {
   leftOutReason,
   nextRunTag,
   noneWords,
   useDescribeRunFailure,
-  useKeyOf,
   useNotDone,
   useRunOfMany,
   type LeftOut,
@@ -108,57 +103,51 @@ const refusedFor = (failure: unknown, field: 'parentId' | 'after'): boolean =>
   isApiError(failure) && failure.code === 'VALIDATION_FAILED' && field in failure.fields;
 
 /** Puts why beside each refused item, but for one whose place is refused, which the toast alone says. */
-const noteEach = (actions: WorkActions, refused: readonly Refused[]): void => {
+const noteEach = ({ notes }: BulkGround, refused: readonly Refused[]): void => {
   for (const { item, to, failure } of refused)
-    if (!refusedFor(failure, 'parentId')) actions.noteRefused(item, to, failure);
+    if (!refusedFor(failure, 'parentId')) notes.noteRefused(item, to, failure);
 };
 
 /**
  * What a run's toast offers for the one item it left out (`leftOut`), where its refusal has a way on (Finish anyway, or the
  * blocker to open). Pressed, the toast stays for its Undo and is said again without the offer (`without`).
  */
-const useOffer = (
-  actions: WorkActions,
-): ((
+const offer = (
+  ground: BulkGround,
   leftOut: number,
   refused: readonly Refused[],
   without: () => void,
-) => { readonly firstActionLabel?: string; readonly onFirstAction?: () => void }) => {
-  const { t } = useI18n();
-  return (leftOut, refused, without) => {
-    const [only] = refused;
-    if (only === undefined || leftOut !== 1) return {};
-    const blocked = blockedRefusalOf(only.failure, only.to);
-    const { actionLabel, onAction } = refusalToastAction(t, { blocked }, only.item.id, actions);
-    if (actionLabel === undefined || onAction === undefined) return {};
-    return {
-      firstActionLabel: actionLabel,
-      onFirstAction: (): void => {
-        without();
-        onAction();
-      },
-    };
+): { readonly firstActionLabel?: string; readonly onFirstAction?: () => void } => {
+  const [only] = refused;
+  if (only === undefined || leftOut !== 1) return {};
+  const { actionLabel, onAction } = ground.wayOn(
+    only.item.id,
+    blockedRefusalOf(only.failure, only.to),
+  );
+  if (actionLabel === undefined || onAction === undefined) return {};
+  return {
+    firstActionLabel: actionLabel,
+    onFirstAction: (): void => {
+      without();
+      onAction();
+    },
   };
 };
 
-const useSend = (
-  work: ProjectWork,
-  actions: WorkActions,
-): (<Asked extends { readonly item: SnapshotItem; readonly from: SnapshotItem }>(
-  asked: readonly (Asked & { readonly to: BulkBack })[],
-  options: { readonly here: () => boolean; readonly onProgress: (done: number) => void },
-) => Promise<SentEnd<Asked>>) => {
-  const client = useQueryClient();
-  const { workspace } = useWorkspace();
-  return async (asked, options) => {
+const sendTo =
+  (ground: BulkGround) =>
+  async <Asked extends { readonly item: SnapshotItem; readonly from: SnapshotItem }>(
+    asked: readonly (Asked & { readonly to: BulkBack })[],
+    options: { readonly here: () => boolean; readonly onProgress: (done: number) => void },
+  ): Promise<SentEnd<Asked>> => {
     if (asked.length === 0) return { kept: [], refused: [], left: [], unsure: [], stoppedBy: null };
-    for (const { item } of asked) actions.dismissNote(item.id);
-    const ends = await work.changes.changeMany(
+    for (const { item } of asked) ground.notes.dismissNote(item.id);
+    const ends = await ground.changeMany(
       asked.map(({ from, to }): ManyChange => ({ from, shown: to.shown, request: to.request })),
       options,
     );
     // My work, the open item and the project's health show these items too: read once for the run.
-    if (options.here()) void readAroundSnapshot(client, workspace.id, work.project.id);
+    if (options.here()) ground.readAround();
     const endOf = ({ item }: { readonly item: SnapshotItem }): ManyChangeEnd | undefined =>
       ends.get(item.id);
     const left = asked.flatMap((each) => {
@@ -181,12 +170,10 @@ const useSend = (
       stoppedBy: left[0]?.end.failure ?? null,
     };
   };
-};
 
 /** Puts back what a run kept, and says what it could not. */
 const useUndo = (
-  work: ProjectWork,
-  actions: WorkActions,
+  ground: BulkGround,
 ): ((
   kept: readonly Kept[],
   tag: string,
@@ -195,11 +182,9 @@ const useUndo = (
   const { t } = useI18n();
   const { show, dismiss } = useWorkToast();
   const describe = useDescribeRunFailure();
-  const held = useHeldItems(work.project.id);
-  const send = useSend(work, actions);
-  const offer = useOffer(actions);
+  const { held, keyOf } = ground;
+  const send = sendTo(ground);
   const run = useRunOfMany();
-  const keyOf = useKeyOf(work.project);
   const notDoneWords = useNotDone();
 
   /** What each is to go back to, worked out from the items as they are and as those before it leave them; or why it is not. */
@@ -218,9 +203,12 @@ const useUndo = (
     };
     for (const each of kept) {
       const { item, step, updatedAt } = each;
-      // With no items held at all, the project let go of since, the change is measured from what this run left.
+      // With no items held at all, the project let go of since, or not all of them, the change is measured from what this run left.
       const from =
-        now.length === 0 ? { ...withShown(item, step.shown), updatedAt } : then.get(item.id);
+        then.get(item.id) ??
+        (now.length === 0 || !ground.isWhole
+          ? { ...withShown(item, step.shown), updatedAt }
+          : undefined);
       if (from === undefined) left(item, t('projects.bulk.gone'));
       else if (step.stays !== undefined) left(item, step.stays);
       else if (!holdsAll(from, step.shown)) left(item, t('projects.bulk.changedSince'));
@@ -268,7 +256,7 @@ const useUndo = (
               key: keyOf(item),
               reason: refusedFor(failure, 'parentId')
                 ? t('projects.bulk.placeWasGone')
-                : leftOutReason(t, describe, failure, isContainer(work.project, item), to.request),
+                : leftOutReason(t, describe, failure, ground.isContainer(item), to.request),
             })),
           );
           if (over) return { ...sent, back, notBack, refused };
@@ -279,7 +267,7 @@ const useUndo = (
       { total: kept.length, tag, doing: 'undo' },
     );
     const { back, notBack, refused, left, unsure, stoppedBy } = end;
-    if (here()) noteEach(actions, refused);
+    if (here()) noteEach(ground, refused);
     const words = t('projects.undone', { what: saidOf(back) });
     const notDone = notBack.length + left.length + unsure.length;
     if (notDone === 0) {
@@ -289,7 +277,7 @@ const useUndo = (
     const said = show({
       tag,
       tone: 'error',
-      ...offer(notDone, refused, () => {
+      ...offer(ground, notDone, refused, () => {
         dismiss(said);
       }),
       message:
@@ -312,8 +300,7 @@ const useUndo = (
  * nothing refused to its caller to say, so one press is not said twice.
  */
 export const useBulkChange = (
-  work: ProjectWork,
-  actions: WorkActions,
+  ground: BulkGround,
 ): ((
   items: readonly SnapshotItem[],
   step: (item: SnapshotItem) => BulkStep,
@@ -324,12 +311,10 @@ export const useBulkChange = (
   const { show, dismiss } = useWorkToast();
   const undoable = useUndoable();
   const describe = useDescribeRunFailure();
-  const held = useHeldItems(work.project.id);
-  const send = useSend(work, actions);
-  const offer = useOffer(actions);
-  const undo = useUndo(work, actions);
+  const { held, keyOf } = ground;
+  const send = sendTo(ground);
+  const undo = useUndo(ground);
   const run = useRunOfMany();
-  const keyOf = useKeyOf(work.project);
   const notDoneWords = useNotDone();
 
   /**
@@ -361,7 +346,7 @@ export const useBulkChange = (
       const misplaced = end.refused.filter(
         ({ failure }) => isGone && refusedFor(failure, 'parentId'),
       );
-      if (here()) noteEach(actions, end.refused);
+      if (here()) noteEach(ground, end.refused);
       const left = [...misplaced.map(({ item }) => item), ...end.left];
       const refused: LeftOut[] = [
         ...planned.flatMap((each) =>
@@ -371,13 +356,7 @@ export const useBulkChange = (
           .filter((each) => !misplaced.includes(each))
           .map(({ item, to, failure }) => ({
             key: keyOf(item),
-            reason: leftOutReason(
-              t,
-              describe,
-              failure,
-              isContainer(work.project, item),
-              to.request,
-            ),
+            reason: leftOutReason(t, describe, failure, ground.isContainer(item), to.request),
           })),
       ];
       const kept = end.kept.map(({ asked: { item, step: to }, updatedAt }) => ({
@@ -403,7 +382,7 @@ export const useBulkChange = (
           tag,
           ...(words === null ? { tone: 'error' as const } : { glyph: 'check' as const }),
           ...(offers
-            ? offer(notChanged, end.refused, () => {
+            ? offer(ground, notChanged, end.refused, () => {
                 if (words === null) dismiss(shown);
                 else say(false);
               })

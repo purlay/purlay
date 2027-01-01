@@ -14,6 +14,7 @@ import { useWorkToast } from '../parts/work-toast';
 import { useHeldItems } from '../project-store';
 import { isContainer, stageType } from '../project-work';
 import { useBulkChange, type BulkEnd } from './bulk-changes';
+import { useProjectGround } from './bulk-ground';
 import { moveStep, statusStep } from './bulk-steps';
 import type { CloseStageDialog } from './close-stage-dialog';
 import { inManualOrder } from './manual-order';
@@ -179,7 +180,7 @@ const useStageChanges = ({
   const { t } = useI18n();
   const { show } = useWorkToast();
   const undoable = useUndoable();
-  const bulk = useBulkChange(work, actions);
+  const bulk = useBulkChange(useProjectGround(work, actions));
   const undo = useStageUndo(work, actions);
   const doneStatus = work.project.statuses.find((status) => status.category === 'done');
   // A stage reopened starts again at the first open status, as a new item does.

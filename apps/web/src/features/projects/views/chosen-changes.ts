@@ -1,5 +1,5 @@
 /**
- * What the List and the Board do to their chosen items, from wherever it is asked: the bar, a chosen item's context menu, the
+ * What the List, the Board and the list over every project do to their chosen items, from wherever it is asked: the bar, a chosen item's context menu, the
  * palette and a drag of chosen cards. What a change could not do stays chosen for Retry (`parts/chosen-run.ts`), and the items it
  * did are let go then. Where it did them all they stay chosen for the next change, but for those deleted.
  *
@@ -14,7 +14,14 @@ import { useChosenRun, type ChosenRun, type Undone } from '../parts/chosen-run';
 import type { RowChoice } from '../parts/row-choice';
 import { useBulkChange, type ChangeChosen } from './bulk-changes';
 import { focusWithBar, placeAfterDelete, useBulkDelete } from './bulk-delete';
+import {
+  useProjectDeletes,
+  useProjectGround,
+  type BulkGround,
+  type DeleteGround,
+} from './bulk-ground';
 import type { ProjectWork, WorkActions } from './project-views';
+import type { DrawnView } from './view-handle';
 
 const NONE: readonly SnapshotItem[] = [];
 const NO_IDS: ReadonlySet<string> = new Set();
@@ -40,35 +47,35 @@ export interface ChosenChanges extends Pick<ChosenRun<SnapshotItem>, 'waiting' |
   readonly remove: () => void;
 }
 
-export const useChosenChanges = ({
-  work,
-  actions,
-  choice: { selected, letGo },
+/** The same on whatever ground the items stand (`bulk-ground.ts`). */
+export const useChosenOn = ({
+  ground,
+  deletes,
+  view,
+  items,
+  letGo,
   focusAfter,
 }: {
-  readonly work: ProjectWork;
-  readonly actions: WorkActions;
-  readonly choice: Pick<RowChoice, 'letGo'> & { readonly selected: ReadonlySet<string> };
+  readonly ground: BulkGround;
+  readonly deletes: DeleteGround;
+  readonly view: DrawnView;
+  /** The chosen items, as the list holds them now. */
+  readonly items: readonly SnapshotItem[];
+  readonly letGo: RowChoice['letGo'];
   /** The item the focus goes to once the chosen ones are deleted; none where nothing is left. */
   readonly focusAfter: () => string | undefined;
-}): ChosenChanges => {
-  const bulk = useBulkChange(work, actions);
-  const deleteMany = useBulkDelete(work, actions.view);
+}): ChosenChanges & Pick<ChosenRun<SnapshotItem>, 'undone'> => {
+  const bulk = useBulkChange(ground);
+  const deleteMany = useBulkDelete(deletes);
   // Retry comes after the project was drawn anew: it asks what is held then.
   const latest = useRef({ bulk, deleteMany, focusAfter });
   latest.current = { bulk, deleteMany, focusAfter };
-  const held = work.allItems ?? work.items;
-  const items = useMemo(
-    () => (selected.size === 0 ? NONE : held.filter((item) => selected.has(item.id))),
-    [held, selected],
-  );
   const { run, waiting, failure, undone } = useChosenRun<SnapshotItem>({
     items,
     onSettled: (sent, notDone) => {
       if (notDone.length > 0) letGo(sent.filter((itemId) => !notDone.includes(itemId)));
     },
   });
-  useNotesKept(undone, actions.keepNotes);
   const removeAll = async (chosen: readonly SnapshotItem[]): Promise<Undone> => {
     const next = latest.current.focusAfter();
     const ids = chosen.map((item) => item.id);
@@ -76,13 +83,14 @@ export const useChosenChanges = ({
     if (end.ids.length > 0) return end;
     const placed = !focusWithBar();
     letGo(ids);
-    if (!placed) placeAfterDelete(next, actions.view);
+    if (!placed) placeAfterDelete(next, view);
     return end;
   };
   return {
     items,
     waiting,
     failure,
+    undone,
     change: async (given, step, said): Promise<void> => {
       if (waiting !== null) {
         await bulk(given, step, said);
@@ -99,4 +107,32 @@ export const useChosenChanges = ({
       void (waiting === null ? run(removeAll, 'delete') : removeAll(items));
     },
   };
+};
+
+export const useChosenChanges = ({
+  work,
+  actions,
+  choice: { selected, letGo },
+  focusAfter,
+}: {
+  readonly work: ProjectWork;
+  readonly actions: WorkActions;
+  readonly choice: Pick<RowChoice, 'letGo'> & { readonly selected: ReadonlySet<string> };
+  readonly focusAfter: () => string | undefined;
+}): ChosenChanges => {
+  const held = work.allItems ?? work.items;
+  const items = useMemo(
+    () => (selected.size === 0 ? NONE : held.filter((item) => selected.has(item.id))),
+    [held, selected],
+  );
+  const { undone, ...chosen } = useChosenOn({
+    ground: useProjectGround(work, actions),
+    deletes: useProjectDeletes(work, actions.view),
+    view: actions.view,
+    items,
+    letGo,
+    focusAfter,
+  });
+  useNotesKept(undone, actions.keepNotes);
+  return chosen;
 };

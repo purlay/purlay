@@ -26,7 +26,9 @@ import { AppError } from '../../../platform/errors';
 import { createOidcProvider, type OidcFetch, type OidcProvider } from '../../auth/oidc';
 import { heldTransaction } from '../../auth/sign-up-transaction';
 import type { SessionOwner } from '../../auth/sessions';
+import { linkingTakesTheLastWayIn, signInAccount, type SignInServer } from '../../auth/ways-in';
 import { recordPrimaryAuthentication } from '../../auth/authentication-evidence';
+import type { Transaction } from '@purlay/db';
 import { recordAudit } from '../../audit/audit';
 import {
   identityChanged,
@@ -52,7 +54,26 @@ interface NativeCompanyIdentityDependencies extends CompanyIdentityDependencies 
   readonly log: Logger;
   readonly providerFetch?: OidcFetch;
   readonly requireActor: (headers: Headers) => Promise<SessionOwner>;
+  /** What this server signs in with, for the rule about the ways into an account (`ways-in.ts`). */
+  readonly server: SignInServer;
 }
+
+/**
+ * Asked before a link writes anything, the directory's consent among it, with the person's row held by the actor's lock:
+ * whoever adds or removes a way in takes that row for update, and so waits (D-566).
+ */
+const requireAWayInOnceLinked = async (
+  transaction: Transaction,
+  server: SignInServer,
+  userId: string,
+): Promise<void> => {
+  const account = await signInAccount(transaction, userId);
+  if (account === undefined || !linkingTakesTheLastWayIn(account, server)) return;
+  throw new AppError({
+    code: 'LAST_WAY_IN',
+    message: 'Nothing of this account’s own would sign in to it once this identity is linked.',
+  });
+};
 
 /** The wire remains TypeBox-owned; Better Auth consumes its public Standard Schema contract. */
 const nativeContract = <Schema extends TSchema>(
@@ -403,6 +424,7 @@ export const companyIdentityPlugin = (
                 return null;
               }
               if (flow.intent === 'link') {
+                await requireAWayInOnceLinked(transaction, dependencies.server, context.userId);
                 const existing = await transaction
                   .selectFrom('workspace_identity_bindings')
                   .selectAll()

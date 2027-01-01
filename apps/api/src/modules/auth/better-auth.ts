@@ -1427,13 +1427,14 @@ export const createAuth = (deps: AuthDependencies): Auth => {
   };
 
   const providers = connectedProviders(settings, deps.baseUrl);
+  const signsInWith = { providers, passwordSignIn: policy.passwordSignIn, mails: !!mailer };
 
   const passkeys = passkeySignIns({
     database: deps.database,
     clock: deps.clock,
     log,
     party: passkeyPartyOf(deps.baseUrl),
-    server: { providers, passwordSignIn: policy.passwordSignIn, mails: mailer !== undefined },
+    server: signsInWith,
     executor: () => authenticationEvidence.executor(),
   });
 
@@ -1783,6 +1784,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
                 ? {}
                 : { providerFetch: deps.companyIdentity.fetch }),
               requireActor: async (headers) => await requireSessionFromHeaders(auth, headers),
+              server: signsInWith,
             }),
           ]),
       revokeSessionsById(deps.database, sessionsEnded),

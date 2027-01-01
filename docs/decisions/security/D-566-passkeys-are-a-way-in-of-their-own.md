@@ -46,9 +46,10 @@ the ways in, erases an account or exports it has to know it before the first one
 **Not yet.** There is no screen, and no route that adds a key: nothing can make one. `passkey` of `AuthMethods` says whether this server
 takes them, not whether anybody has one.
 
-**Before keys can be added.** Linking a company's identity, its directory's included, makes the account an organisation's, and its keys
-then count for nothing. Linking does not ask the rule about the ways in. Before a key can be made, linking has to ask it of the account as
-it will stand once linked, with the person's row held, and be refused where no way in of the account's own is left.
+**Linking asks the same rule.** Linking a company's identity, its directory's included, makes the account an organisation's, and its keys
+then count for nothing. The link asks the rule about the account as it will stand once linked, before it writes anything and with the
+person's row held, and is refused (`409 LAST_WAY_IN`) where it would leave nothing of the account's own that signs in. An account nothing
+signs in to already loses nothing by a link.
 
 **Rejected.**
 

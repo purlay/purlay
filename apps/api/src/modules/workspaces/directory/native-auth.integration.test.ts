@@ -15,6 +15,7 @@ import { AUTH_BASE_PATH } from '@purlay/types';
 import { systemClock } from '../../../platform/clock';
 import { COMPANY_SESSION_COOKIE, SESSION_COOKIE } from '../../../platform/cookies';
 import { PUSH_QUIET_BUS } from '../../../testing/pending-push';
+import { aPasskeyRow } from '../../../testing/passkeys';
 import { aTestAuth, aSession, TEST_AUTH_SECRET } from '../../../testing/signed-in';
 import {
   setupCompanyNative,
@@ -1884,6 +1885,30 @@ describe('integration: directory administration and verified identity boundaries
       );
     });
     expect((await roundtripCompanyNative(f.configured, signIn, '', true)).status).toBe(409);
+  });
+
+  test('a directory consent that would take the last way in is refused, with no directory link (D-566)', async () => {
+    const f = await setup();
+    const { userId, workspaceId } = f.configured.fixture.member.context;
+    const connection = (
+      await listCompanyConnections(f.configured.fixture.dependencies, f.configured.fixture.actor)
+    ).data.find((row) => row.id === f.configured.connection.id);
+    if (connection === undefined) throw new Error('Missing classified connection.');
+    await aPasskeyRow(clone.db, userId, { rpId: 'purlay.test' });
+    f.configured.idp.person = { sub: crypto.randomUUID(), email: 'holder@company.example' };
+    const linked = await roundtripCompanyNative(
+      f.configured,
+      { workspaceId, connectionId: connection.id, revision: connection.revision, intent: 'link' },
+      f.configured.memberCookie,
+    );
+    expect(linked.status).toBe(409);
+    expect(
+      await clone.db
+        .selectFrom('workspace_directory_identity_links')
+        .select('id')
+        .where('user_id', '=', userId)
+        .execute(),
+    ).toEqual([]);
   });
 });
 

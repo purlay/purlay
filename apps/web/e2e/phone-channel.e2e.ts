@@ -63,6 +63,30 @@ const boxOf = async (
 const isCut = async (name: Locator): Promise<boolean> =>
   await name.evaluate((element) => element.scrollWidth > element.clientWidth);
 
+/**
+ * A finger set down and kept there, until the answer is called. Chromium's own touch where it can be driven; elsewhere the
+ * events a finger sends, for no other engine offers a touch that lasts.
+ */
+const holdFinger = async (
+  on: Locator,
+  { x, y }: { readonly x: number; readonly y: number },
+): Promise<() => Promise<void>> => {
+  const page = on.page();
+  if (page.context().browser()?.browserType().name() === 'chromium') {
+    const touch = await page.context().newCDPSession(page);
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+    return async () => {
+      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+  }
+  const finger = { pointerType: 'touch', pointerId: 7, isPrimary: true, clientX: x, clientY: y };
+  await on.dispatchEvent('pointerdown', { ...finger, buttons: 1 });
+  return async () => {
+    await on.dispatchEvent('pointerup', finger);
+    await on.dispatchEvent('click', { clientX: x, clientY: y });
+  };
+};
+
 for (const width of [360, 390]) {
   test.describe(`a channel on a phone ${String(width)} wide`, () => {
     test.use({ viewport: { width, height: 844 }, hasTouch: true, isMobile: true });
@@ -140,14 +164,12 @@ for (const width of [360, 390]) {
         ).toBe('Nöbet defteri');
       }
 
-      const touch = await page.context().newCDPSession(page);
-      await touch.send('Input.dispatchTouchEvent', {
-        type: 'touchStart',
-        touchPoints: [{ x: drawn.x + 16, y: middle.y }],
-      });
+      // Found by its words: under the open sheet the link has no role, and the finger is still on it.
+      const pressed = page.locator('a', { hasText: 'Nöbet defteri' });
+      const letGo = await holdFinger(pressed, { x: drawn.x + 16, y: middle.y });
       const sheet = page.getByRole('dialog', { name: 'Nöbet defteri' });
       await expect(sheet).toBeVisible();
-      await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      await letGo();
       await expect(sheet).toBeVisible();
       const remove = sheet.getByRole('button', { name: 'Remove the bookmark Nöbet defteri' });
       expect((await boxOf(remove)).height).toBeGreaterThanOrEqual(44);

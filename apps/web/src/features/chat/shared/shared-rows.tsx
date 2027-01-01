@@ -9,6 +9,7 @@ import { useRoute } from '../../../router/router-provider';
 import { ListCard, listRowClasses } from '../../../ui/list-column';
 import { cn } from '../../../ui/cn';
 import { useWorkspace } from '../../shell/workspace';
+import { useMinute } from '../profile/local-time';
 import { useChannelTitle } from '../channel/channel-header';
 import { FileAttachment } from '../messages/attachments';
 import { isPlainClick, useImageViewer } from '../messages/image-viewer-door';
@@ -74,6 +75,7 @@ export const SharedRows = ({
   const { workspace } = useWorkspace();
   const { navigate } = useRoute();
   const door = useImageViewer();
+  const now = new Date(useMinute());
   const author = (item: SharedItem): string =>
     item.sender === null
       ? (item.sourceName ?? t('search.someone'))
@@ -157,7 +159,7 @@ export const SharedRows = ({
                   title={format.absolute(item.sentAt)}
                   className="tabular-nums"
                 >
-                  {format.date(item.sentAt)}
+                  {format.time(item.sentAt, now)}
                 </time>
                 <a
                   href={messageHref(workspace.slug, item.channelId, item.messageId)}

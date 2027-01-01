@@ -60,6 +60,17 @@ const visit = async (
 };
 
 describe('Shared workspace catalogue', () => {
+  test('says when in the feed’s words, with the full date still to be had (#3166)', async () => {
+    const sentAt = new Date(Date.now() - 10 * 60_000).toISOString();
+    const view = await visit({
+      shared: () =>
+        Promise.resolve({ data: [{ ...link, sentAt }], nextCursor: null, indexing: false }),
+    });
+    const time = view.container.querySelector(`time[datetime="${sentAt}"]`);
+    expect(time?.textContent).toMatch(/ago$/);
+    expect(time?.getAttribute('title')).toContain(String(new Date(sentAt).getFullYear()));
+  });
+
   test('a group conversation is named by its people in the channel filter', async () => {
     const view = await visit({
       channels: () =>

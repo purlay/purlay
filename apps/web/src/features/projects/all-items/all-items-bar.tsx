@@ -28,7 +28,7 @@ import type { ItemActs } from './item-acts';
 const NO_STATUSES = [] as const;
 
 /** Why Status is off for these: they are of more than one project, or of one that is not read yet. */
-export const useStatusesOf = (
+const useStatusesOf = (
   items: readonly SnapshotItem[],
   { projectOf }: ChosenGround,
 ): { readonly statuses: Parameters<typeof useStatusAction>[0]; readonly off?: string } => {

@@ -5,7 +5,7 @@
  * made as chat's is (`createToastStore`), drawn by `WorkToaster`, which the Projects page mounts; it loads with the module,
  * so the shell carries none of it.
  */
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef } from 'react';
 import { lengthPx } from '@purlay/tokens';
 import { useStore } from 'zustand';
 import { cn } from '../../../ui/cn';
@@ -37,7 +37,7 @@ import type { Translate } from '../../../i18n/types';
 import { isApiError } from '../../../data/errors';
 import { useContentPorts } from '../../content/content-ports';
 import { Face } from './face';
-import { useDrawnToasts } from './toast-cards';
+import { useDrawnToasts, useStandingToasts } from './toast-cards';
 import { WorkGlyph, type WorkGlyphName } from './work-glyph';
 
 export interface WorkToastInput {
@@ -206,8 +206,6 @@ export const useWorkCopier = (): ((text: string, copied: string) => void) => {
   );
 };
 
-/** How long a toast takes to sink away (`duration-opening`). */
-const LEAVE_MS = 150;
 /**
  * How long a pointer resting on a toast holds it (r3 M2): long enough to read it and reach its action, never for ever, since a
  * pointer comes to rest there on its way to the control under it. The focus in it still holds it while it is there.
@@ -379,33 +377,11 @@ export const WorkToaster = ({
     },
     [],
   );
-  // A toast gone from the store stays drawn while it sinks away.
-  const [leaving, setLeaving] = useState<readonly Toast[]>([]);
-  const shown = useRef<readonly Toast[]>([]);
-  // Each sinking toast's own timer, kept past the next change of the stack: one shown just after another was dismissed (a view
-  // renamed as it is made) once cleared the timer, and the dismissed toast stayed drawn for good. Cleared only as the stack goes.
-  const sinking = useRef(new Set<ReturnType<typeof setTimeout>>());
-  useEffect(() => {
-    const gone = shown.current.filter((was) => !live.some((toast) => toast.id === was.id));
-    shown.current = live;
-    if (gone.length === 0) return;
-    setLeaving((was) => [...was, ...gone]);
-    const timer = setTimeout(() => {
-      sinking.current.delete(timer);
-      setLeaving((was) => was.filter((toast) => !gone.includes(toast)));
-    }, LEAVE_MS);
-    sinking.current.add(timer);
-  }, [live]);
-  useEffect(() => {
-    const timers = sinking.current;
-    return (): void => {
-      for (const timer of timers) clearTimeout(timer);
-    };
-  }, []);
+  const { standing, leaving } = useStandingToasts(live);
   useEffect(() => {
     fit(fits);
   }, [fit, fits]);
-  const drawn = useDrawnToasts(live, leaving, narrow, (at, total) =>
+  const drawn = useDrawnToasts(standing, live, narrow, (at, total) =>
     t('projects.toast.next', { at, total }),
   );
   // A card that shows another of its group is another height.
@@ -437,7 +413,10 @@ export const WorkToaster = ({
             className={cn(
               TOAST_CLASSES,
               first !== null && 'flex-wrap',
-              out ? 'animate-work-toast-out' : 'animate-work-toast-in',
+              // Sinking, it has nothing to press: what it lay over is pressed through it at once (#3167).
+              out
+                ? 'pointer-events-none animate-work-toast-out'
+                : 'pointer-events-auto animate-work-toast-in',
             )}
             onPointerEnter={(event) => {
               pause(toast.id);

@@ -3,6 +3,22 @@ import type { Mutation } from '../mutate';
 
 export const WEB_FEATURES: readonly Mutation[] = [
   {
+    id: 'a-sinking-toast-takes-the-press',
+    why: 'a toast sinking away, with nothing left to press in it, takes what is pressed under it (#3167)',
+    file: 'apps/web/src/features/projects/parts/work-toast.tsx',
+    find: "'pointer-events-none animate-work-toast-out'",
+    replace: "'pointer-events-auto animate-work-toast-out'",
+    tests: ['apps/web/src/features/projects/parts/work-toast.test.tsx'],
+  },
+  {
+    id: 'a-toast-that-goes-is-out-of-the-page-at-once',
+    why: 'a toast gone from the store is not drawn until it has sunk: it vanishes, and what waits for it to go meets a stack that is not at rest (#3167)',
+    file: 'apps/web/src/features/projects/parts/toast-cards.ts',
+    find: '...was.map((toast) => now.get(toast.id) ?? toast),',
+    replace: '...was.flatMap((toast) => now.get(toast.id) ?? []),',
+    tests: ['apps/web/src/features/projects/parts/work-toast.test.tsx'],
+  },
+  {
     id: 'account-change-said-away-from-its-row',
     why: '"Saved" stands on no row, and a person with a long list does not see what was changed (#3036)',
     file: 'apps/web/src/features/administration/users.tsx',
@@ -3385,8 +3401,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'phone-offers-each-a-card',
     why: 'on a phone each offered description has a card of its own, and three cover the description field (#2591)',
     file: 'apps/web/src/features/projects/parts/work-toast.tsx',
-    find: 'useDrawnToasts(live, leaving, narrow,',
-    replace: 'useDrawnToasts(live, leaving, false,',
+    find: 'useDrawnToasts(standing, live, narrow,',
+    replace: 'useDrawnToasts(standing, live, false,',
     tests: ['apps/web/src/features/projects/parts/work-toast.test.tsx'],
   },
   {

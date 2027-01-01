@@ -11,8 +11,9 @@ import { cn } from './cn';
 export const TOAST_STACK_CLASSES =
   'pointer-events-none fixed toasts-over-page top-2 bottom-(--toasts-foot) toasts-layer mx-auto flex max-w-toast-wide flex-col items-center justify-end-safe gap-2 max-narrow:bottom-(--toasts-foot-narrow)';
 
+/** Its stack lets every press through: a toast that takes them says so itself (`pointer-events-auto`). */
 export const TOAST_CLASSES =
-  'work-type work-inverse work-surface pointer-events-auto flex w-full items-start gap-2 rounded-popover card-edge-forced bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
+  'work-type work-inverse work-surface flex w-full items-start gap-2 rounded-popover card-edge-forced bg-toast-bg py-3 pr-3 pl-3-5 text-note text-toast-ink shadow-float';
 
 /** The glyph or face a toast starts with; an error's is red. */
 export const ToastLead = ({

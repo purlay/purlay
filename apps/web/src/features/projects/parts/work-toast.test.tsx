@@ -318,6 +318,32 @@ describe('the Projects toast', () => {
     ]);
   });
 
+  test('one that goes is never out of the page before it has sunk, and lets a press through as it sinks (#3167)', async () => {
+    const { container, toast } = await mount();
+    const ids: number[] = [];
+    act(() => {
+      for (const message of ['One', 'Two', 'Three']) ids.push(toast().show({ message }));
+    });
+    const drawn = (): (Element | null)[] =>
+      ids.map((id) => container.querySelector(`[data-toast="${String(id)}"]`));
+    const before = drawn();
+    expect(before[1]?.classList.contains('pointer-events-auto')).toBe(true);
+    act(() => {
+      toast().dismiss(ids[1] ?? 0);
+    });
+    // The same elements: one put in again is said again, and for a moment it was not there.
+    for (const [at, element] of drawn().entries()) expect(element === before[at]).toBe(true);
+    // In its own place: to be drawn first it would be moved, or move the others and the focus in them.
+    const order = stack(container).map((each) => Number(each.getAttribute('data-toast')));
+    expect(order.slice(-3)).toEqual(ids);
+    expect(before[1]?.classList.contains('animate-work-toast-out')).toBe(true);
+    expect(before[1]?.classList.contains('pointer-events-none')).toBe(true);
+    expect(before[1]?.classList.contains('pointer-events-auto')).toBe(false);
+    act(() => {
+      for (const id of ids) toast().dismiss(id);
+    });
+  });
+
   test('a toast dismissed and another shown at once: the first still sinks away and goes', async () => {
     const { container, toast } = await mount();
     let first = 0;

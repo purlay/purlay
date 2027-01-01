@@ -450,7 +450,7 @@ export const Toaster = ({ dismissLabel }: ToasterProps): React.JSX.Element => {
                 {...aToast(toast.id)}
                 className={cn(
                   TOAST_CLASSES,
-                  'animate-work-toast-in',
+                  'pointer-events-auto animate-work-toast-in',
                   toast.firstAction !== null && 'flex-wrap gap-y-0',
                   opens && opensClasses,
                 )}

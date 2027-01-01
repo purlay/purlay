@@ -132,6 +132,7 @@ describe('no other file writes a name into Redis', () => {
     'modules/auth/first-password.ts',
     'modules/auth/held-passkeys.ts',
     'modules/auth/magic-link.ts',
+    'modules/auth/passkey-sign-in.ts',
     'modules/auth/password-attempts.ts',
     'modules/auth/password-reset.ts',
     'modules/auth/second-step-code.ts',

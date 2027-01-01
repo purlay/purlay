@@ -5,8 +5,9 @@
  *
  * 1. The server administrators' lock (`serializeServerAdministrators`).
  * 2. The person's **sessions**, by id: one, or all of them with `holdSessionsOf`. Ending them all keeps to it by itself.
- * 3. The **links sent to the address** (`magic-link:` in `verifications`), since whoever spends one holds it before a
- *    session is made; the counters, passports and native sign-in codes.
+ * 3. The **links sent to the address** (`magic-link:` in `verifications`) and the **challenges of passkey sign-ins**
+ *    (`passkey-sign-in:`), since whoever spends one holds it before a session is made; the counters, passports and native
+ *    sign-in codes.
  * 4. The **workspaces** they are in, by id; an erasure also those they were in, which can let them in again.
  * 5. The person's **`users` row**. A session is made under it, so none is made for an account that is being erased or suspended.
  * 6. Their other **one-time rows** in `verifications` (a password reset, a second step, an identity that waits for a

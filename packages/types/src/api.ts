@@ -2226,6 +2226,11 @@ export const AuthMethods = Type.Object({
    * is on and the server can send mail. Absent on servers that predate it, which read as `false`.
    */
   passwordReset: Type.Optional(Type.Boolean()),
+  /**
+   * Whether a passkey signs in here (D-566): `true` exactly where the server's address is a name over https, or
+   * `localhost`. Absent on servers that predate it, which read as `false`.
+   */
+  passkey: Type.Optional(Type.Boolean()),
 });
 export type AuthMethods = Static<typeof AuthMethods>;
 

@@ -6,14 +6,17 @@
  * neither is waiting for its setup (D-179 §4), and says so with two `false`. `signUp` is who may make
  * an account (R51): the sign-in screen offers "Create an account" under `open` only. `password` is whether the
  * address and password sign in, `false` where the administrator turned it off (D-239). `passwordReset` is whether a
- * forgotten password can be reset by a mailed link: password sign-in on and mail to send it (D-363 §8).
+ * forgotten password can be reset by a mailed link: password sign-in on and mail to send it (D-363 §8). `passkey` is whether the server's address is one a passkey can be made for (D-566).
  */
 import type { AuthMethods } from '@purlay/types';
 import type { Auth } from '../../modules/auth/better-auth';
 
 /** `GET /api/auth/methods` — nothing of anybody in it: the same for every caller. */
 export const authMethods = (
-  auth: Pick<Auth, 'signInLinks' | 'github' | 'oidc' | 'google' | 'signUp' | 'signInPolicy'> &
+  auth: Pick<
+    Auth,
+    'signInLinks' | 'github' | 'oidc' | 'google' | 'signUp' | 'signInPolicy' | 'providers'
+  > &
     Partial<Pick<Auth, 'company'>>,
 ): AuthMethods => ({
   github: auth.github,
@@ -24,4 +27,5 @@ export const authMethods = (
   signUp: auth.signUp,
   password: auth.signInPolicy.passwordSignIn,
   passwordReset: auth.signInLinks !== undefined && auth.signInPolicy.passwordSignIn,
+  passkey: auth.providers.passkeyHost !== null,
 });

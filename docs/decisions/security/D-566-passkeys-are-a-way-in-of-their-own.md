@@ -20,8 +20,31 @@ the ways in, erases an account or exports it has to know it before the first one
    release leaves the keys, since the person's row stays: the hourly sweep takes them. A person's own export has each key's name, the day it
    was added and last used, never the key or its id; a workspace's export has nothing of them.
 
-**Not yet.** There is no route, no screen and no sign-in by passkey: nothing can make a key, and this decision is about the table and what
-already has to know of it.
+**The sign-in** (`modules/auth/passkey-sign-in.ts`, `passkey-ceremony.ts`; `API.md` has the routes).
+
+6. **The person is found by the key.** No address is asked for and no key is listed, so the options say nothing of who has an account.
+   The device's own word on whom the key is for has to be there and has to be the person's. Both ceremonies are for a page of the
+   server's own origin that stands in no frame of another one.
+7. **A challenge is answered once, by the browser that asked.** It lives five minutes in `verifications`, under the digest of a token
+   that only a cookie of that browser holds, and is deleted before anything of the answer is looked at:
+   signed in or refused, it is spent. A request that is turned away before it is read as an answer (another origin, a body that is no
+   JSON or too large, past the limit) leaves it, and so does a failure of the server, which undoes all of the answer.
+8. **The signature is checked with nobody's row held; then the person's row and the key's are held and everything is asked again**: that
+   the key is still theirs, that its counter rose, that its backup flag is as it was, and that it is a way in by the one rule (3). The
+   counter is compared there alone: the library's own comparison reads what another sign-in may be writing. Both 0 is a key that keeps
+   none. A counter that did not rise is refused and written to the log as a warning; the key stays, since a device may also count badly.
+9. **The session is made by the sign-in library**, through its hooks, as `passkey`. All of an answer is one transaction, and the day the
+   key was last used is written after the session.
+10. **One refusal**, `401 PASSKEY_REFUSED`, whatever was wrong; only the log has the reason, with ids and no address.
+11. **No code is asked for at the sign-in**: the key is something the person has, and the device has verified that it is they who hold it,
+    which is asked for and checked. It does not stand for the second step where a workspace requires one, and a server that requires the
+    step of accounts with a password goes on requiring it (D-239): no time of a second step is written for the session.
+12. **A passkey is an independent way in for the recovery of a workspace's policy**, as a password or a provider is.
+13. **Counted by network**, a hundred challenges and a hundred answers in fifteen minutes, given back by a sign-in that works. There is no
+    count by person: an answer that is not theirs names nobody.
+
+**Not yet.** There is no screen, and no route that adds a key: nothing can make one. `passkey` of `AuthMethods` says whether this server
+takes them, not whether anybody has one.
 
 **Before keys can be added.** Linking a company's identity, its directory's included, makes the account an organisation's, and its keys
 then count for nothing. Linking does not ask the rule about the ways in. Before a key can be made, linking has to ask it of the account as

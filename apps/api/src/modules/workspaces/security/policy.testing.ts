@@ -38,6 +38,7 @@ export const workspacePolicyFixture = async (
         oidc: null,
         signUp: 'invite-only',
       }),
+      passkeyHost: () => 'purlay.test',
       policyReadersReady: () => Promise.resolve(true),
     },
   };
@@ -46,6 +47,7 @@ export const workspacePolicyFixture = async (
 export const freshPolicyActor = async (
   fixture: WorkspacePolicyFixture,
   actor = fixture.actor,
+  method: 'password' | 'passkey' = 'password',
 ): Promise<WorkspaceSecurityActor> => {
   const database = fixture.dependencies.database;
   const now = fixture.dependencies.clock.now();
@@ -61,7 +63,7 @@ export const freshPolicyActor = async (
     .returning('id')
     .executeTakeFirstOrThrow();
   await recordPrimaryAuthentication(database, session.id, actor.context.userId, {
-    method: 'password',
+    method,
     authenticatedAt: now,
   });
   return {

@@ -1,14 +1,14 @@
 import { describe, expect, test } from 'bun:test';
-import { passkeyHostOf } from './passkey-party';
+import { passkeyPartyOf } from './passkey-party';
 
-describe('the host this server’s passkeys are for (D-566)', () => {
+describe('whom this server’s passkeys are for (D-566)', () => {
   test.each([
-    ['https://purlay.example.test', 'purlay.example.test'],
-    ['https://chat.example.test:8443', 'chat.example.test'],
-    ['http://localhost:3000', 'localhost'],
-    ['https://localhost', 'localhost'],
-  ])('%s offers them for %s', (appUrl, host) => {
-    expect(passkeyHostOf(appUrl)).toBe(host);
+    ['https://purlay.example.test', 'purlay.example.test', 'https://purlay.example.test'],
+    ['https://chat.example.test:8443', 'chat.example.test', 'https://chat.example.test:8443'],
+    ['http://localhost:3000', 'localhost', 'http://localhost:3000'],
+    ['https://localhost', 'localhost', 'https://localhost'],
+  ])('%s offers them for %s', (appUrl, host, origin) => {
+    expect(passkeyPartyOf(appUrl)).toEqual({ host, origin });
   });
 
   test.each([
@@ -19,6 +19,6 @@ describe('the host this server’s passkeys are for (D-566)', () => {
     'https://[2001:db8::1]',
     'https://0x7f000001',
   ])('%s offers none', (appUrl) => {
-    expect(passkeyHostOf(appUrl)).toBeNull();
+    expect(passkeyPartyOf(appUrl)).toBeNull();
   });
 });

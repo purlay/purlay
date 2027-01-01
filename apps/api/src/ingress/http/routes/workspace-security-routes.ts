@@ -52,6 +52,7 @@ export const workspaceSecurityRoutes = (
     cipher,
     lifetime: () => dependencies.auth.sessionLifetime,
     signInMethods: () => authMethods(dependencies.auth),
+    passkeyHost: () => dependencies.auth.providers.passkeyHost,
     policyReadersReady: async () =>
       await workspacePolicyReadersReady({
         attested: dependencies.config.WORKSPACE_ACCESS_READY,

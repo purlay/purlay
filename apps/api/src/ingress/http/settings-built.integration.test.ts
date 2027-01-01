@@ -155,6 +155,7 @@ describe('integration: a server built from its settings', () => {
         signUp: 'open',
         password: true,
         passwordReset: true,
+        passkey: true,
       });
       services.mail?.post(
         { to: 'ada@example.test', subject: 'A letter', text: 'words', html: '<p>words</p>' },
@@ -185,6 +186,7 @@ describe('integration: a server built from its settings', () => {
       signUp: 'open',
       password: true,
       passwordReset: false,
+      passkey: true,
     });
   });
 
@@ -206,6 +208,7 @@ describe('integration: a server built from its settings', () => {
       signUp: 'open',
       password: true,
       passwordReset: false,
+      passkey: true,
     });
     const button = await app.handle(new Request(`${ORIGIN}/auth/github`));
     expect([button.status, button.headers.get('location')]).toEqual([404, null]);

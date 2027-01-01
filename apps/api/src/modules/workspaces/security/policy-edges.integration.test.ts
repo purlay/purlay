@@ -286,12 +286,13 @@ describe('integration: policy state edges', () => {
       expect(
         await workspaceRecoveryReadiness(counted, dependencies, f.actor.context.workspaceId),
       ).toEqual({ ready: true, ownerId: last.id, revision: last.revision });
-      expect(queries()).toBe(4);
+      // Three a page: the owners, their accounts, their passkeys.
+      expect(queries()).toBe(6);
       await db.deleteFrom('accounts').where('user_id', '=', last.id).execute();
       expect(
         await workspaceRecoveryReadiness(counted, dependencies, f.actor.context.workspaceId),
       ).toMatchObject({ ready: false, ownerId: null });
-      expect(queries()).toBe(4 + 4);
+      expect(queries()).toBe(6 + 6);
     });
   });
 });

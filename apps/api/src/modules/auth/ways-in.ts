@@ -9,7 +9,7 @@ import type { LinkedProvider } from '@purlay/types';
 import { HOLDS_PASSWORD } from './held-password';
 import { mailedLinkFate, type MailedAccount } from './magic-link';
 import { OIDC_PROVIDER_ID } from './oidc';
-import { linkedProvider, signInsOf } from './sign-in-owner';
+import { linkedProvider, signInsOf, type MadeBy } from './sign-in-owner';
 
 /** An outside identity as `accounts` keeps it. */
 interface HeldIdentity {
@@ -143,6 +143,45 @@ export interface WaysIn {
   readonly passkeys: readonly HeldPasskey[];
 }
 
+/** The passkeys that sign in: none where an organisation does, and of the others those of this server's host (D-566). */
+const passkeysThatSignIn = (
+  account: Pick<SignInAccount, 'organisationSignsIn' | 'passkeys'>,
+  host: string | null,
+): readonly HeldPasskey[] =>
+  account.organisationSignsIn ? [] : account.passkeys.filter(({ rpId }) => rpId === host);
+
+/** Those of the people whom a passkey signs in, by the same rule, for many at once. */
+export const passkeySigners = async (
+  executor: Executor,
+  people: readonly (MadeBy & { readonly id: string })[],
+  host: string | null,
+): Promise<ReadonlySet<string>> => {
+  if (host === null || people.length === 0) return new Set();
+  const keys = await executor
+    .selectFrom('passkeys')
+    .select(['id', 'user_id', 'rp_id'])
+    .where(
+      'user_id',
+      'in',
+      people.map(({ id }) => id),
+    )
+    .execute();
+  const holders = people.filter(({ id }) => keys.some((key) => key.user_id === id));
+  const signIns = await signInsOf(executor, holders);
+  return new Set(
+    holders
+      .filter(({ id }) => {
+        const own = keys.filter((key) => key.user_id === id);
+        const account = {
+          organisationSignsIn: signIns.get(id)?.owner === 'organisation',
+          passkeys: own.map((key) => ({ id: key.id, rpId: key.rp_id })),
+        };
+        return passkeysThatSignIn(account, host).length > 0;
+      })
+      .map(({ id }) => id),
+  );
+};
+
 export const waysIn = (account: SignInAccount, server: SignInServer): WaysIn => ({
   password: account.passwordHash !== null && server.passwordSignIn,
   mailedLink:
@@ -154,9 +193,7 @@ export const waysIn = (account: SignInAccount, server: SignInServer): WaysIn => 
       googleConnected: server.providers.google,
     }) === 'link',
   identities: account.identities.filter(server.providers.takes),
-  passkeys: account.organisationSignsIn
-    ? []
-    : account.passkeys.filter(({ rpId }) => rpId === server.providers.passkeyHost),
+  passkeys: passkeysThatSignIn(account, server.providers.passkeyHost),
 });
 
 /** Whether anything signs in to the account. */

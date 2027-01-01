@@ -48,6 +48,7 @@ import {
   SIGN_IN_LINK_TTL_MINUTES,
   SIGN_IN_PATH,
   FIRST_LINK_ROUTE,
+  PASSKEY_SIGN_IN_ROUTE,
   type LinkedProvider,
 } from '@purlay/types';
 import { isTransaction, sessionTokenHashing, sql, type Executor } from '@purlay/db';
@@ -96,13 +97,15 @@ import {
   shapedUsername,
   usernameFrom,
 } from './identity';
+import { LIMITED_BY_PURLAY } from './own-limits';
+import { passkeyPartyOf } from './passkey-party';
+import { passkeySignIns, type PasskeyRound } from './passkey-sign-in';
 import { giveBack } from './password-attempts';
 import { passwordTurns, type PasswordTurns } from './password-turns';
 import { connectedProviders } from './connected-providers';
 import {
   CHANGE_PASSWORD,
   DISABLE_TWO_FACTOR,
-  NEW_BACKUP_CODES,
   passwordWeighing,
   SIGN_IN_WITH_PASSWORD,
   wasWrongGuess,
@@ -316,7 +319,7 @@ export const deriveAuthSecret = (encryptionKey: string): string =>
  * One request through the library, as far as Purlay's own columns care: the GitHub account the
  * provider's call vouched for, and whether the library made an account for it.
  */
-interface SignInRound extends SecondStepRound, PasswordRound, WeighingRound {
+interface SignInRound extends SecondStepRound, PasswordRound, WeighingRound, PasskeyRound {
   admissionRefused?: boolean;
   browserInvitationId?: string | undefined;
   emailInvitation?: string | undefined;
@@ -334,6 +337,20 @@ interface SignInRound extends SecondStepRound, PasswordRound, WeighingRound {
    */
   unrotated?: string | undefined;
 }
+
+/** What a request proved of the person before it made a session; nothing where a first step asks for a code yet. */
+const provenBy = (
+  path: string,
+  round: SignInRound | undefined,
+): 'email_link' | 'passkey' | 'github' | 'server_oidc' | 'google' | undefined => {
+  if (path === LINK_SPEND_PATH && round !== undefined) return 'email_link';
+  // No first step (`FIRST_STEPS`): the device has verified its user, so no code is asked for.
+  if (path === PASSKEY_SIGN_IN_ROUTE && round !== undefined) return 'passkey';
+  if (!path.startsWith('/callback/')) return undefined;
+  if (round?.profile !== undefined) return 'github';
+  if (round?.oidcAccountId !== undefined) return 'server_oidc';
+  return round?.googleAccountId === undefined ? undefined : 'google';
+};
 
 /** The outside identity a provider vouched for in this request, as `accounts` keeps it; none for any other way in. */
 const identityIn = (
@@ -1411,6 +1428,15 @@ export const createAuth = (deps: AuthDependencies): Auth => {
 
   const providers = connectedProviders(settings, deps.baseUrl);
 
+  const passkeys = passkeySignIns({
+    database: deps.database,
+    clock: deps.clock,
+    log,
+    party: passkeyPartyOf(deps.baseUrl),
+    server: { providers, passwordSignIn: policy.passwordSignIn, mails: mailer !== undefined },
+    executor: () => authenticationEvidence.executor(),
+  });
+
   const firstLink = firstLinks({
     clock: deps.clock,
     connected: providers.takes,
@@ -1619,18 +1645,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       storage: 'database',
       modelName: 'rate_limits',
       fields: { lastRequest: 'last_request' },
-      // Every route that weighs a password or a code has Purlay's own limits: wrong passwords by address and
-      // network (`password-attempts.ts`), wrong codes by the person (D-236). The library's rule for them, three
-      // requests in ten seconds from a network with successes counted, would hold up an office that signs in together.
-      customRules: {
-        [SIGN_IN_WITH_PASSWORD]: false,
-        [CHANGE_PASSWORD]: false,
-        [BEGIN_SECOND_STEP]: false,
-        [DISABLE_TWO_FACTOR]: false,
-        [NEW_BACKUP_CODES]: false,
-        [VERIFY_CODE]: false,
-        [VERIFY_BACKUP_CODE]: false,
-      },
+      customRules: { ...LIMITED_BY_PURLAY },
     },
     emailAndPassword: {
       enabled: true,
@@ -1665,6 +1680,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
         await lapsedCallerEnded(readCaller, database);
         const round = signInRounds.getStore();
         await secondStep.count(round, ctx, readCaller);
+        await passkeys.count(round, ctx.path, carriedNetwork(ctx.headers));
         const changed = await passwordWeighed({
           path: ctx.path,
           network: carriedNetwork(ctx.headers),
@@ -1776,6 +1792,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       // replaced (`unrotated`).
       twoFactorPlugin(issuer, LINK_SPEND_PATH),
       waitingLinkRoute(deps.database, deps.secret),
+      ...passkeys.plugins,
       // Sign-in by link, only where there is a relay to send one (D-138 §6). The library's link
       // (`url`, a `GET` to its own route with the token in the query) is never sent: Purlay's page
       // carries the token in its fragment, shows the address, and spends it only on *Sign in*.
@@ -2034,15 +2051,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
     instance,
     round: () => signInRounds.getStore(),
     link: firstLink.made,
-    verifiedMethod: (path) => {
-      const round = signInRounds.getStore();
-      if (path === LINK_SPEND_PATH && round !== undefined) return 'email_link';
-      if (!path.startsWith('/callback/')) return undefined;
-      if (round?.profile !== undefined) return 'github';
-      if (round?.oidcAccountId !== undefined) return 'server_oidc';
-      if (round?.googleAccountId !== undefined) return 'google';
-      return undefined;
-    },
+    verifiedMethod: (path) => provenBy(path, signInRounds.getStore()),
   });
 
   directoryNative.initialize(instance, authenticationEvidence.ready);
@@ -2156,6 +2165,7 @@ export const createAuth = (deps: AuthDependencies): Auth => {
       }
       response = await companyCookies.publicResponse(response, companyPresented, independent);
       await secondStep.settle(round, response.ok);
+      await passkeys.settle(round, response.ok);
       return {
         response,
         lostSignUpRace: await lostSignUpRace(round, response),

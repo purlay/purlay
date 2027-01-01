@@ -12,6 +12,8 @@ import {
 export interface WorkspacePolicyDependencies extends WorkspaceSecurityDependencies {
   /** The native auth facade's public configured methods, never provider secrets. */
   readonly signInMethods: () => AuthMethods;
+  /** The host passkeys are taken for (`auth/passkey-party.ts`); `null` where this server offers none. */
+  readonly passkeyHost: () => string | null;
   /** Operator rollout attestation AND absence of known incompatible API peers; missing/unknown is not ready. */
   readonly policyReadersReady: () => Promise<boolean>;
 }

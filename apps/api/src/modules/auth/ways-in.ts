@@ -7,6 +7,7 @@
 import type { Executor } from '@purlay/db';
 import type { LinkedProvider } from '@purlay/types';
 import { AppError } from '../../platform/errors';
+import { grouped } from '../../platform/grouped';
 import { HOLDS_PASSWORD } from './held-password';
 import { mailedLinkFate, type MailedAccount } from './magic-link';
 import { OIDC_PROVIDER_ID } from './oidc';
@@ -114,17 +115,17 @@ export const signInAccounts = async (
     .orderBy('id')
     .execute();
   const signIns = await signInsOf(executor, people);
+  const accountsOf = grouped(accounts, (each) => each.user_id);
+  const passkeysOf = grouped(passkeys, (each) => each.user_id);
   return new Map(
     people.map(({ id: userId, ...person }) => {
-      const own = accounts.filter((each) => each.user_id === userId);
+      const own = accountsOf.get(userId) ?? [];
       const password = own.find((each) => each.holds_password);
       return [
         userId,
         {
           ...person,
-          passkeys: passkeys
-            .filter((each) => each.user_id === userId)
-            .map(({ id, rp_id: rpId }) => ({ id, rpId })),
+          passkeys: (passkeysOf.get(userId) ?? []).map(({ id, rp_id: rpId }) => ({ id, rpId })),
           organisationSignsIn: signIns.get(userId)?.owner === 'organisation',
           passwordHash: password?.password ?? null,
           passwordTimes: password && {
@@ -186,15 +187,15 @@ export const passkeySigners = async (
       people.map(({ id }) => id),
     )
     .execute();
-  const holders = people.filter(({ id }) => keys.some((key) => key.user_id === id));
+  const keysOf = grouped(keys, (key) => key.user_id);
+  const holders = people.filter(({ id }) => keysOf.has(id));
   const signIns = await signInsOf(executor, holders);
   return new Set(
     holders
       .filter(({ id }) => {
-        const own = keys.filter((key) => key.user_id === id);
         const account = {
           organisationSignsIn: signIns.get(id)?.owner === 'organisation',
-          passkeys: own.map((key) => ({ id: key.id, rpId: key.rp_id })),
+          passkeys: (keysOf.get(id) ?? []).map((key) => ({ id: key.id, rpId: key.rp_id })),
         };
         return passkeysThatSignIn(account, host).length > 0;
       })

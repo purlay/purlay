@@ -6,6 +6,7 @@
  */
 import type { Executor } from '@purlay/db';
 import type { LinkedProvider } from '@purlay/types';
+import { grouped } from '../../platform/grouped';
 import { GOOGLE_PROVIDER_ID } from './google';
 import { HOLDS_PASSWORD, PASSWORD_PROVIDER_ID } from './held-password';
 import { madeByGitHub, madeByGoogle, type MailedAccount } from './magic-link';
@@ -62,16 +63,18 @@ export const signInsOf = async (
     .select('user_id')
     .where('user_id', 'in', ids)
     .execute();
+  const accountsOf = grouped(accounts, (each) => each.user_id);
+  const inDirectory = new Set(provided.map((each) => each.user_id));
   return new Map(
     people.map((person) => {
-      const own = accounts.filter((each) => each.user_id === person.id);
+      const own = accountsOf.get(person.id) ?? [];
       return [
         person.id,
         {
           owner: ownerOf(
             person,
             own.map((each) => each.provider_id),
-            provided.some((each) => each.user_id === person.id),
+            inDirectory.has(person.id),
           ),
           hasPassword: own.some((each) => each.holds_password),
         },

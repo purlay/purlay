@@ -7,9 +7,7 @@
 import type { Executor } from '@purlay/db';
 import { accountMaySignIn } from '../../platform/may-sign-in';
 import { hasWayIn, signInAccounts, type SignInServer } from '../auth/ways-in';
-import { peopleACompanySignsIn, type WorkspacePerson } from './identity/catalogue';
-
-const key = ({ workspaceId, userId }: WorkspacePerson): string => `${workspaceId}:${userId}`;
+import { peopleACompanySignsIn, personKey, type WorkspacePerson } from './identity/catalogue';
 
 /** Answers for the people asked, in a fixed number of statements however many they are. */
 export const whoCanSignIn = async (
@@ -37,6 +35,6 @@ export const whoCanSignIn = async (
     executor,
     people.filter((person) => may.has(person.userId) && !byAccount(person)),
   );
-  const open = new Set([...people.filter(byAccount), ...byCompany].map(key));
-  return (person) => open.has(key(person));
+  const open = new Set([...people.filter(byAccount), ...byCompany].map(personKey));
+  return (person) => open.has(personKey(person));
 };

@@ -167,8 +167,8 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     id: 'console-sign-in-forgets-the-company',
     why: "a workspace is taken from an owner who signs in by their company's sign-in (D-567)",
     file: 'apps/api/src/modules/workspaces/who-can-sign-in.ts',
-    find: '  const open = new Set([...people.filter(byAccount), ...byCompany].map(key));\n',
-    replace: '  const open = new Set(people.filter(byAccount).map(key));\n',
+    find: '  const open = new Set([...people.filter(byAccount), ...byCompany].map(personKey));\n',
+    replace: '  const open = new Set(people.filter(byAccount).map(personKey));\n',
     tests: ['apps/api/src/ingress/http/server-workspace-handover.integration.test.ts'],
   },
   {

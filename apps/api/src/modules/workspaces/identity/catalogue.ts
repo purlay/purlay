@@ -78,6 +78,10 @@ export interface WorkspacePerson {
   readonly userId: string;
 }
 
+/** One word for a person in a workspace, to look them up by. */
+export const personKey = ({ workspaceId, userId }: WorkspacePerson): string =>
+  `${workspaceId}:${userId}`;
+
 /**
  * Those of these people a company's sign-in of that very workspace lets in (D-309): bound to one of its open
  * connections, or made by its directory and still to sign in for the first time.
@@ -120,10 +124,12 @@ export const peopleACompanySignsIn = async (
       ),
     )
     .execute();
-  const found = [...bound, ...waiting];
-  return people.filter(({ workspaceId, userId }) =>
-    found.some((row) => row.workspace_id === workspaceId && row.user_id === userId),
+  const found = new Set(
+    [...bound, ...waiting].map((row) =>
+      personKey({ workspaceId: row.workspace_id, userId: row.user_id }),
+    ),
   );
+  return people.filter((person) => found.has(personKey(person)));
 };
 
 export const companyConnectionSnapshot = async (

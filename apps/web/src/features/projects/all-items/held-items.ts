@@ -102,6 +102,8 @@ const heldAllItems = (client: QueryClient, workspaceId: string): HeldAllItems =>
             },
       );
     },
+    // Its bar changes neither labels nor a project's own fields.
+    definitions: () => ({ labels: undefined, fields: undefined }),
     stopReading: (): void => {
       void client.cancelQueries(family);
     },
@@ -115,7 +117,7 @@ const allItemsChanges = (
   workspaceId: string,
 ): { readonly held: HeldAllItems; readonly changeMany: ChangeMany } => {
   const held = heldAllItems(client, workspaceId);
-  const flight = changesInFlight();
+  const flight = changesInFlight(held.definitions);
   const turns = itemTurns((itemId, request) => api.updateWorkItem(workspaceId, itemId, request));
   const owed = owedRead(held.readAgain, flight.none);
   const rowsIn = (projectId: string): Promise<readonly SnapshotItem[]> =>

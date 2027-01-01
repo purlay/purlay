@@ -8,12 +8,7 @@
  */
 import { useCallback, useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import {
-  itemKeyOf,
-  type ProjectDetail,
-  type SnapshotItem,
-  type UpdateWorkItemRequest,
-} from '@purlay/types';
+import { itemKeyOf, type ProjectDetail, type SnapshotItem } from '@purlay/types';
 import { isUnconfirmedMutation } from '../../data/errors';
 import { useI18n } from '../../i18n/i18n-provider';
 import { useWorkspace } from '../shell/workspace';
@@ -24,22 +19,16 @@ import { useWorkToast } from './parts/work-toast';
 import { heldItems } from './project-store';
 import { useDescribeWorkFailure } from './projects-api';
 import type { ChangeEnd, ItemChange, WorkActions } from './views/project-views';
+import { wayBack, type WayBack } from './way-back';
 
 type Shown = Parameters<ItemChange>[1];
 
-/** What puts an item back: what its row shows, and what is sent. */
-interface Back {
-  readonly shown: Shown;
-  readonly request: UpdateWorkItemRequest;
-}
-
 interface Undoing {
-  /** The item as it was before the change. */
+  /** The item as it was drawn when the change was made, the very row: what was refused under it since is known by it. */
   readonly item: SnapshotItem;
   /** What the change left it with. */
   readonly left: Shown;
-  /** As it was, or worked out from the project's items as they are when Undo is pressed: `null`, its place is gone. */
-  readonly back: Back | ((items: readonly SnapshotItem[]) => Back | null);
+  readonly back: WayBack;
   /** Once it is back. */
   readonly onBack?: () => void;
 }
@@ -56,7 +45,7 @@ interface PutBackPlace {
 const sendBack = (
   { change }: PutBackPlace['actions'],
   now: SnapshotItem,
-  { shown, request }: Back,
+  { shown, request }: NonNullable<ReturnType<typeof wayBack>>,
 ): Promise<{ readonly end: ChangeEnd; readonly failure: unknown }> =>
   new Promise((resolve) => {
     change(
@@ -95,7 +84,7 @@ export const usePutBackIn = (): ((place: PutBackPlace, undo: Undoing) => Promise
       // The project let go of since, it is measured from what the change left; the guard decides.
       const now = held.isHeld() ? items.find((each) => each.id === item.id) : withShown(item, left);
       if (now === undefined) return notBack(t('projects.bulk.gone'));
-      const to = typeof back === 'function' ? back(items) : back;
+      const to = wayBack(item, back, items);
       // Put back by somebody already: there is nothing to send.
       if (to !== null && !holdsAll(now, left) && holdsAll(now, to.shown)) return 'undone';
       if (!holdsAll(now, left)) return notBack(t('projects.bulk.changedSince'));

@@ -470,6 +470,53 @@ describe('the items with no project, drawn as a project', () => {
     view.unmount();
   });
 
+  /** A title set twice before the server answers; `refused` are those it does not take. */
+  const titledTwice = async (
+    refused: readonly string[],
+  ): Promise<{ readonly view: Awaited<ReturnType<typeof visit>>; readonly asked: unknown[] }> => {
+    const asked: unknown[] = [];
+    const way = Promise.withResolvers<undefined>();
+    const view = await visit({
+      workItems: () => Promise.resolve(page([anItem(1)])),
+      updateWorkItem: async (_workspace, _itemId, { title = '' }): Promise<ChangedWorkItem> => {
+        asked.push(title);
+        await way.promise;
+        if (refused.includes(title)) throw new ApiError(403, 'FORBIDDEN', 'no');
+        return { ...anItem(1, { title }), previousUpdatedBy: null };
+      },
+    });
+    for (const [from, to] of [
+      ['Item 1', 'Bir'],
+      ['Bir', 'İki'],
+    ] as const) {
+      act(() => {
+        rowOf(view, from).focus();
+      });
+      for (const keys of ['{ArrowRight}', '{F2}', `{Control>}a{/Control}${to}{Enter}`]) {
+        await person().keyboard(keys);
+        await settle();
+      }
+    }
+    way.resolve(undefined);
+    await settle();
+    await settle();
+    return { view, asked };
+  };
+
+  test('a title set over one the server refused since goes back to the title it had (#3139)', async () => {
+    const { view, asked } = await titledTwice(['Bir']);
+    await person().click(view.getByRole('button', { name: 'Undo' }));
+    await settle();
+    expect(asked).toEqual(['Bir', 'İki', 'Item 1']);
+    view.unmount();
+  });
+
+  test('two titles refused one after the other leave the title it had, not the first of them (#3139)', async () => {
+    const { view } = await titledTwice(['Bir', 'İki']);
+    expect(rows(view).map((row) => row.textContent.includes('Item 1'))).toEqual([true]);
+    view.unmount();
+  });
+
   test('many changed from the bar, met by a write of somebody else’s: the list’s pages are read again and it is sent over what is there', async () => {
     const LATER = '2026-12-02T09:00:00.000Z';
     let theirs = false;

@@ -8,6 +8,7 @@
  */
 import type { SnapshotItem, UpdateWorkItemRequest } from '@purlay/types';
 import { ASKED_FIELDS, askedAs, type AskedField } from './changed-fields';
+import { madeFrom } from './changes-in-flight';
 import {
   valueField,
   valuesChanged,
@@ -28,6 +29,15 @@ export const fieldsChanged = (
   ...ASKED_FIELDS.filter((field) => !sameValue(shown[field], current[field])),
   ...valuesChanged(shown, current),
 ];
+
+/**
+ * The row a stale change is measured from, `drawn` the one it was made of: without what was refused in it, which the server never
+ * held and nobody has changed since (#3139); as it was drawn where that is nearer, one taken for refused having landed.
+ */
+export const measuredFrom = (drawn: SnapshotItem, current: SnapshotItem): SnapshotItem => {
+  const held = madeFrom(drawn);
+  return fieldsChanged(drawn, current).length < fieldsChanged(held, current).length ? drawn : held;
+};
 
 /** The fields a change sets: its request's own, and the values it shows, by their places. */
 export const fieldsAsked = (

@@ -22,12 +22,11 @@ import {
 import {
   changesInFlight,
   owedRead,
-  undone,
   type OptimisticFields,
   type Pending,
 } from './changes-in-flight';
 import { ITEM_FIELDS, type ItemField } from './changed-fields';
-import { holdsAll } from './conflict';
+import { holdsAll, measuredFrom } from './conflict';
 import { valueField, valuesChanged, withShown, type ValueField } from './fields/field-values';
 import { itemTurns, type ItemTurns, type UnguardedRequest } from './item-turns';
 import { manyChanges, type ChangeMany } from './many-changes';
@@ -69,7 +68,8 @@ export type ChangeOutcome =
   | { readonly kind: 'refused'; readonly failure: unknown; readonly restored: SnapshotItem }
   /**
    * A guarded change the server refused as stale (`WORK_ITEM_CHANGED`: somebody wrote since the person's view, and nothing
-   * was written): the item read again, `current`, which its row now shows, and `shown`, the row the person changed.
+   * was written): the item read again, `current`, which its row now shows, and `shown`, the row the change is
+   * measured from (`measuredFrom`).
    */
   | { readonly kind: 'conflict'; readonly shown: SnapshotItem; readonly current: SnapshotItem };
 
@@ -181,12 +181,12 @@ export const optimisticChanges = ({
   readonly api: Pick<ProjectsApi, 'updateWorkItem' | 'changeWorkItems'>;
   readonly onMoveBack: (itemId: string) => void;
 }): OptimisticChanges => {
-  const flight = changesInFlight();
-  const { add, settle, withPending } = flight;
   const turns = listTurns({ api, workspaceId, shape, draw });
   const { inTurn, expectedAt, send } = turns;
   const rows = heldRows(client, workspaceId, projectId);
   const { rowOf, patch } = rows;
+  const flight = changesInFlight(rows.definitions);
+  const { add, settle, without, readInstead, withPending } = flight;
   const answeredRow = (
     item: AnsweredItem,
     before?: SnapshotItem,
@@ -209,12 +209,12 @@ export const optimisticChanges = ({
     // The row the person's change is measured against: what they saw, which a conflict names as the row they changed.
     const seenRow = typeof guard === 'object' ? guard.seen : guard === 'now' ? before : undefined;
     const seen = seenRow?.updatedAt;
-    const pending: Pending = { fields: optimistic };
-    add(itemId, pending);
+    const pending: Pending = { fields: optimistic, before };
+    const drawn = add(itemId, pending);
     // A read of the snapshot already in flight would overwrite the change with what was there before it: it is let go.
     owed.letGo();
     rows.stopReading();
-    if (before !== undefined) patch(withShown(before, optimistic));
+    if (drawn !== undefined) patch(drawn);
     const run = async (): Promise<ChangeOutcome> => {
       const against = seen === undefined ? undefined : expectedAt(itemId, seen);
       try {
@@ -228,7 +228,7 @@ export const optimisticChanges = ({
             stored.projectId === projectId &&
             holdsAll(fresh.row, optimistic)
           ) {
-            settle(itemId, pending);
+            settle(itemId, pending, 'taken');
             patch(withPending(fresh.row, itemId));
             if (fresh.unknownRefs) relearn();
             return {
@@ -241,7 +241,7 @@ export const optimisticChanges = ({
           }
         }
         const item = await send(itemId, request, against);
-        settle(itemId, pending);
+        settle(itemId, pending, 'taken');
         const { row: answered, unknownRefs } = answeredRow(item, before);
         if (answered === null || item.projectId !== projectId) {
           removeFromSnapshot(client, workspaceId, projectId, itemId);
@@ -256,7 +256,7 @@ export const optimisticChanges = ({
         const changedBy = changedElsewhere.length === 0 ? null : item.previousUpdatedBy;
         return { kind: 'settled', item, changedElsewhere, changedBy };
       } catch (failure) {
-        settle(itemId, pending);
+        settle(itemId, pending, 'refused');
         if (
           before !== undefined &&
           seenRow !== undefined &&
@@ -269,24 +269,23 @@ export const optimisticChanges = ({
           );
           const fresh = reread?.row ?? null;
           if (fresh !== null) {
+            const shown = measuredFrom(seenRow, fresh);
+            readInstead(itemId, pending, fresh);
             patch(withPending(fresh, itemId));
             if (reread?.unknownRefs === true) relearn();
-            return { kind: 'conflict', shown: seenRow, current: fresh };
+            return { kind: 'conflict', shown, current: fresh };
           }
         }
-        const current = rowOf(itemId);
+        const current = rowOf(itemId) ?? drawn;
         // This change's fields taken off, every other change still in flight kept.
         const restored =
-          before === undefined
+          current === undefined
             ? undefined
-            : withPending(
-                current === undefined ? before : withShown(current, undone(before, optimistic)),
-                itemId,
-              );
+            : withPending(without(current, itemId, pending), itemId);
         if (restored !== undefined) patch(restored);
         onMoveBack(itemId);
         if (isUnconfirmedMutation(failure)) relearn();
-        return { kind: 'refused', failure, restored: restored ?? before ?? emptyRow(itemId) };
+        return { kind: 'refused', failure, restored: restored ?? emptyRow(itemId) };
       }
     };
     return inTurn([itemId], () => {

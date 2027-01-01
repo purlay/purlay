@@ -5,6 +5,7 @@
 import type { SnapshotItem } from '@purlay/types';
 import type { ItemField } from './changed-fields';
 import { withShown, type ShownFields, type ValuesPatch } from './fields/field-values';
+import type { Definitions } from './project-store';
 
 /**
  * A field a change shows at once, the rank among them (a reorder, design §6.28): an item's place, which is never "somebody else's
@@ -21,7 +22,7 @@ export type OptimisticFields = Partial<Pick<SnapshotItem, ChangedField>> & {
 };
 
 /** The row as it was before a change, where the change set it: what taking the change off puts back. */
-export const undone = (before: SnapshotItem, change: OptimisticFields): ShownFields => {
+const undone = (before: SnapshotItem, change: OptimisticFields): ShownFields => {
   const { values, ...own } = change;
   return {
     ...Object.fromEntries(Object.keys(own).map((field) => [field, before[field as ChangedField]])),
@@ -37,33 +38,98 @@ export const undone = (before: SnapshotItem, change: OptimisticFields): ShownFie
 
 export interface Pending {
   readonly fields: OptimisticFields;
+  /** The row it was laid over, as it was drawn: none where the list does not hold the item. */
+  readonly before: SnapshotItem | undefined;
 }
+
+/** What a drawn row was made of: a change laid over the row under it, and the definitions both were drawn by. */
+interface Laid {
+  readonly under: SnapshotItem;
+  readonly pending: Pending;
+  readonly definitions: Definitions;
+}
+
+/**
+ * What the rows drawn with a change were made of, and the changes the server refused (#3139). An Undo is planned from the row as
+ * it is drawn, before the changes in it are answered: one refused since leaves a value there that the server never held.
+ */
+const laid = new WeakMap<SnapshotItem, Laid>();
+const refused = new WeakSet<Pending>();
+/** What a drawn row gave way to, its item read again (`readInstead`). */
+const readSince = new WeakMap<SnapshotItem, Held>();
+
+/** A row as the server held it, and the definitions it was drawn by. */
+export interface Held {
+  readonly row: SnapshotItem;
+  readonly definitions: Definitions;
+}
+
+/** A drawn row without the changes in it that were refused since; `null` where none was, and the row is right as it is. */
+export const heldUnder = (row: SnapshotItem): Held | null => {
+  const read = readSince.get(row);
+  if (read !== undefined) return heldUnder(read.row) ?? read;
+  const made = laid.get(row);
+  if (made === undefined) return null;
+  const { under, pending, definitions } = made;
+  const below = heldUnder(under);
+  if (refused.has(pending)) return { row: below?.row ?? under, definitions };
+  return below === null ? null : { row: withShown(below.row, pending.fields), definitions };
+};
+
+/** The row a change was made from, as the server held it: what somebody else has changed since is told against it. */
+export const madeFrom = (drawn: SnapshotItem): SnapshotItem => heldUnder(drawn)?.row ?? drawn;
 
 /** The changes shown and not yet answered, by item, in the order they were made. */
 export interface ChangesInFlight {
-  readonly add: (itemId: string, pending: Pending) => void;
-  readonly settle: (itemId: string, pending: Pending) => void;
+  /** Begins a change; the row with it laid over, to be drawn: none where the list does not hold the item. */
+  readonly add: (itemId: string, pending: Pending) => SnapshotItem | undefined;
+  readonly settle: (itemId: string, pending: Pending, end: 'taken' | 'refused') => void;
+  /** A drawn row with a change just settled, and all still in flight, taken off it: what they are laid over anew. */
+  readonly without: (row: SnapshotItem, itemId: string, settled: Pending) => SnapshotItem;
+  /**
+   * The item read again after `pending`, made over a refused change, was met by somebody else's write: what the read says is what
+   * the server held, under the changes that go before it when it is sent again. Lost on the way, the one taken for refused may
+   * have landed.
+   */
+  readonly readInstead: (itemId: string, pending: Pending, read: SnapshotItem) => void;
   /** A row with the changes still in flight laid over it. */
   readonly withPending: (base: SnapshotItem, itemId: string) => SnapshotItem;
   readonly none: () => boolean;
 }
 
-export const changesInFlight = (): ChangesInFlight => {
+export const changesInFlight = (definitions: () => Definitions): ChangesInFlight => {
   const inFlight = new Map<string, Pending[]>();
+  const lay = (under: SnapshotItem, pending: Pending): SnapshotItem => {
+    const row = withShown(under, pending.fields);
+    laid.set(row, { under, pending, definitions: definitions() });
+    return row;
+  };
   return {
-    add: (itemId, pending): void => {
+    add: (itemId, pending): SnapshotItem | undefined => {
       inFlight.set(itemId, [...(inFlight.get(itemId) ?? []), pending]);
+      return pending.before === undefined ? undefined : lay(pending.before, pending);
     },
-    settle: (itemId, pending): void => {
+    settle: (itemId, pending, end): void => {
+      if (end === 'refused') refused.add(pending);
       const left = (inFlight.get(itemId) ?? []).filter((each) => each !== pending);
       if (left.length === 0) inFlight.delete(itemId);
       else inFlight.set(itemId, left);
     },
-    withPending: (base, itemId) =>
-      (inFlight.get(itemId) ?? []).reduce<SnapshotItem>(
-        (row, pending) => withShown(row, pending.fields),
-        base,
+    // The newest first, each down to what it was laid over.
+    without: (row, itemId, settled) =>
+      [settled, ...(inFlight.get(itemId) ?? [])].reduceRight(
+        (drawn, { before, fields }) =>
+          before === undefined ? drawn : withShown(drawn, undone(madeFrom(before), fields)),
+        row,
       ),
+    readInstead: (itemId, pending, read): void => {
+      const { before } = pending;
+      const held = before === undefined ? null : heldUnder(before);
+      if (before === undefined || held === null) return;
+      const others = (inFlight.get(itemId) ?? []).filter((each) => each !== pending);
+      readSince.set(before, { row: others.reduce(lay, read), definitions: held.definitions });
+    },
+    withPending: (base, itemId) => (inFlight.get(itemId) ?? []).reduce(lay, base),
     none: () => inFlight.size === 0,
   };
 };

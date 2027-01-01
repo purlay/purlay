@@ -2015,8 +2015,8 @@ export const WEB_FEATURES: readonly Mutation[] = [
     id: 'many-items-refused-row-stays-as-asked',
     why: 'An item the server refused is drawn as if it had been changed, until the project is read again (D-511)',
     file: 'apps/web/src/features/projects/many-changes.ts',
-    find: 'withPending(withShown(now, undone(before, shown)), from.id)',
-    replace: 'withPending(now, from.id)',
+    find: 'isTaken ? withShown(base, shown) : base',
+    replace: 'isTaken ? withShown(base, shown) : now',
     tests: ['apps/web/src/features/projects/many-changes.test.ts'],
   },
   {
@@ -5849,6 +5849,22 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/put-back.test.tsx'],
   },
   {
+    id: 'undo-in-no-project-writes-a-refused-value',
+    why: 'No project’s rows are copied as they are drawn, so an Undo there no longer knows what was refused under them (#3139)',
+    file: 'apps/web/src/features/projects/no-project.ts',
+    find: '    structuralSharing: shareSnapshot,\n',
+    replace: '',
+    tests: ['apps/web/src/features/projects/no-project-screen.test.tsx'],
+  },
+  {
+    id: 'undo-of-many-moved-loses-their-order',
+    why: 'Items moved together over a refused move come back in another order than they had (#3139)',
+    file: 'apps/web/src/features/projects/way-back.ts',
+    find: 'rank: row.rank',
+    replace: "rank: 'z'",
+    tests: ['apps/web/src/features/projects/way-back.test.ts'],
+  },
+  {
     id: 'undo-over-somebody-elses-change',
     why: 'An Undo pressed after somebody else changed the same field takes back their value, not the person’s own (D-366)',
     file: 'apps/web/src/features/projects/put-back.ts',
@@ -5858,6 +5874,14 @@ export const WEB_FEATURES: readonly Mutation[] = [
       'apps/web/src/features/projects/item-moves.test.tsx',
       'apps/web/src/features/projects/views/list-edit.test.tsx',
     ],
+  },
+  {
+    id: 'undo-writes-a-refused-value',
+    why: 'The Undo of a change made over one the server refused since writes the refused value, which the server never held (#3139)',
+    file: 'apps/web/src/features/projects/changes-in-flight.ts',
+    find: "      if (end === 'refused') refused.add(pending);\n",
+    replace: '',
+    tests: ['apps/web/src/features/projects/way-back.test.ts'],
   },
   {
     id: 'unreads-asks-for-every-channel-at-once',

@@ -563,6 +563,14 @@ describe('how much a message asks of its recipient (#1381)', () => {
       Promise.resolve([aChannel(IDS.api, null, { type: 'direct_message', name: null })]),
   });
 
+  test('is a flag at every width, its arrow pointing up, where the menu opens', async () => {
+    const { view } = await mount({ api: aSignedInApi(direct()) });
+    const drawn = (await deliveryButton(view)).innerHTML;
+    expect(drawn).toContain('lucide-flag');
+    expect(drawn).not.toContain('lucide-send');
+    expect(drawn).toContain('lucide-chevron-up');
+  });
+
   test('is offered in a direct message, sent with the message, and back to standard after', async () => {
     const { view, box, sent, user } = await mount({ api: aSignedInApi(direct()) });
     await user.click(box());

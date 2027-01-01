@@ -36,33 +36,15 @@ export const PriorityMark = ({
 
 const CHOICES: readonly MessagePriority[] = ['normal', 'important', 'urgent'];
 
-/** The glyph of each way to send, kept apart from the class lists below: a glyph's name is not a class. */
+/**
+ * The glyph of each way to send, kept apart from the class lists below: a glyph's name is not a class. Standard is a flag:
+ * the plane is Send's, and the choice stands beside it (D-500).
+ */
 const GLYPHS = {
-  normal: 'send',
+  normal: 'priority',
   important: 'notifications',
   urgent: 'notify-all',
 } as const satisfies Record<MessagePriority, GlyphName>;
-
-/** A way to send's glyph. On a phone Standard is a flag: there its button is the glyph alone, beside a Send that is the plane (D-500). */
-const WayGlyph = ({
-  way,
-  size,
-}: {
-  readonly way: MessagePriority;
-  readonly size?: 'sm';
-}): React.JSX.Element =>
-  way === 'normal' ? (
-    <>
-      <span className="hidden max-phone:inline-flex">
-        <Icon name="priority" {...(size === undefined ? {} : { size })} />
-      </span>
-      <span className="inline-flex max-phone:hidden">
-        <Icon name={GLYPHS.normal} {...(size === undefined ? {} : { size })} />
-      </span>
-    </>
-  ) : (
-    <Icon name={GLYPHS[way]} {...(size === undefined ? {} : { size })} />
-  );
 
 /** Each way to send: the tone it is drawn in, so a person sees what they are about to send. */
 const LOOKS = {
@@ -111,10 +93,11 @@ export const PriorityChoice = ({
             LOOKS[value].trigger,
           )}
         >
-          <WayGlyph way={value} size="sm" />
+          <Icon name={GLYPHS[value]} size="sm" />
           <span className="max-phone:hidden">{t(`priority.${value}`)}</span>
+          {/* Up, where the menu opens; it turns while the menu is open. */}
           <span className="inline-flex max-phone:hidden group-data-[state=open]:hidden">
-            <Icon name="expand" size="sm" />
+            <Icon name="more-above" size="sm" />
           </span>
           <span className="hidden phone:group-data-[state=open]:inline-flex">
             <Icon name="collapse" size="sm" />
@@ -136,7 +119,7 @@ export const PriorityChoice = ({
             leading={{
               node: (
                 <span className={LOOKS[choice].ink}>
-                  <WayGlyph way={choice} />
+                  <Icon name={GLYPHS[choice]} />
                 </span>
               ),
               textValue: t(`priority.${choice}`),

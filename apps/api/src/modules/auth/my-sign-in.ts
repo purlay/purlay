@@ -8,7 +8,7 @@ import type { Executor } from '@purlay/db';
 import { AppError } from '../../platform/errors';
 import type { PasswordResets } from './better-auth';
 import { firstPasswordOffer } from './first-password';
-import { listPasskeys, mayAddPasskey } from './passkeys';
+import { listPasskeys, mayAddPasskey, passkeyLimitReached } from './passkeys';
 import type { SignInPolicy } from './sign-in-policy';
 import {
   leavesOnlyEmailLink,
@@ -52,6 +52,7 @@ export const mySignIn = async (
     mails: resets !== undefined,
   };
   const ways = waysIn(account, server);
+  const limitReached = passkeyLimitReached(account, server);
   const hasPassword = account.passwordHash !== null;
   const offer = hasPassword ? undefined : await firstPasswordOffer(executor, userId, resets);
   const linked = (provider: LinkedProvider): boolean =>
@@ -81,6 +82,7 @@ export const mySignIn = async (
     })),
     passkeys: await listPasskeys(executor, userId, account, server),
     canAddPasskey: mayAddPasskey(account, server),
+    ...(limitReached !== undefined && { passkeyLimitReached: limitReached }),
     twoFactor: account.two_factor_enabled,
     // Required of an account a password signs into, while one does (D-239).
     twoFactorRequired: ways.password && policy.requireTwoFactor,

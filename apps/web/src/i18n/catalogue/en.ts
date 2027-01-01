@@ -5142,8 +5142,8 @@ export const en = {
     'Your account has as many passkeys as one may. Remove one first.',
   'settings.account.passkeys.notAdded.organisation':
     'Your organisation signs you in, so your account takes no passkeys.',
-  'settings.account.passkeys.notAdded.unknown':
-    'It is not clear whether the passkey was saved; if it was, this page lists it.',
+  'settings.account.passkeys.unsure.title': 'It is not clear whether your passkey was saved',
+  'settings.account.passkeys.unsure.body': 'If it was, this page lists it.',
   'settings.account.passkeys.notAdded.leftOnDevice':
     'The one your device just made may still show in its password manager; delete it there.',
   'settings.account.passkeys.notAdded.unloaded':

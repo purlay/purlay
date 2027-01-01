@@ -86,6 +86,15 @@ const refusalOfAnother = (account: SignInAccount): AppError | undefined => {
 export const mayAddPasskey = (account: SignInAccount, server: SignInServer): boolean =>
   server.providers.passkeyHost !== null && refusalOfAnother(account) === undefined;
 
+/** The most keys an account may hold, where that alone keeps this one from another; nothing where removing one makes no room. */
+export const passkeyLimitReached = (
+  account: SignInAccount,
+  server: SignInServer,
+): number | undefined =>
+  server.providers.passkeyHost !== null && refusalOfAnother(account)?.body.code === 'PASSKEYS_LIMIT'
+    ? PASSKEYS_PER_PERSON
+    : undefined;
+
 /** The account, where it may hold another key. */
 const accountWithRoom = async (executor: Executor, userId: string): Promise<SignInAccount> => {
   const account = await signInAccount(executor, userId);

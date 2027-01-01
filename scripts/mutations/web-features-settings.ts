@@ -542,6 +542,22 @@ export const WEB_FEATURES_SETTINGS: readonly Mutation[] = [
     tests: ['apps/web/src/features/settings/pages/passkeys-row.test.tsx'],
   },
   {
+    id: 'passkey-kept-then-refused-is-forgotten',
+    why: 'a request that went twice is kept and then refused, and the device is told to forget a key that signs in (D-566)',
+    file: 'apps/web/src/features/settings/pages/passkey-addition.ts',
+    find: "return after.find(({ id }) => !held.has(id)) ?? 'none';",
+    replace: "return 'none';",
+    tests: ['apps/web/src/features/settings/pages/passkeys-row.test.tsx'],
+  },
+  {
+    id: 'passkey-limit-unsaid-with-keys-of-an-old-address',
+    why: 'an account full of keys made for an old address has neither the button nor a word of why (D-566)',
+    file: 'apps/web/src/features/settings/pages/passkeys-row.tsx',
+    find: '{limit !== undefined && (',
+    replace: '{limit !== undefined && passkeys.some(({ usable }) => usable) && (',
+    tests: ['apps/web/src/features/settings/pages/passkeys-row.test.tsx'],
+  },
+  {
     id: 'passkey-retry-asks-proof-again',
     why: 'a closed prompt is tried again and the person is asked for a code they typed a moment ago (D-566)',
     file: 'apps/web/src/features/settings/pages/passkey-addition.ts',

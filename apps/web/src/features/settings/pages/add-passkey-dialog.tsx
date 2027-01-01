@@ -44,6 +44,8 @@ const useHead = ({ step }: PasskeyAddition, proves: boolean): Head => {
       };
     case 'not-added':
       return { title: t('settings.account.passkeys.notAdded.title'), description: step.why };
+    case 'unsure':
+      return { title: t('settings.account.passkeys.unsure.title'), description: step.why };
     case 'named':
       return {
         title: t('settings.account.passkeys.added.title'),
@@ -78,11 +80,12 @@ const useStepFocus = ({ step }: PasskeyAddition, head: Head): Targets => {
       waiting: cancel.current,
       saving: cancel.current,
       'not-added': cancel.current,
+      unsure: cancel.current,
       named: name.current,
     }[step.at];
     target?.focus();
     const { title, description } = words.current;
-    announce(step.at === 'not-added' ? 'assertive' : 'polite', `${title}. ${description}`);
+    announce('why' in step ? 'assertive' : 'polite', `${title}. ${description}`);
   }, [step, announce]);
 
   return { form, proceed, cancel, name };
@@ -143,7 +146,7 @@ const AddPasskeyForm = ({
             {t('settings.account.passkeys.addDialog.continue')}
           </Button>
         )}
-        {step.at === 'not-added' && step.again && (
+        {'why' in step && step.again && (
           <Button variant="primary" onClick={addition.tryAgain}>
             {t('common.retry')}
           </Button>

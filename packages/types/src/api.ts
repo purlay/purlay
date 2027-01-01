@@ -2742,6 +2742,11 @@ export const MySignIn = Type.Object({
    * the person in and they have fewer than twenty. Absent on an older server: a client offers it only where this is `true`.
    */
   canAddPasskey: Type.Optional(Type.Boolean()),
+  /**
+   * The most passkeys an account may hold, where this one holds that many and nothing else keeps another from being added:
+   * removing one makes room. Absent otherwise, and on an older server.
+   */
+  passkeyLimitReached: Type.Optional(Type.Integer({ minimum: 1 })),
   /** Whether a password sign-in asks for a code from an authenticator app too (D-236). */
   twoFactor: Type.Boolean(),
   /**

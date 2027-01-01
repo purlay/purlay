@@ -176,7 +176,10 @@ interface HeldSessions<T> {
 /** How often the locks are taken before the act is refused as busy. */
 const HOLDING_ATTEMPTS_MAX = 10;
 
-/** The person's sessions, held without waiting for any; nothing where somebody else has one of them. */
+/**
+ * The person's sessions, held without waiting for any; nothing where somebody else has one of them. The held ones are counted
+ * against all of them and not joined to them: the planner may not know yet how many there are, and then compares each with each.
+ */
 const sessionsHeldNow = async (
   transaction: Transaction,
   userId: string,
@@ -190,12 +193,20 @@ const sessionsHeldNow = async (
         .forUpdate()
         .skipLocked(),
     )
-    .selectFrom('sessions')
-    .leftJoin('free', 'free.id', 'sessions.id')
-    .select(['sessions.id', 'free.id as held'])
-    .where('sessions.user_id', '=', userId)
-    .execute();
-  return theirs.every(({ held }) => held !== null) ? theirs.map(({ id }) => id) : undefined;
+    .selectNoFrom((eb) => [
+      eb
+        .selectFrom('free')
+        .select(sql<string[]>`coalesce(array_agg(id), '{}')`.as('ids'))
+        .as('held'),
+      eb
+        .selectFrom('sessions')
+        .select(sql<number>`count(*)::int`.as('count'))
+        .where('user_id', '=', userId)
+        .as('all'),
+    ])
+    .executeTakeFirstOrThrow();
+  const held = theirs.held ?? [];
+  return held.length === theirs.all ? held : undefined;
 };
 
 /**

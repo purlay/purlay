@@ -527,6 +527,8 @@ describe('integration: a session opened and used while the sessions of its perso
 
   test('more sessions than a statement binds parameters end in one', async () => {
     const person = await aLinkPerson(server, 'ada');
+    // The planner knows the table as it was before them: what compares each session with every other takes minutes then.
+    await sql`analyze sessions`.execute(db);
     await sql`insert into sessions (user_id, token_hash, expires_at)
       select ${person.userId}::uuid, 'many-' || ${person.userId}::text || n, now() + interval '1 day'
       from generate_series(1, ${MORE_THAN_A_STATEMENT_BINDS}::int) as n`.execute(db);

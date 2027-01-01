@@ -2595,8 +2595,8 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     id: 'session-opened-meanwhile-is-not-asked-about',
     why: 'the sessions are ended without a look at one made since they were held, and one of the two requests answers 500 (#3183)',
     file: 'apps/api/src/modules/auth/person-locks.ts',
-    find: 'theirs.every(({ held }) => held !== null)',
-    replace: 'theirs.length >= 0',
+    find: 'return held.length === theirs.all ? held : undefined;',
+    replace: 'return held;',
     tests: ['apps/api/src/ingress/http/session-opened-meanwhile.integration.test.ts'],
   },
   {

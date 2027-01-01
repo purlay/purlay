@@ -2242,6 +2242,15 @@ known); on touch nothing has, so no keyboard opens unasked, and the address's **
 refusing it. **Forgot your password?** takes a finger's height on touch (32px with a pointer) between the two fields, which
 stand a little further apart there, and never under the password field.
 
+**A passkey** (D-566) is the first of the ways under the rule, below single sign-on: **Sign in with a passkey** (*Geçiş anahtarıyla
+oturum aç*), drawn only where the server says a passkey signs in (`APP_URL` a domain over HTTPS, or `localhost`) and the browser
+has passkeys. Both are answered at once, so it is drawn with the other ways and nothing moves afterwards. One press asks for a
+challenge, then the browser's own prompt, and a sign-in goes on as a password's does, back to the page asked for and to the app
+that asked; no address is typed and no code asked for. The button is held while this runs. What it did not do is said under it,
+and what is below glides: a prompt that was closed as a quiet line, *No passkey was used.*; a key the server does not take as
+*That passkey did not sign you in. Sign in another way.*; no connection and any other failure in the password's words; past the
+limit the wait is counted down and the button held. A passkey does not make a server set up: *not set up yet* is said all the same.
+
 Each way is offered only where the server connected it: GitHub, Google, single sign-on (at the size of **Sign in**), the
 company's door, and **Email me a sign-in link instead**, which asks for a link to the address typed, only where the server sends
 mail; where the server admits only some domains (D-278) and the address is of another, the words after it add that new accounts are

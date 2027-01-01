@@ -3126,6 +3126,30 @@ export const WEB_FEATURES: readonly Mutation[] = [
     tests: ['apps/web/src/features/projects/item-panel.test.tsx'],
   },
   {
+    id: 'passkey-button-without-the-flag',
+    why: 'a server that takes no passkeys is asked for one by its sign-in card (D-566)',
+    file: 'apps/web/src/features/sign-in/other-ways.tsx',
+    find: '!isError && data?.passkey === true && supportsPasskeys()',
+    replace: '!isError && supportsPasskeys()',
+    tests: ['apps/web/src/features/sign-in/passkey-sign-in.test.tsx'],
+  },
+  {
+    id: 'passkey-cancel-said-as-failure',
+    why: 'a person who closes their own device’s prompt is told that signing in failed (D-566)',
+    file: 'apps/web/src/features/sign-in/passkey-button.tsx',
+    find: "cancelled: { key: 'signIn.passkey.cancelled', tone: 'quiet' },",
+    replace: 'cancelled: FAILED,',
+    tests: ['apps/web/src/features/sign-in/passkey-sign-in.test.tsx'],
+  },
+  {
+    id: 'passkey-counted-as-a-server-set-up',
+    why: 'a server nobody has set up stops saying so once its address could take passkeys (D-566)',
+    file: 'apps/web/src/features/sign-in/other-ways.tsx',
+    find: '  isError || (data?.oidc ?? null) !== null',
+    replace: '  data?.passkey === true || isError || (data?.oidc ?? null) !== null',
+    tests: ['apps/web/src/features/sign-in/passkey-sign-in.test.tsx'],
+  },
+  {
     id: 'password-beside-link-lets-in-without-it',
     why: 'the person is let in as if their password were set (D-540 §9)',
     file: 'apps/web/src/features/sign-in/password-beside-link.tsx',
@@ -6289,9 +6313,9 @@ export const WEB_FEATURES: readonly Mutation[] = [
   {
     id: 'web-methods-error-drops-the-button',
     why: 'a hiccup in asking what the server offers leaves a GitHub-only server with no way in until a retry works',
-    file: 'apps/web/src/features/sign-in/sign-in-screen.tsx',
-    find: '            {(github || methods.isError) && (\n',
-    replace: '            {github && (\n',
+    file: 'apps/web/src/features/sign-in/other-ways.tsx',
+    find: '          {(data?.github === true || isError) && (\n',
+    replace: '          {data?.github === true && (\n',
     tests: ['apps/web/src/features/sign-in/sign-in-screen.test.tsx'],
   },
   {

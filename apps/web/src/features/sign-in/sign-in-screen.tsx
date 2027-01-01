@@ -4,6 +4,7 @@
  * setup's administrator has one, R30; D-239), and a link by email where the server can send one (D-138, D-179): the
  * screen offers what `/api/auth/methods` says works and nothing it assumes. Under it, "Create an
  * account" where sign-up is open and a plain "by invitation" where it is not (R51). A server with neither
+ * A passkey (D-566) has a button where the server says one signs in and this browser has passkeys (`passkey-button.tsx`).
  * GitHub nor mail is waiting for its setup (D-179 §4), and says so plainly above the password. When the
  * server could not be asked, the screen keeps the historical default — the GitHub button — and says so in
  * one small line with a retry: the server answers a button it should not have offered with a defined 404
@@ -45,10 +46,8 @@ import { announce, announceForNow } from '../../ui/announcer';
 import { Main } from '../../ui/main';
 import { frontDoorTarget, waitingInThisTab } from '../shell/front-door';
 import { AccountLine } from './account-line';
-import { GitHubButton } from './github-button';
-import { GoogleButton } from './google-button';
-import { OidcButton } from './oidc-button';
 import { handOff } from './hand-off';
+import { hasConnectedWay, OtherWays } from './other-ways';
 import { ServerIdentity, Wordmark } from './server-identity';
 import { playSignInMoment } from './sign-in-moment';
 import { SignInSteps } from './sign-in-steps';
@@ -128,15 +127,6 @@ let arrived = false;
 /** How long the hand-off's sentence stands in the page: a screen reader has taken it long before. */
 const HANDOFF_HEARD_MS = 5000;
 
-const Or = (): React.JSX.Element => {
-  const { t } = useI18n();
-  return (
-    <p aria-hidden="true" className="sign-in-or text-caption text-ink-muted">
-      {t('signIn.or')}
-    </p>
-  );
-};
-
 export const SignInScreen = (): React.JSX.Element => {
   const { t } = useI18n();
   const { search, navigate } = useRoute();
@@ -148,9 +138,6 @@ export const SignInScreen = (): React.JSX.Element => {
   const workspace = parameters.get('workspace') ?? '';
   // Each is offered only once the server has said it works.
   const mail = methods.data?.email === true;
-  const github = methods.data?.github === true;
-  const google = methods.data?.google === true;
-  const oidc = methods.data?.oidc ?? null;
   // A forgotten password (D-363 §8): a link's page where the server can mail one, one quiet sentence where it
   // cannot, and nothing where the server could not be asked or has turned passwords off.
   const forgot =
@@ -216,10 +203,10 @@ export const SignInScreen = (): React.JSX.Element => {
    * On from a sign-in made here: to the workspace the address names, or into the first one as one movement, named directly since
    * `/` would draw nothing on the way. Everything else that waits for a person is the front door's to say (`front-door.ts`).
    */
-  const goOn = (): void => {
+  const goOn = (from?: HTMLElement | null): void => {
     if (!present.current) return;
-    // Wherever it goes, from the button of the step it was made on, a password's or a code's, as it is drawn now.
-    const pressed = card.current?.querySelector<HTMLElement>(PRESSED);
+    // Wherever it goes, from the button it was made with: a passkey's own, else the step's, a password's or a code's.
+    const pressed = from ?? card.current?.querySelector<HTMLElement>(PRESSED);
     if (card.current !== null && pressed != null) playSignInMoment(pressed, card.current);
     if (workspace !== '') {
       forgetReturnPlace(browserReturnStorage());
@@ -254,39 +241,13 @@ export const SignInScreen = (): React.JSX.Element => {
   }, []);
 
   const rules = rulesOf(instance);
-  const anotherWay = oidc !== null || github || google || methods.isError;
+  const connected = hasConnectedWay(methods);
 
   const beside = (
     <>
-      {methods.data === undefined && !methods.isError && (
-        <>
-          <Or />
-          <LoadingStatus label={t('common.loading')} className="w-full">
-            <div data-door="control">
-              <Skeleton className="h-full w-full" />
-            </div>
-          </LoadingStatus>
-        </>
-      )}
-      {anotherWay && (
-        <>
-          <Or />
-          <div className="sign-in-ways">
-            {oidc !== null && <OidcButton name={oidc.name} variant="secondary" />}
-            {(github || methods.isError) && (
-              <>
-                <GitHubButton variant="secondary" />
-                <p className="mt-0-5 mb-1 text-balance text-caption text-ink-muted">
-                  {t('signIn.scope')}
-                </p>
-              </>
-            )}
-            {google && <GoogleButton variant="secondary" />}
-          </div>
-        </>
-      )}
+      <OtherWays methods={methods} identify={identify} onSignedIn={goOn} />
       {methods.data?.company !== undefined && !independent && (
-        <div data-door="company">
+        <div data-door="company" data-glides="">
           <Disclosure
             open={workspace !== ''}
             className="mt-4 w-full text-left text-label"
@@ -304,9 +265,12 @@ export const SignInScreen = (): React.JSX.Element => {
           </Disclosure>
         </div>
       )}
-      <div className="mt-5 flex flex-col items-start gap-2 text-left text-label font-normal text-ink-muted empty:hidden">
+      <div
+        data-glides=""
+        className="mt-5 flex flex-col items-start gap-2 text-left text-label font-normal text-ink-muted empty:hidden"
+      >
         {methods.data !== undefined &&
-          !anotherWay &&
+          !connected &&
           !mail &&
           methods.data.company === undefined && (
             <>

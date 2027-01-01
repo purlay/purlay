@@ -807,6 +807,9 @@ describe('change password', () => {
     expect(card.getByText(en['settings.account.twoFactor.noPassword'])).toBeDefined();
     // Its provider signs it in, and asks for no code of ours.
     expect(card.getByText(en['settings.account.twoFactor.otherWays'])).toBeDefined();
+    expect(en['settings.account.twoFactor.otherWays']).toStartWith(
+      'Signing in with a passkey asks for no code:',
+    );
     // Nothing here that the server would refuse.
     expect(card.queryAllByRole('button')).toHaveLength(0);
     expect(view.queryByRole('button', { name: 'Set password…' })).toBeNull();

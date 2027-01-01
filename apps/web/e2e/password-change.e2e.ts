@@ -29,7 +29,7 @@ const signIn = async (page: Page, password: string): Promise<void> => {
   await page.goto('/sign-in');
   await page.getByRole('textbox', { name: 'Email address' }).fill(EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 };
 
 const statusOf = async (page: Page): Promise<number> =>

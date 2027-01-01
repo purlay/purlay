@@ -1457,8 +1457,8 @@
       "waits": [1]
     },
     "apps/web/src/features/sign-in/sign-in-screen.tsx": {
-      "functions": [240],
-      "complexity": [48]
+      "functions": [220],
+      "complexity": [34]
     },
     "apps/web/src/features/sign-in/sign-up-screen.tsx": {
       "complexity": [28]

@@ -1626,6 +1626,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/passkeys.integration.test.ts'],
   },
   {
+    id: 'passkey-answer-takes-what-it-did-not-declare',
+    why: 'a passkey sign-in takes a body with fields nobody declared (D-57, D-566)',
+    file: 'apps/api/src/modules/auth/passkey-ceremony.ts',
+    find: 'const SentAnswer = FromClient({',
+    replace: 'const SentAnswer = Type.Object({',
+    tests: ['apps/api/src/modules/auth/passkey-ceremony.test.ts'],
+  },
+  {
     id: 'passkey-attempts-not-counted',
     why: 'one network may ask for challenges and send answers without an end (D-566)',
     file: 'apps/api/src/modules/auth/passkey-sign-in.ts',

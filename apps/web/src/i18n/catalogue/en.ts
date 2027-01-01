@@ -680,6 +680,9 @@ export const en = {
   'signIn.lede': 'Team chat where a question stays open until somebody closes it.',
   'signIn.github': 'Continue with GitHub',
   'signIn.google': 'Continue with Google',
+  'signIn.passkey': 'Sign in with a passkey',
+  'signIn.passkey.cancelled': 'No passkey was used.',
+  'signIn.passkey.refused': 'That passkey did not sign you in. Sign in another way.',
   // Single sign-on (D-200). `{name}` is the operator's label for the button, or the default below.
   'signIn.oidc': 'Continue with {name}',
   'signIn.oidc.default': 'single sign-on',
@@ -5222,7 +5225,7 @@ export const en = {
   'settings.account.twoFactor.description':
     'Signing in also asks for a code from an authenticator app on your phone.',
   'settings.account.twoFactor.otherWays':
-    'Signing in with GitHub, Google or single sign-on asks for a code only once, to link it to your account. After that it relies on that provider’s own security.',
+    'Signing in with a passkey asks for no code: your device checks that it is you. Signing in with GitHub, Google or single sign-on asks for a code only once, to link it to your account. After that it relies on that provider’s own security.',
   'settings.account.twoFactor.required':
     'This server requires it of an account with a password, so it stays on.',
   'settings.account.twoFactor.requiredOff':

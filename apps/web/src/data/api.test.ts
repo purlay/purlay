@@ -1552,6 +1552,28 @@ describe('the endpoints', () => {
       ['POST', `/api/me/passkeys/${made.id}/remove`, { code: '123456' }],
     ]);
 
+    // Signing in with one is the sign-in library's own pair of routes.
+    const challenge = harness({ challenge: 'c', rpId: 'localhost' });
+    expect(await challenge.api.askPasskeySignIn()).toEqual({ challenge: 'c', rpId: 'localhost' });
+    const answered = harness({ success: true });
+    const signed = {
+      id: 'Y3JlZA',
+      rawId: 'Y3JlZA',
+      type: 'public-key',
+      response: { clientDataJSON: 'eA', authenticatorData: 'eQ', signature: 'eg' },
+    } as const;
+    await answered.api.signInWithPasskey(signed);
+    expect(
+      [challenge, answered].map((each) => [
+        each.calls[0]?.method,
+        each.calls[0]?.url,
+        each.calls[0]?.body,
+      ]),
+    ).toEqual([
+      ['POST', '/auth/sign-in/passkey/options', {}],
+      ['POST', '/auth/sign-in/passkey', signed],
+    ]);
+
     const shown = { email: 'new@example.test', currentEmail: 'old@example.test', signsIn: true };
     const address = harness(shown);
     const spent = 'c'.repeat(64);

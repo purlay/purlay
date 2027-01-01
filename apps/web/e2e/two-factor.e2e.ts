@@ -44,7 +44,7 @@ const askedForTheCode = async (browser: Browser, origin: string): Promise<Page> 
   await page.goto('/sign-in');
   await page.getByRole('textbox', { name: 'Email address' }).fill(EMAIL);
   await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
-  await page.getByRole('button', { name: 'Sign in' }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('form', { name: 'Two-step verification' })).toBeVisible();
   // Nobody is signed in yet: the password alone opened nothing.
   expect((await page.request.get('/api/me')).status()).toBe(401);

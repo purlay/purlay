@@ -44,6 +44,7 @@ test.describe('the sign-in screen', () => {
       google: false,
       signUp: 'invite-only',
       password: true,
+      passkey: true,
       passwordReset: false,
       company: { callbackUrl: new URL('/auth/company/callback', page.url()).toString() },
     });

@@ -127,6 +127,7 @@ test('walks a fresh server from the code to its first workspace', async ({ brows
     google: false,
     signUp: 'invite-only',
     password: true,
+    passkey: true,
     // Mail is connected and passwords are on: a forgotten password can be reset by a link (D-363).
     passwordReset: true,
     company: { callbackUrl: `${origin}/auth/company/callback` },

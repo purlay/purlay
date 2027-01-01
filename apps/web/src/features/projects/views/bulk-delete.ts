@@ -1,7 +1,8 @@
 /**
  * Deleting the chosen items from the bulk bar, one way for the List and the Board (r3 M16, D-508): at once, into the trash, with one
  * toast that says how many went and one Undo that brings them all back. A sub-item goes with its chosen parent, not on its own,
- * since asked for alone too it would be gone already and said as a failure. The deletes, and the Undo's restores, go together, five
+ * since asked for alone too it would be gone already and said as a failure; where that parent stays, it is asked for by itself, as the
+ * server judges one named with a parent it keeps (D-511). The deletes, and the Undo's restores, go together, five
  * hundred in a request (D-511). What was refused is named with why, the rest done all the same; what every item would meet (no
  * connection, a session that is over) stops the run. One chosen item is deleted as one is anywhere (`use-delete-item.ts`).
  */
@@ -84,14 +85,13 @@ interface Ended {
   readonly left: readonly { readonly item: SnapshotItem; readonly failure: unknown }[];
 }
 
-const endedAs = (
-  items: readonly SnapshotItem[],
-  ends: readonly ManyEnd<{
-    readonly outcome: 'changed' | 'unchanged';
-    readonly deletionId: string;
-    readonly subItems: number;
-  }>[],
-): Ended => {
+type DeleteEnd = ManyEnd<{
+  readonly outcome: 'changed' | 'unchanged';
+  readonly deletionId: string;
+  readonly subItems: number;
+}>;
+
+const endedAs = (items: readonly SnapshotItem[], ends: readonly DeleteEnd[]): Ended => {
   const gone: Gone[] = [];
   const already: SnapshotItem[] = [];
   const unsure: SnapshotItem[] = [];
@@ -168,6 +168,50 @@ const useRestoreMany = (
 /** Nothing was left undone. */
 const ALL_DONE: Undone = { ids: [], unsure: false };
 
+/** What is asked for of `open`, and what is not, with why. */
+interface Turns {
+  /**
+   * The next to ask for, in one run: those no other still to go holds. One that stays (not the person's to delete, or refused) holds
+   * nothing back: the chosen under it have their turn. One that goes with its parent is never asked about.
+   */
+  readonly next: () => readonly SnapshotItem[];
+  readonly stays: (itemId: string) => void;
+  readonly notAsked: readonly { readonly item: SnapshotItem; readonly reason: string }[];
+}
+
+const turnsOf = (
+  all: readonly SnapshotItem[],
+  open: ReadonlySet<string>,
+  refuses: DeleteGround['refuses'],
+): Turns => {
+  const going = new Set(open);
+  const asked = new Set<string>();
+  const notAsked: { item: SnapshotItem; reason: string }[] = [];
+  const next = (): readonly SnapshotItem[] => {
+    const turn: SnapshotItem[] = [];
+    const before = notAsked.length;
+    for (const item of outermostChosen(all, going)) {
+      if (asked.has(item.id)) continue;
+      const reason = refuses(item);
+      if (reason === null) turn.push(item);
+      else {
+        notAsked.push({ item, reason });
+        going.delete(item.id);
+      }
+    }
+    if (notAsked.length > before) return next();
+    for (const { id } of turn) asked.add(id);
+    return turn;
+  };
+  return {
+    next,
+    stays: (itemId): void => {
+      going.delete(itemId);
+    },
+    notAsked,
+  };
+};
+
 /** Deletes the chosen items, resolving once the items are read again, with those it could not delete. */
 export const useBulkDelete = ({
   items: itemsNow,
@@ -194,6 +238,20 @@ export const useBulkDelete = ({
     if (already > 0) return t('projects.trash.alreadyMany', { count: already });
     return t(otherwise);
   };
+  const send = (
+    items: readonly SnapshotItem[],
+    { here, tag }: { readonly here: () => boolean; readonly tag: string },
+  ): Promise<readonly DeleteEnd[]> =>
+    run(
+      (onProgress) =>
+        sendMany(items, {
+          here,
+          onProgress,
+          send: (part) =>
+            api.deleteWorkItems(workspace.id, { itemIds: part.map((item) => item.id) }),
+        }),
+      { total: items.length, tag, doing: 'delete' },
+    );
   return async (chosen) => {
     const all = itemsNow();
     /** The items with everything under them. */
@@ -202,17 +260,15 @@ export const useBulkDelete = ({
       return all.filter((each) => ids.has(each.id));
     };
     // Asked once: the bar stands until the items are gone, and may be pressed again.
-    const asked = outermostChosen(all, chosen).filter(
-      (item) => !isOnItsWay(itemMoveOf(client, projectIdOf(item), item.id)),
+    const open = all.filter(
+      (item) => chosen.has(item.id) && !isOnItsWay(itemMoveOf(client, projectIdOf(item), item.id)),
     );
-    const notAsked = asked.flatMap((item) => {
-      const reason = refuses(item);
-      return reason === null ? [] : [{ item, reason }];
-    });
-    const items = asked.filter((item) => !notAsked.some((each) => each.item === item));
-    const [only] = asked;
+    const turns = turnsOf(all, new Set(open.map((item) => item.id)), refuses);
+    const first = turns.next();
+    const { notAsked } = turns;
+    const [only] = open;
     if (only === undefined) return ALL_DONE;
-    if (asked.length === 1 && notAsked.length === 0 && deleteOne !== null) {
+    if (open.length === 1 && first.length === 1 && deleteOne !== null) {
       const state = await deleteOne(only);
       return state === 'refused' || state === 'unsure'
         ? { ids: [only.id], unsure: state === 'unsure' }
@@ -221,19 +277,21 @@ export const useBulkDelete = ({
     const tag = nextRunTag('trash');
     const here = whilePersonHere();
     return await duringChange(async (change) => {
-      const going = under(items);
+      const going = under(first);
       for (const row of going)
         startItemMove(client, projectIdOf(row), row.id, { state: 'deleting', row });
-      const ends = await run(
-        (onProgress) =>
-          sendMany(items, {
-            here,
-            onProgress,
-            send: (part) =>
-              api.deleteWorkItems(workspace.id, { itemIds: part.map((item) => item.id) }),
-          }),
-        { total: items.length, tag, doing: 'delete' },
-      );
+      const items: SnapshotItem[] = [];
+      const ends: DeleteEnd[] = [];
+      for (let turn = first; turn.length > 0; turn = turns.next()) {
+        const answers = await send(turn, { here, tag });
+        // One gone already took what was under it along.
+        for (const [at, item] of turn.entries()) {
+          const end = answers[at];
+          if (end?.kind === 'refused' && !isNotFound(end)) turns.stays(item.id);
+        }
+        items.push(...turn);
+        ends.push(...answers);
+      }
       const { gone, already, unsure, left } = endedAs(items, ends);
       const notMoved = [
         ...notAsked.map(({ item, reason }) => ({ key: keyOf(item), reason })),
@@ -274,13 +332,16 @@ export const useBulkDelete = ({
             return 'said';
           });
       });
+      const went = under([...gone.map((each) => each.item), ...already]);
+      const wentIds = new Set(went.map((item) => item.id));
       if (here()) {
-        leave(under([...gone.map((each) => each.item), ...already]));
+        leave(went);
         await readAgain();
       }
       for (const row of going) settleItemMove(client, projectIdOf(row), row.id, null);
       return {
-        ids: [...notAsked, ...left].map(({ item }) => item.id).concat(unsure.map(({ id }) => id)),
+        // One under a parent that nobody knows of, or that a run cut short left, stays chosen with it.
+        ids: open.flatMap(({ id }) => (wentIds.has(id) ? [] : [id])),
         unsure: unsure.length > 0,
       };
     });

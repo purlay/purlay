@@ -22,11 +22,11 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { Icon } from '../../components/icon';
 import { Link } from '../../router/router-provider';
 import { announce } from '../../ui/announcer';
-import { isOnline } from '../../ui/online';
 import { SubmitButton, type SubmitPhase } from '../../ui/submit-button';
 import { TextField } from '../../ui/text-field';
 import { AnswerLine } from './answer-line';
 import { looksLikeAddress } from './email-sign-in-form';
+import { takenToSend, useWay } from './one-way';
 import { PasswordField } from './password-field';
 import { pointsFinely } from './pointer';
 import { holdAddress } from './reset-handoff';
@@ -66,6 +66,45 @@ interface PasswordStepProps {
   readonly onOffline: () => void;
 }
 
+/** The link by email beside the password: its own row under Sign in. */
+const LinkInstead = ({
+  asking,
+  stopped,
+  held,
+  onAsk,
+}: {
+  /** The link is on its way. */
+  readonly asking: boolean;
+  /** The password is. */
+  readonly stopped: boolean;
+  /** Another way of signing in has the card. */
+  readonly held: boolean;
+  readonly onAsk: () => void;
+}): React.JSX.Element => {
+  const { t } = useI18n();
+  return (
+    <div data-glides="" className="mt-3">
+      <button
+        type="button"
+        aria-disabled={asking || stopped || held || undefined}
+        data-waiting={held ? '' : undefined}
+        className="sign-in-link cursor-pointer text-left text-label font-normal aria-disabled:cursor-progress data-waiting:cursor-not-allowed data-waiting:text-ink-muted"
+        onClick={onAsk}
+      >
+        {/* Its own row, so the ring keeps its place beside the words where a finger makes the link a block. */}
+        <span className="flex items-center gap-1-5">
+          {asking && (
+            <span aria-hidden="true" className="action-spin inline-flex">
+              <Icon name="working" />
+            </span>
+          )}
+          {t(asking ? 'signIn.email.busy' : 'signIn.email.linkInstead')}
+        </span>
+      </button>
+    </div>
+  );
+};
+
 export const PasswordStep = ({
   typed,
   focus,
@@ -91,6 +130,7 @@ export const PasswordStep = ({
   const [asking, setAsking] = useState(false);
   // Read by the next press in the same frame, before the button is drawn again.
   const working = useRef(false);
+  const way = useWay();
   const [refusal, setRefusal] = useState<Refusal | null>(
     said === null ? null : { field: null, words: said },
   );
@@ -175,10 +215,7 @@ export const PasswordStep = ({
       return;
     }
     // Known before asking: no request that cannot leave, and the sentence is on the card already.
-    if (!isOnline()) {
-      onOffline();
-      return;
-    }
+    if (!takenToSend(way, onOffline)) return;
     working.current = true;
     // Drawn before the request leaves: the field is a password again when a manager looks at it.
     flushSync(() => {
@@ -211,6 +248,7 @@ export const PasswordStep = ({
       announce('polite', '');
       passwordRefused(caught, address);
     }
+    way.free();
     working.current = false;
   };
 
@@ -221,14 +259,12 @@ export const PasswordStep = ({
     const now = read();
     const address = addressOf(now);
     if (address === null) return;
-    if (!isOnline()) {
-      onOffline();
-      return;
-    }
+    if (!takenToSend(way, onOffline)) return;
     working.current = true;
     setAsking(true);
     announce('polite', t('signIn.email.busy'));
     const answer = await requestLink(address);
+    way.free();
     working.current = false;
     setAsking(false);
     announce('polite', '');
@@ -333,7 +369,7 @@ export const PasswordStep = ({
           <div data-glides="">
             <SubmitButton
               phase={phase}
-              held={wait.told !== null || asking}
+              held={wait.told !== null || asking || way.held}
               busyLabel={t('signIn.password.busy')}
               doneLabel={t('signIn.password.done')}
             >
@@ -341,26 +377,14 @@ export const PasswordStep = ({
             </SubmitButton>
           </div>
           {mail && (
-            <div data-glides="" className="mt-3">
-              <button
-                type="button"
-                aria-disabled={asking || phase !== 'idle' || undefined}
-                className="sign-in-link cursor-pointer text-left text-label font-normal aria-disabled:cursor-progress"
-                onClick={() => {
-                  void askForLink();
-                }}
-              >
-                {/* Its own row, so the ring keeps its place beside the words where a finger makes the link a block. */}
-                <span className="flex items-center gap-1-5">
-                  {asking && (
-                    <span aria-hidden="true" className="action-spin inline-flex">
-                      <Icon name="working" />
-                    </span>
-                  )}
-                  {t(asking ? 'signIn.email.busy' : 'signIn.email.linkInstead')}
-                </span>
-              </button>
-            </div>
+            <LinkInstead
+              asking={asking}
+              stopped={phase !== 'idle'}
+              held={way.held}
+              onAsk={() => {
+                void askForLink();
+              }}
+            />
           )}
           {forgot === 'administrator' && (
             <p data-glides="" className="mt-3 text-pretty text-caption text-ink-muted">
@@ -372,6 +396,7 @@ export const PasswordStep = ({
         <div data-glides="">
           <SubmitButton
             phase={asking ? 'busy' : 'idle'}
+            held={way.held}
             busyLabel={t('signIn.email.busy')}
             doneLabel={t('signIn.email.submit')}
           >

@@ -241,6 +241,18 @@ describe('signing in on the card', () => {
     view.unmount();
   });
 
+  test('an act on passkeys is told as one, not as removing a provider', async () => {
+    left(PLACE, ME, 'passkey');
+    const view = await signIn(false);
+    expect(at(view)).toBe(PLACE);
+    expect(
+      await view.findByText(
+        /^You signed in again\. .+ within 15 minutes you can add or remove a passkey\.$/,
+      ),
+    ).toBeDefined();
+    view.unmount();
+  });
+
   test('another person signing in goes to their workspace, and the page is forgotten', async () => {
     left(PLACE, OTHER.id);
     const view = await signIn(false);

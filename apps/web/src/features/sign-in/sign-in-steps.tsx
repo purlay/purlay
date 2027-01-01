@@ -49,7 +49,8 @@ interface SignInStepsProps {
   readonly noteId?: string;
   /** Under the first step's title. */
   readonly lead: React.ReactNode;
-  readonly beside: React.ReactNode;
+  /** Given what moves focus to the sentence that says there is no connection. */
+  readonly beside: (onOffline: () => void) => React.ReactNode;
   /** Reads who a sign-in just made here belongs to, and answers whether it could. */
   readonly identify: () => Promise<boolean>;
   readonly onSignedIn: () => void;
@@ -184,7 +185,7 @@ export const SignInSteps = ({
               }}
               onOffline={goToOffline}
             />
-            <div data-glides="">{beside}</div>
+            <div data-glides="">{beside(goToOffline)}</div>
           </div>
         );
       case 'code':

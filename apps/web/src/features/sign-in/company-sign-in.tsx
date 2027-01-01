@@ -12,6 +12,7 @@ import { TextField } from '../../ui/text-field';
 import { Button } from '../../ui/button';
 import { LoadingStatus, Skeleton } from '../../ui/skeleton';
 import { leave } from './leave';
+import { useWay } from './one-way';
 import { failureInPlace } from '../../data/held-read';
 
 export const CompanySignIn = ({
@@ -28,6 +29,7 @@ export const CompanySignIn = ({
   const alive = useRef(true);
   const selection = useRef<string | null>(null);
   const starting = useRef(false);
+  const way = useWay();
   const [typed, setTyped] = useState(initialWorkspace);
   const [workspace, setWorkspace] = useState<string | null>(null);
   const [problem, setProblem] = useState<string | null>(null);
@@ -59,18 +61,25 @@ export const CompanySignIn = ({
   };
   const signIn = async (connectionId: string): Promise<void> => {
     if (workspace === null || selection.current !== workspace || starting.current) return;
+    if (!way.take()) return;
     starting.current = true;
     setBusy(connectionId);
     setProblem(null);
     const requested = workspace;
+    let left = false;
     try {
       const result = await api.signInWithCompany({ workspace, connectionId });
-      if (alive.current && selection.current === requested) leave.to(result.url);
+      if (alive.current && selection.current === requested) {
+        left = true;
+        way.leave();
+        leave.to(result.url);
+      }
     } catch (failure) {
       if (alive.current && selection.current === requested) setProblem(describe(failure));
     } finally {
       starting.current = false;
       if (alive.current) setBusy(null);
+      if (!left) way.free();
     }
   };
   return (
@@ -143,6 +152,7 @@ export const CompanySignIn = ({
                 variant="primary"
                 disabled={busy !== null}
                 busy={busy === connection.id}
+                waiting={way.held}
                 onClick={() => {
                   void signIn(connection.id);
                 }}

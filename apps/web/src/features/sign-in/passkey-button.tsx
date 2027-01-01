@@ -8,6 +8,9 @@
  * - A prompt that was closed is no mistake and is said quietly. A refusal is one sentence whatever its reason, as the server's is.
  *   Past the limit the button is held until the wait is over.
  * - A card that is left closes the prompt.
+ * - It takes the card from the press to its end (`one-way.tsx`), so that no other way of signing in goes with it.
+ * - With no connection nothing is asked and nothing of its own is said: the card's one sentence is there already, as for a
+ *   password.
  */
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -21,8 +24,8 @@ import { useI18n } from '../../i18n/i18n-provider';
 import type { PlainKey } from '../../i18n/types';
 import { announce } from '../../ui/announcer';
 import { Button } from '../../ui/button';
-import { isOnline } from '../../ui/online';
 import { AnswerLine } from './answer-line';
+import { takenToSend, useWay } from './one-way';
 import { useWait } from './use-wait';
 import { waitedFor } from './wait-words';
 
@@ -47,17 +50,22 @@ export interface PasskeyButtonProps {
   readonly identify: () => Promise<boolean>;
   /** With the button it was made with. */
   readonly onSignedIn: (pressed: HTMLElement | null) => void;
+  /** Moves focus to the sentence that says there is no connection. */
+  readonly onOffline: () => void;
 }
 
-export const PasskeyButton = ({ identify, onSignedIn }: PasskeyButtonProps): React.JSX.Element => {
+export const PasskeyButton = ({
+  identify,
+  onSignedIn,
+  onOffline,
+}: PasskeyButtonProps): React.JSX.Element => {
   const { t } = useI18n();
   const api = useApi();
   const client = useQueryClient();
   const answerId = useId();
   const button = useRef<HTMLButtonElement>(null);
   const [busy, setBusy] = useState(false);
-  // Read by a second press in the same frame, before the button is drawn again.
-  const working = useRef(false);
+  const way = useWay();
   const [said, setSaid] = useState<Said | null>(null);
   const wait = useWait();
   const leaving = useRef<AbortController | null>(null);
@@ -69,7 +77,7 @@ export const PasskeyButton = ({ identify, onSignedIn }: PasskeyButtonProps): Rea
   }, []);
 
   const stop = (what: Said | null): void => {
-    working.current = false;
+    way.free();
     setBusy(false);
     setSaid(what);
     if (what !== null) announce(what.tone === 'quiet' ? 'polite' : 'assertive', t(what.key));
@@ -93,15 +101,10 @@ export const PasskeyButton = ({ identify, onSignedIn }: PasskeyButtonProps): Rea
   };
 
   const signIn = async (): Promise<void> => {
-    if (working.current || wait.told !== null) return;
     announce('assertive', '');
     setSaid(null);
     // Known before asking: no request that cannot leave.
-    if (!isOnline()) {
-      stop(UNREACHABLE);
-      return;
-    }
-    working.current = true;
+    if (!takenToSend(way, onOffline)) return;
     setBusy(true);
     const giving = new AbortController();
     leaving.current = giving;
@@ -142,7 +145,7 @@ export const PasskeyButton = ({ identify, onSignedIn }: PasskeyButtonProps): Rea
         ref={button}
         data-door="control"
         busy={busy}
-        waiting={wait.told !== null}
+        waiting={wait.told !== null || way.held}
         className="w-full gap-2"
         {...(words === null ? {} : { 'aria-describedby': answerId })}
         onClick={() => {

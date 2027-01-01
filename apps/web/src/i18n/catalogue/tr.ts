@@ -698,7 +698,8 @@ export const tr = {
   'signIn.google': 'Google ile devam et',
   'signIn.passkey': 'Geçiş anahtarıyla oturum aç',
   'signIn.passkey.cancelled': 'Geçiş anahtarı kullanılmadı.',
-  'signIn.passkey.refused': 'Bu geçiş anahtarıyla oturum açılamadı. Başka bir yolla oturum açın.',
+  'signIn.passkey.refused':
+    'Bu geçiş anahtarıyla oturum açılamadı. Yeniden deneyin veya başka bir yolla oturum açın.',
   // Tek oturum açma (D-200). `{name}` düğmenin işletmece verilen adı ya da aşağıdaki varsayılandır.
   'signIn.oidc': '{name} ile devam et',
   'signIn.oidc.default': 'tek oturum açma',
@@ -1095,7 +1096,7 @@ export const tr = {
   'invite.signedOut.byAdministrator':
     'Katılmak için bu sunucuda bir hesabınız olmalı. Hesabınız yoksa sizi davet eden kişiye ya da sunucunun yöneticisine sorun, sonra bu daveti yeniden açın.',
   'invite.signedOut.haveAccount': 'Zaten hesabınız var mı?',
-  'invite.signedOut.signIn': 'Parolayla oturum aç',
+  'invite.signedOut.signIn': 'Oturum aç',
   'invite.passport.tooMany': 'Bu davet şu an çok sık açılıyor. Biraz sonra yeniden deneyin.',
   'invite.passport.notForAddress':
     'Davet bu adresle açılmadı. Davetin gönderildiği adresi yazın; adres buysa davetin süresi dolmuş ya da davet iptal edilmiş demektir, yenisini isteyin.',
@@ -5840,6 +5841,8 @@ export const tr = {
     'Yeniden oturum açtınız. Hiçbir şey silinmedi: hesabınızı {count} dakika içinde silebilirsiniz.',
   'returned.identity':
     'Yeniden oturum açtınız. Henüz hiçbir şey yapılmadı: sağlayıcıyı {count} dakika içinde kaldırabilirsiniz.',
+  'returned.passkey':
+    'Yeniden oturum açtınız. Henüz hiçbir şey yapılmadı: {count} dakika içinde geçiş anahtarı ekleyebilir veya kaldırabilirsiniz.',
   'returned.email':
     'Yeniden oturum açtınız. Henüz hiçbir şey yapılmadı: adresinizi {count} dakika içinde değiştirebilirsiniz.',
   'signInAgain.refused':

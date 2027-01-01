@@ -17,6 +17,7 @@ const RETURN_ACTS = [
   'erase',
   'identity',
   'email',
+  'passkey',
 ] as const;
 export type ReturnAct = (typeof RETURN_ACTS)[number];
 

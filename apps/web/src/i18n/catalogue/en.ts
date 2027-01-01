@@ -682,7 +682,7 @@ export const en = {
   'signIn.google': 'Continue with Google',
   'signIn.passkey': 'Sign in with a passkey',
   'signIn.passkey.cancelled': 'No passkey was used.',
-  'signIn.passkey.refused': 'That passkey did not sign you in. Sign in another way.',
+  'signIn.passkey.refused': 'That passkey did not sign you in. Try again, or sign in another way.',
   // Single sign-on (D-200). `{name}` is the operator's label for the button, or the default below.
   'signIn.oidc': 'Continue with {name}',
   'signIn.oidc.default': 'single sign-on',
@@ -1095,7 +1095,7 @@ export const en = {
   'invite.signedOut.byAdministrator':
     'You need an account on this server to join. If you have none, ask the person who invited you or the server’s administrator, then open this invitation again.',
   'invite.signedOut.haveAccount': 'Already have an account?',
-  'invite.signedOut.signIn': 'Sign in with your password',
+  'invite.signedOut.signIn': 'Sign in',
   'invite.passport.tooMany':
     'This invitation is being opened a lot right now. Try again in a while.',
   'invite.passport.notForAddress':
@@ -5957,6 +5957,8 @@ export const en = {
     'You signed in again. Nothing has been deleted: you can delete your account within {count} minutes.',
   'returned.identity':
     'You signed in again. Nothing has been done yet: you can remove the provider within {count} minutes.',
+  'returned.passkey':
+    'You signed in again. Nothing has been done yet: within {count} minutes you can add or remove a passkey.',
   'returned.email':
     'You signed in again. Nothing has been done yet: you can change your address within {count} minutes.',
   'signInAgain.refused':

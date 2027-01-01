@@ -715,6 +715,9 @@ describe('naming and removing a passkey', () => {
       await press(asking, from === 'add' ? 'Continue' : 'Remove passkey');
       await press(asking, 'Sign out to sign in again');
       expect(signedOut).toBe(true);
+      // What they are told on the way back is about passkeys (D-546).
+      expect(window.sessionStorage.getItem('purlay.return')).toContain('"act":"passkey"');
+      window.sessionStorage.clear();
       view.unmount();
     }
   });

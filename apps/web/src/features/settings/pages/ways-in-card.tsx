@@ -124,7 +124,7 @@ const WaysInRows = ({ signIn }: { readonly signIn: MySignIn }): React.JSX.Elemen
           signIn={signIn}
           listFocus={listFocus}
           onSignOut={() => {
-            signInAgain('identity');
+            signInAgain('passkey');
           }}
         />
         {signIn.oidc && providerRow('oidc')}

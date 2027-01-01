@@ -247,7 +247,7 @@ test('a passkey signs its person in with the second step on, and no longer once 
   await page.goto('/sign-in');
   await passkey.click();
   await expect(passkey).toHaveAccessibleDescription(
-    'That passkey did not sign you in. Sign in another way.',
+    'That passkey did not sign you in. Try again, or sign in another way.',
   );
   await expect(page).toHaveURL(/\/sign-in/);
   await expectNoAxe(page.getByRole('main'));

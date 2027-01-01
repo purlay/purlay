@@ -4,6 +4,8 @@ import {
   ERASURE_SIGN_IN_MINUTES,
   FIRST_PASSWORD_SIGN_IN_MINUTES,
   IDENTITY_REMOVAL_SIGN_IN_MINUTES,
+  PASSKEY_ADD_SIGN_IN_MINUTES,
+  PASSKEY_REMOVAL_SIGN_IN_MINUTES,
   SERVER_CHANGE_SIGN_IN_MINUTES,
 } from '@purlay/types';
 import { useI18n } from '../../i18n/i18n-provider';
@@ -21,6 +23,8 @@ const MINUTES: Readonly<Record<ReturnAct, number>> = {
   erase: ERASURE_SIGN_IN_MINUTES,
   identity: IDENTITY_REMOVAL_SIGN_IN_MINUTES,
   email: EMAIL_CHANGE_SIGN_IN_MINUTES,
+  // The one row does both: the shorter of the two windows is the one that holds for whichever was meant.
+  passkey: Math.min(PASSKEY_ADD_SIGN_IN_MINUTES, PASSKEY_REMOVAL_SIGN_IN_MINUTES),
 };
 
 export const ReturnedNotice = (): React.JSX.Element | null => {

@@ -3,8 +3,9 @@
  * has an app connected, the address and password unless the server's administrator turned passwords off (the
  * setup's administrator has one, R30; D-239), and a link by email where the server can send one (D-138, D-179): the
  * screen offers what `/api/auth/methods` says works and nothing it assumes. Under it, "Create an
- * account" where sign-up is open and a plain "by invitation" where it is not (R51). A server with neither
- * A passkey (D-566) has a button where the server says one signs in and this browser has passkeys (`passkey-button.tsx`).
+ * account" where sign-up is open and a plain "by invitation" where it is not (R51). A passkey (D-566) has a button
+ * where the server says one signs in and this browser has passkeys (`passkey-button.tsx`). One way goes at a time
+ * (`one-way.tsx`). A server with neither
  * GitHub nor mail is waiting for its setup (D-179 §4), and says so plainly above the password. When the
  * server could not be asked, the screen keeps the historical default — the GitHub button — and says so in
  * one small line with a retry: the server answers a button it should not have offered with a defined 404
@@ -47,6 +48,7 @@ import { Main } from '../../ui/main';
 import { frontDoorTarget, waitingInThisTab } from '../shell/front-door';
 import { AccountLine } from './account-line';
 import { handOff } from './hand-off';
+import { OneWayAtATime } from './one-way';
 import { hasConnectedWay, OtherWays } from './other-ways';
 import { ServerIdentity, Wordmark } from './server-identity';
 import { playSignInMoment } from './sign-in-moment';
@@ -243,9 +245,9 @@ export const SignInScreen = (): React.JSX.Element => {
   const rules = rulesOf(instance);
   const connected = hasConnectedWay(methods);
 
-  const beside = (
+  const beside = (onOffline: () => void): React.JSX.Element => (
     <>
-      <OtherWays methods={methods} identify={identify} onSignedIn={goOn} />
+      <OtherWays methods={methods} identify={identify} onSignedIn={goOn} onOffline={onOffline} />
       {methods.data?.company !== undefined && !independent && (
         <div data-door="company" data-glides="">
           <Disclosure
@@ -316,45 +318,49 @@ export const SignInScreen = (): React.JSX.Element => {
             <Wordmark />
             <ServerIdentity displayName={instance?.displayName} />
           </div>
-          <SignInSteps
-            firstLink={firstLinkIn(search)}
-            onFirstLinkLeft={() => {
-              navigate(href('signIn'), { replace: true });
-            }}
-            withPassword={methods.data?.password !== false}
-            mail={mail}
-            {...(forgot === undefined ? {} : { forgot })}
-            {...(note === null && !reset ? {} : { noteId })}
-            note={
-              (note !== null || reset) && (
-                <p
-                  id={noteId}
-                  role="status"
-                  className={cn(
-                    'flex items-start gap-2 rounded-control px-3 py-2-5 text-left text-label font-normal',
-                    note === null
-                      ? 'bg-success-subtle text-success-text'
-                      : 'bg-warning-subtle text-warning-text',
-                  )}
-                >
-                  <span className="mt-0-5 inline-flex shrink-0">
-                    <Icon name={note === null ? 'resolved' : 'warning'} />
-                  </span>
-                  <span className="min-w-0 text-pretty">{note ?? t('signIn.reset.signedIn')}</span>
-                </p>
-              )
-            }
-            lead={
-              native !== null && (
-                <p className="mt-1 text-pretty text-body text-ink-muted">
-                  {nativeWords(t, native.platform).say('signIn.native')}
-                </p>
-              )
-            }
-            beside={beside}
-            identify={identify}
-            onSignedIn={goOn}
-          />
+          <OneWayAtATime>
+            <SignInSteps
+              firstLink={firstLinkIn(search)}
+              onFirstLinkLeft={() => {
+                navigate(href('signIn'), { replace: true });
+              }}
+              withPassword={methods.data?.password !== false}
+              mail={mail}
+              {...(forgot === undefined ? {} : { forgot })}
+              {...(note === null && !reset ? {} : { noteId })}
+              note={
+                (note !== null || reset) && (
+                  <p
+                    id={noteId}
+                    role="status"
+                    className={cn(
+                      'flex items-start gap-2 rounded-control px-3 py-2-5 text-left text-label font-normal',
+                      note === null
+                        ? 'bg-success-subtle text-success-text'
+                        : 'bg-warning-subtle text-warning-text',
+                    )}
+                  >
+                    <span className="mt-0-5 inline-flex shrink-0">
+                      <Icon name={note === null ? 'resolved' : 'warning'} />
+                    </span>
+                    <span className="min-w-0 text-pretty">
+                      {note ?? t('signIn.reset.signedIn')}
+                    </span>
+                  </p>
+                )
+              }
+              lead={
+                native !== null && (
+                  <p className="mt-1 text-pretty text-body text-ink-muted">
+                    {nativeWords(t, native.platform).say('signIn.native')}
+                  </p>
+                )
+              }
+              beside={beside}
+              identify={identify}
+              onSignedIn={goOn}
+            />
+          </OneWayAtATime>
         </section>
       </div>
     </Main>

@@ -52,7 +52,7 @@ export const OtherWays = ({
       </>
     );
   }
-  const passkey = !isError && data?.passkey === true && supportsPasskeys();
+  const passkey = data?.passkey === true && supportsPasskeys();
   if (!passkey && !hasConnectedWay(methods)) return null;
   const oidc = data?.oidc ?? null;
   return (

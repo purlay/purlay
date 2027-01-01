@@ -1447,8 +1447,8 @@
       "functions": [195]
     },
     "apps/web/src/features/sign-in/password-step.tsx": {
-      "functions": [300],
-      "complexity": [30]
+      "functions": [280],
+      "complexity": [27]
     },
     "apps/web/src/features/sign-in/second-step-form.tsx": {
       "functions": [200]
@@ -1458,7 +1458,7 @@
     },
     "apps/web/src/features/sign-in/sign-in-screen.tsx": {
       "functions": [220],
-      "complexity": [34]
+      "complexity": [24]
     },
     "apps/web/src/features/sign-in/sign-up-screen.tsx": {
       "complexity": [28]

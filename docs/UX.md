@@ -383,7 +383,7 @@ chat the team already uses.
   A person who is **not signed in** is not bounced to sign-in: the page says *You have been invited* (the
   workspace's name is read only with a session, so it is not shown yet) and offers GitHub and, where the
   server sends mail, an email field with **Email me a sign-in link**, and under them *Already have an
-  account? **Sign in with your password*** (a link to sign-in; the invitation stays in the tab and the front
+  account? **Sign in*** (a link to sign-in; the invitation stays in the tab and the front
   door brings the person back to it). Before the page leaves for GitHub, or asks for the link, it asks the
   server for the invitation's **passport** (`POST /api/invitations/passport`, R51; D-179 §5) — the answer
   sets the cookie GitHub's callback will present, or records the address a link may make an account for —
@@ -2242,14 +2242,20 @@ known); on touch nothing has, so no keyboard opens unasked, and the address's **
 refusing it. **Forgot your password?** takes a finger's height on touch (32px with a pointer) between the two fields, which
 stand a little further apart there, and never under the password field.
 
-**A passkey** (D-566) is the first of the ways under the rule, below single sign-on: **Sign in with a passkey** (*Geçiş anahtarıyla
-oturum aç*), drawn only where the server says a passkey signs in (`APP_URL` a domain over HTTPS, or `localhost`) and the browser
+**A passkey** (D-566) stands under the rule after single sign-on and before GitHub and Google: **Sign in with a passkey** (*Geçiş
+anahtarıyla oturum aç*), drawn only where the server says a passkey signs in (`APP_URL` a domain over HTTPS, or `localhost`) and the browser
 has passkeys. Both are answered at once, so it is drawn with the other ways and nothing moves afterwards. One press asks for a
 challenge, then the browser's own prompt, and a sign-in goes on as a password's does, back to the page asked for and to the app
 that asked; no address is typed and no code asked for. The button is held while this runs. What it did not do is said under it,
 and what is below glides: a prompt that was closed as a quiet line, *No passkey was used.*; a key the server does not take as
-*That passkey did not sign you in. Sign in another way.*; no connection and any other failure in the password's words; past the
-limit the wait is counted down and the button held. A passkey does not make a server set up: *not set up yet* is said all the same.
+*That passkey did not sign you in. Try again, or sign in another way.*; a server that did not answer and any other failure in
+the password's words; past the limit the wait is counted down and the button held. With no connection nothing is asked and the
+focus goes to the card's own sentence that says so, as for a password. A passkey does not make a server set up: *not set up yet* is said all the same.
+
+**One way at a time.** While a password, a link by email, a passkey or a company's sign-in is under way, or the browser is
+leaving for GitHub, Google or single sign-on, the other ways do nothing and are drawn held. Every end that leaves the card
+standing frees them: a refusal, a closed prompt, no answer. A page that was left for and did not come frees them after 15
+seconds, and a card shown again out of the browser's history at once.
 
 Each way is offered only where the server connected it: GitHub, Google, single sign-on (at the size of **Sign in**), the
 company's door, and **Email me a sign-in link instead**, which asks for a link to the address typed, only where the server sends

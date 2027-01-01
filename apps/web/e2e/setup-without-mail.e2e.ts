@@ -77,7 +77,7 @@ test('is set up, left and come back to, and takes in a person by a link', async 
   await expect(
     guest.getByText(/ask the person who invited you or the server’s administrator/),
   ).toBeVisible();
-  await guest.getByRole('link', { name: 'Sign in with your password' }).click();
+  await guest.getByRole('link', { name: 'Sign in', exact: true }).click();
   await expect(
     guest.getByText('No account yet? Ask this server’s administrator to add you.'),
   ).toBeVisible();

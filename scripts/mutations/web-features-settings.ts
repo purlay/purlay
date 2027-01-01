@@ -534,6 +534,14 @@ export const WEB_FEATURES_SETTINGS: readonly Mutation[] = [
     tests: ['apps/web/src/features/settings/pages/members.test.tsx'],
   },
   {
+    id: 'passkey-act-told-as-a-provider',
+    why: 'after signing in again for a passkey the page speaks of removing a provider (D-546)',
+    file: 'apps/web/src/features/settings/pages/ways-in-card.tsx',
+    find: "signInAgain('passkey');",
+    replace: "signInAgain('identity');",
+    tests: ['apps/web/src/features/settings/pages/passkeys-row.test.tsx'],
+  },
+  {
     id: 'passkey-cancel-leaves-prompt',
     why: 'a person gives up adding a passkey and the browser goes on asking them for one (D-566)',
     file: 'apps/web/src/features/settings/pages/passkey-addition.ts',

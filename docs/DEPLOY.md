@@ -75,6 +75,13 @@ counts as a way into its account; its row under *How you sign in* says so, where
 the change**, tell the people who use one, and see that each of them has another way to sign in: a password, GitHub, Google,
 single sign-on or a sign-in link by email.
 
+No screen lists who has a passkey; the database does. Each person with one, the host name their keys were made for, how many,
+and when one last signed them in:
+
+```bash
+docker exec <stack>-postgres-1 psql -U purlay -d purlay -c "select u.email, p.rp_id, count(*) as keys, max(p.last_sign_in_at) as last_used from passkeys p join users u on u.id = p.user_id group by u.email, p.rp_id order by u.email"
+```
+
 ## Automatic updates
 
 The `deploy` workflow publishes tested releases on GitHub-hosted runners. It does not connect to

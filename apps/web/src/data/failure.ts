@@ -164,7 +164,7 @@ type EmailChangeRefusal = keyof typeof EMAIL_CHANGE_REFUSALS;
 export const isEmailChangeRefusal = (code: FailureCode): code is EmailChangeRefusal =>
   Object.hasOwn(EMAIL_CHANGE_REFUSALS, code);
 
-/** What is refused of a passkey (D-566): no screen adds one yet, so none has words of its own. */
+/** What is refused of a passkey (D-566), and the sentence of each where its own screen has no better one. */
 const PASSKEY_REFUSALS = {
   PASSKEY_NOT_FOUND: 'failure.gone',
   PASSKEY_NOT_OFFERED: 'failure.refused',

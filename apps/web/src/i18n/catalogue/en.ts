@@ -5096,6 +5096,67 @@ export const en = {
   'settings.account.remove.lastWayIn':
     'Nothing else signs in to your account any more, so {provider} was not removed.',
   'settings.account.remove.failed': '{provider} was not removed.',
+  'settings.account.passkeys.title': 'Passkeys',
+  'settings.account.passkeys.hint':
+    'Sign in without typing a password, with your fingerprint, your face or your device’s screen lock.',
+  'settings.account.passkeys.add': 'Add a passkey…',
+  'settings.account.passkeys.list': 'Your passkeys',
+  'settings.account.passkeys.unnamed': 'Passkey',
+  'settings.account.passkeys.addedOn': 'Added on {date}.',
+  'settings.account.passkeys.neverUsed': 'Not used yet',
+  'settings.account.passkeys.menu': 'Options for {name}',
+  'settings.account.passkeys.rename': 'Rename…',
+  'settings.account.passkeys.oldAddress':
+    'It was made for another address of this server, so it no longer signs you in.',
+  'settings.account.passkeys.unused':
+    'It does not sign you in here now: the server’s address changed, or your organisation signs you in.',
+  'settings.account.passkeys.full': 'To add another passkey, remove one first.',
+  'settings.account.passkeys.unsupported': 'This browser cannot create passkeys.',
+  'settings.account.passkeys.addDialog.title': 'Add a passkey',
+  'settings.account.passkeys.addDialog.proof':
+    'First confirm that it is you. Then your browser asks for your fingerprint, your face or your screen lock.',
+  'settings.account.passkeys.addDialog.noProof':
+    'Your browser asks for your fingerprint, your face or your screen lock.',
+  'settings.account.passkeys.addDialog.continue': 'Continue',
+  'settings.account.passkeys.addDialog.expired':
+    'That took too long. Confirm that it is you again.',
+  'settings.account.passkeys.addDialog.notStarted': 'No passkey was added.',
+  'settings.account.passkeys.waiting.title': 'Your device is waiting for you',
+  'settings.account.passkeys.waiting.body':
+    'Continue in the window your browser opened. Your fingerprint or face does not leave your device; Purlay does not see them.',
+  'settings.account.passkeys.waiting.status': 'Waiting for you',
+  'settings.account.passkeys.notAdded.title': 'The passkey was not added',
+  'settings.account.passkeys.notAdded.cancelled':
+    'The browser’s window was closed or ran out of time. Nothing changed; you can try again.',
+  'settings.account.passkeys.notAdded.held': 'This device already has a passkey for your account.',
+  'settings.account.passkeys.notAdded.failed':
+    'This browser or device could not make a passkey. Nothing changed.',
+  'settings.account.passkeys.notAdded.refused':
+    'The server did not accept the passkey. Nothing changed.',
+  'settings.account.passkeys.notAdded.limit':
+    'Your account has as many passkeys as one may. Remove one first.',
+  'settings.account.passkeys.notAdded.organisation':
+    'Your organisation signs you in, so your account takes no passkeys.',
+  'settings.account.passkeys.notAdded.unknown': 'The passkey may not have been saved.',
+  'settings.account.passkeys.added.title': 'Your passkey was added',
+  'settings.account.passkeys.added.body': 'Name it, so you know later which one it is.',
+  'settings.account.passkeys.name.label': 'Passkey name',
+  'settings.account.passkeys.name.hint': 'For example the device it is on. Only you see this.',
+  'settings.account.passkeys.name.save': 'Save name',
+  'settings.account.passkeys.name.missing': 'Enter a name.',
+  'settings.account.passkeys.name.invalid': 'This name cannot be used.',
+  'settings.account.passkeys.name.failed': 'The name was not saved.',
+  'settings.account.passkeys.renameTitle': 'Rename the passkey',
+  'settings.account.passkeys.remove.title': 'Remove {name}?',
+  'settings.account.passkeys.remove.body':
+    'You can no longer sign in with this passkey. Your other sessions end; you stay signed in on this device.',
+  'settings.account.passkeys.remove.manager':
+    'It may still appear in your device’s password manager; delete it there too.',
+  'settings.account.passkeys.remove.submit': 'Remove passkey',
+  'settings.account.passkeys.remove.done':
+    'The passkey was removed. Your other devices were signed out.',
+  'settings.account.passkeys.remove.gone': 'That passkey was already removed.',
+  'settings.account.passkeys.remove.failed': 'The passkey was not removed.',
   'settings.account.password.byLink':
     'Your password was chosen on {when} through a link from {name}.',
   'settings.account.password.title': 'Password',

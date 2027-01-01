@@ -20,6 +20,7 @@ import { useSignInAgain } from '../../shell/sign-out';
 import { SettingsCard, cardBodyClasses, cardRowClasses } from '../page';
 import { AccountNote, AccountRow } from './account-row';
 import { EmailRow } from './email-row';
+import { PasskeysRow } from './passkeys-row';
 import { maySetPassword, PasswordRow } from './password-row';
 import { RemoveIdentityDialog, type RemovableProvider } from './remove-identity-dialog';
 
@@ -118,6 +119,13 @@ const WaysInRows = ({ signIn }: { readonly signIn: MySignIn }): React.JSX.Elemen
       >
         <EmailRow signIn={signIn} listFocus={listFocus} />
         <PasswordRow signIn={signIn} />
+        <PasskeysRow
+          signIn={signIn}
+          listFocus={listFocus}
+          onSignOut={() => {
+            signInAgain('identity');
+          }}
+        />
         {signIn.oidc && providerRow('oidc')}
         {signIn.google && providerRow('google')}
         {signIn.github !== null && providerRow('github', signIn.github.login ?? undefined)}

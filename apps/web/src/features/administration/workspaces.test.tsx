@@ -57,8 +57,20 @@ describe('global workspace inventory', () => {
   });
   test('a suspended owner is marked, and a workspace no owner can sign in to; the storage view leaves both out', async () => {
     const [ada, bob] = [
-      { id: ADMIN_WORKSPACE.id, displayName: 'Ada Lovelace', suspended: true, canSignIn: false },
-      { id: ADMIN_WORKSPACE.id, displayName: 'Bob', suspended: false, canSignIn: true },
+      {
+        id: ADMIN_WORKSPACE.id,
+        displayName: 'Ada Lovelace',
+        email: 'ada@example.test',
+        suspended: true,
+        canSignIn: false,
+      },
+      {
+        id: ADMIN_WORKSPACE.id,
+        displayName: 'Bob',
+        email: 'bob@example.test',
+        suspended: false,
+        canSignIn: true,
+      },
     ];
     const open = async (
       section: string,
@@ -203,7 +215,13 @@ describe('one workspace’s page', () => {
         : undefined,
     );
   test('says who has it and what it may use, and nothing that cannot be done is offered', async () => {
-    const owner = { id: ADMIN_WORKSPACE.id, displayName: 'Bob', suspended: false, canSignIn: true };
+    const owner = {
+      id: ADMIN_WORKSPACE.id,
+      displayName: 'Bob',
+      email: 'bob@example.test',
+      suspended: false,
+      canSignIn: true,
+    };
     const view = await page({
       owners: [owner],
       ownerCount: 3,
@@ -241,20 +259,28 @@ describe('one workspace’s page', () => {
     const out = await page({
       hasUsableOwner: false,
       owners: [
-        { id: ADMIN_WORKSPACE.id, displayName: 'Bob', suspended: true, canSignIn: false },
+        {
+          id: ADMIN_WORKSPACE.id,
+          displayName: 'Bob',
+          email: 'bob@example.test',
+          suspended: true,
+          canSignIn: false,
+        },
         {
           id: '01890000-0000-7000-8000-000000000001',
           displayName: 'Cy',
+          email: 'cy@example.test',
           suspended: false,
           canSignIn: false,
         },
       ],
       ownerCount: 2,
     });
-    expect(await out.findByText('No owner can sign in')).toBeDefined();
+    expect(await out.findByText(/^No owner can sign in:/)).toBeDefined();
     expect(out.getByText('Account suspended')).toBeDefined();
     expect(out.getByText('Cannot sign in')).toBeDefined();
-    expect(out.getByText(/until one of its owners can sign in again/)).toBeDefined();
+    expect(out.getByText('bob@example.test')).toBeDefined();
+    expect(out.getByRole('button', { name: 'Hand over…' })).toBeDefined();
     out.unmount();
     for (const [purgedAt, said] of [
       [null, 'Being deleted'],

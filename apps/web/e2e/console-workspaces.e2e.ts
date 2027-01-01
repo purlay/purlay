@@ -3,8 +3,8 @@
  * administrator makes it from the list with the keyboard and lands on its page, the person it is for has it in
  * the page they already had open, without signing in again, and the administrator reaches nothing inside it.
  */
-import { expect, tabTo, test } from './fixtures';
-import { administers } from './server-administrator';
+import { expect, tabTo, test, workspaceFor } from './fixtures';
+import { administers, keepsPassword } from './server-administrator';
 import { openNav, shellReady } from './support';
 
 interface Me {
@@ -19,6 +19,7 @@ test('an administrator makes a workspace for somebody, who has it without signin
   const administrator = await newcomer('console-op');
   administers(world.database, administrator.userId);
   const owner = await newcomer('owner', 'Şükrü Büyükkaraağaçlıgil');
+  keepsPassword(world.database, owner.userId);
   const suffix = owner.username.slice(-8);
   await owner.api.post('/api/workspaces', { name: `Own ${suffix}`, slug: `own-${suffix}` });
   const theirs = await owner.page();
@@ -106,4 +107,46 @@ test('an administrator makes a workspace for somebody, who has it without signin
   await tabTo(page, manage);
   await page.keyboard.press('Enter');
   await expect(heading).toBeVisible();
+});
+
+test('a workspace no owner can sign in to is handed to one of its members, who is told @look', async ({
+  world,
+  newcomer,
+  expectNoAxe,
+}) => {
+  const administrator = await newcomer('console-op');
+  administers(world.database, administrator.userId);
+  // Nothing signs in to this account: a session is all it was made with.
+  const gone = await newcomer('gone', 'Selin Aydınlıoğlu Karaosmanoğlu');
+  const member = await newcomer('heir', 'Şükrü Büyükkaraağaçlıgil');
+  keepsPassword(world.database, member.userId);
+  const workspace = await workspaceFor(gone, member);
+  const theirs = await member.page();
+  await theirs.goto(`/w/${workspace.slug}/settings/members`);
+  // A member has no page of members: what an owner alone is shown stands at this address.
+  await expect(theirs.getByRole('heading', { level: 1, name: 'Nothing here' })).toBeVisible();
+  const add = theirs.getByRole('main').getByRole('link', { name: 'Invite people' });
+  await theirs.evaluate(() => Object.assign(window, { keptPage: true }));
+
+  const page = await administrator.page();
+  await page.goto(`/server/workspaces/${workspace.id}`);
+  await expect(page.getByText(/^No owner can sign in:/)).toBeVisible();
+  await expectNoAxe(page.locator('body'));
+  await tabTo(page, page.getByRole('button', { name: 'Hand over…' }));
+  await page.keyboard.press('Enter');
+  const dialog = page.getByRole('dialog', { name: `A new owner for ${workspace.slug}` });
+  const choice = dialog.getByRole('radio', { name: 'Şükrü Büyükkaraağaçlıgil' });
+  await expect(choice).toBeVisible();
+  await expectNoAxe(dialog);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await tabTo(page, choice);
+  await page.keyboard.press('Space');
+  await tabTo(page, dialog.getByRole('button', { name: 'Hand over', exact: true }));
+  await page.keyboard.press('Enter');
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText('Can sign in', { exact: true })).toBeVisible();
+
+  // The new owner's open page is told, and offers what an owner does without being loaded again.
+  await expect(add).toBeVisible();
+  expect(await theirs.evaluate(() => 'keptPage' in window)).toBe(true);
 });

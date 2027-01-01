@@ -971,8 +971,19 @@ export type PasswordLineDetails = Static<typeof PasswordLineDetails>;
  * erased (on `POST /api/me/erase`): they are the last active one. Absent from every other `FORBIDDEN`.
  */
 export const AdministratorRoleDetails = Type.Object({ reason: Type.Literal('last-administrator') });
-/** The account named as a new workspace's owner cannot sign in now (D-567). */
-export const WorkspaceOwnerDetails = Type.Object({ reason: Type.Literal('owner-unavailable') });
+/**
+ * Why an account was not made a workspace's owner from the console (D-567): it cannot sign in now; an owner of the
+ * workspace can, so there is nothing to hand over; it is a guest there; or it is the administrator's own.
+ */
+export const WorkspaceOwnerDetails = Type.Object({
+  reason: Type.Union([
+    Type.Literal('owner-unavailable'),
+    Type.Literal('owner-can-sign-in'),
+    Type.Literal('guest'),
+    Type.Literal('oneself'),
+  ]),
+});
+export type WorkspaceOwnerRefusal = Static<typeof WorkspaceOwnerDetails>['reason'];
 export type AdministratorRoleDetails = Static<typeof AdministratorRoleDetails>;
 
 /**

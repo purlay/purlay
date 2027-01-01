@@ -272,7 +272,13 @@ import {
   ServerWaitingLetters,
   ServerWaitingLettersRequest,
 } from './server-administration';
-import { ServerWorkspace, ServerWorkspaceCreateRequest } from './server-workspaces';
+import {
+  ServerWorkspace,
+  ServerWorkspaceCandidatePage,
+  ServerWorkspaceCandidatesQuery,
+  ServerWorkspaceCreateRequest,
+  ServerWorkspaceOwnerRequest,
+} from './server-workspaces';
 import { WebLinkPreviewRequest, WebLinkPreviewResponse } from './web-link-previews';
 import {
   CreateGuestInvitationRequest,
@@ -750,6 +756,23 @@ export const ENDPOINTS = [
     auth: 'session',
     body: ServerWorkspaceCreateRequest,
     responses: { 200: ServerWorkspace, 201: ServerWorkspace },
+  }),
+  // A workspace none of whose owners can sign in, handed to one of its members (D-567).
+  read({
+    id: 'listServerWorkspaceOwnerCandidates',
+    method: 'GET',
+    path: '/api/server/workspaces/:workspaceId/owner-candidates',
+    auth: 'session',
+    query: ServerWorkspaceCandidatesQuery,
+    responses: { 200: ServerWorkspaceCandidatePage },
+  }),
+  read({
+    id: 'handOverServerWorkspace',
+    method: 'POST',
+    path: '/api/server/workspaces/:workspaceId/owner',
+    auth: 'session',
+    body: ServerWorkspaceOwnerRequest,
+    responses: { 200: ServerWorkspace },
   }),
   // Chat's too (D-478): whom the caller blocks, for the whole server.
   read({

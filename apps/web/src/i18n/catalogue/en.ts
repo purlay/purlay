@@ -1404,6 +1404,7 @@ export const en = {
   'audit.kind.workspace.renamed': 'Workspace renamed',
   'audit.kind.workspace.urgent_messages_changed': 'Urgent message delivery changed',
   'audit.kind.workspace.time_zone_changed': 'Workspace time zone changed',
+  'audit.kind.workspace.handed_over': 'Ownership handed over by the server administrator',
   'audit.kind.retention.changed': 'History window changed',
   'audit.kind.account.erased': 'Account erased',
   'audit.kind.content.erased': 'Writing erased on request',
@@ -1520,6 +1521,8 @@ export const en = {
   'audit.kind.saved_view.shared': 'View shared or made personal',
   'audit.kind.saved_view.deleted': 'Shared view deleted',
   'audit.action.member.role_changed': '{actor} changed {target}’s role from {from} to {to}',
+  'audit.action.workspace.handed_over':
+    '{actor}, administrator of the server, made {target} an owner, as no owner could sign in',
   'audit.action.member.guest_access_changed': '{actor} changed {target}’s guest access',
   'audit.action.member.removed': '{actor} removed {target}',
   'audit.action.member.left': '{actor} left the workspace',
@@ -6284,6 +6287,7 @@ export const en = {
   'admin.status': 'Status',
   'admin.search': 'Search by name, username or email',
   'admin.audit.action.server.workspace_created': 'Workspace made for somebody',
+  'admin.audit.action.server.workspace_handed_over': 'Workspace handed to a new owner',
   'admin.workspace.create': 'Make a workspace',
   'admin.workspace.create.title': 'Make a workspace for somebody',
   'admin.workspace.create.bodyMailed':
@@ -6313,6 +6317,24 @@ export const en = {
   'admin.workspace.signsInNot': 'Cannot sign in',
   'admin.workspace.accountSuspended': 'Account suspended',
   'admin.workspace.theirOwn': 'They hand over ownership themselves.',
+  'admin.workspace.ownerless': 'No owner can sign in: nobody can invite anyone or change a role.',
+  'admin.workspace.handOver': 'Hand over…',
+  'admin.workspace.handOver.title': 'A new owner for {name}',
+  'admin.workspace.handOver.body':
+    '{names} cannot sign in. The member you choose becomes an owner, and manages its people, roles and settings.',
+  'admin.workspace.handOver.bodyNobody':
+    'It has no owner. The member you choose becomes its owner, and manages its people, roles and settings.',
+  'admin.workspace.handOver.members': 'Its members',
+  'admin.workspace.handOver.more': 'Show more members',
+  'admin.workspace.handOver.nobody':
+    'No member can take it: it needs a full member who can sign in. Guests and you cannot be chosen.',
+  'admin.workspace.handOver.noteMailed':
+    'The new and former owners with a confirmed address get an e-mail, and it goes on the audit log. You cannot choose yourself.',
+  'admin.workspace.handOver.note': 'It goes on the audit log. You cannot choose yourself.',
+  'admin.workspace.handOver.submit': 'Hand over',
+  'admin.workspace.handOver.stillOwned':
+    'One of its owners can sign in now. There is nothing to hand over, and nothing was changed.',
+  'admin.workspace.handOver.gone': 'That person can no longer be chosen. Choose another member.',
   'admin.workspace.storage': 'Storage and modules',
   'admin.workspace.storageUsed': 'Storage',
   'admin.workspace.storageOf': '{used} of {quota} used',
@@ -6443,8 +6465,6 @@ export const en = {
   'admin.owners': 'Owners (first three)',
   'admin.ownerSuspended': '{name} (suspended)',
   'admin.ownerless': 'No owner can sign in',
-  'admin.ownerless.body':
-    'Nobody can make another owner or delete it until one of its owners can sign in again.',
   'admin.members': 'Members',
   'admin.ownerCount': 'Owners',
   'admin.used': 'Storage used',

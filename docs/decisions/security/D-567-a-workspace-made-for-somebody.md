@@ -12,6 +12,24 @@
 6. No recent sign-in is asked (D-517): the workspace is new and empty, and nobody gains a way into anything.
 7. Where the server sends mail, the new owner gets one letter after the workspace is committed, in their language: its name, its address, and that an administrator of their server made it. It goes as the other letters about an account go (D-560): to an address that was proven, so an owner whose address nobody proved gets none; a letter that cannot be made or sent is logged and undoes nothing. The request sent again sends none. The window says a letter goes only where the server sends mail.
 
+**Hand over (added with #2518).**
+
+8. `POST /api/server/workspaces/:workspaceId/owner` `{userId}` makes a member an owner **only while no owner can sign in**.
+   Whether somebody can is one answer for the console's list, a workspace's page, the members offered and the act itself: the
+   account may (not erased, not suspended, approved, its address proven where asked) and something signs in to it, by the rule
+   about the ways in (D-507) or by that workspace's own company sign-in (D-309): a binding to a connection that is open, or an
+   account its directory made that has yet to sign in.
+9. The new owner is a full member who can sign in, not a guest and never the acting administrator. Former owners keep their
+   place and role: they cannot act, and whoever becomes able to again is an owner beside the new one.
+10. It asks a recent sign-in (D-517), since it decides who reaches what is inside. All of it is asked again in one transaction,
+    with the administrators' lock, the workspace alone, and the rows of the owners and the chosen member held for update, so a
+    suspension lifted, a password given or a member removed at that moment is seen. The same request sent again writes nothing.
+11. It is on both trails (`server.workspace_handed_over`, `workspace.handed_over`). The new owner's open tabs are told
+    `WORKSPACE_UPDATED`. Where the server sends mail, the new owner gets a letter with the way to it, and each former owner one
+    with nothing to open, suspended or not; both to proven addresses only.
+12. The members offered are read when the window opens: name, address and role, in pages. Nothing else of the inside is read.
+    A role the company's directory keeps is not changed from here: the server answers as a role change does (D-200 §6).
+
 **Rejected.** Making an account and a workspace in one step (the person is added first, by D-503's link, so the account's rules stay in one place). Making the administrator a member until the owner arrives (it opens content to them). An idempotency key from the client (the trail already says what was asked and by whom).
 
 **Cost of reversing.** Remove the two routes and the page. The workspaces made are ordinary ones and stay.

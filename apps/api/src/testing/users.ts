@@ -47,5 +47,21 @@ export const aUserRow = async (executor: Executor, name: string): Promise<TestUs
   return { userId: row.id, username, email };
 };
 
+/**
+ * A password kept for the account, so something signs in to it where the server sends no mail. Never one that is typed:
+ * a test that signs in with it uses `testing/password-link-server.ts`.
+ */
+export const aKeptPassword = async (executor: Executor, userId: string): Promise<void> => {
+  await executor
+    .insertInto('accounts')
+    .values({
+      user_id: userId,
+      provider_id: 'credential',
+      account_id: userId,
+      password: 'kept:never-typed',
+    })
+    .execute();
+};
+
 /** A workspace slug no other test, and no developer's own workspace, will hold. */
 export const aUniqueSlug = (name: string): string => `${name}-${randomSuffix()}`;

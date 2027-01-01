@@ -3,6 +3,8 @@
  * the administrator is on the table below and says whether it asks or why it does not, and each is called with a session
  * older than `SERVER_CHANGE_SIGN_IN_MINUTES` to show it. The act is refused before anything is tried and again at the
  * saving, and an administrator whose provider does not answer has a way back.
+ *
+ * One of the routes on the table, the reports, is chat’s own: @needs-modules chat
  */
 import { readFileSync } from 'node:fs';
 import { afterAll, afterEach, describe, expect, setDefaultTimeout, test } from 'bun:test';
@@ -97,6 +99,8 @@ interface Server {
   readonly member: SignedInUser;
   readonly pending: SignedInUser;
   readonly workspaceId: string;
+  /** A workspace none of whose owners can sign in, with `member` in it. */
+  readonly adriftId: string;
 }
 
 /** A server with every way in but passwords and the mail server connected, two administrators, a member and somebody who waits for approval. */
@@ -188,6 +192,26 @@ const aServer = async (): Promise<Server> => {
         chatWorkspaceHooks(),
       ),
   );
+  const gone = await aPerson('rs-gone', {});
+  const adrift = await atomicallyOn(db)(
+    async (transaction) =>
+      await createWorkspace(
+        transaction,
+        clock,
+        gone.userId,
+        { name: 'Adrift', slug: aUniqueSlug('adrift') },
+        chatWorkspaceHooks(),
+      ),
+  );
+  await db
+    .insertInto('workspace_members')
+    .values({ workspace_id: adrift.id, user_id: member.userId, role: 'member' })
+    .execute();
+  await db
+    .updateTable('users')
+    .set({ suspended_at: clock.now() })
+    .where('id', '=', gone.userId)
+    .execute();
   await saveSettings(db, cipher, clock, {
     github: GITHUB_STUB_CREDENTIALS,
     google: OIDC_STUB_CREDENTIALS,
@@ -233,6 +257,7 @@ const aServer = async (): Promise<Server> => {
     member,
     pending,
     workspaceId: workspace.id,
+    adriftId: adrift.id,
   };
 };
 
@@ -308,6 +333,20 @@ const ACTS: readonly Act[] = [
     asks: 'passwordSignIn',
     body: () => ({ passwordSignIn: true }),
     answers: 204,
+  },
+  // Before the ways in are disconnected too: whom it goes to has to be able to sign in.
+  {
+    route: 'GET /api/server/workspaces/:workspaceId/owner-candidates',
+    asks: reads,
+    path: (s) => `/api/server/workspaces/${s.adriftId}/owner-candidates`,
+    answers: 200,
+  },
+  {
+    route: 'POST /api/server/workspaces/:workspaceId/owner',
+    asks: 'handOverWorkspace',
+    path: (s) => `/api/server/workspaces/${s.adriftId}/owner`,
+    body: (s) => ({ userId: s.member.userId }),
+    answers: 200,
   },
   { route: 'POST /api/server/smtp', asks: 'smtp', body: (s) => relayOf(s.relay), answers: 200 },
   {
@@ -655,7 +694,9 @@ describe('integration: a recent sign-in for what the server’s administrator ch
       const on = await serverOf(act, server, WINDOW);
       const response = await answerTo(on, act, on.admin.cookie);
       expect([act.route, response.status]).toEqual([act.route, act.answers]);
-      if (act.answers === 200) expect(await response.json()).toEqual({ ok: true });
+      // A hand-over answers the workspace, not that the settings were taken.
+      if (act.answers === 200 && act.asks !== 'handOverWorkspace')
+        expect(await response.json()).toEqual({ ok: true });
     }
   });
 

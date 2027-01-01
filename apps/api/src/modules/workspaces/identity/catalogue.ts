@@ -1,5 +1,5 @@
 /** A private snapshot for one OAuth round; current catalogue authority is read again under the workspace lock. */
-import type { Executor } from '@purlay/db';
+import type { DB, Executor, SelectQueryBuilder } from '@purlay/db';
 import {
   COMPANY_CONNECTIONS_MAX,
   type CompanyIdentityFlowState,
@@ -30,17 +30,21 @@ export interface CompanyConnectionSnapshot {
   readonly directoryClaim: string | null;
 }
 
-/** Exact workspace address only: no public workspace directory, private issuer or credential inventory. */
-export const companySignInOptions = async (
+/** The connections a person can sign in with now: enabled, tested as they stand, their domain still proved. */
+/** The tables a query over the open connections stands on. */
+type OpenConnectionTables = DB & {
+  readonly connection: DB['workspace_identity_connections'];
+  readonly domain: DB['workspace_identity_domains'];
+  readonly workspace: DB['workspaces'];
+};
+
+const openConnections = (
   executor: Executor,
-  slug: string,
-): Promise<CompanySignInOptions> => {
-  const rows = await executor
+): SelectQueryBuilder<OpenConnectionTables, 'connection' | 'domain' | 'workspace', object> =>
+  executor
     .selectFrom('workspace_identity_connections as connection')
     .innerJoin('workspace_identity_domains as domain', 'domain.id', 'connection.domain_id')
     .innerJoin('workspaces as workspace', 'workspace.id', 'connection.workspace_id')
-    .select(['connection.id', 'connection.name'])
-    .where('workspace.slug', '=', slug)
     .whereRef('domain.workspace_id', '=', 'connection.workspace_id')
     .where('workspace.deleted_at', 'is', null)
     .where('connection.deleted_at', 'is', null)
@@ -52,11 +56,74 @@ export const companySignInOptions = async (
       'connection.tested_authentication_revision',
       '=',
       'connection.authentication_revision',
-    )
+    );
+
+/** Exact workspace address only: no public workspace directory, private issuer or credential inventory. */
+export const companySignInOptions = async (
+  executor: Executor,
+  slug: string,
+): Promise<CompanySignInOptions> => {
+  const rows = await openConnections(executor)
+    .select(['connection.id', 'connection.name'])
+    .where('workspace.slug', '=', slug)
     .orderBy('connection.id')
     .limit(COMPANY_CONNECTIONS_MAX)
     .execute();
   return { workspace: slug, connections: rows };
+};
+
+/** Somebody in one workspace. */
+export interface WorkspacePerson {
+  readonly workspaceId: string;
+  readonly userId: string;
+}
+
+/**
+ * Those of these people a company's sign-in of that very workspace lets in (D-309): bound to one of its open
+ * connections, or made by its directory and still to sign in for the first time.
+ */
+export const peopleACompanySignsIn = async (
+  executor: Executor,
+  people: readonly WorkspacePerson[],
+): Promise<readonly WorkspacePerson[]> => {
+  if (people.length === 0) return [];
+  const workspaceIds = [...new Set(people.map((each) => each.workspaceId))];
+  const userIds = [...new Set(people.map((each) => each.userId))];
+  const bound = await openConnections(executor)
+    .innerJoin('workspace_identity_bindings as binding', (join) =>
+      join
+        .onRef('binding.connection_id', '=', 'connection.id')
+        .onRef('binding.workspace_id', '=', 'connection.workspace_id'),
+    )
+    .select(['binding.workspace_id', 'binding.user_id'])
+    .where('connection.workspace_id', 'in', workspaceIds)
+    .where('binding.user_id', 'in', userIds)
+    .execute();
+  const waiting = await openConnections(executor)
+    .innerJoin('workspace_directory_identity_links as link', (join) =>
+      join
+        .onRef('link.directory_id', '=', 'connection.directory_id')
+        .onRef('link.workspace_id', '=', 'connection.workspace_id'),
+    )
+    .select(['link.workspace_id', 'link.user_id'])
+    .where('connection.workspace_id', 'in', workspaceIds)
+    .where('link.user_id', 'in', userIds)
+    .where('link.origin', '=', 'directory_created')
+    .where((eb) =>
+      eb.not(
+        eb.exists(
+          eb
+            .selectFrom('workspace_directory_native_initializations as first')
+            .select('first.link_reference')
+            .whereRef('first.link_reference', '=', 'link.id'),
+        ),
+      ),
+    )
+    .execute();
+  const found = [...bound, ...waiting];
+  return people.filter(({ workspaceId, userId }) =>
+    found.some((row) => row.workspace_id === workspaceId && row.user_id === userId),
+  );
 };
 
 export const companyConnectionSnapshot = async (

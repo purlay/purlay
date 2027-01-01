@@ -246,7 +246,15 @@ describe('server administration outside a workspace', () => {
       purgedAt: null,
       memberCount: 4,
       ownerCount: 1,
-      owners: [{ id: user.id, displayName: user.displayName, suspended: false, canSignIn: true }],
+      owners: [
+        {
+          id: user.id,
+          displayName: user.displayName,
+          email: user.email,
+          suspended: false,
+          canSignIn: true,
+        },
+      ],
       hasUsableOwner: true,
       modules: [],
       usedBytes: '2048',

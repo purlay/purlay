@@ -49,7 +49,9 @@ import {
   listServerUsers,
   listServerWorkspaces,
   serverUserDetail,
+  type WorkspaceViewing,
 } from '../../modules/administration/inventory';
+import { signInServerOf } from './sign-in-server';
 import {
   changeServerAdministrator,
   changeServerQuota,
@@ -141,6 +143,13 @@ export interface ModuleGrantDependencies extends AccountDependencies {
   readonly modules: readonly string[];
 }
 
+/** What the console's view of a workspace is read by, as this build and this server are now. */
+export const viewingOf = (deps: ModuleGrantDependencies): WorkspaceViewing => ({
+  catalogue: deps.entitlements,
+  running: deps.modules,
+  server: signInServerOf(deps.auth),
+});
+
 /** What stopping a module needs: the build's modules, the cluster's readiness for it and this node's view of the stops (D-296). */
 export interface ModuleSuspensionDependencies extends AccountDependencies {
   readonly entitlements: EntitlementCatalogue;
@@ -211,7 +220,7 @@ export const readAdministrationWorkspaces = async (
     ServerWorkspacesQuery,
     queryOf(new URL(request.url), { numbers: ['limit'] }),
   );
-  return await listServerWorkspaces(deps.database, admin, query, deps.entitlements, deps.modules);
+  return await listServerWorkspaces(deps.database, admin, query, viewingOf(deps));
 };
 export const readAdministrationAudit = async (
   deps: AccountDependencies,

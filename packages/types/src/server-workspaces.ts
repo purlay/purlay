@@ -2,7 +2,7 @@
 import { Type, type Static } from '@sinclair/typebox';
 import { CreateWorkspaceRequest, Page } from './api';
 import { EMAIL_MAX } from './mailbox';
-import { FromClient, Timestamp, Uuid } from './models';
+import { FromClient, Timestamp, UserRole, Uuid } from './models';
 
 /** Makes a workspace for somebody (D-567): its name and short name, as anybody's own are judged, and whose it is to be. */
 export const ServerWorkspaceCreateRequest = FromClient({
@@ -40,8 +40,9 @@ export const ServerWorkspace = Type.Object({
     Type.Object({
       id: Uuid,
       displayName: Type.String(),
+      email: Type.String(),
       suspended: Type.Boolean(),
-      /** Whether the account may sign in: not erased, not suspended, admitted. */
+      /** Whether they can sign in: not erased, not suspended, admitted, and something signs in to the account. */
       canSignIn: Type.Boolean(),
     }),
   ),
@@ -56,3 +57,24 @@ export const ServerWorkspace = Type.Object({
 export type ServerWorkspace = Static<typeof ServerWorkspace>;
 export const ServerWorkspacePage = Page(ServerWorkspace);
 export type ServerWorkspacePage = Static<typeof ServerWorkspacePage>;
+
+/** Hands a workspace whose owners cannot sign in to one of its members (D-567). */
+export const ServerWorkspaceOwnerRequest = FromClient({ userId: Uuid });
+export type ServerWorkspaceOwnerRequest = Static<typeof ServerWorkspaceOwnerRequest>;
+/** How many members one page of those who may be given a workspace names, unless fewer are asked. */
+export const SERVER_WORKSPACE_CANDIDATES = { max: 100, default: 20 } as const;
+export const ServerWorkspaceCandidatesQuery = FromClient({
+  after: Type.Optional(Uuid),
+  limit: Type.Optional(Type.Integer({ minimum: 1, maximum: SERVER_WORKSPACE_CANDIDATES.max })),
+});
+export type ServerWorkspaceCandidatesQuery = Static<typeof ServerWorkspaceCandidatesQuery>;
+/** A member the workspace may be handed to: who they are and their role there, and nothing of what they did. */
+export const ServerWorkspaceCandidate = Type.Object({
+  id: Uuid,
+  displayName: Type.String(),
+  email: Type.String(),
+  role: UserRole,
+});
+export type ServerWorkspaceCandidate = Static<typeof ServerWorkspaceCandidate>;
+export const ServerWorkspaceCandidatePage = Page(ServerWorkspaceCandidate);
+export type ServerWorkspaceCandidatePage = Static<typeof ServerWorkspaceCandidatePage>;

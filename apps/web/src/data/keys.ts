@@ -33,6 +33,7 @@ export const keys = {
   serverPreferences: ['server', 'preferences'] as const,
   serverWaitingLetters: ['server', 'waiting-letters'] as const,
   serverWorkspace: (id: string) => ['server', 'workspace', id] as const,
+  serverOwnerCandidates: (id: string) => ['server', 'owner-candidates', id] as const,
   serverWorkspaces: (filter: unknown, after: unknown) =>
     ['server', 'workspaces', filter, after] as const,
   serverUsers: (filter: unknown, after: unknown) => ['server', 'users', filter, after] as const,

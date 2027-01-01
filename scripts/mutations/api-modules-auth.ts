@@ -264,6 +264,14 @@ export const API_MODULES_AUTH: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/me-sign-in.integration.test.ts'],
   },
   {
+    id: 'console-handover-former-owner-not-told',
+    why: 'a former owner who is suspended is not told the workspace changed hands (D-567)',
+    file: 'apps/api/src/modules/auth/account-letters.ts',
+    find: "  if (typeof news !== 'string' && 'to' in news && news.to === 'former-owner')\n    return handoverLetter(to, locale, news, appUrl);\n",
+    replace: '',
+    tests: ['apps/api/src/ingress/http/server-workspace-handover.integration.test.ts'],
+  },
+  {
     id: 'denied-session-told-after-being-let-in',
     why: 'a person approved since is told that they were denied (D-559)',
     file: 'apps/api/src/modules/auth/ended-by-denial.ts',

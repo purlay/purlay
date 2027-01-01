@@ -12,6 +12,7 @@
     "@purlay/db": "workspace:*",
     "@purlay/markdown": "workspace:*",
     "@purlay/types": "workspace:*",
+    "@simplewebauthn/server": "14.2.1",
     "@sinclair/typebox": "0.34.52",
     "better-auth": "1.7.32",
     "elysia": "1.4.34",

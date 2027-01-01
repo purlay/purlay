@@ -49,6 +49,7 @@
 | Highlighting | Shiki, grammars loaded lazily | `shiki` | Base bundle ships no grammar; first render of an unseen language awaits a dynamic import |
 | PDF attachments | PDF.js, loaded only when Preview is requested | `pdfjs-dist` | Legacy display and an owned module worker, same-origin data assets, bounded bytes/pages/canvas/text and hard termination; no document scripting or new service. The native alternative and actual browser/build measurements are in `docs/spikes/pdf-preview.md` (D-287) |
 | Mail | SMTP through `nodemailer`, pinned | `nodemailer` | Sign-in links only (D-138). No runtime dependencies of its own; built from a typed object, never a URL and a loose bag — the spike's first run got its options silently ignored that way; STARTTLS required past this machine — `docs/spikes/nodemailer.md` |
+| Passkeys | SimpleWebAuthn: the server library verifies, the browser library asks | `@simplewebauthn/server`, `@simplewebauthn/browser` | The signature check is not ours to write; its default algorithms follow the runtime, so the product names them. Proved on Bun against Playwright's authenticator, not a real one — `docs/spikes/webauthn.md` |
 | Thumbnails | `Bun.Image`, built into the runtime | built in | A young API, and its decoder differs by platform — `docs/spikes/image-pipeline.md`; thumbnails must use `fit: 'inside'`, because the two-dimension form stretches (D-75) |
 
 Full rationale and rejected alternatives: `DECISIONS.md` D-20.

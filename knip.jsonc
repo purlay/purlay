@@ -66,6 +66,8 @@
         "src/testing/fresh-server.ts",
         "src/testing/preview/seed.ts",
         "src/testing/company-browser-server.ts",
+        // Run under Bun by `apps/web/e2e/webauthn.e2e.ts`, whose own runtime is Node (`docs/spikes/webauthn.md`).
+        "src/testing/webauthn-relying-party.ts",
         "src/testing/node-with-wiki-preload.ts",
         "src/testing/node-without-grants-preload.ts",
         "src/testing/node-without-suspension-preload.ts",

@@ -14,6 +14,27 @@ export interface DeferredSourceDependencies {
   readonly clock: Clock;
   readonly sessionLifetime?: () => WorkspaceAccessLifetime;
 }
+/**
+ * Whether a source that was refused ran out by time alone: its row is still there, nobody ended it, and no company's word
+ * stood behind it. A sign-out deletes the row, and so does the hourly sweep of the expired: then nothing tells the two apart,
+ * and the answer is no.
+ */
+export const sourceEndedByTimeAlone = async (
+  database: Executor,
+  source: { readonly userId: string; readonly sessionId: string | null },
+): Promise<boolean> =>
+  source.sessionId !== null &&
+  (await database
+    .selectFrom('sessions')
+    .innerJoin('users', 'users.id', 'sessions.user_id')
+    .select('sessions.id')
+    .where('sessions.id', '=', source.sessionId)
+    .where('sessions.user_id', '=', source.userId)
+    .where('sessions.revoked_at', 'is', null)
+    .where('sessions.company_workspace_id', 'is', null)
+    .where(accountMaySignIn())
+    .executeTakeFirst()) !== undefined;
+
 export const withinDeferredSource = async <T>(
   dependencies: DeferredSourceDependencies,
   source: { readonly userId: string; readonly sessionId: string | null },

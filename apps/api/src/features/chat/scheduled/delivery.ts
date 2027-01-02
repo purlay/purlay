@@ -23,7 +23,7 @@ import { atomicallyAs } from '../../../modules/auth/sessions';
 import { withinDeferredSource, type WorkspaceAccessLifetime } from '../../../platform/tenancy';
 import {
   inWorkspaceThat,
-  liftedAfter,
+  openSince,
   openWorkspace,
   retainableWorkspace,
 } from '../../../platform/workspace-standing';
@@ -200,6 +200,37 @@ const failMissed = async (transaction: ChatTx, clock: Clock, id: string): Promis
   return 'missed';
 };
 
+/**
+ * The row as it was listed, taken behind its workspace's gate, and the workspace asked again after: a suspension may have come
+ * since the listing (D-569).
+ */
+const claimDue = async (transaction: ChatTx, due: DueMessage) => {
+  // Skipped, not waited for: a row another node, or its author's Send now, holds is theirs to send.
+  const row = await throughGate(
+    transaction,
+    due.workspace_id,
+    async (gate) =>
+      await transaction
+        .selectFrom('scheduled_messages')
+        .selectAll()
+        .where('id', '=', due.id)
+        .where('revision', '=', due.revision)
+        .where('state', '=', 'pending')
+        .where(
+          'source_session_id',
+          due.source_session_id === null ? 'is' : '=',
+          due.source_session_id,
+        )
+        .where(gate)
+        .forUpdate()
+        .skipLocked()
+        .executeTakeFirst(),
+  );
+  if (row === undefined) return undefined;
+  const standing = await openSince(transaction, row.workspace_id, row.send_at);
+  return standing === undefined ? undefined : { ...row, missed: standing.missed };
+};
+
 /** Sends one due message in a transaction of its own, or answers `undefined` for one that is no longer this pass's to send. */
 const deliverDue = async (
   dependencies: Dependencies,
@@ -211,35 +242,7 @@ const deliverDue = async (
         { ...dependencies, database: transaction },
         { userId: due.user_id, sessionId: due.source_session_id },
         async () => {
-          // Skipped, not waited for: a row another node, or its author's Send now, holds is theirs to send.
-          const row = await throughGate(
-            transaction,
-            due.workspace_id,
-            async (gate) =>
-              await transaction
-                .selectFrom('scheduled_messages')
-                .selectAll()
-                .select(
-                  inWorkspaceThat(
-                    sql`${due.workspace_id}`,
-                    liftedAfter(sql.ref('scheduled_messages.send_at'), 'workspaces'),
-                  ).as('missed'),
-                )
-                // Asked again with the claim, behind the gate: a suspension may have come since the listing.
-                .where(inWorkspaceThat(sql`${due.workspace_id}`, openWorkspace('workspaces')))
-                .where('id', '=', due.id)
-                .where('revision', '=', due.revision)
-                .where('state', '=', 'pending')
-                .where(
-                  'source_session_id',
-                  due.source_session_id === null ? 'is' : '=',
-                  due.source_session_id,
-                )
-                .where(gate)
-                .forUpdate()
-                .skipLocked()
-                .executeTakeFirst(),
-          );
+          const row = await claimDue(transaction, due);
           if (row === undefined) return undefined;
           if (row.missed) return await failMissed(transaction, dependencies.clock, row.id);
           return await deliverRow(
@@ -252,9 +255,14 @@ const deliverDue = async (
         },
       );
     } catch (error) {
-      // The author's original session that ended is refused here, before any row is touched.
-      if (error instanceof AppError) throw new RefusedDelivery(due.id, due.revision, error);
-      throw error;
+      if (!(error instanceof AppError)) throw error;
+      // The author's original session that ended is refused here. A time that passed under a suspension comes first: that
+      // session has often run out by the lift, and the reason on the row is the suspension's (D-569).
+      if (error.body.code === 'UNAUTHENTICATED') {
+        const row = await claimDue(transaction, due);
+        if (row?.missed === true) return await failMissed(transaction, dependencies.clock, row.id);
+      }
+      throw new RefusedDelivery(due.id, due.revision, error);
     }
   });
 

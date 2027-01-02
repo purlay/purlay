@@ -728,4 +728,48 @@ describe('integration: the scheduled messages of a suspended workspace (D-569)',
     expect(await rowsOf(db, room.workspaceId)).toEqual(before);
     expect(await saidIn(db, room)).toEqual([]);
   });
+
+  test('one whose session ran out under the suspension fails with the suspension’s reason, not the session’s', async () => {
+    const { db, room, alice, dependencies } = await setup();
+    const { sessionId } = await aSession(db, clock, alice.userId);
+    await db
+      .insertInto('scheduled_messages')
+      .values({
+        id: messageId(now),
+        user_id: alice.userId,
+        workspace_id: room.workspaceId,
+        channel_id: room.channelId,
+        content: 'Tomorrow',
+        send_at: due.now(),
+        source_session_id: sessionId,
+      })
+      .execute();
+    await markSuspended(db, room.workspaceId, now);
+    await db
+      .updateTable('sessions')
+      .set({ expires_at: daysOn(1) })
+      .where('id', '=', sessionId)
+      .execute();
+    await markLifted(db, room.workspaceId, daysOn(40));
+    await deliverScheduled({ ...dependencies, clock: fixedClock(daysOn(40.1)) });
+    expect((await rowsOf(db, room.workspaceId)).map((row) => row.failure_code)).toEqual([
+      'WORKSPACE_SUSPENDED',
+    ]);
+    expect(await saidIn(db, room)).toEqual([]);
+  });
+
+  test('a suspension committed as the claim is answered leaves the message waiting', async () => {
+    const { db, room, put, dependencies } = await setup();
+    await put();
+    let closed = false;
+    const database = watchStatements(db, async (statement) => {
+      if (closed || !statement.includes('for update skip locked')) return;
+      closed = true;
+      await markSuspended(db, room.workspaceId, now);
+    });
+    await deliverScheduled({ ...dependencies, database });
+    expect(closed).toBe(true);
+    expect((await rowsOf(db, room.workspaceId)).map((row) => row.state)).toEqual(['pending']);
+    expect(await saidIn(db, room)).toEqual([]);
+  });
 });

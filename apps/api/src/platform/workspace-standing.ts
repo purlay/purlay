@@ -6,7 +6,7 @@
  * `alias` is the name the query knows `workspaces` by. It is left out only where the query reads that table alone and
  * names its columns bare.
  */
-import { sql, type RawBuilder } from '@purlay/db';
+import { sql, type Executor, type RawBuilder } from '@purlay/db';
 import { DAY_MS } from './clock';
 import { AppError } from './errors';
 
@@ -45,6 +45,23 @@ export const retainableWorkspace = (now: Date, alias?: string): RawBuilder<boole
 /** Whether a suspension of it was lifted after `since`: what fell due before then fell due while nobody could see it. */
 export const liftedAfter = (since: RawBuilder<unknown>, alias?: string): RawBuilder<boolean> =>
   sql<boolean>`coalesce(${column(alias, 'suspension_lifted_at')} > ${since}, false)`;
+
+/**
+ * The workspace of a row a worker has just claimed, asked in a statement of its own: the claim read one snapshot, taken before
+ * its gate was got, and a suspension committed between the two is not in it. `undefined` where it is not open; `missed` where
+ * `since` passed while it was suspended.
+ */
+export const openSince = async (
+  executor: Executor,
+  workspaceId: string,
+  since: Date,
+): Promise<{ readonly missed: boolean } | undefined> =>
+  await executor
+    .selectFrom('workspaces')
+    .select(liftedAfter(sql`${since}`).as('missed'))
+    .where('id', '=', workspaceId)
+    .where(openWorkspace())
+    .executeTakeFirst();
 
 /**
  * One of the questions above, asked of the workspace a row belongs to: `workspaceId` is the row's column, or the id. The

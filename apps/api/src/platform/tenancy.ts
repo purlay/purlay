@@ -43,7 +43,7 @@ export {
 } from './membership-access';
 export { askedOfStanding, readAdmittedSessions, type AskingSession } from './workspace-admission';
 export { requireWorkspaceContentAccess } from './workspace-content-access';
-export { withinDeferredSource } from './deferred-source';
+export { sourceEndedByTimeAlone, withinDeferredSource } from './deferred-source';
 export type { WorkspaceAccessLifetime } from './workspace-access-facts';
 export { readonlyWorkspaceAccess } from './workspace-delivery-access';
 

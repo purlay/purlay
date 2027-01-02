@@ -5,6 +5,7 @@ import {
   type ClonedDatabase,
   CLONE_HOOK_MS,
   DROP_HOOK_MS,
+  sql,
 } from '@purlay/db';
 import { messageId, type ServerFrame } from '@purlay/types';
 import { fixedClock } from '../../../platform/clock';
@@ -373,5 +374,88 @@ describe('integration: the message reminders of a suspended workspace (D-569)', 
         kept: 1,
       });
     }
+  });
+
+  const DAY = 86_400_000;
+  const after = (days: number): ReturnType<typeof fixedClock> =>
+    fixedClock(new Date(due.now().getTime() + days * DAY));
+  const noticesOf = async (user: string): Promise<number> =>
+    (
+      await cloned.db
+        .selectFrom('notifications')
+        .select('id')
+        .where('user_id', '=', user)
+        .where('type', '=', 'reminder')
+        .execute()
+    ).length;
+  /** Due under a suspension, of a session that ends by `ending` meanwhile; lifted forty days later. */
+  const overASuspension = async (
+    ending: 'runs out' | 'is revoked' | 'is gone',
+    meanwhile?: (world: Awaited<ReturnType<typeof setup>>) => Promise<void>,
+  ) => {
+    const world = await armed();
+    const { sessionId } = await aSession(cloned.db, clock, world.user);
+    await cloned.db
+      .updateTable('message_reminders')
+      .set({ source_session_id: sessionId })
+      .where('user_id', '=', world.user)
+      .execute();
+    await markSuspended(cloned.db, world.room.workspaceId, clock.now());
+    const sessions = cloned.db.updateTable('sessions').where('id', '=', sessionId);
+    if (ending === 'runs out') await sessions.set({ expires_at: after(1).now() }).execute();
+    if (ending === 'is revoked') await sessions.set({ revoked_at: after(1).now() }).execute();
+    if (ending === 'is gone')
+      await cloned.db.deleteFrom('sessions').where('id', '=', sessionId).execute();
+    await meanwhile?.(world);
+    await markLifted(cloned.db, world.room.workspaceId, after(40).now());
+    const pass = { ...world.dependencies, clock: after(40.1) };
+    await deliverReminders(pass);
+    await deliverReminders(pass);
+    return { told: await noticesOf(world.user), kept: await remindersOf(world.user) };
+  };
+
+  test('one whose session ran out while its workspace was suspended is told after the lift', async () => {
+    expect(await overASuspension('runs out')).toEqual({ told: 1, kept: 0 });
+  });
+
+  test('one whose session was ended on purpose, or cannot say how, is neither told nor deleted', async () => {
+    for (const ending of ['is revoked', 'is gone'] as const)
+      expect(await overASuspension(ending)).toEqual({ told: 0, kept: 1 });
+  });
+
+  test('one that cannot be read without its session is kept, not cancelled', async () => {
+    const outcome = await overASuspension('runs out', async ({ message }) => {
+      await cloned.db
+        .updateTable('messages')
+        .set({ deleted_at: clock.now() })
+        .where('id', '=', message)
+        .execute();
+    });
+    expect(outcome).toEqual({ told: 0, kept: 1 });
+  });
+
+  test('an ended guest’s is not touched in the week the owner has to extend it', async () => {
+    const { user, room, dependencies } = await armed();
+    await markSuspended(cloned.db, room.workspaceId, clock.now());
+    await sql`update workspace_members set access_kind = 'guest', role = 'member',
+      guest_modules = array['chat'], guest_since = now() - interval '2 days', guest_expires_at = now() - interval '1 second'
+      where user_id = ${user}`.execute(cloned.db);
+    await markLifted(cloned.db, room.workspaceId, after(1).now());
+    expect(await deliverReminders({ ...dependencies, clock: after(2) })).toBe(0);
+    expect(await remindersOf(user)).toBe(1);
+    expect(await deliverReminders({ ...dependencies, clock: after(9) })).toBe(0);
+    expect(await remindersOf(user)).toBe(0);
+  });
+
+  test('a suspension committed as the claim is answered keeps the reminder', async () => {
+    const { user, room, dependencies } = await armed();
+    let closed = false;
+    const database = watchStatements(cloned.db, async (statement) => {
+      if (closed || !statement.includes('for update skip locked')) return;
+      closed = true;
+      await markSuspended(cloned.db, room.workspaceId, clock.now());
+    });
+    expect(await deliverReminders({ ...dependencies, database })).toBe(0);
+    expect({ closed, kept: await remindersOf(user) }).toEqual({ closed: true, kept: 1 });
   });
 });

@@ -266,7 +266,7 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     id: 'directory-open-while-suspended',
     why: 'a directory changes who is in a workspace nobody can enter, and reads who is',
     file: 'apps/api/src/modules/workspaces/directory/native-auth.ts',
-    find: '    if (closed !== undefined) throw workspaceClosed();\n',
+    find: '  if (closed !== undefined) throw workspaceClosed();\n',
     replace: '',
     tests: ['apps/api/src/modules/workspaces/directory/native-auth.integration.test.ts'],
   },

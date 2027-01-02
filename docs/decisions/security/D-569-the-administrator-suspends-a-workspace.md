@@ -15,6 +15,14 @@
 9. **`workspace-standing.ts` tells its questions apart now** (D-568): `openWorkspace` is not suspended; `existingWorkspace` may be; `suspendedWorkspace` is for what waits; `retainableWorkspace` is open, and not lifted within the last seven days, so that what fell due meanwhile is not removed by the first hourly run.
 10. **Whoever catches the guard's refusal decides on both codes** (`refusesTheWorkspace`), and a test reads the source for one that names the one without the other. A letter about what was missed waits; an export cut off says `WORKSPACE_SUSPENDED`.
 11. **What is still owed is a list in the code** (`testing/suspension-doors.ts`), by the part of #2518 that brings it. Its test reads the jobs, the workers, the repeating timers and the frames from the source, so a new one fails until it is decided. `bun run release` refuses while one is owed: with half of it a reminder would be deleted while nobody can read it. Nothing in the web offers the act until then.
+12. **What runs by itself stands still.** A scheduled message and a reminder wait; a message whose time passed meanwhile is
+    not sent at the lift, since its words may be for a day long gone: it fails with `WORKSPACE_SUSPENDED` and its author may
+    send it. No urgent repeat, item, item reminder, date check, return or outgoing webhook; no push. Incoming webhooks and
+    feeds are not found. The directory is answered `503`, to a read as to a change, so that it asks again. Nothing is removed
+    by age, the sweep of ended guests included: an owner has the week after the lift to extend one. A report's letter goes to
+    the server's administrator alone. The modules' workers ask once more behind the workspace's gate, in `inWorkspace`, in the
+    statement that took the gate. Going on: facts already in the outbox and what they tell, and the GitHub App's deliveries,
+    which GitHub does not send twice.
 
 **In the database** (0148): six nullable columns on `workspaces`. Two of them (`console_deletion_at`, `console_deletion_by`) are for the administrator's own deletion, which comes later, so that the table is changed once.
 

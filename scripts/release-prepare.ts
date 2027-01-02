@@ -170,6 +170,22 @@ const flakySaid = (
   ];
 };
 
+const DOORS = 'apps/api/src/testing/suspension-doors.ts';
+
+/** Throws while a part of suspending a workspace is still owed (D-569): what is there alone would lose what people wrote. */
+const nothingOwed = (exec: Exec): void => {
+  // The file whole, and not a search of it: a file that was moved owes nothing to a search.
+  const doors = exec('git', ['show', `origin/main:${DOORS}`]);
+  if (doors.code !== 0)
+    throw new Error(`what is owed in ${DOORS} could not be read: ${doors.stderr}`);
+  const owed = [...doors.stdout.matchAll(/owed: '(piece \d+)'/g)].map((match) => match[1]);
+  const pieces = [...new Set(owed)].sort();
+  if (pieces.length > 0)
+    throw new Error(
+      `suspending a workspace is not whole yet: ${pieces.join(', ')} of #2518 owed, by name in ${DOORS} (D-569)`,
+    );
+};
+
 export interface PrepareOptions {
   readonly root: string;
   /** `patch`, `minor`, `major` or x.y.z. */
@@ -227,6 +243,7 @@ export const prepare = (options: PrepareOptions): Prepared => {
   if (run('git', 'ls-remote', '--tags', 'origin', `refs/tags/v${version}`).trim() !== '') {
     throw new Error(`the tag v${version} already exists on the remote`);
   }
+  nothingOwed(exec);
   const flaky = flakySaid(options.openIssues(), now, options.despiteFlaky);
   if (dryRun) return { version, notes };
 

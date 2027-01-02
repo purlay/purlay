@@ -257,6 +257,24 @@ describe('preparing a release', () => {
     );
   });
 
+  test('refuses while a part of suspending a workspace is owed, or cannot be read, on a dry run too', () => {
+    const OWED = 'git show origin/main:apps/api/src/testing/suspension-doors.ts';
+    const owing = checkout({
+      ...PR,
+      [OWED]: {
+        stdout: "{ owed: 'piece 4', what: '' }\n{ owed: 'piece 3' }\n{ owed: 'piece 3' }\n",
+      },
+    });
+    for (const dryRun of [false, true])
+      expect(() => prepare(options(owing, 'minor', dryRun))).toThrow('piece 3, piece 4 of #2518');
+    expect(at(owing, `git switch -c ${BRANCH}`)).toBe(-1);
+    // A file that was moved is not one that owes nothing.
+    const moved = checkout({ ...PR, [OWED]: { code: 128, stderr: 'fatal: path does not exist' } });
+    expect(() => prepare(options(moved))).toThrow('could not be read: fatal: path does not exist');
+    const none = checkout({ ...PR, [OWED]: { stdout: "{ goesOn: 'a cache' }\n" } });
+    expect(prepare(options(none)).version).toBe('0.1.0');
+  });
+
   test('deletes the entries it gathered, and only those: one merged since stays for the next release', () => {
     const place = checkout(PR);
     prepare(options(place));

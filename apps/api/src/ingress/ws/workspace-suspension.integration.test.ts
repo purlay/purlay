@@ -65,12 +65,13 @@ const connect = async (person: LinkPerson): Promise<Client> => {
     headers: { cookie: person.cookie, origin: ORIGIN },
   } as unknown as string[]);
   let frames: ServerFrame[] = [];
-  const waiting = new Map<string, () => void>();
+  let asked: { readonly id: string; readonly answered: () => void } | undefined;
   socket.addEventListener('message', (event) => {
     const parsed = parseServerMessage(String(event.data));
     if (parsed.kind !== 'frame') return;
-    if (parsed.frame.event === 'PONG') waiting.get(parsed.frame.refId ?? '')?.();
-    else if (parsed.frame.event !== 'PRESENCE') frames.push(parsed.frame);
+    if (parsed.frame.event === 'PONG') {
+      if (asked?.id === parsed.frame.refId) asked?.answered();
+    } else if (parsed.frame.event !== 'PRESENCE') frames.push(parsed.frame);
   });
   await untilOpen(socket);
   const heard = async (): Promise<readonly ServerFrame[]> => {
@@ -80,10 +81,13 @@ const connect = async (person: LinkPerson): Promise<Client> => {
       const late = setTimeout(() => {
         reject(new Error('no answer to a ping'));
       }, ANSWER_MS);
-      waiting.set(id, () => {
-        clearTimeout(late);
-        resolve();
-      });
+      asked = {
+        id,
+        answered: (): void => {
+          clearTimeout(late);
+          resolve();
+        },
+      };
       socket.send(JSON.stringify({ id, op: 'PING', payload: {} }));
     });
     const seen = frames;

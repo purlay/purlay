@@ -51,12 +51,15 @@ const emptyDatabase = async (): Promise<Kysely<unknown>> => {
   return open(name);
 };
 
-/** The core's migrations before this one, copied where they can be applied alone. */
-const before = (): string => {
+/**
+ * The core's migrations up to a file's name, copied where they can be applied alone. This one is the last here: run again with a
+ * later one recorded after it, the migrator refuses.
+ */
+const upTo = (last: string): string => {
   const directory = mkdtempSync(join(tmpdir(), 'purlay-before-passkeys-'));
   directories.push(directory);
   for (const file of readdirSync(MIGRATIONS_DIRECTORY)) {
-    if (file.endsWith('.sql') && file < MIGRATION) {
+    if (file.endsWith('.sql') && file <= last) {
       copyFileSync(join(MIGRATIONS_DIRECTORY, file), join(directory, file));
     }
   }
@@ -112,12 +115,13 @@ describe('integration: 0147_passkeys', () => {
     async () => {
       const db = await emptyDatabase();
       try {
-        await migrated(db, before());
+        await migrated(db, upTo(MIGRATION));
+        const through = upTo(`${MIGRATION}.sql`);
         await aSessionOpenedBy(db, 'password');
         await aSessionOpenedBy(db, 'google');
         expect(await refusal(aSessionOpenedBy(db, 'passkey'))).toContain(METHOD_CHECK);
 
-        expect(await migrated(db)).toContain(MIGRATION);
+        expect(await migrated(db, through)).toContain(MIGRATION);
         expect(await methods(db)).toEqual(['google', 'password']);
         expect(await checked(db)).toBe(true);
         await aSessionOpenedBy(db, 'passkey');
@@ -125,13 +129,13 @@ describe('integration: 0147_passkeys', () => {
 
         // A crash after the last statement: nothing recorded, and the next start runs the file from the top.
         await sql`delete from kysely_migration where name = ${MIGRATION}`.execute(db);
-        expect(await migrated(db)).toEqual([MIGRATION]);
+        expect(await migrated(db, through)).toEqual([MIGRATION]);
         expect(await checked(db)).toBe(true);
 
         // Back as the runbook goes, the check left wide, and forward again.
         await sql`drop table passkeys`.execute(db);
         await sql`delete from kysely_migration where name = ${MIGRATION}`.execute(db);
-        expect(await migrated(db)).toEqual([MIGRATION]);
+        expect(await migrated(db, through)).toEqual([MIGRATION]);
         expect(await methods(db)).toEqual(['google', 'passkey', 'password']);
         expect(await checked(db)).toBe(true);
         expect((await sql`select id from passkeys`.execute(db)).rows).toEqual([]);

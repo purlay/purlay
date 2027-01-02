@@ -376,6 +376,7 @@ describe('integration: upgrading from the previous release', () => {
         '0145_last_sign_in',
         '0146_email_changes',
         '0147_passkeys',
+        '0148_workspace_suspension',
         'chat/0001_message_attachments',
         'chat/0002_scheduled_messages',
         'chat/0003_message_reminders',
@@ -992,6 +993,7 @@ describe('integration: APNs joins the durable push queue', () => {
         '0145_last_sign_in',
         '0146_email_changes',
         '0147_passkeys',
+        '0148_workspace_suspension',
       ]);
       expect(await heap()).toBe(originalHeap);
       const deliveries = async (): Promise<
@@ -1224,6 +1226,7 @@ describe('integration — server legal addresses on upgrade', () => {
           '0145_last_sign_in',
           '0146_email_changes',
           '0147_passkeys',
+          '0148_workspace_suspension',
         ]);
         expect(await preferences()).toEqual({ ...older, privacy_url: null, terms_url: null });
       } finally {
@@ -1397,6 +1400,7 @@ describe('integration: the core forgets the id issues', () => {
           '0145_last_sign_in',
           '0146_email_changes',
           '0147_passkeys',
+          '0148_workspace_suspension',
         ]);
 
         const rows = async (query: string): Promise<unknown[]> =>

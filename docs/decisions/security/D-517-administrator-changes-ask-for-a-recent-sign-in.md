@@ -1,5 +1,7 @@
 # D-517. How the server sends mail or signs people in, and who administers it, is changed from a recent sign-in — amends D-179, D-239, D-504
 
+*Amended by D-570: asking for a workspace's deletion from the console is an act of the list.*
+
 **Decided (the maintainer, 2026-12-29).** These settings decide who can reach every account of the server. Changing them asks what
 erasing an account (D-139 §5) and choosing a first password (D-481) ask: a sign-in made a short while ago, and not only an open session.
 

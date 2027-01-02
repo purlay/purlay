@@ -30,6 +30,13 @@ export const existingWorkspace = (alias?: string): RawBuilder<boolean> =>
 export const suspendedWorkspace = (alias?: string): RawBuilder<boolean> =>
   sql<boolean>`(${existingWorkspace(alias)} and ${column(alias, 'suspended_at')} is not null)`;
 
+/**
+ * Whose a deletion is: the server's administrator's only while it is the one they asked for (D-570). An older release writes
+ * `deleted_at` without knowing of the other column, so a flag would lie about the next deletion.
+ */
+export const administratorsDeletion = (alias?: string): RawBuilder<boolean> =>
+  sql<boolean>`coalesce(${column(alias, 'console_deletion_at')} = ${column(alias, 'deleted_at')}, false)`;
+
 /** For whoever reads, writes, is told or is sent something inside: asks whether it is open to those inside. */
 export const openWorkspace = (alias?: string): RawBuilder<boolean> =>
   sql<boolean>`(${existingWorkspace(alias)} and ${column(alias, 'suspended_at')} is null)`;

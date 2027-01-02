@@ -2,6 +2,7 @@
 
 *Amended by D-568: the condition the guard and every other door ask is written in one file.*
 *Amended by D-569: the owner of a suspended workspace cannot ask for its deletion, and can still take one back.*
+*Amended by D-570: the server's administrator asks for one too, and takes their own request back; the owners are then written to.*
 
 **Context.** Once made, a workspace could not be removed: the API reserved `DELETE /api/workspaces/:workspaceId` as
 "not built", and `workspaces.deleted_at` (0003) was honoured by the tenancy guard but written by nothing. A team that

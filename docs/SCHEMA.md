@@ -1075,7 +1075,8 @@ CREATE TABLE workspaces (
     suspended_by          UUID,
     suspension_reason     TEXT,
     suspension_lifted_at  TIMESTAMPTZ,
-    -- For a deletion asked for from the server's console; nothing writes them yet. (0148)
+    -- When and by whom the server's administrator asked for the deletion. It is theirs only while `console_deletion_at` equals
+    -- `deleted_at`: a release that does not know these two writes `deleted_at` alone. (D-570, 0148)
     console_deletion_at   TIMESTAMPTZ,
     console_deletion_by   UUID,
 

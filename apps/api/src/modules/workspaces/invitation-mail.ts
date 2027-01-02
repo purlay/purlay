@@ -25,13 +25,12 @@ import {
   INVITATION_EMAILS_PER_WORKSPACE_PER_DAY,
   normalisedMailbox,
   messageId,
-  zoneOfDays,
   type CreateInvitationRequest,
   type CreatedInvitation,
   type InvitationMailResult,
 } from '@purlay/types';
 import type { Clock } from '../../platform/clock';
-import { composeLetter } from '../../platform/letter';
+import { composeLetter, momentInWords } from '../../platform/letter';
 import type { MailMessage } from '../../platform/mail';
 import { takeDaily, type Allowance } from '../../platform/quota';
 import { requireWorkspaceMembership, type WorkspaceContext } from '../../platform/tenancy';
@@ -97,18 +96,6 @@ const WORDS = {
   },
 } as const;
 
-/** The moment in the workspace's zone, which the letter names: it cannot know the reader's. */
-const untilWords = (expiresAt: string, locale: Locale, timeZone: string | null): string =>
-  new Intl.DateTimeFormat(locale, {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    timeZone: zoneOfDays(timeZone),
-    timeZoneName: 'short',
-  }).format(new Date(expiresAt));
-
 export interface Letterhead {
   readonly inviter: string;
   readonly workspace: string;
@@ -146,8 +133,8 @@ export const invitationLetter = (to: string, head: Letterhead): MailMessage => {
                   kind: 'note' as const,
                   text:
                     head.locale === 'tr'
-                      ? `Misafir erişiminin bitişi: ${untilWords(guest.accessExpiresAt, head.locale, head.timeZone)}.`
-                      : `Guest access ends: ${untilWords(guest.accessExpiresAt, head.locale, head.timeZone)}.`,
+                      ? `Misafir erişiminin bitişi: ${momentInWords(guest.accessExpiresAt, head.locale, head.timeZone)}.`
+                      : `Guest access ends: ${momentInWords(guest.accessExpiresAt, head.locale, head.timeZone)}.`,
                 },
               ]),
         ];
@@ -169,10 +156,10 @@ export const invitationLetter = (to: string, head: Letterhead): MailMessage => {
         kind: 'note',
         text:
           guest === undefined
-            ? words.until(untilWords(head.expiresAt, head.locale, head.timeZone))
+            ? words.until(momentInWords(head.expiresAt, head.locale, head.timeZone))
             : head.locale === 'tr'
-              ? `Davet bağlantısının bitişi: ${untilWords(head.expiresAt, head.locale, head.timeZone)}; kimseyle paylaşmayın.`
-              : `The invitation link expires: ${untilWords(head.expiresAt, head.locale, head.timeZone)}; do not share it.`,
+              ? `Davet bağlantısının bitişi: ${momentInWords(head.expiresAt, head.locale, head.timeZone)}; kimseyle paylaşmayın.`
+              : `The invitation link expires: ${momentInWords(head.expiresAt, head.locale, head.timeZone)}; do not share it.`,
       },
       { kind: 'note', text: words.ignore },
     ],

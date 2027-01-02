@@ -126,6 +126,16 @@ const HELD_ELSEWHERE: Readonly<
     file: 'apps/api/src/ingress/http/workspace-suspension.integration.test.ts',
     schema: 'expect((await restore(server, world)).status).toBe(204)',
   },
+  requestServerWorkspaceDeletion: {
+    why: 'the server administrator’s alone, and nobody here is one; its own test asks for one as theirs (D-570)',
+    file: 'apps/api/src/ingress/http/server-workspace-deletion.integration.test.ts',
+    schema: 'Value.Check(WorkspaceDeletion, answered)',
+  },
+  cancelServerWorkspaceDeletion: {
+    why: 'the server administrator’s alone, and nobody here is one; its own test takes one back as theirs (D-570)',
+    file: 'apps/api/src/ingress/http/server-workspace-deletion.integration.test.ts',
+    schema: 'expect((await consoleTakesBack(server, other, world)).status).toBe(204)',
+  },
   setMyFirstPassword: {
     why: 'needs a server that can send mail, and ends every other session of the person who asks (D-481)',
     file: 'apps/api/src/ingress/http/first-password.integration.test.ts',

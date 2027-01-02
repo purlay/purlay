@@ -132,6 +132,14 @@ export const API_MODULES_ADMINISTRATION: readonly Mutation[] = [
     tests: ['apps/api/src/ingress/http/workspace-suspension.integration.test.ts'],
   },
   {
+    id: 'console-deletion-without-recent-sign-in',
+    why: 'a session left open on a desk asks for a workspace’s erasure (D-517, D-570)',
+    file: 'apps/api/src/modules/administration/workspace-deletion.ts',
+    find: "    await requireRecentAdministrator(tx, admin, clock.now(), 'deleteWorkspace');\n",
+    replace: '',
+    tests: ['apps/api/src/ingress/http/server-workspace-deletion.integration.test.ts'],
+  },
+  {
     id: 'console-handover-asks-a-page-at-a-time',
     why: 'a page of one past thousands takes a statement for each of them (D-567)',
     file: 'apps/api/src/modules/administration/workspace-handover.ts',

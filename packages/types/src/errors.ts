@@ -1001,6 +1001,9 @@ export const WorkspaceOwnerDetails = Type.Object({
   ]),
 });
 export type WorkspaceOwnerRefusal = Static<typeof WorkspaceOwnerDetails>['reason'];
+/** Why the server's administrator may not take a deletion back (D-570): an owner asked for it. */
+export const WorkspaceDeletionDetails = Type.Object({ reason: Type.Literal('owner-asked') });
+export type WorkspaceDeletionRefusal = Static<typeof WorkspaceDeletionDetails>['reason'];
 export type AdministratorRoleDetails = Static<typeof AdministratorRoleDetails>;
 
 /**
@@ -1208,7 +1211,9 @@ export const AppErrorBody = Type.Union([
   Type.Object({
     code: Type.Literal('FORBIDDEN'),
     message: Type.String(),
-    details: Type.Optional(Type.Union([AdministratorRoleDetails, WorkspaceOwnerDetails])),
+    details: Type.Optional(
+      Type.Union([AdministratorRoleDetails, WorkspaceOwnerDetails, WorkspaceDeletionDetails]),
+    ),
   }),
   Type.Object({
     code: Type.Literal('STAGE_HAS_OPEN_ITEMS'),

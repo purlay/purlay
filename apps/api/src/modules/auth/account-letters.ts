@@ -3,7 +3,7 @@
  * an administrator, or no longer one. In the person's language, as a letter (`composeLetter`). It names nobody who
  * decided and gives no reason, and holds nothing anybody typed. A denial has no button: there is nowhere to go.
  */
-import { composeLetter, type LetterBlock } from '../../platform/letter';
+import { composeLetter, momentInWords, type LetterBlock } from '../../platform/letter';
 import type { MailMessage } from '../../platform/mail';
 import type { SignInLocale } from './sign-in-letters';
 
@@ -164,13 +164,60 @@ interface HandedOver {
   readonly workspace: { readonly name: string; readonly slug: string };
 }
 
-/** What an account is written about: a decision on it, a workspace made for it, or one that changed hands. */
+/** A workspace whose deletion the server's administrator asked for, as its owner is written to (D-570). */
+interface Deleted {
+  readonly to: 'owner-of-deleted';
+  readonly workspace: { readonly name: string };
+  readonly purgeAt: string;
+  readonly timeZone: string | null;
+}
+
+/**
+ * The word to an owner that the server's administrator asked for the workspace's deletion: until when it can be taken back,
+ * and that an owner does it where they sign in, under the name that button has there. It names nobody who asked.
+ */
+const deletionLetter = (
+  to: string,
+  locale: SignInLocale,
+  { workspace: { name }, purgeAt, timeZone }: Deleted,
+  appUrl: string,
+): MailMessage => {
+  const until = momentInWords(purgeAt, locale, timeZone);
+  const words = {
+    en: {
+      subject: 'A workspace you own is to be deleted on Purlay',
+      text: `An administrator of your Purlay server asked for the deletion of the workspace “${name}”. It is closed to everybody now, and everything in it is erased after ${until}.`,
+      undo: `Until then any of its owners can take the deletion back: sign in and choose “Keep ${name}”. If you cannot sign in, write to your server’s administrator, who can take this deletion back.`,
+    },
+    tr: {
+      subject: 'Sahibi olduğunuz bir çalışma alanı Purlay’de silinecek',
+      text: `Purlay sunucunuzun bir yöneticisi “${name}” çalışma alanının silinmesini istedi. Alan şu anda herkese kapalı; içindeki her şey ${until} tarihinden sonra kalıcı olarak silinir.`,
+      undo: `O zamana kadar sahiplerinden herhangi biri silmeyi geri alabilir: oturum açıp “${name} çalışma alanını koru” düğmesini seçin. Oturum açamıyorsanız sunucunuzun yöneticisine yazın; silmeyi o geri alabilir.`,
+    },
+  }[locale];
+  return composeLetter({
+    to,
+    subject: words.subject,
+    locale,
+    blocks: [
+      { kind: 'paragraph', text: words.text },
+      { kind: 'paragraph', text: words.undo },
+      { kind: 'button', label: BUTTON[locale], url: appUrl },
+    ],
+  });
+};
+
+/**
+ * What an account is written about: a decision on it, a workspace made for it, one that changed hands, or one of its own
+ * that is to be deleted.
+ */
 export type AccountNews =
-  AccountDecision | { readonly name: string; readonly slug: string } | HandedOver;
+  AccountDecision | { readonly name: string; readonly slug: string } | HandedOver | Deleted;
 
 /**
  * The letter for it, or none where it no longer stands: a suspended person could not open what a letter offers. A
- * former owner's offers nothing, so they are told whatever keeps them out.
+ * former owner's offers nothing, so they are told whatever keeps them out; and an owner learns of a deletion whatever
+ * does, since what is theirs is erased at the end of it.
  */
 export const accountNewsLetter = (
   to: string,
@@ -185,6 +232,8 @@ export const accountNewsLetter = (
 ): MailMessage | undefined => {
   if (typeof news !== 'string' && 'to' in news && news.to === 'former-owner')
     return handoverLetter(to, locale, news, appUrl);
+  if (typeof news !== 'string' && 'to' in news && news.to === 'owner-of-deleted')
+    return deletionLetter(to, locale, news, appUrl);
   if (account.suspended_at !== null) return undefined;
   if (typeof news !== 'string')
     return 'to' in news

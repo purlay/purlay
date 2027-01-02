@@ -62,7 +62,12 @@ import {
   lockWorkspaceProvisioningSession,
 } from '../../modules/workspaces/provisioning/authority';
 import { changeRole, leaveWorkspace, removeMember } from '../../modules/workspaces/members';
-import { askToDelete, takeBackDeletion } from '../../modules/workspaces/deletion';
+import {
+  askToDelete,
+  takeBackDeletion,
+  tellDeletionAsked,
+  tellDeletionTakenBack,
+} from '../../modules/workspaces/deletion';
 import type { EntitlementPolicy } from '../../platform/module-kit/entitlement';
 import { readRetention, setRetention } from '../../modules/workspaces/retention';
 import type { WorkspaceChannels } from '../../modules/workspaces/channels-port';
@@ -75,7 +80,6 @@ import {
   publishSessionsEnded,
   publishDeepWorkUpdated,
   publishAfterCommit,
-  publishWorkspaceClosed,
   publishWorkspaceUpdated,
   type EventBus,
 } from '../../platform/events';
@@ -516,14 +520,7 @@ export const requestWorkspaceDeletion = async (
   const asked = await atomicallyAs(database, clock, sessionId, async (transaction) => {
     return await askToDelete(transaction, clock, context, confirm, dependencies.workspaceChannels);
   });
-  await publishAfterCommit(log, [
-    [
-      publication('ACCESS_REVOKED', () => publishWorkspaceClosed(bus, clock, asked.channelIds)),
-      publication('WORKSPACE_UPDATED', () =>
-        publishWorkspaceUpdated(bus, clock, asked.memberIds, workspaceId),
-      ),
-    ],
-  ]);
+  await tellDeletionAsked({ clock, bus, log }, workspaceId, asked);
   return asked.deletion;
 };
 
@@ -544,13 +541,7 @@ export const cancelWorkspaceDeletion = async (
   const { memberIds } = await atomicallyAs(database, clock, sessionId, async (transaction) => {
     return await takeBackDeletion(transaction, clock, context, dependencies.workspaceChannels);
   });
-  await publishAfterCommit(log, [
-    [
-      publication('WORKSPACE_UPDATED', () =>
-        publishWorkspaceUpdated(bus, clock, memberIds, workspaceId),
-      ),
-    ],
-  ]);
+  await tellDeletionTakenBack({ clock, bus, log }, workspaceId, memberIds);
 };
 
 /** `GET /api/workspaces/:workspaceId/retention` — how long the history is kept; an owner's (D-139 §4). */

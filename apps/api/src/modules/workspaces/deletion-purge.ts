@@ -249,7 +249,16 @@ export const purgeWorkspaceContent = async (
     await holdWorkspacesAlone(transaction, [workspaceId]);
     const marked = await transaction
       .updateTable('workspaces')
-      .set({ purged_at: clock.now(), storage_used_bytes: '0' })
+      // A suspension's reason may name people: nobody reads it of what is erased.
+      .set({
+        purged_at: clock.now(),
+        storage_used_bytes: '0',
+        suspended_at: null,
+        suspended_by: null,
+        suspension_reason: null,
+        console_deletion_at: null,
+        console_deletion_by: null,
+      })
       .where('id', '=', workspaceId)
       .where('purged_at', 'is', null)
       .returning('id')

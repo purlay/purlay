@@ -6378,6 +6378,8 @@ export const en = {
   'admin.audit.action.server.workspace_handed_over': 'Workspace handed to a new owner',
   'admin.audit.action.server.workspace_suspended': 'Workspace suspended',
   'admin.audit.action.server.workspace_restored': 'Workspace opened again',
+  'admin.audit.action.server.workspace_deletion_requested': 'Workspace deletion asked for',
+  'admin.audit.action.server.workspace_deletion_cancelled': 'Workspace deletion taken back',
   'admin.workspace.create': 'Make a workspace',
   'admin.workspace.create.title': 'Make a workspace for somebody',
   'admin.workspace.create.bodyMailed':

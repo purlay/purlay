@@ -479,7 +479,7 @@
     "apps/api/src/ingress/http/workspaces.ts": {
       "lines": [525],
       "transactions": [11],
-      "publishes": [9]
+      "publishes": [7]
     },
     "apps/api/src/ingress/ws/socket-limits.integration.test.ts": {
       "waits": [1]
@@ -628,7 +628,6 @@
       "depth": [4, 4]
     },
     "apps/api/src/modules/workspaces/invitation-mail.ts": {
-      "lines": [525],
       "complexity": [21]
     },
     "apps/api/src/modules/workspaces/invitation-manager.ts": {

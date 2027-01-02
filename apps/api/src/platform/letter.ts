@@ -9,9 +9,26 @@
  *   Outlook lays out nothing else reliably. No image is loaded: most clients block remote ones.
  * - **Light only.** The page says `color-scheme: light`, so a dark client does not invert half of it.
  */
+import { zoneOfDays } from '@purlay/types';
 import { escapeHtml, type MailMessage } from './mail';
 
 type LetterLocale = 'en' | 'tr';
+
+/** A moment as a letter names it: in the workspace's zone, since a letter cannot know its reader's. */
+export const momentInWords = (
+  instant: string,
+  locale: LetterLocale,
+  timeZone: string | null,
+): string =>
+  new Intl.DateTimeFormat(locale, {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone: zoneOfDays(timeZone),
+    timeZoneName: 'short',
+  }).format(new Date(instant));
 
 /** A line in a group: words, and an address in the app opened by a small link after them. */
 export interface LetterItem {

@@ -244,6 +244,7 @@ describe('server administration outside a workspace', () => {
       createdAt: stamp,
       deletedAt: null,
       purgedAt: null,
+      deletion: null,
       memberCount: 4,
       ownerCount: 1,
       owners: [

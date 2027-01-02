@@ -2126,6 +2126,22 @@ export const SCRIPTS: readonly Mutation[] = [
     tests: ['scripts/release-image.test.ts'],
   },
   {
+    id: 'release-with-a-suspension-half-there',
+    why: 'a release goes out in which suspending a workspace deletes what waits in it (D-569)',
+    file: 'scripts/release-prepare.ts',
+    find: '  nothingOwed(exec);\n',
+    replace: '',
+    tests: ['scripts/release.test.ts'],
+  },
+  {
+    id: 'release-with-the-owed-list-moved',
+    why: 'the list of what is owed moves to another file, and the release reads that nothing is (D-569)',
+    file: 'scripts/release-prepare.ts',
+    find: '  if (doors.code !== 0)',
+    replace: '  if (doors.code > 128)',
+    tests: ['scripts/release.test.ts'],
+  },
+  {
     id: 'restore-pitr-accepts-a-time-without-a-zone',
     why: "a bare time is read in the recovering server's zone and the recovery stops at an hour nobody named",
     file: 'scripts/restore-pitr.sh',

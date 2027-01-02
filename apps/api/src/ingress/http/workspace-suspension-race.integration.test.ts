@@ -289,25 +289,23 @@ describe('integration: a suspension beside what goes on inside', () => {
   test('waits for who is at work, whose act is done and kept', async () => {
     const world = await aSuspensionWorld(server);
     const { workspaceId } = world;
-    let meanwhile: Date | null | undefined;
-    const response = await beside(
-      async (transaction) => {
-        await holdWorkspace(transaction, workspaceId);
-        await transaction
-          .updateTable('workspace_members')
-          .set({ role: 'admin' })
-          .where('workspace_id', '=', workspaceId)
-          .where('user_id', '=', world.member.userId)
-          .execute();
-      },
-      async () => {
-        const sent = suspend(server, world);
-        await Promise.race([somebodyWaits(db), sent]);
-        meanwhile = (await suspensionOf(db, workspaceId)).suspended_at;
-        return await sent;
-      },
-    );
-    expect([response.status, meanwhile]).toEqual([204, null]);
+    const sent: Promise<Response>[] = [];
+    // Read before the hold is let go: once it is, the suspension may be done.
+    const meanwhile = await holder.transaction().execute(async (transaction) => {
+      await holdWorkspace(transaction, workspaceId);
+      await transaction
+        .updateTable('workspace_members')
+        .set({ role: 'admin' })
+        .where('workspace_id', '=', workspaceId)
+        .where('user_id', '=', world.member.userId)
+        .execute();
+      const response = suspend(server, world);
+      sent.push(response);
+      await Promise.race([somebodyWaits(db), response.catch(() => undefined)]);
+      return (await suspensionOf(db, workspaceId)).suspended_at;
+    });
+    const [response] = await Promise.all(sent);
+    expect([response?.status, meanwhile]).toEqual([204, null]);
     expect(await roleIn(db, workspaceId, world.member.userId)).toBe('admin');
     expect((await suspensionOf(db, workspaceId)).suspended_at).not.toBeNull();
   });

@@ -134,6 +134,14 @@ export const WEB_FEATURES_SIDEBAR: readonly Mutation[] = [
     tests: ['apps/web/src/features/chat/sidebar/sidebar.test.tsx'],
   },
   {
+    id: 'row-menu-browser-long-press-follows-the-link',
+    why: 'where the browser tells a finger’s long press itself, a click that ends it follows the link under the open menu',
+    file: 'apps/web/src/features/chat/sidebar/row-menu.tsx',
+    find: '        press.takeOver();\n',
+    replace: '',
+    tests: ['apps/web/src/features/chat/sidebar/row-menu.test.tsx'],
+  },
+  {
     id: 'row-menu-offers-leave-on-a-conversation',
     why: 'a direct message or a group offers Leave channel…, which the server refuses with 404 — a conversation’s people never change (D-127, D-165)',
     file: 'apps/web/src/features/chat/sidebar/row-menu-body.tsx',

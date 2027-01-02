@@ -4,6 +4,7 @@ import { installDom } from '../../../testing/dom';
 import { expectFocusOn } from '../../../testing/focus';
 import { MAIN_ID } from '../../../ui/main';
 import { placeAfterDelete } from './bulk-delete';
+import { deleteAndPlace } from './chosen-changes';
 
 installDom();
 
@@ -48,5 +49,31 @@ describe('the focus after the chosen items are deleted', () => {
     drawn(`<main id="${MAIN_ID}" tabindex="-1"></main>`);
     placeAfterDelete(undefined, { current: null });
     expectFocusOn(element('main'));
+  });
+});
+
+describe('deleting from the bar or a row’s menu', () => {
+  const deleting = async (): Promise<readonly string[]> => {
+    const asked: string[] = [];
+    await deleteAndPlace({
+      deleteMany: () => Promise.resolve({ ids: [], unsure: false }),
+      ids: ['a'],
+      next: 'b',
+      view: { current: { focusItem: (itemId) => asked.push(itemId) } },
+      letGo: () => undefined,
+    });
+    return asked;
+  };
+
+  test('places the focus that is in the bar, which goes with the last chosen item', async () => {
+    drawn(`${PAGE}<div data-selection-bar><button>Delete</button></div>`);
+    element('button').focus();
+    expect(await deleting()).toEqual(['b']);
+  });
+
+  test('leaves a focus the person put elsewhere where it is', async () => {
+    drawn(`${PAGE}<button>Elsewhere</button>`);
+    element('button').focus();
+    expect(await deleting()).toEqual([]);
   });
 });

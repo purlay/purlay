@@ -11,7 +11,7 @@
  * A menu that does not arrive says so in a toast and nothing opens; the next try asks again.
  */
 import type { Channel } from '@purlay/types';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type * as Deferred from '../../../app/deferred';
 import { useI18n } from '../../../i18n/i18n-provider';
 import { useChannelTitle } from '../channel/channel-header';
@@ -20,7 +20,7 @@ import { useStar } from '../channel/star-toggle';
 import { useContentPorts } from '../../content/content-ports';
 import { boxInView, isMenuKey, type MenuAnchor } from '../../../ui/menu';
 import { useToast } from '../../../ui/toast';
-import { LONG_PRESS_MS, driftedPastPress } from '../../../ui/long-press';
+import { useLongPress } from '../../../ui/long-press';
 
 let loading: Promise<typeof Deferred> | null = null;
 
@@ -62,9 +62,6 @@ export const useRowMenu = (
   const star = useStar(channel);
   const choose = useChooseLevel(channel);
   const row = useRef<HTMLElement | null>(null);
-  const press = useRef<{ x: number; y: number; timer: number } | null>(null);
-  // The click that ends a long press is the press's, not the link's.
-  const pressed = useRef(false);
   const [opened, setOpened] = useState<Opened | null>(null);
 
   const open = useCallback(
@@ -86,29 +83,22 @@ export const useRowMenu = (
     load().catch(() => undefined);
   }, []);
 
-  const letGo = (): void => {
-    if (press.current !== null) window.clearTimeout(press.current.timer);
-    press.current = null;
-  };
-
-  // A row that leaves under a finger (marked read elsewhere, while only unread rows show) must not
-  // open its menu half a second later on a hook that is gone.
-  useEffect(
-    () => (): void => {
-      if (press.current !== null) window.clearTimeout(press.current.timer);
-    },
-    [],
-  );
+  const press = useLongPress<HTMLElement>('finger', (target, at) => {
+    row.current = target;
+    open({ ...at, width: 0, height: 0 });
+  });
 
   const handlers: RowMenuHandlers = {
     onContextMenu: (event) => {
       event.preventDefault();
       row.current = event.currentTarget;
-      letGo();
       // A keyboard's `contextmenu` has no point of its own (0, 0, or the element's corner): under the row.
       if (event.clientX === 0 && event.clientY === 0) {
+        press.letGo();
         open(boxInView(event.currentTarget));
       } else {
+        // A finger's own long press, told by the browser: the tap that ends it goes nowhere either.
+        press.takeOver();
         open({ x: event.clientX, y: event.clientY, width: 0, height: 0 });
       }
     },
@@ -119,35 +109,16 @@ export const useRowMenu = (
       open(boxInView(event.currentTarget));
     },
     onPointerDown: (event) => {
-      pressed.current = false;
-      if (event.pointerType !== 'touch') return;
-      preload();
-      const target = event.currentTarget;
-      const { clientX: x, clientY: y } = event;
-      letGo();
-      press.current = {
-        x,
-        y,
-        timer: window.setTimeout(() => {
-          press.current = null;
-          pressed.current = true;
-          row.current = target;
-          open({ x, y, width: 0, height: 0 });
-        }, LONG_PRESS_MS),
-      };
+      if (event.pointerType === 'touch') preload();
+      press.pointerDown(event, event.currentTarget);
     },
-    onPointerMove: (event) => {
-      const at = press.current;
-      if (at !== null && driftedPastPress(at, event)) letGo();
-    },
-    onPointerUp: letGo,
-    onPointerCancel: letGo,
+    onPointerMove: press.pointerMove,
+    onPointerUp: press.letGo,
+    onPointerCancel: press.letGo,
     onPointerEnter: preload,
     onFocus: preload,
     onClick: (event) => {
-      if (!pressed.current) return;
-      pressed.current = false;
-      event.preventDefault();
+      if (press.consumeClick()) event.preventDefault();
     },
   };
 

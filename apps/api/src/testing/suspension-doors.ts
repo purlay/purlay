@@ -153,9 +153,11 @@ export const BESIDES: Readonly<Record<string, Door>> = {
     test: 'a notice of a suspended workspace is not marked read by its id, another workspace’s in the same request is',
     in: 'apps/api/src/features/chat/notifications/notifications.integration.test.ts',
   },
+  // The web's words for it are held by `scheduled-list.test.tsx`: a file of the web is not named here, for the suites that
+  // leave the web out would not run again when it changes.
   'the reason on a failed scheduled message': {
-    test: 'a failed one says why (%s)',
-    in: 'apps/web/src/features/chat/scheduled/scheduled-list.test.tsx',
+    test: 'a scheduled message whose time passed during a suspension is not sent at the lift, and its author may send it',
+    in: 'apps/api/src/features/chat/scheduled/scheduled.integration.test.ts',
   },
   'the administrator’s deletion': {
     owed: 'piece 4',

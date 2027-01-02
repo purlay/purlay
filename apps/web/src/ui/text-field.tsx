@@ -13,13 +13,37 @@
 import { useId } from 'react';
 import { Icon } from '../components/icon';
 import { cn } from './cn';
+import { Skeleton } from './skeleton';
 
 /** A list longer than this gets a field to find in it; a shorter one is read at a glance. */
 export const FINDABLE_FROM = 8;
 
+// The field's column and words, which its stand-in draws too, so the two are one height.
+const columnClasses = 'flex flex-col gap-1';
+const labelClasses = 'text-label text-ink';
+const hintClasses = 'text-caption text-ink-muted';
+const heightClasses = 'h-control max-narrow:h-touch';
+
 // Disabled as a disabled button is: the quiet edge and the sunk ground, so it still reads as a field.
-const inputClasses =
-  'h-control max-narrow:h-touch w-full rounded-md border-hairline bg-surface-100 px-3 text-body text-ink placeholder:text-ink-placeholder disabled:cursor-not-allowed disabled:border-border-subtle disabled:bg-surface-200 disabled:text-ink-muted max-narrow:text-title max-narrow:font-normal';
+const inputClasses = cn(
+  heightClasses,
+  'w-full rounded-md border-hairline bg-surface-100 px-3 text-body text-ink placeholder:text-ink-placeholder disabled:cursor-not-allowed disabled:border-border-subtle disabled:bg-surface-200 disabled:text-ink-muted max-narrow:text-title max-narrow:font-normal',
+);
+
+/** A field while what holds it is loading: its label and hint, known already, and a block where the input will be. */
+export const TextFieldStandIn = ({
+  label,
+  hint,
+}: {
+  readonly label: string;
+  readonly hint?: string;
+}): React.JSX.Element => (
+  <div aria-hidden="true" className={columnClasses}>
+    <span className={labelClasses}>{label}</span>
+    <Skeleton className={cn(heightClasses, 'rounded-md')} />
+    {hint === undefined ? null : <p className={hintClasses}>{hint}</p>}
+  </div>
+);
 
 export interface TextFieldProps extends Omit<
   React.ComponentPropsWithRef<'input'>,
@@ -79,8 +103,8 @@ export const TextField = ({
     />
   );
   return (
-    <div className={labelEnd === undefined ? 'flex flex-col gap-1' : 'label-end gap-1'}>
-      <label htmlFor={id} className="text-label text-ink">
+    <div className={labelEnd === undefined ? columnClasses : 'label-end gap-1'}>
+      <label htmlFor={id} className={labelClasses}>
         {label}
       </label>
       {trailing === undefined ? (
@@ -95,7 +119,7 @@ export const TextField = ({
       )}
       {labelEnd}
       {hint === undefined ? null : (
-        <p id={hintId} className="text-caption text-ink-muted">
+        <p id={hintId} className={hintClasses}>
           {hint}
         </p>
       )}

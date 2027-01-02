@@ -8,8 +8,8 @@ import { useI18n } from '../../i18n/i18n-provider';
 import { href } from '../../router/routes';
 import { useRoute } from '../../router/router-provider';
 import { Button } from '../../ui/button';
-import { cn } from '../../ui/cn';
 import { TextField } from '../../ui/text-field';
+import { CreateWorkspaceHeading, footerClasses, formClasses } from './create-workspace-layout';
 import { SLUG, slugOf } from './workspace-slug';
 
 export interface CreateWorkspaceProps {
@@ -81,18 +81,9 @@ export const CreateWorkspace = ({
       onSubmit={(event) => {
         void submit(event);
       }}
-      className={
-        framed
-          ? 'flex flex-col gap-4 border-t-hairline border-border-subtle pt-6'
-          : 'flex flex-col gap-4'
-      }
+      className={formClasses(framed)}
     >
-      {framed && (
-        <>
-          <h2 className="text-title text-ink">{t('workspace.create.title')}</h2>
-          <p className="text-body text-ink-muted">{t('workspace.create.body')}</p>
-        </>
-      )}
+      {framed && <CreateWorkspaceHeading />}
       <TextField
         label={t('workspace.create.name')}
         value={name}
@@ -123,7 +114,7 @@ export const CreateWorkspace = ({
           {error.message}
         </p>
       )}
-      <div className={cn(onCancel !== undefined && 'flex justify-end gap-2')}>
+      <div className={footerClasses(onCancel !== undefined)}>
         {onCancel !== undefined && <Button onClick={onCancel}>{t('common.cancel')}</Button>}
         <Button type="submit" variant="primary" busy={busy}>
           {t('workspace.create.submit')}

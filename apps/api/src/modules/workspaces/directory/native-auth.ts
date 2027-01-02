@@ -32,7 +32,14 @@ import {
 import { directoryScimSchema } from './scim-schema';
 import { nativeDirectoryTransactions, type ActiveDirectoryTransaction } from './native-transaction';
 import { verifyDirectoryToken, type VerifiedDirectoryCredential } from './credentials';
-import { cannotBeAdded, directoryRefusal, forbidden, inProtocolWords } from './refusals';
+import {
+  cannotBeAdded,
+  directoryRefusal,
+  forbidden,
+  inProtocolWords,
+  workspaceClosed,
+} from './refusals';
+import { suspendedWorkspace } from '../../../platform/workspace-standing';
 
 export interface DirectoryNativeDependencies {
   readonly database: Executor;
@@ -50,6 +57,24 @@ export interface DirectoryNativeDependencies {
 /** Without a directory there is no SCIM route to end a membership: a call is a wiring fault, refused loudly and never skipped. */
 const departuresUnwired: MemberDepartures = () =>
   Promise.reject(new Error('the directory ended a membership with no departures wired'));
+/**
+ * The workspace's scope, held, and refused where it is suspended (D-569): asked behind the row the scope holds, which a
+ * suspension waits for, so that nothing that follows can overtake one.
+ */
+const openProjectionScope = async (
+  transaction: Transaction,
+  workspaceId: string,
+): ReturnType<typeof lockWorkspaceProjectionScope> => {
+  const scope = await lockWorkspaceProjectionScope(transaction, workspaceId);
+  const closed = await transaction
+    .selectFrom('workspaces')
+    .select('id')
+    .where('id', '=', workspaceId)
+    .where(suspendedWorkspace())
+    .executeTakeFirst();
+  if (closed !== undefined) throw workspaceClosed();
+  return scope;
+};
 interface NativeDirectoryComposition {
   readonly plugin: BetterAuthPlugin;
   readonly initialize: (instance: ReturnType<typeof betterAuth>, after: Promise<unknown>) => void;
@@ -124,7 +149,7 @@ export const workspaceDirectoryNative = (
     // Any change a directory asks for may end a place; a read ends none. Refused as busy, the directory is told so with
     // nothing changed, and asks again, as it does after any 503.
     if (request.method !== 'GET') await holdWorkspacesAlone(tx, [presented.directory.workspace_id]);
-    const scope = await lockWorkspaceProjectionScope(tx, presented.directory.workspace_id);
+    const scope = await openProjectionScope(tx, presented.directory.workspace_id);
     const credential = await tx
       .selectFrom('workspace_directory_credentials')
       .selectAll()

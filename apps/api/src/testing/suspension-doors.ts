@@ -9,7 +9,7 @@
 export type Door =
   | { readonly test: string; readonly in: string }
   | { readonly goesOn: string }
-  | { readonly owed: 'piece 3' | 'piece 4' | 'piece 5' | 'piece 6'; readonly what: string };
+  | { readonly owed: 'piece 4' | 'piece 5' | 'piece 6'; readonly what: string };
 
 const MISSED_MAIL = 'apps/api/src/features/chat/notifications/missed-mail.integration.test.ts';
 const EXPORTS = 'apps/api/src/ingress/http/exports.integration.test.ts';
@@ -130,12 +130,12 @@ export const FRAMES: Readonly<Record<string, Door>> = {
 /** What no register names: found by reading, and owed by name. */
 export const BESIDES: Readonly<Record<string, Door>> = {
   'the directory (SCIM)': {
-    owed: 'piece 3',
-    what: '503, reads too, so that the directory asks again; it asks nothing of the suspension today',
+    test: 'a suspended workspace’s directory is told to come back, reading too, and what it asked is done after the lift',
+    in: 'apps/api/src/modules/workspaces/directory/native-auth.integration.test.ts',
   },
   'the GitHub App’s webhook': {
-    owed: 'piece 3',
-    what: 'it asks nothing of the suspension today: what GitHub tells of an item or of the connection is decided and tested',
+    goesOn:
+      'access ends when GitHub says it does, and a card is a row GitHub does not send twice: applied and answered 200 (`github-work.integration.test.ts`)',
   },
   'a scheduled message whose time passed meanwhile': {
     test: 'a scheduled message whose time passed during a suspension is not sent at the lift, and its author may send it',
@@ -146,8 +146,8 @@ export const BESIDES: Readonly<Record<string, Door>> = {
     in: 'apps/api/src/features/chat/integrations/incoming-webhooks.integration.test.ts',
   },
   'the company sign-in’s page': {
-    owed: 'piece 3',
-    what: 'the callback’s refusal in words; no session is made already',
+    test: 'a workspace suspended while the provider answers: nobody is signed in, nothing of a first use is kept, and the reason is not said',
+    in: 'apps/api/src/modules/workspaces/directory/native-auth.integration.test.ts',
   },
   'notices marked read by their id': {
     test: 'a notice of a suspended workspace is not marked read by its id, another workspace’s in the same request is',

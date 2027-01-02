@@ -13,6 +13,9 @@
  * commit together or not at all, which makes them exactly once; an effect outside the database is at least once, keyed by `factId`.
  *
  * What this does not give is order. A consumer is written for a fact it sees twice and out of order.
+ *
+ * A suspended workspace's facts are delivered on purpose (D-569): they expire, and the other module would stay wrong. What a
+ * delivery tells is unread until the lift, and a push asks for itself.
  */
 import { Value } from '@sinclair/typebox/value';
 import { sql, type Executor } from '@purlay/db';

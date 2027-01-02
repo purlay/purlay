@@ -8,6 +8,7 @@
 import { afterAll, describe, expect, test } from 'bun:test';
 import { closeIntegrationDatabase, withRollback, type Executor } from '@purlay/db';
 import { githubIssueMarker, messageId, type GitHubWorkLink } from '@purlay/types';
+import { markLifted, markSuspended } from '../../testing/suspension-world';
 import {
   aWorld,
   API,
@@ -508,6 +509,52 @@ describe('integration: following linked work, from signed events (D-246 §3)', (
       expect((await workOf(world))[0]).toMatchObject({ number: made.number, origin: 'created' });
       expect(made.body.endsWith(githubIssueMarker(body.clientRequestId))).toBe(true);
       expect(PERSON.login).toBe(made.creator);
+    });
+  });
+});
+
+describe('integration: the GitHub App’s deliveries for a suspended workspace (D-569)', () => {
+  test('are received and applied: GitHub does not send twice, and what they say is there at the lift', async () => {
+    await withRollback(async (db) => {
+      const world = await aWorld(db, { deadlineMs: 100 });
+      const workspace = await db
+        .selectFrom('channels')
+        .innerJoin('messages', 'messages.channel_id', 'channels.id')
+        .select('channels.workspace_id')
+        .where('messages.id', '=', world.rootId)
+        .executeTakeFirstOrThrow();
+      // An issue whose answer was lost: only this delivery says it was made.
+      world.github.behaviour.create = 'creates-silently';
+      const body = request();
+      expect(outcomeOf((await create(world, body)).json).status).toBe('unknown');
+      const made = world.github.items[0];
+      if (made === undefined) throw new Error('GitHub made nothing');
+      await markSuspended(db, workspace.workspace_id, NOW);
+
+      const said = { title: made.title, body: made.body, updated: made.updatedAt };
+      expect(await deliver(world, 'issues', issueEvent('opened', made.number, said))).toMatchObject(
+        {
+          outcome: 'applied',
+        },
+      );
+      await deliver(
+        world,
+        'issues',
+        issueEvent('closed', made.number, { state: 'closed', updated: at(1) }),
+      );
+      await deliver(world, 'installation', { action: 'deleted', installation: { id: 31 } });
+
+      await markLifted(db, workspace.workspace_id, NOW);
+      expect(await workOf(world)).toMatchObject([
+        { number: made.number, origin: 'created', state: 'closed' },
+      ]);
+      expect(
+        await db
+          .selectFrom('github_app_installations')
+          .select('installation_id')
+          .where('workspace_id', '=', workspace.workspace_id)
+          .execute(),
+      ).toEqual([]);
     });
   });
 });

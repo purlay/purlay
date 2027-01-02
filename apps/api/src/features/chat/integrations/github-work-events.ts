@@ -12,6 +12,8 @@
  *   is told — repeated state updates coalesce into the one the person sees.
  * - **Only for the workspaces the installation is.** A link is updated by a delivery for the installation its
  *   workspace connected, never another's, whatever repository the payload names.
+ * - **A suspended workspace's too, on purpose** (D-569): GitHub does not send a delivery twice, and a card is a row, no
+ *   message.
  */
 import { sql } from '@purlay/db';
 import type { ChatDb } from '../schema';

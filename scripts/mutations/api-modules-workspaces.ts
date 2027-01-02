@@ -263,6 +263,14 @@ export const API_MODULES_WORKSPACES: readonly Mutation[] = [
     tests: ['apps/api/src/modules/workspaces/directory/native-auth.integration.test.ts'],
   },
   {
+    id: 'directory-open-while-suspended',
+    why: 'a directory changes who is in a workspace nobody can enter, and reads who is',
+    file: 'apps/api/src/modules/workspaces/directory/native-auth.ts',
+    find: '    if (closed !== undefined) throw workspaceClosed();\n',
+    replace: '',
+    tests: ['apps/api/src/modules/workspaces/directory/native-auth.integration.test.ts'],
+  },
+  {
     id: 'directory-refusal-answered-as-a-fault',
     why: 'a directory reads a rule that refused its change, the last owner among them, as a failure of the server and tries again (D-567)',
     file: 'apps/api/src/modules/workspaces/directory/native-auth.ts',

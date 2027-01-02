@@ -319,6 +319,27 @@ describe('integration: native directory provisioning', () => {
     ]);
   });
 
+  test('a suspended workspace’s directory is told to come back, reading too, and what it asked is done after the lift', async () => {
+    const f = await setup();
+    const { workspaceId } = f.configured.fixture.actor.context;
+    const external = crypto.randomUUID();
+    const resource = await resourceId(await call(f, 'POST', 'Users', user(external)));
+    const other = crypto.randomUUID();
+    await markSuspended(clone.db, workspaceId, new Date());
+    const refused = await call(f, 'GET', `Users/${resource}`);
+    expect([refused.status, refused.headers.get('content-type')]).toEqual([
+      503,
+      'application/scim+json',
+    ]);
+    expect((await call(f, 'GET', 'Users')).status).toBe(503);
+    expect((await call(f, 'POST', 'Users', user(other))).status).toBe(503);
+    expect((await call(f, 'DELETE', `Users/${resource}`)).status).toBe(503);
+    await markLifted(clone.db, workspaceId, new Date());
+    expect((await call(f, 'GET', `Users/${resource}`)).status).toBe(200);
+    expect((await call(f, 'POST', 'Users', user(other))).status).toBe(201);
+    expect((await call(f, 'DELETE', `Users/${resource}`)).status).toBe(204);
+  });
+
   test('a change sent while others are at work and do not end in time is answered as busy, with nothing changed; sent again, it is done', async () => {
     await clone.withFreshPool(async (impatient) => {
       await sql`set lock_timeout = '20ms'`.execute(impatient);

@@ -110,7 +110,7 @@ export const suspendedOnceListed =
     const entitled = real(module, database);
     return {
       ...entitled,
-      turns: async (after, limit) => {
+      turns: async (after, limit): ReturnType<typeof entitled.turns> => {
         const page = await entitled.turns(after, limit);
         if (page.some((turn) => turn.workspaceId === workspaceId))
           await markSuspended(database, workspaceId, at);

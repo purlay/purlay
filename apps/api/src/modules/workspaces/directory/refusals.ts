@@ -15,6 +15,12 @@ const scimError = (
 });
 export const forbidden = (): APIError =>
   new APIError('FORBIDDEN', scimError(403, 'An exact authorized directory identity is required.'));
+/**
+ * A suspended workspace is answered as busy, to a read as to a change (D-569): a directory asks again after a 503, where a
+ * refusal for good would leave open what it meant to close once the suspension is lifted.
+ */
+export const workspaceClosed = (): APIError =>
+  new APIError(503, scimError(503, 'The workspace cannot be reached right now. Try again later.'));
 /** A person the directory asks for who cannot be added, in the protocol's own kinds of refusal. */
 export const cannotBeAdded = (
   status: 400 | 409,
